@@ -3,6 +3,10 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.2', nome: 'Rete libera e home leggera', data: '2026-11-30', punti: [
+    'Rete dello studio senza database e senza costi: i computer si incontrano su servizi pubblici gratuiti, con messaggi cifrati e firmati. I file vanno sempre diretti da computer a computer.',
+    'Home più fluida anche sui computer meno potenti: le animazioni si muovono solo quando si vedono e le sezioni lontane si disegnano quando ci si arriva.',
+    'Sui computer più lenti si attiva da sola una modalità leggera: tutto resta, senza gli effetti più pesanti.'] },
   { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
     'Il cielo dell’orbita sfuma nella pagina senza stacchi, e la barra in alto è trasparente: si vede un unico spazio.',
     'Le funzioni in orbita sono più distanziate; al passaggio del mouse l’orbita rallenta dolcemente e si ferma, poi riparte piano.',

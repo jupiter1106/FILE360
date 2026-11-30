@@ -10774,18 +10774,151 @@ const Rete = (() => {
   const api = () => window.FILE360_RETE_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/rete/' : null);   // con la barra finale: è l'indirizzo canonico su Vercel (trailingSlash)
   const adesso = () => Date.now() + offset;
 
+  /* ---------- Ponte: appuntamento gratuito su servizi MQTT pubblici, senza database ----------
+     Se il sito non ha un servizio di appuntamento attivo (su Vercel senza database), i computer si incontrano su due
+     servizi pubblici di messaggistica (MQTT su WebSocket cifrato), usati insieme: se uno non risponde basta l'altro.
+     Passano solo messaggi già cifrati con la chiave dello studio e firmati dal computer; l'argomento è un'impronta
+     del gruppo, da cui non si risale al codice. I FILE NON PASSANO DI QUI: vanno diretti da computer a computer.
+     Senza database non ci sono gli avvisi a file360 chiuso: i file partono quando file360 è aperto su tutti e due. */
+  // tre servizi pubblici, usati insieme; uno risponde sulla porta 443, che passa anche dalle reti d'ufficio più chiuse
+  const PONTI = (window.FILE360_RETE_PONTI || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', { url: 'wss://public.cloud.shiftr.io', user: 'public', pass: 'public' }])
+    .map(x => typeof x === 'string' ? { url: x } : x);
+  const Ponte = (() => {
+    const pres = new Map(), casella = [], visti = new Set();
+    // la posta su questi servizi arriva all'istante: si legge subito invece di aspettare il prossimo giro
+    let tSubito = 0; const subito = () => { clearTimeout(tSubito); tSubito = setTimeout(() => ciaoOra(), 60); };
+    let conn = [], base = '', pronto = null;
+    const txt = s => enc.encode(s);
+    const lung = n => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; };
+    const str = s => { const u = txt(s); return [u.length >> 8, u.length & 255, ...u]; };
+    const pacchetto = (tipo, corpo) => new Uint8Array([tipo, ...lung(corpo.length), ...corpo]);
+    const pubblica = (topic, payload, retain) => { const p = txt(payload); return pacchetto(0x30 | (retain ? 1 : 0), [...str(topic), ...p]); };
+    // un collegamento a un servizio: CONNECT, SUBSCRIBE, PINGREQ; i messaggi in arrivo vanno a «arriva»
+    function collega({ url, user, pass }, argomenti, arriva) {
+      return new Promise(ok => {
+        let ws, buf = new Uint8Array(0), vivo = null, fatto = false;
+        const fine = v => { if (!fatto) { fatto = true; ok(v); } };
+        try { ws = new WebSocket(url, 'mqtt'); } catch { return fine(null); }
+        ws.binaryType = 'arraybuffer';
+        const c = { ws, invia: u => { try { if (ws.readyState === 1) ws.send(u); } catch { } }, chiudi: () => { clearInterval(vivo); try { ws.close(); } catch { } } };
+        ws.onopen = () => {
+          const id = 'f360-' + b64u(crypto.getRandomValues(new Uint8Array(9)));
+          const flag = 2 | (user ? 0x80 : 0) | (pass ? 0x40 : 0);
+          c.invia(pacchetto(0x10, [...str('MQTT'), 4, flag, 0, 60, ...str(id), ...(user ? str(user) : []), ...(pass ? str(pass) : [])]));
+        };
+        ws.onmessage = e => {
+          const d = new Uint8Array(e.data), n = new Uint8Array(buf.length + d.length); n.set(buf); n.set(d, buf.length); buf = n;
+          for (;;) {
+            if (buf.length < 2) break;
+            let i = 1, len = 0, mul = 1, b; do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+            if (buf.length < i + len) break;
+            const t = buf[0], corpo = buf.subarray(i, i + len); buf = buf.slice(i + len);
+            if ((t >> 4) === 2) {   // CONNACK
+              if (corpo[1] !== 0) { c.chiudi(); return fine(null); }
+              c.invia(pacchetto(0x82, [0, 1, ...argomenti.flatMap(a => [...str(a), 0])]));
+              vivo = setInterval(() => c.invia(new Uint8Array([0xC0, 0])), 45000);
+            } else if ((t >> 4) === 9) fine(c);   // SUBACK: pronto
+            else if ((t >> 4) === 3) {   // PUBLISH
+              const tl = (corpo[0] << 8) | corpo[1], topic = dec.decode(corpo.subarray(2, 2 + tl)); let k = 2 + tl;
+              if ((t >> 1) & 3) k += 2;
+              arriva(topic, dec.decode(corpo.subarray(k)), !!(t & 1));
+            }
+          }
+        };
+        ws.onerror = () => fine(null);
+        ws.onclose = () => { clearInterval(vivo); conn = conn.filter(x => x !== c); fine(null); };
+        setTimeout(() => { if (!fatto) { c.chiudi(); fine(null); } }, 8000);
+      });
+    }
+    async function verifica(pk, testo, sig) {
+      try { const k = await S.importKey('raw', unb64u(pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return await S.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64u(sig), enc.encode(testo)); } catch { return false; }
+    }
+    const testoFirma = (op, g, d, ts, a, dati) => sha(dati).then(h => `file360-rete|${op}|${g}|${d}|${ts}|${a || ''}|${hex(h)}`);
+    async function arriva(topic, testo, ritenuto) {
+      if (!topic.startsWith(base + '/')) return;
+      const [tipo, chi] = topic.slice(base.length + 1).split('/');
+      if (tipo === 'm') {
+        if (!testo) { pres.delete(chi); return; }   // uscito dallo studio
+        let m; try { m = JSON.parse(testo); } catch { return; }
+        if (!m || m.d !== chi || b64u(await sha(unb64u(m.pk))).slice(0, 22) !== chi) return;
+        if (!(await verifica(m.pk, await testoFirma('ciao', ST.g, chi, m.ts, '', m.card + '|'), m.sig))) return;
+        const prima = pres.get(chi);
+        if (prima && prima.ts >= m.ts) return;
+        if (!prima && chi !== ID.d) subito();   // un computer nuovo nello studio: si aggiorna l'elenco subito
+        // l'ora vista è quella di arrivo (i computer non devono avere l'orologio uguale); per i messaggi conservati, la loro
+        pres.set(chi, { d: chi, pk: m.pk, card: m.card, vis: !!m.vis, push: false, seen: ritenuto ? Math.min(m.ts, Date.now()) : Date.now(), ts: m.ts });
+      } else if (tipo === 'p' && chi === ID.d) {
+        let p; try { p = JSON.parse(testo); } catch { return; }
+        if (!p || !p.id || visti.has(p.id)) return; visti.add(p.id); if (visti.size > 2000) visti.clear();
+        const mitt = pres.get(p.da); if (!mitt) return;   // solo da computer dello studio, con la loro firma
+        if (!(await verifica(mitt.pk, await testoFirma('manda', ST.g, p.da, p.ts, ID.d, p.msg), p.sig))) return;
+        casella.push({ id: p.id, da: p.da, msg: p.msg, t: Date.now() });
+        subito();
+      }
+    }
+    async function apri() {
+      if (conn.length) return true;
+      return pronto ||= (async () => {
+        base = 'f360r/' + hex(await sha('file360-rete-ponte|' + ST.g)).slice(0, 40);
+        // si parte con il primo servizio che risponde; gli altri si aggiungono appena pronti (se uno è giù non si aspetta)
+        const ok = await new Promise(fine => {
+          let resti = PONTI.length;
+          for (const u of PONTI) collega(u, [base + '/m/+', base + '/p/' + ID.d], arriva).then(c => {
+            if (c) { conn.push(c); fine(true); }
+            if (--resti === 0) fine(conn.length > 0);
+          });
+        });
+        pronto = null;
+        return ok;
+      })();
+    }
+    const manda = (topic, payload, retain) => { const u = pubblica(topic, payload, retain); conn.forEach(c => c.invia(u)); };
+    async function richiesta(c) {
+      if (!(await apri())) throw Object.assign(new Error('I servizi di appuntamento non rispondono: controlla la connessione a internet'), { stato: 503 });
+      if (c.op === 'ciao') {
+        const io = { d: c.d, pk: c.pk, card: c.card, vis: !!c.vis, ts: c.ts, sig: c.sig };
+        manda(`${base}/m/${c.d}`, JSON.stringify(io), true);
+        pres.set(c.d, { ...io, push: false, seen: Date.now() });
+        const ora = Date.now(), limite = 180 * 864e5;
+        const membri = [...pres.values()].filter(m => ora - m.seen < limite).map(({ d, pk, card, seen, vis, push }) => ({ d, pk, card, seen, vis, push }));
+        return { ora, membri, posta: casella.splice(0) };
+      }
+      if (c.op === 'manda') {
+        if (!pres.has(c.a)) throw Object.assign(new Error('il computer non fa più parte dello studio'), { stato: 404 });
+        const id = Date.now().toString(36) + '-' + b64u(crypto.getRandomValues(new Uint8Array(6)));
+        manda(`${base}/p/${c.a}`, JSON.stringify({ id, da: c.d, msg: c.msg, ts: c.ts, sig: c.sig }), false);
+        return { ok: true, id, push: 'no' };
+      }
+      if (c.op === 'esci') { const chi = c.a || c.d; manda(`${base}/m/${chi}`, '', true); pres.delete(chi); return { ok: true }; }
+      throw new Error('operazione sconosciuta');
+    }
+    const chiudi = () => { conn.forEach(c => c.chiudi()); conn = []; pres.clear(); casella.length = 0; };
+    return { richiesta, chiudi, apri, get attivo() { return conn.length > 0; } };
+  })();
+  let modo = 'servizio';   // 'servizio' (sul sito) oppure 'ponte' (servizi pubblici, senza database)
+
   async function sonda() {
     try {
       const r = await fetch(api(), { cache: 'no-store' }); const j = await r.json();
       motivo = j.errore || '';
       if (!r.ok || j.servizio !== 'file360-rete') throw new Error();
-      if (j.ora) offset = j.ora - Date.now(); vapid = j.vapid || ''; servizio = true; return true;
-    } catch { servizio = false; return false; }
+      if (j.ora) offset = j.ora - Date.now(); vapid = j.vapid || ''; servizio = true; modo = 'servizio'; return true;
+    } catch {
+      // nessun servizio sul sito: si usa il ponte gratuito (serve solo internet). Prima di entrare nello studio basta
+      // sapere che c'è; il collegamento vero si apre entrando.
+      if (PONTI.length && 'WebSocket' in window) {
+        if (!ST || !ID) { modo = 'ponte'; servizio = true; motivo = ''; return true; }
+        if (await Ponte.apri()) { modo = 'ponte'; servizio = true; motivo = ''; offset = 0; vapid = ''; return true; }
+        motivo = 'I servizi di appuntamento non rispondono: controlla la connessione a internet e riprova.';
+      }
+      servizio = false; return false;
+    }
   }
   async function chiama(op, extra = {}, dati = '') {
     const ts = Math.round(adesso());
     const testo = `file360-rete|${op}|${ST.g}|${ID.d}|${ts}|${extra.a || ''}|${hex(await sha(dati))}`;
     const sig = b64u(new Uint8Array(await S.sign({ name: 'ECDSA', hash: 'SHA-256' }, ID.kp.privateKey, enc.encode(testo))));
+    if (modo === 'ponte') return Ponte.richiesta({ op, g: ST.g, d: ID.d, ts, ...extra, sig });
     const r = await fetch(api(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, g: ST.g, d: ID.d, ts, ...extra, sig }), cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.errore || 'Il servizio della rete non risponde (' + r.status + ')'), { stato: r.status });
@@ -10947,6 +11080,7 @@ const Rete = (() => {
     let reg; try { reg = await swPronto(); } catch { throw new Error('Gli avvisi funzionano dal sito installato o aperto nel browser, non dal file scaricato'); }
     if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifiche non permesse: attivale nelle impostazioni del sito, nel browser');
     if (!vapid) await sonda();
+    if (modo === 'ponte' || !vapid) throw new Error('Gli avvisi a file360 chiuso richiedono il database della rete sul sito. Senza, i file partono appena file360 è aperto su tutti e due i computer.');
     let sub = await reg.pushManager.getSubscription();
     const chiave = unb64u(vapid);
     if (sub && sub.options?.applicationServerKey && b64u(new Uint8Array(sub.options.applicationServerKey)) !== b64u(chiave)) { await sub.unsubscribe(); sub = null; }
@@ -10978,7 +11112,7 @@ const Rete = (() => {
       } finally { avviato = null; }
     })());
   }
-  function ferma() { attivo = false; clearTimeout(timer); }
+  function ferma() { attivo = false; clearTimeout(timer); Ponte.chiudi(); }
   async function entra(codice) {
     const c = await leggiCodice(codice); if (!c) throw new Error('Codice non valido: controlla i 16 caratteri');
     await DB.set('studio', { codice: c, t: Date.now() }); try { localStorage.setItem('file360-rete', '1'); } catch { }
@@ -10996,7 +11130,7 @@ const Rete = (() => {
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
-    get impostazioni() { return IMP; }, get avvisi() { return !!push; }, get errore() { return errore; }, get servizio() { return servizio; }, get motivo() { return motivo; }, get disponibile() { return !!api(); },
+    get impostazioni() { return IMP; }, get avvisi() { return !!push; }, get errore() { return errore; }, get servizio() { return servizio; }, get modo() { return modo; }, get motivo() { return motivo; }, get disponibile() { return !!api(); },
     get ultimoOk() { return ultimoOk; }, coda: async () => (await DB.get('coda')) || [], _test: { deriva, pulisci },
   };
 })();
@@ -11087,7 +11221,8 @@ function vistaRete(main) {
     return h('details', { class: 'rt-imp' }, h('summary', {}, ic('key', 15), ' Impostazioni della rete'),
       h('label', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Nome di questo computer'), h('span', { class: 'small muted' }, 'Così lo vedono i colleghi.')), nome),
       sw('Ricevi senza chiedere', I.auto, v => Rete.imposta({ auto: v }), 'I file dai computer dello studio arrivano da soli, come in una cartella condivisa.'),
-      sw('Avvisami anche a file360 chiuso', Rete.avvisi, async v => { try { v ? await Rete.attivaAvvisi() : await Rete.togliAvvisi(); toast(v ? 'Avvisi attivi: i colleghi ti raggiungono anche a file360 chiuso' : 'Avvisi disattivati'); } catch (e) { toast(e.message, 'error'); } disegna(); }, 'Una notifica del browser ti chiama quando un collega ti manda file.'),
+      Rete.modo === 'ponte' ? h('p', { class: 'rt-opt small muted rt-ponte' }, ic('shield', 14), ' Appuntamento gratuito su servizi pubblici (HiveMQ, EMQX, shiftr.io): passano solo messaggi cifrati con la chiave dello studio, mai i file. Senza database sul sito, gli avvisi a file360 chiuso non ci sono: i file partono quando file360 è aperto su tutti e due i computer.') : null,
+      Rete.modo === 'ponte' ? null : sw('Avvisami anche a file360 chiuso', Rete.avvisi, async v => { try { v ? await Rete.attivaAvvisi() : await Rete.togliAvvisi(); toast(v ? 'Avvisi attivi: i colleghi ti raggiungono anche a file360 chiuso' : 'Avvisi disattivati'); } catch (e) { toast(e.message, 'error'); } disegna(); }, 'Una notifica del browser ti chiama quando un collega ti manda file.'),
       window.showDirectoryPicker ? h('div', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Cartella dei file in arrivo'), h('span', { class: 'small muted' }, cart ? (cart.ok ? `I file finiscono in «${cart.nome}».` : `«${cart.nome}»: il browser chiede di nuovo il permesso.`) : 'Ora finiscono in Download.')),
         h('button', { type: 'button', class: 'btn sm', onclick: async () => { try { if (cart && !cart.ok) await cart.dir.requestPermission({ mode: 'readwrite' }); else await Rete.scegliCartella(); disegna(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'error'); } } }, cart && !cart.ok ? 'Consenti' : 'Scegli…')) : null,
       h('div', { class: 'row rt-azioni' }, h('button', { type: 'button', class: 'btn sm', onclick: () => mostraCodice(Rete.codice) }, ic('key', 14), 'Mostra il codice dello studio'),

@@ -193,7 +193,9 @@ def site_csp(hashes):
     d = ['https://www.dropbox.com', 'https://api.dropboxapi.com', 'https://content.dropboxapi.com']
     m = ['https://login.microsoftonline.com', 'https://graph.microsoft.com']
     js = ["'self'", "'wasm-unsafe-eval'"] + [f"'sha256-{h}'" for h in sorted(set(hashes))] + (['https://accounts.google.com', 'https://apis.google.com'] if cloud else [])
-    con = ["'self'", 'blob:', 'data:'] + (g + d + m if cloud else [])
+    # rete dello studio senza database: i due servizi pubblici di appuntamento (solo messaggi cifrati, mai file)
+    ponti = ['wss://broker.hivemq.com:8884', 'wss://broker.emqx.io:8084', 'wss://public.cloud.shiftr.io']
+    con = ["'self'", 'blob:', 'data:'] + ponti + (g + d + m if cloud else [])
     fr = (['https://accounts.google.com', 'https://docs.google.com', 'https://content.googleapis.com', 'https://www.dropbox.com', 'https://login.microsoftonline.com'] if cloud else ["'none'"])
     parts = [("default-src", ["'self'"]), ("script-src", js), ("worker-src", ["'self'", 'blob:']), ("connect-src", con),
              ("img-src", ["'self'", 'data:', 'blob:'] + (['https://*.googleusercontent.com'] if cloud else [])), ("font-src", ["'self'", 'data:']),

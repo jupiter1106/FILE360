@@ -44,7 +44,7 @@ const Orbita = (() => {
   const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[id]) || ''].join(' '));
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
-  let io = null;
+  let io = null, vista = null;
   // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
   // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
   const W = 260, H = 120, MARGINE = 28;
@@ -60,6 +60,9 @@ const Orbita = (() => {
     if (!('IntersectionObserver' in window)) { els.forEach(riempi); return; }
     io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); riempi(e.target); } }), { rootMargin: '600px 0px' });
     els.forEach(el => io.observe(el));
+    // le scene si muovono solo quando si vedono: fuori dallo schermo restano ferme (meno lavoro per il computer)
+    vista = vista || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-vista', e.isIntersecting)), { rootMargin: '80px 0px' });
+    root.querySelectorAll('.orb-il, .orb-persp').forEach(el => vista.observe(el));
   }
 
   /* ---------- un riquadro ---------- */
@@ -224,7 +227,23 @@ const Orbita = (() => {
     });
     return box;
   }
+  // modalità leggera per i computer meno potenti: tutto resta (orbita, scene, colori), ma senza gli effetti più cari
+  // (nuvole che si spostano, sfondo di documenti in movimento). Si decide da sola: pochi core o poca memoria, oppure
+  // fotogrammi lenti nei primi secondi. Non cambia nulla se le animazioni sono spente.
+  function leggera() {
+    const d = document.documentElement; if (d.dataset.leggero) return;
+    const nav = navigator, poco = (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || (nav.deviceMemory && nav.deviceMemory <= 4);
+    if (poco) { d.dataset.leggero = '1'; if (typeof BgFlow !== 'undefined') BgFlow.apply(); return; }
+    let n = 0, t0 = 0, lenti = 0, prev = 0;
+    const f = now => {
+      if (!t0) t0 = prev = now; else { if (now - prev > 34) lenti++; prev = now; n++; }
+      if (now - t0 < 2000) requestAnimationFrame(f);
+      else if (n > 10 && lenti / n > .3) { d.dataset.leggero = '1'; if (typeof BgFlow !== 'undefined') BgFlow.apply(); }
+    };
+    setTimeout(() => requestAnimationFrame(f), 1200);
+  }
   function home() {
+    leggera();
     const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
     requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
     return parts;

@@ -39,7 +39,30 @@ Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su og
 - **Chi ha il codice entra nella rete.** Se una persona lascia lo studio: create una rete nuova e scrivete il nuovo
   codice sugli altri computer.
 
+## Senza database: il ponte gratuito (predefinito su Vercel)
+Se il sito non ha un servizio di appuntamento attivo (su Vercel senza database), file360 non si ferma. I computer si
+incontrano su tre servizi pubblici e gratuiti di messaggistica (MQTT su WebSocket cifrato), usati insieme:
+HiveMQ, EMQX e shiftr.io. Quest'ultimo è sulla porta 443, che passa anche dalle reti d'ufficio più chiuse.
+- **Cosa passa**: la scheda di ogni computer (nome cifrato con la chiave dello studio, chiave pubblica, firma) e i
+  messaggi per aprire il collegamento, cifrati e firmati. **I file non passano mai di qui**: vanno diretti da computer
+  a computer.
+- **Cosa vede il servizio pubblico**: un argomento che è un'impronta del gruppo (non si risale al codice), testo
+  cifrato e l'indirizzo internet di chi si collega. Non vede nomi, file né il codice.
+- **Firme**: ogni scheda e ogni messaggio sono firmati dal computer che li manda. Chi li riceve li controlla e scarta
+  tutto ciò che non viene da un computer dello studio.
+- **Ridondanza**: si parte con il primo servizio che risponde; gli altri si aggiungono appena pronti. Se uno è giù,
+  bastano gli altri.
+- **Limiti rispetto al database**: niente avvisi a file360 chiuso. I file per un computer spento restano in coda sul
+  computer che li manda e partono quando tutti e due hanno file360 aperto.
+- **Velocità**: la posta arriva all'istante, quindi il collegamento si apre prima che con il servizio sul sito.
+- Se in futuro si collega un database (sotto), file360 torna da solo al servizio sul sito, con gli avvisi.
+
+Prove: `PONTE=1 node test/suite/rete.test.js` rifà tutto il giro senza servizio sul sito, con un servizio MQTT locale.
+Con Mosquitto si prova anche un servizio vero, con e senza password e con un servizio irraggiungibile:
+`PONTI_PROVA='[{"url":"ws://127.0.0.1:9001"}]' PONTE_CSP=ws://127.0.0.1:9001 PONTE=1 node test/suite/rete.test.js`.
+
 ## Pubblicazione (Vercel)
+Facoltativa: serve solo per gli avvisi a file360 chiuso.
 Una sola cosa da fare, una volta: collegare un piccolo database Redis al progetto.
 1. Su vercel.com apri il progetto file360 → **Storage** → **Create Database** → **Upstash for Redis** (piano gratuito).
 2. Collegalo al progetto (ambienti Production e Preview) e ripubblica l'ultima versione.
