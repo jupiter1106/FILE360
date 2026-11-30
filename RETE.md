@@ -44,8 +44,13 @@ Una sola cosa da fare, una volta: collegare un piccolo database Redis al progett
 1. Su vercel.com apri il progetto file360 → **Storage** → **Create Database** → **Upstash for Redis** (piano gratuito).
 2. Collegalo al progetto (ambienti Production e Preview) e ripubblica l'ultima versione.
 
-Vercel aggiunge da solo le variabili `KV_REST_API_URL` e `KV_REST_API_TOKEN` (valgono anche `UPSTASH_REDIS_REST_URL` e
-`UPSTASH_REDIS_REST_TOKEN`). Il resto si crea da solo alla prima richiesta, compresa la chiave per le notifiche (VAPID).
+Vercel aggiunge da solo le variabili del database. La funzione le riconosce con qualunque prefisso scelto nel pannello:
+- Upstash, con le variabili `…REST_API_URL` e `…REST_API_TOKEN` (anche `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`);
+- un Redis classico, con il solo indirizzo `redis://` o `rediss://` (`REDIS_URL` o `…KV_URL`).
+
+Le variabili valgono solo per le pubblicazioni fatte dopo il collegamento: per questo serve **Redeploy**. Se manca
+qualcosa, la sezione «Computer dello studio» dice quali variabili vede (solo i nomi, mai i valori) e cosa fare. Il resto
+si crea da solo alla prima richiesta, compresa la chiave per le notifiche (VAPID).
 - La funzione è `api/rete.mjs`: usa lo stesso cuore del servizio (`netlify/rete-core.mjs`) e il magazzino Redis in
   `api/_redis.mjs`, che parla con Upstash via REST, senza dipendenze.
 - Finché il database non è collegato, la sezione «Computer dello studio» lo dice chiaramente. Il resto di file360

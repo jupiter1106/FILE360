@@ -1,5 +1,5 @@
 // Novità e cronologia delle versioni: chi usava già file360 vede le novità una volta; chi arriva ora no;
-// la cronologia si apre dal piè di pagina e da #novita, con tutte le versioni da Officina PDF in poi.
+// la cronologia si apre dal piè di pagina, dal menu laterale e da #novita, con tutte le versioni da Officina PDF in poi.
 const L = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
@@ -27,6 +27,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(1500);
     await page.locator('.foot-nv').click(); await page.waitForSelector('.nv-lista'); await page.keyboard.press('Escape');
     await page.goto(L.APP.split('#')[0] + '#novita'); await page.waitForSelector('.nv-lista', { timeout: 8000 }); await ctx.close();
+  });
+  await prova('dal menu laterale: «Versioni e novità» con la versione attuale apre la cronologia completa', async () => {
+    const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(1200);
+    await page.locator('#menu-btn, .topbar .icon-btn').first().click(); await page.waitForSelector('.drawer.open');
+    const voce = page.locator('.drawer .dr-row', { hasText: 'Versioni e novità' });
+    ok(/2\.0 Orbita/.test(await voce.innerText()), 'la voce non dice la versione');
+    await voce.click(); await page.waitForSelector('.nv-lista');
+    ok((await page.locator('.nv-v').count()) >= 8 && !(await page.locator('.drawer.open').count()), 'cronologia o menu'); await ctx.close();
   });
   await b.close(); console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
 })();
