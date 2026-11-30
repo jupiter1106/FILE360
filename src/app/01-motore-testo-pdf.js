@@ -1898,6 +1898,7 @@ const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pag
 let PASSA_INGRESSO = '';
 function routeId() {
   if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { PASSA_INGRESSO = location.hash; return 'passa'; }
+  if (location.hash === '#novita') { setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch { } Novita.cronologia(); }, 0); return ''; }
   if (location.hash.length > 1) return decodeURIComponent(location.hash.slice(1));
   if (!PATH_MODE) return '';
   const rel = decodeURIComponent(location.pathname).slice(new URL(SITE_BASE).pathname.length).replace(/(index\.html)?$/, '').replace(/\/+$/, '');
@@ -1952,8 +1953,8 @@ function seoTool(id) {
 /* piè di pagina: nel sito con le pagine legali e i contatti */
 function siteFoot() {
   const mark = h('div', { class: 'foot-mark' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(40, { live: true }) }), h('span', { class: 'wordmark' }, 'file', h('b', {}, '360')));
-  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark);
-  const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l’OCR scarica il modello della lingua una sola volta, al primo uso');
+  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta())));
+  const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l’OCR scarica il modello della lingua una sola volta, al primo uso', h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()));
   const work = Object.keys(PAGES).length ? h('nav', { class: 'work-links', 'aria-label': 'Il tuo lavoro' }, Object.entries(PAGES).map(([id, P]) => h('a', { href: '#' + id, onclick: e => { e.preventDefault(); nav(id); } }, ic(P.icon, 14), P.title))) : null;
   if (!IS_SITE) return work ? h('footer', { class: 'site-foot' }, line, work) : line;
   const a = (href, t) => h('a', { href: new URL(href, SITE_BASE).pathname }, t);

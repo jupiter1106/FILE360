@@ -232,5 +232,6 @@ const Intro = (() => {
 Intro.start();
 Later.prefetch();
 setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
+  setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
   // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
   setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);

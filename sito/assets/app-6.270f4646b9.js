@@ -4056,6 +4056,7 @@ const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pag
 let PASSA_INGRESSO = '';
 function routeId() {
   if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { PASSA_INGRESSO = location.hash; return 'passa'; }
+  if (location.hash === '#novita') { setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch { } Novita.cronologia(); }, 0); return ''; }
   if (location.hash.length > 1) return decodeURIComponent(location.hash.slice(1));
   if (!PATH_MODE) return '';
   const rel = decodeURIComponent(location.pathname).slice(new URL(SITE_BASE).pathname.length).replace(/(index\.html)?$/, '').replace(/\/+$/, '');
@@ -4110,8 +4111,8 @@ function seoTool(id) {
 /* piè di pagina: nel sito con le pagine legali e i contatti */
 function siteFoot() {
   const mark = h('div', { class: 'foot-mark' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(40, { live: true }) }), h('span', { class: 'wordmark' }, 'file', h('b', {}, '360')));
-  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark);
-  const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l\u2019OCR scarica il modello della lingua una sola volta, al primo uso');
+  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta())));
+  const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l\u2019OCR scarica il modello della lingua una sola volta, al primo uso', h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()));
   const work = Object.keys(PAGES).length ? h('nav', { class: 'work-links', 'aria-label': 'Il tuo lavoro' }, Object.entries(PAGES).map(([id, P]) => h('a', { href: '#' + id, onclick: e => { e.preventDefault(); nav(id); } }, ic(P.icon, 14), P.title))) : null;
   if (!IS_SITE) return work ? h('footer', { class: 'site-foot' }, line, work) : line;
   const a = (href, t) => h('a', { href: new URL(href, SITE_BASE).pathname }, t);
@@ -18077,6 +18078,91 @@ const Activity = (() => {
   return { begin, finish, result, error, mark, list, csv, json, record };
 })();
 
+/* ---------- Novità e cronologia delle versioni ----------
+   A ogni aggiornamento, chi usava già file360 vede una volta sola cosa è cambiato. La cronologia completa (da
+   Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
+   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
+const VERSIONI = [
+  { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
+    'Rete dello studio. I computer dello studio si mandano file come in una cartella condivisa: si entra una volta con il codice dello studio, poi si sceglie il computer e si trascina. I file vanno diretti da computer a computer.',
+    'Chi riceve trova i file in Download o in una cartella a scelta. Per un computer spento i file restano in coda e partono quando torna.',
+    'Dal risultato di ogni strumento: «Manda a\u2026» un computer dello studio.',
+    'Novità come questa a ogni aggiornamento, e la cronologia di tutte le versioni.'] },
+  { v: '1.9', nome: 'Passa file', data: '2026-11-27', punti: [
+    'Passa file: telefono e computer collegati con un QR, diretti e cifrati, senza cloud.',
+    'Se il telefono non raggiunge il computer, file360 spiega perché e propone un codice di rete. Con l\u2019indirizzo del computer scritto una volta, poi basta inquadrare.',
+    'Tre strumenti nuovi: Incassi e pagamenti veri (estratto conto contro fatture), Verifica di autenticità di un PDF, Analisi di un contratto ricevuto.',
+    'Avvio senza domande, animazioni sì o no, OCR automatico delle scansioni prima di ogni lavorazione, Annulla e Ripristina originale in ogni strumento che modifica.'] },
+  { v: '1.8', nome: 'Pagamenti', data: '2026-11-26', punti: [
+    'Metodo di pagamento in Fatture, QR di pagamento e Vendite e acquisti; «Cosa compri» dai fornitori.',
+    'Centro privacy rifatto; il sito funziona anche su Vercel con le stesse protezioni.'] },
+  { v: '1.7', nome: 'Acquisti e mappa', data: '2026-11-25', punti: [
+    'Analisi di vendite e acquisti: fornitori, cassa e IVA; l\u2019azienda riconosciuta da tutte le fatture.',
+    'Mappa stradale di tutta Italia fino al numero civico, per provincia, nei colori di file360.'] },
+  { v: '1.6', nome: 'Vendite', data: '2026-11-20', punti: [
+    'Nuovo strumento: Analisi delle vendite dalle fatture elettroniche, con i clienti sulla mappa.',
+    'Contratti più veloci e semplici da compilare; testo modificabile ovunque, genere delle parti.',
+    'Testo scritto con l\u2019AI?: modello più preciso a parità di falsi allarmi.'] },
+  { v: '1.5', nome: 'Contratti e AI', data: '2026-11-19', punti: [
+    'Nuovo strumento: Contratto di affitto e comodato, guidato, con le regole di legge; PDF e Word.',
+    'Nuovo strumento: Testo scritto con l\u2019AI?, con prove nel file e indizi di stile.',
+    'Oscura trova anche comuni, province, CAP, società, dati catastali, firme e dati letti male dall\u2019OCR.'] },
+  { v: '1.4', nome: 'Sito', data: '2026-11-18', punti: [
+    'Il sito vero: una pagina per ogni strumento, protezioni di sicurezza, funziona offline dopo la prima visita.',
+    'Sistema visivo unico, file accessibili (PDF/UA), OCR in inglese, francese, tedesco e spagnolo.',
+    'Nuovi: PDF in PowerPoint modificabile, Commenti e note, Word, Excel e PowerPoint in PDF.'] },
+  { v: '1.3', nome: 'file360', data: '2026-11-17', punti: [
+    'Officina PDF diventa file360.',
+    'Ogni funzione messa alla prova con file difficili: Oscura pulisce davvero tutto il file, le firme hanno un esito a tre livelli con controllo della revoca, PDF/A senza pagine trasformate in immagine.',
+    'Word con elenchi veri, documenti lunghi più veloci, Oscura su più file insieme.'] },
+  { v: '1.2', nome: 'Officina PDF · scansioni e dati', data: '', quando: 'prima del 17 novembre 2026', punti: [
+    'Modifica sulle scansioni con le lettere originali del foglio, dal vivo, anche su testo storto.',
+    'Dai documenti ai dati: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio in Excel.',
+    'QR di pagamento, Copia conforme, Misure in scala, Tavola grande su più fogli, Conta parole, Tesi, Immagine in SVG.',
+    'Servizi per professione al primo avvio, Google Drive, Centro privacy.'] },
+  { v: '1.0', nome: 'Officina PDF', data: '', quando: 'le origini', punti: [
+    'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, ruota, organizza, immagini, OCR, Word ed Excel, PDF/A, firme e P7M, fatture elettroniche, bilanci XBRL, moduli, modifica, confronta, oscura, filigrana, numeri di pagina, password.'] },
+];
+const Novita = (() => {
+  const KEY = 'file360.versioneVista';
+  // si guarda all'avvio, prima che l'app salvi le sue preferenze: c'era già qualcosa di file360 su questo dispositivo?
+  const GIA = (() => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k !== KEY && /^(file360|officina|passa-ruolo)/i.test(k)) return true; } } catch { } return false; })();
+  const quando = x => x.data ? new Date(x.data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : x.quando;
+  const voce = (x, ultima) => h('section', { class: 'nv-v' + (ultima ? ' nv-ultima' : '') },
+    h('div', { class: 'nv-testa' }, h('span', { class: 'nv-num' }, x.v), h('b', {}, x.nome), h('span', { class: 'nv-data' }, quando(x))),
+    h('ul', {}, x.punti.map(p => h('li', {}, p))));
+  function cronologia() {
+    let mref = null;
+    mref = modal(h('div', { class: 'nv' }, h('h3', {}, 'Cronologia delle versioni'), h('p', { class: 'muted small' }, 'Da Officina PDF a file360 ' + VERSIONI[0].nome + '.'),
+      h('div', { class: 'nv-lista' }, VERSIONI.map((x, i) => voce(x, i === 0))),
+      h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi'))), { width: 640, label: 'Cronologia delle versioni', cls: 'nv-modal' });
+  }
+  // la scheda delle novità: in un angolo, non blocca nulla; si chiude da sola quando si apre uno strumento
+  function mostra() {
+    const x = VERSIONI[0];
+    document.querySelector('.nv-pop')?.remove();
+    const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); };
+    const el = h('aside', { class: 'nv-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Novità di file360' },
+      h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), ' Novità · ' + quando(x)), iconBtn('x', 'Chiudi le novità', chiudi)),
+      h('b', { class: 'nv-pop-h' }, `file360 ${x.v} · ${x.nome}`),
+      h('ul', { class: 'nv-punti' }, x.punti.slice(0, 3).map(p => h('li', {}, p))),
+      h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn sm', onclick: () => { chiudi(); cronologia(); } }, 'Tutte le versioni'), h('button', { type: 'button', class: 'btn sm primary', onclick: chiudi }, 'Ho capito')));
+    document.body.append(el);
+  }
+  // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
+  function controlla() {
+    try {
+      const vista = localStorage.getItem(KEY), ultima = VERSIONI[0].v;
+      if (vista === ultima) return;
+      const giaUsato = !!vista || GIA;
+      localStorage.setItem(KEY, ultima);
+      if (giaUsato) mostra();
+    } catch { }
+  }
+  const etichetta = () => `Versione ${VERSIONI[0].v} · Novità`;
+  return { controlla, mostra, cronologia, etichetta, get ultima() { return VERSIONI[0]; } };
+})();
+
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,
    avanzamento leggibile, apertura dei file dal sistema (quando file360 è installata come app).
@@ -18311,6 +18397,7 @@ const Intro = (() => {
 Intro.start();
 Later.prefetch();
 setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
+  setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
   // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
   setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);
 

@@ -4440,4 +4440,25 @@ html[data-anim=off] .pa-spin{animation:none;border-top-color:var(--pa)}
 .rt-scegli{display:flex;flex-direction:column;gap:var(--s-2)}
 .rt-scegli-b{justify-content:flex-start;gap:var(--s-3);min-height:52px}.rt-scegli-b span:nth-child(2){flex:1;text-align:left;font-weight:600}
 @media (max-width:560px){.pa-tab{padding:0 var(--s-3);font-size:13px}}
+/* Novità e cronologia delle versioni */
+.foot-nv{border:0;background:none;padding:0 0 0 var(--s-2);color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.nv{display:flex;flex-direction:column;gap:var(--s-3)}
+.nv h3{margin:0;font:700 22px/28px var(--font-display)}
+.nv-kick{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 10px;border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font:600 13px/16px var(--font)}
+.nv-punti,.nv-v ul{margin:0;padding-left:var(--s-5);display:flex;flex-direction:column;gap:6px;line-height:1.5}
+.nv-lista{display:flex;flex-direction:column;max-height:min(60vh,560px);overflow:auto;padding-right:var(--s-2)}
+.nv-v{position:relative;padding:var(--s-3) 0 var(--s-4) var(--s-5);border-left:2px solid var(--line)}
+.nv-v::before{content:'';position:absolute;left:-7px;top:18px;width:12px;height:12px;border-radius:var(--r-full);background:var(--surface);border:2px solid var(--muted)}
+.nv-ultima::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.nv-testa{display:flex;align-items:baseline;gap:var(--s-2);flex-wrap:wrap;margin-bottom:6px}
+.nv-num{font:600 13px/16px var(--mono);color:var(--accent)}
+.nv-testa b{font:700 16px/22px var(--font)}
+.nv-data{font-size:13px;color:var(--muted)}
+.nv-az{justify-content:flex-end;gap:var(--s-2)}
+.nv-pop{position:fixed;right:var(--s-4);bottom:var(--s-4);z-index:60;width:min(400px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-4);border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);animation:nv-in .4s cubic-bezier(.3,1.3,.5,1)}
+.nv-pop.via{opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s}
+.nv-pop-t{display:flex;align-items:center;justify-content:space-between}
+.nv-pop-h{font:700 16px/22px var(--font)}
+.nv-pop .nv-punti{font-size:14px}
+@keyframes nv-in{from{opacity:0;transform:translateY(16px)}}
 
