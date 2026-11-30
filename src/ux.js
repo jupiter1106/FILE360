@@ -58,7 +58,7 @@ const UX = (() => {
      (misurato). Si anima solo ciò che spiega il passaggio, con trasformazioni pure: l'icona della scheda vola al suo posto
      nell'intestazione e il contenuto nuovo sale di pochi pixel. */
   let lastCard = null;
-  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.tool-card, .intent, .wb-tool, .seo-rel-a, .rail-btn'); lastCard = c ? { el: c, at: Date.now() } : null; }, true);
+  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.tool-card, .intent, .wb-tool, .wb-f, .seo-rel-a, .rail-btn'); lastCard = c ? { el: c, at: Date.now() } : null; }, true);
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ease = () => getComputedStyle(document.documentElement).getPropertyValue('--e-spring').trim() || 'cubic-bezier(.3,1.5,.5,1)';
   function transition(change, id) {
@@ -231,4 +231,7 @@ const Intro = (() => {
 // la costruzione della home è un passo a sé, dopo l'esecuzione del programma: nessun blocco lungo all'avvio
 Intro.start();
 Later.prefetch();
-setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700); }, 0);
+setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
+  setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
+  // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
+  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);

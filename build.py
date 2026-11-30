@@ -66,7 +66,7 @@ def lib_blocco(nome, files):
 # moduli di un solo strumento: Analisi di vendite e acquisti (con la mappa), Contratti, Rileva AI (con il modello statistico)
 def vendite_lib():
     # le coordinate dei Comuni (geo-it.js) servono solo alle mappe di vendite e acquisti: stanno nel loro blocco
-    return lib_blocco('vendite', ['geo-it.js', 'mappa.js', 'vendite.js']) + lib_blocco('contratti', ['contratti.js']) + lib_blocco('rilevaai', ['rilevaai.js', 'rilevaai-modello.js']) + lib_blocco('incassi', ['incassi.js']) + lib_blocco('autentica', ['autentica.js']) + lib_blocco('leggicontratto', ['leggicontratto.js']) + lib_blocco('passa', ['vendor/jsqr-1.4.0.txt', 'passa.js'])   # jsQR (Apache 2.0): libreria esterna, fuori dai moduli del progetto
+    return lib_blocco('vendite', ['geo-it.js', 'mappa.js', 'vendite.js']) + lib_blocco('contratti', ['contratti.js']) + lib_blocco('rilevaai', ['rilevaai.js', 'rilevaai-modello.js']) + lib_blocco('incassi', ['incassi.js']) + lib_blocco('autentica', ['autentica.js']) + lib_blocco('leggicontratto', ['leggicontratto.js']) + lib_blocco('passa', ['vendor/jsqr-1.4.0.txt', 'passa.js', 'rete.js'])   # jsQR (Apache 2.0): libreria esterna, fuori dai moduli del progetto
 def mappa_lib():
     import json
     V = S / 'vendor' / 'mappa'
@@ -168,6 +168,21 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(r).then(res => { if (res.ok) caches.open(V).then(c => c.put(u.pathname, res.clone())); return res; })
       .catch(() => caches.open(V).then(c => c.match(u.pathname).then(hit => hit || c.match('/')))));
   }
+});
+// Rete dello studio: la sveglia arriva vuota (nessun dato): se file360 è aperto controlla la posta, altrimenti un avviso
+self.addEventListener('push', e => {
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    cs.forEach(c => c.postMessage({ t: 'rete-sveglia' }));
+    if (cs.some(c => c.visibilityState === 'visible')) return;
+    return self.registration.showNotification('file360 · Computer dello studio', { body: 'Un collega ti sta mandando dei file. Tocca per riceverli.', tag: 'file360-rete', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/#rete' } });
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs[0]; if (c) { c.postMessage({ t: 'rete-sveglia' }); return c.focus(); }
+    return self.clients.openWindow((e.notification.data && e.notification.data.url) || '/');
+  }));
 });
 """
 def site_csp(hashes):

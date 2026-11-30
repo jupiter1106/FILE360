@@ -19,7 +19,7 @@ MICRO = 11
 # contrassegni piccoli per natura: numeri sui campi del PDF, estensione sull'icona del file, assi dei grafici, bollini sulle miniature
 MICRO_SEL = re.compile(r'\.ff-n|\.ff-v|\.wb-ext|\.an-chart|\.rail-sep|\.thumb::after|\.rot-flag|\.pvw-n|\.xl-rn|\.pii-q|\.jp-n|\.wc-pb|\.rc-chip i|\.pj-cur|\.an-i\b')
 # anteprime di documenti: i caratteri imitano quelli del documento
-DOC_SEL = re.compile(r'\.docx-|\.xl-grid|\.pv-doc|\.paper|\.ft-doc|\.inv-|\.sheet-pv|\.wpv|\.ocr-txt|\.cmp-doc')
+DOC_SEL = re.compile(r'\.orb-il|\.docx-|\.xl-grid|\.pv-doc|\.paper|\.ft-doc|\.inv-|\.sheet-pv|\.wpv|\.ocr-txt|\.cmp-doc')
 WEIGHTS = [400, 500, 600, 700]
 RADII = [(7, 'var(--r-xs)'), (11, 'var(--r-sm)'), (16, 'var(--r)'), (24, 'var(--r-lg)'), (10 ** 6, 'var(--r-xl)')]
 # colori: i significati hanno un token (che cambia con il tema); restano scritti a mano solo il bianco e il nero (anche

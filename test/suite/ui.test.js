@@ -6,7 +6,7 @@ const runTo = async (page, sel = '.scrim:not(.busy) .modal.res') => { await page
 
 test('home: al primo accesso il riquadro del file e il suo pulsante sono nel primo schermo (telefono piccolo)', async b => {
   const { page } = await open(b, 'iphoneSE');
-  const r = await page.evaluate(() => { const bt = document.querySelector('.wb-drop .dz-pick').getBoundingClientRect(); return { bottom: bt.bottom, vh: innerHeight, h1: !!document.querySelector('.hero h1') }; });
+  const r = await page.evaluate(() => { const bt = document.querySelector('.orb-hero .orb-pick').getBoundingClientRect(); return { bottom: bt.bottom, vh: innerHeight, h1: !!document.querySelector('.hero h1') }; });
   ok(r.h1 && r.bottom <= r.vh, `il pulsante «Scegli il file» finisce a ${Math.round(r.bottom)} px su ${r.vh}`);
 });
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
@@ -21,6 +21,7 @@ test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco'
 test('home: la stellina mette lo strumento tra i preferiti, che compaiono sopra il riquadro e nel menu', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.home-favs').count() === 0, 'sezione preferiti visibile senza preferiti');
+  await page.locator('.orb-cat', { hasText: 'Pagine' }).click();
   await page.locator('.tl-w[data-id="unisci"] .fav-star').click({ force: true }); await page.waitForTimeout(300);
   ok(await page.locator('.home-favs .hf-t[data-id="unisci"]').count() === 1, 'il preferito non compare sopra il riquadro');
   ok(await page.locator('.home-favs').count() === 1, 'sezione dei preferiti doppia');
@@ -195,10 +196,28 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home: «Cosa devi fare?» elenca tutti gli strumenti per categoria; la guida e il primo blocco sono nel primo schermo', async b => {
+test('home Orbita: i 49 servizi in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
-  const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), c = document.querySelector('.tcat').getBoundingClientRect(); return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, firma: ids.includes('firme') && !ids.includes('firma'), guide: g.bottom <= innerHeight, cat: c.top < innerHeight - 120 }; });
-  ok(r.n >= 18 && r.uniq === r.n && r.cats === 5 && r.firma && r.guide && r.cat, JSON.stringify(r));
+  const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
+    return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
+  ok(r.n === 49 && r.uniq === 49 && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+  await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
+  ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
+  await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
+  ok(await page.locator('.orb-att:not([hidden]) .orb-pop[data-id="leggicontratto"]').count() === 1, 'la vista per attività non mostra i servizi dell’avvocato');
+  // come una persona: si aspetta che «Comprimi» passi davanti, ci si va sopra (l'orbita si ferma) e si clicca
+  await page.evaluate(() => document.querySelector('.orb-hero').scrollIntoView()); await page.waitForTimeout(300);
+  let pt = null;
+  for (let i = 0; i < 80 && !pt; i++) {
+    pt = await page.evaluate(() => { const e = document.querySelector('.orb-pill[data-id="comprimi"]'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return document.elementFromPoint(x, y)?.closest('.orb-pill') === e ? { x, y } : null; });
+    if (!pt) await page.waitForTimeout(250);
+  }
+  ok(pt, 'la funzione in orbita non passa mai davanti');
+  await page.mouse.move(pt.x, pt.y); await page.waitForTimeout(250);
+  const fermo = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState);
+  ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
+  await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
+  ok(await page.evaluate(() => location.hash) === '#comprimi', 'la funzione in orbita non apre lo strumento');
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
@@ -724,15 +743,37 @@ test('anteprima grande al telefono: lo scorrimento col dito e le frecce cambiano
   await page.locator('.pl-body > .icon-btn').last().tap(); await page.waitForTimeout(500);
   ok((await page.textContent('.pl-pos')) === '3 di 3', 'freccia');
 });
-test('home con un documento aperto: il banco di lavoro prende tutta la larghezza e le schede non si schiacciano', async b => {
+test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue funzioni, larghe e non schiacciate', async b => {
   for (const [w, hh] of [[1500, 940], [1280, 720], [1920, 1080]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: hh } }); const page = await ctx.newPage();
     await page.goto(require('../lib').APP); await page.waitForSelector('.intent'); await page.waitForTimeout(500);
     await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
-    const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-group .tool-card, .wb-group .wb-tool')].filter(c => c.offsetParent); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 200).length, n: cards.length }; });
-    ok(r.wb >= r.home * .93 && r.n > 0 && r.narrow === 0, w + ' ' + JSON.stringify(r));
+    const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home .orb-work') || document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-f')].filter(c => c.offsetParent); const hero = document.querySelector('.orb-hero'); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 240).length, n: cards.length, nelCielo: !!wb.closest('.orb-hero.orb-open'), orbita: getComputedStyle(hero.querySelector('.orb-persp')).display, primo: cards[0] ? cards[0].getBoundingClientRect().top < innerHeight : false }; });
+    ok(r.wb >= r.home * .93 && r.n >= 30 && r.narrow === 0 && r.nelCielo && r.orbita === 'none' && r.primo, w + ' ' + JSON.stringify(r));
     await ctx.close();
   }
+});
+test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria; Chiudi riporta l\'orbita', async b => {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
+  await page.goto(require('../lib').APP); await page.waitForSelector('.orb-pick'); await page.waitForTimeout(400);
+  const per = await page.evaluate(() => ({ pdf: Flow.compatibili([{ name: 'a.pdf', type: 'application/pdf' }]), img: Flow.compatibili([{ name: 'a.jpg', type: 'image/jpeg' }]), doc: Flow.compatibili([{ name: 'a.docx', type: '' }]), p7m: Flow.compatibili([{ name: 'a.pdf.p7m', type: '' }]) }));
+  ok(per.pdf.includes('modifica') && per.pdf.includes('oscura') && per.pdf.includes('firme') && !per.pdf.includes('immagini') && !per.pdf.includes('officepdf') && !per.pdf.includes('passa') && !per.pdf.includes('fatture'), 'pdf ' + per.pdf);
+  ok(per.img.includes('immagini') && per.img.includes('ocr') && !per.img.includes('modifica'), 'img ' + per.img);
+  ok(per.doc.includes('officepdf') && !per.doc.includes('comprimi'), 'docx ' + per.doc);
+  ok(per.p7m.join() === 'firme', 'p7m ' + per.p7m);
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  const n = await page.locator('.wb-f').count();
+  ok(n === per.pdf.length, `${n} schede per ${per.pdf.length} funzioni`);
+  await page.locator('.wb-f-tab', { hasText: 'Pagine' }).click(); await page.waitForTimeout(200);
+  const pag = await page.$$eval('.wb-f', e => e.map(x => x.dataset.id));
+  ok(pag.includes('unisci') && !pag.includes('word'), 'pagine ' + pag);
+  await page.locator('.wb-docacts button', { hasText: 'Chiudi' }).click(); await page.waitForTimeout(600);
+  const via = await page.evaluate(() => ({ open: !!document.querySelector('.orb-open'), orbita: getComputedStyle(document.querySelector('.orb-persp')).display, tiles: document.querySelectorAll('.wb-f').length }));
+  ok(!via.open && via.orbita !== 'none' && via.tiles === 0, 'chiudi ' + JSON.stringify(via));
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  await page.locator('.wb-f[data-id=ruota]').click(); await page.waitForSelector('.toolhead', { timeout: 15000 });
+  ok(/ruota/.test(page.url()) || await page.isVisible('.toolhead'), 'apre lo strumento con il file');
+  await ctx.close();
 });
 test('telefono: la pagina non si allarga oltre lo schermo (la barra in alto ci sta a 320 px)', async b => {
   for (const v of ['w320', 'iphoneSE', 'iphone13']) { const { page } = await open(b, v); await page.waitForTimeout(500);
@@ -788,12 +829,10 @@ test('impagina: si tolgono e si riordinano le pagine, il PDF esce con quelle sce
 });
 test('famiglie: Organizza porta con sé Ruota, Dividi e Impagina; si passa dall’una all’altra con il documento già aperto', async b => {
   const { page } = await open(b, 'desk1440');
-  const home = await page.evaluate(() => ({ ruota: !!document.querySelector('.intent.tl[data-id="ruota"]'), sub: [...document.querySelectorAll('.tl-w[data-id="ordina"] .tl-s')].map(a => a.dataset.id).join(','), xbrl: !!document.querySelector('.tl-w[data-id="analisi"] .tl-s[data-id="xbrl"]') }));
-  ok(!home.ruota && home.sub === 'ruota,dividi,impagina' && home.xbrl, JSON.stringify(home));
+  ok(await page.locator('.intent.tl[data-id="ruota"]').count() === 1 && await page.locator('.intent.tl[data-id="xbrl"]').count() === 1, 'in home manca un servizio della famiglia');
   await page.fill('.home-search-input', 'ruota'); await page.waitForTimeout(200);
-  ok(await page.locator('.tl-w[data-id="ordina"]:not([hidden])').count() === 1, 'la ricerca «ruota» non mostra la scheda Pagine');
-  await page.fill('.home-search-input', '');
-  await page.locator('.tl-s[data-id="ruota"]').click(); await page.waitForSelector('.tool .fam-tab.on[data-id="ruota"]');
+  ok(await page.locator('.tl-w[data-id="ruota"]:not([hidden])').count() === 1, 'la ricerca «ruota» non trova Ruota');
+  await page.locator('.intent.tl[data-id="ruota"]').click(); await page.waitForSelector('.tool .fam-tab.on[data-id="ruota"]');
   await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForSelector('.cards .card');
   await page.locator('.fam-tab[data-id="impagina"]').click(); await page.waitForSelector('.imp-pages .card', { timeout: 30000 });
   ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Impagina il documento non è stato ripreso');

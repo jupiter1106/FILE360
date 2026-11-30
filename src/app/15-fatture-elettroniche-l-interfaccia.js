@@ -2062,6 +2062,18 @@ const Flow = (() => {
     if (imgs && pdfs) add('immagini');
     return out;
   }
+  /* tutte le funzioni che accettano questi file (per tipo riconosciuto, poi per estensione) */
+  const NON_SUL_FILE = new Set(['passa', 'contratto']);
+  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
+  function accetta(id, f) {
+    const t = TOOLS[id]; if (!t || NON_SUL_FILE.has(id)) return false;
+    const k = kindOf(f), n = (f.name || '').toLowerCase();
+    if (PER_TIPO[k]) return PER_TIPO[k].includes(id) || (id === 'firme' && /\.p7m$/.test(n));
+    if (k === 'pdf' && (id === 'firme' || !takesPdf(id))) return id === 'firme';
+    return (t.accept || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).some(x =>
+      x === 'image/*' ? isImage(f) : x.startsWith('.') ? n.endsWith(x) : (f.type || '').toLowerCase() === x);
+  }
+  const compatibili = files => Object.keys(TOOLS).filter(id => files.some(f => accetta(id, f)));
   function toolCard(id, onClick) {
     const t = TOOLS[id];
     const b = h('button', { class: 'wb-tool', style: { '--hue': t.hue }, onclick: onClick },
@@ -2069,6 +2081,8 @@ const Flow = (() => {
       h('span', { class: 't-ic' }, ic(t.icon, 20)), h('span', { class: 'wb-tt' }, h('b', {}, t.title), h('span', { class: 'small muted' }, SHORT_DESC[id] || t.desc)), h('span', { class: 'wb-go' }, ic('arrow', 16)));
     return typeof starWrap === 'function' && typeof Favs !== 'undefined' ? starWrap(b, id) : b;
   }
+  // i file scelti o lasciati sull'orbita della home arrivano al riquadro del file, come se li avessi messi lì
+  let homeAddFn = null;
   function homePanel() {
     const box = h('section', { class: 'wb', 'aria-label': 'Carica un file' });
     const input = h('input', { type: 'file', multiple: true, hidden: true, class: 'wb-input', onchange: () => { addFiles([...input.files]); input.value = ''; } });
@@ -2080,8 +2094,9 @@ const Flow = (() => {
       await Promise.all(list.map(sniff));
       if (list.length === 1 && kindOf(list[0]) === 'pdf') { WB = []; await start(list[0]); }
       else { end(); if (typeof Projects !== 'undefined') { if (!WB.length) await Projects.close(); Projects.addFiles(list); } WB = [...WB, ...list]; }
-      draw(); box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      draw(); requestAnimationFrame(() => (box.closest('.orb-hero') || box).scrollIntoView({ block: 'start', behavior: 'smooth' }));
     }
+    homeAddFn = addFiles;
     box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('over'); });
     box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over'); });
     box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
@@ -2098,6 +2113,11 @@ const Flow = (() => {
         return h('div', { class: 'wb-group' + (label === FISCAL_GROUP ? ' fiscal' : '') + (cs ? '' : ' plain'), style: cs ? { '--cat': cs[0] } : null }, h('div', { class: 'wb-gt' }, cs ? h('i', { class: 'tcat-dot', 'aria-hidden': 'true' }) : null, cs ? cs[1] : label, sub && !cs ? h('span', {}, sub) : null), h('div', { class: 'wb-tools' }, list.map(id => toolCard(id, () => onPick(id)))));
       })].filter(Boolean);
     }
+    function funzioni(ids, onPick, cosa, primi = []) {
+      if (!ids.length) return h('p', { class: 'wb-none' }, 'Nessuno strumento lavora su questo tipo di file. Cerca tra tutti i servizi qui sotto.');
+      if (typeof Orbita !== 'undefined' && Orbita.funzioni) return Orbita.funzioni(ids, onPick, cosa, primi);
+      return h('div', {}, h('div', { class: 'wb-q' }, 'Cosa vuoi fare?'), ...grouped(onPick, ids));
+    }
     function draw() {
       if (S) {
         const v = cur();
@@ -2110,27 +2130,13 @@ const Flow = (() => {
               h('span', { class: 'wb-k' }, 'Documento aperto'),
               h('h2', { title: v.name }, v.name),
               h('p', { class: 'muted small' }, [v.pages ? plural(v.pages, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), S.versions.length > 1 ? `versione ${S.cur + 1} (${v.label})` : null].filter(Boolean).join(' · ')),
-              h('p', { class: 'wb-hint' }, 'Scegli cosa fare. Puoi passare da uno strumento all’altro quando vuoi: il documento resta aperto e le modifiche si sommano.'),
+              h('p', { class: 'wb-hint' }, 'Il documento resta aperto: passi da uno strumento all’altro e le modifiche si sommano.'),
               h('div', { class: 'row wb-docacts' },
                 h('button', { class: 'btn sm', onclick: downloadCurrent }, ic('download', 15), 'Scarica'),
                 h('button', { class: 'btn sm ghost', onclick: () => input.click() }, ic('upload', 15), 'Apri un altro file'),
                 h('button', { class: 'btn sm ghost', onclick: async () => { if (await closeDoc()) { WB = []; draw(); } } }, ic('x', 15), 'Chiudi'), input))),
           insightBox(v),
-          h('div', { class: 'wb-q' }, 'Cosa vuoi fare?'),
-          ...(() => {
-            const allowed = new Set([...DOC_TOOLS, ...['assistente', 'analisi', 'proteggi', 'impagina', 'immaginipdf', 'estrai', 'confronta', 'migliora'].filter(t => TOOLS[t])]);
-            const quick = [], favs = typeof Favs !== 'undefined' ? Favs.list() : [];
-            if (typeof Recents !== 'undefined') Recents.get().forEach(id => { if (allowed.has(id) && !favs.includes(id) && !quick.includes(id)) quick.push(id); });
-            const nodes = [];
-            if (quick.length) {
-              nodes.push(h('div', { class: 'home-quick' },
-                h('div', { class: 'hq-label' }, 'Usati di recente'),
-                ...quick.slice(0, 8).map(id => h('button', { class: 'chip', style: { '--hue': TOOLS[id].hue }, onclick: () => go(id) }, ic(TOOLS[id].icon, 14), TOOLS[id].short)),
-                h('button', { class: 'chip more', onclick: () => Cmd.show() }, ic('search', 13), 'Cerca…')));
-            }
-            nodes.push(...grouped(id => go(id), [...allowed]));
-            return nodes;
-          })());
+          funzioni(compatibili([{ name: v.name, type: 'application/pdf' }]), id => go(id), 'questo PDF'));
         return;
       }
       if (WB.length) {
@@ -2144,8 +2150,7 @@ const Flow = (() => {
             h('div', { class: 'wb-fn' }, h('b', { title: f.name }, f.name), h('span', { class: 'small muted' }, `${KIND_LABEL[kinds[i]]} · ${fmtSize(f.size)}`)),
             iconBtn('x', 'Togli', () => { WB.splice(i, 1); draw(); }))),
             h('button', { class: 'wb-add', onclick: () => input.click() }, ic('plus', 16), 'Aggiungi file'), input),
-          h('div', { class: 'wb-q' }, 'Consigliati'),
-          h('div', { class: 'wb-tools' }, sug.map(id => toolCard(id, () => openWith(id)))));
+          funzioni(compatibili(WB), id => openWith(id), WB.length === 1 ? 'questo file' : 'questi file', sug));
         return;
       }
       const dz = h('div', { class: 'wb-drop', onclick: () => input.click() },
@@ -2218,7 +2223,7 @@ const Flow = (() => {
   // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
   const prevBytes = () => S && S.cur > 0 ? S.versions[S.cur - 1].bytes : null;
   function setWorkbench(files) { WB = [...files]; changed(); }
-  return { setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
+  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
     close: () => { end(); WB = []; }, active: () => !!S, state: () => S && { n: S.versions.length, cur: S.cur, labels: S.versions.map(v => v.label), tools: S.versions.map(v => v.tool), name: cur()?.name } };
 })();
 

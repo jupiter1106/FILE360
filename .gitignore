@@ -13,3 +13,6 @@ shots/
 # mappa dettagliata dell’Italia (2,3 GB): si estrae con go-pmtiles, vedi tools/mappa_dati.py
 dati/mappa/italia.pmtiles
 dati/mappa/province/
+
+# dipendenza del servizio della rete dello studio (Netlify la installa da package.json)
+/node_modules

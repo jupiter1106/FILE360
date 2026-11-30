@@ -176,8 +176,8 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   ok(await page.locator('.ob, .modal').count() === 0, 'all’avvio compare ancora una domanda');
   ok(!/che lavoro fai/i.test(await page.locator('#main').innerText()), 'la home chiede ancora che lavoro fai');
   ok(await page.evaluate(() => typeof ICONS.pdf === 'string' && ICONS.pdf.length > 20), 'manca l’icona di «Word, Excel, PowerPoint in PDF»');
-  const orb = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.wb-drop .dz-ic'), '::before').offsetDistance) || 0);
-  const o1 = await orb(); await page.waitForTimeout(800); ok(Math.abs(await orb() - o1) > 1, 'l’orbita di «Trascina qui il file» non gira');
+  const orb = () => page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.currentTime || 0);
+  const o1 = await orb(); await page.waitForTimeout(800); ok(Math.abs(await orb() - o1) > 100, 'l’orbita della home non gira');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');
   ok((await page.locator('.dr-anim .dr-chip').allInnerTexts()).join() === 'Sì,No', 'le animazioni non sono una scelta sì/no');
   const prima = await page.evaluate(() => ({ tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('svg.logo-live') }));
@@ -192,14 +192,14 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   await page.locator('.dr-anim .dr-chip', { hasText: 'No' }).click(); await page.waitForTimeout(200);
   await page.locator('.dr-set .dr-row').click(); await page.waitForSelector('.ob-p');
   await page.locator('.ob-p', { hasText: 'Studente' }).click(); await page.waitForTimeout(500);
-  const r = await page.evaluate(() => ({ you: [...document.querySelectorAll('.pf-you .qk')].map(a => a.dataset.id).join(), all: document.querySelectorAll('.pf-all .qk').length }));
-  ok(r.you === 'tesi,conta,migliora,comprimi,pdfa,impagina' && r.all === 8, JSON.stringify(r));
+  const r = await page.evaluate(() => ({ att: document.querySelector('.orb-act.on')?.textContent || '', you: [...document.querySelectorAll('.orb-att:not([hidden]) .orb-pop')].map(a => a.dataset.id).join(), all: document.querySelectorAll('#orb-top .orb-pop').length }));
+  ok(/Studente/.test(r.att) && r.you === 'tesi,conta,migliora,comprimi,pdfa,impagina' && r.all === 8, JSON.stringify(r));
   await page.reload(); await page.waitForSelector('.intent'); await page.waitForTimeout(900);
   ok(await page.locator('.ob').count() === 0 && await page.evaluate(() => document.documentElement.dataset.anim) === 'off', 'la scelta non resta');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');
   await page.locator('.dr-set .dr-row').click(); await page.waitForSelector('.ob-p');
   await page.locator('.ob-p', { hasText: 'Avvocato' }).click(); await page.waitForTimeout(400);
-  ok((await page.evaluate(() => [...document.querySelectorAll('.pf-you .qk')].map(a => a.dataset.id)))[0] === 'conforme', 'il cambio di professione non riordina');
+  ok((await page.evaluate(() => [...document.querySelectorAll('.orb-att:not([hidden]) .orb-pop')].map(a => a.dataset.id)))[0] === 'conforme', 'il cambio di professione non riordina');
   await ctx.close();
 });
 
