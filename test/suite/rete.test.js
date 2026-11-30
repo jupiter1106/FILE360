@@ -7,13 +7,18 @@ const PORTA = 8790 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:$
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 (async () => {
-  const srv = spawn('node', [path.join(__dirname, '..', 'rete_server.mjs'), String(PORTA)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // PONTE=1: stesso giro senza il servizio sul sito (come su Vercel senza database): i computer si incontrano su MQTT
+  const PONTE = process.env.PONTE === '1';
+  const srv = spawn('node', [path.join(__dirname, '..', 'rete_server.mjs'), String(PORTA)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PONTE: PONTE ? '1' : '' } });
   await new Promise((r, j) => { srv.stdout.on('data', d => { process.stdout.write(d); if (/pronto/.test(d)) r(); }); setTimeout(() => j(new Error('server non partito')), 20000); });
   const A = await chromium.launch(), B = await chromium.launch();
   let fallito = 0;
   const prova = async (nome, f) => { const t0 = Date.now(); try { await f(); console.log(`✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`✗ ${nome}\n   ${e.message.split('\n')[0]}`); } };
   const ctxA = await A.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const ctxB = await B.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  // PONTI_PROVA: servizi MQTT veri da usare (JSON), per esempio Mosquitto con e senza credenziali
+  const ponti = process.env.PONTI_PROVA ? JSON.parse(process.env.PONTI_PROVA) : [`ws://127.0.0.1:${PORTA}/mqtt`];
+  if (PONTE) for (const c of [ctxA, ctxB]) await c.addInitScript(p => { window.FILE360_RETE_PONTI = p; }, ponti);
   const pa = await ctxA.newPage(), pb = await ctxB.newPage();
   for (const p of [pa, pb]) p.on('pageerror', e => console.log('  errore pagina:', e.message));
   let codice = '';
@@ -52,7 +57,8 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     await pb.waitForSelector('.rt-arrivi .pa-it', { timeout: 5000 }); ok(/da /.test(await pb.locator('.rt-arrivi').innerText()), 'B non elenca gli arrivi');
   });
   await prova('il nome di B arriva ad A cifrato e A lo legge con la chiave dello studio', async () => {
-    const r = await pa.evaluate(async () => { const x = await fetch('/api/rete'); return x.status; }); ok(r === 200, 'servizio');
+    if (PONTE) ok(await pa.evaluate(() => Rete.modo) === 'ponte', 'non usa il ponte');
+    else { const r = await pa.evaluate(async () => { const x = await fetch('/api/rete'); return x.status; }); ok(r === 200, 'servizio'); }
     const nome = nomeB; ok(nome && nome.length > 1, 'nome');
     const vista = await pa.evaluate(() => JSON.stringify(Rete.membri)); ok(vista.includes(nome), 'A deve vedere il nome di B (decifrato)');
   });

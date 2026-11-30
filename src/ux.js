@@ -97,7 +97,8 @@ const BgFlow = (() => {
   let cv = null, ctx = null, W = 0, H = 0, S = 1, ps = [], raf = 0, dark = false, bg = '#fff', busyAt = 0, busy = false, still = false, frame = 0, sprites = {};
   const FMT = [['PDF', '#E8246A'], ['DOCX', '#2F6FE0'], ['XLSX', '#00A08A'], ['JPG', '#D98A00'], ['XML', '#5A2BFF'], ['P7M', '#9B30D9']];
   const ANG = 0.52;   // direzione: in basso a destra, circa 30°
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // sui computer lenti (modalità leggera) lo sfondo di documenti resta un'immagine ferma: si vede uguale, non pesa
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.leggero === '1';
   // un foglio disegnato una volta per formato (poi si copia: costa pochissimo a ogni fotogramma)
   function sprite(label, color) {
     const k = 2, w = 46 * k, h = 58 * k, c = document.createElement('canvas'); c.width = w + 4 * k; c.height = h + 4 * k;

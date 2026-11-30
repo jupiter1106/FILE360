@@ -22,8 +22,12 @@ try {
 const intest = {}; let blocco = null;
 for (const l of fs.readFileSync(path.join(SITO, '_headers'), 'utf8').split('\n')) { if (/^\S/.test(l)) blocco = intest[l.trim()] = {}; else if (l.trim() && blocco) { const i = l.indexOf(':'); blocco[l.slice(0, i).trim()] = l.slice(i + 1).trim(); } }
 const tipi = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
-http.createServer(async (req, res) => {
+// PONTE=1: il sito non ha il servizio (come su Vercel senza database) e i computer si incontrano su un servizio MQTT
+// (qui uno finto, sullo stesso indirizzo: ws://…/mqtt)
+const PONTE = process.env.PONTE === '1';
+const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (PONTE && (u.pathname === '/api/rete' || u.pathname === '/api/rete/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ servizio: 'file360-rete', errore: 'senza database' })); return; }
   if (u.pathname === '/api/rete' || u.pathname === '/api/rete/') {
     let body = ''; for await (const c of req) body += c;
     const r = await api(req, body); res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text()); return;
@@ -31,6 +35,11 @@ http.createServer(async (req, res) => {
   let f = path.join(SITO, decodeURIComponent(u.pathname)); if (!f.startsWith(SITO)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end('404'); }
-  res.writeHead(200, { ...(intest['/*'] || {}), 'content-type': tipi[path.extname(f)] || 'application/octet-stream' });
+  const h = { ...(intest['/*'] || {}) };
+  // prove con un servizio MQTT vero su un'altra porta (Mosquitto): lo si ammette nella CSP solo qui
+  if (process.env.PONTE_CSP && h['Content-Security-Policy']) h['Content-Security-Policy'] = h['Content-Security-Policy'].replace('connect-src ', 'connect-src ' + process.env.PONTE_CSP + ' ');
+  res.writeHead(200, { ...h, 'content-type': tipi[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
-}).listen(porta, '127.0.0.1', () => console.log('pronto http://127.0.0.1:' + porta));
+});
+if (PONTE) { const { ponteMqtt } = await import('./mqtt_ws.mjs'); ponteMqtt(server); console.log('rete: modalità ponte (MQTT locale su /mqtt)'); }
+server.listen(porta, '127.0.0.1', () => console.log('pronto http://127.0.0.1:' + porta));
