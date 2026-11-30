@@ -4244,6 +4244,8 @@ const Drawer = (() => {
         h('p', {}, ic('shield', 16), h('span', {}, IS_SITE ? 'Nessun file viene caricato: tutto avviene nel tuo browser.' : 'Nessun file lascia il dispositivo: tutto avviene qui, anche senza internet.')),
         h('p', {}, ic('disk', 16), space),
         h('p', {}, ic('keyboard', 16), h('span', {}, 'Premi ', h('kbd', {}, '?'), ' per tutte le scorciatoie da tastiera'))),
+      typeof Novita !== 'undefined' ? h('nav', { class: 'dr-sec', 'aria-label': 'Versioni' }, h('h3', {}, 'Versioni'),
+        row('layers', `Versioni e novità · ${Novita.ultima.v} ${Novita.ultima.nome}`, 'Tutte le implementazioni, da Officina PDF a oggi, con le date', () => { close(); Novita.cronologia(); })) : null,
       h('section', { class: 'dr-sec dr-set', 'aria-label': 'Impostazioni' }, h('h3', {}, 'Impostazioni'),
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>
@@ -4252,7 +4254,7 @@ const Drawer = (() => {
         themeBtn && !themeBtn.hidden && window.Theme ? h('div', { class: 'dr-theme', role: 'radiogroup', 'aria-label': 'Tema' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, l]) =>
           h('button', { type: 'button', role: 'radio', 'aria-checked': String(Theme.choice() === v), class: 'dr-chip' + (Theme.choice() === v ? ' on' : ''), title: v === 'auto' ? 'Come il dispositivo; se non ne ha uno, scuro dalle 15 alle 7' : null, onclick: () => Theme.set(v) }, l))) : null,
         typeof UX !== 'undefined' ? h('button', { type: 'button', class: 'dr-chip', onclick: () => { close(); UX.help(); } }, ic('keyboard', 15), 'Scorciatoie') : null,
-        h('span', { class: 'dr-ver' }, 'file360'))].filter(Boolean));
+        typeof Novita !== 'undefined' ? h('button', { type: 'button', class: 'dr-chip dr-ver', onclick: () => { close(); Novita.cronologia(); } }, 'file360 ' + Novita.ultima.v) : h('span', { class: 'dr-ver' }, 'file360'))].filter(Boolean));
   }
   function trap(e) {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }

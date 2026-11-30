@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crea, idDispositivo, daFirmare, b64u } from '../netlify/rete-core.mjs';
-import { magazzinoRedis, datiRedis } from '../api/_redis.mjs';
+import net from 'node:net';
+import { magazzinoRedis, magazzinoTcp, datiRedis, nomiRedis } from '../api/_redis.mjs';
 
 // un Upstash finto: GET, SET [NX], DEL, SCAN con MATCH prefisso*
 function upstashFinto() {
@@ -69,11 +70,71 @@ test('su Redis: la chiave VAPID nasce una volta sola (SET NX) e resta la stessa'
 
 test('la funzione /api/rete: senza magazzino risponde 503 con la spiegazione; i nomi delle variabili di Vercel e di Upstash valgono entrambi', async () => {
   assert.equal(datiRedis({}), null);
-  assert.deepEqual(datiRedis({ KV_REST_API_URL: 'https://a/', KV_REST_API_TOKEN: 't' }), { url: 'https://a', token: 't' });
-  assert.deepEqual(datiRedis({ UPSTASH_REDIS_REST_URL: 'https://b', UPSTASH_REDIS_REST_TOKEN: 'u' }), { url: 'https://b', token: 'u' });
-  const prima = { ...process.env }; for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) delete process.env[k];
+  assert.deepEqual(datiRedis({ KV_REST_API_URL: 'https://a/', KV_REST_API_TOKEN: 't' }), { tipo: 'rest', url: 'https://a', token: 't' });
+  assert.deepEqual(datiRedis({ UPSTASH_REDIS_REST_URL: 'https://b', UPSTASH_REDIS_REST_TOKEN: 'u' }), { tipo: 'rest', url: 'https://b', token: 'u' });
+  // prefisso scelto nel pannello di Vercel
+  assert.deepEqual(datiRedis({ STORAGE_KV_REST_API_URL: 'https://c', STORAGE_KV_REST_API_TOKEN: 'v' }), { tipo: 'rest', url: 'https://c', token: 'v' });
+  assert.deepEqual(datiRedis({ FILE360_REST_API_URL: 'https://d', FILE360_REST_API_TOKEN: 'w' }), { tipo: 'rest', url: 'https://d', token: 'w' });
+  // Redis classico (solo l'indirizzo redis://)
+  assert.deepEqual(datiRedis({ REDIS_URL: 'rediss://default:x@h:6380' }), { tipo: 'tcp', url: 'rediss://default:x@h:6380' });
+  assert.deepEqual(datiRedis({ KV_URL: 'redis://h:6379', KV_REST_API_URL: 'https://e', KV_REST_API_TOKEN: 'z' }), { tipo: 'rest', url: 'https://e', token: 'z' }, 'REST preferito');
+  // il token di sola lettura da solo non basta; i nomi (non i valori) aiutano a capire cosa manca
+  assert.equal(datiRedis({ KV_REST_API_URL: 'https://a', KV_REST_API_READ_ONLY_TOKEN: 'r' }), null);
+  assert.deepEqual(nomiRedis({ KV_REST_API_URL: 'x', PATH: '/bin', KV_REST_API_READ_ONLY_TOKEN: 'r' }), ['KV_REST_API_READ_ONLY_TOKEN', 'KV_REST_API_URL']);
+  const prima = { ...process.env }; for (const k of Object.keys(process.env)) if (/REDIS|UPSTASH|(^|_)KV_|REST_API/.test(k)) delete process.env[k];
   const { GET } = await import('../api/rete.mjs');
   const r = await GET(new Request('https://file360.vercel.app/api/rete'));
   assert.equal(r.status, 503); assert.match((await r.json()).errore, /Upstash/);
   Object.assign(process.env, prima);
+});
+
+// un Redis finto che parla RESP su TCP (con AUTH): per il client del Redis classico
+function redisFinto() {
+  const M = new Map();
+  const srv = net.createServer(sock => {
+    let buf = Buffer.alloc(0), auth = false;
+    const bulk = v => v == null ? '$-1\r\n' : `$${Buffer.byteLength(v)}\r\n${v}\r\n`;
+    sock.on('data', d => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        const t = buf.toString('utf8'); if (!t.startsWith('*')) return;
+        const righe = t.split('\r\n'), n = Number(righe[0].slice(1)); if (righe.length < 1 + 2 * n + 1) return;
+        const a = []; for (let i = 0; i < n; i++) a.push(righe[2 + 2 * i]);
+        const usati = righe.slice(0, 1 + 2 * n).join('\r\n').length + 2; buf = Buffer.from(t.slice(usati));
+        const [c, ...x] = a; let out;
+        if (c === 'AUTH') { auth = x[x.length - 1] === 'segreto'; out = auth ? '+OK\r\n' : '-WRONGPASS\r\n'; }
+        else if (!auth) out = '-NOAUTH\r\n';
+        else if (c === 'GET') out = bulk(M.get(x[0]));
+        else if (c === 'SET') { if (x[2] === 'NX' && M.has(x[0])) out = '$-1\r\n'; else { M.set(x[0], x[1]); out = '+OK\r\n'; } }
+        else if (c === 'DEL') out = `:${x.reduce((k, y) => k + (M.delete(y) ? 1 : 0), 0)}\r\n`;
+        else if (c === 'MGET') out = `*${x.length}\r\n` + x.map(y => bulk(M.get(y))).join('');
+        else if (c === 'SCAN') { const p = x[2].slice(0, -1).replace(/\\(.)/g, '$1'), L = [...M.keys()].filter(k => k.startsWith(p)); out = `*2\r\n${bulk('0')}*${L.length}\r\n` + L.map(bulk).join(''); }
+        else out = '-ERR\r\n';
+        sock.write(out);
+      }
+    });
+  });
+  return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok({ srv, M, porta: srv.address().port })));
+}
+
+test('Redis classico (redis://, RESP con AUTH): messaggi, chiave VAPID e uscita come su Upstash', async () => {
+  const { srv, M, porta } = await redisFinto();
+  try {
+    const nuovo = () => magazzinoTcp(`redis://default:segreto@127.0.0.1:${porta}`);
+    const giro = async (fn) => { const st = nuovo(); try { return await fn(crea({ store: st })); } finally { st.chiudi(); } };
+    const A = await dispositivo(), B = await dispositivo();
+    const post = c => srv2 => srv2({ metodo: 'POST', corpo: JSON.stringify(c), host: 'x' });
+    assert.equal((await giro(post(await firmata(A, 'ciao', { pk: A.pk, card: 'a', push: null }, 'a|')))).stato, 200);
+    assert.equal((await giro(post(await firmata(B, 'ciao', { pk: B.pk, card: 'b', push: null }, 'b|')))).dati.membri.length, 2);
+    assert.equal((await giro(post(await firmata(A, 'manda', { a: B.d, msg: 'òfferta €', sveglia: false }, 'òfferta €')))).stato, 200);
+    const p = await giro(post(await firmata(B, 'ciao', { pk: B.pk, card: 'b', push: null }, 'b|')));
+    assert.equal(p.dati.posta[0].msg, 'òfferta €', 'accenti e simboli arrivano intatti');
+    const v1 = await giro(s => s({ metodo: 'GET', corpo: '', host: 'x' })), v2 = await giro(s => s({ metodo: 'GET', corpo: '', host: 'x' }));
+    assert.ok(v1.dati.vapid && v1.dati.vapid === v2.dati.vapid);
+    await giro(post(await firmata(A, 'esci', {}, '')));
+    assert.ok([...M.keys()].every(k => !k.includes(A.d)));
+    // password sbagliata: errore chiaro, nessun blocco
+    const st = magazzinoTcp(`redis://default:no@127.0.0.1:${porta}`);
+    await assert.rejects(() => st.get('x'), /WRONGPASS/); st.chiudi();
+  } finally { srv.close(); }
 });
