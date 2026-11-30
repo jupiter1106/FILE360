@@ -17996,6 +17996,10 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.2', nome: 'Rete libera e home leggera', data: '2026-11-30', punti: [
+    'Rete dello studio senza database e senza costi: i computer si incontrano su servizi pubblici gratuiti, con messaggi cifrati e firmati. I file vanno sempre diretti da computer a computer.',
+    'Home più fluida anche sui computer meno potenti: le animazioni si muovono solo quando si vedono e le sezioni lontane si disegnano quando ci si arriva.',
+    'Sui computer più lenti si attiva da sola una modalità leggera: tutto resta, senza gli effetti più pesanti.'] },
   { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
     'Il cielo dell\u2019orbita sfuma nella pagina senza stacchi, e la barra in alto è trasparente: si vede un unico spazio.',
     'Le funzioni in orbita sono più distanziate; al passaggio del mouse l\u2019orbita rallenta dolcemente e si ferma, poi riparte piano.',
@@ -18129,7 +18133,7 @@ const Orbita = (() => {
   const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[id]) || ''].join(' '));
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
-  let io = null;
+  let io = null, vista = null;
   // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
   // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
   const W = 260, H = 120, MARGINE = 28;
@@ -18145,6 +18149,9 @@ const Orbita = (() => {
     if (!('IntersectionObserver' in window)) { els.forEach(riempi); return; }
     io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); riempi(e.target); } }), { rootMargin: '600px 0px' });
     els.forEach(el => io.observe(el));
+    // le scene si muovono solo quando si vedono: fuori dallo schermo restano ferme (meno lavoro per il computer)
+    vista = vista || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-vista', e.isIntersecting)), { rootMargin: '80px 0px' });
+    root.querySelectorAll('.orb-il, .orb-persp').forEach(el => vista.observe(el));
   }
 
   /* ---------- un riquadro ---------- */
@@ -18309,7 +18316,23 @@ const Orbita = (() => {
     });
     return box;
   }
+  // modalità leggera per i computer meno potenti: tutto resta (orbita, scene, colori), ma senza gli effetti più cari
+  // (nuvole che si spostano, sfondo di documenti in movimento). Si decide da sola: pochi core o poca memoria, oppure
+  // fotogrammi lenti nei primi secondi. Non cambia nulla se le animazioni sono spente.
+  function leggera() {
+    const d = document.documentElement; if (d.dataset.leggero) return;
+    const nav = navigator, poco = (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || (nav.deviceMemory && nav.deviceMemory <= 4);
+    if (poco) { d.dataset.leggero = '1'; if (typeof BgFlow !== 'undefined') BgFlow.apply(); return; }
+    let n = 0, t0 = 0, lenti = 0, prev = 0;
+    const f = now => {
+      if (!t0) t0 = prev = now; else { if (now - prev > 34) lenti++; prev = now; n++; }
+      if (now - t0 < 2000) requestAnimationFrame(f);
+      else if (n > 10 && lenti / n > .3) { d.dataset.leggero = '1'; if (typeof BgFlow !== 'undefined') BgFlow.apply(); }
+    };
+    setTimeout(() => requestAnimationFrame(f), 1200);
+  }
   function home() {
+    leggera();
     const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
     requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
     return parts;
@@ -18549,7 +18572,8 @@ const BgFlow = (() => {
   let cv = null, ctx = null, W = 0, H = 0, S = 1, ps = [], raf = 0, dark = false, bg = '#fff', busyAt = 0, busy = false, still = false, frame = 0, sprites = {};
   const FMT = [['PDF', '#E8246A'], ['DOCX', '#2F6FE0'], ['XLSX', '#00A08A'], ['JPG', '#D98A00'], ['XML', '#5A2BFF'], ['P7M', '#9B30D9']];
   const ANG = 0.52;   // direzione: in basso a destra, circa 30°
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // sui computer lenti (modalità leggera) lo sfondo di documenti resta un'immagine ferma: si vede uguale, non pesa
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.leggero === '1';
   // un foglio disegnato una volta per formato (poi si copia: costa pochissimo a ogni fotogramma)
   function sprite(label, color) {
     const k = 2, w = 46 * k, h = 58 * k, c = document.createElement('canvas'); c.width = w + 4 * k; c.height = h + 4 * k;
