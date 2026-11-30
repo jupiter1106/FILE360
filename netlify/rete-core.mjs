@@ -48,6 +48,9 @@ export function crea({ store, invia = globalThis.fetch, ora = () => Date.now() }
   const chiaveM = (g, d) => `m/${g}/${d}`, chiaveP = (g, d) => `p/${g}/${d}/`;
   const elenco = async prefix => { const r = await store.list({ prefix }); return (r.blobs || []).map(b => b.key); };
   const leggi = async k => { try { return await store.get(k, { type: 'json' }); } catch { return null; } };
+  // più chiavi in una volta (Redis: MGET e DEL multipli; Blobs: in parallelo)
+  const leggiTutte = async ks => { if (!ks.length) return []; if (store.getMany) { try { return await store.getMany(ks); } catch { return ks.map(() => null); } } return Promise.all(ks.map(leggi)); };
+  const cancellaTutte = async ks => { if (!ks.length) return; if (store.deleteMany) return store.deleteMany(ks); await Promise.all(ks.map(k => store.delete(k))); };
 
   async function vapid() {
     let v = await leggi('cfg/vapid');
@@ -84,12 +87,14 @@ export function crea({ store, invia = globalThis.fetch, ora = () => Date.now() }
   }
 
   async function posta(g, d, consuma) {
-    const out = [], now = ora();
-    for (const k of (await elenco(chiaveP(g, d))).sort()) {
-      const p = await leggi(k);
-      if (consuma || !p || now - p.t > LIMITI.scadenzaPosta) await store.delete(k);
+    const out = [], now = ora(), ks = (await elenco(chiaveP(g, d))).sort(), via = [];
+    const ps = await leggiTutte(ks);
+    ks.forEach((k, i) => {
+      const p = ps[i];
+      if (consuma || !p || now - p.t > LIMITI.scadenzaPosta) via.push(k);
       if (p && now - p.t <= LIMITI.scadenzaPosta) out.push({ id: k.slice(k.lastIndexOf('/') + 1), da: p.da, msg: p.msg, t: p.t });
-    }
+    });
+    await cancellaTutte(via);
     return out;
   }
 
@@ -104,13 +109,15 @@ export function crea({ store, invia = globalThis.fetch, ora = () => Date.now() }
       if (!membri.includes(chiaveM(c.g, c.d)) && membri.length >= LIMITI.membri) no(403, 'lo studio ha già troppi computer');
       const now = ora();
       await store.setJSON(chiaveM(c.g, c.d), { pk: c.pk, card, push, seen: now, vis: !!c.vis });
-      const L = [];
+      const L = [], io = { pk: c.pk, card, push, seen: now, vis: !!c.vis }, altri = membri.filter(k => k !== chiaveM(c.g, c.d)), vecchi = [];
+      const lette = new Map((await leggiTutte(altri)).map((m, i) => [altri[i], m]));
       for (const k of membri) {
-        const m = k === chiaveM(c.g, c.d) ? { pk: c.pk, card, push, seen: now, vis: !!c.vis } : await leggi(k);
+        const m = k === chiaveM(c.g, c.d) ? io : lette.get(k);
         if (!m) continue;
-        if (now - m.seen > LIMITI.assenza) { await store.delete(k); continue; }
+        if (now - m.seen > LIMITI.assenza) { vecchi.push(k); continue; }
         L.push({ d: k.slice(k.lastIndexOf('/') + 1), pk: m.pk, card: m.card, seen: m.seen, vis: !!m.vis, push: !!m.push });
       }
+      await cancellaTutte(vecchi);
       if (!L.find(x => x.d === c.d)) L.push({ d: c.d, pk: c.pk, card, seen: now, vis: !!c.vis, push: !!push });
       return { ora: now, membri: L, posta: await posta(c.g, c.d, true) };
     },
@@ -132,8 +139,7 @@ export function crea({ store, invia = globalThis.fetch, ora = () => Date.now() }
     async esci(c) {
       await controlla(c, { op: 'esci' });
       const chi = c.a || c.d;
-      await store.delete(chiaveM(c.g, chi));
-      for (const k of await elenco(chiaveP(c.g, chi))) await store.delete(k);
+      await cancellaTutte([chiaveM(c.g, chi), ...await elenco(chiaveP(c.g, chi))]);
       return { ok: true };
     },
   };
