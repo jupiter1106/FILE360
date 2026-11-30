@@ -2224,84 +2224,6 @@ const INTENTS = [
 const CAT_STYLE = { 'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'], 'Pagine': ['#E8246A', 'Pagine'], 'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
   'Analizza e confronta': ['#00A08A', 'Analizza e confronta'], [FISCAL_GROUP]: ['#1F6FE0', 'Fisco e firme'] };
 const foldText = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function homeIntents() {
-  const favs = typeof Favs !== 'undefined' ? Favs : null;
-  const item = id => {
-    const t = TOOLS[id]; if (!t) return null;
-    const task = INTENTS.find(x => x[0] === id)?.[1];
-    const a = h('a', { class: 'intent tl', href: urlFor(id), draggable: 'false', dataset: { id }, title: t.desc,
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 17)), h('span', { class: 'tl-n' }, t.title));
-    dropOpens(a, id);
-    const qOf = x => [TOOLS[x].title, TOOLS[x].short, TOOLS[x].desc, INTENTS.find(y => y[0] === x)?.[1], (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[x]) || ''].join(' ');
-    const fam = FAM_OF[id], others = fam ? fam.ids.filter(x => x !== id && TOOLS[x]) : [];
-    const w = h('div', { class: 'tl-w' + (favs?.has(id) ? ' fav' : '') + (others.length ? ' fam' : ''), dataset: { id, q: foldText([qOf(id), ...others.map(qOf)].join(' ')) } }, a);
-    if (favs) w.append(favStar(id));
-    // le altre funzioni della famiglia, a un clic (e ricevono anche i file trascinati)
-    if (others.length) { const sw = 36 + others.reduce((n, x) => n + 16 + 7.2 * (FAM_LABEL[x] || TOOLS[x].short).length, 0); w.style.setProperty('--subw', sw + 'px'); if (sw > 380) w.classList.add('fam-long'); }
-    if (others.length) w.append(h('div', { class: 'tl-sub' }, h('span', { class: 'tl-sub-l' }, 'anche'), others.map(x => { const l = h('a', { class: 'tl-s', href: urlFor(x), draggable: 'false', dataset: { id: x }, title: TOOLS[x].desc,
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(x); } }, FAM_LABEL[x] || TOOLS[x].short); dropOpens(l, x); return l; })));
-    return w;
-  };
-  const guide = (() => { const t = TOOLS.assistente; if (!t) return null;
-    const a = h('a', { class: 'intent guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' },
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go('assistente'); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 20)),
-      h('span', { class: 'g-t' }, h('b', {}, 'Non so cosa mi serve: guidami'), h('span', {}, 'Dimmi a cosa serve il file: guardo il documento e faccio io i passaggi giusti')),
-      h('span', { class: 'g-go', 'aria-hidden': 'true' }, ic('arrow', 18)));
-    dropOpens(a, 'assistente'); return a; })();
-  // «Passa file»: la scheda in evidenza accanto all'aiuto
-  const passa = TOOLS.passa ? h('a', { class: 'intent pa-home', href: urlFor('passa'), draggable: 'false', dataset: { id: 'passa' },
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go('passa'); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('phone', 20)),
-      h('span', { class: 'g-t' }, h('b', {}, 'Passa file tra telefono e computer'), h('span', {}, 'Inquadra il QR: foto e documenti passano diretti e cifrati, senza cloud né cavi')),
-      h('span', { class: 'g-go', 'aria-hidden': 'true' }, ic('arrow', 18))) : null;
-  const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null;
-  const rank = ids => prof ? -ids.reduce((n, id) => n + prof[3].filter(x => x === id || FAM_OF[x]?.head === id || TOOLS[x]?.alias === id).length, 0) : 0;
-  void rank;   // le categorie restano sempre nello stesso ordine: chi sceglie una professione deve ritrovare tutto dove l'ha lasciato
-  const cats = GROUPS.filter(([, ids]) => !ids.every(id => id === 'assistente' || id === 'passa')).map(([label, ids]) => {
-    const [color, name] = CAT_STYLE[label] || ['#5A2BFF', label];
-    // prima le famiglie (una riga intera ciascuna), poi le schede singole, affiancate e tutte uguali
-    const vis = ids.filter(id => !famHidden(id)), fam = id => FAM_OF[id] && FAM_OF[id].ids.some(x => x !== id && TOOLS[x]);
-    const list = [...vis.filter(fam), ...vis.filter(id => !fam(id))].map(item).filter(Boolean);
-    return h('section', { class: 'tcat', style: { '--cat': color }, 'aria-label': name },
-      h('h3', { class: 'tcat-h' }, h('i', { class: 'tcat-dot', 'aria-hidden': 'true' }), name, h('span', { class: 'tcat-n' }, plural(list.length, 'strumento', 'strumenti'))),
-      h('div', { class: 'tcat-l' }, list));
-  });
-  const none = h('p', { class: 'tcat-none', hidden: true });
-  const box = h('section', { class: 'intents', 'aria-labelledby': 'intents-h' },
-    h('div', { class: 'intents-h' }, h('h2', { id: 'intents-h' }, 'Cosa devi fare?'), homeSearch()),
-    h('div', { class: 'intents-top' }, guide, passa), h('div', { class: 'tcats' }, cats), none);
-  /* trascinando un file sulla pagina, le schede vicine al puntatore si gonfiano un poco (più vicine, più grandi);
-     quella sotto il puntatore cresce e trema, pronta a riceverlo */
-  {
-    let raf = 0, ev = null;
-    const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-    const tiles = () => box.querySelectorAll('.intent.tl, .intent.guide');
-    const near = e => {
-      if (!hasFiles(e) || !box.isConnected) return; ev = e; if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; box.classList.add('drag-near');
-        tiles().forEach(a => { const r = a.getBoundingClientRect(); const dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom);
-          a.style.setProperty('--near', Math.max(0, 1 - Math.hypot(dx, dy) / 150).toFixed(2)); }); });
-    };
-    const reset = () => { cancelAnimationFrame(raf); raf = 0; box.classList.remove('drag-near'); tiles().forEach(a => { a.style.removeProperty('--near'); a.classList.remove('dropping'); }); };
-    const leave = e => { if (!e.relatedTarget || e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight) reset(); };
-    document.addEventListener('dragover', near); document.addEventListener('dragleave', leave); document.addEventListener('drop', reset); document.addEventListener('dragend', reset);
-    if (typeof onLeave === 'function') onLeave(() => { document.removeEventListener('dragover', near); document.removeEventListener('dragleave', leave); document.removeEventListener('drop', reset); document.removeEventListener('dragend', reset); });
-  }
-  // filtro dal vivo: le parole scritte nella ricerca restringono l'elenco (senza accenti, ogni parola deve esserci)
-  const input = box.querySelector('.home-search-input');
-  input?.addEventListener('input', () => {
-    const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
-    let shown = 0;
-    box.querySelectorAll('.tl-w').forEach(w => { const ok = !words.length || words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
-    box.querySelectorAll('.tcat').forEach(c => { c.hidden = !c.querySelector('.tl-w:not([hidden])'); });
-    if (guide) guide.hidden = !!words.length;
-    none.hidden = !!shown || !words.length;
-    if (!shown && words.length) none.replaceChildren('Nessuno strumento con queste parole. ', h('button', { type: 'button', class: 'linklike', onclick: () => Cmd.show(input.value) }, 'Cerca anche nelle funzioni', ic('arrow', 14)));
-  });
-  return box;
-}
 function homeSearch() {
   const input = h('input', {
     class: 'home-search-input', type: 'search', name: 'q', autocomplete: 'off', spellcheck: 'false',
@@ -2378,16 +2300,6 @@ const Onboard = (() => {
   return { show };
 })();
 // in home, sotto il riquadro del file: gli strumenti utili a tutti, e quelli del tuo lavoro
-function homeQuick() {
-  const tile = id => { const t = TOOLS[id]; if (!t) return null; const a = h('a', { class: 'qk', href: urlFor(id), dataset: { id }, title: t.desc, style: { '--hue': t.hue },
-    onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); } }, h('span', { class: 'qk-ic', 'aria-hidden': 'true' }, ic(t.icon, 16)), h('span', { class: 'qk-n' }, t.short)); dropOpens(a, id); return a; };
-  const P = Prefs.profile();
-  return h('div', { class: 'home-quick2' },
-    P && P[3].length ? h('section', { class: 'pf-block pf-you', 'aria-label': 'Per il tuo lavoro' }, h('h3', {}, h('span', {}, 'Per il tuo lavoro'), h('b', {}, P[1])), h('div', { class: 'qk-l' }, P[3].map(tile)),
-      h('button', { class: 'linkish pf-allt', onclick: () => document.querySelector('.intents')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Tutti gli strumenti, per categoria →')) : null,
-    h('section', { class: 'pf-block pf-all', 'aria-label': 'Per tutti, ogni giorno' }, h('h3', {}, h('span', {}, 'Per tutti, ogni giorno')), h('div', { class: 'qk-l' }, UNIVERSAL.map(tile))));
-}
-
 function showHome() {
   runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail('');
   Flow.onOpen(null);
@@ -2397,15 +2309,9 @@ function showHome() {
   const back = (typeof Favs !== 'undefined' && Favs.list().length) || (typeof Recents !== 'undefined' && Recents.get().length);
   if (typeof Favs !== 'undefined') { const marks = () => document.querySelectorAll('.home .tl-w').forEach(w => { const on = Favs.has(w.dataset.id); w.classList.toggle('fav', on); w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id)); }); Favs.on(marks); onLeave(() => Favs.off(marks)); }
   main.replaceChildren(h('div', { class: 'home' + (back ? ' back' : '') + (showHome.seen ? '' : ' enter') },
-    h('section', { class: 'hero' },
-      h('div', { class: 'hero-mark', html: Brand.logoSvg(64) }),
-      h('h1', {}, 'Tutto quello che serve ai tuoi PDF, ', h('em', {}, 'in un solo posto.')),
-      // nel sito il testo lungo serve a chi arriva da un motore di ricerca; nel programma basta dire cosa fare adesso
-      h('p', {}, IS_SITE ? 'Modifica, unisci, comprimi, converti in Word ed Excel, rendi ricercabili le scansioni e oscura i dati sensibili. Fatture elettroniche, bilanci XBRL e file firmati inclusi. Tutto nel browser, senza registrazione e senza caricare i file online.'
-        : 'Lascia qui sotto un file, oppure scegli cosa devi fare. I documenti restano su questo dispositivo.')),
-    // a sinistra il riquadro del file (e, sul computer, il tuo lavoro sotto); a destra tutti gli strumenti
-    h('div', { class: 'home-left' }, Flow.homePanel(), homeQuick()),
-    homeIntents(),
+    // Orbita: in alto il file e gli strumenti che gli girano intorno; il riquadro del file (documento aperto, preferiti,
+    // lavori da riprendere) subito sotto; poi i più usati e tutti i servizi, per categoria o per attività
+    ...(() => { const [hero, ...resto] = Orbita.home(); const work = h('div', { class: 'home-left orb-work' }, Flow.homePanel()); const dentro = Orbita.posa(hero, work); requestAnimationFrame(() => Orbita.scura(hero)); return [hero, ...(dentro ? [] : [work]), ...resto]; })(),
     workRow(),
     typeof Ads !== 'undefined' ? Ads.slot('home') : null,
     seoHome(),
@@ -2645,7 +2551,7 @@ function route() {
   const pre = pendingHandoff; pendingHandoff = null;
   const show = () => { if (TOOLS[id]) openTool(id, pre); else if (PAGES[id]) showPage(id); else showHome(); };
   // il primo disegno è immediato; poi il cambio di schermata è un passaggio (se il browser lo sa fare e il movimento non è ridotto)
-  const kb = route.started && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools'));
+  const kb = route.started && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools, .wb-fun'));
   if (typeof UX !== 'undefined' && route.started) UX.transition(show, id); else show();
   if (kb && !OPEN_MODALS.size) requestAnimationFrame(() => { const t = document.querySelector('#main h1'), ae = document.activeElement; if (t && (!ae || ae === document.body || !ae.isConnected || ae.closest('.cmd-overlay'))) { t.tabIndex = -1; try { t.focus({ preventScroll: true }); } catch { } } });
   route.started = true;

@@ -1,0 +1,267 @@
+/* ---------- Home «Orbita» ----------
+   In alto il file al centro e gli strumenti che gli girano intorno (ognuno si apre con un clic); sotto «I più usati» e
+   «Tutti i servizi», per categoria o per attività, ognuno con la sua illustrazione animata. Le illustrazioni (testo
+   fisso, nessun dato dell'utente) entrano solo quando il riquadro si avvicina allo schermo: l'avvio resta leggero.
+   Con «Animazioni: No» o «riduci movimento» ogni scena si ferma sul risultato e l'orbita sta ferma. */
+const Orbita = (() => {
+  const CAT = [
+    ['converti', 'Converti e ottimizza', 'CONVERTI', 'gold', 'swap', ['comprimi', 'word', 'excel', 'ocr', 'pdfa', 'migliora', 'pdfppt', 'pdftesto', 'immagini', 'immaginipdf', 'officepdf', 'vettoriale']],
+    ['modifica', 'Modifica e proteggi', 'MODIFICA', 'violet', 'edit', ['modifica', 'moduli', 'oscura', 'annota', 'proteggi', 'filigrana']],
+    ['pagine', 'Pagine', 'PAGINE', 'rose', 'order', ['unisci', 'dividi', 'ordina', 'ruota', 'impagina', 'numeri', 'tavola']],
+    ['dati', 'Leggi i dati', 'DATI', 'teal', 'table', ['estrattoconto', 'estrai', 'f24', 'visure', 'laboratorio', 'conta', 'tesi']],
+    ['fisco', 'Fisco e studio', 'FISCO', 'blue', 'invoice', ['vendite', 'fatture', 'incassi', 'analisi', 'xbrl', 'firme', 'conforme', 'qrsepa', 'contratto']],
+    ['controlla', 'Controlla', 'CONTROLLA', 'magenta', 'search', ['leggicontratto', 'confronta', 'autentica', 'rilevaai', 'verificapdfa', 'misure']],
+    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa']],
+  ];
+  const T = {
+    comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'], word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'], excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
+    ocr: ['PDF OCR', 'La scansione diventa testo da cercare e copiare.'], pdfa: ['Converti in PDF/A', 'Il formato per PEC, Agenzia e conservazione.'], migliora: ['Migliora scansioni e foto', 'Ritaglia, raddrizza e schiarisce le foto dei fogli.'],
+    pdfppt: ['PDF in PowerPoint', 'Una diapositiva per pagina, testo modificabile.'], pdftesto: ['PDF in testo e HTML', 'Il testo nell’ordine giusto di lettura.'], immagini: ['Immagini in PDF', 'Foto e scansioni in un unico PDF ordinato.'],
+    immaginipdf: ['PDF in immagini', 'Ogni pagina in JPG o PNG, fino a 600 dpi.'], officepdf: ['Word, Excel, PowerPoint in PDF', 'Documenti Office in PDF accessibile.'], vettoriale: ['Immagine in SVG', 'Timbri, loghi e firme nitidi a ogni dimensione.'],
+    modifica: ['Modifica PDF', 'Clicchi sulla parola e scrivi: carattere, colore e spessore restano quelli della pagina. Anche sulle scansioni.'], moduli: ['Compila PDF', 'Gli spazi da riempire li trova da solo.'], oscura: ['Oscura PDF', 'Nomi, codici fiscali e IBAN tolti dal file.'],
+    annota: ['Commenti e note', 'Evidenzia, sottolinea, barra, lascia note.'], proteggi: ['Proteggi e sblocca', 'Password e permessi di stampa e copia.'], filigrana: ['Filigrana', '«BOZZA», «COPIA» o un logo su ogni pagina.'],
+    unisci: ['Unisci PDF', 'PDF e immagini in un solo file, nell’ordine che scegli.'], dividi: ['Dividi PDF', 'Per intervalli, ogni N pagine o per documento.'], ordina: ['Organizza pagine', 'Sposta, togli, duplica, aggiungi pagine bianche.'],
+    ruota: ['Ruota PDF', 'Pagine girate o storte, dritte in un clic.'], impagina: ['Impagina PDF', 'Ricevute e fogli di ogni misura, tutti in A4.'], numeri: ['Numeri di pagina', 'Numerazione, intestazione e piè di pagina.'], tavola: ['Stampa una tavola grande', 'A0, A1, A2 in scala reale su fogli A4 o A3.'],
+    estrattoconto: ['Estratto conto in Excel', 'I movimenti in colonne, con il controllo dei saldi.'], estrai: ['Estrai i dati', 'Codici fiscali, importi e date in Excel.'], f24: ['F24 e dichiarazioni', 'Codici tributo e totali, da tanti F24 insieme.'],
+    visure: ['Visure in dati', 'Camerali e catastali, campo per campo.'], laboratorio: ['Esami di laboratorio', 'Valori e intervalli di riferimento in tabella.'], conta: ['Conta parole e caratteri', 'Parole, caratteri, cartelle editoriali.'], tesi: ['Tesi', 'Il modello Word e il controllo del PDF finale.'],
+    vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Incassi e pagamenti', 'Quali fatture sono state davvero pagate.'],
+    analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
+    conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall’app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
+    leggicontratto: ['Analisi di un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['Verifica di autenticità', 'Il PDF è stato modificato dopo la firma?'],
+    rilevaai: ['Testo scritto con l’AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
+    assistente: ['Fai tutto tu', 'Dici a cosa serve il file, file360 sceglie i passaggi.'], passa: ['Passa file', 'Telefono, computer e colleghi: diretto e cifrato.'],
+  };
+  const TOP = [['modifica', 'w2 h2'], ['comprimi', ''], ['oscura', ''], ['word', ''], ['unisci', ''], ['excel', 'w2'], ['firme', ''], ['migliora', '']];
+  // in orbita: i lavori di tutti i giorni nell'anello interno, studio e fisco in quello esterno
+  const RING1 = ['modifica', 'comprimi', 'word', 'unisci', 'oscura', 'moduli', 'ocr', 'pdfa', 'migliora'];
+  const RING2 = ['fatture', 'analisi', 'numeri', 'vendite', 'conta', 'ordina', 'contratto', 'confronta', 'xbrl', 'excel', 'firme', 'passa'];
+  const CORTO = { modifica: 'Modifica PDF', moduli: 'Compila PDF', oscura: 'Oscura PDF', numeri: 'Numeri di pagina', ordina: 'Organizza pagine', unisci: 'Unisci PDF', word: 'PDF in Word', pdfa: 'PDF/A', migliora: 'Migliora', comprimi: 'Comprimi', ocr: 'PDF OCR',
+    analisi: 'Analisi di bilancio', xbrl: 'XBRL in PDF', conta: 'Conta parole', confronta: 'Confronta PDF', fatture: 'XML in PDF', vendite: 'Vendite e acquisti', contratto: 'Contratto di affitto', excel: 'PDF in Excel', firme: 'Firme P7M', passa: 'Passa file' };
+  const HUE = { gold: 'oklch(.68 .16 62)', violet: 'oklch(.56 .25 285)', rose: 'oklch(.62 .22 5)', teal: 'oklch(.58 .12 175)', blue: 'oklch(.55 .17 255)', magenta: 'oklch(.58 .2 335)', sky: 'oklch(.62 .13 225)' };
+  const catOf = {}; CAT.forEach(c => c[5].forEach(id => { catOf[id] = c; }));
+  const esiste = id => !!TOOLS[id] && !!T[id];
+  const vai = id => e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); };
+  const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[id]) || ''].join(' '));
+
+  /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
+  let io = null;
+  function riempi(el) {
+    if (el.dataset.ill === '1') return; el.dataset.ill = '1';
+    const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+  }
+  function osserva(root) {
+    const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
+    if (!('IntersectionObserver' in window)) { els.forEach(riempi); return; }
+    io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); riempi(e.target); } }), { rootMargin: '600px 0px' });
+    els.forEach(el => io.observe(el));
+  }
+
+  /* ---------- un riquadro ---------- */
+  function riquadro(id, sz, { lista = false } = {}) {
+    const c = catOf[id], [n, d] = T[id];
+    const a = h('a', { class: (lista ? 'intent tl ' : 'orb-pop ') + 'orb-bx' + (sz ? ' ' + sz : ''), href: urlFor(id), draggable: 'false', dataset: { id }, title: TOOLS[id].desc, style: { '--c': HUE[c[3]] }, onclick: vai(id) },
+      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
+      h('span', { class: 'orb-ar', 'aria-hidden': 'true' }, ic('arrow', 16)),
+      h('span', { class: 'orb-il', dataset: { id }, 'aria-hidden': 'true' }),
+      h('span', { class: 'led', 'aria-hidden': 'true' }));
+    dropOpens(a, id);
+    if (!lista) return a;
+    const w = h('div', { class: 'tl-w orb-w' + (sz ? ' ' + sz : '') + (typeof Favs !== 'undefined' && Favs.has(id) ? ' fav' : ''), dataset: { id, q: qOf(id) } }, a);
+    if (typeof Favs !== 'undefined') w.append(favStar(id));
+    return w;
+  }
+  // mosaico senza buchi su 4 colonne: il primo grande, gli altri piccoli, quanti basta allargati per chiudere le righe
+  function mosaico(ids) {
+    const n = ids.length; if (n <= 2) return ids.map(id => [id, 'w2']);
+    const larghi = (4 - ((4 + n - 1) % 4)) % 4;
+    return ids.map((id, i) => [id, i === 0 ? 'w2 h2' : i >= n - larghi ? 'w2' : '']);
+  }
+
+  /* ---------- l'orbita ---------- */
+  // il file entra nel disco: gli anelli vengono risucchiati, poi il file si apre al centro (senza animazioni: subito)
+  const fermo = () => document.documentElement.dataset.anim === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function assorbi(files) {
+    if (!files.length) return;
+    const hero = document.querySelector('.orb-hero');
+    if (!hero || fermo() || hero.classList.contains('orb-open')) return Flow.homeAdd(files);
+    hero.classList.add('orb-absorb');
+    setTimeout(() => { Flow.homeAdd(files); setTimeout(() => hero.classList.remove('orb-absorb'), 2500); }, 640);
+  }
+  function hero() {
+    const pick = h('input', { type: 'file', multiple: true, hidden: true, class: 'orb-input', onchange: () => { const f = [...pick.files]; pick.value = ''; if (f.length) assorbi(f); } });
+    const chip = (id, i, n) => {
+      const c = catOf[id];
+      return h('div', { class: 'orb-slot', style: { '--a': (360 / n * i) + 'deg' } }, h('div', { class: 'orb-face' },
+        h('a', { class: 'orb-pill', href: urlFor(id), draggable: 'false', dataset: { id }, style: { '--c': HUE[c[3]] }, title: 'Apri ' + T[id][0], onclick: vai(id) },
+          h('i', { 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 14)), CORTO[id] || T[id][0], h('em', {}, '· apri'))));
+    };
+    const ringPill = el => { el.querySelectorAll('.orb-pill').forEach(p => dropOpens(p, p.dataset.id)); return el; };
+    const ring = (ids, cls) => { const L = ids.filter(esiste); return h('div', { class: 'orb-ring ' + cls }, L.map((id, i) => chip(id, i, L.length))); };
+    const disc = h('div', { class: 'orb-disc' }, h('div', { class: 'orb-disc-in' },
+      h('span', { class: 'orb-pulse', 'aria-hidden': 'true' }), ic('upload', 34),
+      h('b', { class: 'orb-disc-t' }, h('span', { class: 'dz-mouse' }, 'Trascina qui il tuo file'), h('span', { class: 'dz-touch' }, 'Apri un documento')),
+      h('button', { type: 'button', class: 'orb-pick', onclick: () => pick.click() }, IS_TOUCH ? 'Scegli il file' : 'Scegli dal computer'),
+      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null, pick));
+    const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
+    // il file lasciato sul disco (o sull'orbita) va al riquadro del file, come sempre
+    stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); stage.classList.add('over'); } });
+    stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) stage.classList.remove('over'); });
+    stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('over'); assorbi([...(e.dataTransfer?.files || [])]); });
+    const guide = TOOLS.assistente ? h('a', { class: 'intent guide orb-guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' }, onclick: vai('assistente') },
+      h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 14)), h('span', {}, 'Non sai cosa ti serve? Ti guido io'), ic('arrow', 14)) : null;
+    if (guide) dropOpens(guide, 'assistente');
+    return h('section', { class: 'hero orb-hero' },
+      h('span', { class: 'orb-blob b1', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b2', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b3', 'aria-hidden': 'true' }),
+      h('h1', {}, 'Ogni documento, ', h('em', {}, 'a 360°.')),
+      h('p', { class: 'orb-sub' }, IS_SITE ? 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti nel browser, senza caricare i file.' : 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti su questo dispositivo.'),
+      stage,
+      h('div', { class: 'orb-find' }, homeSearch(), guide),
+      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
+        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Tutti i 49 servizi, per categoria o per attività')));
+  }
+
+  /* ---------- passa i file sulla tua rete: telefono ↔ computer, computer ↔ computer ---------- */
+  function rete() {
+    if (!TOOLS.passa) return null;
+    const card = (k, tag, titolo, testo, azione, apri) => {
+      const a = h('a', { class: 'orb-net-c', href: urlFor('passa') + (k === 'pc' ? '#rete' : ''), draggable: 'false', onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); apri(); } },
+        h('span', { class: 'orb-il orb-net-il', dataset: { id: 'net_' + k }, 'aria-hidden': 'true' }),
+        h('span', { class: 'orb-net-t' }, h('span', { class: 'orb-net-k' }, tag), h('b', {}, titolo), h('span', {}, testo), h('span', { class: 'orb-net-go' }, azione, ic('arrow', 15))));
+      return a;
+    };
+    return h('section', { class: 'orb-net', 'aria-labelledby': 'orb-net-h' },
+      h('div', { class: 'orb-net-h' }, h('h2', { id: 'orb-net-h' }, 'Passa i file sulla tua rete'), h('p', {}, 'Diretti da un dispositivo all’altro, cifrati. Niente cloud, niente cavi, niente account.')),
+      h('div', { class: 'orb-net-l' },
+        card('tel', 'TELEFONO ↔ COMPUTER', 'Dal telefono al computer, e ritorno', 'Inquadri il QR una volta: poi foto e documenti passano da soli, di qualsiasi dimensione.', 'Collega il telefono', () => Flow.go('passa')),
+        card('pc', 'COMPUTER ↔ COMPUTER', 'Tra i computer dello studio', 'Come una cartella condivisa: scegli il collega, trascini i file, arrivano a lui.', 'Apri la rete dello studio', () => { location.hash = 'rete'; })));
+  }
+
+  /* ---------- i più usati ---------- */
+  function top() {
+    const box = h('section', { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h' },
+      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'orb-top-h' }, 'I più usati'), h('p', {}, 'Ogni riquadro mostra cosa succede al tuo file. Clicca per aprire lo strumento, oppure trascinaci sopra il file.')),
+      h('div', { class: 'orb-bento' }, TOP.filter(([id]) => esiste(id)).map(([id, sz]) => riquadro(id, sz))));
+    return box;
+  }
+
+  /* ---------- tutti i servizi: per categoria o per attività ---------- */
+  const VISTA = { modo: null, cat: 'converti', att: null };
+  function tutti() {
+    const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null;
+    const atts = (typeof PROFILES !== 'undefined' ? PROFILES : []).filter(p => p[3] && p[3].length);
+    if (prof && prof[3]?.length && (VISTA.modo === null || VISTA.prof !== prof[0])) { VISTA.modo = 'att'; VISTA.att = prof[0]; VISTA.prof = prof[0]; }
+    if (!VISTA.modo) VISTA.modo = 'cat';
+    if (!VISTA.att) VISTA.att = atts[0]?.[0];
+    const cats = CAT.map(c => [c, c[5].filter(esiste)]).filter(([, L]) => L.length);
+    // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa
+    const secCat = cats.map(([c, L]) => h('section', { class: 'tcat orb-grp', dataset: { k: 'cat:' + c[0] }, 'aria-label': c[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz, { lista: true })))));
+    const secAtt = atts.map(p => { const L = p[3].filter(esiste); return h('section', { class: 'orb-grp orb-att', dataset: { k: 'att:' + p[0] }, 'aria-label': p[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz)))); });
+    const titolo = h('h3', {}), conta = h('span', {});
+    const none = h('p', { class: 'tcat-none', hidden: true });
+    const modo = h('div', { class: 'orb-mode', role: 'tablist', 'aria-label': 'Come vuoi vederli' });
+    const scelte = h('div', { class: 'orb-choices' });
+    const box = h('section', { class: 'intents orb-sec orb-tutti', id: 'orb-tutti', 'aria-labelledby': 'intents-h' },
+      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'intents-h' }, 'Tutti i servizi'), modo), scelte, h('div', { class: 'orb-sel-h' }, titolo, conta), none, h('div', { class: 'tcats' }, secCat, secAtt));
+    function mostra() {
+      const k = VISTA.modo === 'cat' ? 'cat:' + VISTA.cat : 'att:' + VISTA.att;
+      box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = s.dataset.k !== k; });
+      box.querySelectorAll('.tl-w').forEach(w => { w.hidden = false; });
+      const c = cats.find(([x]) => x[0] === VISTA.cat), p = atts.find(x => x[0] === VISTA.att);
+      titolo.textContent = VISTA.modo === 'cat' ? c?.[0][1] || '' : p?.[1] || '';
+      conta.textContent = VISTA.modo === 'cat' ? plural(c?.[1].length || 0, 'servizio', 'servizi') : plural(p?.[3].filter(esiste).length || 0, 'servizio', 'servizi') + ' per chi fa questo lavoro';
+      modo.replaceChildren(...[['cat', 'Per categoria'], ['att', 'Per attività']].map(([m, t]) => h('button', { type: 'button', role: 'tab', class: VISTA.modo === m ? 'on' : '', 'aria-selected': String(VISTA.modo === m), onclick: () => { VISTA.modo = m; mostra(); } }, t)));
+      scelte.replaceChildren(VISTA.modo === 'cat'
+        ? h('div', { class: 'orb-cats', role: 'tablist', 'aria-label': 'Categorie' }, cats.map(([c, L]) => h('button', { type: 'button', role: 'tab', class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''), style: { '--c': HUE[c[3]] }, 'aria-selected': String(c[0] === VISTA.cat), onclick: () => { VISTA.cat = c[0]; mostra(); } },
+          h('i', { 'aria-hidden': 'true' }, ic(c[4], 18)), h('b', {}, c[1]), h('small', {}, plural(L.length, 'servizio', 'servizi')))))
+        : h('div', { class: 'orb-acts', role: 'tablist', 'aria-label': 'Attività' }, atts.map(p => h('button', { type: 'button', role: 'tab', class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''), 'aria-selected': String(p[0] === VISTA.att), onclick: () => { VISTA.att = p[0]; mostra(); } },
+          ic(p[2], 16), p[1], h('small', {}, String(p[3].filter(esiste).length))))));
+      osserva(box);
+    }
+    mostra();
+    // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
+    queueMicrotask(() => {
+      const input = document.querySelector('.orb-hero .home-search-input');
+      input?.addEventListener('input', () => {
+        const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
+        if (!words.length) { box.classList.remove('cerca'); none.hidden = true; mostra(); return; }
+        box.classList.add('cerca'); let shown = 0;
+        box.querySelectorAll('.tl-w').forEach(w => { const ok = words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
+        box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])'); });
+        titolo.textContent = 'Risultati'; conta.textContent = plural(shown, 'servizio', 'servizi');
+        none.hidden = !!shown;
+        if (!shown) none.replaceChildren('Nessuno strumento con queste parole. ', h('button', { type: 'button', class: 'linklike', onclick: () => Cmd.show(input.value) }, 'Cerca anche nelle funzioni', ic('arrow', 14)));
+        osserva(box);
+      });
+    });
+    return box;
+  }
+  function home() {
+    const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
+    requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
+    return parts;
+  }
+  // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
+  let barra = null;
+  function scura(hero) {
+    barra?.disconnect(); document.body.classList.add('orb-dark');
+    if (!('IntersectionObserver' in window)) return;
+    barra = new IntersectionObserver(([e]) => document.body.classList.toggle('orb-dark', e.isIntersecting && !!hero.isConnected), { rootMargin: '-60px 0px 0px 0px' });
+    barra.observe(hero);
+    onLeave(() => { barra?.disconnect(); barra = null; document.body.classList.remove('orb-dark'); });
+  }
+  /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */
+  const ETI = { converti: 'Converti', modifica: 'Modifica', pagine: 'Pagine', dati: 'Dati', fisco: 'Fisco', controlla: 'Controlla', veloce: 'Flussi' };
+  function funzioni(ids, onPick, cosa, primi = []) {
+    const ok = new Set(ids.filter(id => TOOLS[id]));
+    const gruppi = CAT.map(c => [c, c[5].filter(id => ok.has(id))]).filter(([, L]) => L.length);
+    const altri = [...ok].filter(id => !catOf[id]);
+    if (altri.length) gruppi.push([['altri', 'Altri', 'ALTRI', 'violet'], altri]);
+    const su = primi.filter(id => ok.has(id));
+    let sel = 'tutte', n = 0;
+    const tile = id => {
+      const c = catOf[id] || ['', '', '', 'violet'], [t, d] = T[id] || [TOOLS[id].title, TOOLS[id].desc];
+      return h('button', { type: 'button', class: 'wb-f', dataset: { id }, style: { '--c': HUE[c[3]], '--i': Math.min(n++, 28) }, title: TOOLS[id].desc, onclick: () => onPick(id) },
+        h('span', { class: 'wb-f-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 18)),
+        h('span', { class: 'wb-f-t' }, h('b', {}, t), h('span', {}, d)),
+        h('span', { class: 'wb-f-go', 'aria-hidden': 'true' }, ic('arrow', 15)), h('span', { class: 'led', 'aria-hidden': 'true' }));
+    };
+    const gruppo = (k, nome, hue, L, testa) => h('section', { class: 'wb-f-g', dataset: { k }, style: { '--c': HUE[hue] }, 'aria-label': nome },
+      testa ? h('h4', {}, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
+      h('div', { class: 'wb-f-gl' }, L.map(tile)));
+    const lista = h('div', { class: 'wb-f-l' });
+    const disegna = () => {
+      n = 0;
+      const vis = sel === 'tutte' ? gruppi : gruppi.filter(([c]) => c[0] === sel);
+      lista.replaceChildren(...(sel === 'tutte' && su.length ? [gruppo('su', 'Consigliati per questo file', 'violet', su, true)] : []),
+        ...vis.map(([c, L]) => gruppo(c[0], c[1], c[3], L, sel === 'tutte')));
+      schede.querySelectorAll('button').forEach(b => { const on = b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    };
+    const scheda = (k, nome, num, hue) => h('button', { type: 'button', role: 'tab', class: 'wb-f-tab', dataset: { k }, style: hue ? { '--c': HUE[hue] } : null, onclick: () => { sel = k; disegna(); } },
+      hue ? h('i', { 'aria-hidden': 'true' }) : null, nome, h('span', {}, String(num)));
+    const schede = h('div', { class: 'wb-f-tabs', role: 'tablist', 'aria-label': 'Categorie' },
+      scheda('tutte', 'Tutte', ok.size), ...(gruppi.length > 1 ? gruppi.map(([c, L]) => scheda(c[0], ETI[c[0]] || c[1], L.length, c[3])) : []));
+    disegna();
+    return h('section', { class: 'wb-fun', 'aria-labelledby': 'wb-fun-h' },
+      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`)),
+      schede, lista);
+  }
+  // con un file aperto l'orbita lascia il posto al file e alle sue funzioni, nello stesso spazio
+  function posa(hero, work) {
+    const wb = work.querySelector('.wb'); if (!wb) return false;
+    const aperto = () => !!wb.querySelector(':scope > .wb-doc, :scope > .wb-head');
+    const metti = () => {
+      const a = aperto();
+      if (a && work.parentNode !== hero) hero.insertBefore(work, hero.querySelector('.orb-find'));
+      else if (!a && work.parentNode === hero && hero.isConnected) hero.after(work);
+      if (a && !hero.classList.contains('orb-open') && hero.classList.contains('orb-absorb')) {
+        hero.classList.remove('orb-absorb'); hero.classList.add('orb-burst'); setTimeout(() => hero.classList.remove('orb-burst'), 1100);
+      }
+      hero.classList.toggle('orb-open', a);
+    };
+    metti();
+    const mo = new MutationObserver(metti); mo.observe(wb, { childList: true });
+    onLeave(() => mo.disconnect());
+    return work.parentNode === hero;
+  }
+  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, vista: VISTA };
+})();
