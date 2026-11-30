@@ -207,7 +207,10 @@ const Orbita = (() => {
     if (!('IntersectionObserver' in window)) return;
     barra = new IntersectionObserver(([e]) => document.body.classList.toggle('orb-dark', e.isIntersecting && !!hero.isConnected), { rootMargin: '-60px 0px 0px 0px' });
     barra.observe(hero);
-    onLeave(() => { barra?.disconnect(); barra = null; document.body.classList.remove('orb-dark'); });
+    // in cima alla pagina la barra è trasparente sul cielo dell'orbita (telefono); appena si scorre torna di vetro
+    const cima = () => document.body.classList.toggle('orb-cima', hero.isConnected && hero.getBoundingClientRect().top > -6);
+    cima(); document.addEventListener('scroll', cima, { capture: true, passive: true });
+    onLeave(() => { barra?.disconnect(); barra = null; document.removeEventListener('scroll', cima, { capture: true }); document.body.classList.remove('orb-dark', 'orb-cima'); });
   }
   /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */
   const ETI = { converti: 'Converti', modifica: 'Modifica', pagine: 'Pagine', dati: 'Dati', fisco: 'Fisco', controlla: 'Controlla', veloce: 'Flussi' };
