@@ -4382,84 +4382,6 @@ const INTENTS = [
 const CAT_STYLE = { 'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'], 'Pagine': ['#E8246A', 'Pagine'], 'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
   'Analizza e confronta': ['#00A08A', 'Analizza e confronta'], [FISCAL_GROUP]: ['#1F6FE0', 'Fisco e firme'] };
 const foldText = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-function homeIntents() {
-  const favs = typeof Favs !== 'undefined' ? Favs : null;
-  const item = id => {
-    const t = TOOLS[id]; if (!t) return null;
-    const task = INTENTS.find(x => x[0] === id)?.[1];
-    const a = h('a', { class: 'intent tl', href: urlFor(id), draggable: 'false', dataset: { id }, title: t.desc,
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 17)), h('span', { class: 'tl-n' }, t.title));
-    dropOpens(a, id);
-    const qOf = x => [TOOLS[x].title, TOOLS[x].short, TOOLS[x].desc, INTENTS.find(y => y[0] === x)?.[1], (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[x]) || ''].join(' ');
-    const fam = FAM_OF[id], others = fam ? fam.ids.filter(x => x !== id && TOOLS[x]) : [];
-    const w = h('div', { class: 'tl-w' + (favs?.has(id) ? ' fav' : '') + (others.length ? ' fam' : ''), dataset: { id, q: foldText([qOf(id), ...others.map(qOf)].join(' ')) } }, a);
-    if (favs) w.append(favStar(id));
-    // le altre funzioni della famiglia, a un clic (e ricevono anche i file trascinati)
-    if (others.length) { const sw = 36 + others.reduce((n, x) => n + 16 + 7.2 * (FAM_LABEL[x] || TOOLS[x].short).length, 0); w.style.setProperty('--subw', sw + 'px'); if (sw > 380) w.classList.add('fam-long'); }
-    if (others.length) w.append(h('div', { class: 'tl-sub' }, h('span', { class: 'tl-sub-l' }, 'anche'), others.map(x => { const l = h('a', { class: 'tl-s', href: urlFor(x), draggable: 'false', dataset: { id: x }, title: TOOLS[x].desc,
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(x); } }, FAM_LABEL[x] || TOOLS[x].short); dropOpens(l, x); return l; })));
-    return w;
-  };
-  const guide = (() => { const t = TOOLS.assistente; if (!t) return null;
-    const a = h('a', { class: 'intent guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' },
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go('assistente'); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 20)),
-      h('span', { class: 'g-t' }, h('b', {}, 'Non so cosa mi serve: guidami'), h('span', {}, 'Dimmi a cosa serve il file: guardo il documento e faccio io i passaggi giusti')),
-      h('span', { class: 'g-go', 'aria-hidden': 'true' }, ic('arrow', 18)));
-    dropOpens(a, 'assistente'); return a; })();
-  // «Passa file»: la scheda in evidenza accanto all'aiuto
-  const passa = TOOLS.passa ? h('a', { class: 'intent pa-home', href: urlFor('passa'), draggable: 'false', dataset: { id: 'passa' },
-      onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go('passa'); } },
-      h('span', { class: 'led', 'aria-hidden': 'true' }), h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('phone', 20)),
-      h('span', { class: 'g-t' }, h('b', {}, 'Passa file tra telefono e computer'), h('span', {}, 'Inquadra il QR: foto e documenti passano diretti e cifrati, senza cloud né cavi')),
-      h('span', { class: 'g-go', 'aria-hidden': 'true' }, ic('arrow', 18))) : null;
-  const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null;
-  const rank = ids => prof ? -ids.reduce((n, id) => n + prof[3].filter(x => x === id || FAM_OF[x]?.head === id || TOOLS[x]?.alias === id).length, 0) : 0;
-  void rank;   // le categorie restano sempre nello stesso ordine: chi sceglie una professione deve ritrovare tutto dove l'ha lasciato
-  const cats = GROUPS.filter(([, ids]) => !ids.every(id => id === 'assistente' || id === 'passa')).map(([label, ids]) => {
-    const [color, name] = CAT_STYLE[label] || ['#5A2BFF', label];
-    // prima le famiglie (una riga intera ciascuna), poi le schede singole, affiancate e tutte uguali
-    const vis = ids.filter(id => !famHidden(id)), fam = id => FAM_OF[id] && FAM_OF[id].ids.some(x => x !== id && TOOLS[x]);
-    const list = [...vis.filter(fam), ...vis.filter(id => !fam(id))].map(item).filter(Boolean);
-    return h('section', { class: 'tcat', style: { '--cat': color }, 'aria-label': name },
-      h('h3', { class: 'tcat-h' }, h('i', { class: 'tcat-dot', 'aria-hidden': 'true' }), name, h('span', { class: 'tcat-n' }, plural(list.length, 'strumento', 'strumenti'))),
-      h('div', { class: 'tcat-l' }, list));
-  });
-  const none = h('p', { class: 'tcat-none', hidden: true });
-  const box = h('section', { class: 'intents', 'aria-labelledby': 'intents-h' },
-    h('div', { class: 'intents-h' }, h('h2', { id: 'intents-h' }, 'Cosa devi fare?'), homeSearch()),
-    h('div', { class: 'intents-top' }, guide, passa), h('div', { class: 'tcats' }, cats), none);
-  /* trascinando un file sulla pagina, le schede vicine al puntatore si gonfiano un poco (più vicine, più grandi);
-     quella sotto il puntatore cresce e trema, pronta a riceverlo */
-  {
-    let raf = 0, ev = null;
-    const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-    const tiles = () => box.querySelectorAll('.intent.tl, .intent.guide');
-    const near = e => {
-      if (!hasFiles(e) || !box.isConnected) return; ev = e; if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; box.classList.add('drag-near');
-        tiles().forEach(a => { const r = a.getBoundingClientRect(); const dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom);
-          a.style.setProperty('--near', Math.max(0, 1 - Math.hypot(dx, dy) / 150).toFixed(2)); }); });
-    };
-    const reset = () => { cancelAnimationFrame(raf); raf = 0; box.classList.remove('drag-near'); tiles().forEach(a => { a.style.removeProperty('--near'); a.classList.remove('dropping'); }); };
-    const leave = e => { if (!e.relatedTarget || e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight) reset(); };
-    document.addEventListener('dragover', near); document.addEventListener('dragleave', leave); document.addEventListener('drop', reset); document.addEventListener('dragend', reset);
-    if (typeof onLeave === 'function') onLeave(() => { document.removeEventListener('dragover', near); document.removeEventListener('dragleave', leave); document.removeEventListener('drop', reset); document.removeEventListener('dragend', reset); });
-  }
-  // filtro dal vivo: le parole scritte nella ricerca restringono l'elenco (senza accenti, ogni parola deve esserci)
-  const input = box.querySelector('.home-search-input');
-  input?.addEventListener('input', () => {
-    const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
-    let shown = 0;
-    box.querySelectorAll('.tl-w').forEach(w => { const ok = !words.length || words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
-    box.querySelectorAll('.tcat').forEach(c => { c.hidden = !c.querySelector('.tl-w:not([hidden])'); });
-    if (guide) guide.hidden = !!words.length;
-    none.hidden = !!shown || !words.length;
-    if (!shown && words.length) none.replaceChildren('Nessuno strumento con queste parole. ', h('button', { type: 'button', class: 'linklike', onclick: () => Cmd.show(input.value) }, 'Cerca anche nelle funzioni', ic('arrow', 14)));
-  });
-  return box;
-}
 function homeSearch() {
   const input = h('input', {
     class: 'home-search-input', type: 'search', name: 'q', autocomplete: 'off', spellcheck: 'false',
@@ -4536,16 +4458,6 @@ const Onboard = (() => {
   return { show };
 })();
 // in home, sotto il riquadro del file: gli strumenti utili a tutti, e quelli del tuo lavoro
-function homeQuick() {
-  const tile = id => { const t = TOOLS[id]; if (!t) return null; const a = h('a', { class: 'qk', href: urlFor(id), dataset: { id }, title: t.desc, style: { '--hue': t.hue },
-    onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); } }, h('span', { class: 'qk-ic', 'aria-hidden': 'true' }, ic(t.icon, 16)), h('span', { class: 'qk-n' }, t.short)); dropOpens(a, id); return a; };
-  const P = Prefs.profile();
-  return h('div', { class: 'home-quick2' },
-    P && P[3].length ? h('section', { class: 'pf-block pf-you', 'aria-label': 'Per il tuo lavoro' }, h('h3', {}, h('span', {}, 'Per il tuo lavoro'), h('b', {}, P[1])), h('div', { class: 'qk-l' }, P[3].map(tile)),
-      h('button', { class: 'linkish pf-allt', onclick: () => document.querySelector('.intents')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Tutti gli strumenti, per categoria \u2192')) : null,
-    h('section', { class: 'pf-block pf-all', 'aria-label': 'Per tutti, ogni giorno' }, h('h3', {}, h('span', {}, 'Per tutti, ogni giorno')), h('div', { class: 'qk-l' }, UNIVERSAL.map(tile))));
-}
-
 function showHome() {
   runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail('');
   Flow.onOpen(null);
@@ -4555,15 +4467,9 @@ function showHome() {
   const back = (typeof Favs !== 'undefined' && Favs.list().length) || (typeof Recents !== 'undefined' && Recents.get().length);
   if (typeof Favs !== 'undefined') { const marks = () => document.querySelectorAll('.home .tl-w').forEach(w => { const on = Favs.has(w.dataset.id); w.classList.toggle('fav', on); w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id)); }); Favs.on(marks); onLeave(() => Favs.off(marks)); }
   main.replaceChildren(h('div', { class: 'home' + (back ? ' back' : '') + (showHome.seen ? '' : ' enter') },
-    h('section', { class: 'hero' },
-      h('div', { class: 'hero-mark', html: Brand.logoSvg(64) }),
-      h('h1', {}, 'Tutto quello che serve ai tuoi PDF, ', h('em', {}, 'in un solo posto.')),
-      // nel sito il testo lungo serve a chi arriva da un motore di ricerca; nel programma basta dire cosa fare adesso
-      h('p', {}, IS_SITE ? 'Modifica, unisci, comprimi, converti in Word ed Excel, rendi ricercabili le scansioni e oscura i dati sensibili. Fatture elettroniche, bilanci XBRL e file firmati inclusi. Tutto nel browser, senza registrazione e senza caricare i file online.'
-        : 'Lascia qui sotto un file, oppure scegli cosa devi fare. I documenti restano su questo dispositivo.')),
-    // a sinistra il riquadro del file (e, sul computer, il tuo lavoro sotto); a destra tutti gli strumenti
-    h('div', { class: 'home-left' }, Flow.homePanel(), homeQuick()),
-    homeIntents(),
+    // Orbita: in alto il file e gli strumenti che gli girano intorno; il riquadro del file (documento aperto, preferiti,
+    // lavori da riprendere) subito sotto; poi i più usati e tutti i servizi, per categoria o per attività
+    ...(() => { const [hero, ...resto] = Orbita.home(); const work = h('div', { class: 'home-left orb-work' }, Flow.homePanel()); const dentro = Orbita.posa(hero, work); requestAnimationFrame(() => Orbita.scura(hero)); return [hero, ...(dentro ? [] : [work]), ...resto]; })(),
     workRow(),
     typeof Ads !== 'undefined' ? Ads.slot('home') : null,
     seoHome(),
@@ -4803,7 +4709,7 @@ function route() {
   const pre = pendingHandoff; pendingHandoff = null;
   const show = () => { if (TOOLS[id]) openTool(id, pre); else if (PAGES[id]) showPage(id); else showHome(); };
   // il primo disegno è immediato; poi il cambio di schermata è un passaggio (se il browser lo sa fare e il movimento non è ridotto)
-  const kb = route.started && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools'));
+  const kb = route.started && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools, .wb-fun'));
   if (typeof UX !== 'undefined' && route.started) UX.transition(show, id); else show();
   if (kb && !OPEN_MODALS.size) requestAnimationFrame(() => { const t = document.querySelector('#main h1'), ae = document.activeElement; if (t && (!ae || ae === document.body || !ae.isConnected || ae.closest('.cmd-overlay'))) { t.tabIndex = -1; try { t.focus({ preventScroll: true }); } catch { } } });
   route.started = true;
@@ -16850,6 +16756,18 @@ const Flow = (() => {
     if (imgs && pdfs) add('immagini');
     return out;
   }
+  /* tutte le funzioni che accettano questi file (per tipo riconosciuto, poi per estensione) */
+  const NON_SUL_FILE = new Set(['passa', 'contratto']);
+  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
+  function accetta(id, f) {
+    const t = TOOLS[id]; if (!t || NON_SUL_FILE.has(id)) return false;
+    const k = kindOf(f), n = (f.name || '').toLowerCase();
+    if (PER_TIPO[k]) return PER_TIPO[k].includes(id) || (id === 'firme' && /\.p7m$/.test(n));
+    if (k === 'pdf' && (id === 'firme' || !takesPdf(id))) return id === 'firme';
+    return (t.accept || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).some(x =>
+      x === 'image/*' ? isImage(f) : x.startsWith('.') ? n.endsWith(x) : (f.type || '').toLowerCase() === x);
+  }
+  const compatibili = files => Object.keys(TOOLS).filter(id => files.some(f => accetta(id, f)));
   function toolCard(id, onClick) {
     const t = TOOLS[id];
     const b = h('button', { class: 'wb-tool', style: { '--hue': t.hue }, onclick: onClick },
@@ -16857,6 +16775,8 @@ const Flow = (() => {
       h('span', { class: 't-ic' }, ic(t.icon, 20)), h('span', { class: 'wb-tt' }, h('b', {}, t.title), h('span', { class: 'small muted' }, SHORT_DESC[id] || t.desc)), h('span', { class: 'wb-go' }, ic('arrow', 16)));
     return typeof starWrap === 'function' && typeof Favs !== 'undefined' ? starWrap(b, id) : b;
   }
+  // i file scelti o lasciati sull'orbita della home arrivano al riquadro del file, come se li avessi messi lì
+  let homeAddFn = null;
   function homePanel() {
     const box = h('section', { class: 'wb', 'aria-label': 'Carica un file' });
     const input = h('input', { type: 'file', multiple: true, hidden: true, class: 'wb-input', onchange: () => { addFiles([...input.files]); input.value = ''; } });
@@ -16868,8 +16788,9 @@ const Flow = (() => {
       await Promise.all(list.map(sniff));
       if (list.length === 1 && kindOf(list[0]) === 'pdf') { WB = []; await start(list[0]); }
       else { end(); if (typeof Projects !== 'undefined') { if (!WB.length) await Projects.close(); Projects.addFiles(list); } WB = [...WB, ...list]; }
-      draw(); box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      draw(); requestAnimationFrame(() => (box.closest('.orb-hero') || box).scrollIntoView({ block: 'start', behavior: 'smooth' }));
     }
+    homeAddFn = addFiles;
     box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('over'); });
     box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over'); });
     box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
@@ -16886,6 +16807,11 @@ const Flow = (() => {
         return h('div', { class: 'wb-group' + (label === FISCAL_GROUP ? ' fiscal' : '') + (cs ? '' : ' plain'), style: cs ? { '--cat': cs[0] } : null }, h('div', { class: 'wb-gt' }, cs ? h('i', { class: 'tcat-dot', 'aria-hidden': 'true' }) : null, cs ? cs[1] : label, sub && !cs ? h('span', {}, sub) : null), h('div', { class: 'wb-tools' }, list.map(id => toolCard(id, () => onPick(id)))));
       })].filter(Boolean);
     }
+    function funzioni(ids, onPick, cosa, primi = []) {
+      if (!ids.length) return h('p', { class: 'wb-none' }, 'Nessuno strumento lavora su questo tipo di file. Cerca tra tutti i servizi qui sotto.');
+      if (typeof Orbita !== 'undefined' && Orbita.funzioni) return Orbita.funzioni(ids, onPick, cosa, primi);
+      return h('div', {}, h('div', { class: 'wb-q' }, 'Cosa vuoi fare?'), ...grouped(onPick, ids));
+    }
     function draw() {
       if (S) {
         const v = cur();
@@ -16898,27 +16824,13 @@ const Flow = (() => {
               h('span', { class: 'wb-k' }, 'Documento aperto'),
               h('h2', { title: v.name }, v.name),
               h('p', { class: 'muted small' }, [v.pages ? plural(v.pages, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), S.versions.length > 1 ? `versione ${S.cur + 1} (${v.label})` : null].filter(Boolean).join(' · ')),
-              h('p', { class: 'wb-hint' }, 'Scegli cosa fare. Puoi passare da uno strumento all\u2019altro quando vuoi: il documento resta aperto e le modifiche si sommano.'),
+              h('p', { class: 'wb-hint' }, 'Il documento resta aperto: passi da uno strumento all\u2019altro e le modifiche si sommano.'),
               h('div', { class: 'row wb-docacts' },
                 h('button', { class: 'btn sm', onclick: downloadCurrent }, ic('download', 15), 'Scarica'),
                 h('button', { class: 'btn sm ghost', onclick: () => input.click() }, ic('upload', 15), 'Apri un altro file'),
                 h('button', { class: 'btn sm ghost', onclick: async () => { if (await closeDoc()) { WB = []; draw(); } } }, ic('x', 15), 'Chiudi'), input))),
           insightBox(v),
-          h('div', { class: 'wb-q' }, 'Cosa vuoi fare?'),
-          ...(() => {
-            const allowed = new Set([...DOC_TOOLS, ...['assistente', 'analisi', 'proteggi', 'impagina', 'immaginipdf', 'estrai', 'confronta', 'migliora'].filter(t => TOOLS[t])]);
-            const quick = [], favs = typeof Favs !== 'undefined' ? Favs.list() : [];
-            if (typeof Recents !== 'undefined') Recents.get().forEach(id => { if (allowed.has(id) && !favs.includes(id) && !quick.includes(id)) quick.push(id); });
-            const nodes = [];
-            if (quick.length) {
-              nodes.push(h('div', { class: 'home-quick' },
-                h('div', { class: 'hq-label' }, 'Usati di recente'),
-                ...quick.slice(0, 8).map(id => h('button', { class: 'chip', style: { '--hue': TOOLS[id].hue }, onclick: () => go(id) }, ic(TOOLS[id].icon, 14), TOOLS[id].short)),
-                h('button', { class: 'chip more', onclick: () => Cmd.show() }, ic('search', 13), 'Cerca\u2026')));
-            }
-            nodes.push(...grouped(id => go(id), [...allowed]));
-            return nodes;
-          })());
+          funzioni(compatibili([{ name: v.name, type: 'application/pdf' }]), id => go(id), 'questo PDF'));
         return;
       }
       if (WB.length) {
@@ -16932,8 +16844,7 @@ const Flow = (() => {
             h('div', { class: 'wb-fn' }, h('b', { title: f.name }, f.name), h('span', { class: 'small muted' }, `${KIND_LABEL[kinds[i]]} · ${fmtSize(f.size)}`)),
             iconBtn('x', 'Togli', () => { WB.splice(i, 1); draw(); }))),
             h('button', { class: 'wb-add', onclick: () => input.click() }, ic('plus', 16), 'Aggiungi file'), input),
-          h('div', { class: 'wb-q' }, 'Consigliati'),
-          h('div', { class: 'wb-tools' }, sug.map(id => toolCard(id, () => openWith(id)))));
+          funzioni(compatibili(WB), id => openWith(id), WB.length === 1 ? 'questo file' : 'questi file', sug));
         return;
       }
       const dz = h('div', { class: 'wb-drop', onclick: () => input.click() },
@@ -17006,7 +16917,7 @@ const Flow = (() => {
   // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
   const prevBytes = () => S && S.cur > 0 ? S.versions[S.cur - 1].bytes : null;
   function setWorkbench(files) { WB = [...files]; changed(); }
-  return { setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
+  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
     close: () => { end(); WB = []; }, active: () => !!S, state: () => S && { n: S.versions.length, cur: S.cur, labels: S.versions.map(v => v.label), tools: S.versions.map(v => v.tool), name: cur()?.name } };
 })();
 
@@ -18084,6 +17995,8 @@ const Activity = (() => {
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
   { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
+    'Nuova home: il file al centro e gli strumenti che gli girano intorno (sul computer si aprono con un clic, e ci si può lasciare sopra il file). Sotto, i più usati e tutti i 49 servizi, per categoria o per la tua attività, ognuno con la sua animazione.',
+    'Lasci il file nel disco e compaiono subito tutte le funzioni che lo accettano, divise per categoria, con i consigli su cosa fare per quel documento.',
     'Rete dello studio. I computer dello studio si mandano file come in una cartella condivisa: si entra una volta con il codice dello studio, poi si sceglie il computer e si trascina. I file vanno diretti da computer a computer.',
     'Chi riceve trova i file in Download o in una cartella a scelta. Per un computer spento i file restano in coda e partono quando torna.',
     'Dal risultato di ogni strumento: «Manda a\u2026» un computer dello studio.',
@@ -18163,6 +18076,337 @@ const Novita = (() => {
   return { controlla, mostra, cronologia, etichetta, get ultima() { return VERSIONI[0]; } };
 })();
 
+/* ---------- Home «Orbita» ----------
+   In alto il file al centro e gli strumenti che gli girano intorno (ognuno si apre con un clic); sotto «I più usati» e
+   «Tutti i servizi», per categoria o per attività, ognuno con la sua illustrazione animata. Le illustrazioni (testo
+   fisso, nessun dato dell'utente) entrano solo quando il riquadro si avvicina allo schermo: l'avvio resta leggero.
+   Con «Animazioni: No» o «riduci movimento» ogni scena si ferma sul risultato e l'orbita sta ferma. */
+const Orbita = (() => {
+  const CAT = [
+    ['converti', 'Converti e ottimizza', 'CONVERTI', 'gold', 'swap', ['comprimi', 'word', 'excel', 'ocr', 'pdfa', 'migliora', 'pdfppt', 'pdftesto', 'immagini', 'immaginipdf', 'officepdf', 'vettoriale']],
+    ['modifica', 'Modifica e proteggi', 'MODIFICA', 'violet', 'edit', ['modifica', 'moduli', 'oscura', 'annota', 'proteggi', 'filigrana']],
+    ['pagine', 'Pagine', 'PAGINE', 'rose', 'order', ['unisci', 'dividi', 'ordina', 'ruota', 'impagina', 'numeri', 'tavola']],
+    ['dati', 'Leggi i dati', 'DATI', 'teal', 'table', ['estrattoconto', 'estrai', 'f24', 'visure', 'laboratorio', 'conta', 'tesi']],
+    ['fisco', 'Fisco e studio', 'FISCO', 'blue', 'invoice', ['vendite', 'fatture', 'incassi', 'analisi', 'xbrl', 'firme', 'conforme', 'qrsepa', 'contratto']],
+    ['controlla', 'Controlla', 'CONTROLLA', 'magenta', 'search', ['leggicontratto', 'confronta', 'autentica', 'rilevaai', 'verificapdfa', 'misure']],
+    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa']],
+  ];
+  const T = {
+    comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'], word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'], excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
+    ocr: ['PDF OCR', 'La scansione diventa testo da cercare e copiare.'], pdfa: ['Converti in PDF/A', 'Il formato per PEC, Agenzia e conservazione.'], migliora: ['Migliora scansioni e foto', 'Ritaglia, raddrizza e schiarisce le foto dei fogli.'],
+    pdfppt: ['PDF in PowerPoint', 'Una diapositiva per pagina, testo modificabile.'], pdftesto: ['PDF in testo e HTML', 'Il testo nell\u2019ordine giusto di lettura.'], immagini: ['Immagini in PDF', 'Foto e scansioni in un unico PDF ordinato.'],
+    immaginipdf: ['PDF in immagini', 'Ogni pagina in JPG o PNG, fino a 600 dpi.'], officepdf: ['Word, Excel, PowerPoint in PDF', 'Documenti Office in PDF accessibile.'], vettoriale: ['Immagine in SVG', 'Timbri, loghi e firme nitidi a ogni dimensione.'],
+    modifica: ['Modifica PDF', 'Clicchi sulla parola e scrivi: carattere, colore e spessore restano quelli della pagina. Anche sulle scansioni.'], moduli: ['Compila PDF', 'Gli spazi da riempire li trova da solo.'], oscura: ['Oscura PDF', 'Nomi, codici fiscali e IBAN tolti dal file.'],
+    annota: ['Commenti e note', 'Evidenzia, sottolinea, barra, lascia note.'], proteggi: ['Proteggi e sblocca', 'Password e permessi di stampa e copia.'], filigrana: ['Filigrana', '«BOZZA», «COPIA» o un logo su ogni pagina.'],
+    unisci: ['Unisci PDF', 'PDF e immagini in un solo file, nell\u2019ordine che scegli.'], dividi: ['Dividi PDF', 'Per intervalli, ogni N pagine o per documento.'], ordina: ['Organizza pagine', 'Sposta, togli, duplica, aggiungi pagine bianche.'],
+    ruota: ['Ruota PDF', 'Pagine girate o storte, dritte in un clic.'], impagina: ['Impagina PDF', 'Ricevute e fogli di ogni misura, tutti in A4.'], numeri: ['Numeri di pagina', 'Numerazione, intestazione e piè di pagina.'], tavola: ['Stampa una tavola grande', 'A0, A1, A2 in scala reale su fogli A4 o A3.'],
+    estrattoconto: ['Estratto conto in Excel', 'I movimenti in colonne, con il controllo dei saldi.'], estrai: ['Estrai i dati', 'Codici fiscali, importi e date in Excel.'], f24: ['F24 e dichiarazioni', 'Codici tributo e totali, da tanti F24 insieme.'],
+    visure: ['Visure in dati', 'Camerali e catastali, campo per campo.'], laboratorio: ['Esami di laboratorio', 'Valori e intervalli di riferimento in tabella.'], conta: ['Conta parole e caratteri', 'Parole, caratteri, cartelle editoriali.'], tesi: ['Tesi', 'Il modello Word e il controllo del PDF finale.'],
+    vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Incassi e pagamenti', 'Quali fatture sono state davvero pagate.'],
+    analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
+    conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall\u2019app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
+    leggicontratto: ['Analisi di un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['Verifica di autenticità', 'Il PDF è stato modificato dopo la firma?'],
+    rilevaai: ['Testo scritto con l\u2019AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
+    assistente: ['Fai tutto tu', 'Dici a cosa serve il file, file360 sceglie i passaggi.'], passa: ['Passa file', 'Telefono, computer e colleghi: diretto e cifrato.'],
+  };
+  const TOP = [['modifica', 'w2 h2'], ['comprimi', ''], ['oscura', ''], ['word', ''], ['unisci', ''], ['excel', 'w2'], ['firme', ''], ['migliora', '']];
+  // in orbita: i lavori di tutti i giorni nell'anello interno, studio e fisco in quello esterno
+  const RING1 = ['modifica', 'comprimi', 'word', 'unisci', 'oscura', 'moduli', 'ocr', 'pdfa', 'migliora'];
+  const RING2 = ['fatture', 'analisi', 'numeri', 'vendite', 'conta', 'ordina', 'contratto', 'confronta', 'xbrl', 'excel', 'firme', 'passa'];
+  const CORTO = { modifica: 'Modifica PDF', moduli: 'Compila PDF', oscura: 'Oscura PDF', numeri: 'Numeri di pagina', ordina: 'Organizza pagine', unisci: 'Unisci PDF', word: 'PDF in Word', pdfa: 'PDF/A', migliora: 'Migliora', comprimi: 'Comprimi', ocr: 'PDF OCR',
+    analisi: 'Analisi di bilancio', xbrl: 'XBRL in PDF', conta: 'Conta parole', confronta: 'Confronta PDF', fatture: 'XML in PDF', vendite: 'Vendite e acquisti', contratto: 'Contratto di affitto', excel: 'PDF in Excel', firme: 'Firme P7M', passa: 'Passa file' };
+  const HUE = { gold: 'oklch(.68 .16 62)', violet: 'oklch(.56 .25 285)', rose: 'oklch(.62 .22 5)', teal: 'oklch(.58 .12 175)', blue: 'oklch(.55 .17 255)', magenta: 'oklch(.58 .2 335)', sky: 'oklch(.62 .13 225)' };
+  const catOf = {}; CAT.forEach(c => c[5].forEach(id => { catOf[id] = c; }));
+  const esiste = id => !!TOOLS[id] && !!T[id];
+  const vai = id => e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); };
+  const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[id]) || ''].join(' '));
+
+  /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
+  let io = null;
+  function riempi(el) {
+    if (el.dataset.ill === '1') return; el.dataset.ill = '1';
+    const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+  }
+  function osserva(root) {
+    const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
+    if (!('IntersectionObserver' in window)) { els.forEach(riempi); return; }
+    io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); riempi(e.target); } }), { rootMargin: '600px 0px' });
+    els.forEach(el => io.observe(el));
+  }
+
+  /* ---------- un riquadro ---------- */
+  function riquadro(id, sz, { lista = false } = {}) {
+    const c = catOf[id], [n, d] = T[id];
+    const a = h('a', { class: (lista ? 'intent tl ' : 'orb-pop ') + 'orb-bx' + (sz ? ' ' + sz : ''), href: urlFor(id), draggable: 'false', dataset: { id }, title: TOOLS[id].desc, style: { '--c': HUE[c[3]] }, onclick: vai(id) },
+      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
+      h('span', { class: 'orb-ar', 'aria-hidden': 'true' }, ic('arrow', 16)),
+      h('span', { class: 'orb-il', dataset: { id }, 'aria-hidden': 'true' }),
+      h('span', { class: 'led', 'aria-hidden': 'true' }));
+    dropOpens(a, id);
+    if (!lista) return a;
+    const w = h('div', { class: 'tl-w orb-w' + (sz ? ' ' + sz : '') + (typeof Favs !== 'undefined' && Favs.has(id) ? ' fav' : ''), dataset: { id, q: qOf(id) } }, a);
+    if (typeof Favs !== 'undefined') w.append(favStar(id));
+    return w;
+  }
+  // mosaico senza buchi su 4 colonne: il primo grande, gli altri piccoli, quanti basta allargati per chiudere le righe
+  function mosaico(ids) {
+    const n = ids.length; if (n <= 2) return ids.map(id => [id, 'w2']);
+    const larghi = (4 - ((4 + n - 1) % 4)) % 4;
+    return ids.map((id, i) => [id, i === 0 ? 'w2 h2' : i >= n - larghi ? 'w2' : '']);
+  }
+
+  /* ---------- l'orbita ---------- */
+  // il file entra nel disco: gli anelli vengono risucchiati, poi il file si apre al centro (senza animazioni: subito)
+  const fermo = () => document.documentElement.dataset.anim === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function assorbi(files) {
+    if (!files.length) return;
+    const hero = document.querySelector('.orb-hero');
+    if (!hero || fermo() || hero.classList.contains('orb-open')) return Flow.homeAdd(files);
+    hero.classList.add('orb-absorb');
+    setTimeout(() => { Flow.homeAdd(files); setTimeout(() => hero.classList.remove('orb-absorb'), 2500); }, 640);
+  }
+  function hero() {
+    const pick = h('input', { type: 'file', multiple: true, hidden: true, class: 'orb-input', onchange: () => { const f = [...pick.files]; pick.value = ''; if (f.length) assorbi(f); } });
+    const chip = (id, i, n) => {
+      const c = catOf[id];
+      return h('div', { class: 'orb-slot', style: { '--a': (360 / n * i) + 'deg' } }, h('div', { class: 'orb-face' },
+        h('a', { class: 'orb-pill', href: urlFor(id), draggable: 'false', dataset: { id }, style: { '--c': HUE[c[3]] }, title: 'Apri ' + T[id][0], onclick: vai(id) },
+          h('i', { 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 14)), CORTO[id] || T[id][0], h('em', {}, '· apri'))));
+    };
+    const ringPill = el => { el.querySelectorAll('.orb-pill').forEach(p => dropOpens(p, p.dataset.id)); return el; };
+    const ring = (ids, cls) => { const L = ids.filter(esiste); return h('div', { class: 'orb-ring ' + cls }, L.map((id, i) => chip(id, i, L.length))); };
+    const disc = h('div', { class: 'orb-disc' }, h('div', { class: 'orb-disc-in' },
+      h('span', { class: 'orb-pulse', 'aria-hidden': 'true' }), ic('upload', 34),
+      h('b', { class: 'orb-disc-t' }, h('span', { class: 'dz-mouse' }, 'Trascina qui il tuo file'), h('span', { class: 'dz-touch' }, 'Apri un documento')),
+      h('button', { type: 'button', class: 'orb-pick', onclick: () => pick.click() }, IS_TOUCH ? 'Scegli il file' : 'Scegli dal computer'),
+      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null, pick));
+    const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
+    // il file lasciato sul disco (o sull'orbita) va al riquadro del file, come sempre
+    stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); stage.classList.add('over'); } });
+    stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) stage.classList.remove('over'); });
+    stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('over'); assorbi([...(e.dataTransfer?.files || [])]); });
+    const guide = TOOLS.assistente ? h('a', { class: 'intent guide orb-guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' }, onclick: vai('assistente') },
+      h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 14)), h('span', {}, 'Non sai cosa ti serve? Ti guido io'), ic('arrow', 14)) : null;
+    if (guide) dropOpens(guide, 'assistente');
+    return h('section', { class: 'hero orb-hero' },
+      h('span', { class: 'orb-blob b1', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b2', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b3', 'aria-hidden': 'true' }),
+      h('h1', {}, 'Ogni documento, ', h('em', {}, 'a 360°.')),
+      h('p', { class: 'orb-sub' }, IS_SITE ? 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti nel browser, senza caricare i file.' : 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti su questo dispositivo.'),
+      stage,
+      h('div', { class: 'orb-find' }, homeSearch(), guide),
+      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
+        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Tutti i 49 servizi, per categoria o per attività')));
+  }
+
+  /* ---------- passa i file sulla tua rete: telefono \u2194 computer, computer \u2194 computer ---------- */
+  function rete() {
+    if (!TOOLS.passa) return null;
+    const card = (k, tag, titolo, testo, azione, apri) => {
+      const a = h('a', { class: 'orb-net-c', href: urlFor('passa') + (k === 'pc' ? '#rete' : ''), draggable: 'false', onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); apri(); } },
+        h('span', { class: 'orb-il orb-net-il', dataset: { id: 'net_' + k }, 'aria-hidden': 'true' }),
+        h('span', { class: 'orb-net-t' }, h('span', { class: 'orb-net-k' }, tag), h('b', {}, titolo), h('span', {}, testo), h('span', { class: 'orb-net-go' }, azione, ic('arrow', 15))));
+      return a;
+    };
+    return h('section', { class: 'orb-net', 'aria-labelledby': 'orb-net-h' },
+      h('div', { class: 'orb-net-h' }, h('h2', { id: 'orb-net-h' }, 'Passa i file sulla tua rete'), h('p', {}, 'Diretti da un dispositivo all\u2019altro, cifrati. Niente cloud, niente cavi, niente account.')),
+      h('div', { class: 'orb-net-l' },
+        card('tel', 'TELEFONO \u2194 COMPUTER', 'Dal telefono al computer, e ritorno', 'Inquadri il QR una volta: poi foto e documenti passano da soli, di qualsiasi dimensione.', 'Collega il telefono', () => Flow.go('passa')),
+        card('pc', 'COMPUTER \u2194 COMPUTER', 'Tra i computer dello studio', 'Come una cartella condivisa: scegli il collega, trascini i file, arrivano a lui.', 'Apri la rete dello studio', () => { location.hash = 'rete'; })));
+  }
+
+  /* ---------- i più usati ---------- */
+  function top() {
+    const box = h('section', { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h' },
+      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'orb-top-h' }, 'I più usati'), h('p', {}, 'Ogni riquadro mostra cosa succede al tuo file. Clicca per aprire lo strumento, oppure trascinaci sopra il file.')),
+      h('div', { class: 'orb-bento' }, TOP.filter(([id]) => esiste(id)).map(([id, sz]) => riquadro(id, sz))));
+    return box;
+  }
+
+  /* ---------- tutti i servizi: per categoria o per attività ---------- */
+  const VISTA = { modo: null, cat: 'converti', att: null };
+  function tutti() {
+    const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null;
+    const atts = (typeof PROFILES !== 'undefined' ? PROFILES : []).filter(p => p[3] && p[3].length);
+    if (prof && prof[3]?.length && (VISTA.modo === null || VISTA.prof !== prof[0])) { VISTA.modo = 'att'; VISTA.att = prof[0]; VISTA.prof = prof[0]; }
+    if (!VISTA.modo) VISTA.modo = 'cat';
+    if (!VISTA.att) VISTA.att = atts[0]?.[0];
+    const cats = CAT.map(c => [c, c[5].filter(esiste)]).filter(([, L]) => L.length);
+    // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa
+    const secCat = cats.map(([c, L]) => h('section', { class: 'tcat orb-grp', dataset: { k: 'cat:' + c[0] }, 'aria-label': c[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz, { lista: true })))));
+    const secAtt = atts.map(p => { const L = p[3].filter(esiste); return h('section', { class: 'orb-grp orb-att', dataset: { k: 'att:' + p[0] }, 'aria-label': p[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz)))); });
+    const titolo = h('h3', {}), conta = h('span', {});
+    const none = h('p', { class: 'tcat-none', hidden: true });
+    const modo = h('div', { class: 'orb-mode', role: 'tablist', 'aria-label': 'Come vuoi vederli' });
+    const scelte = h('div', { class: 'orb-choices' });
+    const box = h('section', { class: 'intents orb-sec orb-tutti', id: 'orb-tutti', 'aria-labelledby': 'intents-h' },
+      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'intents-h' }, 'Tutti i servizi'), modo), scelte, h('div', { class: 'orb-sel-h' }, titolo, conta), none, h('div', { class: 'tcats' }, secCat, secAtt));
+    function mostra() {
+      // le schede si ridisegnano: chi le usa con la tastiera resta sulla scheda che ha scelto
+      const f = document.activeElement, chi = f && (scelte.contains(f) || modo.contains(f)) ? f.dataset.k : null;
+      const k = VISTA.modo === 'cat' ? 'cat:' + VISTA.cat : 'att:' + VISTA.att;
+      box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = s.dataset.k !== k; });
+      box.querySelectorAll('.tl-w').forEach(w => { w.hidden = false; });
+      const c = cats.find(([x]) => x[0] === VISTA.cat), p = atts.find(x => x[0] === VISTA.att);
+      titolo.textContent = VISTA.modo === 'cat' ? c?.[0][1] || '' : p?.[1] || '';
+      conta.textContent = VISTA.modo === 'cat' ? plural(c?.[1].length || 0, 'servizio', 'servizi') : plural(p?.[3].filter(esiste).length || 0, 'servizio', 'servizi') + ' per chi fa questo lavoro';
+      modo.replaceChildren(...[['cat', 'Per categoria'], ['att', 'Per attività']].map(([m, t]) => h('button', { type: 'button', role: 'tab', dataset: { k: 'm:' + m }, class: VISTA.modo === m ? 'on' : '', 'aria-selected': String(VISTA.modo === m), onclick: () => { VISTA.modo = m; mostra(); } }, t)));
+      scelte.replaceChildren(VISTA.modo === 'cat'
+        ? h('div', { class: 'orb-cats', role: 'tablist', 'aria-label': 'Categorie' }, cats.map(([c, L]) => h('button', { type: 'button', role: 'tab', dataset: { k: 'c:' + c[0] }, class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''), style: { '--c': HUE[c[3]] }, 'aria-selected': String(c[0] === VISTA.cat), onclick: () => { VISTA.cat = c[0]; mostra(); } },
+          h('i', { 'aria-hidden': 'true' }, ic(c[4], 18)), h('b', {}, c[1]), h('small', {}, plural(L.length, 'servizio', 'servizi')))))
+        : h('div', { class: 'orb-acts', role: 'tablist', 'aria-label': 'Attività' }, atts.map(p => h('button', { type: 'button', role: 'tab', dataset: { k: 'a:' + p[0] }, class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''), 'aria-selected': String(p[0] === VISTA.att), onclick: () => { VISTA.att = p[0]; mostra(); } },
+          ic(p[2], 16), p[1], h('small', {}, String(p[3].filter(esiste).length))))));
+      if (chi) box.querySelector(`[data-k="${chi}"]`)?.focus({ preventScroll: true });
+      osserva(box);
+    }
+    mostra();
+    // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
+    queueMicrotask(() => {
+      const input = document.querySelector('.orb-hero .home-search-input');
+      input?.addEventListener('input', () => {
+        const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
+        if (!words.length) { box.classList.remove('cerca'); none.hidden = true; mostra(); return; }
+        box.classList.add('cerca'); let shown = 0;
+        box.querySelectorAll('.tl-w').forEach(w => { const ok = words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
+        box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])'); });
+        titolo.textContent = 'Risultati'; conta.textContent = plural(shown, 'servizio', 'servizi');
+        none.hidden = !!shown;
+        if (!shown) none.replaceChildren('Nessuno strumento con queste parole. ', h('button', { type: 'button', class: 'linklike', onclick: () => Cmd.show(input.value) }, 'Cerca anche nelle funzioni', ic('arrow', 14)));
+        osserva(box);
+      });
+    });
+    return box;
+  }
+  function home() {
+    const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
+    requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
+    return parts;
+  }
+  // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
+  let barra = null;
+  function scura(hero) {
+    barra?.disconnect(); document.body.classList.add('orb-dark');
+    if (!('IntersectionObserver' in window)) return;
+    barra = new IntersectionObserver(([e]) => document.body.classList.toggle('orb-dark', e.isIntersecting && !!hero.isConnected), { rootMargin: '-60px 0px 0px 0px' });
+    barra.observe(hero);
+    // in cima alla pagina la barra è trasparente sul cielo dell'orbita (telefono); appena si scorre torna di vetro
+    const cima = () => document.body.classList.toggle('orb-cima', hero.isConnected && hero.getBoundingClientRect().top > -6);
+    cima(); document.addEventListener('scroll', cima, { capture: true, passive: true });
+    onLeave(() => { barra?.disconnect(); barra = null; document.removeEventListener('scroll', cima, { capture: true }); document.body.classList.remove('orb-dark', 'orb-cima'); });
+  }
+  /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */
+  const ETI = { converti: 'Converti', modifica: 'Modifica', pagine: 'Pagine', dati: 'Dati', fisco: 'Fisco', controlla: 'Controlla', veloce: 'Flussi' };
+  function funzioni(ids, onPick, cosa, primi = []) {
+    const ok = new Set(ids.filter(id => TOOLS[id]));
+    const gruppi = CAT.map(c => [c, c[5].filter(id => ok.has(id))]).filter(([, L]) => L.length);
+    const altri = [...ok].filter(id => !catOf[id]);
+    if (altri.length) gruppi.push([['altri', 'Altri', 'ALTRI', 'violet'], altri]);
+    const su = primi.filter(id => ok.has(id));
+    let sel = 'tutte', n = 0;
+    const tile = id => {
+      const c = catOf[id] || ['', '', '', 'violet'], [t, d] = T[id] || [TOOLS[id].title, TOOLS[id].desc];
+      return h('button', { type: 'button', class: 'wb-f', dataset: { id }, style: { '--c': HUE[c[3]], '--i': Math.min(n++, 28) }, title: TOOLS[id].desc, onclick: () => onPick(id) },
+        h('span', { class: 'wb-f-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 18)),
+        h('span', { class: 'wb-f-t' }, h('b', {}, t), h('span', {}, d)),
+        h('span', { class: 'wb-f-go', 'aria-hidden': 'true' }, ic('arrow', 15)), h('span', { class: 'led', 'aria-hidden': 'true' }));
+    };
+    const gruppo = (k, nome, hue, L, testa) => h('section', { class: 'wb-f-g', dataset: { k }, style: { '--c': HUE[hue] }, 'aria-label': nome },
+      testa ? h('h4', {}, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
+      h('div', { class: 'wb-f-gl' }, L.map(tile)));
+    const lista = h('div', { class: 'wb-f-l' });
+    const disegna = () => {
+      n = 0;
+      const vis = sel === 'tutte' ? gruppi : gruppi.filter(([c]) => c[0] === sel);
+      lista.replaceChildren(...(sel === 'tutte' && su.length ? [gruppo('su', 'Consigliati per questo file', 'violet', su, true)] : []),
+        ...vis.map(([c, L]) => gruppo(c[0], c[1], c[3], L, sel === 'tutte')));
+      schede.querySelectorAll('button').forEach(b => { const on = b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    };
+    const scheda = (k, nome, num, hue) => h('button', { type: 'button', role: 'tab', class: 'wb-f-tab', dataset: { k }, style: hue ? { '--c': HUE[hue] } : null, onclick: () => { sel = k; disegna(); } },
+      hue ? h('i', { 'aria-hidden': 'true' }) : null, nome, h('span', {}, String(num)));
+    const schede = h('div', { class: 'wb-f-tabs', role: 'tablist', 'aria-label': 'Categorie' },
+      scheda('tutte', 'Tutte', ok.size), ...(gruppi.length > 1 ? gruppi.map(([c, L]) => scheda(c[0], ETI[c[0]] || c[1], L.length, c[3])) : []));
+    disegna();
+    return h('section', { class: 'wb-fun', 'aria-labelledby': 'wb-fun-h' },
+      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`)),
+      schede, lista);
+  }
+  // con un file aperto l'orbita lascia il posto al file e alle sue funzioni, nello stesso spazio
+  function posa(hero, work) {
+    const wb = work.querySelector('.wb'); if (!wb) return false;
+    const aperto = () => !!wb.querySelector(':scope > .wb-doc, :scope > .wb-head');
+    const metti = () => {
+      const a = aperto();
+      if (a && work.parentNode !== hero) hero.insertBefore(work, hero.querySelector('.orb-find'));
+      else if (!a && work.parentNode === hero && hero.isConnected) hero.after(work);
+      if (a && !hero.classList.contains('orb-open') && hero.classList.contains('orb-absorb')) {
+        hero.classList.remove('orb-absorb'); hero.classList.add('orb-burst'); setTimeout(() => hero.classList.remove('orb-burst'), 1100);
+      }
+      hero.classList.toggle('orb-open', a);
+    };
+    metti();
+    const mo = new MutationObserver(metti); mo.observe(wb, { childList: true });
+    onLeave(() => mo.disconnect());
+    return work.parentNode === hero;
+  }
+  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, vista: VISTA };
+})();
+
+/* ---------- Home «Orbita»: le 49 illustrazioni dei servizi ----------
+   Ognuna è disegnata per il suo servizio, con contenuti veri (dati di esempio inventati). Classi con il prefisso «o-»
+   (stili in ds.css, sotto «.orb-il»). Entrano nella pagina solo quando il riquadro si avvicina allo schermo. */
+const ORBITA_ILL = {
+  net_tel: `<div class="o-ic"><i class="o-phn" style="left:22px;top:30px"></i><div class="o-flow" style="left:66px;top:56px;width:92px"><i style="--d:0s"></i><i style="--d:.6s"></i><i style="--d:1.2s"></i></div><i class="o-pcd" style="left:170px;top:30px"></i><i class="o-qr o-a o-pp" style="left:194px;top:38px;width:28px;height:28px;--d:.1s"></i><span class="o-ch o-ok o-a o-pp" style="left:60px;top:98px;--d:1s">\u2713 arrivato identico · 24 MB</span></div>`,
+  net_pc: `<div class="o-ic"><i class="o-pcd" style="left:10px;top:30px"></i><div class="o-flow" style="left:94px;top:52px;width:72px"><i style="--d:0s"></i><i style="--d:.6s"></i><i style="--d:1.2s"></i></div><i class="o-pcd" style="left:174px;top:30px"></i><span class="o-mo" style="left:14px;top:4px">Reception</span><span class="o-mo" style="left:180px;top:4px">Studio 2</span><span class="o-ch o-ok o-a o-pp" style="left:52px;top:98px;--d:1s">\u2713 3 file consegnati, identici</span></div>`,
+  comprimi: `<div class="o-ic"><div style="left:8px;right:8px;top:16px;display:flex;justify-content:space-between;align-items:baseline"><span style="font:700 15px/20px 'Instrument Sans';color:var(--txt2);text-decoration:line-through">14,2 MB</span><span class="o-a o-up" style="--d:.9s;font:800 22px/24px 'Unbounded';letter-spacing:-.03em;color:oklch(.5 .14 160)">1,9 MB</span></div><div style="left:8px;right:8px;top:50px;height:14px;border-radius:999px;background:oklch(.95 .01 295)"><div class="o-shrink"></div></div><div style="left:8px;right:8px;top:80px;display:flex;gap:6px;flex-wrap:wrap"><span class="o-ch o-ok o-a o-pp" style="--d:1.1s">\u2713 entra nella PEC</span><span class="o-mo o-a o-up" style="--d:1.3s;align-self:center">testo selezionabile</span></div></div>`,
+  word: `<div class="o-ic"><div class="o-pa o-a o-fo" style="left:4px;top:18px;width:74px;height:96px;padding:12px 10px"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln" style="width:88%"></i><i class="o-ln" style="width:94%"></i><i class="o-ln" style="width:70%"></i></div><span class="o-fb o-pdf" style="left:0;top:10px">PDF</span><div class="o-flow" style="left:86px;top:64px;width:44px"><i style="--d:0s"></i><i style="--d:.6s"></i><i style="--d:1.2s"></i></div><div class="o-pa o-a o-pp" style="left:138px;top:4px;width:120px;height:114px;padding:11px 11px;--d:.3s"><b style="display:block;font:700 10px/13px 'Unbounded';color:oklch(.42 .16 258);margin-bottom:6px">Relazione tecnica</b><span class="o-a o-up" style="--d:.6s;display:flex;gap:5px;align-items:center;margin-bottom:5px"><i style="width:4px;height:4px;border-radius:50%;background:var(--txt)"></i><i class="o-ln" style="flex:1;margin:0"></i></span><span class="o-a o-up" style="--d:.75s;display:flex;gap:5px;align-items:center;margin-bottom:5px"><i style="width:4px;height:4px;border-radius:50%;background:var(--txt)"></i><i class="o-ln" style="width:70%;margin:0"></i></span><b class="o-a o-up" style="--d:.9s;display:block;font:700 8.5px/11px 'Instrument Sans';margin:6px 0 4px">1. Stato dei lavori<span class="o-car"></span></b><span class="o-a o-up" style="--d:1.05s;display:grid;grid-template-columns:repeat(3,1fr);gap:2px"><i style="height:9px;background:oklch(.9 .05 258);border-radius:2px"></i><i style="height:9px;background:oklch(.9 .05 258);border-radius:2px"></i><i style="height:9px;background:oklch(.9 .05 258);border-radius:2px"></i><i style="height:9px;background:oklch(.95 .01 290);border-radius:2px"></i><i style="height:9px;background:oklch(.95 .01 290);border-radius:2px"></i><i style="height:9px;background:oklch(.95 .01 290);border-radius:2px"></i></span></div><span class="o-fb o-w o-a o-pp" style="left:244px;top:-8px;--d:.55s">W</span></div>`,
+  excel: `<div class="o-ic"><div class="o-pa o-a o-fo" style="left:2px;top:30px;width:56px;height:70px;padding:9px 7px"><i class="o-ln o-d" style="width:70%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><span class="o-fb o-pdf" style="left:0;top:22px">PDF</span><span style="left:66px;top:52px;font:800 15px/1 'Instrument Sans';color:oklch(.55 .14 155)">\u2192</span><div class="o-cellg" style="left:84px;top:2px;width:174px;grid-template-columns:.9fr 1.3fr 1fr"><span class="o-h">Data</span><span class="o-h">Voce</span><span class="o-h" style="justify-content:flex-end">Importo</span><span class="o-a o-up" style="--d:.5s">03/02</span><span class="o-a o-up" style="--d:.55s;justify-content:flex-start">Affitto</span><span class="o-a o-up" style="--d:.6s">1.200,00</span><span class="o-a o-up" style="--d:.7s">05/02</span><span class="o-a o-up" style="--d:.75s;justify-content:flex-start">Utenze</span><span class="o-a o-up" style="--d:.8s">184,30</span><span class="o-a o-up" style="--d:.9s">11/02</span><span class="o-a o-up" style="--d:.95s;justify-content:flex-start">Fornitore</span><span class="o-a o-up" style="--d:1s">2.418,90</span><span class="o-a o-up" style="--d:1.1s;background:oklch(.88 .07 155)">Totale</span><span class="o-a o-up" style="--d:1.15s;background:oklch(.88 .07 155)"></span><span class="o-a o-up" style="--d:1.2s;background:oklch(.88 .07 155);font-weight:700">3.803,20</span></div><span class="o-fb o-x o-a o-pp" style="left:62px;top:80px;--d:1.3s">X</span></div>`,
+  pdfppt: `<div class="o-ic"><div class="o-pa" style="left:2px;top:16px;width:60px;height:78px;padding:9px 7px"><i class="o-ln o-d" style="width:70%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:60%"></i></div><span class="o-fb o-pdf" style="left:0;top:8px">PDF</span><div class="o-pa o-a o-fly" style="left:92px;top:6px;width:164px;height:96px;padding:10px;--fx:-60px;--fy:10px;--fo:0;--d:.2s;--fr:-4deg"><i style="display:block;height:12px;width:64%;border-radius:3px;background:oklch(.65 .17 45);margin-bottom:8px"></i><span style="display:block;border:1.5px dashed oklch(.65 .17 45);border-radius:4px;padding:4px 6px;font:600 10px/13px 'Instrument Sans';color:var(--txt)"><span class="o-tw" style="--w:96px;--n:14;--d:.9s">Risultati 2026</span><span class="o-car" style="background:oklch(.65 .17 45)"></span></span><span style="display:flex;gap:6px;margin-top:8px;align-items:flex-end;height:22px"><i class="o-a o-gy" style="--d:1s;width:12px;height:12px;background:oklch(.8 .1 45);border-radius:2px"></i><i class="o-a o-gy" style="--d:1.1s;width:12px;height:18px;background:oklch(.75 .13 45);border-radius:2px"></i><i class="o-a o-gy" style="--d:1.2s;width:12px;height:22px;background:oklch(.65 .17 45);border-radius:2px"></i></span></div><span class="o-fb o-p o-a o-pp" style="left:240px;top:0;--d:.5s">P</span><span class="o-mo o-a o-up" style="left:96px;top:108px;--d:1.3s">testo modificabile, non immagini</span></div>`,
+  pdftesto: `<div class="o-ic"><div class="o-pa" style="left:2px;top:12px;width:66px;height:90px;padding:10px 8px"><i class="o-ln o-d" style="width:70%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:86%"></i><i class="o-ln"></i><i class="o-ln" style="width:60%"></i></div><span class="o-fb o-pdf" style="left:0;top:4px">PDF</span><div style="left:86px;top:10px;width:172px;font:600 10px/17px 'IBM Plex Mono',monospace;color:var(--txt)"><div class="o-tw" style="--w:160px;--n:24;--d:.2s">Art. 1 \u2013 Oggetto</div><div class="o-tw" style="--w:170px;--n:26;--d:.5s;color:var(--txt2)">Il locatore concede in</div><div class="o-tw" style="--w:170px;--n:26;--d:.8s;color:var(--txt2)">locazione l\u2019immobile sito</div><div class="o-tw" style="--w:120px;--n:18;--d:1.1s;color:var(--txt2)">in via Roma 4\u2026<span class="o-car"></span></div></div><div style="left:86px;right:0;top:94px;display:flex;gap:6px;align-items:center"><span class="o-ch o-a o-pp" style="--d:1.3s">.txt</span><span class="o-ch o-a o-pp" style="--d:1.4s">&lt;/&gt; .html</span></div></div>`,
+  ocr: `<div class="o-ic"><div class="o-pa" style="left:20px;top:4px;width:112px;height:114px;padding:14px 12px;background:oklch(.94 .025 80);border-color:oklch(.86 .03 80);overflow:hidden"><span class="o-gt" style="display:block;font-size:10px;line-height:17px;color:oklch(.35 .03 70)">Il <span class="o-hlv" style="--d:1s">canone</span> annuo è di euro 14.400, da versare entro il 5 di ogni mese. Il <span class="o-hlv" style="--d:1.2s">canone</span> è aggiornato\u2026</span></div><i class="o-a o-scan" style="left:16px;top:4px;width:120px;height:3px;border-radius:2px;background:var(--c);box-shadow:0 0 14px var(--c),0 -18px 22px -8px color-mix(in oklch,var(--c) 45%,transparent);--sy:110px"></i><span class="o-ch o-a o-pp" style="left:148px;top:26px;--d:1s">\u2315 canone</span><span class="o-ch o-ok o-a o-pp" style="left:148px;top:54px;--d:1.25s">3 trovati</span><span class="o-mo o-a o-up" style="left:148px;top:86px;--d:1.4s">testo copiabile</span></div>`,
+  pdfa: `<div class="o-ic"><div class="o-pa" style="left:24px;top:6px;width:84px;height:110px;padding:12px 10px"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:80%"></i><i class="o-ln"></i><i class="o-ln" style="width:56%"></i></div><div class="o-stamp o-a o-stp" style="left:56px;top:46px;--d:.2s;border-radius:50%;width:66px;height:66px;display:grid;place-items:center;padding:0;box-sizing:border-box">PDF/A<br>2b</div><i class="o-ring o-a o-ping" style="left:52px;top:42px;width:74px;height:74px;--d:.2s"></i><span class="o-ch o-ok o-a o-up" style="left:140px;top:16px;--d:.9s">\u2713 font incorporati</span><span class="o-ch o-ok o-a o-up" style="left:140px;top:44px;--d:1.05s">\u2713 colori definiti</span><span class="o-ch o-ok o-a o-up" style="left:140px;top:72px;--d:1.2s">\u2713 niente immagini</span></div>`,
+  migliora: `<div class="o-ic"><div class="o-pa o-a o-st" style="left:74px;top:6px;width:96px;height:110px;padding:14px 12px;background:#fff"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:84%"></i><i class="o-ln"></i><i class="o-ln" style="width:50%"></i><span class="o-hw" style="display:block;margin-top:6px;font-size:15px">M. Rossi</span></div><i class="o-a o-pp" style="left:66px;top:-2px;width:14px;height:14px;border-left:3px solid var(--c);border-top:3px solid var(--c);--d:.9s"></i><i class="o-a o-pp" style="left:164px;top:-2px;width:14px;height:14px;border-right:3px solid var(--c);border-top:3px solid var(--c);--d:1s"></i><i class="o-a o-pp" style="left:164px;top:108px;width:14px;height:14px;border-right:3px solid var(--c);border-bottom:3px solid var(--c);--d:1.1s"></i><i class="o-a o-pp" style="left:66px;top:108px;width:14px;height:14px;border-left:3px solid var(--c);border-bottom:3px solid var(--c);--d:1.2s"></i><span class="o-ch o-a o-pp" style="left:188px;top:34px;--d:1.2s">dritta</span><span class="o-ch o-a o-pp" style="left:188px;top:62px;--d:1.35s">nitida</span></div>`,
+  immagini: `<div class="o-ic"><div class="o-photo o-a o-fly" style="left:150px;top:22px;width:62px;height:80px;--fx:-140px;--fy:-12px;--fr:-14deg;--fo:1"></div><div class="o-photo o-a o-fly" style="left:154px;top:18px;width:62px;height:80px;--fx:-96px;--fy:18px;--fr:9deg;--fo:1;--d:.15s"></div><div class="o-photo o-a o-fly" style="left:158px;top:14px;width:62px;height:80px;--fx:-48px;--fy:-6px;--fr:-5deg;--fo:1;--d:.3s"></div><span class="o-fb o-pdf o-a o-pp" style="left:202px;top:6px;--d:.8s">PDF</span><span class="o-mo o-a o-up" style="left:154px;top:104px;--d:.95s">3 pagine · in ordine</span></div>`,
+  immaginipdf: `<div class="o-ic"><div class="o-pa" style="left:8px;top:16px;width:74px;height:96px;padding:12px 10px;z-index:2"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:70%"></i></div><span class="o-fb o-pdf" style="left:4px;top:8px;z-index:3">PDF</span><div class="o-photo o-a o-go" style="left:16px;top:26px;width:52px;height:66px;--fx:98px;--fy:-22px;--fr:-8deg"></div><div class="o-photo o-a o-go" style="left:16px;top:26px;width:52px;height:66px;--fx:150px;--fy:8px;--fr:5deg;--d:.12s"></div><div class="o-photo o-a o-go" style="left:16px;top:26px;width:52px;height:66px;--fx:202px;--fy:-12px;--fr:11deg;--d:.24s"></div><span class="o-mo o-a o-up" style="left:120px;top:104px;--d:.9s">JPG · PNG · 600 dpi</span></div>`,
+  officepdf: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:6px;top:6px;width:52px;height:66px;--fx:150px;--fy:24px;--fo:0"><span class="o-fb o-w" style="left:-4px;top:-6px;position:absolute">W</span></div><div class="o-pa o-a o-go" style="left:44px;top:46px;width:52px;height:66px;--fx:112px;--fy:-16px;--fo:0;--d:.12s;background:repeating-linear-gradient(90deg,oklch(.9 .04 155) 0 1px,transparent 1px 10px),repeating-linear-gradient(oklch(.9 .04 155) 0 1px,transparent 1px 9px),#fff"><span class="o-fb o-x" style="left:-4px;top:-6px;position:absolute">X</span></div><div class="o-pa o-a o-go" style="left:86px;top:14px;width:66px;height:46px;--fx:76px;--fy:16px;--fo:0;--d:.24s"><span class="o-fb o-p" style="left:-4px;top:-6px;position:absolute">P</span></div><div class="o-pa o-a o-pp" style="left:164px;top:10px;width:84px;height:104px;padding:12px 10px;--d:.6s"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:76%"></i><i class="o-ln"></i></div><span class="o-fb o-pdf o-a o-pp" style="left:232px;top:2px;--d:.8s">PDF</span></div>`,
+  vettoriale: `<div class="o-ic"><div class="o-stamp" style="left:10px;top:30px;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;padding:0;box-sizing:border-box;filter:blur(1.8px);opacity:.85;--c:oklch(.48 .13 258)">STUDIO<br>ROSSI</div><span style="left:92px;top:54px;font:800 15px/1 'Instrument Sans';color:var(--c)">\u2192</span><div class="o-stamp o-a o-pp" style="left:120px;top:24px;width:78px;height:78px;border-radius:50%;display:grid;place-items:center;padding:0;box-sizing:border-box;--c:oklch(.48 .13 258);--d:.2s">STUDIO<br>ROSSI</div><i class="o-a o-pp" style="left:116px;top:20px;width:8px;height:8px;background:#fff;border:2px solid var(--c);--d:.7s"></i><i class="o-a o-pp" style="left:194px;top:20px;width:8px;height:8px;background:#fff;border:2px solid var(--c);--d:.8s"></i><i class="o-a o-pp" style="left:194px;top:98px;width:8px;height:8px;background:#fff;border:2px solid var(--c);--d:.9s"></i><i class="o-a o-pp" style="left:116px;top:98px;width:8px;height:8px;background:#fff;border:2px solid var(--c);--d:1s"></i><span class="o-ch o-a o-pp" style="left:212px;top:54px;--d:1.1s">.svg</span></div>`,
+  modifica: `<div class="o-ic"><div class="o-pa" style="left:2px;top:6px;width:256px;height:112px;padding:14px 16px;transform:rotate(-1.5deg)"><i class="o-ln o-d" style="width:36%;height:7px"></i><p class="o-gt" style="margin:8px 0 0">Il canone mensile è fissato in euro <span style="position:relative;display:inline-block;padding:0 3px;border-radius:3px;background:oklch(.93 .06 292);outline:2px solid var(--c)"><span class="o-a o-gone" style="display:inline-block">850,00</span><span class="o-a o-up" style="position:absolute;left:3px;top:0;--d:.25s;color:var(--c);font-weight:700">920,00</span></span><span class="o-car"></span> da versare entro il giorno 5.</p><i class="o-ln" style="width:92%;margin-top:8px"></i><i class="o-ln" style="width:74%"></i></div><span class="o-ch o-a o-pp" style="left:80px;top:98px;--d:.9s;background:var(--txt);color:#fff;border-color:transparent">stesso carattere e colore</span></div>`,
+  moduli: `<div class="o-ic"><div class="o-pa" style="left:4px;top:4px;width:150px;height:114px;padding:12px 14px"><span class="o-mo" style="display:block">Cognome e nome</span><span style="display:block;height:18px;border-bottom:1.5px solid oklch(.8 .04 290);font:600 12px/18px 'Caveat',cursive;font-family:'Caveat';font-size:16px;color:oklch(.35 .12 260)"><span class="o-tw" style="--w:110px;--n:14;--d:.2s">Bianchi Laura</span></span><span class="o-mo" style="display:block;margin-top:6px">Data di nascita</span><span style="display:block;height:18px;border-bottom:1.5px solid oklch(.8 .04 290);font-family:'Caveat';font-size:16px;line-height:18px;color:oklch(.35 .12 260)"><span class="o-tw" style="--w:84px;--n:10;--d:.7s">04/05/1980</span></span><span style="display:flex;align-items:center;gap:6px;margin-top:8px"><i style="position:relative;width:12px;height:12px;border:1.5px solid oklch(.7 .04 290);border-radius:3px"><b class="o-a o-pp" style="position:absolute;inset:1px;border-radius:2px;background:var(--c);--d:1.1s"></b></i><span class="o-mo">acconsento</span></span></div><span class="o-ch o-vi o-a o-pp" style="left:164px;top:22px;--d:.4s">6 campi</span><span class="o-mo o-a o-up" style="left:164px;top:52px;--d:.6s">trovati da soli</span><span class="o-mo o-a o-up" style="left:164px;top:66px;--d:.7s">anche sulle</span><span class="o-mo o-a o-up" style="left:164px;top:80px;--d:.8s">scansioni</span></div>`,
+  annota: `<div class="o-ic"><div class="o-pa" style="left:2px;top:8px;width:196px;height:108px;padding:14px 14px"><p class="o-gt" style="margin:0;font-size:10.5px;line-height:18px">Il conduttore si impegna a <span class="o-hl" style="--d:.2s">restituire l\u2019immobile nello stato</span> in cui lo ha ricevuto, <span style="background:linear-gradient(oklch(.6 .2 25),oklch(.6 .2 25)) 0 58%/0 1.5px no-repeat;animation:o-strike 4.4s ease .45s infinite">salvo il normale</span> deperimento d\u2019uso entro <span style="background:linear-gradient(oklch(.6 .2 25),oklch(.6 .2 25)) 0 100%/0 2px no-repeat;animation:o-uline 4.4s ease .7s infinite">trenta giorni</span>.</p></div><div class="o-a o-pp" style="left:176px;top:-2px;width:80px;height:66px;border-radius:4px 4px 16px 4px;background:oklch(.92 .13 95);box-shadow:0 12px 18px -10px rgb(0 0 0/.4);padding:8px;box-sizing:border-box;rotate:6deg;--d:1s"><span class="o-hw" style="font-size:15px;line-height:16px;white-space:normal;color:oklch(.35 .06 70)">da verificare col cliente</span></div></div>`,
+  oscura: `<div class="o-ic"><div style="left:6px;top:6px;width:248px;display:flex;flex-direction:column;gap:9px"><span style="display:flex;gap:8px;align-items:center"><span class="o-mo" style="width:70px;color:var(--txt)">Conduttore</span><span class="o-rd" style="width:130px"></span></span><span style="display:flex;gap:8px;align-items:center"><span class="o-mo" style="width:70px;color:var(--txt)">Cod. fiscale</span><span class="o-rd" style="width:150px;--d:.3s"></span></span><span style="display:flex;gap:8px;align-items:center"><span class="o-mo" style="width:70px;color:var(--txt)">IBAN</span><span class="o-rd" style="width:166px;--d:.6s"></span></span><span style="display:flex;gap:8px;align-items:center"><span class="o-mo" style="width:70px;color:var(--txt)">Indirizzo</span><span class="o-rd" style="width:96px;--d:.9s"></span></span></div><span class="o-ch o-ok o-a o-pp" style="left:6px;top:100px;--d:1.3s">\u2713 tolti dal file, non solo coperti</span></div>`,
+  proteggi: `<div class="o-ic"><div class="o-pa o-a o-fo" style="left:20px;top:8px;width:86px;height:108px;padding:12px 10px"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:80%"></i><i class="o-ln"></i></div><i class="o-shk o-a o-go" style="left:51px;top:38px;--fy:12px;--d:.3s"></i><i class="o-lockb o-a o-pp" style="left:46px;top:52px;--d:.05s"></i><span class="o-ch o-a o-up" style="left:126px;top:18px;--d:.7s">AES-256</span><span class="o-ch o-ko o-a o-up" style="left:126px;top:46px;--d:.85s">stampa \u2715</span><span class="o-ch o-ko o-a o-up" style="left:126px;top:74px;--d:1s">copia del testo \u2715</span></div>`,
+  filigrana: `<div class="o-ic"><div class="o-pa" style="left:40px;top:14px;width:80px;height:100px;rotate:-6deg"></div><div class="o-pa" style="left:140px;top:14px;width:80px;height:100px;rotate:6deg"></div><div class="o-pa" style="left:88px;top:6px;width:86px;height:110px;padding:12px 10px;overflow:hidden"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:70%"></i><i class="o-ln"></i><b class="o-a o-pp" style="position:absolute;left:4px;top:42px;rotate:-32deg;font:800 19px/1 'Unbounded';letter-spacing:.06em;color:color-mix(in oklch,var(--c) 45%,transparent);--d:.3s">BOZZA</b></div><span class="o-mo o-a o-up" style="left:96px;top:-8px;--d:1s">su tutte le pagine</span></div>`,
+  unisci: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:30px;top:14px;width:74px;height:96px;padding:12px 10px;--fx:54px;--fr:-4deg"><i class="o-ln" style="width:66%;background:oklch(.6 .17 258)"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa o-a o-go" style="left:156px;top:14px;width:74px;height:96px;padding:12px 10px;--fx:-58px;--fy:6px;--fr:5deg"><i class="o-ln" style="width:66%;background:var(--c)"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><span class="o-a o-gone" style="left:120px;top:50px;font:800 20px/1 'Instrument Sans';color:var(--c)">+</span><span class="o-ch o-vi o-a o-pp" style="left:88px;top:106px;--d:.8s">1 PDF · 12 pagine</span></div>`,
+  dividi: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:92px;top:6px;width:72px;height:92px;padding:11px 9px;--fx:-82px;--fr:-6deg"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa" style="left:94px;top:10px;width:72px;height:92px;padding:11px 9px"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa o-a o-go" style="left:96px;top:14px;width:72px;height:92px;padding:11px 9px;--fx:82px;--fr:6deg"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln"></i></div><span class="o-mo o-a o-up" style="left:24px;top:108px;--d:.8s">pag. 1\u20134</span><span class="o-mo o-a o-up" style="left:110px;top:108px;--d:.9s">5\u20138</span><span class="o-mo o-a o-up" style="left:186px;top:108px;--d:1s">9\u201312</span></div>`,
+  ordina: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:12px;top:30px;width:44px;height:58px;display:grid;place-items:center;font:700 14px/1 'IBM Plex Mono';color:var(--txt2);--fx:56px;--d:.6s">1</div><div class="o-pa o-a o-go" style="left:68px;top:30px;width:44px;height:58px;display:grid;place-items:center;font:700 14px/1 'IBM Plex Mono';color:var(--txt2);--fx:56px;--d:.6s">2</div><div class="o-pa o-a o-go" style="left:124px;top:30px;width:44px;height:58px;display:grid;place-items:center;font:700 14px/1 'IBM Plex Mono';color:var(--txt2);--fx:56px;--d:.6s">3</div><div class="o-pa o-a o-go" style="left:180px;top:30px;width:44px;height:58px;display:grid;place-items:center;font:700 14px/1 'IBM Plex Mono';color:#fff;background:var(--c);border-color:transparent;z-index:2;--fx:-168px;--fy:0px;--fr:-4deg">4</div><span class="o-mo o-a o-up" style="left:12px;top:100px;--d:1s">trascini, l\u2019ordine è quello del PDF</span></div>`,
+  ruota: `<div class="o-ic"><div class="o-pa o-a o-rt" style="left:86px;top:14px;width:76px;height:98px;padding:12px 10px"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:76%"></i><i class="o-ln"></i></div><i class="o-spin" style="left:186px;top:22px;width:40px;height:40px;border-radius:50%;border:3px solid var(--c);border-right-color:transparent"></i><span class="o-mo o-a o-up" style="left:184px;top:76px;--d:.9s">90° · tutte</span></div>`,
+  impagina: `<div class="o-ic"><div class="o-pa o-a o-nm" style="left:20px;top:20px;width:60px;height:78px;padding:9px 7px;--fx:-6px;--fy:0px;--sx:.6;--sy:1.12;--fr:-5deg"><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa o-a o-nm" style="left:98px;top:20px;width:60px;height:78px;padding:9px 7px;--fx:0px;--fy:16px;--sx:1.2;--sy:.46;--fr:3deg"><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa o-a o-nm" style="left:176px;top:20px;width:60px;height:78px;padding:9px 7px;--sx:.7;--sy:.7;--fr:7deg"><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><span class="o-ch o-vi o-a o-pp" style="left:90px;top:104px;--d:.9s">tutto in A4</span></div>`,
+  numeri: `<div class="o-ic"><div class="o-pa" style="left:18px;top:12px;width:66px;height:90px;padding:8px"><i class="o-a o-gx" style="display:block;height:3px;background:var(--c);border-radius:2px;margin-bottom:8px;--d:.2s"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i><b class="o-a o-pp" style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font:700 10px/1 'IBM Plex Mono';color:var(--c);--d:.6s">1</b></div><div class="o-pa" style="left:96px;top:12px;width:66px;height:90px;padding:8px"><i class="o-a o-gx" style="display:block;height:3px;background:var(--c);border-radius:2px;margin-bottom:8px;--d:.3s"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i><b class="o-a o-pp" style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font:700 10px/1 'IBM Plex Mono';color:var(--c);--d:.75s">2</b></div><div class="o-pa" style="left:174px;top:12px;width:66px;height:90px;padding:8px"><i class="o-a o-gx" style="display:block;height:3px;background:var(--c);border-radius:2px;margin-bottom:8px;--d:.4s"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i><b class="o-a o-pp" style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font:700 10px/1 'IBM Plex Mono';color:var(--c);--d:.9s">3</b></div><span class="o-mo o-a o-up" style="left:70px;top:108px;--d:1.1s">intestazione · pag. 1 di 3</span></div>`,
+  tavola: `<div class="o-ic"><div class="o-a o-go" style="left:40px;top:6px;width:90px;height:56px;border:1.5px dashed var(--c);border-radius:3px;--fx:-6px;--fy:-4px"></div><div class="o-a o-go" style="left:130px;top:6px;width:90px;height:56px;border:1.5px dashed var(--c);border-radius:3px;--fx:6px;--fy:-4px"></div><div class="o-a o-go" style="left:40px;top:62px;width:90px;height:56px;border:1.5px dashed var(--c);border-radius:3px;--fx:-6px;--fy:4px"></div><div class="o-a o-go" style="left:130px;top:62px;width:90px;height:56px;border:1.5px dashed var(--c);border-radius:3px;--fx:6px;--fy:4px"></div><div class="o-plan" style="left:62px;top:22px;width:136px;height:80px"></div><div class="o-plan" style="left:110px;top:22px;width:3px;height:80px;border:0;background:var(--txt)"></div><span class="o-ch o-a o-pp" style="left:196px;top:-6px;--d:.9s">A1 \u2192 4 × A3</span></div>`,
+  estrai: `<div class="o-ic"><div class="o-pa" style="left:4px;top:6px;width:110px;height:112px;padding:14px 12px"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln" style="width:80%"></i><i class="o-ln"></i><i class="o-ln" style="width:70%"></i><i class="o-ln"></i><i class="o-ln" style="width:50%"></i></div><i class="o-lens o-a o-scanx" style="left:10px;top:10px"></i><span class="o-ch o-a o-fly" style="left:132px;top:12px;--fx:-70px;--fo:0;--d:.3s">C.F. \u2713 RSSMRA\u2026</span><span class="o-ch o-a o-fly" style="left:132px;top:44px;--fx:-70px;--fo:0;--d:.5s">\u20ac 1.200,00</span><span class="o-ch o-a o-fly" style="left:132px;top:76px;--fx:-70px;--fo:0;--d:.7s">scade 12/03/2026</span><span class="o-fb o-x o-a o-pp" style="left:232px;top:100px;--d:1s">X</span></div>`,
+  estrattoconto: `<div class="o-ic"><div class="o-cellg" style="left:6px;top:4px;width:248px;grid-template-columns:.8fr 1.8fr 1fr"><span class="o-h">Data</span><span class="o-h">Descrizione</span><span class="o-h" style="justify-content:flex-end">Importo</span><span class="o-a o-up" style="--d:.3s">02/03</span><span class="o-a o-up" style="--d:.35s;justify-content:flex-start">Bonifico cliente</span><span class="o-a o-up" style="--d:.4s;color:oklch(.45 .14 155)">+3.660,00</span><span class="o-a o-up" style="--d:.5s">04/03</span><span class="o-a o-up" style="--d:.55s;justify-content:flex-start">F24 marzo</span><span class="o-a o-up" style="--d:.6s;color:oklch(.5 .2 25)">\u22122.270,00</span><span class="o-a o-up" style="--d:.7s">09/03</span><span class="o-a o-up" style="--d:.75s;justify-content:flex-start">Canone locazione</span><span class="o-a o-up" style="--d:.8s;color:oklch(.5 .2 25)">\u22121.200,00</span></div><span class="o-ch o-ok o-a o-pp" style="left:6px;top:96px;--d:1.1s">\u2713 i saldi quadrano</span><span class="o-mo o-a o-up" style="left:140px;top:100px;--d:1.2s">anche da scansione</span></div>`,
+  f24: `<div class="o-ic"><div style="left:6px;top:4px;width:248px;display:flex;flex-direction:column;gap:6px;font:600 10.5px/14px 'IBM Plex Mono'"><span class="o-a o-up" style="--d:.2s;display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px;background:#fff;border:1px solid var(--line)"><b style="color:var(--c)">1001</b><span style="color:var(--txt2)">ritenute</span><span>1.540,00</span></span><span class="o-a o-up" style="--d:.35s;display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px;background:#fff;border:1px solid var(--line)"><b style="color:var(--c)">1040</b><span style="color:var(--txt2)">autonomi</span><span>320,00</span></span><span class="o-a o-up" style="--d:.5s;display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px;background:#fff;border:1px solid var(--line)"><b style="color:var(--c)">3918</b><span style="color:var(--txt2)">IMU</span><span>410,00</span></span></div><i class="o-a o-gx" style="left:6px;top:100px;width:248px;height:2px;background:var(--c);--d:.8s"></i><span class="o-a o-up" style="left:6px;top:106px;width:248px;display:flex;justify-content:space-between;font:700 11px/14px 'IBM Plex Mono';--d:1s"><span>Totale</span><span>2.270,00</span></span></div>`,
+  visure: `<div class="o-ic"><div class="o-pa" style="left:6px;top:2px;width:248px;height:116px;padding:12px 14px;display:grid;grid-template-columns:70px 1fr;row-gap:8px;align-items:center"><span class="o-mo">Impresa</span><span style="font:600 11px/14px 'Instrument Sans'"><span class="o-tw" style="--w:150px;--n:24;--d:.2s">Edilnova Costruzioni S.r.l.</span></span><span class="o-mo">ATECO</span><span style="font:600 11px/14px 'IBM Plex Mono'"><span class="o-tw" style="--w:60px;--n:8;--d:.5s">41.20.00</span></span><span class="o-mo">PEC</span><span style="font:600 11px/14px 'IBM Plex Mono'"><span class="o-tw" style="--w:140px;--n:22;--d:.75s">edilnova@pec.esempio.it</span></span><span class="o-mo">Catasto</span><span style="font:600 11px/14px 'IBM Plex Mono'"><span class="o-tw" style="--w:120px;--n:18;--d:1s">fg. 12 · part. 418</span></span></div></div>`,
+  laboratorio: `<div class="o-ic"><div style="left:6px;top:8px;width:248px;display:grid;grid-template-columns:84px 38px 1fr;row-gap:16px;align-items:center;font:600 10.5px/14px 'Instrument Sans'"><span>Glicemia</span><b class="o-a o-up" style="--d:.3s;font-family:'IBM Plex Mono'">92</b><span style="position:relative"><i class="o-trk" style="display:block"></i><i class="o-a o-fly" style="position:absolute;left:48%;top:-3px;width:12px;height:12px;border-radius:50%;background:oklch(.62 .15 155);box-shadow:0 0 0 3px #fff;--fx:-50px;--fo:0;--d:.3s"></i></span><span>Emoglobina</span><b class="o-a o-up" style="--d:.5s;font-family:'IBM Plex Mono'">14,1</b><span style="position:relative"><i class="o-trk" style="display:block"></i><i class="o-a o-fly" style="position:absolute;left:56%;top:-3px;width:12px;height:12px;border-radius:50%;background:oklch(.62 .15 155);box-shadow:0 0 0 3px #fff;--fx:-60px;--fo:0;--d:.5s"></i></span><span>Colesterolo</span><b class="o-a o-up" style="--d:.7s;font-family:'IBM Plex Mono';color:oklch(.55 .2 25)">231 \u2191</b><span style="position:relative"><i class="o-trk" style="display:block"></i><i class="o-a o-fly" style="position:absolute;left:88%;top:-3px;width:12px;height:12px;border-radius:50%;background:oklch(.6 .2 25);box-shadow:0 0 0 3px #fff;--fx:-90px;--fo:0;--d:.7s"></i></span></div><span class="o-mo o-a o-up" style="left:6px;top:100px;--d:1.1s">valori e intervalli di riferimento</span></div>`,
+  conta: `<div class="o-ic"><div class="o-pa" style="left:4px;top:14px;width:70px;height:94px;padding:11px 9px"><i class="o-ln o-d" style="width:60%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:70%"></i></div><span class="o-cnt" style="left:92px;top:14px;--n:1248;font:800 40px/44px 'Unbounded';letter-spacing:-.04em;color:var(--txt)"></span><span style="left:94px;top:60px;font:600 13px/16px 'Instrument Sans';color:var(--txt2)">parole</span><div style="left:92px;right:0;top:86px;display:flex;gap:6px;flex-wrap:wrap"><span class="o-ch o-a o-up" style="--d:1s">7.512 caratteri</span><span class="o-ch o-a o-up" style="--d:1.15s">4,2 cartelle</span></div></div>`,
+  tesi: `<div class="o-ic"><div class="o-pa" style="left:14px;top:6px;width:96px;height:112px;padding:14px 10px;text-align:center"><span class="o-mo" style="display:block;font-size:8px">UNIVERSITÀ DEGLI STUDI</span><i class="o-ln o-d" style="width:80%;margin:14px auto 6px"></i><i class="o-ln" style="width:60%;margin:0 auto 18px"></i><span class="o-mo" style="display:block;font-size:8px">Relatore · Candidata</span></div><div class="o-pa o-a o-pp" style="left:126px;top:6px;width:124px;height:112px;padding:12px 12px;--d:.2s"><b style="display:block;font:700 10px/13px 'Unbounded';margin-bottom:8px">Indice</b><span class="o-a o-up" style="--d:.5s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>1. Introduzione</span><span>3</span></span><span class="o-a o-up" style="--d:.65s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>2. Metodo</span><span>11</span></span><span class="o-a o-up" style="--d:.8s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>3. Risultati</span><span>27</span></span></div><i class="o-okd o-a o-pp" style="left:240px;top:-2px;--d:1.1s"></i></div>`,
+  fatture: `<div class="o-ic"><div class="o-code o-a o-fo" style="left:2px;top:14px;width:98px;height:92px">&lt;<b>Numero</b>&gt;124&lt;/&gt;&lt;<b>Data</b>&gt;2026-03-04&lt;<b>Cliente</b>&gt;Studio Verdi&lt;<b>Totale</b>&gt;1220.00</div><span class="o-fb o-xml" style="left:0;top:6px">XML · P7M</span><div class="o-flow" style="left:106px;top:60px;width:26px"><i></i></div><div class="o-pa o-a o-pp" style="left:138px;top:4px;width:118px;height:114px;padding:11px 11px;--d:.3s"><span style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:700 10px/13px 'Unbounded'">Fattura</b><span class="o-mo">n. 124</span></span><i class="o-a o-gx" style="display:block;height:4px;background:var(--c);border-radius:2px;margin:6px 0 8px;--d:.5s"></i><i class="o-ln"></i><i class="o-ln" style="width:70%"></i><span class="o-a o-up" style="--d:.8s;display:flex;justify-content:space-between;margin-top:10px;font:700 11px/14px 'IBM Plex Mono'"><span>Totale</span><span>\u20ac 1.220,00</span></span></div></div>`,
+  vendite: `<div class="o-ic"><div style="left:4px;top:8px;width:116px;height:96px;border-radius:12px;background:radial-gradient(circle at 34% 40%,oklch(.9 .04 160) 0 22%,transparent 23%),radial-gradient(circle at 68% 64%,oklch(.9 .04 160) 0 27%,transparent 28%),oklch(.95 .02 230);border:1px solid oklch(.88 .03 230)"></div><i class="o-pin o-a o-fly" style="left:30px;top:30px;--fy:-26px;--fo:0;--d:.1s"></i><i class="o-pin o-a o-fly" style="left:66px;top:52px;--fy:-26px;--fo:0;--d:.25s"></i><i class="o-pin o-a o-fly" style="left:46px;top:70px;--fy:-26px;--fo:0;--d:.4s;background:oklch(.62 .2 335)"></i><i class="o-pin o-a o-fly" style="left:88px;top:34px;--fy:-26px;--fo:0;--d:.55s"></i><div style="left:136px;top:14px;width:120px;height:80px;display:flex;align-items:flex-end;gap:8px;border-bottom:2px solid oklch(.9 .02 260)"><i class="o-a o-gy" style="flex:1;height:36%;border-radius:6px 6px 2px 2px;background:linear-gradient(oklch(.68 .17 255),oklch(.56 .17 262))"></i><i class="o-a o-gy" style="flex:1;height:50%;border-radius:6px 6px 2px 2px;background:linear-gradient(oklch(.68 .17 255),oklch(.56 .17 262));--d:.1s"></i><i class="o-a o-gy" style="flex:1;height:44%;border-radius:6px 6px 2px 2px;background:linear-gradient(oklch(.68 .17 255),oklch(.56 .17 262));--d:.2s"></i><i class="o-a o-gy" style="flex:1;height:68%;border-radius:6px 6px 2px 2px;background:linear-gradient(oklch(.68 .17 255),oklch(.56 .17 262));--d:.3s"></i><i class="o-a o-gy" style="flex:1;height:96%;border-radius:6px 6px 2px 2px;background:linear-gradient(oklch(.72 .22 340),oklch(.58 .26 300));--d:.4s"></i></div><span class="o-ch o-ok o-a o-pp" style="left:150px;top:100px;--d:1s">+18% sul 2025</span></div>`,
+  incassi: `<div class="o-ic"><div style="left:6px;top:4px;width:248px;display:flex;flex-direction:column;gap:8px"><span style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 118 · 2.440,00</span><i class="o-a o-gx" style="width:30px;height:2px;background:oklch(.62 .15 155);--d:.3s"></i><span class="o-ch o-ok o-a o-pp" style="position:relative;--d:.5s">pagata 06/03</span></span><span style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 121 · 980,00</span><i class="o-a o-gx" style="width:30px;height:2px;background:oklch(.62 .15 155);--d:.5s"></i><span class="o-ch o-ok o-a o-pp" style="position:relative;--d:.7s">pagata 11/03</span></span><span style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 124 · 1.220,00</span><span class="o-ch o-wa o-a o-pp" style="position:relative;--d:.9s">da sollecitare</span></span></div><span class="o-mo o-a o-up" style="left:6px;top:100px;--d:1.2s">estratto conto \u2194 fatture, riga per riga</span></div>`,
+  analisi: `<div class="o-ic"><div class="o-dial" style="left:10px;top:24px"></div><i class="o-ndl o-a o-nd" style="left:56px;top:32px;--na:38deg"></i><span class="o-mo" style="left:28px;top:80px">solidità</span><div style="left:126px;top:10px;width:130px;display:flex;flex-direction:column;gap:7px"><span class="o-ch o-a o-up" style="position:relative;--d:.4s;display:flex;justify-content:space-between">ROE <b>12,4%</b></span><span class="o-ch o-a o-up" style="position:relative;--d:.55s;display:flex;justify-content:space-between">Liquidità <b>1,32</b></span><span class="o-ch o-a o-up" style="position:relative;--d:.7s;display:flex;justify-content:space-between">Debiti/PN <b>0,8</b></span></div><span class="o-ch o-ok o-a o-pp" style="left:126px;top:100px;--d:1s">equilibrio buono</span></div>`,
+  xbrl: `<div class="o-ic"><div class="o-code" style="left:2px;top:10px;width:108px;height:96px">&lt;<b>itcc-ci:Ricavi</b>&gt;1240500&lt;<b>itcc-ci:Utile</b>&gt;96300&lt;<b>itcc-ci:Debiti</b>&gt;412800</div><div class="o-pa o-a o-pp" style="left:124px;top:4px;width:132px;height:112px;padding:10px;--d:.3s"><span class="o-a o-up" style="--d:.5s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>Ricavi</span><b>1.240.500</b></span><span class="o-a o-up" style="--d:.6s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>Utile</span><b>96.300</b></span><span class="o-a o-up" style="--d:.7s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>Debiti</span><b>412.800</b></span><span style="display:flex;gap:6px;align-items:flex-end;height:30px;margin-top:6px"><i class="o-a o-gy" style="flex:1;height:100%;background:var(--c);border-radius:3px;--d:.8s"></i><i class="o-a o-gy" style="flex:1;height:22%;background:oklch(.62 .15 155);border-radius:3px;--d:.9s"></i><i class="o-a o-gy" style="flex:1;height:48%;background:oklch(.66 .18 25);border-radius:3px;--d:1s"></i></span></div></div>`,
+  firme: `<div class="o-ic"><div class="o-pa o-a o-fly" style="left:28px;top:4px;width:72px;height:92px;padding:11px 9px;--fy:28px;--fo:0;--d:.1s"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><span class="o-hw" style="display:block;font-size:14px;margin-top:4px">L. Conti</span></div><div style="left:14px;top:62px;width:100px;height:56px;border-radius:8px;background:oklch(.93 .04 80);border:1px solid oklch(.84 .05 80);box-shadow:0 10px 18px -12px rgb(0 0 0/.4)"></div><span class="o-mo" style="left:22px;top:96px;color:oklch(.45 .06 70)">atto.pdf.p7m</span><div class="o-stamp o-a o-stp" style="left:140px;top:6px;--c:oklch(.55 .15 155);border-radius:50%;width:70px;height:70px;display:grid;place-items:center;padding:0;box-sizing:border-box;--d:.5s">\u2713<br>FIRMA<br>VALIDA</div><span class="o-mo o-a o-up" style="left:132px;top:96px;--d:1s">2 firmatari</span><span class="o-mo o-a o-up" style="left:132px;top:109px;--d:1.1s">revoca controllata</span></div>`,
+  conforme: `<div class="o-ic"><div class="o-pa" style="left:40px;top:4px;width:120px;height:114px;padding:12px 12px"><i class="o-ln o-d" style="width:56%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:80%"></i><i class="o-ln"></i></div><i class="o-ring o-a o-ping" style="left:68px;top:34px;width:110px;height:44px;border-radius:10px;--d:0s"></i><div class="o-stamp o-a o-stp" style="left:62px;top:40px;--d:0s">COPIA CONFORME<br>ALL\u2019ORIGINALE</div><span class="o-hw o-a o-up" style="left:150px;top:92px;--d:.9s">avv. M. Galli</span></div>`,
+  qrsepa: `<div class="o-ic"><div class="o-pa" style="left:4px;top:10px;width:96px;height:104px;padding:11px 10px"><b style="display:block;font:700 9.5px/12px 'Unbounded'">Fattura 124</b><i class="o-ln" style="margin-top:8px"></i><i class="o-ln" style="width:70%"></i><span style="display:block;margin-top:14px;font:700 11px/14px 'IBM Plex Mono'">\u20ac 1.220,00</span><span class="o-mo" style="font-size:8.5px">IBAN IT60 X054\u2026</span></div><i class="o-qr o-a o-pp" style="left:128px;top:34px;--d:.2s"></i><i class="o-phn o-a o-fly" style="left:196px;top:30px;--fx:50px;--fo:0;--d:.5s"></i><i class="o-a o-scan" style="left:124px;top:34px;width:58px;height:2px;background:oklch(.62 .15 155);box-shadow:0 0 10px oklch(.62 .15 155);--sy:50px;--d:1s"></i><span class="o-mo o-a o-up" style="left:120px;top:100px;--d:1.2s">la banca legge importo e IBAN</span></div>`,
+  contratto: `<div class="o-ic"><div class="o-pa" style="left:4px;top:2px;width:120px;height:116px;padding:12px 12px"><b style="display:block;font:700 8.5px/11px 'Unbounded';text-align:center;margin-bottom:8px">CONTRATTO DI LOCAZIONE</b><span class="o-a o-up" style="display:block;--d:.2s"><i class="o-ln o-d" style="width:40%"></i><i class="o-ln"></i></span><span class="o-a o-up" style="display:block;--d:.4s"><i class="o-ln o-d" style="width:46%"></i><i class="o-ln"></i></span><span class="o-a o-up" style="display:block;--d:.6s"><i class="o-ln o-d" style="width:36%"></i><i class="o-ln" style="width:80%"></i></span></div><span class="o-ch o-vi o-a o-pp" style="left:140px;top:10px;--d:.7s">4 + 4 anni</span><span class="o-ch o-a o-pp" style="left:140px;top:38px;--d:.85s">cedolare secca</span><span class="o-ch o-a o-pp" style="left:140px;top:66px;--d:1s">deposito 2 mesi</span><span class="o-ch o-ok o-a o-pp" style="left:140px;top:94px;--d:1.15s">\u2713 nei limiti di legge</span></div>`,
+  confronta: `<div class="o-ic"><div class="o-pa" style="left:4px;top:4px;width:122px;height:114px;padding:12px 10px"><span class="o-mo" style="display:block;margin-bottom:6px">versione 1</span><p class="o-gt" style="margin:0;font-size:9.5px;line-height:16px">Il canone è di euro <span class="o-hlr" style="--d:.2s">12.000</span> annui, pagabili <span class="o-hlr" style="--d:.35s">in quattro rate</span>.</p></div><div class="o-pa" style="left:134px;top:4px;width:122px;height:114px;padding:12px 10px"><span class="o-mo" style="display:block;margin-bottom:6px">versione 2</span><p class="o-gt" style="margin:0;font-size:9.5px;line-height:16px">Il canone è di euro <span class="o-hlg" style="--d:.5s">14.400</span> annui, pagabili <span class="o-hlg" style="--d:.65s">mensilmente</span>. <span class="o-hlg" style="--d:.8s">Deposito: 2 mesi.</span></p></div></div>`,
+  autentica: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:70px;top:6px;width:84px;height:108px;padding:12px 10px;background:oklch(.97 .02 25);--fx:-62px;--fr:-7deg;--d:.2s"><span class="o-mo" style="color:oklch(.5 .2 25)">versione 1</span><i class="o-ln" style="margin-top:6px"></i><i class="o-ln"></i></div><div class="o-pa" style="left:72px;top:6px;width:84px;height:108px;padding:12px 10px;z-index:2"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:76%"></i><i class="o-ln"></i></div><i class="o-ring o-a o-ping" style="left:84px;top:30px;width:60px;height:60px;z-index:3;--d:.1s"></i><span class="o-ch o-ko o-a o-pp" style="left:168px;top:24px;--d:.8s">modificato</span><span class="o-mo o-a o-up" style="left:168px;top:54px;--d:1s">dopo la firma,</span><span class="o-mo o-a o-up" style="left:168px;top:68px;--d:1.1s">il 12/03 alle 18:40</span></div>`,
+  leggicontratto: `<div class="o-ic"><div class="o-pa" style="left:2px;top:12px;width:256px;height:106px;padding:14px 16px"><p class="o-gt" style="margin:0;font-size:11px;line-height:19px">Art. 7 · Il conduttore rinuncia <span class="o-mark" style="--d:.2s">a qualsiasi indennità per la perdita dell\u2019avviamento</span>, anche nei casi previsti dalla legge.</p></div><span class="o-ch o-ko o-a o-pp" style="left:120px;top:0;--d:.9s">nulla · art. 79 L. 392/1978</span></div>`,
+  rilevaai: `<div class="o-ic"><div class="o-pa" style="left:2px;top:6px;width:160px;height:110px;padding:12px 12px"><p class="o-gt" style="margin:0;font-size:9.5px;line-height:16px"><span class="o-hlv" style="--d:.2s">In sintesi, è importante sottolineare</span> che il progetto offre numerosi vantaggi. <span class="o-hlv" style="--d:.5s">Inoltre, vale la pena notare</span> che\u2026</p></div><div style="left:176px;top:14px;width:80px;height:80px;border-radius:50%;background:conic-gradient(var(--c) 0 78%,oklch(.93 .015 290) 0);-webkit-mask:radial-gradient(circle,transparent 26px,#000 27px);mask:radial-gradient(circle,transparent 26px,#000 27px)" class="o-a o-pp"></div><b class="o-a o-up" style="left:198px;top:44px;font:800 14px/1 'Unbounded';--d:.6s">78%</b><span class="o-mo o-a o-up" style="left:172px;top:102px;--d:.9s">indizi di stile</span></div>`,
+  verificapdfa: `<div class="o-ic"><div class="o-pa" style="left:6px;top:6px;width:92px;height:110px;padding:12px 10px"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:76%"></i><i class="o-ln"></i></div><i class="o-lens o-a o-scanx" style="left:8px;top:8px"></i><span class="o-ch o-ok o-a o-up" style="left:118px;top:8px;--d:.5s">\u2713 font incorporati</span><span class="o-ch o-ok o-a o-up" style="left:118px;top:36px;--d:.7s">\u2713 colori ICC</span><span class="o-ch o-ok o-a o-up" style="left:118px;top:64px;--d:.9s">\u2713 metadati XMP</span><span class="o-ch o-vi o-a o-pp" style="left:118px;top:94px;--d:1.2s">valido PDF/A-2b</span></div>`,
+  misure: `<div class="o-ic"><div class="o-plan" style="left:30px;top:10px;width:150px;height:76px"></div><i class="o-dim o-a o-gx" style="left:30px;top:96px;width:150px;--d:.2s"></i><span class="o-ch o-a o-pp" style="left:80px;top:104px;--d:.7s">4,20 m</span><i class="o-dim o-a o-gx" style="left:198px;top:10px;width:76px;rotate:90deg;--d:.5s"></i><span class="o-ch o-a o-pp" style="left:206px;top:40px;--d:.9s">2,50 m</span><b class="o-a o-up" style="left:76px;top:38px;font:800 14px/1 'Unbounded';--d:1.1s">10,5 m²</b></div>`,
+  passa: `<div class="o-ic"><i class="o-phn" style="left:22px;top:36px"></i><div class="o-flow" style="left:64px;top:62px;width:96px"><i style="--d:0s"></i><i style="--d:.6s"></i><i style="--d:1.2s"></i></div><i class="o-pcd" style="left:170px;top:36px"></i><i class="o-qr o-a o-pp" style="left:190px;top:42px;width:30px;height:30px;--d:.1s"></i><span class="o-ch o-ok o-a o-pp" style="left:70px;top:102px;--d:1s">\u2713 arrivato identico · 24 MB</span></div>`,
+  assistente: `<div class="o-ic"><div style="left:6px;top:10px;width:248px;display:flex;flex-wrap:wrap;gap:8px"><span class="o-ch" style="position:relative">1 · Raddrizza<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.1s">\u2713 Raddrizza</b></span><span class="o-ch" style="position:relative">2 · Testo (OCR)<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.35s">\u2713 Testo (OCR)</b></span><span class="o-ch" style="position:relative">3 · PDF/A<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.6s">\u2713 PDF/A</b></span><span class="o-ch" style="position:relative">4 · Comprimi<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.85s">\u2713 Comprimi</b></span></div><span class="o-mo" style="left:6px;top:74px">«mi serve per la PEC» \u2192</span><span class="o-ch o-ok o-a o-pp" style="left:6px;top:94px;--d:1.1s">\u2713 pronto da allegare · 2,1 MB</span></div>`,
+};
+
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,
    avanzamento leggibile, apertura dei file dal sistema (quando file360 è installata come app).
@@ -18223,7 +18467,7 @@ const UX = (() => {
      (misurato). Si anima solo ciò che spiega il passaggio, con trasformazioni pure: l'icona della scheda vola al suo posto
      nell'intestazione e il contenuto nuovo sale di pochi pixel. */
   let lastCard = null;
-  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.tool-card, .intent, .wb-tool, .seo-rel-a, .rail-btn'); lastCard = c ? { el: c, at: Date.now() } : null; }, true);
+  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.tool-card, .intent, .wb-tool, .wb-f, .seo-rel-a, .rail-btn'); lastCard = c ? { el: c, at: Date.now() } : null; }, true);
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ease = () => getComputedStyle(document.documentElement).getPropertyValue('--e-spring').trim() || 'cubic-bezier(.3,1.5,.5,1)';
   function transition(change, id) {
