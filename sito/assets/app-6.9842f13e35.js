@@ -17996,6 +17996,11 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
+    'Il cielo dell\u2019orbita sfuma nella pagina senza stacchi, e la barra in alto è trasparente: si vede un unico spazio.',
+    'Le funzioni in orbita sono più distanziate; al passaggio del mouse l\u2019orbita rallenta dolcemente e si ferma, poi riparte piano.',
+    'Rete dello studio anche sul sito su Vercel, con qualunque database Redis collegato; nel menu laterale, «Versioni e novità».',
+    'Riquadri dei servizi più raccolti per la vista al 100%; ogni animazione sta sempre tutta dentro il suo riquadro.'] },
   { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
     'Nuova home: il file al centro e gli strumenti che gli girano intorno (sul computer si aprono con un clic, e ci si può lasciare sopra il file). Sotto, i più usati e tutti i 49 servizi, per categoria o per la tua attività, ognuno con la sua animazione.',
     'Lasci il file nel disco e compaiono subito tutte le funzioni che lo accettano, divise per categoria, con i consigli su cosa fare per quel documento.',
@@ -18125,9 +18130,15 @@ const Orbita = (() => {
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
   let io = null;
+  // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
+  // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
+  const W = 260, H = 120, MARGINE = 28;
+  const scala = el => { const r = el.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return; const k = Math.max(.6, Math.min(1.7, (r.width - MARGINE) / W, (r.height - MARGINE) / H)); el.style.setProperty('--s', k.toFixed(3)); };
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return; el.dataset.ill = '1';
     const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+    scala(el); ro?.observe(el);
   }
   function osserva(root) {
     const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
@@ -18183,6 +18194,26 @@ const Orbita = (() => {
       h('button', { type: 'button', class: 'orb-pick', onclick: () => pick.click() }, IS_TOUCH ? 'Scegli il file' : 'Scegli dal computer'),
       typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null, pick));
     const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
+    // al passaggio del mouse (o con Tab) l'orbita rallenta dolcemente fino a fermarsi, e riparte allo stesso modo
+    const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));
+    let vel = 1, raf = 0;
+    function verso(meta, durata) {
+      cancelAnimationFrame(raf);
+      const da = vel, t0 = performance.now(), L = giri(); if (!L.length) { vel = meta; return; }
+      if (meta > 0) L.forEach(a => { if (a.playState === 'paused') { a.playbackRate = Math.max(vel, .001); a.play(); } });
+      const passo = now => {
+        const x = Math.min(1, (now - t0) / durata), e = meta < da ? 1 - Math.pow(1 - x, 3) : x * x * (3 - 2 * x);   // frenata morbida, ripartenza dolce
+        vel = da + (meta - da) * e;
+        L.forEach(a => { if (vel <= .002 && meta === 0 && x === 1) a.pause(); else a.playbackRate = Math.max(vel, .001); });
+        if (x < 1) raf = requestAnimationFrame(passo);
+      };
+      raf = requestAnimationFrame(passo);
+    }
+    const suPill = e => !!e.target.closest?.('.orb-pill'), versoPill = e => !!e.relatedTarget?.closest?.('.orb-pill');
+    stage.addEventListener('pointerover', e => { if (suPill(e) && e.pointerType !== 'touch') verso(0, 700); });
+    stage.addEventListener('pointerout', e => { if (suPill(e) && !versoPill(e)) verso(1, 1100); });
+    stage.addEventListener('focusin', e => { if (suPill(e)) verso(0, 500); });
+    stage.addEventListener('focusout', e => { if (suPill(e) && !versoPill(e)) verso(1, 1100); });
     // il file lasciato sul disco (o sull'orbita) va al riquadro del file, come sempre
     stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); stage.classList.add('over'); } });
     stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) stage.classList.remove('over'); });
@@ -18286,15 +18317,25 @@ const Orbita = (() => {
   // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
   let barra = null;
   function scura(hero) {
-    barra?.disconnect(); document.body.classList.add('orb-dark');
-    if (!('IntersectionObserver' in window)) return;
-    barra = new IntersectionObserver(([e]) => document.body.classList.toggle('orb-dark', e.isIntersecting && !!hero.isConnected), { rootMargin: '-60px 0px 0px 0px' });
-    barra.observe(hero);
-    // in cima alla pagina la barra è trasparente sul cielo dell'orbita (telefono); appena si scorre torna di vetro
-    const cima = () => document.body.classList.toggle('orb-cima', hero.isConnected && hero.getBoundingClientRect().top > -6);
-    cima(); document.addEventListener('scroll', cima, { capture: true, passive: true });
-    onLeave(() => { barra?.disconnect(); barra = null; document.removeEventListener('scroll', cima, { capture: true }); document.body.classList.remove('orb-dark', 'orb-cima'); });
+    barra?.(); document.body.classList.add('orb-dark');
+    // in cima la barra è trasparente sul cielo; scorrendo diventa di vetro; finito il cielo (non la sua sfumatura
+    // verso la pagina) torna quella di sempre
+    let raf = 0;
+    const misura = () => {
+      raf = 0; if (!hero.isConnected) return;
+      const r = hero.getBoundingClientRect(), sfuma = parseFloat(getComputedStyle(hero, '::before').height) || 0;
+      document.body.classList.toggle('orb-cima', r.top > -6);
+      document.body.classList.toggle('orb-dark', r.bottom - sfuma * .6 > 70);
+    };
+    const cima = () => { if (!raf) raf = requestAnimationFrame(misura); };
+    misura(); document.addEventListener('scroll', cima, { capture: true, passive: true }); addEventListener('resize', cima);
+    // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('orb-viva')));
+    const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null; ro2?.observe(hero);
+    barra = () => { document.removeEventListener('scroll', cima, { capture: true }); removeEventListener('resize', cima); ro2?.disconnect(); };
+    onLeave(() => { barra?.(); barra = null; document.body.classList.remove('orb-dark', 'orb-cima', 'orb-viva'); });
   }
+
   /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */
   const ETI = { converti: 'Converti', modifica: 'Modifica', pagine: 'Pagine', dati: 'Dati', fisco: 'Fisco', controlla: 'Controlla', veloce: 'Flussi' };
   function funzioni(ids, onPick, cosa, primi = []) {
