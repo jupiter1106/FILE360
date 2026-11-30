@@ -10,4 +10,4 @@ export default async req => {
   return new Response(JSON.stringify(dati), { status: stato, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 };
 
-export const config = { path: '/api/rete' };
+export const config = { path: ['/api/rete', '/api/rete/'] };

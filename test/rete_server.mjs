@@ -24,7 +24,7 @@ for (const l of fs.readFileSync(path.join(SITO, '_headers'), 'utf8').split('\n')
 const tipi = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  if (u.pathname === '/api/rete') {
+  if (u.pathname === '/api/rete' || u.pathname === '/api/rete/') {
     let body = ''; for await (const c of req) body += c;
     const r = await api(req, body); res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text()); return;
   }

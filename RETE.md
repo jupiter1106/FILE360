@@ -39,16 +39,25 @@ Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su og
 - **Chi ha il codice entra nella rete.** Se una persona lascia lo studio: create una rete nuova e scrivete il nuovo
   codice sugli altri computer.
 
-## Pubblicazione (Netlify)
-Non c'è niente da configurare a mano.
-- `netlify.toml` indica la cartella delle funzioni (`netlify/functions`) e `package.json` la sola dipendenza
-  (`@netlify/blobs`).
-- Il magazzino (Netlify Blobs, lettura «strong») e la chiave per le notifiche (VAPID) si creano da soli alla prima
-  richiesta.
-- Su Vercel o su un hosting senza funzioni, la sezione dice che il servizio non risponde. Il resto di file360
-  funziona come prima.
+## Pubblicazione (Vercel)
+Una sola cosa da fare, una volta: collegare un piccolo database Redis al progetto.
+1. Su vercel.com apri il progetto file360 → **Storage** → **Create Database** → **Upstash for Redis** (piano gratuito).
+2. Collegalo al progetto (ambienti Production e Preview) e ripubblica l'ultima versione.
 
-Quante chiamate fa ogni computer acceso (le funzioni Netlify si contano a chiamata):
+Vercel aggiunge da solo le variabili `KV_REST_API_URL` e `KV_REST_API_TOKEN` (valgono anche `UPSTASH_REDIS_REST_URL` e
+`UPSTASH_REDIS_REST_TOKEN`). Il resto si crea da solo alla prima richiesta, compresa la chiave per le notifiche (VAPID).
+- La funzione è `api/rete.mjs`: usa lo stesso cuore del servizio (`netlify/rete-core.mjs`) e il magazzino Redis in
+  `api/_redis.mjs`, che parla con Upstash via REST, senza dipendenze.
+- Finché il database non è collegato, la sezione «Computer dello studio» lo dice chiaramente. Il resto di file360
+  funziona come prima.
+- Su Netlify resta la funzione `netlify/functions/rete.mjs` con Netlify Blobs: non c'è niente da configurare.
+
+**Consumi.** Ogni controllo («ciao») costa circa 4 operazioni sul database, qualunque sia il numero di computer.
+- Piano gratuito di Upstash: 500.000 operazioni al mese.
+- Esempio: 3 computer con gli avvisi attivi, 9 ore al giorno per 22 giorni, fanno circa 300.000 operazioni al mese.
+- Oltre il piano gratuito, Upstash costa a consumo.
+
+Quante chiamate fa ogni computer acceso (ogni chiamata è un'esecuzione della funzione):
 
 | Situazione | Avvisi attivi | Senza avvisi |
 |---|---|---|
@@ -59,6 +68,7 @@ Durante un invio si aggiunge 1 chiamata al secondo, solo per i primi 25 secondi.
 consuma molto meno.
 
 ## Prove
+- `node --test test/rete_vercel.test.mjs`: il magazzino Redis di Vercel con un Upstash finto (messaggi, uscita, chiave VAPID creata una volta sola, quante operazioni costa un «ciao») e la funzione senza database collegato.
 - `node --test test/rete_core.test.mjs`: il servizio.
   - Due computer che si scambiano un messaggio.
   - Firme sbagliate, chiavi altrui, richieste vecchie o alterate.

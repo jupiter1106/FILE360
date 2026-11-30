@@ -10767,16 +10767,17 @@ const Rete = (() => {
   const tipo = () => (typeof IS_TOUCH !== 'undefined' && IS_TOUCH && Math.min(screen.width, screen.height) < 820) ? 'telefono' : 'computer';
 
   /* ---------- stato ---------- */
-  let ID = null, ST = null, IMP = { auto: true, salva: true }, offset = 0, vapid = '', push = null, servizio = null, errore = null;
+  let ID = null, ST = null, IMP = { auto: true, salva: true }, offset = 0, vapid = '', push = null, servizio = null, errore = null, motivo = '';
   let membri = [], timer = 0, inCorso = false, attivo = false, veloce = 0, lento = 0, avviato = null, ultimoOk = 0;
   const ascolta = new Set(), attese = new Map(), sessioni = new Map(), arrivati = [];
   const evento = (t, x) => { for (const f of ascolta) try { f(t, x); } catch (e) { console.warn(e); } };
-  const api = () => window.FILE360_RETE_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/rete' : null);
+  const api = () => window.FILE360_RETE_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/rete/' : null);   // con la barra finale: è l'indirizzo canonico su Vercel (trailingSlash)
   const adesso = () => Date.now() + offset;
 
   async function sonda() {
     try {
       const r = await fetch(api(), { cache: 'no-store' }); const j = await r.json();
+      motivo = j.errore || '';
       if (!r.ok || j.servizio !== 'file360-rete') throw new Error();
       if (j.ora) offset = j.ora - Date.now(); vapid = j.vapid || ''; servizio = true; return true;
     } catch { servizio = false; return false; }
@@ -10995,7 +10996,7 @@ const Rete = (() => {
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
-    get impostazioni() { return IMP; }, get avvisi() { return !!push; }, get errore() { return errore; }, get servizio() { return servizio; }, get disponibile() { return !!api(); },
+    get impostazioni() { return IMP; }, get avvisi() { return !!push; }, get errore() { return errore; }, get servizio() { return servizio; }, get motivo() { return motivo; }, get disponibile() { return !!api(); },
     get ultimoOk() { return ultimoOk; }, coda: async () => (await DB.get('coda')) || [], _test: { deriva, pulisci },
   };
 })();
@@ -11095,7 +11096,7 @@ function vistaRete(main) {
   async function disegna() {
     if (!mio()) return;
     if (!Rete.disponibile) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, 'La rete dello studio funziona dal sito di file360 (anche installato come app), non dal file scaricato.'))));
-    if (!Rete.attiva) { await Rete.avvia(); if (!Rete.attiva) { if (Rete.servizio == null) await Rete.verifica(); if (Rete.servizio === false) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, 'Il servizio della rete dello studio non risponde su questo sito. Se il sito è tuo: va pubblicato su Netlify con la funzione «rete» (vedi RETE.md).')))); return primaVolta(); } }
+    if (!Rete.attiva) { await Rete.avvia(); if (!Rete.attiva) { if (Rete.servizio == null) await Rete.verifica(); if (Rete.servizio === false) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, Rete.motivo || 'Il servizio della rete dello studio non risponde su questo sito. Riprova tra poco.')))); return primaVolta(); } }
     const altri = Rete.altri(), codaL = await Rete.coda();
     const testa = h('div', { class: 'pa-head rt-testa' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'),
       h('p', { class: 'muted' }, Rete.errore ? h('span', { class: 'rt-err' }, 'Non raggiungo il servizio: riprovo da solo. ') : null, altri.length ? 'Scegli il computer e trascina i file sul suo riquadro.' : 'Nessun altro computer ancora: scrivi il codice dello studio sugli altri computer.')),
