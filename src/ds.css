@@ -2928,7 +2928,7 @@ body.orb-dark .topbar .privacy{background:rgba(255,255,255,.08)}
 /* le scene e l'orbita si muovono solo quando sono sullo schermo */
 .orb-il:not(.in-vista) *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse{animation-play-state:paused!important}
 /* le sezioni lontane si disegnano quando ci si avvicina */
-.orb-net,.orb-sec,.orb-tutti{content-visibility:auto;contain-intrinsic-size:auto 900px}
+/* (content-visibility tolta: sui telefoni stretti stimava male le altezze) */
 .orb-bx,.wb-f{contain:layout paint}
 /* le funzioni in orbita: vetro senza sfocatura ricalcolata a ogni fotogramma (sul cielo uniforme non si nota) */
 .orb-pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,#fff 13%,transparent)}
