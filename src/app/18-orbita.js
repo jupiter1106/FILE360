@@ -244,9 +244,11 @@ const Orbita = (() => {
     };
     const cima = () => { if (!raf) raf = requestAnimationFrame(misura); };
     misura(); document.addEventListener('scroll', cima, { capture: true, passive: true }); addEventListener('resize', cima);
+    // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('orb-viva')));
     const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null; ro2?.observe(hero);
     barra = () => { document.removeEventListener('scroll', cima, { capture: true }); removeEventListener('resize', cima); ro2?.disconnect(); };
-    onLeave(() => { barra?.(); barra = null; document.body.classList.remove('orb-dark', 'orb-cima'); });
+    onLeave(() => { barra?.(); barra = null; document.body.classList.remove('orb-dark', 'orb-cima', 'orb-viva'); });
   }
 
   /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */

@@ -6,8 +6,8 @@ const VERSIONI = [
   { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
     'Il cielo dell’orbita sfuma nella pagina senza stacchi, e la barra in alto è trasparente: si vede un unico spazio.',
     'Le funzioni in orbita sono più distanziate; al passaggio del mouse l’orbita rallenta dolcemente e si ferma, poi riparte piano.',
-    'Riquadri dei servizi più raccolti per la vista al 100%; ogni animazione sta sempre tutta dentro il suo riquadro.',
-    'Rete dello studio anche sul sito su Vercel, con qualunque database Redis collegato; nel menu laterale, «Versioni e novità».'] },
+    'Rete dello studio anche sul sito su Vercel, con qualunque database Redis collegato; nel menu laterale, «Versioni e novità».',
+    'Riquadri dei servizi più raccolti per la vista al 100%; ogni animazione sta sempre tutta dentro il suo riquadro.'] },
   { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
     'Nuova home: il file al centro e gli strumenti che gli girano intorno (sul computer si aprono con un clic, e ci si può lasciare sopra il file). Sotto, i più usati e tutti i 49 servizi, per categoria o per la tua attività, ognuno con la sua animazione.',
     'Lasci il file nel disco e compaiono subito tutte le funzioni che lo accettano, divise per categoria, con i consigli su cosa fare per quel documento.',
