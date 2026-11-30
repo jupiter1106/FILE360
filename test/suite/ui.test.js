@@ -205,7 +205,18 @@ test('home Orbita: i 49 servizi in 7 categorie (una alla volta), la guida e il r
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
   ok(await page.locator('.orb-att:not([hidden]) .orb-pop[data-id="leggicontratto"]').count() === 1, 'la vista per attività non mostra i servizi dell’avvocato');
-  await page.locator('.orb-pill[data-id="comprimi"]').click(); await page.waitForSelector('.tool .dropzone');
+  // come una persona: si aspetta che «Comprimi» passi davanti, ci si va sopra (l'orbita si ferma) e si clicca
+  await page.evaluate(() => document.querySelector('.orb-hero').scrollIntoView()); await page.waitForTimeout(300);
+  let pt = null;
+  for (let i = 0; i < 80 && !pt; i++) {
+    pt = await page.evaluate(() => { const e = document.querySelector('.orb-pill[data-id="comprimi"]'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return document.elementFromPoint(x, y)?.closest('.orb-pill') === e ? { x, y } : null; });
+    if (!pt) await page.waitForTimeout(250);
+  }
+  ok(pt, 'la funzione in orbita non passa mai davanti');
+  await page.mouse.move(pt.x, pt.y); await page.waitForTimeout(250);
+  const fermo = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState);
+  ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
+  await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
   ok(await page.evaluate(() => location.hash) === '#comprimi', 'la funzione in orbita non apre lo strumento');
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
