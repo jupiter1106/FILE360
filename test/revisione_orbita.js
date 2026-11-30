@@ -83,10 +83,10 @@ const illustrazioni = () => {
     await foto('02-rete', '.orb-net'); await controlla('home: rete');
     await foto('03-piu-usati', '#orb-top'); await controlla('home: più usati');
     const cats = await p.locator('.orb-cat').count();
-    for (let i = 0; i < cats; i++) { await p.locator('.orb-cat').nth(i).click(); await foto(`04-categoria-${i + 1}`, '#orb-tutti'); await controlla('categoria ' + (i + 1)); }
+    for (let i = 0; i < cats; i++) { await p.locator('.orb-cat').nth(i).click(); await p.waitForTimeout(900); await foto(`04-categoria-${i + 1}`, '#orb-tutti'); await controlla('categoria ' + (i + 1)); }
     await p.locator('.orb-mode button', { hasText: 'Per attività' }).click();
     const atts = await p.locator('.orb-act').count();
-    for (let i = 0; i < atts; i++) { await p.locator('.orb-act').nth(i).click(); if (i < 3 || vista === 'pc') await foto(`05-attivita-${i + 1}`, '#orb-tutti'); await controlla('attività ' + (i + 1)); }
+    for (let i = 0; i < atts; i++) { await p.locator('.orb-act').nth(i).click(); await p.waitForTimeout(900); if (i < 3 || vista === 'pc') await foto(`05-attivita-${i + 1}`, '#orb-tutti'); await controlla('attività ' + (i + 1)); }
     const ill = await p.evaluate(illustrazioni); segna(vista, '51 illustrazioni', 'G7 illustrazioni', !ill.length, ill.slice(0, 8).join(' | '));
     // movimento fermo con «Animazioni: No» e con «riduci movimento»
     const fermo = await p.evaluate(() => { document.documentElement.dataset.anim = 'off'; return document.querySelector('.orb-ring').getAnimations().every(a => a.playState === 'paused'); });

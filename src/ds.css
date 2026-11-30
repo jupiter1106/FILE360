@@ -2694,41 +2694,6 @@ body.orb-dark .topbar .top-work a,body.orb-dark .topbar .top-work button{color:r
 /* revisione: illustrazioni sempre dentro il loro riquadro (la scala segue la larghezza vera), anche sugli schermi stretti */
 .orb-il{container:orbil/inline-size}
 .orb-bx.w2:not(.h2) .orb-il .o-ic{transform:translate(-50%,50%) scale(var(--k,1.08))}
-/* dalla più larga alla più stretta: vince la più vicina alla larghezza vera */
-@container orbil (max-width:519px){.orb-il .o-ic{--k:1.938!important}}
-@container orbil (max-width:509px){.orb-il .o-ic{--k:1.900!important}}
-@container orbil (max-width:499px){.orb-il .o-ic{--k:1.862!important}}
-@container orbil (max-width:489px){.orb-il .o-ic{--k:1.823!important}}
-@container orbil (max-width:479px){.orb-il .o-ic{--k:1.785!important}}
-@container orbil (max-width:469px){.orb-il .o-ic{--k:1.746!important}}
-@container orbil (max-width:459px){.orb-il .o-ic{--k:1.708!important}}
-@container orbil (max-width:449px){.orb-il .o-ic{--k:1.669!important}}
-@container orbil (max-width:439px){.orb-il .o-ic{--k:1.631!important}}
-@container orbil (max-width:429px){.orb-il .o-ic{--k:1.592!important}}
-@container orbil (max-width:419px){.orb-il .o-ic{--k:1.554!important}}
-@container orbil (max-width:409px){.orb-il .o-ic{--k:1.515!important}}
-@container orbil (max-width:399px){.orb-il .o-ic{--k:1.477!important}}
-@container orbil (max-width:389px){.orb-il .o-ic{--k:1.438!important}}
-@container orbil (max-width:379px){.orb-il .o-ic{--k:1.400!important}}
-@container orbil (max-width:369px){.orb-il .o-ic{--k:1.362!important}}
-@container orbil (max-width:359px){.orb-il .o-ic{--k:1.323!important}}
-@container orbil (max-width:349px){.orb-il .o-ic{--k:1.285!important}}
-@container orbil (max-width:339px){.orb-il .o-ic{--k:1.246!important}}
-@container orbil (max-width:329px){.orb-il .o-ic{--k:1.208!important}}
-@container orbil (max-width:319px){.orb-il .o-ic{--k:1.169!important}}
-@container orbil (max-width:309px){.orb-il .o-ic{--k:1.131!important}}
-@container orbil (max-width:299px){.orb-il .o-ic{--k:1.092!important}}
-@container orbil (max-width:289px){.orb-il .o-ic{--k:1.054!important}}
-@container orbil (max-width:279px){.orb-il .o-ic{--k:1.015!important}}
-@container orbil (max-width:269px){.orb-il .o-ic{--k:0.977!important}}
-@container orbil (max-width:259px){.orb-il .o-ic{--k:0.938!important}}
-@container orbil (max-width:249px){.orb-il .o-ic{--k:0.900!important}}
-@container orbil (max-width:239px){.orb-il .o-ic{--k:0.862!important}}
-@container orbil (max-width:229px){.orb-il .o-ic{--k:0.823!important}}
-@container orbil (max-width:219px){.orb-il .o-ic{--k:0.785!important}}
-@container orbil (max-width:209px){.orb-il .o-ic{--k:0.746!important}}
-@container orbil (max-width:199px){.orb-il .o-ic{--k:0.708!important}}
-@container orbil (max-width:189px){.orb-il .o-ic{--k:0.669!important}}
 @media (max-width:720px){
   .orb-bento .orb-bx,.orb-bento .orb-bx.w2:not(.h2){flex-direction:column;padding:var(--s-5) var(--s-5) 0}
   .orb-bx .orb-il,.orb-bx.h2 .orb-il,.orb-bx.w2:not(.h2) .orb-il{height:160px}
@@ -2890,3 +2855,71 @@ body.orb-dark .topbar .privacy{background:color-mix(in srgb,var(--accent) 26%,#0
 @media (max-width:720px),(pointer:coarse){.orb-hero .wb .btn{min-height:44px}}
 /* il cielo dell'orbita ha gli stessi colori in tema chiaro e scuro: il viola del marchio, non l'accento del tema */
 .orb-hero,body.orb-dark .topbar,.orb-net-c{--accent:var(--brand);--accent-2:color-mix(in srgb,var(--brand) 80%,#000)}
+
+/* ===== Orbita 2.1: misure per la vista al 100%, scene sempre dentro il riquadro, orbita più ariosa e armoniosa,
+   cielo che sfuma nella pagina senza stacco ===== */
+/* riquadri dei servizi un po' più raccolti */
+.orb-bento{gap:var(--s-3)}
+@media (min-width:721px){.orb-bento{grid-auto-rows:244px}}
+.orb-bento .orb-bx{padding:var(--s-5) var(--s-5) var(--s-2);gap:var(--s-1)}
+.orb-bento .orb-bx.w2:not(.h2){padding:var(--s-5);gap:var(--s-4)}
+.orb-bt{font-size:18px;line-height:24px}
+.orb-bx.h2 .orb-bt{font-size:28px;line-height:32px}
+.orb-bd{font-size:13px;line-height:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.orb-bx.h2 .orb-bd{font-size:14px;line-height:21px;-webkit-line-clamp:3}
+.orb-sec{padding-top:var(--s-10)}
+.orb-sec-h{margin-bottom:var(--s-5)}
+.orb-sec-h h2{font-size:clamp(28px,3vw,40px)}
+.orb-net-h h2{font-size:clamp(24px,2.6vw,32px)}
+@media (min-width:721px){.orb-net-c{padding:var(--s-4) var(--s-5);grid-template-columns:260px minmax(0,1fr)}.orb-net-il{height:132px}.orb-net-t b{font-size:18px;line-height:24px}}
+/* la scena occupa tutto lo spazio libero del riquadro ed è centrata: la scala la calcola lo script su larghezza E altezza */
+.orb-il{flex:1 1 auto;height:auto;min-height:96px;margin-top:var(--s-1)}
+.orb-bx.w2:not(.h2) .orb-il{width:250px;height:auto}
+.orb-il .o-ic,.orb-bx.h2 .orb-il .o-ic,.orb-bx.w2:not(.h2) .orb-il .o-ic{left:50%;top:50%;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--s,.8))!important;transform-origin:50% 50%!important}
+@media (max-width:720px){
+  .orb-bx .orb-il,.orb-bx.h2 .orb-il,.orb-bx.w2:not(.h2) .orb-il{flex:none;height:150px}
+  .orb-bt,.orb-bx.h2 .orb-bt{font-size:22px;line-height:28px}
+  .orb-bd,.orb-bx.h2 .orb-bd{font-size:14px;line-height:21px}
+}
+/* nella vista per categoria i riquadri entrano uno dopo l'altro */
+.orb-bento > *{animation:wbf-in .5s var(--e-out) both}
+.orb-bento > :nth-child(2){animation-delay:40ms}.orb-bento > :nth-child(3){animation-delay:80ms}.orb-bento > :nth-child(4){animation-delay:120ms}
+.orb-bento > :nth-child(5){animation-delay:160ms}.orb-bento > :nth-child(6){animation-delay:200ms}.orb-bento > :nth-child(7){animation-delay:240ms}
+.orb-bento > :nth-child(n+8){animation-delay:280ms}
+html[data-anim=off] .orb-bento > *{animation:none}
+@media (prefers-reduced-motion:reduce){.orb-bento > *{animation:none}}
+.orb-bento .orb-bx{transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s cubic-bezier(.2,.8,.2,1),border-color .3s}
+
+/* orbita: funzioni più piccole e più distanziate, prospettiva più dolce; la frenata la gestisce lo script */
+.orb-persp{perspective:2300px}
+.orb-persp:has(.orb-pill:hover) .orb-ring,.orb-persp:has(.orb-pill:hover) .orb-face,.orb-persp:has(.orb-pill:focus-visible) .orb-ring,.orb-persp:has(.orb-pill:focus-visible) .orb-face{animation-play-state:running}
+@media (min-width:721px){
+  .orb-pill{padding:5px 12px 5px 5px;gap:7px;font-size:13px;line-height:16px;transition:transform .5s cubic-bezier(.2,.8,.2,1),background .35s,border-color .35s}
+  .orb-pill i{width:22px;height:22px}
+  .orb-pill:hover,.orb-pill:focus-visible{transform:translate(-50%,-50%) scale(1.08)}
+}
+@media (min-width:721px){.orb-persp{--r1:330px;--r2:540px}}
+@media (min-width:721px) and (max-height:900px){.orb-persp{--r1:300px;--r2:490px}}
+@media (min-width:721px) and (max-height:800px){.orb-persp{--r1:250px;--r2:450px}}
+@media (min-width:721px) and (max-width:1100px){.orb-persp{--r1:250px;--r2:390px}}
+
+/* il cielo: un viola meno nero, e in fondo sfuma nel colore della pagina (chiaro o scuro) senza stacco */
+.hero.orb-hero{margin-bottom:0;padding-bottom:calc(var(--s-8) + 180px);
+  background:radial-gradient(1100px 640px at 50% 42%,color-mix(in srgb,var(--accent) 50%,#1c1240),transparent 74%),color-mix(in srgb,var(--accent) 20%,#1c1240)}
+.hero.orb-hero::before{content:'';position:absolute;left:0;right:0;top:auto;bottom:0;height:260px;pointer-events:none;z-index:0;opacity:1;
+  background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 55%,transparent) 55%,var(--bg))}
+.hero.orb-hero > :not(.orb-blob){position:relative;z-index:1}
+.hero.orb-hero.orb-open{padding-bottom:calc(var(--s-10) + 180px)}
+@media (max-width:720px){.hero.orb-hero{padding-bottom:calc(var(--s-6) + 120px)}.hero.orb-hero::before{height:180px}.hero.orb-hero.orb-open{padding-bottom:calc(var(--s-8) + 120px)}}
+
+/* la barra in alto, su ogni schermo: trasparente sul cielo, di vetro quando si scorre */
+body:has(.orb-hero) .topbar{position:absolute;top:0;left:0;right:0;z-index:7}
+body:has(.orb-hero) .app > .body{grid-row:1 / -1}
+.home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(66px + clamp(16px,2.4vw,32px))}
+@media (max-width:720px){.home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(56px + env(safe-area-inset-top,0px) + 18px)}}
+body.orb-dark .topbar{background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 70%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+body:has(.orb-hero) .topbar{transition:none}
+body.orb-viva .topbar{transition:background .35s,backdrop-filter .35s,border-color .35s}
+body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body.orb-dark .topbar .privacy{background:rgba(255,255,255,.08)}
+@media (min-width:721px) and (max-height:800px){.home .hero.orb-hero{padding-top:calc(66px + 4px)}.orb-hero .orb-sub{margin-top:var(--s-1)}}

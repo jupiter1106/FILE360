@@ -116,7 +116,14 @@ test('colori: testo dell’accento, tinte degli strumenti e pulsante principale 
       const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; };
       const L = c => { const d = rgb(c); return .2126 * lin(d[0]) + .7152 * lin(d[1]) + .0722 * lin(d[2]); }, cr = (a, b2) => { const x = L(a), y = L(b2); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-      const out = []; const bgOf = e => { for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba?\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
+      const out = []; const pieno = c => c && !/rgba?\(0, 0, 0, 0\)|transparent/.test(c) && rgb(c)[3] >= 128;   // un velo quasi trasparente non è lo sfondo
+      // lo sfondo vero: prima i contenitori; se sono tutti trasparenti (barra sul cielo dell'orbita), ciò che sta sotto
+      // lo sfondo vero è ciò che si vede sotto il testo: la pila degli elementi in quel punto (contenitori compresi),
+      // così una barra trasparente sopra il cielo dell'orbita si misura contro il cielo, non contro la pagina
+      const bgOf = e => { const r = e.getBoundingClientRect();
+        if (r.width && r.bottom > 0 && r.top < innerHeight) for (const n of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) { if (e.contains(n) && n !== e) continue; const c = getComputedStyle(n).backgroundColor; if (pieno(c)) return c; }
+        for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (pieno(c)) return c; }
+        return getComputedStyle(document.body).backgroundColor; };
       for (const sel of ['.wordmark b', '.tool-card .t-ic', '.intent.tl .t-ic', '.privacy', '.hero h1 em', '.group-t', '.tool-card p', '.rail-btn.on']) for (const e of [...document.querySelectorAll(sel)].slice(0, 30)) { const c = cr(getComputedStyle(e).color, bgOf(e)); if (c < (sel.includes('t-ic') ? 3 : 4.5)) out.push(sel + ' ' + c.toFixed(2)); }
       const bt = document.querySelector('.wb-drop .btn.primary'); const st = getComputedStyle(bt); out.push(...(cr('#fff', getComputedStyle(document.documentElement).getPropertyValue('--accent-fill').trim() || st.backgroundColor) < 4.5 ? ['bianco su pulsante principale'] : []));
       return out;
@@ -214,6 +221,10 @@ test('home Orbita: i 49 servizi in 7 categorie (una alla volta), la guida e il r
   }
   ok(pt, 'la funzione in orbita non passa mai davanti');
   await page.mouse.move(pt.x, pt.y); await page.waitForTimeout(250);
+  // la frenata è dolce: dopo un quarto di secondo l'orbita gira ancora, più piano; poi si ferma
+  const meta = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playbackRate);
+  ok(meta > 0 && meta < .9, 'l\'orbita non rallenta gradualmente: ' + meta);
+  await page.waitForTimeout(800);
   const fermo = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState);
   ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
   await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
