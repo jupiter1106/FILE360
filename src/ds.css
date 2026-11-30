@@ -2887,3 +2887,6 @@ body.orb-dark .topbar .privacy{background:color-mix(in srgb,var(--accent) 26%,#0
 @media (max-width:720px) and (display-mode:standalone){.home .hero.orb-hero{margin-top:calc(-56px - env(safe-area-inset-top,0px));padding-top:calc(76px + env(safe-area-inset-top,0px))}}
 @media (max-width:720px){body:has(.orb-hero) .main{overflow-x:clip;overflow-y:visible}body:has(.orb-hero) .topbar{z-index:7}}
 @media (max-width:360px){.orb-persp{--r1:128px}}
+@media (max-width:720px),(pointer:coarse){.orb-hero .wb .btn{min-height:44px}}
+/* il cielo dell'orbita ha gli stessi colori in tema chiaro e scuro: il viola del marchio, non l'accento del tema */
+.orb-hero,body.orb-dark .topbar,.orb-net-c{--accent:var(--brand);--accent-2:color-mix(in srgb,var(--brand) 80%,#000)}

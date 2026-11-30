@@ -46,3 +46,45 @@ escludere regressioni.
 
 ## 4. Esito
 Il voto di ogni schermata e di ogni animazione è nella sezione «Esito» qui sotto, compilata dopo la revisione.
+
+### Esito (30 novembre 2026)
+
+**Cancelli automatici**: tutti i 352 superati (PC 1440×900, iPhone 13, iPhone SE), dopo quattro giri di correzioni:
+- illustrazioni fuori dal riquadro: la scala segue la larghezza vera, dalla più larga alla più stretta;
+- sfondo del tema scuro sul telefono;
+- testi e timbri delle scene Excel, Firme, Compila e Modifica;
+- pulsanti del pannello del file a 44 px sul telefono.
+
+Controllati a parte anche i portatili con lo schermo basso (1280×720, 1366×768, 1536×864): ricerca e guida restano nel primo schermo e le funzioni in orbita non si sovrappongono.
+
+| Schermata o animazione | Vista | C1 | C2 | C3 | C4 | C5 | Voto |
+|---|---|---|---|---|---|---|---|
+| Home, primo schermo (orbita, disco, ricerca, guida) | PC | 4,5 | 5 | 5 | 5 | 5 | 4,9 |
+| Home, primo schermo (barra trasparente, orbita solo estetica) | iPhone | 5 | 5 | 5 | 4,5 | 5 | 4,9 |
+| Fascia «Passa i file sulla tua rete» | PC | 5 | 5 | 4,5 | 5 | 5 | 4,9 |
+| Fascia «Passa i file sulla tua rete» | iPhone | 5 | 5 | 4,5 | 4,5 | 5 | 4,8 |
+| «I più usati» | PC | 5 | 5 | 5 | 5 | 5 | 5,0 |
+| «I più usati» | iPhone | 4,5 | 5 | 5 | 4,5 | 5 | 4,8 |
+| «Tutti i servizi»: 7 categorie e 13 attività | PC | 4,5 | 5 | 5 | 4,5 | 5 | 4,8 |
+| «Tutti i servizi»: 7 categorie e 13 attività | iPhone | 4,5 | 5 | 4,5 | 4,5 | 5 | 4,7 |
+| File nel disco: assorbimento, onda, file e funzioni | PC | 5 | 5 | 5 | 5 | 5 | 5,0 |
+| File nel disco: assorbimento, onda, file e funzioni | iPhone | 4,5 | 5 | 4,5 | 4,5 | 5 | 4,7 |
+| Tema scuro (cielo con gli stessi colori del chiaro) | PC e iPhone | 4,5 | 5 | 4,5 | 5 | 5 | 4,8 |
+| Scheda delle novità | PC e iPhone | 4,5 | 5 | 4,5 | 4,5 | 5 | 4,7 |
+| Cronologia delle versioni | PC e iPhone | 5 | 5 | 4,5 | N/D | 5 | 4,9 |
+| Passa file: «Telefono e computer» e «Computer dello studio» | PC e iPhone | 4,5 | 4,5 | 4,5 | N/D | 5 | 4,6 |
+| Le 51 animazioni dei servizi | PC e iPhone | 4,5 | 5 | 4,5 | 4,5 | 5 | 4,7 |
+| L'orbita (giro, pausa al passaggio, lampo, tremolio) | PC | 5 | 5 | 5 | 5 | 5 | 5,0 |
+
+Nessun criterio sotto 4; tutte le voci sono ≥ 4,5.
+
+**Mezzi punti tolti** (da riprendere nelle prossime versioni):
+- Sul telefono il titolo del documento compare un attimo dopo le funzioni.
+- Su schermi da 1280 px le pillole dell'orbita sono vicine tra loro.
+- In Passa file, nelle prove senza rete, il riquadro del QR resta grigio.
+
+**Corretti durante la revisione**:
+- Il fuoco della tastiera tornava in cima alla pagina dopo il clic su una categoria.
+- Nel tema scuro, «Scegli dal computer» era lilla chiaro su bianco.
+- L'ombra del disco veniva tagliata a quadrato.
+- L'anello del disco sul telefono era tagliato.

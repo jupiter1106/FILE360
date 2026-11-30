@@ -163,18 +163,21 @@ const Orbita = (() => {
     const box = h('section', { class: 'intents orb-sec orb-tutti', id: 'orb-tutti', 'aria-labelledby': 'intents-h' },
       h('div', { class: 'orb-sec-h' }, h('h2', { id: 'intents-h' }, 'Tutti i servizi'), modo), scelte, h('div', { class: 'orb-sel-h' }, titolo, conta), none, h('div', { class: 'tcats' }, secCat, secAtt));
     function mostra() {
+      // le schede si ridisegnano: chi le usa con la tastiera resta sulla scheda che ha scelto
+      const f = document.activeElement, chi = f && (scelte.contains(f) || modo.contains(f)) ? f.dataset.k : null;
       const k = VISTA.modo === 'cat' ? 'cat:' + VISTA.cat : 'att:' + VISTA.att;
       box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = s.dataset.k !== k; });
       box.querySelectorAll('.tl-w').forEach(w => { w.hidden = false; });
       const c = cats.find(([x]) => x[0] === VISTA.cat), p = atts.find(x => x[0] === VISTA.att);
       titolo.textContent = VISTA.modo === 'cat' ? c?.[0][1] || '' : p?.[1] || '';
       conta.textContent = VISTA.modo === 'cat' ? plural(c?.[1].length || 0, 'servizio', 'servizi') : plural(p?.[3].filter(esiste).length || 0, 'servizio', 'servizi') + ' per chi fa questo lavoro';
-      modo.replaceChildren(...[['cat', 'Per categoria'], ['att', 'Per attività']].map(([m, t]) => h('button', { type: 'button', role: 'tab', class: VISTA.modo === m ? 'on' : '', 'aria-selected': String(VISTA.modo === m), onclick: () => { VISTA.modo = m; mostra(); } }, t)));
+      modo.replaceChildren(...[['cat', 'Per categoria'], ['att', 'Per attività']].map(([m, t]) => h('button', { type: 'button', role: 'tab', dataset: { k: 'm:' + m }, class: VISTA.modo === m ? 'on' : '', 'aria-selected': String(VISTA.modo === m), onclick: () => { VISTA.modo = m; mostra(); } }, t)));
       scelte.replaceChildren(VISTA.modo === 'cat'
-        ? h('div', { class: 'orb-cats', role: 'tablist', 'aria-label': 'Categorie' }, cats.map(([c, L]) => h('button', { type: 'button', role: 'tab', class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''), style: { '--c': HUE[c[3]] }, 'aria-selected': String(c[0] === VISTA.cat), onclick: () => { VISTA.cat = c[0]; mostra(); } },
+        ? h('div', { class: 'orb-cats', role: 'tablist', 'aria-label': 'Categorie' }, cats.map(([c, L]) => h('button', { type: 'button', role: 'tab', dataset: { k: 'c:' + c[0] }, class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''), style: { '--c': HUE[c[3]] }, 'aria-selected': String(c[0] === VISTA.cat), onclick: () => { VISTA.cat = c[0]; mostra(); } },
           h('i', { 'aria-hidden': 'true' }, ic(c[4], 18)), h('b', {}, c[1]), h('small', {}, plural(L.length, 'servizio', 'servizi')))))
-        : h('div', { class: 'orb-acts', role: 'tablist', 'aria-label': 'Attività' }, atts.map(p => h('button', { type: 'button', role: 'tab', class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''), 'aria-selected': String(p[0] === VISTA.att), onclick: () => { VISTA.att = p[0]; mostra(); } },
+        : h('div', { class: 'orb-acts', role: 'tablist', 'aria-label': 'Attività' }, atts.map(p => h('button', { type: 'button', role: 'tab', dataset: { k: 'a:' + p[0] }, class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''), 'aria-selected': String(p[0] === VISTA.att), onclick: () => { VISTA.att = p[0]; mostra(); } },
           ic(p[2], 16), p[1], h('small', {}, String(p[3].filter(esiste).length))))));
+      if (chi) box.querySelector(`[data-k="${chi}"]`)?.focus({ preventScroll: true });
       osserva(box);
     }
     mostra();
