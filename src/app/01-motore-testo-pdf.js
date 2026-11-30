@@ -1897,7 +1897,7 @@ const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pag
 // l'indirizzo venga riscritto, e non arrivano mai al server
 let PASSA_INGRESSO = '';
 function routeId() {
-  if (/^#(c|abbina)=/.test(location.hash)) { PASSA_INGRESSO = location.hash; return 'passa'; }
+  if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { PASSA_INGRESSO = location.hash; return 'passa'; }
   if (location.hash.length > 1) return decodeURIComponent(location.hash.slice(1));
   if (!PATH_MODE) return '';
   const rel = decodeURIComponent(location.pathname).slice(new URL(SITE_BASE).pathname.length).replace(/(index\.html)?$/, '').replace(/\/+$/, '');

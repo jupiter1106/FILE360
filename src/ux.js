@@ -231,4 +231,6 @@ const Intro = (() => {
 // la costruzione della home è un passo a sé, dopo l'esecuzione del programma: nessun blocco lungo all'avvio
 Intro.start();
 Later.prefetch();
-setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700); }, 0);
+setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
+  // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
+  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);

@@ -6,3 +6,8 @@
 [build]
   publish = "sito"
   command = ""
+
+# Rete dello studio: il piccolo servizio di appuntamento tra i computer (i file non ci passano). Vedi RETE.md.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

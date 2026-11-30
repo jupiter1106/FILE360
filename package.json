@@ -1,0 +1,8 @@
+{
+  "name": "file360-sito",
+  "private": true,
+  "description": "Dipendenze del solo servizio di appuntamento della Rete dello studio (netlify/functions/rete.mjs). Il sito non ha altre dipendenze: è già compilato in sito/.",
+  "dependencies": {
+    "@netlify/blobs": "^10.7.13"
+  }
+}

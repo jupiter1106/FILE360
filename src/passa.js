@@ -343,7 +343,7 @@ const Passa = (() => {
     return { addr: b.slice(0, 4).join('.'), port: (b[4] << 8) | b[5], k: b[6] };
   }
 
-  return { identita, rinomina, dispositivi, abbina, togli, aggiornaDispositivo, certNuovo, usaCertNuovo, linkAbbinamento, leggiAbbinamento, codice, daCodice, controllo, ospita, leggiQR, collegati, scansiona, qrDaImmagine, immagineAbbinamento, base, Sha256, diagnosi, indirizzoTelefono, codiceRete, leggiCodiceRete, ipComputer, salvaIpComputer, ipValido, _test: { b64u, unb64u, fpText, fpBytes } };
+  return { Canale, identita, rinomina, dispositivi, abbina, togli, aggiornaDispositivo, certNuovo, usaCertNuovo, linkAbbinamento, leggiAbbinamento, codice, daCodice, controllo, ospita, leggiQR, collegati, scansiona, qrDaImmagine, immagineAbbinamento, base, Sha256, diagnosi, indirizzoTelefono, codiceRete, leggiCodiceRete, ipComputer, salvaIpComputer, ipValido, _test: { b64u, unb64u, fpText, fpBytes } };
 })();
 
 /* ---------- la sessione resta viva anche fuori dalla pagina (per aprire un file ricevuto in un altro strumento) ---------- */
@@ -366,10 +366,12 @@ const PassaSessione = (() => {
 /* ---------- lo strumento ---------- */
 async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
-  stage.replaceChildren(h('div', { class: 'pa-wrap' }, main));
+  const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
+  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Telefono e computer', 'phone'), scheda('studio', 'Computer dello studio', 'pcs'));
+  stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
   const ingresso = (typeof PASSA_INGRESSO !== 'undefined' && PASSA_INGRESSO) || ''; if (typeof PASSA_INGRESSO !== 'undefined') PASSA_INGRESSO = '';
   const io = await Passa.identita();
-  let ruolo = /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
+  let ruolo = ingresso === '#rete' ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
   let sessione = null, fermaCam = null, vivo = true, timer = null;
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('file360-passa') : null;
   onLeave(() => { vivo = false; fermaCam?.(); sessione?.chiudi(); clearTimeout(timer); bc?.close(); setTimeout(() => PassaSessione.aggiornaPill(), 50); });
@@ -586,6 +588,9 @@ async function startPassa(stage) {
 
   function disegna() {
     fermaCam?.(); fermaCam = null;
+    schede.querySelectorAll('.pa-tab').forEach(b => { const on = (b.dataset.r === 'studio') === (ruolo === 'studio'); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    main._vista = null;
+    if (ruolo === 'studio') { Later.serve('vistaRete'); return vistaRete(main); }
     const c = PassaSessione.canale; if (c) return vistaCollegato(c);
     if (ruolo === 'computer') return vistaComputer();
     return vistaTelefono();

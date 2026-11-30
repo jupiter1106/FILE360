@@ -40,7 +40,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -225,6 +225,7 @@ const ICONS = {
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   minus:'<path d="M5 12h14"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+  pcs:'<rect x="2" y="4" width="10" height="7" rx="1.5"/><path d="M5 14h4M7 11v3"/><rect x="12" y="10" width="10" height="7" rx="1.5"/><path d="M15 20h4M17 17v3"/>',
   camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
   share:'<path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
   hand:'<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
@@ -1211,6 +1212,18 @@ function passaBtn(outs, size) {
     can.invia(outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }))); toast(`Mandato a ${altro}: arriva identico`); e.currentTarget.disabled = true; } },
     ic('phone', size === 'big' ? 18 : 16), size === 'big' ? 'Manda a ' + altro : null);
 }
+function reteBtn(outs, size) {
+  if (typeof Rete === 'undefined' || !Rete.attiva) return null;
+  const altri = Rete.altri(); if (!altri.length) return null;
+  const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
+  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Passa file › Computer dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
+  const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
+  return h('button', { class: 'btn ' + size + ' res-rete', title: label, 'aria-label': label, onclick: e => {
+    if (altri.length === 1) { vai(altri[0]); e.currentTarget.disabled = true; return; }
+    let mref = null;
+    mref = modal(h('div', { class: 'rt-scegli' }, h('h3', {}, 'A quale computer?'), ...altri.map(m => h('button', { type: 'button', class: 'btn rt-scegli-b', onclick: () => { mref.close(); vai(m); } }, ic(m.tipo === 'telefono' ? 'phone' : 'pcs', 18), h('span', {}, m.nome), h('span', { class: 'small muted' }, { acceso: 'disponibile', avviso: 'riceve con un avviso', spento: 'spento: va in coda' }[Rete.statoDi(m)])))), { width: 420, label: 'Manda a un computer dello studio' });
+  } }, ic('pcs', size === 'big' ? 18 : 16), size === 'sm' ? null : label);
+}
 function showResultNow(outputs, { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {}) {
   // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
   const fr = typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false };
@@ -1235,7 +1248,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     h('span', { class: 'muted' }, ic(/\.txt$/.test(o.name) ? 'type' : /\.docx$/.test(o.name) ? 'textedit' : 'file', 22)),
     h('div', { class: 'rn' }, (() => { const b = h('b', { title: o.name }, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, b, was]); editableName(o, b, refreshNames); return h('div', { class: 'rn-name' }, b, was); })(), h('span', { class: 'muted small' }, fmtSize(o.bytes.length) + (o.info ? ' · ' + o.info : ''))),
     canShareFiles() ? h('button', { class: 'btn sm', title: 'Condividi', 'aria-label': 'Condividi', onclick: () => shareFile(o.bytes, o.name, o.type || 'application/pdf') }, ic('share', 16)) : null,
-    passaBtn([o], 'sm'),
+    passaBtn([o], 'sm'), reteBtn([o], 'sm'),
     multi ? cmpBtn(o, false) : null,
     typeof Preview !== 'undefined' && Preview.can(o) ? h('button', { class: 'btn sm res-pv', title: 'Anteprima', 'aria-label': 'Anteprima di ' + o.name, onclick: () => Preview.open(o) }, ic('eye', 16), h('span', { class: 'res-pv-l' }, 'Anteprima')) : null,
     h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'))));
@@ -1252,6 +1265,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
   const more = [
     !multi && typeof Preview !== 'undefined' && Preview.can(o0) ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima') : null,
     !multi ? cmpBtn(o0, true) : null,
+    reteBtn(multi ? outputs : [o0], ''),
     wordOut ? h('button', { class: 'btn res-word', onclick: () => download(wordOut.bytes, wordOut.name, wordOut.type) }, ic('textedit', 16), 'Scarica in Word') : null,
     typeof Cloud !== 'undefined' ? h('button', { class: 'btn res-cloud cloud-btn', title: 'Salva sul cloud', onclick: () => Cloud.saveOutputs(multi ? outputs : [o0]) }, ic('cloud', 16), multi ? 'Salva tutti sul cloud' : 'Salva sul cloud') : null,
   ].filter(Boolean);
