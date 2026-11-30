@@ -214,6 +214,10 @@ test('home Orbita: i 49 servizi in 7 categorie (una alla volta), la guida e il r
   }
   ok(pt, 'la funzione in orbita non passa mai davanti');
   await page.mouse.move(pt.x, pt.y); await page.waitForTimeout(250);
+  // la frenata è dolce: dopo un quarto di secondo l'orbita gira ancora, più piano; poi si ferma
+  const meta = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playbackRate);
+  ok(meta > 0 && meta < .9, 'l\'orbita non rallenta gradualmente: ' + meta);
+  await page.waitForTimeout(800);
   const fermo = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState);
   ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
   await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
