@@ -45,6 +45,9 @@ const Orbita = (() => {
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
   let io = null, vista = null;
+  // con le animazioni spente ogni scena si ferma sul suo istante più chiaro (secondi dall'inizio del ciclo di 4,4 s):
+  // scelti guardando ogni scena in sei istanti; quasi sempre 2,9 s, quando il risultato è completo e si legge tutto
+  const FERMO = { ordina: 4.0 };
   // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
   // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
   const W = 260, H = 120, MARGINE = 28;
@@ -53,6 +56,7 @@ const Orbita = (() => {
   function riempi(el) {
     if (el.dataset.ill === '1') return; el.dataset.ill = '1';
     const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+    el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's');   // il fotogramma da mostrare se le animazioni sono spente
     scala(el); ro?.observe(el);
   }
   function osserva(root) {
@@ -98,14 +102,23 @@ const Orbita = (() => {
   }
   function hero() {
     const pick = h('input', { type: 'file', multiple: true, hidden: true, class: 'orb-input', onchange: () => { const f = [...pick.files]; pick.value = ''; if (f.length) assorbi(f); } });
-    const chip = (id, i, n) => {
-      const c = catOf[id];
-      return h('div', { class: 'orb-slot', style: { '--a': (360 / n * i) + 'deg' } }, h('div', { class: 'orb-face' },
+    // posizione ferma (animazioni spente): le funzioni stanno sull'arco davanti e ai lati, mai dietro al disco, e la
+    // disposizione è speculare. Sul computer l'anello interno tiene 8 funzioni in quattro coppie; la nona scende
+    // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 9 icone simmetriche.
+    const L1 = RING1.filter(esiste), L2 = RING2.filter(esiste), giro = (da, arco, n, k) => (da + arco / n * (k + .5)) % 360;
+    const POS = {}, n2 = L2.length + 1, mezzo = Math.floor(n2 / 2), sesta = L1[L1.length - 1];
+    L1.slice(0, -1).forEach((id, i) => { POS[id] = { a: giro(325, 250, L1.length - 1, i) }; });
+    L2.forEach((id, j) => { POS[id] = { a: giro(290, 320, n2, j < mezzo ? j : j + 1) }; });
+    POS[sesta] = { a: giro(290, 320, n2, mezzo), fuori: true };
+    L1.forEach((id, i) => { POS[id].m = giro(315, 270, L1.length, i); });
+    const chip = (id, i, n, cls) => {
+      const c = catOf[id], f = POS[id] || { a: 0, m: 0 };
+      return h('div', { class: 'orb-slot', style: { '--a': (360 / n * i) + 'deg', '--as': f.a.toFixed(1) + 'deg', '--asm': (f.m ?? f.a).toFixed(1) + 'deg', ...(f.fuori ? { '--rs': 'var(--r2s)' } : {}) } }, h('div', { class: 'orb-face' },
         h('a', { class: 'orb-pill', href: urlFor(id), draggable: 'false', dataset: { id }, style: { '--c': HUE[c[3]] }, title: 'Apri ' + T[id][0], onclick: vai(id) },
           h('i', { 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 14)), CORTO[id] || T[id][0], h('em', {}, '· apri'))));
     };
     const ringPill = el => { el.querySelectorAll('.orb-pill').forEach(p => dropOpens(p, p.dataset.id)); return el; };
-    const ring = (ids, cls) => { const L = ids.filter(esiste); return h('div', { class: 'orb-ring ' + cls }, L.map((id, i) => chip(id, i, L.length))); };
+    const ring = (ids, cls) => { const L = ids.filter(esiste); return h('div', { class: 'orb-ring ' + cls }, L.map((id, i) => chip(id, i, L.length, cls))); };
     const disc = h('div', { class: 'orb-disc' }, h('div', { class: 'orb-disc-in' },
       h('span', { class: 'orb-pulse', 'aria-hidden': 'true' }), ic('upload', 34),
       h('b', { class: 'orb-disc-t' }, h('span', { class: 'dz-mouse' }, 'Trascina qui il tuo file'), h('span', { class: 'dz-touch' }, 'Apri un documento')),

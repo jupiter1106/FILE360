@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
     await page.addInitScript(() => { if (!localStorage.getItem('file360.versioneVista')) { localStorage.setItem('file360.ribbonTab', 'home'); localStorage.setItem('file360.versioneVista', '1.9'); } });
     await page.goto(L.APP); await page.waitForSelector('.nv-pop', { timeout: 8000 });
-    const t = await page.locator('.nv-pop').innerText(); ok(/Novità/.test(t) && /Rete dello studio/.test(t), 'contenuto: ' + t.slice(0, 80));
+    const t = await page.locator('.nv-pop').innerText(); const ult = await page.evaluate(() => VERSIONI[0]); ok(/Novità/.test(t) && t.includes(ult.nome) && t.includes(ult.punti[0].slice(0, 40)), 'contenuto: ' + t.slice(0, 80));
     await page.locator('.nv-pop button', { hasText: 'Tutte le versioni' }).click(); await page.waitForSelector('.nv-lista');
     const n = await page.locator('.nv-v').count(); ok(n >= 8, 'versioni elencate: ' + n);
     const lista = await page.locator('.nv-lista').innerText(); ok(/Officina PDF/.test(lista) && /30 novembre 2026/.test(lista), 'manca l’inizio o la data');
