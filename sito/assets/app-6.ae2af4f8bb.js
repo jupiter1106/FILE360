@@ -17999,7 +17999,8 @@ const VERSIONI = [
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
     'Con le animazioni spente l\u2019orbita resta un\u2019orbita: le funzioni sono dritte, disposte a specchio sull\u2019arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
     'Ogni animazione dei servizi, da ferma, mostra il suo momento più chiaro: il passaggio si capisce anche senza movimento.',
-    'In tema scuro le scene dei servizi si leggono tutte: i fogli e le didascalie hanno sotto un vetrino chiaro e il testo resta scuro.'] },
+    'In tema scuro le scene dei servizi si leggono tutte: i fogli e le didascalie hanno sotto un vetrino chiaro e il testo resta scuro.',
+    'Tutta la sfera al centro dell\u2019orbita sceglie il file con un clic, non solo il pulsante bianco.'] },
   { v: '2.2', nome: 'Rete libera e home leggera', data: '2026-11-30', punti: [
     'Rete dello studio senza database e senza costi: i computer si incontrano su servizi pubblici gratuiti, con messaggi cifrati e firmati. I file vanno sempre diretti da computer a computer.',
     'Home più fluida anche sui computer meno potenti: le animazioni si muovono solo quando si vedono, e l\u2019orbita non ricalcola più le sfocature a ogni fotogramma.',
@@ -18216,7 +18217,11 @@ const Orbita = (() => {
       h('span', { class: 'orb-pulse', 'aria-hidden': 'true' }), ic('upload', 34),
       h('b', { class: 'orb-disc-t' }, h('span', { class: 'dz-mouse' }, 'Trascina qui il tuo file'), h('span', { class: 'dz-touch' }, 'Apri un documento')),
       h('button', { type: 'button', class: 'orb-pick', onclick: () => pick.click() }, IS_TOUCH ? 'Scegli il file' : 'Scegli dal computer'),
-      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null, pick));
+      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null), pick);
+    // tutta la sfera sceglie il file, non solo il pulsante bianco (il pulsante resta per la tastiera e i lettori di schermo;
+    // «Fotografa» fa la sua parte). Il selettore nascosto sta accanto alla sfera, non dentro: un clic su un contenitore
+    // che «riclicca» un proprio discendente non apre la finestra dei file in Chrome
+    disc.firstChild.addEventListener('click', e => { if (!e.target.closest('button,a,input,label')) pick.click(); });
     const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
     // al passaggio del mouse (o con Tab) l'orbita rallenta dolcemente fino a fermarsi, e riparte allo stesso modo
     const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));

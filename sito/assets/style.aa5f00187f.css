@@ -5102,4 +5102,12 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 }
 @media (prefers-reduced-motion:reduce) and (min-width:721px) and (max-height:800px){.orb-persp{--r1s:calc(var(--r1) * 1.17);--r2s:calc(var(--r2) * 1.08)}}
 @media (prefers-reduced-motion:reduce) and (max-width:720px){.orb-persp{--tilt:58deg}.orb-slot{transform:rotateZ(var(--asm,0deg)) translateX(var(--r)) rotateZ(calc(var(--asm,0deg) * -1))}}
+/* tutta la sfera centrale sceglie il file: la mano su tutto il disco e, al passaggio, il disco si illumina appena
+   e il pulsante bianco si alza, così si capisce che è la stessa azione */
+/* gli anelli dell'orbita sono solo disegno: nel 3D il loro piano passa davanti alla parte bassa della sfera e ne rubava
+   i clic (anche quelli sul pulsante bianco), quindi non ricevono il puntatore; il file trascinato arriva comunque */
+.orb-track{pointer-events:none}
+.orb-disc-in{cursor:pointer;transition:filter .25s,box-shadow .25s}
+.orb-pick{transition:transform .2s,box-shadow .2s}
+@media (hover:hover){.orb-disc-in:hover{filter:brightness(1.2);box-shadow:0 0 0 14px rgba(255,255,255,.09),0 0 0 30px rgba(255,255,255,.045),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -30px 60px rgba(0,0,0,.25)}.orb-disc-in:hover .orb-pick{transform:translateY(-2px);box-shadow:var(--shadow-lg)}}
 
