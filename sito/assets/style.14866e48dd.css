@@ -3545,7 +3545,8 @@ html{background:var(--bg)}
 .vx-sl input[type=range]{width:100%}
 .vx-view svg{width:100%;height:100%;max-width:none;max-height:none}
 /* animazioni: «Nessuna» ferma tutto, «Leggere» toglie apertura e sfondo (gestiti nel codice) */
-html[data-anim=off] *,html[data-anim=off] *::before,html[data-anim=off] *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
+html[data-anim=off] *:not(.orb-il *),html[data-anim=off] *:not(.orb-il *)::before,html[data-anim=off] *:not(.orb-il *)::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
+/* (le scene dei servizi restano fuori: con le animazioni spente si fermano sul loro fotogramma scelto, vedi sotto) */
 /* «Animazioni: No»: gli effetti decorativi non ci sono (non restano fermi a metà): bagliore che gira attorno agli strumenti,
    satellite sull'orbita dell'attesa e della zona di caricamento, schede che si gonfiano e tremano trascinando un file */
 html[data-anim=off] .bg-flow,html[data-anim=off] .led,html[data-anim=off] .brand-spin .orbit,html[data-anim=off] .brand-spin .sat,html[data-anim=off] .wb-drop .dz-ic::before{display:none!important}
@@ -4620,10 +4621,10 @@ html[data-anim=off] .pa-spin{animation:none;border-top-color:var(--pa)}
 .orb-il .o-ln{display:block;height:5px;border-radius:3px;background:oklch(.9 .012 290);margin-bottom:6px}
 .orb-il .o-ln.o-d{background:oklch(.78 .02 290)}
 .orb-il .o-fb{padding:3px 6px;border-radius:6px;color:#fff;font:700 10px/12px 'IBM Plex Mono',monospace;box-shadow:0 6px 12px -6px rgb(0 0 0/.4);z-index:2}
-.orb-il .o-fb.o-pdf{background:oklch(.6 .2 25)}
+.orb-il .o-fb.o-pdf{background:oklch(.55 .2 25)}
 .orb-il .o-fb.o-w{background:oklch(.5 .17 258)}
-.orb-il .o-fb.o-x{background:oklch(.55 .14 155)}
-.orb-il .o-fb.o-p{background:oklch(.65 .17 45)}
+.orb-il .o-fb.o-x{background:oklch(.5 .13 155)}
+.orb-il .o-fb.o-p{background:oklch(.56 .16 42)}
 .orb-il .o-fb.o-xml{background:oklch(.45 .05 288)}
 .orb-il .o-ch{padding:4px 9px;border-radius:999px;background:#fff;border:1px solid oklch(.9 .02 295);white-space:nowrap;font:600 10.5px/13px 'IBM Plex Mono',monospace;color:var(--txt);box-shadow:0 8px 16px -10px rgb(40 22 110/.4)}
 .orb-il .o-ch.o-ok{color:oklch(.45 .14 155);border-color:oklch(.85 .08 155);background:oklch(.97 .03 155)}
@@ -5059,4 +5060,46 @@ html[data-leggero='1'] .orb-blob{animation:none;will-change:auto}
 html[data-leggero='1'] .orb-pill{box-shadow:none}
 html[data-leggero='1'] .orb-track{box-shadow:none}
 html[data-leggero='1'] body.orb-dark:not(.orb-cima) .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 92%,transparent)}
+
+/* ===== Animazioni spente (o «riduci movimento» del dispositivo): tutto fermo, ma bello e chiaro ===== */
+/* l'orbita: funzioni dritte, distribuite sull'arco davanti e ai lati del disco, nessuna nascosta dietro */
+html[data-anim=off] .orb-ring,html[data-anim=off] .orb-face{animation:none!important}
+html[data-anim=off] .orb-face{transform:rotateX(calc(var(--tilt) * -1))}
+/* le scene: ognuna al suo fotogramma più chiaro (--fermo, scelto scena per scena); ogni elemento è nel punto esatto
+   della sua animazione in quell'istante, con i suoi ritardi */
+html[data-anim=off] .orb-il *{animation-play-state:paused!important;animation-delay:calc(var(--d,0s) - var(--fermo,2.9s))!important}
+@media (prefers-reduced-motion:reduce){
+  .orb-ring,.orb-face{animation:none!important}
+  .orb-face{transform:rotateX(calc(var(--tilt) * -1))}
+  .orb-il *{animation-play-state:paused!important;animation-delay:calc(var(--d,0s) - var(--fermo,2.9s))!important}
+}
+/* Office in PDF da fermo: i file Word, Excel e PowerPoint restano a sinistra e il PDF è a destra (prima e dopo insieme) */
+html[data-anim=off] .orb-il[data-id=officepdf] .o-go{animation:none!important;opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.orb-il[data-id=officepdf] .o-go{animation:none!important;opacity:1;transform:none}}
+/* ===== Scene leggibili in tema scuro (definitivo) =====
+   le scene sono documenti: dentro, il testo parte sempre dall'inchiostro della scena (mai dal colore del tema, che di
+   notte diventerebbe chiaro sui fogli bianchi); nel tema scuro ogni scena ha sotto un vetrino chiaro, come le schede
+   della fascia «Passa i file», così anche le didascalie fuori dai fogli si leggono */
+.orb-il{color:var(--txt)}
+:root[data-theme="dark"] .orb-bx .orb-il{background:color-mix(in srgb,#fff 93%,var(--brand));border-radius:var(--r-lg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);margin-bottom:var(--s-3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .orb-bx .orb-il{background:color-mix(in srgb,#fff 93%,var(--brand));border-radius:var(--r-lg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);margin-bottom:var(--s-3)}}
+/* orbita ferma: raggi propri (--r1s, --r2s) un po' più larghi, così nulla si tocca neanche sugli schermi piccoli;
+   la nona funzione dell'anello interno sta sull'esterno (--rs); sul telefono l'orbita è meno inclinata e le icone
+   (un solo anello) seguono la loro disposizione (--asm) */
+html[data-anim=off] .orb-persp{--r1s:calc(var(--r1) * 1.12);--r2s:var(--r2)}
+html[data-anim=off] .orb-ring.r1{--r:var(--r1s)}
+html[data-anim=off] .orb-ring.r2{--r:var(--r2s)}
+html[data-anim=off] .orb-slot{transform:rotateZ(var(--as,0deg)) translateX(var(--rs,var(--r))) rotateZ(calc(var(--as,0deg) * -1))}
+html[data-anim=off] .orb-track.t1{width:calc(var(--r1s) * 2);height:calc(var(--r1s) * 2)}
+html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r2s) * 2)}
+@media (min-width:721px) and (max-height:800px){html[data-anim=off] .orb-persp{--r1s:calc(var(--r1) * 1.17);--r2s:calc(var(--r2) * 1.08)}}
+@media (max-width:720px){html[data-anim=off] .orb-persp{--tilt:58deg}html[data-anim=off] .orb-slot{transform:rotateZ(var(--asm,0deg)) translateX(var(--r)) rotateZ(calc(var(--asm,0deg) * -1))}}
+@media (prefers-reduced-motion:reduce){
+  .orb-persp{--r1s:calc(var(--r1) * 1.12);--r2s:var(--r2)}
+  .orb-ring.r1{--r:var(--r1s)}.orb-ring.r2{--r:var(--r2s)}
+  .orb-slot{transform:rotateZ(var(--as,0deg)) translateX(var(--rs,var(--r))) rotateZ(calc(var(--as,0deg) * -1))}
+  .orb-track.t1{width:calc(var(--r1s) * 2);height:calc(var(--r1s) * 2)}.orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r2s) * 2)}
+}
+@media (prefers-reduced-motion:reduce) and (min-width:721px) and (max-height:800px){.orb-persp{--r1s:calc(var(--r1) * 1.17);--r2s:calc(var(--r2) * 1.08)}}
+@media (prefers-reduced-motion:reduce) and (max-width:720px){.orb-persp{--tilt:58deg}.orb-slot{transform:rotateZ(var(--asm,0deg)) translateX(var(--r)) rotateZ(calc(var(--asm,0deg) * -1))}}
 
