@@ -123,7 +123,11 @@ const Orbita = (() => {
       h('span', { class: 'orb-pulse', 'aria-hidden': 'true' }), ic('upload', 34),
       h('b', { class: 'orb-disc-t' }, h('span', { class: 'dz-mouse' }, 'Trascina qui il tuo file'), h('span', { class: 'dz-touch' }, 'Apri un documento')),
       h('button', { type: 'button', class: 'orb-pick', onclick: () => pick.click() }, IS_TOUCH ? 'Scegli il file' : 'Scegli dal computer'),
-      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null, pick));
+      typeof cameraButton === 'function' && IS_TOUCH ? cameraButton(f => assorbi(f), { label: 'Fotografa', cls: 'orb-cam' }) : null), pick);
+    // tutta la sfera sceglie il file, non solo il pulsante bianco (il pulsante resta per la tastiera e i lettori di schermo;
+    // «Fotografa» fa la sua parte). Il selettore nascosto sta accanto alla sfera, non dentro: un clic su un contenitore
+    // che «riclicca» un proprio discendente non apre la finestra dei file in Chrome
+    disc.firstChild.addEventListener('click', e => { if (!e.target.closest('button,a,input,label')) pick.click(); });
     const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
     // al passaggio del mouse (o con Tab) l'orbita rallenta dolcemente fino a fermarsi, e riparte allo stesso modo
     const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));

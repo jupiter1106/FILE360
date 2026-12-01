@@ -9,6 +9,27 @@ test('home: al primo accesso il riquadro del file e il suo pulsante sono nel pri
   const r = await page.evaluate(() => { const bt = document.querySelector('.orb-hero .orb-pick').getBoundingClientRect(); return { bottom: bt.bottom, vh: innerHeight, h1: !!document.querySelector('.hero h1') }; });
   ok(r.h1 && r.bottom <= r.vh, `il pulsante «Scegli il file» finisce a ${Math.round(r.bottom)} px su ${r.vh}`);
 });
+test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer e telefono)', async b => {
+  // si osserva la richiesta della finestra dei file (il selettore cliccato con il gesto della persona ancora valido):
+  // l'evento «filechooser» del browser senza schermo è incerto anche sul pulsante, quindi non fa da prova
+  const spia = page => page.evaluate(() => { window.__scelte = []; if (window.__spia) return; window.__spia = 1; const orig = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (this.type === 'file' && this.isConnected) window.__scelte.push(navigator.userActivation.isActive); return orig.call(this); }; });
+  const apre = async (page, x, y) => { await spia(page); await page.mouse.click(x, y); await page.waitForTimeout(200); return page.evaluate(() => window.__scelte.length === 1 && window.__scelte[0]); };
+  for (const dev of ['desk1440', 'desk1280', 'iphone13', 'iphoneSE']) {
+    const { page } = await open(b, dev);
+    const k = await page.locator('.orb-pick').boundingBox();
+    ok(await apre(page, k.x + k.width / 2, k.y + k.height / 2), dev + ': il pulsante bianco non chiede la scelta del file');
+    // a orbita ferma: ogni punto della sfera è della sfera (gli anelli disegnati non rubano più i clic) e chiede il file
+    await page.evaluate(() => { document.documentElement.dataset.anim = 'off'; }); await page.waitForTimeout(300);
+    const g = await page.evaluate(() => { const d = document.querySelector('.orb-disc-in'), q = d.getBoundingClientRect(), cx = q.left + q.width / 2, cy = q.top + q.height / 2, R = q.width / 2 * .9;
+      let n = 0, buoni = 0; for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const x = cx + R * i / 8, y = cy + R * j / 8; if ((x - cx) ** 2 + (y - cy) ** 2 > R * R) continue; n++; if (d.contains(document.elementFromPoint(x, y))) buoni++; }
+      const libero = ([x, y]) => !document.elementFromPoint(x, y)?.closest('button,a,label');   // i pulsanti della sfera fanno la loro parte («Fotografa» apre la fotocamera)
+      return { n, buoni, punti: [[cx, cy - R * .7], [cx - R * .5, cy - R * .5], [cx + R * .5, cy - R * .5], [cx - R * .6, cy], [cx + R * .6, cy], [cx + R * .5, cy + R * .55], [cx - R * .5, cy + R * .55], [cx, cy + R * .85]].filter(libero) }; });
+    ok(g.punti.length >= 3, dev + ': troppo pochi punti liberi sulla sfera (' + g.punti.length + ')');
+    ok(g.buoni === g.n, `${dev}: solo ${g.buoni} punti su ${g.n} della sfera ricevono il clic`);
+    for (const [x, y] of g.punti) ok(await apre(page, x, y), `${dev}: il clic sulla sfera in (${Math.round(x)}, ${Math.round(y)}) non chiede la scelta del file`);
+  }
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');

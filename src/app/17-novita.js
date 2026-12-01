@@ -6,7 +6,8 @@ const VERSIONI = [
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
     'Con le animazioni spente l’orbita resta un’orbita: le funzioni sono dritte, disposte a specchio sull’arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
     'Ogni animazione dei servizi, da ferma, mostra il suo momento più chiaro: il passaggio si capisce anche senza movimento.',
-    'In tema scuro le scene dei servizi si leggono tutte: i fogli e le didascalie hanno sotto un vetrino chiaro e il testo resta scuro.'] },
+    'In tema scuro le scene dei servizi si leggono tutte: i fogli e le didascalie hanno sotto un vetrino chiaro e il testo resta scuro.',
+    'Tutta la sfera al centro dell’orbita sceglie il file con un clic, non solo il pulsante bianco.'] },
   { v: '2.2', nome: 'Rete libera e home leggera', data: '2026-11-30', punti: [
     'Rete dello studio senza database e senza costi: i computer si incontrano su servizi pubblici gratuiti, con messaggi cifrati e firmati. I file vanno sempre diretti da computer a computer.',
     'Home più fluida anche sui computer meno potenti: le animazioni si muovono solo quando si vedono, e l’orbita non ricalcola più le sfocature a ogni fotogramma.',
