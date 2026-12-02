@@ -230,6 +230,14 @@ const ICONS = {
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   minus:'<path d="M5 12h14"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+  schermo:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 10 3-3 3 3M12 7v6"/>',
+  expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  freccia:'<path d="M5 19 19 5M10 5h9v9"/>',
+  penna:'<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7 18.8l-4 1 1-4Z"/>',
+  commento:'<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 10.5h7M8.5 13.5h4"/>',
+  indica:'<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>',
+  cerchia:'<ellipse cx="12" cy="12" rx="9" ry="7" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/>',
   pcs:'<rect x="2" y="4" width="10" height="7" rx="1.5"/><path d="M5 14h4M7 11v3"/><rect x="12" y="10" width="10" height="7" rx="1.5"/><path d="M15 20h4M17 17v3"/>',
   camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
   share:'<path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
@@ -505,6 +513,7 @@ function toastActions(msg, actions, ms = 7000) {
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
   $('#toasts').replaceChildren(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, ms);
+  return t;
 }
 
 /* ---------- busy overlay ---------- */
@@ -18203,6 +18212,11 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
+    'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti dà indicazioni con il puntatore, frecce, cerchi, penna e brevi commenti scritti.',
+    '«Chiedi lo schermo»: chi deve aiutare chiede di vedere, l\'altro accetta con un clic. L\'invito resta nella conversazione: si entra anche dopo, e un collegamento caduto si rifà da solo.',
+    'Chi guarda ingrandisce (rotellina o pizzico) e salva una foto con i segni; chi condivide mette in pausa quando apre dati riservati e vede tutto nel riquadro «Dove indica», anche sopra le altre finestre.',
+    'Lo schermo va diretto da computer a computer, cifrato, senza server in mezzo, senza audio e senza registrazioni.'] },
   { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
     'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
     'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
