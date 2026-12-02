@@ -45,6 +45,30 @@ Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su og
   apertura di file360. Su un computer che ha file360 installato come app e il browser attivo in sottofondo, la
   notifica può svegliarlo anche a pagina chiusa, ma solo con il servizio con database (Redis).
 
+## Mostra lo schermo (assistenza tra colleghi)
+Nella conversazione con un collega (o un gruppo, o tutto lo studio) c'è «Mostra lo schermo». Si sceglie cosa mostrare: tutto lo schermo, una finestra o una scheda. Lo sceglie il browser, e solo dopo il clic.
+
+**Chi guarda**
+- Riceve un invito («Guarda» o «No») e vede lo schermo dal vivo, in una finestra scura a tutto schermo.
+- Con «Indica» il collega vede dove punta il mouse; con «Cerchia» disegna un cerchio che resta qualche secondo. «Pulisci» li toglie.
+
+**Chi condivide**
+- Una barra sempre visibile in basso dice a chi sta mostrando lo schermo, con «Interrompi».
+- Il riquadro «Dove indica» mostra il proprio schermo in piccolo con i segni di chi guarda.
+- Nei browser che lo permettono (Chrome, Edge) «Tienilo sopra le altre finestre» lo porta in una finestrella sempre in primo piano, utile quando si lavora in un altro programma.
+
+**Come passa**
+- L'invito viaggia nella posta della rete, cifrato con la chiave dello studio.
+- Il video va diretto da computer a computer (WebRTC, cifrato), come i file: niente server in mezzo, niente registrazioni.
+- La qualità privilegia la nitidezza, perché lo schermo si deve leggere: 15 fotogrammi al secondo.
+- Si ferma da entrambe le parti, anche dalla barra del browser. Chiudendo la finestra chi guarda smette di ricevere e chi condivide smette di mandare.
+
+**Limiti**
+- Si vede, ma non si comanda: muovere il mouse e la tastiera dell'altro richiede un programma installato, e nessuna pagina web può farlo.
+- Si può mostrare lo schermo solo da un computer: i browser dei telefoni non lo permettono. Si può invece guardare dal telefono.
+- Serve che il collega abbia file360 aperto.
+- Come i file, passa nella rete dello studio: con computer in reti diverse molto chiuse il collegamento diretto può non riuscire.
+
 ## Cosa passa e da dove
 - **I file** vanno diretti da computer a computer sulla rete dello studio (WebRTC, cifrati con DTLS). Non passano
   da nessun server, nemmeno per un momento. Non si usano server esterni (STUN o TURN), quindi i due computer devono

@@ -274,6 +274,7 @@ const Rete = (() => {
       const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da)); chiama('manda', { a: da, msg: ok }, ok).catch(() => { });
       return;
     }
+    if (m.k === 'schermo') return invitoSchermo(m, da, chi.nome, t);
     if (m.k !== 'offerta' || adesso() - t > 150e3 || sessioni.has(m.s)) return;   // offerte vecchie: chi mandava ha già smesso di aspettare
     const tot = (m.files || []).reduce((a, f) => a + (+f.size || 0), 0), n = (m.files || []).length;
     const cosa = n === 1 ? `«${String(m.files[0].n).slice(0, 60)}»` : `${n} file`;
@@ -310,6 +311,87 @@ const Rete = (() => {
       else { sess.stato = 'irraggiungibile'; can.chiudi(); evento('sessione', sess); }
     } catch (e) { sess.stato = 'errore'; sess.errore = e.message; evento('sessione', sess); }
   }
+
+  /* ---------- «Mostra lo schermo»: chi condivide sceglie cosa mostrare, chi guarda indica e cerchia ----------
+     Lo schermo va diretto da computer a computer (WebRTC, solo la rete dello studio), come i file: nessuna registrazione,
+     nessun server in mezzo. L'invito passa dalla posta cifrata della rete. Un canale dati porta indietro il puntatore e i
+     cerchi di chi guarda: chi condivide li vede nel riquadro «Dove indica», sopra le altre finestre quando il browser lo
+     permette (Picture-in-Picture). Si ferma con un clic da entrambe le parti, o dal browser. */
+  const schermi = new Map();   // s → { s, dir: 'out'|'in', d, nome, pc, dc, stream, stato }
+  const canaleSchermo = pc => pc.createDataChannel('schermo', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+  function finisciSchermo(x, perche = 'fine') {
+    if (!x || x.stato === 'finito') return;
+    x.stato = 'finito'; x.perche = perche;
+    try { x.dc?.readyState === 'open' && x.dc.send(JSON.stringify({ k: 'fine' })); } catch { }
+    try { x.pc?.close(); } catch { }
+    if (x.dir === 'out' && x.stream && ![...schermi.values()].some(y => y !== x && y.dir === 'out' && y.stream === x.stream && y.stato !== 'finito')) x.stream.getTracks().forEach(t => t.stop());
+    schermi.delete(x.s); evento('schermo', x);
+  }
+  // chi condivide: lo schermo è già scelto (getDisplayMedia va chiamato dal clic, nella pagina)
+  async function mostraSchermo(dests, stream, opz = {}) {
+    if (!stream?.getVideoTracks().length) throw new Error('Nessuno schermo scelto');
+    const nome = await mioNome(), out = [];
+    stream.getVideoTracks()[0].addEventListener('ended', () => { for (const x of [...schermi.values()]) if (x.stream === stream) finisciSchermo(x, 'fermato'); });
+    for (const d of dests) {
+      const m = membri.find(x => x.d === d); if (!m) continue;
+      const s = idSess(), x = { s, dir: 'out', d, nome: m.nome, stream, stato: 'invito', t0: Date.now(), g: opz.g };
+      schermi.set(s, x); evento('schermo', x); out.push(x);
+      (async () => {
+        try {
+          const pc = x.pc = nuovoPc(), dc = x.dc = canaleSchermo(pc);
+          // uno schermo si legge: prima la nitidezza (il testo), poi la fluidità
+          const invii = stream.getTracks().map(tr => { if (tr.kind === 'video') try { tr.contentHint = 'detail'; } catch { } return pc.addTrack(tr, stream); });
+          dc.onmessage = e => { try { const v = JSON.parse(e.data); if (v.k === 'fine') return finisciSchermo(x, 'chiuso'); evento('schermo-segno', { s, d, nome: m.nome, ...v }); } catch { } };
+          pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) finisciSchermo(x, 'perso'); if (pc.connectionState === 'connected' && x.stato !== 'finito') { x.stato = 'in onda'; evento('schermo', x); } };
+          await pc.setLocalDescription(await pc.createOffer()); await raccogli(pc);
+          for (const snd of invii) if (snd.track?.kind === 'video') try { const q = snd.getParameters(); q.degradationPreference = 'maintain-resolution'; if (q.encodings?.[0]) q.encodings[0].maxBitrate = 6e6; await snd.setParameters(q); } catch { }
+          const risposta = new Promise(r => attese.set(s, r));
+          const msg = await cifra({ k: 'schermo', s, sdp: pc.localDescription.sdp, nome, g: gruppo(opz.g, d), gn: nomeGruppo(chiave(opz.g, d)) || undefined }, aadMsg(ID.d, d));
+          await chiama('manda', { a: d, msg, sveglia: true }, msg);
+          const r = await Promise.race([risposta, new Promise(ok => setTimeout(() => ok(null), 90000))]); attese.delete(s);
+          if (x.stato === 'finito') return;
+          if (!r) return finisciSchermo(x, 'nessuna risposta');
+          if (r.k === 'no') return finisciSchermo(x, 'rifiutato');
+          if (impronta(r.sdp) === '') throw new Error('risposta non valida');
+          await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
+          x.stato = 'collego'; evento('schermo', x);
+        } catch (e) { x.errore = e.message; finisciSchermo(x, 'errore'); }
+      })();
+    }
+    return out;
+  }
+  const inviti = new Map();
+  function invitoSchermo(m, da, nome, t) {
+    if (adesso() - t > 90e3 || schermi.has(m.s) || inviti.has(m.s)) return;
+    const inv = { s: m.s, da, nome, m, t: Date.now() }; inviti.set(m.s, inv);
+    evento('schermo-invito', inv);
+    if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') try { new Notification(nome, { body: 'Vuole mostrarti il suo schermo', tag: 'f360-schermo' }); } catch { }
+    toastActions(`${nome} vuole mostrarti il suo schermo`, [['Guarda', () => guardaSchermo(m.s)], ['No', () => rifiutaSchermo(m.s)]], 60000);
+    setTimeout(() => { if (inviti.get(m.s) === inv) { inviti.delete(m.s); evento('schermo-invito', { ...inv, scaduto: true }); } }, 85000);
+  }
+  async function rifiutaSchermo(s) {
+    const inv = inviti.get(s); if (!inv) return; inviti.delete(s); evento('schermo-invito', { ...inv, scaduto: true });
+    const msg = await cifra({ k: 'no', s }, aadMsg(ID.d, inv.da)); chiama('manda', { a: inv.da, msg }, msg).catch(() => { });
+  }
+  // chi guarda: accetta l'invito, riceve lo schermo, manda indietro puntatore e cerchi
+  async function guardaSchermo(s) {
+    const inv = inviti.get(s); if (!inv) throw new Error('L\'invito è scaduto: chiedi di mostrarti di nuovo lo schermo');
+    inviti.delete(s); evento('schermo-invito', { ...inv, scaduto: true });
+    const x = { s, dir: 'in', d: inv.da, nome: inv.nome, stato: 'collego', t0: Date.now(), stream: null };
+    schermi.set(s, x); evento('schermo', x);
+    try {
+      const pc = x.pc = nuovoPc(), dc = x.dc = canaleSchermo(pc);
+      dc.onmessage = e => { try { if (JSON.parse(e.data).k === 'fine') finisciSchermo(x, 'fermato'); } catch { } };
+      pc.ontrack = e => { x.stream = e.streams[0] || new MediaStream([e.track]); x.stato = 'in onda'; evento('schermo', x); };
+      pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) finisciSchermo(x, 'perso'); }, pc.connectionState === 'disconnected' ? 4000 : 0); };
+      await pc.setRemoteDescription({ type: 'offer', sdp: inv.m.sdp });
+      await pc.setLocalDescription(await pc.createAnswer()); await raccogli(pc);
+      const msg = await cifra({ k: 'risposta', s, sdp: pc.localDescription.sdp }, aadMsg(ID.d, inv.da));
+      await chiama('manda', { a: inv.da, msg }, msg);
+    } catch (e) { x.errore = e.message; finisciSchermo(x, 'errore'); throw e; }
+    return x;
+  }
+  const segnoSchermo = (s, v) => { const x = schermi.get(s); try { if (x?.dc?.readyState === 'open') x.dc.send(JSON.stringify(v)); } catch { } };
 
   async function manda(d, files, opz = {}) {
     files = [...files].filter(f => f && f.size != null);
@@ -626,6 +708,7 @@ const Rete = (() => {
 
   const peso = n => n >= 1e9 ? (n / 1e9).toFixed(2).replace('.', ',') + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' byte';
   return {
+    mostraSchermo, guardaSchermo, rifiutaSchermo, segnoSchermo, fermaSchermo: s => finisciSchermo(schermi.get(s), 'fermato'), get schermi() { return [...schermi.values()]; }, get inviti() { return [...inviti.values()]; },
     avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, _g: () => ST?.g, ritira, deposita, cassettaAttiva, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
@@ -636,6 +719,159 @@ const Rete = (() => {
 })();
 
 /* ---------- la vista «Computer dello studio» (dentro Passa file) ---------- */
+/* ---------- «Mostra lo schermo»: le due facce, da qualunque pagina di file360 ----------
+   Chi guarda: finestra a tutto schermo con lo schermo del collega; «Indica» manda il puntatore, «Cerchia» un cerchio.
+   Chi condivide: una barra sempre visibile (con «Interrompi») e il riquadro «Dove indica», con il proprio schermo e i segni
+   di chi guarda; se il browser lo permette il riquadro resta sopra le altre finestre (Picture-in-Picture). */
+const SchermoUI = (() => {
+  const FADE = 9000;
+  // segni da disegnare: puntatore di chi guarda e cerchi (coordinate 0..1 sul contenuto del video)
+  const disegna = (cv, video, st) => {
+    const c = cv.getContext('2d'), r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height);
+    const b = area(video, r), now = Date.now();
+    const X = v => b.x + v * b.w, Y = v => b.y + v * b.h;
+    for (const k of st.cerchi) {
+      const a = Math.max(0, Math.min(1, 1 - (now - k.t - FADE + 1500) / 1500)); if (a <= 0) continue;
+      c.save(); c.globalAlpha = a; c.strokeStyle = '#E5484D'; c.lineWidth = 3.5; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 4;
+      c.beginPath(); c.ellipse((X(k.x0) + X(k.x1)) / 2, (Y(k.y0) + Y(k.y1)) / 2, Math.max(8, Math.abs(X(k.x1) - X(k.x0)) / 2), Math.max(8, Math.abs(Y(k.y1) - Y(k.y0)) / 2), 0, 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+    st.cerchi = st.cerchi.filter(k => now - k.t < FADE);
+    for (const p of Object.values(st.punti)) {
+      if (now - p.t > 4000) continue;
+      const x = X(p.x), y = Y(p.y);
+      c.save(); c.fillStyle = 'rgba(229,72,77,.22)'; c.beginPath(); c.arc(x, y, 18, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#E5484D'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (p.nome) { c.font = '600 12px system-ui, sans-serif'; const w = c.measureText(p.nome).width + 12; c.fillStyle = '#E5484D'; c.beginPath(); c.roundRect(x + 12, y + 10, w, 20, 6); c.fill(); c.fillStyle = '#fff'; c.fillText(p.nome, x + 18, y + 24); }
+      c.restore();
+    }
+  };
+  // il rettangolo dove il video mostra davvero lo schermo (object-fit: contain lascia bande ai lati)
+  function area(video, r = video.getBoundingClientRect()) {
+    const vw = video.videoWidth || 16, vh = video.videoHeight || 9, k = Math.min(r.width / vw, r.height / vh), w = vw * k, h = vh * k;
+    return { x: (r.width - w) / 2, y: (r.height - h) / 2, w, h };
+  }
+  const ciclo = (cv, video, st, vivo) => { const f = () => { if (!vivo()) return; disegna(cv, video, st); requestAnimationFrame(f); }; requestAnimationFrame(f); };
+
+  /* ----- chi guarda ----- */
+  let V = null;
+  function apriVista(x) {
+    if (V && V.s === x.s) return; chiudiVista();
+    const video = h('video', { class: 'sc-video', autoplay: true, playsinline: true, muted: true, 'aria-label': 'Schermo di ' + x.nome });
+    const cv = h('canvas', { class: 'sc-segni', 'aria-hidden': 'true' });
+    const stato = h('span', { class: 'sc-stato' }, 'Collegamento…');
+    const st = { cerchi: [], punti: {} };
+    let modo = 'indica';
+    const tasto = (id, icona, testo, f) => h('button', { type: 'button', class: 'sc-t', dataset: { id }, 'aria-label': testo, 'aria-pressed': String(id === modo), onclick: f }, ic(icona, 16), h('span', {}, testo));
+    const scegli = id => { modo = id; scena.classList.toggle('cerchia', id === 'cerchia'); for (const b of strumenti.querySelectorAll('.sc-t[data-id]')) if (b.dataset.id === 'indica' || b.dataset.id === 'cerchia') b.setAttribute('aria-pressed', String(b.dataset.id === id)); };
+    const strumenti = h('div', { class: 'sc-strumenti', role: 'toolbar', 'aria-label': 'Segni sullo schermo del collega' },
+      tasto('indica', 'indica', 'Indica', () => scegli('indica')), tasto('cerchia', 'cerchia', 'Cerchia', () => scegli('cerchia')),
+      h('button', { type: 'button', class: 'sc-t', 'aria-label': 'Pulisci', onclick: () => { st.cerchi = []; Rete.segnoSchermo(x.s, { k: 'pulisci' }); } }, ic('x', 16), h('span', {}, 'Pulisci')));
+    const scena = h('div', { class: 'sc-scena' }, video, cv);
+    const chiudi = h('button', { type: 'button', class: 'btn sc-chiudi', onclick: () => { Rete.fermaSchermo(x.s); chiudiVista(); } }, 'Chiudi');
+    const el = h('div', { class: 'sc', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Schermo di ' + x.nome, tabindex: '-1' },
+      h('div', { class: 'sc-testa' }, h('div', { class: 'sc-chi' }, h('b', {}, 'Schermo di ' + x.nome), stato), strumenti,
+        h('button', { type: 'button', class: 'icon-btn sc-intero', 'aria-label': 'Schermo intero', title: 'Schermo intero', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.())?.catch?.(() => { }) }, ic('expand', 18)), chiudi),
+      scena, h('p', { class: 'sc-nota small' }, 'Il collega vede dove indichi e cosa cerchi. Lo schermo arriva diretto dal suo computer: niente registrazioni.'));
+    // il puntatore: posizione sul contenuto (0..1), al massimo 25 volte al secondo
+    const pos = e => { const r = video.getBoundingClientRect(), b = area(video, r); return { x: (e.clientX - r.left - b.x) / b.w, y: (e.clientY - r.top - b.y) / b.h }; };
+    const dentro = p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+    let ultimo = 0, tratto = null;
+    scena.addEventListener('pointermove', e => {
+      const p = pos(e);
+      if (tratto) { tratto.x1 = Math.max(0, Math.min(1, p.x)); tratto.y1 = Math.max(0, Math.min(1, p.y)); tratto.t = Date.now(); return; }
+      if (modo !== 'indica' || !dentro(p) || Date.now() - ultimo < 40) return; ultimo = Date.now();
+      st.punti.io = { ...p, t: Date.now() }; Rete.segnoSchermo(x.s, { k: 'punto', x: +p.x.toFixed(4), y: +p.y.toFixed(4) });
+    });
+    scena.addEventListener('pointerleave', () => { if (modo === 'indica') { delete st.punti.io; Rete.segnoSchermo(x.s, { k: 'via' }); } });
+    scena.addEventListener('pointerdown', e => { if (modo !== 'cerchia') return; const p = pos(e); if (!dentro(p)) return; e.preventDefault(); scena.setPointerCapture(e.pointerId); tratto = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, t: Date.now() }; st.cerchi.push(tratto); });
+    const fine = () => { if (!tratto) return; const k = tratto; tratto = null; if (Math.abs(k.x1 - k.x0) < 0.01 && Math.abs(k.y1 - k.y0) < 0.01) { k.x0 -= 0.03; k.x1 += 0.03; k.y0 -= 0.04; k.y1 += 0.04; } k.t = Date.now(); Rete.segnoSchermo(x.s, { k: 'cerchio', x0: +k.x0.toFixed(4), y0: +k.y0.toFixed(4), x1: +k.x1.toFixed(4), y1: +k.y1.toFixed(4) }); };
+    scena.addEventListener('pointerup', fine); scena.addEventListener('pointercancel', fine);
+    el.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement) { e.preventDefault(); chiudi.click(); } });
+    document.body.append(el); document.body.classList.add('sc-aperta'); el.focus();
+    V = { s: x.s, el, video, stato, st };
+    ciclo(cv, video, st, () => V && V.el === el);
+    aggiornaVista(x);
+  }
+  function aggiornaVista(x) {
+    if (!V || V.s !== x.s) return;
+    if (x.stream && V.video.srcObject !== x.stream) { V.video.srcObject = x.stream; V.video.play().catch(() => { }); }
+    V.stato.textContent = x.stato === 'in onda' ? 'In diretta' : x.stato === 'finito' ? (x.perche === 'fermato' || x.perche === 'chiuso' ? 'Ha smesso di mostrare lo schermo' : 'Collegamento interrotto') : 'Collegamento…';
+    V.el.classList.toggle('diretta', x.stato === 'in onda');
+    if (x.stato === 'finito') { V.el.classList.add('finito'); const el = V.el; setTimeout(() => { if (V && V.el === el) chiudiVista(); }, 2500); }
+  }
+  function chiudiVista() { if (!V) return; if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); V.video.srcObject = null; V.el.remove(); V = null; document.body.classList.remove('sc-aperta'); }
+
+  /* ----- chi condivide ----- */
+  let B = null;
+  const attivi = () => Rete.schermi.filter(x => x.dir === 'out');
+  function barra() {
+    const xs = attivi();
+    if (!xs.length) { B?.el.remove(); B?.mini?.remove(); try { B?.pip?.close(); } catch { } B = null; return; }
+    if (!B) {
+      const testo = h('span', { class: 'sc-b-t' }), mostra = h('button', { type: 'button', class: 'btn sm sc-b-dove', onclick: () => apriMini() }, ic('indica', 14), 'Dove indica');
+      const el = h('div', { class: 'sc-barra', role: 'status' }, h('i', { class: 'sc-rec', 'aria-hidden': 'true' }), testo, mostra,
+        h('button', { type: 'button', class: 'btn sm danger sc-b-stop', onclick: () => { for (const x of attivi()) Rete.fermaSchermo(x.s); } }, 'Interrompi'));
+      document.body.append(el); B = { el, testo, st: { cerchi: [], punti: {} }, mini: null, pip: null };
+    }
+    const nomi = [...new Set(xs.map(x => x.nome))], guardano = xs.filter(x => x.stato === 'in onda').map(x => x.nome), attesa = xs.filter(x => x.stato === 'invito' || x.stato === 'collego').map(x => x.nome);
+    B.testo.textContent = guardano.length ? `Stai mostrando lo schermo a ${guardano.join(', ')}` + (attesa.length ? ` · in attesa: ${attesa.join(', ')}` : '') : `Aspetto che ${nomi.join(', ')} accett${nomi.length > 1 ? 'ino' : 'i'}…`;
+    if (guardano.length && !B.mini && !B.chiusoMini) apriMini();
+  }
+  // il riquadro «Dove indica»: il proprio schermo in piccolo con i segni di chi guarda
+  function apriMini() {
+    if (!B) return; B.chiusoMini = false;
+    const stream = attivi()[0]?.stream; if (!stream) return;
+    if (B.mini) { B.mini.classList.add('lampo'); setTimeout(() => B?.mini?.classList.remove('lampo'), 600); return; }
+    const video = h('video', { autoplay: true, playsinline: true, muted: true, class: 'sc-mv', 'aria-hidden': 'true' }); video.srcObject = stream; video.play().catch(() => { });
+    const cv = h('canvas', { class: 'sc-segni', 'aria-hidden': 'true' });
+    const pip = 'documentPictureInPicture' in window ? h('button', { type: 'button', class: 'btn sm', onclick: () => sopra() }, 'Tienilo sopra le altre finestre') : null;
+    const mini = h('div', { class: 'sc-mini', role: 'region', 'aria-label': 'Dove indica chi guarda' },
+      h('div', { class: 'sc-mini-t' }, h('b', {}, 'Dove indica'), iconBtn('x', 'Nascondi', () => { B.chiusoMini = true; mini.remove(); B.mini = null; })),
+      h('div', { class: 'sc-mini-v' }, video, cv), pip);
+    document.body.append(mini); B.mini = mini; B.miniVideo = video;
+    ciclo(cv, video, B.st, () => B && B.mini === mini && mini.isConnected);
+  }
+  async function sopra() {
+    if (!B?.mini || !window.documentPictureInPicture) return;
+    try {
+      const w = await documentPictureInPicture.requestWindow({ width: 420, height: 280 });
+      for (const s of document.querySelectorAll('style, link[rel=stylesheet]')) w.document.head.append(s.cloneNode(true));
+      w.document.documentElement.dataset.theme = document.documentElement.dataset.theme || '';
+      w.document.body.classList.add('sc-pip'); w.document.body.append(B.mini); B.pip = w;
+      w.addEventListener('pagehide', () => { if (B?.mini) { document.body.append(B.mini); B.mini.classList.remove('in-pip'); } B && (B.pip = null); });
+      B.mini.classList.add('in-pip');
+    } catch (e) { toast('Il riquadro sopra le altre finestre non è disponibile in questo browser', 'error'); }
+  }
+  function segno(v) {
+    if (!B) return; const st = B.st;
+    if (v.k === 'punto') st.punti[v.d] = { x: v.x, y: v.y, nome: v.nome, t: Date.now() };
+    if (v.k === 'via') delete st.punti[v.d];
+    if (v.k === 'cerchio') st.cerchi.push({ x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1, t: Date.now() });
+    if (v.k === 'pulisci') st.cerchi = [];
+    if ((v.k === 'cerchio') && !B.mini) apriMini();
+    B.ultimo = v;
+  }
+  // chi condivide, dalla pagina: lo schermo si sceglie qui (il browser lo chiede solo dopo un clic)
+  async function condividi(dests, opz = {}) {
+    if (!navigator.mediaDevices?.getDisplayMedia) { toast('Questo browser non può mostrare lo schermo: usa Chrome, Edge, Firefox o Safari su un computer', 'error'); return null; }
+    const accesi = dests.filter(d => { const m = Rete.membri.find(x => x.d === d); return m && Rete.statoDi?.(m) === 'acceso'; });
+    if (!accesi.length) { toast('Nessuno di loro ha file360 aperto adesso: lo schermo si può mostrare solo a chi è collegato', 'error'); return null; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false }); }
+    catch (e) { if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') toast('Non è stato possibile mostrare lo schermo: ' + (e.message || e), 'error'); return null; }
+    await Rete.mostraSchermo(accesi, stream, opz);
+    if (accesi.length < dests.length) toast(`Lo vedono solo i computer con file360 aperto (${accesi.length} di ${dests.length})`);
+    return stream;
+  }
+  Rete.on((tp, x) => {
+    if (tp === 'schermo') { if (x.dir === 'in') { if (x.stato !== 'finito') apriVista(x); aggiornaVista(x); } else barra(); }
+    if (tp === 'schermo-segno') segno(x);
+  });
+  return { condividi, get vista() { return V; }, get barra() { return B; }, _area: area };
+})();
+
 function vistaRete(main) {
   const tok = {}; main._vista = tok;
   const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); Rete.chat = false; setTimeout(() => Rete.pillola(), 300); });
@@ -812,7 +1048,9 @@ function vistaRete(main) {
       h('button', { type: 'button', class: 'icon-btn ch-back', 'aria-label': 'Torna alle conversazioni', onclick: () => { aperta = false; chat.classList.remove('aperta'); } }, ic('back', 18)),
       conv === '*' ? h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#') : uno ? h('span', { class: 'ch-avw' }, avatar(uno.d, uno.nome), h('i', { class: 'ch-dot ' + presenza(uno)[0] })) : h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(ds.length)),
       h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, conv !== '*' && !uno && Rete.nomeGruppo(conv) ? membriG(conv) : sotto)),
-      ...(conv !== '*' && !uno ? [iconBtn('edit', 'Dai un nome al gruppo', () => rinomina(conv))] : []));
+      ...(conv !== '*' && !uno ? [iconBtn('edit', 'Dai un nome al gruppo', () => rinomina(conv))] : []),
+      // mostra lo schermo a chi è in questa conversazione (solo dove il browser lo permette: computer)
+      navigator.mediaDevices?.getDisplayMedia ? h('button', { type: 'button', class: 'btn sm ch-schermo', title: 'Mostra il tuo schermo: chi guarda può indicare e cerchiare', onclick: () => SchermoUI.condividi(destsDi(conv), { g: conv === '*' ? '*' : destsDi(conv) }) }, ic('schermo', 16), h('span', {}, 'Mostra lo schermo')) : null);
   }
   const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda su questo computer: parte quando torna', 'in cassetta': 'nella cassetta dello studio: arriva quando apre file360', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
   function statoOut(x) {

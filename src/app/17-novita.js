@@ -3,6 +3,10 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
+    'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti indica dove cliccare, con il puntatore e i cerchi.',
+    'Vedi dove indica nel riquadro «Dove indica», anche sopra le altre finestre; una barra sempre visibile ricorda che stai condividendo e ferma tutto con un clic.',
+    'Lo schermo va diretto da computer a computer, cifrato, senza server in mezzo e senza registrazioni.'] },
   { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
     'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
     'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
