@@ -105,6 +105,27 @@ test('modifica come Word: copia formato (anche doppio clic), stili, scorciatoie 
   await p2.keyboard.press('Shift+Tab'); await p2.waitForTimeout(400);
   ok(await p2.evaluate(() => document.activeElement?.textContent) === prima, 'Maiusc+Tab non torna alla cella prima');
 });
+test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più e in meno, eliminazione; il testo tolto sparisce davvero dal PDF', async b => {
+  const salva = async page => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+    return page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...require('fs').readFileSync(await dl.path())]); };
+  const apri = async () => { const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['../bench/tabelle/intestazione-unita.pdf']); await page.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await page.waitForTimeout(600); await page.locator('.v-overlay .ln-cell').nth(6).click(); await page.waitForSelector('.tb-bar'); return page; };
+  // righe e colonne: la cella cliccata è «Consulenza fiscale» (prima colonna)
+  let page = await apri();
+  ok(await page.locator('.tb-bar .tb-b').count() === 7, 'la barra della tabella non ha i 7 comandi');
+  await page.locator('.tb-b[aria-label="Riga sotto"]').click(); await page.waitForTimeout(300);
+  ok(await page.locator('.tb-bar').count() === 1, 'dopo un comando la barra sparisce');
+  await page.locator('.tb-b[aria-label="Togli la colonna"]').click(); await page.waitForTimeout(300);
+  let txt = await salva(page);
+  ok(!/Consulenza fiscale|Tenuta contabilit|Entrate/.test(txt), 'il testo della colonna tolta resta nel PDF: ' + txt.slice(0, 160));
+  ok(/Revisione conti/.test(txt) && /Ricavi 2026/.test(txt) && /495,13/.test(txt), 'testo delle altre colonne perso: ' + txt.slice(0, 200));
+  // eliminare tutta la tabella
+  page = await apri();
+  await page.locator('.tb-b[aria-label="Elimina la tabella"]').click(); await page.waitForTimeout(300);
+  ok(await page.locator('.tb-bar').count() === 0 && await page.locator('.v-overlay .it-grid').count() === 0, 'la tabella non è sparita');
+  txt = await salva(page);
+  ok(!/Revisione conti|Ricavi 2026|495,13|Pratica SUAP/.test(txt), 'il testo della tabella eliminata resta nel PDF: ' + txt.slice(0, 160));
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');

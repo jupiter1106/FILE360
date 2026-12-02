@@ -955,6 +955,7 @@ async function startEdit(stage, files) {
     const lib = await getSrcLib();
     const tmp = await PDFDocument.create();
     const [cp] = await tmp.copyPages(lib, [pi]); tmp.addPage(cp);
+    { const M = items[pi].filter(x => x.type === 'mask' && x.orig); if (M.length) try { PT.removeLines(tmp, 0, await pageVT(pi), M.map(x => x.orig)); } catch (e) { console.warn('linee della tabella', e); } }
     const out = await applyTextItems(tmp, 0, pi, { onlyBaked: true });
     const bytes = await tmp.save();
     if (gen !== pvGen || textSig(pi) !== sig) return;
@@ -1425,9 +1426,12 @@ async function startEdit(stage, files) {
       for (const o of pd.objs) if (!usedO.has(o.key)) kids.unshift(h('div', { class: 'ob', dataset: { key: o.key }, title: 'Timbro, firma o logo: trascinalo per spostarlo, oppure cliccalo e premi Canc per toglierlo', style: { left: o.x * z + 'px', top: o.y * z + 'px', width: o.w * z + 'px', height: o.h * z + 'px' } }));
     }
     if (!pd) ensurePage(pi);
-    for (const it of items[pi]) { const el = itemEl(it, z, ghost && (baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== activeId && it.coverOf !== activeId); if (el) kids.push(...[].concat(el)); }
+    for (const it of items[pi]) {
+      if (it.type === 'mask' && ghost) continue;   // l'anteprima ha già le linee vecchie tolte
+      const el = itemEl(it, z, ghost && (baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== activeId && it.coverOf !== activeId); if (el) kids.push(...[].concat(el));
+    }
     ov.replaceChildren(...kids);
-    addGrip(); hoverGrip(); paintMulti();
+    addGrip(); hoverGrip(); paintMulti(); barraTabella();
     syncUi();
   }
   // maniglia «sposta» accanto alla casella di testo scelta: si vede anche mentre scrivi
@@ -1465,6 +1469,12 @@ async function startEdit(stage, files) {
       case 'ellipse': el = h('div', { class: 'it it-rect', style: { ...box(it.x, it.y, it.w, it.h), border: `${Math.max(it.stroke * z, 1)}px solid ${it.color}`, background: it.fill ? it.color : 'transparent', borderRadius: '50%' } }); break;
       case 'hl': el = h('div', { class: 'it it-hl', style: { ...box(it.x, it.y, it.w, it.h), background: it.color } }); break;
       case 'white': el = h('div', { class: 'it it-white', style: box(it.x, it.y, it.w, it.h) }); break;
+      case 'mask': {
+        const X0 = Math.min(...it.segs.map(q => Math.min(q[0], q[2]))) - it.lw, Y0 = Math.min(...it.segs.map(q => Math.min(q[1], q[3]))) - it.lw, X1 = Math.max(...it.segs.map(q => Math.max(q[0], q[2]))) + it.lw, Y1 = Math.max(...it.segs.map(q => Math.max(q[1], q[3]))) + it.lw;
+        el = h('div', { class: 'it it-mask', style: box(X0, Y0, X1 - X0, Y1 - Y0) });
+        el.innerHTML = `<svg viewBox="${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}" preserveAspectRatio="none" width="100%" height="100%">${it.segs.map(([a1, b1, a2, b2]) => `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="#fff" stroke-width="${it.lw}" stroke-linecap="square"/>`).join('')}</svg>`;
+        break;
+      }
       case 'img': el = h('div', { class: 'it it-img', style: box(it.x, it.y, it.w, it.h) }, h('img', { src: imgStore.get(it.img)?.url, alt: '', draggable: false })); break;
       case 'scanobj': {
         // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta)
@@ -1479,9 +1489,7 @@ async function startEdit(stage, files) {
       case 'grid': {
         el = h('div', { class: 'it it-grid', style: box(it.x, it.y, it.w, it.h) });
         const sv = [`<svg viewBox="0 0 ${it.w} ${it.h}" preserveAspectRatio="none" style="overflow:visible">`];
-        const xs = gridXs(it), ys = gridYs(it);
-        for (const x of xs) sv.push(`<line x1="${x - it.x}" y1="0" x2="${x - it.x}" y2="${it.h}" stroke="${it.color}" stroke-width="${it.stroke}" vector-effect="non-scaling-stroke"/>`);
-        for (const y of ys) sv.push(`<line x1="0" y1="${y - it.y}" x2="${it.w}" y2="${y - it.y}" stroke="${it.color}" stroke-width="${it.stroke}" vector-effect="non-scaling-stroke"/>`);
+        for (const [x1, y1, x2, y2] of gridSegs(it)) sv.push(`<line x1="${x1 - it.x}" y1="${y1 - it.y}" x2="${x2 - it.x}" y2="${y2 - it.y}" stroke="${it.color}" stroke-width="${it.stroke}" vector-effect="non-scaling-stroke"/>`);
         el.innerHTML = sv.join('') + '</svg>';
         break;
       }
@@ -1498,7 +1506,133 @@ async function startEdit(stage, files) {
     return el;
   }
   const gridXs = it => { const a = [it.x]; let x = it.x; for (const w of it.cw) { x += w * it.w; a.push(x); } return a; };
-  const gridYs = it => { const a = [it.y]; let y = it.y; for (let r = 0; r < it.rows; r++) { y += it.h / it.rows; a.push(y); } return a; };
+  const gridYs = it => { const a = [it.y]; let y = it.y; for (let r = 0; r < it.rows; r++) { y += (it.rh ? it.rh[r] : 1 / it.rows) * it.h; a.push(y); } return a; };
+  // i tratti della griglia (le linee dentro una cella unita non si disegnano)
+  function gridSegs(it) {
+    const xs = gridXs(it), ys = gridYs(it), M = it.merge || [], out = [];
+    for (let k = 0; k <= it.cols; k++) for (let r = 0; r < it.rows; r++) if (!M.some(m => m.c0 < k && k < m.c1 && r >= m.r0 && r < m.r1)) out.push([xs[k], ys[r], xs[k], ys[r + 1]]);
+    for (let k = 0; k <= it.rows; k++) for (let c = 0; c < it.cols; c++) if (!M.some(m => m.r0 < k && k < m.r1 && c >= m.c0 && c < m.c1)) out.push([xs[c], ys[k], xs[c + 1], ys[k]]);
+    return out;
+  }
+  const mergeAt = (g, r, c) => (g.merge || []).find(m => r >= m.r0 && r < m.r1 && c >= m.c0 && c < m.c1) || null;
+  /* ---------- tabelle: struttura modificabile ----------
+     Una tabella del PDF (riconosciuta dalle sue linee) al primo comando diventa una tabella di file360: sotto si copre
+     l'originale, sopra si ridisegna la griglia (stesse colonne, stesse altezze delle righe, celle unite) e ogni cella è
+     il suo testo, già modificabile. Poi righe e colonne si aggiungono e si tolgono, e la tabella si elimina con un clic.
+     Il testo tolto sparisce davvero dal PDF salvato (come quando si cancella un paragrafo), non resta nascosto. */
+  const pdfTableOf = (pi, x, y) => (pageData.get(pi)?.tables || []).find(t => x >= t.x0 - 1 && x <= t.x1 + 1 && y >= t.y0 - 1 && y <= t.y1 + 1) || null;
+  function tabCtx() {
+    const pi = viewer.page - 1, it = editing ? editing.it : selected(); if (!it) return null;
+    if (it.inGrid) { const g = find(it.inGrid)?.it; if (!g) return null; const [r, c] = it.cell.split(':').map(Number); return { pi, g, r, c }; }
+    if (it.type === 'grid') return { pi, g: it, r: 0, c: 0 };
+    if (it.type === 'text' && it.kind === 'cell' && it.blockKey) {
+      const b = pageData.get(pi)?.blocks.find(x => x.key === it.blockKey); const cx = b?.cell ? (b.cell.x0 + b.cell.x1) / 2 : it.x + 2, cy = b?.cell ? (b.cell.y0 + b.cell.y1) / 2 : it.y + 2;
+      const T = pdfTableOf(pi, cx, cy); return T ? { pi, T, it, cx, cy } : null;
+    }
+    return null;
+  }
+  const raggruppa = (vals, tol = 1.6) => { const v = [...vals].sort((a, b) => a - b), out = []; for (const x of v) { const l = out[out.length - 1]; if (l && x - l.v < tol) { l.n++; l.s += x; l.v = l.s / l.n; } else out.push({ v: x, s: x, n: 1 }); } return out.map(o => o.v); };
+  function tabellaDaPdf(pi, T) {
+    const xs = raggruppa(T.cells.flatMap(c => [c.x0, c.x1])), ys = raggruppa(T.cells.flatMap(c => [c.y0, c.y1]));
+    const near = (arr, v) => arr.reduce((bi, x, i) => Math.abs(x - v) < Math.abs(arr[bi] - v) ? i : bi, 0);
+    const C = xs.length - 1, R = ys.length - 1; if (C < 1 || R < 1) return null;
+    const W = xs[C] - xs[0], H = ys[R] - ys[0];
+    const merge = [];
+    for (const c of T.cells) { const c0 = near(xs, c.x0), c1 = near(xs, c.x1), r0 = near(ys, c.y0), r1 = near(ys, c.y1); if (c1 - c0 > 1 || r1 - r0 > 1) merge.push({ r0, r1, c0, c1 }); }
+    const g = { id: nid(), type: 'grid', x: xs[0], y: ys[0], w: W, h: H, rows: R, cols: C, cw: xs.slice(1).map((x, k) => (x - xs[k]) / W), rh: ys.slice(1).map((y, k) => (y - ys[k]) / H), merge, color: '#111111', stroke: 0.6, daPdf: true };
+    // le linee della tabella originale si tolgono dal contenuto della pagina (vedi PT.removeLines); qui a schermo,
+    // finché l'anteprima non è pronta, le copre una maschera sottile
+    g.orig = { x0: xs[0], y0: ys[0], x1: xs[C], y1: ys[R] };
+    const white = { id: nid(), type: 'mask', segs: gridSegs(g), lw: 2.4, tabella: g.id, orig: g.orig };
+    g.white = white.id;
+    // il testo di ogni cella: il blocco riconosciuto (o la casella già presa), legato alla sua cella
+    for (const b of pageData.get(pi)?.blocks || []) {
+      if (!b.cell) continue; const cx = (b.cell.x0 + b.cell.x1) / 2, cy = (b.cell.y0 + b.cell.y1) / 2;
+      if (cx < xs[0] || cx > xs[C] || cy < ys[0] || cy > ys[R]) continue;
+      const t = items[pi].find(x => x.blockKey === b.key && x.type === 'text') || convertBlock(pi, b.key); if (!t) continue;
+      let r = ys.findIndex((y, k) => k < R && cy >= y && cy < ys[k + 1]), c = xs.findIndex((x, k) => k < C && cx >= x && cx < xs[k + 1]);
+      const m = merge.find(m => r >= m.r0 && r < m.r1 && c >= m.c0 && c < m.c1); if (m) { r = m.r0; c = m.c0; }
+      t.inGrid = g.id; t.cell = `${r}:${c}`;
+    }
+    // sotto: la copertura dell'originale; poi la griglia; il testo sopra
+    items[pi].unshift(white, g);
+    return g;
+  }
+  const svuota = (pi, t) => { if (t.blockKey) { t.runs = []; delete t.inGrid; delete t.cell; relayout(t); } else items[pi] = items[pi].filter(x => x.id !== t.id && x.coverOf !== t.id); };
+  function tabOp(op) {
+    // il contesto si legge prima di chiudere la cella (una cella non cambiata, chiusa, torna parte del documento originale)
+    let ctx = tabCtx(); if (editing) finishEdit(); if (!ctx) return;
+    const pi = ctx.pi;
+    if (ctx.T) {
+      const g = tabellaDaPdf(pi, ctx.T); if (!g) return toast('Questa tabella non si riesce a modificare', 'error');
+      const xs = gridXs(g), ys = gridYs(g);
+      let r = Math.max(0, ys.findIndex((y, k) => k < g.rows && ctx.cy >= y && ctx.cy < ys[k + 1])), c = Math.max(0, xs.findIndex((x, k) => k < g.cols && ctx.cx >= x && ctx.cx < xs[k + 1]));
+      const m = mergeAt(g, r, c); if (m) { r = m.r0; c = m.c0; }
+      ctx = { pi, g, r, c, it: items[pi].find(x => x.inGrid === g.id && x.cell === `${r}:${c}`) };
+    } else if (ctx.it == null) ctx.it = items[pi].find(x => x.inGrid === ctx.g.id && x.cell === `${ctx.r}:${ctx.c}`);
+    const cellaAttiva = ctx.it || (selected()?.inGrid ? selected() : null);
+    const g = ctx.g, cells = () => items[pi].filter(t => t.type === 'text' && t.inGrid === g.id), rc = t => t.cell.split(':').map(Number);
+    const xs0 = gridXs(g), ys0 = gridYs(g), rhA = ys0.slice(1).map((y, k) => y - ys0[k]), cwA = xs0.slice(1).map((x, k) => x - xs0[k]);
+    const setRows = A => { g.rows = A.length; g.h = A.reduce((a, b) => a + b, 0); g.rh = A.map(v => v / g.h); };
+    const setCols = A => { g.cols = A.length; g.w = A.reduce((a, b) => a + b, 0); g.cw = A.map(v => v / g.w); };
+    const fineTabella = () => { for (const t of cells()) svuota(pi, t); items[pi] = items[pi].filter(x => x.id !== g.id); if (selId === g.id) selId = null; };
+    let { r, c } = ctx;
+    if (op === 'elimina' || (op === 'via-riga' && g.rows === 1) || (op === 'via-col' && g.cols === 1)) { fineTabella(); toast(g.daPdf ? 'Tabella eliminata: anche il suo testo sparisce dal PDF' : 'Tabella eliminata'); }
+    else if (op === 'riga-sopra' || op === 'riga-sotto') {
+      const k = op === 'riga-sotto' ? (mergeAt(g, r, c)?.r1 ?? r + 1) : r, hh = rhA[Math.min(r, g.rows - 1)];
+      rhA.splice(k, 0, hh); setRows(rhA);
+      for (const t of cells()) { const [rr, cc] = rc(t); if (rr >= k) { t.cell = `${rr + 1}:${cc}`; t.y += hh; } }
+      for (const m of g.merge || []) { if (m.r0 >= k) { m.r0++; m.r1++; } else if (m.r1 > k) m.r1++; }
+    } else if (op === 'via-riga') {
+      const hh = rhA[r]; rhA.splice(r, 1); setRows(rhA);
+      for (const t of cells()) { const [rr, cc] = rc(t); if (rr === r) svuota(pi, t); else if (rr > r) { t.cell = `${rr - 1}:${cc}`; t.y -= hh; } }
+      g.merge = (g.merge || []).filter(m => !(m.r0 === r && m.r1 === r + 1)).map(m => m.r0 > r ? { ...m, r0: m.r0 - 1, r1: m.r1 - 1 } : m.r1 > r ? { ...m, r1: m.r1 - 1 } : m).filter(m => m.r1 - m.r0 > 1 || m.c1 - m.c0 > 1);
+    } else if (op === 'col-sinistra' || op === 'col-destra') {
+      // la tabella resta larga com'è: tutte le colonne si stringono un poco e la nuova prende la larghezza media
+      const k = op === 'col-destra' ? (mergeAt(g, r, c)?.c1 ?? c + 1) : c, W0 = g.w, n = g.cols;
+      const nuove = cwA.map(v => v * n / (n + 1)); nuove.splice(k, 0, W0 / (n + 1));
+      setCols(nuove); g.w = W0; g.cw = nuove.map(v => v / W0);
+      const xs1 = gridXs(g);
+      for (const m of g.merge || []) { if (m.c0 >= k) { m.c0++; m.c1++; } else if (m.c1 > k) m.c1++; }
+      for (const t of cells()) {
+        const [rr, cc] = rc(t), nc = cc >= k ? cc + 1 : cc; t.cell = `${rr}:${nc}`;
+        const e = mergeAt(g, rr, nc)?.c1 ?? nc + 1, dl = xs1[nc] - xs0[cc], dr = xs1[nc + 1] - xs0[cc + 1];
+        t.x += t.align === 'right' ? dr : t.align === 'center' ? (dl + dr) / 2 : dl;
+        if (t.x + (t.w || 0) > xs1[e] - 2) { t.wrap = true; t.x = Math.max(t.x, xs1[nc] + 2); t.w = Math.max(10, xs1[e] - t.x - 3); }
+        relayout(t);
+      }
+    } else if (op === 'via-col') {
+      const ww = cwA[c]; cwA.splice(c, 1); setCols(cwA);
+      // il testo di una cella unita che continua nelle colonne dopo resta (la cella si accorcia)
+      for (const t of cells()) { const [rr, cc] = rc(t), m = mergeAt(g, rr, cc); if (cc === c && !(m && m.c1 - m.c0 > 1)) svuota(pi, t); else if (cc > c) { t.cell = `${rr}:${cc - 1}`; t.x -= ww; } else if (cc === c && t.w > 0) { t.w = Math.max(10, t.w - ww); relayout(t); } }
+      g.merge = (g.merge || []).map(m => m.c0 > c ? { ...m, c0: m.c0 - 1, c1: m.c1 - 1 } : m.c1 > c ? { ...m, c1: m.c1 - 1 } : m).filter(m => m.c1 > m.c0 && (m.r1 - m.r0 > 1 || m.c1 - m.c0 > 1));
+    }
+    // come in Word: una riga diventa alta quanto il testo più alto delle sue celle (e quelle sotto scendono)
+    if (items[pi].some(x => x.id === g.id)) {
+      for (let rr = 0; rr < g.rows; rr++) {
+        const ysN = gridYs(g), hA = ysN.slice(1).map((y, k) => y - ysN[k]);
+        const serve = Math.max(0, ...cells().filter(t => rc(t)[0] === rr && !((mergeAt(g, rr, rc(t)[1])?.r1 ?? rr + 1) - rr > 1)).map(t => { if (!t.layout) relayout(t); return t.y + (t.h || 0) + 2 - ysN[rr]; }));
+        if (serve > hA[rr] + 0.5) { const d = serve - hA[rr]; hA[rr] = serve; setRows(hA); for (const t of cells()) if (rc(t)[0] > rr) t.y += d; }
+      }
+    }
+    // la barra resta: si continua dalla stessa cella (o, se è stata tolta, dalla griglia)
+    if (items[pi].some(x => x.id === g.id)) selId = cellaAttiva && items[pi].some(x => x.id === cellaAttiva.id && x.inGrid === g.id) ? cellaAttiva.id : g.id;
+    commit(); render(); drawProps(); barraTabella();
+  }
+  // la barra della tabella: compare sopra la tabella su cui stai lavorando (anche mentre scrivi in una cella)
+  function barraTabella() {
+    ov.querySelector('.tb-bar')?.remove();
+    const ctx = tabCtx(); if (!ctx) return;
+    const z = viewer.cur, T = ctx.g ? { x0: ctx.g.x, y0: ctx.g.y, x1: ctx.g.x + ctx.g.w } : ctx.T;
+    const b = (icn, label, op, cls = '') => h('button', { type: 'button', class: 'tb-b ' + cls, title: label, 'aria-label': label, onpointerdown: e => { e.preventDefault(); e.stopPropagation(); if (e.button === 0) tabOp(op); }, onclick: e => { e.stopPropagation(); if (e.detail === 0) tabOp(op); } }, ic(icn, 15), h('span', {}, label));   // il comando parte alla pressione: la cella non perde il fuoco (con la tastiera, al clic)
+    const bar = h('div', { class: 'tb-bar', role: 'toolbar', 'aria-label': 'Tabella', style: { left: Math.max(0, T.x0 * z) + 'px', top: Math.max(0, T.y0 * z - 40) + 'px' }, onpointerdown: e => e.stopPropagation() },
+      h('b', { class: 'tb-t' }, ic('table', 15), 'Tabella'),
+      b('plus', 'Riga sopra', 'riga-sopra'), b('plus', 'Riga sotto', 'riga-sotto'), b('plus', 'Colonna a sinistra', 'col-sinistra'), b('plus', 'Colonna a destra', 'col-destra'),
+      h('i', { class: 'tb-sep' }), b('minus', 'Togli la riga', 'via-riga'), b('minus', 'Togli la colonna', 'via-col'), b('trash', 'Elimina la tabella', 'elimina', 'danger'));
+    ov.append(bar);
+    // sempre tutta dentro la pagina
+    const maxL = ov.clientWidth - bar.offsetWidth - 4; if (bar.offsetLeft > maxL) bar.style.left = Math.max(0, maxL) + 'px';
+  }
   function arrowHead(it) {
     const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), L = Math.max(6, it.stroke * 4);
     const p = s => [it.x2 - L * Math.cos(a + s), it.y2 - L * Math.sin(a + s)];
@@ -1776,11 +1910,13 @@ async function startEdit(stage, files) {
     if (grid && !lnEl) {
       e.preventDefault();
       const xs = gridXs(grid), ys = gridYs(grid);
-      const c = xs.findIndex((x, k) => k < xs.length - 1 && p.x >= x && p.x < xs[k + 1]), r = ys.findIndex((y, k) => k < ys.length - 1 && p.y >= y && p.y < ys[k + 1]);
+      let c = xs.findIndex((x, k) => k < xs.length - 1 && p.x >= x && p.x < xs[k + 1]), r = ys.findIndex((y, k) => k < ys.length - 1 && p.y >= y && p.y < ys[k + 1]);
+      { const m = mergeAt(grid, r, c); if (m) { r = m.r0; c = m.c0; } }
       const ex = items[pi].find(t => t.type === 'text' && t.inGrid === grid.id && t.cell === `${r}:${c}`);
       if (ex) { selId = ex.id; startTextEdit(ex, e); return; }
       const d = defaultRun();
-      const t = { id: nid(), type: 'text', kind: 'box', inGrid: grid.id, cell: `${r}:${c}`, x: xs[c] + 3, y: ys[r] + 2, w: xs[c + 1] - xs[c] - 6, wrap: true, lh: Math.round(d.sz * 1.2 * 100) / 100, align: 'left', indent: 0, runs: [], def: propsOf(d), _fresh: true };
+      const c1 = (mergeAt(grid, r, c)?.c1 ?? c + 1);
+      const t = { id: nid(), type: 'text', kind: 'box', inGrid: grid.id, cell: `${r}:${c}`, x: xs[c] + 3, y: ys[r] + 2, w: xs[c1] - xs[c] - 6, wrap: true, lh: Math.round(d.sz * 1.2 * 100) / 100, align: 'left', indent: 0, runs: [], def: propsOf(d), _fresh: true };
       items[pi].push(t); selId = t.id; startTextEdit(t);
       return;
     }
@@ -2009,7 +2145,7 @@ async function startEdit(stage, files) {
       // il cursore va dove si è cliccato sulle lettere vere (appena si sa dove sono)
       if (evt) { const p = viewer.toPt(evt); const wait = () => { if (!live || live.it !== it) return; if (!live.map) return setTimeout(wait, 30); const k = liveOffsetAt(p); if (k != null) { setOffsets(el, k, k); savedSel = [k, k]; liveCaret(); } }; wait(); }
     }
-    addGrip(); rbText();
+    addGrip(); rbText(); barraTabella();
     el.addEventListener('keydown', ev => {
       ev.stopPropagation();
       const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey;
@@ -2391,7 +2527,9 @@ async function startEdit(stage, files) {
     // testo di una scansione: al posto dei rettangoli, il ritaglio con le lettere tolte (uno per blocco)
     const blocks = list.map(it => { const C = compOf(it);
       if (C) return { id: it.id, srcs: (it.srcs || []).map((q, k) => ({ ...q, cover: k || C.none ? null : { x: C.x, y: C.y, w: C.w, h: C.h, color: q.cover?.color, img: C.bytes } })), pieces: piecesOf(it).map(p => ({ ...p, inv: true })) };
-      const P = it.blockKey && patches.get(it.blockKey); return { id: it.id, srcs: (it.srcs || []).map((q, k) => P ? { ...q, cover: k ? null : { x: P.x, y: P.y, w: P.w, h: P.h, color: q.cover?.color, img: P.bytes } } : q), pieces: piecesOf(it) }; });
+      const P = it.blockKey && patches.get(it.blockKey), B = it.blockKey && pageData.get(pi)?.blocks.find(x => x.key === it.blockKey);
+      const moved = !!B && (Math.abs(it.x - B.box.x) > 0.4 || Math.abs(it.y - B.y) > 0.4);
+      return { id: it.id, moved, srcs: (it.srcs || []).map((q, k) => P ? { ...q, cover: k ? null : { x: P.x, y: P.y, w: P.w, h: P.h, color: q.cover?.color, img: P.bytes } } : q), pieces: piecesOf(it) }; });
     let res = new Map(), fallbacks = 0;
     try { res = await PT.applyBlocks(pdfDoc, ti, blocks, await pageVT(pi), await getUsage(), LF.list ? localFontBytes : null); }
     catch (e) {
@@ -2432,6 +2570,7 @@ async function startEdit(stage, files) {
       for (let i = 0; i < N; i++) {
         if (!items[i].some(x => x.type === 'text')) continue;
         Busy.set(i / N * 0.6, `Testo pagina ${i + 1}`);
+        { const M = items[i].filter(x => x.type === 'mask' && x.orig); if (M.length) try { PT.removeLines(out, i, await pageVT(i), M.map(x => x.orig)); } catch (e) { console.warn('linee della tabella', e); } }
         const r = await applyTextItems(out, i, i);
         for (const [id, v] of r.res) { const it = items[i].find(x => x.id === id); if (!it?.srcs?.length) continue; if (v.failed?.length) covered++; else natives++; }
         if (st.realRemove && r.fallbacks && !pageData.get(i)?.ocr) {
@@ -2476,6 +2615,7 @@ async function startEdit(stage, files) {
         const o = T(0, 0);
         for (const it of others) {
           if (it.type === 'white') { const p = T(it.x, it.y + it.h); page.drawRectangle({ x: p.x, y: p.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot }); }
+          else if (it.type === 'mask') { /* le linee vecchie sono già tolte dal contenuto (prima del testo) */ }
           else if (it.type === 'hl') { const p = T(it.x, it.y + it.h); page.drawRectangle({ x: p.x, y: p.y, width: it.w, height: it.h, color: hexToRgb(it.color), opacity: 0.45, blendMode: BlendMode.Multiply, rotate: rot }); }
           else if (it.type === 'rect') { const p = T(it.x, it.y + it.h); page.drawRectangle({ x: p.x, y: p.y, width: it.w, height: it.h, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke, color: it.fill ? hexToRgb(it.color) : undefined }); }
           else if (it.type === 'ellipse') {
@@ -2496,8 +2636,7 @@ async function startEdit(stage, files) {
             const d = pts.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ') + (it.type === 'arrow' ? arrowHead(it) : '');
             page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke, borderLineCap: LineCapStyle.Round });
           } else if (it.type === 'grid') {
-            const xs = gridXs(it), ys = gridYs(it);
-            const d = [...xs.map(x => `M${x} ${it.y} L${x} ${it.y + it.h}`), ...ys.map(y => `M${it.x} ${y} L${it.x + it.w} ${y}`)].join(' ');
+            const d = gridSegs(it).map(([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`).join(' ');
             page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke });
           }
         }

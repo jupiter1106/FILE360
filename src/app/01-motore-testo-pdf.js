@@ -775,6 +775,8 @@ const PT = (() => {
     const showPos = new Map(shows.map((s2, i) => [s2, i]));
     const continuous = (a, b2) => { if (!a || !b2 || b2.op === "'" || b2.op === '"') return false; for (let i = a.idx + 1; i < b2.idx; i++) if (POS.has(ops[i].op)) return false; return true; };
     function faithful(b) {
+      // un blocco spostato (trascinato, o la sua riga di tabella è scesa) non resta dov'era: si riscrive al posto nuovo
+      if (b.moved) return null;
       const srcs = b.srcs || []; if (!srcs.length || !(b.pieces || []).length) return null;
       // le righe nuove (dall'impaginazione): pezzi con la stessa linea di base, da sinistra a destra
       const ps = b.pieces.filter(q => String(q.t || '').replace(/­/g, '')).slice().sort((x, y) => x.base - y.base || x.x - y.x), lines = [];
@@ -1031,7 +1033,45 @@ const PT = (() => {
     return result;
   }
 
-  return { glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
+  /* ---------- linee di una tabella tolte dal contenuto della pagina ----------
+     Quando una tabella del PDF diventa modificabile (Modifica › Tabella) la sua griglia si ridisegna: le linee vecchie
+     (tratti sottili e contorni dentro il riquadro della tabella) si tolgono dal contenuto, il resto della pagina —
+     testo, riempimenti colorati, immagini — resta com'è. rects: riquadri delle tabelle nelle coordinate dell'editor. */
+  function removeLines(pdfDoc, pageIndex, vt, rects) {
+    if (!rects?.length) return 0;
+    const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context, bytes = pageContent(page), ops = parseContent(bytes);
+    const PATH = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're']), PAINT = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
+    let ctm = [1, 0, 0, 1, 0, 0], lw = 1; const st = [], drop = new Set();
+    let path = [], pts = [], hasRe = false;
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i], v = o.args.map(x => x && x.t === '#' ? x.v : NaN);
+      if (o.op === 'q') st.push([ctm, lw]); else if (o.op === 'Q') { if (st.length) [ctm, lw] = st.pop(); }
+      else if (o.op === 'cm' && v.length === 6 && v.every(isFinite)) ctm = mul(v, ctm);
+      else if (o.op === 'w' && isFinite(v[0])) lw = v[0];
+      else if (PATH.has(o.op)) {
+        path.push(i); const M = mul(ctm, vt);
+        if (o.op === 're' && v.length === 4) { hasRe = true; for (const [x, y] of [[v[0], v[1]], [v[0] + v[2], v[1] + v[3]]]) pts.push(apply(M, x, y)); }
+        else for (let k = 0; k + 1 < v.length; k += 2) if (isFinite(v[k]) && isFinite(v[k + 1])) pts.push(apply(M, v[k], v[k + 1]));
+      } else if (PAINT.has(o.op)) {
+        if (pts.length) {
+          const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+          const dentro = rects.some(r => b.x0 >= r.x0 - 3 && b.x1 <= r.x1 + 3 && b.y0 >= r.y0 - 3 && b.y1 <= r.y1 + 3);
+          const sottile = b.x1 - b.x0 <= 3.2 || b.y1 - b.y0 <= 3.2, contorno = /^[Ss]$/.test(o.op);
+          if (dentro && (sottile || contorno || (hasRe && o.op === 'n'))) { for (const k of path) drop.add(k); drop.add(i); }
+        }
+        path = []; pts = []; hasRe = false;
+      } else if (o.op === 'W' || o.op === 'W*') { /* ritaglio: il percorso resta */ }
+    }
+    if (!drop.size) return 0;
+    const pieces = []; let pos = 0;
+    ops.forEach((o, idx) => { if (drop.has(idx)) { pieces.push(bytes.subarray(pos, o.start)); pos = o.end; } });
+    pieces.push(bytes.subarray(pos));
+    let len = 0; pieces.forEach(x => len += x.length + 1);
+    const out = new Uint8Array(len); let o = 0; pieces.forEach(x => { out.set(x, o); o += x.length; out[o++] = 10; });
+    page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+    return drop.size;
+  }
+  return { removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
 })();
 
 /* =====================================================================

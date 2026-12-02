@@ -3204,3 +3204,12 @@ html[data-anim=off] .ch-pill{animation:none}
 .rmenu.rstili button{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
 .rmenu.rstili kbd{font:500 12px/16px var(--mono);color:var(--muted)}
 .rb.lbl.stili span{font-weight:600}
+/* Modifica: la barra della tabella, sopra la tabella su cui lavori */
+.tb-bar{position:absolute;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);white-space:nowrap}
+.tb-t{display:inline-flex;align-items:center;gap:4px;padding:0 var(--s-2) 0 6px;font:700 12px/16px var(--font);color:var(--accent)}
+.tb-b{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 var(--s-2);border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:500 12px/16px var(--font);cursor:pointer}
+.tb-b:hover,.tb-b:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.tb-b.danger{color:var(--danger)}
+.tb-sep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}
+@media (max-width:1180px){.tb-b span{display:none}.tb-b{min-width:34px;justify-content:center}}
+.it-mask{pointer-events:none}
