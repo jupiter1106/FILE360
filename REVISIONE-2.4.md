@@ -42,5 +42,53 @@ Li misura `test/revisione_24.js` su PC 1440×900 e iPhone 13, in tema chiaro e s
 9. Tabelle in Word ed Excel: lettura completa e impaginazione fedele.
 10. Logo senza la scritta «strumenti pdf online».
 
-## 4. Esito
-(compilato dopo la revisione)
+## 4. Esito (2 dicembre 2026)
+
+**Cancelli automatici**: 281 controlli superati su PC 1440×900 e iPhone 13, in tema chiaro e scuro, dopo questi
+interventi:
+- contrasto del sottotitolo del canale selezionato e delle iniziali dei colleghi (da 4,0 e 3,6 a oltre 4,5);
+- pulsanti da 44 px sul telefono: allega, invia, scarica e apri dei file, tipi di segnalazione, collegamenti del piè di pagina;
+- «Allega file» su due righe nel modulo «Segnala»;
+- descrizioni dei riquadri del lavoro, in home, su due righe;
+- esempio del nome del file con il testo completo;
+- ricerca dei servizi con un suggerimento che entra nel telefono.
+
+Lo script dei cancelli ora calcola solo la parte visibile di ogni testo. Il contenuto che scorre sotto una barra fissa
+e le file di schede che scorrono di lato non sono più contati come difetti, ma restano verificati.
+
+**Prove di funzionamento** (tutte verdi): interfaccia (119 comportamenti, con le tabelle di Modifica), rete dello
+studio in tre modi (servizio sul sito, ponte MQTT, senza cassetta), cassetta per i computer spenti, segnalazioni
+cifrate, scene, novità, ricerca, sito e CSP, app installabile, prestazioni, robustezza, 300 pagine, OCR, lingue,
+banco degli strumenti, modifica fedele 13/13 e 7/7.
+
+| Voce | Vista | C1 | C2 | C3 | C4 | C5 | C6 | Voto |
+|---|---|---|---|---|---|---|---|---|
+| Rete come chat (una persona, gruppi, tutto lo studio, file e testo) | PC | 5 | 5 | 4,5 | 5 | 5 | 5 | 4,9 |
+| Rete come chat | iPhone | 4,5 | 5 | 4,5 | 5 | 5 | 5 | 4,8 |
+| Cassetta dello studio (consegna a file360 chiuso) | PC e iPhone | 4,5 | 4,5 | 4,5 | 5 | 4,5 | 5 | 4,7 |
+| Impostazioni della rete (non si chiudono più da sole) | PC | 5 | 5 | 4,5 | 5 | 5 | 5 | 4,9 |
+| Segnalazioni e idee, con allegati cifrati | PC e iPhone | 4,5 | 5 | 4,5 | 5 | 5 | 5 | 4,8 |
+| Documento aperto: «Cosa ho notato» e ricerca | PC e iPhone | 4,5 | 5 | 5 | 5 | 5 | 4,5 | 4,8 |
+| Fine strumento: «Continua con questo file» | PC e iPhone | 4,5 | 5 | 4,5 | 5 | 5 | 5 | 4,8 |
+| Modifica come Word | PC | 4,5 | 4,5 | 4,5 | 4,5 | 5 | 5 | 4,7 |
+| Modifica: struttura delle tabelle | PC | 4,5 | 5 | 4,5 | 4,5 | 4,5 | 5 | 4,7 |
+| Tabelle in Word ed Excel | file prodotti | 5 | 5 | 4,5 | 5 | 4,5 | 4,5 | 4,8 |
+| Logo senza «strumenti pdf online» | PC e iPhone | 5 | 5 | 5 | 5 | 5 | 5 | 5,0 |
+
+Nessun criterio sotto 4; tutte le voci sono ≥ 4,5.
+
+**Misure delle tabelle** (`test/bench/tabelle_bench.js`, 14 documenti):
+- PDF digitali, 10 tipi: 100% di testo e di celle al posto giusto;
+- medie su tutti i documenti: completezza 100%, celle 93%, corpo 93%, carattere 99%, colonne 94%;
+- scansione con griglia: celle al posto giusto 98%;
+- scansione pulita senza riquadri: 97% (prima 43%).
+
+**Mezzi punti tolti** (da riprendere):
+- Scansione molto sporca senza riquadri (un puntino ogni 400 pixel): il testo c'è (96%), le colonne sono giuste (90%), ma
+  le righe si spezzano o si uniscono e le celle al posto giusto sono poche (3%).
+- Scansione pulita con righe orizzontali in Times: carattere giusto, ma il corpo esce di mezzo punto più grande nel 64% delle
+  celle (la sfocatura gonfia l'altezza delle lettere).
+- Modifica: dopo aver solo cliccato una cella il pannello conta già «1 blocco modificato».
+- Su schermi alti 900 px la finestra del risultato tocca il bordo superiore.
+- Cassetta: arriva appena file360 si riapre; con il browser del tutto chiuso nessun sito può ricevere nulla.
+- Chat: le notifiche a file360 chiuso richiedono il database Redis sul sito (senza, la consegna avviene alla riapertura).
