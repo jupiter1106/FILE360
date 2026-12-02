@@ -325,7 +325,7 @@ const Orbita = (() => {
         fuori.length ? h('section', { class: 'wb-f-g wb-f-altri', 'aria-label': 'Altri servizi' }, h('h4', {}, 'Altri servizi, con un altro tipo di file'), h('div', { class: 'wb-f-xl' }, fuori.map(altro))) : null);
       schede.hidden = true;
     };
-    const campo = h('input', { type: 'search', class: 'wb-f-q', placeholder: 'Cerca cosa fare: «ridurre il peso», «firma», «tabella in Excel»…', 'aria-label': `Cerca un servizio per ${cosa}`, autocomplete: 'off', enterkeyhint: 'go',
+    const campo = h('input', { type: 'search', class: 'wb-f-q', placeholder: matchMedia('(max-width: 520px)').matches ? 'Cerca cosa fare, es. «comprimere»' : 'Cerca cosa fare: «ridurre il peso», «firma», «tabella in Excel»…', 'aria-label': `Cerca un servizio per ${cosa}`, autocomplete: 'off', enterkeyhint: 'go',
       oninput: () => { q = campo.value.trim(); if (q) cerca(); else { schede.hidden = false; disegna(); } },
       onkeydown: e => {
         if (e.key === 'Escape' && campo.value) { e.preventDefault(); e.stopPropagation(); campo.value = ''; q = ''; schede.hidden = false; disegna(); }

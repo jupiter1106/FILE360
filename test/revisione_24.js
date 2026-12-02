@@ -16,7 +16,7 @@ const segna = (vista, schermata, cancello, ok, dettaglio = '') => { controlli++;
 // --- misure dentro la pagina, limitate al contenitore della schermata ---
 const misure = ({ sel, telefono }) => {
   const root = document.querySelector(sel) || document.body;
-  const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .1) return false; } return true; };
+  const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const d = el.closest('details:not([open])'); if (d && !el.closest('summary')) return false; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .1) return false; } return true; };
   const main = document.querySelector('#main');
   const larghezza = document.documentElement.scrollWidth > innerWidth + 1 || (main && main.scrollWidth > main.clientWidth + 1);
   const testo = e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
@@ -27,15 +27,24 @@ const misure = ({ sel, telefono }) => {
   // le ellissi volute devono avere il testo completo a disposizione (title) quando tagliano davvero
   const ellissiMute = [...root.querySelectorAll('*')].filter(e => testo(e) && vis(e) && !esclusi(e) && getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('[title]'))
     .map(e => (e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 30));
-  const foglie = [...root.querySelectorAll('*')].filter(e => testo(e) && vis(e) && !esclusi(e)).map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.bottom > 0 && x.r.top < innerHeight && x.r.right > 0 && x.r.left < innerWidth);
+  // la parte davvero visibile: il riquadro tagliato dalle zone che scorrono (overflow) che lo contengono
+  const taglio = e => { let r = e.getBoundingClientRect(), R = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    for (let x = e.parentElement; x; x = x.parentElement) { const st = getComputedStyle(x); if (st.overflow === 'visible' && st.overflowX === 'visible' && st.overflowY === 'visible') continue; const q = x.getBoundingClientRect(); R = { left: Math.max(R.left, q.left), top: Math.max(R.top, q.top), right: Math.min(R.right, q.right), bottom: Math.min(R.bottom, q.bottom) }; }
+    return R; };
+  const foglie = [...root.querySelectorAll('*')].filter(e => testo(e) && vis(e) && !esclusi(e)).map(e => ({ e, r: taglio(e) })).filter(x => x.r.right - x.r.left > 1 && x.r.bottom - x.r.top > 1 && x.r.bottom > 0 && x.r.top < innerHeight && x.r.right > 0 && x.r.left < innerWidth);
+  // una barra fissa (position sticky o fixed) sopra il contenuto che scorre non è una sovrapposizione: il testo le passa sotto
+  const fisso = e => { for (let x = e; x && x !== root.parentElement; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'sticky' || p === 'fixed') return x; } return null; };
   const sovr = [];
   for (let i = 0; i < foglie.length; i++) for (let j = i + 1; j < foglie.length; j++) {
     const a = foglie[i], b = foglie[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+    if (fisso(a.e) !== fisso(b.e)) continue;
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 3 && h > 3) sovr.push(`«${a.e.textContent.trim().slice(0, 20)}» / «${b.e.textContent.trim().slice(0, 20)}»`);
   }
   // fuori dallo schermo: un controllo della schermata che esce a destra o a sinistra
-  const fuori = [...root.querySelectorAll('button, a, input, textarea, .btn')].filter(vis).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(e => (e.textContent || e.getAttribute('aria-label') || e.className).trim().slice(0, 24));
+  // dentro una fila che scorre di lato (schede, categorie) i pezzi fuori schermo si raggiungono scorrendo: non contano
+  const scorre = e => { for (let x = e.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x); if (/(auto|scroll)/.test(s.overflowX) && x.scrollWidth > x.clientWidth + 1) return true; } return false; };
+  const fuori = [...root.querySelectorAll('button, a, input, textarea, .btn')].filter(vis).filter(e => !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(e => (e.textContent || e.getAttribute('aria-label') || e.className).trim().slice(0, 24));
   const piccoli = telefono ? [...root.querySelectorAll('button, a[href], .btn, input[type=checkbox], [role=button], label.ch-grp-p')].filter(e => vis(e) && getComputedStyle(e).pointerEvents !== 'none' && !e.closest('.v-overlay, .page-canvas'))
     .map(e => { const r = e.getBoundingClientRect(); const lab = e.closest('label'); const rl = lab ? lab.getBoundingClientRect() : r; return { t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(Math.max(r.width, rl.width)), h: Math.round(Math.max(r.height, rl.height)) }; })
     .filter(x => x.w < 44 || x.h < 44).map(x => `${x.t} ${x.w}×${x.h}`) : [];
@@ -91,7 +100,7 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
     await pa.fill('.ch-in', 'Ciao, ti mando la relazione: guarda la pagina 3 quando puoi.'); await pa.press('.ch-in', 'Enter');
     await pa.waitForSelector('.ch-m.out .ch-st.ok', { timeout: 30000 });
     await pa.locator('.ch-comp input[type=file]').setInputFiles([path.join(dir, 'relazione trimestrale.pdf')]); await pa.fill('.ch-in', 'Eccola'); await pa.click('.ch-send');
-    await pa.waitForSelector('.ch-m.out .ch-file', { timeout: 30000 }); await pa.waitForTimeout(2500);
+    await pa.waitForSelector('.ch-m.out .ch-f', { timeout: 30000 }); await pa.waitForTimeout(2500);
     await cancelli(pa, 'pc', 'conversazione', '#main');
     // sul telefono: lista e conversazione
     await pb.waitForSelector('.ch-c .ch-badge, .ch-c', { timeout: 20000 }); await pb.waitForTimeout(1500);
@@ -102,7 +111,8 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
     await pb.locator('.ch-in').fill('Ricevuta, grazie!'); await pb.waitForTimeout(200);
     await cancelli(pb, 'iphone', 'conversazione mentre scrivo', '#main', { temi: ['light'] });
     // gruppo con nome
-    await pa.locator('.ch-gruppo').first().click(); await pa.waitForSelector('.ch-grp'); await pa.locator('.ch-grp-p').first().locator('input').check();
+    // «Crea un gruppo» compare con almeno due colleghi: qui c'è un solo collega, si usa «Nuovo messaggio»
+    await pa.locator((await pa.locator('.ch-gruppo').count()) ? '.ch-gruppo' : '.ch-nuovo').first().click(); await pa.waitForSelector('.ch-grp'); await pa.locator('.ch-grp-p').first().locator('input').check();
     await cancelli(pa, 'pc', 'crea un gruppo', '.ch-grp', { temi: ['light', 'dark'] });
     await pa.keyboard.press('Escape');
     // impostazioni
@@ -128,7 +138,7 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
       // fine strumento: Ruota, poi «Continua con questo file»
       await p.goto(BASE + '/ruotare-pdf/'); await p.waitForSelector('input[type=file]', { state: 'attached', timeout: 30000 });
       await p.locator('input[type=file]').first().setInputFiles(path.join(__dirname, 'fixtures', 'contratto.pdf'));
-      await p.waitForSelector('.tool .btn-run', { timeout: 30000 }); await p.waitForTimeout(800); await p.locator('.tool .btn-run').last().click();
+      await p.waitForSelector('.tool .btn-run', { timeout: 30000 }); await p.waitForTimeout(800); await p.locator('.tool button', { hasText: 'Tutte a destra' }).first().click(); await p.locator('.tool .btn-run').last().click();
       await p.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await p.waitForTimeout(2500);
       await cancelli(p, vista, 'fine strumento e continua', '.modal.res');
       await p.keyboard.press('Escape');

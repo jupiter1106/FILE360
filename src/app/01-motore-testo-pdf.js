@@ -2391,6 +2391,8 @@ function workRow() {
     const stat = h('span', { class: 'wk-n' }), sub = h('span', { class: 'wk-s muted small' }, empty);
     const el = h('a', { class: 'wk', href: '#' + id, dataset: { id }, style: { '--hue': P.hue }, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); nav(id); } },
       h('span', { class: 'wk-ic' }, ic(P.icon, 20)), h('span', { class: 'wk-t' }, h('b', {}, P.title, stat), sub), h('span', { class: 'wk-go' }, ic('arrow', 16)));
+    // il testo completo resta a disposizione anche quando la riga si accorcia (titolo del riquadro)
+    new MutationObserver(() => { el.title = sub.textContent; }).observe(sub, { childList: true, characterData: true, subtree: true }); el.title = sub.textContent;
     return { el, stat, sub };
   };
   const pj = card('progetti', 'Ogni file che apri diventa un progetto, con versioni e risultati.');

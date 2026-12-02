@@ -686,7 +686,7 @@ function vistaRete(main) {
   const destsDi = g => g === '*' ? Rete.altri().map(m => m.d) : g.split(',').filter(d => d !== Rete.io);
   const sigla = n => (String(n).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
   const tinta = d => { let x = 0; for (const c of String(d)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
-  const avatar = (d, nome, cls = '') => h('span', { class: 'ch-av ' + cls, style: { '--av': `oklch(.62 .14 ${tinta(d)})` }, 'aria-hidden': 'true' }, sigla(nome));
+  const avatar = (d, nome, cls = '') => h('span', { class: 'ch-av ' + cls, style: { '--av': `oklch(.5 .14 ${tinta(d)})` }, 'aria-hidden': 'true' }, sigla(nome));
   const presenza = m => !m ? ['spento', 'uscito'] : { acceso: ['acceso', 'disponibile'], avviso: ['avviso', 'riceve con un avviso'], spento: ['spento', 'file360 chiuso: i messaggi partono quando torna'] }[Rete.statoDi(m)];
   const giorno = t => { const d = new Date(t), o = new Date(), ieri = new Date(Date.now() - 864e5); return d.toDateString() === o.toDateString() ? 'Oggi' : d.toDateString() === ieri.toDateString() ? 'Ieri' : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); };
   const oraHM = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });

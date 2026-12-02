@@ -1950,7 +1950,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .wk-t b{font-size:16px;display:flex;align-items:center;gap:8px}
 .wk-n:empty{display:none}
 .wk-n{font-size:12px;font-weight:700;background:color-mix(in srgb,var(--hue) 14%,transparent);color:var(--hue);border-radius:var(--r-full);padding:1px 8px;line-height:1.5}
-.wk-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-s{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
 .wk-go{color:color-mix(in srgb,var(--muted) 55%,var(--line-2));flex:none;transition:color .15s,transform .15s}
 .wk:hover .wk-go{color:var(--hue);transform:translateX(2px)}
 @media (max-width:900px){.wr-l{grid-template-columns:1fr;gap:8px}.wk{padding:12px}}

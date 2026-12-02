@@ -1459,7 +1459,7 @@ function resultNames(outputs, onChange) {
     };
     const segEl = seg([['originali', 'Come prima'], ['contenuto', 'Dal contenuto']], mode, v => { mode = v; AutoName.setPref(v); apply(); });
     bar.replaceChildren(h('span', { class: 'res-names-l' }, ic('textedit', 15), 'Nomi dei file'), segEl,
-      h('span', { class: 'muted small' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
+      h('span', { class: 'muted small', title: withAuto.length === 1 ? withAuto[0]._auto : '' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
     bar.hidden = false;
     apply();
   })().catch(e => console.warn(e));

@@ -87,7 +87,7 @@ const Segnala = (() => {
       sugg.replaceChildren(...s.map(f => h('button', { type: 'button', class: 'sg-s', onclick: () => { files.push(f); disegnaFile(); } }, ic('plus', 14), 'Allega ', h('b', {}, f.name), h('span', { class: 'muted' }, ' · ' + fmtSize(f.size)))));
     }
     const zona = h('div', { class: 'sg-zona', tabindex: '0', role: 'button', 'aria-label': 'Allega file', onclick: () => pick.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } } },
-      ic('upload', 18), h('span', {}, h('b', {}, 'Allega file'), h('span', { class: 'small muted' }, ' — anche quello che non viene elaborato bene: diventa un caso di prova')), pick);
+      ic('upload', 18), h('span', { class: 'sg-zona-t' }, h('b', {}, 'Allega file'), h('span', { class: 'small muted' }, 'Anche quello che non viene elaborato bene: diventa un caso di prova')), pick);
     zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('over'); });
     zona.addEventListener('dragleave', () => zona.classList.remove('over'));
     zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('over'); files = [...files, ...(e.dataTransfer?.files || [])]; disegnaFile(); });
