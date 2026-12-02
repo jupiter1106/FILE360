@@ -418,7 +418,7 @@ function initApp() {
   if (IS_ARTIFACT || IS_TOUCH) { const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'I file restano sul tuo dispositivo'; }
   if (IS_SITE) {   // sito online: niente «sul tuo computer», si dice che i file non vengono caricati
     const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'Nessun caricamento dei file';
-    const tag = document.querySelector('.brand-tag'); if (tag) tag.textContent = 'strumenti PDF online';
+    // (accanto al logo solo il nome: la frase descrittiva è stata tolta)
     const pr = document.querySelector('.privacy'); if (pr) pr.title = 'I documenti vengono elaborati nel browser: non vengono caricati su nessun server.';
   }
   // il bollino della privacy apre il centro privacy (cosa resta sul dispositivo, cancellazione, protezione)

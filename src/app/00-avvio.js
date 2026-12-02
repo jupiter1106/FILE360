@@ -40,7 +40,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -496,6 +496,8 @@ function keepMoveFocus(el, label, other, msg) {
   });
 }
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
+// «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
+function segnala(opz = {}) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.apri(opz); }
 function toastActions(msg, actions, ms = 7000) {
   const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -705,7 +707,8 @@ const Errors = (() => {
     modal([h('h3', {}, info.title), h('p', {}, info.text),
       info.actions.length ? h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px', margin: '10px 0' } }, info.actions.map(([l, f]) => h('button', { class: 'btn sm', onclick: () => { closeAllModals(); f(); } }, l))) : null,
       h('details', { class: 'err-tech' }, h('summary', {}, 'Dettaglio tecnico'), h('pre', {}, info.tech)),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'))], { width: 520 });
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'),
+        h('button', { class: 'btn primary', onclick: () => { closeAllModals(); segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } }); } }, ic('send', 15), 'Segnala il problema'))], { width: 520 });
   }
   // mostra l'errore: avviso con le azioni + «Dettagli»; lo registra nelle attività
   let last = null;
@@ -717,7 +720,8 @@ const Errors = (() => {
     last = { at: Date.now(), info };
     if (!ctx.quiet) console.error(e);
     if (ctx.inline) { if (!ctx.noLog && typeof Activity !== 'undefined') Activity.error(info, ctx); return info; }   // lo mostra chi chiama, nel suo riquadro
-    const acts = [...info.actions, ['Dettagli', () => details(info)]];
+    // un errore imprevisto o un file che non si apre: si può segnalare con un clic (il file si allega solo se lo scegli)
+    const acts = [...info.actions, ['Dettagli', () => details(info)], ...(['other', 'invalid'].includes(info.kind) ? [['Segnala', () => segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } })]] : [])];
     // un errore con le sue azioni resta finché non lo si chiude o non si sceglie cosa fare: niente conto alla rovescia
     const text = ctx.skipped && ctx.file ? `«${ctx.file.name}» non è stato aggiunto. ${info.text}` : info.text;
     const t = h('div', { class: 'toast error act err-toast', role: 'alert' }, ic('alert', 16, 2.4), h('span', { class: 'toast-m', title: text }, text),
@@ -1293,6 +1297,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     namesBar,
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
+    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish', onclick: () => segnala({ tipo: 'problema', testo: `Risultato di «${TOOLS[CURRENT_TOOL]?.title || CURRENT_TOOL}»: `, files: [] }) }, 'Segnalacelo'), ', anche con il file: ci aiuta a migliorare.'),
     typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {

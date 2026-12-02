@@ -266,6 +266,7 @@ const Rete = (() => {
       const id = String(m.id || '').slice(0, 24); if (!id) return;
       await storia();
       if (!STORIA.some(x => x.id === id)) {
+        nomeArrivato(chiave(m.g, da), m.gn);
         registra({ id, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Math.min(Date.now(), +m.t || Date.now()), testo: String(m.testo || '').slice(0, TESTO_MAX), letto: false });
         evento('messaggio', { id, da, nome: chi.nome, testo: m.testo, g: chiave(m.g, da) }); setTimeout(pillola, 300);
         // fuori dalla chat (o con la pagina nascosta): un avviso con «Rispondi»
@@ -283,6 +284,7 @@ const Rete = (() => {
     const cosa = n === 1 ? `«${String(m.files[0].n).slice(0, 60)}»` : `${n} file`;
     await storia();
     const mid = String(m.id || m.s).slice(0, 24);
+    nomeArrivato(chiave(m.g, da), m.gn);
     if (!STORIA.some(x => x.id === mid)) registra({ id: mid, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Date.now(), testo: String(m.testo || '').slice(0, TESTO_MAX), files: (m.files || []).map(f => ({ nome: String(f.n).slice(0, 200), size: +f.size || 0 })), s: m.s, letto: false, stato: IMP.auto ? 'ricevo' : 'da accettare' });
     if (IMP.auto) return accetta(m, da, chi.nome);
     RICHIESTE.set(mid, { m, da, nome: chi.nome });
@@ -329,7 +331,7 @@ const Rete = (() => {
       pc = nuovoPc(); const dc = canale(pc);
       await pc.setLocalDescription(await pc.createOffer()); await raccogli(pc);
       const risposta = new Promise(r => attese.set(s, r));
-      const msg = await cifra({ k: 'offerta', s, sdp: pc.localDescription.sdp, files: files.map(f => ({ n: f.name, size: f.size })), nome: await mioNome(), id: mid, g: gruppo(opz.g, d), testo: (opz.testo || '').slice(0, TESTO_MAX) }, aadMsg(ID.d, d));
+      const msg = await cifra({ k: 'offerta', s, sdp: pc.localDescription.sdp, files: files.map(f => ({ n: f.name, size: f.size })), nome: await mioNome(), id: mid, g: gruppo(opz.g, d), gn: nomeGruppo(chiave(opz.g, d)) || undefined, testo: (opz.testo || '').slice(0, TESTO_MAX) }, aadMsg(ID.d, d));
       const r = await chiama('manda', { a: d, msg, sveglia: true }, msg);
       sess.push = r.push; fine('attesa');
       veloce = Date.now() + 25e3; lento = Date.now() + 130e3; prossimo();
@@ -361,7 +363,11 @@ const Rete = (() => {
   const TESTO_MAX = 8000;
   let STORIA = null, salvaT = 0;
   const MEM = new Map(), RICHIESTE = new Map();
-  async function storia() { if (!STORIA) STORIA = (await DB.get('chat')) || []; return STORIA; }
+  let NOMI = null;   // nomi dei gruppi (uguali per tutti: viaggiano con i messaggi)
+  async function storia() { if (!STORIA) STORIA = (await DB.get('chat')) || []; if (!NOMI) NOMI = (await DB.get('gruppi')) || {}; return STORIA; }
+  const nomeGruppo = g => (NOMI && NOMI[g]) || '';
+  async function rinominaGruppo(g, nome) { await storia(); nome = String(nome || '').trim().slice(0, 60); if (nome) NOMI[g] = nome; else delete NOMI[g]; await DB.set('gruppi', NOMI); evento('chat', { g }); }
+  function nomeArrivato(g, gn) { gn = String(gn || '').trim().slice(0, 60); if (!gn || g === '*' || g.split(',').length < 3 || NOMI[g] === gn) return; NOMI[g] = gn; DB.set('gruppi', NOMI); }
   // la conversazione: «*» per tutto lo studio, altrimenti i partecipanti in ordine (sempre con me e con chi scrive)
   const gruppo = (g, altro) => g === '*' ? '*' : [...new Set([...(Array.isArray(g) ? g : []), ID.d, altro].filter(Boolean))].sort();
   const chiave = (g, altro) => { const x = gruppo(g, altro); return x === '*' ? '*' : x.join(','); };
@@ -381,7 +387,7 @@ const Rete = (() => {
   async function testoA(d, id, g, testo) {
     const m = membri.find(x => x.d === d); if (!m) return 'errore';
     const ok = new Promise(r => { attese.set('ok:' + id, r); setTimeout(() => r(null), 30e3); });
-    const msg = await cifra({ k: 'testo', id, g: gruppo(g, d), testo: String(testo).slice(0, TESTO_MAX), t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, d));
+    const msg = await cifra({ k: 'testo', id, g: gruppo(g, d), gn: nomeGruppo(chiave(g, d)) || undefined, testo: String(testo).slice(0, TESTO_MAX), t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, d));
     try { await chiama('manda', { a: d, msg, sveglia: true }, msg); } catch { attese.delete('ok:' + id); return 'in coda'; }
     veloce = Date.now() + 20e3; prossimo();
     const r = await ok; attese.delete('ok:' + id); veloce = 0; prossimo();
@@ -533,7 +539,7 @@ const Rete = (() => {
 
   const peso = n => n >= 1e9 ? (n / 1e9).toFixed(2).replace('.', ',') + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' byte';
   return {
-    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
+    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
@@ -588,7 +594,8 @@ function vistaRete(main) {
      e la casella per scrivere, allegare o trascinare file. Si ridisegna solo la parte che cambia: quello che stai
      scrivendo non si perde mai. */
   let conv = null, staged = [], aperta = false;
-  const NOMEG = g => g === '*' ? 'Tutto lo studio' : g.split(',').filter(d => d !== Rete.io).map(d => (Rete.membri.find(m => m.d === d) || { nome: 'Computer uscito' }).nome).join(', ');
+  const membriG = g => g.split(',').filter(d => d !== Rete.io).map(d => (Rete.membri.find(m => m.d === d) || { nome: 'Computer uscito' }).nome).join(', ');
+  const NOMEG = g => g === '*' ? 'Tutto lo studio' : Rete.nomeGruppo(g) || membriG(g);
   const destsDi = g => g === '*' ? Rete.altri().map(m => m.d) : g.split(',').filter(d => d !== Rete.io);
   const sigla = n => (String(n).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
   const tinta = d => { let x = 0; for (const c of String(d)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
@@ -661,7 +668,8 @@ function vistaRete(main) {
     };
     lato.replaceChildren(
       h('div', { class: 'ch-side-h' }, h('div', {}, h('h2', {}, 'Studio'), h('span', { class: 'small muted' }, Rete.errore ? 'riprovo a collegarmi…' : `${Rete.altri().filter(m => Rete.statoDi(m) === 'acceso').length + 1} di ${Rete.altri().length + 1} connessi`)),
-        h('div', { class: 'row' }, iconBtn('plus', 'Aggiungi un computer (codice dello studio)', () => mostraCodice(Rete.codice)), iconBtn('settings', 'Impostazioni della rete', () => apriImpostazioni()))),
+        h('div', { class: 'row' }, iconBtn('pcs', 'Aggiungi un computer (codice dello studio)', () => mostraCodice(Rete.codice)), iconBtn('settings', 'Impostazioni della rete', () => apriImpostazioni()))),
+      ...(Rete.altri().length ? [h('button', { type: 'button', class: 'btn primary ch-nuovo', onclick: () => nuovoMessaggio() }, ic('edit', 16), 'Nuovo messaggio')] : []),
       h('nav', { class: 'ch-list' },
         h('div', { class: 'ch-sez' }, 'Canali'),
         voce('*', 'Tutto lo studio', 'Un messaggio a tutti i computer', h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#')),
@@ -669,16 +677,40 @@ function vistaRete(main) {
         ...(C.persone.length ? C.persone.map(({ g, m }) => voce(g, m.nome, presenza(m)[1], h('span', { class: 'ch-avw' }, avatar(m.d, m.nome), h('i', { class: 'ch-dot ' + presenza(m)[0], 'aria-label': presenza(m)[1] }))))
           : [h('p', { class: 'ch-vuoto small muted' }, 'Nessun altro computer. Con «+» vedi il codice dello studio da scrivere sugli altri.')]),
         C.gruppi.length ? h('div', { class: 'ch-sez' }, 'Gruppi') : null,
-        ...C.gruppi.map(g => voce(g, NOMEG(g), '', h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(g.split(',').length - 1)))),
-        Rete.altri().length > 1 ? h('button', { type: 'button', class: 'ch-nuovo', onclick: nuovoGruppo }, ic('plus', 15), 'Scrivi a più persone') : null),
+        ...C.gruppi.map(g => voce(g, NOMEG(g), membriG(g), h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(g.split(',').length - 1)))),
+        Rete.altri().length > 1 ? h('button', { type: 'button', class: 'ch-gruppo', onclick: () => nuovoMessaggio({ gruppo: true }) }, ic('plus', 15), 'Crea un gruppo') : null),
       h('p', { class: 'ch-priv small muted' }, ic('shield', 13), ' Messaggi cifrati con la chiave dello studio; i file vanno diretti da computer a computer.'));
   }
-  function nuovoGruppo() {
+  // «Nuovo messaggio»: scegli una persona (la sua conversazione) o più persone (un gruppo, con un nome se vuoi)
+  function nuovoMessaggio(opz = {}) {
     let mref = null; const sel = new Set();
-    const ok = h('button', { type: 'button', class: 'btn primary', disabled: true, onclick: () => { mref.close(); const g = [Rete.io, ...sel].sort().join(','); apri(g); } }, 'Apri la conversazione');
-    mref = modal(h('div', { class: 'ch-grp' }, h('h3', {}, 'Scrivi a più persone'), h('p', { class: 'small muted' }, 'Scegli i colleghi: il messaggio e i file arrivano a ognuno, e la conversazione resta comune.'),
-      h('div', { class: 'ch-grp-l' }, Rete.altri().map(m => h('label', { class: 'ch-grp-p' }, h('input', { type: 'checkbox', onchange: e => { e.target.checked ? sel.add(m.d) : sel.delete(m.d); ok.disabled = sel.size < 1; } }), avatar(m.d, m.nome), h('span', {}, h('b', {}, m.nome), h('span', { class: 'small muted' }, presenza(m)[1]))))),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), ok)), { width: 460, label: 'Scrivi a più persone' });
+    const nome = h('input', { class: 'input', maxlength: 60, placeholder: 'Nome del gruppo (facoltativo), es. «Segreteria»', 'aria-label': 'Nome del gruppo' });
+    const campoNome = h('label', { class: 'ch-grp-nome', hidden: true }, h('span', { class: 'small muted' }, 'Nome del gruppo'), nome);
+    const ok = h('button', { type: 'button', class: 'btn primary', disabled: true, onclick: async () => {
+      mref.close();
+      const g = [Rete.io, ...sel].sort().join(',');
+      if (sel.size > 1 && nome.value.trim()) await Rete.rinominaGruppo(g, nome.value);
+      apri(g);
+    } }, 'Scegli almeno una persona');
+    const agg = () => {
+      ok.disabled = !sel.size; campoNome.hidden = sel.size < 2;
+      const nomi = [...sel].map(d => Rete.membri.find(m => m.d === d)?.nome).filter(Boolean);
+      ok.textContent = !sel.size ? 'Scegli almeno una persona' : sel.size === 1 ? `Scrivi a ${nomi[0]}` : `Crea il gruppo (${sel.size + 1} persone, tu compreso)`;
+      const g = [Rete.io, ...sel].sort().join(','); if (sel.size > 1 && !nome.value) nome.placeholder = Rete.nomeGruppo(g) ? `Già esiste: «${Rete.nomeGruppo(g)}»` : 'Nome del gruppo (facoltativo), es. «Segreteria»';
+    };
+    mref = modal(h('div', { class: 'ch-grp' }, h('h3', {}, opz.gruppo ? 'Crea un gruppo' : 'Nuovo messaggio'),
+      h('p', { class: 'small muted' }, 'Scegli una persona per scriverle, o più persone per un gruppo: messaggi e file arrivano a ognuno e la conversazione resta comune.'),
+      h('div', { class: 'ch-grp-l' }, Rete.altri().map(m => h('label', { class: 'ch-grp-p' }, h('input', { type: 'checkbox', onchange: e => { e.target.checked ? sel.add(m.d) : sel.delete(m.d); agg(); } }), h('span', { class: 'ch-avw' }, avatar(m.d, m.nome), h('i', { class: 'ch-dot ' + presenza(m)[0] })), h('span', {}, h('b', {}, m.nome), h('span', { class: 'small muted' }, presenza(m)[1]))))),
+      campoNome,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => { mref.close(); apri('*'); } }, '#', ' Tutto lo studio'), h('span', { style: { flex: '1' } }), h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), ok)), { width: 480, label: opz.gruppo ? 'Crea un gruppo' : 'Nuovo messaggio' });
+  }
+  function rinomina(g) {
+    let mref = null; const nome = h('input', { class: 'input', maxlength: 60, value: Rete.nomeGruppo(g), placeholder: membriG(g), 'aria-label': 'Nome del gruppo' });
+    const salva = async () => { await Rete.rinominaGruppo(g, nome.value); mref.close(); disegnaTesta(); disegnaLato(); };
+    nome.addEventListener('keydown', e => { if (e.key === 'Enter') salva(); });
+    mref = modal(h('div', { class: 'ch-grp' }, h('h3', {}, 'Nome del gruppo'), h('p', { class: 'small muted' }, 'Lo vedono tutti i partecipanti, dal prossimo messaggio.'), nome,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), h('button', { type: 'button', class: 'btn primary', onclick: salva }, 'Salva'))), { width: 420, label: 'Nome del gruppo' });
+    setTimeout(() => nome.focus(), 50);
   }
   async function apriImpostazioni() {
     impAperte = true; const pannello = await impostazioni(); pannello.open = true; pannello.classList.add('ch-imp');
@@ -692,7 +724,8 @@ function vistaRete(main) {
     testaConv.replaceChildren(
       h('button', { type: 'button', class: 'icon-btn ch-back', 'aria-label': 'Torna alle conversazioni', onclick: () => { aperta = false; chat.classList.remove('aperta'); } }, ic('back', 18)),
       conv === '*' ? h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#') : uno ? h('span', { class: 'ch-avw' }, avatar(uno.d, uno.nome), h('i', { class: 'ch-dot ' + presenza(uno)[0] })) : h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(ds.length)),
-      h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, sotto)));
+      h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, conv !== '*' && !uno && Rete.nomeGruppo(conv) ? membriG(conv) : sotto)),
+      ...(conv !== '*' && !uno ? [iconBtn('edit', 'Dai un nome al gruppo', () => rinomina(conv))] : []));
   }
   const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda: parte quando torna', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
   function statoOut(x) {

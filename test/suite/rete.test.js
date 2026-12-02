@@ -46,7 +46,10 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
   const nomeB = (await pb.evaluate(async () => (await Passa.identita()).nome));
   const conB = () => pa.locator('.ch-c', { hasText: nomeB }).first();
   await prova('A scrive a B: il messaggio arriva, B lo vede da leggere, A vede «consegnato»', async () => {
-    await conB().click(); await pa.waitForSelector('.ch-h h3');
+    // da «Nuovo messaggio» scegliendo una persona sola si apre la sua conversazione
+    await pa.locator('.ch-nuovo').click(); await pa.locator('.ch-grp-p', { hasText: nomeB }).locator('input').check();
+    ok(await pa.locator('.ch-grp-nome').isHidden(), 'con una persona sola chiede il nome del gruppo');
+    await pa.locator('.ch-grp button', { hasText: 'Scrivi a ' + nomeB }).click(); await pa.waitForSelector('.ch-h h3');
     ok((await pa.locator('.ch-h h3').innerText()).includes(nomeB), 'la conversazione aperta non è quella con B');
     await pb.locator('.ch-c[data-g="*"]').click();   // B guarda un'altra conversazione: il messaggio resta da leggere
     await pa.fill('.ch-in', 'Ciao, ti mando la relazione.\nGuarda pagina 3.'); await pa.press('.ch-in', 'Enter');
@@ -108,11 +111,14 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       // gruppo: «Scrivi a più persone» → B e C
       await pa.locator('.ch-nuovo').click(); await pa.waitForSelector('.ch-grp-p');
       for (const l of await pa.locator('.ch-grp-p input').all()) await l.check();
-      await pa.locator('.ch-grp button', { hasText: 'Apri la conversazione' }).click();
+      ok(await pa.locator('.ch-grp-nome').isVisible(), 'con due persone non chiede il nome del gruppo');
+      await pa.fill('.ch-grp-nome input', 'Segreteria');
+      await pa.locator('.ch-grp button', { hasText: 'Crea il gruppo' }).click();
+      await pa.waitForFunction(() => document.querySelector('.ch-h h3')?.textContent === 'Segreteria', null, { timeout: 5000 }).catch(() => { throw new Error('il gruppo non ha il suo nome'); });
       await pa.fill('.ch-in', 'Riunione alle 15'); await pa.press('.ch-in', 'Enter');
       await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
       // C è nella chat: la conversazione di gruppo compare tra i gruppi; B è sulla home: avviso con «Rispondi» e messaggio nella storia
-      await pc.waitForFunction(() => [...document.querySelectorAll('.ch-c')].some(c => c.dataset.g.split(',').length === 3 && /Riunione alle 15/.test(c.innerText)), null, { timeout: 15000 }).catch(() => { throw new Error('C non ha la conversazione di gruppo'); });
+      await pc.waitForFunction(() => [...document.querySelectorAll('.ch-c')].some(c => c.dataset.g.split(',').length === 3 && /Riunione alle 15/.test(c.innerText) && /Segreteria/.test(c.innerText)), null, { timeout: 15000 }).catch(() => { throw new Error('C non ha la conversazione di gruppo «Segreteria»'); });
       await pb2.waitForFunction(async () => (await Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
       // l'avviso passa dopo qualche secondo; il pulsante dei messaggi da leggere resta finché non li leggi
       await pb2.waitForSelector('.ch-pill', { timeout: 8000 }).catch(() => { throw new Error('B (fuori dalla chat) non ha il pulsante dei messaggi nuovi'); });

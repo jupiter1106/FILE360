@@ -1953,13 +1953,14 @@ function seoTool(id) {
 /* piè di pagina: nel sito con le pagine legali e i contatti */
 function siteFoot() {
   const mark = h('div', { class: 'foot-mark' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(40, { live: true }) }), h('span', { class: 'wordmark' }, 'file', h('b', {}, '360')));
-  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta())));
+  const sg = h('button', { type: 'button', class: 'foot-nv foot-sg', onclick: () => segnala() }, ic('send', 14), 'Segnala un problema o un’idea');
+  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()), sg));
   const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l’OCR scarica il modello della lingua una sola volta, al primo uso', h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()));
   const work = Object.keys(PAGES).length ? h('nav', { class: 'work-links', 'aria-label': 'Il tuo lavoro' }, Object.entries(PAGES).map(([id, P]) => h('a', { href: '#' + id, onclick: e => { e.preventDefault(); nav(id); } }, ic(P.icon, 14), P.title))) : null;
   if (!IS_SITE) return work ? h('footer', { class: 'site-foot' }, line, work) : line;
   const a = (href, t) => h('a', { href: new URL(href, SITE_BASE).pathname }, t);
   return h('footer', { class: 'site-foot' }, line, work,
-    h('nav', { class: 'site-links', 'aria-label': 'Informazioni' }, a('informazioni/', 'Informazioni'), a('privacy/', 'Privacy'), a('termini/', 'Condizioni d’uso'), a('informazioni/#contatti', 'Contatti e segnalazioni'),
+    h('nav', { class: 'site-links', 'aria-label': 'Informazioni' }, a('informazioni/', 'Informazioni'), a('privacy/', 'Privacy'), a('termini/', 'Condizioni d’uso'), a('informazioni/#contatti', 'Contatti e segnalazioni'), sg,
       window.OFFICINA_ADS && window.OFFICINA_ADS.mode !== 'off' ? a('informazioni/#pubblicita', 'Pubblicità e sponsor') : null,
       typeof Ads !== 'undefined' && Ads.consentLink ? Ads.consentLink() : null));
 }
@@ -2088,6 +2089,9 @@ const Drawer = (() => {
         h('p', {}, ic('keyboard', 16), h('span', {}, 'Premi ', h('kbd', {}, '?'), ' per tutte le scorciatoie da tastiera'))),
       typeof Novita !== 'undefined' ? h('nav', { class: 'dr-sec', 'aria-label': 'Versioni' }, h('h3', {}, 'Versioni'),
         row('layers', `Versioni e novità · ${Novita.ultima.v} ${Novita.ultima.nome}`, 'Tutte le implementazioni, da Officina PDF a oggi, con le date', () => { close(); Novita.cronologia(); })) : null,
+      h('nav', { class: 'dr-sec', 'aria-label': 'Aiutaci a migliorare' }, h('h3', {}, 'Aiutaci a migliorare'),
+        row('send', 'Segnala un problema o un’idea', 'Anche con il file che non viene bene: diventa un caso di prova', () => { close(); segnala(); }, { cls: 'dr-sg' }),
+        (() => { try { return localStorage.getItem('file360-segnala-casella') ? row('comment', 'Segnalazioni ricevute', 'Solo per chi sviluppa file360', () => { close(); nav('segnalazioni'); }) : null; } catch { return null; } })()),
       h('section', { class: 'dr-sec dr-set', 'aria-label': 'Impostazioni' }, h('h3', {}, 'Impostazioni'),
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>

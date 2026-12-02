@@ -247,13 +247,15 @@ def info_pages(out: pathlib.Path, base_html: str, cfg: dict, cloud: bool, versio
 <li>il codice del sito e i modelli dell’OCR, per funzionare anche senza rete.</li>
 </ul>
 <p>Puoi vedere e cancellare tutto dal <strong>Centro privacy</strong> (in alto, «I file restano sul tuo computer»): da lì puoi anche far cancellare i dati in automatico dopo un certo numero di giorni o alla chiusura della scheda, o proteggere i dati personali con una frase segreta. In alternativa, cancella i dati del sito dalle impostazioni del browser.</p>
+<h2>Segnalazioni e idee</h2>
+<p>Se scegli di mandarci una segnalazione («Segnala un problema o un’idea»), il testo, il contatto che lasci (facoltativo), alcune informazioni tecniche (browser, schermo, strumento in uso) e gli eventuali file che <strong>tu</strong> alleghi vengono cifrati nel tuo browser e inviati al sito, dove nessuno può leggerli tranne chi sviluppa file360, con la sua chiave. È l’unico caso in cui un file lascia il dispositivo, e solo se lo aggiungi tu. Li usiamo solo per correggere errori e migliorare il servizio (anche come casi di prova) e li cancelliamo quando non servono più; puoi chiederne la cancellazione con il codice che ricevi all’invio.</p>
 <h2>Cookie e statistiche</h2>
 <p>Il sito non usa cookie, né strumenti di statistica, profilazione o pubblicità, e non incorpora contenuti di altri siti.</p>
 {cloud_par}
 <h2>Il servizio che ospita il sito</h2>
-<p>Il sito è pubblicato su Netlify. Come per ogni sito, il servizio di hosting riceve i dati tecnici necessari a inviare le pagine (indirizzo IP, browser, pagina richiesta, data e ora) e può conservarli per breve tempo per sicurezza, secondo la propria informativa. Non riceve mai i tuoi documenti.</p>
+<p>Il sito è pubblicato su Vercel. Come per ogni sito, il servizio di hosting riceve i dati tecnici necessari a inviare le pagine (indirizzo IP, browser, pagina richiesta, data e ora) e può conservarli per breve tempo per sicurezza, secondo la propria informativa. Non riceve mai i tuoi documenti.</p>
 <h2>I tuoi diritti</h2>
-<p>Poiché non raccogliamo dati personali, non abbiamo dati da consultare, correggere o cancellare. Per qualsiasi domanda puoi usare i <a href="/informazioni/#contatti">contatti</a>.</p>
+<p>Non raccogliamo dati personali, salvo quelli che scegli di scriverci in una segnalazione: per consultarli o cancellarli indica il codice ricevuto all’invio. Per qualsiasi domanda puoi usare i <a href="/informazioni/#contatti">contatti</a>.</p>
 {owner_par}
 <p><small>Ultimo aggiornamento: {today.strftime('%d/%m/%Y')}</small></p>
 """))
