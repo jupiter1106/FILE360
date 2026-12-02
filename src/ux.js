@@ -10,7 +10,9 @@ const UX = (() => {
     ['Ovunque', [['Cerca uno strumento o descrivi cosa devi fare', [MOD, 'K']], ['Cerca (rapido)', ['/']], ['Queste scorciatoie', ['?']], ['Torna alla home', ['G', 'H']], ['Progetti · Ricette · Attività', ['G', 'P / R / A']], ['Tema chiaro o scuro', ['G', 'T']]]],
     ['Con un documento aperto', [['Esegui lo strumento (il pulsante principale)', [MOD, 'Invio']], ['Scarica la versione attuale', [MOD, 'S']], ['Annulla l’ultima modifica applicata (versione precedente)', [MOD, 'Z']], ['Ripristina', [MOD, '⇧', 'Z']], ['Versioni del documento', ['G', 'V']]]],
     ['Nelle finestre', [['Chiudi', ['Esc']], ['Pulsante successivo / precedente', ['Tab', '⇧ Tab']]]],
-    ['In «Modifica»', [['Grassetto · corsivo · sottolineato', [MOD, 'B / I / U']], ['Trova e sostituisci', [MOD, 'F']], ['Modifica testo · casella di testo', ['M', 'T']]]],
+    ['In «Modifica»', [['Grassetto · corsivo · sottolineato', [MOD, 'B / I / U']], ['Copia formato · incolla formato', [MOD, '⇧', 'C / V']], ['Centra · a sinistra · a destra · giustifica', [MOD, 'E / L / R / J']], ['Carattere più grande · più piccolo', [MOD, '] / [']],
+      ['Apice · pedice', [MOD, '⇧ + / =']], ['Maiuscole e minuscole', ['⇧', 'F3']], ['Titolo 1 · 2 · 3 · Normale', [MOD, 'Alt', '1 / 2 / 3', '· ⇧ N']], ['Interlinea 1 · 1,5 · 2', [MOD, '1 / 5 / 2']], ['Elenco puntato · rientro', [MOD, '⇧ L · M']],
+      ['Togli la formattazione', [MOD, 'Spazio']], ['Cella dopo · prima (tabelle)', ['Tab', '⇧ Tab']], ['Trova e sostituisci', [MOD, 'F / H']], ['Modifica testo · casella di testo', ['M', 'T']]]],
   ];
   let helpOpen = null;
   function help() {

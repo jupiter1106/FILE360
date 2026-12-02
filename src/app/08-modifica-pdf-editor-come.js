@@ -994,6 +994,90 @@ async function startEdit(stage, files) {
   colorBar.style.background = lastColor; hlBar.style.background = lastHl;
   const caseBtn = rbtn('aacase', 'Maiuscole/minuscole', e => menu(e.currentTarget, [['MAIUSCOLO', s => s.toLocaleUpperCase('it')], ['minuscolo', s => s.toLocaleLowerCase('it')], ['Iniziali Maiuscole', s => s.toLocaleLowerCase('it').replace(/(^|[\s'’(“"-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('it'))], ['Prima lettera della frase', s => s.toLocaleLowerCase('it').replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('it'))]].map(([l, fn]) => [l, () => withSel(() => transformText(fn))])));
   const clearBtn = rbtn('clearfmt', 'Cancella formattazione', () => withSel(() => mapRuns(r => { const F = FONTS.get(r.f); return { ...r, b: F?.kind === 'doc' ? F.bold : false, i: F?.kind === 'doc' ? F.italic : false, u: false, s: false, hl: null, va: null, c: null }; })));
+  /* copia formato (il pennello di Word): un clic copia lo stile del testo dove sei e lo dà al prossimo testo che selezioni
+     o clicchi; doppio clic lo tiene attivo finché non premi Esc o lo richiudi. Ctrl+Maiusc+C e Ctrl+Maiusc+V da tastiera. */
+  let pennello = null, formatoCopiato = null;
+  const formatoQui = () => {
+    const p = { ...(selRunsProps()[0] || defaultRun()) }; delete p.t;
+    const it = editing ? editing.it : selected();
+    return { r: propsOf(p), al: it?.type === 'text' ? it.align || 'left' : null, lh: it?.type === 'text' ? it.lh : null, base: it?.type === 'text' ? maxSize(it.runs) : null };
+  };
+  function applicaFormato(F) {
+    if (!F) return;
+    const r = F.r;
+    setRunProp({ f: r.f, sz: r.sz, b: !!r.b, i: !!r.i, u: !!r.u, s: !!r.s, c: r.c ?? null, hl: r.hl ?? null, va: r.va ?? null, ls: r.ls ?? null, fill: r.c ? null : (r.fill ?? null) });
+    if (F.al) setPara(it => { it.align = F.al; if (F.al !== 'left' && !it.wrap) { it.wrap = true; it.w = Math.max(it.w || 0, 40); } if (F.lh && F.base) it.lh = Math.round(F.lh / F.base * maxSize(it.runs) * 100) / 100; });
+  }
+  const brushBtn = rbtn('brush', 'Copia formato: copia lo stile del testo e dallo al prossimo testo che selezioni (doppio clic: resta attivo · Ctrl+Maiusc+C e Ctrl+Maiusc+V)', e => {
+    if (e.detail >= 2) { if (pennello) { pennello.fisso = true; toast('Copia formato attivo: seleziona i testi a cui darlo. Esc per finire.'); } return; }
+    if (pennello) return fineFormato();
+    pennello = { ...formatoQui(), fisso: false }; brushBtn.classList.add('on'); viewer.el.classList.add('pennello');
+  });
+  function fineFormato() { pennello = null; brushBtn.classList.remove('on'); viewer.el.classList.remove('pennello'); }
+  const suPennello = e => {
+    if (!pennello || rib.contains(e.target) || e.target.closest?.('.rpop,.modal')) return;
+    setTimeout(() => {
+      if (!pennello) return;
+      if (editing && !editing.el.contains(e.target) && !viewer.el.contains(e.target)) return;
+      if (!editing && selected()?.type !== 'text') return;
+      withSel(() => applicaFormato(pennello));
+      if (!pennello.fisso) fineFormato();
+    }, 60);
+  };
+  // pointerup (non mouseup): la pagina blocca gli eventi del mouse mentre si sceglie un testo
+  document.addEventListener('pointerup', suPennello, true);
+  onLeave(() => document.removeEventListener('pointerup', suPennello, true));
+  // stili rapidi: dimensioni proporzionate al testo normale della pagina
+  const corpoPagina = () => { const m = new Map(); for (const b of pageData.get(viewer.page - 1)?.blocks || []) for (const r of b.runs) if (r.t?.trim()) { const k = Math.round((r.sz || 11) * 2) / 2; m.set(k, (m.get(k) || 0) + r.t.length); } return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] || 11; };
+  const r1 = x => Math.round(x * 2) / 2;
+  const STILI = [
+    ['Normale', b => ({ sz: b, b: false, i: false, u: false, s: false, c: null, hl: null, va: null, ls: null }), 'Ctrl+Maiusc+N'],
+    ['Titolo', b => ({ sz: r1(b * 1.9), b: true, i: false, c: null, va: null }), ''],
+    ['Titolo 1', b => ({ sz: r1(b * 1.5), b: true, i: false, c: null, va: null }), 'Ctrl+Alt+1'],
+    ['Titolo 2', b => ({ sz: r1(b * 1.25), b: true, i: false, c: null, va: null }), 'Ctrl+Alt+2'],
+    ['Titolo 3', b => ({ sz: r1(b * 1.1), b: true, i: true, c: null, va: null }), 'Ctrl+Alt+3'],
+    ['Sottotitolo', b => ({ sz: r1(b * 1.15), b: false, i: false, c: '#555555', va: null }), ''],
+    ['Citazione', b => ({ sz: b, b: false, i: true, c: '#444444', va: null }), ''],
+    ['Enfasi', b => ({ b: true, i: false, c: '#1D4ED8' }), ''],
+    ['Nota', b => ({ sz: r1(b * 0.85), b: false, i: false, c: '#555555', va: null }), ''],
+  ];
+  const stile = nome => withSel(() => { const st0 = STILI.find(x => x[0] === nome); if (st0) setRunProp(st0[1](corpoPagina())); });
+  const stiliBtn = h('button', { class: 'rb lbl stili', title: 'Stili rapidi: Titolo, Sottotitolo, Citazione…', 'aria-label': 'Stili rapidi', onmousedown: keep, onclick: e => {
+    const b = corpoPagina();
+    openPop(e.currentTarget, h('div', { class: 'rmenu rstili' }, STILI.map(([n, f, k]) => { const p = f(b); return h('button', { onmousedown: keep, onclick: () => { closePop(); stile(n); } },
+      h('span', { style: { fontSize: Math.min(22, Math.max(12, (p.sz || b) * 1.15)) + 'px', fontWeight: p.b ? '700' : '400', fontStyle: p.i ? 'italic' : 'normal', color: p.c || 'inherit' } }, n), k ? h('kbd', {}, k) : null); })));
+  } }, ic('type', 17), h('span', {}, 'Stili'));
+  const spazLettere = rbtn('az', 'Spaziatura tra i caratteri', e => menu(e.currentTarget, [['Ristretta', -0.4], ['Normale', 0], ['Espansa', 0.5], ['Molto espansa', 1.2]].map(([l, v]) => [l, () => withSel(() => setRunProp({ ls: v ? v : null }))])));
+  // tabelle come in Excel: Tab va alla cella dopo, Maiusc+Tab a quella prima (riga per riga)
+  function cellaVicina(it, d) {
+    const pi = viewer.page - 1, B = (pageData.get(pi)?.blocks || []).filter(b => b.kind === 'cell' && b.cell);
+    const qui = B.find(b => b.key === it.blockKey); if (!qui) return null;
+    const ord = B.slice().sort((a, b) => Math.abs(a.cell.y0 - b.cell.y0) < 3 ? a.cell.x0 - b.cell.x0 : a.cell.y0 - b.cell.y0);
+    const k = ord.indexOf(qui) + d; if (k < 0 || k >= ord.length) return null;
+    const nb = ord[k];
+    return items[pi].find(x => x.blockKey === nb.key && x.type === 'text') || convertBlock(pi, nb.key);
+  }
+  // le scorciatoie di Word (valgono mentre scrivi e con un testo selezionato)
+  function scorciatoia(ev) {
+    const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey, code = ev.code || '';
+    const fai = f => { ev.preventDefault(); f(); updateRibbon(); return true; };
+    if (ev.key === 'Escape' && pennello) return fai(fineFormato);
+    if (mod && ev.shiftKey && code === 'KeyC') return fai(() => { formatoCopiato = formatoQui(); toast('Formato copiato: seleziona il testo e premi Ctrl+Maiusc+V'); });
+    if (mod && ev.shiftKey && code === 'KeyV') return fai(() => withSel(() => applicaFormato(formatoCopiato || pennello)));
+    if (mod && ev.shiftKey && code === 'KeyN') return fai(() => stile('Normale'));
+    if (mod && ev.altKey && /^Digit[123]$/.test(code)) return fai(() => stile('Titolo ' + code.slice(5)));
+    if (mod && !ev.shiftKey && !ev.altKey && ['e', 'l', 'r', 'j'].includes(k)) return fai(() => alBtn[{ e: 'center', l: 'left', r: 'right', j: 'justify' }[k]].click());
+    if (mod && (code === 'BracketRight' || (ev.shiftKey && (ev.key === '>' || code === 'Period')))) return fai(() => stepSize(1));
+    if (mod && (code === 'BracketLeft' || (ev.shiftKey && (ev.key === '<' || code === 'Comma')))) return fai(() => stepSize(-1));
+    if (mod && !ev.altKey && (ev.key === '=' || ev.key === '+' || code === 'Equal')) return fai(() => (ev.shiftKey || ev.key === '+' ? tog.va_sup : tog.va_sub).click());
+    if (mod && code === 'Space') return fai(() => clearBtn.click());
+    if (ev.shiftKey && ev.key === 'F3') return fai(() => withSel(() => transformText(t => t === t.toLocaleUpperCase('it') ? t.toLocaleLowerCase('it') : t === t.toLocaleLowerCase('it') ? t.replace(/(^|[\s'’(“"-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('it')) : t.toLocaleUpperCase('it'))));
+    if (mod && ev.shiftKey && code === 'KeyL') return fai(() => setPara(it => toggleList(it, 'bullet')));
+    if (mod && !ev.shiftKey && ['Digit1', 'Digit2', 'Digit5'].includes(code) && !ev.altKey) return fai(() => setPara(it => { it.lh = Math.round({ Digit1: 1, Digit2: 2, Digit5: 1.5 }[code] * 1.17 * maxSize(it.runs) * 100) / 100; }));
+    if (mod && code === 'KeyM') return fai(() => indent(ev.shiftKey ? -1 : 1));
+    if (mod && k === 'h') return fai(() => findReplace());
+    return false;
+  }
   // paragrafo
   const alBtn = {};
   const alignBtn = (icn, al, title) => (alBtn[al] = rbtn(icn, title, () => setPara(it => { it.align = al; if (!it.wrap) { it.wrap = true; it.w = Math.max(it.w || 0, 40); } })));
@@ -1008,8 +1092,8 @@ async function startEdit(stage, files) {
   rib.append(
     group(null, undoBtn, redoBtn, resetAllBtn),
     group('Strumenti', modeBtn('edittext', 'textedit', 'Modifica testo', 'Modifica il testo del documento: clicca su un paragrafo, una cella o una riga (M)'), modeBtn('select', 'cursor', 'Seleziona', 'Seleziona, sposta e ridimensiona (V)'), modeBtn('text', 'type', 'Casella di testo', 'Aggiungi testo: clicca o trascina per una casella larga quanto vuoi (T)')),
-    group('Carattere', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, fontSel, h('span', { class: 'rsel-w' }, sizeIn, h('span', { class: 'rsel-u', 'aria-hidden': 'true' }, 'pt')), sizeList, rbtn('growfont', 'Aumenta dimensione', () => stepSize(1)), rbtn('shrinkfont', 'Riduci dimensione', () => stepSize(-1))),
-      h('div', { class: 'rg-row' }, togBtn('bold', 'b', 'Grassetto (Ctrl+B)'), togBtn('italic', 'i', 'Corsivo (Ctrl+I)'), togBtn('underline', 'u', 'Sottolineato (Ctrl+U)'), togBtn('strike', 's', 'Barrato'), vaBtn('sup', 'sup', 'Apice'), vaBtn('sub', 'sub', 'Pedice'), colorBtn, hlBtn, caseBtn, clearBtn))),
+    group('Carattere', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, brushBtn, stiliBtn, fontSel, h('span', { class: 'rsel-w' }, sizeIn, h('span', { class: 'rsel-u', 'aria-hidden': 'true' }, 'pt')), sizeList, rbtn('growfont', 'Aumenta dimensione', () => stepSize(1)), rbtn('shrinkfont', 'Riduci dimensione', () => stepSize(-1))),
+      h('div', { class: 'rg-row' }, togBtn('bold', 'b', 'Grassetto (Ctrl+B)'), togBtn('italic', 'i', 'Corsivo (Ctrl+I)'), togBtn('underline', 'u', 'Sottolineato (Ctrl+U)'), togBtn('strike', 's', 'Barrato'), vaBtn('sup', 'sup', 'Apice'), vaBtn('sub', 'sub', 'Pedice'), colorBtn, hlBtn, caseBtn, spazLettere, clearBtn))),
     group('Paragrafo', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, listBtn('bullets', 'bullet', 'Elenco puntato'), listBtn('numbers', 'number', 'Elenco numerato'), rbtn('indentout', 'Riduci rientro', () => indent(-1)), rbtn('indentin', 'Aumenta rientro', () => indent(1)), spacingBtn),
       h('div', { class: 'rg-row' }, alignBtn('aleft', 'left', 'Allinea a sinistra'), alignBtn('acenter', 'center', 'Centra'), alignBtn('aright', 'right', 'Allinea a destra'), alignBtn('ajust', 'justify', 'Giustifica')))),
     group('Inserisci', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click()), rbtn('sign', 'Firma', signatureDialog), rbtn('table', 'Tabella', e => tableMenu(e.currentTarget)), rbtn('cal', 'Data di oggi', () => insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }))), rbtn('symbol', 'Simbolo', e => symbolMenu(e.currentTarget)), imgInput),
@@ -1931,6 +2015,9 @@ async function startEdit(stage, files) {
       const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey;
       if (ev.key === 'Escape') { ev.preventDefault(); el.blur(); finishEdit(); return; }
       if (mod && (k === 'b' || k === 'i' || k === 'u')) { ev.preventDefault(); withSel(() => toggleProp(k)); return; }
+      if (scorciatoia(ev)) return;
+      // in una cella di tabella: Tab passa alla cella dopo, Maiusc+Tab a quella prima (come in Excel)
+      if (ev.key === 'Tab' && it.kind === 'cell') { const nx = cellaVicina(it, ev.shiftKey ? -1 : 1); if (nx) { ev.preventDefault(); finishEdit(); selId = nx.id; render(); startTextEdit(nx); requestAnimationFrame(() => { if (editing?.it === nx) { const n = textOf(nx.runs).length; setOffsets(editing.el, 0, n); savedSel = [0, n]; } }); } return; }
       if (mod && k === 'f') { ev.preventDefault(); findReplace(); return; }
       // scrittura dal vivo su una scansione: frecce su/giù e Inizio/Fine seguono le righe che si vedono (non il testo nascosto);
       // con Maiusc si estende la selezione
@@ -2219,6 +2306,7 @@ async function startEdit(stage, files) {
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'f') { e.preventDefault(); findReplace(); return; }
     if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(k) && selected()?.type === 'text') { e.preventDefault(); toggleProp(k); updateRibbon(); return; }
+    if ((selected()?.type === 'text' || (pennello && e.key === 'Escape')) && scorciatoia(e)) return;
     if ((e.ctrlKey || e.metaKey) && k === 'a' && (mode === 'edittext' || mode === 'select')) { e.preventDefault(); selId = null; mSet(multiEls().map(refOfEl)); render(); drawProps(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (mRefs().length > 1) {

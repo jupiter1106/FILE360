@@ -68,6 +68,43 @@ test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutt
     ok(await page.locator('.wb-doc h2').innerText() === 'scansione.pdf' && /versione 2/.test(await page.locator('.wb-docinfo').textContent()), dev + ': non torna al documento aggiornato');
   }
 });
+test('modifica come Word: copia formato (anche doppio clic), stili, scorciatoie e Tab tra le celle di una tabella', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  const stile = re => page.evaluate(r => { const e = [...document.querySelectorAll('.v-overlay .it')].find(x => new RegExp(r).test(x.textContent)); if (!e) return null; const sp = e.querySelector('[data-p]') || e, cs = getComputedStyle(sp); return { w: cs.fontWeight, i: cs.fontStyle, sz: parseFloat(cs.fontSize), c: cs.color, al: getComputedStyle(e).textAlign, t: e.textContent }; }, re);
+  const ov = await page.locator('.v-overlay').boundingBox();
+  const nuova = async (y, t) => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('t'); await page.mouse.click(ov.x + 140, ov.y + y); await page.waitForTimeout(150); await page.keyboard.type(t); await page.keyboard.press('Escape'); await page.waitForTimeout(200); };
+  await nuova(70, 'Origine'); await nuova(150, 'Destinazione'); await nuova(230, 'Terza');
+  // l'origine: grassetta, più grande, centrata (scorciatoie Ctrl+B, Ctrl+], Ctrl+E)
+  await page.locator('.v-overlay .it', { hasText: 'Origine' }).dblclick(); await page.waitForTimeout(200);
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Control+b'); for (let i = 0; i < 3; i++) await page.keyboard.press('Control+BracketRight'); await page.keyboard.press('Control+e'); await page.waitForTimeout(150);
+  const o = await stile('Origine'), d0 = await stile('Destinazione');
+  ok(o.w === '700' && o.sz > d0.sz * 1.2 && o.al === 'center', 'scorciatoie: ' + JSON.stringify(o));
+  // copia formato: un clic → si dà al prossimo testo cliccato, poi si spegne
+  await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.locator('.rb[aria-label^="Copia formato"]').click();
+  ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 1, 'il pennello non si accende');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.locator('.v-overlay .it', { hasText: 'Destinazione' }).click(); await page.waitForTimeout(300);
+  ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 0, 'il pennello resta acceso dopo un uso');
+  const d1 = await stile('Destinazione'); ok(d1.w === '700' && Math.abs(d1.sz - o.sz) < 0.6 && d1.al === 'center', 'copia formato non applicato: ' + JSON.stringify(d1));
+  // Ctrl+Maiusc+C / Ctrl+Maiusc+V
+  await page.keyboard.press('Escape'); await page.locator('.v-overlay .it', { hasText: 'Origine' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Control+Shift+KeyC');
+  await page.keyboard.press('Escape'); await page.locator('.v-overlay .it', { hasText: 'Terza' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Control+Shift+KeyV'); await page.waitForTimeout(200);
+  const t1 = await stile('Terza'); ok(t1.w === '700' && Math.abs(t1.sz - o.sz) < 0.6, 'Ctrl+Maiusc+V: ' + JSON.stringify(t1));
+  // stili: Normale (Ctrl+Maiusc+N) e il menu Stili; Maiusc+F3 cambia maiuscole/minuscole
+  await page.keyboard.press('Control+Shift+KeyN'); await page.waitForTimeout(150); const t2 = await stile('Terza'); ok(t2.w === '400' && t2.sz < t1.sz, 'stile Normale: ' + JSON.stringify(t2));
+  await page.locator('.rb.stili').click(); await page.locator('.rstili button', { hasText: 'Citazione' }).click(); await page.waitForTimeout(150);
+  ok((await stile('Terza')).i === 'italic', 'stile Citazione non applicato');
+  await page.keyboard.press('Shift+F3'); await page.waitForTimeout(150); ok((await stile('TERZA'))?.t === 'TERZA', 'Maiusc+F3 non passa a MAIUSCOLO');
+  // Tab tra le celle di un modulo con tabella
+  const { page: p2 } = await open(b, 'desk1440'); await openTool(p2, 'modifica', ['modulo-nativo.pdf']); await p2.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await p2.waitForTimeout(800);
+  await p2.locator('.v-overlay .ln-cell').first().click(); await p2.waitForTimeout(400);
+  const prima = await p2.evaluate(() => document.activeElement?.isContentEditable ? document.activeElement.textContent : null);
+  await p2.keyboard.press('Tab'); await p2.waitForTimeout(400);
+  const dopo = await p2.evaluate(() => document.activeElement?.isContentEditable ? document.activeElement.textContent : null);
+  ok(prima != null && dopo != null && prima !== dopo, `Tab non passa alla cella dopo («${prima}» → «${dopo}»)`);
+  await p2.keyboard.press('Shift+Tab'); await p2.waitForTimeout(400);
+  ok(await p2.evaluate(() => document.activeElement?.textContent) === prima, 'Maiusc+Tab non torna alla cella prima');
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');
