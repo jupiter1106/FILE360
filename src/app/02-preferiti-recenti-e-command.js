@@ -418,7 +418,7 @@ function initApp() {
   if (IS_ARTIFACT || IS_TOUCH) { const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'I file restano sul tuo dispositivo'; }
   if (IS_SITE) {   // sito online: niente «sul tuo computer», si dice che i file non vengono caricati
     const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'Nessun caricamento dei file';
-    const tag = document.querySelector('.brand-tag'); if (tag) tag.textContent = 'strumenti PDF online';
+    // (accanto al logo solo il nome: la frase descrittiva è stata tolta)
     const pr = document.querySelector('.privacy'); if (pr) pr.title = 'I documenti vengono elaborati nel browser: non vengono caricati su nessun server.';
   }
   // il bollino della privacy apre il centro privacy (cosa resta sul dispositivo, cancellazione, protezione)
@@ -2235,6 +2235,23 @@ function makeOCRPrep() {
     }
     return { w, h, g: out };
   }
+  /* puntini di sporco isolati (scansioni rumorose): un punto d'inchiostro piccolissimo senza altro inchiostro intorno.
+     Le virgole dei decimali, i puntini delle «i», i due punti e gli accenti hanno sempre una lettera vicina: restano.
+     Si interviene solo quando i puntini sono tanti (una pagina pulita non cambia). Conti con l'immagine integrale. */
+  function despeckle(img, r1 = 2, r2 = 7, minimo = 1500) {
+    const { w, h, g } = img, W = w + 1, I = new Uint32Array(W * (h + 1));
+    for (let y = 0; y < h; y++) { let run = 0; const o = y * w, a = (y + 1) * W, b = y * W; for (let x = 0; x < w; x++) { run += g[o + x] < 128 ? 1 : 0; I[a + x + 1] = I[b + x + 1] + run; } }
+    const box = (x0, y0, x1, y1) => { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1); return I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]; };
+    const via = [];
+    for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) if (g[o + x] < 128) {
+      const core = box(x - r1, y - r1, x + r1 + 1, y + r1 + 1);
+      if (core <= (r1 + 1) * (r1 + 1) && box(x - r2, y - r2, x + r2 + 1, y + r2 + 1) === core) via.push(o + x);
+    } }
+    if (via.length < minimo) return img;
+    const out = new Uint8ClampedArray(g);
+    for (const i of via) { const x = i % w, y = (i / w) | 0; let t = 0, n = 0; for (const [dx, dy] of [[-r2, 0], [r2, 0], [0, -r2], [0, r2]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { t += g[yy * w + xx]; n++; } } out[i] = n ? t / n : 255; }
+    return { w, h, g: out };
+  }
   /* dark pixel sample on a reduced image, for skew / orientation analysis */
   function darkPoints(img, maxW = 1100) {
     const k = Math.max(1, Math.ceil(img.w / maxW));
@@ -2315,7 +2332,7 @@ function makeOCRPrep() {
     if (orient) { const r = rotateCanvas(canvas, orient); canvas = r.canvas; M = mul(M, r.M); }
     // la pagina in grigi già calcolata (stessa immagine) si riusa
     let img = !orient && gray ? gray : toGray(canvas);
-    if (enhance) { img = stretch(flattenBackground(img)); if (noiseLevel(img) > 5) img = stretch(median3(img)); }
+    if (enhance) { img = stretch(flattenBackground(img)); if (noiseLevel(img) > 5) img = stretch(median3(img)); img = despeckle(img); }
     if (enhance && scale > 1.5) {
       try {
         if (img === gray) img = { w: img.w, h: img.h, g: new Uint8ClampedArray(img.g) };
@@ -2454,7 +2471,7 @@ function makeOCRPrep() {
     o.release = () => { if (c) c.width = c.height = 0; c = null; };
     return o;
   }
-  return { prepare, lazyPrep, ScanLines, noiseLevel, median3, sauvola, toCanvas, toGray, looksVertical, rotateCanvas, inv, apply, mul, estimateSkew, flattenBackground, stretch, lineField, applyField };
+  return { prepare, lazyPrep, ScanLines, noiseLevel, median3, despeckle, sauvola, toCanvas, toGray, looksVertical, rotateCanvas, inv, apply, mul, estimateSkew, flattenBackground, stretch, lineField, applyField };
 }
 const OCRPrep = makeOCRPrep();
 

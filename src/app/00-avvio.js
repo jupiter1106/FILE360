@@ -40,7 +40,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -220,6 +220,10 @@ const ICONS = {
   hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
   ocr:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
   redact:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6.5" y="8" width="8" height="3.2" rx=".6" fill="currentColor"/><path d="M6.5 15.5h11"/>',
+  brush:'<path d="m14.6 2.2 7.2 7.2-9.7 9.7-7.2-7.2z"/><path d="m9.5 7.3 7.2 7.2"/><path d="M4.9 11.9 2.3 21.7l9.8-2.6"/>',
+  send:'<path d="M14.5 21.7a.5.5 0 0 0 .9-.1L22 2.6a.5.5 0 0 0-.6-.6L2.4 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 10.9"/>',
+  clip:'<path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  settings:'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   upload:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   download:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
@@ -493,6 +497,8 @@ function keepMoveFocus(el, label, other, msg) {
   });
 }
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
+// «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
+function segnala(opz = {}) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.apri(opz); }
 function toastActions(msg, actions, ms = 7000) {
   const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -702,7 +708,8 @@ const Errors = (() => {
     modal([h('h3', {}, info.title), h('p', {}, info.text),
       info.actions.length ? h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px', margin: '10px 0' } }, info.actions.map(([l, f]) => h('button', { class: 'btn sm', onclick: () => { closeAllModals(); f(); } }, l))) : null,
       h('details', { class: 'err-tech' }, h('summary', {}, 'Dettaglio tecnico'), h('pre', {}, info.tech)),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'))], { width: 520 });
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'),
+        h('button', { class: 'btn primary', onclick: () => { closeAllModals(); segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } }); } }, ic('send', 15), 'Segnala il problema'))], { width: 520 });
   }
   // mostra l'errore: avviso con le azioni + «Dettagli»; lo registra nelle attività
   let last = null;
@@ -714,7 +721,8 @@ const Errors = (() => {
     last = { at: Date.now(), info };
     if (!ctx.quiet) console.error(e);
     if (ctx.inline) { if (!ctx.noLog && typeof Activity !== 'undefined') Activity.error(info, ctx); return info; }   // lo mostra chi chiama, nel suo riquadro
-    const acts = [...info.actions, ['Dettagli', () => details(info)]];
+    // un errore imprevisto o un file che non si apre: si può segnalare con un clic (il file si allega solo se lo scegli)
+    const acts = [...info.actions, ['Dettagli', () => details(info)], ...(['other', 'invalid'].includes(info.kind) ? [['Segnala', () => segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } })]] : [])];
     // un errore con le sue azioni resta finché non lo si chiude o non si sceglie cosa fare: niente conto alla rovescia
     const text = ctx.skipped && ctx.file ? `«${ctx.file.name}» non è stato aggiunto. ${info.text}` : info.text;
     const t = h('div', { class: 'toast error act err-toast', role: 'alert' }, ic('alert', 16, 2.4), h('span', { class: 'toast-m', title: text }, text),
@@ -1254,7 +1262,8 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'))));
   const pdfOut = outputs.find(o => /\.pdf$/i.test(o.name));
   let navigating = false;
-  const next = noNext ? null : fr.pushed ? Flow.nextChips(() => { navigating = true; mref?.close(); }) : (!multi || outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1) && pdfOut ? resNext(pdfOut, () => { navigating = true; m.close(); }) : null;
+  // «Continua con questo file»: sul documento aggiornato (versione nuova) o con i file appena prodotti
+  const next = noNext ? null : fr.pushed ? Flow.continua(() => { navigating = true; mref?.close(); }) : Flow.continua(() => { navigating = true; mref?.close(); }, pdfOut && outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1 && !multi ? [pdfOut] : outputs);
   const o0 = outputs[primary ?? 0];
   const main = multi
     ? h('button', { class: 'btn primary big', 'data-autofocus': '', onclick: async () => download(await zipOutputs(outputs), zipName || 'file.zip', 'application/zip') }, ic('zip', 18), `Scarica tutto (ZIP, ${outputs.length} file)`)
@@ -1289,14 +1298,17 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     namesBar,
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
+    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish', onclick: () => segnala({ tipo: 'problema', testo: `Risultato di «${TOOLS[CURRENT_TOOL]?.title || CURRENT_TOOL}»: `, files: [] }) }, 'Segnalacelo'), ', anche con il file: ci aiuta a migliorare.'),
     typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {
       const st = fr.pushed && Flow.state ? Flow.state() : null;
       if (!st || st.n < 2) return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
-      return h('span', { class: 'res-ver' }, h('span', { class: 'muted' }, `Documento aggiornato · versione ${st.n}`), h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
+      return h('span', { class: 'res-ver' }, h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
     })(),
-      h('button', { class: 'btn res-done', onclick: () => m.close() }, 'Continua a lavorare'))],
+      h('div', { class: 'res-fa' },
+        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[CURRENT_TOOL] ? `Resta in ${TOOLS[CURRENT_TOOL].short}` : 'Chiudi'),
+        fr.pushed ? h('button', { class: 'btn res-doc', onclick: () => { navigating = true; m.close(); nav(''); } }, ic('layers', 15), 'Torna al documento') : null))],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() });
   if (stat && stat.celebrate) resConfetti(m.box);
   resFly(m.box);
@@ -1447,7 +1459,7 @@ function resultNames(outputs, onChange) {
     };
     const segEl = seg([['originali', 'Come prima'], ['contenuto', 'Dal contenuto']], mode, v => { mode = v; AutoName.setPref(v); apply(); });
     bar.replaceChildren(h('span', { class: 'res-names-l' }, ic('textedit', 15), 'Nomi dei file'), segEl,
-      h('span', { class: 'muted small' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
+      h('span', { class: 'muted small', title: withAuto.length === 1 ? withAuto[0]._auto : '' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
     bar.hidden = false;
     apply();
   })().catch(e => console.warn(e));

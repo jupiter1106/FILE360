@@ -1,0 +1,81 @@
+// Segnalazioni e idee: chi usa il sito scrive e allega file (anche grandi, a pezzi); sul servizio arrivano solo dati
+// cifrati; chi sviluppa li legge, scarica gli allegati identici e li cancella. Gira con la VERA funzione Vercel
+// (api/segnala.mjs) e un finto Vercel Blob che risponde come quello vero (test/rete_server.mjs).
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path'), crypto = require('crypto'), fs = require('fs'), os = require('os');
+const PORTA = 8990 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+(async () => {
+  const srv = spawn('node', [path.join(__dirname, '..', 'rete_server.mjs'), String(PORTA)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((r, j) => { srv.stdout.on('data', d => { if (/pronto/.test(d)) r(); }); setTimeout(() => j(new Error('server non partito')), 20000); });
+  const b = await chromium.launch();
+  let fallito = 0;
+  const prova = async (nome, f) => { const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n')[0]}`); } };
+  const utente = await b.newContext({ viewport: { width: 1440, height: 900 } }), sviluppo = await b.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  const pu = await utente.newPage(), ps = await sviluppo.newPage();
+  for (const p of [pu, ps]) p.on('pageerror', e => console.log('  errore pagina:', e.message));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-')), FILE = [['tabella-storta.pdf', 7.4e6], ['foto modulo.jpg', 180e3]].map(([n, s]) => { const x = crypto.randomBytes(s); fs.writeFileSync(path.join(dir, n), x); return { n, h: sha(x), p: path.join(dir, n) }; });
+  const TESTO = 'La tabella a pagina 2 esce con le colonne sfasate in Word. Parola-spia: zafferano-77.';
+
+  await prova('senza la chiave sul sito il modulo lo dice e non invia', async () => {
+    await pu.goto(BASE + '/'); await pu.waitForSelector('.foot-sg'); await pu.click('.foot-sg');
+    await pu.waitForSelector('.sg-t'); await pu.waitForFunction(() => /non sono ancora attive/.test(document.querySelector('.sg-stato')?.textContent || ''), null, { timeout: 8000 });
+    ok(await pu.locator('.sg-azioni .btn.primary').isDisabled(), 'Invia attivo senza servizio');
+    await pu.keyboard.press('Escape');
+  });
+  let chiave = '';
+  await prova('chi sviluppa crea la chiave nella pagina «Segnalazioni ricevute» (copia di sicurezza scaricata) e la mette sul sito', async () => {
+    await ps.goto(BASE + '/#segnalazioni'); await ps.waitForSelector('.sg-casella .rt-card');
+    const dl = ps.waitForEvent('download'); await ps.locator('.rt-card button', { hasText: 'Crea la chiave' }).click();
+    const d = await dl; ok(d.suggestedFilename() === 'chiave-segnalazioni-file360.json', 'copia della chiave non scaricata');
+    const j = JSON.parse(fs.readFileSync(await d.path(), 'utf8')); ok(j.ePriv && j.fPriv, 'copia della chiave incompleta');
+    chiave = await ps.evaluate(async () => Segnala._prova.pubblica((await Segnala._prova.chiavi()).j));
+    await fetch(BASE + '/__test/chiave', { method: 'POST', body: chiave });
+    await ps.waitForSelector('.sg-ch h2'); ok(/Segnalazioni ricevute/.test(await ps.locator('.sg-ch h2').innerText()), 'pagina non aperta');
+  });
+  await prova('chi usa il sito manda un problema con due allegati (uno da 7 MB, a pezzi): «Grazie», con il codice', async () => {
+    await pu.reload(); await pu.waitForSelector('.foot-sg'); await pu.click('.foot-sg'); await pu.waitForSelector('.sg-t');
+    await pu.fill('.sg-t', TESTO); await pu.fill('.sg input[type=text]', 'prova@esempio.it');
+    await pu.locator('.sg-zona input[type=file]').setInputFiles(FILE.map(f => f.p));
+    ok(await pu.locator('.sg-files .ch-a').count() === 2, 'allegati non elencati');
+    await pu.locator('.sg-azioni .btn.primary').click();
+    await pu.waitForSelector('.sg-ok', { timeout: 60000 }); ok(/Codice [A-Z0-9_-]{6}/i.test(await pu.locator('.sg-ok').innerText()), 'manca il codice');
+  });
+  await prova('sul servizio arrivano solo dati cifrati: né il testo né i file sono leggibili', async () => {
+    const L = await (await fetch(BASE + '/__test/blob')).json();
+    ok(L.length >= 4 && L.some(x => x.p.endsWith('/m')), 'pezzi mancanti: ' + L.length);
+    const tutto = Buffer.concat(L.map(x => Buffer.from(x.b64, 'base64')));
+    ok(!tutto.includes('zafferano-77') && !tutto.includes('prova@esempio.it') && !tutto.includes('tabella-storta'), 'testo in chiaro sul servizio');
+    for (const f of FILE) { const x = fs.readFileSync(f.p); ok(!tutto.includes(x.subarray(1000, 1064)), f.n + ' in chiaro sul servizio'); }
+  });
+  await prova('chi sviluppa la legge, scarica gli allegati identici e il «banco di prova» in ZIP', async () => {
+    await ps.reload(); await ps.waitForSelector('.sg-card', { timeout: 20000 });
+    const t = await ps.locator('.sg-card').first().innerText();
+    ok(t.includes('zafferano-77') && t.includes('prova@esempio.it') && t.includes('tabella-storta.pdf'), 'scheda incompleta: ' + t.slice(0, 120));
+    for (const f of FILE) {
+      const dl = ps.waitForEvent('download'); await ps.locator('.sg-card .ch-f', { hasText: f.n }).locator('button[aria-label^="Scarica"]').click();
+      const d = await dl; ok(sha(fs.readFileSync(await d.path())) === f.h, f.n + ' scaricato diverso');
+    }
+    const dz = ps.waitForEvent('download'); await ps.locator('.sg-top button', { hasText: 'Scarica tutto' }).click(); ok((await dz).suggestedFilename() === 'segnalazioni-file360.zip', 'zip');
+  });
+  await prova('senza la firma di chi sviluppa il servizio non elenca né scarica', async () => {
+    const r1 = await fetch(BASE + '/api/segnala/?op=elenco'); ok(r1.status === 401, 'elenco senza firma: ' + r1.status);
+    const r2 = await fetch(BASE + '/api/segnala/?op=elenco', { headers: { 'x-f360-ts': String(Date.now()), 'x-f360-firma': 'AAAA' } }); ok(r2.status === 401, 'firma finta accettata');
+  });
+  await prova('un errore imprevisto o un file che non si apre ha «Segnala»: il modulo si apre già scritto', async () => {
+    await pu.goto(BASE + '/'); await pu.waitForSelector('.foot-sg');
+    await pu.evaluate(() => Errors.show(new Error('Qualcosa di strano nella tabella'), { tool: 'word' }));
+    await pu.locator('.err-toast .toast-b', { hasText: 'Segnala' }).click(); await pu.waitForSelector('.sg-t');
+    ok(/Qualcosa non ha funzionato/.test(await pu.locator('.sg-t').inputValue()), 'testo non precompilato');
+    ok(/errore/.test(await pu.locator('.sg-tech').textContent()), 'dettaglio tecnico non incluso');
+  });
+  await prova('chi sviluppa elimina la segnalazione: sparisce anche dal servizio', async () => {
+    ps.once('dialog', d => d.accept()); await ps.locator('.sg-card button', { hasText: 'Elimina' }).first().click();
+    await ps.waitForSelector('.sg-vuota', { timeout: 15000 });
+    ok((await (await fetch(BASE + '/__test/blob')).json()).length === 0, 'restano pezzi sul servizio');
+  });
+  await b.close(); srv.kill();
+  console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

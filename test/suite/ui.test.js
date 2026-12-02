@@ -30,6 +30,102 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
     for (const [x, y] of g.punti) ok(await apre(page, x, y), `${dev}: il clic sulla sfera in (${Math.round(x)}, ${Math.round(y)}) non chiede la scelta del file`);
   }
 });
+test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
+  const { page } = await open(b, 'desk1440');
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
+  for (const id of ['numeri', 'pdfa']) {
+    await page.locator(`.wb-f[data-id="${id}"]`).click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res', { timeout: 60000 }); await page.waitForTimeout(500);
+    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
+    await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {});
+    // anche passando dall'indietro dello strumento (Ruota lavora senza finestra): il riquadro c'è
+    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await page.locator('.toolhead [aria-label="Home"]').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
+    ok(await page.locator('.wb-ins-row').count() > 0, `dopo «${id}» il riquadro «Cosa ho notato» è vuoto`);
+  }
+  await page.fill('.wb-f-q', 'ridurre il peso'); await page.waitForTimeout(200);
+  ok(await page.locator('.wb-f-l .wb-f').first().getAttribute('data-id') === 'comprimi', 'la ricerca non porta a Comprimi');
+  await page.fill('.wb-f-q', 'fattura xml'); await page.waitForTimeout(200);
+  ok(await page.locator('.wb-f-x[data-id="fatture"]').count() === 1, 'i servizi per altri file non compaiono a parte');
+  await page.press('.wb-f-q', 'Escape'); ok(!(await page.locator('.wb-f-tabs').isHidden()) && await page.locator('.wb-f').count() > 30, 'Esc non torna all’elenco completo');
+});
+test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutte le funzioni; «Torna al documento»', async b => {
+  for (const dev of ['desk1280', 'iphone13']) {
+    const { page } = await open(b, dev);
+    await page.locator('.orb-input').setInputFiles(fx('scansione.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 });
+    const tutte = await page.locator('.wb-f').count();
+    await page.locator('.wb-f[data-id="comprimi"]').click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res .cf', { timeout: 60000 });
+    ok(!(await page.getByText('Continua a lavorare').count()), 'c’è ancora «Continua a lavorare»');
+    ok(await page.locator('.res-done', { hasText: 'Resta in' }).count() === 1, 'manca «Resta in …»');
+    await page.waitForSelector('.cf-row', { timeout: 15000 }).catch(() => {});
+    ok(await page.locator('.cf-row').count() > 0, dev + ': nessun suggerimento sulla nuova versione');
+    const n = +(await page.locator('.cf-all').innerText()).match(/\d+/)[0];
+    ok(n === tutte - 1, `${dev}: «Tutte le funzioni» ne conta ${n}, il documento ne ha ${tutte} (meno quella appena usata)`);
+    // il pulsante in fondo resta tutto dentro la finestra anche sul telefono
+    const fuori = await page.evaluate(() => { const m = document.querySelector('.modal.res').getBoundingClientRect(); return [...document.querySelectorAll('.res-foot .btn')].some(x => { const r = x.getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1; }); });
+    ok(!fuori, dev + ': un pulsante della finestra esce dal bordo');
+    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
+    ok(await page.locator('.wb-doc h2').innerText() === 'scansione.pdf' && /versione 2/.test(await page.locator('.wb-docinfo').textContent()), dev + ': non torna al documento aggiornato');
+  }
+});
+test('modifica come Word: copia formato (anche doppio clic), stili, scorciatoie e Tab tra le celle di una tabella', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  const stile = re => page.evaluate(r => { const e = [...document.querySelectorAll('.v-overlay .it')].find(x => new RegExp(r).test(x.textContent)); if (!e) return null; const sp = e.querySelector('[data-p]') || e, cs = getComputedStyle(sp); return { w: cs.fontWeight, i: cs.fontStyle, sz: parseFloat(cs.fontSize), c: cs.color, al: getComputedStyle(e).textAlign, t: e.textContent }; }, re);
+  const ov = await page.locator('.v-overlay').boundingBox();
+  const nuova = async (y, t) => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('t'); await page.mouse.click(ov.x + 140, ov.y + y); await page.waitForTimeout(150); await page.keyboard.type(t); await page.keyboard.press('Escape'); await page.waitForTimeout(200); };
+  await nuova(70, 'Origine'); await nuova(150, 'Destinazione'); await nuova(230, 'Terza');
+  // l'origine: grassetta, più grande, centrata (scorciatoie Ctrl+B, Ctrl+], Ctrl+E)
+  await page.locator('.v-overlay .it', { hasText: 'Origine' }).dblclick(); await page.waitForTimeout(200);
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Control+b'); for (let i = 0; i < 3; i++) await page.keyboard.press('Control+BracketRight'); await page.keyboard.press('Control+e'); await page.waitForTimeout(150);
+  const o = await stile('Origine'), d0 = await stile('Destinazione');
+  ok(o.w === '700' && o.sz > d0.sz * 1.2 && o.al === 'center', 'scorciatoie: ' + JSON.stringify(o));
+  // copia formato: un clic → si dà al prossimo testo cliccato, poi si spegne
+  await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.locator('.rb[aria-label^="Copia formato"]').click();
+  ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 1, 'il pennello non si accende');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.locator('.v-overlay .it', { hasText: 'Destinazione' }).click(); await page.waitForTimeout(300);
+  ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 0, 'il pennello resta acceso dopo un uso');
+  const d1 = await stile('Destinazione'); ok(d1.w === '700' && Math.abs(d1.sz - o.sz) < 0.6 && d1.al === 'center', 'copia formato non applicato: ' + JSON.stringify(d1));
+  // Ctrl+Maiusc+C / Ctrl+Maiusc+V
+  await page.keyboard.press('Escape'); await page.locator('.v-overlay .it', { hasText: 'Origine' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Control+Shift+KeyC');
+  await page.keyboard.press('Escape'); await page.locator('.v-overlay .it', { hasText: 'Terza' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Control+Shift+KeyV'); await page.waitForTimeout(200);
+  const t1 = await stile('Terza'); ok(t1.w === '700' && Math.abs(t1.sz - o.sz) < 0.6, 'Ctrl+Maiusc+V: ' + JSON.stringify(t1));
+  // stili: Normale (Ctrl+Maiusc+N) e il menu Stili; Maiusc+F3 cambia maiuscole/minuscole
+  await page.keyboard.press('Control+Shift+KeyN'); await page.waitForTimeout(150); const t2 = await stile('Terza'); ok(t2.w === '400' && t2.sz < t1.sz, 'stile Normale: ' + JSON.stringify(t2));
+  await page.locator('.rb.stili').click(); await page.locator('.rstili button', { hasText: 'Citazione' }).click(); await page.waitForTimeout(150);
+  ok((await stile('Terza')).i === 'italic', 'stile Citazione non applicato');
+  await page.keyboard.press('Shift+F3'); await page.waitForTimeout(150); ok((await stile('TERZA'))?.t === 'TERZA', 'Maiusc+F3 non passa a MAIUSCOLO');
+  // Tab tra le celle di un modulo con tabella
+  const { page: p2 } = await open(b, 'desk1440'); await openTool(p2, 'modifica', ['modulo-nativo.pdf']); await p2.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await p2.waitForTimeout(800);
+  await p2.locator('.v-overlay .ln-cell').first().click(); await p2.waitForTimeout(400);
+  const prima = await p2.evaluate(() => document.activeElement?.isContentEditable ? document.activeElement.textContent : null);
+  await p2.keyboard.press('Tab'); await p2.waitForTimeout(400);
+  const dopo = await p2.evaluate(() => document.activeElement?.isContentEditable ? document.activeElement.textContent : null);
+  ok(prima != null && dopo != null && prima !== dopo, `Tab non passa alla cella dopo («${prima}» → «${dopo}»)`);
+  await p2.keyboard.press('Shift+Tab'); await p2.waitForTimeout(400);
+  ok(await p2.evaluate(() => document.activeElement?.textContent) === prima, 'Maiusc+Tab non torna alla cella prima');
+});
+test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più e in meno, eliminazione; il testo tolto sparisce davvero dal PDF', async b => {
+  const salva = async page => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+    return page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...require('fs').readFileSync(await dl.path())]); };
+  const apri = async () => { const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['../bench/tabelle/intestazione-unita.pdf']); await page.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await page.waitForTimeout(600); await page.locator('.v-overlay .ln-cell').nth(6).click(); await page.waitForSelector('.tb-bar'); return page; };
+  // righe e colonne: la cella cliccata è «Consulenza fiscale» (prima colonna)
+  let page = await apri();
+  ok(await page.locator('.tb-bar .tb-b').count() === 7, 'la barra della tabella non ha i 7 comandi');
+  await page.locator('.tb-b[aria-label="Riga sotto"]').click(); await page.waitForTimeout(300);
+  ok(await page.locator('.tb-bar').count() === 1, 'dopo un comando la barra sparisce');
+  await page.locator('.tb-b[aria-label="Togli la colonna"]').click(); await page.waitForTimeout(300);
+  let txt = await salva(page);
+  ok(!/Consulenza fiscale|Tenuta contabilit|Entrate/.test(txt), 'il testo della colonna tolta resta nel PDF: ' + txt.slice(0, 160));
+  ok(/Revisione conti/.test(txt) && /Ricavi 2026/.test(txt) && /495,13/.test(txt), 'testo delle altre colonne perso: ' + txt.slice(0, 200));
+  // eliminare tutta la tabella
+  page = await apri();
+  await page.locator('.tb-b[aria-label="Elimina la tabella"]').click(); await page.waitForTimeout(300);
+  ok(await page.locator('.tb-bar').count() === 0 && await page.locator('.v-overlay .it-grid').count() === 0, 'la tabella non è sparita');
+  txt = await salva(page);
+  ok(!/Revisione conti|Ricavi 2026|495,13|Pratica SUAP/.test(txt), 'il testo della tabella eliminata resta nel PDF: ' + txt.slice(0, 160));
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');

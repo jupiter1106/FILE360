@@ -41,7 +41,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -221,6 +221,10 @@ const ICONS = {
   hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
   ocr:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
   redact:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6.5" y="8" width="8" height="3.2" rx=".6" fill="currentColor"/><path d="M6.5 15.5h11"/>',
+  brush:'<path d="m14.6 2.2 7.2 7.2-9.7 9.7-7.2-7.2z"/><path d="m9.5 7.3 7.2 7.2"/><path d="M4.9 11.9 2.3 21.7l9.8-2.6"/>',
+  send:'<path d="M14.5 21.7a.5.5 0 0 0 .9-.1L22 2.6a.5.5 0 0 0-.6-.6L2.4 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 10.9"/>',
+  clip:'<path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  settings:'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   upload:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   download:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
@@ -494,6 +498,8 @@ function keepMoveFocus(el, label, other, msg) {
   });
 }
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
+// «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
+function segnala(opz = {}) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.apri(opz); }
 function toastActions(msg, actions, ms = 7000) {
   const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -703,7 +709,8 @@ const Errors = (() => {
     modal([h('h3', {}, info.title), h('p', {}, info.text),
       info.actions.length ? h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px', margin: '10px 0' } }, info.actions.map(([l, f]) => h('button', { class: 'btn sm', onclick: () => { closeAllModals(); f(); } }, l))) : null,
       h('details', { class: 'err-tech' }, h('summary', {}, 'Dettaglio tecnico'), h('pre', {}, info.tech)),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'))], { width: 520 });
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn', onclick: async () => { await copyText(info.tech); } }, 'Copia il dettaglio'),
+        h('button', { class: 'btn primary', onclick: () => { closeAllModals(); segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } }); } }, ic('send', 15), 'Segnala il problema'))], { width: 520 });
   }
   // mostra l'errore: avviso con le azioni + «Dettagli»; lo registra nelle attività
   let last = null;
@@ -715,7 +722,8 @@ const Errors = (() => {
     last = { at: Date.now(), info };
     if (!ctx.quiet) console.error(e);
     if (ctx.inline) { if (!ctx.noLog && typeof Activity !== 'undefined') Activity.error(info, ctx); return info; }   // lo mostra chi chiama, nel suo riquadro
-    const acts = [...info.actions, ['Dettagli', () => details(info)]];
+    // un errore imprevisto o un file che non si apre: si può segnalare con un clic (il file si allega solo se lo scegli)
+    const acts = [...info.actions, ['Dettagli', () => details(info)], ...(['other', 'invalid'].includes(info.kind) ? [['Segnala', () => segnala({ tipo: 'problema', testo: info.title + ': ' + info.text + '\n\n', extra: { errore: info.tech.slice(0, 1500) } })]] : [])];
     // un errore con le sue azioni resta finché non lo si chiude o non si sceglie cosa fare: niente conto alla rovescia
     const text = ctx.skipped && ctx.file ? `«${ctx.file.name}» non è stato aggiunto. ${info.text}` : info.text;
     const t = h('div', { class: 'toast error act err-toast', role: 'alert' }, ic('alert', 16, 2.4), h('span', { class: 'toast-m', title: text }, text),
@@ -1255,7 +1263,8 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'))));
   const pdfOut = outputs.find(o => /\.pdf$/i.test(o.name));
   let navigating = false;
-  const next = noNext ? null : fr.pushed ? Flow.nextChips(() => { navigating = true; mref?.close(); }) : (!multi || outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1) && pdfOut ? resNext(pdfOut, () => { navigating = true; m.close(); }) : null;
+  // «Continua con questo file»: sul documento aggiornato (versione nuova) o con i file appena prodotti
+  const next = noNext ? null : fr.pushed ? Flow.continua(() => { navigating = true; mref?.close(); }) : Flow.continua(() => { navigating = true; mref?.close(); }, pdfOut && outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1 && !multi ? [pdfOut] : outputs);
   const o0 = outputs[primary ?? 0];
   const main = multi
     ? h('button', { class: 'btn primary big', 'data-autofocus': '', onclick: async () => download(await zipOutputs(outputs), zipName || 'file.zip', 'application/zip') }, ic('zip', 18), `Scarica tutto (ZIP, ${outputs.length} file)`)
@@ -1290,14 +1299,17 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     namesBar,
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
+    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish', onclick: () => segnala({ tipo: 'problema', testo: `Risultato di «${TOOLS[CURRENT_TOOL]?.title || CURRENT_TOOL}»: `, files: [] }) }, 'Segnalacelo'), ', anche con il file: ci aiuta a migliorare.'),
     typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {
       const st = fr.pushed && Flow.state ? Flow.state() : null;
       if (!st || st.n < 2) return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
-      return h('span', { class: 'res-ver' }, h('span', { class: 'muted' }, `Documento aggiornato · versione ${st.n}`), h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
+      return h('span', { class: 'res-ver' }, h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
     })(),
-      h('button', { class: 'btn res-done', onclick: () => m.close() }, 'Continua a lavorare'))],
+      h('div', { class: 'res-fa' },
+        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[CURRENT_TOOL] ? `Resta in ${TOOLS[CURRENT_TOOL].short}` : 'Chiudi'),
+        fr.pushed ? h('button', { class: 'btn res-doc', onclick: () => { navigating = true; m.close(); nav(''); } }, ic('layers', 15), 'Torna al documento') : null))],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() });
   if (stat && stat.celebrate) resConfetti(m.box);
   resFly(m.box);
@@ -1448,7 +1460,7 @@ function resultNames(outputs, onChange) {
     };
     const segEl = seg([['originali', 'Come prima'], ['contenuto', 'Dal contenuto']], mode, v => { mode = v; AutoName.setPref(v); apply(); });
     bar.replaceChildren(h('span', { class: 'res-names-l' }, ic('textedit', 15), 'Nomi dei file'), segEl,
-      h('span', { class: 'muted small' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
+      h('span', { class: 'muted small', title: withAuto.length === 1 ? withAuto[0]._auto : '' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
     bar.hidden = false;
     apply();
   })().catch(e => console.warn(e));
@@ -2933,6 +2945,8 @@ const PT = (() => {
     const showPos = new Map(shows.map((s2, i) => [s2, i]));
     const continuous = (a, b2) => { if (!a || !b2 || b2.op === "'" || b2.op === '"') return false; for (let i = a.idx + 1; i < b2.idx; i++) if (POS.has(ops[i].op)) return false; return true; };
     function faithful(b) {
+      // un blocco spostato (trascinato, o la sua riga di tabella è scesa) non resta dov'era: si riscrive al posto nuovo
+      if (b.moved) return null;
       const srcs = b.srcs || []; if (!srcs.length || !(b.pieces || []).length) return null;
       // le righe nuove (dall'impaginazione): pezzi con la stessa linea di base, da sinistra a destra
       const ps = b.pieces.filter(q => String(q.t || '').replace(/­/g, '')).slice().sort((x, y) => x.base - y.base || x.x - y.x), lines = [];
@@ -3189,7 +3203,45 @@ const PT = (() => {
     return result;
   }
 
-  return { glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
+  /* ---------- linee di una tabella tolte dal contenuto della pagina ----------
+     Quando una tabella del PDF diventa modificabile (Modifica \u203a Tabella) la sua griglia si ridisegna: le linee vecchie
+     (tratti sottili e contorni dentro il riquadro della tabella) si tolgono dal contenuto, il resto della pagina \u2014
+     testo, riempimenti colorati, immagini \u2014 resta com'è. rects: riquadri delle tabelle nelle coordinate dell'editor. */
+  function removeLines(pdfDoc, pageIndex, vt, rects) {
+    if (!rects?.length) return 0;
+    const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context, bytes = pageContent(page), ops = parseContent(bytes);
+    const PATH = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're']), PAINT = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
+    let ctm = [1, 0, 0, 1, 0, 0], lw = 1; const st = [], drop = new Set();
+    let path = [], pts = [], hasRe = false;
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i], v = o.args.map(x => x && x.t === '#' ? x.v : NaN);
+      if (o.op === 'q') st.push([ctm, lw]); else if (o.op === 'Q') { if (st.length) [ctm, lw] = st.pop(); }
+      else if (o.op === 'cm' && v.length === 6 && v.every(isFinite)) ctm = mul(v, ctm);
+      else if (o.op === 'w' && isFinite(v[0])) lw = v[0];
+      else if (PATH.has(o.op)) {
+        path.push(i); const M = mul(ctm, vt);
+        if (o.op === 're' && v.length === 4) { hasRe = true; for (const [x, y] of [[v[0], v[1]], [v[0] + v[2], v[1] + v[3]]]) pts.push(apply(M, x, y)); }
+        else for (let k = 0; k + 1 < v.length; k += 2) if (isFinite(v[k]) && isFinite(v[k + 1])) pts.push(apply(M, v[k], v[k + 1]));
+      } else if (PAINT.has(o.op)) {
+        if (pts.length) {
+          const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+          const dentro = rects.some(r => b.x0 >= r.x0 - 3 && b.x1 <= r.x1 + 3 && b.y0 >= r.y0 - 3 && b.y1 <= r.y1 + 3);
+          const sottile = b.x1 - b.x0 <= 3.2 || b.y1 - b.y0 <= 3.2, contorno = /^[Ss]$/.test(o.op);
+          if (dentro && (sottile || contorno || (hasRe && o.op === 'n'))) { for (const k of path) drop.add(k); drop.add(i); }
+        }
+        path = []; pts = []; hasRe = false;
+      } else if (o.op === 'W' || o.op === 'W*') { /* ritaglio: il percorso resta */ }
+    }
+    if (!drop.size) return 0;
+    const pieces = []; let pos = 0;
+    ops.forEach((o, idx) => { if (drop.has(idx)) { pieces.push(bytes.subarray(pos, o.start)); pos = o.end; } });
+    pieces.push(bytes.subarray(pos));
+    let len = 0; pieces.forEach(x => len += x.length + 1);
+    const out = new Uint8Array(len); let o = 0; pieces.forEach(x => { out.set(x, o); o += x.length; out[o++] = 10; });
+    page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+    return drop.size;
+  }
+  return { removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
 })();
 
 /* =====================================================================
@@ -4111,13 +4163,14 @@ function seoTool(id) {
 /* piè di pagina: nel sito con le pagine legali e i contatti */
 function siteFoot() {
   const mark = h('div', { class: 'foot-mark' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(40, { live: true }) }), h('span', { class: 'wordmark' }, 'file', h('b', {}, '360')));
-  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta())));
+  const sg = h('button', { type: 'button', class: 'foot-sg', onclick: () => segnala() }, ic('send', 14), 'Segnala un problema o un\u2019idea');
+  if (!IS_SITE) return h('footer', { class: 'site-foot' }, mark, h('div', { class: 'foot' }, h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()), sg));
   const line = h('div', { class: 'foot' }, h('span', { class: 'foot-logo', html: Brand.logoSvg(18) }), IS_SITE ? 'file360 · i file vengono elaborati nel browser, senza caricarli su un server' : 'file360 · tutto avviene sul tuo dispositivo', IS_ARTIFACT ? null : ' · l\u2019OCR scarica il modello della lingua una sola volta, al primo uso', h('button', { type: 'button', class: 'foot-nv', onclick: () => Novita.cronologia() }, Novita.etichetta()));
   const work = Object.keys(PAGES).length ? h('nav', { class: 'work-links', 'aria-label': 'Il tuo lavoro' }, Object.entries(PAGES).map(([id, P]) => h('a', { href: '#' + id, onclick: e => { e.preventDefault(); nav(id); } }, ic(P.icon, 14), P.title))) : null;
   if (!IS_SITE) return work ? h('footer', { class: 'site-foot' }, line, work) : line;
   const a = (href, t) => h('a', { href: new URL(href, SITE_BASE).pathname }, t);
   return h('footer', { class: 'site-foot' }, line, work,
-    h('nav', { class: 'site-links', 'aria-label': 'Informazioni' }, a('informazioni/', 'Informazioni'), a('privacy/', 'Privacy'), a('termini/', 'Condizioni d\u2019uso'), a('informazioni/#contatti', 'Contatti e segnalazioni'),
+    h('nav', { class: 'site-links', 'aria-label': 'Informazioni' }, a('informazioni/', 'Informazioni'), a('privacy/', 'Privacy'), a('termini/', 'Condizioni d\u2019uso'), a('informazioni/#contatti', 'Contatti e segnalazioni'), sg,
       window.OFFICINA_ADS && window.OFFICINA_ADS.mode !== 'off' ? a('informazioni/#pubblicita', 'Pubblicità e sponsor') : null,
       typeof Ads !== 'undefined' && Ads.consentLink ? Ads.consentLink() : null));
 }
@@ -4246,6 +4299,9 @@ const Drawer = (() => {
         h('p', {}, ic('keyboard', 16), h('span', {}, 'Premi ', h('kbd', {}, '?'), ' per tutte le scorciatoie da tastiera'))),
       typeof Novita !== 'undefined' ? h('nav', { class: 'dr-sec', 'aria-label': 'Versioni' }, h('h3', {}, 'Versioni'),
         row('layers', `Versioni e novità · ${Novita.ultima.v} ${Novita.ultima.nome}`, 'Tutte le implementazioni, da Officina PDF a oggi, con le date', () => { close(); Novita.cronologia(); })) : null,
+      h('nav', { class: 'dr-sec', 'aria-label': 'Aiutaci a migliorare' }, h('h3', {}, 'Aiutaci a migliorare'),
+        row('send', 'Segnala un problema o un\u2019idea', 'Anche con il file che non viene bene: diventa un caso di prova', () => { close(); segnala(); }, { cls: 'dr-sg' }),
+        (() => { try { return localStorage.getItem('file360-segnala-casella') ? row('comment', 'Segnalazioni ricevute', 'Solo per chi sviluppa file360', () => { close(); nav('segnalazioni'); }) : null; } catch { return null; } })()),
       h('section', { class: 'dr-sec dr-set', 'aria-label': 'Impostazioni' }, h('h3', {}, 'Impostazioni'),
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>
@@ -4505,6 +4561,8 @@ function workRow() {
     const stat = h('span', { class: 'wk-n' }), sub = h('span', { class: 'wk-s muted small' }, empty);
     const el = h('a', { class: 'wk', href: '#' + id, dataset: { id }, style: { '--hue': P.hue }, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); nav(id); } },
       h('span', { class: 'wk-ic' }, ic(P.icon, 20)), h('span', { class: 'wk-t' }, h('b', {}, P.title, stat), sub), h('span', { class: 'wk-go' }, ic('arrow', 16)));
+    // il testo completo resta a disposizione anche quando la riga si accorcia (titolo del riquadro)
+    new MutationObserver(() => { el.title = sub.textContent; }).observe(sub, { childList: true, characterData: true, subtree: true }); el.title = sub.textContent;
     return { el, stat, sub };
   };
   const pj = card('progetti', 'Ogni file che apri diventa un progetto, con versioni e risultati.');
@@ -4717,6 +4775,8 @@ function route() {
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
   if (PATH_MODE && !PAGES[id]) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
+  // messaggi dello studio da leggere: il pulsante in basso segue la pagina (sparisce nella chat)
+  if (typeof Rete !== 'undefined' && Rete.pillola) setTimeout(() => Rete.pillola(), 400);
 }
 
 /* =====================================================================
@@ -5143,7 +5203,7 @@ function initApp() {
   if (IS_ARTIFACT || IS_TOUCH) { const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'I file restano sul tuo dispositivo'; }
   if (IS_SITE) {   // sito online: niente «sul tuo computer», si dice che i file non vengono caricati
     const sp = $('#shield-ic').nextElementSibling; if (sp) sp.textContent = 'Nessun caricamento dei file';
-    const tag = document.querySelector('.brand-tag'); if (tag) tag.textContent = 'strumenti PDF online';
+    // (accanto al logo solo il nome: la frase descrittiva è stata tolta)
     const pr = document.querySelector('.privacy'); if (pr) pr.title = 'I documenti vengono elaborati nel browser: non vengono caricati su nessun server.';
   }
   // il bollino della privacy apre il centro privacy (cosa resta sul dispositivo, cancellazione, protezione)
@@ -6960,6 +7020,23 @@ function makeOCRPrep() {
     }
     return { w, h, g: out };
   }
+  /* puntini di sporco isolati (scansioni rumorose): un punto d'inchiostro piccolissimo senza altro inchiostro intorno.
+     Le virgole dei decimali, i puntini delle «i», i due punti e gli accenti hanno sempre una lettera vicina: restano.
+     Si interviene solo quando i puntini sono tanti (una pagina pulita non cambia). Conti con l'immagine integrale. */
+  function despeckle(img, r1 = 2, r2 = 7, minimo = 1500) {
+    const { w, h, g } = img, W = w + 1, I = new Uint32Array(W * (h + 1));
+    for (let y = 0; y < h; y++) { let run = 0; const o = y * w, a = (y + 1) * W, b = y * W; for (let x = 0; x < w; x++) { run += g[o + x] < 128 ? 1 : 0; I[a + x + 1] = I[b + x + 1] + run; } }
+    const box = (x0, y0, x1, y1) => { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1); return I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]; };
+    const via = [];
+    for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) if (g[o + x] < 128) {
+      const core = box(x - r1, y - r1, x + r1 + 1, y + r1 + 1);
+      if (core <= (r1 + 1) * (r1 + 1) && box(x - r2, y - r2, x + r2 + 1, y + r2 + 1) === core) via.push(o + x);
+    } }
+    if (via.length < minimo) return img;
+    const out = new Uint8ClampedArray(g);
+    for (const i of via) { const x = i % w, y = (i / w) | 0; let t = 0, n = 0; for (const [dx, dy] of [[-r2, 0], [r2, 0], [0, -r2], [0, r2]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { t += g[yy * w + xx]; n++; } } out[i] = n ? t / n : 255; }
+    return { w, h, g: out };
+  }
   /* dark pixel sample on a reduced image, for skew / orientation analysis */
   function darkPoints(img, maxW = 1100) {
     const k = Math.max(1, Math.ceil(img.w / maxW));
@@ -7040,7 +7117,7 @@ function makeOCRPrep() {
     if (orient) { const r = rotateCanvas(canvas, orient); canvas = r.canvas; M = mul(M, r.M); }
     // la pagina in grigi già calcolata (stessa immagine) si riusa
     let img = !orient && gray ? gray : toGray(canvas);
-    if (enhance) { img = stretch(flattenBackground(img)); if (noiseLevel(img) > 5) img = stretch(median3(img)); }
+    if (enhance) { img = stretch(flattenBackground(img)); if (noiseLevel(img) > 5) img = stretch(median3(img)); img = despeckle(img); }
     if (enhance && scale > 1.5) {
       try {
         if (img === gray) img = { w: img.w, h: img.h, g: new Uint8ClampedArray(img.g) };
@@ -7179,7 +7256,7 @@ function makeOCRPrep() {
     o.release = () => { if (c) c.width = c.height = 0; c = null; };
     return o;
   }
-  return { prepare, lazyPrep, ScanLines, noiseLevel, median3, sauvola, toCanvas, toGray, looksVertical, rotateCanvas, inv, apply, mul, estimateSkew, flattenBackground, stretch, lineField, applyField };
+  return { prepare, lazyPrep, ScanLines, noiseLevel, median3, despeckle, sauvola, toCanvas, toGray, looksVertical, rotateCanvas, inv, apply, mul, estimateSkew, flattenBackground, stretch, lineField, applyField };
 }
 const OCRPrep = makeOCRPrep();
 
@@ -8140,7 +8217,16 @@ function makeOCRLayout() {
     const inRow = z => sure.some(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs((b.y0 + b.y1) / 2 - (z.y0 + z.y1) / 2) < 0.5 * hh && (b.x1 < z.x0 + 2 && z.x0 - b.x1 < 3 * hh || b.x0 > z.x1 - 2 && b.x0 - z.x1 < 3 * hh); });
     // zone allineate a sinistra con una riga stampata sicura subito sopra o sotto, alta uguale (timbri, righe di un blocco stampato)
     const inBlock = z => { const zh = z.y1 - z.y0 - 4 * s; return sure.some(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs(b.x0 - (z.x0 + 2 * s)) < 1.2 * hh && Math.max(z.y0 - b.y1, b.y0 - z.y1) < 1.2 * hh && zh < 1.6 * hh && zh > 0.6 * hh; }); };
-    const small = sp.zones.filter(z => !z.strong && ((z.y1 - z.y0 < 1.5 * sp.hPrint && inRow(z)) || inBlock(z)));
+    // zone in colonna con la stampa: allineate a sinistra con almeno due parole stampate sicure di altre righe, alte uguale,
+    // e con stampa sicura sulla stessa riga (una cella di tabella, «Roma» sotto «Bologna» e «Bari»)
+    // (anche se la forma sembrava da mano: con almeno tre parole stampate in colonna e la stessa altezza della stampa)
+    const inCol = z => {
+      const zh = z.y1 - z.y0 - 4 * s, cy = (z.y0 + z.y1) / 2, [lo, hi, min] = z.strong ? [0.8, 1.3, 3] : [0.6, 1.6, 2];
+      const col = sure.filter(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs(b.x0 - (z.x0 + 2 * s)) < 1.2 * hh && Math.abs((b.y0 + b.y1) / 2 - cy) > hh && zh < hi * hh && zh > lo * hh; });
+      const riga = sure.some(w => { const b = w.bbox; return Math.abs((b.y0 + b.y1) / 2 - cy) < 0.5 * (b.y1 - b.y0) && (b.x1 < z.x0 || b.x0 > z.x1); });
+      return col.length >= min && riga;
+    };
+    const small = sp.zones.filter(z => (!z.strong && ((z.y1 - z.y0 < 1.5 * sp.hPrint && inRow(z)) || inBlock(z))) || inCol(z));
     if (small.length) {
       const inZ = (w, z) => { const b = w.bbox, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; return cx > z.x0 && cx < z.x1 && cy > z.y0 && cy < z.y1; };
       sp.zones = sp.zones.filter(z => !small.includes(z));
@@ -8773,7 +8859,51 @@ function makeImgKit() {
     }
     return bands;
   }
-  return { segments, detectTables, missedBands, seedTables, cellMarks };
+  /* parole saltate una per una: inchiostro non letto alla stessa altezza delle righe lette (tipico delle tabelle e dei
+     moduli, dove una cella con una parola sola, «Roma», resta fuori dalla lettura). Riquadri da rileggere come riga unica. */
+  function missedWords(img, data, s) {
+    const { w: W, h: H, g } = img;
+    const words = (data.words || []).filter(w => w.bbox && (w.confidence ?? 0) >= 30 && w.bbox.y1 > w.bbox.y0);
+    if (words.length < 6) return [];
+    const cover = new Uint8Array(W * H);
+    for (const wd of words) {
+      const b = wd.bbox, m = 2 + Math.round((b.y1 - b.y0) * 0.1);
+      const x0 = clamp(b.x0 - m, 0, W), x1 = clamp(b.x1 + m, 0, W), y0 = clamp(b.y0 - m, 0, H), y1 = clamp(b.y1 + m, 0, H);
+      for (let y = y0; y < y1; y++) cover.fill(1, y * W + x0, y * W + x1);
+    }
+    for (const t of detectTables(g, W, H, s, 150)) for (const sg of t.lines) for (let y = Math.max(0, sg.y0 - 2); y < Math.min(H, sg.y1 + 2); y++) cover.fill(1, y * W + Math.max(0, sg.x0 - 2), y * W + Math.min(W, sg.x1 + 2));
+    // righe lette: parole alla stessa altezza
+    const lh = median(words.map(w => w.bbox.y1 - w.bbox.y0)), strips = [];
+    for (const w of [...words].sort((a, b) => (a.bbox.y0 + a.bbox.y1) - (b.bbox.y0 + b.bbox.y1))) {
+      const cy = (w.bbox.y0 + w.bbox.y1) / 2, st = strips.find(t => Math.abs(t.cy - cy) < lh * 0.4);
+      if (st) { st.y0 = Math.min(st.y0, w.bbox.y0); st.y1 = Math.max(st.y1, w.bbox.y1); } else strips.push({ cy, y0: w.bbox.y0, y1: w.bbox.y1 });
+    }
+    const out = [];
+    for (const st of strips) {
+      if (st.y1 - st.y0 > lh * 2.2) continue;
+      const y0 = clamp(Math.round(st.y0 - lh * 0.15), 0, H), y1 = clamp(Math.round(st.y1 + lh * 0.15), 0, H);
+      const col = new Uint16Array(W);
+      for (let y = y0; y < y1; y++) { const o = y * W; for (let x = 0; x < W; x++) if (g[o + x] < 128 && !cover[o + x]) col[x]++; }
+      // gruppi d'inchiostro vicini (le lettere di una parola, le parole di una cella)
+      const runs = []; let a = -1, last = -1e9;
+      for (let x = 0; x <= W; x++) {
+        const on = x < W && col[x] > 0;
+        if (on) { if (a < 0 || x - last > lh * 0.6) { if (a >= 0) runs.push([a, last + 1]); a = x; } last = x; }
+      }
+      if (a >= 0) runs.push([a, last + 1]);
+      for (const [x0, x1] of runs) {
+        const wd = x1 - x0; if (wd < lh * 0.9 || wd > W * 0.5) continue;
+        let ink = 0, top = H, bot = 0;
+        for (let y = y0; y < y1; y++) { const o = y * W; for (let x = x0; x < x1; x++) if (g[o + x] < 128 && !cover[o + x]) { ink++; if (y < top) top = y; if (y > bot) bot = y; } }
+        const hh = bot - top + 1;
+        if (ink < wd * lh * 0.06 || hh < lh * 0.45 || hh > lh * 1.6) continue;
+        const m = Math.round(lh * 0.3);
+        out.push({ left: Math.max(0, x0 - m), top: Math.max(0, top - m), width: Math.min(W, x1 + m) - Math.max(0, x0 - m), height: Math.min(H, bot + 1 + m) - Math.max(0, top - m) });
+      }
+    }
+    return out.slice(0, 40);
+  }
+  return { segments, detectTables, missedBands, missedWords, seedTables, cellMarks };
 }
 const ImgKit = makeImgKit();
 
@@ -9403,8 +9533,11 @@ const TextStyle = (() => {
     const feetMed = median(withFeet.flatMap(l => Array(l.nFeet).fill(l.feet)));
     if (nF >= 12 && feetMed >= 0.85) {
       let wS = 0; for (const l of withFeet) if (l.feet >= TextStyle.FEET) wS += l.nFeet;
-      const docFam = wS >= nF / 2 ? 'Times New Roman' : 'Arial';
       const cMed = median(lms.filter(l => l.contrast > 0 && l.nC >= 3).map(l => l.contrast));
+      // a 200 dpi o con un po' di sfocatura le grazie si vedono poco (piedi ~1,1 invece di > 1,3): vale Times solo
+      // se anche il contrasto dei tratti lo dice (un carattere senza grazie ha piedi < 1 e contrasto ~0,8)
+      const deboli = feetMed >= 1.0 && cMed && cMed < TextStyle.SERIF_CONTRAST + 0.06;
+      const docFam = wS >= nF / 2 || deboli ? 'Times New Roman' : 'Arial';
       for (const l of lms) {
         let fam = l.mono ? 'Courier New' : docFam;
         // una riga cambia carattere solo se piedi delle aste e contrasto dei tratti lo dicono entrambi
@@ -9931,7 +10064,9 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
         const d2 = await tessRead(worker, rimg, rect);
         for (const ln of d2.lines || []) {
           const ws = (ln.words || []).filter(w => (w.confidence ?? 0) >= 60 && /[\p{L}\p{N}]{2,}/u.test(w.text || ''));
-          if (ws.length < 2) continue;
+          // una parola sola (tipica di una cella di tabella: «Roma», «Bari») vale se letta con sicurezza e fatta di lettere o cifre
+          const sola = ws.length === 1 && (ln.words || []).length === 1 && (ws[0].confidence ?? 0) >= 80 && /^[\p{L}\p{N}][\p{L}\p{N}.,'\u2019-]{2,}$/u.test(ws[0].text || '');
+          if (ws.length < 2 && !sola) continue;
           ln.words = coherent((ln.words || []).filter(w => (w.confidence ?? 0) >= 40));
           (data.lines ||= []).push(ln); (data.words ||= []).push(...ln.words);
           data.text = (data.text || '') + '\n' + ln.words.map(w => w.text).join(' ');
@@ -9940,6 +10075,31 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
       await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' }));
     }
   } catch (e) { if (e?.cancel) throw e; console.warn(e); try { await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' })); } catch { } }
+  // parole saltate una per una (celle di tabella, campi dei moduli): si rilegge solo l'inchiostro non letto
+  try {
+    const rr = ImgKit.missedWords(rimg, data, r.scale);
+    if (rr.length) {
+      await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '7' }));
+      for (const rect of rr) {
+        Busy.check();
+        const d2 = await tessRead(worker, rimg, rect);
+        for (const ln of d2.lines || []) {
+          const ws = (ln.words || []).filter(w => (w.text || '').trim());
+          const media = ws.reduce((t, w) => t + (w.confidence ?? 0), 0) / Math.max(1, ws.length);
+          // solo letture sicure fatte di lettere e cifre (niente segni di timbri, firme o sporco)
+          if (!ws.length || media < 78 || !ws.every(w => /[\p{L}\p{N}]{2,}/u.test(w.text) && (w.confidence ?? 0) >= 60)) continue;
+          ln.words = coherent(ws); if (!ln.words.length) continue;
+          // la lettura sicura prende il posto di quella incerta nello stesso punto («Verdi» letta al 27%)
+          const sopra = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 * Math.min(a.x1 - a.x0, b.x1 - b.x0) && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5 * Math.min(a.y1 - a.y0, b.y1 - b.y0);
+          const via = new Set((data.words || []).filter(o => o.bbox && ln.words.some(w => w.bbox && sopra(o.bbox, w.bbox) && (o.confidence ?? 0) < (w.confidence ?? 0) - 20)));
+          if (via.size) { data.words = data.words.filter(o => !via.has(o)); for (const l of data.lines || []) if (l.words) l.words = l.words.filter(o => !via.has(o)); data.lines = (data.lines || []).filter(l => !l.words || l.words.length); }
+          (data.lines ||= []).push(ln); (data.words ||= []).push(...ln.words);
+          data.text = (data.text || '') + '\n' + ln.words.map(w => w.text).join(' ');
+        }
+      }
+      await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' }));
+    }
+  } catch (e) { if (e?.cancel) throw e; console.warn('parole saltate', e); try { await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' })); } catch { } }
   // rilettura come riga unica delle righe spezzate o incerte (firme e timbri che attraversano il testo)
   try {
     const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h).slice(0, 25);
@@ -16725,6 +16885,49 @@ const Flow = (() => {
         h('button', { class: 'btn sm flow-undo', title: `Non ti piace? Torna a «${S.versions[n - 2].label}»`, onclick: () => { closeAllModals(); resume(n - 2); toast(`Tornato alla versione ${n - 1} · ${S.versions[n - 2].label}`); } }, ic('undo', 15), `Torna alla v${n - 1}`),
         n > 2 ? h('button', { class: 'linkish small', onclick: () => { closeAllModals(); showHistory(); } }, 'Tutte le versioni') : null) : null);
   }
+  /* \u2014\u2014 «Continua con questo file»: dopo uno strumento, si prosegue sul documento aggiornato \u2014\u2014
+     cosa noto nella nuova versione (con il suo strumento), i passi più utili, e tutte le funzioni del documento aperto
+     (con la ricerca) a un clic. Per i file che non diventano una versione (Word, Excel, più file) le funzioni che li
+     accettano, tutte. */
+  function continua(closeModal, outputs = null) {
+    const chip = (id, fn) => h('button', { type: 'button', class: 'chip', dataset: { id }, style: { '--hue': TOOLS[id].hue }, onclick: fn }, ic(TOOLS[id].icon, 14), TOOLS[id].short);
+    const rel = ((typeof SEO !== 'undefined' && SEO.P[CURRENT_TOOL]?.rel) || []);
+    if (S && !outputs) {
+      const v = cur(), tutte = compatibili([{ name: v.name, type: 'application/pdf' }]).filter(t => t !== CURRENT_TOOL);
+      const first = [...new Set([...rel, 'comprimi', 'modifica', 'pdfa', 'unisci', 'word', 'oscura'])].filter(t => tutte.includes(t)).slice(0, 6);
+      const noto = h('div', { class: 'cf-noto', 'aria-live': 'polite' });
+      if (typeof DocInsight !== 'undefined') {
+        let visto = false, attese = 0;
+        const paint = f => {
+          if (noto.isConnected) visto = true; else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
+          const adv = DocInsight.advise(f).filter(a => a.tool !== CURRENT_TOOL && TOOLS[a.tool]).slice(0, 3);
+          noto.replaceChildren(...(!f.done ? [h('div', { class: 'cf-wait small muted' }, h('span', { class: 'jp-spin' }), 'Guardo la nuova versione\u2026')] : adv.map(a =>
+            h('div', { class: 'cf-row', style: { '--hue': TOOLS[a.tool].hue } }, h('span', { class: 't-ic' }, ic(TOOLS[a.tool].icon, 15)), h('span', { class: 'cf-t' }, a.text),
+              h('button', { type: 'button', class: 'btn sm', onclick: () => { closeModal(); go(a.tool); } }, a.cta, ic('arrow', 14))))));
+        };
+        const sub = DocInsight.of(v.bytes, paint); onLeave(() => sub.off());
+      }
+      return h('section', { class: 'res-next cf', 'aria-labelledby': 'cf-h' },
+        h('div', { class: 'cf-head' }, h('h4', { id: 'cf-h' }, ic('layers', 16), 'Continua con questo file'), h('span', { class: 'small muted' }, `il documento aggiornato, versione ${S.versions.length}`)),
+        noto,
+        h('div', { class: 'chips' }, first.map(id => chip(id, () => { closeModal(); go(id); })),
+          h('button', { type: 'button', class: 'chip cf-all', onclick: () => { closeModal(); skipGuard = true; nav(''); } }, ic('grid', 14), `Tutte le ${tutte.length} funzioni`, ic('arrow', 13))));
+    }
+    // file prodotti che non sono una versione del documento: ogni funzione che li accetta, con quel file
+    const L = (outputs || []).filter(o => o?.bytes?.length);
+    if (!L.length) return null;
+    const files = L.map(o => new File([o.bytes], o.name, { type: o.type || (/\.pdf$/i.test(o.name) ? 'application/pdf' : '') }));
+    const tutte = compatibili(files).filter(t => t !== CURRENT_TOOL && t !== 'passa');
+    if (!tutte.length) return null;
+    const first = [...new Set([...rel, 'comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'officepdf'])].filter(t => tutte.includes(t)).slice(0, 6), rest = tutte.filter(t => !first.includes(t));
+    const usa = id => { closeModal(); const t = TOOLS[id], ok = files.filter(f => accetta(id, f)); handoff(id, t.multiple ? ok : ok[0]); };
+    const box = h('div', { class: 'chips' }, (first.length ? first : tutte.slice(0, 6)).map(id => chip(id, () => usa(id))));
+    const resto = first.length ? rest : tutte.slice(6);
+    if (resto.length) box.append(h('button', { type: 'button', class: 'chip more', onclick: e => { e.currentTarget.replaceWith(...resto.map(id => chip(id, () => usa(id)))); } }, `Tutte le altre ${resto.length}\u2026`));
+    return h('section', { class: 'res-next cf', 'aria-labelledby': 'cf-h' },
+      h('div', { class: 'cf-head' }, h('h4', { id: 'cf-h' }, ic('layers', 16), L.length === 1 ? 'Continua con questo file' : 'Continua con questi file'), h('span', { class: 'small muted' }, L.length === 1 ? L[0].name : `${L.length} file`)),
+      box);
+  }
   function nextChips(closeModal) {
     if (!S) return null;
     return h('div', { class: 'res-next' },
@@ -16883,8 +17086,12 @@ const Flow = (() => {
       insOff?.(); insOff = null;
       const box2 = h('div', { class: 'wb-ins', 'aria-live': 'polite' });
       if (typeof DocInsight === 'undefined') return box2;
+      // l'analisi già pronta (versione già vista) arriva subito, prima che il riquadro sia sulla pagina: si aspetta che
+      // ci sia, invece di perderla (era il riquadro vuoto dopo Ruota, Proteggi, Oscura\u2026); un riquadro già tolto si ignora
+      let visto = false, attese = 0;
       const paint = f => {
-        if (!box2.isConnected && f.done) return;
+        if (box2.isConnected) visto = true;
+        else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
         const adv = DocInsight.advise(f), sum = DocInsight.summary(f);
         box2.replaceChildren(
           h('div', { class: 'wb-ins-h' }, f.done ? ic('check', 15, 2.6) : h('span', { class: 'jp-spin' }),
@@ -16919,7 +17126,7 @@ const Flow = (() => {
   // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
   const prevBytes = () => S && S.cur > 0 ? S.versions[S.cur - 1].bytes : null;
   function setWorkbench(files) { WB = [...files]; changed(); }
-  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
+  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, continua, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
     close: () => { end(); WB = []; }, active: () => !!S, state: () => S && { n: S.versions.length, cur: S.cur, labels: S.versions.map(v => v.label), tools: S.versions.map(v => v.tool), name: cur()?.name } };
 })();
 
@@ -17996,6 +18203,14 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
+    'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
+    'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
+    'Dopo ogni strumento, «Continua con questo file»: cosa noto nella nuova versione, i passi utili e tutte le funzioni; sul documento aperto c\u2019è la ricerca dei servizi.',
+    'Modifica come Word: copia formato, stili rapidi, spaziatura tra i caratteri, le scorciatoie di Word e Tab tra le celle delle tabelle.',
+    'Le tabelle del PDF si cambiano in Modifica: righe e colonne in più o in meno, o tutta la tabella via, con il testo e i caratteri originali.',
+    'Tabelle in Word ed Excel più fedeli, anche dalle scansioni: le celle con una parola sola non si perdono più, niente colonne vuote dallo sporco, carattere e corpo giusti.',
+    'Segnala un problema o un\u2019idea dal menu, anche con il file che non viene bene: è cifrato e lo legge solo chi sviluppa file360.'] },
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
     'Con le animazioni spente l\u2019orbita resta un\u2019orbita: le funzioni sono dritte, disposte a specchio sull\u2019arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
     'Ogni animazione dei servizi, da ferma, mostra il suo momento più chiaro: il passaggio si capisce anche senza movimento.',
@@ -18077,6 +18292,8 @@ const Novita = (() => {
       h('ul', { class: 'nv-punti' }, x.punti.slice(0, 3).map(p => h('li', {}, p))),
       h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn sm', onclick: () => { chiudi(); cronologia(); } }, 'Tutte le versioni'), h('button', { type: 'button', class: 'btn sm primary', onclick: chiudi }, 'Ho capito')));
     document.body.append(el);
+    // aprendo uno strumento la scheda si toglie, così non copre mai i suoi pannelli
+    addEventListener('hashchange', function via() { removeEventListener('hashchange', via); if (el.isConnected && !el.classList.contains('via')) chiudi(); });
   }
   // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
   function controlla() {
@@ -18084,6 +18301,9 @@ const Novita = (() => {
       const vista = localStorage.getItem(KEY), ultima = VERSIONI[0].v;
       if (vista === ultima) return;
       const giaUsato = !!vista || GIA;
+      // con uno strumento aperto la scheda aspetta il ritorno alla home: non copre mai il lavoro in corso
+      const inStrumento = () => !!document.querySelector('#main .tool');
+      if (giaUsato && inStrumento()) { addEventListener('hashchange', function dopo() { setTimeout(() => { if (inStrumento()) return; removeEventListener('hashchange', dopo); controlla(); }, 400); }); return; }
       localStorage.setItem(KEY, ultima);
       if (giaUsato) mostra();
     } catch { }
@@ -18355,8 +18575,12 @@ const Orbita = (() => {
   }
   function home() {
     leggera();
-    const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
-    requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
+    // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
+    // della home non diventa un'attesa lunga, e il primo schermo è identico
+    const posto = h('div', { class: 'orb-tutti-posto' });
+    const parts = [hero(), rete(), top(), posto].filter(Boolean);
+    requestAnimationFrame(() => parts.forEach(p => p.isConnected && p !== posto && osserva(p)));
+    setTimeout(() => { if (!posto.isConnected) return; const t = tutti(); posto.replaceWith(t); requestAnimationFrame(() => t.isConnected && osserva(t)); }, 0);
     return parts;
   }
   // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
@@ -18401,6 +18625,26 @@ const Orbita = (() => {
       testa ? h('h4', {}, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
       h('div', { class: 'wb-f-gl' }, L.map(tile)));
     const lista = h('div', { class: 'wb-f-l' });
+    // la ricerca: le stesse parole della ricerca generale (Ctrl K), prima le funzioni che lavorano su questo file, poi \u2014
+    // a parte \u2014 i servizi che chiedono un altro tipo di file (si aprono lo stesso, senza il documento)
+    let q = '';
+    const cerca = () => {
+      n = 0;
+      const r = typeof Cmd !== 'undefined' && Cmd.rank ? Cmd.rank(q) : Object.keys(TOOLS).filter(id => (TOOLS[id].title + ' ' + TOOLS[id].desc).toLowerCase().includes(q.toLowerCase()));
+      const qui = r.filter(id => ok.has(id)), fuori = r.filter(id => !ok.has(id) && TOOLS[id]).slice(0, 6);
+      const altro = id => h('a', { class: 'wb-f-x', href: urlFor(id), dataset: { id }, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); nav(id); } },
+        h('span', { class: 'wb-f-xi', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 15)), (T[id] || [TOOLS[id].title])[0]);
+      lista.replaceChildren(
+        qui.length ? gruppo('cerca', `Per «${q}»`, 'violet', qui, true) : h('p', { class: 'wb-f-none' }, `Nessuna funzione per «${q}» su ${cosa}.`),
+        fuori.length ? h('section', { class: 'wb-f-g wb-f-altri', 'aria-label': 'Altri servizi' }, h('h4', {}, 'Altri servizi, con un altro tipo di file'), h('div', { class: 'wb-f-xl' }, fuori.map(altro))) : null);
+      schede.hidden = true;
+    };
+    const campo = h('input', { type: 'search', class: 'wb-f-q', placeholder: matchMedia('(max-width: 520px)').matches ? 'Cerca cosa fare, es. «comprimere»' : 'Cerca cosa fare: «ridurre il peso», «firma», «tabella in Excel»\u2026', 'aria-label': `Cerca un servizio per ${cosa}`, autocomplete: 'off', enterkeyhint: 'go',
+      oninput: () => { q = campo.value.trim(); if (q) cerca(); else { schede.hidden = false; disegna(); } },
+      onkeydown: e => {
+        if (e.key === 'Escape' && campo.value) { e.preventDefault(); e.stopPropagation(); campo.value = ''; q = ''; schede.hidden = false; disegna(); }
+        if (e.key === 'Enter' && q) { e.preventDefault(); lista.querySelector('.wb-f, .wb-f-x')?.click(); }
+      } });
     const disegna = () => {
       n = 0;
       const vis = sel === 'tutte' ? gruppi : gruppi.filter(([c]) => c[0] === sel);
@@ -18414,7 +18658,8 @@ const Orbita = (() => {
       scheda('tutte', 'Tutte', ok.size), ...(gruppi.length > 1 ? gruppi.map(([c, L]) => scheda(c[0], ETI[c[0]] || c[1], L.length, c[3])) : []));
     disegna();
     return h('section', { class: 'wb-fun', 'aria-labelledby': 'wb-fun-h' },
-      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`)),
+      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`),
+        h('label', { class: 'wb-f-qw' }, ic('search', 18), campo)),
       schede, lista);
   }
   // con un file aperto l'orbita lascia il posto al file e alle sue funzioni, nello stesso spazio
@@ -18495,6 +18740,15 @@ const ORBITA_ILL = {
   assistente: `<div class="o-ic"><div style="left:6px;top:10px;width:248px;display:flex;flex-wrap:wrap;gap:8px"><span class="o-ch" style="position:relative">1 · Raddrizza<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.1s">\u2713 Raddrizza</b></span><span class="o-ch" style="position:relative">2 · Testo (OCR)<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.35s">\u2713 Testo (OCR)</b></span><span class="o-ch" style="position:relative">3 · PDF/A<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.6s">\u2713 PDF/A</b></span><span class="o-ch" style="position:relative">4 · Comprimi<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.85s">\u2713 Comprimi</b></span></div><span class="o-mo" style="left:6px;top:74px">«mi serve per la PEC» \u2192</span><span class="o-ch o-ok o-a o-pp" style="left:6px;top:94px;--d:1.1s">\u2713 pronto da allegare · 2,1 MB</span></div>`,
 };
 
+/* ---------- Segnalazioni ricevute (pagina di chi sviluppa file360) ----------
+   Non compare nei menu e nella barra: ci si arriva dal menu laterale solo dal browser che ha la chiave, oppure con
+   l'indirizzo #segnalazioni. Il modulo vero (src/segnala.js) si carica qui, quando serve. */
+Object.defineProperty(PAGES, 'segnalazioni', {
+  enumerable: false,
+  value: { title: 'Segnalazioni ricevute', short: 'Segnalazioni', icon: 'comment', hue: '#7C3AED', desc: 'Problemi, idee e file allegati da chi usa file360: cifrati, si leggono solo con la chiave di chi sviluppa.',
+    render(body) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.casella(body); } },
+});
+
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,
    avanzamento leggibile, apertura dei file dal sistema (quando file360 è installata come app).
@@ -18507,7 +18761,9 @@ const UX = (() => {
     ['Ovunque', [['Cerca uno strumento o descrivi cosa devi fare', [MOD, 'K']], ['Cerca (rapido)', ['/']], ['Queste scorciatoie', ['?']], ['Torna alla home', ['G', 'H']], ['Progetti · Ricette · Attività', ['G', 'P / R / A']], ['Tema chiaro o scuro', ['G', 'T']]]],
     ['Con un documento aperto', [['Esegui lo strumento (il pulsante principale)', [MOD, 'Invio']], ['Scarica la versione attuale', [MOD, 'S']], ['Annulla l\u2019ultima modifica applicata (versione precedente)', [MOD, 'Z']], ['Ripristina', [MOD, '\u21e7', 'Z']], ['Versioni del documento', ['G', 'V']]]],
     ['Nelle finestre', [['Chiudi', ['Esc']], ['Pulsante successivo / precedente', ['Tab', '\u21e7 Tab']]]],
-    ['In «Modifica»', [['Grassetto · corsivo · sottolineato', [MOD, 'B / I / U']], ['Trova e sostituisci', [MOD, 'F']], ['Modifica testo · casella di testo', ['M', 'T']]]],
+    ['In «Modifica»', [['Grassetto · corsivo · sottolineato', [MOD, 'B / I / U']], ['Copia formato · incolla formato', [MOD, '\u21e7', 'C / V']], ['Centra · a sinistra · a destra · giustifica', [MOD, 'E / L / R / J']], ['Carattere più grande · più piccolo', [MOD, '] / [']],
+      ['Apice · pedice', [MOD, '\u21e7 + / =']], ['Maiuscole e minuscole', ['\u21e7', 'F3']], ['Titolo 1 · 2 · 3 · Normale', [MOD, 'Alt', '1 / 2 / 3', '· \u21e7 N']], ['Interlinea 1 · 1,5 · 2', [MOD, '1 / 5 / 2']], ['Elenco puntato · rientro', [MOD, '\u21e7 L · M']],
+      ['Togli la formattazione', [MOD, 'Spazio']], ['Cella dopo · prima (tabelle)', ['Tab', '\u21e7 Tab']], ['Trova e sostituisci', [MOD, 'F / H']], ['Modifica testo · casella di testo', ['M', 'T']]]],
   ];
   let helpOpen = null;
   function help() {

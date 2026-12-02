@@ -2029,6 +2029,49 @@ const Flow = (() => {
         h('button', { class: 'btn sm flow-undo', title: `Non ti piace? Torna a «${S.versions[n - 2].label}»`, onclick: () => { closeAllModals(); resume(n - 2); toast(`Tornato alla versione ${n - 1} · ${S.versions[n - 2].label}`); } }, ic('undo', 15), `Torna alla v${n - 1}`),
         n > 2 ? h('button', { class: 'linkish small', onclick: () => { closeAllModals(); showHistory(); } }, 'Tutte le versioni') : null) : null);
   }
+  /* —— «Continua con questo file»: dopo uno strumento, si prosegue sul documento aggiornato ——
+     cosa noto nella nuova versione (con il suo strumento), i passi più utili, e tutte le funzioni del documento aperto
+     (con la ricerca) a un clic. Per i file che non diventano una versione (Word, Excel, più file) le funzioni che li
+     accettano, tutte. */
+  function continua(closeModal, outputs = null) {
+    const chip = (id, fn) => h('button', { type: 'button', class: 'chip', dataset: { id }, style: { '--hue': TOOLS[id].hue }, onclick: fn }, ic(TOOLS[id].icon, 14), TOOLS[id].short);
+    const rel = ((typeof SEO !== 'undefined' && SEO.P[CURRENT_TOOL]?.rel) || []);
+    if (S && !outputs) {
+      const v = cur(), tutte = compatibili([{ name: v.name, type: 'application/pdf' }]).filter(t => t !== CURRENT_TOOL);
+      const first = [...new Set([...rel, 'comprimi', 'modifica', 'pdfa', 'unisci', 'word', 'oscura'])].filter(t => tutte.includes(t)).slice(0, 6);
+      const noto = h('div', { class: 'cf-noto', 'aria-live': 'polite' });
+      if (typeof DocInsight !== 'undefined') {
+        let visto = false, attese = 0;
+        const paint = f => {
+          if (noto.isConnected) visto = true; else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
+          const adv = DocInsight.advise(f).filter(a => a.tool !== CURRENT_TOOL && TOOLS[a.tool]).slice(0, 3);
+          noto.replaceChildren(...(!f.done ? [h('div', { class: 'cf-wait small muted' }, h('span', { class: 'jp-spin' }), 'Guardo la nuova versione…')] : adv.map(a =>
+            h('div', { class: 'cf-row', style: { '--hue': TOOLS[a.tool].hue } }, h('span', { class: 't-ic' }, ic(TOOLS[a.tool].icon, 15)), h('span', { class: 'cf-t' }, a.text),
+              h('button', { type: 'button', class: 'btn sm', onclick: () => { closeModal(); go(a.tool); } }, a.cta, ic('arrow', 14))))));
+        };
+        const sub = DocInsight.of(v.bytes, paint); onLeave(() => sub.off());
+      }
+      return h('section', { class: 'res-next cf', 'aria-labelledby': 'cf-h' },
+        h('div', { class: 'cf-head' }, h('h4', { id: 'cf-h' }, ic('layers', 16), 'Continua con questo file'), h('span', { class: 'small muted' }, `il documento aggiornato, versione ${S.versions.length}`)),
+        noto,
+        h('div', { class: 'chips' }, first.map(id => chip(id, () => { closeModal(); go(id); })),
+          h('button', { type: 'button', class: 'chip cf-all', onclick: () => { closeModal(); skipGuard = true; nav(''); } }, ic('grid', 14), `Tutte le ${tutte.length} funzioni`, ic('arrow', 13))));
+    }
+    // file prodotti che non sono una versione del documento: ogni funzione che li accetta, con quel file
+    const L = (outputs || []).filter(o => o?.bytes?.length);
+    if (!L.length) return null;
+    const files = L.map(o => new File([o.bytes], o.name, { type: o.type || (/\.pdf$/i.test(o.name) ? 'application/pdf' : '') }));
+    const tutte = compatibili(files).filter(t => t !== CURRENT_TOOL && t !== 'passa');
+    if (!tutte.length) return null;
+    const first = [...new Set([...rel, 'comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'officepdf'])].filter(t => tutte.includes(t)).slice(0, 6), rest = tutte.filter(t => !first.includes(t));
+    const usa = id => { closeModal(); const t = TOOLS[id], ok = files.filter(f => accetta(id, f)); handoff(id, t.multiple ? ok : ok[0]); };
+    const box = h('div', { class: 'chips' }, (first.length ? first : tutte.slice(0, 6)).map(id => chip(id, () => usa(id))));
+    const resto = first.length ? rest : tutte.slice(6);
+    if (resto.length) box.append(h('button', { type: 'button', class: 'chip more', onclick: e => { e.currentTarget.replaceWith(...resto.map(id => chip(id, () => usa(id)))); } }, `Tutte le altre ${resto.length}…`));
+    return h('section', { class: 'res-next cf', 'aria-labelledby': 'cf-h' },
+      h('div', { class: 'cf-head' }, h('h4', { id: 'cf-h' }, ic('layers', 16), L.length === 1 ? 'Continua con questo file' : 'Continua con questi file'), h('span', { class: 'small muted' }, L.length === 1 ? L[0].name : `${L.length} file`)),
+      box);
+  }
   function nextChips(closeModal) {
     if (!S) return null;
     return h('div', { class: 'res-next' },
@@ -2187,8 +2230,12 @@ const Flow = (() => {
       insOff?.(); insOff = null;
       const box2 = h('div', { class: 'wb-ins', 'aria-live': 'polite' });
       if (typeof DocInsight === 'undefined') return box2;
+      // l'analisi già pronta (versione già vista) arriva subito, prima che il riquadro sia sulla pagina: si aspetta che
+      // ci sia, invece di perderla (era il riquadro vuoto dopo Ruota, Proteggi, Oscura…); un riquadro già tolto si ignora
+      let visto = false, attese = 0;
       const paint = f => {
-        if (!box2.isConnected && f.done) return;
+        if (box2.isConnected) visto = true;
+        else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
         const adv = DocInsight.advise(f), sum = DocInsight.summary(f);
         box2.replaceChildren(
           h('div', { class: 'wb-ins-h' }, f.done ? ic('check', 15, 2.6) : h('span', { class: 'jp-spin' }),
@@ -2223,7 +2270,7 @@ const Flow = (() => {
   // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
   const prevBytes = () => S && S.cur > 0 ? S.versions[S.cur - 1].bytes : null;
   function setWorkbench(files) { WB = [...files]; changed(); }
-  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
+  return { homeAdd: f => homeAddFn ? homeAddFn(f) : null, setWorkbench, showHistory: () => S && showHistory(), resumeVersion: i => S && resume(i), exportSession, importSession, draft, onChange, prevBytes, isCapturing: () => !!capture, homePanel, compatibili, onOpen, trackTool, dirty, markClean, onResult, go, beforeRoute, preloadFor, loaded, bar, resultNote, nextChips, continua, quickToast, reloader, downloadCurrent, takesPdf, kindOf, suggest, confirmReplace, closeDoc, pageAction, takeWantPage, applyPending,
     close: () => { end(); WB = []; }, active: () => !!S, state: () => S && { n: S.versions.length, cur: S.cur, labels: S.versions.map(v => v.label), tools: S.versions.map(v => v.tool), name: cur()?.name } };
 })();
 

@@ -371,7 +371,7 @@ async function startPassa(stage) {
   stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
   const ingresso = (typeof PASSA_INGRESSO !== 'undefined' && PASSA_INGRESSO) || ''; if (typeof PASSA_INGRESSO !== 'undefined') PASSA_INGRESSO = '';
   const io = await Passa.identita();
-  let ruolo = ingresso === '#rete' ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
+  let ruolo = ingresso === '#rete' || (typeof Rete !== 'undefined' && Rete.apriConv) ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
   let sessione = null, fermaCam = null, vivo = true, timer = null;
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('file360-passa') : null;
   onLeave(() => { vivo = false; fermaCam?.(); sessione?.chiudi(); clearTimeout(timer); bc?.close(); setTimeout(() => PassaSessione.aggiornaPill(), 50); });
