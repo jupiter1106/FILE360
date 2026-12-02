@@ -261,8 +261,12 @@ const Orbita = (() => {
   }
   function home() {
     leggera();
-    const parts = [hero(), rete(), top(), tutti()].filter(Boolean);
-    requestAnimationFrame(() => parts.forEach(p => p.isConnected && osserva(p)));
+    // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
+    // della home non diventa un'attesa lunga, e il primo schermo è identico
+    const posto = h('div', { class: 'orb-tutti-posto' });
+    const parts = [hero(), rete(), top(), posto].filter(Boolean);
+    requestAnimationFrame(() => parts.forEach(p => p.isConnected && p !== posto && osserva(p)));
+    setTimeout(() => { if (!posto.isConnected) return; const t = tutti(); posto.replaceWith(t); requestAnimationFrame(() => t.isConnected && osserva(t)); }, 0);
     return parts;
   }
   // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
