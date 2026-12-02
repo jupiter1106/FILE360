@@ -1254,7 +1254,8 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'))));
   const pdfOut = outputs.find(o => /\.pdf$/i.test(o.name));
   let navigating = false;
-  const next = noNext ? null : fr.pushed ? Flow.nextChips(() => { navigating = true; mref?.close(); }) : (!multi || outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1) && pdfOut ? resNext(pdfOut, () => { navigating = true; m.close(); }) : null;
+  // «Continua con questo file»: sul documento aggiornato (versione nuova) o con i file appena prodotti
+  const next = noNext ? null : fr.pushed ? Flow.continua(() => { navigating = true; mref?.close(); }) : Flow.continua(() => { navigating = true; mref?.close(); }, pdfOut && outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1 && !multi ? [pdfOut] : outputs);
   const o0 = outputs[primary ?? 0];
   const main = multi
     ? h('button', { class: 'btn primary big', 'data-autofocus': '', onclick: async () => download(await zipOutputs(outputs), zipName || 'file.zip', 'application/zip') }, ic('zip', 18), `Scarica tutto (ZIP, ${outputs.length} file)`)
@@ -1294,9 +1295,11 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     h('div', { class: 'res-foot' }, (() => {
       const st = fr.pushed && Flow.state ? Flow.state() : null;
       if (!st || st.n < 2) return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
-      return h('span', { class: 'res-ver' }, h('span', { class: 'muted' }, `Documento aggiornato · versione ${st.n}`), h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
+      return h('span', { class: 'res-ver' }, h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
     })(),
-      h('button', { class: 'btn res-done', onclick: () => m.close() }, 'Continua a lavorare'))],
+      h('div', { class: 'res-fa' },
+        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[CURRENT_TOOL] ? `Resta in ${TOOLS[CURRENT_TOOL].short}` : 'Chiudi'),
+        fr.pushed ? h('button', { class: 'btn res-doc', onclick: () => { navigating = true; m.close(); nav(''); } }, ic('layers', 15), 'Torna al documento') : null))],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() });
   if (stat && stat.celebrate) resConfetti(m.box);
   resFly(m.box);

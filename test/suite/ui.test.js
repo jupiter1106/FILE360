@@ -30,6 +30,44 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
     for (const [x, y] of g.punti) ok(await apre(page, x, y), `${dev}: il clic sulla sfera in (${Math.round(x)}, ${Math.round(y)}) non chiede la scelta del file`);
   }
 });
+test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
+  const { page } = await open(b, 'desk1440');
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
+  for (const id of ['numeri', 'pdfa']) {
+    await page.locator(`.wb-f[data-id="${id}"]`).click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res', { timeout: 60000 }); await page.waitForTimeout(500);
+    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
+    await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {});
+    // anche passando dall'indietro dello strumento (Ruota lavora senza finestra): il riquadro c'è
+    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await page.locator('.toolhead [aria-label="Home"]').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
+    ok(await page.locator('.wb-ins-row').count() > 0, `dopo «${id}» il riquadro «Cosa ho notato» è vuoto`);
+  }
+  await page.fill('.wb-f-q', 'ridurre il peso'); await page.waitForTimeout(200);
+  ok(await page.locator('.wb-f-l .wb-f').first().getAttribute('data-id') === 'comprimi', 'la ricerca non porta a Comprimi');
+  await page.fill('.wb-f-q', 'fattura xml'); await page.waitForTimeout(200);
+  ok(await page.locator('.wb-f-x[data-id="fatture"]').count() === 1, 'i servizi per altri file non compaiono a parte');
+  await page.press('.wb-f-q', 'Escape'); ok(!(await page.locator('.wb-f-tabs').isHidden()) && await page.locator('.wb-f').count() > 30, 'Esc non torna all’elenco completo');
+});
+test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutte le funzioni; «Torna al documento»', async b => {
+  for (const dev of ['desk1280', 'iphone13']) {
+    const { page } = await open(b, dev);
+    await page.locator('.orb-input').setInputFiles(fx('scansione.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 });
+    const tutte = await page.locator('.wb-f').count();
+    await page.locator('.wb-f[data-id="comprimi"]').click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res .cf', { timeout: 60000 });
+    ok(!(await page.getByText('Continua a lavorare').count()), 'c’è ancora «Continua a lavorare»');
+    ok(await page.locator('.res-done', { hasText: 'Resta in' }).count() === 1, 'manca «Resta in …»');
+    await page.waitForSelector('.cf-row', { timeout: 15000 }).catch(() => {});
+    ok(await page.locator('.cf-row').count() > 0, dev + ': nessun suggerimento sulla nuova versione');
+    const n = +(await page.locator('.cf-all').innerText()).match(/\d+/)[0];
+    ok(n === tutte - 1, `${dev}: «Tutte le funzioni» ne conta ${n}, il documento ne ha ${tutte} (meno quella appena usata)`);
+    // il pulsante in fondo resta tutto dentro la finestra anche sul telefono
+    const fuori = await page.evaluate(() => { const m = document.querySelector('.modal.res').getBoundingClientRect(); return [...document.querySelectorAll('.res-foot .btn')].some(x => { const r = x.getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1; }); });
+    ok(!fuori, dev + ': un pulsante della finestra esce dal bordo');
+    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
+    ok(await page.locator('.wb-doc h2').innerText() === 'scansione.pdf' && /versione 2/.test(await page.locator('.wb-docinfo').textContent()), dev + ': non torna al documento aggiornato');
+  }
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');

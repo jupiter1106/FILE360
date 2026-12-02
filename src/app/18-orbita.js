@@ -307,6 +307,26 @@ const Orbita = (() => {
       testa ? h('h4', {}, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
       h('div', { class: 'wb-f-gl' }, L.map(tile)));
     const lista = h('div', { class: 'wb-f-l' });
+    // la ricerca: le stesse parole della ricerca generale (Ctrl K), prima le funzioni che lavorano su questo file, poi —
+    // a parte — i servizi che chiedono un altro tipo di file (si aprono lo stesso, senza il documento)
+    let q = '';
+    const cerca = () => {
+      n = 0;
+      const r = typeof Cmd !== 'undefined' && Cmd.rank ? Cmd.rank(q) : Object.keys(TOOLS).filter(id => (TOOLS[id].title + ' ' + TOOLS[id].desc).toLowerCase().includes(q.toLowerCase()));
+      const qui = r.filter(id => ok.has(id)), fuori = r.filter(id => !ok.has(id) && TOOLS[id]).slice(0, 6);
+      const altro = id => h('a', { class: 'wb-f-x', href: urlFor(id), dataset: { id }, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); nav(id); } },
+        h('span', { class: 'wb-f-xi', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 15)), (T[id] || [TOOLS[id].title])[0]);
+      lista.replaceChildren(
+        qui.length ? gruppo('cerca', `Per «${q}»`, 'violet', qui, true) : h('p', { class: 'wb-f-none' }, `Nessuna funzione per «${q}» su ${cosa}.`),
+        fuori.length ? h('section', { class: 'wb-f-g wb-f-altri', 'aria-label': 'Altri servizi' }, h('h4', {}, 'Altri servizi, con un altro tipo di file'), h('div', { class: 'wb-f-xl' }, fuori.map(altro))) : null);
+      schede.hidden = true;
+    };
+    const campo = h('input', { type: 'search', class: 'wb-f-q', placeholder: 'Cerca cosa fare: «ridurre il peso», «firma», «tabella in Excel»…', 'aria-label': `Cerca un servizio per ${cosa}`, autocomplete: 'off', enterkeyhint: 'go',
+      oninput: () => { q = campo.value.trim(); if (q) cerca(); else { schede.hidden = false; disegna(); } },
+      onkeydown: e => {
+        if (e.key === 'Escape' && campo.value) { e.preventDefault(); e.stopPropagation(); campo.value = ''; q = ''; schede.hidden = false; disegna(); }
+        if (e.key === 'Enter' && q) { e.preventDefault(); lista.querySelector('.wb-f, .wb-f-x')?.click(); }
+      } });
     const disegna = () => {
       n = 0;
       const vis = sel === 'tutte' ? gruppi : gruppi.filter(([c]) => c[0] === sel);
@@ -320,7 +340,8 @@ const Orbita = (() => {
       scheda('tutte', 'Tutte', ok.size), ...(gruppi.length > 1 ? gruppi.map(([c, L]) => scheda(c[0], ETI[c[0]] || c[1], L.length, c[3])) : []));
     disegna();
     return h('section', { class: 'wb-fun', 'aria-labelledby': 'wb-fun-h' },
-      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`)),
+      h('div', { class: 'wb-fun-h' }, h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`), h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`),
+        h('label', { class: 'wb-f-qw' }, ic('search', 18), campo)),
       schede, lista);
   }
   // con un file aperto l'orbita lascia il posto al file e alle sue funzioni, nello stesso spazio
