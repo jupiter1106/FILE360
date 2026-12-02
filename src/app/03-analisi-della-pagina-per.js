@@ -628,7 +628,16 @@ function makeOCRLayout() {
     const inRow = z => sure.some(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs((b.y0 + b.y1) / 2 - (z.y0 + z.y1) / 2) < 0.5 * hh && (b.x1 < z.x0 + 2 && z.x0 - b.x1 < 3 * hh || b.x0 > z.x1 - 2 && b.x0 - z.x1 < 3 * hh); });
     // zone allineate a sinistra con una riga stampata sicura subito sopra o sotto, alta uguale (timbri, righe di un blocco stampato)
     const inBlock = z => { const zh = z.y1 - z.y0 - 4 * s; return sure.some(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs(b.x0 - (z.x0 + 2 * s)) < 1.2 * hh && Math.max(z.y0 - b.y1, b.y0 - z.y1) < 1.2 * hh && zh < 1.6 * hh && zh > 0.6 * hh; }); };
-    const small = sp.zones.filter(z => !z.strong && ((z.y1 - z.y0 < 1.5 * sp.hPrint && inRow(z)) || inBlock(z)));
+    // zone in colonna con la stampa: allineate a sinistra con almeno due parole stampate sicure di altre righe, alte uguale,
+    // e con stampa sicura sulla stessa riga (una cella di tabella, «Roma» sotto «Bologna» e «Bari»)
+    // (anche se la forma sembrava da mano: con almeno tre parole stampate in colonna e la stessa altezza della stampa)
+    const inCol = z => {
+      const zh = z.y1 - z.y0 - 4 * s, cy = (z.y0 + z.y1) / 2, [lo, hi, min] = z.strong ? [0.8, 1.3, 3] : [0.6, 1.6, 2];
+      const col = sure.filter(w => { const b = w.bbox, hh = b.y1 - b.y0; return Math.abs(b.x0 - (z.x0 + 2 * s)) < 1.2 * hh && Math.abs((b.y0 + b.y1) / 2 - cy) > hh && zh < hi * hh && zh > lo * hh; });
+      const riga = sure.some(w => { const b = w.bbox; return Math.abs((b.y0 + b.y1) / 2 - cy) < 0.5 * (b.y1 - b.y0) && (b.x1 < z.x0 || b.x0 > z.x1); });
+      return col.length >= min && riga;
+    };
+    const small = sp.zones.filter(z => (!z.strong && ((z.y1 - z.y0 < 1.5 * sp.hPrint && inRow(z)) || inBlock(z))) || inCol(z));
     if (small.length) {
       const inZ = (w, z) => { const b = w.bbox, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; return cx > z.x0 && cx < z.x1 && cy > z.y0 && cy < z.y1; };
       sp.zones = sp.zones.filter(z => !small.includes(z));
@@ -1261,7 +1270,51 @@ function makeImgKit() {
     }
     return bands;
   }
-  return { segments, detectTables, missedBands, seedTables, cellMarks };
+  /* parole saltate una per una: inchiostro non letto alla stessa altezza delle righe lette (tipico delle tabelle e dei
+     moduli, dove una cella con una parola sola, «Roma», resta fuori dalla lettura). Riquadri da rileggere come riga unica. */
+  function missedWords(img, data, s) {
+    const { w: W, h: H, g } = img;
+    const words = (data.words || []).filter(w => w.bbox && (w.confidence ?? 0) >= 30 && w.bbox.y1 > w.bbox.y0);
+    if (words.length < 6) return [];
+    const cover = new Uint8Array(W * H);
+    for (const wd of words) {
+      const b = wd.bbox, m = 2 + Math.round((b.y1 - b.y0) * 0.1);
+      const x0 = clamp(b.x0 - m, 0, W), x1 = clamp(b.x1 + m, 0, W), y0 = clamp(b.y0 - m, 0, H), y1 = clamp(b.y1 + m, 0, H);
+      for (let y = y0; y < y1; y++) cover.fill(1, y * W + x0, y * W + x1);
+    }
+    for (const t of detectTables(g, W, H, s, 150)) for (const sg of t.lines) for (let y = Math.max(0, sg.y0 - 2); y < Math.min(H, sg.y1 + 2); y++) cover.fill(1, y * W + Math.max(0, sg.x0 - 2), y * W + Math.min(W, sg.x1 + 2));
+    // righe lette: parole alla stessa altezza
+    const lh = median(words.map(w => w.bbox.y1 - w.bbox.y0)), strips = [];
+    for (const w of [...words].sort((a, b) => (a.bbox.y0 + a.bbox.y1) - (b.bbox.y0 + b.bbox.y1))) {
+      const cy = (w.bbox.y0 + w.bbox.y1) / 2, st = strips.find(t => Math.abs(t.cy - cy) < lh * 0.4);
+      if (st) { st.y0 = Math.min(st.y0, w.bbox.y0); st.y1 = Math.max(st.y1, w.bbox.y1); } else strips.push({ cy, y0: w.bbox.y0, y1: w.bbox.y1 });
+    }
+    const out = [];
+    for (const st of strips) {
+      if (st.y1 - st.y0 > lh * 2.2) continue;
+      const y0 = clamp(Math.round(st.y0 - lh * 0.15), 0, H), y1 = clamp(Math.round(st.y1 + lh * 0.15), 0, H);
+      const col = new Uint16Array(W);
+      for (let y = y0; y < y1; y++) { const o = y * W; for (let x = 0; x < W; x++) if (g[o + x] < 128 && !cover[o + x]) col[x]++; }
+      // gruppi d'inchiostro vicini (le lettere di una parola, le parole di una cella)
+      const runs = []; let a = -1, last = -1e9;
+      for (let x = 0; x <= W; x++) {
+        const on = x < W && col[x] > 0;
+        if (on) { if (a < 0 || x - last > lh * 0.6) { if (a >= 0) runs.push([a, last + 1]); a = x; } last = x; }
+      }
+      if (a >= 0) runs.push([a, last + 1]);
+      for (const [x0, x1] of runs) {
+        const wd = x1 - x0; if (wd < lh * 0.9 || wd > W * 0.5) continue;
+        let ink = 0, top = H, bot = 0;
+        for (let y = y0; y < y1; y++) { const o = y * W; for (let x = x0; x < x1; x++) if (g[o + x] < 128 && !cover[o + x]) { ink++; if (y < top) top = y; if (y > bot) bot = y; } }
+        const hh = bot - top + 1;
+        if (ink < wd * lh * 0.06 || hh < lh * 0.45 || hh > lh * 1.6) continue;
+        const m = Math.round(lh * 0.3);
+        out.push({ left: Math.max(0, x0 - m), top: Math.max(0, top - m), width: Math.min(W, x1 + m) - Math.max(0, x0 - m), height: Math.min(H, bot + 1 + m) - Math.max(0, top - m) });
+      }
+    }
+    return out.slice(0, 40);
+  }
+  return { segments, detectTables, missedBands, missedWords, seedTables, cellMarks };
 }
 const ImgKit = makeImgKit();
 
@@ -2422,7 +2475,9 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
         const d2 = await tessRead(worker, rimg, rect);
         for (const ln of d2.lines || []) {
           const ws = (ln.words || []).filter(w => (w.confidence ?? 0) >= 60 && /[\p{L}\p{N}]{2,}/u.test(w.text || ''));
-          if (ws.length < 2) continue;
+          // una parola sola (tipica di una cella di tabella: «Roma», «Bari») vale se letta con sicurezza e fatta di lettere o cifre
+          const sola = ws.length === 1 && (ln.words || []).length === 1 && (ws[0].confidence ?? 0) >= 80 && /^[\p{L}\p{N}][\p{L}\p{N}.,'’-]{2,}$/u.test(ws[0].text || '');
+          if (ws.length < 2 && !sola) continue;
           ln.words = coherent((ln.words || []).filter(w => (w.confidence ?? 0) >= 40));
           (data.lines ||= []).push(ln); (data.words ||= []).push(...ln.words);
           data.text = (data.text || '') + '\n' + ln.words.map(w => w.text).join(' ');
@@ -2431,6 +2486,31 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
       await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' }));
     }
   } catch (e) { if (e?.cancel) throw e; console.warn(e); try { await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' })); } catch { } }
+  // parole saltate una per una (celle di tabella, campi dei moduli): si rilegge solo l'inchiostro non letto
+  try {
+    const rr = ImgKit.missedWords(rimg, data, r.scale);
+    if (rr.length) {
+      await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '7' }));
+      for (const rect of rr) {
+        Busy.check();
+        const d2 = await tessRead(worker, rimg, rect);
+        for (const ln of d2.lines || []) {
+          const ws = (ln.words || []).filter(w => (w.text || '').trim());
+          const media = ws.reduce((t, w) => t + (w.confidence ?? 0), 0) / Math.max(1, ws.length);
+          // solo letture sicure fatte di lettere e cifre (niente segni di timbri, firme o sporco)
+          if (!ws.length || media < 78 || !ws.every(w => /[\p{L}\p{N}]{2,}/u.test(w.text) && (w.confidence ?? 0) >= 60)) continue;
+          ln.words = coherent(ws); if (!ln.words.length) continue;
+          // la lettura sicura prende il posto di quella incerta nello stesso punto («Verdi» letta al 27%)
+          const sopra = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 * Math.min(a.x1 - a.x0, b.x1 - b.x0) && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5 * Math.min(a.y1 - a.y0, b.y1 - b.y0);
+          const via = new Set((data.words || []).filter(o => o.bbox && ln.words.some(w => w.bbox && sopra(o.bbox, w.bbox) && (o.confidence ?? 0) < (w.confidence ?? 0) - 20)));
+          if (via.size) { data.words = data.words.filter(o => !via.has(o)); for (const l of data.lines || []) if (l.words) l.words = l.words.filter(o => !via.has(o)); data.lines = (data.lines || []).filter(l => !l.words || l.words.length); }
+          (data.lines ||= []).push(ln); (data.words ||= []).push(...ln.words);
+          data.text = (data.text || '') + '\n' + ln.words.map(w => w.text).join(' ');
+        }
+      }
+      await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' }));
+    }
+  } catch (e) { if (e?.cancel) throw e; console.warn('parole saltate', e); try { await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '3' })); } catch { } }
   // rilettura come riga unica delle righe spezzate o incerte (firme e timbri che attraversano il testo)
   try {
     const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h).slice(0, 25);

@@ -128,6 +128,7 @@ def scansione(src, out, desc, rumore=400):
     GT['documenti'].append({'file': out, 'descrizione': desc, 'tabelle': g['tabelle'], 'scansione': True})
 scansione('griglia.pdf', 'griglia-scansione.pdf', 'scansione di una tabella con griglia')
 scansione('senza-riquadri.pdf', 'senza-riquadri-scansione.pdf', 'scansione di una tabella senza riquadri')
+scansione('senza-riquadri.pdf', 'senza-riquadri-scansione-pulita.pdf', 'scansione pulita di una tabella senza riquadri', rumore=6000)
 scansione('righe-orizzontali.pdf', 'righe-orizzontali-scansione.pdf', 'scansione pulita di una tabella con le sole righe orizzontali', rumore=6000)
 (D / 'gt.json').write_text(json.dumps(GT, ensure_ascii=False, indent=1))
 print(len(GT['documenti']), 'documenti in', D)

@@ -1663,6 +1663,125 @@
    "scansione": true
   },
   {
+   "file": "senza-riquadri-scansione-pulita.pdf",
+   "descrizione": "scansione pulita di una tabella senza riquadri",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Bologna",
+       "Visura camerale",
+       "3.859,60"
+      ],
+      [
+       "Bianchi Laura",
+       "Bari",
+       "Assistenza contenzioso",
+       "6.806,95"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Roma",
+       "Visura camerale",
+       "1.060,20"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Assistenza contenzioso",
+       "3.183,11"
+      ],
+      [
+       "Romano Luca",
+       "Bologna",
+       "Registrazione contratto",
+       "1.597,32"
+      ],
+      [
+       "Colombo Sara",
+       "Trieste",
+       "Revisione conti",
+       "3.360,08"
+      ],
+      [
+       "Ricci Paolo",
+       "Milano",
+       "Visura camerale",
+       "3.932,01"
+      ],
+      [
+       "Marino Giulia",
+       "Genova",
+       "Pratica SUAP",
+       "1.070,89"
+      ],
+      [
+       "Greco Andrea",
+       "Bari",
+       "Revisione conti",
+       "5.933,81"
+      ],
+      [
+       "Bruno Elena",
+       "Genova",
+       "Tenuta contabilità",
+       "4.581,09"
+      ],
+      [
+       "Gallo Marco",
+       "Verona",
+       "Revisione conti",
+       "9.299,58"
+      ],
+      [
+       "Conti Chiara",
+       "Genova",
+       "Pratica SUAP",
+       "9.732,86"
+      ],
+      [
+       "De Luca Fabio",
+       "Verona",
+       "Paghe e contributi",
+       "8.974,99"
+      ],
+      [
+       "Mancini Irene",
+       "Bari",
+       "Revisione conti",
+       "5.144,67"
+      ]
+     ],
+     "colonne": [
+      160,
+      100,
+      160,
+      70
+     ],
+     "x": [
+      56,
+      216,
+      316,
+      476,
+      546
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ],
+   "scansione": true
+  },
+  {
    "file": "righe-orizzontali-scansione.pdf",
    "descrizione": "scansione pulita di una tabella con le sole righe orizzontali",
    "tabelle": [

@@ -724,6 +724,7 @@ async function startEdit(stage, files) {
         st: { fam: F.fam || 'helv', f: w0.f, b: !!w0.b, i: !!w0.i, size: w0.size }, text0: textOf(it.runs), fs: [...new Set(b.lines.flatMap(l => l.words.map(w => w.f)))], szs: [...new Set(b.lines.flatMap(l => l.words.map(w => Math.round(w.size * 100) / 100)))], styles: [...new Set(it.runs.map(r => styleKey(r)))], box: { x: b.box.x, w: b.box.w }, wrap: b.wrap, align: b.align };
     }
     const covers = b.srcs.filter(s => s.cover).map((s, k) => ({ id: nid(), type: 'cover', coverOf: it.id, ...s.cover, ...(b.scan ? { bk: b.key, first: !k } : {}) }));
+    it.o = [it.x, it.y];   // posizione d'origine: solo uno spostamento vero rinuncia alla riscrittura fedele
     items[pi].push(...covers, it);
     if (b.scan) ensurePatch(pi, b);
     return it;
@@ -2528,7 +2529,7 @@ async function startEdit(stage, files) {
     const blocks = list.map(it => { const C = compOf(it);
       if (C) return { id: it.id, srcs: (it.srcs || []).map((q, k) => ({ ...q, cover: k || C.none ? null : { x: C.x, y: C.y, w: C.w, h: C.h, color: q.cover?.color, img: C.bytes } })), pieces: piecesOf(it).map(p => ({ ...p, inv: true })) };
       const P = it.blockKey && patches.get(it.blockKey), B = it.blockKey && pageData.get(pi)?.blocks.find(x => x.key === it.blockKey);
-      const moved = !!B && (Math.abs(it.x - B.box.x) > 0.4 || Math.abs(it.y - B.y) > 0.4);
+      const moved = !!B && (it.o ? Math.abs(it.x - it.o[0]) > 0.4 || Math.abs(it.y - it.o[1]) > 0.4 : Math.abs(it.x - B.box.x) > 1.5 || Math.abs(it.y - B.y) > 1.5);
       return { id: it.id, moved, srcs: (it.srcs || []).map((q, k) => P ? { ...q, cover: k ? null : { x: P.x, y: P.y, w: P.w, h: P.h, color: q.cover?.color, img: P.bytes } } : q), pieces: piecesOf(it) }; });
     let res = new Map(), fallbacks = 0;
     try { res = await PT.applyBlocks(pdfDoc, ti, blocks, await pageVT(pi), await getUsage(), LF.list ? localFontBytes : null); }

@@ -8,6 +8,8 @@ const VERSIONI = [
     'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
     'Dopo ogni strumento, «Continua con questo file»: cosa noto nella nuova versione, i passi utili e tutte le funzioni; sul documento aperto c’è la ricerca dei servizi.',
     'Modifica come Word: copia formato, stili rapidi, spaziatura tra i caratteri, le scorciatoie di Word e Tab tra le celle delle tabelle.',
+    'Le tabelle del PDF si cambiano in Modifica: righe e colonne in più o in meno, o tutta la tabella via, con il testo e i caratteri originali.',
+    'Tabelle in Word ed Excel più fedeli, anche dalle scansioni: le celle con una parola sola non si perdono più, niente colonne vuote dallo sporco, carattere e corpo giusti.',
     'Segnala un problema o un’idea dal menu, anche con il file che non viene bene: è cifrato e lo legge solo chi sviluppa file360.'] },
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
     'Con le animazioni spente l’orbita resta un’orbita: le funzioni sono dritte, disposte a specchio sull’arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
@@ -90,6 +92,8 @@ const Novita = (() => {
       h('ul', { class: 'nv-punti' }, x.punti.slice(0, 3).map(p => h('li', {}, p))),
       h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn sm', onclick: () => { chiudi(); cronologia(); } }, 'Tutte le versioni'), h('button', { type: 'button', class: 'btn sm primary', onclick: chiudi }, 'Ho capito')));
     document.body.append(el);
+    // aprendo uno strumento la scheda si toglie, così non copre mai i suoi pannelli
+    addEventListener('hashchange', function via() { removeEventListener('hashchange', via); if (el.isConnected && !el.classList.contains('via')) chiudi(); });
   }
   // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
   function controlla() {
@@ -97,6 +101,9 @@ const Novita = (() => {
       const vista = localStorage.getItem(KEY), ultima = VERSIONI[0].v;
       if (vista === ultima) return;
       const giaUsato = !!vista || GIA;
+      // con uno strumento aperto la scheda aspetta il ritorno alla home: non copre mai il lavoro in corso
+      const inStrumento = () => !!document.querySelector('#main .tool');
+      if (giaUsato && inStrumento()) { addEventListener('hashchange', function dopo() { setTimeout(() => { if (inStrumento()) return; removeEventListener('hashchange', dopo); controlla(); }, 400); }); return; }
       localStorage.setItem(KEY, ultima);
       if (giaUsato) mostra();
     } catch { }

@@ -3176,7 +3176,7 @@ html[data-anim=off] .ch-pill{animation:none}
 .sg-ok-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok)}
 .sg-ok p{margin:0}
 .res-sg{margin:0;text-align:center}
-.foot-sg{display:inline-flex;align-items:center;gap:6px}
+.foot-sg{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0 0 0 var(--s-2);color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .sg-casella{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s-4)}
 .sg-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-3);flex-wrap:wrap}
 .sg-ch h2{margin:0}

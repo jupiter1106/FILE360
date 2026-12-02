@@ -1091,7 +1091,9 @@ const DocxOut = (() => {
     const hist = new Map(); for (const [s, n] of all) { const k = half(s); hist.set(k, (hist.get(k) || 0) + n); }
     const keys = [...hist.keys()].sort((a, b) => hist.get(b) - hist.get(a));
     const peaks = [];
-    for (const k of keys) if (!peaks.some(p => Math.abs(p - k) <= 0.75)) peaks.push(k);
+    // un picco è una dimensione usata davvero: almeno 8 lettere (o il 3% del testo), non una parola misurata da sola
+    const tot = all.reduce((t, [, n]) => t + n, 0), minimo = Math.min(8, Math.max(1, tot * 0.03));
+    for (const k of keys) if (hist.get(k) >= minimo && !peaks.some(p => Math.abs(p - k) <= 0.75)) peaks.push(k);
     const snap = v => { let best = half(v), bd = 0.8; for (const p of peaks) { const d = Math.abs(p - v); if (d < bd) { bd = d; best = p; } } return best; };
     const apply = w => { if (w.size) w.size = snap(w.size); };
     for (const pg of pages) { for (const l of pg.lines) { for (const w of l.words) apply(w); l.size = median(l.words.filter(w => w.size).map(w => w.size)) || l.size; } }
@@ -1106,7 +1108,15 @@ const DocxOut = (() => {
      foglio Excel (pezzi di riga separati da uno spazio largo, colonne = fasce occupate in quasi tutte le righe). */
   const NUMLIKE = t => /^[-+(]?[€$£]?\s?\d[\d.,%'’]*\)?%?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(String(t || '').trim());
   function pezziRiga(l) {
-    const ws = l.words.filter(w => w.t && !w.tab).sort((a, b) => a.x0 - b.x0), em = l.size || 10, out = [];
+    // un puntino di sporco letto come «:» o «i»: segno o lettera minuscola da sola, lontana dalle parole vicine.
+    // Non apre una colonna e non finisce in tabella (le parole vere di una lettera, «e», «a», stanno tra altre parole)
+    const em = l.size || 10, tutte = l.words.filter(w => w.t && !w.tab).sort((a, b) => a.x0 - b.x0);
+    const sporco = (w, k) => {
+      if (!(/^[^\p{L}\p{N}]{1,2}$/u.test(w.t) || /^\p{Ll}$/u.test(w.t))) return false;
+      const p = tutte[k - 1], q = tutte[k + 1];
+      return (!p || w.x0 - p.x1 > 1.2 * em) && (!q || q.x0 - w.x1 > 1.2 * em);
+    };
+    const ws = tutte.filter((w, k) => !sporco(w, k)), out = [];
     let cur = null;
     for (const w of ws) {
       if (cur) {
