@@ -1891,8 +1891,11 @@ const TextStyle = (() => {
     const feetMed = median(withFeet.flatMap(l => Array(l.nFeet).fill(l.feet)));
     if (nF >= 12 && feetMed >= 0.85) {
       let wS = 0; for (const l of withFeet) if (l.feet >= TextStyle.FEET) wS += l.nFeet;
-      const docFam = wS >= nF / 2 ? 'Times New Roman' : 'Arial';
       const cMed = median(lms.filter(l => l.contrast > 0 && l.nC >= 3).map(l => l.contrast));
+      // a 200 dpi o con un po' di sfocatura le grazie si vedono poco (piedi ~1,1 invece di > 1,3): vale Times solo
+      // se anche il contrasto dei tratti lo dice (un carattere senza grazie ha piedi < 1 e contrasto ~0,8)
+      const deboli = feetMed >= 1.0 && cMed && cMed < TextStyle.SERIF_CONTRAST + 0.06;
+      const docFam = wS >= nF / 2 || deboli ? 'Times New Roman' : 'Arial';
       for (const l of lms) {
         let fam = l.mono ? 'Courier New' : docFam;
         // una riga cambia carattere solo se piedi delle aste e contrasto dei tratti lo dicono entrambi
