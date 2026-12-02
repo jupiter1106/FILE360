@@ -1099,7 +1099,92 @@ const DocxOut = (() => {
   }
 
   /* pages: [{ w, h, lines, images, tables }]  →  Uint8Array (.docx) */
+  /* ---------- tabelle senza linee ----------
+     Righe di testo con le parole in colonne allineate (senza riquadri, con le sole righe orizzontali, a righe colorate):
+     diventano una tabella vera di Word, senza bordi, con le colonne della stessa larghezza dell'originale. Prima finivano
+     come righe con spazi e tabulazioni, e cambiando carattere o finestra le colonne si disallineavano. Stesse regole del
+     foglio Excel (pezzi di riga separati da uno spazio largo, colonne = fasce occupate in quasi tutte le righe). */
+  const NUMLIKE = t => /^[-+(]?[€$£]?\s?\d[\d.,%'’]*\)?%?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(String(t || '').trim());
+  function pezziRiga(l) {
+    const ws = l.words.filter(w => w.t && !w.tab).sort((a, b) => a.x0 - b.x0), em = l.size || 10, out = [];
+    let cur = null;
+    for (const w of ws) {
+      if (cur) {
+        const gap = w.x0 - cur.x1, last = cur.words[cur.words.length - 1], nb = NUMLIKE(w.t), pb = NUMLIKE(last.t);
+        let split = gap > 0.9 * em;
+        if (!split && gap > 0.42 * em && nb && pb) split = true;
+        if (!split && gap > 0.6 * em && nb !== pb && !/[.:]$/.test(last.t)) split = true;
+        if (!split) { cur.words.push(w); cur.x1 = Math.max(cur.x1, w.x1); continue; }
+      }
+      cur = { words: [w], x0: w.x0, x1: w.x1 }; out.push(cur);
+    }
+    return out;
+  }
+  function tabelleLibere(pg) {
+    const ls = (pg.lines || []).filter(l => l.words.length).sort((a, b) => a.top - b.top || a.x0 - b.x0);
+    if (ls.length < 3) return;
+    const P = new Map(ls.map(l => [l, pezziRiga(l)]));
+    // gruppi di righe vicine «a colonne» (almeno due pezzi)
+    const gruppi = []; let g = [];
+    for (const l of ls) {
+      const last = g[g.length - 1], multi = P.get(l).length >= 2;
+      if (!multi || (last && (l.top - last.bottom > Math.max(last.size, l.size) * 1.9 || Math.abs(l.size - last.size) > Math.max(l.size, last.size) * 0.35))) { if (g.length) gruppi.push(g); g = []; }
+      if (multi) g.push(l);
+    }
+    if (g.length) gruppi.push(g);
+    const nuove = [], usate = new Set();
+    for (const G of gruppi) {
+      if (G.length < 3) continue;
+      const X0 = Math.min(...G.map(l => l.x0)), X1 = Math.max(...G.map(l => l.x1)), Wd = Math.ceil(X1 - X0) + 2, cov = new Uint16Array(Wd);
+      for (const l of G) for (const s of P.get(l)) for (let x = Math.max(0, Math.floor(s.x0 - X0)); x < Math.min(Wd, Math.ceil(s.x1 - X0)); x++) cov[x]++;
+      const thr = Math.max(1, Math.floor(G.length * 0.2)), hulls = [];
+      for (let x = 0, a = -1; x <= Wd; x++) { const on = x < Wd && cov[x] > thr; if (on && a < 0) a = x; if (!on && a >= 0) { hulls.push({ x0: a + X0, x1: x + X0 }); a = -1; } }
+      // pezzi fuori da tutte le fasce (valori in poche righe): la fascia più vicina, se è vicina; altrimenti una propria
+      for (const l of G) for (const s of P.get(l)) if (!hulls.some(h => Math.min(h.x1, s.x1) - Math.max(h.x0, s.x0) > 0)) hulls.push({ x0: s.x0, x1: s.x1 });
+      hulls.sort((p, q) => p.x0 - q.x0);
+      const cols = []; for (const h of hulls) { const l = cols[cols.length - 1]; if (l && h.x0 < l.x1 + 1) l.x1 = Math.max(l.x1, h.x1); else cols.push({ ...h }); }
+      const C = cols.length; if (C < 2 || C > 30) continue;
+      const colDi = s => { let best = 0, bo = -Infinity; cols.forEach((h, i) => { const o = Math.min(h.x1, s.x1) - Math.max(h.x0, s.x0); if (o > bo) { bo = o; best = i; } }); return best; };
+      // righe → celle (una riga di testo che continua solo nelle colonne dopo la prima, attaccata a quella sopra, è la stessa riga)
+      const righe = [];
+      for (const l of G) {
+        const celle = Array.from({ length: C }, () => []);
+        for (const s of P.get(l)) celle[colDi(s)].push(...s.words);
+        const prev = righe[righe.length - 1];
+        if (prev && !celle[0].length && prev.celle[0].length && l.top - prev.bottom < l.size * 0.45 && celle.every((c, i) => !c.length || prev.celle[i].length)) {
+          celle.forEach((c, i) => prev.celle[i].push(...c.map(w => ({ ...w, _riga: l }))));
+          prev.bottom = l.bottom; prev.lines.push(l); continue;
+        }
+        righe.push({ top: l.top, bottom: l.bottom, base: l.base, size: l.size, celle, lines: [l] });
+      }
+      if (righe.length < 3) continue;
+      // è davvero una tabella? celle brevi (non due colonne di prosa), quasi tutte le righe con almeno due colonne piene
+      const piene = righe.filter(r => r.celle.filter(c => c.length).length >= Math.min(2, C)).length;
+      const parolePerCella = median(righe.flatMap(r => r.celle.filter(c => c.length).map(c => c.length)));
+      const numCol = cols.map((_, j) => { const v = righe.map(r => r.celle[j]).filter(c => c.length); return v.length && v.filter(c => NUMLIKE(c.map(w => w.t).join(''))).length / v.length; });
+      if (piene < righe.length * 0.7 || parolePerCella > 5) continue;
+      if (C === 2 && !(numCol.some(x => x >= 0.6) && righe.length >= 3)) continue;   // due colonne senza numeri: etichetta e valore, resta testo
+      const xs = [Math.min(X0, ...cols.map(c => c.x0)) - 2];
+      for (let j = 1; j < C; j++) xs.push((cols[j - 1].x1 + cols[j].x0) / 2);
+      xs.push(Math.max(X1, ...cols.map(c => c.x1)) + 2);
+      const ys = [righe[0].top - 1.5];
+      for (let i = 1; i < righe.length; i++) ys.push((righe[i - 1].bottom + righe[i].top) / 2);
+      ys.push(righe[righe.length - 1].bottom + 1.5);
+      const cells = [];
+      righe.forEach((r, i) => r.celle.forEach((ws, j) => {
+        const rows = []; for (const w of ws.sort((a, b) => (a._riga?.base ?? r.base) - (b._riga?.base ?? r.base) || a.x0 - b.x0)) { const base = w._riga?.base ?? r.base, rr = rows.find(q => Math.abs(q.base - base) < 0.5); if (rr) rr.words.push(w); else rows.push({ base, words: [w] }); }
+        rows.forEach(q => q.words = q.words.map(({ _riga, ...w }) => w));
+        cells.push({ r0: i, r1: i + 1, c0: j, c1: j + 1, x0: xs[j], x1: xs[j + 1], y0: ys[i], y1: ys[i + 1], rows, fill: null, bt: false, bb: false, bl: false, br: false });
+      }));
+      nuove.push({ xs, ys, R: righe.length, C, cells, x0: xs[0], x1: xs[C], y0: ys[0], y1: ys[righe.length], border: 4, senza: true });
+      for (const r of righe) for (const l of r.lines) usate.add(l);
+    }
+    if (!nuove.length) return;
+    pg.lines = pg.lines.filter(l => !usate.has(l));
+    pg.tables = [...(pg.tables || []), ...nuove];
+  }
   async function build(pages, { font = 'auto', title = '', overlap = 'behind' } = {}) {
+    for (const pg of pages) try { tabelleLibere(pg); } catch (e) { console.warn('tabelle senza linee', e); }
     // carattere e dimensione misurati sulle scansioni: decisione unica su tutto il documento
     const lms = new Set(), allWords = [];
     for (const pg of pages) {

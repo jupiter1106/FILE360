@@ -1,0 +1,1761 @@
+{
+ "documenti": [
+  {
+   "file": "griglia.pdf",
+   "descrizione": "griglia completa, sans 10 pt",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Roma",
+       "Visura camerale",
+       "5.389,25"
+      ],
+      [
+       "Bianchi Laura",
+       "Verona",
+       "Tenuta contabilità",
+       "9.390,66"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Napoli",
+       "Revisione conti",
+       "6.636,73"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Pratica SUAP",
+       "8.334,26"
+      ],
+      [
+       "Romano Luca",
+       "Padova",
+       "Assistenza contenzioso",
+       "8.953,22"
+      ],
+      [
+       "Colombo Sara",
+       "Brescia",
+       "Registrazione contratto",
+       "7.995,07"
+      ],
+      [
+       "Ricci Paolo",
+       "Padova",
+       "Registrazione contratto",
+       "2.635,89"
+      ],
+      [
+       "Marino Giulia",
+       "Milano",
+       "Revisione conti",
+       "966,44"
+      ],
+      [
+       "Greco Andrea",
+       "Roma",
+       "Paghe e contributi",
+       "8.684,36"
+      ],
+      [
+       "Bruno Elena",
+       "Roma",
+       "Registrazione contratto",
+       "240,46"
+      ],
+      [
+       "Gallo Marco",
+       "Trieste",
+       "Registrazione contratto",
+       "7.243,90"
+      ],
+      [
+       "Conti Chiara",
+       "Firenze",
+       "Bilancio annuale",
+       "4.285,12"
+      ]
+     ],
+     "colonne": [
+      150,
+      90,
+      170,
+      80
+     ],
+     "x": [
+      56,
+      206,
+      296,
+      466,
+      546
+     ],
+     "corpo": 10,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "griglia",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "senza-riquadri.pdf",
+   "descrizione": "senza riquadri, colonne allineate, sans 9 pt",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Bologna",
+       "Visura camerale",
+       "3.859,60"
+      ],
+      [
+       "Bianchi Laura",
+       "Bari",
+       "Assistenza contenzioso",
+       "6.806,95"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Roma",
+       "Visura camerale",
+       "1.060,20"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Assistenza contenzioso",
+       "3.183,11"
+      ],
+      [
+       "Romano Luca",
+       "Bologna",
+       "Registrazione contratto",
+       "1.597,32"
+      ],
+      [
+       "Colombo Sara",
+       "Trieste",
+       "Revisione conti",
+       "3.360,08"
+      ],
+      [
+       "Ricci Paolo",
+       "Milano",
+       "Visura camerale",
+       "3.932,01"
+      ],
+      [
+       "Marino Giulia",
+       "Genova",
+       "Pratica SUAP",
+       "1.070,89"
+      ],
+      [
+       "Greco Andrea",
+       "Bari",
+       "Revisione conti",
+       "5.933,81"
+      ],
+      [
+       "Bruno Elena",
+       "Genova",
+       "Tenuta contabilità",
+       "4.581,09"
+      ],
+      [
+       "Gallo Marco",
+       "Verona",
+       "Revisione conti",
+       "9.299,58"
+      ],
+      [
+       "Conti Chiara",
+       "Genova",
+       "Pratica SUAP",
+       "9.732,86"
+      ],
+      [
+       "De Luca Fabio",
+       "Verona",
+       "Paghe e contributi",
+       "8.974,99"
+      ],
+      [
+       "Mancini Irene",
+       "Bari",
+       "Revisione conti",
+       "5.144,67"
+      ]
+     ],
+     "colonne": [
+      160,
+      100,
+      160,
+      70
+     ],
+     "x": [
+      56,
+      216,
+      316,
+      476,
+      546
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "righe-orizzontali.pdf",
+   "descrizione": "solo righe orizzontali, serif 10 pt",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Fornitore",
+       "Provincia",
+       "Causale",
+       "Totale"
+      ],
+      [
+       "Rossi Mario",
+       "Verona",
+       "Assistenza contenzioso",
+       "8.562,85"
+      ],
+      [
+       "Bianchi Laura",
+       "Milano",
+       "Revisione conti",
+       "2.474,31"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Torino",
+       "Consulenza fiscale",
+       "7.508,92"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Tenuta contabilità",
+       "7.641,51"
+      ],
+      [
+       "Romano Luca",
+       "Padova",
+       "Pratica SUAP",
+       "5.048,73"
+      ],
+      [
+       "Colombo Sara",
+       "Torino",
+       "Registrazione contratto",
+       "9.392,62"
+      ],
+      [
+       "Ricci Paolo",
+       "Napoli",
+       "Tenuta contabilità",
+       "6.691,11"
+      ],
+      [
+       "Marino Giulia",
+       "Brescia",
+       "Registrazione contratto",
+       "7.190,58"
+      ],
+      [
+       "Greco Andrea",
+       "Genova",
+       "Assistenza contenzioso",
+       "2.751,99"
+      ],
+      [
+       "Bruno Elena",
+       "Verona",
+       "Pratica SUAP",
+       "7.142,87"
+      ]
+     ],
+     "colonne": [
+      130,
+      110,
+      150,
+      90
+     ],
+     "x": [
+      60,
+      190,
+      300,
+      450,
+      540
+     ],
+     "corpo": 10,
+     "famiglia": "serif",
+     "grassetto_intestazione": true,
+     "stile": "orizzontali",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "zebra.pdf",
+   "descrizione": "righe alternate colorate senza linee, sans 9 pt",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Bologna",
+       "Assistenza contenzioso",
+       "8.506,53"
+      ],
+      [
+       "Bianchi Laura",
+       "Trieste",
+       "Assistenza contenzioso",
+       "7.442,45"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Genova",
+       "Pratica SUAP",
+       "4.661,03"
+      ],
+      [
+       "Esposito Anna",
+       "Napoli",
+       "Paghe e contributi",
+       "8.842,49"
+      ],
+      [
+       "Romano Luca",
+       "Bologna",
+       "Consulenza fiscale",
+       "467,17"
+      ],
+      [
+       "Colombo Sara",
+       "Torino",
+       "Revisione conti",
+       "4.924,86"
+      ],
+      [
+       "Ricci Paolo",
+       "Verona",
+       "Registrazione contratto",
+       "3.894,20"
+      ],
+      [
+       "Marino Giulia",
+       "Napoli",
+       "Paghe e contributi",
+       "7.382,93"
+      ],
+      [
+       "Greco Andrea",
+       "Genova",
+       "Registrazione contratto",
+       "5.481,02"
+      ],
+      [
+       "Bruno Elena",
+       "Genova",
+       "Pratica SUAP",
+       "5.969,35"
+      ],
+      [
+       "Gallo Marco",
+       "Trieste",
+       "Consulenza fiscale",
+       "8.837,89"
+      ],
+      [
+       "Conti Chiara",
+       "Bologna",
+       "Visura camerale",
+       "4.918,86"
+      ]
+     ],
+     "colonne": [
+      150,
+      100,
+      170,
+      80
+     ],
+     "x": [
+      56,
+      206,
+      306,
+      476,
+      556
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "celle-lunghe.pdf",
+   "descrizione": "celle con testo su più righe, griglia, sans 9 pt",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "N.",
+       "Descrizione della prestazione",
+       "Data",
+       "Importo"
+      ],
+      [
+       "1",
+       "Assistenza alla predisposizione del modello 730 con verifica delle detrazioni",
+       "26/02/2026",
+       "2.498,74"
+      ],
+      [
+       "2",
+       "Redazione del bilancio d’esercizio e della nota integrativa",
+       "23/09/2026",
+       "1.557,02"
+      ],
+      [
+       "3",
+       "Registrazione telematica del contratto di locazione e calcolo imposte",
+       "15/03/2026",
+       "2.432,29"
+      ],
+      [
+       "4",
+       "Rilascio visura e certificato camerale per la gara d’appalto",
+       "27/08/2026",
+       "537,09"
+      ],
+      [
+       "5",
+       "Gestione delle buste paga per tre dipendenti a tempo pieno",
+       "21/05/2026",
+       "2.813,16"
+      ]
+     ],
+     "colonne": [
+      40,
+      260,
+      90,
+      90
+     ],
+     "x": [
+      56,
+      96,
+      356,
+      446,
+      536
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "griglia",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "intestazione-unita.pdf",
+   "descrizione": "intestazione unita su due colonne, griglia",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Ricavi 2026",
+       "",
+       "Costi 2026",
+       ""
+      ],
+      [
+       "Entrate",
+       "Importo",
+       "Uscite",
+       "Importo"
+      ],
+      [
+       "Consulenza fiscale",
+       "495,13",
+       "Revisione conti",
+       "136,69"
+      ],
+      [
+       "Tenuta contabilità",
+       "265,04",
+       "Assistenza contenzioso",
+       "549,11"
+      ],
+      [
+       "Dichiarazione redditi",
+       "201,83",
+       "Registrazione contratto",
+       "599,03"
+      ],
+      [
+       "Bilancio annuale",
+       "28,39",
+       "Pratica SUAP",
+       "130,80"
+      ],
+      [
+       "Paghe e contributi",
+       "10,28",
+       "Visura camerale",
+       "601,43"
+      ],
+      [
+       "Visura camerale",
+       "771,05",
+       "Paghe e contributi",
+       "726,42"
+      ],
+      [
+       "Pratica SUAP",
+       "118,87",
+       "Bilancio annuale",
+       "809,71"
+      ],
+      [
+       "Registrazione contratto",
+       "270,56",
+       "Dichiarazione redditi",
+       "334,84"
+      ]
+     ],
+     "colonne": [
+      110,
+      110,
+      110,
+      110
+     ],
+     "x": [
+      56,
+      166,
+      276,
+      386,
+      496
+     ],
+     "corpo": 10,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "griglia",
+     "unita": true
+    }
+   ]
+  },
+  {
+   "file": "fitta-piccola.pdf",
+   "descrizione": "tabella fitta, 7 pt, 10 colonne, senza riquadri, pagina orizzontale",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Codice",
+       "Cliente",
+       "Gen",
+       "Feb",
+       "Mar",
+       "Apr",
+       "Mag",
+       "Giu",
+       "Lug",
+       "Totale"
+      ],
+      [
+       "C1000",
+       "Rossi",
+       "2.079,00",
+       "831,00",
+       "9.053,00",
+       "4.499,00",
+       "5.953,00",
+       "2.635,00",
+       "184,00",
+       "25.234,00"
+      ],
+      [
+       "C1001",
+       "Bianchi",
+       "5.235,00",
+       "9.652,00",
+       "9.509,00",
+       "8.160,00",
+       "2.309,00",
+       "9.042,00",
+       "3.752,00",
+       "47.659,00"
+      ],
+      [
+       "C1002",
+       "Verdi",
+       "7.849,00",
+       "9.732,00",
+       "2.249,00",
+       "9.899,00",
+       "8.369,00",
+       "4.862,00",
+       "1.483,00",
+       "44.443,00"
+      ],
+      [
+       "C1003",
+       "Esposito",
+       "6.944,00",
+       "2.723,00",
+       "2.317,00",
+       "9.701,00",
+       "5.113,00",
+       "8.418,00",
+       "6.850,00",
+       "42.066,00"
+      ],
+      [
+       "C1004",
+       "Romano",
+       "6.496,00",
+       "2.533,00",
+       "8.620,00",
+       "3.322,00",
+       "6.260,00",
+       "331,00",
+       "1.838,00",
+       "29.400,00"
+      ],
+      [
+       "C1005",
+       "Colombo",
+       "6.479,00",
+       "1.303,00",
+       "941,00",
+       "5.785,00",
+       "5.890,00",
+       "522,00",
+       "519,00",
+       "21.439,00"
+      ],
+      [
+       "C1006",
+       "Ricci",
+       "8.462,00",
+       "7.899,00",
+       "5.470,00",
+       "5.075,00",
+       "7.475,00",
+       "5.441,00",
+       "2.088,00",
+       "41.910,00"
+      ],
+      [
+       "C1007",
+       "Marino",
+       "8.252,00",
+       "7.744,00",
+       "9.465,00",
+       "2.897,00",
+       "2.621,00",
+       "9.787,00",
+       "8.613,00",
+       "49.379,00"
+      ],
+      [
+       "C1008",
+       "Greco",
+       "3.491,00",
+       "7.204,00",
+       "5.611,00",
+       "7.617,00",
+       "9.901,00",
+       "3.922,00",
+       "1.238,00",
+       "38.984,00"
+      ],
+      [
+       "C1009",
+       "Bruno",
+       "9.067,00",
+       "6.639,00",
+       "659,00",
+       "3.302,00",
+       "2.940,00",
+       "841,00",
+       "9.025,00",
+       "32.473,00"
+      ],
+      [
+       "C1010",
+       "Gallo",
+       "889,00",
+       "7.502,00",
+       "3.188,00",
+       "8.027,00",
+       "435,00",
+       "2.215,00",
+       "8.782,00",
+       "31.038,00"
+      ],
+      [
+       "C1011",
+       "Conti",
+       "3.683,00",
+       "8.568,00",
+       "2.356,00",
+       "2.727,00",
+       "3.147,00",
+       "6.489,00",
+       "4.569,00",
+       "31.539,00"
+      ],
+      [
+       "C1012",
+       "De",
+       "7.069,00",
+       "8.832,00",
+       "6.884,00",
+       "1.388,00",
+       "6.378,00",
+       "5.095,00",
+       "3.167,00",
+       "38.813,00"
+      ],
+      [
+       "C1013",
+       "Mancini",
+       "5.737,00",
+       "2.962,00",
+       "4.416,00",
+       "7.700,00",
+       "8.252,00",
+       "6.911,00",
+       "4.813,00",
+       "40.791,00"
+      ],
+      [
+       "C1014",
+       "Costa",
+       "7.762,00",
+       "2.999,00",
+       "5.437,00",
+       "8.608,00",
+       "7.997,00",
+       "7.384,00",
+       "2.067,00",
+       "42.254,00"
+      ],
+      [
+       "C1015",
+       "Giordano",
+       "8.738,00",
+       "8.696,00",
+       "4.586,00",
+       "1.649,00",
+       "3.611,00",
+       "3.890,00",
+       "180,00",
+       "31.350,00"
+      ],
+      [
+       "C1016",
+       "Rossi",
+       "1.625,00",
+       "7.540,00",
+       "5.513,00",
+       "6.784,00",
+       "9.030,00",
+       "3.089,00",
+       "545,00",
+       "34.126,00"
+      ],
+      [
+       "C1017",
+       "Bianchi",
+       "5.866,00",
+       "2.668,00",
+       "5.862,00",
+       "9.307,00",
+       "9.477,00",
+       "8.920,00",
+       "3.647,00",
+       "45.747,00"
+      ],
+      [
+       "C1018",
+       "Verdi",
+       "1.897,00",
+       "4.695,00",
+       "9.206,00",
+       "9.406,00",
+       "3.613,00",
+       "9.436,00",
+       "4.928,00",
+       "43.181,00"
+      ],
+      [
+       "C1019",
+       "Esposito",
+       "9.321,00",
+       "4.492,00",
+       "9.205,00",
+       "2.272,00",
+       "1.762,00",
+       "4.420,00",
+       "1.679,00",
+       "33.151,00"
+      ],
+      [
+       "C1020",
+       "Romano",
+       "7.244,00",
+       "2.906,00",
+       "1.837,00",
+       "1.090,00",
+       "5.936,00",
+       "3.139,00",
+       "1.841,00",
+       "23.993,00"
+      ],
+      [
+       "C1021",
+       "Colombo",
+       "8.400,00",
+       "5.237,00",
+       "4.634,00",
+       "9.735,00",
+       "1.147,00",
+       "4.868,00",
+       "5.254,00",
+       "39.275,00"
+      ]
+     ],
+     "colonne": [
+      70,
+      95,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60
+     ],
+     "x": [
+      40,
+      110,
+      205,
+      265,
+      325,
+      385,
+      445,
+      505,
+      565,
+      625,
+      685
+     ],
+     "corpo": 7,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "due-pagine.pdf",
+   "descrizione": "tabella su due pagine con intestazione ripetuta, righe orizzontali",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Torino",
+       "Paghe e contributi",
+       "2.805,65"
+      ],
+      [
+       "Bianchi Laura",
+       "Roma",
+       "Consulenza fiscale",
+       "4.436,38"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Bologna",
+       "Pratica SUAP",
+       "281,79"
+      ],
+      [
+       "Esposito Anna",
+       "Milano",
+       "Tenuta contabilità",
+       "2.586,51"
+      ],
+      [
+       "Romano Luca",
+       "Milano",
+       "Paghe e contributi",
+       "1.409,96"
+      ],
+      [
+       "Colombo Sara",
+       "Roma",
+       "Assistenza contenzioso",
+       "6.164,84"
+      ],
+      [
+       "Ricci Paolo",
+       "Firenze",
+       "Visura camerale",
+       "8.296,34"
+      ],
+      [
+       "Marino Giulia",
+       "Genova",
+       "Revisione conti",
+       "6.681,23"
+      ],
+      [
+       "Greco Andrea",
+       "Trieste",
+       "Revisione conti",
+       "518,57"
+      ],
+      [
+       "Bruno Elena",
+       "Bari",
+       "Visura camerale",
+       "6.493,09"
+      ],
+      [
+       "Gallo Marco",
+       "Napoli",
+       "Revisione conti",
+       "4.971,44"
+      ],
+      [
+       "Conti Chiara",
+       "Bari",
+       "Tenuta contabilità",
+       "7.318,09"
+      ],
+      [
+       "De Luca Fabio",
+       "Firenze",
+       "Assistenza contenzioso",
+       "7.265,03"
+      ],
+      [
+       "Mancini Irene",
+       "Bologna",
+       "Pratica SUAP",
+       "3.180,59"
+      ],
+      [
+       "Costa Davide",
+       "Firenze",
+       "Consulenza fiscale",
+       "7.831,09"
+      ],
+      [
+       "Giordano Silvia",
+       "Brescia",
+       "Pratica SUAP",
+       "9.330,87"
+      ],
+      [
+       "Rossi Mario",
+       "Milano",
+       "Paghe e contributi",
+       "7.410,75"
+      ],
+      [
+       "Bianchi Laura",
+       "Firenze",
+       "Paghe e contributi",
+       "7.744,47"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Roma",
+       "Paghe e contributi",
+       "8.171,94"
+      ],
+      [
+       "Esposito Anna",
+       "Bari",
+       "Visura camerale",
+       "6.260,52"
+      ],
+      [
+       "Romano Luca",
+       "Milano",
+       "Assistenza contenzioso",
+       "3.711,20"
+      ],
+      [
+       "Colombo Sara",
+       "Napoli",
+       "Assistenza contenzioso",
+       "708,72"
+      ],
+      [
+       "Ricci Paolo",
+       "Brescia",
+       "Tenuta contabilità",
+       "1.819,99"
+      ],
+      [
+       "Marino Giulia",
+       "Padova",
+       "Tenuta contabilità",
+       "1.360,28"
+      ],
+      [
+       "Greco Andrea",
+       "Milano",
+       "Dichiarazione redditi",
+       "5.599,68"
+      ],
+      [
+       "Bruno Elena",
+       "Firenze",
+       "Revisione conti",
+       "6.913,65"
+      ],
+      [
+       "Gallo Marco",
+       "Trieste",
+       "Paghe e contributi",
+       "421,92"
+      ],
+      [
+       "Conti Chiara",
+       "Bari",
+       "Revisione conti",
+       "1.444,32"
+      ],
+      [
+       "De Luca Fabio",
+       "Firenze",
+       "Pratica SUAP",
+       "4.147,64"
+      ],
+      [
+       "Mancini Irene",
+       "Bari",
+       "Bilancio annuale",
+       "8.263,23"
+      ],
+      [
+       "Costa Davide",
+       "Bari",
+       "Bilancio annuale",
+       "8.245,49"
+      ],
+      [
+       "Giordano Silvia",
+       "Torino",
+       "Dichiarazione redditi",
+       "5.813,00"
+      ],
+      [
+       "Rossi Mario",
+       "Milano",
+       "Assistenza contenzioso",
+       "7.289,66"
+      ],
+      [
+       "Bianchi Laura",
+       "Verona",
+       "Pratica SUAP",
+       "9.443,37"
+      ]
+     ],
+     "colonne": [
+      150,
+      100,
+      170,
+      80
+     ],
+     "x": [
+      56,
+      206,
+      306,
+      476,
+      556
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "orizzontali",
+     "unita": false
+    },
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Bologna",
+       "Dichiarazione redditi",
+       "2.513,43"
+      ],
+      [
+       "Esposito Anna",
+       "Milano",
+       "Consulenza fiscale",
+       "3.022,78"
+      ],
+      [
+       "Romano Luca",
+       "Verona",
+       "Registrazione contratto",
+       "4.501,78"
+      ],
+      [
+       "Colombo Sara",
+       "Bologna",
+       "Visura camerale",
+       "1.573,92"
+      ],
+      [
+       "Ricci Paolo",
+       "Trieste",
+       "Revisione conti",
+       "1.057,91"
+      ],
+      [
+       "Marino Giulia",
+       "Torino",
+       "Assistenza contenzioso",
+       "518,55"
+      ],
+      [
+       "Greco Andrea",
+       "Trieste",
+       "Assistenza contenzioso",
+       "8.716,89"
+      ],
+      [
+       "Bruno Elena",
+       "Bologna",
+       "Visura camerale",
+       "6.757,55"
+      ],
+      [
+       "Gallo Marco",
+       "Verona",
+       "Visura camerale",
+       "709,88"
+      ],
+      [
+       "Conti Chiara",
+       "Trieste",
+       "Consulenza fiscale",
+       "6.703,56"
+      ],
+      [
+       "De Luca Fabio",
+       "Napoli",
+       "Registrazione contratto",
+       "731,28"
+      ],
+      [
+       "Mancini Irene",
+       "Napoli",
+       "Assistenza contenzioso",
+       "9.159,84"
+      ],
+      [
+       "Costa Davide",
+       "Torino",
+       "Pratica SUAP",
+       "7.536,25"
+      ],
+      [
+       "Giordano Silvia",
+       "Firenze",
+       "Bilancio annuale",
+       "6.008,70"
+      ],
+      [
+       "Rossi Mario",
+       "Bologna",
+       "Visura camerale",
+       "9.150,47"
+      ],
+      [
+       "Bianchi Laura",
+       "Napoli",
+       "Visura camerale",
+       "3.885,52"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Genova",
+       "Registrazione contratto",
+       "5.874,53"
+      ],
+      [
+       "Esposito Anna",
+       "Genova",
+       "Revisione conti",
+       "3.393,58"
+      ]
+     ],
+     "colonne": [
+      150,
+      100,
+      170,
+      80
+     ],
+     "x": [
+      56,
+      206,
+      306,
+      476,
+      556
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "orizzontali",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "tra-paragrafi.pdf",
+   "descrizione": "tabella senza riquadri tra due paragrafi di testo",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Napoli",
+       "Dichiarazione redditi",
+       "6.705,23"
+      ],
+      [
+       "Bianchi Laura",
+       "Bari",
+       "Dichiarazione redditi",
+       "5.204,09"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Milano",
+       "Visura camerale",
+       "8.652,82"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Pratica SUAP",
+       "8.460,02"
+      ],
+      [
+       "Romano Luca",
+       "Milano",
+       "Dichiarazione redditi",
+       "1.002,97"
+      ],
+      [
+       "Colombo Sara",
+       "Bologna",
+       "Visura camerale",
+       "5.852,82"
+      ],
+      [
+       "Ricci Paolo",
+       "Brescia",
+       "Paghe e contributi",
+       "1.566,62"
+      ],
+      [
+       "Marino Giulia",
+       "Brescia",
+       "Tenuta contabilità",
+       "9.593,95"
+      ]
+     ],
+     "colonne": [
+      170,
+      110,
+      120,
+      70
+     ],
+     "x": [
+      60,
+      230,
+      340,
+      460,
+      530
+     ],
+     "corpo": 10,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "caratteri-misti.pdf",
+   "descrizione": "caratteri misti: Courier nel corpo, intestazione Times grassetto, griglia",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Codice",
+       "Descrizione",
+       "Riferimento",
+       "Valore"
+      ],
+      [
+       "IT-12405",
+       "Consulenza fiscale",
+       "Prot. 646/2026",
+       "1.188,34"
+      ],
+      [
+       "IT-86334",
+       "Tenuta contabilità",
+       "Prot. 414/2026",
+       "3.052,22"
+      ],
+      [
+       "IT-15851",
+       "Dichiarazione redditi",
+       "Prot. 502/2026",
+       "2.045,34"
+      ],
+      [
+       "IT-80645",
+       "Bilancio annuale",
+       "Prot. 628/2026",
+       "4.307,46"
+      ],
+      [
+       "IT-94416",
+       "Paghe e contributi",
+       "Prot. 777/2026",
+       "878,60"
+      ],
+      [
+       "IT-76684",
+       "Visura camerale",
+       "Prot. 207/2026",
+       "498,45"
+      ],
+      [
+       "IT-28598",
+       "Pratica SUAP",
+       "Prot. 850/2026",
+       "2.090,59"
+      ],
+      [
+       "IT-53726",
+       "Registrazione contratto",
+       "Prot. 660/2026",
+       "1.420,71"
+      ],
+      [
+       "IT-50687",
+       "Assistenza contenzioso",
+       "Prot. 142/2026",
+       "3.915,73"
+      ]
+     ],
+     "colonne": [
+      90,
+      170,
+      120,
+      90
+     ],
+     "x": [
+      56,
+      146,
+      316,
+      436,
+      526
+     ],
+     "corpo": 9,
+     "famiglia": "mono",
+     "grassetto_intestazione": true,
+     "stile": "griglia",
+     "unita": false
+    }
+   ]
+  },
+  {
+   "file": "griglia-scansione.pdf",
+   "descrizione": "scansione di una tabella con griglia",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Roma",
+       "Visura camerale",
+       "5.389,25"
+      ],
+      [
+       "Bianchi Laura",
+       "Verona",
+       "Tenuta contabilità",
+       "9.390,66"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Napoli",
+       "Revisione conti",
+       "6.636,73"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Pratica SUAP",
+       "8.334,26"
+      ],
+      [
+       "Romano Luca",
+       "Padova",
+       "Assistenza contenzioso",
+       "8.953,22"
+      ],
+      [
+       "Colombo Sara",
+       "Brescia",
+       "Registrazione contratto",
+       "7.995,07"
+      ],
+      [
+       "Ricci Paolo",
+       "Padova",
+       "Registrazione contratto",
+       "2.635,89"
+      ],
+      [
+       "Marino Giulia",
+       "Milano",
+       "Revisione conti",
+       "966,44"
+      ],
+      [
+       "Greco Andrea",
+       "Roma",
+       "Paghe e contributi",
+       "8.684,36"
+      ],
+      [
+       "Bruno Elena",
+       "Roma",
+       "Registrazione contratto",
+       "240,46"
+      ],
+      [
+       "Gallo Marco",
+       "Trieste",
+       "Registrazione contratto",
+       "7.243,90"
+      ],
+      [
+       "Conti Chiara",
+       "Firenze",
+       "Bilancio annuale",
+       "4.285,12"
+      ]
+     ],
+     "colonne": [
+      150,
+      90,
+      170,
+      80
+     ],
+     "x": [
+      56,
+      206,
+      296,
+      466,
+      546
+     ],
+     "corpo": 10,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "griglia",
+     "unita": false
+    }
+   ],
+   "scansione": true
+  },
+  {
+   "file": "senza-riquadri-scansione.pdf",
+   "descrizione": "scansione di una tabella senza riquadri",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Cliente",
+       "Città",
+       "Servizio",
+       "Importo"
+      ],
+      [
+       "Rossi Mario",
+       "Bologna",
+       "Visura camerale",
+       "3.859,60"
+      ],
+      [
+       "Bianchi Laura",
+       "Bari",
+       "Assistenza contenzioso",
+       "6.806,95"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Roma",
+       "Visura camerale",
+       "1.060,20"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Assistenza contenzioso",
+       "3.183,11"
+      ],
+      [
+       "Romano Luca",
+       "Bologna",
+       "Registrazione contratto",
+       "1.597,32"
+      ],
+      [
+       "Colombo Sara",
+       "Trieste",
+       "Revisione conti",
+       "3.360,08"
+      ],
+      [
+       "Ricci Paolo",
+       "Milano",
+       "Visura camerale",
+       "3.932,01"
+      ],
+      [
+       "Marino Giulia",
+       "Genova",
+       "Pratica SUAP",
+       "1.070,89"
+      ],
+      [
+       "Greco Andrea",
+       "Bari",
+       "Revisione conti",
+       "5.933,81"
+      ],
+      [
+       "Bruno Elena",
+       "Genova",
+       "Tenuta contabilità",
+       "4.581,09"
+      ],
+      [
+       "Gallo Marco",
+       "Verona",
+       "Revisione conti",
+       "9.299,58"
+      ],
+      [
+       "Conti Chiara",
+       "Genova",
+       "Pratica SUAP",
+       "9.732,86"
+      ],
+      [
+       "De Luca Fabio",
+       "Verona",
+       "Paghe e contributi",
+       "8.974,99"
+      ],
+      [
+       "Mancini Irene",
+       "Bari",
+       "Revisione conti",
+       "5.144,67"
+      ]
+     ],
+     "colonne": [
+      160,
+      100,
+      160,
+      70
+     ],
+     "x": [
+      56,
+      216,
+      316,
+      476,
+      546
+     ],
+     "corpo": 9,
+     "famiglia": "sans",
+     "grassetto_intestazione": true,
+     "stile": "nessuno",
+     "unita": false
+    }
+   ],
+   "scansione": true
+  },
+  {
+   "file": "righe-orizzontali-scansione.pdf",
+   "descrizione": "scansione pulita di una tabella con le sole righe orizzontali",
+   "tabelle": [
+    {
+     "righe": [
+      [
+       "Fornitore",
+       "Provincia",
+       "Causale",
+       "Totale"
+      ],
+      [
+       "Rossi Mario",
+       "Verona",
+       "Assistenza contenzioso",
+       "8.562,85"
+      ],
+      [
+       "Bianchi Laura",
+       "Milano",
+       "Revisione conti",
+       "2.474,31"
+      ],
+      [
+       "Verdi Giuseppe",
+       "Torino",
+       "Consulenza fiscale",
+       "7.508,92"
+      ],
+      [
+       "Esposito Anna",
+       "Verona",
+       "Tenuta contabilità",
+       "7.641,51"
+      ],
+      [
+       "Romano Luca",
+       "Padova",
+       "Pratica SUAP",
+       "5.048,73"
+      ],
+      [
+       "Colombo Sara",
+       "Torino",
+       "Registrazione contratto",
+       "9.392,62"
+      ],
+      [
+       "Ricci Paolo",
+       "Napoli",
+       "Tenuta contabilità",
+       "6.691,11"
+      ],
+      [
+       "Marino Giulia",
+       "Brescia",
+       "Registrazione contratto",
+       "7.190,58"
+      ],
+      [
+       "Greco Andrea",
+       "Genova",
+       "Assistenza contenzioso",
+       "2.751,99"
+      ],
+      [
+       "Bruno Elena",
+       "Verona",
+       "Pratica SUAP",
+       "7.142,87"
+      ]
+     ],
+     "colonne": [
+      130,
+      110,
+      150,
+      90
+     ],
+     "x": [
+      60,
+      190,
+      300,
+      450,
+      540
+     ],
+     "corpo": 10,
+     "famiglia": "serif",
+     "grassetto_intestazione": true,
+     "stile": "orizzontali",
+     "unita": false
+    }
+   ],
+   "scansione": true
+  }
+ ]
+}

@@ -3,6 +3,12 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
+    'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
+    'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
+    'Dopo ogni strumento, «Continua con questo file»: cosa noto nella nuova versione, i passi utili e tutte le funzioni; sul documento aperto c’è la ricerca dei servizi.',
+    'Modifica come Word: copia formato, stili rapidi, spaziatura tra i caratteri, le scorciatoie di Word e Tab tra le celle delle tabelle.',
+    'Segnala un problema o un’idea dal menu, anche con il file che non viene bene: è cifrato e lo legge solo chi sviluppa file360.'] },
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
     'Con le animazioni spente l’orbita resta un’orbita: le funzioni sono dritte, disposte a specchio sull’arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
     'Ogni animazione dei servizi, da ferma, mostra il suo momento più chiaro: il passaggio si capisce anche senza movimento.',
