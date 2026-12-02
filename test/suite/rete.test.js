@@ -37,24 +37,39 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     await pb.fill('.rt-in-cod', sbagliato); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();
     await pb.waitForSelector('.toast.error', { timeout: 5000 }); ok(await pb.locator('.rt-in-cod').count() === 1, 'è entrato con un codice sbagliato');
   });
-  await prova('il secondo computer entra con il codice (scritto in minuscolo e senza trattini) e i due si vedono', async () => {
+  await prova('il secondo computer entra con il codice (scritto in minuscolo e senza trattini) e i due si vedono, come in una chat', async () => {
     await pb.fill('.rt-in-cod', codice.toLowerCase().replace(/-/g, ' ')); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();
-    await pb.waitForSelector('.rt-pc', { timeout: 15000 });
-    await pa.waitForSelector('.rt-pc', { timeout: 15000 });
-    ok(/Disponibile/.test(await pa.locator('.rt-pc').first().innerText()), 'B non risulta disponibile');
+    await pb.waitForSelector('.ch-c .ch-dot', { timeout: 15000 });
+    await pa.waitForSelector('.ch-c .ch-dot.acceso', { timeout: 15000 });
+    ok(await pa.locator('.ch-c[data-g="*"]').count() === 1, 'manca il canale «Tutto lo studio»');
   });
   const nomeB = (await pb.evaluate(async () => (await Passa.identita()).nome));
-  await prova('A trascina 3 file (uno da 24 MB) sul riquadro di B: arrivano da soli in Download, identici', async () => {
+  const conB = () => pa.locator('.ch-c', { hasText: nomeB }).first();
+  await prova('A scrive a B: il messaggio arriva, B lo vede da leggere, A vede «consegnato»', async () => {
+    await conB().click(); await pa.waitForSelector('.ch-h h3');
+    ok((await pa.locator('.ch-h h3').innerText()).includes(nomeB), 'la conversazione aperta non è quella con B');
+    await pb.locator('.ch-c[data-g="*"]').click();   // B guarda un'altra conversazione: il messaggio resta da leggere
+    await pa.fill('.ch-in', 'Ciao, ti mando la relazione.\nGuarda pagina 3.'); await pa.press('.ch-in', 'Enter');
+    await pa.waitForSelector('.ch-m.out .ch-st.ok', { timeout: 30000 });
+    await pb.waitForSelector('.ch-c .ch-badge', { timeout: 15000 });
+    await pb.locator('.ch-c', { has: pb.locator('.ch-badge') }).first().click();
+    await pb.waitForSelector('.ch-m.in .ch-m-t', { timeout: 5000 });
+    ok((await pb.locator('.ch-m.in .ch-m-t').last().innerText()) === 'Ciao, ti mando la relazione.\nGuarda pagina 3.', 'testo diverso');
+    ok(await pb.locator('.ch-badge').count() === 0, 'aperta la conversazione, resta il «da leggere»');
+    ok(await pa.locator('.ch-in').inputValue() === '', 'la casella non si è svuotata');
+  });
+  await prova('A allega 3 file (uno da 24 MB) nella conversazione con B: arrivano da soli in Download, identici', async () => {
     const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rete-')), files = [];
     for (const [n, size] of [['relazione.pdf', 180e3], ['foto studio.jpg', 2.4e6], ['archivio.zip', 24e6]]) { const b = crypto.randomBytes(size); fs.writeFileSync(path.join(dir, n), b); files.push({ n, h: sha(b), p: path.join(dir, n) }); }
     const arrivi = []; pb.on('download', d => arrivi.push(d));
-    await pa.locator('.rt-pc input[type=file]').setInputFiles(files.map(f => f.p));
+    await pa.locator('.ch-comp input[type=file]').setInputFiles(files.map(f => f.p));
+    ok(await pa.locator('.ch-a').count() === 3, 'gli allegati non compaiono sopra la casella');
+    await pa.fill('.ch-in', 'Eccoli'); await pa.click('.ch-send');
     const t0 = Date.now(); while (arrivi.length < 3 && Date.now() - t0 < 60000) await pa.waitForTimeout(250);
     ok(arrivi.length === 3, `arrivati ${arrivi.length} file su 3`);
     for (const d of arrivi) { const f = files.find(x => x.n === d.suggestedFilename()); ok(f, 'nome inatteso ' + d.suggestedFilename()); ok(sha(fs.readFileSync(await d.path())) === f.h, d.suggestedFilename() + ' arrivato diverso'); }
-    await pa.waitForSelector('.rt-sess .au-chip.ok', { timeout: 10000 });
-    ok(/consegnato, identico/.test(await pa.locator('.rt-sess').innerText()), 'A non vede «consegnato»');
-    await pb.waitForSelector('.rt-arrivi .pa-it', { timeout: 5000 }); ok(/da /.test(await pb.locator('.rt-arrivi').innerText()), 'B non elenca gli arrivi');
+    await pa.waitForFunction(() => [...document.querySelectorAll('.ch-m.out')].some(m => m.querySelectorAll('.ch-f').length === 3 && m.querySelector('.ch-st.ok')), null, { timeout: 15000 });
+    await pb.waitForFunction(() => [...document.querySelectorAll('.ch-m.in')].some(m => m.querySelectorAll('.ch-f').length === 3 && /Eccoli/.test(m.innerText) && /salvato|arrivato/.test(m.innerText)), null, { timeout: 10000 });
   });
   await prova('il nome di B arriva ad A cifrato e A lo legge con la chiave dello studio', async () => {
     if (PONTE) ok(await pa.evaluate(() => Rete.modo) === 'ponte', 'non usa il ponte');
@@ -71,6 +86,45 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     ok(arrivi.length === 1 && arrivi[0].suggestedFilename() === 'in-coda.txt', 'il file in coda non è arrivato');
     ok(fs.readFileSync(await arrivi[0].path(), 'utf8').startsWith('contenuto in coda'), 'contenuto diverso');
     ok((await pa.evaluate(() => Rete.coda())).length === 0, 'la coda non si è svuotata');
+  });
+  await prova('un terzo computer entra; A scrive a tutto lo studio e poi a un gruppo (B e C): arriva a tutti e due', async () => {
+    const C = await chromium.launch(); const ctxC = await C.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+    if (PONTE) await ctxC.addInitScript(p => { window.FILE360_RETE_PONTI = p; }, ponti);
+    const pc = await ctxC.newPage(); pc.on('pageerror', e => console.log('  errore pagina C:', e.message));
+    try {
+      await pc.goto(BASE + '/passa-file/#rete'); await pc.waitForSelector('.rt-in-cod', { timeout: 30000 });
+      await pc.fill('.rt-in-cod', codice); await pc.locator('.rt-card button', { hasText: 'Entra' }).click();
+      await pc.waitForSelector('.ch-c', { timeout: 15000 });
+      const pb2 = ctxB.pages().find(p => !p.isClosed()) || pb;
+      await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForFunction(() => typeof Rete !== 'undefined' && Rete.altri().filter(m => Rete.statoDi(m) === 'acceso').length >= 2, null, { timeout: 30000 });
+      await pa.locator('.ch-c[data-g="*"]').click();
+      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rete-')), p1 = path.join(dir, 'circolare.pdf'); fs.writeFileSync(p1, crypto.randomBytes(50e3));
+      const dlC = [], dlB = []; pc.on('download', d => dlC.push(d)); pb2.on('download', d => dlB.push(d));
+      await pa.locator('.ch-comp input[type=file]').setInputFiles([p1]); await pa.fill('.ch-in', 'Avviso per tutti: nuova circolare'); await pa.press('.ch-in', 'Enter');
+      await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
+      const t0 = Date.now(); while ((dlB.length < 1 || dlC.length < 1) && Date.now() - t0 < 30000) await pa.waitForTimeout(250);
+      ok(dlB.length === 1 && dlC.length === 1, `circolare arrivata a B: ${dlB.length}, a C: ${dlC.length}`);
+      await pc.waitForSelector('.ch-c[data-g="*"] .ch-badge', { timeout: 10000 });
+      // gruppo: «Scrivi a più persone» → B e C
+      await pa.locator('.ch-nuovo').click(); await pa.waitForSelector('.ch-grp-p');
+      for (const l of await pa.locator('.ch-grp-p input').all()) await l.check();
+      await pa.locator('.ch-grp button', { hasText: 'Apri la conversazione' }).click();
+      await pa.fill('.ch-in', 'Riunione alle 15'); await pa.press('.ch-in', 'Enter');
+      await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
+      // C è nella chat: la conversazione di gruppo compare tra i gruppi; B è sulla home: avviso con «Rispondi» e messaggio nella storia
+      await pc.waitForFunction(() => [...document.querySelectorAll('.ch-c')].some(c => c.dataset.g.split(',').length === 3 && /Riunione alle 15/.test(c.innerText)), null, { timeout: 15000 }).catch(() => { throw new Error('C non ha la conversazione di gruppo'); });
+      await pb2.waitForFunction(async () => (await Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
+      // l'avviso passa dopo qualche secondo; il pulsante dei messaggi da leggere resta finché non li leggi
+      await pb2.waitForSelector('.ch-pill', { timeout: 8000 }).catch(() => { throw new Error('B (fuori dalla chat) non ha il pulsante dei messaggi nuovi'); });
+      ok(/messagg/.test(await pb2.locator('.ch-pill').innerText()), 'pulsante dei messaggi senza testo');
+      await pb2.locator('.ch-pill').click();
+      await pb2.waitForSelector('.ch-h h3', { timeout: 15000 });
+      ok(await pb2.locator('.ch-pill').count() === 0, 'nella chat il pulsante dei messaggi nuovi resta');
+      // sul telefono: la lista, poi la conversazione a tutto schermo con «indietro»
+      await pc.locator('.ch-c', { hasText: 'Riunione alle 15' }).click(); await pc.waitForSelector('.ch.aperta .ch-m.in');
+      ok(await pc.locator('.ch-side').isHidden(), 'sul telefono la lista resta accanto alla conversazione');
+      await pc.locator('.ch-back').click(); ok(await pc.locator('.ch-side').isVisible(), '«indietro» non torna alla lista');
+    } finally { await C.close(); }
   });
   await prova('dal risultato di uno strumento: «Manda a …» il computer dello studio', async () => {
     await pa.goto(BASE + '/passa-file/'); await pa.waitForFunction(() => typeof Rete !== 'undefined' && Rete.attiva && Rete.altri().length > 0, null, { timeout: 20000 });

@@ -2559,6 +2559,8 @@ function route() {
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
   if (PATH_MODE && !PAGES[id]) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
+  // messaggi dello studio da leggere: il pulsante in basso segue la pagina (sparisce nella chat)
+  if (typeof Rete !== 'undefined' && Rete.pillola) setTimeout(() => Rete.pillola(), 400);
 }
 
 /* =====================================================================

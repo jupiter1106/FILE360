@@ -220,7 +220,9 @@ const Rete = (() => {
 
   /* ---------- presenza, elenco e posta: una chiamata ---------- */
   // quanto può passare tra due «ciao» di un computer acceso (dipende da come lavora lui: in primo piano, con le notifiche)
-  const passo = (conPush, visibile) => (conPush ? (visibile ? 30 : 90) : (visibile ? 6 : 20)) * 1000;
+  // con la chat aperta e visibile si guarda la posta più spesso: le risposte arrivano in un paio di secondi
+  let chatAperta = false;
+  const passo = (conPush, visibile) => visibile && chatAperta ? 2500 : (conPush ? (visibile ? 30 : 90) : (visibile ? 6 : 20)) * 1000;
   const statoDi = m => m.io ? 'acceso' : adesso() - m.seen < passo(m.push, m.vis) * 2.5 + 5000 ? 'acceso' : m.push ? 'avviso' : 'spento';
   async function ciao() {
     if (!ST || inCorso) return; inCorso = true;
@@ -259,14 +261,35 @@ const Rete = (() => {
   async function posta(m, da, t) {
     const chi = membri.find(x => x.d === da) || { nome: m.nome || 'Un computer dello studio' };
     if (m.k === 'risposta' || m.k === 'no') { const f = attese.get(m.s); if (f) f(m); return; }
+    if (m.k === 'ok') { const f = attese.get('ok:' + m.id); if (f) f(m); else segna(m.id, da, 'consegnato'); return; }
+    if (m.k === 'testo') {
+      const id = String(m.id || '').slice(0, 24); if (!id) return;
+      await storia();
+      if (!STORIA.some(x => x.id === id)) {
+        registra({ id, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Math.min(Date.now(), +m.t || Date.now()), testo: String(m.testo || '').slice(0, TESTO_MAX), letto: false });
+        evento('messaggio', { id, da, nome: chi.nome, testo: m.testo, g: chiave(m.g, da) }); setTimeout(pillola, 300);
+        // fuori dalla chat (o con la pagina nascosta): un avviso con «Rispondi»
+        if (!(typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa') || document.visibilityState !== 'visible') {
+          const g = chiave(m.g, da);
+          toastActions(`${chi.nome}: ${String(m.testo || '').replace(/\s+/g, ' ').slice(0, 90)}`, [['Rispondi', () => { Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); }]], 15000);
+          if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') try { new Notification(chi.nome, { body: String(m.testo || '').slice(0, 140), tag: 'f360-' + g }); } catch { }
+        }
+      }
+      const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da)); chiama('manda', { a: da, msg: ok }, ok).catch(() => { });
+      return;
+    }
     if (m.k !== 'offerta' || adesso() - t > 150e3 || sessioni.has(m.s)) return;   // offerte vecchie: chi mandava ha già smesso di aspettare
     const tot = (m.files || []).reduce((a, f) => a + (+f.size || 0), 0), n = (m.files || []).length;
     const cosa = n === 1 ? `«${String(m.files[0].n).slice(0, 60)}»` : `${n} file`;
+    await storia();
+    const mid = String(m.id || m.s).slice(0, 24);
+    if (!STORIA.some(x => x.id === mid)) registra({ id: mid, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Date.now(), testo: String(m.testo || '').slice(0, TESTO_MAX), files: (m.files || []).map(f => ({ nome: String(f.n).slice(0, 200), size: +f.size || 0 })), s: m.s, letto: false, stato: IMP.auto ? 'ricevo' : 'da accettare' });
     if (IMP.auto) return accetta(m, da, chi.nome);
+    RICHIESTE.set(mid, { m, da, nome: chi.nome });
     evento('richiesta', { m, da });
     toastActions(`${chi.nome} vuole mandarti ${cosa} (${peso(tot)})`, [['Accetta', () => accetta(m, da, chi.nome)], ['Rifiuta', () => rifiuta(m, da)]], 60000);
   }
-  async function rifiuta(m, da) { const msg = await cifra({ k: 'no', s: m.s }, aadMsg(ID.d, da)); await chiama('manda', { a: da, msg }, msg).catch(() => { }); }
+  async function rifiuta(m, da) { const r = STORIA?.find(x => x.s === m.s); if (r) registra({ id: r.id, stato: 'rifiutato' }); const msg = await cifra({ k: 'no', s: m.s }, aadMsg(ID.d, da)); await chiama('manda', { a: da, msg }, msg).catch(() => { }); }
   async function accetta(m, da, nome) {
     const sess = { s: m.s, d: da, nome, dir: 'in', stato: 'collego', files: (m.files || []).map(f => ({ nome: f.n, size: +f.size || 0 })), t0: Date.now() };
     sessioni.set(m.s, sess); evento('sessione', sess);
@@ -277,7 +300,10 @@ const Rete = (() => {
       const can = new Passa.Canale(pc, dc, { io: { nome: await mioNome() }, altro: nome, fpMio: impronta(pc.localDescription.sdp), fpAltro: impronta(m.sdp) });
       sess.can = can;
       can.on((tp, x) => {
-        if (tp === 'file' && x.dir === 'in' && (x.stato === 'arrivato' || x.stato === 'diverso')) { arrivati.unshift({ x, da: nome, t: Date.now() }); if (x.stato === 'arrivato') salva(x, nome); evento('arrivo', x); }
+        if (tp === 'file' && x.dir === 'in' && (x.stato === 'arrivato' || x.stato === 'diverso')) {
+          arrivati.unshift({ x, da: nome, t: Date.now(), s: m.s }); if (x.stato === 'arrivato') salva(x, nome); evento('arrivo', x);
+          const r = STORIA?.find(y => y.s === m.s); if (r) { const f = (r.files || []).find(y => y.nome === x.nome && !y.stato); if (f) { f.stato = x.stato; MEM.set(r.id + '|' + f.nome, x); } if ((r.files || []).every(y => y.stato)) r.stato = r.files.every(y => y.stato === 'arrivato') ? 'arrivato' : 'diverso'; registra({ id: r.id }); }
+        }
         if (tp === 'chiuso') { sess.stato = sess.stato === 'collego' ? 'irraggiungibile' : 'fatto'; evento('sessione', sess); setTimeout(() => sessioni.delete(m.s), 60000); }
         if (tp === 'progresso' || tp === 'file') evento('progresso', sess);
       });
@@ -288,18 +314,22 @@ const Rete = (() => {
     } catch (e) { sess.stato = 'errore'; sess.errore = e.message; evento('sessione', sess); }
   }
 
-  async function manda(d, files) {
+  async function manda(d, files, opz = {}) {
     files = [...files].filter(f => f && f.size != null);
     const m = membri.find(x => x.d === d); if (!m || !files.length) throw new Error('Computer o file mancanti');
-    const s = idSess(), sess = { s, d, nome: m.nome, dir: 'out', stato: 'chiamo', files: files.map(f => ({ nome: f.name, size: f.size })), t0: Date.now() };
+    await storia();
+    // ogni invio è anche un messaggio della conversazione (da «Manda a…», dalla coda o dalla chat)
+    const mid = opz.id || idSess();
+    if (!STORIA.some(x => x.id === mid)) registra({ id: mid, g: chiave(opz.g, d), dir: 'out', da: ID.d, t: Date.now(), testo: opz.testo || '', files: files.map(f => ({ nome: f.name, size: f.size })), stati: { [d]: 'invio' } });
+    const s = idSess(), sess = { s, d, nome: m.nome, dir: 'out', stato: 'chiamo', files: files.map(f => ({ nome: f.name, size: f.size })), t0: Date.now(), mid };
     sessioni.set(s, sess); evento('sessione', sess);
-    const fine = (stato, msg) => { sess.stato = stato; if (msg) sess.errore = msg; evento('sessione', sess); return sess; };
+    const fine = (stato, msg) => { sess.stato = stato; if (msg) sess.errore = msg; segna(mid, d, stato); evento('sessione', sess); return sess; };
     let pc = null;
     try {
       pc = nuovoPc(); const dc = canale(pc);
       await pc.setLocalDescription(await pc.createOffer()); await raccogli(pc);
       const risposta = new Promise(r => attese.set(s, r));
-      const msg = await cifra({ k: 'offerta', s, sdp: pc.localDescription.sdp, files: files.map(f => ({ n: f.name, size: f.size })), nome: await mioNome() }, aadMsg(ID.d, d));
+      const msg = await cifra({ k: 'offerta', s, sdp: pc.localDescription.sdp, files: files.map(f => ({ n: f.name, size: f.size })), nome: await mioNome(), id: mid, g: gruppo(opz.g, d), testo: (opz.testo || '').slice(0, TESTO_MAX) }, aadMsg(ID.d, d));
       const r = await chiama('manda', { a: d, msg, sveglia: true }, msg);
       sess.push = r.push; fine('attesa');
       veloce = Date.now() + 25e3; lento = Date.now() + 130e3; prossimo();
@@ -323,8 +353,91 @@ const Rete = (() => {
   }
   function annulla(s) { const x = sessioni.get(s); if (!x) return; if (x._stop) x._stop(); if (x.can) x.can.chiudi(); }
 
+  /* ---------- chat dello studio: conversazioni con una persona, con un gruppo, con tutto lo studio ----------
+     Ogni messaggio (testo, file o tutti e due) ha un id; la conversazione è l'insieme dei partecipanti («*» = tutto lo
+     studio). Il testo viaggia come la posta della rete: cifrato con la chiave dello studio e firmato; chi lo riceve
+     risponde «ok» (consegnato). Se l'altro computer è spento il messaggio aspetta nella coda, come i file. La storia
+     resta su questo computer (al massimo 3000 messaggi), i file arrivati sono in Download o nella cartella scelta. */
+  const TESTO_MAX = 8000;
+  let STORIA = null, salvaT = 0;
+  const MEM = new Map(), RICHIESTE = new Map();
+  async function storia() { if (!STORIA) STORIA = (await DB.get('chat')) || []; return STORIA; }
+  // la conversazione: «*» per tutto lo studio, altrimenti i partecipanti in ordine (sempre con me e con chi scrive)
+  const gruppo = (g, altro) => g === '*' ? '*' : [...new Set([...(Array.isArray(g) ? g : []), ID.d, altro].filter(Boolean))].sort();
+  const chiave = (g, altro) => { const x = gruppo(g, altro); return x === '*' ? '*' : x.join(','); };
+  function registra(x) {
+    if (!STORIA) return x;
+    let r = STORIA.find(y => y.id === x.id);
+    if (r) Object.assign(r, x); else { r = x; STORIA.push(r); if (STORIA.length > 3200) STORIA.splice(0, STORIA.length - 3000); }
+    salvaPresto();
+    evento('chat', r); return r;
+  }
+  function segna(id, d, stato) {
+    const r = STORIA?.find(y => y.id === id); if (!r || r.dir !== 'out') return;
+    const v = { chiamo: 'invio', attesa: 'invio', collego: 'invio', invio: 'invio', consegnato: 'consegnato', 'in coda': 'in coda', rifiutato: 'rifiutato', annullato: 'annullato' }[stato] || (['nessuna risposta', 'irraggiungibile', 'interrotto', 'errore', 'diverso'].includes(stato) ? 'errore' : stato);
+    r.stati = { ...(r.stati || {}), [d]: v }; registra({ id, stati: r.stati });
+  }
+  // un testo a un computer: se è acceso aspetta l'«ok» (30 secondi), altrimenti resta in coda
+  async function testoA(d, id, g, testo) {
+    const m = membri.find(x => x.d === d); if (!m) return 'errore';
+    const ok = new Promise(r => { attese.set('ok:' + id, r); setTimeout(() => r(null), 30e3); });
+    const msg = await cifra({ k: 'testo', id, g: gruppo(g, d), testo: String(testo).slice(0, TESTO_MAX), t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, d));
+    try { await chiama('manda', { a: d, msg, sveglia: true }, msg); } catch { attese.delete('ok:' + id); return 'in coda'; }
+    veloce = Date.now() + 20e3; prossimo();
+    const r = await ok; attese.delete('ok:' + id); veloce = 0; prossimo();
+    segna(id, d, r ? 'consegnato' : 'in coda'); return r ? 'consegnato' : 'in coda';
+  }
+  // scrivi a una o più persone (o a tutto lo studio): testo, file o tutti e due, un solo messaggio nella conversazione
+  async function scrivi(dests, { testo = '', files = [] } = {}, tutti = false) {
+    await storia();
+    testo = String(testo || '').trim().slice(0, TESTO_MAX); files = [...(files || [])].filter(f => f && f.size != null);
+    dests = [...new Set(dests)].filter(d => membri.some(m => m.d === d && !m.io));
+    if (!dests.length || (!testo && !files.length)) throw new Error('Scrivi qualcosa o allega un file');
+    const id = idSess(), g = tutti ? '*' : gruppo(dests);
+    registra({ id, g: tutti ? '*' : g.join(','), dir: 'out', da: ID.d, t: Date.now(), testo, files: files.map(f => ({ nome: f.name, size: f.size })), stati: Object.fromEntries(dests.map(d => [d, 'invio'])) });
+    files.forEach(f => MEM.set(id + '|' + f.name, { file: f, nome: f.name, tipo: f.type }));
+    await Promise.all(dests.map(async d => {
+      const m = membri.find(x => x.d === d);
+      if (statoDi(m) === 'spento') return inCoda(d, files, { id, g, testo });
+      if (files.length) { const r = await manda(d, files, { id, g, testo }); if (['nessuna risposta', 'irraggiungibile'].includes(r.stato)) await inCoda(d, files, { id, g, testo }); return; }
+      const st = await testoA(d, id, g, testo); if (st === 'in coda') await inCoda(d, [], { id, g, testo });
+    }));
+    return STORIA.find(x => x.id === id);
+  }
+  const salvaPresto = () => { clearTimeout(salvaT); salvaT = setTimeout(() => DB.set('chat', STORIA.map(({ ...y }) => y)), 250); };
+  async function leggi(g) { await storia(); let n = 0; for (const x of STORIA) if (x.g === g && x.dir === 'in' && !x.letto) { x.letto = true; n++; } if (n) { salvaPresto(); evento('letto', g); } pillola(); return n; }
+  // fuori dalla chat: un pulsante fisso con i messaggi da leggere (l'avviso passa, questo resta finché non li leggi)
+  function pillola() {
+    if (typeof document === 'undefined' || !STORIA) return;
+    const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto), inChat = typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.querySelector('.ch');
+    let el = document.getElementById('ch-pill');
+    if (!nuovi.length || inChat) { el?.remove(); return; }
+    const ultimo = nuovi[nuovi.length - 1], gs = new Set(nuovi.map(x => x.g));
+    const testo = nuovi.length === 1 ? `1 messaggio nuovo da ${ultimo.nome || 'un collega'}` : `${nuovi.length} messaggi nuovi` + (gs.size === 1 ? ` da ${ultimo.nome || 'un collega'}` : '');
+    if (!el) { el = h('button', { type: 'button', id: 'ch-pill', class: 'ch-pill' }); document.body.append(el); }
+    el.onclick = () => { Rete.apriConv = gs.size === 1 ? ultimo.g : null; el.remove(); if (typeof nav === 'function') nav('passa'); };
+    el.replaceChildren(h('span', { class: 'ch-pill-n' }, String(nuovi.length)), h('span', {}, testo), ic('arrow', 15));
+    el.setAttribute('aria-label', testo + ': apri la chat dello studio');
+  }
+  async function accettaRichiesta(id) { const q = RICHIESTE.get(id); if (!q) return; RICHIESTE.delete(id); registra({ id, stato: 'ricevo' }); await accetta(q.m, q.da, q.nome); }
+  async function rifiutaRichiesta(id) { const q = RICHIESTE.get(id); if (!q) return; RICHIESTE.delete(id); await rifiuta(q.m, q.da); }
+  async function riprova(id) {
+    const r = STORIA?.find(y => y.id === id); if (!r || r.dir !== 'out') return;
+    const files = (r.files || []).map(f => MEM.get(id + '|' + f.nome)?.file).filter(Boolean);
+    if (r.files?.length && files.length !== r.files.length) throw new Error('I file non sono più in memoria: allegali di nuovo');
+    const g = r.g === '*' ? '*' : r.g.split(',');
+    for (const [d, st] of Object.entries(r.stati || {})) if (st === 'errore' || st === 'in coda') {
+      const L = ((await DB.get('coda')) || []).filter(x => !(x.mid === id && x.d === d)); await DB.set('coda', L);
+      segna(id, d, 'invio');
+      if (files.length) manda(d, files, { id, g, testo: r.testo }); else testoA(d, id, g, r.testo).then(st => st === 'in coda' && inCoda(d, [], { id, g, testo: r.testo }));
+    }
+  }
+
   /* ---------- coda: file per un computer spento, partono quando torna ---------- */
-  async function inCoda(d, files) { const L = (await DB.get('coda')) || []; L.push({ id: idSess(), d, files: [...files], t: Date.now() }); await DB.set('coda', L); evento('coda'); }
+  async function inCoda(d, files, opz = {}) {
+    const L = (await DB.get('coda')) || []; L.push({ id: idSess(), d, files: [...(files || [])], t: Date.now(), mid: opz.id || null, g: opz.g || null, testo: opz.testo || '' }); await DB.set('coda', L);
+    if (opz.id) segna(opz.id, d, 'in coda'); evento('coda');
+  }
   let inCodaOra = false;
   async function coda() {
     if (inCodaOra) return; inCodaOra = true;
@@ -335,8 +448,8 @@ const Rete = (() => {
         const m = membri.find(y => y.d === x.d);
         if (!m || statoDi(m) !== 'acceso' || [...sessioni.values()].some(z => z.d === x.d && ['chiamo', 'attesa', 'collego', 'invio'].includes(z.stato))) continue;
         L = L.filter(y => y !== x); await DB.set('coda', L); evento('coda');
-        const r = await manda(x.d, x.files);
-        if (r.stato !== 'consegnato' && r.stato !== 'invio') { L.push(x); await DB.set('coda', L); }
+        const r = x.files?.length ? await manda(x.d, x.files, { id: x.mid || undefined, g: x.g, testo: x.testo }) : { stato: await testoA(x.d, x.mid, x.g, x.testo) };
+        if (!['consegnato', 'invio', 'rifiutato'].includes(r.stato)) { L.push(x); await DB.set('coda', L); if (x.mid) segna(x.mid, x.d, 'in coda'); }
       }
       if (L.length !== prima) { await DB.set('coda', L); evento('coda'); }
     } finally { inCodaOra = false; }
@@ -401,7 +514,8 @@ const Rete = (() => {
           navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.t === 'rete-sveglia') ciaoOra(); });
           window.addEventListener('online', () => ciaoOra());
         }
-        await ciao(); prossimo(); return true;
+        await storia(); await ciao(); prossimo(); setTimeout(pillola, 800);
+        return true;
       } finally { avviato = null; }
     })());
   }
@@ -419,7 +533,7 @@ const Rete = (() => {
 
   const peso = n => n >= 1e9 ? (n / 1e9).toFixed(2).replace('.', ',') + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' byte';
   return {
-    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
+    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
@@ -431,13 +545,19 @@ const Rete = (() => {
 /* ---------- la vista «Computer dello studio» (dentro Passa file) ---------- */
 function vistaRete(main) {
   const tok = {}; main._vista = tok;
-  const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); });
+  const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); Rete.chat = false; setTimeout(() => Rete.pillola(), 300); });
   const mio = () => vivo.v && main._vista === tok && main.isConnected;
   const metti = (...els) => { if (mio()) main.replaceChildren(...els); };
   const peso = Rete.peso;
   const stato = { acceso: ['ok', 'Disponibile'], avviso: ['', 'Riceve con un avviso'], spento: ['bad', 'Spento o file360 chiuso'] };
   const ora = t => { const d = new Date(t), oggi = new Date(); return d.toDateString() === oggi.toDateString() ? d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
-  const off = Rete.on(t => { if (!mio()) { if (main._vista !== tok) off(); return; } if (t === 'progresso') { if (!raf) raf = requestAnimationFrame(() => { raf = 0; disegnaSessioni(); }); } else disegna(); });
+  const off = Rete.on(t => {
+    if (!mio()) { if (main._vista !== tok) off(); return; }
+    if (t === 'progresso' || t === 'sessione' || t === 'arrivo') { if (!raf) raf = requestAnimationFrame(() => { raf = 0; disegnaLog(); }); return; }
+    if (t === 'chat' || t === 'letto' || t === 'messaggio') { if (conv && t === 'messaggio' && document.visibilityState === 'visible' && aperta) Rete.leggi(conv); clearTimeout(rif); rif = setTimeout(() => { disegnaLato(); disegnaLog(); }, 60); return; }
+    disegna();
+  });
+  let rif = 0;
   let raf = 0, inviando = null;
   const garanzia = h('p', { class: 'pa-priv small muted' }, ic('shield', 14), ' I file vanno diretti da computer a computer sulla rete dello studio, cifrati. Dal servizio di appuntamento passano solo messaggi cifrati, mai i file.');
 
@@ -463,55 +583,184 @@ function vistaRete(main) {
       h('p', { class: 'small muted' }, 'Tienilo per te: chi ha il codice entra nella rete. Se esce dallo studio, crea una rete nuova.'),
       h('div', { class: 'row' }, copia, h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Fatto'))), { width: 520, label: 'Codice dello studio' });
   }
-  const zona = m => {
-    const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { if (pick.files.length) invia(m, [...pick.files]); pick.value = ''; } });
-    const st = stato[Rete.statoDi(m)];
-    const el = h('div', { class: 'rt-pc rt-' + Rete.statoDi(m), tabindex: '0', role: 'button', 'aria-label': `Manda file a ${m.nome}, ${st[1]}`, onclick: e => { if (!e.target.closest('button')) pick.click(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } } },
-      h('span', { class: 'rt-pc-ic' }, ic(m.tipo === 'telefono' ? 'phone' : 'network', 24)),
-      h('b', { class: 'rt-pc-n', title: m.nome }, m.nome),
-      h('span', { class: 'small' }, chip(st[0], st[1]), Rete.statoDi(m) === 'acceso' ? null : h('span', { class: 'muted' }, ' · visto ' + ora(m.seen))),
-      h('span', { class: 'rt-pc-drop small muted' }, ic('upload', 15), ' Trascina qui i file, o clicca'), pick);
-    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
-    el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) invia(m, f); });
-    return el;
-  };
-  async function invia(m, files) {
-    const s = await Rete.manda(m.d, files);
-    if (s.stato === 'nessuna risposta' || s.stato === 'irraggiungibile') {
-      toastActions(s.stato === 'irraggiungibile' ? `${m.nome} non si raggiunge sulla rete: è sulla stessa rete dello studio?` : `${m.nome} non risponde: file360 è chiuso o il computer è spento`, [['Mandalo appena torna', async () => { await Rete.inCoda(m.d, files); toast(`In coda: parte da solo quando ${m.nome} torna disponibile`); }]], 15000);
-    } else if (s.stato === 'rifiutato') toast(`${m.nome} ha rifiutato i file`, 'error');
-    else if (s.stato === 'consegnato') toast(`Consegnato a ${m.nome}, identico`);
+  /* ---------- la chat dello studio ----------
+     A sinistra le conversazioni (tutto lo studio, le persone con il pallino di presenza, i gruppi), a destra i messaggi
+     e la casella per scrivere, allegare o trascinare file. Si ridisegna solo la parte che cambia: quello che stai
+     scrivendo non si perde mai. */
+  let conv = null, staged = [], aperta = false;
+  const NOMEG = g => g === '*' ? 'Tutto lo studio' : g.split(',').filter(d => d !== Rete.io).map(d => (Rete.membri.find(m => m.d === d) || { nome: 'Computer uscito' }).nome).join(', ');
+  const destsDi = g => g === '*' ? Rete.altri().map(m => m.d) : g.split(',').filter(d => d !== Rete.io);
+  const sigla = n => (String(n).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
+  const tinta = d => { let x = 0; for (const c of String(d)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
+  const avatar = (d, nome, cls = '') => h('span', { class: 'ch-av ' + cls, style: { '--av': `oklch(.62 .14 ${tinta(d)})` }, 'aria-hidden': 'true' }, sigla(nome));
+  const presenza = m => !m ? ['spento', 'uscito'] : { acceso: ['acceso', 'disponibile'], avviso: ['avviso', 'riceve con un avviso'], spento: ['spento', 'file360 chiuso: i messaggi partono quando torna'] }[Rete.statoDi(m)];
+  const giorno = t => { const d = new Date(t), o = new Date(), ieri = new Date(Date.now() - 864e5); return d.toDateString() === o.toDateString() ? 'Oggi' : d.toDateString() === ieri.toDateString() ? 'Ieri' : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  const oraHM = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+  const lato = h('aside', { class: 'ch-side', 'aria-label': 'Conversazioni' });
+  const testaConv = h('header', { class: 'ch-h' });
+  const log = h('div', { class: 'ch-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Messaggi' });
+  const allegati = h('div', { class: 'ch-att' });
+  const area = h('textarea', { class: 'ch-in', rows: 1, maxlength: 8000, placeholder: 'Scrivi un messaggio…', 'aria-label': 'Messaggio' });
+  const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { aggiungi([...pick.files]); pick.value = ''; } });
+  const bInvia = h('button', { type: 'button', class: 'btn primary ch-send', 'aria-label': 'Invia', title: 'Invia (Invio)', onclick: () => invia() }, ic('send', 18));
+  const comp = h('div', { class: 'ch-comp' }, allegati, h('div', { class: 'ch-row' },
+    h('button', { type: 'button', class: 'icon-btn ch-clip', 'aria-label': 'Allega file', title: 'Allega file (o trascinali qui)', onclick: () => pick.click() }, ic('clip', 19)), area, bInvia, pick),
+    h('p', { class: 'ch-help small muted' }, 'Invio per mandare, Maiusc+Invio per andare a capo. Trascina i file qui o incollali.'));
+  const velo = h('div', { class: 'ch-drop', 'aria-hidden': 'true' }, ic('upload', 30), h('b', {}, 'Lascia i file per mandarli'));
+  const corpo = h('section', { class: 'ch-main', 'aria-label': 'Conversazione' }, testaConv, log, comp, velo);
+  const chat = h('div', { class: 'ch' }, lato, corpo);
+
+  const altezza = () => { area.style.height = 'auto'; area.style.height = Math.min(area.scrollHeight, 180) + 'px'; };
+  area.addEventListener('input', altezza);
+  area.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); invia(); } });
+  area.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); aggiungi(f); } });
+  let dragN = 0;
+  corpo.addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragN++; corpo.classList.add('over'); } });
+  corpo.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; corpo.classList.remove('over'); } });
+  corpo.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  corpo.addEventListener('drop', e => { e.preventDefault(); dragN = 0; corpo.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) aggiungi(f); });
+
+  function aggiungi(files) { staged = [...staged, ...files.filter(f => f && f.size != null)]; disegnaAllegati(); area.focus(); }
+  function disegnaAllegati() {
+    allegati.replaceChildren(...staged.map((f, i) => h('span', { class: 'ch-a' }, ic(/pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'file' : 'clip', 14), h('span', { class: 'ch-a-n', title: f.name }, f.name), h('span', { class: 'muted' }, peso(f.size)),
+      h('button', { type: 'button', class: 'ch-a-x', 'aria-label': 'Togli ' + f.name, onclick: () => { staged.splice(i, 1); disegnaAllegati(); } }, ic('x', 13)))));
   }
-  const sessEl = h('ul', { class: 'pa-list rt-sess', 'aria-live': 'polite' });
-  function disegnaSessioni() {
-    const L = Rete.sessioni.slice().reverse().slice(0, 12);
-    const testo = { chiamo: 'preparo…', attesa: 'aspetto che risponda…', collego: 'mi collego…', invio: 'invio', ricevo: 'ricevo', consegnato: 'consegnato, identico', fatto: 'finito', rifiutato: 'rifiutato', 'nessuna risposta': 'non risponde', irraggiungibile: 'non si raggiunge sulla rete', interrotto: 'interrotto', annullato: 'annullato', errore: 'errore' };
-    sessEl.replaceChildren(...L.map(s => {
-      const fz = s.can ? s.can.file : [], tot = s.files.reduce((a, f) => a + f.size, 0), fatti = fz.reduce((a, x) => a + (x.fatti || 0), 0);
-      const pct = tot ? Math.min(100, Math.round(fatti / tot * 100)) : 0, corso = ['invio', 'ricevo'].includes(s.stato);
-      const cls = ['consegnato', 'fatto'].includes(s.stato) ? 'ok' : ['rifiutato', 'nessuna risposta', 'irraggiungibile', 'interrotto', 'errore'].includes(s.stato) ? 'bad' : '';
-      return h('li', { class: 'pa-it' + (s.dir === 'in' ? ' in' : '') }, h('span', { class: 'pa-ic' }, ic(s.dir === 'in' ? 'download' : 'upload', 18)),
-        h('div', { class: 'pa-tx' }, h('b', {}, (s.dir === 'in' ? 'Da ' : 'A ') + s.nome + ': ' + (s.files.length === 1 ? s.files[0].nome : s.files.length + ' file')),
-          h('span', { class: 'small muted' }, peso(tot) + ' · ', chip(cls, testo[s.stato] + (corso ? ` ${pct}%` : ''))), corso ? h('div', { class: 'pa-bar' }, h('i', { style: { width: pct + '%' } })) : null),
-        ['chiamo', 'attesa', 'collego', 'invio'].includes(s.stato) && s.dir === 'out' ? iconBtn('x', 'Annulla', () => Rete.annulla(s.s)) : null);
-    }));
+  async function invia() {
+    if (!conv) return;
+    const testo = area.value.trim(), files = staged.slice();
+    if (!testo && !files.length) return area.focus();
+    const dests = destsDi(conv);
+    if (!dests.length) return toast('In questa conversazione non c’è nessun altro computer', 'error');
+    area.value = ''; staged = []; disegnaAllegati(); altezza();
+    try { await Rete.scrivi(dests, { testo, files }, conv === '*'); }
+    catch (e) { toast(e.message, 'error'); area.value = testo; staged = files; disegnaAllegati(); }
   }
-  const arriviEl = h('ul', { class: 'pa-list rt-arrivi' });
-  function disegnaArrivi() {
-    const L = Rete.arrivati.slice(0, 20);
-    arriviEl.replaceChildren(...(L.length ? L.map(({ x, da, t }) => h('li', { class: 'pa-it in' }, h('span', { class: 'pa-ic' }, ic('download', 18)),
-      h('div', { class: 'pa-tx' }, h('b', { title: x.nome }, x.nome), h('span', { class: 'small muted' }, `da ${da} · ${ora(t)} · ${peso(x.size)} · `, chip(x.stato === 'arrivato' ? 'ok' : 'bad', x.stato === 'arrivato' ? (x.salvato ? 'salvato in ' + x.salvato : 'arrivato, identico') : 'arrivato diverso: fallo rimandare')),
-        x.file ? h('div', { class: 'pa-open' }, h('button', { type: 'button', class: 'btn sm', onclick: () => download(x.file, x.nome, x.tipo || 'application/octet-stream') }, ic('download', 14), 'Scarica di nuovo'),
-          /pdf/i.test(x.tipo) || /\.pdf$/i.test(x.nome) ? h('button', { type: 'button', class: 'btn sm', onclick: () => handoff('modifica', [x.file]) }, ic('textedit', 14), 'Apri in file360') : null) : null)))
-      : [h('li', { class: 'pa-vuoto muted small' }, 'I file che ti mandano i colleghi compaiono qui e finiscono subito in ' + 'Download (o nella cartella che scegli sotto).')]));
+
+  // le conversazioni: tutto lo studio, ogni persona, i gruppi che esistono già nella storia
+  async function conversazioni() {
+    const S = await Rete.storia(), altri = Rete.altri();
+    const ultimo = g => { for (let i = S.length - 1; i >= 0; i--) if (S[i].g === g) return S[i]; return null; };
+    const nonLetti = g => S.filter(x => x.g === g && x.dir === 'in' && !x.letto).length;
+    const uno = m => [Rete.io, m.d].sort().join(',');
+    const gruppi = [...new Set(S.map(x => x.g))].filter(g => g !== '*' && g.split(',').length > 2);
+    return { ultimo, nonLetti, persone: altri.map(m => ({ g: uno(m), m })), gruppi };
   }
+  function anteprima(x) {
+    if (!x) return '';
+    const chi = x.dir === 'out' ? 'Tu: ' : '';
+    return chi + (x.testo ? x.testo.replace(/\s+/g, ' ') : x.files?.length === 1 ? '📎 ' + x.files[0].nome : x.files?.length ? `📎 ${x.files.length} file` : '');
+  }
+  async function disegnaLato() {
+    const C = await conversazioni();
+    const voce = (g, titolo, sotto, av, extra = '') => {
+      const n = C.nonLetti(g), u = C.ultimo(g);
+      return h('button', { type: 'button', class: 'ch-c' + (g === conv ? ' on' : '') + (n ? ' nuovo' : '') + extra, dataset: { g }, 'aria-current': g === conv ? 'true' : null, onclick: () => apri(g) },
+        av, h('span', { class: 'ch-c-t' }, h('b', {}, titolo), h('span', { class: 'ch-c-s' }, anteprima(u) || sotto)),
+        h('span', { class: 'ch-c-r' }, u ? h('span', { class: 'ch-c-o' }, oraHM(u.t)) : null, n ? h('span', { class: 'ch-badge', 'aria-label': n + ' da leggere' }, String(n)) : null));
+    };
+    lato.replaceChildren(
+      h('div', { class: 'ch-side-h' }, h('div', {}, h('h2', {}, 'Studio'), h('span', { class: 'small muted' }, Rete.errore ? 'riprovo a collegarmi…' : `${Rete.altri().filter(m => Rete.statoDi(m) === 'acceso').length + 1} di ${Rete.altri().length + 1} connessi`)),
+        h('div', { class: 'row' }, iconBtn('plus', 'Aggiungi un computer (codice dello studio)', () => mostraCodice(Rete.codice)), iconBtn('settings', 'Impostazioni della rete', () => apriImpostazioni()))),
+      h('nav', { class: 'ch-list' },
+        h('div', { class: 'ch-sez' }, 'Canali'),
+        voce('*', 'Tutto lo studio', 'Un messaggio a tutti i computer', h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#')),
+        h('div', { class: 'ch-sez' }, 'Persone'),
+        ...(C.persone.length ? C.persone.map(({ g, m }) => voce(g, m.nome, presenza(m)[1], h('span', { class: 'ch-avw' }, avatar(m.d, m.nome), h('i', { class: 'ch-dot ' + presenza(m)[0], 'aria-label': presenza(m)[1] }))))
+          : [h('p', { class: 'ch-vuoto small muted' }, 'Nessun altro computer. Con «+» vedi il codice dello studio da scrivere sugli altri.')]),
+        C.gruppi.length ? h('div', { class: 'ch-sez' }, 'Gruppi') : null,
+        ...C.gruppi.map(g => voce(g, NOMEG(g), '', h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(g.split(',').length - 1)))),
+        Rete.altri().length > 1 ? h('button', { type: 'button', class: 'ch-nuovo', onclick: nuovoGruppo }, ic('plus', 15), 'Scrivi a più persone') : null),
+      h('p', { class: 'ch-priv small muted' }, ic('shield', 13), ' Messaggi cifrati con la chiave dello studio; i file vanno diretti da computer a computer.'));
+  }
+  function nuovoGruppo() {
+    let mref = null; const sel = new Set();
+    const ok = h('button', { type: 'button', class: 'btn primary', disabled: true, onclick: () => { mref.close(); const g = [Rete.io, ...sel].sort().join(','); apri(g); } }, 'Apri la conversazione');
+    mref = modal(h('div', { class: 'ch-grp' }, h('h3', {}, 'Scrivi a più persone'), h('p', { class: 'small muted' }, 'Scegli i colleghi: il messaggio e i file arrivano a ognuno, e la conversazione resta comune.'),
+      h('div', { class: 'ch-grp-l' }, Rete.altri().map(m => h('label', { class: 'ch-grp-p' }, h('input', { type: 'checkbox', onchange: e => { e.target.checked ? sel.add(m.d) : sel.delete(m.d); ok.disabled = sel.size < 1; } }), avatar(m.d, m.nome), h('span', {}, h('b', {}, m.nome), h('span', { class: 'small muted' }, presenza(m)[1]))))),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), ok)), { width: 460, label: 'Scrivi a più persone' });
+  }
+  async function apriImpostazioni() {
+    impAperte = true; const pannello = await impostazioni(); pannello.open = true; pannello.classList.add('ch-imp');
+    modal(h('div', { class: 'ch-imp-w' }, h('h3', {}, 'Impostazioni della rete'), pannello), { width: 560, label: 'Impostazioni della rete' });
+  }
+
+  function disegnaTesta() {
+    if (!conv) return testaConv.replaceChildren();
+    const ds = destsDi(conv), uno = conv !== '*' && ds.length === 1 ? Rete.membri.find(m => m.d === ds[0]) : null;
+    const sotto = conv === '*' ? `${Rete.altri().length} computer` : uno ? presenza(uno)[1] : ds.map(d => Rete.membri.find(m => m.d === d)).filter(Boolean).map(m => m.nome + (Rete.statoDi(m) === 'acceso' ? '' : ' (chiuso)')).join(' · ');
+    testaConv.replaceChildren(
+      h('button', { type: 'button', class: 'icon-btn ch-back', 'aria-label': 'Torna alle conversazioni', onclick: () => { aperta = false; chat.classList.remove('aperta'); } }, ic('back', 18)),
+      conv === '*' ? h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#') : uno ? h('span', { class: 'ch-avw' }, avatar(uno.d, uno.nome), h('i', { class: 'ch-dot ' + presenza(uno)[0] })) : h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(ds.length)),
+      h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, sotto)));
+  }
+  const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda: parte quando torna', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
+  function statoOut(x) {
+    const v = Object.entries(x.stati || {}); if (!v.length) return null;
+    const n = k => v.filter(([, s]) => s === k).length, tot = v.length;
+    const nome = d => (Rete.membri.find(m => m.d === d) || { nome: '?' }).nome;
+    let cls = '', t = '';
+    if (n('consegnato') === tot) { cls = 'ok'; t = tot > 1 ? `consegnato a tutti (${tot})` : 'consegnato'; }
+    else if (n('errore') || n('rifiutato')) { cls = 'bad'; t = v.filter(([, s]) => s === 'errore' || s === 'rifiutato').map(([d, s]) => `${nome(d)}: ${ST_TXT[s]}`).join(' · '); }
+    else if (n('in coda')) { cls = 'wait'; t = tot > 1 ? `consegnato a ${n('consegnato')} di ${tot} · gli altri in coda` : ST_TXT['in coda']; }
+    else { t = tot > 1 && n('consegnato') ? `consegnato a ${n('consegnato')} di ${tot}` : 'invio…'; }
+    const riprova = n('errore') ? h('button', { type: 'button', class: 'linkish small', onclick: async () => { try { await Rete.riprova(x.id); } catch (e) { toast(e.message, 'error'); } } }, 'Riprova') : null;
+    return h('span', { class: 'ch-st ' + cls, title: v.map(([d, s]) => `${nome(d)}: ${ST_TXT[s] || s}`).join('\n') }, ic(cls === 'ok' ? 'check' : cls === 'bad' ? 'alert' : 'clock', 12), ' ' + t, riprova ? ' · ' : null, riprova);
+  }
+  function schedaFile(x, f, sess) {
+    const mem = Rete.file(x.id, f.nome), pdf = /\.pdf$/i.test(f.nome);
+    const fz = sess?.can ? sess.can.file.find(y => y.nome === f.nome) : null, pct = fz && f.size ? Math.min(100, Math.round((fz.fatti || 0) / f.size * 100)) : null;
+    const corso = sess && ['invio', 'ricevo'].includes(sess.stato) && pct != null && pct < 100;
+    const st = x.dir === 'in' ? (f.stato === 'arrivato' ? (mem?.salvato ? 'salvato in ' + mem.salvato : 'arrivato, identico') : f.stato === 'diverso' ? 'arrivato diverso: scartato' : x.stato === 'da accettare' ? 'da accettare' : x.stato === 'rifiutato' ? 'rifiutato' : corso ? `ricevo ${pct}%` : 'in arrivo…') : corso ? `invio ${pct}%` : '';
+    return h('div', { class: 'ch-f' }, h('span', { class: 'ch-f-ic' + (pdf ? ' pdf' : '') }, (f.nome.match(/\.([a-z0-9]{1,4})$/i)?.[1] || 'file').toUpperCase()),
+      h('div', { class: 'ch-f-t' }, h('b', { title: f.nome }, f.nome), h('span', { class: 'small muted' }, peso(f.size) + (st ? ' · ' + st : '')), corso ? h('div', { class: 'pa-bar' }, h('i', { style: { width: pct + '%' } })) : null),
+      mem?.file ? h('div', { class: 'ch-f-a' },
+        h('button', { type: 'button', class: 'btn sm', title: 'Scarica', 'aria-label': 'Scarica ' + f.nome, onclick: () => download(mem.file, f.nome, mem.tipo || mem.file.type || 'application/octet-stream') }, ic('download', 14)),
+        pdf ? h('button', { type: 'button', class: 'btn sm', title: 'Apri in file360', 'aria-label': 'Apri ' + f.nome + ' in file360', onclick: () => handoff('modifica', [mem.file instanceof File ? mem.file : new File([mem.file], f.nome, { type: 'application/pdf' })]) }, ic('textedit', 14), h('span', { class: 'ch-f-l' }, 'Apri')) : null) : null);
+  }
+  async function disegnaLog() {
+    if (!conv) return log.replaceChildren();
+    const S = (await Rete.storia()).filter(x => x.g === conv), giu = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const sess = Rete.sessioni;
+    const els = []; let gPrec = '', prec = null;
+    if (!S.length) els.push(h('div', { class: 'ch-inizio' }, h('b', {}, conv === '*' ? 'Il canale di tutto lo studio' : 'Inizio della conversazione'), h('p', { class: 'small muted' }, conv === '*' ? 'Quello che scrivi qui arriva a tutti i computer dello studio, file compresi.' : 'Scrivi un messaggio o trascina qui un documento: arriva diretto sul suo computer.')));
+    for (const x of S) {
+      const gg = giorno(x.t); if (gg !== gPrec) { els.push(h('div', { class: 'ch-day' }, h('span', {}, gg))); gPrec = gg; prec = null; }
+      const seguito = prec && prec.da === x.da && x.t - prec.t < 5 * 60e3;
+      const nome = x.dir === 'out' ? 'Tu' : x.nome || (Rete.membri.find(m => m.d === x.da) || {}).nome || 'Collega';
+      const sIn = x.s ? sess.find(z => z.s === x.s) : null, sOut = x.dir === 'out' ? sess.filter(z => z.mid === x.id) : [];
+      els.push(h('div', { class: 'ch-m ' + x.dir + (seguito ? ' seg' : ''), dataset: { id: x.id } },
+        seguito ? h('span', { class: 'ch-m-o', 'aria-hidden': 'true' }, oraHM(x.t)) : avatar(x.da, nome, x.dir === 'out' ? 'io' : ''),
+        h('div', { class: 'ch-m-b' },
+          seguito ? null : h('div', { class: 'ch-m-h' }, h('b', {}, nome), h('span', { class: 'small muted' }, oraHM(x.t))),
+          x.testo ? h('div', { class: 'ch-m-t' }, x.testo) : null,
+          ...(x.files || []).map(f => schedaFile(x, f, x.dir === 'in' ? sIn : sOut.find(z => z.files.some(y => y.nome === f.nome) && ['invio', 'collego'].includes(z.stato)) || null)),
+          x.dir === 'in' && x.stato === 'da accettare' ? h('div', { class: 'row ch-acc' }, h('button', { type: 'button', class: 'btn sm primary', onclick: () => Rete.accettaRichiesta(x.id) }, 'Accetta i file'), h('button', { type: 'button', class: 'btn sm ghost', onclick: () => Rete.rifiutaRichiesta(x.id) }, 'Rifiuta')) : null,
+          x.dir === 'out' ? statoOut(x) : null)));
+      prec = x;
+    }
+    log.replaceChildren(...els);
+    if (giu || !log._fatto) { log.scrollTop = log.scrollHeight; log._fatto = true; }
+  }
+  async function apri(g) {
+    if (conv !== g) log._fatto = false;
+    conv = g; aperta = true; chat.classList.add('aperta');
+    try { sessionStorage.setItem('file360-rete-conv', g); } catch { }
+    await Rete.leggi(g);
+    disegnaTesta(); await disegnaLato(); await disegnaLog();
+    area.placeholder = g === '*' ? 'Scrivi a tutto lo studio…' : `Scrivi a ${NOMEG(g)}…`;
+    if (!IS_TOUCH) area.focus();
+    if (matchMedia('(max-width: 720px)').matches) chat.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  let impAperte = false;
   async function impostazioni() {
     const I = Rete.impostazioni, cart = await Rete.cartella();
     const sw = (lab, val, fn, desc) => h('label', { class: 'rt-opt' }, h('input', { type: 'checkbox', checked: val, onchange: e => fn(e.target.checked) }), h('span', {}, h('b', {}, lab), desc ? h('span', { class: 'small muted' }, desc) : null));
     const nome = h('input', { class: 'input rt-nome', value: (await Passa.identita()).nome, maxlength: 40, 'aria-label': 'Nome di questo computer' });
     nome.addEventListener('change', async () => { await Passa.rinomina(nome.value); Rete.ciaoOra(); toast('Nome salvato'); });
-    return h('details', { class: 'rt-imp' }, h('summary', {}, ic('key', 15), ' Impostazioni della rete'),
+    // la schermata si ridisegna da sola quando cambia lo stato dei colleghi: le impostazioni aperte restano aperte
+    // (prima si richiudevano dopo pochi secondi), e il nome che si sta scrivendo non si perde
+    const d = h('details', { class: 'rt-imp', open: impAperte, ontoggle: () => { impAperte = d.open; } }, h('summary', {}, ic('key', 15), ' Impostazioni della rete'),
       h('label', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Nome di questo computer'), h('span', { class: 'small muted' }, 'Così lo vedono i colleghi.')), nome),
       sw('Ricevi senza chiedere', I.auto, v => Rete.imposta({ auto: v }), 'I file dai computer dello studio arrivano da soli, come in una cartella condivisa.'),
       Rete.modo === 'ponte' ? h('p', { class: 'rt-opt small muted rt-ponte' }, ic('shield', 14), ' Appuntamento gratuito su servizi pubblici (HiveMQ, EMQX, shiftr.io): passano solo messaggi cifrati con la chiave dello studio, mai i file. Senza database sul sito, gli avvisi a file360 chiuso non ci sono: i file partono quando file360 è aperto su tutti e due i computer.') : null,
@@ -520,22 +769,23 @@ function vistaRete(main) {
         h('button', { type: 'button', class: 'btn sm', onclick: async () => { try { if (cart && !cart.ok) await cart.dir.requestPermission({ mode: 'readwrite' }); else await Rete.scegliCartella(); disegna(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'error'); } } }, cart && !cart.ok ? 'Consenti' : 'Scegli…')) : null,
       h('div', { class: 'row rt-azioni' }, h('button', { type: 'button', class: 'btn sm', onclick: () => mostraCodice(Rete.codice) }, ic('key', 14), 'Mostra il codice dello studio'),
         h('button', { type: 'button', class: 'btn sm ghost', onclick: async () => { if (!confirm('Uscire dalla rete dello studio su questo computer?')) return; await Rete.esci(); disegna(); } }, 'Esci dalla rete')));
+    return d;
   }
   async function disegna() {
     if (!mio()) return;
     if (!Rete.disponibile) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, 'La rete dello studio funziona dal sito di file360 (anche installato come app), non dal file scaricato.'))));
     if (!Rete.attiva) { await Rete.avvia(); if (!Rete.attiva) { if (Rete.servizio == null) await Rete.verifica(); if (Rete.servizio === false) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, Rete.motivo || 'Il servizio della rete dello studio non risponde su questo sito. Riprova tra poco.')))); return primaVolta(); } }
-    const altri = Rete.altri(), codaL = await Rete.coda();
-    const testa = h('div', { class: 'pa-head rt-testa' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'),
-      h('p', { class: 'muted' }, Rete.errore ? h('span', { class: 'rt-err' }, 'Non raggiungo il servizio: riprovo da solo. ') : null, altri.length ? 'Scegli il computer e trascina i file sul suo riquadro.' : 'Nessun altro computer ancora: scrivi il codice dello studio sugli altri computer.')),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => mostraCodice(Rete.codice) }, ic('plus', 14), 'Aggiungi un computer'));
-    metti(testa,
-      altri.length ? h('div', { class: 'rt-grid' }, ...altri.map(zona)) : h('div', { class: 'rt-vuoto' }, h('b', {}, 'Codice dello studio'), h('div', { class: 'rt-cod' }, Rete.codice), h('p', { class: 'small muted' }, 'Scrivilo una volta su ogni altro computer: apri file360 › Passa file › Computer dello studio.')),
-      codaL.length ? h('p', { class: 'small rt-coda' }, ic('bell', 14), ` In coda: ${codaL.length} invio${codaL.length > 1 ? 'i' : ''} per computer spenti, partono da soli quando tornano.`) : null,
-      Rete.sessioni.length ? h('section', {}, h('h3', { class: 'rt-h' }, 'In corso e recenti'), sessEl) : null,
-      h('section', {}, h('h3', { class: 'rt-h' }, 'Arrivati'), arriviEl),
-      await impostazioni(), garanzia);
-    disegnaSessioni(); disegnaArrivi();
+    if (chat.parentNode !== main) {
+      metti(chat); Rete.chat = true;
+      let g0 = Rete.apriConv || null; Rete.apriConv = null;
+      try { g0 = g0 || sessionStorage.getItem('file360-rete-conv'); } catch { }
+      const altri = Rete.altri();
+      if (!g0 || (g0 !== '*' && !g0.split(',').every(d => d === Rete.io || Rete.membri.some(m => m.d === d)))) g0 = altri.length === 1 ? [Rete.io, altri[0].d].sort().join(',') : '*';
+      await apri(g0);
+      if (matchMedia('(max-width: 720px)').matches) { aperta = false; chat.classList.remove('aperta'); }
+      return;
+    }
+    disegnaTesta(); await disegnaLato(); await disegnaLog();
   }
   disegna();
 }
