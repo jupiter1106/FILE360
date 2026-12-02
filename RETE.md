@@ -46,28 +46,41 @@ Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su og
   notifica può svegliarlo anche a pagina chiusa, ma solo con il servizio con database (Redis).
 
 ## Mostra lo schermo (assistenza tra colleghi)
-Nella conversazione con un collega (o un gruppo, o tutto lo studio) c'è «Mostra lo schermo». Si sceglie cosa mostrare: tutto lo schermo, una finestra o una scheda. Lo sceglie il browser, e solo dopo il clic.
+Nella conversazione con un collega, con un gruppo o con tutto lo studio ci sono due pulsanti.
+- **«Mostra lo schermo»**: si sceglie cosa mostrare (tutto lo schermo, una finestra o una scheda). Lo sceglie il browser, e solo dopo il clic.
+- **«Chiedi lo schermo»** (con una persona): il collega riceve la richiesta e con «Mostra» la accetta. Lo schermo si apre da solo a chi l'ha chiesto.
 
-**Chi guarda**
-- Riceve un invito («Guarda» o «No») e vede lo schermo dal vivo, in una finestra scura a tutto schermo.
-- Con «Indica» il collega vede dove punta il mouse; con «Cerchia» disegna un cerchio che resta qualche secondo. «Pulisci» li toglie.
+L'invito arriva come avviso e **resta in cima alla conversazione** («Marco sta mostrando lo schermo · Guarda») finché la condivisione è attiva. Così si entra anche dopo, o si rientra dopo aver chiuso.
 
-**Chi condivide**
-- Una barra sempre visibile in basso dice a chi sta mostrando lo schermo, con «Interrompi».
-- Il riquadro «Dove indica» mostra il proprio schermo in piccolo con i segni di chi guarda.
-- Nei browser che lo permettono (Chrome, Edge) «Tienilo sopra le altre finestre» lo porta in una finestrella sempre in primo piano, utile quando si lavora in un altro programma.
+**Chi guarda** ha una finestra scura a tutto schermo con lo schermo del collega, a piena risoluzione:
+- Per dare indicazioni:
+  - **Indica**: il collega vede il puntatore;
+  - **Freccia**, **Cerchia**, **Penna**: segni che restano 10 secondi;
+  - **Commento**: si clicca un punto e si scrive un'indicazione breve, che resta 16 secondi su tutti e due gli schermi;
+  - **Pulisci** toglie tutto.
+- **Zoom**:
+  - rotellina, pizzico sul telefono, o i tasti + e −;
+  - «Adatta» o 0 torna a tutto lo schermo;
+  - doppio clic ingrandisce in quel punto;
+  - da ingrandito si trascina per spostarsi.
+- **Foto**: salva il fotogramma a piena risoluzione, con i segni di quel momento.
+- Se il collegamento cade, si rifà da solo nella stessa finestra (fino a quattro volte), con «Riprova» se serve.
+
+**Chi condivide** ha:
+- una barra sempre visibile in alto, con a chi sta mostrando lo schermo e i pulsanti **Pausa** e **Interrompi**. In pausa chi guarda vede «in pausa», non lo schermo: si usa per aprire dati riservati;
+- il riquadro **«Dove indica»**, che mostra il proprio schermo in piccolo con tutti i segni e i commenti di chi guarda. Si sposta trascinandolo e si nasconde. Nei browser che lo permettono (Chrome, Edge), «Tienilo sopra le altre finestre» lo porta in una finestrella sempre in primo piano, utile quando si lavora in un altro programma.
 
 **Come passa**
-- L'invito viaggia nella posta della rete, cifrato con la chiave dello studio.
-- Il video va diretto da computer a computer (WebRTC, cifrato), come i file: niente server in mezzo, niente registrazioni.
-- La qualità privilegia la nitidezza, perché lo schermo si deve leggere: 15 fotogrammi al secondo.
-- Si ferma da entrambe le parti, anche dalla barra del browser. Chiudendo la finestra chi guarda smette di ricevere e chi condivide smette di mandare.
+- Inviti e richieste viaggiano nella posta della rete, cifrati con la chiave dello studio. Durante il collegamento la posta si controlla ogni mezzo secondo, per rispondere subito.
+- Il video va diretto da computer a computer (WebRTC, cifrato): niente server in mezzo, niente audio, niente registrazioni.
+- La qualità privilegia la nitidezza, perché lo schermo si deve leggere: 15 fotogrammi al secondo e il cursore sempre visibile.
+- Si ferma da entrambe le parti, anche dalla barra del browser. Se tutti rifiutano, la condivisione si spegne da sola.
 
 **Limiti**
-- Si vede, ma non si comanda: muovere il mouse e la tastiera dell'altro richiede un programma installato, e nessuna pagina web può farlo.
+- Si vede, ma non si comanda: muovere il mouse e la tastiera dell'altro richiede un programma installato.
 - Si può mostrare lo schermo solo da un computer: i browser dei telefoni non lo permettono. Si può invece guardare dal telefono.
 - Serve che il collega abbia file360 aperto.
-- Come i file, passa nella rete dello studio: con computer in reti diverse molto chiuse il collegamento diretto può non riuscire.
+- Passa nella rete dello studio: computer in reti diverse non si collegano (scelta voluta, niente server esterni).
 
 ## Cosa passa e da dove
 - **I file** vanno diretti da computer a computer sulla rete dello studio (WebRTC, cifrati con DTLS). Non passano

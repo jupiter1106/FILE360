@@ -4,9 +4,10 @@
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
   { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
-    'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti indica dove cliccare, con il puntatore e i cerchi.',
-    'Vedi dove indica nel riquadro «Dove indica», anche sopra le altre finestre; una barra sempre visibile ricorda che stai condividendo e ferma tutto con un clic.',
-    'Lo schermo va diretto da computer a computer, cifrato, senza server in mezzo e senza registrazioni.'] },
+    'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti dà indicazioni con il puntatore, frecce, cerchi, penna e brevi commenti scritti.',
+    '«Chiedi lo schermo»: chi deve aiutare chiede di vedere, l\'altro accetta con un clic. L\'invito resta nella conversazione: si entra anche dopo, e un collegamento caduto si rifà da solo.',
+    'Chi guarda ingrandisce (rotellina o pizzico) e salva una foto con i segni; chi condivide mette in pausa quando apre dati riservati e vede tutto nel riquadro «Dove indica», anche sopra le altre finestre.',
+    'Lo schermo va diretto da computer a computer, cifrato, senza server in mezzo, senza audio e senza registrazioni.'] },
   { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
     'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
     'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
