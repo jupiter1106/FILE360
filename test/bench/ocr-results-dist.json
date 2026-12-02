@@ -1,7 +1,7 @@
 [
  {
   "name": "onde-strette",
-  "ms": 6560,
+  "ms": 7234,
   "chars": 2002,
   "note": "1 correzione automatica del testo.",
   "cer": 0.8986520219670495,
@@ -9,7 +9,7 @@
  },
  {
   "name": "onde",
-  "ms": 7923,
+  "ms": 8068,
   "chars": 2067,
   "note": "",
   "cer": 0.5344995140913509,
@@ -17,7 +17,7 @@
  },
  {
   "name": "pancia",
-  "ms": 8017,
+  "ms": 8125,
   "chars": 1955,
   "note": "",
   "cer": 0.10240655401945725,
@@ -25,7 +25,7 @@
  },
  {
   "name": "piatto",
-  "ms": 7231,
+  "ms": 6862,
   "chars": 1935,
   "note": "",
   "cer": 0.15527950310559005,
@@ -33,7 +33,7 @@
  },
  {
   "name": "rilegatura",
-  "ms": 7952,
+  "ms": 8371,
   "chars": 2040,
   "note": "1 pagina raddrizzata automaticamente prima del riconoscimento.",
   "cer": 0,
@@ -41,7 +41,7 @@
  },
  {
   "name": "storto-e-pancia",
-  "ms": 8737,
+  "ms": 8896,
   "chars": 2134,
   "note": "1 pagina raddrizzata automaticamente prima del riconoscimento.",
   "cer": 0.04688232536333802,
@@ -49,7 +49,7 @@
  },
  {
   "name": "storto4",
-  "ms": 7590,
+  "ms": 7335,
   "chars": 2015,
   "note": "1 pagina raddrizzata automaticamente prima del riconoscimento.",
   "cer": 0.04965243296921549,
@@ -57,7 +57,7 @@
  },
  {
   "name": "ventaglio",
-  "ms": 8286,
+  "ms": 8350,
   "chars": 2204,
   "note": "",
   "cer": 0,
