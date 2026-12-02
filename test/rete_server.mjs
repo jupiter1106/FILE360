@@ -30,28 +30,36 @@ const PONTE = process.env.PONTE === '1';
 const BLOB = new Map(), BLOBLOG = [];
 process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_negozio1_segreto';
 process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${porta}/__blob`;
-const segnala = (await import('../api/segnala.mjs')).POST;
+process.env.VERCEL_BLOB_FILE_URL = `http://127.0.0.1:${porta}/__blobfile/`;
+const segnala = (await import('../api/segnala.mjs')).POST, cassetta = (await import('../api/cassetta.mjs')).POST;
+// SENZA_CASSETTA=1: il sito senza spazio Blob (la coda resta sul computer di chi manda, come prima)
+if (process.env.SENZA_CASSETTA === '1') delete process.env.BLOB_READ_WRITE_TOKEN;
 async function corpoDi(req) { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); }
 async function finto(req, res, u) {
   const ok = req.headers.authorization === 'Bearer vercel_blob_rw_negozio1_segreto';
   if (!ok) { res.writeHead(403); return res.end('{"error":{"message":"token"}}'); }
-  if (u.pathname.startsWith('/__blobfile/')) { const p = decodeURIComponent(u.pathname.slice(12)); const x = BLOB.get(p); if (!x) { res.writeHead(404); return res.end(); } res.writeHead(200); return res.end(x.b); }
+  if (u.pathname.startsWith('/__blobfile/')) { const p = u.pathname.slice(12).split('/').map(decodeURIComponent).join('/'); const x = BLOB.get(p); if (!x) { res.writeHead(404); return res.end(); } res.writeHead(200); return res.end(x.b); }
   if (req.headers['x-api-version'] !== '13' || req.headers['x-vercel-blob-store-id'] !== 'negozio1') { res.writeHead(400); return res.end('{"error":{"message":"api"}}'); }
   if (req.method === 'PUT') {
     if (req.headers['x-vercel-blob-access'] !== 'private') { res.writeHead(400); return res.end('{"error":{"message":"Cannot use public access on a private store"}}'); }
     const p = u.searchParams.get('pathname'), b = await corpoDi(req); BLOB.set(p, { b, t: new Date().toISOString() }); BLOBLOG.push(['put', p, b.length]);
-    res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ url: `http://127.0.0.1:${porta}/__blobfile/${encodeURIComponent(p)}`, pathname: p }));
+    res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ url: `http://127.0.0.1:${porta}/__blobfile/${p.split('/').map(encodeURIComponent).join('/')}`, pathname: p }));
   }
-  if (req.method === 'POST' && u.pathname.endsWith('/delete')) { const { urls } = JSON.parse(await corpoDi(req)); for (const x of urls) BLOB.delete(decodeURIComponent(x.split('/__blobfile/')[1])); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
+  if (req.method === 'POST' && u.pathname.endsWith('/delete')) { const { urls } = JSON.parse(await corpoDi(req)); for (const x of urls) BLOB.delete(x.split('/__blobfile/')[1].split('?')[0].split('/').map(decodeURIComponent).join('/')); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
   const pre = u.searchParams.get('prefix') || '';
   res.writeHead(200, { 'content-type': 'application/json' });
-  return res.end(JSON.stringify({ hasMore: false, blobs: [...BLOB.entries()].filter(([p]) => p.startsWith(pre)).map(([p, x]) => ({ pathname: p, size: x.b.length, uploadedAt: x.t, url: `http://127.0.0.1:${porta}/__blobfile/${encodeURIComponent(p)}` })) }));
+  return res.end(JSON.stringify({ hasMore: false, blobs: [...BLOB.entries()].filter(([p]) => p.startsWith(pre)).map(([p, x]) => ({ pathname: p, size: x.b.length, uploadedAt: x.t, url: `http://127.0.0.1:${porta}/__blobfile/${p.split('/').map(encodeURIComponent).join('/')}` })) }));
 }
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname.startsWith('/__blob')) return finto(req, res, u);
   if (u.pathname === '/__test/chiave') { process.env.FILE360_SEGNALAZIONI_CHIAVE = (await corpoDi(req)).toString(); res.writeHead(200); return res.end('ok'); }
   if (u.pathname === '/__test/blob') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify([...BLOB.entries()].map(([p, x]) => ({ p, b64: x.b.toString('base64') })))); }
+  if (u.pathname === '/api/cassetta' || u.pathname === '/api/cassetta/') {
+    const body = req.method === 'POST' ? await corpoDi(req) : undefined;
+    const r = await cassetta(new Request('http://127.0.0.1' + req.url, { method: req.method, body }));
+    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); return;
+  }
   if (u.pathname === '/api/segnala' || u.pathname === '/api/segnala/') {
     const body = req.method === 'POST' ? await corpoDi(req) : undefined;
     const r = await segnala(new Request('http://127.0.0.1' + req.url, { method: req.method, body, headers: req.headers }));

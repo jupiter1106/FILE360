@@ -6,16 +6,44 @@ trascinano i file sul suo riquadro. La rete si prepara una volta sola, con un co
 ## Come si usa
 1. Sul primo computer: **Passa file › Computer dello studio › Crea la rete dello studio**. Compare il codice
    dello studio (16 caratteri, es. `7K2Q-M9XD-4RTB-H1PZ`).
-2. Su ogni altro computer: **Passa file › Computer dello studio**, scrivi il codice e premi **Entra**. Una volta
-   sola: il computer lo ricorda.
-3. Per mandare: trascina i file sul riquadro del collega, oppure clicca il riquadro e scegli i file. Dal risultato
-   di qualsiasi strumento c'è anche **Manda a…**.
+2. Su ogni altro computer: **Passa file › Computer dello studio**, scrivi il codice e premi **Entra**. Basta farlo
+   una volta: il computer lo ricorda.
+3. La rete è una **chat dello studio**, come una chat aziendale.
+   - **A sinistra le conversazioni:**
+     - «Tutto lo studio», per scrivere a tutti;
+     - le persone, con il pallino verde se hanno file360 aperto;
+     - i gruppi.
+   - **«Nuovo messaggio»:**
+     - scegliendo una persona si apre la sua conversazione;
+     - scegliendo più persone si crea un gruppo, con un nome se vuoi (es. «Segreteria»). Il nome lo vedono tutti.
+   - **Scrivere e mandare file:** si scrive in basso (Invio per mandare). I file si allegano con la graffetta, si
+     trascinano sulla conversazione o si incollano. Testo e file arrivano a ognuno dei partecipanti.
+   - **Stato di ogni messaggio:**
+     - «consegnato»;
+     - «consegnato a 2 di 3»;
+     - «nella cassetta dello studio»;
+     - «in coda».
+   - **Fuori dalla chat:** un pulsante in basso a sinistra conta i messaggi da leggere.
+   - **Dagli strumenti:** dal risultato di qualsiasi strumento c'è anche **Manda a…**.
 
 Chi riceve trova i file in Download, oppure in una cartella scelta in *Impostazioni della rete* (Chrome ed Edge).
 Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su ogni pagina di file360.
 - **Avvisami anche a file360 chiuso**: una notifica del browser chiama il computer quando un collega manda file.
-- **Computer spento**: «Mandalo appena torna» mette i file in coda, e partono da soli quando quel computer
-  torna disponibile. La coda dura 48 ore e vive sul computer di chi manda.
+- **Computer spento o file360 chiuso: la cassetta dello studio.** Se il sito ha lo spazio Vercel Blob (lo stesso
+  delle segnalazioni), messaggi e file per un computer spento vanno nella cassetta.
+  - **Protezione:** sono cifrati con la chiave dello studio e firmati da chi manda. Il servizio non li può leggere.
+  - **Chi manda** può spegnere subito.
+  - **Chi riceve**, appena apre una qualsiasi pagina di file360, li ritira da soli: i file vanno in Download o nella
+    cartella scelta, i messaggi nella conversazione. Poi li cancella dalla cassetta e manda la ricevuta
+    («consegnato»).
+  - **Durata:** al massimo 7 giorni e 40 MB per invio.
+  - **Costi:** ogni computer controlla la cassetta con una sola lettura, all'avvio e poi ogni ora. Così resta dentro il
+    piano gratuito di Vercel (2000 operazioni «avanzate» al mese: un invio ne usa circa 2 più una ogni 3,5 MB).
+- **Senza la cassetta** (sito senza Blob, o invio oltre i 40 MB) i file restano in coda sul computer di chi manda.
+  La coda dura 48 ore e i file partono da soli quando tutti e due hanno file360 aperto.
+- **Con file360 completamente chiuso** nessuna pagina web può scrivere sul disco: i file arrivano alla prima
+  apertura di file360. Su un computer che ha file360 installato come app e il browser attivo in sottofondo, la
+  notifica può svegliarlo anche a pagina chiusa, ma solo con il servizio con database (Redis).
 
 ## Cosa passa e da dove
 - **I file** vanno diretti da computer a computer sulla rete dello studio (WebRTC, cifrati con DTLS). Non passano

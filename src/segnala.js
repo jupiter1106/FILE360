@@ -10,7 +10,7 @@ const Segnala = (() => {
   const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); t += '==='.slice((t.length + 3) % 4); return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
   const unisci = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
   const api = () => window.FILE360_SEGNALA_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/segnala/' : null);
-  const PEZZO = 3 * 1024 * 1024, MAX_TESTO = 10000;
+  const PEZZO = 3.5 * 1024 * 1024, MAX_TESTO = 10000;
   const TIPI = [['problema', 'Un problema', 'alert', 'Cosa è successo? Cosa ti aspettavi? Se puoi, allega il file che dà problemi.'], ['idea', 'Un’idea', 'bulb', 'Cosa ti piacerebbe poter fare con file360?'], ['miglioria', 'Una miglioria', 'spark', 'Cosa si potrebbe fare meglio, e dove?'], ['altro', 'Altro', 'comment', 'Scrivi pure.']];
 
   /* —— lato di chi scrive —— */

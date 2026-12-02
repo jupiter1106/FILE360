@@ -5,7 +5,7 @@
 //   POST ?op=parte&id=…&n=…   (corpo: un pezzo cifrato degli allegati, ≤ 3,5 MB)
 //   POST ?op=chiudi&id=…&parti=N  (corpo: la scheda cifrata, ≤ 96 kB) → { codice }
 //   GET  ?op=elenco  · GET ?op=scarica&id=…&n=…  · POST ?op=elimina&id=…   (firmate: x-f360-ts, x-f360-firma)
-export const LIMITI = { parte: 3.5e6, scheda: 96e3, perSegnalazione: 25e6, parti: 9, totale: 800e6, elenco: 120 };
+export const LIMITI = { parte: 3.9e6, scheda: 96e3, perSegnalazione: 25e6, parti: 8, totale: 300e6, elenco: 120 };
 const ID = /^[A-Za-z0-9_-]{16,40}$/;
 const PRE = 'segnalazioni/';
 const b64u = u8 => Buffer.from(u8).toString('base64url');
@@ -28,8 +28,8 @@ export function crea({ store, chiavi, limiti = LIMITI, ora = () => Date.now() })
     const q = url.searchParams, op = q.get('op') || 'stato';
     if (op === 'stato') {
       if (!store || !chiavi) return json(200, { attivo: false, motivo: !store ? 'spazio' : 'chiave' });
-      let spazio = true; try { spazio = (await occupato()) < limiti.totale * 0.95; } catch { }
-      return json(200, { attivo: true, chiave: chiavi.e, spazio, limiti: { perSegnalazione: limiti.perSegnalazione, parte: limiti.parte } });
+      // niente elenchi qui: sul piano gratuito di Vercel le operazioni «avanzate» (elenchi, scritture) sono 2000 al mese
+      return json(200, { attivo: true, chiave: chiavi.e, limiti: { perSegnalazione: limiti.perSegnalazione, parte: limiti.parte } });
     }
     if (!store || !chiavi) return json(503, { errore: 'Le segnalazioni non sono ancora attive su questo sito.' });
     const id = q.get('id') || '';
@@ -86,5 +86,7 @@ export function magazzinoMemoria() {
     async list(prefix) { return [...M.entries()].filter(([p]) => p.startsWith(prefix)).map(([p, x]) => ({ pathname: p, url: 'mem:' + p, size: x.b.byteLength, t: x.t })); },
     async get(v) { return M.get(v.pathname)?.b || null; },
     async del(L) { for (const v of L) M.delete(v.pathname); },
+    async leggi(p) { return M.get(p)?.b || null; },
+    async cancella(P) { for (const p of P) M.delete(p); },
   };
 }

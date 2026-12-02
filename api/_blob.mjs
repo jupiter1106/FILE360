@@ -18,7 +18,7 @@ export function magazzinoBlob(token = tokenBlob()) {
   }
   return {
     async put(pathname, bytes, tipo = 'application/octet-stream') {
-      const invia = acc => chiama('/?' + new URLSearchParams({ pathname }), { method: 'PUT', body: bytes, headers: { 'x-vercel-blob-access': acc, 'x-add-random-suffix': '0', 'x-allow-overwrite': '1', 'x-content-type': tipo, 'x-content-length': String(bytes.byteLength) } });
+      const invia = acc => chiama('/?' + new URLSearchParams({ pathname }), { method: 'PUT', body: bytes, headers: { 'x-vercel-blob-access': acc, 'x-add-random-suffix': '0', 'x-allow-overwrite': '1', 'x-content-type': tipo, 'x-content-length': String(bytes.byteLength), 'x-cache-control-max-age': '60' } });
       try { return await invia(accesso); }
       catch (e) {
         // uno spazio creato come «pubblico» non accetta file privati (e viceversa): si usa il tipo dello spazio.
@@ -42,6 +42,24 @@ export function magazzinoBlob(token = tokenBlob()) {
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('blob lettura ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
+    },
+    // lettura diretta di un percorso noto (operazione «semplice», non conta tra le avanzate come list e put)
+    async leggi(pathname) {
+      const prova = async acc => {
+        const baseFile = process.env.VERCEL_BLOB_FILE_URL || `https://${store}.${acc}.blob.vercel-storage.com/`;
+        const r = await fetch(baseFile + pathname.split('/').map(encodeURIComponent).join('/') + (acc === 'private' ? '?cache=0' : ''), { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error('blob lettura ' + r.status);
+        return new Uint8Array(await r.arrayBuffer());
+      };
+      // lo spazio è privato o pubblico: se l'indirizzo dell'altro tipo non risponde, si prova l'altro (e si ricorda)
+      try { return await prova(accesso); }
+      catch (e) { if (process.env.VERCEL_BLOB_FILE_URL) throw e; const altro = accesso === 'private' ? 'public' : 'private'; const r = await prova(altro); accesso = altro; return r; }
+    },
+    async cancella(percorsi) {
+      if (!percorsi.length) return;
+      const baseFile = process.env.VERCEL_BLOB_FILE_URL || `https://${store}.${accesso}.blob.vercel-storage.com/`;
+      await chiama('/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ urls: percorsi.map(p => baseFile + p.split('/').map(encodeURIComponent).join('/')) }) });
     },
     async del(voci) { if (voci.length) await chiama('/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ urls: voci.map(v => v.url) }) }); },
   };

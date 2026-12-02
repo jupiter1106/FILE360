@@ -231,7 +231,7 @@ const Rete = (() => {
       const r = await chiama('ciao', { pk: ID.pk, card, push: push || null, vis: document.visibilityState === 'visible' }, card + '|' + (push || ''));
       if (r.ora) offset = r.ora - Date.now();
       const L = [];
-      for (const m of r.membri || []) { const c = await decifra(m.card, aadCard(m.d)); if (c) L.push({ d: m.d, nome: String(c.nome || 'Computer').slice(0, 40), tipo: c.tipo === 'telefono' ? 'telefono' : 'computer', seen: m.seen, vis: !!m.vis, push: !!m.push, io: m.d === ID.d }); }
+      for (const m of r.membri || []) { const c = await decifra(m.card, aadCard(m.d)); if (c) L.push({ d: m.d, nome: String(c.nome || 'Computer').slice(0, 40), tipo: c.tipo === 'telefono' ? 'telefono' : 'computer', seen: m.seen, vis: !!m.vis, push: !!m.push, io: m.d === ID.d, pk: m.pk || null }); }
       membri = L.sort((a, b) => a.nome.localeCompare(b.nome, 'it')); errore = null; ultimoOk = Date.now();
       for (const p of r.posta || []) { const m = await decifra(p.msg, aadMsg(p.da, ID.d)); if (m) posta(m, p.da, p.t).catch(e => console.warn(e)); }
       evento('membri', membri); coda();
@@ -268,13 +268,8 @@ const Rete = (() => {
       if (!STORIA.some(x => x.id === id)) {
         nomeArrivato(chiave(m.g, da), m.gn);
         registra({ id, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Math.min(Date.now(), +m.t || Date.now()), testo: String(m.testo || '').slice(0, TESTO_MAX), letto: false });
-        evento('messaggio', { id, da, nome: chi.nome, testo: m.testo, g: chiave(m.g, da) }); setTimeout(pillola, 300);
-        // fuori dalla chat (o con la pagina nascosta): un avviso con «Rispondi»
-        if (!(typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa') || document.visibilityState !== 'visible') {
-          const g = chiave(m.g, da);
-          toastActions(`${chi.nome}: ${String(m.testo || '').replace(/\s+/g, ' ').slice(0, 90)}`, [['Rispondi', () => { Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); }]], 15000);
-          if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') try { new Notification(chi.nome, { body: String(m.testo || '').slice(0, 140), tag: 'f360-' + g }); } catch { }
-        }
+        evento('messaggio', { id, da, nome: chi.nome, testo: m.testo, g: chiave(m.g, da) });
+        avvisa(chi.nome, m.testo, chiave(m.g, da));   // fuori dalla chat (o con la pagina nascosta): un avviso con «Rispondi»
       }
       const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da)); chiama('manda', { a: da, msg: ok }, ok).catch(() => { });
       return;
@@ -380,7 +375,7 @@ const Rete = (() => {
   }
   function segna(id, d, stato) {
     const r = STORIA?.find(y => y.id === id); if (!r || r.dir !== 'out') return;
-    const v = { chiamo: 'invio', attesa: 'invio', collego: 'invio', invio: 'invio', consegnato: 'consegnato', 'in coda': 'in coda', rifiutato: 'rifiutato', annullato: 'annullato' }[stato] || (['nessuna risposta', 'irraggiungibile', 'interrotto', 'errore', 'diverso'].includes(stato) ? 'errore' : stato);
+    const v = { chiamo: 'invio', attesa: 'invio', collego: 'invio', invio: 'invio', consegnato: 'consegnato', 'in coda': 'in coda', 'in cassetta': 'in cassetta', rifiutato: 'rifiutato', annullato: 'annullato' }[stato] || (['nessuna risposta', 'irraggiungibile', 'interrotto', 'errore', 'diverso'].includes(stato) ? 'errore' : stato);
     r.stati = { ...(r.stati || {}), [d]: v }; registra({ id, stati: r.stati });
   }
   // un testo a un computer: se è acceso aspetta l'«ok» (30 secondi), altrimenti resta in coda
@@ -404,7 +399,10 @@ const Rete = (() => {
     files.forEach(f => MEM.set(id + '|' + f.name, { file: f, nome: f.name, tipo: f.type }));
     await Promise.all(dests.map(async d => {
       const m = membri.find(x => x.d === d);
-      if (statoDi(m) === 'spento') return inCoda(d, files, { id, g, testo });
+      if (statoDi(m) === 'spento') {
+        if (await cassettaAttiva()) try { return await deposita(d, { id, g, testo, files }); } catch (e) { console.warn('cassetta:', e.message); }
+        return inCoda(d, files, { id, g, testo });
+      }
       if (files.length) { const r = await manda(d, files, { id, g, testo }); if (['nessuna risposta', 'irraggiungibile'].includes(r.stato)) await inCoda(d, files, { id, g, testo }); return; }
       const st = await testoA(d, id, g, testo); if (st === 'in coda') await inCoda(d, [], { id, g, testo });
     }));
@@ -439,6 +437,91 @@ const Rete = (() => {
     }
   }
 
+  /* ---------- cassetta dello studio: per chi ha file360 chiuso ----------
+     Se il sito ha lo spazio (Vercel Blob), un messaggio o un file per un computer spento non aspetta sul computer di
+     chi manda: va nella cassetta, cifrato con la chiave dello studio e firmato, e chi manda può spegnere. Il computer
+     che lo riceve, appena apre una qualsiasi pagina di file360, lo ritira da solo (file in Download o nella cartella
+     scelta), lo cancella dalla cassetta e manda la ricevuta («consegnato»). Dura al massimo 7 giorni; sopra i 40 MB
+     resta la coda sul computer di chi manda. */
+  const apiC = () => window.FILE360_CASSETTA_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/cassetta/' : null);
+  const MAX_C = 40e6, PEZZO_C = 3.5 * 1024 * 1024;
+  let cassettaSi = null, cassettaT = 0, ritiroOra = false, ultimoRitiro = 0;
+  async function cassettaAttiva() {
+    if (!apiC() || !ST) return false;
+    if (cassettaSi != null && Date.now() - cassettaT < 10 * 60e3) return cassettaSi;
+    try { const r = await fetch(apiC() + '?op=stato', { cache: 'no-store' }); cassettaSi = r.ok && (await r.json()).attivo === true; } catch { cassettaSi = false; }
+    cassettaT = Date.now(); return cassettaSi;
+  }
+  const unisciB = parti => { const o = new Uint8Array(parti.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of parti) { o.set(x, i); i += x.length; } return o; };
+  async function cifraB(u8, aad) { const iv = crypto.getRandomValues(new Uint8Array(12)); return unisciB([iv, new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(aad) }, ST.key, u8))]); }
+  async function decifraB(u8, aad) { return new Uint8Array(await S.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12), additionalData: enc.encode(aad) }, ST.key, u8.subarray(12))); }
+  async function firmaCon(testo) { return b64u(new Uint8Array(await S.sign({ name: 'ECDSA', hash: 'SHA-256' }, ID.kp.privateKey, enc.encode(testo)))); }
+  async function firmaOk(pk, testo, sig) { try { const k = await S.importKey('raw', unb64u(pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return await S.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64u(sig), enc.encode(testo)); } catch { return false; } }
+  const qC = o => new URLSearchParams({ g: ST.g, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) });
+  async function postC(o, corpo) {
+    for (let tent = 0; ; tent++) {
+      try { const r = await fetch(apiC() + '?' + qC(o), { method: 'POST', body: corpo, headers: { 'content-type': 'application/octet-stream' } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.errore || 'cassetta ' + r.status), { stato: r.status }); return j; }
+      catch (e) { if (tent >= 2 || (e.stato && e.stato < 500)) throw e; await new Promise(r => setTimeout(r, 700 * (tent + 1))); }
+    }
+  }
+  async function deposita(d, { id, g = null, testo = '', files = [], ricevuta = null }) {
+    files = [...files].filter(f => f && f.size != null);
+    const size = files.reduce((a, f) => a + f.size, 0);
+    if (size > MAX_C) throw Object.assign(new Error('troppo grande per la cassetta'), { stato: 413 });
+    const descr = []; let n = 0;
+    for (const f of files) {
+      const b = new Uint8Array(await f.arrayBuffer()), parti = [];
+      for (let i = 0; i < b.length || (i === 0 && !b.length); i += PEZZO_C) { await postC({ op: 'parte', a: d, id, n }, await cifraB(b.subarray(i, i + PEZZO_C), `cassetta|${ST.g}|${d}|${id}|${n}`)); parti.push(n++); if (!b.length) break; }
+      descr.push({ n: f.name, size: f.size, tipo: f.type || '', parti });
+    }
+    const r = b64u(crypto.getRandomValues(new Uint8Array(24))), h = hex(await sha(r));
+    const c = await cifra({ k: 'cassetta', id, g: ricevuta ? undefined : gruppo(g, d), gn: ricevuta ? undefined : nomeGruppo(chiave(g, d)) || undefined, testo: String(testo || '').slice(0, TESTO_MAX), files: descr, nome: await mioNome(), t: Date.now(), r, ricevuta: ricevuta || undefined }, `cassetta|${ST.g}|${ID.d}|${d}|${id}`);
+    const s = await firmaCon(`file360-cassetta|${ST.g}|${ID.d}|${d}|${id}|${hex(await sha(c))}`);
+    await postC({ op: 'chiudi', a: d, da: ID.d, id, parti: n, size, h }, enc.encode(JSON.stringify({ c, s, pk: ID.pk })));
+    if (!ricevuta) segna(id, d, 'in cassetta');
+  }
+  // ritiro: all'avvio, quando la pagina torna visibile dopo un po', e ogni ora (una sola lettura semplice ogni volta)
+  async function ritira() {
+    if (ritiroOra || !ST || !attivo || !(await cassettaAttiva())) return; ritiroOra = true; ultimoRitiro = Date.now();
+    try {
+      await storia();
+      const r = await fetch(apiC() + '?' + qC({ op: 'elenco', a: ID.d }), { cache: 'no-store' }); if (!r.ok) return;
+      for (const v of (await r.json()).consegne || []) { try { await apriConsegna(v); } catch (e) { console.warn('cassetta:', e?.message); } }
+    } catch { } finally { ritiroOra = false; }
+  }
+  async function apriConsegna(v) {
+    const mitt = membri.find(m => m.d === v.da); if (!mitt?.pk || b64u(await sha(unb64u(mitt.pk))).slice(0, 22) !== v.da) return;   // solo da computer dello studio
+    const busta = JSON.parse(dec.decode(unb64u(v.m)));
+    if (!(await firmaOk(mitt.pk, `file360-cassetta|${ST.g}|${v.da}|${ID.d}|${v.id}|${hex(await sha(busta.c))}`, busta.s))) return;
+    const m = await decifra(busta.c, `cassetta|${ST.g}|${v.da}|${ID.d}|${v.id}`); if (!m || m.k !== 'cassetta' || m.id !== v.id) return;
+    const via = () => fetch(apiC() + '?' + qC({ op: 'ritira', a: ID.d, id: v.id, r: m.r }), { method: 'POST' });
+    if (m.ricevuta) { segna(String(m.ricevuta).slice(0, 24), v.da, 'consegnato'); await via(); return; }
+    const g = chiave(m.g, v.da); nomeArrivato(g, m.gn);
+    if (!STORIA.some(x => x.id === m.id)) {
+      const files = [];
+      for (const f of m.files || []) {
+        const parti = [];
+        for (const n of f.parti) { const b = await fetch(apiC() + '?' + qC({ op: 'pezzo', a: ID.d, id: v.id, n }), { cache: 'no-store' }); if (!b.ok) throw new Error('pezzo mancante'); parti.push(await decifraB(new Uint8Array(await b.arrayBuffer()), `cassetta|${ST.g}|${ID.d}|${v.id}|${n}`)); }
+        files.push(new File(parti, String(f.n).slice(0, 200), { type: f.tipo || '' }));
+      }
+      const nome = mitt.nome || m.nome || 'Un collega';
+      registra({ id: m.id, g, dir: 'in', da: v.da, nome, t: Math.min(Date.now(), +m.t || Date.now()), testo: String(m.testo || '').slice(0, TESTO_MAX), files: files.map(f => ({ nome: f.name, size: f.size, stato: 'arrivato' })), stato: files.length ? 'arrivato' : undefined, letto: false, cassetta: true });
+      for (const f of files) { const x = { nome: f.name, size: f.size, tipo: f.type, file: f, stato: 'arrivato' }; MEM.set(m.id + '|' + f.name, x); arrivati.unshift({ x, da: nome, t: Date.now() }); await salva(x, nome); evento('arrivo', x); }
+      evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
+      avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
+    }
+    await via();
+    // la ricevuta: subito se chi ha mandato è acceso, altrimenti nella sua cassetta
+    if (statoDi(mitt) !== 'spento') { const ok = await cifra({ k: 'ok', id: m.id }, aadMsg(ID.d, v.da)); chiama('manda', { a: v.da, msg: ok }, ok).catch(() => { }); }
+    else deposita(v.da, { id: idSess(), ricevuta: m.id }).catch(() => { });
+  }
+  function avvisa(nome, testo, g) {
+    setTimeout(pillola, 300);
+    if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.visibilityState === 'visible') return;
+    toastActions(`${nome}: ${String(testo || '').replace(/\s+/g, ' ').slice(0, 90)}`, [['Rispondi', () => { Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); }]], 15000);
+    if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') try { new Notification(nome, { body: String(testo || '').slice(0, 140), tag: 'f360-' + g }); } catch { }
+  }
+
   /* ---------- coda: file per un computer spento, partono quando torna ---------- */
   async function inCoda(d, files, opz = {}) {
     const L = (await DB.get('coda')) || []; L.push({ id: idSess(), d, files: [...(files || [])], t: Date.now(), mid: opz.id || null, g: opz.g || null, testo: opz.testo || '' }); await DB.set('coda', L);
@@ -452,6 +535,9 @@ const Rete = (() => {
       L = L.filter(x => Date.now() - x.t < 48 * 3600e3 && membri.some(m => m.d === x.d));
       for (const x of L.slice()) {
         const m = membri.find(y => y.d === x.d);
+        if (m && statoDi(m) === 'spento' && x.mid && Date.now() - x.t > 60e3 && (x.files || []).reduce((a, f) => a + f.size, 0) <= MAX_C && await cassettaAttiva()) {
+          try { await deposita(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files }); L = L.filter(y => y !== x); await DB.set('coda', L); evento('coda'); continue; } catch { }
+        }
         if (!m || statoDi(m) !== 'acceso' || [...sessioni.values()].some(z => z.d === x.d && ['chiamo', 'attesa', 'collego', 'invio'].includes(z.stato))) continue;
         L = L.filter(y => y !== x); await DB.set('coda', L); evento('coda');
         const r = x.files?.length ? await manda(x.d, x.files, { id: x.mid || undefined, g: x.g, testo: x.testo }) : { stato: await testoA(x.d, x.mid, x.g, x.testo) };
@@ -502,7 +588,7 @@ const Rete = (() => {
   async function togliAvvisi() { try { const reg = await swPronto(); const sub = await reg.pushManager.getSubscription(); await sub?.unsubscribe(); } catch { } push = null; await DB.set('push', false); await ciaoOra(); }
 
   /* ---------- avvio, ingresso, uscita ---------- */
-  let ascoltatori = false;
+  let ascoltatori = false, avviaRitiro = false;
   async function avvia() {
     if (attivo) return true; if (avviato) return avviato;
     return (avviato = (async () => {
@@ -520,7 +606,8 @@ const Rete = (() => {
           navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.t === 'rete-sveglia') ciaoOra(); });
           window.addEventListener('online', () => ciaoOra());
         }
-        await storia(); await ciao(); prossimo(); setTimeout(pillola, 800);
+        await storia(); await ciao(); prossimo(); setTimeout(pillola, 800); setTimeout(ritira, 1500);
+        if (!avviaRitiro) { avviaRitiro = true; setInterval(() => { if (attivo) ritira(); }, 60 * 60e3); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ultimoRitiro > 20 * 60e3) ritira(); }); }
         return true;
       } finally { avviato = null; }
     })());
@@ -539,7 +626,7 @@ const Rete = (() => {
 
   const peso = n => n >= 1e9 ? (n / 1e9).toFixed(2).replace('.', ',') + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' byte';
   return {
-    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
+    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, _g: () => ST?.g, ritira, deposita, cassettaAttiva, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
@@ -727,7 +814,7 @@ function vistaRete(main) {
       h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, conv !== '*' && !uno && Rete.nomeGruppo(conv) ? membriG(conv) : sotto)),
       ...(conv !== '*' && !uno ? [iconBtn('edit', 'Dai un nome al gruppo', () => rinomina(conv))] : []));
   }
-  const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda: parte quando torna', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
+  const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda su questo computer: parte quando torna', 'in cassetta': 'nella cassetta dello studio: arriva quando apre file360', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
   function statoOut(x) {
     const v = Object.entries(x.stati || {}); if (!v.length) return null;
     const n = k => v.filter(([, s]) => s === k).length, tot = v.length;
@@ -735,7 +822,7 @@ function vistaRete(main) {
     let cls = '', t = '';
     if (n('consegnato') === tot) { cls = 'ok'; t = tot > 1 ? `consegnato a tutti (${tot})` : 'consegnato'; }
     else if (n('errore') || n('rifiutato')) { cls = 'bad'; t = v.filter(([, s]) => s === 'errore' || s === 'rifiutato').map(([d, s]) => `${nome(d)}: ${ST_TXT[s]}`).join(' · '); }
-    else if (n('in coda')) { cls = 'wait'; t = tot > 1 ? `consegnato a ${n('consegnato')} di ${tot} · gli altri in coda` : ST_TXT['in coda']; }
+    else if (n('in coda') || n('in cassetta')) { cls = 'wait'; const k = n('in cassetta') && !n('in coda') ? 'in cassetta' : 'in coda'; t = tot > 1 ? `consegnato a ${n('consegnato')} di ${tot} · gli altri ${k === 'in cassetta' ? 'nella cassetta dello studio' : 'in coda'}` : ST_TXT[k]; }
     else { t = tot > 1 && n('consegnato') ? `consegnato a ${n('consegnato')} di ${tot}` : 'invio…'; }
     const riprova = n('errore') ? h('button', { type: 'button', class: 'linkish small', onclick: async () => { try { await Rete.riprova(x.id); } catch (e) { toast(e.message, 'error'); } } }, 'Riprova') : null;
     return h('span', { class: 'ch-st ' + cls, title: v.map(([d, s]) => `${nome(d)}: ${ST_TXT[s] || s}`).join('\n') }, ic(cls === 'ok' ? 'check' : cls === 'bad' ? 'alert' : 'clock', 12), ' ' + t, riprova ? ' · ' : null, riprova);
