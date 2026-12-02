@@ -92,3 +92,40 @@ Nessun criterio sotto 4; tutte le voci sono ≥ 4,5.
 - Su schermi alti 900 px la finestra del risultato tocca il bordo superiore.
 - Cassetta: arriva appena file360 si riapre; con il browser del tutto chiuso nessun sito può ricevere nulla.
 - Chat: le notifiche a file360 chiuso richiedono il database Redis sul sito (senza, la consegna avviene alla riapertura).
+
+## 5. Versione 2.5 «Mostra lo schermo» (stessa griglia)
+
+Prova `test/suite/schermo.test.js`, due browser veri, 15 controlli superati:
+- invito che resta nella conversazione; rifiuto con condivisione spenta da sola;
+- video a piena risoluzione (1280×720);
+- puntatore, freccia, cerchio, penna e commento nel punto giusto (±2%), anche ingrandito;
+- foto PNG a piena risoluzione;
+- pausa e ripresa;
+- collegamento caduto rifatto da solo nella stessa finestra;
+- uscita e rientro da «Guarda»;
+- «Chiedi lo schermo» accettato e rifiutato;
+- «Dove indica» spostabile;
+- axe (contrasto WCAG AA, nomi dei controlli) in tema chiaro e scuro.
+
+Restano verdi: rete in tre modi, interfaccia, novità, sito e CSP, app installabile, prestazioni. Revisione automatica: 281 controlli superati.
+
+| Voce | Vista | C1 | C2 | C3 | C4 | C5 | C6 | Voto |
+|---|---|---|---|---|---|---|---|---|
+| Chi guarda: schermo, indicazioni, zoom, foto | PC | 4,5 | 5 | 5 | 4,5 | 5 | 5 | 4,8 |
+| Chi condivide: barra, pausa, «Dove indica» | PC | 4,5 | 5 | 4,5 | 5 | 5 | 5 | 4,8 |
+| Inviti e «Chiedi lo schermo» nella conversazione | PC | 5 | 5 | 4,5 | 5 | 5 | 5 | 4,9 |
+
+**Corretti durante la revisione**:
+- tema scuro della finestra di chi guarda: ora ha colori fissi scuri;
+- la barra copriva i comandi in alto, e poi la casella della chat;
+- «Dove indica» copriva «Invia»: ora si sposta;
+- il nome sopra il commento usciva dal riquadro;
+- gli avvisi restavano dopo la risposta;
+- lo schermo restava acceso se tutti rifiutavano;
+- il video partiva a 320×180;
+- servivano 8–10 s per collegarsi, ora circa 4.
+
+**Mezzi punti tolti**:
+- la barra di chi condivide copre in parte il titolo della pagina;
+- sul telefono si guarda, ma non si mostra lo schermo (limite dei browser);
+- niente controllo remoto e niente collegamento fuori dalla rete dello studio, per scelta.
