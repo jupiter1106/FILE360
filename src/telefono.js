@@ -172,7 +172,8 @@ const Telefono = (() => {
     if (PassaSessione.canale) return;   // già collegati: il computer usa il collegamento aperto
     // dal messaggio si usa solo la parte dopo «#» (i dati del QR): l'indirizzo resta sempre questo file360
     const hash = String(m.url || '').split('#')[1] || ''; if (!/^c=[A-Za-z0-9_.~-]{20,400}$/.test(hash)) return;
-    const vai = () => { PASSA_INGRESSO = '#' + hash; if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa') route(); else nav('passa'); };
+    // si passa dall'indirizzo: il router legge i dati dopo «#» (e non quelli di un QR vecchio rimasti nella barra)
+    const vai = () => { if (location.hash === '#' + hash) { PASSA_INGRESSO = location.hash; route(); } else location.hash = hash; };
     vibra([60, 80, 60]);
     // sulla pagina di Invia file del telefono (pronto per il computer) ci si collega da soli; altrove si chiede
     if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.querySelector('.pa-big')) { toast(`${m.nome || 'Il computer'} chiede ${COSA[m.cosa] || 'il telefono'}: mi collego`); vai(); return; }

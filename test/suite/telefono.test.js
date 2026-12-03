@@ -133,7 +133,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
   });
 
-  await prova('chiamata: il telefono già abbinato, con file360 aperto, sente la richiesta del computer e si collega da solo', async () => {
+  await prova('chiamata: il telefono già abbinato, con file360 aperto, sente la richiesta del computer e si collega da solo (anche abbinato in questa stessa visita, senza ricaricare)', async () => {
+    await tel.evaluate(() => PassaSessione.canale?.chiudi()); await pc.waitForTimeout(1500);
+    await tel.waitForSelector('.pa-big', { timeout: 20000 });
+    const ts = Date.now(); await chiedi({ per: 'Subito' });
+    await tel.waitForSelector('.tf-chiede', { timeout: 30000 }); ok(Date.now() - ts < 20000, 'chiamata senza ricaricare lenta: ' + (Date.now() - ts) + ' ms');
+    await tel.locator('.tf-chiede .btn.ghost').click(); await pc.keyboard.press('Escape'); await pc.waitForSelector('.tf-finestra', { state: 'detached', timeout: 5000 });
     await tel.evaluate(() => PassaSessione.canale?.chiudi()); await pc.waitForTimeout(1500);
     await tel.goto(APP + '?r=1#passa'); await tel.waitForSelector('.pa-big', { timeout: 20000 }); await tel.waitForTimeout(3500);
     ok(await tel.evaluate(() => localStorage.getItem('file360-tel') === '1'), 'il telefono non si ricorda di essere abbinato');
