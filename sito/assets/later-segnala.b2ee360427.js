@@ -40,7 +40,9 @@ const Segnala = (() => {
     const tot = files.reduce((a, f) => a + f.size, 0);
     if (tot > (st.limiti?.perSegnalazione || 25e6)) throw new Error(`Gli allegati superano ${Math.round((st.limiti?.perSegnalazione || 25e6) / 1e6)} MB: allega solo le pagine che servono (Dividi) o comprimi il file.`);
     if (files.length && st.spazio === false) throw new Error('Lo spazio per gli allegati è pieno in questo momento: manda la segnalazione senza allegati.');
-    const id = b64u(crypto.getRandomValues(new Uint8Array(18))), c = await cifratore(st.chiave);
+    // modo «foglio»: la segnalazione arriva al foglio Google di chi sviluppa (per riga, come un modulo); modo cifrato: solo dati cifrati
+    const foglio = st.modo === 'foglio';
+    const id = b64u(crypto.getRandomValues(new Uint8Array(18))), c = foglio ? { cifra: async u8 => u8, raw: new Uint8Array(0) } : await cifratore(st.chiave);
     const descr = []; let n = 0, fatti = 0;
     const post = async (q, corpo) => {
       for (let tent = 0; ; tent++) {
@@ -55,10 +57,10 @@ const Segnala = (() => {
         parti.push(n++); fatti += Math.min(PEZZO, b.length - i); progresso(tot ? fatti / tot : 1);
         if (!b.length) break;
       }
-      descr.push({ nome: f.name, tipo: f.type || '', size: f.size, parti });
+      descr.push({ nome: (f.ruolo ? f.ruolo + ' · ' : '') + f.name, tipo: f.type || '', size: f.size, parti });
     }
     const scheda = { v: 1, tipo, testo: String(testo || '').slice(0, MAX_TESTO), contatto: String(contatto || '').slice(0, 200), files: descr, t: Date.now(), tecnico: tecnico(extra) };
-    const r = await post(`op=chiudi&id=${id}&parti=${n}`, unisci(c.raw, await c.cifra(enc.encode(JSON.stringify(scheda)))));
+    const r = await post(`op=chiudi&id=${id}&parti=${n}`, foglio ? enc.encode(JSON.stringify(scheda)) : unisci(c.raw, await c.cifra(enc.encode(JSON.stringify(scheda)))));
     progresso(1); return r.codice || id.slice(0, 6).toUpperCase();
   }
 
@@ -70,21 +72,25 @@ const Segnala = (() => {
     return L.slice(0, 4);
   }
 
+  const RISULTATO = ['risultato', 'Un risultato venuto male', 'alert', 'Cosa non va nel risultato? Per esempio: «la tabella a pagina 2 ha le colonne sfasate», «il carattere è diverso».'];
+  const tipoDi = k => TIPI.find(y => y[0] === k) || (k === RISULTATO[0] ? RISULTATO : TIPI[3]);
   function apri(opz = {}) {
-    let tipo = opz.tipo || 'problema', files = [...(opz.files || [])], mref = null;
+    const ris = !!opz.risultato;
+    let tipo = ris ? RISULTATO[0] : opz.tipo || 'problema', files = [...(opz.files || [])], mref = null;
     const area = h('textarea', { class: 'input sg-t', rows: 5, maxlength: MAX_TESTO, 'aria-label': 'Descrizione' });
     if (opz.testo) area.value = opz.testo;
     const contatto = h('input', { class: 'input', type: 'text', maxlength: 200, autocomplete: 'email', placeholder: 'Email o telefono (facoltativo)', 'aria-label': 'Contatto per una risposta (facoltativo)' });
     const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files = [...files, ...pick.files]; pick.value = ''; disegnaFile(); } });
     const lista = h('div', { class: 'sg-files' }), sugg = h('div', { class: 'sg-sugg' });
     const chips = h('div', { class: 'sg-tipi', role: 'radiogroup', 'aria-label': 'Di cosa si tratta' });
-    const disegnaTipi = () => chips.replaceChildren(...TIPI.map(([k, l, i]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === tipo), class: 'sg-tipo' + (k === tipo ? ' on' : ''), onclick: () => { tipo = k; disegnaTipi(); area.placeholder = TIPI.find(x => x[0] === k)[3]; } }, ic(i, 16), l)));
+    const disegnaTipi = () => chips.replaceChildren(...TIPI.map(([k, l, i]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === tipo), class: 'sg-tipo' + (k === tipo ? ' on' : ''), onclick: () => { tipo = k; disegnaTipi(); area.placeholder = tipoDi(k)[3]; } }, ic(i, 16), l)));
     function disegnaFile() {
       const tot = files.reduce((a, f) => a + f.size, 0);
-      lista.replaceChildren(...files.map((f, i) => h('span', { class: 'ch-a' }, ic('clip', 14), h('span', { class: 'ch-a-n', title: f.name }, f.name), h('span', { class: 'muted' }, fmtSize(f.size)),
+      lista.replaceChildren(...files.map((f, i) => h('span', { class: 'ch-a' }, ic('clip', 14), f.ruolo ? h('span', { class: 'sg-ruolo' }, f.ruolo) : null, h('span', { class: 'ch-a-n', title: f.name }, f.name), h('span', { class: 'muted' }, fmtSize(f.size)),
         h('button', { type: 'button', class: 'ch-a-x', 'aria-label': 'Togli ' + f.name, onclick: () => { files.splice(i, 1); disegnaFile(); } }, ic('x', 13)))),
         ...(tot > 25e6 ? [h('p', { class: 'small sg-warn' }, ic('alert', 14), ` In tutto ${fmtSize(tot)}: il limite è 25 MB. Allega solo le pagine che servono.`)] : []));
       const s = suggeriti().filter(f => !files.some(x => x.name === f.name && x.size === f.size));
+      consenso.hidden = !files.length; if (!files.length) { conf.checked = false; consenso.classList.remove('err'); }
       sugg.replaceChildren(...s.map(f => h('button', { type: 'button', class: 'sg-s', onclick: () => { files.push(f); disegnaFile(); } }, ic('plus', 14), 'Allega ', h('b', {}, f.name), h('span', { class: 'muted' }, ' · ' + fmtSize(f.size)))));
     }
     const zona = h('div', { class: 'sg-zona', tabindex: '0', role: 'button', 'aria-label': 'Allega file', onclick: () => pick.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } } },
@@ -94,17 +100,22 @@ const Segnala = (() => {
     zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('over'); files = [...files, ...(e.dataTransfer?.files || [])]; disegnaFile(); });
     const info = tecnico(opz.extra);
     const tech = h('details', { class: 'sg-tech' }, h('summary', {}, 'Informazioni tecniche incluse'), h('dl', {}, Object.entries(info).filter(([, v]) => v != null && v !== '').map(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v).slice(0, 300))])));
-    const avviso = h('p', { class: 'sg-priv small' }, ic('shield', 14), h('span', {}, 'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.'));
+    const avviso = h('p', { class: 'sg-priv small' }, ic('shield', 14), h('span', { class: 'sg-priv-t' }, 'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.'));
+    // gli allegati escono dal dispositivo solo con un sì esplicito, ogni volta (anche quelli aggiunti da file360)
+    const conf = h('input', { type: 'checkbox', class: 'sg-conf-c', onchange: () => consenso.classList.remove('err') });
+    const consenso = h('label', { class: 'sg-conf', hidden: true }, conf, h('span', {}, h('b', {}, 'Acconsento a inviare questi file'), h('span', { class: 'small muted' }, ' a chi sviluppa file360, solo per esaminare il problema e usarli come caso di prova. Contengono solo dati miei, o di altri che me lo permettono.')));
     const barra = h('div', { class: 'pa-bar sg-bar', hidden: true }, h('i', { style: { width: '0%' } }));
     const statoEl = h('p', { class: 'small muted sg-stato' });
     const bInvia = h('button', { type: 'button', class: 'btn primary', onclick: invia }, ic('send', 16), 'Invia');
-    const corpo = h('div', { class: 'sg' }, h('h3', {}, 'Aiutaci a migliorare file360'), h('p', { class: 'muted small sg-sub' }, 'Problemi, idee, file che non vengono elaborati bene: leggiamo tutto.'),
-      chips, area, sugg, lista, zona, contatto, tech, avviso, barra, statoEl,
+    const corpo = h('div', { class: 'sg' }, h('h3', {}, ris ? 'Segnala questo risultato' : 'Aiutaci a migliorare file360'),
+      h('p', { class: 'muted small sg-sub' }, ris ? 'Il file di partenza e quello prodotto sono già allegati: li usiamo per capire cosa è andato storto e perché non succeda più. Togli quelli che non vuoi mandare.' : 'Problemi, idee, file che non vengono elaborati bene: leggiamo tutto.'),
+      ris ? null : chips, area, sugg, lista, zona, contatto, tech, avviso, consenso, barra, statoEl,
       h('div', { class: 'row sg-azioni' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), bInvia));
-    disegnaTipi(); area.placeholder = TIPI.find(x => x[0] === tipo)[3]; disegnaFile();
-    mref = modal(corpo, { width: 600, label: 'Segnala un problema o un’idea' });
+    disegnaTipi(); area.placeholder = tipoDi(tipo)[3]; disegnaFile();
+    mref = modal(corpo, { width: 600, label: ris ? 'Segnala questo risultato' : 'Segnala un problema o un’idea' });
     setTimeout(() => area.focus(), 60);
     stato().then(st => {
+      if (st.attivo && st.modo === 'foglio') avviso.querySelector('.sg-priv-t').textContent = 'Testo e allegati arrivano solo a chi sviluppa file360, in un foglio Google privato, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.';
       if (st.attivo) return;
       bInvia.disabled = true;
       statoEl.textContent = st.motivo === 'locale' ? 'Le segnalazioni si mandano dal sito di file360 (non dal file scaricato).' : 'Le segnalazioni non sono ancora attive su questo sito: riprova più tardi.';
@@ -112,11 +123,12 @@ const Segnala = (() => {
     async function invia() {
       const testo = area.value.trim();
       if (!testo && !files.length) { area.focus(); statoEl.textContent = 'Scrivi due righe o allega un file.'; return; }
-      bInvia.disabled = true; barra.hidden = !files.length; statoEl.textContent = files.length ? 'Cifro e invio gli allegati…' : 'Invio…';
+      if (files.length && !conf.checked) { consenso.classList.add('err'); conf.focus(); statoEl.textContent = 'Per mandare gli allegati serve il tuo consenso (la casella qui sopra), oppure toglili.'; return; }
+      bInvia.disabled = true; barra.hidden = !files.length; statoEl.textContent = files.length ? (statoC?.modo === 'foglio' ? 'Invio gli allegati…' : 'Cifro e invio gli allegati…') : 'Invio…';
       try {
         const codice = await manda({ tipo, testo, contatto: contatto.value.trim(), files, extra: opz.extra }, p => { barra.firstChild.style.width = Math.round(p * 100) + '%'; });
         corpo.replaceChildren(h('div', { class: 'sg-ok' }, h('span', { class: 'sg-ok-ic' }, ic('check', 26, 2.6)), h('h3', {}, 'Grazie: segnalazione ricevuta'),
-          h('p', { class: 'muted' }, `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}, cifrati` : ''}. Se hai lasciato un contatto, ti rispondiamo lì.`),
+          h('p', { class: 'muted' }, `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}${statoC?.modo === 'foglio' ? '' : ', cifrati'}` : ''}. Se hai lasciato un contatto, ti rispondiamo lì.`),
           h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Chiudi')));
       } catch (e) { bInvia.disabled = false; barra.hidden = true; statoEl.textContent = e.message; }
     }
@@ -166,6 +178,9 @@ const Segnala = (() => {
 
   async function casella(main) {
     const box = h('div', { class: 'sg-casella' }); main.replaceChildren(box);
+    // con il foglio Google le segnalazioni non passano da qui: si leggono nel foglio
+    const st0 = await stato();
+    if (st0.attivo && st0.modo === 'foglio') return box.replaceChildren(h('div', { class: 'sg-ch' }, h('div', {}, h('h2', {}, 'Segnalazioni ricevute'), h('p', { class: 'muted small' }, 'Le segnalazioni di questo sito arrivano nel foglio Google collegato: una riga per segnalazione, gli allegati nella cartella «Segnalazioni file360» del tuo Drive.'))));
     const K = await chiavi();
     if (!K) return preparazione(box, main);
     const st = await stato();
@@ -181,7 +196,7 @@ const Segnala = (() => {
   }
   function scheda(K, x, ricarica) {
     if (!x.s) return h('div', { class: 'sg-card' }, h('b', {}, 'Segnalazione illeggibile'), h('p', { class: 'small muted' }, 'Cifrata con un’altra chiave.'), h('button', { type: 'button', class: 'btn sm ghost', onclick: async () => { await firmata(K, 'elimina', { id: x.id }, { method: 'POST' }); ricarica(); } }, 'Elimina'));
-    const s = x.s, t = TIPI.find(y => y[0] === s.tipo) || TIPI[3];
+    const s = x.s, t = tipoDi(s.tipo);
     return h('article', { class: 'sg-card' },
       h('div', { class: 'sg-card-h' }, h('span', { class: 'sg-badge ' + s.tipo }, ic(t[2], 14), t[1].replace(/^(Un|Una|Un’)\s?/, '')), h('span', { class: 'small muted' }, new Date(x.t).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + x.id.slice(0, 6).toUpperCase()),
         s.tecnico?.strumento ? h('span', { class: 'small muted' }, '· ' + (TOOLS[s.tecnico.strumento]?.title || s.tecnico.strumento)) : null),

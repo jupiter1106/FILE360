@@ -325,11 +325,12 @@ const TextOf = (() => {
   }
   async function fromFile(f, { getWorker = null, onProg = () => {}, alive = () => true } = {}) {
     const name = f.name || 'testo';
-    if (/\.docx$/i.test(name)) { const z = await JSZip.loadAsync(await f.arrayBuffer()); const doc = await z.file('word/document.xml')?.async('string'); const fn = await z.file('word/footnotes.xml')?.async('string');
+    const zip = async () => { try { return await JSZip.loadAsync(await f.arrayBuffer()); } catch { throw new Error(`«${name}» non si apre come documento ${(name.split('.').pop() || '').toUpperCase()}: il file è danneggiato o non è davvero di quel tipo.`); } };
+    if (/\.docx$/i.test(name)) { const z = await zip(); const doc = await z.file('word/document.xml')?.async('string'); const fn = await z.file('word/footnotes.xml')?.async('string');
       return { name, kind: 'Word', pages: [{ p: 1, text: doc ? xmlText(doc, 'w:p', 'w:t') : '' }], notes: fn ? xmlText(fn, 'w:p', 'w:t') : '' }; }
-    if (/\.odt$/i.test(name)) { const z = await JSZip.loadAsync(await f.arrayBuffer()); const c = await z.file('content.xml')?.async('string'); const d = c ? new DOMParser().parseFromString(c, 'application/xml') : null;
+    if (/\.odt$/i.test(name)) { const z = await zip(); const c = await z.file('content.xml')?.async('string'); const d = c ? new DOMParser().parseFromString(c, 'application/xml') : null;
       return { name, kind: 'ODT', pages: [{ p: 1, text: d ? [...d.getElementsByTagName('text:p'), ...d.getElementsByTagName('text:h')].map(x => x.textContent).join('\n') : '' }] }; }
-    if (/\.(txt|md|csv|rtf)$/i.test(name) || /^text\//.test(f.type)) return { name, kind: 'Testo', pages: [{ p: 1, text: await f.text() }] };
+    if (/\.(txt|md|csv|rtf)$/i.test(name) || /^text\//.test(f.type)) return { name, kind: 'Testo', pages: [{ p: 1, text: testoDaByte(new Uint8Array(await f.arrayBuffer()), name) }] };
     const pdfFile = isImage(f) ? await imagesToPdfFile([f], stripExt(name) + '.pdf') : f;
     const doc = await openPdf(pdfFile); if (!doc) throw new Error('File non leggibile');
     const pg = await DocRead.pages(doc, { getWorker, alive, onPage: (p, ocr) => onProg(p / doc.numPages, ocr ? `Pagina ${p}: lettura della scansione…` : '') });

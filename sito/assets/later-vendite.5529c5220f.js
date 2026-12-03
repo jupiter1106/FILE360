@@ -603,6 +603,9 @@ const Vendite = (() => {
     const emittenti = ordine.filter(c => c.k === meKey || (c.ced > 0 && altrove.has(c.k))).slice(0, 8).map(c => ({ key: c.k, n: c.ced + c.ces, vendite: c.ced, acquisti: c.ces, nome: nomi.get(c.k)?.nome || c.k }));
     const fatture = [], acquisti = [], scartate = { passive: 0, autofatture: 0, altre: 0, doppie };
     const pagDi = f => (f.pagamenti || []).flatMap(p => p.dettagli || []);
+    // il totale da pagare: ImportoTotaleDocumento è facoltativo e a volte sbagliato; se manca o non torna con imponibile + IVA
+    // (anche contando ritenuta, bollo e arrotondamento) si usa la somma del riepilogo, che è il dato strutturato della fattura
+    const totDi = f => f.totale != null && f.quadra !== false ? f.totale : r2((f.imponibile || 0) + (f.imposta || 0));
     for (const f of invs) {
       const ced = chiave(f.cedente), ces = chiave(f.cessionario), segno = f.tipo === 'TD04' || f.tipo === 'TD08' ? -1 : 1;
       if (ced !== meKey) {
@@ -611,7 +614,7 @@ const Vendite = (() => {
         // fattura di acquisto (passiva): il fornitore è chi la emette
         const c = f.cedente || {}, pag = pagDi(f);
         acquisti.push({ id: f.id, numero: f.numero, data: f.data, t: Date.parse(f.data) || 0, tipo: f.tipo, segno, estero: ACQ_ESTERO.test(f.tipo),
-          imp: segno * (f.imponibile || 0), iva: segno * (f.imposta || 0), tot: segno * (f.totale || 0), forn: ced, fornNome: c.nome || '(senza nome)', fornDati: c,
+          imp: segno * (f.imponibile || 0), iva: segno * (f.imposta || 0), tot: segno * totDi(f), nonQuadra: f.quadra === false, forn: ced, fornNome: c.nome || '(senza nome)', fornDati: c,
           righe: (f.righe || []).filter(r => r.desc || r.totale).map(r => ({ k: chiaveProdotto(r), kd: chiaveDesc(r), desc: pulisciDesc(r.desc), qta: segno * (r.qta || (r.totale ? 1 : 0)), um: r.um || '', prezzo: r.prezzo || 0, tot: segno * (r.totale || 0) })),
           split: (f.riepiloghi || []).some(r => r.esigibilita === 'S'), rit: segno * (f.ritenutaTot || 0), ritTipi: (f.ritenute || []).map(r => r.tipo).filter(Boolean), metodo: f.metodo || null,
           modalita: pag[0]?.modalita || '', scadenze: pag.filter(d => d.scadenza).map(d => ({ data: d.scadenza, t: Date.parse(d.scadenza), imp: d.importo || 0 })), file: f.srcName });
@@ -624,7 +627,7 @@ const Vendite = (() => {
       const righe = (f.righe || []).filter(r => r.desc || r.totale).map(r => ({ k: chiaveProdotto(r), kd: chiaveDesc(r), desc: pulisciDesc(r.desc), qta: segno * (r.qta || (r.totale ? 1 : 0)), um: r.um || '', prezzo: r.prezzo || 0, tot: segno * (r.totale || 0) }));
       fatture.push({
         id: f.id, numero: f.numero, data: f.data, t: Date.parse(f.data) || 0, tipo: f.tipo, segno,
-        imp: segno * (f.imponibile || 0), iva: segno * (f.imposta || 0), tot: segno * (f.totale || 0),
+        imp: segno * (f.imponibile || 0), iva: segno * (f.imposta || 0), tot: segno * totDi(f), nonQuadra: f.quadra === false,
         cli: ck, cliNome: c.nome || '(senza nome)', persona: !!c.persona || (!c.piva && !!c.cf && !pa), pa, cliDati: c,
         righe, split: (f.riepiloghi || []).some(r => r.esigibilita === 'S'), rit: segno * (f.ritenutaTot || 0), metodo: f.metodo || null, modalita: pag[0]?.modalita || '', scadenze: pag.filter(d => d.scadenza).map(d => ({ data: d.scadenza, t: Date.parse(d.scadenza), imp: d.importo || 0 })),
         file: f.srcName,
@@ -1019,6 +1022,8 @@ const Vendite = (() => {
     if (A.pagamenti.termini != null) add('incassi', A.pagamenti.termini > 60 ? 58 : 35, `Termini di pagamento medi: ${A.pagamenti.termini} giorni`, `${A.pagamenti.lunghi.length ? `${A.pagamenti.lunghi.length} clienti hanno 90 giorni o più (${A.pagamenti.lunghi.slice(0, 3).map(c => c.nome).join(', ')}): stai finanziando i loro acquisti.` : 'Nessun cliente ha termini oltre 90 giorni.'} Nei prossimi 30 giorni scadono fatture per ${eur(A.pagamenti.futuro[0].imp)} (dalle fatture: verifica gli incassi in banca).`, null, { tab: 'incassi' });
     const ct = A.pagamenti.contanti;
     if (ct?.soglia.length) add('rischio', 84, `${ct.soglia.length} ${ct.soglia.length === 1 ? 'vendita incassata' : 'vendite incassate'} in contanti da 5.000 € in su`, `${ct.soglia.slice(0, 2).map(x => `${x.nome} ${eur(x.imp)}`).join(', ')}. Fra soggetti diversi il contante è ammesso solo sotto 5.000 € (d.lgs. 231/2007): verifica come è stato incassato davvero.`, 'Vedi gli incassi', { tab: 'incassi' });
+    const nq = (D.fatture || []).filter(f => f.nonQuadra);
+    if (nq.length) add('rischio', 76, `${nq.length === 1 ? 'Una fattura ha' : nq.length + ' fatture hanno'} il totale che non torna`, `Il totale scritto nel file non corrisponde a imponibile più IVA, nemmeno contando ritenuta, bollo e arrotondamento (${nq.slice(0, 4).map(f => 'n. ' + (f.numero || '?')).join(', ')}${nq.length > 4 ? '…' : ''}). Le analisi usano imponibile e IVA; apri il file con «Fatture» per controllarlo.`);
     if (A.previsione) { const tot3 = A.previsione.mesi.reduce((s, m) => s + m.val, 0); add('previsione', 48, `Stima dei prossimi 3 mesi: ${eur(tot3)}`, `Con la tendenza e la stagionalità degli ultimi ${A.mesi.length} mesi (${A.previsione.mesi.map(m => `${m.nome.split(' ')[0]} ${eur(m.val)}`).join(', ')}). È una stima, non una promessa.`, null, { tab: 'tempo' }); }
     return S.sort((a, b) => b.peso - a.peso);
   }
@@ -1037,7 +1042,17 @@ async function startVendite(stage, files = []) {
   /* lettura dei file: XML, P7M, ZIP (anche annidati) e PDF con l'XML incorporato o nel formato del foglio di stile */
   const invs = [], errori = [];
   async function leggi(name, bytes) {
-    if (/\.zip$/i.test(name)) { for (const f of await FattureKit.zipRead(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))) await leggi(f.name, f.data); return; }
+    if (/\.zip$/i.test(name)) {
+      // un archivio rotto non ferma gli altri file; uno vuoto o senza fatture lo si dice, come le voci saltate
+      let L; try { L = await FattureKit.zipRead(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); } catch (e) { errori.push([name, e.message || 'archivio ZIP non leggibile']); return; }
+      const prima = invs.length + errori.length;
+      // migliaia di fatture: ogni 40 ms la pagina respira e l'avanzamento si aggiorna (prima restava ferma per secondi)
+      let respiro = performance.now();
+      for (const [j, f] of L.entries()) { await leggi(f.name, f.data); if (performance.now() - respiro > 40) { Busy.set?.(null, `${name}: ${j + 1} di ${L.length} file`); await tick(); respiro = performance.now(); } }
+      for (const x of L.saltate || []) errori.push([`${name} › ${x.name}`, x.motivo]);
+      if (invs.length + errori.length === prima) errori.push([name, L.length ? 'nell’archivio non ci sono fatture elettroniche' : 'archivio vuoto']);
+      return;
+    }
     if (/\.pdf$/i.test(name)) { try { invs.push(...await FattureKit.leggiPdf(bytes, name)); } catch (e) { errori.push([name, e.message]); } return; }
     if (/\.(xml|p7m)$/i.test(name)) { try { invs.push(...FattureKit.leggiBytes(bytes, name)); } catch (e) { errori.push([name, e.message]); } }
   }
@@ -1389,7 +1404,7 @@ async function startVendite(stage, files = []) {
         !D.fatture.length ? null : h('dt', {}, 'Clienti sulla mappa'), !D.fatture.length ? null : h('dd', {}, `${p.comune + p.cap + p.provincia} su ${A.clienti.length - p.estero}${p.cap || p.provincia ? ` (${[p.cap ? `${p.cap} dal CAP` : '', p.provincia ? `${p.provincia} dalla provincia` : ''].filter(Boolean).join(', ')})` : ''}${p.estero ? ` · ${p.estero} all'estero` : ''}`),
         q ? [h('dt', {}, 'Fornitori sulla mappa'), h('dd', {}, `${q.comune + q.cap + q.provincia} su ${A.acq.fornitori.length - q.estero}${q.estero ? ` · ${q.estero} all'estero` : ''}`)] : null),
         D.emittenti.length > 1 ? h('label', { class: 'vd-f' }, h('span', {}, 'Azienda da analizzare'), h('select', { class: 'select', onchange: e => { D = V.prepara(invs, e.target.value); st.sel = null; GL.pronto = null; ridisegna(); } }, D.emittenti.sort((a, b) => b.n - a.n).map(e => h('option', { value: e.key, selected: e.key === D.me?.key }, `${e.nome} (${e.vendite} vendite, ${e.acquisti} acquisti)`)))) : null,
-        h('div', { class: 'vd-st' }, 'Come leggere'), !D.fatture.length ? h('p', { class: 'small muted' }, 'Ci sono solo fatture di acquisto: l’azienda è chi le riceve. Tocca un fornitore per vedere che cosa gli compri e a quali condizioni; in «Cosa compri» le categorie di spesa, i prezzi a confronto e le ritenute. Carica anche le fatture emesse per vedere clienti, margini e vendite meno acquisti. Gli importi sono imponibili (senza IVA). Tutto avviene su questo dispositivo.') : null,
+        h('div', { class: 'vd-st' }, 'Come leggere'), !D.fatture.length && D.acquisti.length ? h('p', { class: 'small muted' }, 'Ci sono solo fatture di acquisto: l’azienda è chi le riceve. Tocca un fornitore per vedere che cosa gli compri e a quali condizioni; in «Cosa compri» le categorie di spesa, i prezzi a confronto e le ritenute. Carica anche le fatture emesse per vedere clienti, margini e vendite meno acquisti. Gli importi sono imponibili (senza IVA). Tutto avviene su questo dispositivo.') : null,
         !D.fatture.length ? null : h('p', { class: 'small muted' }, `Sulla mappa stradale tocca un gruppo per ingrandire, un punto per la sua scheda, una provincia per inquadrarla.${haF() ? ' In viola i clienti, in arancio i fornitori.' : ''} Gli importi sono imponibili (senza IVA), al netto delle note di credito.`),
         !D.fatture.length ? null : h('p', { class: 'small muted' }, 'Sulla mappa stradale clienti e fornitori stanno all’indirizzo della sede scritta in fattura, fino al numero civico; nelle viste per Comune e provincia, al centro del Comune. Tutto avviene su questo dispositivo: nessun dato viene inviato.'));
     }
@@ -1569,8 +1584,8 @@ async function startVendite(stage, files = []) {
   const main = h('div', { class: 'ws-main vd-main' }), side = h('div', { class: 'vd-side' });
   function drawMain() {
     nascondiTip();
-    main.replaceChildren(h('div', { class: 'toolbar vd-tb' }, barraFiltri()), TABS().length ? h('div', { class: 'vd-tabs', role: 'tablist', 'aria-label': 'Analisi' }, TABS().map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'vd-tab' + (st.tab === k ? ' on' : ''), 'aria-selected': String(st.tab === k), onclick: () => { st.tab = k; drawMain(); } }, l))) : null,
-      h('div', { class: 'vd-body', role: 'tabpanel' }, ...contenuto().filter(Boolean)), tip);
+    main.replaceChildren(...[h('div', { class: 'toolbar vd-tb' }, barraFiltri()), TABS().length ? h('div', { class: 'vd-tabs', role: 'tablist', 'aria-label': 'Analisi' }, TABS().map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'vd-tab' + (st.tab === k ? ' on' : ''), 'aria-selected': String(st.tab === k), onclick: () => { st.tab = k; drawMain(); } }, l))) : null,
+      h('div', { class: 'vd-body', role: 'tabpanel' }, ...contenuto().filter(Boolean)), tip].filter(Boolean));
   }
   function ridisegna() { calcola(); drawMain(); drawSide(); }
 
