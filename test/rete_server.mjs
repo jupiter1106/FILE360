@@ -9,7 +9,7 @@ const porta = +process.argv[2] || 8790;
 let api;
 try {
   const { BlobsServer } = await import('@netlify/blobs/server');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blobs-')), bs = new BlobsServer({ directory: dir, token: 't', port: 0 });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blobs-')); process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { } }); process.on('SIGTERM', () => process.exit(0)); const bs = new BlobsServer({ directory: dir, token: 't', port: 0 });
   const { port } = await bs.start(), u = `http://localhost:${port}`;
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: u, uncachedEdgeURL: u, siteID: 'prova', token: 't' })).toString('base64');
   const fn = (await import('../netlify/functions/rete.mjs')).default;

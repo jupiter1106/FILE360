@@ -24,6 +24,7 @@ run('icone: ogni strumento ha un’icona che esiste (nessuna casella vuota)', ['
 run('sistema visivo: dimensioni, pesi, raggi, ombre e colori sulle scale dei token', ['python3', 'tools/tokens.py'])
 run('interfaccia (118 comportamenti)', ['node', 'test/suite/ui.test.js'], lambda o: 'tutti verdi' in o)
 run('rete dello studio: servizio di appuntamento (firme, limiti, sveglia) e due computer che si mandano file identici, anche in coda', ['bash', '-c', 'node --test test/rete_core.test.mjs test/rete_vercel.test.mjs && node test/suite/rete.test.js && PONTE=1 node test/suite/rete.test.js && SENZA_CASSETTA=1 node test/suite/rete.test.js'], lambda o: 'tutti verdi' in o and '# fail 0' in o)
+run('dal telefono: abbinamento senza link, scanner automatico, PDF raddrizzato nello strumento, documento su un A4, chiamata, solo byte cifrati sul servizio', ['node', 'test/suite/telefono.test.js'], lambda o: 'tutti verdi' in o)
 run('mostra lo schermo: invito cifrato, video diretto a piena risoluzione, puntatore e cerchi nel punto giusto, stop da entrambe le parti', ['node', 'test/suite/schermo.test.js'], lambda o: 'tutti verdi' in o)
 run('scene dei servizi: leggibili in tema chiaro e scuro, orbita ferma ordinata con le animazioni spente', ['node', 'test/suite/scene.test.js'], lambda o: 'tutti verdi' in o)
 run('segnalazioni e idee: invio cifrato con allegati, lettura e cancellazione da chi sviluppa', ['node', 'test/suite/segnala.test.js'], lambda o: 'tutti verdi' in o)

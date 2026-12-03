@@ -46,6 +46,9 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   const { defaultBrowserType, ...opts } = VIEW[view];
   const { ocr, ...ex2 } = extra; const ctx = await browser.newContext({ ...opts, colorScheme: scheme, acceptDownloads: true, ...ex2 });
   OPEN.push(ctx);
+  // i servizi MQTT pubblici (presentazione dei telefoni, ponte della rete) non si raggiungono dalle prove: nessuno, salvo
+  // chi ne imposta uno locale (le prove di «Dal telefono» e della rete in modalità ponte)
+  await ctx.addInitScript(() => { if (!('FILE360_RETE_PONTI' in window)) window.FILE360_RETE_PONTI = []; });
   if (extra.ocr !== false) await routeOcr(ctx);
   const page = await ctx.newPage();
   page.errs = [];

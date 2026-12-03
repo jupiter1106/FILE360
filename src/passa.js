@@ -5,7 +5,8 @@
    telefono grazie all'abbinamento fatto una volta (un link o un'immagine mandati a sé stessi): l'impronta del
    certificato del telefono, che resta sul telefono per un anno e si rinnova da sola. I file viaggiano su un canale
    WebRTC cifrato (DTLS) da dispositivo a dispositivo sulla stessa rete; ogni file arriva con la sua impronta SHA-256
-   verificata. Nessun server: niente STUN, niente TURN, niente appuntamenti.
+   verificata. I file non passano da nessun server: niente STUN, niente TURN. Solo per trovarsi senza link (primo
+   abbinamento e chiamata dal computer, in telefono.js) si usano pochi messaggi cifrati su un servizio MQTT pubblico.
    ===================================================================== */
 const Passa = (() => {
   const enc = new TextEncoder();
@@ -79,13 +80,17 @@ const Passa = (() => {
   async function usaCertNuovo() { const i = await identita(); if (!i.nuovo) return; try { const r = await IDB.get('identita'); await IDB.set('identita', { cert: i.nuovo, nome: r.nome }); } catch { } ID = null; }
   async function dispositivi() { try { return (await IDB.get('dispositivi')) || []; } catch { return []; } }
   async function salvaDispositivi(L) { try { await IDB.set('dispositivi', L); } catch { } }
-  async function abbina({ fp, nome }) {
+  // le modifiche all'elenco passano una alla volta: due aggiornamenti insieme (nome e ultimo uso, segreto della coppia,
+  // conferma) leggerebbero lo stesso elenco e l'ultimo a scrivere cancellerebbe l'altro
+  let fila = Promise.resolve();
+  const inFila = f => { const p = fila.then(f, f); fila = p.catch(() => { }); return p; };
+  const abbina = ({ fp, nome }) => inFila(async () => {
     const L = (await dispositivi()).filter(d => d.fp !== fp);
     L.unshift({ fp, nome: String(nome || 'Telefono').slice(0, 40), quando: Date.now(), ultimo: 0, confermato: false });
     await salvaDispositivi(L.slice(0, 12)); return L[0];
-  }
-  async function aggiornaDispositivo(fp, cambi) { const L = await dispositivi(), d = L.find(x => x.fp === fp); if (d) { Object.assign(d, cambi); await salvaDispositivi(L); } return d; }
-  async function togli(fp) { await salvaDispositivi((await dispositivi()).filter(d => d.fp !== fp)); }
+  });
+  const aggiornaDispositivo = (fp, cambi) => inFila(async () => { const L = await dispositivi(), d = L.find(x => x.fp === fp); if (d) { Object.assign(d, cambi); await salvaDispositivi(L); } return d; });
+  const togli = fp => inFila(async () => { await salvaDispositivi((await dispositivi()).filter(d => d.fp !== fp)); });
 
   /* ---------- link e codice di abbinamento ---------- */
   // l'indirizzo pubblico di file360 (dal file unico si usa il sito): i dati stanno dopo «#» e non arrivano al server
@@ -139,7 +144,7 @@ const Passa = (() => {
   /* ---------- il canale: protocollo dei messaggi e trasferimento dei file ---------- */
   class Canale {
     constructor(pc, dc, { io, altro, fpAltro, fpMio }) {
-      Object.assign(this, { pc, dc, io, altro, fpAltro, fpMio, ascolta: new Set(), coda: [], invio: null, arrivo: null, nId: 0, aperto: false, chiuso: false, file: [] });
+      Object.assign(this, { pc, dc, io, altro, fpAltro, fpMio, ascolta: new Set(), coda: [], invio: null, arrivo: null, nId: 0, aperto: false, chiuso: false, file: [], posta: [] });
       dc.binaryType = 'arraybuffer'; dc.bufferedAmountLowThreshold = 2 << 20;
       const apri = async () => { if (this.aperto) return; this.aperto = true; this.sas = await controllo(this.fpMio, this.fpAltro); this.manda({ t: 'ciao', nome: io.nome, v: 1 }); this._evento('aperto'); this._prossimo(); };
       if (dc.readyState === 'open') apri(); else dc.addEventListener('open', apri);
@@ -152,7 +157,8 @@ const Passa = (() => {
     _evento(tipo, x) { for (const f of this.ascolta) try { f(tipo, x, this); } catch (e) { console.warn(e); } }
     manda(o) { if (this.dc.readyState === 'open') this.dc.send(JSON.stringify(o)); }
     get chunk() { const m = this.pc.sctp?.maxMessageSize || 65536; return Math.max(16384, Math.min(m || 65536, 256 * 1024)); }
-    invia(files) { for (const f of files) { const x = { id: ++this.nId, dir: 'out', nome: f.name || 'file', size: f.size, tipo: f.type || '', fatti: 0, t0: 0, f, stato: 'in coda' }; this.file.push(x); this.coda.push(x); this._evento('file', x); } this._prossimo(); }
+    // interno: file di un altro modulo (le pagine dello scanner), non mostrati nell'elenco; meta viaggia con il file
+    invia(files, { interno = false, meta = null } = {}) { for (const f of files) { const x = { id: ++this.nId, dir: 'out', nome: f.name || 'file', size: f.size, tipo: f.type || '', fatti: 0, t0: 0, f, stato: 'in coda', interno, meta }; this.file.push(x); this.coda.push(x); this._evento('file', x); } this._prossimo(); }
     testo(v) { this.manda({ t: 'testo', v: String(v) }); const x = { id: ++this.nId, dir: 'out', testo: String(v), stato: 'inviato' }; this.file.push(x); this._evento('file', x); }
     annulla(x) { if (x.dir === 'out') { if (this.invio === x) x.annullato = true; else { this.coda = this.coda.filter(y => y !== x); x.stato = 'annullato'; this._evento('file', x); } } else this.manda({ t: 'stop', id: x.rid }); }
     chiudi() { try { this.dc.close(); } catch { } try { this.pc.close(); } catch { } }
@@ -162,7 +168,7 @@ const Passa = (() => {
       const x = this.coda.shift(); if (!x) return;
       this.invio = x; x.stato = 'invio'; x.t0 = performance.now(); this._evento('file', x);
       try {
-        this.manda({ t: 'file', id: x.id, nome: x.nome, size: x.size, tipo: x.tipo });
+        this.manda({ t: 'file', id: x.id, nome: x.nome, size: x.size, tipo: x.tipo, ...(x.interno ? { int: 1, meta: x.meta } : {}) });
         const h = new Sha256(), CH = this.chunk, BL = 4 << 20;
         for (let o = 0; o < x.size && !x.annullato && !this.chiuso && !x.stop; o += BL) {
           const buf = new Uint8Array(await x.f.slice(o, Math.min(x.size, o + BL)).arrayBuffer());
@@ -187,7 +193,7 @@ const Passa = (() => {
       }
       let m; try { m = JSON.parse(d); } catch { return; }
       if (m.t === 'ciao') { this.nomeAltro = m.nome; this._evento('ciao', m); }
-      else if (m.t === 'file') { const a = this.arrivo = { id: ++this.nId, rid: m.id, dir: 'in', nome: String(m.nome || 'file').replace(/[\\/:*?"<>|]+/g, '-'), size: +m.size || 0, tipo: m.tipo || '', fatti: 0, t0: performance.now(), h: new Sha256(), parti: [], blob: new Blob([]), inMem: 0, stato: 'arrivo' }; this.file.push(a); this._evento('file', a); }
+      else if (m.t === 'file') { const a = this.arrivo = { id: ++this.nId, rid: m.id, dir: 'in', nome: String(m.nome || 'file').replace(/[\\/:*?"<>|]+/g, '-'), size: +m.size || 0, tipo: m.tipo || '', fatti: 0, t0: performance.now(), h: new Sha256(), parti: [], blob: new Blob([]), inMem: 0, stato: 'arrivo', interno: !!m.int, meta: m.int && m.meta && typeof m.meta === 'object' ? m.meta : null }; this.file.push(a); this._evento('file', a); }
       else if (m.t === 'fine' || m.t === 'annullato') {
         const a = this.arrivo; if (!a || a.rid !== m.id) return; this.arrivo = null;
         if (m.t === 'annullato') { a.stato = 'annullato'; a.parti = []; this._evento('file', a); return; }
@@ -200,6 +206,8 @@ const Passa = (() => {
       else if (m.t === 'stop') { const x = this.file.find(y => y.dir === 'out' && y.id === m.id); if (x) { x.stop = true; if (this.invio !== x) { this.coda = this.coda.filter(y => y !== x); x.stato = 'annullato'; this._evento('file', x); } } }
       else if (m.t === 'testo') { const x = { id: ++this.nId, dir: 'in', testo: String(m.v || ''), stato: 'arrivato' }; this.file.push(x); this._evento('file', x); }
       else if (m.t === 'rinnova' || m.t === 'rinnovato') this._evento(m.t, m);
+      // i messaggi degli altri moduli (Dal telefono): restano anche per chi si mette in ascolto un attimo dopo
+      else if (typeof m.t === 'string') { this.posta.push(m); if (this.posta.length > 40) this.posta.shift(); this._evento('msg', m); }
     }
   }
   const nuovoPc = cert => new RTCPeerConnection({ iceServers: [], certificates: [cert] });
@@ -229,7 +237,7 @@ const Passa = (() => {
       const attiva = async t => { v.t = t; await pc.setRemoteDescription({ type: 'answer', sdp: sdp({ ufrag: c.telU, pwd: c.telP, fp: t.fp, setup: 'active' }) }); };
       v.attiva = attiva;
       if (v.t) await attiva(v.t);
-      const can = new Canale(pc, dc, { io, fpMio: fp, fpAltro: null });
+      const can = new Canale(pc, dc, { io, fpMio: fp, fpAltro: null }); can.lato = 'pc';
       Object.defineProperty(can, 'fpAltro', { get: () => v.t?.fp, configurable: true });
       can.on(tipo => { if (tipo === 'aperto' && !chiuso.v) onCanale?.(can, v.t); });
       v.canale = can;
@@ -269,7 +277,7 @@ const Passa = (() => {
     const pc = nuovoPc(io.cert), dc = canaleDati(pc);
     await pc.setRemoteDescription({ type: 'offer', sdp: sdp({ ufrag: c.pcU, pwd: c.pcP, fp: q.fp, setup: 'actpass', cands }) });
     const a = await pc.createAnswer(); a.sdp = conCred(a.sdp, c.telU, c.telP); await pc.setLocalDescription(a);
-    const can = new Canale(pc, dc, { io, fpMio: io.fp, fpAltro: q.fp });
+    const can = new Canale(pc, dc, { io, fpMio: io.fp, fpAltro: q.fp }); can.lato = 'tel';
     can.on(t => { if (t === 'aperto') onCanale?.(can); });
     return { canale: can, nuovo, pc, k: v.k };
   }
@@ -351,14 +359,16 @@ const PassaSessione = (() => {
   let can = null, pill = null; const ascolta = new Set();
   function imposta(c) {
     can = c; c.on((tipo) => { if (tipo === 'chiuso') { if (can === c) can = null; aggiornaPill(); } for (const f of ascolta) try { f(tipo); } catch { } aggiornaPill(); });
+    if (typeof Telefono !== 'undefined') Telefono.aggancia(c);
     aggiornaPill();
   }
   function aggiornaPill() {
     const fuori = typeof CURRENT_TOOL !== 'undefined' ? CURRENT_TOOL !== 'passa' : true;
     if (!can || can.chiuso || !fuori) { pill?.remove(); pill = null; return; }
-    if (!pill) { pill = h('button', { type: 'button', class: 'pa-pill', onclick: () => nav('passa') }); document.body.append(pill); }
-    const inArrivo = can.file.filter(x => x.stato === 'invio' || x.stato === 'arrivo').length;
-    pill.replaceChildren(ic('phone', 16), h('span', {}, `${can.nomeAltro || 'Dispositivo'} collegato${inArrivo ? ` · ${inArrivo} in corso` : ''}`));
+    // nella barra in alto (accanto a «I file restano…»): da lì non copre mai i pulsanti degli strumenti
+    if (!pill) { pill = h('button', { type: 'button', class: 'pa-pill', title: 'Telefono collegato: apri Invia file', onclick: () => nav('passa') }); const top = document.querySelector('.topbar'); if (top) top.insertBefore(pill, top.querySelector('.privacy') || top.querySelector('#search-btn')); else document.body.append(pill); }
+    const inArrivo = can.file.filter(x => !x.interno && (x.stato === 'invio' || x.stato === 'arrivo')).length;
+    pill.replaceChildren(h('span', { class: 'pa-pill-dot', 'aria-hidden': 'true' }), ic('phone', 16), h('span', {}, `${can.nomeAltro || 'Dispositivo'}${inArrivo ? ` · ${inArrivo} in corso` : ' collegato'}`));
   }
   return { get canale() { return can && !can.chiuso ? can : null; }, imposta, aggiornaPill, on: f => (ascolta.add(f), () => ascolta.delete(f)) };
 })();
@@ -380,7 +390,7 @@ async function startPassa(stage) {
   const chip = (cls, t) => h('span', { class: 'au-chip ' + cls }, t);
   const cambiaRuolo = r => { ruolo = r; try { localStorage.setItem('passa-ruolo', r); } catch { } fermaCam?.(); sessione?.chiudi(); sessione = null; disegna(); };
   const testa = (t, s) => h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo' }, ic('phone', 26)), h('div', {}, h('h2', {}, t), h('p', { class: 'muted' }, s)));
-  const garanzia = () => h('p', { class: 'pa-priv small muted' }, ic('shield', 14), ' Diretto da dispositivo a dispositivo sulla tua rete, cifrato. Nessun server, nessun account, nessun cloud.');
+  const garanzia = () => h('p', { class: 'pa-priv small muted' }, ic('shield', 14), ' Diretto da dispositivo a dispositivo sulla tua rete, cifrato. I file non passano da nessun server; nessun account, nessun cloud.');
 
   /* --- collegato: la stessa schermata sui due lati --- */
   function vistaCollegato(can) {
@@ -396,7 +406,7 @@ async function startPassa(stage) {
     const testoBox = h('div', { class: 'pa-testobox', hidden: true }, ta, h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary sm', onclick: () => { const v = ta.value.trim(); if (!v) return; can.testo(v); ta.value = ''; testoBox.hidden = true; } }, ic('upload', 14), 'Manda'), h('button', { type: 'button', class: 'btn sm', onclick: () => { testoBox.hidden = true; } }, 'Annulla')));
     const testoBtn = h('button', { type: 'button', class: 'btn', onclick: () => { testoBox.hidden = !testoBox.hidden; if (!testoBox.hidden) ta.focus(); } }, ic('type', 16), 'Testo');
     const azioni = ruolo === 'telefono'
-      ? h('div', { class: 'pa-acts' }, h('button', { type: 'button', class: 'btn primary big', onclick: () => foto.click() }, ic('camera', 20), 'Fotografa un documento'), h('button', { type: 'button', class: 'btn big', onclick: () => pick.click() }, ic('file', 20), 'Foto e file'), testoBtn)
+      ? h('div', { class: 'pa-acts' }, h('button', { type: 'button', class: 'btn primary big pa-scan', onclick: () => { if (typeof Telefono !== 'undefined' && navigator.mediaDevices?.getUserMedia) Telefono.scanner(can, { rid: 0 }); else foto.click(); } }, ic('camera', 20), 'Scansiona documenti'), h('button', { type: 'button', class: 'btn big', onclick: () => pick.click() }, ic('file', 20), 'Foto e file'), testoBtn)
       : h('div', { class: 'pa-acts' }, area, testoBtn);
     const scollega = h('button', { type: 'button', class: 'btn sm', onclick: () => { can.chiudi(); } }, ic('x', 15), 'Scollega');
     const SUGG = f => { const n = (f.name || '').toLowerCase(), t = f.type || ''; if (/pdf/.test(t) || n.endsWith('.pdf')) return ['modifica', 'oscura', 'comprimi', 'firma', 'unisci']; if (/^image\//.test(t) || /\.(jpe?g|png|heic|webp)$/.test(n)) return ['immagini', 'migliora', 'ocr']; if (/\.(xml|p7m)$/.test(n)) return ['fatture']; if (/\.(docx?|xlsx?|pptx?|odt)$/.test(n)) return ['officepdf']; return []; };
@@ -414,7 +424,9 @@ async function startPassa(stage) {
             ...SUGG(x.file).filter(k => TOOLS[k]).slice(0, 3).map(k => h('button', { type: 'button', class: 'btn sm', onclick: () => handoff(k, [x.file]) }, ic(TOOLS[k].icon, 14), TOOLS[k].short))) : null),
         ['in coda', 'invio', 'arrivo'].includes(x.stato) ? iconBtn('x', 'Annulla', () => can.annulla(x)) : null);
     };
-    const ridisegnaLista = () => { lista.replaceChildren(...can.file.slice().reverse().map(riga)); };
+    const visibili = () => can.file.filter(x => !x.interno);
+    const ridisegnaLista = () => { const L = visibili(); if (!L.length) return vuoto(); lista.replaceChildren(...L.slice().reverse().map(riga)); };
+    const vuoto = () => lista.replaceChildren(h('li', { class: 'pa-vuoto muted small' }, ruolo === 'computer' ? 'I file mandati dal telefono compaiono qui, pronti da aprire in file360 o da scaricare.' : 'I file mandati dal computer compaiono qui, pronti da salvare.'));
     const ridisegnaStato = () => stato.replaceChildren(h('span', { class: 'pa-dot' }), h('div', {}, h('b', {}, `Collegato a ${can.nomeAltro || '…'}`), h('span', { class: 'small muted' }, `Controllo ${can.sas || '…'} · diretto sulla rete, cifrato`)), scollega);
     let conferma = null;
     if (ruolo === 'computer') Passa.dispositivi().then(L => { const d = L.find(x => x.fp === can.fpAltro); if (d && !d.confermato) {
@@ -424,14 +436,13 @@ async function startPassa(stage) {
       main.querySelector('.pa-stato')?.after(conferma);
     } if (d) Passa.aggiornaDispositivo(d.fp, { ultimo: Date.now(), nome: can.nomeAltro || d.nome }); });
     let raf = 0; const tick = () => { raf = 0; ridisegnaLista(); };
-    can.on(tipo => { if (!vivo) return; if (tipo === 'progresso') { if (!raf) raf = requestAnimationFrame(tick); } else if (tipo === 'file') ridisegnaLista(); else if (tipo === 'ciao') { ridisegnaStato(); if (ruolo === 'computer') Passa.aggiornaDispositivo(can.fpAltro, { nome: can.nomeAltro }); } else if (tipo === 'chiuso') { toast('Collegamento chiuso'); disegna(); } });
+    can.on((tipo, x) => { if (!vivo) return; if (tipo === 'progresso') { if (!raf && !x?.interno) raf = requestAnimationFrame(tick); } else if (tipo === 'file') { if (!x?.interno) ridisegnaLista(); } else if (tipo === 'ciao') { ridisegnaStato(); if (ruolo === 'computer') Passa.aggiornaDispositivo(can.fpAltro, { nome: can.nomeAltro }); } else if (tipo === 'chiuso') { toast('Collegamento chiuso'); disegna(); } });
     // il telefono con il certificato in scadenza manda il nuovo al computer; il computer lo memorizza
     can.on(async (tipo, m) => { if (tipo === 'rinnova' && ruolo === 'computer') { const L = await Passa.dispositivi(), d = L.find(x => x.fp === can.fpAltro); if (d) { await Passa.abbina({ fp: m.fp, nome: d.nome }); await Passa.aggiornaDispositivo(m.fp, { confermato: true }); await Passa.togli(d.fp); can.manda({ t: 'rinnovato' }); } } if (tipo === 'rinnovato' && ruolo === 'telefono') Passa.usaCertNuovo(); });
     if (ruolo === 'telefono') Passa.certNuovo().then(c => { if (c) can.manda({ t: 'rinnova', fp: c.getFingerprints().find(f => /sha-256/i.test(f.algorithm)).value.toUpperCase() }); });
     if (ruolo === 'telefono' && 'wakeLock' in navigator) { let wl = null; const prendi = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch { } }; prendi(); can.on(t => { if (t === 'chiuso') wl?.release?.(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !can.chiuso) prendi(); }); }
     main.replaceChildren(stato, azioni, testoBox, h('section', { class: 'pa-sec' }, h('h3', {}, 'File'), lista), garanzia(), pick, foto);
     ridisegnaStato(); ridisegnaLista();
-    if (!can.file.length) lista.replaceChildren(h('li', { class: 'pa-vuoto muted small' }, ruolo === 'computer' ? 'I file mandati dal telefono compaiono qui, pronti da aprire in file360 o da scaricare.' : 'I file mandati dal computer compaiono qui, pronti da salvare.'));
   }
 
   /* --- computer: il QR --- */
@@ -452,7 +463,7 @@ async function startPassa(stage) {
       try { if (!(await Passa.ipComputer())) setTimeout(() => toast('Per non usare più il codice: in «Il telefono chiede sempre il codice?» scrivi una volta l’indirizzo IP di questo computer', 'info'), 1500); } catch { }
     }
     const abbinaBox = h('div', { class: 'pa-abb' }, h('b', {}, 'Prima volta con un telefono?'),
-      h('ol', { class: 'small' }, h('li', {}, 'Inquadra il QR con il telefono: ti proporrà di mandarti un link.'), h('li', {}, 'Apri qui quel link (o trascina l’immagine, o incolla il codice): il telefono resta abbinato e il collegamento parte.')),
+      h('ol', { class: 'small' }, h('li', {}, 'Inquadra il QR con il telefono: si presenta da solo, il collegamento parte e qui compare un codice di controllo da confrontare.'), h('li', {}, 'Se dopo qualche secondo non succede (reti che bloccano il servizio di presentazione), il telefono ti propone un link: aprilo qui, trascina l’immagine o incolla il codice.')),
       h('div', { class: 'row pa-abb-in' }, campo, h('button', { type: 'button', class: 'btn', onclick: () => daTesto(campo.value) }, 'Abbina'), h('button', { type: 'button', class: 'btn', onclick: () => pickImg.click() }, ic('photo', 15), 'Immagine')), pickImg);
     main.replaceChildren(
       h('div', { class: 'pa-grid' }, qrBox, h('div', { class: 'pa-side' }, listaTel, reteBox, abbinaBox)), garanzia(),
@@ -476,19 +487,23 @@ async function startPassa(stage) {
     async function nuovoTelefono(t, { fonte = '' } = {}) {
       if (!t) return toast('Non trovo un link o un codice di abbinamento valido', 'error');
       if (t.fp === io.fp) return toast('Questo è il codice di questo stesso dispositivo', 'error');
-      await Passa.abbina(t); disegnaTel(); toast(`${t.nome} abbinato${fonte}`);
+      const gia = (await Passa.dispositivi()).some(d => d.fp === t.fp);
+      if (!gia) await Passa.abbina(t); disegnaTel(); toast(gia ? `${t.nome}: collegamento in corso…` : `${t.nome} abbinato${fonte}`);
       if (!(sessione && await sessione.attivaNuovo(t))) await nuovaSessione();
     }
     const daTesto = v => nuovoTelefono(Passa.leggiAbbinamento(v));
     async function daImmagine(f) { const t = await Passa.qrDaImmagine(f).catch(() => null); nuovoTelefono(t ? Passa.leggiAbbinamento(t) : null, { fonte: ' dall’immagine' }); }
     // il link di abbinamento aperto in un'altra scheda del browser: questa scheda, che mostra il QR, lo riceve
     if (bc) bc.onmessage = e => { const m = e.data || {}; if (m.t === 'abbinato' && vivo && ruolo === 'computer') { bc.postMessage({ t: 'preso' }); Passa.dispositivi().then(() => { disegnaTel(); toast(`${m.nome} abbinato`); sessione?.attivaNuovo({ fp: m.fp, nome: m.nome }).then(ok => { if (!ok) nuovaSessione(); }); }); } };
+    let fermaPonte = null; onLeave(() => fermaPonte?.());
     async function nuovaSessione() {
-      sessione?.chiudi(); sessione = null; clearTimeout(timer);
+      sessione?.chiudi(); sessione = null; clearTimeout(timer); fermaPonte?.(); fermaPonte = null;
       try {
-        const s = await Passa.ospita({ onCanale: can => { if (!vivo || s !== sessione) return; sessione = null; s.chiudi(); vistaCollegato(can); } });
+        const s = await Passa.ospita({ onCanale: can => { if (!vivo || s !== sessione) return; sessione = null; s.chiudi(); fermaPonte?.(); fermaPonte = null; vistaCollegato(can); } });
         if (!vivo) { s.chiudi(); return; }
         sessione = s;
+        // un telefono nuovo che ha inquadrato questo QR si presenta sul ponte: niente link da mandarsi
+        fermaPonte?.(); fermaPonte = typeof Telefono !== 'undefined' ? Telefono.ascoltaAbbinamenti(Passa.leggiQR(s.url).seme, t => { if (vivo && sessione === s) nuovoTelefono(t); }) : null;
         const q = QR.encode(s.url, { ecl: 'L' });
         qrBox.replaceChildren(h('div', { class: 'pa-qr-img', role: 'img', 'aria-label': 'Codice QR per collegare il telefono', dataset: { url: s.url }, html: QR.svg(q, { border: 3 }) }), h('p', { class: 'pa-qr-cap' }, h('b', {}, 'Inquadra con il telefono'), h('span', { class: 'small muted' }, 'Con la fotocamera del sistema o da file360 › Invia file')));
         // il QR si rinnova ogni 10 minuti (le connessioni in attesa non restano aperte per sempre)
@@ -533,9 +548,16 @@ async function startPassa(stage) {
       try {
         const r = await Passa.collegati(q, { onCanale: can => { fatto = true; if (vivo) vistaCollegato(can); } });
         if (r.nuovo) {
-          // primo collegamento con questo computer: serve l'abbinamento; intanto il telefono resta in attesa
-          msg.replaceChildren(h('div', { class: 'pa-abb' }, h('b', {}, 'Primo collegamento con questo computer'), h('p', { class: 'small' }, 'Manda al computer il link di abbinamento (per mail, WhatsApp…) e aprilo lì: il collegamento parte da solo, senza inquadrare di nuovo.'),
-            h('button', { type: 'button', class: 'btn primary', onclick: () => mandaAbbinamento() }, ic('share', 16), 'Manda il link al computer'), h('div', { class: 'pa-wait small' }, h('span', { class: 'pa-spin' }), 'In attesa del computer…')));
+          // primo collegamento con questo computer: il telefono si presenta da solo (cifrato, sul ponte, con la chiave del QR);
+          // se il ponte non risponde (rete che lo blocca) resta il link di abbinamento da mandarsi
+          // (se nessun servizio di presentazione risponde, il link compare subito invece che dopo 12 secondi)
+          const fermaAnnuncio = typeof Telefono !== 'undefined' ? Telefono.annuncia(q, { finito: () => fatto || !vivo, esito: ok => { if (!ok && !fatto && vivo) conLink.hidden = false; } }) : null;
+          if (fermaAnnuncio) onLeave(fermaAnnuncio);
+          const conLink = h('div', { class: 'pa-abb-link', hidden: !!fermaAnnuncio }, h('p', { class: 'small' }, 'Se il computer non lo riconosce da solo: manda al computer il link di abbinamento (per mail, WhatsApp…) e aprilo lì.'),
+            h('button', { type: 'button', class: 'btn primary', onclick: () => mandaAbbinamento() }, ic('share', 16), 'Manda il link al computer'));
+          msg.replaceChildren(h('div', { class: 'pa-abb' }, h('b', {}, 'Primo collegamento con questo computer'), h('p', { class: 'small' }, fermaAnnuncio ? 'Il telefono si presenta al computer: tra pochi secondi il collegamento parte e sul computer compare un codice di controllo.' : 'Manda al computer il link di abbinamento (per mail, WhatsApp…) e aprilo lì: il collegamento parte da solo, senza inquadrare di nuovo.'),
+            conLink, h('div', { class: 'pa-wait small' }, h('span', { class: 'pa-spin' }), 'In attesa del computer…')));
+          if (fermaAnnuncio) setTimeout(() => { if (!fatto && vivo) conLink.hidden = false; }, 12000);
           const fino = Date.now() + 5 * 60e3;
           // se dopo 25 secondi non si è ancora collegato (computer già abbinato ma irraggiungibile), si offre il codice di rete
           setTimeout(async () => { if (fatto || !vivo) return; const d = msg.querySelector('.pa-abb'); if (!d) return;

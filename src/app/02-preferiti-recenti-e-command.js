@@ -136,9 +136,10 @@ const Cmd = (() => {
   };
 
   // oltre agli strumenti: le pagine del tuo lavoro (progetti, ricette, attività) e le ricette salvate
-  const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...(typeof Ricette !== 'undefined' ? Ricette.list().map(r => 'recipe:' + r.id) : [])];
+  const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...(typeof Ricette !== 'undefined' ? Ricette.list().map(r => 'recipe:' + r.id) : []), ...(IS_TOUCH ? [] : ['act:telefono'])];
   const info = id => {
     if (id.startsWith('page:')) { const P = PAGES[id.slice(5)]; return P && { title: P.title, desc: P.desc, hue: P.hue, icon: P.icon, words: { progetti: 'progetto progetti lavoro salvati versioni cronologia riprendi workspace', ricette: 'ricetta ricette automazione sequenza passaggi chiusura mensile cartella batch', attivita: 'attività registro log storico operazioni audit csv json sha' }[id.slice(5)] || '' }; }
+    if (id === 'act:telefono') return { title: 'Scansiona col telefono', desc: 'Il telefono fa da scanner: inquadri i fogli, arriva un PDF raddrizzato e pulito', hue: '#0EA5E9', icon: 'phone', words: 'scansione scansiona scanner scannerizza telefono cellulare smartphone fotocamera foto documento fogli acquisisci digitalizza' };
     if (id.startsWith('recipe:')) { const r = typeof Ricette !== 'undefined' && Ricette.get(id.slice(7)); return r && { title: 'Ricetta «' + r.name + '»', desc: Ricette.stepsText(r), hue: '#7C3AED', icon: 'recipe', words: 'ricetta esegui ' + r.name }; }
     const t = TOOLS[id]; return t && { title: t.title, desc: SHORT_DESC[id] || t.desc || '', hue: t.hue, icon: t.icon };
   };
@@ -154,7 +155,7 @@ const Cmd = (() => {
     const n = DF.get(st) || 1; return n <= 1 ? 1 : n === 2 ? .85 : n <= 4 ? .65 : .45;
   };
   const score = (id, query) => {
-    if (id.startsWith('page:') || id.startsWith('recipe:')) return scoreExtra(id, query);
+    if (id.startsWith('page:') || id.startsWith('recipe:') || id.startsWith('act:')) return scoreExtra(id, query);
     const t = TOOLS[id]; if (!t) return 0;
     const title = normalize(t.title || ''), short = normalize(t.short || ''),
       desc = normalize((SHORT_DESC[id] || t.desc || '') + ' ' + id),
@@ -205,6 +206,7 @@ const Cmd = (() => {
   const pick = id => {
     close({ restoreFocus: false });
     if (id && id.startsWith('page:')) { nav(id.slice(5)); return; }
+    if (id === 'act:telefono') { Later.serve('Telefono'); Telefono.chiedi('scan', { per: '' }).then(async f => { if (f?.length) showResult(await Promise.all(f.map(async x => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()), type: x.type }))), { title: 'Scansione pronta' }); }); return; }
     if (id && id.startsWith('recipe:')) { nav('ricette'); setTimeout(() => { const c = document.querySelector(`.rc-card[data-id="${id.slice(7)}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1600); } }, 300); return; }
     if (id && TOOLS[id]) {
       Recents.push(id);
