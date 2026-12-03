@@ -368,16 +368,10 @@ const Compiti = (() => {
     if (!V || !V.box.isConnected) { V = null; return; }
     const L = await lista();
     const membri = rete() ? Rete.altri() : [];
-    // inserimento rapido, con l'anteprima di quello che ha capito
-    const campo = h('input', { class: 'input cp-q-in', placeholder: 'Nuovo compito: «Mandare F24 a Rossi venerdì alle 15 @Marco !alta #fisco»', 'aria-label': 'Nuovo compito (titolo, scadenza, @persona, !priorità, #etichetta)', maxlength: 300 });
-    const anteprima = h('div', { class: 'cp-ant', 'aria-live': 'polite' });
-    const mostra = () => { const x = leggi(campo.value, membri); anteprima.replaceChildren(...(campo.value.trim() ? [
-      x.scadenza ? h('span', { class: 'cp-q' }, ic('cal', 13), quando(x)) : x.ora ? h('span', { class: 'cp-q' }, ic('clock', 13), 'alle ' + x.ora + ' (oggi)') : null, x.ricorrenza ? h('span', { class: 'cp-i' }, ic('reset', 13), descriviRic(x.ricorrenza)) : null,
-      ...x.a.map(d => h('span', { class: 'cp-i' }, ic('user', 13), nomeDi(d === 'io' ? io() : d))), x.priorita !== 'media' ? h('span', { class: 'cp-i prio-' + x.priorita }, 'priorità ' + x.priorita) : null,
-      ...x.tag.map(t => h('span', { class: 'cp-tag' }, '#' + t))].filter(Boolean) : [])); };
-    campo.addEventListener('input', mostra);
-    const nuovo = async () => { const t = campo.value.trim(); if (!t) return campo.focus(); const x = leggi(t, membri); if (!x.titolo) return toast('Scrivi il titolo del compito'); const c = await crea(x); campo.value = ''; mostra(); toast(c.a.some(d => d !== io()) ? `Compito assegnato a ${c.a.filter(d => d !== io()).map(nomeDi).join(', ')}` : 'Compito aggiunto'); disegna(); };
-    campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nuovo(); } });
+    // il modulo di un compito nuovo, completo e sempre aperto: il titolo capisce anche data, @persona, !priorità e #etichetta
+    const F = moduloNuovo(membri);
+    const campo = F.titolo;
+
     const cerca = h('input', { type: 'search', class: 'input cp-cerca', placeholder: 'Cerca nei compiti', 'aria-label': 'Cerca nei compiti', value: V.cerca });
     cerca.addEventListener('input', () => { V.cerca = cerca.value; clearTimeout(cerca._t); cerca._t = setTimeout(() => disegnaElenco(), 150); });
     const tabs = h('div', { class: 'cp-tabs', role: 'tablist' }, FILTRI.map(([id, t]) => {
@@ -386,8 +380,8 @@ const Compiti = (() => {
     }));
     const elenco = h('div', { class: 'cp-elenco' }); V.elenco = elenco;
     V.box.replaceChildren(
-      h('div', { class: 'cp-nuovo' }, h('div', { class: 'cp-nuovo-r' }, ic('plus', 18), campo, h('button', { type: 'button', class: 'btn primary', onclick: nuovo }, 'Aggiungi'), h('button', { type: 'button', class: 'btn', onclick: () => modulo() }, 'Con i dettagli')), anteprima,
-        !rete() ? h('p', { class: 'small muted cp-solo' }, ic('pcs', 14), ' Per assegnare compiti ai colleghi entra nella rete dello studio (Passa file → Computer dello studio). I tuoi compiti funzionano anche così.') : null),
+      h('div', { class: 'cp-nuovo' }, F.el,
+        !rete() ? h('p', { class: 'small muted cp-solo' }, ic('pcs', 14), ' Per assegnare compiti ai colleghi entra nella rete dello studio (Invia file → Colleghi dello studio). I tuoi compiti funzionano anche così.') : null),
       h('div', { class: 'cp-barra' }, tabs, cerca), elenco);
     disegnaElenco();
   }
@@ -430,33 +424,51 @@ const Compiti = (() => {
   }
   const gruppo = (t, L, k) => h('section', { class: 'cp-gr ' + k }, h('h3', {}, t, h('span', { class: 'cp-n' }, String(L.length))), h('div', { class: 'cp-gr-c' }, schede(L)));
 
-  // modulo completo per un compito nuovo
-  function modulo() {
-    let mref = null; const membri = rete() ? Rete.altri() : [];
-    const titolo = h('input', { class: 'input', maxlength: 200, placeholder: 'Che cosa va fatto', 'aria-label': 'Titolo' });
-    const descr = h('textarea', { class: 'input', rows: 4, maxlength: 8000, placeholder: 'Dettagli, istruzioni, link…', 'aria-label': 'Descrizione' });
+  // il modulo del compito nuovo, nel pannello e sempre completo: titolo, scadenza, ora, priorità, ripetizione,
+  // persone, etichette, descrizione e allegati. Quello che si scrive nel titolo («venerdì alle 15 @Marco !alta #fisco»)
+  // vale se il campo corrispondente è rimasto vuoto; un campo compilato a mano vince sempre.
+  function moduloNuovo(membri) {
+    const titolo = h('input', { class: 'input cp-q-in', placeholder: 'Che cosa va fatto (es. «Mandare F24 a Rossi venerdì alle 15»)', 'aria-label': 'Titolo del compito nuovo', maxlength: 300 });
+    const anteprima = h('div', { class: 'cp-ant', 'aria-live': 'polite' });
+    const descr = h('textarea', { class: 'input cp-nf-descr', rows: 2, maxlength: 8000, placeholder: 'Istruzioni, link, note (facoltativo)', 'aria-label': 'Descrizione' });
     const data = h('input', { type: 'date', class: 'input', 'aria-label': 'Scadenza' }), ora = h('input', { type: 'time', class: 'input', 'aria-label': 'Ora della scadenza' });
     const prio = h('select', { class: 'input', 'aria-label': 'Priorità' }, Object.entries(PRIO).map(([k, t]) => h('option', { value: k, selected: k === 'media' }, t)));
-    const chi = membri.map(m => h('label', { class: 'cp-chk' }, h('input', { type: 'checkbox', value: m.d }), avv(m.d), m.nome));
-    const tag = h('input', { class: 'input', placeholder: 'es. fisco, clienti', 'aria-label': 'Etichette' });
     const ric = h('select', { class: 'input', 'aria-label': 'Si ripete' }, [['', 'No'], ['settimana', 'Ogni settimana'], ['mese', 'Ogni mese'], ['anno', 'Ogni anno']].map(([v, t]) => h('option', { value: v }, t)));
-    let files = []; const nomiF = h('div', { class: 'small muted' });
-    const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files = [...files, ...pick.files]; nomiF.textContent = files.map(f => f.name).join(', '); } });
-    const salvaN = async () => {
-      if (!titolo.value.trim()) return titolo.focus();
-      const a = chi.map(l => l.querySelector('input')).filter(i => i.checked).map(i => i.value);
-      const r = ric.value ? { ogni: ric.value, ...(ric.value === 'mese' && data.value ? { giorno: daISO(data.value).getDate() } : {}), ...(ric.value === 'settimana' && data.value ? { gs: daISO(data.value).getDay() } : {}) } : null;
-      await crea({ titolo: titolo.value, descr: descr.value, scadenza: data.value || null, ora: ora.value || null, priorita: prio.value, a, tag: tag.value.split(/[,\s]+/).map(t => t.replace(/^#/, '').toLowerCase()).filter(Boolean), ricorrenza: r }, files);
-      mref.close(); toast(a.length ? 'Compito assegnato a ' + a.map(nomeDi).join(', ') : 'Compito aggiunto'); disegna();
+    const tag = h('input', { class: 'input', placeholder: 'es. fisco, clienti', 'aria-label': 'Etichette' });
+    const chi = membri.map(m => h('label', { class: 'cp-chk' }, h('input', { type: 'checkbox', value: m.d }), avv(m.d), m.nome));
+    let files = []; const nomiF = h('span', { class: 'small muted cp-nf-file' });
+    const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files = [...files, ...pick.files]; nomiF.textContent = files.map(f => f.name).join(', '); pick.value = ''; } });
+    let toccati = new Set(); for (const [k, el] of [['data', data], ['ora', ora], ['prio', prio], ['ric', ric], ['tag', tag]]) el.addEventListener('input', () => toccati.add(k));
+    // quello che il titolo dice da solo, mostrato sotto: si vede subito che cosa verrà salvato
+    const mostra = () => { const v = titolo.value; const x = leggi(v, membri); anteprima.replaceChildren(...(v.trim() ? [
+      x.scadenza && !toccati.has('data') ? h('span', { class: 'cp-q' }, ic('cal', 13), quando(x)) : x.ora && !toccati.has('ora') ? h('span', { class: 'cp-q' }, ic('clock', 13), 'alle ' + x.ora + ' (oggi)') : null, x.ricorrenza && !toccati.has('ric') ? h('span', { class: 'cp-i' }, ic('reset', 13), descriviRic(x.ricorrenza)) : null,
+      ...x.a.map(d => h('span', { class: 'cp-i' }, ic('user', 13), nomeDi(d === 'io' ? io() : d))), x.priorita !== 'media' && !toccati.has('prio') ? h('span', { class: 'cp-i prio-' + x.priorita }, 'priorità ' + x.priorita) : null,
+      ...x.tag.map(t => h('span', { class: 'cp-tag' }, '#' + t))].filter(Boolean) : [])); };
+    titolo.addEventListener('input', mostra);
+    const svuota = () => { titolo.value = ''; descr.value = ''; data.value = ''; ora.value = ''; prio.value = 'media'; ric.value = ''; tag.value = ''; chi.forEach(l => { l.querySelector('input').checked = false; }); files = []; nomiF.textContent = ''; toccati = new Set(); mostra(); };
+    const salva = async () => {
+      const v = titolo.value.trim(); if (!v) { toast('Scrivi che cosa va fatto'); return titolo.focus(); }
+      const x = leggi(v, membri); if (!x.titolo) { toast('Scrivi il titolo del compito'); return titolo.focus(); }
+      const scelti = chi.map(l => l.querySelector('input')).filter(i => i.checked).map(i => i.value);
+      const giorno = data.value || x.scadenza || null;
+      const r = ric.value ? { ogni: ric.value, ...(ric.value === 'mese' && giorno ? { giorno: daISO(giorno).getDate() } : {}), ...(ric.value === 'settimana' && giorno ? { gs: daISO(giorno).getDay() } : {}) } : (toccati.has('ric') ? null : x.ricorrenza || null);
+      const etichette = [...new Set([...x.tag, ...tag.value.split(/[,\s]+/).map(t => t.replace(/^#/, '').toLowerCase()).filter(Boolean)])];
+      const dati = { ...x, descr: descr.value, scadenza: giorno, ora: ora.value || x.ora || null, priorita: toccati.has('prio') ? prio.value : (x.priorita !== 'media' ? x.priorita : prio.value),
+        a: [...new Set([...x.a, ...scelti])], tag: etichette, ricorrenza: r };
+      const c = await crea(dati, files); svuota();
+      const altri = c.a.filter(d => d !== io());
+      toast(altri.length ? `Compito assegnato a ${altri.map(nomeDi).join(', ')}` : 'Compito aggiunto'); disegna();
     };
-    mref = modal(h('div', { class: 'cp-mod' }, h('h3', {}, 'Nuovo compito'),
-      h('label', { class: 'cp-f' }, h('span', {}, 'Titolo'), titolo), h('label', { class: 'cp-f' }, h('span', {}, 'Descrizione'), descr),
-      h('div', { class: 'cp-f2' }, h('label', { class: 'cp-f' }, h('span', {}, 'Scadenza'), data), h('label', { class: 'cp-f' }, h('span', {}, 'Ora'), ora), h('label', { class: 'cp-f' }, h('span', {}, 'Priorità'), prio), h('label', { class: 'cp-f' }, h('span', {}, 'Si ripete'), ric)),
+    titolo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salva(); } });
+    const f = (t, el, cls = '') => h('label', { class: 'cp-f ' + cls }, h('span', {}, t), el);
+    const el = h('div', { class: 'cp-nf' },
+      h('div', { class: 'cp-nuovo-r' }, ic('plus', 18), titolo), anteprima,
+      h('div', { class: 'cp-nf-g' }, f('Scadenza', data), f('Ora', ora), f('Priorità', prio), f('Si ripete', ric)),
       membri.length ? h('div', { class: 'cp-f' }, h('span', {}, 'Assegna a (nessuno: è un tuo compito)'), h('div', { class: 'cp-chi-l' }, chi)) : null,
-      h('label', { class: 'cp-f' }, h('span', {}, 'Etichette'), tag),
-      h('div', { class: 'cp-f' }, h('span', {}, 'Allegati'), h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm', onclick: () => pick.click() }, ic('clip', 14), 'Allega file'), nomiF), pick),
-      h('div', { class: 'row cp-az' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'), h('button', { type: 'button', class: 'btn primary', onclick: salvaN }, 'Crea il compito'))), { width: 640, label: 'Nuovo compito' });
-    setTimeout(() => titolo.focus(), 60);
+      h('div', { class: 'cp-nf-g2' }, f('Etichette', tag), f('Descrizione', descr, 'cp-nf-d')),
+      h('div', { class: 'row cp-nf-az' }, h('button', { type: 'button', class: 'btn sm', onclick: () => pick.click() }, ic('clip', 14), 'Allega file'), nomiF, pick,
+        h('button', { type: 'button', class: 'btn primary cp-nf-ok', onclick: salva }, 'Aggiungi il compito')));
+    return { el, titolo };
   }
 
   // il dettaglio: tutto modificabile al suo posto, con le azioni giuste per chi guarda

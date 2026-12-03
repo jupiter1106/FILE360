@@ -14,9 +14,25 @@ async function startEdit(stage, files) {
   // annulla, ripeti e ripristina tutto: il meccanismo comune agli strumenti che modificano. Qui il passo si registra DOPO
   // la modifica (commit); i tasti li gestisce lo strumento (mentre scrivi in una casella valgono quelli del testo)
   const snap = () => JSON.stringify(items);
-  const applica = arr => { arr.forEach((a, i) => { items[i] = a; }); selId = null; syncUi(); render(); drawProps(); schedulePreview(viewer.page - 1); };
+  const applica = arr => { arr.forEach((a, i) => { items[i] = a; }); firme = new Map(items.flatMap(L => (L || []).filter(x => x.type !== 'cover').map(x => [x.id, firmaDi(x)]))); selId = null; syncUi(); render(); drawProps(); schedulePreview(viewer.page - 1); };
   const storia = storiaModifiche({ get: () => items, set: applica, cosa: 'documento', tasti: false });
-  function commit() { if (storia.registra()) { syncUi(); schedulePreview(viewer.page - 1); } }
+  // livelli come la cronologia, per TUTTO: quello che hai toccato per ultimo (aggiunto, spostato, ridimensionato, riscritto,
+  // ricolorato) sta sopra a ciò che c'era prima. Basta l'ordine nell'elenco della pagina: anteprima e PDF lo seguono.
+  const FIRMA_K = ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2', 'points', 'runs', 'color', 'fill', 'stroke', 'wrap', 'align', 'lh', 'indent', 'rot', 'src', 'op'];
+  const firmaDi = it => JSON.stringify(FIRMA_K.map(k => it[k]));
+  let firme = new Map();
+  function inCima() {
+    const nuove = new Map();
+    for (let i = 0; i < N; i++) {
+      const L = items[i]; if (!L?.length) continue; const su = [];
+      for (const it of L) { if (it.type === 'cover') continue; const f = firmaDi(it); nuove.set(it.id, f); const v = firme.get(it.id); if (v != null && v !== f) su.push(it.id); }
+      if (!su.length) continue;
+      // in cima, nell'ordine in cui erano; le coperture del testo originale restano dove sono (non devono coprire niente di nuovo)
+      const s = new Set(su); items[i] = [...L.filter(x => !s.has(x.id)), ...L.filter(x => s.has(x.id))];
+    }
+    firme = nuove;
+  }
+  function commit() { inCima(); if (storia.registra()) { syncUi(); schedulePreview(viewer.page - 1); } }
   function undo() { finishEdit(); storia.undo(); }
   function redo() { finishEdit(); storia.redo(); }
   async function restoreAll() { finishEdit(); await storia.tutto(); }
