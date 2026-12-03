@@ -76,6 +76,30 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     await ps.waitForSelector('.sg-vuota', { timeout: 15000 });
     ok((await (await fetch(BASE + '/__test/blob')).json()).length === 0, 'restano pezzi sul servizio');
   });
+  // foglio Google: ogni segnalazione è una riga del foglio, gli allegati nella cartella di Drive (finto Apps Script)
+  await prova('modo foglio Google: la segnalazione con un allegato grande (a pezzi) arriva come riga, allegato identico', async () => {
+    await fetch(BASE + '/__test/foglio', { method: 'POST', body: 'segreto-di-prova' });
+    const st = await (await fetch(BASE + '/api/segnala?op=stato')).json(); ok(st.attivo && st.modo === 'foglio', 'il servizio non è in modo foglio');
+    await pu.reload(); await pu.evaluate(() => { try { sessionStorage.clear(); } catch { } }); await pu.waitForSelector('.foot-sg'); await pu.click('.foot-sg'); await pu.waitForSelector('.sg-t');
+    await pu.waitForFunction(() => /foglio Google privato/.test(document.querySelector('.sg-priv')?.textContent || ''), null, { timeout: 8000 });
+    await pu.locator('.sg-tipo', { hasText: 'Una miglioria' }).click();
+    await pu.fill('.sg-t', 'Vorrei poter unire PDF trascinandoli. Parola-spia: rosmarino-12.'); await pu.fill('.sg input[type=text]', 'giulia@esempio.it');
+    await pu.locator('.sg input[type=file]').setInputFiles([FILE[0].p]);
+    await pu.locator('.sg-azioni .btn.primary').click();
+    await pu.waitForSelector('.sg-ok', { timeout: 60000 });
+    const conferma = await pu.locator('.sg-ok').innerText(); ok(!/cifrat/.test(conferma), 'la conferma parla di cifratura nel modo foglio');
+    const righe = await (await fetch(BASE + '/__test/foglio-righe')).json(), r = righe.find(x => /rosmarino-12/.test(x.testo));
+    ok(r, 'la riga non è arrivata nel foglio');
+    ok(r.tipo === 'miglioria' && r.contatto === 'giulia@esempio.it' && r.tecnico?.pagina && r.tecnico?.browser, 'riga incompleta: ' + JSON.stringify({ ...r, testo: undefined }));
+    ok(r.files.length === 1 && r.files[0].nome === FILE[0].n && r.files[0].sha === FILE[0].h, 'allegato arrivato diverso');
+    ok(conferma.includes(r.codice), 'il codice della conferma non è quello del foglio');
+  });
+  await prova('modo foglio: con il segreto sbagliato il foglio rifiuta e chi scrive lo sa', async () => {
+    await fetch(BASE + '/__test/foglio', { method: 'POST', body: 'segreto-sbagliato' });
+    const id = 'x'.repeat(20), r = await fetch(BASE + `/api/segnala?op=chiudi&id=${id}&parti=0`, { method: 'POST', body: JSON.stringify({ tipo: 'idea', testo: 'prova', files: [] }) });
+    const j = await r.json(); ok(!r.ok && /rifiutato|non autorizzato/.test(j.errore || ''), 'il foglio ha accettato un segreto sbagliato: ' + JSON.stringify(j));
+    ok(!(await (await fetch(BASE + '/__test/foglio-righe')).json()).some(x => x.testo === 'prova'), 'è stata scritta una riga');
+  });
   await b.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

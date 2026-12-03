@@ -3,6 +3,12 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.6', nome: 'Avvisi ovunque', data: '2026-12-03', punti: [
+    'I messaggi dei colleghi ti raggiungono in qualunque schermata e sul computer, anche mentre lavori in altri siti o programmi: basta una scheda di file360 aperta. Si risponde direttamente dall\'avviso.',
+    'I file ricevuti in chat non finiscono più da soli sul computer: restano nella conversazione e si salvano con «Scarica» (o come prima, se lo scegli nelle impostazioni).',
+    'Copia un messaggio con un clic, oppure scegli più messaggi o tutta la conversazione.',
+    'Mostra lo schermo: i commenti di chi guarda restano finché non li elimini e arrivano anche come avviso del computer, sopra gli altri programmi; il riquadro «Dove indica» si ingrandisce.',
+    'Le segnalazioni dal sito possono arrivare su un foglio Google, come un modulo compilato, con gli allegati in Drive.'] },
   { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
     'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti dà indicazioni con il puntatore, frecce, cerchi, penna e brevi commenti scritti.',
     '«Chiedi lo schermo»: chi deve aiutare chiede di vedere, l\'altro accetta con un clic. L\'invito resta nella conversazione: si entra anche dopo, e un collegamento caduto si rifà da solo.',

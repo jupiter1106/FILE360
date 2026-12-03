@@ -60,7 +60,7 @@ const Rete = (() => {
   const tipo = () => (typeof IS_TOUCH !== 'undefined' && IS_TOUCH && Math.min(screen.width, screen.height) < 820) ? 'telefono' : 'computer';
 
   /* ---------- stato ---------- */
-  let ID = null, ST = null, IMP = { auto: true, salva: true }, offset = 0, vapid = '', push = null, servizio = null, errore = null, motivo = '';
+  let ID = null, ST = null, IMP = { auto: true, salva: false }, offset = 0, vapid = '', push = null, servizio = null, errore = null, motivo = '';
   let membri = [], timer = 0, inCorso = false, attivo = false, veloce = 0, lento = 0, rapido = 0, avviato = null, ultimoOk = 0;
   const ascolta = new Set(), attese = new Map(), sessioni = new Map(), arrivati = [];
   const evento = (t, x) => { for (const f of ascolta) try { f(t, x); } catch (e) { console.warn(e); } };
@@ -282,7 +282,7 @@ const Rete = (() => {
     const mid = String(m.id || m.s).slice(0, 24);
     nomeArrivato(chiave(m.g, da), m.gn);
     if (!STORIA.some(x => x.id === mid)) registra({ id: mid, g: chiave(m.g, da), dir: 'in', da, nome: chi.nome, t: Date.now(), testo: String(m.testo || '').slice(0, TESTO_MAX), files: (m.files || []).map(f => ({ nome: String(f.n).slice(0, 200), size: +f.size || 0 })), s: m.s, letto: false, stato: IMP.auto ? 'ricevo' : 'da accettare' });
-    if (IMP.auto) return accetta(m, da, chi.nome);
+    if (IMP.auto) { avvisa(chi.nome, m.testo || '📎 ' + cosa, chiave(m.g, da)); return accetta(m, da, chi.nome); }
     RICHIESTE.set(mid, { m, da, nome: chi.nome });
     evento('richiesta', { m, da });
     toastActions(`${chi.nome} vuole mandarti ${cosa} (${peso(tot)})`, [['Accetta', () => accetta(m, da, chi.nome)], ['Rifiuta', () => rifiuta(m, da)]], 60000);
@@ -299,8 +299,8 @@ const Rete = (() => {
       sess.can = can;
       can.on((tp, x) => {
         if (tp === 'file' && x.dir === 'in' && (x.stato === 'arrivato' || x.stato === 'diverso')) {
-          arrivati.unshift({ x, da: nome, t: Date.now(), s: m.s }); if (x.stato === 'arrivato') salva(x, nome); evento('arrivo', x);
-          const r = STORIA?.find(y => y.s === m.s); if (r) { const f = (r.files || []).find(y => y.nome === x.nome && !y.stato); if (f) { f.stato = x.stato; MEM.set(r.id + '|' + f.nome, x); } if ((r.files || []).every(y => y.stato)) r.stato = r.files.every(y => y.stato === 'arrivato') ? 'arrivato' : 'diverso'; registra({ id: r.id }); }
+          arrivati.unshift({ x, da: nome, t: Date.now(), s: m.s }); evento('arrivo', x);
+          const r = STORIA?.find(y => y.s === m.s); if (r) { const f = (r.files || []).find(y => y.nome === x.nome && !y.stato); if (f) { f.stato = x.stato; MEM.set(r.id + '|' + f.nome, x); if (x.stato === 'arrivato') { tieni(r.id, x); salva(x, nome); } } if ((r.files || []).every(y => y.stato)) r.stato = r.files.every(y => y.stato === 'arrivato') ? 'arrivato' : 'diverso'; registra({ id: r.id }); }
         }
         if (tp === 'chiuso') { sess.stato = sess.stato === 'collego' ? 'irraggiungibile' : 'fatto'; evento('sessione', sess); setTimeout(() => sessioni.delete(m.s), 60000); }
         if (tp === 'progresso' || tp === 'file') evento('progresso', sess);
@@ -445,7 +445,7 @@ const Rete = (() => {
     schermi.set(x.s, x); evento('schermo', x);
     try {
       const pc = x.pc = nuovoPc(), dc = x.dc = canaleSchermo(pc);
-      dc.onmessage = e => { try { const v = JSON.parse(e.data); if (v.k === 'fine') { inviti.delete(tid); return chiudiCollegamento(x, 'fermato'); } if (v.k === 'pausa') { x.pausa = !!v.v; evento('schermo', x); } } catch { } };
+      dc.onmessage = e => { try { const v = JSON.parse(e.data); if (v.k === 'fine') { inviti.delete(tid); return chiudiCollegamento(x, 'fermato'); } if (v.k === 'pausa') { x.pausa = !!v.v; evento('schermo', x); } if (v.k === 'togli-commento' || v.k === 'pulisci') evento('schermo-segno-in', { s: x.s, ...v }); } catch { } };
       pc.ontrack = e => { if (e.track.kind === 'video') { x.stream = e.streams[0] || new MediaStream([e.track]); evento('schermo', x); } };
       pc.onconnectionstatechange = () => {
         const st = pc.connectionState;
@@ -568,7 +568,7 @@ const Rete = (() => {
     return STORIA.find(x => x.id === id);
   }
   const salvaPresto = () => { clearTimeout(salvaT); salvaT = setTimeout(() => DB.set('chat', STORIA.map(({ ...y }) => y)), 250); };
-  async function leggi(g) { await storia(); let n = 0; for (const x of STORIA) if (x.g === g && x.dir === 'in' && !x.letto) { x.letto = true; n++; } if (n) { salvaPresto(); evento('letto', g); } pillola(); return n; }
+  async function leggi(g) { togliAvviso(g); await storia(); let n = 0; for (const x of STORIA) if (x.g === g && x.dir === 'in' && !x.letto) { x.letto = true; n++; } if (n) { salvaPresto(); evento('letto', g); } pillola(); return n; }
   // fuori dalla chat: un pulsante fisso con i messaggi da leggere (l'avviso passa, questo resta finché non li leggi)
   function pillola() {
     if (typeof document === 'undefined' || !STORIA) return;
@@ -665,7 +665,7 @@ const Rete = (() => {
       }
       const nome = mitt.nome || m.nome || 'Un collega';
       registra({ id: m.id, g, dir: 'in', da: v.da, nome, t: Math.min(Date.now(), +m.t || Date.now()), testo: String(m.testo || '').slice(0, TESTO_MAX), files: files.map(f => ({ nome: f.name, size: f.size, stato: 'arrivato' })), stato: files.length ? 'arrivato' : undefined, letto: false, cassetta: true });
-      for (const f of files) { const x = { nome: f.name, size: f.size, tipo: f.type, file: f, stato: 'arrivato' }; MEM.set(m.id + '|' + f.name, x); arrivati.unshift({ x, da: nome, t: Date.now() }); await salva(x, nome); evento('arrivo', x); }
+      for (const f of files) { const x = { nome: f.name, size: f.size, tipo: f.type, file: f, stato: 'arrivato' }; MEM.set(m.id + '|' + f.name, x); arrivati.unshift({ x, da: nome, t: Date.now() }); await tieni(m.id, x); await salva(x, nome); evento('arrivo', x); }
       evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
       avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
     }
@@ -674,12 +674,64 @@ const Rete = (() => {
     if (statoDi(mitt) !== 'spento') { const ok = await cifra({ k: 'ok', id: m.id }, aadMsg(ID.d, v.da)); chiama('manda', { a: v.da, msg: ok }, ok).catch(() => { }); }
     else deposita(v.da, { id: idSess(), ricevuta: m.id }).catch(() => { });
   }
+  /* ---------- avvisi dei messaggi, in qualunque schermata ----------
+     Un riquadro in alto a destra per ogni conversazione con messaggi nuovi: chi scrive, il testo, «Rispondi» (si scrive
+     lì, senza cambiare pagina) e «Apri la chat». Resta finché non lo chiudi o leggi i messaggi. Un suono breve (si spegne
+     nelle impostazioni) e, con file360 in un'altra scheda, l'avviso del computer. Nessun avviso solo se stai già guardando
+     quella conversazione. */
+  let suonoCtx = null;
+  function suono() {
+    if (IMP.suono === false) return;
+    try {
+      suonoCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+      const t = suonoCtx.currentTime, g = suonoCtx.createGain(); g.connect(suonoCtx.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      for (const [f, d] of [[880, 0], [1320, 0.11]]) { const o = suonoCtx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(t + d); o.stop(t + d + 0.3); }
+    } catch { }
+  }
+  async function avvisoSistema(nome, testo, g) {
+    const titolo = g === '*' ? `${nome} · Tutto lo studio` : nomeGruppo(g) ? `${nome} · ${nomeGruppo(g)}` : nome;
+    const opz = { body: String(testo || '').slice(0, 180), tag: 'f360-msg-' + g, renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { g, url: '/passa-file/' } };
+    try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(titolo, opz); return; } } catch { }
+    try { const n = new Notification(titolo, opz); n.onclick = () => { window.focus(); Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); n.close(); }; } catch { }
+  }
+  // letta la conversazione, il suo avviso del sistema sparisce (non resta lì inutilmente)
+  async function togliAvvisoSistema(g) { try { const reg = await navigator.serviceWorker?.getRegistration(); for (const n of (await reg?.getNotifications({ tag: 'f360-msg-' + g })) || []) n.close(); } catch { } }
+  async function chiediAvvisi() { if (!('Notification' in window)) return 'non disponibile'; if (Notification.permission === 'default') try { await Notification.requestPermission(); } catch { } return Notification.permission; }
+  const avvisiMsg = new Map();   // g → riquadro
   function avvisa(nome, testo, g) {
     setTimeout(pillola, 300);
-    if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.visibilityState === 'visible') return;
-    toastActions(`${nome}: ${String(testo || '').replace(/\s+/g, ' ').slice(0, 90)}`, [['Rispondi', () => { Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); }]], 15000);
-    if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') try { new Notification(nome, { body: String(testo || '').slice(0, 140), tag: 'f360-' + g }); } catch { }
+    const guardo = Rete.convAperta === g && document.visibilityState === 'visible' && document.querySelector('.ch.aperta, .ch');
+    if (guardo) return;
+    suono();
+    // sul computer: basta una scheda di file360 aperta in Chrome, anche dietro altri siti o programmi. L'avviso del sistema
+    // resta finché non lo chiudi; cliccandolo si apre la conversazione.
+    if ((document.visibilityState !== 'visible' || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted') avvisoSistema(nome, testo, g);
+    if (typeof document === 'undefined' || typeof h !== 'function') return;
+    let box = document.getElementById('ch-avvisi'); if (!box) { box = h('div', { id: 'ch-avvisi', class: 'ch-avvisi', 'aria-live': 'polite' }); document.body.append(box); }
+    let r = avvisiMsg.get(g);
+    const apri = () => { chiudi(); Rete.apriConv = g; if (typeof nav === 'function') nav('passa'); };
+    const chiudi = () => { r?.el.remove(); avvisiMsg.delete(g); };
+    if (!r) {
+      const corpo = h('div', { class: 'ch-av-c' }), campo = h('input', { class: 'input', maxlength: TESTO_MAX, placeholder: 'Scrivi la risposta e premi Invio', 'aria-label': 'Risposta a ' + nome });
+      const risposta = h('div', { class: 'ch-av-r', hidden: true }, campo, h('button', { type: 'button', class: 'btn sm primary', 'aria-label': 'Invia la risposta', onclick: () => manda() }, ic('send', 14)));
+      const manda = async () => { const t = campo.value.trim(); if (!t) return; campo.disabled = true; try { await scrivi(g === '*' ? '*' : g.split(',').filter(d => d !== ID.d), { testo: t }, g === '*'); await leggi(g); toast('Risposta mandata a ' + nome); chiudi(); } catch (e) { campo.disabled = false; toast(e.message, 'error'); } };
+      campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); manda(); } if (e.key === 'Escape') { risposta.hidden = true; } });
+      const el = h('div', { class: 'ch-av', role: 'status' },
+        h('div', { class: 'ch-av-h' }, h('b', {}), iconBtn('x', 'Chiudi l\'avviso', () => chiudi())), corpo,
+        h('div', { class: 'ch-av-az' }, h('button', { type: 'button', class: 'btn sm primary', onclick: () => { risposta.hidden = false; campo.focus(); } }, ic('send', 14), 'Rispondi'), h('button', { type: 'button', class: 'btn sm', onclick: apri }, 'Apri la chat')),
+        risposta,
+        'Notification' in window && Notification.permission === 'default' ? h('button', { type: 'button', class: 'linkish small ch-av-perm', onclick: async e => { e.target.remove(); try { await Notification.requestPermission(); } catch { } } }, 'Avvisami anche quando file360 è in un\'altra scheda') : null);
+      r = { el, corpo, testi: [] }; avvisiMsg.set(g, r); box.prepend(el);
+      while (box.children.length > 3) { const ult = box.lastElementChild; for (const [k, v] of avvisiMsg) if (v.el === ult) avvisiMsg.delete(k); ult.remove(); }
+    }
+    r.testi.push(String(testo || '').replace(/\s+/g, ' ').slice(0, 140)); r.testi = r.testi.slice(-3);
+    r.el.querySelector('.ch-av-h b').textContent = g === '*' ? `${nome} · Tutto lo studio` : (nomeGruppo(g) ? `${nome} · ${nomeGruppo(g)}` : nome);
+    r.corpo.replaceChildren(...r.testi.map(t => h('p', {}, t)));
+    r.el.classList.remove('nuovo'); void r.el.offsetWidth; r.el.classList.add('nuovo');
   }
+  // letti i messaggi di una conversazione (aprendola), il suo avviso sparisce
+  const togliAvviso = g => { avvisiMsg.get(g)?.el.remove(); avvisiMsg.delete(g); togliAvvisoSistema(g); };
 
   /* ---------- coda: file per un computer spento, partono quando torna ---------- */
   async function inCoda(d, files, opz = {}) {
@@ -706,7 +758,28 @@ const Rete = (() => {
     } finally { inCodaOra = false; }
   }
 
-  /* ---------- dove finiscono i file arrivati ---------- */
+  /* ---------- dove finiscono i file arrivati ----------
+     Un file arrivato resta nella chat, conservato in file360 su questo computer (anche dopo aver chiuso il browser):
+     si salva nella cartella Download solo con «Scarica». «Salva da solo i file arrivati» (impostazioni) torna al
+     comportamento di una cartella condivisa. I file conservati occupano al massimo 2 GB: oltre, si tolgono i più vecchi. */
+  const MAX_TENUTI = 2e9;
+  async function tieni(id, x) {
+    if (!x?.file) return;
+    const k = 'f|' + id + '|' + x.nome;
+    try {
+      await DB.set(k, x.file);
+      let L = ((await DB.get('tenuti')) || []).filter(y => y.k !== k); L.push({ k, size: x.file.size || 0, t: Date.now() });
+      let tot = L.reduce((a, y) => a + y.size, 0);
+      while (tot > MAX_TENUTI && L.length > 1) { const v = L.shift(); tot -= v.size; await DB.del(v.k); }
+      await DB.set('tenuti', L);
+    } catch (e) { console.warn('file non conservato', e); }
+  }
+  // il file di un messaggio: in memoria se c'è, altrimenti quello conservato
+  async function fileDa(id, nome) {
+    const m = MEM.get(id + '|' + nome); if (m?.file) return m;
+    const f = await DB.get('f|' + id + '|' + nome); if (!f) return null;
+    const x = { file: f, nome, tipo: f.type, stato: 'arrivato' }; MEM.set(id + '|' + nome, x); return x;
+  }
   async function salva(x, da) {
     if (!IMP.salva) return;
     const dir = await DB.get('cartella');
@@ -756,13 +829,13 @@ const Rete = (() => {
         ID = ID || await identita();
         const r = await DB.get('studio'); if (!r || !r.codice) return false;
         ST = { codice: r.codice, ...(await deriva(r.codice)) };
-        IMP = { auto: true, salva: true, ...((await DB.get('impostazioni')) || {}) };
+        { const imp = (await DB.get('impostazioni')) || {}; IMP = { auto: true, ...imp, salva: imp.salvaScelto ? !!imp.salva : false }; }   // i file arrivati non si salvano più da soli sul computer, salvo scelta esplicita
         if (!(await sonda())) { evento('errore', new Error('servizio')); return false; }
         push = await pushEsistente(); attivo = true;
         if (!ascoltatori) {
           ascoltatori = true;
           document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ciaoOra(); else prossimo(); });
-          navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.t === 'rete-sveglia') ciaoOra(); });
+          navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.t === 'rete-sveglia') ciaoOra(); if (e.data?.t === 'rete-apri') { window.focus(); Rete.apriConv = e.data.g; if (typeof nav === 'function') nav('passa'); } });
           window.addEventListener('online', () => ciaoOra());
         }
         await storia(); await ciao(); prossimo(); setTimeout(pillola, 800); setTimeout(ritira, 1500);
@@ -781,12 +854,12 @@ const Rete = (() => {
   async function crea() { return entra(await nuovoCodice()); }
   async function esci() { if (ST && attivo) await chiama('esci').catch(() => { }); ferma(); ST = null; membri = []; await DB.del('studio'); try { localStorage.removeItem('file360-rete'); } catch { } evento('membri', membri); }
   async function togli(d) { await chiama('esci', { a: d }); await ciaoOra(); }
-  async function imposta(cambi) { Object.assign(IMP, cambi); await DB.set('impostazioni', IMP); evento('impostazioni', IMP); }
+  async function imposta(cambi) { if ('salva' in cambi) cambi.salvaScelto = true; Object.assign(IMP, cambi); await DB.set('impostazioni', IMP); evento('impostazioni', IMP); }
 
   const peso = n => n >= 1e9 ? (n / 1e9).toFixed(2).replace('.', ',') + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' byte';
   return {
     mostraSchermo, guardaSchermo, rifiutaSchermo, segnoSchermo, fineTrasmissione, pausaSchermo, chiediSchermo, rispostaRichiesta, smettiDiGuardare, get schermi() { return [...schermi.values()]; }, get trasmissioni() { return [...trasmissioni.values()]; }, get inviti() { return [...inviti.values()]; }, get richiesteSchermo() { return [...richiesteSchermo.values()]; },
-    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, _g: () => ST?.g, ritira, deposita, cassettaAttiva, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
+    avvia, ferma, verifica: () => (api() ? sonda() : false), entra, crea, esci, togli, imposta, manda, annulla, inCoda, scrivi, storia, leggi, riprova, accettaRichiesta, rifiutaRichiesta, pillola, _g: () => ST?.g, ritira, deposita, cassettaAttiva, nomeGruppo, rinominaGruppo, set chat(v) { const prima = chatAperta; chatAperta = !!v; if (v && !prima) ciaoOra(); }, file: (id, nome) => MEM.get(id + '|' + nome) || null, fileDa, chiediAvvisi, ciaoOra, attivaAvvisi, togliAvvisi, scegliCartella, cartella, leggiCodice, nuovoCodice, statoDi, peso,
     on: f => (ascolta.add(f), () => ascolta.delete(f)),
     get attiva() { return attivo && !!ST; }, get codice() { return ST ? ST.codice : null; }, get membri() { return membri; }, get io() { return ID ? ID.d : null; },
     altri: () => membri.filter(m => !m.io), get sessioni() { return [...sessioni.values()]; }, get arrivati() { return arrivati; },
@@ -802,7 +875,7 @@ const Rete = (() => {
    l'istantanea con i segni. Chi condivide: una barra sempre visibile (Pausa, Dove indica, Interrompi) e il riquadro «Dove
    indica», con il proprio schermo e i segni di chi guarda; se il browser lo permette resta sopra le altre finestre. */
 const SchermoUI = (() => {
-  const DURA = { cerchio: 10000, freccia: 10000, penna: 10000, commento: 16000 }, ROSSO = '#E5484D';
+  const DURA = { cerchio: 10000, freccia: 10000, penna: 10000, commento: Infinity }, ROSSO = '#E5484D';   // i commenti restano finché qualcuno li elimina
   const segniVuoti = () => ({ cerchi: [], frecce: [], penne: [], commenti: [], punti: {} });
   // il rettangolo (coordinate dello schermo) dove il video mostra davvero il contenuto: object-fit contain + zoom
   function contenuto(video) {
@@ -839,8 +912,8 @@ const SchermoUI = (() => {
       if (riga) righe.push(riga);
       const nf = 11 * scala, nh = k.nome ? nf * 1.4 : 0;
       const w = Math.max(...righe.map(t => c.measureText(t).width), k.nome ? (c.save(), c.font = `500 ${nf}px system-ui, sans-serif`, c.measureText(k.nome).width + (c.restore(), 0)) : 0) + pad * 2, h = righe.length * fs * 1.3 + pad * 2 + nh;
-      const bx = Math.min(x + 10 * scala, b.x + b.w - w - 4), by = Math.max(b.y + 4, y - h - 10 * scala);
-      c.fillStyle = ROSSO; c.beginPath(); c.arc(x, y, 5 * scala, 0, Math.PI * 2); c.fill();
+      const bx = Math.min(x + 14 * scala, b.x + b.w - w - 4), by = Math.max(b.y + 4, y - h - 12 * scala);
+      c.fillStyle = ROSSO; c.beginPath(); c.arc(x, y, 9 * scala, 0, Math.PI * 2); c.fill(); if (k.n) { c.save(); c.fillStyle = '#fff'; c.font = `700 ${11 * scala}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(k.n), x, y + 0.5 * scala); c.restore(); }
       c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowBlur = 8 * scala; c.beginPath(); c.roundRect(bx, by, w, h, 8 * scala); c.fill(); c.shadowBlur = 0;
       c.fillStyle = '#fff'; righe.forEach((t, i) => c.fillText(t, bx + pad, by + pad + nh + fs * (i + 0.95) * 1.3 - fs * 0.3));
       if (k.nome) { c.font = `500 ${nf}px system-ui, sans-serif`; c.globalAlpha = a * 0.85; c.fillText(k.nome, bx + pad, by + pad + nf); }
@@ -855,7 +928,6 @@ const SchermoUI = (() => {
       c.restore();
     }
     for (const k of ['cerchi', 'frecce', 'penne']) st[k] = st[k].filter(z => z.vivo || now - z.t < DURA[k === 'cerchi' ? 'cerchio' : k === 'frecce' ? 'freccia' : 'penna']);
-    st.commenti = st.commenti.filter(z => now - z.t < DURA.commento);
   }
   const ciclo = (cv, video, st, vivo) => { const f = () => { if (!vivo()) return; disegna(cv, video, st); requestAnimationFrame(f); }; requestAnimationFrame(f); };
   const MODI = [['indica', 'indica', 'Indica', 'Il collega vede dove punti'], ['freccia', 'freccia', 'Freccia', 'Trascina per disegnare una freccia'], ['cerchia', 'cerchia', 'Cerchia', 'Trascina per cerchiare'], ['penna', 'penna', 'Penna', 'Disegna a mano libera'], ['commento', 'commento', 'Commento', 'Clicca un punto e scrivi un\'indicazione']];
@@ -872,14 +944,17 @@ const SchermoUI = (() => {
     const st = segniVuoti(); let modo = 'indica';
     const tasti = MODI.map(([id, icona, testo, aiuto]) => h('button', { type: 'button', class: 'sc-t', dataset: { id }, 'aria-label': testo, title: aiuto, 'aria-pressed': String(id === modo), onclick: () => scegli(id) }, ic(icona, 16), h('span', {}, testo)));
     const scegli = id => { modo = id; scena.dataset.modo = id; for (const b of tasti) b.setAttribute('aria-pressed', String(b.dataset.id === id)); chiudiNota(); };
-    const pulisci = h('button', { type: 'button', class: 'sc-t', 'aria-label': 'Pulisci', title: 'Togli tutti i segni', onclick: () => { Object.assign(st, segniVuoti()); Rete.segnoSchermo(V.x.s, { k: 'pulisci' }); } }, ic('x', 16), h('span', {}, 'Pulisci'));
+    const pulisci = h('button', { type: 'button', class: 'sc-t', 'aria-label': 'Pulisci', title: 'Togli tutti i segni e i commenti', onclick: () => { Object.assign(st, segniVuoti()); Rete.segnoSchermo(V.x.s, { k: 'pulisci' }); elencoCom(); } }, ic('x', 16), h('span', {}, 'Pulisci'));
+    const listaCom = h('div', { class: 'sc-com', 'aria-label': 'Commenti', hidden: true });
+    // i commenti restano finché qualcuno li elimina: l'elenco in basso a sinistra, ognuno con la sua ×
+    function elencoCom() { listaCom.hidden = !st.commenti.length; listaCom.replaceChildren(...st.commenti.map(k => h('div', { class: 'sc-com-r' }, h('span', { class: 'sc-com-n' }, String(k.n || '')), h('span', { class: 'sc-com-t' }, k.testo), h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Elimina il commento ${k.n || ''}`, title: 'Elimina il commento (anche dal suo schermo)', onclick: () => { st.commenti = st.commenti.filter(z => z !== k); Rete.segnoSchermo(V.x.s, { k: 'togli-commento', id: k.id }); elencoCom(); } }, ic('x', 14))))); }
     const strumenti = h('div', { class: 'sc-strumenti', role: 'toolbar', 'aria-label': 'Indicazioni sullo schermo del collega' }, ...tasti, pulisci);
     const zLab = h('span', { class: 'sc-zl' }, '100%');
     const zoomBar = h('div', { class: 'sc-zb', role: 'group', 'aria-label': 'Ingrandimento' },
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Riduci', title: 'Riduci (−)', onclick: () => zoomA(Z.k / 1.25) }, ic('zoomout', 18)), zLab,
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ingrandisci', title: 'Ingrandisci (+)', onclick: () => zoomA(Z.k * 1.25) }, ic('zoomin', 18)),
       h('button', { type: 'button', class: 'sc-t sc-adatta', title: 'Tutto lo schermo nella finestra (0)', onclick: () => zoomA(1) }, 'Adatta'));
-    const scena = h('div', { class: 'sc-scena', dataset: { modo } }, zoom, cv, velo);
+    const scena = h('div', { class: 'sc-scena', dataset: { modo } }, zoom, cv, velo, listaCom);
     const chiudi = h('button', { type: 'button', class: 'btn sc-chiudi', onclick: () => { Rete.smettiDiGuardare(V.x.s); chiudiVista(); } }, 'Chiudi');
     const el = h('div', { class: 'sc', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Schermo di ' + x.nome, tabindex: '-1' },
       h('div', { class: 'sc-testa' }, h('div', { class: 'sc-chi' }, h('b', {}, 'Schermo di ' + x.nome), stato), strumenti, zoomBar,
@@ -917,7 +992,7 @@ const SchermoUI = (() => {
     });
     scena.addEventListener('pointerleave', () => { if (modo === 'indica') { delete st.punti.io; Rete.segnoSchermo(V.x.s, { k: 'via' }); } });
     scena.addEventListener('pointerdown', e => {
-      if (e.target.closest('.sc-nota-in')) return;
+      if (e.target.closest('.sc-nota-in, .sc-com')) return;
       tocchi.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (tocchi.size === 2) { disegno = null; trascina = null; const [a, b] = [...tocchi.values()]; pizzico = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: Z.k }; return; }
       const p = pos(e); scena.setPointerCapture(e.pointerId);
@@ -946,7 +1021,7 @@ const SchermoUI = (() => {
       const r = scena.getBoundingClientRect();
       nota = h('div', { class: 'sc-nota-in', style: { left: Math.min(e.clientX - r.left, r.width - 300) + 'px', top: Math.min(e.clientY - r.top + 12, r.height - 60) + 'px' } }, campo,
         h('button', { type: 'button', class: 'btn sm primary', onclick: () => manda() }, 'Mostra'));
-      const manda = () => { const t = campo.value.trim(); if (t) { st.commenti.push({ x: n4(p.x), y: n4(p.y), testo: t, t: Date.now() }); Rete.segnoSchermo(V.x.s, { k: 'commento', x: n4(p.x), y: n4(p.y), testo: t }); } chiudiNota(); };
+      const manda = () => { const t = campo.value.trim(); if (t) { const k = { id: Math.random().toString(36).slice(2, 10), n: ++V.nCom, x: n4(p.x), y: n4(p.y), testo: t, t: Date.now() }; st.commenti.push(k); Rete.segnoSchermo(V.x.s, { k: 'commento', ...k }); elencoCom(); } chiudiNota(); };
       campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); manda(); } if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); chiudiNota(); } });
       scena.append(nota); setTimeout(() => campo.focus(), 0);
     }
@@ -964,7 +1039,7 @@ const SchermoUI = (() => {
       if (e.key === '+' || e.key === '=') zoomA(Z.k * 1.25); if (e.key === '-') zoomA(Z.k / 1.25); if (e.key === '0') zoomA(1);
     });
     document.body.append(el); document.body.classList.add('sc-aperta'); el.focus();
-    V = { tid: x.tid, x, el, video, stato, st, velo };
+    V = { tid: x.tid, x, el, video, stato, st, velo, nCom: 0, elencoCom };
     ciclo(cv, video, st, () => V && V.el === el);
     new ResizeObserver(() => applica()).observe(scena);
     aggiornaVista(x);
@@ -988,7 +1063,7 @@ const SchermoUI = (() => {
   let B = null;
   function barra() {
     const tx = Rete.trasmissioni[0];
-    if (!tx) { B?.el.remove(); B?.mini?.remove(); try { B?.pip?.close(); } catch { } B = null; return; }
+    if (!tx) { if (B) for (const k of B.st.commenti) chiudiAvvisoCom(k.id); B?.el.remove(); B?.mini?.remove(); try { B?.pip?.close(); } catch { } B = null; return; }
     if (!B) {
       const testo = h('span', { class: 'sc-b-t' });
       const pausa = h('button', { type: 'button', class: 'btn sm sc-b-pausa', onclick: () => Rete.pausaSchermo(B.tx.tid, !B.tx.pausa) });
@@ -1012,9 +1087,11 @@ const SchermoUI = (() => {
     const cv = h('canvas', { class: 'sc-segni', 'aria-hidden': 'true' });
     const pip = 'documentPictureInPicture' in window ? h('button', { type: 'button', class: 'btn sm', onclick: () => sopra() }, 'Tienilo sopra le altre finestre') : null;
     const mini = h('div', { class: 'sc-mini', role: 'region', 'aria-label': 'Dove indica chi guarda' },
-      h('div', { class: 'sc-mini-t' }, h('b', {}, 'Dove indica'), iconBtn('x', 'Nascondi', () => { B.chiusoMini = true; mini.remove(); B.mini = null; })),
-      h('div', { class: 'sc-mini-v' }, video, cv), pip);
-    document.body.append(mini); B.mini = mini;
+      h('div', { class: 'sc-mini-t' }, h('b', {}, 'Dove indica'), h('div', { class: 'row' },
+        iconBtn('expand', 'Ingrandisci', e => { const g = mini.classList.toggle('grande'); e.currentTarget.setAttribute('aria-label', g ? 'Rimpicciolisci' : 'Ingrandisci'); e.currentTarget.title = g ? 'Rimpicciolisci' : 'Ingrandisci'; if (g) { mini.style.left = mini.style.top = mini.style.right = ''; } }),
+        iconBtn('x', 'Nascondi', () => { B.chiusoMini = true; mini.remove(); B.mini = null; }))),
+      h('div', { class: 'sc-mini-v' }, video, cv), h('div', { class: 'sc-mini-com', 'aria-label': 'Commenti di chi guarda', hidden: true }), pip);
+    document.body.append(mini); B.mini = mini; elencoMini();
     // si sposta trascinandolo dall'intestazione (resta sempre dentro la finestra)
     const testa = mini.querySelector('.sc-mini-t'); testa.title = 'Trascina per spostare';
     testa.addEventListener('pointerdown', e => {
@@ -1043,10 +1120,34 @@ const SchermoUI = (() => {
     if (v.k === 'cerchio') st.cerchi.push({ x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1, t });
     if (v.k === 'freccia') st.frecce.push({ x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1, t });
     if (v.k === 'penna' && Array.isArray(v.p)) st.penne.push({ p: v.p.slice(0, 800).map(Number), t });
-    if (v.k === 'commento') st.commenti.push({ x: v.x, y: v.y, testo: String(v.testo || '').slice(0, 120), nome: v.nome, t });
-    if (v.k === 'pulisci') Object.assign(st, segniVuoti(), { punti: st.punti });
+    if (v.k === 'commento') { const k = { id: String(v.id || Math.random().toString(36).slice(2, 10)), n: +v.n || st.commenti.length + 1, s: v.s, x: v.x, y: v.y, testo: String(v.testo || '').slice(0, 120), nome: v.nome, t }; st.commenti.push(k); avvisoCommento(k); }
+    if (v.k === 'togli-commento') togliCommento(v.id, false);
+    if (v.k === 'pulisci') { for (const k of st.commenti) chiudiAvvisoCom(k.id); Object.assign(st, segniVuoti(), { punti: st.punti }); }
+    elencoMini();
     if (['cerchio', 'freccia', 'penna', 'commento'].includes(v.k)) { if (!B.mini) apriMini(); else if (!B.pip) { B.mini.classList.add('lampo'); setTimeout(() => B?.mini?.classList.remove('lampo'), 600); } }
     B.ultimo = v;
+  }
+  // ogni commento di chi guarda arriva anche come avviso del computer, sopra qualunque programma, e resta finché non lo
+  // chiudi o lo elimini (il commento eliminato sparisce anche da lì)
+  const avvisiCom = new Map();
+  async function avvisoCommento(k) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opz = { body: k.testo, tag: 'f360-com-' + k.id, requireInteraction: true, renotify: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/' } }, titolo = `Indicazione ${k.n ? k.n + ' ' : ''}di ${k.nome || 'chi guarda'}`;
+    try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(titolo, opz); return; } } catch { }
+    try { const n = new Notification(titolo, opz); n.onclick = () => { window.focus(); apriMini(); }; avvisiCom.set(k.id, n); } catch { }
+  }
+  async function chiudiAvvisoCom(id) { avvisiCom.get(id)?.close(); avvisiCom.delete(id); try { const reg = await navigator.serviceWorker?.getRegistration(); for (const n of (await reg?.getNotifications({ tag: 'f360-com-' + id })) || []) n.close(); } catch { } }
+  function togliCommento(id, avvisa = true) {
+    if (!B) return; const k = B.st.commenti.find(z => z.id === id); if (!k) return;
+    B.st.commenti = B.st.commenti.filter(z => z !== k); chiudiAvvisoCom(id);
+    if (avvisa && k.s) Rete.segnoSchermo(k.s, { k: 'togli-commento', id });
+    elencoMini();
+  }
+  function elencoMini() {
+    const L = B?.mini?.querySelector('.sc-mini-com'); if (!L) return;
+    L.hidden = !B.st.commenti.length;
+    L.replaceChildren(...B.st.commenti.map(k => h('div', { class: 'sc-com-r' }, h('span', { class: 'sc-com-n' }, String(k.n || '')), h('span', { class: 'sc-com-t' }, k.testo),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Elimina il commento ${k.n || ''}`, title: 'Elimina il commento (anche dal suo schermo)', onclick: () => togliCommento(k.id) }, ic('x', 14)))));
   }
   // chi condivide, dalla pagina: lo schermo si sceglie qui (il browser lo chiede solo dopo un clic)
   async function condividi(dests, opz = {}) {
@@ -1058,6 +1159,7 @@ const SchermoUI = (() => {
     try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 }, cursor: 'always' }, audio: false, selfBrowserSurface: 'include', surfaceSwitching: 'include' }); }
     catch (e) { if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') toast('Non è stato possibile mostrare lo schermo: ' + (e.message || e), 'error'); return null; }
     await Rete.mostraSchermo(accesi, stream, opz);
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => { });   // per i commenti sopra gli altri programmi
     if (accesi.length < dests.length) toast(`Lo vedono solo i computer con file360 aperto (${accesi.length} di ${dests.length})`);
     return stream;
   }
@@ -1071,6 +1173,7 @@ const SchermoUI = (() => {
     if (tp === 'schermo') { if (x.dir === 'in') { if (x.stato !== 'finito') apriVista(x); aggiornaVista(x); } else barra(); }
     if (tp === 'trasmissione') barra();
     if (tp === 'schermo-segno') segno(x);
+    if (tp === 'schermo-segno-in' && V && V.x.s === x.s) { if (x.k === 'togli-commento') V.st.commenti = V.st.commenti.filter(z => z.id !== x.id); if (x.k === 'pulisci') Object.assign(V.st, segniVuoti()); V.elencoCom(); }
     if (tp === 'schermo-invito' && (x.scaduto || x.chiesto || x.silenzioso)) { avvisi.get('i' + x.tid)?.remove(); avvisi.delete('i' + x.tid); }
     if (tp === 'schermo' && x.dir === 'in') { avvisi.get('i' + x.tid)?.remove(); avvisi.delete('i' + x.tid); }
     if (tp === 'schermo-richiesta' && x.chiusa) { avvisi.get('r' + x.da)?.remove(); avvisi.delete('r' + x.da); }
@@ -1084,7 +1187,7 @@ const SchermoUI = (() => {
 
 function vistaRete(main) {
   const tok = {}; main._vista = tok;
-  const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); Rete.chat = false; setTimeout(() => Rete.pillola(), 300); });
+  const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); Rete.chat = false; Rete.convAperta = null; setTimeout(() => Rete.pillola(), 300); });
   const mio = () => vivo.v && main._vista === tok && main.isConnected;
   const metti = (...els) => { if (mio()) main.replaceChildren(...els); };
   const peso = Rete.peso;
@@ -1137,6 +1240,26 @@ function vistaRete(main) {
   const presenza = m => !m ? ['spento', 'uscito'] : { acceso: ['acceso', 'disponibile'], avviso: ['avviso', 'riceve con un avviso'], spento: ['spento', 'file360 chiuso: i messaggi partono quando torna'] }[Rete.statoDi(m)];
   const giorno = t => { const d = new Date(t), o = new Date(), ieri = new Date(Date.now() - 864e5); return d.toDateString() === o.toDateString() ? 'Oggi' : d.toDateString() === ieri.toDateString() ? 'Ieri' : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); };
   const oraHM = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  // copia del testo della chat: un messaggio, quelli scelti o tutta la conversazione, con data, ora e chi l'ha scritto
+  let scelti = null;   // null: niente selezione; Set di id: modalità «Seleziona»
+  const nomeDi = x => x.dir === 'out' ? 'Tu' : x.nome || (Rete.membri.find(m => m.d === x.da) || {}).nome || 'Collega';
+  const testoDi = x => `[${new Date(x.t).toLocaleDateString('it-IT')} ${oraHM(x.t)}] ${nomeDi(x)}: ${x.testo || ''}` + (x.files || []).map(f => `${x.testo ? '\n' : ''}📎 ${f.nome} (${peso(f.size)})`).join('');
+  async function copia(testo, cosa) {
+    try { await navigator.clipboard.writeText(testo); }
+    catch { const t = h('textarea', { style: { position: 'fixed', opacity: '0' } }); t.value = testo; document.body.append(t); t.select(); try { document.execCommand('copy'); } finally { t.remove(); } }
+    toast(cosa + ' copiat' + (/messaggi$/.test(cosa) ? 'i' : cosa === 'La conversazione' ? 'a' : 'o'));
+  }
+  const copiaScelti = async () => { const S = (await Rete.storia()).filter(x => x.g === conv && scelti?.has(x.id)); if (!S.length) return toast('Scegli almeno un messaggio'); await copia(S.map(testoDi).join('\n'), S.length === 1 ? 'Il messaggio' : `${S.length} messaggi`); fineScelta(); };
+  const copiaTutto = async () => { const S = (await Rete.storia()).filter(x => x.g === conv); if (!S.length) return toast('La conversazione è vuota'); await copia(S.map(testoDi).join('\n'), 'La conversazione'); fineScelta(); };
+  function inizioScelta() { scelti = new Set(); chat.classList.add('scelta'); disegnaScelta(); disegnaLog(); }
+  function fineScelta() { scelti = null; chat.classList.remove('scelta'); disegnaScelta(); disegnaLog(); }
+  function disegnaScelta() {
+    barraScelta.hidden = !scelti; if (!scelti) return;
+    barraScelta.replaceChildren(h('span', { class: 'ch-sb-n' }, scelti.size ? `${scelti.size} ${scelti.size === 1 ? 'messaggio scelto' : 'messaggi scelti'}` : 'Tocca i messaggi da copiare'),
+      h('button', { type: 'button', class: 'btn sm primary', disabled: !scelti.size, onclick: copiaScelti }, ic('copy', 14), 'Copia'),
+      h('button', { type: 'button', class: 'btn sm', onclick: copiaTutto }, 'Copia tutta la conversazione'),
+      h('button', { type: 'button', class: 'btn sm ghost', onclick: fineScelta }, 'Annulla'));
+  }
 
   const lato = h('aside', { class: 'ch-side', 'aria-label': 'Conversazioni' });
   const testaConv = h('header', { class: 'ch-h' });
@@ -1150,7 +1273,8 @@ function vistaRete(main) {
     h('p', { class: 'ch-help small muted' }, 'Invio per mandare, Maiusc+Invio per andare a capo. Trascina i file qui o incollali.'));
   const velo = h('div', { class: 'ch-drop', 'aria-hidden': 'true' }, ic('upload', 30), h('b', {}, 'Lascia i file per mandarli'));
   const live = h('div', { class: 'ch-live', role: 'status' });
-  const corpo = h('section', { class: 'ch-main', 'aria-label': 'Conversazione' }, testaConv, live, log, comp, velo);
+  const barraScelta = h('div', { class: 'ch-sb', role: 'toolbar', 'aria-label': 'Copia dei messaggi', hidden: true });
+  const corpo = h('section', { class: 'ch-main', 'aria-label': 'Conversazione' }, testaConv, live, log, barraScelta, comp, velo);
   const chat = h('div', { class: 'ch' }, lato, corpo);
 
   const altezza = () => { area.style.height = 'auto'; area.style.height = Math.min(area.scrollHeight, 180) + 'px'; };
@@ -1257,12 +1381,13 @@ function vistaRete(main) {
     const ds = destsDi(conv), uno = conv !== '*' && ds.length === 1 ? Rete.membri.find(m => m.d === ds[0]) : null;
     const sotto = conv === '*' ? `${Rete.altri().length} computer` : uno ? presenza(uno)[1] : ds.map(d => Rete.membri.find(m => m.d === d)).filter(Boolean).map(m => m.nome + (Rete.statoDi(m) === 'acceso' ? '' : ' (chiuso)')).join(' · ');
     testaConv.replaceChildren(
-      h('button', { type: 'button', class: 'icon-btn ch-back', 'aria-label': 'Torna alle conversazioni', onclick: () => { aperta = false; chat.classList.remove('aperta'); } }, ic('back', 18)),
+      h('button', { type: 'button', class: 'icon-btn ch-back', 'aria-label': 'Torna alle conversazioni', onclick: () => { aperta = false; chat.classList.remove('aperta'); Rete.convAperta = null; } }, ic('back', 18)),
       conv === '*' ? h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, '#') : uno ? h('span', { class: 'ch-avw' }, avatar(uno.d, uno.nome), h('i', { class: 'ch-dot ' + presenza(uno)[0] })) : h('span', { class: 'ch-av ch-av-g', 'aria-hidden': 'true' }, String(ds.length)),
       h('div', { class: 'ch-h-t' }, h('h3', {}, NOMEG(conv)), h('span', { class: 'small muted' }, conv !== '*' && !uno && Rete.nomeGruppo(conv) ? membriG(conv) : sotto)),
       ...(conv !== '*' && !uno ? [iconBtn('edit', 'Dai un nome al gruppo', () => rinomina(conv))] : []),
       // mostra lo schermo a chi è in questa conversazione (solo dove il browser lo permette: computer)
       h('div', { class: 'ch-h-az' },
+        h('button', { type: 'button', class: 'btn sm ch-sel', title: 'Scegli i messaggi da copiare, o copia tutta la conversazione', 'aria-pressed': String(!!scelti), onclick: () => scelti ? fineScelta() : inizioScelta() }, ic('copy', 16), h('span', {}, 'Copia')),
         navigator.mediaDevices?.getDisplayMedia ? h('button', { type: 'button', class: 'btn sm ch-schermo', title: 'Mostra il tuo schermo: chi guarda ti indica dove cliccare', onclick: () => SchermoUI.condividi(destsDi(conv), { g: conv === '*' ? '*' : destsDi(conv) }) }, ic('schermo', 16), h('span', {}, 'Mostra lo schermo')) : null,
         uno ? h('button', { type: 'button', class: 'btn sm ch-chiedi', title: `Chiedi a ${uno.nome} di mostrarti il suo schermo`, onclick: () => SchermoUI.chiedi(uno.d, { g: destsDi(conv) }) }, ic('eye', 16), h('span', {}, 'Chiedi lo schermo')) : null));
     disegnaLive();
@@ -1280,6 +1405,10 @@ function vistaRete(main) {
     for (const r of Rete.richiesteSchermo.filter(r => dentro(r.da))) righe.push(h('div', { class: 'ch-live-r' }, ic('eye', 16), h('span', {}, h('b', {}, r.nome), ' vuole vedere il tuo schermo'),
       h('button', { type: 'button', class: 'btn sm primary', onclick: () => { Rete.rispostaRichiesta(r.da, true); SchermoUI.condividi([r.da], { g: r.g }); } }, 'Mostra'),
       h('button', { type: 'button', class: 'btn sm ghost', onclick: () => Rete.rispostaRichiesta(r.da, false) }, 'Non ora')));
+    // gli avvisi sul computer: un invito finché non si sceglie (servono per i messaggi mentre si usano altri programmi)
+    if ('Notification' in window && Notification.permission === 'default' && !sessionStorage.getItem('f360-avvisi-dopo')) righe.unshift(h('div', { class: 'ch-live-r ch-live-av' }, ic('bell', 16), h('span', {}, 'Vuoi gli avvisi dei messaggi sul computer, anche mentre lavori in altri siti o programmi?'),
+      h('button', { type: 'button', class: 'btn sm primary', onclick: async () => { const p = await Rete.chiediAvvisi(); toast(p === 'granted' ? 'Avvisi attivi: basta tenere aperta una scheda di file360' : 'Avvisi non attivati: puoi riattivarli dal lucchetto accanto all\'indirizzo'); disegnaLive(); } }, 'Attiva gli avvisi'),
+      h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { try { sessionStorage.setItem('f360-avvisi-dopo', '1'); } catch { } disegnaLive(); } }, 'Più tardi')));
     live.replaceChildren(...righe);
   }
   const ST_TXT = { invio: 'invio…', consegnato: 'consegnato', 'in coda': 'in coda su questo computer: parte quando torna', 'in cassetta': 'nella cassetta dello studio: arriva quando apre file360', errore: 'non consegnato', rifiutato: 'rifiutato', annullato: 'annullato' };
@@ -1299,12 +1428,17 @@ function vistaRete(main) {
     const mem = Rete.file(x.id, f.nome), pdf = /\.pdf$/i.test(f.nome);
     const fz = sess?.can ? sess.can.file.find(y => y.nome === f.nome) : null, pct = fz && f.size ? Math.min(100, Math.round((fz.fatti || 0) / f.size * 100)) : null;
     const corso = sess && ['invio', 'ricevo'].includes(sess.stato) && pct != null && pct < 100;
-    const st = x.dir === 'in' ? (f.stato === 'arrivato' ? (mem?.salvato ? 'salvato in ' + mem.salvato : 'arrivato, identico') : f.stato === 'diverso' ? 'arrivato diverso: scartato' : x.stato === 'da accettare' ? 'da accettare' : x.stato === 'rifiutato' ? 'rifiutato' : corso ? `ricevo ${pct}%` : 'in arrivo…') : corso ? `invio ${pct}%` : '';
-    return h('div', { class: 'ch-f' }, h('span', { class: 'ch-f-ic' + (pdf ? ' pdf' : '') }, (f.nome.match(/\.([a-z0-9]{1,4})$/i)?.[1] || 'file').toUpperCase()),
+    const arrivato = x.dir === 'in' && f.stato === 'arrivato';
+    const st = x.dir === 'in' ? (arrivato ? (mem?.salvato ? 'salvato in ' + mem.salvato : 'arrivato · da scaricare') : f.stato === 'diverso' ? 'arrivato diverso: scartato' : x.stato === 'da accettare' ? 'da accettare' : x.stato === 'rifiutato' ? 'rifiutato' : corso ? `ricevo ${pct}%` : 'in arrivo…') : corso ? `invio ${pct}%` : '';
+    // il file si prende quando serve (in memoria o conservato in file360): niente finisce sul computer senza un clic
+    const prendi = async () => { const m = await Rete.fileDa(x.id, f.nome); if (!m?.file) { toast('Questo file non è più su questo computer: chiedi di rimandarlo', 'error'); return null; } return m; };
+    const scarica = async () => { const m = await prendi(); if (!m) return; download(m.file, f.nome, m.tipo || m.file.type || 'application/octet-stream'); m.salvato = 'Download'; disegnaLog(); };
+    const apri = async () => { const m = await prendi(); if (m) handoff('modifica', [m.file instanceof File ? m.file : new File([m.file], f.nome, { type: 'application/pdf' })]); };
+    return h('div', { class: 'ch-f' + (arrivato && !mem?.salvato ? ' nuovo' : '') }, h('span', { class: 'ch-f-ic' + (pdf ? ' pdf' : '') }, (f.nome.match(/\.([a-z0-9]{1,4})$/i)?.[1] || 'file').toUpperCase()),
       h('div', { class: 'ch-f-t' }, h('b', { title: f.nome }, f.nome), h('span', { class: 'small muted' }, peso(f.size) + (st ? ' · ' + st : '')), corso ? h('div', { class: 'pa-bar' }, h('i', { style: { width: pct + '%' } })) : null),
-      mem?.file ? h('div', { class: 'ch-f-a' },
-        h('button', { type: 'button', class: 'btn sm', title: 'Scarica', 'aria-label': 'Scarica ' + f.nome, onclick: () => download(mem.file, f.nome, mem.tipo || mem.file.type || 'application/octet-stream') }, ic('download', 14)),
-        pdf ? h('button', { type: 'button', class: 'btn sm', title: 'Apri in file360', 'aria-label': 'Apri ' + f.nome + ' in file360', onclick: () => handoff('modifica', [mem.file instanceof File ? mem.file : new File([mem.file], f.nome, { type: 'application/pdf' })]) }, ic('textedit', 14), h('span', { class: 'ch-f-l' }, 'Apri')) : null) : null);
+      mem?.file || arrivato ? h('div', { class: 'ch-f-a' },
+        h('button', { type: 'button', class: 'btn sm ch-f-dl', title: 'Scarica sul computer', 'aria-label': 'Scarica ' + f.nome, onclick: scarica }, ic('download', 14), h('span', { class: 'ch-f-l' }, 'Scarica')),
+        pdf ? h('button', { type: 'button', class: 'btn sm', title: 'Apri in file360', 'aria-label': 'Apri ' + f.nome + ' in file360', onclick: apri }, ic('textedit', 14), h('span', { class: 'ch-f-l' }, 'Apri')) : null) : null);
   }
   async function disegnaLog() {
     if (!conv) return log.replaceChildren();
@@ -1317,7 +1451,10 @@ function vistaRete(main) {
       const seguito = prec && prec.da === x.da && x.t - prec.t < 5 * 60e3;
       const nome = x.dir === 'out' ? 'Tu' : x.nome || (Rete.membri.find(m => m.d === x.da) || {}).nome || 'Collega';
       const sIn = x.s ? sess.find(z => z.s === x.s) : null, sOut = x.dir === 'out' ? sess.filter(z => z.mid === x.id) : [];
-      els.push(h('div', { class: 'ch-m ' + x.dir + (seguito ? ' seg' : ''), dataset: { id: x.id } },
+      const sc = scelti?.has(x.id);
+      els.push(h('div', { class: 'ch-m ' + x.dir + (seguito ? ' seg' : '') + (sc ? ' scelto' : ''), dataset: { id: x.id }, onclick: scelti ? e => { if (e.target.closest('button')) return; scelti.has(x.id) ? scelti.delete(x.id) : scelti.add(x.id); disegnaScelta(); disegnaLog(); } : null },
+        scelti ? h('span', { class: 'ch-m-sc' + (sc ? ' on' : ''), role: 'checkbox', 'aria-checked': String(!!sc), 'aria-label': 'Scegli il messaggio', tabindex: '0', onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.currentTarget.click(); } } }, sc ? ic('check', 13, 3) : null) : null,
+        x.testo || x.files?.length ? h('div', { class: 'ch-m-az' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Copia il messaggio', title: 'Copia il messaggio', onclick: () => copia(testoDi(x), 'Il messaggio') }, ic('copy', 15))) : null,
         seguito ? h('span', { class: 'ch-m-o', 'aria-hidden': 'true' }, oraHM(x.t)) : avatar(x.da, nome, x.dir === 'out' ? 'io' : ''),
         h('div', { class: 'ch-m-b' },
           seguito ? null : h('div', { class: 'ch-m-h' }, h('b', {}, nome), h('span', { class: 'small muted' }, oraHM(x.t))),
@@ -1332,7 +1469,8 @@ function vistaRete(main) {
   }
   async function apri(g) {
     if (conv !== g) log._fatto = false;
-    conv = g; aperta = true; chat.classList.add('aperta');
+    if (conv !== g && scelti) { scelti = null; chat.classList.remove('scelta'); disegnaScelta(); }
+    conv = g; aperta = true; chat.classList.add('aperta'); Rete.convAperta = g;
     try { sessionStorage.setItem('file360-rete-conv', g); } catch { }
     await Rete.leggi(g);
     disegnaTesta(); await disegnaLato(); await disegnaLog();
@@ -1353,7 +1491,11 @@ function vistaRete(main) {
       sw('Ricevi senza chiedere', I.auto, v => Rete.imposta({ auto: v }), 'I file dai computer dello studio arrivano da soli, come in una cartella condivisa.'),
       Rete.modo === 'ponte' ? h('p', { class: 'rt-opt small muted rt-ponte' }, ic('shield', 14), ' Appuntamento gratuito su servizi pubblici (HiveMQ, EMQX, shiftr.io): passano solo messaggi cifrati con la chiave dello studio, mai i file. Senza database sul sito, gli avvisi a file360 chiuso non ci sono: i file partono quando file360 è aperto su tutti e due i computer.') : null,
       Rete.modo === 'ponte' ? null : sw('Avvisami anche a file360 chiuso', Rete.avvisi, async v => { try { v ? await Rete.attivaAvvisi() : await Rete.togliAvvisi(); toast(v ? 'Avvisi attivi: i colleghi ti raggiungono anche a file360 chiuso' : 'Avvisi disattivati'); } catch (e) { toast(e.message, 'error'); } disegna(); }, 'Una notifica del browser ti chiama quando un collega ti manda file.'),
-      window.showDirectoryPicker ? h('div', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Cartella dei file in arrivo'), h('span', { class: 'small muted' }, cart ? (cart.ok ? `I file finiscono in «${cart.nome}».` : `«${cart.nome}»: il browser chiede di nuovo il permesso.`) : 'Ora finiscono in Download.')),
+      'Notification' in window ? h('div', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Avvisi sul computer'), h('span', { class: 'small muted' }, Notification.permission === 'granted' ? 'Attivi: i messaggi compaiono sul computer anche mentre lavori in altri siti o programmi. Basta tenere aperta una scheda di file360.' : Notification.permission === 'denied' ? 'Bloccati da Chrome: clicca il lucchetto accanto all\'indirizzo, poi Notifiche → Consenti.' : 'Per vedere i messaggi anche mentre lavori in altri siti o programmi.')),
+        Notification.permission === 'default' ? h('button', { type: 'button', class: 'btn sm', onclick: async () => { await Rete.chiediAvvisi(); disegna(); } }, 'Attiva') : null) : null,
+      sw('Suono dei messaggi', I.suono !== false, v => Rete.imposta({ suono: v }), 'Un suono breve quando arriva un messaggio, in qualunque schermata di file360.'),
+      sw('Salva da solo i file arrivati', I.salva, async v => { await Rete.imposta({ salva: v }); disegna(); }, 'Spento: i file restano nella chat e si salvano sul computer solo con «Scarica». Acceso: finiscono da soli in Download, come in una cartella condivisa.'),
+      I.salva && window.showDirectoryPicker ? h('div', { class: 'rt-opt' }, h('span', {}, h('b', {}, 'Cartella dei file in arrivo'), h('span', { class: 'small muted' }, cart ? (cart.ok ? `I file finiscono in «${cart.nome}».` : `«${cart.nome}»: il browser chiede di nuovo il permesso.`) : 'Ora finiscono in Download.')),
         h('button', { type: 'button', class: 'btn sm', onclick: async () => { try { if (cart && !cart.ok) await cart.dir.requestPermission({ mode: 'readwrite' }); else await Rete.scegliCartella(); disegna(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'error'); } } }, cart && !cart.ok ? 'Consenti' : 'Scegli…')) : null,
       h('div', { class: 'row rt-azioni' }, h('button', { type: 'button', class: 'btn sm', onclick: () => mostraCodice(Rete.codice) }, ic('key', 14), 'Mostra il codice dello studio'),
         h('button', { type: 'button', class: 'btn sm ghost', onclick: async () => { if (!confirm('Uscire dalla rete dello studio su questo computer?')) return; await Rete.esci(); disegna(); } }, 'Esci dalla rete')));

@@ -180,8 +180,10 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    const c = cs[0]; if (c) { c.postMessage({ t: 'rete-sveglia' }); return c.focus(); }
-    return self.clients.openWindow((e.notification.data && e.notification.data.url) || '/');
+    // un avviso di un messaggio porta alla sua conversazione (nella scheda di file360 già aperta, se c'è)
+    const d = e.notification.data || {}, c = cs.find(x => x.focused) || cs[0];
+    if (c) { c.postMessage({ t: 'rete-sveglia' }); if (d.g) c.postMessage({ t: 'rete-apri', g: d.g }); return c.focus(); }
+    return self.clients.openWindow(d.url || '/');
   }));
 });
 """

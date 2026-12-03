@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Server locale per provare la Rete dello studio: il sito compilato (dist/netlify, con le sue intestazioni) e
 // /api/rete con la VERA funzione Netlify su un magazzino Blobs locale (@netlify/blobs/server) se c'è, altrimenti
 // sullo stesso codice con un magazzino in memoria.   Uso: node test/rete_server.mjs PORTA
@@ -34,6 +35,7 @@ process.env.VERCEL_BLOB_FILE_URL = `http://127.0.0.1:${porta}/__blobfile/`;
 const segnala = (await import('../api/segnala.mjs')).POST, cassetta = (await import('../api/cassetta.mjs')).POST;
 // SENZA_CASSETTA=1: il sito senza spazio Blob (la coda resta sul computer di chi manda, come prima)
 if (process.env.SENZA_CASSETTA === '1') delete process.env.BLOB_READ_WRITE_TOKEN;
+const FOGLIO = { pezzi: new Map(), righe: [], eco: new Map(), n: 0 };
 async function corpoDi(req) { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); }
 async function finto(req, res, u) {
   const ok = req.headers.authorization === 'Bearer vercel_blob_rw_negozio1_segreto';
@@ -53,6 +55,20 @@ async function finto(req, res, u) {
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname.startsWith('/__blob')) return finto(req, res, u);
+  // finto Apps Script del foglio Google (tools/segnalazioni-foglio.gs): stesso protocollo, compreso il rinvio 302
+  if (u.pathname === '/__foglio' && req.method === 'POST') {
+    let r; try { r = JSON.parse((await corpoDi(req)).toString()); } catch { r = {}; }
+    let esito;
+    if (r.segreto !== 'segreto-di-prova') esito = { errore: 'non autorizzato' };
+    else if (r.azione === 'parte') { FOGLIO.pezzi.set(r.id + '-' + r.n, Buffer.from(r.dati, 'base64')); esito = { ok: true }; }
+    else if (r.azione === 'chiudi') { const files = (r.scheda.files || []).map(f => ({ nome: f.nome, b: Buffer.concat(f.parti.map(n => FOGLIO.pezzi.get(r.id + '-' + n) || Buffer.alloc(0))) })); FOGLIO.righe.push({ codice: r.codice, ...r.scheda, files: files.map(f => ({ nome: f.nome, size: f.b.length, sha: crypto.createHash('sha256').update(f.b).digest('hex') })) }); esito = { ok: true, codice: r.codice }; }
+    else esito = { errore: 'azione sconosciuta' };
+    const k = String(++FOGLIO.n); FOGLIO.eco.set(k, esito);
+    res.writeHead(302, { location: `http://127.0.0.1:${porta}/__foglio/eco?k=${k}` }); return res.end();
+  }
+  if (u.pathname === '/__foglio/eco') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(FOGLIO.eco.get(u.searchParams.get('k')) || { errore: 'eco' })); }
+  if (u.pathname === '/__test/foglio') { process.env.FILE360_SEGNALAZIONI_FOGLIO = `http://127.0.0.1:${porta}/__foglio`; process.env.FILE360_SEGNALAZIONI_SEGRETO = (await corpoDi(req)).toString() || 'segreto-di-prova'; res.writeHead(200); return res.end('ok'); }
+  if (u.pathname === '/__test/foglio-righe') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(FOGLIO.righe)); }
   if (u.pathname === '/__test/chiave') { process.env.FILE360_SEGNALAZIONI_CHIAVE = (await corpoDi(req)).toString(); res.writeHead(200); return res.end('ok'); }
   if (u.pathname === '/__test/blob') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify([...BLOB.entries()].map(([p, x]) => ({ p, b64: x.b.toString('base64') })))); }
   if (u.pathname === '/api/cassetta' || u.pathname === '/api/cassetta/') {

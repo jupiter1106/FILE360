@@ -39,7 +39,9 @@ const Segnala = (() => {
     const tot = files.reduce((a, f) => a + f.size, 0);
     if (tot > (st.limiti?.perSegnalazione || 25e6)) throw new Error(`Gli allegati superano ${Math.round((st.limiti?.perSegnalazione || 25e6) / 1e6)} MB: allega solo le pagine che servono (Dividi) o comprimi il file.`);
     if (files.length && st.spazio === false) throw new Error('Lo spazio per gli allegati è pieno in questo momento: manda la segnalazione senza allegati.');
-    const id = b64u(crypto.getRandomValues(new Uint8Array(18))), c = await cifratore(st.chiave);
+    // modo «foglio»: la segnalazione arriva al foglio Google di chi sviluppa (per riga, come un modulo); modo cifrato: solo dati cifrati
+    const foglio = st.modo === 'foglio';
+    const id = b64u(crypto.getRandomValues(new Uint8Array(18))), c = foglio ? { cifra: async u8 => u8, raw: new Uint8Array(0) } : await cifratore(st.chiave);
     const descr = []; let n = 0, fatti = 0;
     const post = async (q, corpo) => {
       for (let tent = 0; ; tent++) {
@@ -57,7 +59,7 @@ const Segnala = (() => {
       descr.push({ nome: f.name, tipo: f.type || '', size: f.size, parti });
     }
     const scheda = { v: 1, tipo, testo: String(testo || '').slice(0, MAX_TESTO), contatto: String(contatto || '').slice(0, 200), files: descr, t: Date.now(), tecnico: tecnico(extra) };
-    const r = await post(`op=chiudi&id=${id}&parti=${n}`, unisci(c.raw, await c.cifra(enc.encode(JSON.stringify(scheda)))));
+    const r = await post(`op=chiudi&id=${id}&parti=${n}`, foglio ? enc.encode(JSON.stringify(scheda)) : unisci(c.raw, await c.cifra(enc.encode(JSON.stringify(scheda)))));
     progresso(1); return r.codice || id.slice(0, 6).toUpperCase();
   }
 
@@ -93,7 +95,7 @@ const Segnala = (() => {
     zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('over'); files = [...files, ...(e.dataTransfer?.files || [])]; disegnaFile(); });
     const info = tecnico(opz.extra);
     const tech = h('details', { class: 'sg-tech' }, h('summary', {}, 'Informazioni tecniche incluse'), h('dl', {}, Object.entries(info).filter(([, v]) => v != null && v !== '').map(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v).slice(0, 300))])));
-    const avviso = h('p', { class: 'sg-priv small' }, ic('shield', 14), h('span', {}, 'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.'));
+    const avviso = h('p', { class: 'sg-priv small' }, ic('shield', 14), h('span', { class: 'sg-priv-t' }, 'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.'));
     const barra = h('div', { class: 'pa-bar sg-bar', hidden: true }, h('i', { style: { width: '0%' } }));
     const statoEl = h('p', { class: 'small muted sg-stato' });
     const bInvia = h('button', { type: 'button', class: 'btn primary', onclick: invia }, ic('send', 16), 'Invia');
@@ -104,6 +106,7 @@ const Segnala = (() => {
     mref = modal(corpo, { width: 600, label: 'Segnala un problema o un’idea' });
     setTimeout(() => area.focus(), 60);
     stato().then(st => {
+      if (st.attivo && st.modo === 'foglio') avviso.querySelector('.sg-priv-t').textContent = 'Testo e allegati arrivano solo a chi sviluppa file360, in un foglio Google privato, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.';
       if (st.attivo) return;
       bInvia.disabled = true;
       statoEl.textContent = st.motivo === 'locale' ? 'Le segnalazioni si mandano dal sito di file360 (non dal file scaricato).' : 'Le segnalazioni non sono ancora attive su questo sito: riprova più tardi.';
@@ -111,11 +114,11 @@ const Segnala = (() => {
     async function invia() {
       const testo = area.value.trim();
       if (!testo && !files.length) { area.focus(); statoEl.textContent = 'Scrivi due righe o allega un file.'; return; }
-      bInvia.disabled = true; barra.hidden = !files.length; statoEl.textContent = files.length ? 'Cifro e invio gli allegati…' : 'Invio…';
+      bInvia.disabled = true; barra.hidden = !files.length; statoEl.textContent = files.length ? (statoC?.modo === 'foglio' ? 'Invio gli allegati…' : 'Cifro e invio gli allegati…') : 'Invio…';
       try {
         const codice = await manda({ tipo, testo, contatto: contatto.value.trim(), files, extra: opz.extra }, p => { barra.firstChild.style.width = Math.round(p * 100) + '%'; });
         corpo.replaceChildren(h('div', { class: 'sg-ok' }, h('span', { class: 'sg-ok-ic' }, ic('check', 26, 2.6)), h('h3', {}, 'Grazie: segnalazione ricevuta'),
-          h('p', { class: 'muted' }, `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}, cifrati` : ''}. Se hai lasciato un contatto, ti rispondiamo lì.`),
+          h('p', { class: 'muted' }, `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}${statoC?.modo === 'foglio' ? '' : ', cifrati'}` : ''}. Se hai lasciato un contatto, ti rispondiamo lì.`),
           h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Chiudi')));
       } catch (e) { bInvia.disabled = false; barra.hidden = true; statoEl.textContent = e.message; }
     }
@@ -165,6 +168,9 @@ const Segnala = (() => {
 
   async function casella(main) {
     const box = h('div', { class: 'sg-casella' }); main.replaceChildren(box);
+    // con il foglio Google le segnalazioni non passano da qui: si leggono nel foglio
+    const st0 = await stato();
+    if (st0.attivo && st0.modo === 'foglio') return box.replaceChildren(h('div', { class: 'sg-ch' }, h('div', {}, h('h2', {}, 'Segnalazioni ricevute'), h('p', { class: 'muted small' }, 'Le segnalazioni di questo sito arrivano nel foglio Google collegato: una riga per segnalazione, gli allegati nella cartella «Segnalazioni file360» del tuo Drive.'))));
     const K = await chiavi();
     if (!K) return preparazione(box, main);
     const st = await stato();
