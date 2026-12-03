@@ -502,3 +502,64 @@ La prova di annullamento dell'OCR ora usa un lavoro lungo (1000 pagine): con una
 2. **Trasparenze in PDF/A-1b**: la norma le vieta, quindi quelle pagine diventano immagine. Lo strumento propone PDF/A-2b, che le ammette.
 3. **OCR delle scansioni**: 1,8 s a pagina con 4 processori. Il resto del tempo è la lettura vera e propria, con il modello accurato.
 4. **Pagine senza tag**: unendo un file che non ha tag, le sue pagine restano senza tag. Inventarli sarebbe peggio.
+
+## 11. Stress test degli strumenti arrivati dopo il 18 novembre
+
+*3 dicembre 2026. Tutto ciò che è stato aggiunto o corretto dopo il secondo giro: chat e cassetta della rete dello studio, Compiti, Rileva AI, Analisi contratto, Vendite e acquisti, Incassi, Autenticità, PDF in PowerPoint, Commenti, Filigrana, Testo dal PDF, Contratti.*
+
+### Come è stato fatto
+
+- **Rete dello studio** (`test/stress/rete_stress.js`): quattro computer simulati nello stesso studio.
+  - 300 messaggi di fila a tre colleghi;
+  - 23 messaggi ostili costruiti a mano;
+  - un file da 150 MB e tre da 25 MB in contemporanea, controllati con l'impronta;
+  - un collega spento mentre gli arrivano 20 messaggi.
+- **Compiti**: 24 compiti ostili ricevuti da un collega, 3000 compiti nella pagina, 400 frasi strane nell'inserimento rapido.
+- **File ostili** (`test/stress/make_corpus2.py`, 38 file nuovi):
+  - fatture con codice HTML, entità che si moltiplicano, troncate, in Latin‑1, con importi assurdi;
+  - ZIP vuoti, troncati, annidati, con percorsi pericolosi, e uno «bomba» da 400 MB una volta estratto;
+  - estratti conto con formule, date impossibili e importi in più formati;
+  - documenti vuoti, binari o finti;
+  - più i 12 PDF ostili del primo stress test.
+  Ogni file è passato in 10 strumenti: 380 prove.
+- **Testo sporco** (`test/stress/testo_sporco.js`): 310 prove. Si carica un file e si cerca nella pagina «null», «undefined», «NaN» o «[object Object]».
+- **Scala** (fase `scala2`): 3600 fatture, 8000 movimenti, 400.000 parole, PDF da 1000 pagine e da 178 MB di foto.
+
+### Che cosa non reggeva, e com'è ora
+
+| Problema trovato | Prima | Dopo |
+|---|---|---|
+| Messaggio a tre colleghi: conferme di ricezione sovrascritte | 300 messaggi in 542 s, **0 consegnati** confermati | 300 su 300 in 48 s, nell'ordine giusto |
+| Collega spento che si riaccende | **12 messaggi su 20** recapitati | 20 su 20 entro 10 s (coda senza aggiornamenti persi, cassetta ritirata appena si torna in rete) |
+| Messaggi ostili (campi di tipo sbagliato, nomi file lunghissimi) | errori che fermavano la ricezione | scartati o ripuliti, nessun errore |
+| Un compito ostile ricevuto | **la pagina Compiti non si apriva più** | campi controllati uno per uno, limiti a titolo, note, passi, allegati, cronologia |
+| 3000 compiti | pagina ferma 666 ms | a blocchi di 60 con «Mostra altri»: 0 ms di blocco |
+| Incassi, 3600 fatture e 8000 movimenti | pagina **bloccata 45 s** (52,6 s in tutto) | 0,49 s di blocco, 7,2 s in tutto; abbinamento in 0,4 s (110 volte più veloce) con **esiti identici** su 3 casi e 11.000 righe confrontate |
+| Vendite, 3600 fatture | pagina ferma 2,3 s, avanzamento immobile | 0,15 s di blocco, l'avanzamento si muove |
+| ZIP «bomba» in Vendite e Incassi | pagina ferma 3,9 s | si ferma a 200 MB estratti, 0,2 s, e dice quale file e perché |
+| ZIP vuoto o senza fatture | «Carica anche l'estratto conto», come se le fatture ci fossero | «archivio vuoto» / «nell'archivio non ci sono fatture elettroniche» |
+| Totale della fattura mancante o sbagliato | Incassi cercava un pagamento di 0 € o della cifra sbagliata | si usa imponibile + IVA; Vendite lo segnala tra le scoperte (nessun falso allarme sulle 763 fatture di prova) |
+| CSV della banca con «;» nella causale senza virgolette | un movimento perso e uno da −20 € letto come **+18 €** | 7 movimenti su 7 giusti |
+| CSV in Windows‑1252 (€, lettere accentate) | caratteri rovinati | letto con la codifica giusta |
+| Data impossibile (31 febbraio) nel CSV | accettata come 3 marzo | riga scartata e dichiarata accanto all'estratto |
+| Analisi contratto su un testo che non è un contratto | «**Nessuna clausola a rischio trovata**» (falsa rassicurazione) | «Questo testo non sembra un contratto»; riconosce anche i contratti generici (prestazione d'opera, cessione di quote) |
+| Word finto, ZIP rinominato, file binario come .txt | errore in inglese della libreria o testo spazzatura analizzato | messaggio chiaro in italiano (Rileva AI, Conta parole, Analisi contratto) |
+| Strumenti con «qualunque file» | accettavano anche .csv, .xml, .zip non previsti | accettano solo i loro formati o file senza estensione |
+| «null» scritto sullo schermo | in **7 schermate** (Commenti, Analisi contratto, Vendite vuota) | 0 su 310 prove: un controllo comune impedisce che un elemento assente diventi testo, in ogni strumento |
+
+### Il resto, senza problemi
+
+- **380 prove sui file ostili**: 0 errori sfuggiti, 0 codice eseguito dai file (XSS), 0 richieste di rete.
+- **File di 150 MB tra due computer**: arrivato identico (stessa impronta SHA‑256); tre file da 25 MB in contemporanea, tutti identici.
+- **400 frasi strane** nell'inserimento rapido dei compiti: nessun errore, nessuna data impossibile.
+- **Scala, blocco più lungo della pagina**:
+  - Rileva AI su 400.000 parole: 1,1 s;
+  - Filigrana su 1000 pagine: 1,1 s;
+  - Autenticità su 178 MB di foto: 0,9 s;
+  - tutto il resto sotto 0,2 s.
+  - PDF in PowerPoint fa 1000 diapositive in 85 s senza mai bloccare la pagina.
+
+### Che cosa resta
+
+1. **CSV davvero ambigui**: un «;» nella causale si ricolloca solo se le colonne in più sono nella descrizione, cioè nel caso normale. Un file con colonne spostate in modo diverso resta da controllare a mano.
+2. **Fatture con il totale che non torna**: si usa imponibile + IVA e si avvisa. Quale dei due numeri sia giusto lo sa solo chi ha emesso la fattura.

@@ -16,3 +16,6 @@ dati/mappa/province/
 
 # dipendenza del servizio della rete dello studio (Netlify la installa da package.json)
 /node_modules
+
+# corpus grande del secondo stress test (si rifà con test/stress/make_corpus2.py)
+test/stress/corpus2-grandi/

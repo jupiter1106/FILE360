@@ -40,6 +40,11 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     await pu.fill('.sg-t', TESTO); await pu.fill('.sg input[type=text]', 'prova@esempio.it');
     await pu.locator('.sg-zona input[type=file]').setInputFiles(FILE.map(f => f.p));
     ok(await pu.locator('.sg-files .ch-a').count() === 2, 'allegati non elencati');
+    // senza il consenso esplicito gli allegati non partono
+    await pu.locator('.sg-azioni .btn.primary').click(); await pu.waitForTimeout(400);
+    ok(await pu.locator('.sg-conf.err').count() === 1 && !(await pu.locator('.sg-ok').count()), 'inviato senza il consenso agli allegati');
+    ok(!(await (await fetch(BASE + '/__test/blob')).json()).length, 'pezzi partiti senza il consenso');
+    await pu.locator('.sg-conf input').check();
     await pu.locator('.sg-azioni .btn.primary').click();
     await pu.waitForSelector('.sg-ok', { timeout: 60000 }); ok(/Codice [A-Z0-9_-]{6}/i.test(await pu.locator('.sg-ok').innerText()), 'manca il codice');
   });
@@ -75,6 +80,56 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     ps.once('dialog', d => d.accept()); await ps.locator('.sg-card button', { hasText: 'Elimina' }).first().click();
     await ps.waitForSelector('.sg-vuota', { timeout: 15000 });
     ok((await (await fetch(BASE + '/__test/blob')).json()).length === 0, 'restano pezzi sul servizio');
+  });
+  // foglio Google: ogni segnalazione è una riga del foglio, gli allegati nella cartella di Drive (finto Apps Script)
+  await prova('modo foglio Google: la segnalazione con un allegato grande (a pezzi) arriva come riga, allegato identico', async () => {
+    await fetch(BASE + '/__test/foglio', { method: 'POST', body: 'segreto-di-prova' });
+    const st = await (await fetch(BASE + '/api/segnala?op=stato')).json(); ok(st.attivo && st.modo === 'foglio', 'il servizio non è in modo foglio');
+    await pu.reload(); await pu.evaluate(() => { try { sessionStorage.clear(); } catch { } }); await pu.waitForSelector('.foot-sg'); await pu.click('.foot-sg'); await pu.waitForSelector('.sg-t');
+    await pu.waitForFunction(() => /foglio Google privato/.test(document.querySelector('.sg-priv')?.textContent || ''), null, { timeout: 8000 });
+    await pu.locator('.sg-tipo', { hasText: 'Una miglioria' }).click();
+    await pu.fill('.sg-t', 'Vorrei poter unire PDF trascinandoli. Parola-spia: rosmarino-12.'); await pu.fill('.sg input[type=text]', 'giulia@esempio.it');
+    await pu.locator('.sg input[type=file]').setInputFiles([FILE[0].p]); await pu.locator('.sg-conf input').check();
+    await pu.locator('.sg-azioni .btn.primary').click();
+    await pu.waitForSelector('.sg-ok', { timeout: 60000 });
+    const conferma = await pu.locator('.sg-ok').innerText(); ok(!/cifrat/.test(conferma), 'la conferma parla di cifratura nel modo foglio');
+    const righe = await (await fetch(BASE + '/__test/foglio-righe')).json(), r = righe.find(x => /rosmarino-12/.test(x.testo));
+    ok(r, 'la riga non è arrivata nel foglio');
+    ok(r.tipo === 'miglioria' && r.contatto === 'giulia@esempio.it' && r.tecnico?.pagina && r.tecnico?.browser, 'riga incompleta: ' + JSON.stringify({ ...r, testo: undefined }));
+    ok(r.files.length === 1 && r.files[0].nome === FILE[0].n && r.files[0].sha === FILE[0].h, 'allegato arrivato diverso');
+    ok(conferma.includes(r.codice), 'il codice della conferma non è quello del foglio');
+  });
+  await prova('dentro ogni strumento c’è «Segnala»: il modulo sa in che strumento sei', async () => {
+    await pu.goto(BASE + '/#comprimi'); await pu.waitForSelector('.toolhead .th-sg'); await pu.click('.toolhead .th-sg'); await pu.waitForSelector('.sg-t');
+    ok(/comprimi/.test(await pu.locator('.sg-tech').textContent()), 'lo strumento non è nei dati tecnici');
+    await pu.keyboard.press('Escape');
+  });
+  await prova('«Segnala questo risultato»: il file di partenza e quello prodotto arrivano nel foglio, con lo strumento e i dettagli, solo dopo il consenso', async () => {
+    await pu.goto(BASE + '/#comprimi'); await pu.waitForSelector('.tool .dz-input', { state: 'attached' });
+    await pu.locator('.tool .dz-input').first().setInputFiles(path.join(__dirname, '..', 'fixtures', 'contratto.pdf'));
+    await pu.waitForSelector('.tool .btn-run', { timeout: 60000 }); await pu.locator('.tool .btn-run').last().click();
+    await pu.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+    await pu.click('.res-sg-b'); await pu.waitForSelector('.sg-t');
+    ok(/Segnala questo risultato/.test(await pu.locator('.sg h3').innerText()) && !(await pu.locator('.sg-tipi').count()), 'non è il modulo del risultato');
+    const att = await pu.locator('.sg-files .ch-a').allInnerTexts();
+    ok(att.length === 2 && /di partenza/i.test(att[0]) && /contratto/.test(att[0]) && /prodotto/i.test(att[1]), 'allegati: ' + JSON.stringify(att));
+    ok(await pu.locator('.sg-conf').isVisible() && !(await pu.locator('.sg-conf input').isChecked()), 'il consenso non c’è o è già dato');
+    const prima = (await (await fetch(BASE + '/__test/foglio-righe')).json()).length;
+    await pu.fill('.sg-t', 'Il risultato è sfocato. Parola-spia: salvia-31.');
+    await pu.locator('.sg-azioni .btn.primary').click(); await pu.waitForTimeout(500);
+    ok((await (await fetch(BASE + '/__test/foglio-righe')).json()).length === prima && await pu.locator('.sg-conf.err').count() === 1, 'inviato senza consenso');
+    await pu.locator('.sg-conf input').check(); await pu.locator('.sg-azioni .btn.primary').click();
+    await pu.waitForSelector('.sg-ok', { timeout: 60000 });
+    const r = (await (await fetch(BASE + '/__test/foglio-righe')).json()).find(x => /salvia-31/.test(x.testo));
+    ok(r && r.tipo === 'risultato', 'riga del risultato mancante o di tipo sbagliato: ' + (r && r.tipo));
+    ok(r.files.length === 2 && /^di partenza · /.test(r.files[0].nome) && /^prodotto · /.test(r.files[1].nome) && r.files.every(f => f.size > 1000), 'file nel foglio: ' + JSON.stringify(r.files.map(f => [f.nome, f.size])));
+    ok(r.tecnico.strumento === 'comprimi' && /contratto/.test(r.tecnico.origine || '') && r.tecnico.segnalato === 'dal risultato', 'dettagli: ' + JSON.stringify(r.tecnico));
+  });
+  await prova('modo foglio: con il segreto sbagliato il foglio rifiuta e chi scrive lo sa', async () => {
+    await fetch(BASE + '/__test/foglio', { method: 'POST', body: 'segreto-sbagliato' });
+    const id = 'x'.repeat(20), r = await fetch(BASE + `/api/segnala?op=chiudi&id=${id}&parti=0`, { method: 'POST', body: JSON.stringify({ tipo: 'idea', testo: 'prova', files: [] }) });
+    const j = await r.json(); ok(!r.ok && /rifiutato|non autorizzato/.test(j.errore || ''), 'il foglio ha accettato un segreto sbagliato: ' + JSON.stringify(j));
+    ok(!(await (await fetch(BASE + '/__test/foglio-righe')).json()).some(x => x.testo === 'prova'), 'è stata scritta una riga');
   });
   await b.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

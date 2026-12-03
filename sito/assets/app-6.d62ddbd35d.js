@@ -7,6 +7,14 @@ const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   pushGraphicsState, popGraphicsState, beginText, endText, setFontAndSize, showText,
   setTextRenderingMode, TextRenderingMode, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze } = PDFLib;
 
+/* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
+   append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
+   «condizione ? elemento : null» sarebbe comparso «null» sullo schermo. Qui quei valori si saltano, ovunque. */
+for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototype]) for (const k of ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith']) {
+  const orig = P[k]; if (typeof orig !== 'function') continue;
+  Object.defineProperty(P, k, { configurable: true, writable: true, value: function (...a) { return orig.apply(this, a.some(x => x == null || x === false) ? a.filter(x => x != null && x !== false) : a); } });
+}
+
 /* ---------- librerie compresse dentro la pagina (file unico): si aprono al primo uso ----------
    Nel file sono blocchi gzip in base64 che il browser non esegue all'apertura: la pagina parte molto prima. */
 const LAZY_INLINE = {};
@@ -41,7 +49,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -408,6 +416,19 @@ const BgWork = {
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const stripExt = n => n.replace(/\.[^.]+$/, '');
+// testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
+// iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
+function testoDaByte(bytes, name = 'file') {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 3 && bytes[3] === 4) throw new Error(`«${name}» è un archivio compresso (ZIP), non un testo: estrai i documenti e caricali uno per uno.`);
+  if ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF)) return new TextDecoder(bytes[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(bytes).replace(/^\ufeff/, '');
+  const testa = bytes.subarray(0, 65536); let ctrl = 0;
+  for (const b of testa) if (b === 0 || b < 9 || (b > 13 && b < 32 && b !== 27)) ctrl++;
+  if (testa.includes(0) || ctrl > Math.max(8, testa.length * 0.02)) throw new Error(`«${name}» non contiene testo leggibile: sembra un file binario o danneggiato.`);
+  const t = new TextDecoder('utf-8').decode(bytes), rotti = (t.match(/\ufffd/g) || []).length;
+  // quasi tutti i caratteri non ASCII illeggibili in UTF-8: è un testo salvato in Latin-1 / Windows-1252
+  if (rotti && rotti > (t.match(/[^\x00-\x7f]/g) || []).length * 0.5) return new TextDecoder('windows-1252').decode(bytes);
+  return t.replace(/^\ufeff/, '');
+}
 const ensurePdf = n => { n = (n || 'documento').trim().replace(/[\\/:*?"<>|]+/g, '-'); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
 const IMG_ACCEPT = 'image/*,.jpg,.jpeg,.jfif,.png,.heic,.heif,.tif,.tiff,.webp,.gif,.bmp,.avif';
 const IMG_EXT_RE = /\.(jpe?g|jfif|png|heic|heif|tiff?|webp|gif|bmp|avif)$/i;
@@ -508,6 +529,19 @@ function keepMoveFocus(el, label, other, msg) {
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
 // «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
 function segnala(opz = {}) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.apri(opz); }
+/* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
+   servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */
+function segnalaRisultato(outputs, fr = {}, note = '') {
+  const tipoDi = n => /\.pdf$/i.test(n) ? 'application/pdf' : '';
+  const src = [];
+  try { if (fr.pushed && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) src.push(new File([pb], outputs[0]?.name || 'documento.pdf', { type: 'application/pdf' })); } } catch { }
+  if (!src.length && typeof CURRENT_INPUT !== 'undefined') for (const f of CURRENT_INPUT) if (f && f.size != null && !outputs.some(o => o.bytes?.length === f.size && o.name === f.name)) src.push(f);
+  if (!src.length) try { const st = typeof Flow !== 'undefined' && Flow.active() ? Flow.exportSession?.() : null; const v = st?.versions?.[st.cur ?? st.versions.length - 1]; if (v?.bytes) src.push(new File([v.bytes], v.name || 'documento.pdf', { type: 'application/pdf' })); } catch { }
+  const tag = (f, ruolo) => { try { f.ruolo = ruolo; } catch { } return f; };
+  const files = [...src.slice(0, 4).map(f => tag(f, 'di partenza')), ...outputs.slice(0, 4).map(o => tag(new File([o.bytes], o.name, { type: o.type || tipoDi(o.name) }), 'prodotto'))];
+  const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
+  segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '\u2014', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
+}
 function toastActions(msg, actions, ms = 7000) {
   const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -1308,7 +1342,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     namesBar,
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
-    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish', onclick: () => segnala({ tipo: 'problema', testo: `Risultato di «${TOOLS[CURRENT_TOOL]?.title || CURRENT_TOOL}»: `, files: [] }) }, 'Segnalacelo'), ', anche con il file: ci aiuta a migliorare.'),
+    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish res-sg-b', onclick: () => segnalaRisultato(outputs, fr, note) }, 'Segnala questo risultato'), ': con il file di partenza e quello prodotto lo esaminiamo e lo miglioriamo.'),
     typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {
@@ -2930,7 +2964,7 @@ const PT = (() => {
      Le righe che non si possono togliere dal contenuto (testo invisibile di una scansione, font illeggibile)
      vengono coperte con il loro colore di fondo, sotto al testo nuovo. */
   const famStem = n => String(n || '').replace(/^[A-Z]{6}\+/, '').replace(/[-,_ ]?(Bold|Italic|Oblique|Black|Heavy|Semibold|SemiBold|Demi|Medium|Regular|Roman|Book|Light|It|MT|PS|PSMT)+$/gi, '').replace(/[-,_ ]+$/, '').toLowerCase();
-  async function applyBlocks(pdfDoc, pageIndex, blocks, vt, usage, localFont) {
+  async function applyBlocks(pdfDoc, pageIndex, blocks, vt, usage, localFont, under = '') {
     const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context;
     const result = new Map();
     if (!blocks.length) return result;
@@ -3139,6 +3173,8 @@ const PT = (() => {
       // ritaglio della scansione con le lettere tolte (disegnato com'è, dall'alto) oppure rettangolo del colore di fondo
       if (c.img) { try { const im = await pdfDoc.embedPng(c.img), nm = page.node.newXObject('OfPatch', im.ref); tail += `q ${fmt(c.w)} 0 0 ${fmt(-c.h)} ${fmt(c.x)} ${fmt(c.y + c.h)} cm ${nm} Do Q\n`; continue; } catch (e) { console.warn('ritaglio', e); } }
       tail += `${rgOp(c.color || '#FFFFFF')}\n` + rect(c.x, c.y, c.w, c.h); } }
+    // bianchetto e forme messi prima del testo nuovo (in ordine di cronologia): sotto di lui
+    if (under) tail += 'q\n' + under + 'Q\n';
     // evidenziatore (moltiplica, così sotto si legge quello che c'è)
     const hls = plans.filter(q => q.p.hl);
     if (hls.length) {
@@ -4227,6 +4263,7 @@ function buildTopWork() {
   const el = document.getElementById('top-work'); if (!el) return;
   el.replaceChildren(...Object.entries(PAGES).map(([id, P]) => h('button', { class: 'tw-btn', dataset: { id }, style: { '--hue': P.hue }, 'data-tip': P.title + ': ' + P.desc.split(/[.:]/)[0].toLowerCase(), 'aria-label': P.title, onclick: () => nav(id) }, ic(P.icon, 17), h('span', {}, P.title))));
   el.hidden = !el.children.length;
+  if (typeof Compiti !== 'undefined') Compiti.badge();
 }
 /* ---------- il menu a comparsa (pulsante \u2630 in alto a sinistra) ----------
    Una colonna scura con il marchio grande e il motto, e quello che completa la home: dove andare, azioni rapide,
@@ -4636,6 +4673,8 @@ function openTool(id, preload, { fresh = false } = {}) {
       h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', {}, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined' ? (() => { const b = h('button', { class: 'icon-btn th-fav' + (Favs.has(id) ? ' on' : ''), 'aria-pressed': String(Favs.has(id)), title: Favs.has(id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)', onclick: () => { const on = Favs.toggle(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)'; b.replaceChildren(ic(on ? 'star' : 'star-o', 18)); toast(on ? `«${t.short}» tra i preferiti` : `«${t.short}» tolto dai preferiti`); } }, ic(Favs.has(id) ? 'star' : 'star-o', 18)); return b; })() : null,
+      // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso
+      h('button', { class: 'btn sm ghost th-sg', title: 'Segnala un problema con questo strumento', 'aria-label': 'Segnala un problema con questo strumento', onclick: () => segnala({ tipo: 'problema', extra: { segnalato: 'durante l\u2019uso' } }) }, ic('comment', 16), h('span', { class: 'th-l' }, 'Segnala')),
       changeBtn),
     barSlot,
     stage);
@@ -4659,8 +4698,9 @@ function openTool(id, preload, { fresh = false } = {}) {
       await Flow.loaded(id, files);
       if (!had || !files._fromSession) fillBar();
       // file del tipo sbagliato per questo strumento (un PDF in «Immagini in PDF», in «XBRL»\u2026): lo si dice subito, con lo
-      // strumento adatto, invece di un errore generico a metà lavoro
-      if (files.length && t.accept && !files.some(f => matchAccept(t.accept, f) || (/pdf/.test(t.accept) && isPdf(f)) || (/image/.test(t.accept) && isImage(f)) || (t.anyFile && !/\.(pdf|jpe?g|png|heic|heif|tiff?|webp|gif|bmp|avif)$/i.test(f.name || '')))) {
+      // strumento adatto, invece di un errore generico a metà lavoro. Anche negli strumenti che leggono file non PDF: un ZIP
+      // in «Rileva AI» o un DOCX in «Contratto» si fermano qui; passa solo un file senza estensione (decide lo strumento)
+      if (files.length && t.accept && !files.some(f => matchAccept(t.accept, f) || (/pdf/.test(t.accept) && isPdf(f)) || (/image/.test(t.accept) && isImage(f)) || (t.anyFile && !/\.[a-z0-9]{1,6}$/i.test(f.name || '')))) {
         const f = files[0], kind = typeof Flow !== 'undefined' ? Flow.kindOf(f) : 'other', ext = (f.name.match(/\.([^.]+)$/)?.[1] || '').toUpperCase();
         const sugg = ({ pdf: { immagini: ['immaginipdf', 'unisci'], xbrl: ['analisi'], vettoriale: ['immaginipdf'] }, img: { xbrl: ['immagini'], fatture: ['immagini'] } }[kind] || {})[id] || [];
         const what = kind === 'pdf' ? 'un PDF' : kind === 'img' ? 'un\u2019immagine' : ext ? `un file ${ext}` : 'un file di un altro tipo';
@@ -9209,6 +9249,7 @@ const TextStyle = (() => {
   const FAM = {
     'Times New Roman': { xh: 0.448, cap: 0.662 },
     'Arial': { xh: 0.519, cap: 0.716 },
+    'Calibri': { xh: 0.466, cap: 0.632 },
     'Courier New': { xh: 0.423, cap: 0.571 },
   };
   const T = 128;
@@ -9278,11 +9319,11 @@ const TextStyle = (() => {
   }
   const GOOD = /^[a-zA-Z]$/;
   /* punteggio di ogni font per una riga: somiglianza media delle lettere */
-  function scoreLine(img, l) {
+  function scoreLine(img, l, only = null) {
     const { g, w: W, h: H } = img;
     const syms = (l.syms || []).filter(s => GOOD.test(s.c) && s.conf >= 70 && s.y1 - s.y0 >= 9 && s.x1 - s.x0 >= 3).slice(0, 18);
     if (syms.length < 3) return null;
-    const F = fonts(), sc = new Float64Array(F.length);
+    const F = only ? fonts().filter(f => only.includes(f.name)) : fonts(), sc = new Float64Array(F.length);
     let n = 0;
     for (const sy of syms) {
       // riquadro dell'inchiostro dentro la casella della lettera
@@ -9332,6 +9373,21 @@ const TextStyle = (() => {
     return s / c;
   };
 
+  /* Calibri contro Arial su una riga: differenza media di somiglianza delle lettere (positiva = Calibri). Solo se tutti e due
+     i caratteri sono installati e diversi (su un computer senza Calibri resta Arial, come prima). */
+  const CAL_MARGIN = 0.012;
+  function sansScore(img, l) {
+    const F = fonts(); if (!F.some(f => f.name === 'Calibri') || !F.some(f => f.name === 'Arial')) return null;
+    const q = scoreLine(img, l, ['Arial', 'Calibri']); if (!q || q.scores.Calibri == null || q.scores.Arial == null) return null;
+    return { d: q.scores.Calibri - q.scores.Arial, n: q.n };
+  }
+  // decisione sul documento (o sulla pagina): abbastanza lettere e un vantaggio netto e costante di Calibri
+  function calibriWins(ls) {
+    const v = ls.filter(l => l.fam === 'Arial' && l.calN >= 3 && Number.isFinite(l.cal));
+    const n = v.reduce((t, l) => t + l.calN, 0); if (n < 24 || v.length < 3) return false;
+    const mean = v.reduce((t, l) => t + l.cal * l.calN, 0) / n, pos = v.filter(l => l.cal > 0).length;
+    return mean >= CAL_MARGIN && pos >= v.length * 0.7;
+  }
   /* lines: [{ top, bottom, base, words: [{ t, x0, x1, y0, y1 }] }] in pixel. Aggiunge alle righe xh/cap/fam/size e alle parole b/i/u/st/color/hl */
   function analyze(img, rgba, s, lines) {
     const { g, w: W, h: H } = img;
@@ -9347,7 +9403,9 @@ const TextStyle = (() => {
       const onBase = cs.filter(c => Math.abs(c.y1 - base) <= Math.max(1.5, lh * 0.06));
       const tops = onBase.map(c => c.y0);
       const letters = l.words.map(w => w.t).join('').replace(/[^\p{L}]/gu, '');
-      const upperShare = letters ? (letters.match(/\p{Lu}/gu) || []).length / letters.length : 0;
+      // righe di sole cifre (una data, un codice: spesso l'ultima riga di un paragrafo) hanno l'altezza delle maiuscole, non
+      // l'altezza x: misurate come minuscole uscivano di un terzo più grandi del resto del paragrafo
+      const upperShare = letters.length >= 2 ? (letters.match(/\p{Lu}/gu) || []).length / letters.length : /\p{N}/u.test(l.words.map(w => w.t).join('')) ? 1 : 0;
       let top = mode(tops, 1);
       l.baseM = base;
       // affinamento con il profilo orizzontale dell'inchiostro: la fascia dell'altezza x è la più densa
@@ -9433,7 +9491,11 @@ const TextStyle = (() => {
     for (const l of lines) l.fam = l.mono ? 'Courier New' : l.contrast > 0 ? (l.contrast < cut ? 'Times New Roman' : 'Arial') : null;
     // la famiglia più frequente vale per le righe incerte (poche parole)
     const famCount = {}; for (const l of lines) if (l.fam && l.words.length >= 4) famCount[l.fam] = (famCount[l.fam] || 0) + l.words.length;
-    const docFam = Object.entries(famCount).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
+    let docFam = Object.entries(famCount).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
+    // senza grazie: Arial o Calibri (il carattere di Word dal 2007)? Stesse proporzioni, forme diverse: si confrontano le
+    // lettere della scansione con i due caratteri installati
+    for (const l of lines) { const q = l.fam === 'Arial' && !l.mono ? sansScore(img, l) : null; if (q) { l.cal = q.d; l.calN = q.n; } }
+    if (docFam === 'Arial' && calibriWins(lines.map(l => ({ fam: l.fam, cal: l.cal, calN: l.calN })))) { docFam = 'Calibri'; for (const l of lines) if (l.fam === 'Arial') l.fam = 'Calibri'; }
     for (const l of lines) {
       if (!l.fam || l.words.length < 3) l.fam = docFam;
       const F = FAM[l.fam];
@@ -9461,7 +9523,7 @@ const TextStyle = (() => {
     });
     for (const l of lines) {
       delete l.ccs;
-      l.lm = { xh: l.xh ? l.xh / s : null, cap: l.cap ? l.cap / s : null, contrast: l.contrast || 0, mono: !!l.mono, nC: l.nC || 0, fam: l.fam, size: l.sizeM, feet: l.feet, nFeet: l.nFeet || 0 };
+      l.lm = { xh: l.xh ? l.xh / s : null, cap: l.cap ? l.cap / s : null, contrast: l.contrast || 0, mono: !!l.mono, nC: l.nC || 0, fam: l.fam, size: l.sizeM, feet: l.feet, nFeet: l.nFeet || 0, cal: l.cal, calN: l.calN || 0 };
       for (const w of l.words) w.lm = l.lm;
     }
     return { docFam };
@@ -9507,7 +9569,10 @@ const TextStyle = (() => {
     const fullRow = (y, frac) => { if (y < 0 || y >= H || x1 - x0 < 3) return false; let n = 0; const o = y * W; for (let x = x0; x < x1; x++) if (g[o + x] < T) n++; return n >= (x1 - x0) * frac; };
     const extends_ = y => { const o = y * W; let n = 0; const a = Math.max(0, Math.round(lineX0 - xh * 2.5)), b = Math.max(0, Math.round(lineX0 - xh * 0.6)); for (let x = a; x < b; x++) if (g[o + x] < T) n++; let m = 0; const c = Math.min(W, Math.round(lineX1 + xh * 0.6)), d = Math.min(W, Math.round(lineX1 + xh * 2.5)); for (let x = c; x < d; x++) if (g[o + x] < T) m++; return n > (b - a) * 0.8 || m > (d - c) * 0.8; };
     w.u = false; w.st = false;
-    for (let y = Math.round(base + 1); y <= Math.round(base + xh * 0.55); y++) if (fullRow(y, 0.9) && !extends_(y)) { w.u = true; break; }
+    // la base della parola stessa: su una scansione appena storta le parole a un capo della riga stanno uno o due pixel più in
+    // basso della base della riga, e il piede delle lettere («La», «Lo») sembrava una sottolineatura
+    let wb = Math.round(base); while (wb < Math.round(base + 2) && fullRow(wb + 1, 0.35)) wb++;
+    for (let y = wb + 1; y <= Math.round(base + xh * 0.55); y++) if (fullRow(y, 0.9) && !extends_(y)) { w.u = true; break; }
     if ((w.t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 3)
       for (let y = Math.round(base - xh * 0.65); y <= Math.round(base - xh * 0.35); y++) if (fullRow(y, 0.97)) { w.st = true; break; }
     // colore: media dei pixel più scuri del tratto; evidenziazione: colore dello sfondo attorno alle lettere
@@ -9536,6 +9601,14 @@ const TextStyle = (() => {
   }
   /* famiglie e dimensioni sull'intero documento (più righe = decisione più solida) */
   function decide(lms) {
+    let fam = decide0(lms);
+    if (fam === 'Arial' && calibriWins(lms)) {
+      fam = 'Calibri';
+      for (const l of lms) if (l.fam === 'Arial') { l.fam = 'Calibri'; l.size = l.xh ? l.xh / FAM.Calibri.xh : l.cap ? l.cap / FAM.Calibri.cap : l.size; }
+    }
+    return fam;
+  }
+  function decide0(lms) {
     // 1) piedi delle aste (misura diretta delle grazie), se ci sono abbastanza lettere e le misure sono credibili
     const withFeet = lms.filter(l => !l.mono && l.nFeet >= 2);
     const nF = withFeet.reduce((t, l) => t + l.nFeet, 0);
@@ -9594,7 +9667,7 @@ const TextStyle = (() => {
     if (n < 20) return null; r /= n; gg /= n; b /= n;
     return (r + gg + b) / 3 < 242 ? hex(r, gg, b) : null;
   }
-  return { XH_FRAC: 0.8, FEET: 1.3, fonts, analyze, decide, measureWord, fillOf, FAM, SERIF_CONTRAST: 0.62, BOLD: { 'Times New Roman': 0.25, 'Arial': 0.235, 'Courier New': 0.2 }, BOLD_REL: 1.22, ITALIC_DEG: 7, ITALIC_GAIN: 1.06 };
+  return { XH_FRAC: 0.8, FEET: 1.3, fonts, analyze, decide, measureWord, fillOf, FAM, SERIF_CONTRAST: 0.62, BOLD: { 'Times New Roman': 0.25, 'Arial': 0.235, 'Calibri': 0.22, 'Courier New': 0.2 }, BOLD_REL: 1.22, ITALIC_DEG: 7, ITALIC_GAIN: 1.06 };
 })();
 
 /* =====================================================================
@@ -18212,6 +18285,19 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.7', nome: 'Compiti', data: '2026-12-03', punti: [
+    'Compiti: le cose da fare, tue e dello studio. Scrivi una riga come «Mandare F24 a Rossi venerdì alle 15 @Marco !alta #fisco» e data, ora, persona, priorità ed etichetta si capiscono da sole. Promemoria il giorno della scadenza e quando un compito va in ritardo.',
+    'Si assegnano ai colleghi della rete dello studio: chi lo riceve accetta, propone un\'altra scadenza o dice che non può; quando lo segna fatto, chi l\'ha dato lo verifica. Ogni scadenza cambiata resta nella cronologia, con il motivo.',
+    '«Segnala» dentro ogni strumento, e «Segnala questo risultato» quando un file non viene bene: il file di partenza e quello prodotto si allegano da soli e partono solo con il tuo consenso esplicito.',
+    'Modifica: il testo scritto dopo una copertura bianca resta sopra (l\'ordine delle azioni decide chi sta sopra); nelle scansioni le lettere lette male non si usano più per scrivere (niente più «08» al posto di «0») e il testo spostato non lascia aloni.',
+    'PDF in Word da scansione: la copia di un documento d\'identità resta un\'immagine intera, il carattere Calibri viene riconosciuto, le righe di sole cifre hanno la grandezza giusta e niente sottolineature inventate.',
+    'Prova di resistenza degli strumenti nuovi: la chat dello studio consegna centinaia di messaggi di fila a più colleghi, nell\'ordine giusto, e recapita quelli per chi era spento appena torna in rete; Compiti resta fluido anche con migliaia di compiti; Analisi contratto avvisa quando il testo non è un contratto invece di dire che va tutto bene; Vendite e Incassi usano imponibile più IVA quando il totale della fattura manca o non torna, e lo segnalano; un file danneggiato, vuoto o di un altro tipo ha sempre un messaggio chiaro in italiano.'] },
+  { v: '2.6', nome: 'Avvisi ovunque', data: '2026-12-03', punti: [
+    'I messaggi dei colleghi ti raggiungono in qualunque schermata e sul computer, anche mentre lavori in altri siti o programmi: basta una scheda di file360 aperta. Si risponde direttamente dall\'avviso.',
+    'I file ricevuti in chat non finiscono più da soli sul computer: restano nella conversazione e si salvano con «Scarica» (o come prima, se lo scegli nelle impostazioni).',
+    'Copia un messaggio con un clic, oppure scegli più messaggi o tutta la conversazione.',
+    'Mostra lo schermo: i commenti di chi guarda restano finché non li elimini e arrivano anche come avviso del computer, sopra gli altri programmi; il riquadro «Dove indica» si ingrandisce.',
+    'Le segnalazioni dal sito possono arrivare su un foglio Google, come un modulo compilato, con gli allegati in Drive.'] },
   { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
     'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti dà indicazioni con il puntatore, frecce, cerchi, penna e brevi commenti scritti.',
     '«Chiedi lo schermo»: chi deve aiutare chiede di vedere, l\'altro accetta con un clic. L\'invito resta nella conversazione: si entra anche dopo, e un collegamento caduto si rifà da solo.',
@@ -18762,6 +18848,15 @@ Object.defineProperty(PAGES, 'segnalazioni', {
   value: { title: 'Segnalazioni ricevute', short: 'Segnalazioni', icon: 'comment', hue: '#7C3AED', desc: 'Problemi, idee e file allegati da chi usa file360: cifrati, si leggono solo con la chiave di chi sviluppa.',
     render(body) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.casella(body); } },
 });
+
+/* ---------- Compiti: il lavoro da fare, tuo e dello studio ----------
+   La pagina (in alto, accanto a Progetti, Ricette e Attività) con il numero delle cose da guardare: compiti in ritardo o
+   di oggi, da accettare, da verificare. Il modulo vero (src/compiti.js) si carica quando serve: all'apertura della
+   pagina, all'avvio se ci sono compiti salvati (per i promemoria) o quando un collega ne manda uno. */
+PAGES.compiti = { title: 'Compiti', short: 'Compiti', icon: 'list', hue: '#C2410C', desc: 'Le cose da fare, tue e dello studio: scadenze, promemoria, compiti da assegnare ai colleghi con risposta, verifica e cronologia.',
+  render(body) { Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.vista(body); } };
+// con compiti salvati su questo computer i promemoria e il numero sul pulsante partono da soli, senza aprire la pagina
+setTimeout(() => { try { if (localStorage.getItem('file360-compiti') === '1') { Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.avvia(); } } catch (e) { console.warn(e); } }, 3000);
 
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,

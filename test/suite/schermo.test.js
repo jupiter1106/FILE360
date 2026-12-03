@@ -77,6 +77,30 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const st = await pa.evaluate(() => { const s = SchermoUI.barra.st; return [s.frecce.length, s.cerchi.length, s.penne.length, s.commenti.length]; });
     ok(st.every(n => n >= 1), 'nel riquadro «Dove indica» manca un segno: ' + st);
   });
+  await prova('commenti che restano: numerati sui due schermi, avviso del computer per chi condivide, si eliminano da tutte e due le parti', async () => {
+    // per chi condivide: l'avviso del computer (sopra gli altri programmi) per ogni commento, finché non lo chiude o lo elimina
+    await pa.evaluate(() => { const fatti = []; window.__avvisi = fatti; window.Notification = class { constructor(t, o) { this.t = t; this.o = o; this.chiuso = false; fatti.push(this); } close() { this.chiuso = true; } static get permission() { return 'granted'; } }; });
+    await pb.locator('.sc-t[data-id=commento]').click();
+    const scrivi = async (x, y, t) => { const p = await punto(x, y); await pb.mouse.click(p.x, p.y); await pb.waitForSelector('.sc-nota-campo'); await pb.fill('.sc-nota-campo', t); await pb.press('.sc-nota-campo', 'Enter'); };
+    await scrivi(0.3, 0.3, 'Apri il menu File'); await scrivi(0.5, 0.6, 'Poi Salva con nome');
+    await pa.waitForFunction(() => SchermoUI.barra.st.commenti.length >= 3 && (window.__avvisi || []).length >= 2, null, { timeout: 10000 });
+    const av = await pa.evaluate(() => window.__avvisi.map(n => [n.o.body, !!n.o.requireInteraction]));
+    ok(av.some(a => a[0] === 'Poi Salva con nome' && a[1]), 'avviso del computer mancante o temporaneo: ' + JSON.stringify(av));
+    await pb.waitForTimeout(3000);
+    ok(await pb.locator('.sc-com .sc-com-r').count() >= 3 && await pa.locator('.sc-mini-com .sc-com-r').count() >= 3, 'i commenti non restano negli elenchi');
+    // chi condivide elimina «Apri il menu File»: sparisce anche da chi guarda, e il suo avviso si chiude
+    await pa.locator('.sc-mini-com .sc-com-r', { hasText: 'Apri il menu File' }).locator('button').click();
+    await pb.waitForFunction(() => ![...document.querySelectorAll('.sc-com-r')].some(r => /Apri il menu File/.test(r.textContent)), null, { timeout: 8000 });
+    ok(await pa.evaluate(() => window.__avvisi.find(n => n.o.body === 'Apri il menu File')?.chiuso), 'l\'avviso del commento eliminato è rimasto');
+    // chi guarda elimina «Poi Salva con nome»: sparisce anche da chi condivide
+    await pb.locator('.sc-com-r', { hasText: 'Poi Salva con nome' }).locator('button').click();
+    await pa.waitForFunction(() => !SchermoUI.barra.st.commenti.some(k => k.testo === 'Poi Salva con nome'), null, { timeout: 8000 });
+    // il riquadro «Dove indica» si ingrandisce quasi a tutto schermo
+    await pa.locator('.sc-mini [aria-label="Ingrandisci"]').click(); const r = await pa.locator('.sc-mini').boundingBox();
+    ok(r.width > 1200 && r.height > 700, 'riquadro non ingrandito: ' + JSON.stringify(r));
+    await pa.locator('.sc-mini [aria-label="Rimpicciolisci"]').click();
+    await pb.locator('.sc-t[data-id=indica]').click();
+  });
   await prova('zoom: la rotellina ingrandisce e il puntatore resta preciso sul contenuto ingrandito', async () => {
     await pb.locator('.sc-t[data-id=indica]').click();
     const c = await punto(0.5, 0.5); await pb.mouse.move(c.x, c.y); for (let i = 0; i < 4; i++) await pb.mouse.wheel(0, -250);

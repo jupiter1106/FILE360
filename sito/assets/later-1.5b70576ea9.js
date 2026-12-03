@@ -874,6 +874,8 @@ const DocxOut = (() => {
   const FONT_STACK = f => /times/i.test(f) ? '"Times New Roman", Times, "Liberation Serif", Tinos, serif' : /courier/i.test(f) ? '"Courier New", Courier, "Liberation Mono", Cousine, monospace'
     : /calibri/i.test(f) ? 'Calibri, Carlito, sans-serif' : /cambria/i.test(f) ? 'Cambria, Caladea, serif' : /arial|helvetica/i.test(f) ? 'Arial, Helvetica, "Liberation Sans", Arimo, sans-serif' : `"${f}", Arial, "Liberation Sans", sans-serif`;
   let _mc = null;
+  // larghezza dell'inchiostro (senza gli spazi laterali delle lettere): si confronta con il riquadro delle parole scansionate
+  const inkW = (t, font, size, b, i) => { _mc ||= h_canvas(8, 8).getContext('2d'); _mc.font = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px ${FONT_STACK(font || 'Arial')}`; const m = _mc.measureText(t); const w = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0); return (w > 0 ? w : m.width) * size / 100; };
   const textW = (t, font, size, b, i) => { _mc ||= h_canvas(8, 8).getContext('2d'); _mc.font = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px ${FONT_STACK(font || 'Arial')}`; return _mc.measureText(t).width * size / 100; };
   const capOf = f => /times|georgia|garamond|book|cambria/i.test(f || '') ? 0.66 : /courier/i.test(f || '') ? 0.57 : 0.72;
   // zero letto «@», «O» o «Ø» dentro un numero (protocolli, date, importi): solo nei pezzi fatti quasi tutti di cifre, mai negli indirizzi e-mail
@@ -961,8 +963,10 @@ const DocxOut = (() => {
     return out;
   }
   /* che cos'è un'immagine ritagliata? (nome nel Word: aiuta a ritrovarla nel riquadro di selezione) */
+  const DOC_ID = 'Copia del documento';
   function classify(r, s, page, gray, W) {
     const w = (r.x1 - r.x0) / s, h = (r.y1 - r.y0) / s, ar = w / h;
+    if (r.kind === DOC_ID) return r.kind;
     // timbro: forma quasi rotonda con inchiostro sul bordo e centro più chiaro
     if (ar > 0.75 && ar < 1.35 && w > 40 && w < 170 && gray) {
       let edge = 0, centre = 0, ne = 0, nc = 0;
@@ -1595,6 +1599,18 @@ const DocxOut = (() => {
         for (const l of pg.lines) { const ss = l.words.filter(w => w.size).map(w => w.size); if (ss.length) l.size = median(ss); }
       }
     }
+    // corpo dalla larghezza delle parole: con il carattere giusto, una parola di 5-6 lettere misura il corpo meglio dell'altezza
+    // delle lettere (pochi pixel). Vale solo se le due misure concordano (entro il 12%): con un carattere sbagliato resta l'altezza.
+    for (const pg of pages) for (const l of pg.lines) {
+      const est = [];
+      for (const w of l.words) {
+        if (!w.font || !w.size || w.x1 == null || !/^\p{L}{4,}$/u.test(w.t || '')) continue;
+        const nat = inkW(w.t, w.font, 1, w.b, w.i); if (nat > 0) est.push((w.x1 - w.x0) / nat);
+      }
+      if (est.length < 2) continue;
+      const e = median(est), cur = median(l.words.filter(w => w.size).map(w => w.size));
+      if (cur && Math.abs(e / cur - 1) < 0.12) { for (const w of l.words) if (w.size) w.size = clamp(w.size * e / cur, 5, 72); l.size = e; }
+    }
     snapSizes(pages);
     // carattere prevalente del documento
     const famN = {};
@@ -1629,10 +1645,14 @@ const DocxOut = (() => {
     const withText = lays.filter(x => x.lay.paras.length);
     const ref = withText[0]?.lay || lays[0].lay;
     const pw = median(pages.map(p => p.w)) || 595, ph = median(pages.map(p => p.h)) || 842;
-    const mL = clamp(median(withText.map(x => x.lay.L)) || 56, 28, pw / 3), mR = clamp(pw - (median(withText.map(x => x.lay.R)) || pw - 56), 28, pw / 3);
+    // margini dalle pagine di testo, pesate per quanto testo hanno: una pagina con due righe (la copia di un documento,
+    // un allegato) non sposta i margini delle pagine vere
+    const chars = x => x.lay.paras.reduce((t, p) => t + (p.rows || []).reduce((u, r) => u + r.words.reduce((v, w) => v + (w.t ? w.t.length : 0), 0), 0), 0) + 1;
+    const wmed = f => { const a = withText.map(x => [f(x), chars(x)]).filter(v => Number.isFinite(v[0])).sort((p, q) => p[0] - q[0]); const tot = a.reduce((t, v) => t + v[1], 0); let c = 0; for (const [v, w] of a) { c += w; if (c >= tot / 2) return v; } return null; };
+    const mL = clamp(wmed(x => x.lay.L) || 56, 28, pw / 3), mR = clamp(pw - (wmed(x => x.lay.R) || pw - 56), 28, pw / 3);
     // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
     const mT = clamp(Math.min(...withText.map(x => x.lay.top)) - 4 || 56, 14, ph / 4);
-    const mB = clamp(Math.min(ph - median(withText.map(x => x.lay.bottom)) - 6, 36) || 36, 10, ph / 4);
+    const mB = clamp(Math.min(ph - (wmed(x => x.lay.bottom) ?? median(withText.map(x => x.lay.bottom))) - 6, 36) || 36, 10, ph / 4);
     const bodies = withText.map(x => x.lay.body), body = Math.round((median(bodies) || 12) * 2) / 2;
     const lineFactor = /times|georgia|garamond|cambria|book/i.test(docFont) ? 1.15 : /calibri/i.test(docFont) ? 1.22 : /courier/i.test(docFont) ? 1.13 : 1.15;
     const ctx = { media: [], imgN: 0, font: docFont, forceFont: font !== 'auto' ? font : null, lineFactor, kinds: {}, overlap, body, links: [] };
@@ -1937,6 +1957,57 @@ const DocxOut = (() => {
   /* ---------- sorgente 1: risultato OCR (Tesseract) ----------
      data: risultato di recognize (già corretto); img: immagine in grigio su cui è stato fatto l'OCR (raddrizzata);
      rgba: pixel a colori della stessa immagine; s: px per punto */
+  /* copie di documenti d'identità sulla pagina (px): partono dalle righe a lettura ottica («C<ITA…<<<<») e prendono le
+     scritte piccole e l'inchiostro attorno (foto, codice a barre, bordo della tessera), mai le righe di testo normale */
+  function docCopies(data, g, W, H, s) {
+    const lines = (data.lines || []).filter(l => l.bbox && (l.words || []).some(w => (w.text || '').trim()));
+    const txt = l => (l.words || []).map(w => w.text || '').join('');
+    const mrz = lines.filter(l => { const t = txt(l).replace(/\s+/g, ''); return t.length >= 20 && (t.match(/</g) || []).length >= 5 && /^[A-Z0-9<«]+$/i.test(t.replace(/[^A-Za-z0-9<«]/g, '')) && /<{3,}|«{2,}/.test(t); });
+    if (!mrz.length) return [];
+    const conf = l => { const ws = (l.words || []).filter(w => (w.text || '').trim()); return ws.reduce((t, w) => t + (w.confidence ?? 100), 0) / Math.max(1, ws.length); };
+    // testo normale: righe lunghe, lette con sicurezza e di un corpo da lettura (le scritte delle tessere sono di 5-6 punti)
+    const body = l => (l.words || []).filter(w => (w.text || '').trim()).length >= 6 && conf(l) >= 85 && (l.bbox.y1 - l.bbox.y0) / s >= 7;
+    const bodies = lines.filter(body).map(l => l.bbox);
+    const out = [];
+    for (const seed of mrz) {
+      if (out.some(b => seed.bbox.y0 >= b.y0 && seed.bbox.y1 <= b.y1)) continue;
+      const b = { ...seed.bbox };
+      const gap = 40 * s;
+      const band = 6 * s, maxGrow = 60 * s;
+      const inkIn = (x0, y0, x1, y1) => { x0 = Math.max(0, Math.round(x0)); x1 = Math.min(W, Math.round(x1)); y0 = Math.max(0, Math.round(y0)); y1 = Math.min(H, Math.round(y1)); if (x1 <= x0 || y1 <= y0) return false; let n = 0; for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) if (g[y * W + x] < 150) n++; return n > ((x1 - x0) * (y1 - y0) / 4) * 0.004; };
+      const hitsBody = (x0, y0, x1, y1) => bodies.some(q => q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0);
+      // righe vicine e inchiostro attorno, a turno, finché la copia non smette di crescere (il codice a barre fa da ponte
+      // tra le righe «<<<» e le scritte sopra)
+      for (let giro = 0; giro < 4; giro++) {
+      const prima = b.x0 + b.y0 + b.x1 + b.y1;
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const l of lines) {
+          const q = l.bbox; if (q.x0 >= b.x0 && q.x1 <= b.x1 && q.y0 >= b.y0 && q.y1 <= b.y1) continue;
+          if (body(l) && !mrz.includes(l)) continue;
+          const vgap = Math.max(q.y0 - b.y1, b.y0 - q.y1), wB = b.x1 - b.x0;
+          if (vgap > gap || Math.min(q.x1, b.x1 + wB * 0.15) - Math.max(q.x0, b.x0 - wB * 0.15) <= 0) continue;
+          b.x0 = Math.min(b.x0, q.x0); b.x1 = Math.max(b.x1, q.x1); b.y0 = Math.min(b.y0, q.y0); b.y1 = Math.max(b.y1, q.y1); grew = true;
+        }
+      }
+      // l'inchiostro vicino (codice a barre, foto, bordo): fasce di 6 pt finché ce n'è, al massimo 60 pt per lato
+      const start = { ...b };
+      for (let k = 0; k < 40; k++) {
+        let moved = false;
+        if (b.y0 - band >= 0 && start.y0 - b.y0 < maxGrow && !hitsBody(b.x0, b.y0 - band, b.x1, b.y0) && inkIn(b.x0, b.y0 - band, b.x1, b.y0)) { b.y0 -= band; moved = true; }
+        if (b.y1 + band <= H && b.y1 - start.y1 < maxGrow && !hitsBody(b.x0, b.y1, b.x1, b.y1 + band) && inkIn(b.x0, b.y1, b.x1, b.y1 + band)) { b.y1 += band; moved = true; }
+        if (b.x0 - band >= 0 && start.x0 - b.x0 < maxGrow && !hitsBody(b.x0 - band, b.y0, b.x0, b.y1) && inkIn(b.x0 - band, b.y0, b.x0, b.y1)) { b.x0 -= band; moved = true; }
+        if (b.x1 + band <= W && b.x1 - start.x1 < maxGrow && !hitsBody(b.x1, b.y0, b.x1 + band, b.y1) && inkIn(b.x1, b.y0, b.x1 + band, b.y1)) { b.x1 += band; moved = true; }
+        if (!moved) break;
+      }
+      if (b.x0 + b.y0 + b.x1 + b.y1 === prima) break;
+      }
+      const pad = 2 * s;
+      out.push({ x0: Math.max(0, b.x0 - pad), y0: Math.max(0, b.y0 - pad), x1: Math.min(W, b.x1 + pad), y1: Math.min(H, b.y1 + pad) });
+    }
+    return out;
+  }
   function fromOcr(data, img, s, rgba, { images = true, cellText = null } = {}) {
     // la striscia della pagina accanto (tolta dalla lettura dall'analisi della pagina) non entra nel Word nemmeno come immagine
     const strips = Array.isArray(data.regions) ? data.regions.filter(r => r && r.type === 'strip' && r.bbox) : [];
@@ -1990,6 +2061,19 @@ const DocxOut = (() => {
     const inside = (b, r) => { const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; return cx > r.x0 && cx < r.x1 && cy > r.y0 && cy < r.y1; };
     // regioni speciali: testo ruotato (casella verticale o immagine), scrittura a mano e firme (sempre immagine)
     const special = regionsOf(data, s, inTable);
+    // «tabella» senza una parola dentro e attraversata da una firma o da un timbro: è la riga della firma incrociata dai
+    // tratti a mano, non una tabella (diventava una griglia vuota sotto la firma). Le sue linee restano nell'immagine.
+    { const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+      const marks = special.filter(r => (r.type === 'hand' || r.type === 'signature') && r.bbox);
+      tables = tables.filter(t => {
+        const B = t.bbox || t;
+        const words = (data.lines || []).some(l => (l.words || []).some(w => w.bbox && (w.text || '').trim() && (w.confidence ?? 100) >= 40 && tableAt([t], (w.bbox.x0 + w.bbox.x1) / 2, (w.bbox.y0 + w.bbox.y1) / 2, 0)));
+        if (words || !marks.length) return true;
+        return marks.reduce((a, r) => a + ov(r.bbox, B), 0) < (B.x1 - B.x0) * (B.y1 - B.y0) * 0.3;
+      }); }
+    // copia di un documento d'identità (carta d'identità, passaporto, permesso di soggiorno): resta un'immagine intera, come
+    // nell'originale; le sue scritte minuscole e le righe «<<<» non diventano testo da modificare
+    const docBoxes = images ? docCopies(data, g, W, H, s) : [];
     const rotated = special.filter(r => r.type === 'rotated');
     // righe dello scanner (filetti lunghi di Tesseract): i segni «|», «I», «l» che ci stanno sopra non sono testo
     const scanLines = (data.blocks || []).filter(b => b.blocktype === 'VERT_LINE' && b.bbox && b.bbox.y1 - b.bbox.y0 > H * 0.25).map(b => b.bbox);
@@ -1998,6 +2082,7 @@ const DocxOut = (() => {
       const ws = (line.words || []).filter(w => {
         if (!(w.text || '').trim() || !w.bbox) return false;
         if (rotated.some(r => inside(w.bbox, r.bbox))) return false;
+        if (docBoxes.some(r => inside(w.bbox, r))) return false;
         const tb = inTable(w.bbox);
         if (!tb && /^[|¦]+$/.test(w.text.trim())) return false;
         // puntino di sporco letto come trattino o punto: molto più piccolo di un segno vero alla stessa altezza di riga
@@ -2031,10 +2116,20 @@ const DocxOut = (() => {
     TextStyle.analyze(img, rgba, s, L);
     let regions = [];
     // regioni speciali → caselle verticali (pt) o zone che sono immagini per forza; i segni a mano nelle tabelle vanno nella loro cella
-    const forced = [], vboxes = [], cellMarks = [];
+    const forced = docBoxes.map(b => ({ ...b, force: true, kind: DOC_ID })), vboxes = [], cellMarks = [];
+    // segno minuscolo attaccato a una riga di testo (un punto e virgola, una parentesi che l'analisi ha preso per un tratto a
+    // mano): l'inchiostro è già nella parola letta, come immagine sarebbe un doppione che si stacca dal testo
+    const nearText = b => L.some(l => {
+      const em = l.sizePx || (l.bottom - l.top);
+      if (Math.max(b.x1 - b.x0, b.y1 - b.y0) > em * 0.75) return false;
+      const vo = Math.min(l.bottom, b.y1) - Math.max(l.top, b.y0);
+      return vo > (b.y1 - b.y0) * 0.5 && l.words.some(w => w.conf >= 60 && b.x0 < w.x1 + em * 0.5 && b.x1 > w.x0 - em * 0.5);
+    });
     for (const r of special) {
       const b = { x0: Math.max(0, r.bbox.x0), y0: Math.max(0, r.bbox.y0), x1: Math.min(W, r.bbox.x1), y1: Math.min(H, r.bbox.y1) };
       if (b.x1 - b.x0 < 2 || b.y1 - b.y0 < 2) continue;
+      if (docBoxes.some(d => inside(b, d))) continue;
+      if ((r.type === 'hand' || r.type === 'signature') && nearText(b)) continue;
       if (r.type === 'rotated') {
         const conf = r.conf == null ? 100 : r.conf <= 1 ? r.conf * 100 : r.conf;
         const ink = r.lines?.length && conf >= 60 ? vertInk({ ...r, bbox: b }, g, W, H, s) : null;
@@ -2076,9 +2171,21 @@ const DocxOut = (() => {
       if (!prev || w.x0 - prev.x1 > hs * 1.5) return false;
       return near.some(v => Math.abs((v.y0 + v.y1) / 2 - cy) < hs * 0.6);
     };
+    // prima parola di una riga di testo sicuro, letta male (una sigla tra parentesi, un nome proprio): allineata al margine
+    // delle altre righe, alta come le parole della riga e attaccata alla seconda. È testo, non un ritaglio da spostare.
+    const starts = L.filter(l => l.words.filter(v => v.conf >= 80).length >= 4).map(l => Math.min(...l.words.map(v => v.x0)));
+    const lineStart = w => {
+      if (w.conf < 30 || (w.t.match(/[\p{L}\p{N}]/gu) || []).length < 3) return false;
+      const l = L.find(x => x.words.includes(w)); if (!l || l.words[0] !== w) return false;
+      const sure = l.words.filter(v => v !== w && v.conf >= 70); if (sure.length < 3) return false;
+      const hs = median(sure.map(v => v.y1 - v.y0)), hw = w.y1 - w.y0;
+      if (!(hw > hs * 0.6 && hw < hs * 1.5)) return false;
+      const next = l.words[1]; if (!next || next.x0 - w.x1 > hs * 1.2) return false;
+      return starts.filter(x => Math.abs(x - w.x0) < hs * 1.5).length >= 2;
+    };
     if (images) {
       // parola "vera" (anche se letta con poca sicurezza: codici fiscali, email…) o scarabocchio/logo?
-      const textlike = w => w.conf >= 50 || (w.conf >= 25 && w.t.length >= 6 && /[\p{L}\p{N}]{4,}/u.test(w.t)) || (lexical(w) && inLine(w));
+      const textlike = w => w.conf >= 50 || (w.conf >= 25 && w.t.length >= 6 && /[\p{L}\p{N}]{4,}/u.test(w.t)) || (lexical(w) && inLine(w)) || lineStart(w);
       words.forEach(w => w.ok = textlike(w));
       const boxes = [...words.filter(w => w.ok).map(w => ({ x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1 })), ...tables.map(t => { const B = t.bbox || t; return { x0: B.x0 - 4, y0: B.y0 - 4, x1: B.x1 + 4, y1: B.y1 + 4, exact: true }; }),
         ...vboxes.map(v => ({ x0: v.px.x0 - 3 * s, y0: v.px.y0 - 3 * s, x1: v.px.x1 + 3 * s, y1: v.px.y1 + 3 * s, exact: true })), ...gridLines];
@@ -2130,7 +2237,7 @@ const DocxOut = (() => {
       }
       mergeAll();
       // parole poco affidabili dentro le immagini (firme, timbri) non sono testo; nella scrittura a mano e nelle firme nessuna parola
-      for (const l of L) l.words = l.words.filter(w => !regions.some(r => inside(w, r) && (!w.ok || r.kind === 'Scrittura a mano' || r.kind === 'Firma')));
+      for (const l of L) l.words = l.words.filter(w => !regions.some(r => inside(w, r) && (!w.ok || r.kind === 'Scrittura a mano' || r.kind === 'Firma' || r.kind === DOC_ID)));
     }
     // testo nelle tabelle
     const free = fillTables(tables, L.filter(l => !l.gone), s, img, rgba, { marks: true, cellText, skip: special.filter(r => r.type === 'hand' || r.type === 'signature').map(r => r.bbox) });
@@ -2195,7 +2302,9 @@ const DocxOut = (() => {
     // caselle di testo verticale: nessun ritaglio, il testo resta modificabile
     for (const v of vboxes) { const { px, ...box } = v; imgs.push({ x0: box.x0, x1: box.x1, top: box.y0, bottom: box.y1, box, kind: 'Testo verticale' }); }
     imgs.push(...markImgs);
-    return { lines, images: imgs, tables: tablesPt, classify: (page) => imgs.forEach(im => { if (!im._r) return; im.kind = im._r.kind || classify(im._r, s, page, g, W); delete im._r; }) };
+    // sulla pagina della copia di un documento, le altre zone grandi sono l'altra facciata (fronte con la foto)
+    const docA = Math.max(0, ...docBoxes.map(b => (b.x1 - b.x0) * (b.y1 - b.y0)));
+    return { lines, images: imgs, tables: tablesPt, classify: (page) => imgs.forEach(im => { if (!im._r) return; im.kind = im._r.kind || (docA && (im._r.x1 - im._r.x0) * (im._r.y1 - im._r.y0) >= docA * 0.5 ? DOC_ID : classify(im._r, s, page, g, W)); delete im._r; }) };
   }
   /* ritaglia le immagini (JPEG se a colori/foto, PNG trasparente se a tratto) a ~200 dpi */
   async function cropImages(imgs, canvas, s) {

@@ -29,6 +29,18 @@ const { chromium, open, fx, FIX } = require('../lib'); const fs = require('fs'),
     if (attese[f]) ok(e === attese[f], `${f}: ${e} (atteso ${attese[f]})`); else if (e === 'alterato') falsi.push(f);
   }
   ok(!falsi.length, `PDF di prova normali segnalati come alterati: ${falsi.length ? falsi.join(', ') : 'nessuno'}`);
+  // scala: 3600 fatture e 8000 movimenti (file creati da test/stress/make_corpus2.py; prima dello stress test di dicembre: 45 s)
+  const G = require('path').join(__dirname, '..', 'stress', 'corpus2-grandi');
+  if (fs.existsSync(path.join(G, 'fatture-3600.zip'))) {
+    const sc = await page.evaluate(async ({ zip, csv }) => { const u8 = Uint8Array.from(atob(zip), c => c.charCodeAt(0)), invs = []; for (const f of await FattureKit.zipRead(u8.buffer)) invs.push(...FattureKit.leggiBytes(f.data, f.name));
+      const D = Vendite.prepara(invs), mov = Incassi.leggiCsv(csv).rows, t0 = performance.now(); Incassi.analizza(D, mov); return { ms: performance.now() - t0, f: invs.length, m: mov.length }; },
+      { zip: fs.readFileSync(path.join(G, 'fatture-3600.zip')).toString('base64'), csv: fs.readFileSync(path.join(G, 'estratto-8000.csv'), 'utf8') });
+    ok(sc.ms < 2000, `abbinamento di ${sc.f} fatture con ${sc.m} movimenti in ${Math.round(sc.ms)} ms (limite 2000)`);
+  }
+  // CSV della banca difficile (Windows-1252, «;» nella descrizione senza virgolette, data impossibile, importi in più formati)
+  const csvH = await page.evaluate(d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const R = Incassi.leggiCsv(testoDaByte(u, 'x.csv')); return { v: R.rows.map(r => r.v), scartate: R.scartate, euro: R.rows.some(r => /€/.test(r.desc) || /\ufffd/.test(r.desc)) }; },
+    require('fs').readFileSync(require('path').join(__dirname, '..', 'stress', 'corpus2', 'estratto-ostile.csv')).toString('base64'));
+  ok(JSON.stringify(csvH.v) === JSON.stringify([150, -20, 1234.56, 99.99, 1234.56, 2000, -45]) && csvH.scartate === 1, `CSV ostile: importi ${csvH.v.join(' ')} (attesi 150 −20 1234,56 99,99 1234,56 2000 −45), ${csvH.scartate} riga con data impossibile scartata`);
   ok(page.errs.length === 0, 'nessun errore nella pagina' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   await b.close(); console.log(fail ? `\n${fail} FALLITI` : '\ntutti verdi'); process.exit(fail ? 1 : 0);
 })();

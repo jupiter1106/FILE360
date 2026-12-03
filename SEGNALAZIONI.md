@@ -22,6 +22,25 @@ Può allegare file, compreso quello che non viene elaborato bene, che diventa un
   informazioni tecniche e gli allegati decifrati.
 - **Contenuto degli allegati.** Possono contenere dati personali: non vanno copiati in report, screenshot o commit.
 
+## Su un foglio Google (consigliato)
+Ogni segnalazione dal sito diventa **una riga di un foglio Google**, come un modulo compilato:
+- **Colonne:** data, codice, tipo, testo, contatto, allegati (collegamenti), cartella degli allegati, pagina, strumento, versione, browser, schermo, lingua, e uno stato da aggiornare a mano (Da leggere, Letta, In lavorazione, Risolta, Scartata).
+- **Allegati:** finiscono nella cartella **«Segnalazioni file360»** del tuo Drive, privata, con una sottocartella per segnalazione.
+- **Limite:** fino a 20 MB di allegati per segnalazione.
+
+**Attivazione (5 minuti, una volta)**
+1. Crea un foglio Google vuoto, per esempio «Segnalazioni file360».
+2. Menu **Estensioni → Apps Script**. Cancella il codice di esempio, incolla tutto `tools/segnalazioni-foglio.gs` e salva.
+3. **Impostazioni del progetto** (ingranaggio) → **Proprietà dello script** → aggiungi `SEGRETO` con una parola lunga a caso.
+4. Scegli la funzione **prova** e premi **Esegui**: Google chiede le autorizzazioni (foglio e Drive). Concedile; il foglio prende le intestazioni.
+5. **Esegui il deployment → Nuovo deployment → App web**: esegui come «Me», accesso «Chiunque». Copia l'indirizzo che finisce con `/exec`.
+6. Su Vercel (progetto → Settings → Environment Variables):
+   - `FILE360_SEGNALAZIONI_FOGLIO` = l'indirizzo `/exec`
+   - `FILE360_SEGNALAZIONI_SEGRETO` = la parola del punto 3
+7. Fai un nuovo deploy. Il modulo del sito dice ora che le segnalazioni arrivano a un foglio Google privato.
+
+**Come passa:** il browser manda la segnalazione a `/api/segnala` sul sito, a pezzi per gli allegati grandi. Il servizio la inoltra allo script con la parola segreta: l'indirizzo dello script e il segreto restano sul server, quindi nessuno può scrivere nel foglio direttamente. Con `FILE360_SEGNALAZIONI_FOGLIO` impostato, il modo cifrato qui sotto non si usa.
+
 ## Attivazione su Vercel (una volta)
 
 1. **Spazio Blob.** Nel progetto: Storage → Create → Blob, scegliere «Private», poi Connect Project. Vercel aggiunge da

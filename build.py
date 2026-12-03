@@ -66,7 +66,7 @@ def lib_blocco(nome, files):
 # moduli di un solo strumento: Analisi di vendite e acquisti (con la mappa), Contratti, Rileva AI (con il modello statistico)
 def vendite_lib():
     # le coordinate dei Comuni (geo-it.js) servono solo alle mappe di vendite e acquisti: stanno nel loro blocco
-    return lib_blocco('vendite', ['geo-it.js', 'mappa.js', 'vendite.js']) + lib_blocco('contratti', ['contratti.js']) + lib_blocco('rilevaai', ['rilevaai.js', 'rilevaai-modello.js']) + lib_blocco('incassi', ['incassi.js']) + lib_blocco('autentica', ['autentica.js']) + lib_blocco('leggicontratto', ['leggicontratto.js']) + lib_blocco('passa', ['vendor/jsqr-1.4.0.txt', 'passa.js', 'rete.js']) + lib_blocco('segnala', ['segnala.js'])   # jsQR (Apache 2.0): libreria esterna, fuori dai moduli del progetto
+    return lib_blocco('vendite', ['geo-it.js', 'mappa.js', 'vendite.js']) + lib_blocco('contratti', ['contratti.js']) + lib_blocco('rilevaai', ['rilevaai.js', 'rilevaai-modello.js']) + lib_blocco('incassi', ['incassi.js']) + lib_blocco('autentica', ['autentica.js']) + lib_blocco('leggicontratto', ['leggicontratto.js']) + lib_blocco('passa', ['vendor/jsqr-1.4.0.txt', 'passa.js', 'rete.js']) + lib_blocco('segnala', ['segnala.js']) + lib_blocco('compiti', ['compiti.js'])   # jsQR (Apache 2.0): libreria esterna, fuori dai moduli del progetto
 def mappa_lib():
     import json
     V = S / 'vendor' / 'mappa'
@@ -180,8 +180,10 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    const c = cs[0]; if (c) { c.postMessage({ t: 'rete-sveglia' }); return c.focus(); }
-    return self.clients.openWindow((e.notification.data && e.notification.data.url) || '/');
+    // un avviso di un messaggio porta alla sua conversazione (nella scheda di file360 già aperta, se c'è)
+    const d = e.notification.data || {}, c = cs.find(x => x.focused) || cs[0];
+    if (c) { c.postMessage({ t: 'rete-sveglia' }); if (d.g) c.postMessage({ t: 'rete-apri', g: d.g }); return c.focus(); }
+    return self.clients.openWindow(d.url || '/');
   }));
 });
 """

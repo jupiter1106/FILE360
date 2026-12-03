@@ -53,6 +53,7 @@ async function startFatture(stage, files) {
         try {
           if (/\.zip$/i.test(f.name)) {
             const entries = await K.zipRead(await f.arrayBuffer());
+            for (const x of entries.saltate || []) scarti.push([`${f.name} › ${x.name}`, x.motivo]);
             for (const e of entries) {
               if (!/\.(xml|p7m|pdf)$/i.test(e.name)) continue;
               const nome = e.name.split('/').pop();

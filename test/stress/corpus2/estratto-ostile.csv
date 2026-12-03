@@ -1,0 +1,10 @@
+Data;Valuta;Descrizione;Dare;Avere
+12/03/2026;12/03/2026;=HYPERLINK("http://esempio.invalid";"clic");;150,00
+13/03/2026;13/03/2026;+SOMMA(1;2);20,00;
+14/03/2026;14/03/2026;@cmd;;1.234,56
+31/02/2026;31/02/2026;data impossibile;;10,00
+;;riga vuota;;
+15/03/2026;15/03/2026;<img src=x onerror=window.__xss=5>;;99,99
+16/03/2026;16/03/2026;importo strano;;1,234.56
+17/03/2026;17/03/2026;importo con euro;;€ 2.000,00
+18/03/2026;18/03/2026;negativo tra parentesi;(45,00);

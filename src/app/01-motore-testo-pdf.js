@@ -751,7 +751,7 @@ const PT = (() => {
      Le righe che non si possono togliere dal contenuto (testo invisibile di una scansione, font illeggibile)
      vengono coperte con il loro colore di fondo, sotto al testo nuovo. */
   const famStem = n => String(n || '').replace(/^[A-Z]{6}\+/, '').replace(/[-,_ ]?(Bold|Italic|Oblique|Black|Heavy|Semibold|SemiBold|Demi|Medium|Regular|Roman|Book|Light|It|MT|PS|PSMT)+$/gi, '').replace(/[-,_ ]+$/, '').toLowerCase();
-  async function applyBlocks(pdfDoc, pageIndex, blocks, vt, usage, localFont) {
+  async function applyBlocks(pdfDoc, pageIndex, blocks, vt, usage, localFont, under = '') {
     const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context;
     const result = new Map();
     if (!blocks.length) return result;
@@ -960,6 +960,8 @@ const PT = (() => {
       // ritaglio della scansione con le lettere tolte (disegnato com'è, dall'alto) oppure rettangolo del colore di fondo
       if (c.img) { try { const im = await pdfDoc.embedPng(c.img), nm = page.node.newXObject('OfPatch', im.ref); tail += `q ${fmt(c.w)} 0 0 ${fmt(-c.h)} ${fmt(c.x)} ${fmt(c.y + c.h)} cm ${nm} Do Q\n`; continue; } catch (e) { console.warn('ritaglio', e); } }
       tail += `${rgOp(c.color || '#FFFFFF')}\n` + rect(c.x, c.y, c.w, c.h); } }
+    // bianchetto e forme messi prima del testo nuovo (in ordine di cronologia): sotto di lui
+    if (under) tail += 'q\n' + under + 'Q\n';
     // evidenziatore (moltiplica, così sotto si legge quello che c'è)
     const hls = plans.filter(q => q.p.hl);
     if (hls.length) {
@@ -2048,6 +2050,7 @@ function buildTopWork() {
   const el = document.getElementById('top-work'); if (!el) return;
   el.replaceChildren(...Object.entries(PAGES).map(([id, P]) => h('button', { class: 'tw-btn', dataset: { id }, style: { '--hue': P.hue }, 'data-tip': P.title + ': ' + P.desc.split(/[.:]/)[0].toLowerCase(), 'aria-label': P.title, onclick: () => nav(id) }, ic(P.icon, 17), h('span', {}, P.title))));
   el.hidden = !el.children.length;
+  if (typeof Compiti !== 'undefined') Compiti.badge();
 }
 /* ---------- il menu a comparsa (pulsante ☰ in alto a sinistra) ----------
    Una colonna scura con il marchio grande e il motto, e quello che completa la home: dove andare, azioni rapide,
@@ -2457,6 +2460,8 @@ function openTool(id, preload, { fresh = false } = {}) {
       h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', {}, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined' ? (() => { const b = h('button', { class: 'icon-btn th-fav' + (Favs.has(id) ? ' on' : ''), 'aria-pressed': String(Favs.has(id)), title: Favs.has(id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)', onclick: () => { const on = Favs.toggle(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)'; b.replaceChildren(ic(on ? 'star' : 'star-o', 18)); toast(on ? `«${t.short}» tra i preferiti` : `«${t.short}» tolto dai preferiti`); } }, ic(Favs.has(id) ? 'star' : 'star-o', 18)); return b; })() : null,
+      // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso
+      h('button', { class: 'btn sm ghost th-sg', title: 'Segnala un problema con questo strumento', 'aria-label': 'Segnala un problema con questo strumento', onclick: () => segnala({ tipo: 'problema', extra: { segnalato: 'durante l’uso' } }) }, ic('comment', 16), h('span', { class: 'th-l' }, 'Segnala')),
       changeBtn),
     barSlot,
     stage);
@@ -2480,8 +2485,9 @@ function openTool(id, preload, { fresh = false } = {}) {
       await Flow.loaded(id, files);
       if (!had || !files._fromSession) fillBar();
       // file del tipo sbagliato per questo strumento (un PDF in «Immagini in PDF», in «XBRL»…): lo si dice subito, con lo
-      // strumento adatto, invece di un errore generico a metà lavoro
-      if (files.length && t.accept && !files.some(f => matchAccept(t.accept, f) || (/pdf/.test(t.accept) && isPdf(f)) || (/image/.test(t.accept) && isImage(f)) || (t.anyFile && !/\.(pdf|jpe?g|png|heic|heif|tiff?|webp|gif|bmp|avif)$/i.test(f.name || '')))) {
+      // strumento adatto, invece di un errore generico a metà lavoro. Anche negli strumenti che leggono file non PDF: un ZIP
+      // in «Rileva AI» o un DOCX in «Contratto» si fermano qui; passa solo un file senza estensione (decide lo strumento)
+      if (files.length && t.accept && !files.some(f => matchAccept(t.accept, f) || (/pdf/.test(t.accept) && isPdf(f)) || (/image/.test(t.accept) && isImage(f)) || (t.anyFile && !/\.[a-z0-9]{1,6}$/i.test(f.name || '')))) {
         const f = files[0], kind = typeof Flow !== 'undefined' ? Flow.kindOf(f) : 'other', ext = (f.name.match(/\.([^.]+)$/)?.[1] || '').toUpperCase();
         const sugg = ({ pdf: { immagini: ['immaginipdf', 'unisci'], xbrl: ['analisi'], vettoriale: ['immaginipdf'] }, img: { xbrl: ['immagini'], fatture: ['immagini'] } }[kind] || {})[id] || [];
         const what = kind === 'pdf' ? 'un PDF' : kind === 'img' ? 'un’immagine' : ext ? `un file ${ext}` : 'un file di un altro tipo';

@@ -6,6 +6,14 @@ const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   pushGraphicsState, popGraphicsState, beginText, endText, setFontAndSize, showText,
   setTextRenderingMode, TextRenderingMode, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze } = PDFLib;
 
+/* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
+   append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
+   «condizione ? elemento : null» sarebbe comparso «null» sullo schermo. Qui quei valori si saltano, ovunque. */
+for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototype]) for (const k of ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith']) {
+  const orig = P[k]; if (typeof orig !== 'function') continue;
+  Object.defineProperty(P, k, { configurable: true, writable: true, value: function (...a) { return orig.apply(this, a.some(x => x == null || x === false) ? a.filter(x => x != null && x !== false) : a); } });
+}
+
 /* ---------- librerie compresse dentro la pagina (file unico): si aprono al primo uso ----------
    Nel file sono blocchi gzip in base64 che il browser non esegue all'apertura: la pagina parte molto prima. */
 const LAZY_INLINE = {};
@@ -40,7 +48,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -407,6 +415,19 @@ const BgWork = {
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const stripExt = n => n.replace(/\.[^.]+$/, '');
+// testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
+// iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
+function testoDaByte(bytes, name = 'file') {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 3 && bytes[3] === 4) throw new Error(`«${name}» è un archivio compresso (ZIP), non un testo: estrai i documenti e caricali uno per uno.`);
+  if ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF)) return new TextDecoder(bytes[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(bytes).replace(/^\ufeff/, '');
+  const testa = bytes.subarray(0, 65536); let ctrl = 0;
+  for (const b of testa) if (b === 0 || b < 9 || (b > 13 && b < 32 && b !== 27)) ctrl++;
+  if (testa.includes(0) || ctrl > Math.max(8, testa.length * 0.02)) throw new Error(`«${name}» non contiene testo leggibile: sembra un file binario o danneggiato.`);
+  const t = new TextDecoder('utf-8').decode(bytes), rotti = (t.match(/\ufffd/g) || []).length;
+  // quasi tutti i caratteri non ASCII illeggibili in UTF-8: è un testo salvato in Latin-1 / Windows-1252
+  if (rotti && rotti > (t.match(/[^\x00-\x7f]/g) || []).length * 0.5) return new TextDecoder('windows-1252').decode(bytes);
+  return t.replace(/^\ufeff/, '');
+}
 const ensurePdf = n => { n = (n || 'documento').trim().replace(/[\\/:*?"<>|]+/g, '-'); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
 const IMG_ACCEPT = 'image/*,.jpg,.jpeg,.jfif,.png,.heic,.heif,.tif,.tiff,.webp,.gif,.bmp,.avif';
 const IMG_EXT_RE = /\.(jpe?g|jfif|png|heic|heif|tiff?|webp|gif|bmp|avif)$/i;
@@ -507,6 +528,19 @@ function keepMoveFocus(el, label, other, msg) {
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
 // «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
 function segnala(opz = {}) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.apri(opz); }
+/* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
+   servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */
+function segnalaRisultato(outputs, fr = {}, note = '') {
+  const tipoDi = n => /\.pdf$/i.test(n) ? 'application/pdf' : '';
+  const src = [];
+  try { if (fr.pushed && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) src.push(new File([pb], outputs[0]?.name || 'documento.pdf', { type: 'application/pdf' })); } } catch { }
+  if (!src.length && typeof CURRENT_INPUT !== 'undefined') for (const f of CURRENT_INPUT) if (f && f.size != null && !outputs.some(o => o.bytes?.length === f.size && o.name === f.name)) src.push(f);
+  if (!src.length) try { const st = typeof Flow !== 'undefined' && Flow.active() ? Flow.exportSession?.() : null; const v = st?.versions?.[st.cur ?? st.versions.length - 1]; if (v?.bytes) src.push(new File([v.bytes], v.name || 'documento.pdf', { type: 'application/pdf' })); } catch { }
+  const tag = (f, ruolo) => { try { f.ruolo = ruolo; } catch { } return f; };
+  const files = [...src.slice(0, 4).map(f => tag(f, 'di partenza')), ...outputs.slice(0, 4).map(o => tag(new File([o.bytes], o.name, { type: o.type || tipoDi(o.name) }), 'prodotto'))];
+  const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
+  segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '—', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
+}
 function toastActions(msg, actions, ms = 7000) {
   const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -1307,7 +1341,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     namesBar,
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
-    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish', onclick: () => segnala({ tipo: 'problema', testo: `Risultato di «${TOOLS[CURRENT_TOOL]?.title || CURRENT_TOOL}»: `, files: [] }) }, 'Segnalacelo'), ', anche con il file: ci aiuta a migliorare.'),
+    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish res-sg-b', onclick: () => segnalaRisultato(outputs, fr, note) }, 'Segnala questo risultato'), ': con il file di partenza e quello prodotto lo esaminiamo e lo miglioriamo.'),
     typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {
