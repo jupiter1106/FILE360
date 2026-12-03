@@ -492,6 +492,8 @@ const ScanEdit = (() => {
       // (per gli oggetti un alone più largo e più tenue: i bordi colorati e gli aloni della compressione arrivano più lontano)
       const ring = all ? Math.max(4, Math.round(s * 1.8)) : Math.max(2, Math.round(s * 0.9)), faint = i => { if (g[i] < pap - (all ? 4 : 7)) return true; if (!all) return false; const r0 = px[i * 4], g0 = px[i * 4 + 1], b0 = px[i * 4 + 2]; return Math.max(r0, g0, b0) - Math.min(r0, g0, b0) > 8; };
       for (let r = 0; r < ring; r++) { const add = []; for (let i = 0; i < m.length; i++) { if (m[i] || !faint(i)) continue; const x = i % W; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, j = i + dy * W + dx; if (X >= 0 && X < W && j >= 0 && j < m.length && m[j] === 3) { near = true; break; } } if (near) add.push(i); } for (const i of add) m[i] = 3; }
+      // l'ultimo velo della sfumatura (pochi livelli sotto la carta, a 1-2 pixel dal bordo): resterebbe il contorno delle lettere tolte
+      if (!all) for (let r = 0; r < Math.max(1, Math.round(s * 0.4)); r++) { const add = []; for (let i = 0; i < m.length; i++) { if (m[i] || g[i] >= pap - 1) continue; const x = i % W; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, j = i + dy * W + dx; if (X >= 0 && X < W && j >= 0 && j < m.length && m[j] === 3) { near = true; break; } } if (near) add.push(i); } for (const i of add) m[i] = 3; }
       // carta ricostruita: tra i pixel di carta più vicini (in orizzontale e in verticale), non dalle linee né dalle altre lettere
       const ok = i => m[i] !== 3 && g[i] >= pap - 40, P = [0, 1, 2].map(c => { let t = 0, k = 0; for (let i = 0; i < g.length; i += 3) if (!m[i] && g[i] >= pap - 25) { t += px[i * 4 + c]; k++; } return k ? t / k : pap; });
       const out = new Float32Array(W * H * 3), wt = new Float32Array(W * H);
@@ -502,11 +504,13 @@ const ScanEdit = (() => {
       // risultato per la stessa pagina), così l'area ripulita ha la stessa trama e non si distingue
       let seed = (E0 => (E0.X0 * 73856093) ^ (E0.Y0 * 19349663))({ X0, Y0 }) >>> 0; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
       // luminosità vera della carta qui intorno (grana compresa): la ricostruzione la deve avere uguale
-      let Ms = 0, Mn = 0; for (let i = 0; i < m.length; i += 2) if (!m[i] && g[i] >= pap - 60) { Ms += g[i]; Mn++; }
+      // (solo carta: i grigi delle lettere vicine abbasserebbero la media e la zona ripulita resterebbe più scura, con la forma
+      // delle lettere tolte ancora visibile come un'ombra)
+      let Ms = 0, Mn = 0; for (let i = 0; i < m.length; i += 2) if (!m[i] && g[i] >= pap - 25) { Ms += g[i]; Mn++; }
       const Pl = Mn ? Ms / Mn : (P[0] * 77 + P[1] * 150 + P[2] * 29) >> 8;
       // carta vera specchiata: il pixel cancellato prende quello di carta più vicino riflesso oltre il bordo della zona
       // (a sinistra, a destra, sopra o sotto): così si ripete la trama vera (grana, macchie del retro), non una superficie liscia
-      const valid = j => j >= 0 && j < m.length && m[j] !== 3 && m[j] !== 2 && m[j] !== 5 && g[j] >= pap - 16; // solo carta vera, non aloni di lettere
+      const valid = j => j >= 0 && j < m.length && m[j] !== 3 && m[j] !== 2 && m[j] !== 5 && g[j] >= pap - (all ? 16 : 10); // solo carta vera, non aloni di lettere (i bordi sfumati riflessi lascerebbero un'ombra della forma delle lettere tolte)
       const edgeL = new Int32Array(m.length).fill(-1), edgeR = new Int32Array(m.length).fill(-1), edgeU = new Int32Array(m.length).fill(-1), edgeD = new Int32Array(m.length).fill(-1);
       for (let y = 0; y < H; y++) { let l = -1; for (let x = 0; x < W; x++) { const i = y * W + x; if (m[i] !== 3) l = x; else edgeL[i] = l; } let r = -1; for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (m[i] !== 3) r = x; else edgeR[i] = r; } }
       for (let x = 0; x < W; x++) { let u = -1; for (let y = 0; y < H; y++) { const i = y * W + x; if (m[i] !== 3) u = y; else edgeU[i] = u; } let d = -1; for (let y = H - 1; y >= 0; y--) { const i = y * W + x; if (m[i] !== 3) d = y; else edgeD[i] = d; } }
@@ -523,7 +527,7 @@ const ScanEdit = (() => {
         px[i * 4 + 3] = 255;
       }
       { let fs = 0, fn = 0; for (let i = 0; i < m.length; i++) if (m[i] === 3) { fs += (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8; fn++; }
-        const d = fn ? Pl - fs / fn : 0; if (Math.abs(d) > 0.5) for (let i = 0; i < m.length; i++) if (m[i] === 3) for (let c = 0; c < 3; c++) px[i * 4 + c] += d; }
+        const d = fn ? Math.max(-6, Math.min(6, Pl - fs / fn)) : 0; if (Math.abs(d) > 0.5) for (let i = 0; i < m.length; i++) if (m[i] === 3) for (let c = 0; c < 3; c++) px[i * 4 + c] += d; }
     }
     return { px, W, H, X0, Y0, n, pap };
   }
@@ -546,6 +550,23 @@ const ScanEdit = (() => {
      (stesso carattere, stessa dimensione); solo le lettere che nella pagina non ci sono si disegnano col carattere più simile.
      Se una riga si allunga, scorrono solo le parole che seguono (sempre come pixel originali). */
   // una parola: le sue lettere (gruppi di pezzi d'inchiostro) e la maschera di tutta la parola; lettere null se non tornano i conti
+  // centro in altezza dell'intero pezzo d'inchiostro che contiene un pixel (fuori da qualunque riquadro), entro una finestra di
+  // un paio di righe; null se il pezzo esce dalla finestra (una linea, una cornice: non si decide)
+  function fullCy(g, WW, HH, i0, thr, em) {
+    const sx = i0 % WW, sy = (i0 - sx) / WW, rx = Math.ceil(em * 1.5), ry = Math.ceil(em * 1.6), seen = new Set([i0]), st = [i0];
+    let n = 0, ty = 0;
+    while (st.length) {
+      const i = st.pop(), x = i % WW, y = (i - x) / WW; n++; ty += y;
+      if (n > 40000) return null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= WW || Y >= HH) continue;
+        const j = Y * WW + X; if (seen.has(j) || g[j] >= thr) continue;
+        if (Math.abs(X - sx) > rx || Math.abs(Y - sy) > ry) return null;
+        seen.add(j); st.push(j);
+      }
+    }
+    return ty / n;
+  }
   function segment(hi, w) {
     const s = hi.s, g = grayOf(hi), WW = hi.w, size = w.size;
     // in altezza: il riquadro della parola letto dall'OCR (con un po' di margine), non oltre: sopra e sotto ci sono cornici e altre righe
@@ -570,7 +591,12 @@ const ScanEdit = (() => {
       const cy = sy / pix.length;
       // pezzi di linea (sottili e larghi) o che escono dall'area: non sono lettere
       const thin = y1 - y0 + 1 < size * s * 0.12 && x1 - x0 + 1 > size * s * 0.9, edge = (y0 === 0 || y1 === H - 1) && y1 - y0 + 1 < size * s * 0.25;
-      comps.push({ id, pix, x0, x1, y0, y1, keep: !thin && !edge && pix.length >= minN && cy >= bandT && cy <= bandB && x1 >= (w.x0 * s - X0) - 1 && x0 <= (w.x1 * s - X0) + 1 });
+      let keep = !thin && !edge && pix.length >= minN && cy >= bandT && cy <= bandB && x1 >= (w.x0 * s - X0) - 1 && x0 <= (w.x1 * s - X0) + 1;
+      // un pezzo tagliato dal bordo del riquadro: si segue l'inchiostro fuori dal riquadro fino alla lettera intera. Se è una
+      // lettera della riga sopra (la gamba di una «p») o sotto (la cima di una «l»), non è di questa parola: spostando il testo
+      // si porterebbe dietro pezzi delle righe vicine (l'alone intorno al testo spostato)
+      if (keep && (y0 === 0 || y1 === H - 1)) { const fc = fullCy(g, WW, hi.h, (Y0 + pix[0] / W | 0) * WW + X0 + pix[0] % W, thr, size * s); if (fc != null && (fc < bandT + Y0 || fc > bandB + Y0)) keep = false; }
+      comps.push({ id, pix, x0, x1, y0, y1, keep });
     }
     const kept = comps.filter(c => c.keep).sort((a, b) => a.x0 - b.x0);
     if (!kept.length) return null;
@@ -596,6 +622,10 @@ const ScanEdit = (() => {
     while (groups.length > chars.length) {
       let k = -1, best = Infinity; for (let i = 0; i + 1 < groups.length; i++) { const gp = groups[i + 1].x0 - groups[i].x1; if (gp < best) { best = gp; k = i; } }
       if (best > size * s * 0.12) break;
+      // un pezzo di lettera è piccolo: due segni interi vicini (le cifre di «08») non si uniscono, la parola resta senza lettere
+      const wd = gr => gr.x1 - gr.x0 + 1, ht = gr => Math.max(...gr.list.map(c => c.y1)) - Math.min(...gr.list.map(c => c.y0)) + 1;
+      const small = gr => wd(gr) < size * s * 0.22 || ht(gr) < size * s * 0.4;
+      if (!small(groups[k]) && !small(groups[k + 1])) break;
       const a = groups[k], b = groups.splice(k + 1, 1)[0]; a.list.push(...b.list); a.x0 = Math.min(a.x0, b.x0); a.x1 = Math.max(a.x1, b.x1);
     }
     let glyphs = groups.length === chars.length ? groups.map((gr, k) => ({ ch: chars[k], m: maskOf(gr.list) })) : null;
@@ -609,7 +639,10 @@ const ScanEdit = (() => {
       for (let i = 0; i < lab.length; i++) if (ids.has(lab[i])) col[i % W]++;
       let a0 = 0; while (a0 < W && !col[a0]) a0++; let a1 = W - 1; while (a1 > a0 && !col[a1]) a1--;
       const span = a1 - a0 + 1, cw = span / chars.length, cuts = [a0];
-      for (let k = 0; k < chars.length - 1; k++) {
+      // inchiostro molto più largo o stretto di quanto occupa il testo letto: dentro c'è altro (o manca qualcosa), niente tagli
+      const want = tot * size * s / 100;
+      const fits = span <= want * 1.45 && span >= want * 0.65;
+      for (let k = 0; fits && k < chars.length - 1; k++) {
         const e = a0 + span * cum[k] / tot, r = Math.max(1, Math.round(cw * 0.3)); let best = Math.round(e), bv = Infinity;
         for (let x = Math.max(cuts[cuts.length - 1] + 1, Math.round(e - r)); x <= Math.min(a1 - 1, Math.round(e + r)); x++) { const v = col[x] + Math.abs(x - e) * 0.15; if (v < bv) { bv = v; best = x; } }
         cuts.push(best);
@@ -617,7 +650,7 @@ const ScanEdit = (() => {
       cuts.push(a1 + 1);
       const part = (c0, c1) => { const sub = { id: -9, x0: c0, x1: c1 - 1, y0: H, y1: 0 }; const own = []; for (let y = 0; y < H; y++) for (let x = c0; x < c1; x++) if (ids.has(lab[y * W + x])) { own.push(y * W + x); sub.y0 = Math.min(sub.y0, y); sub.y1 = Math.max(sub.y1, y); } return own.length ? own : null; };
       const out = [];
-      for (let k = 0; k < chars.length; k++) {
+      for (let k = 0; fits && k < chars.length; k++) {
         const own = part(cuts[k], cuts[k + 1]); if (!own) { out.length = 0; break; }
         // maschera della fetta: solo i suoi pixel (con l'alone), presi dalla stessa maschera della parola
         const xs = own.map(i => i % W), ys = own.map(i => (i - i % W) / W), x0 = Math.max(0, Math.min(...xs) - 1), x1 = Math.min(W - 1, Math.max(...xs) + 1), y0 = Math.max(0, Math.min(...ys) - 1), y1 = Math.min(H - 1, Math.max(...ys) + 1);
@@ -625,7 +658,7 @@ const ScanEdit = (() => {
         for (let y = y0; y <= y1; y++) for (let x = Math.max(x0, cuts[k] - (k ? 0 : 1)); x <= Math.min(x1, cuts[k + 1] - (k < chars.length - 1 ? 1 : 0)); x++) { const ax = X0 + x - all.x, ay = Y0 + y - all.y; if (ax >= 0 && ay >= 0 && ax < all.w && ay < all.h) a[(y - y0) * mw + x - x0] = all.a[ay * all.w + ax]; }
         out.push({ ch: chars[k], m: { x: X0 + x0, y: Y0 + y0, w: mw, h: mh, a } });
       }
-      if (out.length === chars.length) glyphs = out;
+      if (fits && out.length === chars.length) glyphs = out;
     }
     // linea di base vera della parola: il fondo delle lettere che non scendono sotto la riga
     let base = w.base * s;
@@ -635,13 +668,98 @@ const ScanEdit = (() => {
   // le lettere di tutta la pagina, per carattere: { ch → [{ m, base, size, f, b }] }
   const wkey = w => `${w.t}|${w.x0.toFixed(2)}|${w.base.toFixed(2)}`;
   function library(hi, words) {
-    const lib = new Map(), seg = new Map();
+    const lib = new Map(), seg = new Map(), got = [];
     for (const w of words) {
       let r = null; try { r = segment(hi, w); } catch (e) { console.warn(e); }
       seg.set(wkey(w), r);
-      if (r?.glyphs) for (const gl of r.glyphs) { if (!lib.has(gl.ch)) lib.set(gl.ch, []); lib.get(gl.ch).push({ m: gl.m, base: r.base, size: w.size, f: w.f, b: w.b, i: w.i, k: wkey(w), ln: w.ln }); }
+      if (r?.glyphs) for (const gl of r.glyphs) got.push({ gl, w, r });
     }
+    try { vet(got, hi.s); } catch (e) { console.warn('controllo delle lettere', e); }
+    for (const { gl, w, r } of got) { if (gl.bad) continue; if (!lib.has(gl.ch)) lib.set(gl.ch, []); lib.get(gl.ch).push({ m: gl.m, base: r.base, size: w.size, f: w.f, b: w.b, i: w.i, k: wkey(w), ln: w.ln }); }
     return { lib, seg };
+  }
+  /* ---- controllo delle lettere raccolte: la forma deve essere quella del carattere letto ----
+     L'OCR a volte sbaglia una cifra (un «9» letto «1») e il taglio di una parola può dare a un carattere due segni («08» per
+     «0») o un pezzo di un altro: una lettera così, usata per scrivere, mette sulla pagina il carattere sbagliato. Ogni lettera
+     di cifre e alfabeto latino si confronta con i caratteri tipografici più diffusi (forma su una griglia, proporzioni,
+     posizione rispetto alla riga) e con le altre copie della stessa lettera nella pagina. Si scarta se somiglia chiaramente a
+     un altro carattere, oppure a nessuno; i caratteri che a vista sono lo stesso segno (o/O/0, l/I) non contano come errori. */
+  const VG = 14, VW = Math.ceil(VG * VG / 32);
+  const VET_SET = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'];
+  const SAME = ['O0oQD', 'lI|1i!j', 'cC', 'sS5', 'vV', 'wW', 'xX', 'zZ2', 'uU', 'pP', 'kK', 'yY', '8B', '6bG', '9gq', 'nh', 'rt', 'fr', 'ae', 'ec', 'ce'];
+  const sameShape = (a, b) => SAME.some(g => g.includes(a) && g.includes(b));
+  const pop = v => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; };
+  // griglia VG×VG dell'inchiostro (riquadro stretto, stirato), con proporzioni e righe occupate
+  function gridOf(M, th = 128) {
+    let x0 = M.w, x1 = -1, y0 = M.h, y1 = -1;
+    for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.a[y * M.w + x] > th) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, bits = new Uint32Array(VW);
+    for (let gy = 0; gy < VG; gy++) {
+      const ya = y0 + Math.floor(gy * h / VG), yb = Math.max(ya + 1, y0 + Math.floor((gy + 1) * h / VG));
+      for (let gx = 0; gx < VG; gx++) {
+        const xa = x0 + Math.floor(gx * w / VG), xb = Math.max(xa + 1, x0 + Math.floor((gx + 1) * w / VG));
+        let on = 0, n = 0; for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { n++; if (M.a[y * M.w + x] > th) on++; }
+        if (on >= n * 0.3) { const k = gy * VG + gx; bits[k >> 5] |= 1 << (k & 31); }
+      }
+    }
+    return { bits, ar: w / h, y0, y1 };
+  }
+  function gsim(A, B) {
+    const r = Math.abs(Math.log(A.ar / B.ar)); if (r > 0.45) return 0;
+    let i = 0, u = 0; for (let k = 0; k < VW; k++) { i += pop(A.bits[k] & B.bits[k]); u += pop(A.bits[k] | B.bits[k]); }
+    return u ? i / u * (1 - 0.5 * r / 0.45) : 0;
+  }
+  // le forme dei caratteri (6 famiglie diffuse, normale e grassetto), con la posizione rispetto alla riga in em
+  const tpls = new Map(); let tcx = null;
+  function tplOf(ch) {
+    if (tpls.has(ch)) return tpls.get(ch);
+    if (!tcx) { const c = document.createElement('canvas'); c.width = 140; c.height = 120; tcx = c.getContext('2d', { willReadFrequently: true }); }
+    const fams = [FONT_CSS.helv, FONT_CSS.times, FONT_CSS.cour, 'Calibri, Carlito, sans-serif', 'Cambria, Caladea, serif', 'Verdana, "DejaVu Sans", sans-serif'], out = [];
+    for (const f of fams) for (const b of ['', 'bold ']) {
+      tcx.clearRect(0, 0, 140, 120); tcx.font = `${b}64px ${f}`; tcx.fillStyle = '#000'; tcx.fillText(ch, 30, 88);
+      const d = tcx.getImageData(0, 0, 140, 120).data, a = new Uint8Array(140 * 120); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+      const G = gridOf({ w: 140, h: 120, a }); if (G) { G.top = (88 - G.y0) / 64; G.bot = (G.y1 + 1 - 88) / 64; out.push(G); }
+    }
+    tpls.set(ch, out); return out;
+  }
+  const medOf = a => { const v = a.filter(Number.isFinite).sort((p, q) => p - q); return v.length ? v[v.length >> 1] : null; };
+  function vet(got, s) {
+    const cand = got.filter(e => e.gl.ch.length === 1 && /[\p{L}\p{N}]/u.test(e.gl.ch) && /^[\p{Script=Latin}\p{N}]$/u.test(e.gl.ch));
+    if (!cand.length || typeof FONT_CSS === 'undefined') return;
+    const ALL = VET_SET.map(ch => [ch, tplOf(ch)]);
+    for (const e of cand) {
+      const G = gridOf(e.gl.m); e.G = G; if (!G) continue;
+      const em = (e.w.size || 10) * s; G.top = (e.r.base - (e.gl.m.y + G.y0)) / em; G.bot = (e.gl.m.y + G.y1 + 1 - e.r.base) / em;
+    }
+    // la dimensione letta dall'OCR può sbagliare di un 10-20%: si tara riga per riga sull'altezza delle maiuscole e delle cifre
+    const TALL = /[A-HJ-NP-Z0-9]/, kOf = list => medOf(list.filter(e => e.G && TALL.test(e.gl.ch)).map(e => e.G.top / medOf(tplOf(e.gl.ch).map(t => t.top))));
+    const kPage = kOf(cand) || 1, byLn = new Map();
+    for (const e of cand) { if (!byLn.has(e.w.ln)) byLn.set(e.w.ln, []); byLn.get(e.w.ln).push(e); }
+    for (const list of byLn.values()) { const n = list.filter(e => e.G && TALL.test(e.gl.ch)).length, k = n >= 3 ? kOf(list) : kPage; for (const e of list) if (e.G) { e.G.top /= k || 1; e.G.bot /= k || 1; } }
+    const fit = (G, T) => Math.abs(G.top - T.top) <= 0.11 && Math.abs(G.bot - T.bot) <= 0.12 ? gsim(G, T) : 0;
+    const best = (G, list) => { let v = 0; for (const T of list) { const x = fit(G, T); if (x > v) v = x; } return v; };
+    for (const e of cand) {
+      if (!e.G) { e.gl.bad = 'vuota'; continue; }
+      e.fc = best(e.G, tplOf(e.gl.ch)); e.fo = 0; e.oc = '';
+      for (const [c, list] of ALL) { if (c === e.gl.ch || sameShape(c, e.gl.ch)) continue; const v = best(e.G, list); if (v > e.fo) { e.fo = v; e.oc = c; } }
+    }
+    // le copie della stessa lettera nella pagina: quella più tipica (medoide) e quanto le somiglia ciascuna
+    const byCh = new Map(); for (const e of cand) if (e.G) { if (!byCh.has(e.gl.ch)) byCh.set(e.gl.ch, []); byCh.get(e.gl.ch).push(e); }
+    for (const list of byCh.values()) {
+      const n = list.length, medFc = medOf(list.map(e => e.fc));
+      if (n >= 3) {
+        const sm = list.length > 30 ? list.filter((_, i) => i % Math.ceil(list.length / 30) === 0) : list;
+        let md = sm[0], mv = -1; for (const a of sm) { let t = 0; for (const b of sm) if (a !== b) t += gsim(a.G, b.G); if (t > mv) { mv = t; md = a; } }
+        for (const e of list) e.cs = e === md ? 1 : gsim(e.G, md.G);
+      }
+      for (const e of list) {
+        if (e.fo >= 0.45 && e.fo > e.fc + 0.1 && !(e.cs >= 0.6)) e.gl.bad = 'somiglia a ' + e.oc;
+        else if (e.fc < 0.2 && (n < 3 || e.cs < 0.4)) e.gl.bad = 'forma diversa';
+        else if (n >= 3 && e.cs < 0.3 && e.fc < medFc - 0.2) e.gl.bad = 'diversa dalle altre';
+      }
+    }
+    if (typeof window !== 'undefined' && window.__vetLog) for (const e of cand) window.__vetLog.push({ ch: e.gl.ch, fc: e.fc, fo: e.fo, oc: e.oc, cs: e.cs, bad: e.gl.bad || '', w: e.gl.m.w, h: e.gl.m.h, top: e.G?.top, bot: e.G?.bot, m: e.gl.bad ? e.gl.m : null });
   }
   // quanto si somigliano due lettere (maschere): la seconda portata all'altezza della prima, centrate
   function maskSim(A, B) {
@@ -829,7 +947,7 @@ const ScanEdit = (() => {
       if (pts.length >= 2) { const mx = pts.reduce((t, p) => t + p[0], 0) / pts.length, my = pts.reduce((t, p) => t + p[1], 0) / pts.length; let sxy = 0, sxx = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; } slope = sxx > 1 ? Math.max(-0.05, Math.min(0.05, sxy / sxx)) : 0; const res = pts.map(([x, y]) => y - (my + slope * (x - mx))); b0 = my - slope * mx + (med(res) || 0); }
       const tbMed = med(ws.map(w => segOf(w)?.glyphs ? segOf(w).base : null));
       if (b0 == null) b0 = tbMed ?? (ws[0]?.base ?? 0) * s;
-      const og = new Map(); for (const w of ws) { const r = segOf(w); if (r?.glyphs) for (const gl of r.glyphs) if (!og.has(gl.ch) && /[\p{L}\p{N}]/u.test(gl.ch)) og.set(gl.ch, gl.m); }
+      const og = new Map(); for (const w of ws) { const r = segOf(w); if (r?.glyphs) for (const gl of r.glyphs) if (!gl.bad && !og.has(gl.ch) && /[\p{L}\p{N}]/u.test(gl.ch)) og.set(gl.ch, gl.m); }
       return { own: og.size ? { id: 'L' + li + ':' + (ws[0] ? wkey(ws[0]) : ''), glyphs: og } : null, b0, slope, ws, base: ws[0]?.base, left: ws[0]?.x0, right: ws[ws.length - 1]?.x1, size: ws[0]?.size || st.size,
         fk: cal.length ? Math.max(0.8, Math.min(1.2, med(cal))) : 1, gap: med(gaps) ?? (ws[0]?.size || st.size) * 0.3, cgap: med(cg) ?? 0.4, sameLine: new Set(ws.map(w => wkey(w))), look: sws.length ? { sw: med(sws), soft: med(sfs) } : null };
     });
@@ -844,8 +962,8 @@ const ScanEdit = (() => {
       if (t.br || t.o) continue;
       const li = t.like?.li ?? t.li0 ?? 0, info = lineInfo[Math.min(li, lastLine)], N = [...t.t], r = t.like ? segOf(t.like.src) : null;
       const O = r?.glyphs ? r.glyphs.map(q => q.ch) : [];
-      let p = 0; while (p < N.length && p < O.length && N[p] === O[p]) p++;
-      let q = 0; while (q < N.length - p && q < O.length - p && N[N.length - 1 - q] === O[O.length - 1 - q]) q++;
+      let p = 0; while (p < N.length && p < O.length && N[p] === O[p] && !r.glyphs[p].bad) p++;
+      let q = 0; while (q < N.length - p && q < O.length - p && N[N.length - 1 - q] === O[O.length - 1 - q] && !r.glyphs[O.length - 1 - q].bad) q++;
       const seq = []; let cur = null;
       const put = (gm, base, scale, gapBefore, ci, top) => { const x = cur == null ? 0 : cur + gapBefore; seq.push({ m: gm, x, base, scale, ci, top }); cur = x + gm.w * scale; };
       const ownBase = r?.base ?? info.b0;
@@ -967,12 +1085,18 @@ const ScanEdit = (() => {
         const ys = run.map(r2 => r2.t.o), sy0 = Math.max(0, Math.floor(Math.min(...ys.map(w => Math.min(w.y0 ?? Infinity, w.base - w.size * 0.86))) * s) - pad), sy1 = Math.min(hi.h, Math.ceil(Math.max(...ys.map(w => Math.max(w.y1 ?? -Infinity, w.base + w.size * 0.28))) * s) + pad);
         // carta con trama (retro trasparente, grana forte): si sposta solo l'inchiostro, con i bordi sfumati veri, sopra la
         // carta ricostruita; carta pulita: si copia la striscia così com'è
+        // l'inchiostro che è di queste parole (le loro lettere, con i bordi sfumati): nella striscia cadono anche le gambe e le
+        // cime delle lettere delle righe vicine, che non si devono spostare (resterebbero come un alone intorno al testo)
+        const SW = sx1 - sx0, SH = sy1 - sy0; let own = new Uint8Array(SW * SH);
+        for (const r2 of run) { const sg = segOf(r2.t.o.src); if (!sg?.all) { own = null; break; } const M = sg.all;
+          for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { if (!M.a[y * M.w + x]) continue; for (let dy = -1; dy <= 1; dy++) for (let dx2 = -1; dx2 <= 1; dx2++) { const X = M.x + x + dx2 - sx0, Y = M.y + y + dy - sy0; if (X >= 0 && Y >= 0 && X < SW && Y < SH) own[Y * SW + X] = 1; } } }
+        const G0 = grayOf(hi);
         const gs = []; let lo = 255; for (let y = sy0; y < sy1; y += 2) for (let x = sx0; x < sx1; x += 2) { const v = grayOf(hi)[y * hi.w + x]; if (v < lo) lo = v; gs.push(v); }
         gs.sort((a2, b2) => a2 - b2); const bg = gs[Math.floor(gs.length * 0.75)] || 245, paperPx = gs.filter(v => v >= bg - 30), mean = paperPx.reduce((t, v) => t + v, 0) / Math.max(1, paperPx.length), sd = Math.sqrt(paperPx.reduce((t, v) => t + (v - mean) ** 2, 0) / Math.max(1, paperPx.length));
         if (sd > 3.2 && bg - lo > 40) {
           const G = grayOf(hi);
           for (let y = sy0; y < sy1; y++) { const Yy = y + ddy - E.Y0; if (Yy < 0 || Yy >= E.H) continue;
-            for (let x = sx0; x < sx1; x++) { const Xx = x + ddx - E.X0; if (Xx < 0 || Xx >= E.W) continue; const j = (y * hi.w + x) * 4, a = Math.max(0, Math.min(1, (bg - G[y * hi.w + x] - sd) / Math.max(1, bg - lo - sd) * 1.08)); if (a < 0.06) continue;
+            for (let x = sx0; x < sx1; x++) { const Xx = x + ddx - E.X0; if (Xx < 0 || Xx >= E.W) continue; if (own && !own[(y - sy0) * SW + x - sx0]) continue; const j = (y * hi.w + x) * 4, a = Math.max(0, Math.min(1, (bg - G[y * hi.w + x] - sd) / Math.max(1, bg - lo - sd) * 1.08)); if (a < 0.06) continue;
               const i = (Yy * E.W + Xx) * 4; for (let c = 0; c < 3; c++) { const ink = Math.max(0, Math.min(255, (hi.rgba[j + c] - (1 - a) * bg) / a)); E.px[i + c] = E.px[i + c] * (1 - a) + ink * a; } E.px[i + 3] = 255; } }
           continue;
         }
@@ -982,7 +1106,12 @@ const ScanEdit = (() => {
         const L0 = [sx0, sx0 + 1, sx0 + 2], R0 = [sx1 - 1, sx1 - 2, sx1 - 3], dL = (edgeMean(L0, true) ?? 0) - (edgeMean(L0, false) ?? 0), dR = (edgeMean(R0, true) ?? 0) - (edgeMean(R0, false) ?? 0);
         const offL = Math.abs(dL) < 12 ? dL : 0, offR = Math.abs(dR) < 12 ? dR : 0;
         for (let y = sy0; y < sy1; y++) { const Yy = y + ddy - E.Y0; if (Yy < 0 || Yy >= E.H) continue; const ey = Math.min(y - sy0, sy1 - 1 - y);
-          for (let x = sx0; x < sx1; x++) { const Xx = x + ddx - E.X0; if (Xx < 0 || Xx >= E.W) continue; const e2 = Math.min(ey, x - sx0, sx1 - 1 - x), a = e2 >= F ? 1 : (e2 + 1) / (F + 1), i = (Yy * E.W + Xx) * 4, j = (y * hi.w + x) * 4, off = offL + (offR - offL) * (x - sx0) / Math.max(1, sx1 - sx0 - 1);
+          for (let x = sx0; x < sx1; x++) { const Xx = x + ddx - E.X0; if (Xx < 0 || Xx >= E.W) continue; const i = (Yy * E.W + Xx) * 4, gsrc = G0[y * hi.w + x];
+            // inchiostro di un'altra riga: resta la carta (o ciò che c'è) dove arriva; carta che arriverebbe sopra dell'inchiostro
+            // già presente (testo spostato sopra altro testo): l'inchiostro sotto resta visibile
+            if (own && gsrc < bg - 14 && !own[(y - sy0) * SW + x - sx0]) continue;
+            if (gsrc >= bg - 22 && (E.px[i] * 77 + E.px[i + 1] * 150 + E.px[i + 2] * 29) / 256 < bg - 40) continue;
+            const e2 = Math.min(ey, x - sx0, sx1 - 1 - x), a = e2 >= F ? 1 : (e2 + 1) / (F + 1), j = (y * hi.w + x) * 4, off = offL + (offR - offL) * (x - sx0) / Math.max(1, sx1 - sx0 - 1);
             for (let c = 0; c < 3; c++) E.px[i + c] = E.px[i + c] * (1 - a) + (hi.rgba[j + c] + off) * a; E.px[i + 3] = 255; } }
         continue;
       }
@@ -2477,11 +2606,12 @@ const TextOf = (() => {
   }
   async function fromFile(f, { getWorker = null, onProg = () => {}, alive = () => true } = {}) {
     const name = f.name || 'testo';
-    if (/\.docx$/i.test(name)) { const z = await JSZip.loadAsync(await f.arrayBuffer()); const doc = await z.file('word/document.xml')?.async('string'); const fn = await z.file('word/footnotes.xml')?.async('string');
+    const zip = async () => { try { return await JSZip.loadAsync(await f.arrayBuffer()); } catch { throw new Error(`«${name}» non si apre come documento ${(name.split('.').pop() || '').toUpperCase()}: il file è danneggiato o non è davvero di quel tipo.`); } };
+    if (/\.docx$/i.test(name)) { const z = await zip(); const doc = await z.file('word/document.xml')?.async('string'); const fn = await z.file('word/footnotes.xml')?.async('string');
       return { name, kind: 'Word', pages: [{ p: 1, text: doc ? xmlText(doc, 'w:p', 'w:t') : '' }], notes: fn ? xmlText(fn, 'w:p', 'w:t') : '' }; }
-    if (/\.odt$/i.test(name)) { const z = await JSZip.loadAsync(await f.arrayBuffer()); const c = await z.file('content.xml')?.async('string'); const d = c ? new DOMParser().parseFromString(c, 'application/xml') : null;
+    if (/\.odt$/i.test(name)) { const z = await zip(); const c = await z.file('content.xml')?.async('string'); const d = c ? new DOMParser().parseFromString(c, 'application/xml') : null;
       return { name, kind: 'ODT', pages: [{ p: 1, text: d ? [...d.getElementsByTagName('text:p'), ...d.getElementsByTagName('text:h')].map(x => x.textContent).join('\n') : '' }] }; }
-    if (/\.(txt|md|csv|rtf)$/i.test(name) || /^text\//.test(f.type)) return { name, kind: 'Testo', pages: [{ p: 1, text: await f.text() }] };
+    if (/\.(txt|md|csv|rtf)$/i.test(name) || /^text\//.test(f.type)) return { name, kind: 'Testo', pages: [{ p: 1, text: testoDaByte(new Uint8Array(await f.arrayBuffer()), name) }] };
     const pdfFile = isImage(f) ? await imagesToPdfFile([f], stripExt(name) + '.pdf') : f;
     const doc = await openPdf(pdfFile); if (!doc) throw new Error('File non leggibile');
     const pg = await DocRead.pages(doc, { getWorker, alive, onPage: (p, ocr) => onProg(p / doc.numPages, ocr ? `Pagina ${p}: lettura della scansione…` : '') });

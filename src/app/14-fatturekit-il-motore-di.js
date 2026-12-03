@@ -240,11 +240,19 @@ const FattureKit = (() => {
     all.set(eocd, p);
     return all;
   }
-  async function inflateRaw(bytes){
+  // una voce dello ZIP si decomprime a pezzi e si ferma oltre il limite: un archivio «bomba» (pochi KB che diventano
+  // gigabyte) non blocca la pagina. Una fattura XML pesa pochi KB, un PDF allegato qualche MB.
+  const ZIP_VOCE_MAX = 200 * 1048576;
+  async function inflateRaw(bytes, max = ZIP_VOCE_MAX){
     if (typeof DecompressionStream === "undefined") throw new Error("Il browser non sa decomprimere lo ZIP");
-    const ds = new DecompressionStream("deflate-raw");
-    const stream = new Blob([bytes]).stream().pipeThrough(ds);
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    const r = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), parti = []; let n = 0;
+    for (;;) {
+      const { done, value } = await r.read(); if (done) break;
+      n += value.length; if (n > max) { try { await r.cancel(); } catch (e) {} const e = new Error("Una voce dell’archivio è troppo grande una volta decompressa: saltata"); e.code = "ZIPMAX"; throw e; }
+      parti.push(value);
+    }
+    const out = new Uint8Array(n); let i = 0; for (const p of parti) { out.set(p, i); i += p.length; }
+    return out;
   }
   async function zipRead(buf){
     const u = new Uint8Array(buf), dv = new DataView(buf);
@@ -276,10 +284,12 @@ const FattureKit = (() => {
       out.push({ name, method, raw });
     }
     const files = [];
+    /* le voci illeggibili o troppo grandi si saltano, ma si dice quali (files.saltate) */
+    files.saltate = [];
     for (const f of out) {
       try {
         files.push({ name: f.name, data: f.method === 0 ? f.raw.slice() : await inflateRaw(f.raw) });
-      } catch (e) { /* voce illeggibile: la salta e prosegue */ }
+      } catch (e) { files.saltate.push({ name: f.name, motivo: e && e.code === "ZIPMAX" ? "troppo grande una volta estratto (oltre 200 MB): estrailo e caricalo da solo" : "voce dell’archivio danneggiata" }); }
     }
     return files;
   }

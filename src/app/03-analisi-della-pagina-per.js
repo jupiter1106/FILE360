@@ -1611,6 +1611,7 @@ const TextStyle = (() => {
   const FAM = {
     'Times New Roman': { xh: 0.448, cap: 0.662 },
     'Arial': { xh: 0.519, cap: 0.716 },
+    'Calibri': { xh: 0.466, cap: 0.632 },
     'Courier New': { xh: 0.423, cap: 0.571 },
   };
   const T = 128;
@@ -1680,11 +1681,11 @@ const TextStyle = (() => {
   }
   const GOOD = /^[a-zA-Z]$/;
   /* punteggio di ogni font per una riga: somiglianza media delle lettere */
-  function scoreLine(img, l) {
+  function scoreLine(img, l, only = null) {
     const { g, w: W, h: H } = img;
     const syms = (l.syms || []).filter(s => GOOD.test(s.c) && s.conf >= 70 && s.y1 - s.y0 >= 9 && s.x1 - s.x0 >= 3).slice(0, 18);
     if (syms.length < 3) return null;
-    const F = fonts(), sc = new Float64Array(F.length);
+    const F = only ? fonts().filter(f => only.includes(f.name)) : fonts(), sc = new Float64Array(F.length);
     let n = 0;
     for (const sy of syms) {
       // riquadro dell'inchiostro dentro la casella della lettera
@@ -1734,6 +1735,21 @@ const TextStyle = (() => {
     return s / c;
   };
 
+  /* Calibri contro Arial su una riga: differenza media di somiglianza delle lettere (positiva = Calibri). Solo se tutti e due
+     i caratteri sono installati e diversi (su un computer senza Calibri resta Arial, come prima). */
+  const CAL_MARGIN = 0.012;
+  function sansScore(img, l) {
+    const F = fonts(); if (!F.some(f => f.name === 'Calibri') || !F.some(f => f.name === 'Arial')) return null;
+    const q = scoreLine(img, l, ['Arial', 'Calibri']); if (!q || q.scores.Calibri == null || q.scores.Arial == null) return null;
+    return { d: q.scores.Calibri - q.scores.Arial, n: q.n };
+  }
+  // decisione sul documento (o sulla pagina): abbastanza lettere e un vantaggio netto e costante di Calibri
+  function calibriWins(ls) {
+    const v = ls.filter(l => l.fam === 'Arial' && l.calN >= 3 && Number.isFinite(l.cal));
+    const n = v.reduce((t, l) => t + l.calN, 0); if (n < 24 || v.length < 3) return false;
+    const mean = v.reduce((t, l) => t + l.cal * l.calN, 0) / n, pos = v.filter(l => l.cal > 0).length;
+    return mean >= CAL_MARGIN && pos >= v.length * 0.7;
+  }
   /* lines: [{ top, bottom, base, words: [{ t, x0, x1, y0, y1 }] }] in pixel. Aggiunge alle righe xh/cap/fam/size e alle parole b/i/u/st/color/hl */
   function analyze(img, rgba, s, lines) {
     const { g, w: W, h: H } = img;
@@ -1749,7 +1765,9 @@ const TextStyle = (() => {
       const onBase = cs.filter(c => Math.abs(c.y1 - base) <= Math.max(1.5, lh * 0.06));
       const tops = onBase.map(c => c.y0);
       const letters = l.words.map(w => w.t).join('').replace(/[^\p{L}]/gu, '');
-      const upperShare = letters ? (letters.match(/\p{Lu}/gu) || []).length / letters.length : 0;
+      // righe di sole cifre (una data, un codice: spesso l'ultima riga di un paragrafo) hanno l'altezza delle maiuscole, non
+      // l'altezza x: misurate come minuscole uscivano di un terzo più grandi del resto del paragrafo
+      const upperShare = letters.length >= 2 ? (letters.match(/\p{Lu}/gu) || []).length / letters.length : /\p{N}/u.test(l.words.map(w => w.t).join('')) ? 1 : 0;
       let top = mode(tops, 1);
       l.baseM = base;
       // affinamento con il profilo orizzontale dell'inchiostro: la fascia dell'altezza x è la più densa
@@ -1835,7 +1853,11 @@ const TextStyle = (() => {
     for (const l of lines) l.fam = l.mono ? 'Courier New' : l.contrast > 0 ? (l.contrast < cut ? 'Times New Roman' : 'Arial') : null;
     // la famiglia più frequente vale per le righe incerte (poche parole)
     const famCount = {}; for (const l of lines) if (l.fam && l.words.length >= 4) famCount[l.fam] = (famCount[l.fam] || 0) + l.words.length;
-    const docFam = Object.entries(famCount).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
+    let docFam = Object.entries(famCount).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
+    // senza grazie: Arial o Calibri (il carattere di Word dal 2007)? Stesse proporzioni, forme diverse: si confrontano le
+    // lettere della scansione con i due caratteri installati
+    for (const l of lines) { const q = l.fam === 'Arial' && !l.mono ? sansScore(img, l) : null; if (q) { l.cal = q.d; l.calN = q.n; } }
+    if (docFam === 'Arial' && calibriWins(lines.map(l => ({ fam: l.fam, cal: l.cal, calN: l.calN })))) { docFam = 'Calibri'; for (const l of lines) if (l.fam === 'Arial') l.fam = 'Calibri'; }
     for (const l of lines) {
       if (!l.fam || l.words.length < 3) l.fam = docFam;
       const F = FAM[l.fam];
@@ -1863,7 +1885,7 @@ const TextStyle = (() => {
     });
     for (const l of lines) {
       delete l.ccs;
-      l.lm = { xh: l.xh ? l.xh / s : null, cap: l.cap ? l.cap / s : null, contrast: l.contrast || 0, mono: !!l.mono, nC: l.nC || 0, fam: l.fam, size: l.sizeM, feet: l.feet, nFeet: l.nFeet || 0 };
+      l.lm = { xh: l.xh ? l.xh / s : null, cap: l.cap ? l.cap / s : null, contrast: l.contrast || 0, mono: !!l.mono, nC: l.nC || 0, fam: l.fam, size: l.sizeM, feet: l.feet, nFeet: l.nFeet || 0, cal: l.cal, calN: l.calN || 0 };
       for (const w of l.words) w.lm = l.lm;
     }
     return { docFam };
@@ -1909,7 +1931,10 @@ const TextStyle = (() => {
     const fullRow = (y, frac) => { if (y < 0 || y >= H || x1 - x0 < 3) return false; let n = 0; const o = y * W; for (let x = x0; x < x1; x++) if (g[o + x] < T) n++; return n >= (x1 - x0) * frac; };
     const extends_ = y => { const o = y * W; let n = 0; const a = Math.max(0, Math.round(lineX0 - xh * 2.5)), b = Math.max(0, Math.round(lineX0 - xh * 0.6)); for (let x = a; x < b; x++) if (g[o + x] < T) n++; let m = 0; const c = Math.min(W, Math.round(lineX1 + xh * 0.6)), d = Math.min(W, Math.round(lineX1 + xh * 2.5)); for (let x = c; x < d; x++) if (g[o + x] < T) m++; return n > (b - a) * 0.8 || m > (d - c) * 0.8; };
     w.u = false; w.st = false;
-    for (let y = Math.round(base + 1); y <= Math.round(base + xh * 0.55); y++) if (fullRow(y, 0.9) && !extends_(y)) { w.u = true; break; }
+    // la base della parola stessa: su una scansione appena storta le parole a un capo della riga stanno uno o due pixel più in
+    // basso della base della riga, e il piede delle lettere («La», «Lo») sembrava una sottolineatura
+    let wb = Math.round(base); while (wb < Math.round(base + 2) && fullRow(wb + 1, 0.35)) wb++;
+    for (let y = wb + 1; y <= Math.round(base + xh * 0.55); y++) if (fullRow(y, 0.9) && !extends_(y)) { w.u = true; break; }
     if ((w.t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 3)
       for (let y = Math.round(base - xh * 0.65); y <= Math.round(base - xh * 0.35); y++) if (fullRow(y, 0.97)) { w.st = true; break; }
     // colore: media dei pixel più scuri del tratto; evidenziazione: colore dello sfondo attorno alle lettere
@@ -1938,6 +1963,14 @@ const TextStyle = (() => {
   }
   /* famiglie e dimensioni sull'intero documento (più righe = decisione più solida) */
   function decide(lms) {
+    let fam = decide0(lms);
+    if (fam === 'Arial' && calibriWins(lms)) {
+      fam = 'Calibri';
+      for (const l of lms) if (l.fam === 'Arial') { l.fam = 'Calibri'; l.size = l.xh ? l.xh / FAM.Calibri.xh : l.cap ? l.cap / FAM.Calibri.cap : l.size; }
+    }
+    return fam;
+  }
+  function decide0(lms) {
     // 1) piedi delle aste (misura diretta delle grazie), se ci sono abbastanza lettere e le misure sono credibili
     const withFeet = lms.filter(l => !l.mono && l.nFeet >= 2);
     const nF = withFeet.reduce((t, l) => t + l.nFeet, 0);
@@ -1996,7 +2029,7 @@ const TextStyle = (() => {
     if (n < 20) return null; r /= n; gg /= n; b /= n;
     return (r + gg + b) / 3 < 242 ? hex(r, gg, b) : null;
   }
-  return { XH_FRAC: 0.8, FEET: 1.3, fonts, analyze, decide, measureWord, fillOf, FAM, SERIF_CONTRAST: 0.62, BOLD: { 'Times New Roman': 0.25, 'Arial': 0.235, 'Courier New': 0.2 }, BOLD_REL: 1.22, ITALIC_DEG: 7, ITALIC_GAIN: 1.06 };
+  return { XH_FRAC: 0.8, FEET: 1.3, fonts, analyze, decide, measureWord, fillOf, FAM, SERIF_CONTRAST: 0.62, BOLD: { 'Times New Roman': 0.25, 'Arial': 0.235, 'Calibri': 0.22, 'Courier New': 0.2 }, BOLD_REL: 1.22, ITALIC_DEG: 7, ITALIC_GAIN: 1.06 };
 })();
 
 /* =====================================================================

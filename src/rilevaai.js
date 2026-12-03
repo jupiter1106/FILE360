@@ -216,8 +216,9 @@ const RilevaAI = (() => {
     const name = file.name || 'testo', ext = (name.split('.').pop() || '').toLowerCase(), bytes = new Uint8Array(await file.arrayBuffer());
     const R0 = { name, kind: ext, text: '', props: {}, fonts: [], commentAuthors: [], nota: null };
     const fonts = new Set(), authors = new Set();
+    const apri = async () => { try { return await JSZip.loadAsync(bytes); } catch { throw new Error(`«${name}» non si apre come documento ${ext.toUpperCase()}: il file è danneggiato o non è davvero di quel tipo.`); } };
     if (/^(docx|docm|dotx|pptx|pptm|potx|xlsx|xlsm|xltx)$/.test(ext)) {
-      const z = await JSZip.loadAsync(bytes); R0.props = await propsOOXML(z);
+      const z = await apri(); R0.props = await propsOOXML(z);
       const parts = Object.keys(z.files);
       if (ext[0] === 'd') {
         const out = [];
@@ -248,7 +249,7 @@ const RilevaAI = (() => {
         R0.text = out.filter(x => x.trim()).join('\n');
       }
     } else if (/^(odt|odp|ods|ott)$/.test(ext)) {
-      const z = await JSZip.loadAsync(bytes);
+      const z = await apri();
       const m = await zipText(z, 'meta.xml'); if (m) for (const el of all(xml(m), '*')) if (el.children.length === 0 && el.textContent.trim()) R0.props[el.localName] = el.textContent.trim();
       const d = xml(await zipText(z, 'content.xml') || '<x/>');
       R0.text = [...all(d, 'h'), ...all(d, 'p')].sort((a, b) => a.compareDocumentPosition(b) & 2 ? 1 : -1).map(p => p.textContent).join('\n');
@@ -288,7 +289,7 @@ const RilevaAI = (() => {
       for (const m of r.matchAll(/\\f\d+[^;{}]*?\s([^;{}\\]+);/g)) fonts.add(m[1].trim());
       R0.text = r.replace(/\\'([0-9a-f]{2})/gi, (m, x) => String.fromCharCode(parseInt(x, 16))).replace(/\\par[d]?\b/g, '\n').replace(/\{\\\*[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/gi, '').trim();
     } else {
-      R0.text = new TextDecoder('utf-8').decode(bytes).replace(/^﻿/, '');
+      R0.text = testoDaByte(bytes, name);
     }
     R0.fonts = [...fonts]; R0.commentAuthors = [...authors];
     return R0;
@@ -433,6 +434,8 @@ async function startRilevaAI(stage, files = []) {
   function esitoEl(d) {
     if (d.errore) return h('div', { class: 'ra-verd bad' }, h('b', {}, 'Il file non si legge'), h('div', {}, d.errore));
     if (paste && !d.text.trim()) return h('div', { class: 'ra-verd note' }, h('b', {}, 'Incolla o scrivi un testo'), h('div', {}, 'Il controllo parte da solo mentre scrivi.'));
+    // niente testo e niente prove nel file: non c'è niente da giudicare, e l'esito non deve sembrare un via libera
+    if (!paste && !/\p{L}/u.test(d.text) && !(d.prove || []).length) return h('div', { class: 'ra-verd note', role: 'status' }, h('div', { class: 'ra-vh' }, ic('info', 18), h('b', {}, 'Nessun testo da valutare')), h('div', {}, d.nota || 'Il file non contiene parole: lo stile non si può valutare. Nei controlli sul file (metadati, programmi usati, caratteri) non ci sono prove di un assistente AI.'));
     const L = LIVELLO(d), [cls, icon, t, sub] = VERD[L];
     return h('div', { class: 'ra-verd ' + cls, role: 'status' }, h('div', { class: 'ra-vh' }, ic(icon, 18), h('b', {}, t)), h('div', {}, sub));
   }

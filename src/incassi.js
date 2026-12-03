@@ -26,16 +26,23 @@ const Incassi = (() => {
       cImp = col(/^importo|ammontare/), cDare = col(/^dare$|addebit|uscit/), cAvere = col(/^avere$|accredit|entrat/);
     const num = s => { s = String(s || '').replace(/[€\s]/g, ''); if (!s) return null; const neg = /^-|\(.*\)$|-$/.test(s); s = s.replace(/[()+-]/g, ''); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, ''); const v = parseFloat(s); return isFinite(v) ? (neg ? -v : v) : null; };
     const data = s => { const m = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/.exec(s || '') || null; if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; } const i = /(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return i ? i[0] : ''; };
-    const rows = [];
+    const rows = []; let scartate = 0;
+    // giorno che esiste davvero nel calendario (niente 31 febbraio)
+    const vera = d => { const [y, m, g] = d.split('-').map(Number); return m >= 1 && m <= 12 && g >= 1 && g <= new Date(y, m, 0).getDate(); };
     for (const l of righe.slice(hi + 1)) {
-      const c = cella(l), date = data(c[cData]);
+      let c = cella(l);
+      // separatore dentro la descrizione senza virgolette («RATA 1;2»): le celle in più tornano nella descrizione,
+      // così data e importi restano nelle loro colonne invece di scivolare a destra
+      if (cDesc >= 0 && c.length > H.length) { const k = c.length - H.length; c = [...c.slice(0, cDesc), c.slice(cDesc, cDesc + k + 1).join(sep === '\t' ? ' ' : sep), ...c.slice(cDesc + k + 1)]; }
+      const date = data(c[cData]);
       if (!date) continue;
+      if (!vera(date)) { scartate++; continue; }
       let v = cImp >= 0 ? num(c[cImp]) : null;
       if (v == null) { const d = cDare >= 0 ? num(c[cDare]) : null, a = cAvere >= 0 ? num(c[cAvere]) : null; v = (a ? Math.abs(a) : 0) - (d ? Math.abs(d) : 0); }
       if (!v) continue;
       rows.push({ date, valuta: cVal >= 0 ? data(c[cVal]) : '', desc: (cDesc >= 0 ? c[cDesc] : c.filter((_, i) => i !== cData && i !== cImp).join(' ')).replace(/\s+/g, ' ').trim(), v: r2(v) });
     }
-    return { rows, ok: rows.length > 0 };
+    return { rows, ok: rows.length > 0, scartate };
   }
 
   /* ---------- abbinamento ---------- */
@@ -44,16 +51,25 @@ const Incassi = (() => {
   const dovuto = f => { const s = (f.scadenze || []).reduce((a, x) => a + (x.imp || 0), 0); if (s > 0) return r2(s); if (f.estero) return r2(Math.abs(f.imp || f.tot)); return r2(Math.abs(f.tot) - Math.abs(f.rit || 0) - (f.split ? Math.abs(f.iva || 0) : 0)); };
   const scadenzaDi = f => { const t = (f.scadenze || []).map(x => x.t).filter(Boolean).sort((a, b) => a - b)[0]; return t || f.t + 30 * DAY; };
   // il numero della fattura scritto nella causale («FT 145/2026», «fattura n. 145», «saldo 145-2026»)
+  // con migliaia di fatture e movimenti gli stessi confronti si ripetono milioni di volte: causali normalizzate e numeri di
+  // fattura (con la loro espressione) si preparano una volta sola
+  const cacheD = new Map(), cacheN = new Map();
+  const nd = desc => { let v = cacheD.get(desc); if (v === undefined) { if (cacheD.size > 60000) cacheD.clear(); v = ' ' + norm(desc) + ' '; cacheD.set(desc, v); } return v; };
+  const prepN = numero => {
+    let v = cacheN.get(numero); if (v !== undefined) return v;
+    const n = String(numero || '').trim(), nn = norm(n), base = (nn.match(/\d+/) || [''])[0];
+    v = !n ? null : { nn, re: base && base.length >= 2 ? new RegExp(`(fatt\\w*|ft|fat|fattura|doc|n|nr|num|saldo|acconto|rif)\\s+(n\\s+)?0*${base}( |$)`) : null };
+    if (cacheN.size > 60000) cacheN.clear(); cacheN.set(numero, v); return v;
+  };
   function haNumero(desc, numero) {
-    const n = String(numero || '').trim(); if (!n) return false;
-    const d = ' ' + norm(desc) + ' ', nn = norm(n), base = (nn.match(/\d+/) || [''])[0];
-    if (nn.length >= 3 && d.includes(' ' + nn + ' ')) return true;
-    if (!base || base.length < 2) return false;
-    return new RegExp(`(fatt\\w*|ft|fat|fattura|doc|n|nr|num|saldo|acconto|rif)\\s+(n\\s+)?0*${base}( |$)`).test(d);
+    const N = prepN(numero); if (!N) return false;
+    const d = nd(desc);
+    if (N.nn.length >= 3 && d.includes(' ' + N.nn + ' ')) return true;
+    return N.re ? N.re.test(d) : false;
   }
-  const haNome = (desc, ws) => { if (!ws.length) return 0; const d = ' ' + norm(desc) + ' '; const n = ws.filter(w => d.includes(' ' + w + ' ') || (w.length >= 6 && d.includes(w.slice(0, 6)))).length; return n / ws.length; };
+  const haNome = (desc, ws) => { if (!ws.length) return 0; const d = nd(desc); const n = ws.filter(w => d.includes(' ' + w + ' ') || (w.length >= 6 && d.includes(w.slice(0, 6)))).length; return n / ws.length; };
   function punteggio(f, m, ws) {
-    const amt = Math.abs(m.v), due = f.due, dm = Date.parse(m.date), dv = m.valuta ? Date.parse(m.valuta) : dm;
+    const amt = Math.abs(m.v), due = f.due, dm = m.dm ?? Date.parse(m.date), dv = m.valuta ? (m.dv ?? Date.parse(m.valuta)) : dm;
     if (dm < f.t - 5 * DAY || dm > f.t + 1100 * DAY || (dm > f.t + 420 * DAY && !haNumero(m.desc, f.numero))) return 0;   // oltre 14 mesi solo se la causale cita la fattura
     let s = 0;
     const esatto = Math.abs(amt - due) <= 0.011, rata = !esatto && (f.scadenze || []).some(x => x.imp && Math.abs(amt - x.imp) <= 0.011);
@@ -70,31 +86,49 @@ const Incassi = (() => {
     // del nome contano le parole che distinguono: una parola presente nel nome di molte controparti («Edilizia», «Cliente») no
     const df = new Map(); for (const [, nome] of new Map(fatture.map(f => [f.cpKey, f.cp]))) for (const w of new Set(parole(nome))) df.set(w, (df.get(w) || 0) + 1);
     const distintive = nome => { const ws = parole(nome), d = ws.filter(w => df.get(w) <= 2); return d.length ? d : ws; };
-    const F = fatture.filter(f => f.segno > 0).map(f => ({ f, due: dovuto(f), t: f.t, numero: f.numero, scadenze: f.scadenze, ws: distintive(f.cp), pagato: 0, mov: [] }));
-    const M = movimenti.map((m, i) => ({ ...m, i, libero: true })).filter(m => verso === 'in' ? m.v > 0 : m.v < 0);
+    const F = fatture.filter(f => f.segno > 0).map(f => { const ws = distintive(f.cp); return { f, due: dovuto(f), t: f.t, numero: f.numero, scadenze: f.scadenze, ws, wk: ws.join(' '), pagato: 0, mov: [] }; });
+    const M = movimenti.map((m, i) => ({ ...m, i, libero: true, dm: Date.parse(m.date), dv: m.valuta ? Date.parse(m.valuta) : null })).filter(m => verso === 'in' ? m.v > 0 : m.v < 0);
+    // indici per non confrontare ogni fattura con ogni movimento (stessi risultati, migliaia di volte più veloce):
+    // movimenti per importo al centesimo; per ogni causale, i nomi di controparte di cui contiene almeno una parola
+    // (intera o le prime sei lettere), condizione necessaria perché il nome «ci sia» (haNome ≥ 0,5)
+    const perImp = new Map(); for (const m of M) { const k = Math.round(Math.abs(m.v) * 100); if (!perImp.has(k)) perImp.set(k, []); perImp.get(k).push(m); }
+    const conImporto = (v, S) => { const k = Math.round(v * 100); for (const j of [k - 1, k, k + 1]) for (const m of perImp.get(j) || []) S.add(m); return S; };
+    const idxW = new Map(), idxP = new Map(), metti = (I, w, k) => { if (!I.has(w)) I.set(w, new Set()); I.get(w).add(k); };
+    for (const x of [...F, ...fatture.filter(f => f.segno < 0).map(f => ({ ws: distintive(f.cp) }))]) for (const w of x.ws) { const k = x.ws.join(' '); metti(idxW, w, k); if (w.length >= 6) metti(idxP, w.slice(0, 6), k); }
+    const nomiIn = m => {
+      if (m.nomi) return m.nomi;
+      const S = new Set();
+      for (const t of nd(m.desc).split(' ')) { if (!t) continue; for (const k of idxW.get(t) || []) S.add(k); for (let i = 0; i + 6 <= t.length; i++) for (const k of idxP.get(t.slice(i, i + 6)) || []) S.add(k); }
+      return (m.nomi = S);
+    };
+    const nomeOk = (m, x) => nomiIn(m).has(x.wk) && haNome(m.desc, x.ws) >= 0.5;
     const unici = new Map(); for (const x of F) unici.set(x.due.toFixed(2), (unici.get(x.due.toFixed(2)) || 0) + 1);
     // 1) una fattura, un movimento: importo uguale e almeno il nome o il numero (o un importo che nessun'altra fattura ha)
     const coppie = [];
-    for (const x of F) for (const m of M) { let s = punteggio(x, m, x.ws); if (!s) continue; if (s < 60 && unici.get(x.due.toFixed(2)) === 1 && Math.abs(Math.abs(m.v) - x.due) <= 0.011 && x.due >= 50) s += 15; if (s >= 60) coppie.push([s, x, m]); }
+    for (const x of F) { const S = conImporto(x.due, new Set()); for (const r of x.scadenze || []) if (r.imp) conImporto(r.imp, S);
+      for (const m of [...S].sort((a, b) => a.i - b.i)) { let s = punteggio(x, m, x.ws); if (!s) continue; if (s < 60 && unici.get(x.due.toFixed(2)) === 1 && Math.abs(Math.abs(m.v) - x.due) <= 0.011 && x.due >= 50) s += 15; if (s >= 60) coppie.push([s, x, m]); } }
     coppie.sort((a, b) => b[0] - a[0] || Math.abs(Date.parse(a[2].date) - scadenzaDi(a[1])) - Math.abs(Date.parse(b[2].date) - scadenzaDi(b[1])));
     for (const [s, x, m] of coppie) { if (!m.libero || x.pagato >= x.due - 0.011) continue; if (Math.abs(Math.abs(m.v) - x.due) > 0.011 && x.pagato + Math.abs(m.v) > x.due + 0.011) continue; m.libero = false; x.pagato = r2(x.pagato + Math.abs(m.v)); x.mov.push({ m, come: Math.abs(Math.abs(m.v) - x.due) <= 0.011 ? 'importo e riferimenti' : 'rata', s }); }
     // 2) un movimento paga più fatture della stessa controparte (al netto delle sue note di credito): tra le combinazioni che
     //    fanno l'importo vince quella con più numeri di fattura scritti nella causale, poi quella con le fatture più vecchie
     const perCp = new Map(); for (const x of F) { const k = x.f.cpKey; if (!perCp.has(k)) perCp.set(k, []); perCp.get(k).push(x); }
+    const wkCp = new Map(); for (const x of F) { const k = x.f.cpKey; if (!wkCp.has(k)) wkCp.set(k, new Set()); wkCp.get(k).add(x.wk); }
     const note = new Map(); for (const f of fatture) if (f.segno < 0) { const k = f.cpKey; if (!note.has(k)) note.set(k, []); note.get(k).push({ f, due: -dovuto(f), t: f.t, numero: f.numero, nota: true, usata: false }); }
     for (const m of M) {
       if (!m.libero) continue;
+      const nomi = nomiIn(m);
       for (const [k, L] of perCp) {
-        const dm = Date.parse(m.date);
+        if (!nomi.size || ![...wkCp.get(k)].some(w => nomi.has(w))) continue;   // nessuna parola del nome: non può essere lei
+        const dm = m.dm;
         const tutte = L.filter(x => x.pagato < 0.01 && dm >= x.t - 5 * DAY && (dm <= x.t + 420 * DAY || (dm <= x.t + 1100 * DAY && haNumero(m.desc, x.numero)))), citate = tutte.filter(x => haNumero(m.desc, x.numero));
         const aperte = [...citate, ...tutte.filter(x => !citate.includes(x)).slice(-(10 - Math.min(citate.length, 6)))].sort((a, b) => a.t - b.t), nc = (note.get(k) || []).filter(x => !x.usata && dm >= x.t - 5 * DAY && dm <= x.t + 420 * DAY).slice(-2);
         const voci = [...aperte, ...nc];
         if (!aperte.length || aperte.length + Math.min(nc.length, 1) < 2 || haNome(m.desc, aperte[0].ws) < 0.5) continue;
-        const amt = Math.abs(m.v), n = voci.length; let best = null;
+        const amt = Math.abs(m.v), n = voci.length, cit = voci.map(v => haNumero(m.desc, v.numero)); let best = null;
         for (let mask = 3; mask < (1 << n); mask++) {
           if ((mask & (mask - 1)) === 0) continue;
           let sum = 0, c = 0, pos = 0, numeri = 0, eta = 0;
-          for (let b = 0; b < n; b++) if (mask & (1 << b)) { const v = voci[b]; sum += v.due; c++; if (!v.nota) { pos++; eta += b; } if (haNumero(m.desc, v.numero)) numeri++; }
+          for (let b = 0; b < n; b++) if (mask & (1 << b)) { const v = voci[b]; sum += v.due; c++; if (!v.nota) { pos++; eta += b; } if (cit[b]) numeri++; }
           if (!pos || c > 6 || Math.abs(sum - amt) > 0.02) continue;
           const sc = numeri * 100 - eta;
           if (!best || sc > best.sc) best = { mask, sc };
@@ -105,7 +139,7 @@ const Incassi = (() => {
     // 3) una fattura pagata in più volte: movimenti con il nome della controparte che insieme fanno l'importo
     for (const x of F) {
       if (x.pagato > 0.01) continue;
-      const cand = M.filter(m => m.libero && Date.parse(m.date) >= x.t - 5 * DAY && Date.parse(m.date) <= x.t + 420 * DAY && haNome(m.desc, x.ws) >= 0.5 && Math.abs(m.v) < x.due).slice(0, 12);
+      const cand = M.filter(m => m.libero && m.dm >= x.t - 5 * DAY && m.dm <= x.t + 420 * DAY && Math.abs(m.v) < x.due && nomeOk(m, x)).slice(0, 12);
       const n = cand.length; let trovato = null;
       for (let mask = 3; mask < (1 << n) && !trovato; mask++) { if ((mask & (mask - 1)) === 0) continue; let sum = 0, c = 0; for (let b = 0; b < n; b++) if (mask & (1 << b)) { sum += Math.abs(cand[b].v); c++; } if (c <= 5 && Math.abs(sum - x.due) <= 0.02) trovato = mask; }
       if (trovato) for (let b = 0; b < n; b++) if (trovato & (1 << b)) { const m = cand[b]; m.libero = false; x.pagato = r2(x.pagato + Math.abs(m.v)); x.mov.push({ m, come: 'in più rate', s: 65 }); }
@@ -113,14 +147,14 @@ const Incassi = (() => {
     // 4) acconti: un movimento più piccolo con il nome e il numero della fattura
     for (const x of F) {
       if (x.pagato >= x.due - 0.011) continue;
-      for (const m of M) { if (!m.libero || Math.abs(m.v) >= x.due - x.pagato + 0.011 || Date.parse(m.date) < x.t - 5 * DAY) continue; if (haNumero(m.desc, x.numero) && haNome(m.desc, x.ws) >= 0.5) { m.libero = false; x.pagato = r2(x.pagato + Math.abs(m.v)); x.mov.push({ m, come: 'acconto', s: 60 }); } }
+      for (const m of M) { if (!m.libero || Math.abs(m.v) >= x.due - x.pagato + 0.011 || m.dm < x.t - 5 * DAY) continue; if (nomeOk(m, x) && haNumero(m.desc, x.numero)) { m.libero = false; x.pagato = r2(x.pagato + Math.abs(m.v)); x.mov.push({ m, come: 'acconto', s: 60 }); } }
     }
     // 5) acconto senza numero: la causale dice «acconto» (o «rata», «parziale»), c'è il nome e la controparte ha una sola
     //    fattura aperta, già emessa, che può contenerlo
     for (const m of M) {
       if (!m.libero || !/\b(acconto|anticipo|rata|parziale)\b/.test(norm(m.desc))) continue;
-      const dm = Date.parse(m.date), amt = Math.abs(m.v);
-      const cand = F.filter(x => x.pagato < x.due - 0.011 && x.t <= dm + 5 * DAY && dm <= x.t + 420 * DAY && haNome(m.desc, x.ws) >= 0.5);
+      const dm = m.dm, amt = Math.abs(m.v);
+      const cand = F.filter(x => x.pagato < x.due - 0.011 && x.t <= dm + 5 * DAY && dm <= x.t + 420 * DAY && nomeOk(m, x));
       // più fatture aperte: quella che scade a ridosso del movimento (entro 10 giorni, e nessun'altra entro 30)
       const vicine = cand.map(x => [x, Math.abs(scadenzaDi(x) - dm) / DAY]).sort((a, b) => a[1] - b[1]);
       const scelta = cand.length === 1 ? cand[0] : vicine.length > 1 && vicine[0][1] <= 10 && vicine[1][1] > 30 ? vicine[0][0] : null;
@@ -152,7 +186,7 @@ const Incassi = (() => {
         dso: g.giorni.length ? Math.round(g.giorni.reduce((a, b) => a + b, 0) / g.giorni.length) : null, puntualita: g.saldate ? g.puntuali / g.saldate : null })).sort((a, b) => b.scaduto - a.scaduto || b.due - a.due); };
     const tot = (L, s) => r2(L.filter(x => !s || s.includes(x.stato)).reduce((a, x) => a + (s && s.includes('scaduta') ? x.residuo : x.pagato), 0));
     const media = L => { const v = L.filter(x => x.ritardo != null); return v.length ? Math.round(v.reduce((a, x) => a + x.ritardo, 0) / v.length) : null; };
-    const liberi = movimenti.map((m, i) => ({ ...m, i })).filter(m => E.liberi.some(x => x.i === m.i) || U.liberi.some(x => x.i === m.i));
+    const libI = new Set([...E.liberi, ...U.liberi].map(x => x.i)), liberi = movimenti.map((m, i) => ({ ...m, i })).filter(m => libI.has(m.i));
     return {
       periodo: { da: inizio, a: fine }, movimenti: movimenti.length,
       emesse, ricevute, clienti: controparti(emesse), fornitori: controparti(ricevute),
@@ -184,9 +218,19 @@ async function startIncassi(stage, files = []) {
   const invs = [], movimenti = [], errori = [], estratti = [];
   let worker = null; const getW = async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); };
   async function leggi(name, bytes) {
-    if (/\.zip$/i.test(name)) { for (const f of await FattureKit.zipRead(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))) await leggi(f.name, f.data); return; }
+    if (/\.zip$/i.test(name)) {
+      // un archivio rotto non ferma gli altri file; uno vuoto o senza fatture lo si dice, come le voci saltate
+      let L; try { L = await FattureKit.zipRead(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); } catch (e) { errori.push([name, e.message || 'archivio ZIP non leggibile']); return; }
+      const prima = invs.length + movimenti.length + errori.length;
+      // migliaia di fatture: ogni 40 ms la pagina respira e l'avanzamento si aggiorna (prima restava ferma per secondi)
+      let respiro = performance.now();
+      for (const [j, f] of L.entries()) { await leggi(f.name, f.data); if (performance.now() - respiro > 40) { Busy.set?.(null, `${name}: ${j + 1} di ${L.length} file`); await tick(); respiro = performance.now(); } }
+      for (const x of L.saltate || []) errori.push([`${name} › ${x.name}`, x.motivo]);
+      if (invs.length + movimenti.length + errori.length === prima) errori.push([name, L.length ? 'nell’archivio non ci sono fatture elettroniche né estratti conto' : 'archivio vuoto']);
+      return;
+    }
     if (/\.(xml|p7m)$/i.test(name)) { try { invs.push(...FattureKit.leggiBytes(bytes, name)); } catch (e) { errori.push([name, e.message]); } return; }
-    if (/\.(csv|txt)$/i.test(name)) { const r = Incassi.leggiCsv(new TextDecoder().decode(bytes)); if (r.ok) { movimenti.push(...r.rows); estratti.push({ name, n: r.rows.length }); } else errori.push([name, 'nessun movimento riconosciuto nel CSV (servono le colonne data, descrizione e importo, oppure dare e avere)']); return; }
+    if (/\.(csv|txt)$/i.test(name)) { let tx; try { tx = testoDaByte(bytes, name); } catch (e) { errori.push([name, e.message]); return; } const r = Incassi.leggiCsv(tx); if (r.ok) { movimenti.push(...r.rows); estratti.push({ name, n: r.rows.length, scartate: r.scartate }); } else errori.push([name, 'nessun movimento riconosciuto nel CSV (servono le colonne data, descrizione e importo, oppure dare e avere)']); return; }
     if (/\.pdf$/i.test(name) || /\.(jpe?g|png|webp|heic)$/i.test(name)) {
       // prima come fattura (PDF della fattura elettronica), altrimenti come estratto conto
       if (/\.pdf$/i.test(name)) { try { const L = await FattureKit.leggiPdf(bytes, name); if (L.length) { invs.push(...L); return; } } catch { /* non è una fattura */ } }
@@ -248,7 +292,7 @@ async function startIncassi(stage, files = []) {
     side.replaceChildren(h('div', { class: 'vd-st' }, 'Dati letti'), h('dl', { class: 'vd-dl' },
       h('dt', {}, 'Azienda'), h('dd', {}, D.me?.nome || '—'),
       h('dt', {}, 'Fatture'), h('dd', {}, `${D.fatture.length} emesse · ${D.acquisti.length} ricevute`),
-      h('dt', {}, 'Estratti conto'), h('dd', {}, estratti.length ? estratti.map(e => `${e.name} (${e.n} movimenti${e.ocr ? ', letto con l’OCR' : ''})`).join(' · ') : '—'),
+      h('dt', {}, 'Estratti conto'), h('dd', {}, estratti.length ? estratti.map(e => `${e.name} (${e.n} movimenti${e.ocr ? ', letto con l’OCR' : ''}${e.scartate ? `, ${plural(e.scartate, 'riga scartata', 'righe scartate')} per una data che non esiste` : ''})`).join(' · ') : '—'),
       h('dt', {}, 'Periodo della banca'), h('dd', {}, A.movimenti ? `${data(A.periodo.da)} → ${data(A.periodo.a)}` : '—'),
       errori.length ? [h('dt', {}, 'Non letti'), h('dd', {}, errori.map(e => `${e[0]}: ${e[1]}`).join(' · '))] : null),
       h('div', { class: 'vd-st' }, 'Come leggere'),

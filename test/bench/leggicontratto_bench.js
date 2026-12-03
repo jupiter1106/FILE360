@@ -50,6 +50,22 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
     return out;
   });
   for (const [k, v] of Object.entries(G)) ok(!v.forti.length && !v.medi.length, `contratto «${k}» del generatore (letto come ${v.tipo}): ${v.forti.length} da cambiare, ${v.medi.length} da guardare${[...v.forti, ...v.medi].length ? ' — ' + [...v.forti, ...v.medi].join('; ') : ''}`);
+  // testi che non sono contratti: l'esito non deve dire «nessuna clausola a rischio» come se il contratto fosse a posto
+  const NC = await page.evaluate(() => {
+    const T = {
+      'relazione': 'Relazione sulle attività dell’anno. Nel corso dell’anno il gruppo di lavoro si è riunito dodici volte. Le riunioni hanno avuto una durata media di due ore e hanno riguardato la manutenzione del parco, la raccolta dei rifiuti e le iniziative per i ragazzi del quartiere. Il bilancio si chiude con un piccolo avanzo che sarà destinato alle attività del prossimo anno. '.repeat(4),
+      'fattura': 'Fattura n. 12/2026 del 3 marzo 2026. Cedente: Alfa S.r.l., via Roma 1, Milano. Cessionario: Beta S.p.A. Descrizione: consulenza informatica, 10 ore a 80,00 euro. Imponibile 800,00 euro, IVA 22% 176,00 euro, totale documento 976,00 euro. Pagamento con bonifico entro 30 giorni dalla data della fattura sul conto IT60X0542811101000000123456. '.repeat(3),
+      'racconto': 'Era una mattina di novembre e la nebbia copriva i campi fino all’argine del fiume. Marco uscì presto, con la bicicletta del nonno, e pedalò fino al paese senza incontrare nessuno. Al bar la radio parlava della partita della sera prima; lui ordinò un caffè e restò a guardare la piazza vuota, pensando alla lettera che non aveva ancora spedito. '.repeat(4),
+    };
+    const C = {
+      'prestazione d’opera': 'CONTRATTO DI PRESTAZIONE D’OPERA PROFESSIONALE. Tra il sig. Mario Rossi, di seguito committente, e la dott.ssa Anna Bianchi, di seguito professionista, premesso che il committente intende affidare un incarico, si conviene e si stipula quanto segue. Art. 1 – Oggetto. La professionista si obbliga a redigere il progetto. Art. 2 – Compenso. Il corrispettivo è di 5.000 euro. Art. 3 – Durata. L’incarico ha durata di sei mesi. Art. 4 – Recesso. Le parti possono recedere con preavviso di trenta giorni. Letto, confermato e sottoscritto.',
+      'cessione di quote': 'Atto di cessione di quote. Le parti: il venditore Luca Verdi e l’acquirente Sara Neri. Art. 1. Il venditore cede all’acquirente la quota pari al 30% del capitale sociale. Art. 2. Il prezzo pattuito è di 20.000 euro, pagato alla sottoscrizione. Art. 3. Per ogni controversia è competente il foro di Bologna. Art. 4. Per quanto non previsto si applica il codice civile. In fede.',
+    };
+    const f = t => Clausole.analizza(t).contratto;
+    return { nc: Object.entries(T).map(([k, t]) => [k, f(t)]), c: Object.entries(C).map(([k, t]) => [k, f(t)]) };
+  });
+  for (const [k, v] of NC.nc) ok(!v.si, `«${k}» (non è un contratto) riconosciuto come tale: ${v.segni} segni di contratto`);
+  for (const [k, v] of NC.c) ok(v.si, `contratto generico «${k}» riconosciuto: ${v.segni} segni di contratto`);
   ok(page.errs.length === 0, 'nessun errore nella pagina' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   await b.close(); console.log(fail ? `\n${fail} FALLITI` : '\ntutti verdi'); process.exit(fail ? 1 : 0);
 })();

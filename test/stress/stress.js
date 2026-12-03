@@ -55,6 +55,7 @@ async function prep(page, tool) {
 async function attempt(b, tool, files, { label, view = 'desk1440', password = null, run = true, keep = null } = {}) {
   const t0 = Date.now(); const { ctx, page } = await open(b, view); const net = watchNet(ctx);
   const r = { tool, label, view, state: '', ms: 0, errs: [], files: [], heap0: await heap(page) };
+  await page.evaluate(() => { window.__lt = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > window.__lt) window.__lt = e.duration; })).observe({ entryTypes: ['longtask'] }); } catch { } }).catch(() => { });
   try {
     await page.evaluate(i => { location.hash = i; }, tool); await page.waitForSelector('.tool .dz-input, .tool .ws', { state: 'attached', timeout: 30000 });
     const inp = page.locator('.tool .dz-input').first();
@@ -76,7 +77,7 @@ async function attempt(b, tool, files, { label, view = 'desk1440', password = nu
       if (keep) r.extra = await keep(page).catch(e => 'errore: ' + e.message.slice(0, 80));
     }
   } catch (e) { r.state = 'ERRORE DEL BANCO: ' + e.message.split('\n')[0].slice(0, 120); }
-  r.ms = Date.now() - t0; r.heap = await heap(page);
+  r.ms = Date.now() - t0; r.heap = await heap(page); r.lt = await page.evaluate(() => Math.round(window.__lt || 0)).catch(() => null);
   r.errs = page.errs.filter(e => /^pageerror/.test(e)).slice(0, 2);
   r.xss = await page.evaluate(() => window.__xss || 0).catch(() => 0);
   r.net = { ocr: net.ocr, other: net.other.slice(0, 5), bodies: net.bodies.slice(0, 3) };
@@ -93,6 +94,25 @@ const PHASES = {
   async ostili(b) {
     const INPUTS = process.env.INPUTS ? process.env.INPUTS.split(',') : ['struttura.pdf', 'accessibile.pdf', 'firmato-pades.pdf', 'lingue.pdf', 'formati.pdf', 'immagini-speciali.pdf', 'pagina-gigante.pdf', 'objstm.pdf', 'incrementale.pdf', 'xref-rotta.pdf', 'limitato.pdf', 'aes256.pdf', 'js.pdf', '<img src=x onerror=window.__xss=2>.pdf'];
     for (const tool of TOOLS.filter(t => !only || t === only)) for (const f of INPUTS) await attempt(b, tool, pair(tool, C(f)), { label: f.replace(/[<>=\s]/g, '_'), password: f === 'aes256.pdf' ? 'utente-360' : null });
+  },
+  // gli strumenti arrivati dopo il primo stress test (18 novembre 2026), con gli stessi file ostili e con file fuori formato
+  async ostili2(b) {
+    const NEW = ['rilevaai', 'contratto', 'pdfppt', 'vendite', 'incassi', 'autentica', 'leggicontratto', 'filigrana', 'annota', 'pdftesto'];
+    const INPUTS = process.env.INPUTS ? process.env.INPUTS.split(',') : ['struttura.pdf', 'lingue.pdf', 'formati.pdf', 'pagina-gigante.pdf', 'objstm.pdf', 'incrementale.pdf', 'xref-rotta.pdf', 'limitato.pdf', 'aes256.pdf', 'js.pdf', '<img src=x onerror=window.__xss=2>.pdf', 'scan-fax.pdf'];
+    const S2 = f => path.join(__dirname, 'corpus2', f);
+    const extra = fs.existsSync(S2('')) ? fs.readdirSync(S2('')).filter(f => !/\.json$/.test(f)) : [];
+    for (const tool of NEW.filter(t => !only || t === only)) {
+      for (const f of INPUTS) await attempt(b, tool, [C(f)], { label: f.replace(/[<>=\s]/g, '_'), password: f === 'aes256.pdf' ? 'utente-360' : null });
+      for (const f of extra) await attempt(b, tool, [S2(f)], { label: 'c2-' + f.replace(/[<>=\s]/g, '_') });
+    }
+  },
+  // scala per gli strumenti nuovi: 3600 fatture, 8000 movimenti, 400.000 parole, contratti e PDF lunghi
+  async scala2(b) {
+    const G = f => path.join(__dirname, 'corpus2-grandi', f);
+    const L = [['vendite', [G('fatture-3600.zip')]], ['incassi', [G('fatture-3600.zip'), G('estratto-8000.csv')]], ['rilevaai', [G('testo-400k.txt')]], ['rilevaai', [C('mille.pdf')]],
+      ['leggicontratto', [C('mille.pdf')]], ['leggicontratto', [FX('lungo-300.pdf')]], ['autentica', [C('mille.pdf')]], ['autentica', [C('foto-pesanti.pdf')]],
+      ['pdfppt', [C('mille.pdf')]], ['pdftesto', [C('mille.pdf')]], ['filigrana', [C('mille.pdf')]], ['annota', [C('mille.pdf')]], ['contratto', [C('mille.pdf')]]];
+    for (const [t, f] of L.filter(([t]) => !only || t === only)) await attempt(b, t, f, { label: f.map(x => path.basename(x)).join('+') });
   },
   // dati personali fuori dal testo e testo nascosto: Oscura deve toglierli tutti (check.py cerca ciò che resta)
   async privacy(b) {

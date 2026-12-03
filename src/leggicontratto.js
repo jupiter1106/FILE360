@@ -166,6 +166,15 @@ const Clausole = (() => {
   regola('comodatoDurata', { quando: (S, T, D) => T.id === 'comodato' && !D.durataMesi && !D.fine ? [] : null, sev: 'info', contro: 'comodatario',
     titolo: 'Comodato senza durata', norma: 'art. 1810 c.c.', spiega: 'Senza un termine né un uso determinato, il comodante può chiedere la restituzione dell’immobile in qualsiasi momento.', chiedi: 'indicare una durata o l’uso per cui l’immobile è dato' });
 
+  /* ---------- è davvero un contratto? ---------- */
+  // «Nessuna clausola a rischio» su un testo che non è un contratto (una relazione, una fattura, un romanzo) rassicurerebbe
+  // senza motivo: si contano i segni tipici di un contratto e, se sono pochi, l'esito lo dice
+  const SEGNI = [/\bcontratt[oi]\b/, /\b(le|tra le|entrambe le) parti\b/, /\bart(icolo|\.)\s*\d/, /\bclausol[ae]\b/, /\bsi (obblig|impegn)\w*/, /\b(stipul|sottoscri)\w*/,
+    /\b(recesso|recedere|disdetta)\b/, /\b(durata|decorrenza|scadenza)\b/, /\b(corrispettivo|canone|compenso|prezzo pattuito|pigione)\b/, /letto,? confermato|in fede|\bfirma (del|dei|delle)\b/,
+    /\b(premesso che|si conviene|si stipula|convengono|pattuiscono)\b/, /\b(locat(ore|rice)|conduttore|committente|fornitore|vendit(ore|rice)|acquirente|comodante|comodatario|appaltatore|mandante|cliente|utente|abbonat[oa])\b/,
+    /\bc\.\s?c\.|codice civile/, /\bforo\b|\bcontroversi[ae]\b/, /\b(risoluzione|inadempimento|penale)\b/];
+  function somiglia(L, T) { const n = SEGNI.filter(re => re.test(L)).length; return { segni: n, si: T.id !== 'generico' || n >= 6 }; }
+
   /* ---------- analisi ---------- */
   function analizza(testo) {
     const S = segmenta(testo), L = low(S.testo), T = tipo(L), D = dati(S, T), val = (v, ...a) => typeof v === 'function' ? v(D, T, ...a) : v;
@@ -194,7 +203,7 @@ const Clausole = (() => {
       if (pv) date.push({ t: piuMesi(D.fine, -pv), cosa: `Ultimo giorno per la disdetta (${pv} mesi prima della scadenza)`, avviso: true });
     }
     if (T.loc && D.inizio) date.push({ t: piuMesi(D.inizio, 0) + 30 * 864e5, cosa: 'Termine per la registrazione (30 giorni dalla firma o dalla decorrenza, se anteriore)' });
-    return { tipo: T, dati: D, risultati: ris, articoli: S.articoli, frasi: S.frasi, date: date.sort((a, b) => a.t - b.t), parole: S.testo.split(/\s+/).filter(Boolean).length };
+    return { tipo: T, dati: D, risultati: ris, articoli: S.articoli, frasi: S.frasi, date: date.sort((a, b) => a.t - b.t), parole: S.testo.split(/\s+/).filter(Boolean).length, contratto: somiglia(L, T) };
   }
   function lettera(R, { chi = '' } = {}) {
     const L = R.risultati.filter(x => x.sev !== 'info' && x.chiedi);
@@ -250,10 +259,11 @@ async function startLeggiContratto(stage, files = []) {
       disegnaSide(); return;
     }
     const D = R.dati, forti = R.risultati.filter(x => x.sev === 'forte'), medi = R.risultati.filter(x => x.sev === 'medio');
-    const cls = forti.length ? 'bad' : medi.length ? 'warn' : 'ok';
-    const testa = h('section', { class: 'au-esito ' + cls }, h('div', { class: 'au-ico' }, ic(forti.length || medi.length ? 'alert' : 'shield', 26)),
-      h('div', {}, h('h2', {}, forti.length ? `${plural(forti.length, 'clausola', 'clausole')} da cambiare prima di firmare` : medi.length ? 'Alcune clausole da guardare' : 'Nessuna clausola a rischio trovata'),
-        h('p', {}, `${R.tipo.label} · ${plural(R.articoli.length, 'articolo', 'articoli')} · ${R.parole.toLocaleString('it-IT')} parole`),
+    const dubbio = !R.contratto.si, cls = forti.length ? 'bad' : medi.length || dubbio ? 'warn' : 'ok';
+    const testa = h('section', { class: 'au-esito ' + cls }, h('div', { class: 'au-ico' }, ic(forti.length || medi.length || dubbio ? 'alert' : 'shield', 26)),
+      h('div', {}, h('h2', {}, forti.length ? `${plural(forti.length, 'clausola', 'clausole')} da cambiare prima di firmare` : medi.length ? 'Alcune clausole da guardare' : dubbio ? 'Questo testo non sembra un contratto' : 'Nessuna clausola a rischio trovata'),
+        h('p', {}, dubbio ? 'Mancano quasi tutti i segni di un contratto (le parti, gli obblighi, la durata, il corrispettivo, le firme): l’esito non vale come controllo. Se è un contratto, verifica che il file sia completo o incolla tutto il testo.'
+          : `${R.tipo.label} · ${plural(R.articoli.length, 'articolo', 'articoli')} · ${R.parole.toLocaleString('it-IT')} parole`),
         h('div', { class: 'au-num' }, chip('bad', `${forti.length} da cambiare`), chip('warn', `${medi.length} da guardare`), chip('', `${R.risultati.length - forti.length - medi.length} da sapere`))));
     const k = (l, v) => v ? h('div', { class: 'vd-kpi' }, h('span', {}, l), h('b', {}, v)) : null;
     const dur = D.durataMesi ? (D.durataMesi % 12 === 0 ? plural(D.durataMesi / 12, 'anno', 'anni') : plural(D.durataMesi, 'mese', 'mesi')) : null;

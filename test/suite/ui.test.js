@@ -529,6 +529,59 @@ test('zoom al 400% (320×256): nessuno scorrimento orizzontale della pagina, in 
   }
   await ctx.close(); ok(!bad.length, 'scorre: ' + bad.join(', '));
 });
+test('PDF in Word da scansione: la copia del documento d’identità resta un’immagine (niente «<<<» come testo), Calibri riconosciuto, la riga della data grande come il resto, nessuna griglia vuota sotto la firma', async b => {
+  const { page } = await open(b, 'desk1280'); await openTool(page, 'word', ['delega-scansione.pdf']); await page.waitForSelector('.tool .btn-run', { timeout: 60000 });
+  await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 300000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const buf = require('fs').readFileSync(await dl.path()); await page.keyboard.press('Escape'); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const r = await page.evaluate(async b64 => {
+    const z = await JSZip.loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string'), st = await z.file('word/styles.xml').async('string');
+    const paras = d.split(/<\/w:p>/).map(p => ({ t: [...p.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join(''), sz: [...p.matchAll(/<w:sz w:val="(\d+)"/g)].map(m => +m[1] / 2) })).filter(p => p.t.trim());
+    const all = paras.map(p => p.t).join('\n'), szOf = p => p.sz.length ? p.sz.sort((a, b) => a - b)[p.sz.length >> 1] : null;
+    const body = paras.filter(p => /pratica|allegati|documentazione/i.test(p.t) && !/^Delega per/.test(p.t)).map(szOf).filter(Boolean), date = paras.find(p => /12\D03\D2026/.test(p.t));
+    return { mrz: /<{3,}|«{2,}/.test(all) || /VENTURA\s*<|8105047/.test(all), docId: /name="Copia del documento/.test(d), calibri: /Calibri/.test(st) || /w:ascii="Calibri"/.test(d), tbl: (d.match(/<w:tbl>/g) || []).length,
+      body: body.length ? body.sort((a, b) => a - b)[body.length >> 1] : null, date: date ? szOf(date) : null, text: /pratica edilizia/i.test(all) && /documento di identit/i.test(all), dbg: paras.map(p => p.t.slice(0, 40) + ' ' + p.sz.join(',')) };
+  }, buf.toString('base64'));
+  ok(!r.mrz, 'le righe «<<<» della carta d’identità sono diventate testo');
+  ok(r.docId, 'la copia del documento non è un’immagine con il suo nome');
+  ok(r.calibri, 'il carattere non è Calibri');
+  ok(r.tbl === 0, 'una tabella vuota sotto la firma: ' + r.tbl);
+  ok(r.text, 'manca il testo della delega');
+  ok(r.body && r.date && Math.abs(r.date - r.body) <= 1, `la data (${r.date} pt) non è grande come il testo (${r.body} pt) ` + JSON.stringify(r.dbg));
+});
+test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
+  const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
+  await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-q-in', { timeout: 15000 });
+  ok(await page.locator('.cp-vuoto').count() === 1, 'manca lo stato vuoto');
+  await page.fill('.cp-q-in', 'Mandare il preventivo a Bianchi oggi alle 23:59 !alta #clienti');
+  const ant = await page.locator('.cp-ant').innerText(); ok(/oggi alle 23:59/.test(ant) && /priorità alta/.test(ant) && /#clienti/.test(ant), 'anteprima: ' + ant);
+  await page.press('.cp-q-in', 'Enter'); await page.waitForSelector('.cp-card');
+  await page.fill('.cp-q-in', 'Rinnovare la PEC venerdì'); await page.press('.cp-q-in', 'Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.cp-card').length === 2);
+  const g = await page.evaluate(() => [...document.querySelectorAll('.cp-gr')].map(x => [x.querySelector('h3').firstChild.textContent, [...x.querySelectorAll('.cp-card b')].map(b => b.textContent)]));
+  ok(g[0][0] === 'Oggi' && g[0][1][0] === 'Mandare il preventivo a Bianchi', 'gruppi: ' + JSON.stringify(g));
+  ok(await page.locator('.cp-card.prio-alta').count() === 1, 'la priorità alta non si vede');
+  ok(await page.waitForFunction(() => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', null, { timeout: 5000 }).then(() => true, () => false), 'il numero sul pulsante Compiti non è 1');
+  // dettaglio: «In attesa» chiede il motivo in una finestra dell'app
+  await page.locator('.cp-card', { hasText: 'PEC' }).click(); await page.waitForSelector('.cp-det');
+  await page.locator('.cp-sb', { hasText: 'In attesa' }).click(); await page.waitForSelector('.cp-ask-t');
+  await page.fill('.cp-ask-t', 'codice del gestore'); await page.locator('.cp-ask .btn.primary').click();
+  await page.waitForFunction(() => /In attesa di: codice del gestore/.test(document.querySelector('.cp-det')?.innerText || ''));
+  await page.locator('.cp-det .btn', { hasText: 'Chiudi' }).click(); await page.waitForTimeout(300);
+  // fatto con un clic sul cerchio: va nell'archivio
+  await page.locator('.cp-card', { hasText: 'preventivo' }).locator('.cp-fatto').click(); await page.waitForTimeout(400);
+  await page.locator('.cp-tab', { hasText: 'Archivio' }).click(); await page.waitForTimeout(200);
+  ok(/preventivo/.test(await page.locator('.cp-elenco').innerText()), 'il compito fatto non è nell’archivio');
+  // eliminare chiede conferma (finestra dell'app) e funziona
+  await page.locator('.cp-card', { hasText: 'preventivo' }).click(); await page.waitForSelector('.cp-det');
+  await page.locator('.cp-det .btn', { hasText: 'Elimina' }).click(); await page.waitForSelector('.cp-ask .btn.danger'); await page.locator('.cp-ask .btn.danger').click();
+  await page.waitForTimeout(500);
+  ok(!/preventivo/.test(await page.locator('.cp-elenco').innerText()), 'il compito non è stato eliminato');
+  ok(!dialoghi.length, 'finestre del browser: ' + dialoghi.join(' | '));
+  await page.waitForTimeout(800); await page.reload(); await page.waitForSelector('.cp-q-in');
+  await page.locator('.cp-tab', { hasText: 'Il mio lavoro' }).click();
+  ok(/Rinnovare la PEC/.test(await page.locator('.cp-elenco').innerText()), 'dopo il ricaricamento il compito non c’è più');
+});
 test('PDF in PowerPoint: una diapositiva per pagina, pacchetto valido, testo modificabile (e nelle note con «Pagine identiche»)', async b => {
   const { page } = await open(b, 'desk1280'); await openTool(page, 'pdfppt', ['contratto.pdf']); await page.waitForSelector('.tool .btn-run');
   const get = async () => {
@@ -1062,6 +1115,67 @@ test('Modifica › scansione: il testo si riconosce da solo, si riscrive con lo 
   ok(/2026X/.test(m.text), 'testo nuovo non scritto: ' + m.text.slice(0, 120));
   ok(m.outside < 0.002, 'cambiato anche fuori dal riquadro: ' + m.outside);
   ok(m.edges.every(([a, b2]) => b2 >= a * 0.85), 'cornici rovinate: ' + JSON.stringify(m.edges));
+});
+test('Modifica › livelli nell’ordine delle azioni: testo scritto dopo il bianchetto resta sopra (anche modificando il testo del documento); bianchetto dato dopo copre', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln'); await page.waitForTimeout(1200);
+  const ov = await page.locator('.v-overlay').boundingBox();
+  // due righe del documento: sulla prima prima il bianchetto e poi la modifica del testo; sulla seconda il contrario
+  const lines = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .ln')].map(e => [e.dataset.key, e.getBoundingClientRect().toJSON()]).filter(([, r]) => r.width > 300 && r.height < 120 && r.y < innerHeight - 150));
+  // (la prima riga di due paragrafi non vicini)
+  const [k1, R1] = lines[0], [k2, R2] = lines[2], top = R => ({ x: R.x, y: R.y, width: R.width, height: R.height / 3 }), r1 = top(R1), r2 = top(R2);
+  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); await page.keyboard.press('Escape'); };
+  const edit = async R => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type('ZZ '); await page.keyboard.press('Escape'); await page.waitForTimeout(400); };
+  await white(r1); await edit(R1);
+  await edit(R2); await white(r2);
+  await page.waitForTimeout(800);
+  await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const out = [...require('fs').readFileSync(await dl.path())]; if (process.env.DBG_PDF) { require('fs').copyFileSync(await dl.path(), process.env.DBG_PDF); console.log(JSON.stringify(await page.evaluate(() => window.__ed.items[0].map(i => [i.type, i.id, !!i.srcs?.length, Math.round(i.x), Math.round(i.y), Math.round(i.w || 0), Math.round(i.h || 0)])))); }
+  const c = await page.locator('.v-canvas').boundingBox();
+  const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
+  const ink = await page.evaluate(async ([a, A, B]) => {
+    const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
+    const dark = R => { const X0 = Math.round(R.x0 * cv.width), X1 = Math.round(R.x1 * cv.width), Y0 = Math.round(R.y0 * cv.height), Y1 = Math.round(R.y1 * cv.height), id = x.getImageData(X0, Y0, X1 - X0, Y1 - Y0).data; let n = 0; for (let i = 0; i < id.length; i += 4) if (id[i] < 120) n++; return n; };
+    return [dark(A), dark(B)];
+  }, [out, rel(r1), rel(r2)]);
+  ok(ink[0] > 150, 'il testo modificato dopo il bianchetto non si vede: ' + ink[0] + ' pixel scuri');
+  ok(ink[1] < 20, 'il bianchetto dato dopo la modifica non copre il testo: ' + ink[1] + ' pixel scuri');
+});
+test('Modifica › scansione: le lettere lette male non si usano per scrivere (un «9» letto «1», «08» letto «0») e il testo spostato non si porta dietro pezzi delle righe vicine', async b => {
+  const { page } = await open(b, 'desk1440'); await page.evaluate(d => { Later.all?.(); window.__dbgPng = d; }, !!process.env.DBG_PNG);
+  const r = await page.evaluate(async () => {
+    // scansione sintetica: tre righe fitte (gambe sotto nella prima, aste alte nella terza), Helvetica 11 pt a 300 dpi
+    const s = 300 / 72, W = 1600, H = 420, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#111'; x.font = `${11 * s}px Helvetica, Arial, "Liberation Sans", sans-serif`; x.textBaseline = 'alphabetic';
+    const size = 11, bases = [26, 37.5, 49], lines = [
+      [['pggpqy', 'pggpqy'], ['jugg', 'jugg'], ['pqgy', 'pqgy']],
+      [['1', '1'], ['9', '1'], ['17', '17'], ['08', '0'], ['91', '91'], ['2026', '2026']],
+      [['ldhbk', 'ldhbk'], ['lltt', 'lltt'], ['dbhk', 'dbhk']]];
+    const words = []; lines.forEach((ln, li) => { let X = 20; for (const [drawn, read] of ln) { const m = x.measureText(drawn), base = bases[li]; x.fillText(drawn, X * s, base * s); const x0 = X + (-(m.actualBoundingBoxLeft || 0)) / s, x1 = X + (m.actualBoundingBoxRight || m.width) / s; words.push({ t: read, x0, x1, base, size, y0: base - (m.actualBoundingBoxAscent / s), y1: base + (m.actualBoundingBoxDescent / s), f: 'std:helv', ln: 'L' + li, li }); X = x1 + 7; } });
+    const id = x.getImageData(0, 0, W, H), hi = { w: W, h: H, rgba: id.data, s };
+    const L = ScanEdit.library(hi, words); L.s = s;
+    const lib = ch => (L.lib.get(ch) || []).map(q => q.m.w);
+    // la riga di mezzo spostata di poco: sopra e sotto non devono comparire pezzi delle righe vicine
+    const l2 = words.filter(w => w.li === 1), text = l2.map(w => w.t).join(' ');
+    const box = { x: l2[0].x0, y: 37.5 - 9, w: l2[l2.length - 1].x1 - l2[0].x0, h: 12 };
+    const P = await ScanEdit.rewrite(hi, L, [l2], text, { box, wrap: false, st: { fam: 'helv', b: false, i: false, size, f: 'std:helv' }, dx: 5, dy: 2.5 });
+    if (!P?.bytes) return { lib1: lib('1'), lib0: lib('0'), lib9: lib('9'), err: 'nessuna riscrittura' };
+    const im = await createImageBitmap(new Blob([P.bytes], { type: 'image/png' })), c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x2 = c2.getContext('2d'); x2.drawImage(im, 0, 0); const pd = x2.getImageData(0, 0, im.width, im.height).data;
+    // inchiostro nuovo (dove la pagina era carta) fuori dalla fascia della riga spostata
+    const top = (37.5 - size * 0.8 + 2.5) * s, bot = (37.5 + size * 0.25 + 2.5) * s, X0 = Math.round(P.x * s), Y0 = Math.round(P.y * s); let stray = 0;
+    for (let yy = 0; yy < im.height; yy++) for (let xx = 0; xx < im.width; xx++) { const Y = Y0 + yy, X = X0 + xx; if (Y >= top && Y <= bot) continue; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const k = (yy * im.width + xx) * 4, o = (Y * W + X) * 4; if (pd[k + 3] > 200 && pd[k] < 150 && id.data[o] > 200) { stray++; (window.__strayPx ||= []).push([X, Y]); } }
+    let png = null; if (window.__dbgPng) { const o = document.createElement('canvas'); o.width = W; o.height = H; const ox = o.getContext('2d'); ox.putImageData(id, 0, 0); ox.drawImage(im, X0, Y0); ox.fillStyle = '#f0f'; for (const [px2, py2] of window.__strayPx || []) ox.fillRect(px2, py2, 1, 1); ox.strokeStyle = 'red'; ox.strokeRect(X0, Y0, im.width, im.height); ox.strokeStyle = 'blue'; ox.beginPath(); ox.moveTo(0, top); ox.lineTo(W, top); ox.moveTo(0, bot); ox.lineTo(W, bot); ox.stroke(); png = o.toDataURL(); }
+    return { lib1: lib('1'), lib0: lib('0'), lib9: lib('9'), stray, png };
+  });
+  if (process.env.DBG_PNG) console.log(JSON.stringify({ ...r, png: undefined }));
+  if (process.env.DBG_PNG && r.png) require('fs').writeFileSync(process.env.DBG_PNG, Buffer.from(r.png.split(',')[1], 'base64'));
+  ok(!r.err, r.err);
+  // gli «1» veri sono stretti; la «9» etichettata «1» non deve restare tra gli esemplari di «1»
+  // (gli «1» veri sono tre: in «1», «17» e «91»)
+  ok(r.lib1.length === 3, 'esemplari di «1»: ' + JSON.stringify(r.lib1) + ' (le «9» sono ' + JSON.stringify(r.lib9) + ')');
+  // «08» letto «0»: nessun esemplare largo come due cifre
+  ok(!r.lib0.some(w => w > Math.max(...r.lib9) * 1.5), 'esemplari di «0»: ' + JSON.stringify(r.lib0) + ' (le «9» sono ' + JSON.stringify(r.lib9) + ')');
+  ok(r.stray < 15, 'pezzi delle righe vicine spostati con il testo: ' + r.stray + ' pixel');
 });
 test('Modifica › scansione: cambiando una cifra il resto resta identico, con le lettere vere; trascinato, il blocco resta lo stesso', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']); await page.waitForSelector('.v-overlay');

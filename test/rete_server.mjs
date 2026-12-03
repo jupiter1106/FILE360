@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 // sullo stesso codice con un magazzino in memoria.   Uso: node test/rete_server.mjs PORTA
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), SITO = path.join(ROOT, 'dist', 'netlify');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), SITO = process.env.SITO || path.join(ROOT, 'dist', 'netlify');
 const porta = +process.argv[2] || 8790;
 let api;
 try {

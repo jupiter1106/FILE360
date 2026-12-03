@@ -943,7 +943,7 @@ async function startEdit(stage, files) {
   // nell'anteprima della pagina finiscono solo le modifiche al testo del documento (che devono sostituire l'originale);
   // le caselle aggiunte restano sopra la pagina, libere, e diventano parte del PDF solo al salvataggio
   const baked = i => i.type === 'text' && !!i.srcs?.length;
-  const textSig = pi => JSON.stringify(items[pi].filter(baked).map(i => [i.id, i.x, i.y, i.layout, i.srcs?.length, patches.has(i.blockKey), compOf(i)?.url || null]));
+  const textSig = pi => JSON.stringify([items[pi].filter(baked).map(i => [i.id, i.x, i.y, i.layout, i.srcs?.length, patches.has(i.blockKey), compOf(i)?.url || null]), underOf(pi, items[pi].filter(baked)).map(o => [o.id, o.x, o.y, o.w, o.h, o.x1, o.y1, o.x2, o.y2, o.color, o.fill, o.stroke, o.points?.length])]);
   let pvTimer = 0, pvGen = 0;
   function schedulePreview(pi) { clearTimeout(pvTimer); pvTimer = setTimeout(() => buildPreview(pi).catch(e => console.warn('anteprima', e)), 150); }
   async function buildPreview(pi) {
@@ -1427,7 +1427,9 @@ async function startEdit(stage, files) {
       for (const o of pd.objs) if (!usedO.has(o.key)) kids.unshift(h('div', { class: 'ob', dataset: { key: o.key }, title: 'Timbro, firma o logo: trascinalo per spostarlo, oppure cliccalo e premi Canc per toglierlo', style: { left: o.x * z + 'px', top: o.y * z + 'px', width: o.w * z + 'px', height: o.h * z + 'px' } }));
     }
     if (!pd) ensurePage(pi);
+    const sotto = ghost ? new Set(underOf(pi, items[pi].filter(baked)).map(x => x.id)) : null;
     for (const it of items[pi]) {
+      if (sotto?.has(it.id) && it.id !== activeId) { const el = itemEl(it, z, false); if (el) { [].concat(el).forEach(e => e.classList.add('it-sotto')); kids.push(...[].concat(el)); } continue; }   // già nell'anteprima, sotto il testo: resta solo da scegliere
       if (it.type === 'mask' && ghost) continue;   // l'anteprima ha già le linee vecchie tolte
       const el = itemEl(it, z, ghost && (baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== activeId && it.coverOf !== activeId); if (el) kids.push(...[].concat(el));
     }
@@ -1645,6 +1647,39 @@ async function startEdit(stage, files) {
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), pad = it.stroke / 2 + (it.type === 'arrow' ? Math.max(6, it.stroke * 4) : 1);
     const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
     return { x, y, w: Math.max(...xs) - x + pad, h: Math.max(...ys) - y + pad };
+  }
+  /* livelli come la cronologia: bianchetto e forme messi PRIMA di un testo che li tocca stanno sotto quel testo (nel PDF e
+     nell'anteprima), quelli messi dopo restano sopra. Prima il testo riscritto finiva sempre sotto tutto. */
+  const UNDER_T = new Set(['white', 'rect', 'ellipse', 'pen', 'line', 'arrow']);
+  function boxOfItem(it) {
+    if (it.type === 'text') { const ps = piecesOf(it); if (!ps.length) return null; return { x0: Math.min(...ps.map(p => p.x)), y0: Math.min(...ps.map(p => p.base - p.size)), x1: Math.max(...ps.map(p => p.x + (p.w || 0))), y1: Math.max(...ps.map(p => p.base + p.size * 0.3)) }; }
+    const b = it.type === 'pen' || it.type === 'line' || it.type === 'arrow' ? shapeBox(it) : { x: it.x, y: it.y, w: it.w, h: it.h };
+    return b && Number.isFinite(b.x) ? { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h } : null;
+  }
+  function underOf(pi, texts) {
+    const L = items[pi], idx = new Map(L.map((x, k) => [x.id, k])), tb = texts.map(t => [idx.get(t.id) ?? -1, boxOfItem(t), t.id]).filter(v => v[1]);
+    const over = new Set();
+    const list = L.filter((o, k) => { if (!UNDER_T.has(o.type)) return false; const b = boxOfItem(o); if (!b) return false; let hit = false;
+      tb.forEach(([j, q, id]) => { if (j > k && q.x0 < b.x1 && q.x1 > b.x0 && q.y0 < b.y1 && q.y1 > b.y0) { hit = true; over.add(id); } }); return hit; });
+    list.over = over;   // i testi che stanno sopra a qualcosa: si riscrivono dopo (non nel punto originale del contenuto, che resterebbe sotto)
+    return list;
+  }
+  // gli stessi elementi come istruzioni PDF nelle coordinate della vista (y verso il basso), da mettere prima del testo
+  function underOps(list) {
+    const f = v => (Math.round(v * 1000) / 1000).toString(), col = hx => { const m = /^#?([0-9a-f]{6})$/i.exec(hx || '') || [0, '000000'], n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => f(v / 255)).join(' '); };
+    let o = '';
+    for (const it of list) {
+      if (it.type === 'white') o += `1 g ${f(it.x)} ${f(it.y)} ${f(it.w)} ${f(it.h)} re f\n`;
+      else if (it.type === 'rect') o += `q ${col(it.color)} rg ${col(it.color)} RG ${f(it.stroke || 1)} w ${f(it.x)} ${f(it.y)} ${f(it.w)} ${f(it.h)} re ${it.fill ? 'B' : 'S'} Q\n`;
+      else if (it.type === 'ellipse') { const rx = it.w / 2, ry = it.h / 2, cx = it.x + rx, cy = it.y + ry, k = 0.5523; o += `q ${col(it.color)} rg ${col(it.color)} RG ${f(it.stroke || 1)} w ${f(cx - rx)} ${f(cy)} m ${f(cx - rx)} ${f(cy - ry * k)} ${f(cx - rx * k)} ${f(cy - ry)} ${f(cx)} ${f(cy - ry)} c ${f(cx + rx * k)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy - ry * k)} ${f(cx + rx)} ${f(cy)} c ${f(cx + rx)} ${f(cy + ry * k)} ${f(cx + rx * k)} ${f(cy + ry)} ${f(cx)} ${f(cy + ry)} c ${f(cx - rx * k)} ${f(cy + ry)} ${f(cx - rx)} ${f(cy + ry * k)} ${f(cx - rx)} ${f(cy)} c ${it.fill ? 'B' : 'S'} Q\n`; }
+      else {
+        const pts = it.type === 'pen' ? it.points : [[it.x1, it.y1], [it.x2, it.y2]]; if (!pts?.length) continue;
+        o += `q ${col(it.color)} RG ${f(it.stroke || 1)} w 1 J 1 j ` + pts.map((q, k) => `${f(q[0])} ${f(q[1])} ${k ? 'l' : 'm'}`).join(' ');
+        if (it.type === 'arrow') { const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), L2 = Math.max(6, it.stroke * 4), p2 = d => [it.x2 - L2 * Math.cos(a + d), it.y2 - L2 * Math.sin(a + d)]; const [x1, y1] = p2(0.45), [x2, y2] = p2(-0.45); o += ` ${f(x1)} ${f(y1)} m ${f(it.x2)} ${f(it.y2)} l ${f(x2)} ${f(y2)} l`; }
+        o += ' S Q\n';
+      }
+    }
+    return o;
   }
 
   /* ---------- modalità e pannello ---------- */
@@ -2532,7 +2567,9 @@ async function startEdit(stage, files) {
       const moved = !!B && (it.o ? Math.abs(it.x - it.o[0]) > 0.4 || Math.abs(it.y - it.o[1]) > 0.4 : Math.abs(it.x - B.box.x) > 1.5 || Math.abs(it.y - B.y) > 1.5);
       return { id: it.id, moved, srcs: (it.srcs || []).map((q, k) => P ? { ...q, cover: k ? null : { x: P.x, y: P.y, w: P.w, h: P.h, color: q.cover?.color, img: P.bytes } } : q), pieces: piecesOf(it) }; });
     let res = new Map(), fallbacks = 0;
-    try { res = await PT.applyBlocks(pdfDoc, ti, blocks, await pageVT(pi), await getUsage(), LF.list ? localFontBytes : null); }
+    const under = underOf(pi, list);
+    for (const b of blocks) if (under.over.has(b.id)) b.moved = true;
+    try { res = await PT.applyBlocks(pdfDoc, ti, blocks, await pageVT(pi), await getUsage(), LF.list ? localFontBytes : null, underOps(under)); res.under = new Set(under.map(x => x.id)); }
     catch (e) {
       console.error('scrittura nel PDF non riuscita, uso il metodo semplice', e);
       res = new Map();
@@ -2547,7 +2584,7 @@ async function startEdit(stage, files) {
       }
     }
     for (const [, r] of res) fallbacks += r.failed?.length && !r._counted ? 0 : 0;
-    return { res, fallbacks: [...res.values()].reduce((n, r) => n + (r.failed?.length || 0), 0) };
+    return { res, under: res.under || new Set(), fallbacks: [...res.values()].reduce((n, r) => n + (r.failed?.length || 0), 0) };
   }
   async function run() {
     finishEdit();
@@ -2568,11 +2605,13 @@ async function startEdit(stage, files) {
     {
       const out = await loadLib(doc.bytes);
       let natives = 0, covered = 0, rebuilt = 0;
+      const underDone = new Map();   // elementi già disegnati sotto il testo, pagina per pagina
       for (let i = 0; i < N; i++) {
         if (!items[i].some(x => x.type === 'text')) continue;
         Busy.set(i / N * 0.6, `Testo pagina ${i + 1}`);
         { const M = items[i].filter(x => x.type === 'mask' && x.orig); if (M.length) try { PT.removeLines(out, i, await pageVT(i), M.map(x => x.orig)); } catch (e) { console.warn('linee della tabella', e); } }
         const r = await applyTextItems(out, i, i);
+        underDone.set(i, r.under);
         for (const [id, v] of r.res) { const it = items[i].find(x => x.id === id); if (!it?.srcs?.length) continue; if (v.failed?.length) covered++; else natives++; }
         if (st.realRemove && r.fallbacks && !pageData.get(i)?.ocr) {
           const tmp = await PDFDocument.create(); const [cp] = await tmp.copyPages(out, [i]); tmp.addPage(cp);
@@ -2609,7 +2648,7 @@ async function startEdit(stage, files) {
       const embeddedImgs = new Map();
       const pagesL = out.getPages();
       for (let i = 0; i < N; i++) {
-        const others = items[i].filter(x => x.type !== 'text' && x.type !== 'cover');
+        const others = items[i].filter(x => x.type !== 'text' && x.type !== 'cover' && !underDone.get(i)?.has(x.id));
         if (!others.length) continue;
         Busy.set(0.6 + i / N * 0.35, `Pagina ${i + 1}`);
         const page = pagesL[i], T = pageTransform(page), rot = degrees(T.rot);

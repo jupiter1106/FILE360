@@ -6,7 +6,7 @@ const path = require('path'), crypto = require('crypto'), fs = require('fs');
 const PORTA = 8790 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
-const aspetta = async (p, f, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await p.evaluate(f); if (v) return v; } catch { } await new Promise(r => setTimeout(r, 500)); } return null; };
+const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await p.evaluate(f, arg); if (v) return v; } catch { } await new Promise(r => setTimeout(r, 500)); } return null; };
 (async () => {
   // PONTE=1: stesso giro senza il servizio sul sito (come su Vercel senza database): i computer si incontrano su MQTT
   const PONTE = process.env.PONTE === '1';
@@ -61,6 +61,27 @@ const aspetta = async (p, f, ms = 60000) => { const t0 = Date.now(); while (Date
     ok((await pb.locator('.ch-m.in .ch-m-t').last().innerText()) === 'Ciao, ti mando la relazione.\nGuarda pagina 3.', 'testo diverso');
     ok(await pb.locator('.ch-badge').count() === 0, 'aperta la conversazione, resta il «da leggere»');
     ok(await pa.locator('.ch-in').inputValue() === '', 'la casella non si è svuotata');
+  });
+  await prova('compiti: A assegna a B; B lo riceve con l’avviso, propone un’altra scadenza, A accetta; B lo segna fatto, A lo verifica e lo approva', async () => {
+    const dB = await pb.evaluate(() => Rete.io), dA = await pa.evaluate(() => Rete.io);
+    const id = await pa.evaluate(async d => { Later.serve('Compiti'); Compiti.avvia(); const c = await Compiti.crea({ titolo: 'Preparare la visura per Rossi', scadenza: '2027-01-15', a: [d], priorita: 'alta' }); return c.id; }, dB);
+    const arrivato = await aspetta(pb, async id => typeof Compiti !== 'undefined' && (await Compiti.lista()).find(c => c.id === id), 30000, id);
+    ok(arrivato, 'il compito non è arrivato a B');
+    await pb.waitForSelector('.toast', { hasText: 'ti ha assegnato un compito', timeout: 10000 }).catch(() => { });
+    ok(/ti ha assegnato un compito/.test(await pb.locator('#toasts').innerText()), 'B non ha l’avviso del compito');
+    ok(await aspetta(pb, () => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', 10000), 'B non vede il numero sul pulsante Compiti');
+    await pb.evaluate(async id => Compiti.rispondi(id, 'proposta', { scadenza: '2027-01-20', motivo: 'aspetto i documenti' }), id);
+    ok(await aspetta(pa, async ([id, d]) => (await Compiti.lista()).find(c => c.id === id)?.risposte?.[d]?.tipo === 'proposta', 30000, [id, dB]), 'A non vede la proposta');
+    await pa.evaluate(async ([id, d]) => Compiti.decidi(id, d, true), [id, dB]);
+    ok(await aspetta(pb, async id => { const c = (await Compiti.lista()).find(c => c.id === id); return c?.scadenza === '2027-01-20' && c.stato === 'in corso' && c.storia.some(v => v.cosa === 'rimodulato' && /aspetto i documenti/.test(v.motivo)); }, 30000, id), 'la nuova scadenza (con il motivo nella cronologia) non è arrivata a B');
+    await pb.evaluate(async id => Compiti.stato(id, 'completato'), id);
+    ok(await aspetta(pa, async id => (await Compiti.lista()).find(c => c.id === id)?.stato === 'da verificare', 30000, id), 'per A il compito non è «da verificare»');
+    await pa.evaluate(async id => Compiti.stato(id, 'completato'), id);
+    ok(await aspetta(pb, async id => (await Compiti.lista()).find(c => c.id === id)?.stato === 'completato', 30000, id), 'l’approvazione non è arrivata a B');
+    // solo chi partecipa può cambiare un compito: un messaggio finto da un estraneo non tocca nulla
+    const prima = await pb.evaluate(async id => (await Compiti.lista()).find(c => c.id === id).titolo, id);
+    await pb.evaluate(async ([id, a]) => { const c = (await Compiti.lista()).find(c => c.id === id); await Compiti.ricevi({ cp: { compito: { ...c, titolo: 'manomesso', aggiornato: Date.now() + 1e6 } }, da: 'estraneo', nome: 'X' }); }, [id, dA]);
+    ok(await pb.evaluate(async id => (await Compiti.lista()).find(c => c.id === id).titolo, id) === prima, 'un estraneo ha cambiato il compito');
   });
   await prova('A allega 3 file (uno da 24 MB): arrivano nella chat di B ma non finiscono da soli sul computer; con «Scarica» sono identici', async () => {
     const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rete-')), files = [];
