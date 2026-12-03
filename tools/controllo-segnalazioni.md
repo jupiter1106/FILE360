@@ -24,7 +24,8 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
    - Leggi `git show origin/registro-segnalazioni:gestite.tsv`: le segnalazioni elencate lì sono già state esaminate.
    - Per aggiornarlo, lavora in un worktree del ramo `registro-segnalazioni`, aggiungi le righe (codice, data ISO, esito, riferimento), fai commit e push. Il ramo non va mai unito a `main`.
 3. **Foglio.**
-   - Con il connettore Google Drive cerca il foglio di calcolo con titolo che contiene «Segnalazioni file360» e leggilo.
+   - Con il connettore Google Drive cerca il foglio di calcolo del titolare il cui titolo contiene sia «file360» sia «segnalazioni» (oggi si chiama «file360_segnalazioni»): `mimeType = 'application/vnd.google-apps.spreadsheet' and title contains 'file360' and title contains 'segnalazioni'`.
+   - Leggilo. Le segnalazioni sono nella scheda «Segnalazioni»; le altre schede, per esempio «Foglio1», si ignorano.
    - Se non esiste ancora, chiudi qui senza avvisi: il titolare non l'ha ancora attivato.
    - Colonne: Data, Codice, Tipo, Testo, Contatto, Allegati, Cartella degli allegati, Pagina, Strumento, Versione, Browser, Schermo, Lingua, Stato, Dettagli.
 4. **Scelta.**
