@@ -945,7 +945,7 @@ const Rete = (() => {
   };
 })();
 
-/* ---------- la vista «Computer dello studio» (dentro Passa file) ---------- */
+/* ---------- la vista «Colleghi dello studio» (dentro Invia file) ---------- */
 /* ---------- «Mostra lo schermo»: le due facce, da qualunque pagina di file360 ----------
    Chi guarda: finestra a tutto schermo con lo schermo del collega, zoom e spostamento, e cinque modi di dare indicazioni:
    Indica (il puntatore), Freccia, Cerchia, Penna e Commento (una nota scritta che resta qualche secondo). Foto: salva
@@ -1288,7 +1288,7 @@ function vistaRete(main) {
     campo.addEventListener('keydown', e => { if (e.key === 'Enter') vai(); });
     const bCrea = h('button', { type: 'button', class: 'btn primary big rt-crea', onclick: async () => { try { busyBtn(bCrea, true); const c = await Rete.crea(); disegna(); mostraCodice(c, true); } catch (e) { toast(e.message, 'error'); } finally { busyBtn(bCrea, false); } } }, ic('pcs', 18), 'Crea la rete dello studio');
     metti(
-      h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, 'Mandi un file a un collega come in una cartella condivisa: scegli il computer e trascini. Si prepara una volta sola.'))),
+      h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Colleghi dello studio'), h('p', { class: 'muted' }, 'Mandi un file a un collega come in una cartella condivisa: scegli il computer e trascini. Si prepara una volta sola.'))),
       h('div', { class: 'rt-start' },
         h('div', { class: 'rt-card' }, h('b', {}, 'È il primo computer dello studio?'), h('p', { class: 'small muted' }, 'Crea la rete: ottieni un codice da scrivere una volta sugli altri computer.'), bCrea),
         h('div', { class: 'rt-card' }, h('b', {}, 'Hai già il codice dello studio?'), h('p', { class: 'small muted' }, 'Scrivilo qui: da ora questo computer vede gli altri e riceve i loro file.'), h('div', { class: 'row rt-row' }, campo, bEntra))),
@@ -1298,7 +1298,7 @@ function vistaRete(main) {
     let mref = null;
     const copia = h('button', { type: 'button', class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(c); toast('Codice copiato'); } catch { toast('Seleziona il codice e copialo', 'error'); } } }, ic('copy', 15), 'Copia');
     mref = modal(h('div', { class: 'rt-codice' }, h('h3', {}, nuovo ? 'Rete creata: ecco il codice dello studio' : 'Codice dello studio'),
-      h('p', { class: 'muted small' }, 'Su ogni altro computer dello studio: apri file360 › Passa file › Computer dello studio e scrivi questo codice. Una volta sola.'),
+      h('p', { class: 'muted small' }, 'Su ogni altro computer dello studio: apri file360 › Invia file › Colleghi dello studio e scrivi questo codice. Una volta sola.'),
       h('div', { class: 'rt-cod', 'aria-label': 'Codice ' + c.split('').join(' ') }, c),
       h('p', { class: 'small muted' }, 'Tienilo per te: chi ha il codice entra nella rete. Se esce dallo studio, crea una rete nuova.'),
       h('div', { class: 'row' }, copia, h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Fatto'))), { width: 520, label: 'Codice dello studio' });
@@ -1581,8 +1581,8 @@ function vistaRete(main) {
   }
   async function disegna() {
     if (!mio()) return;
-    if (!Rete.disponibile) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, 'La rete dello studio funziona dal sito di file360 (anche installato come app), non dal file scaricato.'))));
-    if (!Rete.attiva) { await Rete.avvia(); if (!Rete.attiva) { if (Rete.servizio == null) await Rete.verifica(); if (Rete.servizio === false) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Computer dello studio'), h('p', { class: 'muted' }, Rete.motivo || 'Il servizio della rete dello studio non risponde su questo sito. Riprova tra poco.')))); return primaVolta(); } }
+    if (!Rete.disponibile) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Colleghi dello studio'), h('p', { class: 'muted' }, 'La rete dello studio funziona dal sito di file360 (anche installato come app), non dal file scaricato.'))));
+    if (!Rete.attiva) { await Rete.avvia(); if (!Rete.attiva) { if (Rete.servizio == null) await Rete.verifica(); if (Rete.servizio === false) return metti(h('div', { class: 'pa-head' }, h('span', { class: 'pa-logo rt-logo' }, ic('pcs', 26)), h('div', {}, h('h2', {}, 'Colleghi dello studio'), h('p', { class: 'muted' }, Rete.motivo || 'Il servizio della rete dello studio non risponde su questo sito. Riprova tra poco.')))); return primaVolta(); } }
     if (chat.parentNode !== main) {
       metti(chat); Rete.chat = true;
       let g0 = Rete.apriConv || null; Rete.apriConv = null;

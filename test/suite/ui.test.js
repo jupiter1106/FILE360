@@ -133,7 +133,7 @@ test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco'
   ok(await page.evaluate(() => location.hash) === '#comprimi', 'non ha aperto Comprimi');
   await page.goBack(); await page.waitForSelector('.intent.guide');
   await page.locator('.intent.guide').click(); await page.waitForSelector('.tool');
-  ok(await page.evaluate(() => location.hash) === '#assistente', '«guidami» non apre Fai tutto tu');
+  ok(await page.evaluate(() => location.hash) === '#assistente', '«guidami» non apre Prepara il file');
 });
 test('home: la stellina mette lo strumento tra i preferiti, che compaiono sopra il riquadro e nel menu', async b => {
   const { page } = await open(b, 'desk1280');
@@ -357,10 +357,18 @@ test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca
 });
 test('marchio: il satellite gira sull’orbita del logo; con movimento ridotto il logo è fermo', async b => {
   const { page } = await open(b, 'desk1280');
-  ok(await page.locator('#brand-logo animateMotion').count() >= 2, 'logo fermo');
+  // il punto gira sull'orbita (ellisse 28×10,5 inclinata di 24° attorno a 32,35), resta rotondo, e lo muove la scheda grafica:
+  // nessuna animazione SVG che costringa la pagina a ridisegnarsi a ogni fotogramma
+  const giro = [];
+  for (let i = 0; i < 5; i++) { giro.push(await page.evaluate(() => { const s = document.querySelector('#brand-logo .logo-live'), r = s.getBoundingClientRect(), c = s.querySelector('.lg-s:not(.lg-fr) .lg-c i').getBoundingClientRect(), k = 64 / r.width;
+    const dx = (c.x + c.width / 2 - r.x) * k - 32, dy = (c.y + c.height / 2 - r.y) * k - 35, a = 24 * Math.PI / 180, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a);
+    return { e: (u / 28) ** 2 + (v / 10.5) ** 2, tondo: Math.abs(c.width - c.height) < 0.5, x: c.x, y: c.y }; })); await page.waitForTimeout(500); }
+  ok(giro.every(g => Math.abs(g.e - 1) < 0.08 && g.tondo), 'il satellite esce dall’orbita del logo: ' + JSON.stringify(giro));
+  ok(new Set(giro.map(g => Math.round(g.x) + ',' + Math.round(g.y))).size >= 4, 'logo fermo');
+  ok(await page.locator('animateMotion').count() === 0, 'animazione SVG che ridisegna la pagina a ogni fotogramma');
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }); const p2 = await ctx.newPage();
   await p2.goto(require('../lib').APP); await p2.waitForSelector('.intent'); await p2.waitForTimeout(1200);
-  ok(await p2.locator('#brand-logo animateMotion').count() === 0, 'con movimento ridotto il logo si muove');
+  ok(await p2.locator('#brand-logo .logo-live').count() === 0 && await p2.locator('#brand-logo svg').count() === 1, 'con movimento ridotto il logo si muove');
   ok(await p2.locator('canvas.bg-flow').count() === 1, 'sfondo assente');
   await ctx.close();
 });
@@ -581,6 +589,19 @@ test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, et
   await page.waitForTimeout(800); await page.reload(); await page.waitForSelector('.cp-q-in');
   await page.locator('.cp-tab', { hasText: 'Il mio lavoro' }).click();
   ok(/Rinnovare la PEC/.test(await page.locator('.cp-elenco').innerText()), 'dopo il ricaricamento il compito non c’è più');
+});
+test('Compiti: il modulo completo è quello di base (niente «Con i dettagli»): scadenza, priorità, etichette e descrizione dai campi; poi si svuota', async b => {
+  const { page } = await open(b, 'desk1280');
+  await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-nf');
+  ok(!(await page.locator('.cp-nuovo .btn', { hasText: 'Con i dettagli' }).count()), 'c’è ancora il pulsante «Con i dettagli»');
+  for (const s of ['input[type=date]', 'input[type=time]', 'select[aria-label="Priorità"]', 'select[aria-label="Si ripete"]', 'input[aria-label="Etichette"]', 'textarea']) ok(await page.locator('.cp-nf ' + s).isVisible(), 'campo non visibile: ' + s);
+  await page.fill('.cp-q-in', 'Rinnovare la PEC #studio'); await page.fill('.cp-nf input[type=date]', '2030-01-15'); await page.selectOption('.cp-nf select[aria-label="Priorità"]', 'alta');
+  await page.fill('.cp-nf input[aria-label="Etichette"]', 'fisco'); await page.fill('.cp-nf textarea', 'chiamare il gestore');
+  await page.locator('.cp-nf-ok').click(); await page.waitForSelector('.cp-card');
+  const c = await page.evaluate(async () => (await Compiti.lista())[0]);
+  ok(c.titolo === 'Rinnovare la PEC' && c.scadenza === '2030-01-15' && c.priorita === 'alta' && c.tag.join() === 'studio,fisco' && c.descr === 'chiamare il gestore', 'compito salvato: ' + JSON.stringify(c));
+  ok(await page.inputValue('.cp-nf input[type=date]') === '' && await page.inputValue('.cp-nf textarea') === '' && await page.inputValue('.cp-q-in') === '', 'il modulo non si è svuotato');
+  ok(!page.errs.length, 'errori: ' + page.errs.join(' | '));
 });
 test('PDF in PowerPoint: una diapositiva per pagina, pacchetto valido, testo modificabile (e nelle note con «Pagine identiche»)', async b => {
   const { page } = await open(b, 'desk1280'); await openTool(page, 'pdfppt', ['contratto.pdf']); await page.waitForSelector('.tool .btn-run');
@@ -1140,6 +1161,34 @@ test('Modifica › livelli nell’ordine delle azioni: testo scritto dopo il bia
   }, [out, rel(r1), rel(r2)]);
   ok(ink[0] > 150, 'il testo modificato dopo il bianchetto non si vede: ' + ink[0] + ' pixel scuri');
   ok(ink[1] < 20, 'il bianchetto dato dopo la modifica non copre il testo: ' + ink[1] + ' pixel scuri');
+});
+test('Modifica › livelli per TUTTO: conta l’ultima azione, anche uno spostamento (testo già modificato, poi bianchetto, poi ritoccato: sopra; bianchetto spostato dopo: copre)', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln'); await page.waitForTimeout(1200);
+  const lines = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .ln')].map(e => [e.dataset.key, e.getBoundingClientRect().toJSON()]).filter(([, r]) => r.width > 300 && r.height < 120 && r.y < innerHeight - 150));
+  const [, R1] = lines[0], [, R2] = lines[2], top = R => ({ x: R.x, y: R.y, width: R.width, height: R.height / 3 }), r1 = top(R1), r2 = top(R2);
+  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); };
+  const edit = async (R, s) => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type(s); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+  // riga 1: testo modificato, poi bianchetto sopra, poi il testo ritoccato → il testo torna sopra
+  await edit(R1, 'ZZ '); await white(r1); await page.keyboard.press('Escape'); await edit(R1, 'Y');
+  // riga 2: bianchetto, testo modificato (sopra), poi il bianchetto spostato di un passo con le frecce → ora copre
+  await white(r2); await page.keyboard.press('Escape'); await edit(R2, 'ZZ ');
+  await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('v'); await page.waitForTimeout(150);
+  const wid = await page.evaluate(() => window.__ed.items[0].filter(i => i.type === 'white').pop().id);
+  await page.locator(`.v-overlay [data-id="${wid}"]`).first().click({ position: { x: 3, y: 3 }, force: true }); await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(600);
+  const ordine = await page.evaluate(() => window.__ed.items[0].filter(i => i.type !== 'cover').map(i => i.type));
+  await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const out = [...require('fs').readFileSync(await dl.path())];
+  const c = await page.locator('.v-canvas').boundingBox();
+  const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
+  const ink = await page.evaluate(async ([a, A, B]) => {
+    const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
+    const dark = R => { const X0 = Math.round(R.x0 * cv.width), X1 = Math.round(R.x1 * cv.width), Y0 = Math.round(R.y0 * cv.height), Y1 = Math.round(R.y1 * cv.height), id = x.getImageData(X0, Y0, X1 - X0, Y1 - Y0).data; let n = 0; for (let i = 0; i < id.length; i += 4) if (id[i] < 120) n++; return n; };
+    return [dark(A), dark(B)];
+  }, [out, rel(r1), rel(r2)]);
+  ok(ink[0] > 150, 'testo ritoccato dopo il bianchetto: non si vede (' + ink[0] + ' pixel scuri) · ordine ' + ordine.join(','));
+  ok(ink[1] < 20, 'bianchetto spostato dopo il testo: non copre (' + ink[1] + ' pixel scuri) · ordine ' + ordine.join(','));
 });
 test('Modifica › scansione: le lettere lette male non si usano per scrivere (un «9» letto «1», «08» letto «0») e il testo spostato non si porta dietro pezzi delle righe vicine', async b => {
   const { page } = await open(b, 'desk1440'); await page.evaluate(d => { Later.all?.(); window.__dbgPng = d; }, !!process.env.DBG_PNG);

@@ -968,7 +968,7 @@ async function startProteggi(stage, files) {
 }
 
 /* =====================================================================
-   «Fai tutto tu»: dici a cosa ti serve il file (PEC, portale con limite di peso, stampa, archivio,
+   «Prepara il file»: dici a cosa ti serve il file (PEC, portale con limite di peso, stampa, archivio,
    invio riservato, scansione da rendere leggibile) e file360 guarda il documento e costruisce il piano:
    solo i passaggi che servono davvero a quel file, ognuno con il suo perché, poi li esegue da sola.
    Le combinazioni usate spesso diventano «ricette» (anche proposte da sole, guardando come lavori),
@@ -1322,7 +1322,7 @@ async function startAssistente(stage, files) {
       } finally { try { (await worker)?.terminate?.(); } catch { } }
       // la combinazione appena usata: salvabile come ricetta
       const saveBox = st.recipe ? null : h('div', { class: 'as-save' }, h('span', { class: 'muted small' }, 'Ti capiterà di nuovo?'),
-        h('button', { class: 'btn sm', onclick: async e => { const box2 = e.currentTarget.closest('.as-save'); const g = GOALS.find(x => x.id === st.goal); const name = await askText('Nome della ricetta', g ? g.title : 'La mia ricetta'); if (!name) return; Recipes.save({ name, steps: chosen, mb: st.mb }); box2.replaceChildren(h('span', { class: 'small' }, `Ricetta «${name}» salvata: la ritrovi in «Fai tutto tu».`)); } }, ic('plus', 15), 'Salva come ricetta'));
+        h('button', { class: 'btn sm', onclick: async e => { const box2 = e.currentTarget.closest('.as-save'); const g = GOALS.find(x => x.id === st.goal); const name = await askText('Nome della ricetta', g ? g.title : 'La mia ricetta'); if (!name) return; Recipes.save({ name, steps: chosen, mb: st.mb }); box2.replaceChildren(h('span', { class: 'small' }, `Ricetta «${name}» salvata: la ritrovi in «Prepara il file».`)); } }, ic('plus', 15), 'Salva come ricetta'));
       showResult(outs, { title: outs.length > 1 ? 'File pronti' : 'File pronto', zipName: 'pronti.zip', note: [st.pw && chosen.includes('protect') ? `Password: ${st.pw} (inviala per un’altra strada).` : '', ...notes].filter(Boolean).join(' ') || undefined, extra: saveBox });
     }, { job: true });
   }

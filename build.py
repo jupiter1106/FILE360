@@ -174,7 +174,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     cs.forEach(c => c.postMessage({ t: 'rete-sveglia' }));
     if (cs.some(c => c.visibilityState === 'visible')) return;
-    return self.registration.showNotification('file360 · Computer dello studio', { body: 'Un collega ti sta mandando dei file. Tocca per riceverli.', tag: 'file360-rete', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/#rete' } });
+    return self.registration.showNotification('file360 · Colleghi dello studio', { body: 'Un collega ti sta mandando dei file. Tocca per riceverli.', tag: 'file360-rete', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/#rete' } });
   }));
 });
 self.addEventListener('notificationclick', e => {

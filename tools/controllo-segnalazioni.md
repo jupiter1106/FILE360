@@ -1,6 +1,6 @@
 # Controllo programmato delle segnalazioni
 
-Questa è la procedura che il controllo programmato segue due volte al giorno. La segue chi esegue il controllo (Claude in una sessione nuova).
+Questa è la procedura che il controllo programmato segue due volte al giorno (17:26 per le segnalazioni della mattina, 1:26 per quelle del pomeriggio). La segue chi esegue il controllo (Claude in una sessione nuova).
 L'ha chiesta il titolare: «ogni volta che arriva una segnalazione (o file che creano problemi) peschi la segnalazione e i doc, valuti cosa viene segnalato, verifichi ed eventualmente procedi automaticamente con il fix». Le idee restano a lui.
 Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, si pubblica.
 

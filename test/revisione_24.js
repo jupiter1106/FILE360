@@ -86,7 +86,7 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
     await pa.click('.rt-crea'); await pa.waitForSelector('.rt-codice .rt-cod'); const codice = (await pa.locator('.rt-codice .rt-cod').innerText()).trim();
     await cancelli(pa, 'pc', 'codice dello studio', '.modal', { temi: ['light'] });
     await pa.locator('.rt-codice button', { hasText: 'Fatto' }).click();
-    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Computer dello studio' }).click(); await pb.waitForSelector('.rt-in-cod');
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Colleghi dello studio' }).click(); await pb.waitForSelector('.rt-in-cod');
     await cancelli(pb, 'iphone', 'rete prima volta', '#main');
     await pb.fill('.rt-in-cod', codice); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();
     await pa.waitForSelector('.ch-c .ch-dot.acceso', { timeout: 20000 });
