@@ -3,6 +3,8 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.8.1', nome: 'Avvio più leggero', data: '2026-12-03', punti: [
+    'Nei primi secondi dopo l\'apertura la pagina risponde prima: mentre prepara gli strumenti in sottofondo non ricalcola più l\'aspetto di tutta la home a ogni pezzo, lo fa una volta sola alla fine. Nulla cambia in quello che vedi.'] },
   { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
     'Nomi più chiari: «Passa file» ora è «Invia file» (al tuo telefono o ai colleghi dello studio), «Fai tutto tu» è «Prepara il file», e poi «Fatture pagate», «PDF modificato?», «Controlla contratto», «PDF in immagini», «Immagini in PDF», «Numeri di pagina», «Estrai dati».',
     'Compiti: il modulo per un compito nuovo è subito completo (scadenza, ora, priorità, ripetizione, etichette, descrizione, persone e allegati), senza aprire «Con i dettagli». Scrivere tutto nel titolo funziona ancora.',
