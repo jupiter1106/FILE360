@@ -1,5 +1,5 @@
 /* =====================================================================
-   Passa file: tra telefono e computer, direttamente, cifrato, senza cloud né account.
+   Invia file: tra telefono e computer, direttamente, cifrato, senza cloud né account.
    Il computer mostra un QR (un indirizzo di file360 con i dati del collegamento dopo il «#», che non arriva mai al
    server): il telefono lo inquadra, anche con la fotocamera del sistema, e si collega da solo. Il computer conosce il
    telefono grazie all'abbinamento fatto una volta (un link o un'immagine mandati a sé stessi): l'impronta del
@@ -263,7 +263,7 @@ const Passa = (() => {
   async function collegati(q, { onCanale, attesa = 15000 } = {}) {
     const io = await identita(), mio = io.fpb.subarray(0, 3);
     let v = q.voci.find(x => uguali(x.id, mio)); const nuovo = !v; if (!v) v = q.voci.find(x => x.id.every(b => b === 0));
-    if (!v) throw codedError('Questo QR non ha posto per un telefono nuovo: sul computer riapri «Passa file».', 'PAIR');
+    if (!v) throw codedError('Questo QR non ha posto per un telefono nuovo: sul computer riapri «Invia file».', 'PAIR');
     const c = await credenziali(q.seme, v.k);
     const cands = q.addr.map((a, j) => v.porte[j] ? `candidate:${j + 1} 1 udp ${2113937151 - j} ${a} ${v.porte[j]} typ host` : null).filter(Boolean);
     const pc = nuovoPc(io.cert), dc = canaleDati(pc);
@@ -303,7 +303,7 @@ const Passa = (() => {
     g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '700 34px system-ui, sans-serif'; g.fillText('file360 · abbina questo telefono', W / 2, 70);
     g.font = '600 30px system-ui, sans-serif'; g.fillText(i.nome, W / 2, 120 + qc.height + 56);
     g.font = '500 22px ui-monospace, monospace'; const cod = codice(i.fpb).split('-'); for (let r = 0; r < 3; r++) g.fillText(cod.slice(r * 5, r * 5 + 5).join('-'), W / 2, 120 + qc.height + 110 + r * 34);
-    g.font = '400 20px system-ui, sans-serif'; g.fillStyle = '#555'; g.fillText('Sul computer: apri file360 › Passa file e trascina qui questa immagine', W / 2, H - 36);
+    g.font = '400 20px system-ui, sans-serif'; g.fillStyle = '#555'; g.fillText('Sul computer: apri file360 › Invia file e trascina qui questa immagine', W / 2, H - 36);
     return await new Promise(r => c.toBlob(b => r(new File([b], `Abbina ${i.nome}.png`, { type: 'image/png' })), 'image/png'));
   }
 
@@ -367,7 +367,7 @@ const PassaSessione = (() => {
 async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
   const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
-  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Telefono e computer', 'phone'), scheda('studio', 'Computer dello studio', 'pcs'));
+  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Colleghi dello studio', 'pcs'));
   stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
   const ingresso = (typeof PASSA_INGRESSO !== 'undefined' && PASSA_INGRESSO) || ''; if (typeof PASSA_INGRESSO !== 'undefined') PASSA_INGRESSO = '';
   const io = await Passa.identita();
@@ -490,7 +490,7 @@ async function startPassa(stage) {
         if (!vivo) { s.chiudi(); return; }
         sessione = s;
         const q = QR.encode(s.url, { ecl: 'L' });
-        qrBox.replaceChildren(h('div', { class: 'pa-qr-img', role: 'img', 'aria-label': 'Codice QR per collegare il telefono', dataset: { url: s.url }, html: QR.svg(q, { border: 3 }) }), h('p', { class: 'pa-qr-cap' }, h('b', {}, 'Inquadra con il telefono'), h('span', { class: 'small muted' }, 'Con la fotocamera del sistema o da file360 › Passa file')));
+        qrBox.replaceChildren(h('div', { class: 'pa-qr-img', role: 'img', 'aria-label': 'Codice QR per collegare il telefono', dataset: { url: s.url }, html: QR.svg(q, { border: 3 }) }), h('p', { class: 'pa-qr-cap' }, h('b', {}, 'Inquadra con il telefono'), h('span', { class: 'small muted' }, 'Con la fotocamera del sistema o da file360 › Invia file')));
         // il QR si rinnova ogni 10 minuti (le connessioni in attesa non restano aperte per sempre)
         timer = setTimeout(() => { if (vivo && sessione === s) nuovaSessione(); }, 10 * 60e3);
       } catch (e) { qrBox.replaceChildren(h('div', { class: 'pa-err' }, ic('alert', 22), h('p', {}, e.message || 'Non riesco a preparare il collegamento.'), h('button', { type: 'button', class: 'btn sm', onclick: nuovaSessione }, 'Riprova'))); }
@@ -506,13 +506,13 @@ async function startPassa(stage) {
     const avvisoRete = cell ? h('div', { class: 'pa-warn' }, ic('wifi0', 18), h('span', {}, 'Il telefono è sulla rete mobile: collegalo alla Wi-Fi dello stesso router del computer (il computer può essere col cavo).')) : null;
     const inquadra = h('button', { type: 'button', class: 'btn primary big pa-big', onclick: () => apriCamera() }, ic('camera', 22), 'Inquadra il QR del computer');
     const condividi = h('button', { type: 'button', class: 'btn big', onclick: () => mandaAbbinamento() }, ic('share', 20), 'Abbina a un computer');
-    main.replaceChildren(...[h('p', { class: 'pa-intro' }, 'Sul computer apri file360 › Passa file e inquadra il QR. Puoi anche usare la fotocamera del telefono: si apre file360 e si collega da solo.'), avvisoRete, h('div', { class: 'pa-acts' }, inquadra, condividi), msg,
+    main.replaceChildren(...[h('p', { class: 'pa-intro' }, 'Sul computer apri file360 › Invia file e inquadra il QR. Puoi anche usare la fotocamera del telefono: si apre file360 e si collega da solo.'), avvisoRete, h('div', { class: 'pa-acts' }, inquadra, condividi), msg,
       h('label', { class: 'pa-nome small' }, h('span', {}, 'Nome di questo telefono'), nome),
       io.temporanea ? h('p', { class: 'pa-warn small' }, 'Questo browser non conserva l’abbinamento: su iPhone aggiungi file360 alla schermata Home (Condividi › Aggiungi alla schermata Home) e usalo da lì.') : null,
       garanzia(), h('p', { class: 'small muted pa-switch' }, 'È un computer? ', h('button', { type: 'button', class: 'btn sm ghost', onclick: () => cambiaRuolo('computer') }, 'Mostra il QR qui'))].filter(Boolean));
     async function mandaAbbinamento() {
       const link = await Passa.linkAbbinamento(), img = await Passa.immagineAbbinamento(), cod = Passa.codice((await Passa.identita()).fpb);
-      const testo = `Abbina «${io.nome}» a file360 su questo computer: apri questo link qui sul computer (oppure trascina l'immagine in Passa file).\n\nCodice: ${cod}`;
+      const testo = `Abbina «${io.nome}» a file360 su questo computer: apri questo link qui sul computer (oppure trascina l'immagine in Invia file).\n\nCodice: ${cod}`;
       if (navigator.share) { try { const d = { title: 'Abbina il telefono a file360', text: testo, url: link }; if (navigator.canShare?.({ files: [img] })) { try { await navigator.share({ ...d, files: [img] }); return; } catch (e) { if (e.name === 'AbortError') return; } } await navigator.share(d); return; } catch (e) { if (e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(testo + '\n' + link); toast('Link copiato: incollalo in una mail a te stesso'); } catch { }
       msg.replaceChildren(h('div', { class: 'pa-abb' }, h('b', {}, 'Manda al computer questo link'), h('a', { href: link, class: 'small pa-link' }, link), h('p', { class: 'small muted' }, 'Oppure scrivi il codice nel computer:'), h('code', { class: 'pa-code' }, cod),

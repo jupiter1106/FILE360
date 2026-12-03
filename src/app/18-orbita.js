@@ -24,19 +24,19 @@ const Orbita = (() => {
     ruota: ['Ruota PDF', 'Pagine girate o storte, dritte in un clic.'], impagina: ['Impagina PDF', 'Ricevute e fogli di ogni misura, tutti in A4.'], numeri: ['Numeri di pagina', 'Numerazione, intestazione e piè di pagina.'], tavola: ['Stampa una tavola grande', 'A0, A1, A2 in scala reale su fogli A4 o A3.'],
     estrattoconto: ['Estratto conto in Excel', 'I movimenti in colonne, con il controllo dei saldi.'], estrai: ['Estrai i dati', 'Codici fiscali, importi e date in Excel.'], f24: ['F24 e dichiarazioni', 'Codici tributo e totali, da tanti F24 insieme.'],
     visure: ['Visure in dati', 'Camerali e catastali, campo per campo.'], laboratorio: ['Esami di laboratorio', 'Valori e intervalli di riferimento in tabella.'], conta: ['Conta parole e caratteri', 'Parole, caratteri, cartelle editoriali.'], tesi: ['Tesi', 'Il modello Word e il controllo del PDF finale.'],
-    vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Incassi e pagamenti', 'Quali fatture sono state davvero pagate.'],
+    vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Fatture pagate', 'Quali fatture sono state davvero pagate.'],
     analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
     conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall’app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
-    leggicontratto: ['Analisi di un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['Verifica di autenticità', 'Il PDF è stato modificato dopo la firma?'],
+    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
     rilevaai: ['Testo scritto con l’AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
-    assistente: ['Fai tutto tu', 'Dici a cosa serve il file, file360 sceglie i passaggi.'], passa: ['Passa file', 'Telefono, computer e colleghi: diretto e cifrato.'],
+    assistente: ['Prepara il file', 'Dici a cosa serve il file, file360 fa i passaggi giusti.'], passa: ['Invia file', 'Al tuo telefono o a un collega: diretto e cifrato.'],
   };
   const TOP = [['modifica', 'w2 h2'], ['comprimi', ''], ['oscura', ''], ['word', ''], ['unisci', ''], ['excel', 'w2'], ['firme', ''], ['migliora', '']];
   // in orbita: i lavori di tutti i giorni nell'anello interno, studio e fisco in quello esterno
   const RING1 = ['modifica', 'comprimi', 'word', 'unisci', 'oscura', 'moduli', 'ocr', 'pdfa', 'migliora'];
   const RING2 = ['fatture', 'analisi', 'numeri', 'vendite', 'conta', 'ordina', 'contratto', 'confronta', 'xbrl', 'excel', 'firme', 'passa'];
   const CORTO = { modifica: 'Modifica PDF', moduli: 'Compila PDF', oscura: 'Oscura PDF', numeri: 'Numeri di pagina', ordina: 'Organizza pagine', unisci: 'Unisci PDF', word: 'PDF in Word', pdfa: 'PDF/A', migliora: 'Migliora', comprimi: 'Comprimi', ocr: 'PDF OCR',
-    analisi: 'Analisi di bilancio', xbrl: 'XBRL in PDF', conta: 'Conta parole', confronta: 'Confronta PDF', fatture: 'XML in PDF', vendite: 'Vendite e acquisti', contratto: 'Contratto di affitto', excel: 'PDF in Excel', firme: 'Firme P7M', passa: 'Passa file' };
+    analisi: 'Analisi di bilancio', xbrl: 'XBRL in PDF', conta: 'Conta parole', confronta: 'Confronta PDF', fatture: 'XML in PDF', vendite: 'Vendite e acquisti', contratto: 'Contratto di affitto', excel: 'PDF in Excel', firme: 'Firme P7M', passa: 'Invia file' };
   const HUE = { gold: 'oklch(.68 .16 62)', violet: 'oklch(.56 .25 285)', rose: 'oklch(.62 .22 5)', teal: 'oklch(.58 .12 175)', blue: 'oklch(.55 .17 255)', magenta: 'oklch(.58 .2 335)', sky: 'oklch(.62 .13 225)' };
   const catOf = {}; CAT.forEach(c => c[5].forEach(id => { catOf[id] = c; }));
   const esiste = id => !!TOOLS[id] && !!T[id];

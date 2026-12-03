@@ -1722,7 +1722,9 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .busy-acts .busy-bg.pulse{animation:bgPulse 1.6s ease-out 2}
 @keyframes bgPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .bar.indet i,.job-bar.indet i{width:30%!important;animation:indet 1.4s ease-in-out infinite;transition:none}
-@keyframes indet{0%{margin-left:-30%}100%{margin-left:100%}}
+/* la barra senza percentuale scorre con una sola traslazione (la muove la scheda grafica, anche col processore occupato):
+   la striscia è larga il 30%, quindi da -100% a +333% della sua larghezza = da -30% a +100% della barra */
+@keyframes indet{0%{transform:translateX(-100%)}100%{transform:translateX(333.33%)}}
 .bar.guess i{opacity:.75;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px),linear-gradient(90deg,var(--accent),var(--gold))}
 .job-eta{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .job-err{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:13px}

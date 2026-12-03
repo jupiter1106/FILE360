@@ -96,7 +96,7 @@ const Ricette = (() => {
     { name: 'Archivio ricercabile', steps: [{ id: 'orient', p: {} }, { id: 'ocr', p: {} }, { id: 'pdfa', p: { part: 2 } }, { id: 'name', p: { pattern: '{contenuto}' } }] },
     { name: 'Invio riservato', steps: [{ id: 'flatten', p: {} }, { id: 'clean', p: {} }, { id: 'protect', p: {} }] },
   ];
-  // la prima volta: le ricette create con «Fai tutto tu» passano qui
+  // la prima volta: le ricette create con «Prepara il file» passano qui
   function list() {
     let a = load();
     if (!a) {

@@ -3,6 +3,11 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
+    'Nomi più chiari: «Passa file» ora è «Invia file» (al tuo telefono o ai colleghi dello studio), «Fai tutto tu» è «Prepara il file», e poi «Fatture pagate», «PDF modificato?», «Controlla contratto», «PDF in immagini», «Immagini in PDF», «Numeri di pagina», «Estrai dati».',
+    'Compiti: il modulo per un compito nuovo è subito completo (scadenza, ora, priorità, ripetizione, etichette, descrizione, persone e allegati), senza aprire «Con i dettagli». Scrivere tutto nel titolo funziona ancora.',
+    'Modifica: sta sopra quello che hai toccato per ultimo, sempre. Anche spostare un testo o ritoccarlo lo porta davanti a una copertura bianca messa prima, e viceversa.',
+    'Più fluido ovunque: il logo animato costringeva il browser a ridisegnare tutta la pagina 60 volte al secondo; ora lo muove la scheda grafica. In home, sui computer meno potenti, da circa 46 a 55 fotogrammi al secondo, e l\'attesa durante le elaborazioni non rallenta più il lavoro.'] },
   { v: '2.7', nome: 'Compiti', data: '2026-12-03', punti: [
     'Compiti: le cose da fare, tue e dello studio. Scrivi una riga come «Mandare F24 a Rossi venerdì alle 15 @Marco !alta #fisco» e data, ora, persona, priorità ed etichetta si capiscono da sole. Promemoria il giorno della scadenza e quando un compito va in ritardo.',
     'Si assegnano ai colleghi della rete dello studio: chi lo riceve accetta, propone un\'altra scadenza o dice che non può; quando lo segna fatto, chi l\'ha dato lo verifica. Ogni scadenza cambiata resta nella cronologia, con il motivo.',

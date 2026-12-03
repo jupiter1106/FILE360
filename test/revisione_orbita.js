@@ -110,7 +110,7 @@ const illustrazioni = () => {
     await p.keyboard.press('Escape');
     // passa file e rete dello studio
     await p.goto(BASE + '/passa-file/'); await p.waitForSelector('.pa-tab'); await p.waitForTimeout(1500); await foto('11-passa'); await controlla('passa: telefono e computer');
-    await p.locator('.pa-tab', { hasText: 'Computer dello studio' }).click(); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
+    await p.locator('.pa-tab', { hasText: 'Colleghi dello studio' }).click(); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
     segna(vista, 'tutte', 'G6 errori', !errori.length, errori.slice(0, 4).join(' | '));
     await ctx.close();
   }

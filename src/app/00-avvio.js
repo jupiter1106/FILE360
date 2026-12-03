@@ -1255,7 +1255,7 @@ function showResult(outputs, opts = {}) {
   if (J && J.bg && !Jobs.light && !opts._fromJob && !(J.gen === GEN && typeof Flow !== 'undefined' && Flow.isCapturing && Flow.isCapturing())) { J.result = { outputs, opts }; return; }
   return showResultNow(outputs, opts);
 }
-// con un telefono (o un computer) collegato in «Passa file», il risultato si manda all'altro dispositivo con un tocco
+// con un telefono (o un computer) collegato in «Invia file», il risultato si manda all'altro dispositivo con un tocco
 function passaBtn(outs, size) {
   const can = typeof PassaSessione !== 'undefined' ? PassaSessione.canale : null; if (!can) return null;
   const altro = can.nomeAltro || 'telefono';
@@ -1267,7 +1267,7 @@ function reteBtn(outs, size) {
   if (typeof Rete === 'undefined' || !Rete.attiva) return null;
   const altri = Rete.altri(); if (!altri.length) return null;
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
-  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Passa file › Computer dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
+  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Colleghi dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
   const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
   return h('button', { class: 'btn ' + size + ' res-rete', title: label, 'aria-label': label, onclick: e => {
     if (altri.length === 1) { vai(altri[0]); e.currentTarget.disabled = true; return; }
@@ -2139,23 +2139,27 @@ const Brand = (() => {
   // il dado ruota come livello a sé (solo trasformazione): il browser non ridisegna nulla a ogni fotogramma,
   // così l'attesa non ruba processore all'elaborazione
   /* il logo vivo: il satellite gira sempre sull'orbita; passa dietro il foglio in alto e davanti in basso.
-     Due copie del punto con lo stesso moto: una sotto il foglio, una sopra ma ritagliata alla metà anteriore dell'orbita. */
+     Due copie del punto con lo stesso moto: una sotto il foglio, una sopra ma ritagliata alla metà anteriore dell'orbita.
+     Il punto è un elemento HTML mosso da sole rotazioni CSS (cerchio schiacciato e inclinato come l'orbita): lo muove la
+     scheda grafica. Prima era un'animazione SVG (animateMotion), che obbligava il browser a ricalcolare e ridisegnare
+     tutta la pagina 60 volte al secondo, anche con tutto il resto fermo. */
   function liveSvg(size, title) {
-    const k = ++LIVE_N, dur = '5.2s', R = SUN[2];
-    const motion = `<animateMotion dur="${dur}" repeatCount="indefinite" path="${ORBIT}" rotate="0"/>`;
-    const sun = `<g><circle r="${R}" fill="${C.sun}"/><circle r="${R + 3}" fill="${C.sun}" opacity=".28"/>${motion}</g>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="${title}" class="logo-live">` +
-      `<defs><clipPath id="lgf${k}"><rect x="-10" y="35" width="84" height="40" transform="rotate(-24 32 35)"/></clipPath>` +
-      `<linearGradient id="lgp${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A52FF"/><stop offset="1" stop-color="${C.accent2}"/></linearGradient>` +
-      `<linearGradient id="lgo${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
-      `<path d="${ORBIT_BACK}" fill="none" stroke="url(#lgo${k})" stroke-width="4" stroke-linecap="round" opacity=".9"/>` + sun +
-      `<path d="${PAGE}" fill="url(#lgp${k})"/><path d="${FOLD}" fill="${C.fold}"/>` +
-      `<path d="M22 31h18M22 37h18M22 43h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".42"/>` +
-      `<path d="${ORBIT_FRONT}" fill="none" stroke="url(#lgo${k})" stroke-width="4" stroke-linecap="round"/>` +
-      `<g clip-path="url(#lgf${k})">${sun}</g></svg>`;
+    const k = ++LIVE_N, R = SUN[2];
+    const sat = cls => `<span class="lg-s${cls}" style="transform:scale(${size / 64})"><span class="lg-o"><span class="lg-a"><span class="lg-t"><span class="lg-b"><span class="lg-c">` +
+      `<i style="width:${2 * R}px;height:${2 * R}px;left:${-R}px;top:${-R}px;background:${C.sun};box-shadow:0 0 0 3px ${C.sun}47"></i></span></span></span></span></span></span>`;
+    const svg = inner => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" class="lg-l">${inner}</svg>`;
+    return `<span class="logo-live" role="img" aria-label="${title}" data-live-size="${size}" style="width:${size}px;height:${size}px">` +
+      svg(`<defs><linearGradient id="lgo${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
+        `<path d="${ORBIT_BACK}" fill="none" stroke="url(#lgo${k})" stroke-width="4" stroke-linecap="round" opacity=".9"/>`) + sat('') +
+      svg(`<defs><linearGradient id="lgp${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A52FF"/><stop offset="1" stop-color="${C.accent2}"/></linearGradient>` +
+        `<linearGradient id="lgq${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
+        `<path d="${PAGE}" fill="url(#lgp${k})"/><path d="${FOLD}" fill="${C.fold}"/>` +
+        `<path d="M22 31h18M22 37h18M22 43h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".42"/>` +
+        `<path d="${ORBIT_FRONT}" fill="none" stroke="url(#lgq${k})" stroke-width="4" stroke-linecap="round"/>`) + sat(' lg-fr') + '</span>';
   }
-  // attesa: il satellite gira sull'orbita intorno al foglio (si muove solo lui, un punto: costa pochissimo)
-  const spinnerSvg = (size = 56) => `<span class="brand-spin" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${ORBIT_BACK}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round" opacity=".55"/><path d="${PAGE}" fill="${C.accent}"/><path d="${FOLD}" fill="${C.fold}"/><path d="${ORBIT_FRONT}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round"/></svg><span class="orbit" style="transform:scale(${size / 64})"><i class="sat"></i></span></span>`;
+  // attesa: il satellite gira sull'orbita intorno al foglio, con lo stesso moto del logo vivo (solo rotazioni CSS: resta
+  // fluido anche mentre il processore è occupato dall'elaborazione e non gli ruba fotogrammi)
+  const spinnerSvg = (size = 56) => `<span class="brand-spin" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${ORBIT_BACK}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round" opacity=".55"/><path d="${PAGE}" fill="${C.accent}"/><path d="${FOLD}" fill="${C.fold}"/><path d="${ORBIT_FRONT}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round"/></svg><span class="orbit lg-s" style="transform:scale(${size / 64})"><span class="lg-o"><span class="lg-a"><span class="lg-t"><span class="lg-b"><span class="lg-c"><i class="sat"></i></span></span></span></span></span></span></span>`;
   const favicon = () => 'data:image/svg+xml,' + encodeURIComponent(logoSvg(64));
   /* —— nei PDF (pdf-lib): logo e caratteri —— */
   const rgbHex = hx => { const n = parseInt(hx.slice(1), 16); return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };

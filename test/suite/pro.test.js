@@ -180,14 +180,14 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   const o1 = await orb(); await page.waitForTimeout(800); ok(Math.abs(await orb() - o1) > 100, 'l’orbita della home non gira');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');
   ok((await page.locator('.dr-anim .dr-chip').allInnerTexts()).join() === 'Sì,No', 'le animazioni non sono una scelta sì/no');
-  const prima = await page.evaluate(() => ({ tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('svg.logo-live') }));
+  const prima = await page.evaluate(() => ({ tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('.logo-live') }));
   await page.locator('.dr-anim .dr-chip', { hasText: 'No' }).click(); await page.waitForTimeout(200);
-  const dopo = await page.evaluate(() => ({ anim: document.documentElement.dataset.anim, tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('svg.logo-live'),
+  const dopo = await page.evaluate(() => ({ anim: document.documentElement.dataset.anim, tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('.logo-live'),
     led: [...document.querySelectorAll('.led')].every(e => getComputedStyle(e).display === 'none') }));
   ok(prima.tela && dopo.anim === 'off' && !dopo.tela && !dopo.logo && dopo.led, 'con «No» gli effetti restano nella pagina: ' + JSON.stringify({ prima, dopo }));
   // e di nuovo «Sì»: il logo in alto e quello in fondo tornano a girare subito, senza ricaricare
   await page.locator('.dr-anim .dr-chip', { hasText: 'Sì' }).click(); await page.waitForTimeout(300);
-  const giro = await page.evaluate(async () => { const L = [...document.querySelectorAll('svg.logo-live')]; const t0 = L.map(s => s.getCurrentTime()); await new Promise(r => setTimeout(r, 400)); return { n: L.length, gira: L.every((s, i) => s.getCurrentTime() > t0[i] && !s.animationsPaused()) }; });
+  const giro = await page.evaluate(async () => { const L = [...document.querySelectorAll('.logo-live')]; const pos = () => L.map(s => { const r = s.querySelector('.lg-c i').getBoundingClientRect(); return [r.x, r.y]; }); const t0 = pos(); await new Promise(r => setTimeout(r, 400)); const t1 = pos(); return { n: L.length, gira: L.every((s, i) => Math.hypot(t1[i][0] - t0[i][0], t1[i][1] - t0[i][1]) > 1 && s.querySelector('.lg-a').getAnimations()[0]?.playState === 'running') }; });
   ok(giro.n >= 1 && giro.gira, 'tornando a «Sì» i loghi restano fermi: ' + JSON.stringify(giro));
   await page.locator('.dr-anim .dr-chip', { hasText: 'No' }).click(); await page.waitForTimeout(200);
   await page.locator('.dr-set .dr-row').click(); await page.waitForSelector('.ob-p');

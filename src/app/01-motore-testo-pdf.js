@@ -1310,10 +1310,10 @@ const SEO = (() => {
     assistente: {
       slug: 'preparare-pdf-pec-portali', title: 'Preparare un PDF per PEC, portali e stampa',
       desc: 'Dici cosa ti serve (PEC, portale con limite di peso, stampa, archivio) e file360 sceglie i passaggi: raddrizza, comprime, rende ricercabile, converte in PDF/A.',
-      h1: 'Fai tutto tu', h2: 'Come preparare un PDF per PEC, portali e stampa in un passaggio', rel: ['comprimi', 'pdfa', 'ocr'],
+      h1: 'Prepara il file', h2: 'Come preparare un PDF per PEC, portali e stampa in un passaggio', rel: ['comprimi', 'pdfa', 'ocr'],
       steps: ['Carica uno o più PDF.', 'Scegli l’obiettivo (PEC, portale, email, stampa, archivio) o scrivilo con parole tue.', 'Controlla i passaggi proposti e scarica il risultato.'],
       faq: [
-        ['Che cosa fa «Fai tutto tu»?', 'Guarda il documento (scansioni, pagine storte, peso, firme) e, in base all’obiettivo, sceglie da solo i passaggi giusti: raddrizzare, rendere ricercabile, comprimere, convertire in PDF/A, togliere i metadati.'],
+        ['Che cosa fa «Prepara il file»?', 'Guarda il documento (scansioni, pagine storte, peso, firme) e, in base all’obiettivo, sceglie da solo i passaggi giusti: raddrizzare, rendere ricercabile, comprimere, convertire in PDF/A, togliere i metadati.'],
         ['Posso chiedere un PDF sotto 1 MB per un portale?', 'Sì: scrivi per esempio «portale, massimo 1 MB» e la compressione si regola per stare nel limite mantenendo il testo leggibile.'],
         ['Posso salvare i passaggi come ricetta?', 'Sì: una sequenza usata spesso si salva come ricetta e si riapplica con un clic.'],
       ],
@@ -1647,10 +1647,10 @@ const SEO = (() => {
       ],
     },
     passa: {
-      slug: 'passa-file', title: 'Passa file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
+      slug: 'passa-file', title: 'Invia file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
       desc: 'Passa foto, documenti e file di ogni dimensione tra telefono e computer inquadrando un QR: collegamento diretto sulla tua rete, cifrato, senza app, account, cloud né cavi. Funziona tra iPhone, Android, Windows e Mac. Ogni file arriva con l’impronta verificata.',
-      h1: 'Passa file tra telefono e computer', h2: 'Come passare un file dal telefono al computer senza cavo né cloud', rel: ["immagini", "migliora", "comprimi"],
-      steps: ['Sul computer apri «Passa file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta il telefono ti chiede di mandarti un link di abbinamento.', 'Fotografa un documento o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
+      h1: 'Invia file tra telefono, computer e colleghi', h2: 'Come passare un file dal telefono al computer senza cavo né cloud', rel: ["immagini", "migliora", "comprimi"],
+      steps: ['Sul computer apri «Invia file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta il telefono ti chiede di mandarti un link di abbinamento.', 'Fotografa un documento o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
       faq: [
         ['I file passano da un server?', 'No: viaggiano direttamente tra i due dispositivi sulla tua rete, cifrati. Non c’è nessun server di mezzo, nemmeno per mettere in contatto i dispositivi: le informazioni per collegarsi stanno nel QR.'],
         ['Serve la stessa rete?', 'Sì: telefono e computer devono essere sulla stessa rete, per esempio la Wi-Fi di casa o dell’ufficio (il computer può essere collegato col cavo allo stesso router). Senza Wi-Fi puoi attivare l’hotspot del telefono e collegarci il computer. In 4G/5G il collegamento diretto non è possibile.'],
@@ -1731,13 +1731,13 @@ const SEO = (() => {
 const TOOLS = {
   unisci:   { title: 'Unisci PDF', short: 'Unisci', icon: 'merge', hue: '#7C5CFC', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               desc: 'Combina più PDF (e immagini) in un unico documento, nell’ordine che preferisci.', start: (...a) => startMerge(...a) },
-  immagini: { title: 'Immagini in PDF', short: 'Immagini', icon: 'photo', hue: '#DB2777', accept: IMG_ACCEPT, multiple: true, pdfIn: false,
+  immagini: { title: 'Immagini in PDF', short: 'Immagini in PDF', icon: 'photo', hue: '#DB2777', accept: IMG_ACCEPT, multiple: true, pdfIn: false,
               desc: 'Converti foto e scansioni (JPG, PNG, HEIC, TIFF, WebP…) in PDF, con formato e margini a scelta.', start: (...a) => startImages(...a) },
   dividi:   { title: 'Dividi PDF', short: 'Dividi', icon: 'split', hue: '#1E88E5', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Separa ogni pagina, dividi ogni N pagine, per intervalli o estrai solo quelle scelte.', start: (...a) => startSplit(...a) },
-  assistente: { title: 'Fai tutto tu', short: 'Fai tutto', icon: 'spark', hue: '#5A2BFF', accept: '.pdf,application/pdf', multiple: true,
+  assistente: { title: 'Prepara il file per un uso', short: 'Prepara il file', icon: 'spark', hue: '#5A2BFF', accept: '.pdf,application/pdf', multiple: true,
               desc: 'Dimmi a cosa ti serve il file (PEC, portale con limite di peso, email, stampa, archivio, invio riservato) e faccio io i passaggi giusti: guardo il documento, ti mostro il piano con il perché di ogni passo e lo eseguo. Le combinazioni che usi spesso diventano ricette.', start: (...a) => startAssistente(...a) },
-  immaginipdf: { title: 'PDF in immagini', short: 'In immagini', icon: 'image', hue: '#C026D3', accept: '.pdf,application/pdf', multiple: true,
+  immaginipdf: { title: 'PDF in immagini', short: 'PDF in immagini', icon: 'image', hue: '#C026D3', accept: '.pdf,application/pdf', multiple: true,
               desc: 'Ogni pagina come immagine JPG, PNG, WebP o TIFF fino a 600 dpi. Oppure estrai ciò che il PDF contiene: le foto originali senza perdita di qualità, il testo, i file allegati.', start: (...a) => startToImages(...a) },
   impagina: { title: 'Impagina PDF', short: 'Impagina', icon: 'layout', hue: '#7C3AED', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Tutte le pagine in A4 (anche scansioni e ricevute di misure diverse), 2 o 4 pagine per foglio, libretto da stampare fronte/retro, margini per rilegare o rifilati, pagine doppie divise in due.', start: (...a) => startImpagina(...a) },
@@ -1753,7 +1753,7 @@ const TOOLS = {
               desc: 'Ruota singole pagine, quelle selezionate o l’intero documento.', start: (...a) => startRotate(...a) },
   ordina:   { title: 'Organizza pagine', short: 'Organizza', icon: 'order', hue: '#E5484D', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Riordina le pagine trascinandole, aggiungi pagine bianche, duplicale o eliminale.', start: (...a) => startOrder(...a) },
-  numeri:   { title: 'Numeri di pagina e intestazioni', short: 'Numeri', icon: 'hash', hue: '#A855F7', accept: '.pdf,application/pdf', multiple: false,
+  numeri:   { title: 'Numeri di pagina e intestazioni', short: 'Numeri di pagina', icon: 'hash', hue: '#A855F7', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Aggiungi numerazione, intestazione e calce con anteprima dal vivo.', start: (...a) => startNumbers(...a) },
   ocr:      { title: 'PDF OCR', short: 'OCR', icon: 'ocr', hue: '#22A06B', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               desc: 'Riconosci il testo di scansioni e foto: il PDF diventa ricercabile e copiabile. Anche tanti file insieme, ognuno separato.', start: (...a) => startOcr(...a) },
@@ -1761,7 +1761,7 @@ const TOOLS = {
               desc: 'Converti PDF e scansioni in un documento Word modificabile, con loghi e firme come immagini da riposizionare.', start: (stage, files) => startOcr(stage, files, { wordMode: true }) },
   pdfa:     { title: 'Converti in PDF/A', short: 'PDF/A', icon: 'pdfa', hue: '#0E7490', accept: '.pdf,application/pdf', multiple: true,
               desc: 'Crea PDF/A-1b o PDF/A-2b validi per Agenzia delle Entrate, PEC, processo telematico e conservazione. Ogni file viene verificato con le regole della norma; quelli già conformi restano come sono.', start: (...a) => startPdfa(...a) },
-  verificapdfa: { title: 'Verifica PDF/A', short: 'Verifica', icon: 'pdfacheck', hue: '#0F766E', accept: '.pdf,application/pdf', multiple: true,
+  verificapdfa: { title: 'Verifica PDF/A', short: 'Verifica PDF/A', icon: 'pdfacheck', hue: '#0F766E', accept: '.pdf,application/pdf', multiple: true,
               desc: 'Controlla se un PDF è davvero un PDF/A valido (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u): struttura, font, colori, trasparenze, metadati e allegati secondo la norma ISO 19005. Ti dico cosa non va e in quale pagina, con il rapporto in PDF o Word.', start: (stage, files, t) => startPdfa(stage, files, t, { verify: true }) },
   moduli:   { title: 'Compila PDF', short: 'Compila', icon: 'form', hue: '#D97706', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Scrivi nei moduli PDF: gli spazi da compilare vengono trovati da soli, anche nelle scansioni. Puoi anche renderli compilabili per chi li riceve.', start: (...a) => startForms(...a) },
@@ -1775,7 +1775,7 @@ const TOOLS = {
               dzText: 'Fatture XML, .xml.p7m, ZIP del cassetto fiscale o PDF nel formato del foglio di stile — anche l’intera cartella',
               resume: () => typeof FT !== 'undefined' && FT.fatture.length > 0,
               desc: 'Trasforma le fatture elettroniche (XML, P7M, ZIP) in PDF leggibili, nel layout dell’Agenzia o esteso, ed esporta le prestazioni in Excel. Legge anche i PDF delle fatture.', start: (...a) => startFatture(...a) },
-  estrai:   { title: 'Estrai i dati', short: 'Dati', icon: 'search', hue: '#0369A1', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
+  estrai:   { title: 'Estrai i dati', short: 'Estrai dati', icon: 'search', hue: '#0369A1', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               desc: 'Trova da solo i dati chiave di uno o più documenti (anche scansioni): tipo, data, numero, controparte, importi, codici fiscali, partite IVA, IBAN, CIG, CUP, PEC. In Excel, Word o PDF.', start: (...a) => startEstrai(...a) },
   analisi:  { title: 'Analisi di bilancio', short: 'Analisi', icon: 'chart', hue: '#0D7A5F', accept: '.xbrl,.xml,.p7m,.zip,.pdf,application/pdf,' + IMG_ACCEPT, multiple: true, anyFile: true, dzText: 'Uno o più bilanci (XBRL o PDF, anche scansionati): più anni insieme danno trend, flussi di cassa e che cosa è cambiato',
               desc: 'Dal bilancio (XBRL o PDF, anche scansionato) un’analisi chiara: stato patrimoniale e conto economico riclassificati, indici, rendiconto finanziario, valore stimato dell’azienda e una diagnosi di che cosa pesa di più, in positivo e in negativo. Relazione in PDF o Word e foglio Excel.', start: (...a) => startAnalisi(...a) },
@@ -1793,24 +1793,24 @@ const TOOLS = {
   visure:   { title: 'Visure camerali e catastali in dati', short: 'Visure', icon: 'building', hue: '#4338CA', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               dzText: 'Visure camerali o catastali in PDF (anche scansioni) — una o più insieme',
               desc: 'Dalla visura camerale: denominazione, codice fiscale, REA, PEC, ATECO, capitale, amministratori. Dalla visura catastale: foglio, particella, categoria, rendita, intestati e valore ai fini IMU.', start: (...a) => startDati(...a) },
-  laboratorio: { title: 'Esami di laboratorio in tabella', short: 'Esami', icon: 'flask', hue: '#BE123C', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
+  laboratorio: { title: 'Esami di laboratorio in tabella', short: 'Esami di laboratorio', icon: 'flask', hue: '#BE123C', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               dzText: 'Referti in PDF o foto — più referti insieme per il confronto nel tempo',
               desc: 'I valori dei referti in una tabella: esame, risultato, unità e intervallo di riferimento, con i valori fuori intervallo evidenziati. Più referti insieme: confronto nel tempo.', start: (...a) => startDati(...a) },
   rilevaai: { title: 'Testo scritto con l’AI?', short: 'Rileva AI', icon: 'aidetect', hue: '#6941C6', accept: '.docx,.docm,.dotx,.pptx,.pptm,.xlsx,.xlsm,.odt,.odp,.ods,.pdf,.txt,.md,.html,.htm,.rtf,.csv', multiple: true, anyFile: true, noFile: 'Incolla o scrivi un testo', noFileIcon: 'type',
               dzText: 'Word, PowerPoint, Excel, PDF, OpenDocument o testo — anche tanti file insieme (per esempio i compiti di una classe)',
               desc: 'Riconosce i testi scritti da Claude (Haiku, Sonnet, Opus) con un modello statistico dello stile, calcolato sul dispositivo, ed evidenzia i passaggi. Cerca anche le prove certe: impronte dei programmi con cui l’AI crea i file, nomi degli assistenti nei metadati, caratteri delle chat, residui della conversazione, testo nascosto. Confronta i testi tra loro: passaggi identici evidenziati.', start: (...a) => { Later.serve('startRilevaAI'); return startRilevaAI(...a); } },
-  contratto: { title: 'Contratto di affitto e comodato', short: 'Contratto affitto', icon: 'lease', hue: '#B45309', accept: '.pdf,.json,application/pdf,application/json', multiple: false, anyFile: true, noFile: 'Compila un nuovo contratto', noFileIcon: 'lease', noFileFirst: true, pickLabel: 'Apri una visura o una bozza',
+  contratto: { title: 'Contratto di affitto e comodato', short: 'Contratto di affitto', icon: 'lease', hue: '#B45309', accept: '.pdf,.json,application/pdf,application/json', multiple: false, anyFile: true, noFile: 'Compila un nuovo contratto', noFileIcon: 'lease', noFileFirst: true, pickLabel: 'Apri una visura o una bozza',
               dzTitle: 'Il contratto pronto in pochi minuti', dzText: 'Hai la visura catastale in PDF o una bozza salvata (.json)? Trascinala qui: immobile e proprietari si compilano da soli.',
               desc: 'Contratto di locazione 4+4, 3+2 concordato, transitorio, per studenti, a uso negozio o ufficio, foresteria, box auto, affitto di terreni agricoli e comodato gratuito: compili i dati nella colonna, il contratto si scrive da solo con le clausole che scegli e ogni articolo si può modificare. PDF e Word, più il promemoria di registrazione e imposte.', start: (...a) => { Later.serve('startContratto'); return startContratto(...a); } },
-  passa:    { title: 'Passa file tra telefono e computer', short: 'Passa file', icon: 'phone', hue: '#0EA5E9', accept: '', multiple: true, anyFile: true, pdfIn: false, resume: () => true,
+  passa:    { title: 'Invia file a telefono e colleghi', short: 'Invia file', icon: 'phone', hue: '#0EA5E9', accept: '', multiple: true, anyFile: true, pdfIn: false, resume: () => true,
               desc: 'Inquadra il QR con il telefono: foto, documenti e file di ogni dimensione passano diretti tra telefono e computer, cifrati, senza cloud né account.', start: (...a) => { Later.serve('startPassa'); return startPassa(...a); } },
-  leggicontratto: { title: 'Analisi di un contratto ricevuto', short: 'Analizza contratto', icon: 'contractcheck', hue: '#7C3AED', accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*', multiple: false, anyFile: true, noFile: 'Incolla il testo', noFileIcon: 'textedit',
+  leggicontratto: { title: 'Controlla un contratto ricevuto', short: 'Controlla contratto', icon: 'contractcheck', hue: '#7C3AED', accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*', multiple: false, anyFile: true, noFile: 'Incolla il testo', noFileIcon: 'textedit',
               dzTitle: 'Trascina qui il contratto da firmare', dzText: 'PDF (anche scansionato), Word o foto delle pagine: le clausole a rischio con la norma e la modifica da chiedere. Il file resta sul tuo dispositivo.',
               desc: 'Il contratto che ti hanno mandato da firmare: clausole nulle, contestabili o onerose (deposito, durata, foro, recesso, spese, rinnovo tacito, penali, modifiche unilaterali, doppia firma), con la frase esatta, la norma e la richiesta di modifica già scritta.', start: (...a) => { Later.serve('startLeggiContratto'); return startLeggiContratto(...a); } },
-  autentica: { title: 'Verifica di autenticità', short: 'Autenticità', icon: 'fingerprint', hue: '#BE123C', accept: '.pdf,application/pdf', multiple: true,
+  autentica: { title: 'Il PDF è stato modificato?', short: 'PDF modificato?', icon: 'fingerprint', hue: '#BE123C', accept: '.pdf,application/pdf', multiple: true,
               dzTitle: 'Trascina qui il PDF da verificare', dzText: 'Una fattura, un contratto, un certificato o un estratto conto ricevuti da altri: vedi se sono stati modificati dopo la creazione. Il file resta sul tuo dispositivo.',
               desc: 'Il PDF è stato modificato? Versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi incoerenti, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Rapporto in PDF.', start: (...a) => { Later.serve('startAutentica'); return startAutentica(...a); } },
-  incassi:  { title: 'Incassi e pagamenti veri', short: 'Incassi veri', icon: 'bank', hue: '#047857', accept: '.xml,.p7m,.zip,.pdf,.csv,.txt,application/zip,application/pdf,text/xml,text/csv,image/*', multiple: true, anyFile: true, folder: true,
+  incassi:  { title: 'Quali fatture sono state pagate', short: 'Fatture pagate', icon: 'bank', hue: '#047857', accept: '.xml,.p7m,.zip,.pdf,.csv,.txt,application/zip,application/pdf,text/xml,text/csv,image/*', multiple: true, anyFile: true, folder: true,
               dzTitle: 'Trascina qui estratto conto e fatture', dzText: 'L’estratto conto (PDF, anche scansionato, o CSV dell’home banking) e le fatture emesse e ricevute (XML, P7M, ZIP del cassetto fiscale o PDF). Restano sul tuo dispositivo.',
               desc: 'L’estratto conto abbinato alle fatture: quali sono state davvero incassate o pagate e con quanto ritardo, quali sono scadute, il sollecito già scritto, i movimenti senza fattura. Excel con tutto.', start: (...a) => { Later.serve('startIncassi'); return startIncassi(...a); } },
   vendite:  { title: 'Analisi di vendite e acquisti', short: 'Vendite e acquisti', icon: 'chart', hue: '#1D4ED8', accept: '.xml,.p7m,.zip,.pdf,application/zip,application/pdf,text/xml', multiple: true, anyFile: true, folder: true,
@@ -1821,21 +1821,21 @@ const TOOLS = {
   conforme: { title: 'Copia conforme', short: 'Copia conforme', icon: 'stamp', hue: '#7C3AED', accept: '.pdf,application/pdf', multiple: false,
               dzText: 'Il PDF da dichiarare conforme all’originale',
               desc: 'Aggiungi la dicitura di conformità all’originale (avvocati, notai, PA, professionisti): in calce, su ogni pagina o su un foglio a parte, con luogo, data, nome e impronta del file. Poi la firmi digitalmente.', start: (...a) => startConforme(...a) },
-  misure:   { title: 'Misure in scala sul PDF', short: 'Misure', icon: 'ruler', hue: '#0369A1', accept: '.pdf,application/pdf', multiple: false,
+  misure:   { title: 'Misure in scala sul PDF', short: 'Misure in scala', icon: 'ruler', hue: '#0369A1', accept: '.pdf,application/pdf', multiple: false,
               dzText: 'La tavola o la planimetria in PDF (meglio se esportata dal CAD)',
               desc: 'Misura distanze, percorsi, superfici e angoli sulle tavole: imposta la scala (1:100, 1:50…) o tarala su una quota nota. Le misure si salvano nel PDF e in Excel.', start: (...a) => startMisure(...a) },
   conta:    { title: 'Conta parole e caratteri', short: 'Conta parole', icon: 'count', hue: '#6D28D9', accept: '.pdf,.docx,.txt,.md,.odt,application/pdf,text/plain,' + IMG_ACCEPT, multiple: true, anyFile: true, noFile: 'Incolla o scrivi un testo', noFileIcon: 'type', dzText: 'PDF, Word (.docx), testo (.txt, .md) o foto di pagine — anche più file insieme',
               desc: 'Parole, caratteri con e senza spazi, cartelle editoriali, frasi, paragrafi e tempo di lettura di PDF, Word e testi; pagina per pagina e parole più usate. Anche incollando un testo.', start: (...a) => startConta(...a) },
   tesi:     { title: 'Tesi: modello e controllo', short: 'Tesi', icon: 'cap', hue: '#1D4ED8', accept: '.pdf,application/pdf', multiple: false, noFile: 'Crea il modello Word per scrivere la tesi', noFileIcon: 'cap', dzText: 'Il PDF della tesi da controllare — oppure, senza file, il modello Word per scriverla',
               desc: 'Il modello Word pronto per scrivere la tesi (frontespizio, indice, capitoli, margini, interlinea, numeri di pagina) e il controllo del PDF finale: margini, carattere, interlinea, pagine, parole e PDF/A.', start: (...a) => startTesi(...a) },
-  vettoriale: { title: 'Immagine in SVG (timbri e loghi)', short: 'In SVG', icon: 'vector', hue: '#C2410C', accept: IMG_ACCEPT + ',.pdf,application/pdf', multiple: false,
+  vettoriale: { title: 'Immagine in SVG (timbri e loghi)', short: 'Immagine in SVG', icon: 'vector', hue: '#C2410C', accept: IMG_ACCEPT + ',.pdf,application/pdf', multiple: false,
               dzText: 'Foto o scansione del timbro, del logo o della firma (JPG, PNG, HEIC…) o una pagina PDF',
               desc: 'Una foto o una scansione di un timbro, di un logo o di una firma diventa un disegno vettoriale pulito: colori, spessore e macchie si correggono. Scarica in SVG o in PNG senza sfondo, o salvalo tra i tuoi timbri.', start: (...a) => startVettoriale(...a) },
   filigrana: { title: 'Filigrana', short: 'Filigrana', icon: 'type', hue: '#9F1239', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Aggiungi una scritta («COPIA», «BOZZA», «RISERVATO»…) o un logo su tutte le pagine o solo su alcune: in diagonale, al centro, in basso o ripetuta, con l’intensità che vuoi. Anteprima dal vivo.', start: (...a) => startFiligrana(...a) },
   annota:   { title: 'Commenti e note', short: 'Commenti', icon: 'comment', hue: '#B54708', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Evidenzia, sottolinea e barra il testo, aggiungi note e commenti sulla pagina: annotazioni vere, con autore e data, che si leggono e si rispondono in Acrobat, Anteprima e nei browser. Più il riepilogo dei commenti.', start: (...a) => startAnnota(...a) },
-  pdftesto: { title: 'PDF in testo e HTML', short: 'Testo', icon: 'type', hue: '#475467', accept: '.pdf,application/pdf', multiple: false,
+  pdftesto: { title: 'PDF in testo e HTML', short: 'PDF in testo', icon: 'type', hue: '#475467', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Il testo del PDF nell’ordine di lettura, anche dalle scansioni (OCR): un file .txt da copiare ovunque e una pagina web .html con titoli e paragrafi, leggibile su ogni dispositivo.', start: (...a) => startPdfTesto(...a) },
   pdfppt:   { title: 'PDF in PowerPoint', short: 'PowerPoint', icon: 'layout', hue: '#C43E1C', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Ogni pagina diventa una diapositiva con il testo modificabile: caselle di testo vere, con carattere, dimensione, colore e allineamento dell’originale, sopra immagini e grafica identiche. Anche dalle scansioni, con l’OCR. Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.', start: (...a) => startPdfPpt(...a) },
@@ -1869,7 +1869,7 @@ const SHORT_DESC = {
 };
 const FISCAL_GROUP = 'Fisco e firme digitali';
 const GROUPS = [
-  ['Fai tutto tu', ['assistente', 'passa']],
+  ['Prepara e invia', ['assistente', 'passa']],
   ['Modifica e proteggi', ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'proteggi']],
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi', 'impagina']],
   ['Converti e ottimizza', ['word', 'excel', 'officepdf', 'ocr', 'migliora', 'pdfa', 'verificapdfa', 'comprimi', 'immagini', 'immaginipdf', 'vettoriale']],
@@ -1935,7 +1935,7 @@ const PATH_MODE = IS_SITE;
 const pagePath = id => id && TOOLS[id] ? SEO.slug(id) + '/' : '';
 function urlFor(id) { return PATH_MODE ? new URL(pagePath(id), SITE_BASE).pathname : '#' + (id || ''); }
 const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pagePath(id);
-// i link di «Passa file» (QR del computer, abbinamento del telefono) portano i dati dopo «#»: si conservano qui prima che
+// i link di «Invia file» (QR del computer, abbinamento del telefono) portano i dati dopo «#»: si conservano qui prima che
 // l'indirizzo venga riscritto, e non arrivano mai al server
 let PASSA_INGRESSO = '';
 function routeId() {
@@ -2066,7 +2066,7 @@ const Drawer = (() => {
     ['Una ricetta ripete gli stessi passaggi su tanti file: trascina i file sopra la ricetta e fa tutto da sola.', ['Apri le ricette', () => nav('ricette')]],
     ['Fai una foto a un foglio: file360 lo trova, lo ritaglia, lo raddrizza e lo schiarisce.', ['Apri Migliora', () => Flow.go('migliora')]],
     ['Metti la stellina agli strumenti che usi di più: compaiono sopra il riquadro della home.', null],
-    ['Non sai quale strumento ti serve? Descrivi cosa devi fare: «Fai tutto tu» guarda il file e sceglie i passaggi.', ['Prova «Fai tutto tu»', () => Flow.go('assistente')]],
+    ['Non sai quale strumento ti serve? Descrivi cosa devi fare: «Prepara il file» guarda il file e sceglie i passaggi.', ['Prova «Prepara il file»', () => Flow.go('assistente')]],
   ];
   const fileIn = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { const f = [...fileIn.files]; fileIn.value = ''; if (f.length) openFiles(f); } });
   // i file scelti dal menu arrivano al riquadro della home come se li avessi trascinati lì
@@ -2113,13 +2113,13 @@ const Drawer = (() => {
     const themeBtn = document.getElementById('theme-btn');
     el.replaceChildren(...[
       h('div', { class: 'dr-top' },
-        h('div', { class: 'dr-brand' }, h('span', { class: 'dr-logo', html: Brand.logoSvg(72, { live: true }) }),
+        h('div', { class: 'dr-brand' }, h('span', { class: 'dr-logo', html: Brand.logoSvg(64, { live: true }) }),
           h('div', {}, h('div', { class: 'dr-wm' }, 'file', h('b', {}, '360')), h('p', { class: 'dr-motto' }, 'Ogni lavoro sui tuoi file, in un giro solo.'))),
         h('button', { type: 'button', class: 'dr-x', 'aria-label': 'Chiudi il menu', onclick: () => close() }, ic('x', 20))),
       h('nav', { class: 'dr-sec', 'aria-label': 'Inizia' }, h('h3', {}, 'Inizia'),
         row('upload', 'Apri un file', 'PDF, foto, .p7m, fatture XML, bilanci', () => fileIn.click(), { cls: 'main' }),
         row('search', 'Cerca uno strumento', 'Scrivi cosa devi fare, anche a parole tue', () => Cmd.show(), { kbd: MOD + ' K' }),
-        TOOLS.assistente ? row('spark', 'Fai tutto tu', 'PEC, portali, stampa, archivio: i passaggi li scelgo io', () => Flow.go('assistente')) : null,
+        TOOLS.assistente ? row('spark', 'Prepara il file', 'PEC, portali, stampa, archivio: i passaggi li scelgo io', () => Flow.go('assistente')) : null,
         typeof Ricette !== 'undefined' ? row('recipe', 'Nuova ricetta', 'Una sequenza di passaggi da rilanciare con un clic', () => { nav('ricette'); setTimeout(() => Ricette.editor(null, () => { }), 120); }) : null,
         fileIn),
       pages.length ? h('nav', { class: 'dr-sec', 'aria-label': 'Il tuo lavoro' }, h('h3', {}, 'Il tuo lavoro'), work) : null,
@@ -2262,7 +2262,7 @@ function dropOpens(card, id) {
   });
 }
 /* «Cosa devi fare?»: tutti gli strumenti, in blocchi per categoria (un colore della palette per categoria).
-   In cima l'aiuto per chi non sa quale strumento serve (apre «Fai tutto tu», che guarda il file e propone i passaggi).
+   In cima l'aiuto per chi non sa quale strumento serve (apre «Prepara il file», che guarda il file e propone i passaggi).
    La ricerca qui sopra filtra l'elenco mentre si scrive; Invio apre la ricerca completa. */
 const INTENTS = [
   ['comprimi', 'Ridurre il peso per PEC e portali'], ['unisci', 'Unire più file in uno'], ['firme', 'Aprire o verificare un .p7m'],
@@ -2322,7 +2322,7 @@ const Prefs = (() => {
     try { if (typeof BgFlow !== 'undefined') BgFlow.apply(); } catch (e) { console.warn(e); }
     // i loghi animati (in alto e in fondo): con «No» diventano fermi, con «Sì» tornano a girare subito, senza ricaricare
     const nuovo = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
-    if (a === 'off') document.querySelectorAll('svg.logo-live').forEach(s => { try { s.replaceWith(nuovo(Brand.logoSvg(+s.getAttribute('width') || 32, { title: s.getAttribute('aria-label') || 'file360', live: true }))); } catch { } });
+    if (a === 'off') document.querySelectorAll('.logo-live').forEach(s => { try { s.replaceWith(nuovo(Brand.logoSvg(+s.dataset.liveSize || 32, { title: s.getAttribute('aria-label') || 'file360', live: true }))); } catch { } });
     else document.querySelectorAll('svg[data-live-size]').forEach(s => { try { s.replaceWith(nuovo(Brand.logoSvg(+s.dataset.liveSize || 32, { title: s.getAttribute('aria-label') || 'file360', live: true }))); } catch { } });
   };
   return {
