@@ -17,6 +17,8 @@ const Telefono = (() => {
   const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
   const sha = async x => new Uint8Array(await S.digest('SHA-256', typeof x === 'string' ? enc.encode(x) : x));
   const attesa = ms => new Promise(r => setTimeout(r, ms));
+  // vibra solo dopo che la persona ha toccato la pagina (prima il browser la blocca e lo scrive tra gli errori)
+  const vibra = p => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(p); } catch { } };
 
   /* ---------- archivio del telefono: i computer abbinati (con il segreto della coppia) ---------- */
   const DB = (() => {
@@ -171,7 +173,7 @@ const Telefono = (() => {
     // dal messaggio si usa solo la parte dopo «#» (i dati del QR): l'indirizzo resta sempre questo file360
     const hash = String(m.url || '').split('#')[1] || ''; if (!/^c=[A-Za-z0-9_.~-]{20,400}$/.test(hash)) return;
     const vai = () => { PASSA_INGRESSO = '#' + hash; if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa') route(); else nav('passa'); };
-    try { navigator.vibrate?.([60, 80, 60]); } catch { }
+    vibra([60, 80, 60]);
     // sulla pagina di Invia file del telefono (pronto per il computer) ci si collega da soli; altrove si chiede
     if (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.querySelector('.pa-big')) { toast(`${m.nome || 'Il computer'} chiede ${COSA[m.cosa] || 'il telefono'}: mi collego`); vai(); return; }
     toastActions(`${m.nome || 'Il computer'} ti chiede ${COSA[m.cosa] || 'il telefono'}`, [['Apri', vai]], 60000);
@@ -225,7 +227,7 @@ const Telefono = (() => {
       h('div', { class: 'tf-chiede-in' }, h('span', { class: 'tf-chiede-ic' }, ic(m.cosa === 'firma' ? 'penna' : 'camera', 30)), h('h2', { id: 'tf-chiede-t' }, titolo), h('p', {}, sotto),
         h('button', { type: 'button', class: 'btn primary big', 'data-autofocus': '', onclick: via }, ic(m.cosa === 'firma' ? 'penna' : 'camera', 20), m.cosa === 'firma' ? 'Firma' : 'Inizia'),
         h('button', { type: 'button', class: 'btn ghost', onclick: no }, 'Non ora')));
-    document.body.append(box); try { navigator.vibrate?.(50); } catch { }
+    document.body.append(box); vibra(50);
     requestAnimationFrame(() => box.querySelector('[data-autofocus]')?.focus());
     can.on(t => { if (t === 'chiuso') box.remove(); });
   }
@@ -460,7 +462,7 @@ const Telefono = (() => {
       const q = st.q, modo = st.modo, lato = st.lato, g0 = st.ultimoG;
       try {
         st.lampo.classList.remove('via'); void st.lampo.offsetWidth; st.lampo.classList.add('via');
-        try { navigator.vibrate?.(35); } catch { }
+        vibra(35);
         const c = document.createElement('canvas'); c.width = vw; c.height = vh; c.getContext('2d').drawImage(v, 0, 0);
         let blob = null, quad = q;
         // fotocamere che danno poco video (molti Android a 1080p): la foto vera ha più pixel; il suggerimento del bordo
