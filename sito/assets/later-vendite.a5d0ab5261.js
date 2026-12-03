@@ -217,7 +217,7 @@ const Mappa = (() => {
   const incrocia = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
   async function libreria() {
     if (lib) return lib;
-    const el = document.querySelector('script[data-lib="mappa"]');
+    const el = Later.blocco('script[data-lib="mappa"]');
     if (el && el.dataset.src && !el.textContent) { const r = await fetch(el.dataset.src); if (!r.ok) throw new Error('Impossibile scaricare la mappa: controlla la connessione e riprova.'); el.textContent = await r.text(); }
     if (el) Later._run(el, false);
     if (!window.maplibregl || !window.MAPPA_RISORSE) throw new Error('Mappa non disponibile in questa versione.');
