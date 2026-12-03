@@ -20,8 +20,8 @@
  */
 const FOGLIO = 'Segnalazioni';
 const CARTELLA = 'Segnalazioni file360';
-const COLONNE = ['Data', 'Codice', 'Tipo', 'Testo', 'Contatto', 'Allegati', 'Cartella degli allegati', 'Pagina', 'Strumento', 'Versione', 'Browser', 'Schermo', 'Lingua', 'Stato'];
-const TIPI = { problema: 'Un problema', idea: 'Un\'idea', miglioria: 'Una miglioria', altro: 'Altro' };
+const COLONNE = ['Data', 'Codice', 'Tipo', 'Testo', 'Contatto', 'Allegati', 'Cartella degli allegati', 'Pagina', 'Strumento', 'Versione', 'Browser', 'Schermo', 'Lingua', 'Stato', 'Dettagli'];
+const TIPI = { problema: 'Un problema', idea: 'Un\'idea', miglioria: 'Una miglioria', altro: 'Altro', risultato: 'Un risultato venuto male' };
 
 function doPost(e) {
   let r;
@@ -66,8 +66,11 @@ function chiudi(r) {
       }
     }
     const t = s.tecnico || {};
+    // tutto il resto dei dati tecnici (file di partenza e prodotto, nota del risultato, finestra, memoria…), una riga per voce
+    const NOTI = ['pagina', 'strumento', 'versione', 'browser', 'schermo', 'lingua'];
+    const dettagli = Object.keys(t).filter(k => NOTI.indexOf(String(k).toLowerCase()) < 0 && t[k] !== '' && t[k] != null).map(k => k + ': ' + t[k]).join('\n');
     foglio().appendRow([quando, r.codice, TIPI[s.tipo] || s.tipo || '', s.testo || '', s.contatto || '', link.join('\n'), cartella ? cartella.getUrl() : '',
-      t.pagina || t['Pagina'] || '', t.strumento || t['Strumento'] || '', t.versione || t['Versione'] || '', t.browser || t['Browser'] || '', t.schermo || t['Schermo'] || '', t.lingua || t['Lingua'] || '', 'Da leggere']);
+      t.pagina || t['Pagina'] || '', t.strumento || t['Strumento'] || '', t.versione || t['Versione'] || '', t.browser || t['Browser'] || '', t.schermo || t['Schermo'] || '', t.lingua || t['Lingua'] || '', 'Da leggere', dettagli]);
     return { ok: true, codice: r.codice };
   } finally { lock.releaseLock(); }
 }
@@ -83,6 +86,8 @@ function foglio() {
     const stato = SpreadsheetApp.newDataValidation().requireValueInList(['Da leggere', 'Letta', 'In lavorazione', 'Risolta', 'Scartata'], true).build();
     sh.getRange('N2:N').setDataValidation(stato);
   }
+  // fogli creati con una versione precedente: la colonna «Dettagli» si aggiunge in fondo
+  if (sh.getLastColumn() < COLONNE.length) { sh.getRange(1, 1, 1, COLONNE.length).setValues([COLONNE]).setFontWeight('bold').setBackground('#efeaff'); sh.setColumnWidth(COLONNE.length, 360); sh.getRange(1, COLONNE.length, sh.getMaxRows(), 1).setWrap(true); }
   return sh;
 }
 function cartellaPrincipale() { const it = DriveApp.getFoldersByName(CARTELLA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARTELLA); }
