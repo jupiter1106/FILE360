@@ -44,7 +44,18 @@ const Later = {
     // sito: il codice del blocco è un file a parte, già scaricato in anticipo (prefetch); se non è ancora arrivato si legge ora
     if (el.dataset.src && !el.textContent) { const x = new XMLHttpRequest(); x.open('GET', el.dataset.src, false); x.send(); if (x.status !== 200) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); el.textContent = x.responseText; }
     if (!el.dataset.gz) return el.textContent; const bin = atob(testoAPezzi(el).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(pako.ungzip(u)); },
-  _run(el, strict = true) { const s = document.createElement('script'); s.textContent = (strict ? '"use strict";\n' : '') + (el._txt ?? this._src(el)); el._txt = null; document.head.append(s); s.remove(); el.remove(); },
+  _run(el, strict = true) { const s = document.createElement('script'); s.textContent = (strict ? '"use strict";\n' : '') + (el._txt ?? this._src(el)); el._txt = null; document.head.append(s); s.remove(); this.fatto(el); },
+  /* un blocco eseguito si segna e si toglie dalla pagina più tardi, insieme agli altri: ogni rimozione (o anche solo
+     svuotarlo) faceva ricalcolare lo stile di tutta la home (le regole con :has() guardano i figli del corpo pagina),
+     una decina di volte nei primi secondi. Così il ricalcolo è uno solo, a caricamento finito. */
+  _via: [], _tv: 0,
+  fatto(el) {
+    el._fatto = true; this._via.push(el);
+    if (el.dataset.parts) document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`).forEach(x => this._via.push(x));
+    clearTimeout(this._tv); this._tv = setTimeout(() => { const L = this._via; this._via = []; for (const x of L) x.remove(); }, 1500);
+  },
+  // il blocco di uno strumento (o di una libreria) ancora da eseguire, se c'è
+  blocco(sel) { const el = document.querySelector(sel); return el && !el._fatto ? el : null; },
   next() { const b = this._blocks(); if (this.i >= b.length) return false; this._run(b[this.i++]); return true; },
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
@@ -52,10 +63,10 @@ const Later = {
   LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
-  lib(nome) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
+  lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
   need(name) { if (this.LIBS[name] && !(name in globalThis)) { this.lib(this.LIBS[name]); return; } const b = this._blocks(); const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1; if (k < 0) { if (name && !(name in globalThis)) this.all(); else { const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); } return; } /* non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto subito dopo */ while (this.i <= k && this.next()); const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); },
   // sito: scarica in sottofondo il codice dei blocchi (si esegue sempre e solo quando serve)
-  prefetch() { this._pre = Promise.all([...document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')].filter(el => !el.textContent).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { }))); return this._pre; },
+  prefetch() { this._pre = Promise.all([...document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { }))); return this._pre; },
   // nei momenti liberi ogni blocco in due tempi: prima si decomprime, poi (al momento libero dopo) si esegue: due attese brevi invece di una lunga
   idle() { const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 }); const step = () => { const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i]; if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; } if (!this.next()) return; later(step); }; (this._pre || Promise.resolve()).then(() => setTimeout(step, 50)); },
 };
@@ -66,7 +77,7 @@ const Later = {
    prepara da solo in un momento libero dopo l'avvio; sui telefoni solo quando serve. */
 const PdfJs = {
   ready: false,
-  load() { if (this.ready) return; this.ready = true; const el = document.querySelector('script[data-lib="pdfjs"]'); if (el) Later._run(el, false); setupPdfJs(); },
+  load() { if (this.ready) return; this.ready = true; const el = Later.blocco('script[data-lib="pdfjs"]'); if (el) Later._run(el, false); setupPdfJs(); },
 };
 if (document.querySelector('script[data-lib="pdfjs"]')) Object.defineProperty(window, 'pdfjsLib', { configurable: true,
   get() { delete window.pdfjsLib; PdfJs.load(); return window.pdfjsLib; },
@@ -18289,6 +18300,8 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.8.1', nome: 'Avvio più leggero', data: '2026-12-03', punti: [
+    'Nei primi secondi dopo l\'apertura la pagina risponde prima: mentre prepara gli strumenti in sottofondo non ricalcola più l\'aspetto di tutta la home a ogni pezzo, lo fa una volta sola alla fine. Nulla cambia in quello che vedi.'] },
   { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
     'Nomi più chiari: «Passa file» ora è «Invia file» (al tuo telefono o ai colleghi dello studio), «Fai tutto tu» è «Prepara il file», e poi «Fatture pagate», «PDF modificato?», «Controlla contratto», «PDF in immagini», «Immagini in PDF», «Numeri di pagina», «Estrai dati».',
     'Compiti: il modulo per un compito nuovo è subito completo (scadenza, ora, priorità, ripetizione, etichette, descrizione, persone e allegati), senza aprire «Con i dettagli». Scrivere tutto nel titolo funziona ancora.',
