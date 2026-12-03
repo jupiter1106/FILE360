@@ -1,0 +1,63 @@
+# Controllo programmato delle segnalazioni
+
+Questa è la procedura che il controllo programmato segue due volte al giorno. La segue chi esegue il controllo (Claude in una sessione nuova).
+L'ha chiesta il titolare: «ogni volta che arriva una segnalazione (o file che creano problemi) peschi la segnalazione e i doc, valuti cosa viene segnalato, verifichi ed eventualmente procedi automaticamente con il fix». Le idee restano a lui.
+Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, si pubblica.
+
+## Regole che non si toccano
+- **Dati personali.** Le segnalazioni e i loro allegati sono dati personali di chi li manda.
+  - Non copiarne mai il testo, il contatto o il contenuto dei file in commit, PR, nomi di file, test, registro o messaggi.
+  - Per descrivere il problema usa parole tue e generiche, per esempio «una fattura XML con sconto in riga dava un totale sbagliato».
+  - I file allegati si scaricano **solo** in una cartella temporanea fuori dal repository: `/tmp/segnalazioni/<codice>/`. Alla fine si cancellano.
+  - Per riprodurre il problema nei test si costruisce un **file sintetico** con la stessa struttura e dati inventati. Il file vero non entra mai nel repository.
+- **Privacy del prodotto.** Nessun file esce dal dispositivo dell'utente. Una correzione non deve mai aggiungere invii a server, servizi esterni o AI: tutto resta HTML/JS eseguito nel browser.
+- **Nessuna regressione.** Si pubblica solo con `bash tools/batteria.sh` che finisce con «BATTERIA VERDE». Un test che fallisce non si «aggiusta» indebolendolo.
+- **Nel JS non devono mai comparire le sequenze `<!--` e `</script`.** La batteria lo controlla.
+- **Correzioni vere.** Ogni correzione deve risolvere davvero il caso segnalato e restare dentro quello che il prodotto fa già. Niente funzioni nuove: quelle le decide il titolare.
+- Lingua: italiano, semplice e pratico.
+
+## Passi
+1. **Repository.**
+   - Lavora in `/home/user/file360`. Se manca, aggiungi `jupiter1106/file360` e clonalo lì.
+   - `git fetch origin main registro-segnalazioni`, poi parti da `main` aggiornato.
+2. **Registro.**
+   - Leggi `git show origin/registro-segnalazioni:gestite.tsv`: le segnalazioni elencate lì sono già state esaminate.
+   - Per aggiornarlo, lavora in un worktree del ramo `registro-segnalazioni`, aggiungi le righe (codice, data ISO, esito, riferimento), fai commit e push. Il ramo non va mai unito a `main`.
+3. **Foglio.**
+   - Con il connettore Google Drive cerca il foglio di calcolo con titolo che contiene «Segnalazioni file360» e leggilo.
+   - Se non esiste ancora, chiudi qui senza avvisi: il titolare non l'ha ancora attivato.
+   - Colonne: Data, Codice, Tipo, Testo, Contatto, Allegati, Cartella degli allegati, Pagina, Strumento, Versione, Browser, Schermo, Lingua, Stato, Dettagli.
+4. **Scelta.**
+   - Esamina le righe il cui **Codice** non è nel registro.
+   - **Tipo «Un'idea»:** non la tocchi. Scrivi nel registro l'esito `idea`, poi nel riepilogo finale indica solo quante idee nuove ci sono.
+   - **Tipi «Un problema», «Un risultato venuto male», «Una miglioria», «Altro»:** valutali tutti.
+   - Se una riga ha Stato «Scartata» o «Risolta» (messo a mano dal titolare), registrala con quell'esito e non la toccare.
+5. **Per ogni segnalazione da valutare:**
+   1. Leggi testo, strumento, versione, browser e dettagli. I dettagli contengono il file di partenza, il risultato e la nota.
+   2. Scarica gli allegati elencati nella colonna Allegati (link Drive) in `/tmp/segnalazioni/<codice>/`.
+   3. **Riproduci** il problema sulla build attuale: `python3 build.py`, poi Playwright su `dist/file360.html` con il file allegato, come fanno i test in `test/`.
+      - Se la versione segnalata è più vecchia e sulla build attuale il problema non c'è più, l'esito è `gia-risolta`.
+      - Se non riesci a riprodurlo, l'esito è `non-riprodotta`, con una riga sul perché.
+      - Se la segnalazione non descrive un difetto del prodotto, l'esito è `scartata`.
+   4. **Trova la causa e correggila** nei sorgenti (`src/`).
+   5. Aggiungi un **test di non regressione** con un file sintetico che riproduce il caso: prima deve fallire, dopo la correzione deve passare. Mettilo nella suite o nel banco dello strumento.
+   6. Se le correzioni sono più di una, falle tutte sullo stesso ramo `segnalazioni-AAAA-MM-GG`, un commit per segnalazione. Nel messaggio di commit scrivi il codice della segnalazione e la descrizione generica.
+6. **Pubblicazione** (solo se c'è almeno una correzione):
+   1. `bash tools/batteria.sh /tmp/batteria`. Deve finire con «BATTERIA VERDE».
+      - Se è rossa per colpa della correzione, sistemala e ripeti, al massimo due volte.
+      - Se resta rossa, non pubblicare. Apri la PR senza unirla, scrivi nel registro l'esito `pr-in-attesa` e avvisa.
+   2. Aggiungi un punto in `src/app/17-novita.js`, nella versione corrente o in una nuova versione di correzione (per esempio 2.7.1), con una frase semplice su cosa ora funziona.
+   3. Rifai la build del sito: `rm -rf sito && cp -r dist/netlify sito && python3 tools/vercel_json.py` (dopo `python3 build.py --netlify`).
+   4. Fai commit e push del ramo, apri la PR verso `main` e uniscila.
+      - Alla fine del corpo della PR metti la riga «🤖 Generated with [Claude Code](https://claude.com/claude-code)».
+      - Nel corpo non mettere mai testi o dati delle segnalazioni.
+   5. Aspetta lo stato Vercel del commit di merge. Poi verifica che `https://file360.vercel.app/` sia identico a `sito/index.html`.
+   6. Nel registro scrivi l'esito `pubblicata` con il link alla PR.
+7. **Pulizia:** `rm -rf /tmp/segnalazioni`.
+8. **Riepilogo finale.** Scrivilo in poche righe in italiano.
+   - Elenca:
+     - le segnalazioni nuove esaminate, per codice ed esito;
+     - cosa è stato corretto, in parole semplici;
+     - cosa è stato pubblicato;
+     - cosa aspetta il titolare (PR in attesa, idee nuove).
+   - Se non c'era niente di nuovo, scrivi solo «Nessuna segnalazione nuova».
