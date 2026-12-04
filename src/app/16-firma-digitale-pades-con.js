@@ -691,6 +691,7 @@ const Activity = (() => {
   async function record({ tool, title, inputs, outputs = [], outcome, ms, error = null, tech = null, at = Date.now() }) {
     const e = { at, tool: tool || null, toolName: toolOf(tool, title), op: title && !/in corso|^(lettura|apertura|preparazione|al lavoro)/i.test(title) ? title.replace(/…$/, '') : '', inputs: files(inputs), outputs: outputs.map(o => ({ name: o.name, size: o.bytes?.length ?? o.size ?? 0, sha256: null })), outcome, ms: Math.max(0, Math.round(ms || 0)), error, tech };
     await save(e);
+    if (outcome === 'completato' && tool && typeof Scoperta !== 'undefined') Scoperta.fatto(tool);   // strumento usato fino in fondo
     if (outputs.length) hashOutputs(e, outputs);
     return e;
   }

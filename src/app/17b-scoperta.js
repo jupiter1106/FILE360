@@ -2,14 +2,15 @@
    Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
    - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al
      primo uso) e «Aggiornato» (strumento che hai già usato e che da allora è cambiato: sparisce quando leggi cosa è
-     cambiato). Chi arriva per la prima volta non vede bollini: per lui è tutto nuovo, e i bollini non direbbero nulla;
+     cambiato). Chi arriva per la prima volta non vede bollini: tutto è nuovo, e i bollini non direbbero nulla;
    - aprendo uno strumento aggiornato, una riga sotto il titolo dice cosa è cambiato e cosa puoi fare ora (una volta);
-   - in home, al massimo una volta al giorno e mai mentre lavori, «Lo sapevi?»: in un angolo, una cosa che file360 sa
-     fare e che non usi ancora, scelta in base a come lavori, con il pulsante per provarla. Si chiude con × e si spegne
-     con «Non mostrarli più»; se la ignori tre volte di fila torna solo dopo una settimana.
+   - in home, a intervalli regolari e mai mentre lavori, «Lo sapevi?»: in un angolo, uno strumento che non hai mai
+     usato, o che hai aperto senza arrivare al risultato, scelto in base a come lavori, con il pulsante per provarlo.
+     Si chiude con ×, si spegne con «Non mostrarli più» (e si riaccende dal menu); ignorato tre volte, rallenta.
    I testi degli aggiornamenti sono i punti delle note di rilascio (VERSIONI): un punto con lo strumento indicato fa da
-   solo il bollino e la riga (tranne nella versione in cui lo strumento è nato, che dà il bollino «Nuovo»). Si conta solo quante volte apri ogni strumento, in questo
-   browser: nessun dato esce dal dispositivo. */
+   solo il bollino e la riga (tranne nella versione in cui lo strumento è nato, che dà il bollino «Nuovo»).
+   Si conta solo, in questo browser, quali strumenti apri, a quali dai un file e con quali arrivi a un risultato:
+   nessun dato esce dal dispositivo. */
 const Scoperta = (() => {
   const KEY = 'file360.scoperta', GIORNI = 30, GIORNO = 864e5;
   // strumenti che lavorano bene insieme: chi usa il primo spesso ha bisogno anche degli altri (vale nei due sensi)
@@ -24,8 +25,7 @@ const Scoperta = (() => {
   const vicini = {};
   for (const [a, L] of Object.entries(INSIEME)) for (const b of L) { (vicini[a] ||= new Set()).add(b); (vicini[b] ||= new Set()).add(a); }
 
-  /* «Lo sapevi?»: una frase per ogni cosa che file360 sa fare. Gli strumenti si aprono con «Prova»; le funzioni
-     (f:…) hanno la loro azione, o nessuna se basta saperlo. */
+  /* «Lo sapevi?»: una frase per ogni strumento, che dice cosa puoi farci (si apre con «Prova»). */
   const SAPEVI = {
     comprimi: 'Puoi ridurre il peso di un PDF per la PEC o un portale, scegliendo la dimensione massima: il testo resta selezionabile.',
     word: 'Puoi trasformare un PDF, anche scansionato, in un Word con titoli, elenchi e tabelle veri, pronto da modificare.',
@@ -78,18 +78,6 @@ const Scoperta = (() => {
     passa: 'Puoi mandare file dal telefono al computer, o a un collega dello studio, diretti e cifrati, senza cloud.',
     dividizip: 'Puoi trasformare una cartella in uno o più ZIP sotto i 30 MB per la PEC, anche con una password.',
   };
-  const mac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '');
-  const FUNZIONI = {
-    'f:telefono': { solo: 'pc', t: 'Puoi usare il telefono come scanner: i fogli arrivano sul computer già raddrizzati e puliti.', az: 'Scansiona col telefono', fa: () => Cmd.show('scansiona col telefono') },
-    'f:cerca': { solo: 'pc', t: `Puoi aprire qualsiasi strumento dalla tastiera: premi ${mac ? '⌘K' : 'Ctrl+K'} e scrivi cosa devi fare, con parole tue.`, az: 'Prova la ricerca', fa: () => Cmd.show('') },
-    'f:trascina': { solo: 'pc', t: 'Puoi trascinare un file direttamente su un riquadro della home: lo strumento si apre già con il file.' },
-    'f:preferiti': { t: 'Puoi segnare con la stella ★ gli strumenti che usi di più: li trovi sempre in cima.', se: () => !(typeof Favs !== 'undefined' && Favs.list().length) },
-    'f:ricette': { t: 'Puoi salvare una serie di passaggi come ricetta (per esempio «Pronto per la PEC») e ripeterla con un clic.', az: 'Apri Ricette', fa: () => nav('ricette'), se: () => !!PAGES.ricette && !(typeof Ricette !== 'undefined' && Ricette.list().length) },
-    'f:progetti': { t: 'Ogni file che apri diventa un progetto con le sue versioni: puoi sempre tornare a una versione precedente.', az: 'Apri Progetti', fa: () => nav('progetti'), se: () => !!PAGES.progetti },
-    'f:compiti': { t: 'Puoi segnare le cose da fare in Compiti: scrivi «F24 a Rossi venerdì» e la scadenza si capisce da sola.', az: 'Apri Compiti', fa: () => nav('compiti'), se: () => !!PAGES.compiti },
-    'f:firmatel': { solo: 'pc', t: 'Puoi firmare con il dito sul telefono: nella finestra «La tua firma» scegli «Col telefono».', az: 'Prova in Compila PDF', fa: () => Flow.go('moduli'), se: () => !!TOOLS.moduli },
-  };
-
   // date delle versioni: quando è arrivato ogni strumento e quando è cambiato (dalle note di rilascio)
   const V = typeof VERSIONI !== 'undefined' ? VERSIONI : [];
   const quando = x => x.data ? new Date(x.data + 'T12:00:00').getTime() : 0;
@@ -113,19 +101,28 @@ const Scoperta = (() => {
     return L;
   }
 
-  let st = null, primaVolta = false, novitaOra = false;
+  /* stato, solo in questo browser: u = quante volte hai aperto ogni strumento, f = strumenti a cui hai dato un file,
+     c = strumenti con cui sei arrivato a un risultato, r = strumenti che hanno un pulsante per avviare il lavoro
+     (per gli altri, dare il file è già usarli), a = ultimo aggiornamento letto, s = quando è stato suggerito ognuno,
+     t = ultimo suggerimento, ig = suggerimenti ignorati di fila, basta = suggerimenti spenti, base = versione di partenza */
+  let st = null, primaVolta = false;
   const carica = () => {
     if (st) return st;
-    st = { u: {}, a: {}, s: {}, t: 0, ig: 0, basta: false, base: null };
+    st = { u: {}, f: {}, c: {}, r: {}, a: {}, s: {}, t: 0, ig: 0, basta: false, base: null };
     try {
       const x = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (x && typeof x === 'object') Object.assign(st, x, { u: x.u || {}, a: x.a || {}, s: x.s || {} });
-      // la prima volta: chi usava già file360 parte dai suoi recenti e preferiti (non da zero)
+      if (x && typeof x === 'object') { Object.assign(st, x); for (const k of ['u', 'f', 'c', 'r', 'a', 's']) if (!st[k] || typeof st[k] !== 'object') st[k] = {}; }
+      // la prima volta: chi usava già file360 parte dai suoi recenti e preferiti, e dal registro delle attività
+      // (ogni risultato che hai già ottenuto conta), non da zero
       else {
         const usati = [...(typeof Recents !== 'undefined' ? Recents.get() : []), ...(typeof Favs !== 'undefined' ? Favs.list() : [])];
         for (const id of usati) st.u[id] = Math.max(st.u[id] || 0, 1);
         st.base = VISTA0 || (usati.length || !V.length ? null : V[0].v);
         salva();
+        if (typeof Activity !== 'undefined') Activity.list().then(rows => {
+          for (const e of rows) if (e.tool && TOOLS[e.tool]) { st.u[e.tool] = Math.max(st.u[e.tool] || 0, 1); st.f[e.tool] = 1; if (e.outcome === 'completato') st.c[e.tool] = 1; }
+          salva();
+        }).catch(() => { });
       }
     } catch { }
     return st;
@@ -139,6 +136,15 @@ const Scoperta = (() => {
     if (primaVolta) document.querySelectorAll(`.nuovo-b[data-id="${id}"]:not(.agg)`).forEach(b => b.remove());
   }
   const aperto = id => !!carica().u[id];
+  // hai dato un file allo strumento: se non ha un pulsante per avviare il lavoro (lettori, verifiche, analisi), è già usarlo
+  function file(id) {
+    if (!TOOLS[id]) return; carica(); st.f[id] = 1; salva();
+    setTimeout(() => { if (CURRENT_TOOL !== id) return; st.r[id] = document.querySelector('#main .tool .btn-run') ? 1 : 0; salva(); }, 1500);
+  }
+  // sei arrivato a un risultato (dal registro delle attività o da un file salvato)
+  function fatto(id) { if (!TOOLS[id]) return; carica(); if (st.c[id] && st.f[id]) return; st.c[id] = 1; st.f[id] = 1; st.u[id] = Math.max(st.u[id] || 0, 1); salva(); }
+  // 'mai' (mai aperto), 'aperto' (aperto senza dargli un file), 'provato' (file dato, mai arrivato al risultato), 'usato'
+  const stato = id => { carica(); return !st.u[id] ? 'mai' : st.c[id] || (st.f[id] && st.r[id] === 0) ? 'usato' : st.f[id] ? 'provato' : 'aperto'; };
   const nuovo = id => !!ARRIVO[id] && recente(quando(ARRIVO[id])) && dopoBase(ARRIVO[id]) && !aperto(id);
   const aggiornato = id => { if (!aperto(id)) return false; const c = cambi(id); return !!c.length && carica().a[id] !== c[0].v; };
   // il bollino (testo vero, letto anche dai lettori di schermo)
@@ -162,65 +168,70 @@ const Scoperta = (() => {
     return el;
   }
 
-  /* ---------- «Lo sapevi?» ---------- */
-  const giorno = () => new Date().toISOString().slice(0, 10);
+  /* ---------- «Lo sapevi?» ----------
+     A intervalli regolari (ogni 10 minuti di file360 aperto; ogni 30 se gli ultimi tre sono stati ignorati), solo in
+     home e a mani libere: uno strumento che non hai mai usato, o che hai aperto senza arrivare fino in fondo. */
+  const INTERVALLO = 10 * 6e4, INTERVALLO_LENTO = 30 * 6e4, RIPOSO = 2 * GIORNO;
   const caso = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967296; };
-  // la cosa da suggerire oggi: tra quelle mai suggerite, la più utile per come lavori
+  // il prossimo strumento da suggerire: mai usato o usato a metà, non suggerito negli ultimi due giorni; prima quelli
+  // mai suggeriti, poi i più utili per come lavori (vicini a ciò che usi, del tuo lavoro, nuovi, già cominciati)
   function scegli() {
     carica();
     const usati = Object.entries(st.u).filter(([id]) => TOOLS[id]).sort((a, b) => b[1] - a[1]);
     const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null, delLavoro = new Set(prof?.[3] || []);
-    const d = giorno(), touch = typeof IS_TOUCH !== 'undefined' && IS_TOUCH, L = [];
+    const ora = Date.now(), seme = String(Math.floor(ora / INTERVALLO)), L = [];
     for (const id of Object.keys(SAPEVI)) {
-      if (!TOOLS[id] || aperto(id) || st.s[id]) continue;
-      const con = usati.find(([u]) => vicini[u]?.has(id));
-      let p = caso(id + d);
+      const s0 = stato(id);
+      if (!TOOLS[id] || s0 === 'usato' || (st.s[id] && ora - st.s[id] < RIPOSO)) continue;
+      const con = usati.find(([u]) => u !== id && vicini[u]?.has(id));
+      let p = caso(id + seme) + (st.s[id] ? 0 : 6);
       if (delLavoro.has(id)) p += 3;
       if (con) p += 3.5 + Math.min(2, Math.log2(1 + con[1]) / 3);
       if (nuovo(id)) p += 4;
+      if (s0 !== 'mai') p += 2;
       L.push({ k: id, p });
-    }
-    for (const [k, f] of Object.entries(FUNZIONI)) {
-      if (st.s[k] || (f.solo === 'pc' && touch) || (f.se && !f.se())) continue;
-      // chi è all'inizio scopre prima i gesti che fanno risparmiare tempo ovunque
-      L.push({ k, p: 2 + caso(k + d) + (usati.length < 3 && (k === 'f:trascina' || k === 'f:cerca') ? 2 : 0) });
     }
     return L.sort((a, b) => b.p - a.p)[0]?.k || null;
   }
-  // si mostra? Solo in home, a mano libera (nessun file aperto, nessuna finestra), al massimo una volta al giorno,
-  // mai lo stesso giorno delle novità, e solo a chi ha già usato almeno uno strumento
+  // si mostra? Solo in home, a mani libere (nessun file aperto, nessuna finestra, non mentre scrivi), passato
+  // l'intervallo dall'ultimo, e solo a chi ha già aperto almeno uno strumento
   function puo() {
     carica();
-    if (st.basta || novitaOra || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
-    if (Date.now() - (st.t || 0) < (st.ig >= 3 ? 7 : 0.83) * GIORNO) return false;
+    if (st.basta || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
+    if (Date.now() - (st.t || 0) < (st.ig >= 3 ? INTERVALLO_LENTO : INTERVALLO)) return false;
     if (!document.querySelector('#main .orb-hero') || document.querySelector('#main .tool')) return false;
+    if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return false;
     return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog');
   }
   function mostra(k = scegli()) {
-    if (!k) return null;
-    const f = FUNZIONI[k], t = f ? f.t : SAPEVI[k];
-    if (!t) return null;
+    if (!k || !SAPEVI[k] || !TOOLS[k]) return null;
+    const s0 = stato(k), nome = TOOLS[k].title;
     carica(); st.s[k] = Date.now(); st.t = Date.now(); st.ig = (st.ig || 0) + 1; salva();
     document.querySelector('.sc-pop')?.remove();
     const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); removeEventListener('hashchange', via); };
     const via = () => { if (el.isConnected && !el.classList.contains('via')) chiudi(); };
-    const vai = f ? f.fa : () => Flow.go(k);
-    const az = f ? f.az : `Prova «${TOOLS[k].title}»`;
-    const el = h('aside', { class: 'nv-pop sc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Lo sapevi?' },
+    // chi l'ha già aperto se lo sente ricordare per quello che è: un lavoro lasciato a metà
+    const pre = s0 === 'aperto' ? `Hai aperto «${nome}» ma non ci hai ancora lavorato un file.` : s0 === 'provato' ? `Hai provato «${nome}» ma non sei arrivato al risultato.` : null;
+    const el = h('aside', { class: 'nv-pop sc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Lo sapevi?', dataset: { id: k, stato: s0 } },
       h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), ' Lo sapevi?'), iconBtn('x', 'Chiudi il suggerimento', chiudi)),
-      h('p', { class: 'sc-pop-p' }, t),
+      pre ? h('p', { class: 'sc-pop-pre' }, pre) : null,
+      h('p', { class: 'sc-pop-p' }, SAPEVI[k]),
       h('div', { class: 'row nv-az sc-pop-az' },
         h('button', { type: 'button', class: 'btn sm ghost sc-basta', onclick: () => { st.basta = true; salva(); chiudi(); toast('Non ti mostro più i suggerimenti. Puoi riattivarli dal menu, in Impostazioni.'); } }, 'Non mostrarli più'),
-        vai ? h('button', { type: 'button', class: 'btn sm primary', onclick: () => { st.ig = 0; salva(); chiudi(); vai(); } }, az, ic('arrow', 14))
-          : h('button', { type: 'button', class: 'btn sm primary', onclick: () => { st.ig = 0; salva(); chiudi(); } }, 'Ho capito')));
+        h('button', { type: 'button', class: 'btn sm primary', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } }, (s0 === 'mai' ? 'Prova «' : 'Riprendi «') + nome + '»', ic('arrow', 14))));
     document.body.append(el);
     addEventListener('hashchange', via);
     return el;
   }
-  // chiamata quando si torna in home: dopo qualche secondo di calma, se è il momento, un suggerimento
-  let timer = 0;
-  function forse(ms = 6000) { clearTimeout(timer); timer = setTimeout(() => { if (puo()) mostra(); }, ms); }
+  // tornando in home, dopo qualche secondo di calma, e poi ogni mezzo minuto mentre resti in home: se è il momento, un suggerimento
+  let timer = 0, giro = 0;
+  function forse(ms = 6000) {
+    clearTimeout(timer); timer = setTimeout(() => { if (puo()) mostra(); }, ms);
+    if (!giro) giro = setInterval(() => { if (puo()) mostra(); }, 30000);
+  }
+  // le novità contano come un suggerimento: il prossimo «Lo sapevi?» arriva un intervallo dopo
+  const segnaNovita = () => { carica(); st.t = Date.now(); salva(); };
 
   const attivi = () => !carica().basta, attiva = v => { carica().basta = !v; if (v) st.ig = 0; salva(); };
-  return { attivi, attiva, apri, aperto, nuovo, aggiornato, bollino, riga, cambi, forse, mostra, scegli, segnaNovita: () => { novitaOra = true; }, SAPEVI, FUNZIONI };
+  return { attivi, attiva, apri, file, fatto, stato, aperto, nuovo, aggiornato, bollino, riga, cambi, forse, mostra, scegli, segnaNovita, SAPEVI };
 })();

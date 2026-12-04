@@ -1216,6 +1216,7 @@ function modal(content, { onClose, width, cls = '', label = '' } = {}) {
 let _dl = null;
 async function download(data, name, type = 'application/pdf') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (CURRENT_TOOL && typeof Scoperta !== 'undefined') try { Scoperta.fatto(CURRENT_TOOL); } catch { }   // un file salvato: strumento usato
   if (IS_ARTIFACT) {
     try {
       if (!_dl) _dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;

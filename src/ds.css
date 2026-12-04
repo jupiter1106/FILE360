@@ -2472,6 +2472,7 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 .sc-agg-t li{display:flex;gap:var(--s-2);align-items:baseline}
 .sc-agg-k{flex:none}
 .sc-agg .icon-btn{flex:none;margin:-4px -8px 0 0}
+.sc-pop-pre{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
 .sc-pop-p{margin:0;font-size:16px;line-height:1.5}
 .sc-pop-az{justify-content:space-between;flex-wrap:wrap}
 .nv-pop-t .nv-kick{align-self:center}
