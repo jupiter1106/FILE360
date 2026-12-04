@@ -23,8 +23,9 @@ os.chdir(ROOT)
 TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell'ultimo giro: si parte dalle più lunghe
 
 # prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
-# giro col ponte MQTT si disturbano se girano insieme, da sole sono stabili
-CATENA = {'rete': 'rete', 'ponte': 'rete'}
+# giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
+CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
+PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
 SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench']
 
@@ -41,14 +42,14 @@ def prove(parti_ui, mirate=None):
     tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
     tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
     tutte.append(('rete_stress', ['node', 'test/stress/rete_stress.js'], {}, 2400, None))
-    tutte.append(('testo_sporco', ['node', 'test/stress/testo_sporco.js'], {}, 2400, None))
+    tutte += [(f'testo_sporco-{k + 1}di{PARTI_SPORCO}', ['node', 'test/stress/testo_sporco.js'], {'PARTE': f'{k}/{PARTI_SPORCO}'}, 2400, None) for k in range(PARTI_SPORCO)]
     tutte.append(('revisione', ['node', 'test/revisione_24.js'], {}, 1800, 'tutti superati'))
     if mirate is None: return tutte
     nomi = {m.split(':', 1)[0] for m in mirate}
-    sconosciute = nomi - {'ui'} - {n for n, *_ in tutte}
+    sconosciute = nomi - {'ui', 'testo_sporco'} - {n for n, *_ in tutte}
     if sconosciute: sys.exit('prove sconosciute: ' + ', '.join(sorted(sconosciute)))
     if len(filtro_ui) > 1: sys.exit('per «ui» un solo filtro alla volta')
-    return [p for p in tutte if p[0] in nomi or (p[0].startswith('ui-') and 'ui' in nomi)]
+    return [p for p in tutte if p[0] in nomi or any(p[0].startswith(g + '-') and g in nomi for g in ('ui', 'testo_sporco'))]
 
 
 def esegui(nome, cmd, env, limite, cerca, out, suffisso=''):
@@ -118,7 +119,7 @@ def main():
     elenco = prove(parti_ui, mirate)
     try: prima = json.loads(TEMPI.read_text())
     except Exception: prima = {}
-    stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 60)
+    stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 1300 / PARTI_SPORCO if p[0].startswith('testo_sporco-') else 60)
     catene = {}
     for p in elenco: catene.setdefault(CATENA.get(p[0], p[0]), []).append(p)   # le prove di una catena vanno una dopo l'altra
     cadute = []
@@ -146,6 +147,15 @@ def main():
         if (fatte == 0) if con_filtro else (fatte != attese and not rosse_ui(rosse)):
             rosse.append('ui-conteggio'); riga(f'✗ ui: fatte {fatte} prove' + ('' if con_filtro else f' su {attese}') + ' (le parti non le coprono tutte o il filtro non trova nulla)')
         else: riga(f'✓ ui: {fatte} prove' + ('' if con_filtro else f' su {attese}') + f' in {len(log_ui)} parti')
+
+    # le parti di testo_sporco insieme devono aver fatto tutte le prove
+    log_sp = [out / f'{n}.log' for n, *_ in elenco if n.startswith('testo_sporco-')]
+    if log_sp and not any(r.startswith('testo_sporco-') for r in rosse):
+        conti = [re.search(r'^(\d+) prove su (\d+)', l.read_text('utf-8', 'replace'), re.M) for l in log_sp]
+        fatte, attese = sum(int(m[1]) for m in conti if m), {int(m[2]) for m in conti if m}
+        if None in conti or len(attese) != 1 or fatte != attese.pop():
+            rosse.append('testo_sporco-conteggio'); riga(f'✗ testo_sporco: le parti non coprono tutte le prove ({fatte})')
+        else: riga(f'✓ testo_sporco: {fatte} prove in {len(log_sp)} parti')
 
     if mirate is None:
         try: TEMPI.parent.mkdir(parents=True, exist_ok=True); TEMPI.write_text(json.dumps(tempi))
