@@ -72,8 +72,10 @@ const Orbita = (() => {
   /* ---------- un riquadro ---------- */
   function riquadro(id, sz, { lista = false } = {}) {
     const c = catOf[id], [n, d] = T[id];
+    const nuovo = typeof Scoperta !== 'undefined' ? Scoperta.bollino(id) : null;
     const a = h('a', { class: (lista ? 'intent tl ' : 'orb-pop ') + 'orb-bx' + (sz ? ' ' + sz : ''), href: urlFor(id), draggable: 'false', dataset: { id }, title: TOOLS[id].desc, style: { '--c': HUE[c[3]] }, onclick: vai(id) },
-      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
+      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tgr' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), nuovo),
+        h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
       h('span', { class: 'orb-ar', 'aria-hidden': 'true' }, ic('arrow', 16)),
       h('span', { class: 'orb-il', dataset: { id }, 'aria-hidden': 'true' }),
       h('span', { class: 'led', 'aria-hidden': 'true' }));
@@ -164,7 +166,8 @@ const Orbita = (() => {
       h('p', { class: 'orb-sub' }, IS_SITE ? `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti nel browser, senza caricare i file.` : `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti su questo dispositivo.`),
       stage,
       h('div', { class: 'orb-find' }, homeSearch(), guide),
-      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
+      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' },
+        h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
         h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, `Tutti i ${N} servizi, per categoria o per attività`)));
   }
 
@@ -263,6 +266,7 @@ const Orbita = (() => {
   }
   function home() {
     leggera();
+    if (typeof Scoperta !== 'undefined') Scoperta.forse();   // «Lo sapevi?», se è il momento
     // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
     // della home non diventa un'attesa lunga, e il primo schermo è identico
     const posto = h('div', { class: 'orb-tutti-posto' });

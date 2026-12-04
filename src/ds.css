@@ -2445,6 +2445,37 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 .nv-pop-h{font:700 16px/22px var(--font)}
 .nv-pop .nv-punti{font-size:14px}
 @keyframes nv-in{from{opacity:0;transform:translateY(16px)}}
+/* novità per tipo: nuovo, migliorato, corretto */
+.nv-v .nv-g{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.nv-pop .nv-g{display:flex;flex-direction:column;gap:4px}
+.nv-pop .nv-g ul{margin:0;padding-left:var(--s-5);display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
+.nv-tipo,.sc-agg-k{align-self:flex-start;padding:2px 8px;border-radius:var(--r-full);font:600 12px/16px var(--font);background:var(--accent-soft);color:var(--accent)}
+.nv-meglio .nv-tipo,.sc-agg-k.meglio{background:var(--ok-soft);color:var(--ok)}
+.nv-corretto .nv-tipo,.sc-agg-k.corretto{background:var(--warn-soft);color:var(--warn)}
+.nv-pop-c{display:flex;flex-direction:column;gap:var(--s-2);max-height:min(56vh,480px);overflow:auto}
+.nv-perse{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s-3)}
+.nv-perse li{display:flex;gap:var(--s-2);align-items:baseline}
+.nv-perse li > div{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px;line-height:1.45}
+.nv-perse .nv-num{flex:none;min-width:34px}
+.nv-apri{display:flex;flex-wrap:wrap;gap:var(--s-1);margin-top:var(--s-1)}
+.nv-vai .ic{color:var(--hue,var(--accent))}
+/* Scoperta: bollini «Nuovo» e «Aggiornato», riga degli aggiornamenti, «Lo sapevi?» */
+.nuovo-b{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-full);background:var(--accent);color:#fff;font:600 12px/16px var(--font);letter-spacing:.01em;white-space:nowrap}
+.nuovo-b.agg{background:var(--ok-soft);color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok-line)}
+.orb-tgr{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.rail-btn{position:relative}
+.rail-nuovo{position:absolute;top:-2px;right:-4px;padding:0 5px;font-size:12px;line-height:16px}
+.sc-agg{display:flex;align-items:flex-start;gap:var(--s-3);padding:var(--s-3) var(--s-6);background:color-mix(in oklch,var(--ok-soft) 70%,var(--surface));border-bottom:1px solid var(--ok-line);color:var(--ink)}
+.sc-agg-ic{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-full);background:var(--surface);color:var(--ok)}
+.sc-agg-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5}
+.sc-agg-t ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.sc-agg-t li{display:flex;gap:var(--s-2);align-items:baseline}
+.sc-agg-k{flex:none}
+.sc-agg .icon-btn{flex:none;margin:-4px -8px 0 0}
+.sc-pop-p{margin:0;font-size:16px;line-height:1.5}
+.sc-pop-az{justify-content:space-between;flex-wrap:wrap}
+.nv-pop-t .nv-kick{align-self:center}
+@media (max-width:640px){.sc-agg{padding:var(--s-3)}.sc-agg-t li{display:block}.sc-agg-k{display:inline-block;margin-right:6px}.sc-pop-az{flex-direction:column-reverse;align-items:stretch}.sc-pop-az .btn{justify-content:center}}
 /* =========================================================================
    Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi
    ========================================================================= */

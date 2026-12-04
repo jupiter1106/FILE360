@@ -2037,6 +2037,7 @@ function buildRail() {
     const fav = typeof Favs !== 'undefined' && Favs.has(id);
     const b = h('button', { class: 'rail-btn', dataset: { id }, title: t.title + (fav ? ' ★' : ''), style: { '--hue': t.hue }, onclick: () => Flow.go(id) }, ic(t.icon, 20), h('span', {}, t.short));
     if (fav) b.append(h('i', { class: 'fav-dot', 'aria-hidden': 'true' }));
+    const nu = typeof Scoperta !== 'undefined' && Scoperta.bollino(id, 'rail-nuovo'); if (nu) { b.append(nu); b.title += ' · Nuovo'; }
     return b;
   };
   const homeBtn = h('button', { class: 'rail-btn', dataset: { id: '' }, title: 'Tutti gli strumenti · Ctrl+K per cercare', style: { '--hue': 'var(--accent)' }, onclick: () => nav('') }, ic('grid', 20), h('span', {}, 'Home'));
@@ -2156,7 +2157,9 @@ const Drawer = (() => {
       h('section', { class: 'dr-sec dr-set', 'aria-label': 'Impostazioni' }, h('h3', {}, 'Impostazioni'),
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>
-          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Prefs.anim === v), class: 'dr-chip' + (Prefs.anim === v ? ' on' : ''), onclick: () => { Prefs.set({ anim: v, asked: true }); build(); } }, l)))),
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Prefs.anim === v), class: 'dr-chip' + (Prefs.anim === v ? ' on' : ''), onclick: () => { Prefs.set({ anim: v, asked: true }); build(); } }, l))),
+        typeof Scoperta !== 'undefined' ? h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Suggerimenti «Lo sapevi?»', title: 'In home, al massimo uno al giorno, su una funzione che non usi ancora' }, h('span', { class: 'dr-lab' }, 'Suggerimenti'), [[true, 'Sì'], [false, 'No']].map(([v, l]) =>
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Scoperta.attivi() === v), class: 'dr-chip' + (Scoperta.attivi() === v ? ' on' : ''), onclick: () => { Scoperta.attiva(v); build(); } }, l))) : null),
       h('div', { class: 'dr-foot' },
         themeBtn && !themeBtn.hidden && window.Theme ? h('div', { class: 'dr-theme', role: 'radiogroup', 'aria-label': 'Tema' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, l]) =>
           h('button', { type: 'button', role: 'radio', 'aria-checked': String(Theme.choice() === v), class: 'dr-chip' + (Theme.choice() === v ? ' on' : ''), title: v === 'auto' ? 'Come il dispositivo; se non ne ha uno, scuro dalle 15 alle 7' : null, onclick: () => Theme.set(v) }, l))) : null,
@@ -2463,6 +2466,7 @@ function openTool(id, preload, { fresh = false } = {}) {
   document.querySelectorAll('#toasts .toast.act').forEach(t => t.remove());
   const t = TOOLS[id]; CURRENT_TOOL = id; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail(id);
   if (typeof Recents !== 'undefined') Recents.push(id);
+  if (typeof Scoperta !== 'undefined') Scoperta.apri(id);
   Flow.onOpen(id);
   if (!preload && !fresh) preload = Flow.preloadFor(id);
   setMeta(id);
@@ -2481,6 +2485,7 @@ function openTool(id, preload, { fresh = false } = {}) {
       // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso
       h('button', { class: 'btn sm ghost th-sg', title: 'Segnala un problema con questo strumento', 'aria-label': 'Segnala un problema con questo strumento', onclick: () => segnala({ tipo: 'problema', extra: { segnalato: 'durante l’uso' } }) }, ic('comment', 16), h('span', { class: 'th-l' }, 'Segnala')),
       changeBtn),
+    typeof Scoperta !== 'undefined' ? Scoperta.riga(id) : null,
     barSlot,
     stage);
   fillBar();
