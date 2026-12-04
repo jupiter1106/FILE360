@@ -4,7 +4,7 @@
      primo uso) e «Aggiornato» (strumento che hai già usato e che da allora è cambiato: sparisce quando leggi cosa è
      cambiato). Chi arriva per la prima volta non vede bollini: tutto è nuovo, e i bollini non direbbero nulla;
    - aprendo uno strumento aggiornato, una riga sotto il titolo dice cosa è cambiato e cosa puoi fare ora (una volta);
-   - in home, a intervalli regolari e mai mentre lavori, «Lo sapevi?»: in un angolo, uno strumento che non hai mai
+   - fuori dagli strumenti (home, Progetti, Attività…), a intervalli regolari e mai mentre lavori, «Lo sapevi?»: in un angolo, uno strumento che non hai mai
      usato, o che hai aperto senza arrivare al risultato, scelto in base a come lavori, con il pulsante per provarlo.
      Si chiude con ×, si spegne con «Non mostrarli più» (e si riaccende dal menu); ignorato tre volte, rallenta.
    I testi degli aggiornamenti sono i punti delle note di rilascio (VERSIONI): un punto con lo strumento indicato fa da
@@ -78,6 +78,60 @@ const Scoperta = (() => {
     passa: 'Puoi mandare file dal telefono al computer, o a un collega dello studio, diretti e cifrati, senza cloud.',
     dividizip: 'Puoi trasformare una cartella in uno o più ZIP sotto i 30 MB per la PEC, anche con una password.',
   };
+  // al telefono, nella striscia in alto: dopo il nome dello strumento, una frase breve che sta tutta (niente puntini)
+  const BREVE = {
+    comprimi: 'Riduci il peso per PEC e portali, scegliendo i MB.',
+    word: 'Anche da scansione, con titoli e tabelle veri.',
+    excel: 'Tabelle con numeri veri, che si sommano.',
+    ocr: 'Una scansione in cui cerchi e copi il testo.',
+    pdfa: 'Il formato per PEC, processo telematico e archivio.',
+    migliora: 'Le foto dei fogli diventano scansioni pulite.',
+    pdfppt: 'Una presentazione con il testo modificabile.',
+    pdftesto: 'Il testo nell’ordine giusto di lettura.',
+    immagini: 'Foto e scansioni in un unico PDF ordinato.',
+    immaginipdf: 'Ogni pagina come immagine JPG o PNG.',
+    officepdf: 'Senza avere Office installato.',
+    vettoriale: 'Nitidi a qualsiasi grandezza.',
+    modifica: 'Tocca una parola e correggila, anche sulle scansioni.',
+    moduli: 'Riempi e firma qualsiasi PDF, anche senza campi.',
+    oscura: 'Togli per sempre nomi, codici fiscali e IBAN.',
+    annota: 'Evidenzia, sottolinea e lascia note sul PDF.',
+    proteggi: 'Metti o togli la password a un PDF.',
+    filigrana: '«BOZZA», «COPIA» o il tuo logo su ogni pagina.',
+    unisci: 'Più PDF e immagini in un solo file.',
+    dividi: 'Un PDF in più file, per pagine o in parti.',
+    ordina: 'Sposta, togli o aggiungi pagine trascinandole.',
+    ruota: 'Raddrizza le pagine girate con un tocco.',
+    impagina: 'Fogli di misure diverse, tutti in A4.',
+    numeri: 'Anche «pagina 3 di 10», in alto o in basso.',
+    tavola: 'Una tavola grande su più fogli A4 da unire.',
+    estrattoconto: 'I movimenti, con il controllo che i saldi tornino.',
+    estrai: 'Codici fiscali, importi e IBAN in un Excel.',
+    f24: 'Il riepilogo per codice tributo di tanti F24.',
+    visure: 'Ogni campo pronto in Excel, anche da tante.',
+    laboratorio: 'I valori con gli intervalli di riferimento.',
+    conta: 'Anche le cartelle editoriali, da un file.',
+    tesi: 'Margini, carattere e interlinea a posto.',
+    vendite: 'Clienti, margini e mappa dalle fatture XML.',
+    fatture: 'XML e P7M in PDF leggibili, anche a centinaia.',
+    incassi: 'Confronta l’estratto conto con le fatture.',
+    analisi: 'Indici, flussi e diagnosi pronti per il cliente.',
+    xbrl: 'Il bilancio depositato, finalmente leggibile.',
+    firme: 'Apri un P7M e scopri chi l’ha firmato.',
+    conforme: 'La dicitura sul documento, pronta da firmare.',
+    qrsepa: 'Il QR del bonifico, letto dall’app della banca.',
+    contratto: 'Pronto in PDF e Word, nei limiti di legge.',
+    leggicontratto: 'Clausole nulle o a rischio, con la norma.',
+    confronta: 'Cosa è cambiato tra due versioni, parola per parola.',
+    autentica: 'Scoprilo: modifiche dopo la firma o la creazione.',
+    rilevaai: 'Verifica un testo, con prove e indizi.',
+    verificapdfa: 'Valido per la conservazione? Lo controlli qui.',
+    misure: 'Distanze e superfici di una tavola, in scala.',
+    assistente: 'Dici a cosa serve, file360 fa i passaggi giusti.',
+    passa: 'Diretti e cifrati, senza cloud.',
+    dividizip: 'Una cartella in ZIP sotto i 30 MB per la PEC.',
+  };
+
   // date delle versioni: quando è arrivato ogni strumento e quando è cambiato (dalle note di rilascio)
   const V = typeof VERSIONI !== 'undefined' ? VERSIONI : [];
   const quando = x => x.data ? new Date(x.data + 'T12:00:00').getTime() : 0;
@@ -169,8 +223,8 @@ const Scoperta = (() => {
   }
 
   /* ---------- «Lo sapevi?» ----------
-     A intervalli regolari (ogni 10 minuti di file360 aperto; ogni 30 se gli ultimi tre sono stati ignorati), solo in
-     home e a mani libere: uno strumento che non hai mai usato, o che hai aperto senza arrivare fino in fondo. */
+     A intervalli regolari (ogni 10 minuti di file360 aperto; ogni 30 se gli ultimi tre sono stati ignorati), in ogni
+     sezione che non sia uno strumento (home, Progetti, Attività, Compiti, Ricette…) e a mani libere: uno strumento che non hai mai usato, o che hai aperto senza arrivare fino in fondo. */
   const INTERVALLO = 10 * 6e4, INTERVALLO_LENTO = 30 * 6e4, RIPOSO = 2 * GIORNO;
   const caso = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967296; };
   // il prossimo strumento da suggerire: mai usato o usato a metà, non suggerito negli ultimi due giorni; prima quelli
@@ -193,13 +247,14 @@ const Scoperta = (() => {
     }
     return L.sort((a, b) => b.p - a.p)[0]?.k || null;
   }
-  // si mostra? Solo in home, a mani libere (nessun file aperto, nessuna finestra, non mentre scrivi), passato
+  // si mostra? Fuori dagli strumenti, a mani libere (nessun file aperto, nessuna finestra, non mentre scrivi), passato
   // l'intervallo dall'ultimo, e solo a chi ha già aperto almeno uno strumento
   function puo() {
     carica();
     if (st.basta || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
     if (Date.now() - (st.t || 0) < (st.ig >= 3 ? INTERVALLO_LENTO : INTERVALLO)) return false;
-    if (!document.querySelector('#main .orb-hero') || document.querySelector('#main .tool')) return false;
+    // le sezioni (Progetti, Attività…) usano lo stesso contenitore degli strumenti: conta quale strumento è aperto
+    if ((typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL) || !document.querySelector('#main > *')) return false;
     if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return false;
     return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog');
   }
@@ -208,15 +263,15 @@ const Scoperta = (() => {
     const s0 = stato(k), nome = TOOLS[k].title;
     carica(); st.s[k] = Date.now(); st.t = Date.now(); st.ig = (st.ig || 0) + 1; salva();
     document.querySelector('.sc-pop')?.remove();
-    const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); removeEventListener('hashchange', via); };
-    const via = () => { if (el.isConnected && !el.classList.contains('via')) chiudi(); };
+    const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); };
     // chi l'ha già aperto se lo sente ricordare per quello che è: un lavoro lasciato a metà
     const pre = s0 === 'aperto' ? `Hai aperto «${nome}» ma non ci hai ancora lavorato un file.` : s0 === 'provato' ? `Hai provato «${nome}» ma non sei arrivato al risultato.` : null;
     const el = h('aside', { class: 'nv-pop sc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Lo sapevi?', dataset: { id: k, stato: s0 } },
       h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), h('span', { class: 'sc-k-t' }, ' Lo sapevi?')), iconBtn('x', 'Chiudi il suggerimento', chiudi)),
       pre ? h('p', { class: 'sc-pop-pre' }, pre) : null,
-      // al telefono la frase stessa apre lo strumento, preceduta dal suo nome
-      h('p', { class: 'sc-pop-p', onclick: () => { if (matchMedia('(max-width:640px)').matches) { st.ig = 0; salva(); chiudi(); Flow.go(k); } } }, h('b', { class: 'sc-pop-n' }, nome + ' · '), SAPEVI[k]),
+      // al telefono, al posto della frase lunga, il nome e la frase breve: toccarla apre lo strumento
+      h('p', { class: 'sc-pop-p' }, SAPEVI[k]),
+      h('p', { class: 'sc-pop-b', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } }, h('b', {}, nome), ' · ', BREVE[k] || SAPEVI[k]),
       h('div', { class: 'row nv-az sc-pop-az' },
         h('button', { type: 'button', class: 'btn sm ghost sc-basta', onclick: () => { st.basta = true; salva(); chiudi(); toast('Non ti mostro più i suggerimenti. Puoi riattivarli dal menu, in Impostazioni.'); } }, 'Non mostrarli più'),
         h('button', { type: 'button', class: 'btn sm primary', 'aria-label': (s0 === 'mai' ? 'Prova «' : 'Riprendi «') + nome + '»', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } },
@@ -225,11 +280,16 @@ const Scoperta = (() => {
     const barra = document.querySelector('.topbar');
     // e scorre via con la pagina: scendendo tra gli strumenti non ti segue
     el.style.setProperty('--sc-top', Math.max(0, Math.round((barra ? barra.getBoundingClientRect().bottom : 0) + scrollY)) + 'px');
+    el._chiudi = chiudi;
     document.body.append(el);
-    addEventListener('hashchange', via);
     return el;
   }
-  // tornando in home, dopo qualche secondo di calma, e poi ogni mezzo minuto mentre resti in home: se è il momento, un suggerimento
+  // a ogni cambio di sezione: in uno strumento il suggerimento si chiude; altrove, dopo qualche secondo di calma (e poi
+  // ogni mezzo minuto), se è il momento, arriva
+  function pagina(id) {
+    if (TOOLS[id]) { const el = document.querySelector('.sc-pop'); if (el && !el.classList.contains('via')) el._chiudi(); clearTimeout(timer); return; }
+    forse();
+  }
   let timer = 0, giro = 0;
   function forse(ms = 6000) {
     clearTimeout(timer); timer = setTimeout(() => { if (puo()) mostra(); }, ms);
@@ -239,5 +299,5 @@ const Scoperta = (() => {
   const segnaNovita = () => { carica(); st.t = Date.now(); salva(); };
 
   const attivi = () => !carica().basta, attiva = v => { carica().basta = !v; if (v) st.ig = 0; salva(); };
-  return { attivi, attiva, apri, file, fatto, stato, aperto, nuovo, aggiornato, bollino, riga, cambi, forse, mostra, scegli, segnaNovita, SAPEVI };
+  return { BREVE, pagina, attivi, attiva, apri, file, fatto, stato, aperto, nuovo, aggiornato, bollino, riga, cambi, forse, mostra, scegli, segnaNovita, SAPEVI };
 })();

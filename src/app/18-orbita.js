@@ -266,7 +266,6 @@ const Orbita = (() => {
   }
   function home() {
     leggera();
-    if (typeof Scoperta !== 'undefined') Scoperta.forse();   // «Lo sapevi?», se è il momento
     // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
     // della home non diventa un'attesa lunga, e il primo schermo è identico
     const posto = h('div', { class: 'orb-tutti-posto' });

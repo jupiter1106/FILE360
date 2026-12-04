@@ -15,7 +15,7 @@ const VERSIONI = [
   { v: '2.12', nome: 'Scopri file360', data: '2026-12-04', punti: [
     ['nuovo', 'Il bollino «Nuovo» segna gli strumenti arrivati dalla tua ultima visita; «Aggiornato» quelli che usi e che nel frattempo sono cambiati.'],
     ['nuovo', 'Quando apri uno strumento aggiornato, una riga sotto il titolo ti dice cosa è cambiato e cosa puoi fare ora.'],
-    ['nuovo', 'In home, a intervalli regolari, «Lo sapevi?»: in un angolo, uno strumento che non hai mai usato o non fino in fondo, con il pulsante per provarlo.'],
+    ['nuovo', '«Lo sapevi?», a intervalli regolari in home, Progetti, Attività e nelle altre sezioni: uno strumento che non hai mai usato o non fino in fondo, da provare con un tocco.'],
     ['meglio', 'Le novità mostrano tutti gli aggiornamenti dalla tua ultima visita, non solo l’ultimo, con il pulsante per aprire ciò che è nuovo.'],
     ['meglio', 'Note di rilascio riscritte: per ogni versione, in breve, cosa è nuovo, cosa è migliorato e cosa è stato corretto.']] },
   { v: '2.11', nome: 'ZIP: crea, dividi, estrai', data: '2026-12-04', strumenti: ['dividizip'], punti: [

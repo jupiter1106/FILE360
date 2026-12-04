@@ -1,6 +1,6 @@
 // Scoperta: bollini «Nuovo» e «Aggiornato» (solo per ciò che è arrivato dopo la tua ultima visita), la riga che spiega
 // cosa è cambiato (una volta sola), il «Lo sapevi?» in home (a intervalli regolari, mai durante il lavoro, solo su strumenti
-// mai usati o lasciati a metà, spegnibile e riaccendibile).
+// mai usati o lasciati a metà, in ogni sezione che non sia uno strumento, spegnibile e riaccendibile).
 const L = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
@@ -167,36 +167,61 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const p = document.querySelector('.sc-pop').getBoundingClientRect(), k = document.querySelector('.orb-pick').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
-        return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-p').innerText };
+        return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-b').innerText };
       });
-      ok(r.sotto && r.top < 140 && r.h <= 60 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in alto ' + JSON.stringify(r));
+      ok(r.sotto && r.top < 140 && r.h <= 76 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in alto ' + JSON.stringify(r));
       ok(!r.copre, dev + ': copre «Scegli il file»');
       ok(r.b.length === 2 && r.b.every(x => x >= 40), dev + ': pulsanti ' + r.b);
-      ok(/·/.test(r.testo) && r.testo.length > 20, dev + ': manca il nome dello strumento');
+      ok(/ · /.test(r.testo) && r.testo.length > 20, dev + ': manca il nome dello strumento');
       await page.mouse.wheel(0, 900); await page.waitForTimeout(500);
       ok(await page.evaluate(() => document.querySelector('.sc-pop').getBoundingClientRect().bottom < 0), dev + ': la striscia segue lo scorrimento');
       // toccare la frase apre lo strumento
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
-      const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-p').click(); await page.waitForTimeout(600);
+      const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-b').click(); await page.waitForTimeout(600);
       ok(await page.evaluate(id => location.hash === '#' + id && !document.querySelector('.sc-pop'), k), dev + ': toccare la striscia non apre ' + k);
       await ctx.close();
     }
   });
 
-  await prova('solo in home: mai nelle pagine (Progetti, Compiti, Ricette, Attività) né negli strumenti, anche passato l’intervallo', async () => {
+  await prova('in tutte le sezioni che non sono strumenti (home, Progetti, Attività, Compiti, Ricette), mai negli strumenti', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphone13', true);
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForSelector('.sc-pop');
-    const pagine = await page.evaluate(() => ['progetti', 'compiti', 'ricette', 'attivita', 'comprimi'].filter(id => PAGES[id] || TOOLS[id]));
-    ok(pagine.length >= 4, 'pagine: ' + pagine);
-    let passo = 0;
+    const pagine = await page.evaluate(() => ['progetti', 'attivita', 'compiti', 'ricette'].filter(id => PAGES[id]));
+    ok(pagine.length >= 3, 'pagine: ' + pagine);
+    // (chiuderli con × conta come ignorarli: dal terzo l'intervallo passa a 30 minuti)
     for (const id of pagine) {
-      await page.evaluate(i => { location.hash = i; }, id); await page.waitForTimeout(700);
-      ok(!(await page.locator('.sc-pop').count()), 'resta aperto in #' + id);
-      await page.clock.fastForward('11:00'); await page.waitForTimeout(400); passo++;
-      ok(!(await page.locator('.sc-pop').count()), 'compare in #' + id + ' dopo l’intervallo');
+      await page.evaluate(i => { location.hash = i; }, id); await page.waitForTimeout(500);
+      await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 }).catch(() => { });
+      ok(await page.locator('.sc-pop').count(), 'non compare in #' + id); await page.waitForTimeout(600);   // fine dell'entrata
+      const r = await page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect(); return p.top >= t.bottom - 1 && p.top < t.bottom + 20; });
+      ok(r, 'in #' + id + ' non sta sotto la barra');
+      await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
     }
-    await torna(page); await page.clock.fastForward('00:40'); await page.waitForSelector('.sc-pop', { timeout: 3000 });
-    ok(passo === pagine.length, 'giro incompleto'); await ctx.close();
+    // negli strumenti no: entrandoci si chiude, e passato l'intervallo non torna
+    await torna(page); await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 });
+    await page.evaluate(() => { location.hash = 'unisci'; }); await page.waitForSelector('.tool .toolhead'); await page.waitForTimeout(500);
+    ok(!(await page.locator('.sc-pop').count()), 'resta aperto entrando in uno strumento');
+    await page.clock.fastForward('31:00'); await page.waitForTimeout(500);
+    ok(!(await page.locator('.sc-pop').count()), 'compare dentro uno strumento dopo l’intervallo');
+    await ctx.close();
+  });
+
+  await prova('al telefono la frase si legge tutta, per ognuno dei 50 strumenti, anche sullo schermo più stretto', async () => {
+    const corte = await (async () => { const { page, ctx } = await apri(); const r = await page.evaluate(() => Object.keys(TOOLS).map(id => [id, TOOLS[id].title, Scoperta.BREVE[id]])); await ctx.close(); return r; })();
+    const err = corte.filter(([id, n, t]) => !t || (n + ' · ' + t).length > 85 || t.length < 20).map(([id]) => id);
+    ok(!err.length, 'frasi brevi mancanti o troppo lunghe: ' + err);
+    const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphoneSE');
+    const r = await page.evaluate(ids => {
+      const out = [];
+      for (const id of ids) {
+        const el = Scoperta.mostra(id); const b = el.querySelector('.sc-pop-b'), q = el.getBoundingClientRect();
+        out.push({ id, h: Math.round(q.height), tagliato: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1, intera: b.innerText.replace(/\s+/g, ' ').includes(Scoperta.BREVE[id].replace(/\s+/g, ' ')), dentro: q.left >= 0 && q.right <= innerWidth });
+        el.remove();
+      }
+      return out;
+    }, corte.map(x => x[0]));
+    const male = r.filter(x => x.tagliato || !x.intera || !x.dentro || x.h > 76);
+    ok(!male.length, 'frasi che non stanno nella striscia: ' + male.map(x => x.id + ' ' + x.h + 'px').join(', '));
+    await ctx.close();
   });
 
   await b.close(); console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

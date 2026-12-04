@@ -2654,6 +2654,8 @@ function route() {
   if (PATH_MODE && !PAGES[id]) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
   // messaggi dello studio da leggere: il pulsante in basso segue la pagina (sparisce nella chat)
   if (typeof Rete !== 'undefined' && Rete.pillola) setTimeout(() => Rete.pillola(), 400);
+  // «Lo sapevi?»: si chiude entrando in uno strumento; nelle altre sezioni (home, Progetti, Attività…) può arrivare
+  if (typeof Scoperta !== 'undefined') Scoperta.pagina(id);
 }
 
 /* =====================================================================
