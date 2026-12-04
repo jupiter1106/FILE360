@@ -2472,11 +2472,25 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 .sc-agg-t li{display:flex;gap:var(--s-2);align-items:baseline}
 .sc-agg-k{flex:none}
 .sc-agg .icon-btn{flex:none;margin:-4px -8px 0 0}
+.sc-pop-n{display:none}
 .sc-pop-pre{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
 .sc-pop-p{margin:0;font-size:16px;line-height:1.5}
 .sc-pop-az{justify-content:space-between;flex-wrap:wrap}
 .nv-pop-t .nv-kick{align-self:center}
-@media (max-width:640px){.sc-agg{padding:var(--s-3)}.sc-agg-t li{display:block}.sc-agg-k{display:inline-block;margin-right:6px}.sc-pop-az{flex-direction:column-reverse;align-items:stretch}.sc-pop-az .btn{justify-content:center}}
+@media (max-width:640px){.sc-agg{padding:var(--s-3)}.sc-agg-t li{display:block}.sc-agg-k{display:inline-block;margin-right:6px}}
+/* «Lo sapevi?» al telefono: striscia sottile in alto (icona, frase su due righe al massimo, «Prova», ×) */
+@media (max-width:640px){
+  .sc-pop{position:absolute;top:calc(var(--sc-top,56px) + var(--s-1));bottom:auto;left:var(--s-2);right:var(--s-2);width:auto;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:var(--s-1);padding:2px 2px 2px var(--s-2);border-radius:var(--r-lg);animation-name:sc-giu}
+  .sc-pop .nv-pop-t,.sc-pop .sc-pop-az{display:contents}
+  .sc-pop .nv-kick{order:1;padding:5px;align-self:center}
+  .sc-pop .sc-k-t,.sc-pop .sc-pop-pre,.sc-pop .sc-basta,.sc-pop .sc-az-n,.sc-pop .sc-az-v{display:none}
+  .sc-pop .sc-pop-p{order:2;font-size:13px;line-height:18px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;cursor:pointer}
+  .sc-pop .sc-pop-n{display:inline}
+  .sc-pop .btn.primary{order:3;min-width:40px;min-height:40px;padding:0;justify-content:center;border-radius:var(--r-full)}
+  .sc-pop .icon-btn{order:4}
+  .sc-pop.via{transform:translateY(-12px)}
+}
+@keyframes sc-giu{from{opacity:0;transform:translateY(-12px)}}
 /* =========================================================================
    Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi
    ========================================================================= */

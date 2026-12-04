@@ -213,12 +213,18 @@ const Scoperta = (() => {
     // chi l'ha già aperto se lo sente ricordare per quello che è: un lavoro lasciato a metà
     const pre = s0 === 'aperto' ? `Hai aperto «${nome}» ma non ci hai ancora lavorato un file.` : s0 === 'provato' ? `Hai provato «${nome}» ma non sei arrivato al risultato.` : null;
     const el = h('aside', { class: 'nv-pop sc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Lo sapevi?', dataset: { id: k, stato: s0 } },
-      h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), ' Lo sapevi?'), iconBtn('x', 'Chiudi il suggerimento', chiudi)),
+      h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), h('span', { class: 'sc-k-t' }, ' Lo sapevi?')), iconBtn('x', 'Chiudi il suggerimento', chiudi)),
       pre ? h('p', { class: 'sc-pop-pre' }, pre) : null,
-      h('p', { class: 'sc-pop-p' }, SAPEVI[k]),
+      // al telefono la frase stessa apre lo strumento, preceduta dal suo nome
+      h('p', { class: 'sc-pop-p', onclick: () => { if (matchMedia('(max-width:640px)').matches) { st.ig = 0; salva(); chiudi(); Flow.go(k); } } }, h('b', { class: 'sc-pop-n' }, nome + ' · '), SAPEVI[k]),
       h('div', { class: 'row nv-az sc-pop-az' },
         h('button', { type: 'button', class: 'btn sm ghost sc-basta', onclick: () => { st.basta = true; salva(); chiudi(); toast('Non ti mostro più i suggerimenti. Puoi riattivarli dal menu, in Impostazioni.'); } }, 'Non mostrarli più'),
-        h('button', { type: 'button', class: 'btn sm primary', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } }, (s0 === 'mai' ? 'Prova «' : 'Riprendi «') + nome + '»', ic('arrow', 14))));
+        h('button', { type: 'button', class: 'btn sm primary', 'aria-label': (s0 === 'mai' ? 'Prova «' : 'Riprendi «') + nome + '»', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } },
+          h('span', { class: 'sc-az-v' }, s0 === 'mai' ? 'Prova' : 'Riprendi'), h('span', { class: 'sc-az-n' }, ' «' + nome + '»'), ic('arrow', 14))));
+    // al telefono è una striscia sottile in alto, appena sotto la barra: non copre il riquadro del file né i pulsanti
+    const barra = document.querySelector('.topbar');
+    // e scorre via con la pagina: scendendo tra gli strumenti non ti segue
+    el.style.setProperty('--sc-top', Math.max(0, Math.round((barra ? barra.getBoundingClientRect().bottom : 0) + scrollY)) + 'px');
     document.body.append(el);
     addEventListener('hashchange', via);
     return el;

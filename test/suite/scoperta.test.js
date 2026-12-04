@@ -70,7 +70,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx, errori } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi', 'unisci']) }, 'desk1440', true);
     await page.evaluate(() => Scoperta.fatto('unisci'));   // Unisci usato fino in fondo, Comprimi solo aperto
     await page.evaluate(() => Scoperta.forse(10)); await page.waitForSelector('.sc-pop', { timeout: 3000 });
-    const t = await page.locator('.sc-pop').innerText(), k1 = await page.locator('.sc-pop').getAttribute('data-id'), s1 = await page.locator('.sc-pop').getAttribute('data-stato');
+    const t = (await page.locator('.sc-pop').innerText()).replace(/\s+/g, ' '), k1 = await page.locator('.sc-pop').getAttribute('data-id'), s1 = await page.locator('.sc-pop').getAttribute('data-stato');
     ok(/Lo sapevi\?/.test(t) && /Non mostrarli più/.test(t) && (s1 === 'mai' ? /Prova «/ : /Riprendi «/).test(t), 'contenuto: ' + t.replace(/\s+/g, ' ').slice(0, 300));
     ok(k1 && k1 !== 'unisci' && s1 !== 'usato', 'suggerisce uno strumento già usato: ' + k1);
     const box = await page.locator('.sc-pop').boundingBox(), vp = page.viewportSize();
@@ -96,7 +96,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const visti = {};
     for (let i = 0; i < 2; i++) {
       await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop');
-      const k = await page.locator('.sc-pop').getAttribute('data-id'); visti[k] = await page.locator('.sc-pop').innerText();
+      const k = await page.locator('.sc-pop').getAttribute('data-id'); visti[k] = (await page.locator('.sc-pop').innerText()).replace(/\s+/g, ' ');
       await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
     }
     ok(Object.keys(visti).sort().join() === 'comprimi,word', 'suggeriti: ' + Object.keys(visti));
@@ -161,12 +161,42 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!err.length, err.slice(0, 5).join(' · ')); await ctx.close();
   });
 
-  await prova('al telefono il suggerimento sta nello schermo e i pulsanti sono comodi', async () => {
-    const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphone13');
-    await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
-    const r = await page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(); return { p: [p.left, p.right, p.bottom], w: innerWidth, h: innerHeight, b: [...document.querySelectorAll('.sc-pop button')].map(x => x.getBoundingClientRect().height) }; });
-    ok(r.p[0] >= 0 && r.p[1] <= r.w && r.p[2] <= r.h, 'fuori schermo ' + JSON.stringify(r));
-    ok(r.b.every(hh => hh >= 40), 'pulsanti piccoli ' + r.b); await ctx.close();
+  await prova('al telefono è una striscia sottile in alto, che non copre il riquadro del file e scorre via con la pagina', async () => {
+    for (const dev of ['iphone13', 'iphoneSE']) {
+      const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, dev);
+      await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
+      const r = await page.evaluate(() => {
+        const p = document.querySelector('.sc-pop').getBoundingClientRect(), k = document.querySelector('.orb-pick').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
+        return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-p').innerText };
+      });
+      ok(r.sotto && r.top < 140 && r.h <= 60 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in alto ' + JSON.stringify(r));
+      ok(!r.copre, dev + ': copre «Scegli il file»');
+      ok(r.b.length === 2 && r.b.every(x => x >= 40), dev + ': pulsanti ' + r.b);
+      ok(/·/.test(r.testo) && r.testo.length > 20, dev + ': manca il nome dello strumento');
+      await page.mouse.wheel(0, 900); await page.waitForTimeout(500);
+      ok(await page.evaluate(() => document.querySelector('.sc-pop').getBoundingClientRect().bottom < 0), dev + ': la striscia segue lo scorrimento');
+      // toccare la frase apre lo strumento
+      await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
+      const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-p').click(); await page.waitForTimeout(600);
+      ok(await page.evaluate(id => location.hash === '#' + id && !document.querySelector('.sc-pop'), k), dev + ': toccare la striscia non apre ' + k);
+      await ctx.close();
+    }
+  });
+
+  await prova('solo in home: mai nelle pagine (Progetti, Compiti, Ricette, Attività) né negli strumenti, anche passato l’intervallo', async () => {
+    const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphone13', true);
+    await page.evaluate(() => Scoperta.forse(10)); await page.waitForSelector('.sc-pop');
+    const pagine = await page.evaluate(() => ['progetti', 'compiti', 'ricette', 'attivita', 'comprimi'].filter(id => PAGES[id] || TOOLS[id]));
+    ok(pagine.length >= 4, 'pagine: ' + pagine);
+    let passo = 0;
+    for (const id of pagine) {
+      await page.evaluate(i => { location.hash = i; }, id); await page.waitForTimeout(700);
+      ok(!(await page.locator('.sc-pop').count()), 'resta aperto in #' + id);
+      await page.clock.fastForward('11:00'); await page.waitForTimeout(400); passo++;
+      ok(!(await page.locator('.sc-pop').count()), 'compare in #' + id + ' dopo l’intervallo');
+    }
+    await torna(page); await page.clock.fastForward('00:40'); await page.waitForSelector('.sc-pop', { timeout: 3000 });
+    ok(passo === pagine.length, 'giro incompleto'); await ctx.close();
   });
 
   await b.close(); console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
