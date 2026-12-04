@@ -186,7 +186,10 @@ const Scoperta = (() => {
   function apri(id) {
     if (!TOOLS[id]) return; carica();
     primaVolta = !st.u[id];
-    st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1); salva();
+    st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1);
+    // la prima volta lo strumento si vede com'è oggi: i cambiamenti già usciti non sono «Aggiornato» per te
+    if (primaVolta) { const c = cambi(id); if (c.length) st.a[id] = c[0].v; }
+    salva();
     if (primaVolta) document.querySelectorAll(`.nuovo-b[data-id="${id}"]:not(.agg)`).forEach(b => b.remove());
   }
   const aperto = id => !!carica().u[id];

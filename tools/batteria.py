@@ -22,6 +22,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.chdir(ROOT)
 TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell'ultimo giro: si parte dalle più lunghe
 
+# prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
+# giro col ponte MQTT si disturbano se girano insieme, da sole sono stabili
+CATENA = {'rete': 'rete', 'ponte': 'rete'}
 SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench']
 
@@ -115,14 +118,17 @@ def main():
     elenco = prove(parti_ui, mirate)
     try: prima = json.loads(TEMPI.read_text())
     except Exception: prima = {}
-    elenco.sort(key=lambda p: -prima.get(p[0], 900 if p[0].startswith('ui-') else 60))
+    stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 60)
+    catene = {}
+    for p in elenco: catene.setdefault(CATENA.get(p[0], p[0]), []).append(p)   # le prove di una catena vanno una dopo l'altra
     cadute = []
-    with ThreadPoolExecutor(paralleli) as pool:
-        lavori = {pool.submit(esegui, *p, out): p for p in elenco}
-        for fut in as_completed(lavori):
-            p = lavori[fut]; v, s, rc = fut.result(); tempi[p[0]] = s
+    def catena(ps):
+        for p in ps:
+            v, s, rc = esegui(*p, out); tempi[p[0]] = s
             if v: riga(f'✓ {p[0]}  ({durata(s)})')
             else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append(p)
+    with ThreadPoolExecutor(paralleli) as pool:
+        for f in as_completed([pool.submit(catena, ps) for ps in sorted(catene.values(), key=lambda ps: -sum(map(stima, ps)))]): f.result()
 
     # 3. ciò che è caduto si rifà da solo, senza altre prove in corso
     for p in cadute:

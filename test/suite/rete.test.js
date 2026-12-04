@@ -3,7 +3,8 @@
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path'), crypto = require('crypto'), fs = require('fs');
-const PORTA = 8790 + (process.env.PONTE === '1' ? 50 : 0) + Math.floor(Math.random() * 50)   // intervalli solo suoi (anche col ponte): la batteria va in parallelo, BASE = `http://127.0.0.1:${PORTA}`;
+// porta in un intervallo solo suo (anche col ponte): la batteria esegue le prove in parallelo
+const PORTA = 8790 + (process.env.PONTE === '1' ? 50 : 0) + Math.floor(Math.random() * 50), BASE = `http://127.0.0.1:${PORTA}`;
 const ok = (c, m) => { if (!c) throw new Error(m); };
 // le cartelle temporanee delle prove si cancellano all'uscita (file da decine di MB a ogni giro)
 const temporanee = []; process.on('exit', () => { for (const d of temporanee) try { fs.rmSync(d, { recursive: true, force: true }); } catch { } });

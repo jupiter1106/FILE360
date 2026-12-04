@@ -21,6 +21,9 @@ const ZipDivisa = (() => {
   const u64 = (d, o) => u32(d, o) + u32(d, o + 4) * 4294967296;
   const pezzo = async (blob, a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer());
   const MAX32 = 0xFFFFFFFF, MAX16 = 0xFFFF;
+  // «creato da» Unix (3) con i permessi soliti, come Info-ZIP, Python e macOS: con «MS-DOS» unzip di Debian/Ubuntu in
+  // italiano (UTF-8) converte i nomi da CP437 anche col segno UTF-8 e scrive «Pratica ├и» al posto di «Pratica è»
+  const VMADE = 3 << 8 | 20, EATTR_FILE = 0o100644 * 65536 + 0x20, EATTR_CARTELLA = 0o40755 * 65536 + 0x10;
   const errore = (msg, codice) => Object.assign(new Error(msg), { codice });
 
   /* ---------- CRC-32 (lo stesso dello ZIP), a otto byte per giro ---------- */
@@ -140,7 +143,7 @@ const ZipDivisa = (() => {
   function voceSciolta(nome, { mtime, cartella = false } = {}) {
     const { time, date } = dosTempo(mtime);
     const nomeB = te.encode(nome);
-    return { nome, nomeB, vMade: 20, vNeed: 20, flags: 0x800, method: 0, time, date, crc: 0, csize: 0, usize: 0, iattr: 0, eattr: cartella ? 0x10 : 0x20, xC: new Uint8Array(0), xL: new Uint8Array(0), comm: new Uint8Array(0), dir: cartella, cifrato: false };
+    return { nome, nomeB, vMade: VMADE, vNeed: 20, flags: 0x800, method: 0, time, date, crc: 0, csize: 0, usize: 0, iattr: 0, eattr: cartella ? EATTR_CARTELLA : EATTR_FILE, xC: new Uint8Array(0), xL: new Uint8Array(0), comm: new Uint8Array(0), dir: cartella, cifrato: false };
   }
   // file che i sistemi creano da soli e che nessuno vuole ricevere: anteprime di Windows, indici del Mac
   const diSistema = nome => { const p = String(nome).replace(/\\/g, '/'); const b = p.split('/').filter(Boolean).pop() || ''; return /(^|\/)__MACOSX\//.test(p) || /^(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.ini|\.localized)$/i.test(b) || /^\._/.test(b) || /^~\$/.test(b); };
