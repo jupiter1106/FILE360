@@ -2158,7 +2158,7 @@ const Drawer = (() => {
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>
           h('button', { type: 'button', role: 'radio', 'aria-checked': String(Prefs.anim === v), class: 'dr-chip' + (Prefs.anim === v ? ' on' : ''), onclick: () => { Prefs.set({ anim: v, asked: true }); build(); } }, l))),
-        typeof Scoperta !== 'undefined' ? h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Suggerimenti «Lo sapevi?»', title: 'In home, ogni tanto, su uno strumento che non hai ancora usato fino in fondo' }, h('span', { class: 'dr-lab' }, 'Suggerimenti'), [[true, 'Sì'], [false, 'No']].map(([v, l]) =>
+        typeof Scoperta !== 'undefined' ? h('div', { class: 'dr-theme dr-sugg', role: 'radiogroup', 'aria-label': 'Suggerimenti «Lo sapevi?»', title: 'In home, ogni tanto, su uno strumento che non hai ancora usato fino in fondo' }, h('span', { class: 'dr-lab' }, 'Suggerimenti'), [[true, 'Sì'], [false, 'No']].map(([v, l]) =>
           h('button', { type: 'button', role: 'radio', 'aria-checked': String(Scoperta.attivi() === v), class: 'dr-chip' + (Scoperta.attivi() === v ? ' on' : ''), onclick: () => { Scoperta.attiva(v); build(); } }, l))) : null),
       h('div', { class: 'dr-foot' },
         themeBtn && !themeBtn.hidden && window.Theme ? h('div', { class: 'dr-theme', role: 'radiogroup', 'aria-label': 'Tema' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, l]) =>

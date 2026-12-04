@@ -1471,7 +1471,7 @@ html[data-anim=off] .tool-card.dropping .t-drop svg{animation:none!important}
 .qk.drop-ok,.qk.dropping{border-color:var(--hue)}
 .qk-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (pointer:coarse){.qk{min-height:44px}}
-.dr-set .dr-anim{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dr-set .dr-anim,.dr-set .dr-sugg{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .dr-lab{font:600 13px/1 var(--font);color:var(--muted);margin-right:4px}
 .qk-n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15}
 @media (pointer:coarse){.tl-s{min-width:44px;justify-content:center}}
