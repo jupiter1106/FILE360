@@ -16,7 +16,8 @@ async function filesFromDrop(dt) {
   if (!entries.some(e => e.isDirectory)) return direct;
   const out = [];
   const walk = async en => {
-    if (en.isFile) await new Promise(res => en.file(f => { out.push(f); res(); }, res));
+    // il percorso dentro la cartella resta sul file (_rel): serve a chi ricrea le cartelle, come Dividi ZIP
+    if (en.isFile) await new Promise(res => en.file(f => { try { f._rel = String(en.fullPath || '').replace(/^\/+/, ''); } catch { } out.push(f); res(); }, res));
     else if (en.isDirectory) { const r = en.createReader(); let batch; do { batch = await new Promise(res => r.readEntries(res, () => res([]))); for (const e of batch) await walk(e); } while (batch.length); }
   };
   for (const en of entries) { try { await walk(en); } catch (e) { /* voce saltata */ } }

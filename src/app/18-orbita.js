@@ -11,7 +11,7 @@ const Orbita = (() => {
     ['dati', 'Leggi i dati', 'DATI', 'teal', 'table', ['estrattoconto', 'estrai', 'f24', 'visure', 'laboratorio', 'conta', 'tesi']],
     ['fisco', 'Fisco e studio', 'FISCO', 'blue', 'invoice', ['vendite', 'fatture', 'incassi', 'analisi', 'xbrl', 'firme', 'conforme', 'qrsepa', 'contratto']],
     ['controlla', 'Controlla', 'CONTROLLA', 'magenta', 'search', ['leggicontratto', 'confronta', 'autentica', 'rilevaai', 'verificapdfa', 'misure']],
-    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa']],
+    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa', 'dividizip']],
   ];
   const T = {
     comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'], word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'], excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
@@ -27,7 +27,7 @@ const Orbita = (() => {
     vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Fatture pagate', 'Quali fatture sono state davvero pagate.'],
     analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
     conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall’app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
-    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
+    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'], dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche sotto i 30 MB e con password; estrai i file.'],
     rilevaai: ['Testo scritto con l’AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
     assistente: ['Prepara il file', 'Dici a cosa serve il file, file360 fa i passaggi giusti.'], passa: ['Invia file', 'Al tuo telefono o a un collega: diretto e cifrato.'],
   };
@@ -72,8 +72,10 @@ const Orbita = (() => {
   /* ---------- un riquadro ---------- */
   function riquadro(id, sz, { lista = false } = {}) {
     const c = catOf[id], [n, d] = T[id];
+    const nuovo = typeof Scoperta !== 'undefined' ? Scoperta.bollino(id) : null;
     const a = h('a', { class: (lista ? 'intent tl ' : 'orb-pop ') + 'orb-bx' + (sz ? ' ' + sz : ''), href: urlFor(id), draggable: 'false', dataset: { id }, title: TOOLS[id].desc, style: { '--c': HUE[c[3]] }, onclick: vai(id) },
-      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
+      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tgr' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), nuovo),
+        h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
       h('span', { class: 'orb-ar', 'aria-hidden': 'true' }, ic('arrow', 16)),
       h('span', { class: 'orb-il', dataset: { id }, 'aria-hidden': 'true' }),
       h('span', { class: 'led', 'aria-hidden': 'true' }));
@@ -156,14 +158,17 @@ const Orbita = (() => {
     const guide = TOOLS.assistente ? h('a', { class: 'intent guide orb-guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' }, onclick: vai('assistente') },
       h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 14)), h('span', {}, 'Non sai cosa ti serve? Ti guido io'), ic('arrow', 14)) : null;
     if (guide) dropOpens(guide, 'assistente');
+    // il numero dei servizi si conta: cresce da solo a ogni strumento nuovo
+    const N = new Set(CAT.flatMap(c => c[5]).filter(esiste)).size;
     return h('section', { class: 'hero orb-hero' },
       h('span', { class: 'orb-blob b1', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b2', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b3', 'aria-hidden': 'true' }),
       h('h1', {}, 'Ogni documento, ', h('em', {}, 'a 360°.')),
-      h('p', { class: 'orb-sub' }, IS_SITE ? 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti nel browser, senza caricare i file.' : 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti su questo dispositivo.'),
+      h('p', { class: 'orb-sub' }, IS_SITE ? `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti nel browser, senza caricare i file.` : `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti su questo dispositivo.`),
       stage,
       h('div', { class: 'orb-find' }, homeSearch(), guide),
-      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
-        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Tutti i 49 servizi, per categoria o per attività')));
+      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' },
+        h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
+        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, `Tutti i ${N} servizi, per categoria o per attività`)));
   }
 
   /* ---------- passa i file sulla tua rete: telefono ↔ computer, computer ↔ computer ---------- */
