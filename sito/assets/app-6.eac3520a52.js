@@ -60,7 +60,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Telefono: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -3878,7 +3878,7 @@ const SEO = (() => {
       slug: 'passa-file', title: 'Invia file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
       desc: 'Passa foto, documenti e file di ogni dimensione tra telefono e computer inquadrando un QR: collegamento diretto sulla tua rete, cifrato, senza app, account, cloud né cavi. Funziona tra iPhone, Android, Windows e Mac. Ogni file arriva con l\u2019impronta verificata.',
       h1: 'Invia file tra telefono, computer e colleghi', h2: 'Come passare un file dal telefono al computer senza cavo né cloud', rel: ["immagini", "migliora", "comprimi"],
-      steps: ['Sul computer apri «Invia file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta il telefono ti chiede di mandarti un link di abbinamento.', 'Fotografa un documento o scegli i file: arrivano sull\u2019altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
+      steps: ['Sul computer apri «Invia file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta si presenta da solo: confronta il codice di controllo sui due schermi.', 'Scansiona i documenti (lo scatto parte da solo) o scegli i file: arrivano sull\u2019altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
       faq: [
         ['I file passano da un server?', 'No: viaggiano direttamente tra i due dispositivi sulla tua rete, cifrati. Non c\u2019è nessun server di mezzo, nemmeno per mettere in contatto i dispositivi: le informazioni per collegarsi stanno nel QR.'],
         ['Serve la stessa rete?', 'Sì: telefono e computer devono essere sulla stessa rete, per esempio la Wi-Fi di casa o dell\u2019ufficio (il computer può essere collegato col cavo allo stesso router). Senza Wi-Fi puoi attivare l\u2019hotspot del telefono e collegarci il computer. In 4G/5G il collegamento diretto non è possibile.'],
@@ -4791,6 +4791,18 @@ function prewarm(t) {
   setTimeout(() => { try { if (typeof PdfJs !== 'undefined' && (!t || t.pdfIn !== false)) PdfJs.load(); warmLibs(id, true); } catch (e) { console.warn(e); } }, 30);
 }
 addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { const t = TOOLS[CURRENT_TOOL]; prewarm(t || null); } }, { once: false, passive: true });
+// sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
+const NO_TELEFONO = new Set(['verificapdfa', 'autentica', 'immaginipdf']);
+function telefonoButton(t, onFiles) {
+  if (IS_TOUCH || t.anyFile || !/\.pdf|image/.test(t.accept || '')) return null;
+  const id = Object.keys(TOOLS).find(k => TOOLS[k] === t); if (NO_TELEFONO.has(id)) return null;
+  const img = !/\.pdf/.test(t.accept || '');
+  return h('button', { type: 'button', class: 'btn sm ghost dz-tel', title: 'Usa il telefono come scanner', onclick: async e => {
+    e.stopPropagation(); Later.serve('Telefono');
+    const f = await Telefono.chiedi('scan', { per: t.short, uscita: img ? 'img' : 'pdf', multiplo: !!t.multiple });
+    if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }
+  } }, ic('phone', 15), 'Scansiona col telefono');
+}
 function dropzone(t, onFiles) {
   const input = h('input', { type: 'file', class: 'dz-input', accept: /\.pdf/.test(t.accept) ? t.accept + ',.p7m,.tsd,.m7m' : t.accept || undefined, multiple: t.multiple, hidden: true,
     onchange: () => { const f = acceptFiles(t, input.files); input.value = ''; if (f.length) onFiles(f); } });
@@ -4812,6 +4824,7 @@ function dropzone(t, onFiles) {
       : h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), t.multiple ? 'Scegli i file' : 'Scegli il file'),
     // al telefono: foto del documento direttamente dalla fotocamera (poi raddrizzata e pulita dallo strumento)
     t.pdfIn === false || /image/.test(t.accept || '') ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
+    telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined' ? h('button', { class: 'btn sm ghost dz-cloud cloud-btn', title: 'Apri dal cloud', onclick: async e => { e.stopPropagation(); const f = await Cloud.pick({ multiple: !!t.multiple }); if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); } } }, ic('cloud', 15), 'Apri dal cloud') : null,
     t.noFile && !t.noFileFirst ? h('button', { type: 'button', class: 'btn dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile) : null,
     h('div', { class: 'dz-note' }, ic('shield', 15), IS_SITE ? (t.multiple ? 'I file vengono elaborati nel browser, senza caricarli su un server' : 'Il file viene elaborato nel browser, senza caricarlo su un server') : 'Il file viene elaborato solo sul tuo dispositivo, senza caricamenti online'),
@@ -4985,9 +4998,10 @@ const Cmd = (() => {
   };
 
   // oltre agli strumenti: le pagine del tuo lavoro (progetti, ricette, attività) e le ricette salvate
-  const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...(typeof Ricette !== 'undefined' ? Ricette.list().map(r => 'recipe:' + r.id) : [])];
+  const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...(typeof Ricette !== 'undefined' ? Ricette.list().map(r => 'recipe:' + r.id) : []), ...(IS_TOUCH ? [] : ['act:telefono'])];
   const info = id => {
     if (id.startsWith('page:')) { const P = PAGES[id.slice(5)]; return P && { title: P.title, desc: P.desc, hue: P.hue, icon: P.icon, words: { progetti: 'progetto progetti lavoro salvati versioni cronologia riprendi workspace', ricette: 'ricetta ricette automazione sequenza passaggi chiusura mensile cartella batch', attivita: 'attività registro log storico operazioni audit csv json sha' }[id.slice(5)] || '' }; }
+    if (id === 'act:telefono') return { title: 'Scansiona col telefono', desc: 'Il telefono fa da scanner: inquadri i fogli, arriva un PDF raddrizzato e pulito', hue: '#0EA5E9', icon: 'phone', words: 'scansione scansiona scanner scannerizza telefono cellulare smartphone fotocamera foto documento fogli acquisisci digitalizza' };
     if (id.startsWith('recipe:')) { const r = typeof Ricette !== 'undefined' && Ricette.get(id.slice(7)); return r && { title: 'Ricetta «' + r.name + '»', desc: Ricette.stepsText(r), hue: '#7C3AED', icon: 'recipe', words: 'ricetta esegui ' + r.name }; }
     const t = TOOLS[id]; return t && { title: t.title, desc: SHORT_DESC[id] || t.desc || '', hue: t.hue, icon: t.icon };
   };
@@ -5003,7 +5017,7 @@ const Cmd = (() => {
     const n = DF.get(st) || 1; return n <= 1 ? 1 : n === 2 ? .85 : n <= 4 ? .65 : .45;
   };
   const score = (id, query) => {
-    if (id.startsWith('page:') || id.startsWith('recipe:')) return scoreExtra(id, query);
+    if (id.startsWith('page:') || id.startsWith('recipe:') || id.startsWith('act:')) return scoreExtra(id, query);
     const t = TOOLS[id]; if (!t) return 0;
     const title = normalize(t.title || ''), short = normalize(t.short || ''),
       desc = normalize((SHORT_DESC[id] || t.desc || '') + ' ' + id),
@@ -5054,6 +5068,7 @@ const Cmd = (() => {
   const pick = id => {
     close({ restoreFocus: false });
     if (id && id.startsWith('page:')) { nav(id.slice(5)); return; }
+    if (id === 'act:telefono') { Later.serve('Telefono'); Telefono.chiedi('scan', { per: '' }).then(async f => { if (f?.length) showResult(await Promise.all(f.map(async x => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()), type: x.type }))), { title: 'Scansione pronta' }); }); return; }
     if (id && id.startsWith('recipe:')) { nav('ricette'); setTimeout(() => { const c = document.querySelector(`.rc-card[data-id="${id.slice(7)}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1600); } }, 300); return; }
     if (id && TOOLS[id]) {
       Recents.push(id);
@@ -18300,6 +18315,11 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.9', nome: 'Dal telefono', data: '2026-12-03', punti: [
+    'Il telefono fa da scanner: negli strumenti che prendono PDF o immagini c\'è «Scansiona col telefono» (anche nella ricerca rapida). Inquadri il QR, poi i fogli uno dopo l\'altro: il telefono scatta da solo quando il foglio è fermo e a fuoco, il computer lo raddrizza e lo pulisce a piena risoluzione e il PDF entra direttamente nello strumento.',
+    'Cinque modi di scansione: Pagine, Libro (due pagine per scatto), Documento (fronte e retro su un A4, a grandezza vera), Scontrino (alla sua misura) e Foto (com\'è, senza ritocchi). Sul computer scegli Colori, Grigi o Bianco e nero, giri o togli le pagine prima di usarle.',
+    'Dalla seconda volta non serve il QR: se sul telefono è aperto file360, il computer lo chiama e si collega da solo. E il primo collegamento non chiede più di copiare un link, né qui né in «Invia file».',
+    'Le foto vanno dal telefono al computer direttamente, sullo stesso Wi\u2011Fi e cifrate: non passano da nessun server. Per ritrovarsi, telefono e computer si scambiano solo pochi byte cifrati attraverso un servizio pubblico di messaggi.'] },
   { v: '2.8.1', nome: 'Avvio più leggero', data: '2026-12-03', punti: [
     'Nei primi secondi dopo l\'apertura la pagina risponde prima: mentre prepara gli strumenti in sottofondo non ricalcola più l\'aspetto di tutta la home a ogni pezzo, lo fa una volta sola alla fine. Nulla cambia in quello che vedi.'] },
   { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
@@ -19119,5 +19139,7 @@ Later.prefetch();
 setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
   setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
   // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
-  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);
+  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500);
+  // telefono abbinato a un computer: finché file360 è aperto e visibile, sente quando il computer gli chiede una scansione
+  setTimeout(() => { try { if (localStorage.getItem('file360-tel') === '1') { Later.serve('Telefono'); if (typeof Telefono !== 'undefined') Telefono.ascolta(); } } catch (e) { console.warn(e); } }, 3000); }, 0);
 
