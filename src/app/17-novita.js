@@ -3,6 +3,10 @@
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
+  { v: '2.11', nome: 'ZIP: crea, dividi, estrai', data: '2026-12-04', punti: [
+    'Nuovo strumento «ZIP: crea, dividi, estrai». Scegli una cartella o dei file: diventano un solo ZIP, oppure più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC) o in un numero di parti. Ogni ZIP è completo e si apre da solo: chi lo riceve non deve ricomporre niente.',
+    'Uno ZIP grande, anche di centinaia di MB, si divide senza ricomprimere: i file si copiano identici e ogni ZIP viene riaperto e controllato file per file. Oppure lo sfogli come una cartella: cerchi, scegli, estrai tutto in una cartella o apri un documento direttamente in file360.',
+    'Password facoltativa: AES-256 (la protezione forte di 7-Zip e WinZip) o «compatibile», che si apre con un doppio clic su Windows e Mac. Con «Estrai i file» si aprono anche gli ZIP protetti con AES che Windows e Mac non sanno aprire. Tutto resta sul dispositivo.'] },
   { v: '2.10', nome: 'Firma col telefono', data: '2026-12-04', punti: [
     'Nella finestra «La tua firma», dal computer, c\'è «Col telefono»: inquadri il QR (o, se il telefono è già abbinato e ha file360 aperto, basta toccare «Apri») e firmi con il dito sullo schermo del telefono. Mentre firmi la vedi comparire sul computer; con «Fatto» entra nel documento.',
     'La firma arriva come tratti, non come foto: il computer la ridisegna a 1600 px, quindi resta nitida a qualsiasi grandezza e ha lo sfondo trasparente. Si può togliere l\'ultimo tratto, ricominciare e scegliere il colore dell\'inchiostro; con «Ricorda» resta tra le firme salvate.',

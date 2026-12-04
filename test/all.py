@@ -49,6 +49,7 @@ run('sito: 48 pagine con il contenuto nell’HTML, CSP senza script non elencati
 run('app installabile: service worker, pagine e OCR senza rete', ['node', 'test/suite/pwa.test.js'], lambda o: 'tutti verdi' in o)
 run('stress rapido: Oscura senza dati nascosti residui, firme false mai «valide»', ['python3', 'test/stress/quick.py'], lambda o: 'tutto a posto' in o)
 run('firme e p7m', ['node', 'test/suite/firme.test.js'], lambda o: 'tutti verdi' in o)
+run('ZIP: cartella in uno o più ZIP, password AES-256 e compatibile, ZIP da 100 MB diviso sotto i 30 MB, estrazione con password, controllati con 7-Zip', ['node', 'test/suite/zip.test.js'], lambda o: 'tutti verdi' in o)
 num = lambda o, rx: float(re.search(rx, o).group(1).replace(',', '.'))
 run('modifica fedele (prova 1): 13/13 righe identiche', ['node', 'test/bench/edit_bench.js'], lambda o: 'identico al pixel: 13/13' in o and 'fuori dalle righe toccate: 0 pixel' in o)
 run('modifica fedele (prova 2): 7/7', ['node', 'test/bench/edit_bench.js', '--pdf', 'prova2'], lambda o: 'identico al pixel: 7/7' in o)

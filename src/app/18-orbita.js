@@ -11,7 +11,7 @@ const Orbita = (() => {
     ['dati', 'Leggi i dati', 'DATI', 'teal', 'table', ['estrattoconto', 'estrai', 'f24', 'visure', 'laboratorio', 'conta', 'tesi']],
     ['fisco', 'Fisco e studio', 'FISCO', 'blue', 'invoice', ['vendite', 'fatture', 'incassi', 'analisi', 'xbrl', 'firme', 'conforme', 'qrsepa', 'contratto']],
     ['controlla', 'Controlla', 'CONTROLLA', 'magenta', 'search', ['leggicontratto', 'confronta', 'autentica', 'rilevaai', 'verificapdfa', 'misure']],
-    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa']],
+    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa', 'dividizip']],
   ];
   const T = {
     comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'], word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'], excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
@@ -27,7 +27,7 @@ const Orbita = (() => {
     vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Fatture pagate', 'Quali fatture sono state davvero pagate.'],
     analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
     conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall’app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
-    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
+    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'], dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche sotto i 30 MB e con password; estrai i file.'],
     rilevaai: ['Testo scritto con l’AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
     assistente: ['Prepara il file', 'Dici a cosa serve il file, file360 fa i passaggi giusti.'], passa: ['Invia file', 'Al tuo telefono o a un collega: diretto e cifrato.'],
   };

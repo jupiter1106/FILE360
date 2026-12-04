@@ -22,7 +22,8 @@ async function filesFromDrop(dt) {
   if (!entries.some(e => e.isDirectory)) return direct;
   const out = [];
   const walk = async en => {
-    if (en.isFile) await new Promise(res => en.file(f => { out.push(f); res(); }, res));
+    // il percorso dentro la cartella resta sul file (_rel): serve a chi ricrea le cartelle, come Dividi ZIP
+    if (en.isFile) await new Promise(res => en.file(f => { try { f._rel = String(en.fullPath || '').replace(/^\/+/, ''); } catch { } out.push(f); res(); }, res));
     else if (en.isDirectory) { const r = en.createReader(); let batch; do { batch = await new Promise(res => r.readEntries(res, () => res([]))); for (const e of batch) await walk(e); } while (batch.length); }
   };
   for (const en of entries) { try { await walk(en); } catch (e) { /* voce saltata */ } }
@@ -2098,17 +2099,19 @@ const Flow = (() => {
     const add = (...ids) => ids.forEach(id => { if (TOOLS[id] && !out.includes(id)) out.push(id); });
     if (has('fattura')) add('fatture');
     if (has('xbrl') || files.some(f => /\.xbrl\.p7m$/i.test(f.name))) add('analisi', 'xbrl');
-    if (has('zip')) add('xbrl');
+    if (has('zip')) add('dividizip', 'xbrl');
     if (has('p7m')) add('firme');
     if (pdfs + imgs > 1) add('unisci');
     if (imgs && !pdfs) add('immagini', 'ocr', 'excel', 'word');
     if (pdfs) add('comprimi', 'pdfa', 'modifica', 'excel', 'word', 'ocr', 'ordina');
     if (imgs && pdfs) add('immagini');
+    // file di ogni tipo (o tanti file): metterli in uno ZIP
+    if (files.length > 1 || ks.some(k => !['pdf', 'p7m', 'img', 'fattura', 'xbrl'].includes(k))) add('dividizip');
     return out;
   }
   /* tutte le funzioni che accettano questi file (per tipo riconosciuto, poi per estensione) */
   const NON_SUL_FILE = new Set(['passa', 'contratto']);
-  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
+  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['dividizip', 'xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
   function accetta(id, f) {
     const t = TOOLS[id]; if (!t || NON_SUL_FILE.has(id)) return false;
     const k = kindOf(f), n = (f.name || '').toLowerCase();

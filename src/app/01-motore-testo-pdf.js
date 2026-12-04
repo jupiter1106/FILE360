@@ -1669,6 +1669,21 @@ const SEO = (() => {
         ['Il contratto viene caricato su un server?', 'No: tutto avviene nel browser. Il testo non lascia il dispositivo.'],
       ],
     },
+    dividizip: {
+      slug: 'dividere-file-zip', title: 'Creare, dividere ed estrarre file ZIP, anche con password',
+      desc: 'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',
+      h1: 'Creare, dividere ed estrarre ZIP', h2: 'Come creare, dividere o aprire uno ZIP', rel: ['comprimi', 'passa', 'unisci'],
+      steps: ['Trascina una cartella, dei file o uno ZIP (oppure «Scegli una cartella»).', 'Scegli cosa fare: un solo ZIP, più ZIP sotto un peso (per esempio 30 MB) o in un numero di parti; con uno ZIP, dividerlo o estrarre i file. Se vuoi, aggiungi una password.', 'Scarica gli ZIP (ognuno completo e controllato file per file) o estrai i file in una cartella.'],
+      faq: [
+        ['Chi riceve gli ZIP divisi deve ricomporli?', 'No: ogni ZIP è un archivio completo, che si apre da solo con qualsiasi programma (anche quello già presente in Windows o sul Mac). Non sono volumi .z01, .z02 da riunire.'],
+        ['Che differenza c’è tra password AES-256 e «compatibile»?', 'AES-256 è la protezione forte, la stessa di 7-Zip e WinZip: si apre con 7-Zip, WinRAR, WinZip, Keka o con file360, ma non con Esplora file di Windows né con Utility Archivio del Mac. «Compatibile» si apre con un doppio clic ovunque, ma è debole: va bene contro i curiosi, non per dati personali o riservati.'],
+        ['Dividendo uno ZIP, i file vengono ricompressi o cambiati?', 'No: i dati compressi si copiano così come sono, con lo stesso codice di controllo (CRC). Alla fine ogni ZIP viene riaperto e ogni file controllato. I file già protetti da password restano protetti dalla stessa password.'],
+        ['E se un solo file è più grande del limite?', 'Se è salvato senza compressione viene compresso; se è un PDF si può dividere in più PDF di pagine consecutive; altrimenti resta intero, da solo in uno ZIP, e lo strumento lo dice.'],
+        ['Posso aprire uno ZIP con password che Windows non apre?', 'Sì: con «Estrai i file» scrivi la password e puoi estrarre tutto in una cartella, scaricare un file o aprirlo direttamente in file360. Funziona con le password AES (128, 192, 256 bit) e con quelle tradizionali.'],
+        ['Funziona con archivi molto grandi?', 'Sì: lo ZIP non viene caricato tutto in memoria, si leggono solo i pezzi che servono. Vanno bene archivi di centinaia di MB o di qualche GB, anche in formato ZIP64.'],
+        ['I file vengono caricati su un server?', 'No: tutto avviene nel browser. I file non lasciano il dispositivo.'],
+      ],
+    },
     autentica: {
       slug: 'verifica-autenticita-pdf', title: 'Verifica di autenticità di un PDF: il documento è stato modificato?',
       desc: 'Controlla se un PDF ricevuto (fattura, contratto, certificato, estratto conto) è stato modificato dopo la creazione: versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi dei metadati, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Senza upload.',
@@ -1733,6 +1748,9 @@ const TOOLS = {
               desc: 'Combina più PDF (e immagini) in un unico documento, nell’ordine che preferisci.', start: (...a) => startMerge(...a) },
   immagini: { title: 'Immagini in PDF', short: 'Immagini in PDF', icon: 'photo', hue: '#DB2777', accept: IMG_ACCEPT, multiple: true, pdfIn: false,
               desc: 'Converti foto e scansioni (JPG, PNG, HEIC, TIFF, WebP…) in PDF, con formato e margini a scelta.', start: (...a) => startImages(...a) },
+  dividizip: { title: 'ZIP: crea, dividi, estrai', short: 'ZIP', icon: 'zip', hue: '#0D9488', accept: '', multiple: true, anyFile: true, folder: true, folderFirst: true, noCamera: true, pdfIn: false, chain: false,
+              dzTitle: 'Trascina qui una cartella, dei file o uno ZIP', dzText: 'Cartella o file diventano uno ZIP (o più ZIP sotto il peso che scegli, per esempio 30 MB), anche con password. Uno ZIP grande, anche di centinaia di MB, si divide o si apre per estrarre i file. Tutto resta sul tuo dispositivo.',
+              desc: 'Crea uno ZIP da file o cartelle, oppure più ZIP sotto un peso (ognuno si apre da solo, niente volumi da ricomporre). Dividi uno ZIP grande senza ricomprimerlo. Estrai i file, anche da ZIP protetti con AES che Windows e Mac non aprono. Password AES-256 facoltativa. Ogni ZIP viene controllato.', start: (...a) => { Later.serve('startDividiZip'); return startDividiZip(...a); } },
   dividi:   { title: 'Dividi PDF', short: 'Dividi', icon: 'split', hue: '#1E88E5', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Separa ogni pagina, dividi ogni N pagine, per intervalli o estrai solo quelle scelte.', start: (...a) => startSplit(...a) },
   assistente: { title: 'Prepara il file per un uso', short: 'Prepara il file', icon: 'spark', hue: '#5A2BFF', accept: '.pdf,application/pdf', multiple: true,
@@ -1850,7 +1868,7 @@ const TOOLS = {
 // descrizioni brevi per le schede compatte
 const SHORT_DESC = {
   estrattoconto: 'Movimenti del conto in Excel, con verifica dei saldi', f24: 'F24, CU, 730, Redditi, IRAP, IVA in Excel', visure: 'Visure camerali e catastali in dati', laboratorio: 'Referti in tabella, valori fuori intervallo evidenziati',
-  incassi: 'Quali fatture sono state davvero pagate', autentica: 'Il PDF è stato modificato?', passa: 'Dal telefono al computer, diretto e cifrato', leggicontratto: 'Clausole a rischio prima di firmare', vendite: 'Mappa dei clienti e statistiche dalle fatture', contratto: 'Locazione e comodato guidati', rilevaai: 'Prove di testo AI e passaggi copiati', qrsepa: 'Il QR per pagare con bonifico', conforme: 'Dicitura di conformità, poi la firma', misure: 'Distanze e superfici in scala', conta: 'Parole, caratteri, cartelle', tesi: 'Modello Word e controllo del PDF', vettoriale: 'Timbri e loghi in SVG e PNG trasparente',
+  incassi: 'Quali fatture sono state davvero pagate', autentica: 'Il PDF è stato modificato?', dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file', passa: 'Dal telefono al computer, diretto e cifrato', leggicontratto: 'Clausole a rischio prima di firmare', vendite: 'Mappa dei clienti e statistiche dalle fatture', contratto: 'Locazione e comodato guidati', rilevaai: 'Prove di testo AI e passaggi copiati', qrsepa: 'Il QR per pagare con bonifico', conforme: 'Dicitura di conformità, poi la firma', misure: 'Distanze e superfici in scala', conta: 'Parole, caratteri, cartelle', tesi: 'Modello Word e controllo del PDF', vettoriale: 'Timbri e loghi in SVG e PNG trasparente',
   tavola: 'A0/A1 su fogli A4 o A3', officepdf: 'Word, Excel, PowerPoint e testi in PDF', filigrana: 'Scritta o logo su tutte le pagine', pdftesto: 'Testo e pagina web dal PDF', annota: 'Evidenzia, note e commenti', pdfppt: 'Una diapositiva per pagina',
   unisci: 'Più PDF e immagini in un solo documento', immagini: 'Foto e scansioni in un PDF ordinato', dividi: 'Separa pagine o intervalli in più file',
   comprimi: 'Riduci il peso mantenendo la qualità', modifica: 'Riscrivi il testo, aggiungi immagini e firme', ruota: 'Raddrizza pagine singole o tutte',
@@ -1869,7 +1887,7 @@ const SHORT_DESC = {
 };
 const FISCAL_GROUP = 'Fisco e firme digitali';
 const GROUPS = [
-  ['Prepara e invia', ['assistente', 'passa']],
+  ['Prepara e invia', ['assistente', 'passa', 'dividizip']],
   ['Modifica e proteggi', ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'proteggi']],
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi', 'impagina']],
   ['Converti e ottimizza', ['word', 'excel', 'officepdf', 'ocr', 'migliora', 'pdfa', 'verificapdfa', 'comprimi', 'immagini', 'immaginipdf', 'vettoriale']],
@@ -2589,13 +2607,17 @@ function dropzone(t, onFiles) {
     t.dzTitle ? h('h2', { class: 'dz-t' }, t.dzTitle) : h('h2', { class: 'dz-t' }, h('span', { class: 'dz-mouse' }, t.pdfIn === false ? 'Trascina qui le tue foto' : t.multiple ? 'Trascina qui i tuoi file' : 'Trascina qui il tuo file'),
       h('span', { class: 'dz-touch' }, t.pdfIn === false ? 'Scegli o scatta le foto' : t.multiple ? 'Scegli i file dal telefono' : 'Scegli il file dal telefono')),
     h('p', {}, t.dzText ? t.dzText : t.anyFile ? 'File firmato (.p7m, .tsd, .m7m) o PDF con firma digitale' : t.pdfIn === false ? 'JPG, PNG, HEIC, TIFF, WebP, GIF, BMP' : /image/.test(t.accept) ? 'PDF o immagini (JPG, PNG, HEIC…)' : 'Documento PDF'),
-    t.folder && CAN_PICK_DIR ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), 'Scegli i file'),
-      h('button', { class: 'btn', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('layers', 18), 'Cartella'))
+    t.folder && CAN_PICK_DIR ? (t.folderFirst
+      // chi lavora con le cartelle (ZIP): la cartella è la strada principale, i file subito accanto
+      ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-dir', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('folder', 18), 'Scegli una cartella'),
+        h('button', { type: 'button', class: 'btn dz-pick' }, ic('file', 18), 'Scegli i file'))
+      : h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), 'Scegli i file'),
+        h('button', { class: 'btn', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('layers', 18), 'Cartella')))
       // senza file è la strada principale (es. il contratto da compilare): quel pulsante viene prima ed è il principale
       : t.noFileFirst ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile), h('button', { type: 'button', class: 'btn dz-pick' }, ic('file', 18), t.pickLabel || 'Scegli il file'))
       : h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), t.multiple ? 'Scegli i file' : 'Scegli il file'),
     // al telefono: foto del documento direttamente dalla fotocamera (poi raddrizzata e pulita dallo strumento)
-    t.pdfIn === false || /image/.test(t.accept || '') ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
+    !t.noCamera && (t.pdfIn === false || /image/.test(t.accept || '')) ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
     telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined' ? h('button', { class: 'btn sm ghost dz-cloud cloud-btn', title: 'Apri dal cloud', onclick: async e => { e.stopPropagation(); const f = await Cloud.pick({ multiple: !!t.multiple }); if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); } } }, ic('cloud', 15), 'Apri dal cloud') : null,
     t.noFile && !t.noFileFirst ? h('button', { type: 'button', class: 'btn dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile) : null,
