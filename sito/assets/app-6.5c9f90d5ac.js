@@ -60,7 +60,7 @@ const Later = {
   all() { while (this.next()); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Telefono: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
+  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startDividiZip: 'zipdivisa', ZipDivisa: 'zipdivisa', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Telefono: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
@@ -1217,6 +1217,7 @@ function modal(content, { onClose, width, cls = '', label = '' } = {}) {
 let _dl = null;
 async function download(data, name, type = 'application/pdf') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (CURRENT_TOOL && typeof Scoperta !== 'undefined') try { Scoperta.fatto(CURRENT_TOOL); } catch { }   // un file salvato: strumento usato
   if (IS_ARTIFACT) {
     try {
       if (!_dl) _dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
@@ -3897,6 +3898,21 @@ const SEO = (() => {
         ['Il contratto viene caricato su un server?', 'No: tutto avviene nel browser. Il testo non lascia il dispositivo.'],
       ],
     },
+    dividizip: {
+      slug: 'dividere-file-zip', title: 'Creare, dividere ed estrarre file ZIP, anche con password',
+      desc: 'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',
+      h1: 'Creare, dividere ed estrarre ZIP', h2: 'Come creare, dividere o aprire uno ZIP', rel: ['comprimi', 'passa', 'unisci'],
+      steps: ['Trascina una cartella, dei file o uno ZIP (oppure «Scegli una cartella»).', 'Scegli cosa fare: un solo ZIP, più ZIP sotto un peso (per esempio 30 MB) o in un numero di parti; con uno ZIP, dividerlo o estrarre i file. Se vuoi, aggiungi una password.', 'Scarica gli ZIP (ognuno completo e controllato file per file) o estrai i file in una cartella.'],
+      faq: [
+        ['Chi riceve gli ZIP divisi deve ricomporli?', 'No: ogni ZIP è un archivio completo, che si apre da solo con qualsiasi programma (anche quello già presente in Windows o sul Mac). Non sono volumi .z01, .z02 da riunire.'],
+        ['Che differenza c\u2019è tra password AES-256 e «compatibile»?', 'AES-256 è la protezione forte, la stessa di 7-Zip e WinZip: si apre con 7-Zip, WinRAR, WinZip, Keka o con file360, ma non con Esplora file di Windows né con Utility Archivio del Mac. «Compatibile» si apre con un doppio clic ovunque, ma è debole: va bene contro i curiosi, non per dati personali o riservati.'],
+        ['Dividendo uno ZIP, i file vengono ricompressi o cambiati?', 'No: i dati compressi si copiano così come sono, con lo stesso codice di controllo (CRC). Alla fine ogni ZIP viene riaperto e ogni file controllato. I file già protetti da password restano protetti dalla stessa password.'],
+        ['E se un solo file è più grande del limite?', 'Se è salvato senza compressione viene compresso; se è un PDF si può dividere in più PDF di pagine consecutive; altrimenti resta intero, da solo in uno ZIP, e lo strumento lo dice.'],
+        ['Posso aprire uno ZIP con password che Windows non apre?', 'Sì: con «Estrai i file» scrivi la password e puoi estrarre tutto in una cartella, scaricare un file o aprirlo direttamente in file360. Funziona con le password AES (128, 192, 256 bit) e con quelle tradizionali.'],
+        ['Funziona con archivi molto grandi?', 'Sì: lo ZIP non viene caricato tutto in memoria, si leggono solo i pezzi che servono. Vanno bene archivi di centinaia di MB o di qualche GB, anche in formato ZIP64.'],
+        ['I file vengono caricati su un server?', 'No: tutto avviene nel browser. I file non lasciano il dispositivo.'],
+      ],
+    },
     autentica: {
       slug: 'verifica-autenticita-pdf', title: 'Verifica di autenticità di un PDF: il documento è stato modificato?',
       desc: 'Controlla se un PDF ricevuto (fattura, contratto, certificato, estratto conto) è stato modificato dopo la creazione: versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi dei metadati, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Senza upload.',
@@ -3961,6 +3977,9 @@ const TOOLS = {
               desc: 'Combina più PDF (e immagini) in un unico documento, nell\u2019ordine che preferisci.', start: (...a) => startMerge(...a) },
   immagini: { title: 'Immagini in PDF', short: 'Immagini in PDF', icon: 'photo', hue: '#DB2777', accept: IMG_ACCEPT, multiple: true, pdfIn: false,
               desc: 'Converti foto e scansioni (JPG, PNG, HEIC, TIFF, WebP\u2026) in PDF, con formato e margini a scelta.', start: (...a) => startImages(...a) },
+  dividizip: { title: 'ZIP: crea, dividi, estrai', short: 'ZIP', icon: 'zip', hue: '#0D9488', accept: '', multiple: true, anyFile: true, folder: true, folderFirst: true, noCamera: true, pdfIn: false, chain: false,
+              dzTitle: 'Trascina qui una cartella, dei file o uno ZIP', dzText: 'Cartella o file diventano uno ZIP (o più ZIP sotto il peso che scegli, per esempio 30 MB), anche con password. Uno ZIP grande, anche di centinaia di MB, si divide o si apre per estrarre i file. Tutto resta sul tuo dispositivo.',
+              desc: 'Crea uno ZIP da file o cartelle, oppure più ZIP sotto un peso (ognuno si apre da solo, niente volumi da ricomporre). Dividi uno ZIP grande senza ricomprimerlo. Estrai i file, anche da ZIP protetti con AES che Windows e Mac non aprono. Password AES-256 facoltativa. Ogni ZIP viene controllato.', start: (...a) => { Later.serve('startDividiZip'); return startDividiZip(...a); } },
   dividi:   { title: 'Dividi PDF', short: 'Dividi', icon: 'split', hue: '#1E88E5', accept: '.pdf,application/pdf', multiple: false,
               desc: 'Separa ogni pagina, dividi ogni N pagine, per intervalli o estrai solo quelle scelte.', start: (...a) => startSplit(...a) },
   assistente: { title: 'Prepara il file per un uso', short: 'Prepara il file', icon: 'spark', hue: '#5A2BFF', accept: '.pdf,application/pdf', multiple: true,
@@ -4078,7 +4097,7 @@ const TOOLS = {
 // descrizioni brevi per le schede compatte
 const SHORT_DESC = {
   estrattoconto: 'Movimenti del conto in Excel, con verifica dei saldi', f24: 'F24, CU, 730, Redditi, IRAP, IVA in Excel', visure: 'Visure camerali e catastali in dati', laboratorio: 'Referti in tabella, valori fuori intervallo evidenziati',
-  incassi: 'Quali fatture sono state davvero pagate', autentica: 'Il PDF è stato modificato?', passa: 'Dal telefono al computer, diretto e cifrato', leggicontratto: 'Clausole a rischio prima di firmare', vendite: 'Mappa dei clienti e statistiche dalle fatture', contratto: 'Locazione e comodato guidati', rilevaai: 'Prove di testo AI e passaggi copiati', qrsepa: 'Il QR per pagare con bonifico', conforme: 'Dicitura di conformità, poi la firma', misure: 'Distanze e superfici in scala', conta: 'Parole, caratteri, cartelle', tesi: 'Modello Word e controllo del PDF', vettoriale: 'Timbri e loghi in SVG e PNG trasparente',
+  incassi: 'Quali fatture sono state davvero pagate', autentica: 'Il PDF è stato modificato?', dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file', passa: 'Dal telefono al computer, diretto e cifrato', leggicontratto: 'Clausole a rischio prima di firmare', vendite: 'Mappa dei clienti e statistiche dalle fatture', contratto: 'Locazione e comodato guidati', rilevaai: 'Prove di testo AI e passaggi copiati', qrsepa: 'Il QR per pagare con bonifico', conforme: 'Dicitura di conformità, poi la firma', misure: 'Distanze e superfici in scala', conta: 'Parole, caratteri, cartelle', tesi: 'Modello Word e controllo del PDF', vettoriale: 'Timbri e loghi in SVG e PNG trasparente',
   tavola: 'A0/A1 su fogli A4 o A3', officepdf: 'Word, Excel, PowerPoint e testi in PDF', filigrana: 'Scritta o logo su tutte le pagine', pdftesto: 'Testo e pagina web dal PDF', annota: 'Evidenzia, note e commenti', pdfppt: 'Una diapositiva per pagina',
   unisci: 'Più PDF e immagini in un solo documento', immagini: 'Foto e scansioni in un PDF ordinato', dividi: 'Separa pagine o intervalli in più file',
   comprimi: 'Riduci il peso mantenendo la qualità', modifica: 'Riscrivi il testo, aggiungi immagini e firme', ruota: 'Raddrizza pagine singole o tutte',
@@ -4097,7 +4116,7 @@ const SHORT_DESC = {
 };
 const FISCAL_GROUP = 'Fisco e firme digitali';
 const GROUPS = [
-  ['Prepara e invia', ['assistente', 'passa']],
+  ['Prepara e invia', ['assistente', 'passa', 'dividizip']],
   ['Modifica e proteggi', ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'proteggi']],
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi', 'impagina']],
   ['Converti e ottimizza', ['word', 'excel', 'officepdf', 'ocr', 'migliora', 'pdfa', 'verificapdfa', 'comprimi', 'immagini', 'immaginipdf', 'vettoriale']],
@@ -4247,6 +4266,7 @@ function buildRail() {
     const fav = typeof Favs !== 'undefined' && Favs.has(id);
     const b = h('button', { class: 'rail-btn', dataset: { id }, title: t.title + (fav ? ' \u2605' : ''), style: { '--hue': t.hue }, onclick: () => Flow.go(id) }, ic(t.icon, 20), h('span', {}, t.short));
     if (fav) b.append(h('i', { class: 'fav-dot', 'aria-hidden': 'true' }));
+    const nu = typeof Scoperta !== 'undefined' && Scoperta.bollino(id, 'rail-nuovo'); if (nu) { b.append(nu); b.title += ' · Nuovo'; }
     return b;
   };
   const homeBtn = h('button', { class: 'rail-btn', dataset: { id: '' }, title: 'Tutti gli strumenti · Ctrl+K per cercare', style: { '--hue': 'var(--accent)' }, onclick: () => nav('') }, ic('grid', 20), h('span', {}, 'Home'));
@@ -4366,7 +4386,9 @@ const Drawer = (() => {
       h('section', { class: 'dr-sec dr-set', 'aria-label': 'Impostazioni' }, h('h3', {}, 'Impostazioni'),
         row(Prefs.profile()?.[2] || 'user', 'Il tuo lavoro', Prefs.profile() ? Prefs.profile()[1] + ' · cambia' : 'Facoltativo: metto in cima i tuoi strumenti', () => { close(); Onboard.show(); }),
         h('div', { class: 'dr-theme dr-anim', role: 'radiogroup', 'aria-label': 'Animazioni' }, h('span', { class: 'dr-lab' }, 'Animazioni'), [['full', 'Sì'], ['off', 'No']].map(([v, l]) =>
-          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Prefs.anim === v), class: 'dr-chip' + (Prefs.anim === v ? ' on' : ''), onclick: () => { Prefs.set({ anim: v, asked: true }); build(); } }, l)))),
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Prefs.anim === v), class: 'dr-chip' + (Prefs.anim === v ? ' on' : ''), onclick: () => { Prefs.set({ anim: v, asked: true }); build(); } }, l))),
+        typeof Scoperta !== 'undefined' ? h('div', { class: 'dr-theme dr-sugg', role: 'radiogroup', 'aria-label': 'Suggerimenti «Lo sapevi?»', title: 'In home, ogni tanto, su uno strumento che non hai ancora usato fino in fondo' }, h('span', { class: 'dr-lab' }, 'Suggerimenti'), [[true, 'Sì'], [false, 'No']].map(([v, l]) =>
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(Scoperta.attivi() === v), class: 'dr-chip' + (Scoperta.attivi() === v ? ' on' : ''), onclick: () => { Scoperta.attiva(v); build(); } }, l))) : null),
       h('div', { class: 'dr-foot' },
         themeBtn && !themeBtn.hidden && window.Theme ? h('div', { class: 'dr-theme', role: 'radiogroup', 'aria-label': 'Tema' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, l]) =>
           h('button', { type: 'button', role: 'radio', 'aria-checked': String(Theme.choice() === v), class: 'dr-chip' + (Theme.choice() === v ? ' on' : ''), title: v === 'auto' ? 'Come il dispositivo; se non ne ha uno, scuro dalle 15 alle 7' : null, onclick: () => Theme.set(v) }, l))) : null,
@@ -4673,6 +4695,7 @@ function openTool(id, preload, { fresh = false } = {}) {
   document.querySelectorAll('#toasts .toast.act').forEach(t => t.remove());
   const t = TOOLS[id]; CURRENT_TOOL = id; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail(id);
   if (typeof Recents !== 'undefined') Recents.push(id);
+  if (typeof Scoperta !== 'undefined') Scoperta.apri(id);
   Flow.onOpen(id);
   if (!preload && !fresh) preload = Flow.preloadFor(id);
   setMeta(id);
@@ -4691,6 +4714,7 @@ function openTool(id, preload, { fresh = false } = {}) {
       // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso
       h('button', { class: 'btn sm ghost th-sg', title: 'Segnala un problema con questo strumento', 'aria-label': 'Segnala un problema con questo strumento', onclick: () => segnala({ tipo: 'problema', extra: { segnalato: 'durante l\u2019uso' } }) }, ic('comment', 16), h('span', { class: 'th-l' }, 'Segnala')),
       changeBtn),
+    typeof Scoperta !== 'undefined' ? Scoperta.riga(id) : null,
     barSlot,
     stage);
   fillBar();
@@ -4707,6 +4731,7 @@ function openTool(id, preload, { fresh = false } = {}) {
     CURRENT_SUBJECT = files.length === 1 ? (files[0]?.name || '') : files.length > 1 ? `${files.length} file` : '';
     CURRENT_INPUT = [...files];
     if (!files._fromSession && typeof Counter !== 'undefined') Counter.files(files);
+    if (files.length && typeof Scoperta !== 'undefined') Scoperta.file(id);
     if (seoBox) seoBox.remove();
     try {
       const had = Flow.active();
@@ -4817,13 +4842,17 @@ function dropzone(t, onFiles) {
     t.dzTitle ? h('h2', { class: 'dz-t' }, t.dzTitle) : h('h2', { class: 'dz-t' }, h('span', { class: 'dz-mouse' }, t.pdfIn === false ? 'Trascina qui le tue foto' : t.multiple ? 'Trascina qui i tuoi file' : 'Trascina qui il tuo file'),
       h('span', { class: 'dz-touch' }, t.pdfIn === false ? 'Scegli o scatta le foto' : t.multiple ? 'Scegli i file dal telefono' : 'Scegli il file dal telefono')),
     h('p', {}, t.dzText ? t.dzText : t.anyFile ? 'File firmato (.p7m, .tsd, .m7m) o PDF con firma digitale' : t.pdfIn === false ? 'JPG, PNG, HEIC, TIFF, WebP, GIF, BMP' : /image/.test(t.accept) ? 'PDF o immagini (JPG, PNG, HEIC\u2026)' : 'Documento PDF'),
-    t.folder && CAN_PICK_DIR ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), 'Scegli i file'),
-      h('button', { class: 'btn', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('layers', 18), 'Cartella'))
+    t.folder && CAN_PICK_DIR ? (t.folderFirst
+      // chi lavora con le cartelle (ZIP): la cartella è la strada principale, i file subito accanto
+      ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-dir', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('folder', 18), 'Scegli una cartella'),
+        h('button', { type: 'button', class: 'btn dz-pick' }, ic('file', 18), 'Scegli i file'))
+      : h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), 'Scegli i file'),
+        h('button', { class: 'btn', onclick: e => { e.stopPropagation(); dirInput.click(); } }, ic('layers', 18), 'Cartella')))
       // senza file è la strada principale (es. il contratto da compilare): quel pulsante viene prima ed è il principale
       : t.noFileFirst ? h('div', { class: 'row dz-btns' }, h('button', { type: 'button', class: 'btn primary dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile), h('button', { type: 'button', class: 'btn dz-pick' }, ic('file', 18), t.pickLabel || 'Scegli il file'))
       : h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), t.multiple ? 'Scegli i file' : 'Scegli il file'),
     // al telefono: foto del documento direttamente dalla fotocamera (poi raddrizzata e pulita dallo strumento)
-    t.pdfIn === false || /image/.test(t.accept || '') ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
+    !t.noCamera && (t.pdfIn === false || /image/.test(t.accept || '')) ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
     telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined' ? h('button', { class: 'btn sm ghost dz-cloud cloud-btn', title: 'Apri dal cloud', onclick: async e => { e.stopPropagation(); const f = await Cloud.pick({ multiple: !!t.multiple }); if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); } } }, ic('cloud', 15), 'Apri dal cloud') : null,
     t.noFile && !t.noFileFirst ? h('button', { type: 'button', class: 'btn dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile) : null,
@@ -4854,6 +4883,8 @@ function route() {
   if (PATH_MODE && !PAGES[id]) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
   // messaggi dello studio da leggere: il pulsante in basso segue la pagina (sparisce nella chat)
   if (typeof Rete !== 'undefined' && Rete.pillola) setTimeout(() => Rete.pillola(), 400);
+  // «Lo sapevi?»: si chiude entrando in uno strumento; nelle altre sezioni (home, Progetti, Attività\u2026) può arrivare
+  if (typeof Scoperta !== 'undefined') Scoperta.pagina(id);
 }
 
 /* =====================================================================
@@ -4904,6 +4935,7 @@ const CMD_SYNONYMS = {
   rilevaai: ['rilevatore ai', 'rilevatore di intelligenza artificiale', 'testo scritto con l\u2019ai', 'scritto con chatgpt', 'scritto con claude', 'testo generato dall\u2019intelligenza artificiale', 'ai detector', 'gpt detector', 'compilatio', 'antiplagio', 'plagio', 'copiato', 'compito copiato', 'tesina copiata', 'verificare se un testo è stato scritto dall\u2019ai', 'chatgpt', 'claude', 'gemini', 'intelligenza artificiale'],
   passa: ['passare file dal telefono al computer', 'trasferire foto dal telefono al pc', 'mandare file al telefono', 'airdrop', 'condividere file senza cavo', 'telefono computer', 'qr code collegare', 'foto dal cellulare al computer', 'inviare file iphone windows', 'senza whatsapp', 'trasferimento file wifi', 'scansionare con il telefono'],
   leggicontratto: ['clausole vessatorie', 'controllare contratto', 'analisi contratto', 'contratto di affitto da firmare', 'clausole nulle', 'deposito cauzionale massimo', 'foro competente', 'rinnovo tacito', 'penale contratto', 'recesso inquilino', 'contratto da firmare', 'revisione contratto', 'clausole illegittime', 'doppia firma 1341'],
+  dividizip: ['creare zip', 'crea zip', 'fare uno zip', 'comprimere cartella', 'comprimere una cartella', 'cartella in zip', 'zippare', 'zippare cartella', 'mettere in zip', 'file in zip', 'archivio zip', 'dividere zip', 'dividi zip', 'zip in più parti', 'spezzare zip', 'splittare zip', 'split zip', 'zip troppo grande', 'archivio troppo grande', 'dividere archivio', 'zip pec', 'allegato troppo grande per la pec', 'limite pec', 'limite allegati', '30 mb', 'zip a pezzi', 'estrarre zip', 'estrai zip', 'aprire zip', 'apri zip', 'decomprimere', 'scompattare', 'unzip', 'zip con password', 'password zip', 'proteggere con password', 'cartella con password', 'zip protetto', 'aprire zip protetto', 'zip aes', 'zip'],
   autentica: ['pdf modificato', 'pdf falso', 'documento falso', 'fattura falsa', 'certificato falso', 'pdf contraffatto', 'pdf alterato', 'verificare autenticità', 'autenticità documento', 'controllare se un pdf è originale', 'versioni precedenti pdf', 'modificato dopo la firma', 'metadati pdf', 'data creazione pdf', 'chi ha modificato il pdf', 'manomissione', 'falsificazione'],
   incassi: ['riconciliazione bancaria', 'riconciliazione banca fatture', 'fatture incassate', 'fatture non pagate', 'fatture scadute', 'clienti che non pagano', 'sollecito di pagamento', 'solleciti', 'scadenzario incassi', 'crediti scaduti', 'chi non mi ha pagato', 'estratto conto e fatture', 'abbinare bonifici alle fatture', 'insoluti'],
   vendite: ['analisi acquisti', 'analisi fornitori', 'fornitori', 'fatture passive', 'fatture di acquisto', 'spese per fornitore', 'rincari fornitori', 'cassa prevista', 'iva da versare', 'vendite e acquisti', 'analisi vendite', 'analisi delle vendite', 'statistiche vendite', 'statistiche fatture', 'fatturato', 'analisi fatturato', 'fatturato per cliente', 'mappa clienti', 'mappa dei clienti', 'dove sono i clienti', 'clienti migliori', 'clienti persi', 'clienti che non comprano più', 'clienti da ricontattare', 'clienti inattivi', 'prodotti più venduti', 'stagionalità vendite', 'andamento vendite', 'previsione vendite', 'business intelligence', 'cruscotto vendite', 'dashboard fatture', 'fatture attive', 'fatture emesse', 'curva abc clienti', 'pareto clienti'],
@@ -17065,17 +17097,19 @@ const Flow = (() => {
     const add = (...ids) => ids.forEach(id => { if (TOOLS[id] && !out.includes(id)) out.push(id); });
     if (has('fattura')) add('fatture');
     if (has('xbrl') || files.some(f => /\.xbrl\.p7m$/i.test(f.name))) add('analisi', 'xbrl');
-    if (has('zip')) add('xbrl');
+    if (has('zip')) add('dividizip', 'xbrl');
     if (has('p7m')) add('firme');
     if (pdfs + imgs > 1) add('unisci');
     if (imgs && !pdfs) add('immagini', 'ocr', 'excel', 'word');
     if (pdfs) add('comprimi', 'pdfa', 'modifica', 'excel', 'word', 'ocr', 'ordina');
     if (imgs && pdfs) add('immagini');
+    // file di ogni tipo (o tanti file): metterli in uno ZIP
+    if (files.length > 1 || ks.some(k => !['pdf', 'p7m', 'img', 'fattura', 'xbrl'].includes(k))) add('dividizip');
     return out;
   }
   /* tutte le funzioni che accettano questi file (per tipo riconosciuto, poi per estensione) */
   const NON_SUL_FILE = new Set(['passa', 'contratto']);
-  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
+  const PER_TIPO = { fattura: ['fatture', 'vendite', 'incassi', 'qrsepa'], xbrl: ['analisi', 'xbrl'], zip: ['dividizip', 'xbrl', 'analisi'], p7m: ['firme'], rcc: [] };
   function accetta(id, f) {
     const t = TOOLS[id]; if (!t || NON_SUL_FILE.has(id)) return false;
     const k = kindOf(f), n = (f.name || '').toLowerCase();
@@ -18229,6 +18263,7 @@ const Activity = (() => {
   async function record({ tool, title, inputs, outputs = [], outcome, ms, error = null, tech = null, at = Date.now() }) {
     const e = { at, tool: tool || null, toolName: toolOf(tool, title), op: title && !/in corso|^(lettura|apertura|preparazione|al lavoro)/i.test(title) ? title.replace(/\u2026$/, '') : '', inputs: files(inputs), outputs: outputs.map(o => ({ name: o.name, size: o.bytes?.length ?? o.size ?? 0, sha256: null })), outcome, ms: Math.max(0, Math.round(ms || 0)), error, tech };
     await save(e);
+    if (outcome === 'completato' && tool && typeof Scoperta !== 'undefined') Scoperta.fatto(tool);   // strumento usato fino in fondo
     if (outputs.length) hashOutputs(e, outputs);
     return e;
   }
@@ -18311,136 +18346,177 @@ const Activity = (() => {
 })();
 
 /* ---------- Novità e cronologia delle versioni ----------
-   A ogni aggiornamento, chi usava già file360 vede una volta sola cosa è cambiato. La cronologia completa (da
+   A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
-   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
+   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.
+   COME SI SCRIVE UNA NOTA (vale per ogni versione futura; la prova novita.test.js lo controlla):
+   - ogni punto è [tipo, testo, strumento]: tipo 'nuovo' (prima non c'era), 'meglio' (c'era e ora funziona meglio)
+     o 'corretto' (non funzionava come doveva); strumento è l'id dello strumento (o un elenco), se il punto ne riguarda uno;
+   - una frase semplice, al massimo 180 caratteri, che dice cosa puoi fare ora, non come è fatto dentro;
+   - niente parole tecniche che chi usa file360 non conosce.
+   «strumenti»: gli strumenti nuovi della versione (bollino «Nuovo» per 30 giorni e pulsante «Apri» nelle novità);
+   «prova»: dove si provano le funzioni nuove. Gli strumenti citati nei punti (di ogni tipo) arrivati dopo l'ultima
+   visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
+   per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
-  { v: '2.10', nome: 'Firma col telefono', data: '2026-12-04', punti: [
-    'Nella finestra «La tua firma», dal computer, c\'è «Col telefono»: inquadri il QR (o, se il telefono è già abbinato e ha file360 aperto, basta toccare «Apri») e firmi con il dito sullo schermo del telefono. Mentre firmi la vedi comparire sul computer; con «Fatto» entra nel documento.',
-    'La firma arriva come tratti, non come foto: il computer la ridisegna a 1600 px, quindi resta nitida a qualsiasi grandezza e ha lo sfondo trasparente. Si può togliere l\'ultimo tratto, ricominciare e scegliere il colore dell\'inchiostro; con «Ricorda» resta tra le firme salvate.',
-    'Una firma disegnata è una firma elettronica semplice: vale come firma grafica sul documento, non come firma digitale o qualificata. La finestra lo dice.'] },
-  { v: '2.9', nome: 'Dal telefono', data: '2026-12-04', punti: [
-    'Il telefono fa da scanner: negli strumenti che prendono PDF o immagini c\'è «Scansiona col telefono» (anche nella ricerca rapida). Inquadri il QR, poi i fogli uno dopo l\'altro: il telefono scatta da solo quando il foglio è fermo e a fuoco, il computer lo raddrizza e lo pulisce a piena risoluzione e il PDF entra direttamente nello strumento.',
-    'Cinque modi di scansione: Pagine, Libro (due pagine per scatto), Documento (fronte e retro su un A4, a grandezza vera), Scontrino (alla sua misura) e Foto (com\'è, senza ritocchi). Sul computer scegli Colori, Grigi o Bianco e nero, giri o togli le pagine prima di usarle.',
-    'Dalla seconda volta non serve il QR: se sul telefono è aperto file360, il computer lo chiama e si collega da solo. E il primo collegamento non chiede più di copiare un link, né qui né in «Invia file».',
-    'Le foto vanno dal telefono al computer direttamente, sullo stesso Wi\u2011Fi e cifrate: non passano da nessun server. Per ritrovarsi, telefono e computer si scambiano solo pochi byte cifrati attraverso un servizio pubblico di messaggi.'] },
-  { v: '2.8.1', nome: 'Avvio più leggero', data: '2026-12-03', punti: [
-    'Nei primi secondi dopo l\'apertura la pagina risponde prima: mentre prepara gli strumenti in sottofondo non ricalcola più l\'aspetto di tutta la home a ogni pezzo, lo fa una volta sola alla fine. Nulla cambia in quello che vedi.'] },
+  { v: '2.12', nome: 'Scopri file360', data: '2026-12-04', punti: [
+    ['nuovo', 'Il bollino «Nuovo» segna gli strumenti arrivati dalla tua ultima visita; «Aggiornato» quelli che usi e che nel frattempo sono cambiati.'],
+    ['nuovo', 'Quando apri uno strumento aggiornato, una riga sotto il titolo ti dice cosa è cambiato e cosa puoi fare ora.'],
+    ['nuovo', '«Lo sapevi?», a intervalli regolari in home, Progetti, Attività e nelle altre sezioni: uno strumento che non hai mai usato o non fino in fondo, da provare con un tocco.'],
+    ['meglio', 'Le novità mostrano tutti gli aggiornamenti dalla tua ultima visita, non solo l\u2019ultimo, con il pulsante per aprire ciò che è nuovo.'],
+    ['meglio', 'Note di rilascio riscritte: per ogni versione, in breve, cosa è nuovo, cosa è migliorato e cosa è stato corretto.']] },
+  { v: '2.11', nome: 'ZIP: crea, dividi, estrai', data: '2026-12-04', strumenti: ['dividizip'], punti: [
+    ['nuovo', 'Nuovo strumento «ZIP: crea, dividi, estrai»: una cartella o dei file diventano uno ZIP, o più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC).', 'dividizip'],
+    ['nuovo', 'Dividi uno ZIP grande, anche di centinaia di MB, in ZIP più piccoli che si aprono ognuno da solo. Ogni ZIP viene ricontrollato file per file.', 'dividizip'],
+    ['nuovo', 'Apri uno ZIP come una cartella: cerchi, scegli ed estrai i file, oppure apri un documento direttamente in file360.', 'dividizip'],
+    ['nuovo', 'Password facoltativa: AES-256, la più sicura, o «compatibile», che si apre con un doppio clic su Windows e Mac.', 'dividizip']] },
+  { v: '2.10', nome: 'Firma col telefono', data: '2026-12-04', prova: ['moduli', 'modifica'], punti: [
+    ['nuovo', 'Firma con il dito sul telefono: in «La tua firma» scegli «Col telefono», inquadri il QR e la firma compare sul computer mentre la fai.', ['moduli', 'modifica']],
+    ['nuovo', 'La firma fatta sul telefono resta nitida a qualsiasi grandezza, con lo sfondo trasparente; scegli il colore e la salvi tra le tue firme.', ['moduli', 'modifica']]] },
+  { v: '2.9', nome: 'Dal telefono', data: '2026-12-04', prova: ['immagini'], punti: [
+    ['nuovo', 'Usa il telefono come scanner: scegli «Scansiona col telefono» e i fogli arrivano sul computer già raddrizzati e puliti.', ['immagini', 'migliora', 'ocr']],
+    ['nuovo', 'Cinque modi di scansione: pagine, libro (due pagine per scatto), documento fronte e retro, scontrino e foto.', ['immagini', 'migliora', 'ocr']],
+    ['nuovo', 'Le foto passano dal telefono al computer direttamente e cifrate, senza nessun server in mezzo.'],
+    ['meglio', 'Dalla seconda volta il telefono si collega da solo, senza QR, anche in «Invia file».', 'passa']] },
+  { v: '2.8.1', nome: 'Avvio più veloce', data: '2026-12-03', punti: [
+    ['meglio', 'La pagina risponde prima nei primi secondi dopo l\u2019apertura.']] },
   { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
-    'Nomi più chiari: «Passa file» ora è «Invia file» (al tuo telefono o ai colleghi dello studio), «Fai tutto tu» è «Prepara il file», e poi «Fatture pagate», «PDF modificato?», «Controlla contratto», «PDF in immagini», «Immagini in PDF», «Numeri di pagina», «Estrai dati».',
-    'Compiti: il modulo per un compito nuovo è subito completo (scadenza, ora, priorità, ripetizione, etichette, descrizione, persone e allegati), senza aprire «Con i dettagli». Scrivere tutto nel titolo funziona ancora.',
-    'Modifica: sta sopra quello che hai toccato per ultimo, sempre. Anche spostare un testo o ritoccarlo lo porta davanti a una copertura bianca messa prima, e viceversa.',
-    'Più fluido ovunque: il logo animato costringeva il browser a ridisegnare tutta la pagina 60 volte al secondo; ora lo muove la scheda grafica. In home, sui computer meno potenti, da circa 46 a 55 fotogrammi al secondo, e l\'attesa durante le elaborazioni non rallenta più il lavoro.'] },
-  { v: '2.7', nome: 'Compiti', data: '2026-12-03', punti: [
-    'Compiti: le cose da fare, tue e dello studio. Scrivi una riga come «Mandare F24 a Rossi venerdì alle 15 @Marco !alta #fisco» e data, ora, persona, priorità ed etichetta si capiscono da sole. Promemoria il giorno della scadenza e quando un compito va in ritardo.',
-    'Si assegnano ai colleghi della rete dello studio: chi lo riceve accetta, propone un\'altra scadenza o dice che non può; quando lo segna fatto, chi l\'ha dato lo verifica. Ogni scadenza cambiata resta nella cronologia, con il motivo.',
-    '«Segnala» dentro ogni strumento, e «Segnala questo risultato» quando un file non viene bene: il file di partenza e quello prodotto si allegano da soli e partono solo con il tuo consenso esplicito.',
-    'Modifica: il testo scritto dopo una copertura bianca resta sopra (l\'ordine delle azioni decide chi sta sopra); nelle scansioni le lettere lette male non si usano più per scrivere (niente più «08» al posto di «0») e il testo spostato non lascia aloni.',
-    'PDF in Word da scansione: la copia di un documento d\'identità resta un\'immagine intera, il carattere Calibri viene riconosciuto, le righe di sole cifre hanno la grandezza giusta e niente sottolineature inventate.',
-    'Prova di resistenza degli strumenti nuovi: la chat dello studio consegna centinaia di messaggi di fila a più colleghi, nell\'ordine giusto, e recapita quelli per chi era spento appena torna in rete; Compiti resta fluido anche con migliaia di compiti; Analisi contratto avvisa quando il testo non è un contratto invece di dire che va tutto bene; Vendite e Incassi usano imponibile più IVA quando il totale della fattura manca o non torna, e lo segnalano; un file danneggiato, vuoto o di un altro tipo ha sempre un messaggio chiaro in italiano.'] },
-  { v: '2.6', nome: 'Avvisi ovunque', data: '2026-12-03', punti: [
-    'I messaggi dei colleghi ti raggiungono in qualunque schermata e sul computer, anche mentre lavori in altri siti o programmi: basta una scheda di file360 aperta. Si risponde direttamente dall\'avviso.',
-    'I file ricevuti in chat non finiscono più da soli sul computer: restano nella conversazione e si salvano con «Scarica» (o come prima, se lo scegli nelle impostazioni).',
-    'Copia un messaggio con un clic, oppure scegli più messaggi o tutta la conversazione.',
-    'Mostra lo schermo: i commenti di chi guarda restano finché non li elimini e arrivano anche come avviso del computer, sopra gli altri programmi; il riquadro «Dove indica» si ingrandisce.',
-    'Le segnalazioni dal sito possono arrivare su un foglio Google, come un modulo compilato, con gli allegati in Drive.'] },
-  { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', punti: [
-    'Nella chat dello studio, «Mostra lo schermo»: il collega vede il tuo schermo dal vivo e ti dà indicazioni con il puntatore, frecce, cerchi, penna e brevi commenti scritti.',
-    '«Chiedi lo schermo»: chi deve aiutare chiede di vedere, l\'altro accetta con un clic. L\'invito resta nella conversazione: si entra anche dopo, e un collegamento caduto si rifà da solo.',
-    'Chi guarda ingrandisce (rotellina o pizzico) e salva una foto con i segni; chi condivide mette in pausa quando apre dati riservati e vede tutto nel riquadro «Dove indica», anche sopra le altre finestre.',
-    'Lo schermo va diretto da computer a computer, cifrato, senza server in mezzo, senza audio e senza registrazioni.'] },
-  { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', punti: [
-    'La rete dello studio è una chat: scrivi a un collega, a un gruppo con il suo nome o a tutto lo studio, con testo e documenti insieme. Si vede chi è connesso e se il messaggio è arrivato.',
-    'Cassetta dello studio: i messaggi e i file per chi ha file360 chiuso arrivano da soli appena lo riapre, anche se tu hai già spento.',
-    'Dopo ogni strumento, «Continua con questo file»: cosa noto nella nuova versione, i passi utili e tutte le funzioni; sul documento aperto c\u2019è la ricerca dei servizi.',
-    'Modifica come Word: copia formato, stili rapidi, spaziatura tra i caratteri, le scorciatoie di Word e Tab tra le celle delle tabelle.',
-    'Le tabelle del PDF si cambiano in Modifica: righe e colonne in più o in meno, o tutta la tabella via, con il testo e i caratteri originali.',
-    'Tabelle in Word ed Excel più fedeli, anche dalle scansioni: le celle con una parola sola non si perdono più, niente colonne vuote dallo sporco, carattere e corpo giusti.',
-    'Segnala un problema o un\u2019idea dal menu, anche con il file che non viene bene: è cifrato e lo legge solo chi sviluppa file360.'] },
+    ['meglio', 'Nomi più chiari per diversi strumenti: per esempio «Passa file» ora si chiama «Invia file» e «Fai tutto tu» si chiama «Prepara il file».'],
+    ['meglio', 'Compiti: il modulo per un compito nuovo mostra subito tutti i campi (scadenza, priorità, persone, allegati).', 'compiti'],
+    ['corretto', 'Modifica: quello che tocchi per ultimo sta sempre sopra, anche rispetto a una copertura bianca messa prima.', 'modifica'],
+    ['meglio', 'Tutto più fluido, soprattutto sui computer meno potenti e mentre un file viene elaborato.']] },
+  { v: '2.7', nome: 'Compiti', data: '2026-12-03', prova: ['compiti'], punti: [
+    ['nuovo', 'Compiti: le cose da fare, tue e dello studio. Scrivi «F24 a Rossi venerdì alle 15 @Marco» e data, ora e persona si capiscono da sole.', 'compiti'],
+    ['nuovo', 'Assegna un compito a un collega: lui accetta o propone un\u2019altra data, e quando ha finito tu lo verifichi.', 'compiti'],
+    ['nuovo', 'In ogni strumento c\u2019è «Segnala»: se un file non viene bene puoi mandarlo, con il risultato, solo se dai il consenso.'],
+    ['corretto', 'Modifica sulle scansioni: niente più cifre sbagliate (come «08» al posto di «0») e niente aloni dove sposti il testo.', 'modifica'],
+    ['meglio', 'PDF in Word da scansione: documenti d\u2019identità come immagine intera, caratteri e cifre della grandezza giusta, niente sottolineature inventate.', 'word'],
+    ['corretto', 'Controlla contratto ti avvisa quando il testo non è un contratto, invece di dire che va tutto bene.', 'leggicontratto'],
+    ['corretto', 'Vendite e Fatture pagate usano imponibile più IVA quando il totale della fattura manca o non torna, e te lo dicono.', ['vendite', 'incassi']],
+    ['meglio', 'Un file rovinato, vuoto o del tipo sbagliato dà sempre un messaggio chiaro.']] },
+  { v: '2.6', nome: 'Avvisi ovunque', data: '2026-12-03', prova: ['passa'], punti: [
+    ['nuovo', 'I messaggi dei colleghi arrivano come avviso anche mentre usi altri programmi, e rispondi direttamente dall\u2019avviso.', 'passa'],
+    ['meglio', 'I file ricevuti in chat restano nella conversazione finché non scegli «Scarica».', 'passa'],
+    ['nuovo', 'Copia un messaggio, più messaggi o tutta la conversazione.', 'passa'],
+    ['meglio', 'Mostra lo schermo: i commenti di chi guarda restano visibili e arrivano anche come avviso.', 'passa']] },
+  { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', prova: ['passa'], punti: [
+    ['nuovo', 'Mostra lo schermo a un collega dalla chat: lo vede dal vivo e ti indica cosa fare con frecce, cerchi e penna.', 'passa'],
+    ['nuovo', '«Chiedi lo schermo»: chi ti aiuta chiede di vedere, tu accetti con un clic.', 'passa'],
+    ['nuovo', 'Chi guarda può ingrandire e salvare una foto con i segni; tu puoi mettere in pausa quando apri dati riservati.', 'passa'],
+    ['nuovo', 'Lo schermo va diretto da computer a computer, cifrato, senza audio e senza registrazioni.', 'passa']] },
+  { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', prova: ['passa'], punti: [
+    ['nuovo', 'La rete dello studio diventa una chat: scrivi a un collega, a un gruppo o a tutti, con testo e documenti.', 'passa'],
+    ['nuovo', 'Messaggi e file per chi ha file360 chiuso arrivano appena lo riapre, anche se tu hai già spento.', 'passa'],
+    ['nuovo', 'Finito un lavoro, «Continua con questo file» ti propone i passi utili e tutti gli strumenti adatti.'],
+    ['nuovo', 'Modifica come Word: copia formato, stili rapidi, spaziatura tra le lettere e le scorciatoie di Word.', 'modifica'],
+    ['nuovo', 'Cambia le tabelle del PDF in Modifica: aggiungi o togli righe e colonne, o elimina tutta la tabella.', 'modifica'],
+    ['meglio', 'Tabelle in Word ed Excel più fedeli all\u2019originale, anche dalle scansioni.', ['word', 'excel']],
+    ['nuovo', 'Segnala un problema o un\u2019idea dal menu, anche allegando il file: è cifrato.']] },
   { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
-    'Con le animazioni spente l\u2019orbita resta un\u2019orbita: le funzioni sono dritte, disposte a specchio sull\u2019arco davanti al disco, nessuna nascosta dietro e nessuna sovrapposta (computer e telefono).',
-    'Ogni animazione dei servizi, da ferma, mostra il suo momento più chiaro: il passaggio si capisce anche senza movimento.',
-    'In tema scuro le scene dei servizi si leggono tutte: i fogli e le didascalie hanno sotto un vetrino chiaro e il testo resta scuro.',
-    'Tutta la sfera al centro dell\u2019orbita sceglie il file con un clic, non solo il pulsante bianco.'] },
-  { v: '2.2', nome: 'Rete libera e home leggera', data: '2026-11-30', punti: [
-    'Rete dello studio senza database e senza costi: i computer si incontrano su servizi pubblici gratuiti, con messaggi cifrati e firmati. I file vanno sempre diretti da computer a computer.',
-    'Home più fluida anche sui computer meno potenti: le animazioni si muovono solo quando si vedono, e l\u2019orbita non ricalcola più le sfocature a ogni fotogramma.',
-    'Sui computer più lenti si attiva da sola una modalità leggera: tutto resta, senza gli effetti più pesanti.'] },
+    ['meglio', 'Con le animazioni spente la home resta ordinata: nessuna funzione nascosta o sovrapposta.'],
+    ['meglio', 'In tema scuro tutte le illustrazioni dei servizi si leggono bene.'],
+    ['meglio', 'Clicca in qualsiasi punto della sfera al centro della home per scegliere il file.']] },
+  { v: '2.2', nome: 'Home più leggera', data: '2026-11-30', punti: [
+    ['meglio', 'La rete dello studio funziona senza database e senza costi; i file vanno sempre diretti da computer a computer.', 'passa'],
+    ['meglio', 'Home più fluida; sui computer lenti si alleggerisce da sola, togliendo gli effetti più pesanti.']] },
   { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
-    'Il cielo dell\u2019orbita sfuma nella pagina senza stacchi, e la barra in alto è trasparente: si vede un unico spazio.',
-    'Le funzioni in orbita sono più distanziate; al passaggio del mouse l\u2019orbita rallenta dolcemente e si ferma, poi riparte piano.',
-    'Rete dello studio anche sul sito su Vercel, con qualunque database Redis collegato; nel menu laterale, «Versioni e novità».',
-    'Riquadri dei servizi più raccolti per la vista al 100%; ogni animazione sta sempre tutta dentro il suo riquadro.'] },
+    ['meglio', 'Home più armoniosa: nessuno stacco tra l\u2019orbita e la pagina, funzioni più distanziate e riquadri più compatti.'],
+    ['meglio', 'Con il mouse sopra, l\u2019orbita rallenta e si ferma: è più facile scegliere uno strumento.'],
+    ['nuovo', 'Nel menu laterale c\u2019è «Versioni e novità».']] },
   { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
-    'Nuova home: il file al centro e gli strumenti che gli girano intorno (sul computer si aprono con un clic, e ci si può lasciare sopra il file). Sotto, i più usati e tutti i 49 servizi, per categoria o per la tua attività, ognuno con la sua animazione.',
-    'Lasci il file nel disco e compaiono subito tutte le funzioni che lo accettano, divise per categoria, con i consigli su cosa fare per quel documento.',
-    'Rete dello studio. I computer dello studio si mandano file come in una cartella condivisa: si entra una volta con il codice dello studio, poi si sceglie il computer e si trascina. I file vanno diretti da computer a computer.',
-    'Chi riceve trova i file in Download o in una cartella a scelta. Per un computer spento i file restano in coda e partono quando torna.',
-    'Dal risultato di ogni strumento: «Manda a\u2026» un computer dello studio.',
-    'Novità come questa a ogni aggiornamento, e la cronologia di tutte le versioni.'] },
-  { v: '1.9', nome: 'Passa file', data: '2026-11-27', punti: [
-    'Passa file: telefono e computer collegati con un QR, diretti e cifrati, senza cloud.',
-    'Se il telefono non raggiunge il computer, file360 spiega perché e propone un codice di rete. Con l\u2019indirizzo del computer scritto una volta, poi basta inquadrare.',
-    'Tre strumenti nuovi: Incassi e pagamenti veri (estratto conto contro fatture), Verifica di autenticità di un PDF, Analisi di un contratto ricevuto.',
-    'Avvio senza domande, animazioni sì o no, OCR automatico delle scansioni prima di ogni lavorazione, Annulla e Ripristina originale in ogni strumento che modifica.'] },
+    ['nuovo', 'Nuova home: il file al centro e gli strumenti intorno. Trascini il file su uno strumento e si apre già con il file.'],
+    ['nuovo', 'Lasci il file al centro e vedi subito tutto ciò che puoi farci, con i consigli per quel documento.'],
+    ['nuovo', 'Rete dello studio: mandi file ai computer dei colleghi come in una cartella condivisa, diretti e senza cloud.', 'passa'],
+    ['nuovo', 'Dal risultato di ogni strumento, «Manda a\u2026» un collega.'],
+    ['nuovo', 'Le novità a ogni aggiornamento e la cronologia delle versioni.']] },
+  { v: '1.9', nome: 'Passa file', data: '2026-11-27', strumenti: ['passa', 'incassi', 'autentica', 'leggicontratto'], punti: [
+    ['nuovo', 'Passa file: telefono e computer si collegano con un QR e si scambiano file diretti e cifrati, senza cloud.', 'passa'],
+    ['nuovo', 'Nuovo: Fatture pagate. Confronta l\u2019estratto conto con le fatture e ti dice quali sono state pagate davvero.', 'incassi'],
+    ['nuovo', 'Nuovo: PDF modificato? Controlla se un PDF è stato cambiato dopo la firma o dopo la creazione.', 'autentica'],
+    ['nuovo', 'Nuovo: Controlla contratto. Trova le clausole nulle o a rischio di un contratto ricevuto, con la norma.', 'leggicontratto'],
+    ['meglio', 'Le scansioni vengono lette da sole (OCR) prima di ogni lavorazione.'],
+    ['nuovo', '«Annulla» e «Ripristina originale» in ogni strumento che modifica.']] },
   { v: '1.8', nome: 'Pagamenti', data: '2026-11-26', punti: [
-    'Metodo di pagamento in Fatture, QR di pagamento e Vendite e acquisti; «Cosa compri» dai fornitori.',
-    'Centro privacy rifatto; il sito funziona anche su Vercel con le stesse protezioni.'] },
+    ['nuovo', 'Il metodo di pagamento della fattura in Fatture elettroniche, QR di pagamento e Vendite e acquisti.', ['fatture', 'qrsepa', 'vendite']],
+    ['nuovo', '«Cosa compri»: cosa acquisti da ogni fornitore.', 'vendite'],
+    ['meglio', 'Centro privacy più chiaro.']] },
   { v: '1.7', nome: 'Acquisti e mappa', data: '2026-11-25', punti: [
-    'Analisi di vendite e acquisti: fornitori, cassa e IVA; l\u2019azienda riconosciuta da tutte le fatture.',
-    'Mappa stradale di tutta Italia fino al numero civico, per provincia, nei colori di file360.'] },
-  { v: '1.6', nome: 'Vendite', data: '2026-11-20', punti: [
-    'Nuovo strumento: Analisi delle vendite dalle fatture elettroniche, con i clienti sulla mappa.',
-    'Contratti più veloci e semplici da compilare; testo modificabile ovunque, genere delle parti.',
-    'Testo scritto con l\u2019AI?: modello più preciso a parità di falsi allarmi.'] },
-  { v: '1.5', nome: 'Contratti e AI', data: '2026-11-19', punti: [
-    'Nuovo strumento: Contratto di affitto e comodato, guidato, con le regole di legge; PDF e Word.',
-    'Nuovo strumento: Testo scritto con l\u2019AI?, con prove nel file e indizi di stile.',
-    'Oscura trova anche comuni, province, CAP, società, dati catastali, firme e dati letti male dall\u2019OCR.'] },
-  { v: '1.4', nome: 'Sito', data: '2026-11-18', punti: [
-    'Il sito vero: una pagina per ogni strumento, protezioni di sicurezza, funziona offline dopo la prima visita.',
-    'Sistema visivo unico, file accessibili (PDF/UA), OCR in inglese, francese, tedesco e spagnolo.',
-    'Nuovi: PDF in PowerPoint modificabile, Commenti e note, Word, Excel e PowerPoint in PDF.'] },
+    ['nuovo', 'Vendite e acquisti: fornitori, cassa e IVA, oltre ai clienti.', 'vendite'],
+    ['nuovo', 'Mappa stradale di tutta Italia, fino al numero civico.', 'vendite']] },
+  { v: '1.6', nome: 'Vendite', data: '2026-11-20', strumenti: ['vendite'], punti: [
+    ['nuovo', 'Nuovo: analisi delle vendite dalle fatture elettroniche, con i clienti sulla mappa.', 'vendite'],
+    ['meglio', 'Contratti più veloci da compilare, con il testo modificabile ovunque.', 'contratto'],
+    ['meglio', 'Testo scritto con l\u2019AI?: più preciso, con lo stesso basso rischio di falsi allarmi.', 'rilevaai']] },
+  { v: '1.5', nome: 'Contratti e AI', data: '2026-11-19', strumenti: ['contratto', 'rilevaai'], punti: [
+    ['nuovo', 'Nuovo: Contratto di affitto e comodato, guidato passo passo nei limiti di legge, in PDF e Word.', 'contratto'],
+    ['nuovo', 'Nuovo: Testo scritto con l\u2019AI?, con le prove trovate nel file e gli indizi di stile.', 'rilevaai'],
+    ['meglio', 'Oscura trova anche comuni, CAP, società, dati catastali e firme.', 'oscura']] },
+  { v: '1.4', nome: 'Sito', data: '2026-11-18', strumenti: ['pdfppt', 'annota', 'officepdf'], punti: [
+    ['nuovo', 'Una pagina per ogni strumento; dopo la prima visita il sito funziona anche senza rete.'],
+    ['meglio', 'I PDF prodotti si leggono con i lettori di schermo; OCR anche in inglese, francese, tedesco e spagnolo.'],
+    ['nuovo', 'Nuovi: PDF in PowerPoint, Commenti e note, Word, Excel e PowerPoint in PDF.', ['pdfppt', 'annota', 'officepdf']]] },
   { v: '1.3', nome: 'file360', data: '2026-11-17', punti: [
-    'Officina PDF diventa file360.',
-    'Ogni funzione messa alla prova con file difficili: Oscura pulisce davvero tutto il file, le firme hanno un esito a tre livelli con controllo della revoca, PDF/A senza pagine trasformate in immagine.',
-    'Word con elenchi veri, documenti lunghi più veloci, Oscura su più file insieme.'] },
+    ['nuovo', 'Officina PDF diventa file360.'],
+    ['meglio', 'Strumenti provati con file difficili: Oscura pulisce davvero tutto il file, le firme controllano la revoca, il PDF/A non trasforma le pagine in immagini.', ['oscura', 'firme', 'pdfa']],
+    ['meglio', 'PDF in Word con elenchi veri, documenti lunghi più veloci, Oscura su più file insieme.', ['word', 'oscura']]] },
   { v: '1.2', nome: 'Officina PDF · scansioni e dati', data: '', quando: 'prima del 17 novembre 2026', punti: [
-    'Modifica sulle scansioni con le lettere originali del foglio, dal vivo, anche su testo storto.',
-    'Dai documenti ai dati: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio in Excel.',
-    'QR di pagamento, Copia conforme, Misure in scala, Tavola grande su più fogli, Conta parole, Tesi, Immagine in SVG.',
-    'Servizi per professione al primo avvio, Google Drive, Centro privacy.'] },
+    ['nuovo', 'Modifica le scansioni con le lettere originali del foglio.', 'modifica'],
+    ['nuovo', 'Dai documenti a Excel: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio.', ['estrattoconto', 'f24', 'visure', 'laboratorio']],
+    ['nuovo', 'QR di pagamento, Copia conforme, Misure in scala, Tavola grande, Conta parole, Tesi, Immagine in SVG.'],
+    ['nuovo', 'Strumenti consigliati per la tua professione, Google Drive, Centro privacy.']] },
   { v: '1.0', nome: 'Officina PDF', data: '', quando: 'le origini', punti: [
-    'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, ruota, organizza, immagini, OCR, Word ed Excel, PDF/A, firme e P7M, fatture elettroniche, bilanci XBRL, moduli, modifica, confronta, oscura, filigrana, numeri di pagina, password.'] },
+    ['nuovo', 'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, OCR, Word ed Excel, PDF/A, firme, fatture elettroniche, modifica, oscura e altri.']] },
 ];
 const Novita = (() => {
   const KEY = 'file360.versioneVista';
   // si guarda all'avvio, prima che l'app salvi le sue preferenze: c'era già qualcosa di file360 su questo dispositivo?
   const GIA = (() => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k !== KEY && /^(file360|officina|passa-ruolo)/i.test(k)) return true; } } catch { } return false; })();
   const quando = x => x.data ? new Date(x.data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : x.quando;
+  // i punti di una versione divisi per tipo: prima ciò che è nuovo, poi ciò che è migliorato, poi ciò che è corretto
+  const TIPI = [['nuovo', 'Nuovo'], ['meglio', 'Migliorato'], ['corretto', 'Corretto']];
+  const gruppi = (punti, max = Infinity) => {
+    let resto = max;
+    return TIPI.map(([k, t]) => { const L = punti.filter(p => p[0] === k).slice(0, Math.max(0, resto)); resto -= L.length;
+      return L.length ? h('div', { class: 'nv-g nv-' + k }, h('span', { class: 'nv-tipo' }, t), h('ul', {}, L.map(p => h('li', {}, p[1])))) : null; }).filter(Boolean);
+  };
   const voce = (x, ultima) => h('section', { class: 'nv-v' + (ultima ? ' nv-ultima' : '') },
     h('div', { class: 'nv-testa' }, h('span', { class: 'nv-num' }, x.v), h('b', {}, x.nome), h('span', { class: 'nv-data' }, quando(x))),
-    h('ul', {}, x.punti.map(p => h('li', {}, p))));
+    ...gruppi(x.punti));
   function cronologia() {
     let mref = null;
     mref = modal(h('div', { class: 'nv' }, h('h3', {}, 'Cronologia delle versioni'), h('p', { class: 'muted small' }, 'Da Officina PDF a file360 ' + VERSIONI[0].nome + '.'),
       h('div', { class: 'nv-lista' }, VERSIONI.map((x, i) => voce(x, i === 0))),
       h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi'))), { width: 640, label: 'Cronologia delle versioni', cls: 'nv-modal' });
   }
-  // la scheda delle novità: in un angolo, non blocca nulla; si chiude da sola quando si apre uno strumento
-  function mostra() {
-    const x = VERSIONI[0];
+  // i pulsanti per aprire ciò che è nuovo (strumenti) o dove si provano le funzioni nuove
+  const apriVoce = (x, chiudi) => {
+    const ids = [...new Set([...(x.strumenti || []), ...(x.prova || [])])].filter(id => TOOLS[id] || PAGES[id]).slice(0, 3);
+    if (!ids.length) return null;
+    return h('div', { class: 'nv-apri' }, ids.map(id => { const t = TOOLS[id] || PAGES[id];
+      return h('button', { type: 'button', class: 'btn sm nv-vai', style: { '--hue': t.hue }, onclick: () => { chiudi(); if (TOOLS[id]) Flow.go(id); else nav(id); } }, ic(t.icon, 14), (x.strumenti || []).includes(id) ? 'Apri ' + (t.short || t.title) : 'Prova in ' + (t.short || t.title)); }));
+  };
+  // la scheda delle novità: in un angolo, non blocca nulla; si chiude da sola quando si apre uno strumento.
+  // Recupera tutti gli aggiornamenti persi dall'ultima visita, non solo l'ultimo
+  function mostra(lista = [VERSIONI[0]]) {
+    const x = lista[0] || VERSIONI[0];
     document.querySelector('.nv-pop')?.remove();
     const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); };
-    const el = h('aside', { class: 'nv-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Novità di file360' },
+    const tante = lista.length > 1, max = 6;
+    const corpo = tante
+      ? [h('b', { class: 'nv-pop-h' }, `${lista.length} aggiornamenti dalla tua ultima visita`),
+        h('ol', { class: 'nv-perse' }, lista.slice(0, max).map(v => h('li', {}, h('span', { class: 'nv-num' }, v.v), h('div', {}, h('b', {}, v.nome), h('span', {}, v.punti[0][1]), apriVoce(v, chiudi))))),
+        lista.length > max ? h('p', { class: 'muted small' }, `E ${plural(lista.length - max, 'versione', 'versioni')} prima: in «Tutte le versioni».`) : null]
+      : [h('b', { class: 'nv-pop-h' }, `file360 ${x.v} · ${x.nome}`), ...gruppi(x.punti, 4), apriVoce(x, chiudi)];
+    const el = h('aside', { class: 'nv-pop' + (tante ? ' nv-tante' : ''), role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Novità di file360' },
       h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), ' Novità · ' + quando(x)), iconBtn('x', 'Chiudi le novità', chiudi)),
-      h('b', { class: 'nv-pop-h' }, `file360 ${x.v} · ${x.nome}`),
-      h('ul', { class: 'nv-punti' }, x.punti.slice(0, 3).map(p => h('li', {}, p))),
+      h('div', { class: 'nv-pop-c' }, ...corpo),
       h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn sm', onclick: () => { chiudi(); cronologia(); } }, 'Tutte le versioni'), h('button', { type: 'button', class: 'btn sm primary', onclick: chiudi }, 'Ho capito')));
     document.body.append(el);
     // aprendo uno strumento la scheda si toglie, così non copre mai i suoi pannelli
     addEventListener('hashchange', function via() { removeEventListener('hashchange', via); if (el.isConnected && !el.classList.contains('via')) chiudi(); });
   }
+  // le versioni uscite dopo l'ultima vista (dalla più recente); senza traccia, solo l'ultima
+  const perse = vista => { const i = vista ? VERSIONI.findIndex(x => x.v === vista) : -1; return i > 0 ? VERSIONI.slice(0, i) : [VERSIONI[0]]; };
   // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
   function controlla() {
     try {
@@ -18451,11 +18527,315 @@ const Novita = (() => {
       const inStrumento = () => !!document.querySelector('#main .tool');
       if (giaUsato && inStrumento()) { addEventListener('hashchange', function dopo() { setTimeout(() => { if (inStrumento()) return; removeEventListener('hashchange', dopo); controlla(); }, 400); }); return; }
       localStorage.setItem(KEY, ultima);
-      if (giaUsato) mostra();
+      if (giaUsato) { mostra(perse(vista)); if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita(); }
     } catch { }
   }
   const etichetta = () => `Versione ${VERSIONI[0].v} · Novità`;
   return { controlla, mostra, cronologia, etichetta, get ultima() { return VERSIONI[0]; } };
+})();
+
+/* ---------- Scoperta: far trovare tutto ciò che file360 sa fare ----------
+   Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
+   - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al
+     primo uso) e «Aggiornato» (strumento che hai già usato e che da allora è cambiato: sparisce quando leggi cosa è
+     cambiato). Chi arriva per la prima volta non vede bollini: tutto è nuovo, e i bollini non direbbero nulla;
+   - aprendo uno strumento aggiornato, una riga sotto il titolo dice cosa è cambiato e cosa puoi fare ora (una volta);
+   - fuori dagli strumenti (home, Progetti, Attività\u2026), a intervalli regolari e mai mentre lavori, «Lo sapevi?»: in un angolo, uno strumento che non hai mai
+     usato, o che hai aperto senza arrivare al risultato, scelto in base a come lavori, con il pulsante per provarlo.
+     Si chiude con ×, si spegne con «Non mostrarli più» (e si riaccende dal menu); ignorato tre volte, rallenta.
+   I testi degli aggiornamenti sono i punti delle note di rilascio (VERSIONI): un punto con lo strumento indicato fa da
+   solo il bollino e la riga (tranne nella versione in cui lo strumento è nato, che dà il bollino «Nuovo»).
+   Si conta solo, in questo browser, quali strumenti apri, a quali dai un file e con quali arrivi a un risultato:
+   nessun dato esce dal dispositivo. */
+const Scoperta = (() => {
+  const KEY = 'file360.scoperta', GIORNI = 30, GIORNO = 864e5;
+  // strumenti che lavorano bene insieme: chi usa il primo spesso ha bisogno anche degli altri (vale nei due sensi)
+  const INSIEME = {
+    comprimi: ['dividizip', 'pdfa', 'unisci'], unisci: ['ordina', 'numeri', 'dividizip'], dividi: ['dividizip', 'ordina'],
+    word: ['pdfppt', 'pdftesto', 'officepdf', 'excel'], excel: ['estrattoconto', 'estrai'], ocr: ['migliora', 'excel', 'pdftesto'],
+    migliora: ['ocr', 'immagini'], immagini: ['migliora', 'comprimi'], modifica: ['annota', 'moduli', 'oscura', 'confronta'],
+    oscura: ['autentica', 'proteggi', 'pdfa'], moduli: ['firme'], firme: ['autentica', 'conforme', 'pdfa'],
+    fatture: ['incassi', 'vendite', 'qrsepa'], vendite: ['incassi'], estrattoconto: ['incassi', 'f24'], f24: ['visure'],
+    analisi: ['xbrl'], contratto: ['leggicontratto'], confronta: ['autentica'], passa: ['dividizip'], pdfa: ['verificapdfa'],
+  };
+  const vicini = {};
+  for (const [a, L] of Object.entries(INSIEME)) for (const b of L) { (vicini[a] ||= new Set()).add(b); (vicini[b] ||= new Set()).add(a); }
+
+  /* «Lo sapevi?»: una frase per ogni strumento, che dice cosa puoi farci (si apre con «Prova»). */
+  const SAPEVI = {
+    comprimi: 'Puoi ridurre il peso di un PDF per la PEC o un portale, scegliendo la dimensione massima: il testo resta selezionabile.',
+    word: 'Puoi trasformare un PDF, anche scansionato, in un Word con titoli, elenchi e tabelle veri, pronto da modificare.',
+    excel: 'Puoi portare le tabelle di un PDF in Excel con numeri veri, che si sommano, anche da una scansione.',
+    ocr: 'Puoi trasformare una scansione in un PDF in cui si cerca e si copia il testo.',
+    pdfa: 'Puoi convertire un PDF in PDF/A, il formato richiesto per PEC, processo telematico e conservazione.',
+    migliora: 'Puoi raddrizzare, ritagliare e schiarire le foto dei fogli fatte col telefono: diventano come una scansione.',
+    pdfppt: 'Puoi trasformare un PDF in una presentazione PowerPoint con il testo modificabile.',
+    pdftesto: 'Puoi estrarre il testo di un PDF nell\u2019ordine giusto di lettura, come testo semplice o pagina web.',
+    immagini: 'Puoi mettere foto e scansioni in un unico PDF ordinato, anche scattandole col telefono.',
+    immaginipdf: 'Puoi salvare ogni pagina di un PDF come immagine JPG o PNG, fino a 600 dpi.',
+    officepdf: 'Puoi trasformare documenti Word, Excel e PowerPoint in PDF, senza avere Office.',
+    vettoriale: 'Puoi trasformare un timbro, un logo o una firma in un\u2019immagine SVG, nitida a qualsiasi grandezza.',
+    modifica: 'Puoi correggere il testo di un PDF cliccando sulla parola: carattere e colore restano quelli della pagina, anche sulle scansioni.',
+    moduli: 'Puoi compilare un PDF anche se non ha campi: file360 trova da solo gli spazi da riempire, e ci aggiungi la firma.',
+    oscura: 'Puoi togliere davvero nomi, codici fiscali e IBAN da un PDF: non si possono più recuperare.',
+    annota: 'Puoi evidenziare, sottolineare e lasciare note su un PDF, come sulla carta.',
+    proteggi: 'Puoi mettere o togliere la password a un PDF e decidere se si può stampare o copiare.',
+    filigrana: 'Puoi scrivere «BOZZA» o «COPIA», o mettere un logo, su ogni pagina di un PDF.',
+    unisci: 'Puoi unire PDF e immagini in un solo file, nell\u2019ordine che vuoi.',
+    dividi: 'Puoi dividere un PDF in più file: per pagine, ogni N pagine o in un numero di parti.',
+    ordina: 'Puoi spostare, togliere o duplicare le pagine di un PDF, e aggiungerne di bianche, trascinandole.',
+    ruota: 'Puoi raddrizzare con un clic le pagine girate di un PDF, anche tutte insieme.',
+    impagina: 'Puoi portare ricevute e fogli di misure diverse tutti in A4, anche più d\u2019uno per foglio.',
+    numeri: 'Puoi aggiungere i numeri di pagina, un\u2019intestazione e un piè di pagina a un PDF.',
+    tavola: 'Puoi stampare una tavola grande su più fogli A4, con i segni per unirli.',
+    estrattoconto: 'Puoi portare i movimenti di un estratto conto in Excel, con il controllo che i saldi tornino.',
+    estrai: 'Puoi raccogliere codici fiscali, importi, date e IBAN da tanti documenti in un unico Excel.',
+    f24: 'Puoi leggere tanti F24 insieme e avere il riepilogo per codice tributo in Excel.',
+    visure: 'Puoi trasformare visure camerali e catastali in dati, campo per campo, in Excel.',
+    laboratorio: 'Puoi mettere i valori degli esami di laboratorio in una tabella, con gli intervalli di riferimento.',
+    conta: 'Puoi contare parole, caratteri e cartelle editoriali di un documento.',
+    tesi: 'Puoi controllare margini, carattere e interlinea della tesi, o partire da un modello già impostato.',
+    vendite: 'Puoi vedere clienti, fornitori, margini e la mappa delle vendite partendo dalle fatture elettroniche.',
+    fatture: 'Puoi trasformare fatture elettroniche XML e P7M in PDF leggibili, anche centinaia insieme.',
+    incassi: 'Puoi confrontare l\u2019estratto conto con le fatture e scoprire quali sono state pagate davvero.',
+    analisi: 'Puoi avere indici, flussi e una diagnosi di un bilancio, pronti da dare al cliente.',
+    xbrl: 'Puoi aprire il bilancio XBRL depositato e averlo in PDF ed Excel leggibili.',
+    firme: 'Puoi aprire un file firmato P7M e vedere chi l\u2019ha firmato e se la firma è valida.',
+    conforme: 'Puoi aggiungere a un documento la dicitura di copia conforme, pronta da firmare.',
+    qrsepa: 'Puoi creare il QR per pagare una fattura con un bonifico: si legge con l\u2019app della banca.',
+    contratto: 'Puoi preparare un contratto di affitto o comodato passo passo, nei limiti di legge, in PDF e Word.',
+    leggicontratto: 'Puoi controllare un contratto che ti hanno mandato: file360 trova le clausole nulle o a rischio, con la norma.',
+    confronta: 'Puoi vedere cosa è cambiato tra due versioni di un PDF, parola per parola.',
+    autentica: 'Puoi controllare se un PDF è stato modificato dopo la firma o dopo la creazione.',
+    rilevaai: 'Puoi controllare se un testo è stato scritto con l\u2019intelligenza artificiale, con le prove e gli indizi.',
+    verificapdfa: 'Puoi verificare se un PDF/A è davvero valido per la conservazione.',
+    misure: 'Puoi misurare distanze e superfici su una tavola in PDF, nella sua scala.',
+    assistente: 'Puoi dire a cosa ti serve un file («per la PEC», «da archiviare») e file360 fa da solo i passaggi giusti.',
+    passa: 'Puoi mandare file dal telefono al computer, o a un collega dello studio, diretti e cifrati, senza cloud.',
+    dividizip: 'Puoi trasformare una cartella in uno o più ZIP sotto i 30 MB per la PEC, anche con una password.',
+  };
+  // al telefono, nella striscia in alto: dopo il nome dello strumento, una frase breve che sta tutta (niente puntini)
+  const BREVE = {
+    comprimi: 'Riduci il peso per PEC e portali, scegliendo i MB.',
+    word: 'Anche da scansione, con titoli e tabelle veri.',
+    excel: 'Tabelle con numeri veri, che si sommano.',
+    ocr: 'Una scansione in cui cerchi e copi il testo.',
+    pdfa: 'Il formato per PEC, processo telematico e archivio.',
+    migliora: 'Le foto dei fogli diventano scansioni pulite.',
+    pdfppt: 'Una presentazione con il testo modificabile.',
+    pdftesto: 'Il testo nell\u2019ordine giusto di lettura.',
+    immagini: 'Foto e scansioni in un unico PDF ordinato.',
+    immaginipdf: 'Ogni pagina come immagine JPG o PNG.',
+    officepdf: 'Senza avere Office installato.',
+    vettoriale: 'Nitidi a qualsiasi grandezza.',
+    modifica: 'Tocca una parola e correggila, anche sulle scansioni.',
+    moduli: 'Riempi e firma qualsiasi PDF, anche senza campi.',
+    oscura: 'Togli per sempre nomi, codici fiscali e IBAN.',
+    annota: 'Evidenzia, sottolinea e lascia note sul PDF.',
+    proteggi: 'Metti o togli la password a un PDF.',
+    filigrana: '«BOZZA», «COPIA» o il tuo logo su ogni pagina.',
+    unisci: 'Più PDF e immagini in un solo file.',
+    dividi: 'Un PDF in più file, per pagine o in parti.',
+    ordina: 'Sposta, togli o aggiungi pagine trascinandole.',
+    ruota: 'Raddrizza le pagine girate con un tocco.',
+    impagina: 'Fogli di misure diverse, tutti in A4.',
+    numeri: 'Anche «pagina 3 di 10», in alto o in basso.',
+    tavola: 'Una tavola grande su più fogli A4 da unire.',
+    estrattoconto: 'I movimenti, con il controllo che i saldi tornino.',
+    estrai: 'Codici fiscali, importi e IBAN in un Excel.',
+    f24: 'Il riepilogo per codice tributo di tanti F24.',
+    visure: 'Ogni campo pronto in Excel, anche da tante.',
+    laboratorio: 'I valori con gli intervalli di riferimento.',
+    conta: 'Anche le cartelle editoriali, da un file.',
+    tesi: 'Margini, carattere e interlinea a posto.',
+    vendite: 'Clienti, margini e mappa dalle fatture XML.',
+    fatture: 'XML e P7M in PDF leggibili, anche a centinaia.',
+    incassi: 'Confronta l\u2019estratto conto con le fatture.',
+    analisi: 'Indici, flussi e diagnosi pronti per il cliente.',
+    xbrl: 'Il bilancio depositato, finalmente leggibile.',
+    firme: 'Apri un P7M e scopri chi l\u2019ha firmato.',
+    conforme: 'La dicitura sul documento, pronta da firmare.',
+    qrsepa: 'Il QR del bonifico, letto dall\u2019app della banca.',
+    contratto: 'Pronto in PDF e Word, nei limiti di legge.',
+    leggicontratto: 'Clausole nulle o a rischio, con la norma.',
+    confronta: 'Cosa è cambiato tra due versioni, parola per parola.',
+    autentica: 'Scoprilo: modifiche dopo la firma o la creazione.',
+    rilevaai: 'Verifica un testo, con prove e indizi.',
+    verificapdfa: 'Valido per la conservazione? Lo controlli qui.',
+    misure: 'Distanze e superfici di una tavola, in scala.',
+    assistente: 'Dici a cosa serve, file360 fa i passaggi giusti.',
+    passa: 'Diretti e cifrati, senza cloud.',
+    dividizip: 'Una cartella in ZIP sotto i 30 MB per la PEC.',
+  };
+
+  // date delle versioni: quando è arrivato ogni strumento e quando è cambiato (dalle note di rilascio)
+  const V = typeof VERSIONI !== 'undefined' ? VERSIONI : [];
+  const quando = x => x.data ? new Date(x.data + 'T12:00:00').getTime() : 0;
+  const ARRIVO = {};
+  for (const x of V.slice().reverse()) for (const id of x.strumenti || []) if (quando(x)) ARRIVO[id] = x;
+  const recente = t => t && Date.now() - t < GIORNI * GIORNO;
+  // l'ultima versione vista prima di questa visita (letta subito, prima che le novità la aggiornino)
+  const VISTA0 = (() => { try { return localStorage.getItem('file360.versioneVista'); } catch { return null; } })();
+  // conta solo ciò che è arrivato dopo la versione da cui parti: chi torna dopo una settimana non vede
+  // bollini su cose che conosceva già, chi arriva ora non vede tutto «Nuovo»
+  const dopoBase = x => { const b = carica().base, i = b ? V.findIndex(y => y.v === b) : -1; return i < 0 || V.indexOf(x) < i; };
+  // i cambiamenti recenti di uno strumento (dal più nuovo): i punti che lo nominano, tranne la versione in cui è nato
+  function cambi(id) {
+    const L = [];
+    for (const x of V) {
+      if (!dopoBase(x)) break;
+      if (!recente(quando(x))) continue;
+      if ((x.strumenti || []).includes(id)) break;
+      for (const p of x.punti) { const ids = Array.isArray(p[2]) ? p[2] : p[2] ? [p[2]] : []; if (ids.includes(id)) L.push({ v: x.v, data: x.data, tipo: p[0], testo: p[1] }); }
+    }
+    return L;
+  }
+
+  /* stato, solo in questo browser: u = quante volte hai aperto ogni strumento, f = strumenti a cui hai dato un file,
+     c = strumenti con cui sei arrivato a un risultato, r = strumenti che hanno un pulsante per avviare il lavoro
+     (per gli altri, dare il file è già usarli), a = ultimo aggiornamento letto, s = quando è stato suggerito ognuno,
+     t = ultimo suggerimento, ig = suggerimenti ignorati di fila, basta = suggerimenti spenti, base = versione di partenza */
+  let st = null, primaVolta = false;
+  const carica = () => {
+    if (st) return st;
+    st = { u: {}, f: {}, c: {}, r: {}, a: {}, s: {}, t: 0, ig: 0, basta: false, base: null };
+    try {
+      const x = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (x && typeof x === 'object') { Object.assign(st, x); for (const k of ['u', 'f', 'c', 'r', 'a', 's']) if (!st[k] || typeof st[k] !== 'object') st[k] = {}; }
+      // la prima volta: chi usava già file360 parte dai suoi recenti e preferiti, e dal registro delle attività
+      // (ogni risultato che hai già ottenuto conta), non da zero
+      else {
+        const usati = [...(typeof Recents !== 'undefined' ? Recents.get() : []), ...(typeof Favs !== 'undefined' ? Favs.list() : [])];
+        for (const id of usati) st.u[id] = Math.max(st.u[id] || 0, 1);
+        st.base = VISTA0 || (usati.length || !V.length ? null : V[0].v);
+        salva();
+        if (typeof Activity !== 'undefined') Activity.list().then(rows => {
+          for (const e of rows) if (e.tool && TOOLS[e.tool]) { st.u[e.tool] = Math.max(st.u[e.tool] || 0, 1); st.f[e.tool] = 1; if (e.outcome === 'completato') st.c[e.tool] = 1; }
+          salva();
+        }).catch(() => { });
+      }
+    } catch { }
+    return st;
+  };
+  const salva = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+
+  function apri(id) {
+    if (!TOOLS[id]) return; carica();
+    primaVolta = !st.u[id];
+    st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1); salva();
+    if (primaVolta) document.querySelectorAll(`.nuovo-b[data-id="${id}"]:not(.agg)`).forEach(b => b.remove());
+  }
+  const aperto = id => !!carica().u[id];
+  // hai dato un file allo strumento: se non ha un pulsante per avviare il lavoro (lettori, verifiche, analisi), è già usarlo
+  function file(id) {
+    if (!TOOLS[id]) return; carica(); st.f[id] = 1; salva();
+    setTimeout(() => { if (CURRENT_TOOL !== id) return; st.r[id] = document.querySelector('#main .tool .btn-run') ? 1 : 0; salva(); }, 1500);
+  }
+  // sei arrivato a un risultato (dal registro delle attività o da un file salvato)
+  function fatto(id) { if (!TOOLS[id]) return; carica(); if (st.c[id] && st.f[id]) return; st.c[id] = 1; st.f[id] = 1; st.u[id] = Math.max(st.u[id] || 0, 1); salva(); }
+  // 'mai' (mai aperto), 'aperto' (aperto senza dargli un file), 'provato' (file dato, mai arrivato al risultato), 'usato'
+  const stato = id => { carica(); return !st.u[id] ? 'mai' : st.c[id] || (st.f[id] && st.r[id] === 0) ? 'usato' : st.f[id] ? 'provato' : 'aperto'; };
+  const nuovo = id => !!ARRIVO[id] && recente(quando(ARRIVO[id])) && dopoBase(ARRIVO[id]) && !aperto(id);
+  const aggiornato = id => { if (!aperto(id)) return false; const c = cambi(id); return !!c.length && carica().a[id] !== c[0].v; };
+  // il bollino (testo vero, letto anche dai lettori di schermo)
+  function bollino(id, cls = '') {
+    const n = nuovo(id), a = !n && aggiornato(id); if (!n && !a) return null;
+    return h('span', { class: 'nuovo-b' + (a ? ' agg' : '') + (cls ? ' ' + cls : ''), dataset: { id } }, n ? 'Nuovo' : 'Aggiornato');
+  }
+
+  // la riga sotto il titolo di uno strumento aggiornato: cosa è cambiato e cosa puoi fare ora (una volta sola)
+  function riga(id) {
+    if (primaVolta || !aggiornato(id)) return null;
+    const c = cambi(id), d = new Date(c[0].data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+    carica().a[id] = c[0].v; salva();
+    document.querySelectorAll(`.nuovo-b.agg[data-id="${id}"]`).forEach(b => b.remove());
+    const TIPO = { nuovo: 'Nuovo', meglio: 'Migliorato', corretto: 'Corretto' };
+    const el = h('div', { class: 'sc-agg', role: 'note', 'aria-label': `${TOOLS[id].title} è stato aggiornato` },
+      h('span', { class: 'sc-agg-ic', 'aria-hidden': 'true' }, ic('spark', 16)),
+      h('div', { class: 'sc-agg-t' }, h('b', {}, `Aggiornato il ${d}: ecco cosa puoi fare ora`),
+        h('ul', {}, c.slice(0, 3).map(p => h('li', {}, h('span', { class: 'sc-agg-k ' + p.tipo }, TIPO[p.tipo]), p.testo)))),
+      iconBtn('x', 'Ho letto, chiudi', () => el.remove()));
+    return el;
+  }
+
+  /* ---------- «Lo sapevi?» ----------
+     A intervalli regolari (ogni 10 minuti di file360 aperto; ogni 30 se gli ultimi tre sono stati ignorati), in ogni
+     sezione che non sia uno strumento (home, Progetti, Attività, Compiti, Ricette\u2026) e a mani libere: uno strumento che non hai mai usato, o che hai aperto senza arrivare fino in fondo. */
+  const INTERVALLO = 10 * 6e4, INTERVALLO_LENTO = 30 * 6e4, RIPOSO = 2 * GIORNO;
+  const caso = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967296; };
+  // il prossimo strumento da suggerire: mai usato o usato a metà, non suggerito negli ultimi due giorni; prima quelli
+  // mai suggeriti, poi i più utili per come lavori (vicini a ciò che usi, del tuo lavoro, nuovi, già cominciati)
+  function scegli() {
+    carica();
+    const usati = Object.entries(st.u).filter(([id]) => TOOLS[id]).sort((a, b) => b[1] - a[1]);
+    const prof = typeof Prefs !== 'undefined' ? Prefs.profile() : null, delLavoro = new Set(prof?.[3] || []);
+    const ora = Date.now(), seme = String(Math.floor(ora / INTERVALLO)), L = [];
+    for (const id of Object.keys(SAPEVI)) {
+      const s0 = stato(id);
+      if (!TOOLS[id] || s0 === 'usato' || (st.s[id] && ora - st.s[id] < RIPOSO)) continue;
+      const con = usati.find(([u]) => u !== id && vicini[u]?.has(id));
+      let p = caso(id + seme) + (st.s[id] ? 0 : 6);
+      if (delLavoro.has(id)) p += 3;
+      if (con) p += 3.5 + Math.min(2, Math.log2(1 + con[1]) / 3);
+      if (nuovo(id)) p += 4;
+      if (s0 !== 'mai') p += 2;
+      L.push({ k: id, p });
+    }
+    return L.sort((a, b) => b.p - a.p)[0]?.k || null;
+  }
+  // si mostra? Fuori dagli strumenti, a mani libere (nessun file aperto, nessuna finestra, non mentre scrivi), passato
+  // l'intervallo dall'ultimo, e solo a chi ha già aperto almeno uno strumento
+  function puo() {
+    carica();
+    if (st.basta || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
+    if (Date.now() - (st.t || 0) < (st.ig >= 3 ? INTERVALLO_LENTO : INTERVALLO)) return false;
+    // le sezioni (Progetti, Attività\u2026) usano lo stesso contenitore degli strumenti: conta quale strumento è aperto
+    if ((typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL) || !document.querySelector('#main > *')) return false;
+    if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return false;
+    return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog');
+  }
+  function mostra(k = scegli()) {
+    if (!k || !SAPEVI[k] || !TOOLS[k]) return null;
+    const s0 = stato(k), nome = TOOLS[k].title;
+    carica(); st.s[k] = Date.now(); st.t = Date.now(); st.ig = (st.ig || 0) + 1; salva();
+    document.querySelector('.sc-pop')?.remove();
+    const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 260); };
+    // chi l'ha già aperto se lo sente ricordare per quello che è: un lavoro lasciato a metà
+    const pre = s0 === 'aperto' ? `Hai aperto «${nome}» ma non ci hai ancora lavorato un file.` : s0 === 'provato' ? `Hai provato «${nome}» ma non sei arrivato al risultato.` : null;
+    const el = h('aside', { class: 'nv-pop sc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Lo sapevi?', dataset: { id: k, stato: s0 } },
+      h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), h('span', { class: 'sc-k-t' }, ' Lo sapevi?')), iconBtn('x', 'Chiudi il suggerimento', chiudi)),
+      pre ? h('p', { class: 'sc-pop-pre' }, pre) : null,
+      // al telefono, al posto della frase lunga, il nome e la frase breve: toccarla apre lo strumento
+      h('p', { class: 'sc-pop-p' }, SAPEVI[k]),
+      h('p', { class: 'sc-pop-b', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } }, h('b', {}, nome), ' · ', BREVE[k] || SAPEVI[k]),
+      h('div', { class: 'row nv-az sc-pop-az' },
+        h('button', { type: 'button', class: 'btn sm ghost sc-basta', onclick: () => { st.basta = true; salva(); chiudi(); toast('Non ti mostro più i suggerimenti. Puoi riattivarli dal menu, in Impostazioni.'); } }, 'Non mostrarli più'),
+        h('button', { type: 'button', class: 'btn sm primary', 'aria-label': (s0 === 'mai' ? 'Prova «' : 'Riprendi «') + nome + '»', onclick: () => { st.ig = 0; salva(); chiudi(); Flow.go(k); } },
+          h('span', { class: 'sc-az-v' }, s0 === 'mai' ? 'Prova' : 'Riprendi'), h('span', { class: 'sc-az-n' }, ' «' + nome + '»'), ic('arrow', 14))));
+    // al telefono è una striscia sottile in alto, appena sotto la barra: non copre il riquadro del file né i pulsanti
+    const barra = document.querySelector('.topbar');
+    // e scorre via con la pagina: scendendo tra gli strumenti non ti segue
+    el.style.setProperty('--sc-top', Math.max(0, Math.round((barra ? barra.getBoundingClientRect().bottom : 0) + scrollY)) + 'px');
+    el._chiudi = chiudi;
+    document.body.append(el);
+    return el;
+  }
+  // a ogni cambio di sezione: in uno strumento il suggerimento si chiude; altrove, dopo qualche secondo di calma (e poi
+  // ogni mezzo minuto), se è il momento, arriva
+  function pagina(id) {
+    if (TOOLS[id]) { const el = document.querySelector('.sc-pop'); if (el && !el.classList.contains('via')) el._chiudi(); clearTimeout(timer); return; }
+    forse();
+  }
+  let timer = 0, giro = 0;
+  function forse(ms = 6000) {
+    clearTimeout(timer); timer = setTimeout(() => { if (puo()) mostra(); }, ms);
+    if (!giro) giro = setInterval(() => { if (puo()) mostra(); }, 30000);
+  }
+  // le novità contano come un suggerimento: il prossimo «Lo sapevi?» arriva un intervallo dopo
+  const segnaNovita = () => { carica(); st.t = Date.now(); salva(); };
+
+  const attivi = () => !carica().basta, attiva = v => { carica().basta = !v; if (v) st.ig = 0; salva(); };
+  return { BREVE, pagina, attivi, attiva, apri, file, fatto, stato, aperto, nuovo, aggiornato, bollino, riga, cambi, forse, mostra, scegli, segnaNovita, SAPEVI };
 })();
 
 /* ---------- Home «Orbita» ----------
@@ -18471,7 +18851,7 @@ const Orbita = (() => {
     ['dati', 'Leggi i dati', 'DATI', 'teal', 'table', ['estrattoconto', 'estrai', 'f24', 'visure', 'laboratorio', 'conta', 'tesi']],
     ['fisco', 'Fisco e studio', 'FISCO', 'blue', 'invoice', ['vendite', 'fatture', 'incassi', 'analisi', 'xbrl', 'firme', 'conforme', 'qrsepa', 'contratto']],
     ['controlla', 'Controlla', 'CONTROLLA', 'magenta', 'search', ['leggicontratto', 'confronta', 'autentica', 'rilevaai', 'verificapdfa', 'misure']],
-    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa']],
+    ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa', 'dividizip']],
   ];
   const T = {
     comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'], word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'], excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
@@ -18487,7 +18867,7 @@ const Orbita = (() => {
     vendite: ['Vendite e acquisti', 'Dalle fatture: clienti, fornitori, margini e mappa.'], fatture: ['Fatture elettroniche', 'XML e P7M in PDF leggibili, anche a centinaia.'], incassi: ['Fatture pagate', 'Quali fatture sono state davvero pagate.'],
     analisi: ['Analisi di bilancio', 'Indici, flussi e diagnosi, pronti per il cliente.'], xbrl: ['XBRL in PDF ed Excel', 'Il bilancio depositato, leggibile.'], firme: ['Firme digitali e P7M', 'Apri il file firmato e verifica chi ha firmato.'],
     conforme: ['Copia conforme', 'La dicitura di conformità, firmata.'], qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall\u2019app della banca.'], contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
-    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
+    leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'], confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'], autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'], dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche sotto i 30 MB e con password; estrai i file.'],
     rilevaai: ['Testo scritto con l\u2019AI?', 'Prove nel file e indizi di stile.'], verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'], misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
     assistente: ['Prepara il file', 'Dici a cosa serve il file, file360 fa i passaggi giusti.'], passa: ['Invia file', 'Al tuo telefono o a un collega: diretto e cifrato.'],
   };
@@ -18532,8 +18912,10 @@ const Orbita = (() => {
   /* ---------- un riquadro ---------- */
   function riquadro(id, sz, { lista = false } = {}) {
     const c = catOf[id], [n, d] = T[id];
+    const nuovo = typeof Scoperta !== 'undefined' ? Scoperta.bollino(id) : null;
     const a = h('a', { class: (lista ? 'intent tl ' : 'orb-pop ') + 'orb-bx' + (sz ? ' ' + sz : ''), href: urlFor(id), draggable: 'false', dataset: { id }, title: TOOLS[id].desc, style: { '--c': HUE[c[3]] }, onclick: vai(id) },
-      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
+      h('span', { class: 'orb-tx' }, h('span', { class: 'orb-tgr' }, h('span', { class: 'orb-tg' }, h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 13)), c[2]), nuovo),
+        h('span', { class: 'orb-bt' }, n), h('span', { class: 'orb-bd' }, d)),
       h('span', { class: 'orb-ar', 'aria-hidden': 'true' }, ic('arrow', 16)),
       h('span', { class: 'orb-il', dataset: { id }, 'aria-hidden': 'true' }),
       h('span', { class: 'led', 'aria-hidden': 'true' }));
@@ -18616,14 +18998,17 @@ const Orbita = (() => {
     const guide = TOOLS.assistente ? h('a', { class: 'intent guide orb-guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' }, onclick: vai('assistente') },
       h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 14)), h('span', {}, 'Non sai cosa ti serve? Ti guido io'), ic('arrow', 14)) : null;
     if (guide) dropOpens(guide, 'assistente');
+    // il numero dei servizi si conta: cresce da solo a ogni strumento nuovo
+    const N = new Set(CAT.flatMap(c => c[5]).filter(esiste)).size;
     return h('section', { class: 'hero orb-hero' },
       h('span', { class: 'orb-blob b1', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b2', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b3', 'aria-hidden': 'true' }),
       h('h1', {}, 'Ogni documento, ', h('em', {}, 'a 360°.')),
-      h('p', { class: 'orb-sub' }, IS_SITE ? 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti nel browser, senza caricare i file.' : 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti su questo dispositivo.'),
+      h('p', { class: 'orb-sub' }, IS_SITE ? `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti nel browser, senza caricare i file.` : `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti su questo dispositivo.`),
       stage,
       h('div', { class: 'orb-find' }, homeSearch(), guide),
-      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
-        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Tutti i 49 servizi, per categoria o per attività')));
+      h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' },
+        h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
+        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, `Tutti i ${N} servizi, per categoria o per attività`)));
   }
 
   /* ---------- passa i file sulla tua rete: telefono \u2194 computer, computer \u2194 computer ---------- */
@@ -18882,6 +19267,7 @@ const ORBITA_ILL = {
   rilevaai: `<div class="o-ic"><div class="o-pa" style="left:2px;top:6px;width:160px;height:110px;padding:12px 12px"><p class="o-gt" style="margin:0;font-size:9.5px;line-height:16px"><span class="o-hlv" style="--d:.2s">In sintesi, è importante sottolineare</span> che il progetto offre numerosi vantaggi. <span class="o-hlv" style="--d:.5s">Inoltre, vale la pena notare</span> che\u2026</p></div><div style="left:176px;top:14px;width:80px;height:80px;border-radius:50%;background:conic-gradient(var(--c) 0 78%,oklch(.93 .015 290) 0);-webkit-mask:radial-gradient(circle,transparent 26px,#000 27px);mask:radial-gradient(circle,transparent 26px,#000 27px)" class="o-a o-pp"></div><b class="o-a o-up" style="left:198px;top:44px;font:800 14px/1 'Unbounded';--d:.6s">78%</b><span class="o-mo o-a o-up" style="left:172px;top:102px;--d:.9s">indizi di stile</span></div>`,
   verificapdfa: `<div class="o-ic"><div class="o-pa" style="left:6px;top:6px;width:92px;height:110px;padding:12px 10px"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:76%"></i><i class="o-ln"></i></div><i class="o-lens o-a o-scanx" style="left:8px;top:8px"></i><span class="o-ch o-ok o-a o-up" style="left:118px;top:8px;--d:.5s">\u2713 font incorporati</span><span class="o-ch o-ok o-a o-up" style="left:118px;top:36px;--d:.7s">\u2713 colori ICC</span><span class="o-ch o-ok o-a o-up" style="left:118px;top:64px;--d:.9s">\u2713 metadati XMP</span><span class="o-ch o-vi o-a o-pp" style="left:118px;top:94px;--d:1.2s">valido PDF/A-2b</span></div>`,
   misure: `<div class="o-ic"><div class="o-plan" style="left:30px;top:10px;width:150px;height:76px"></div><i class="o-dim o-a o-gx" style="left:30px;top:96px;width:150px;--d:.2s"></i><span class="o-ch o-a o-pp" style="left:80px;top:104px;--d:.7s">4,20 m</span><i class="o-dim o-a o-gx" style="left:198px;top:10px;width:76px;rotate:90deg;--d:.5s"></i><span class="o-ch o-a o-pp" style="left:206px;top:40px;--d:.9s">2,50 m</span><b class="o-a o-up" style="left:76px;top:38px;font:800 14px/1 'Unbounded';--d:1.1s">10,5 m²</b></div>`,
+  dividizip: `<div class="o-ic"><div class="o-pa o-a o-go" style="left:92px;top:6px;width:72px;height:92px;padding:11px 9px;--fx:-82px;--fr:-6deg"><i class="o-ln o-d" style="width:40%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa" style="left:94px;top:10px;width:72px;height:92px;padding:11px 9px"><i class="o-ln o-d" style="width:40%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><div class="o-pa o-a o-go" style="left:96px;top:14px;width:72px;height:92px;padding:11px 9px;--fx:82px;--fr:6deg"><i class="o-ln o-d" style="width:40%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln"></i></div><span class="o-mo o-a o-up" style="left:22px;top:108px;--d:.8s">29 MB</span><span class="o-mo o-a o-up" style="left:106px;top:108px;--d:.9s">30 MB</span><span class="o-mo o-a o-up" style="left:184px;top:108px;--d:1s">12 MB</span></div>`,
   passa: `<div class="o-ic"><i class="o-phn" style="left:22px;top:36px"></i><div class="o-flow" style="left:64px;top:62px;width:96px"><i style="--d:0s"></i><i style="--d:.6s"></i><i style="--d:1.2s"></i></div><i class="o-pcd" style="left:170px;top:36px"></i><i class="o-qr o-a o-pp" style="left:190px;top:42px;width:30px;height:30px;--d:.1s"></i><span class="o-ch o-ok o-a o-pp" style="left:70px;top:102px;--d:1s">\u2713 arrivato identico · 24 MB</span></div>`,
   assistente: `<div class="o-ic"><div style="left:6px;top:10px;width:248px;display:flex;flex-wrap:wrap;gap:8px"><span class="o-ch" style="position:relative">1 · Raddrizza<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.1s">\u2713 Raddrizza</b></span><span class="o-ch" style="position:relative">2 · Testo (OCR)<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.35s">\u2713 Testo (OCR)</b></span><span class="o-ch" style="position:relative">3 · PDF/A<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.6s">\u2713 PDF/A</b></span><span class="o-ch" style="position:relative">4 · Comprimi<b class="o-a o-pp" style="position:absolute;inset:-1px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;font:inherit;--d:.85s">\u2713 Comprimi</b></span></div><span class="o-mo" style="left:6px;top:74px">«mi serve per la PEC» \u2192</span><span class="o-ch o-ok o-a o-pp" style="left:6px;top:94px;--d:1.1s">\u2713 pronto da allegare · 2,1 MB</span></div>`,
 };
