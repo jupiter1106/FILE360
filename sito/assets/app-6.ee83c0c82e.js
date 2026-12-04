@@ -18359,7 +18359,10 @@ const Activity = (() => {
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
-  { v: '2.12', nome: 'Scopri file360', data: '2026-12-04', punti: [
+  { v: '2.12.1', nome: 'Nomi accentati negli ZIP', data: '2026-12-04', punti: [
+    ['corretto', 'Gli ZIP creati da file360 mostrano i nomi con accenti giusti anche su Linux: «perché.pdf» resta «perché.pdf» quando lo apri.', 'dividizip'],
+    ['corretto', 'Lo ZIP dei PDF delle fatture conserva gli accenti nei nomi (per esempio «Forlì») anche aperto su Linux.', 'fatture']] },
+  { v: '2.12',nome: 'Scopri file360', data: '2026-12-04', punti: [
     ['nuovo', 'Il bollino «Nuovo» segna gli strumenti arrivati dalla tua ultima visita; «Aggiornato» quelli che usi e che nel frattempo sono cambiati.'],
     ['nuovo', 'Quando apri uno strumento aggiornato, una riga sotto il titolo ti dice cosa è cambiato e cosa puoi fare ora.'],
     ['nuovo', '«Lo sapevi?», a intervalli regolari in home, Progetti, Attività e nelle altre sezioni: uno strumento che non hai mai usato o non fino in fondo, da provare con un tocco.'],
@@ -18722,7 +18725,10 @@ const Scoperta = (() => {
   function apri(id) {
     if (!TOOLS[id]) return; carica();
     primaVolta = !st.u[id];
-    st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1); salva();
+    st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1);
+    // la prima volta lo strumento si vede com'è oggi: i cambiamenti già usciti non sono «Aggiornato» per te
+    if (primaVolta) { const c = cambi(id); if (c.length) st.a[id] = c[0].v; }
+    salva();
     if (primaVolta) document.querySelectorAll(`.nuovo-b[data-id="${id}"]:not(.agg)`).forEach(b => b.remove());
   }
   const aperto = id => !!carica().u[id];

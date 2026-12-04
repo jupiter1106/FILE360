@@ -102,8 +102,11 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
     await page.locator('.res-cta .btn.primary').click(); const [d] = await aspettaDl(1); const f = await salva(d, 'zc.zip');
     ok(/No errors/.test(sh('unzip', ['-tq', '-P', 'Lampone-77', f])), 'unzip con la password: ' + sh('unzip', ['-tq', '-P', 'Lampone-77', f]).slice(0, 200));
     // unzip con la password sbagliata salta i file (e scrive comunque «No errors»): conta il codice d'uscita
-    ok(/^ERR[\s\S]*incorrect password/.test(sh('unzip', ['-tq', '-P', 'sbagliata', f])), 'unzip lo apre con la password sbagliata');
-    ok(/Bad password/.test(sh('python3', ['-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1]);z.setpassword(b"sbagliata")\ntry: z.testzip()\nexcept Exception as e: print(e)', f])), 'Python lo apre con la password sbagliata');
+    // ZipCrypto controlla la password con un solo byte: una password sbagliata su 256 lo supera e l'errore arriva dal
+    // controllo del contenuto (CRC, dati compressi). Conta che il contenuto non esca mai, non quale messaggio si legge.
+    ok(/^ERR[\s\S]*(incorrect password|bad CRC|error)/i.test(sh('unzip', ['-tq', '-P', 'sbagliata', f])), 'unzip lo apre con la password sbagliata');
+    const pyErr = sh('python3', ['-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1]);z.setpassword(b"sbagliata")\ntry: print("APERTO" if z.testzip() is None else "RIFIUTATO")\nexcept Exception as e: print("RIFIUTATO", e)', f]);
+    ok(/^RIFIUTATO/.test(pyErr), 'Python lo apre con la password sbagliata: ' + pyErr.slice(0, 120));
     ok(/ZipCrypto/.test(sh('7z', ['l', '-slt', '-pLampone-77', f])), 'non è la cifratura compatibile');
   });
 

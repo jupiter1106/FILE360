@@ -322,11 +322,11 @@ const FattureKit = (() => {
       lh.set(nm, 30);
       const cd = new Uint8Array(46 + nm.length);
       const b = new DataView(cd.buffer);
-      b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true); b.setUint16(6, 20, true);
+      b.setUint32(0, 0x02014b50, true); b.setUint16(4, 3 << 8 | 20, true); b.setUint16(6, 20, true);   // creato da Unix: nomi accentati giusti anche con unzip di Linux
       b.setUint16(8, 0x0800, true); b.setUint16(10, 0, true);
       b.setUint16(12, st.time, true); b.setUint16(14, st.date, true);
       b.setUint32(16, crc, true); b.setUint32(20, sz, true); b.setUint32(24, sz, true);
-      b.setUint16(28, nm.length, true); b.setUint32(42, offset, true);
+      b.setUint16(28, nm.length, true); b.setUint32(38, 0o100644 * 65536 + 0x20, true); b.setUint32(42, offset, true);
       cd.set(nm, 46);
       parts.push(lh, f.data); central.push(cd);
       offset += lh.length + sz; total += lh.length + sz;
