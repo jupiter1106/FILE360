@@ -156,14 +156,16 @@ const Orbita = (() => {
     const guide = TOOLS.assistente ? h('a', { class: 'intent guide orb-guide', href: urlFor('assistente'), draggable: 'false', dataset: { id: 'assistente' }, onclick: vai('assistente') },
       h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic('spark', 14)), h('span', {}, 'Non sai cosa ti serve? Ti guido io'), ic('arrow', 14)) : null;
     if (guide) dropOpens(guide, 'assistente');
+    // il numero dei servizi si conta: cresce da solo a ogni strumento nuovo
+    const N = new Set(CAT.flatMap(c => c[5]).filter(esiste)).size;
     return h('section', { class: 'hero orb-hero' },
       h('span', { class: 'orb-blob b1', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b2', 'aria-hidden': 'true' }), h('span', { class: 'orb-blob b3', 'aria-hidden': 'true' }),
       h('h1', {}, 'Ogni documento, ', h('em', {}, 'a 360°.')),
-      h('p', { class: 'orb-sub' }, IS_SITE ? 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti nel browser, senza caricare i file.' : 'PDF, scansioni, fatture, bilanci e contratti: 49 strumenti su questo dispositivo.'),
+      h('p', { class: 'orb-sub' }, IS_SITE ? `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti nel browser, senza caricare i file.` : `PDF, scansioni, fatture, bilanci e contratti: ${N} strumenti su questo dispositivo.`),
       stage,
       h('div', { class: 'orb-find' }, homeSearch(), guide),
       h('nav', { class: 'orb-jump', 'aria-label': 'Vai ai servizi' }, h('a', { href: '#orb-top', onclick: e => { e.preventDefault(); document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' }); } }, 'I più usati'), h('span', { 'aria-hidden': 'true' }, '·'),
-        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Tutti i 49 servizi, per categoria o per attività')));
+        h('a', { href: '#orb-tutti', onclick: e => { e.preventDefault(); document.getElementById('orb-tutti')?.scrollIntoView({ behavior: 'smooth' }); } }, `Tutti i ${N} servizi, per categoria o per attività`)));
   }
 
   /* ---------- passa i file sulla tua rete: telefono ↔ computer, computer ↔ computer ---------- */

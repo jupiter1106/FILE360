@@ -320,11 +320,11 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home Orbita: i 49 servizi in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
+test('home Orbita: tutti i servizi (50, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
-    return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
-  ok(r.n === 49 && r.uniq === 49 && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+    return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
+  ok(r.n === 50 && r.uniq === 50 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
   await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
