@@ -51,10 +51,11 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
       - Se resta rossa, non pubblicare. Apri la PR senza unirla, scrivi nel registro l'esito `pr-in-attesa` e avvisa.
    2. Aggiungi un punto in `src/app/17-novita.js`, nella versione corrente o in una nuova versione di correzione (per esempio 2.7.1), con una frase semplice su cosa ora funziona.
    3. Rifai la build del sito: `rm -rf sito && cp -r dist/netlify sito && python3 tools/vercel_json.py` (dopo `python3 build.py --netlify`).
+      - Nel commit vanno sia `sito/` sia `vercel.json`: senza `vercel.json` Vercel serve le impronte CSP vecchie e blocca i moduli cambiati.
    4. Fai commit e push del ramo, apri la PR verso `main` e uniscila.
       - Alla fine del corpo della PR metti la riga «🤖 Generated with [Claude Code](https://claude.com/claude-code)».
       - Nel corpo non mettere mai testi o dati delle segnalazioni.
-   5. Aspetta lo stato Vercel del commit di merge. Poi verifica che `https://file360.vercel.app/` sia identico a `sito/index.html`.
+   5. Aspetta lo stato Vercel del commit di merge. Poi `python3 tools/verifica_live.py`: deve dire «sito allineato» (pagina, ogni file e CSP identici a `sito/`).
    6. Nel registro scrivi l'esito `pubblicata` con il link alla PR.
 7. **Pulizia:** `rm -rf /tmp/segnalazioni`.
 8. **Riepilogo finale.** Scrivilo in poche righe in italiano.
