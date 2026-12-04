@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 const { chromium, open } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
-const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: 'pipe', maxBuffer: 1 << 26 }).toString(); } catch (e) { return 'ERR ' + (e.stdout || '') + (e.stderr || ''); } };
+const sh = (cmd, args, env) => { try { return execFileSync(cmd, args, { stdio: 'pipe', maxBuffer: 1 << 26, env: env ? { ...process.env, ...env } : process.env }).toString(); } catch (e) { return 'ERR ' + (e.stdout || '') + (e.stderr || ''); } };
 // i file di un archivio secondo 7-Zip: percorso → CRC e dimensione
 const elenco = (f, pw = '') => Object.fromEntries(sh('7z', ['l', '-slt', '-p' + (pw || 'x'), f]).split(/\n\s*\n/)
   .map(b => Object.fromEntries(b.split('\n').map(l => l.split(' = ')).filter(x => x.length === 2))).filter(o => o.Path && o.Folder === '-').map(o => [o.Path, (o.CRC || '') + ':' + o.Size]));
@@ -102,8 +102,11 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
     await page.locator('.res-cta .btn.primary').click(); const [d] = await aspettaDl(1); const f = await salva(d, 'zc.zip');
     ok(/No errors/.test(sh('unzip', ['-tq', '-P', 'Lampone-77', f])), 'unzip con la password: ' + sh('unzip', ['-tq', '-P', 'Lampone-77', f]).slice(0, 200));
     // unzip con la password sbagliata salta i file (e scrive comunque «No errors»): conta il codice d'uscita
-    ok(/^ERR[\s\S]*incorrect password/.test(sh('unzip', ['-tq', '-P', 'sbagliata', f])), 'unzip lo apre con la password sbagliata');
-    ok(/Bad password/.test(sh('python3', ['-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1]);z.setpassword(b"sbagliata")\ntry: z.testzip()\nexcept Exception as e: print(e)', f])), 'Python lo apre con la password sbagliata');
+    // ZipCrypto controlla la password con un solo byte: una password sbagliata su 256 lo supera e l'errore arriva dal
+    // controllo del contenuto (CRC, dati compressi). Conta che il contenuto non esca mai, non quale messaggio si legge.
+    ok(/^ERR[\s\S]*(incorrect password|bad CRC|error)/i.test(sh('unzip', ['-tq', '-P', 'sbagliata', f])), 'unzip lo apre con la password sbagliata');
+    const pyErr = sh('python3', ['-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1]);z.setpassword(b"sbagliata")\ntry: print("APERTO" if z.testzip() is None else "RIFIUTATO")\nexcept Exception as e: print("RIFIUTATO", e)', f]);
+    ok(/^RIFIUTATO/.test(pyErr), 'Python lo apre con la password sbagliata: ' + pyErr.slice(0, 120));
     ok(/ZipCrypto/.test(sh('7z', ['l', '-slt', '-pLampone-77', f])), 'non è la cifratura compatibile');
   });
 
@@ -123,7 +126,8 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
     const py = sh('python3', ['-c', 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip());print("\\n".join(z.namelist()))', f]);
     for (const n of ['Pratica è/Foto è/nota àèìòù €.txt', 'Pratica è/perché.txt', 'Pratica è/日本語.txt']) ok(py.includes(n), 'Python non legge «' + n + '»: ' + py.slice(0, 300));
     ok(/^None/.test(py), 'Python: ' + py.slice(0, 200));
-    ok(sh('unzip', ['-l', f]).includes('Pratica è/Foto è/nota àèìòù €.txt'), 'unzip non legge i nomi');
+    // unzip di Debian/Ubuntu converte i nomi secondo la lingua del sistema: si prova in italiano (UTF-8, il caso comune) e senza lingua
+    for (const LC_ALL of ['C.UTF-8', 'C']) { const uz = sh('unzip', ['-l', f], { LC_ALL }); ok(uz.includes('Pratica è/Foto è/nota àèìòù €.txt'), `unzip (${LC_ALL}) non legge i nomi: ` + JSON.stringify(uz.slice(0, 400))); }
     ok(Object.keys(elenco(f)).includes('Pratica è/Foto è/nota àèìòù €.txt'), '7-Zip non legge i nomi');
   });
 
@@ -221,6 +225,22 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
     ok(letti['grande/Archivio/vuota/'] === 'dir', 'cartella vuota non ricreata');
   });
 
+  await prova('anche gli altri ZIP di file360 (risultati di più file, fatture) hanno i nomi accentati giusti per unzip di Linux', async () => {
+    const zips = await page.evaluate(async () => {
+      const b = s => new TextEncoder().encode(s);
+      const a = await zipOutputs([{ name: 'perché è così.pdf', bytes: b('uno') }, { name: 'Società Più.xml', bytes: b('due') }]);
+      const c = FattureKit.zipCreate([{ name: 'Fattura Città di Forlì.xml', data: b('tre') }]);
+      return [Array.from(a), Array.from(c)];
+    });
+    const attesi = [['perché è così.pdf', 'Società Più.xml'], ['Fattura Città di Forlì.xml']];
+    zips.forEach((z, i) => {
+      const f = path.join(D, `altri-${i}.zip`); fs.writeFileSync(f, Buffer.from(z));
+      const uz = sh('unzip', ['-l', f], { LC_ALL: 'C.UTF-8' });
+      for (const n of attesi[i]) ok(uz.includes(n), `unzip non legge «${n}»: ` + JSON.stringify(uz.slice(0, 300)));
+      const dir = fs.mkdtempSync(path.join(D, 'x-')); sh('unzip', ['-q', f, '-d', dir], { LC_ALL: 'C.UTF-8' });
+      ok(JSON.stringify(fs.readdirSync(dir).sort()) === JSON.stringify([...attesi[i]].sort()), 'estratti con nomi diversi: ' + JSON.stringify(fs.readdirSync(dir)));
+    });
+  });
   await prova('nessun errore nella console', async () => { ok(!page.errs.length, page.errs.join('\n')); });
   await ctx.close(); await b.close();
   fs.rmSync(D, { recursive: true, force: true });
