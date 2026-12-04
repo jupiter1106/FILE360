@@ -871,7 +871,7 @@ const Telefono = (() => {
     function collegato(c) {
       if (fermo) return;
       can = c; PassaSessione.imposta(c);
-      offCan = c.on(t => { if (t === 'chiuso' && !fermo) { can = null; offCan?.(); if (tratti.length) statoUi(); else attendi(); } if (t === 'ciao') statoUi(); });
+      offCan = c.on(t => { if (t === 'chiuso' && !fermo) { can = null; offCan?.(); conferma.replaceChildren(); if (tratti.length) statoUi(); else attendi(); } if (t === 'ciao') statoUi(); });
       dove.replaceChildren(h('div', { class: 'tf-fpc' }, stato, conferma, foglio, h('div', { class: 'tf-azioni tf-fpc-azioni' }, strumenti || '', usaBtn)));
       confermaTelefono(c, conferma);
       if (c.nomeAltro) chiedi(); else { const off = c.on(t => { if (t === 'ciao') { off(); chiedi(); } }); }
@@ -937,7 +937,7 @@ const Telefono = (() => {
       colore.setAttribute('role', 'group'); colore.setAttribute('aria-label', 'Colore delle pagine');
       function collegato(c) {
         can = c; PassaSessione.imposta(c);
-        offCan = c.on(t => { if (t === 'chiuso' && !chiuso) { toast('Il telefono si è scollegato', 'error'); can = null; if (raccolta.pag.length) ridisegna(); else attendi(); } if (t === 'ciao') ridisegna(); });
+        offCan = c.on(t => { if (t === 'chiuso' && !chiuso) { toast('Il telefono si è scollegato', 'error'); can = null; conferma.replaceChildren(); if (raccolta.pag.length) ridisegna(); else attendi(); } if (t === 'ciao') ridisegna(); });
         confermaTelefono(c, conferma, () => raccolta.chiudi());
         const manda = () => c.manda({ t: 'chiedi', id, cosa, per, modo: cosa === 'foto' ? 'foto' : 'pagine' });
         if (c.nomeAltro) manda(); else { const off = c.on(t => { if (t === 'ciao') { off(); manda(); } }); }
