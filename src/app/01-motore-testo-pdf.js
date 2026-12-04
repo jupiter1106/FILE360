@@ -1650,7 +1650,7 @@ const SEO = (() => {
       slug: 'passa-file', title: 'Invia file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
       desc: 'Passa foto, documenti e file di ogni dimensione tra telefono e computer inquadrando un QR: collegamento diretto sulla tua rete, cifrato, senza app, account, cloud né cavi. Funziona tra iPhone, Android, Windows e Mac. Ogni file arriva con l’impronta verificata.',
       h1: 'Invia file tra telefono, computer e colleghi', h2: 'Come passare un file dal telefono al computer senza cavo né cloud', rel: ["immagini", "migliora", "comprimi"],
-      steps: ['Sul computer apri «Invia file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta il telefono ti chiede di mandarti un link di abbinamento.', 'Fotografa un documento o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
+      steps: ['Sul computer apri «Invia file»: compare un QR.', 'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta si presenta da solo: confronta il codice di controllo sui due schermi.', 'Scansiona i documenti (lo scatto parte da solo) o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.'],
       faq: [
         ['I file passano da un server?', 'No: viaggiano direttamente tra i due dispositivi sulla tua rete, cifrati. Non c’è nessun server di mezzo, nemmeno per mettere in contatto i dispositivi: le informazioni per collegarsi stanno nel QR.'],
         ['Serve la stessa rete?', 'Sì: telefono e computer devono essere sulla stessa rete, per esempio la Wi-Fi di casa o dell’ufficio (il computer può essere collegato col cavo allo stesso router). Senza Wi-Fi puoi attivare l’hotspot del telefono e collegarci il computer. In 4G/5G il collegamento diretto non è possibile.'],
@@ -2563,6 +2563,18 @@ function prewarm(t) {
   setTimeout(() => { try { if (typeof PdfJs !== 'undefined' && (!t || t.pdfIn !== false)) PdfJs.load(); warmLibs(id, true); } catch (e) { console.warn(e); } }, 30);
 }
 addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { const t = TOOLS[CURRENT_TOOL]; prewarm(t || null); } }, { once: false, passive: true });
+// sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
+const NO_TELEFONO = new Set(['verificapdfa', 'autentica', 'immaginipdf']);
+function telefonoButton(t, onFiles) {
+  if (IS_TOUCH || t.anyFile || !/\.pdf|image/.test(t.accept || '')) return null;
+  const id = Object.keys(TOOLS).find(k => TOOLS[k] === t); if (NO_TELEFONO.has(id)) return null;
+  const img = !/\.pdf/.test(t.accept || '');
+  return h('button', { type: 'button', class: 'btn sm ghost dz-tel', title: 'Usa il telefono come scanner', onclick: async e => {
+    e.stopPropagation(); Later.serve('Telefono');
+    const f = await Telefono.chiedi('scan', { per: t.short, uscita: img ? 'img' : 'pdf', multiplo: !!t.multiple });
+    if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }
+  } }, ic('phone', 15), 'Scansiona col telefono');
+}
 function dropzone(t, onFiles) {
   const input = h('input', { type: 'file', class: 'dz-input', accept: /\.pdf/.test(t.accept) ? t.accept + ',.p7m,.tsd,.m7m' : t.accept || undefined, multiple: t.multiple, hidden: true,
     onchange: () => { const f = acceptFiles(t, input.files); input.value = ''; if (f.length) onFiles(f); } });
@@ -2584,6 +2596,7 @@ function dropzone(t, onFiles) {
       : h('button', { type: 'button', class: 'btn primary dz-pick' }, ic('file', 18), t.multiple ? 'Scegli i file' : 'Scegli il file'),
     // al telefono: foto del documento direttamente dalla fotocamera (poi raddrizzata e pulita dallo strumento)
     t.pdfIn === false || /image/.test(t.accept || '') ? cameraButton(f => { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); }, { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' }) : null,
+    telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined' ? h('button', { class: 'btn sm ghost dz-cloud cloud-btn', title: 'Apri dal cloud', onclick: async e => { e.stopPropagation(); const f = await Cloud.pick({ multiple: !!t.multiple }); if (f?.length) { const ok = acceptFiles(t, f); if (ok.length) onFiles(ok); } } }, ic('cloud', 15), 'Apri dal cloud') : null,
     t.noFile && !t.noFileFirst ? h('button', { type: 'button', class: 'btn dz-nofile', onclick: e => { e.stopPropagation(); onFiles([]); } }, ic(t.noFileIcon || 'type', 18), t.noFile) : null,
     h('div', { class: 'dz-note' }, ic('shield', 15), IS_SITE ? (t.multiple ? 'I file vengono elaborati nel browser, senza caricarli su un server' : 'Il file viene elaborato nel browser, senza caricarlo su un server') : 'Il file viene elaborato solo sul tuo dispositivo, senza caricamenti online'),

@@ -23,7 +23,7 @@ PY
 segna sequenze-vietate $?
 python3 tools/tokens.py > "$OUT/tokens.log" 2>&1; segna tokens $?
 
-for t in ui pro novita csp pwa search rete perf scene segnala schermo firme; do
+for t in ui pro novita csp pwa search rete perf scene segnala schermo firme telefono; do
   timeout 3600 node "test/suite/$t.test.js" > "$OUT/$t.log" 2>&1; segna "$t" $?
 done
 PONTE=1 timeout 900 node test/suite/rete.test.js > "$OUT/ponte.log" 2>&1; segna ponte $?

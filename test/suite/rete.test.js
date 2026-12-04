@@ -5,6 +5,9 @@ const { spawn } = require('child_process');
 const path = require('path'), crypto = require('crypto'), fs = require('fs');
 const PORTA = 8790 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;
 const ok = (c, m) => { if (!c) throw new Error(m); };
+// le cartelle temporanee delle prove si cancellano all'uscita (file da decine di MB a ogni giro)
+const temporanee = []; process.on('exit', () => { for (const d of temporanee) try { fs.rmSync(d, { recursive: true, force: true }); } catch { } });
+const tmp = pre => { const d = fs.mkdtempSync(path.join(require('os').tmpdir(), pre)); temporanee.push(d); return d; };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await p.evaluate(f, arg); if (v) return v; } catch { } await new Promise(r => setTimeout(r, 500)); } return null; };
 (async () => {
@@ -84,7 +87,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     ok(await pb.evaluate(async id => (await Compiti.lista()).find(c => c.id === id).titolo, id) === prima, 'un estraneo ha cambiato il compito');
   });
   await prova('A allega 3 file (uno da 24 MB): arrivano nella chat di B ma non finiscono da soli sul computer; con «Scarica» sono identici', async () => {
-    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rete-')), files = [];
+    const dir = tmp('rete-'), files = [];
     for (const [n, size] of [['relazione.pdf', 180e3], ['foto studio.jpg', 2.4e6], ['archivio.zip', 24e6]]) { const b = crypto.randomBytes(size); fs.writeFileSync(path.join(dir, n), b); files.push({ n, h: sha(b), p: path.join(dir, n) }); }
     const arrivi = []; const presa = d => arrivi.push(d); pb.on('download', presa);
     await pa.locator('.ch-comp input[type=file]').setInputFiles(files.map(f => f.p));
@@ -162,7 +165,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
       const pb2 = ctxB.pages().find(p => !p.isClosed()) || pb;
       await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForFunction(() => typeof Rete !== 'undefined' && Rete.altri().filter(m => Rete.statoDi(m) === 'acceso').length >= 2, null, { timeout: 30000 });
       await pa.locator('.ch-c[data-g="*"]').click();
-      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rete-')), p1 = path.join(dir, 'circolare.pdf'); fs.writeFileSync(p1, crypto.randomBytes(50e3));
+      const dir = tmp('rete-'), p1 = path.join(dir, 'circolare.pdf'); fs.writeFileSync(p1, crypto.randomBytes(50e3));
       const dlC = [], dlB = []; pc.on('download', d => dlC.push(d)); pb2.on('download', d => dlB.push(d));
       await pa.locator('.ch-comp input[type=file]').setInputFiles([p1]); await pa.fill('.ch-in', 'Avviso per tutti: nuova circolare'); await pa.press('.ch-in', 'Enter');
       await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
@@ -207,7 +210,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.ch-c', { timeout: 20000 });
     await pa.waitForFunction(d => Rete.statoDi(Rete.altri().find(m => m.d === d)) === 'spento', dB, { timeout: 60000 });
     await pa.locator(`.ch-c[data-g="${await pa.evaluate(d => [Rete.io, d].sort().join(','), dB)}"]`).click(); await pa.waitForSelector('.ch-in');
-    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cas-')), pf = path.join(dir, 'per-quando-torna.pdf'), dati = crypto.randomBytes(5.2e6); fs.writeFileSync(pf, dati);
+    const dir = tmp('cas-'), pf = path.join(dir, 'per-quando-torna.pdf'), dati = crypto.randomBytes(5.2e6); fs.writeFileSync(pf, dati);
     await pa.locator('.ch-comp input[type=file]').setInputFiles([pf]); await pa.fill('.ch-in', 'Te lo lascio nella cassetta'); await pa.press('.ch-in', 'Enter');
     await pa.waitForFunction(() => /cassetta/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('non è andato nella cassetta: ' + await pa.evaluate(async () => JSON.stringify((await Rete.storia()).slice(-2).map(x => ({ t: x.testo, s: x.stati, f: x.files?.length, g: x.g.length })))) + ' | ' + await pa.evaluate(() => document.querySelector('.ch-log')?.lastElementChild?.outerHTML.slice(0, 300))); });
     for (const p of ctxA.pages()) await p.close();   // anche chi manda spegne

@@ -1,7 +1,8 @@
 // Un piccolo servizio MQTT 3.1.1 su WebSocket, solo per le prove della Rete dello studio in modalità «ponte»
 // (come i servizi pubblici HiveMQ ed EMQX): CONNECT, SUBSCRIBE con «+», PUBLISH con messaggi conservati, PING.
 import crypto from 'node:crypto';
-export function ponteMqtt(server, percorso = '/mqtt') {
+// spia(topic, payload, retain): facoltativa, per le prove che controllano cosa passa dal servizio
+export function ponteMqtt(server, percorso = '/mqtt', { spia = null } = {}) {
   const ritenuti = new Map(), clienti = new Set();
   const corrisponde = (f, t) => { const a = f.split('/'), b = t.split('/'); return a.length === b.length && a.every((x, i) => x === '+' || x === b[i]); };
   const lung = n => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; };
@@ -40,6 +41,7 @@ export function ponteMqtt(server, percorso = '/mqtt') {
           for (const [tp, pl] of ritenuti) if (c.filtri.some(f => corrisponde(f, tp))) c.manda(pubblica(tp, pl, true));
         } else if (tipo === 3) {
           const l = corpo.readUInt16BE(0), topic = corpo.subarray(2, 2 + l).toString(), payload = Buffer.from(corpo.subarray(2 + l)), ret = t & 1;
+          spia?.(topic, payload, !!ret);
           if (ret) { if (payload.length) ritenuti.set(topic, payload); else ritenuti.delete(topic); }
           for (const x of clienti) if (x.filtri.some(f => corrisponde(f, topic))) x.manda(pubblica(topic, payload, false));
         } else if (tipo === 12) c.manda(Buffer.from([0xD0, 0]));

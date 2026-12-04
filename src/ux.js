@@ -237,4 +237,6 @@ Later.prefetch();
 setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
   setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
   // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
-  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500); }, 0);
+  setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') { Later.serve('Rete'); if (typeof Rete !== 'undefined') Rete.avvia(); } } catch (e) { console.warn(e); } }, 2500);
+  // telefono abbinato a un computer: finché file360 è aperto e visibile, sente quando il computer gli chiede una scansione
+  setTimeout(() => { try { if (localStorage.getItem('file360-tel') === '1') { Later.serve('Telefono'); if (typeof Telefono !== 'undefined') Telefono.ascolta(); } } catch (e) { console.warn(e); } }, 3000); }, 0);
