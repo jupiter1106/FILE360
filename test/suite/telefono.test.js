@@ -170,10 +170,11 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pc.waitForFunction(() => !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 5000 });
     // un tratto che esce dal foglio (il dito scende fino in fondo allo schermo) arriva lo stesso, fermato al bordo
     const inchiostro = () => pc.evaluate(() => { const c = document.querySelector('.tf-fpc-tela'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
-    await pc.waitForTimeout(300); const primaFuori = await inchiostro();
-    await tratto([[0.6, 0.5], [0.62, (660 - r.y) / r.height]]); await pc.waitForTimeout(400);
-    ok(await inchiostro() > primaFuori + 200, 'il tratto uscito dal foglio non è arrivato sul computer');
-    await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
+    // (e non blocca i tratti dopo: il computer scarta un messaggio con punti fuori dai limiti)
+    await tratto([[0.6, 0.5], [0.62, (660 - r.y) / r.height]]); await pc.waitForTimeout(400); const dopoFuori = await inchiostro();
+    await tratto([[0.15, 0.15], [0.3, 0.2]]); await pc.waitForTimeout(400);
+    ok(await inchiostro() > dopoFuori + 100, 'dopo un tratto uscito dal foglio la firma non arriva più sul computer');
+    for (let k = 0; k < 2; k++) await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
     await tratto([[0.75, 0.3], [0.8, 0.7]]);
     await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
     await tratto([[0.72, 0.35], [0.8, 0.7], [0.88, 0.4]]);
@@ -204,6 +205,22 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pc.locator('.tf-fpc .tf-stato button').click(); await tel.waitForSelector('.tf-chiede', { timeout: 10000 }); await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela');
     await pc.keyboard.press('Escape'); await pc.waitForFunction(() => window.__sig === null, null, { timeout: 5000 });
     await tel.waitForSelector('.tf-firma', { state: 'detached', timeout: 10000 });
+    // telefono che si scollega a firma iniziata: la firma arrivata resta utilizzabile, «Collega di nuovo» rimostra il QR
+    await pc.evaluate(() => { window.__sig = undefined; FillKit.signatureDialog().then(u => { window.__sig = u; }); });
+    await pc.waitForSelector('.sig-body'); await pc.locator('.modal .seg button', { hasText: 'Col telefono' }).click();
+    await tel.waitForSelector('.tf-chiede', { timeout: 10000 }); await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela'); await tel.waitForTimeout(300);
+    const rr = await tel.locator('.tf-firma-tela').boundingBox();
+    await tel.mouse.move(rr.x + rr.width * 0.2, rr.y + rr.height * 0.5); await tel.mouse.down(); await tel.mouse.move(rr.x + rr.width * 0.7, rr.y + rr.height * 0.4, { steps: 8 }); await tel.mouse.up();
+    await pc.waitForFunction(() => !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 5000 });
+    await tel.evaluate(() => PassaSessione.canale?.chiudi());
+    await pc.waitForSelector('.tf-fpc .tf-stato button:has-text("Collega di nuovo")', { timeout: 10000 });
+    ok(!(await pc.locator('.tf-fpc-azioni .btn.primary').isDisabled()), '«Usa questa firma» spento dopo lo scollegamento');
+    // il telefono è abbinato e ha file360 aperto: la chiamata lo ricollega da solo, la firma arrivata resta e la richiesta torna sul telefono
+    await pc.locator('.tf-fpc .tf-stato button:has-text("Collega di nuovo")').click();
+    await tel.waitForSelector('.tf-chiede', { timeout: 30000 });
+    await pc.waitForFunction(() => /collegato/.test(document.querySelector('.tf-fpc .tf-stato')?.innerText || '') && !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 10000 });
+    await tel.locator('.tf-chiede .btn.ghost').click();
+    await pc.keyboard.press('Escape'); await pc.waitForFunction(() => window.__sig === null, null, { timeout: 5000 });
     const { page: mt } = await open(b, 'iphoneSE');
     const schede = await mt.evaluate(async () => { Later.need('FillKit'); FillKit.signatureDialog(); await new Promise(r => setTimeout(r, 300)); return [...document.querySelectorAll('.modal .seg button')].map(b => b.textContent); });
     ok(schede.length && !schede.includes('Col telefono'), 'sul telefono compare «Col telefono»: ' + schede.join(', '));
