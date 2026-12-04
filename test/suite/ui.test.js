@@ -1422,7 +1422,7 @@ test('Privacy: il bollino apre il centro privacy; frase segreta (cifrati a ripos
   ok(geo.top >= 0 && geo.bottom <= geo.vh && geo.border === 'none', 'centro privacy sproporzionato: ' + JSON.stringify(geo));
   await page.locator('.pd-modal .btn', { hasText: 'Proteggi con una frase segreta' }).click();
   const pw = page.locator('.modal input[type=password]'); await pw.nth(0).fill('corta'); await pw.nth(1).fill('corta'); await page.locator('.modal .btn', { hasText: 'Conferma' }).click();
-  ok(/8 caratteri/.test(await page.locator('.modal').last().innerText()), 'frase troppo corta accettata');
+  ok(await page.waitForFunction(() => /8 caratteri/.test([...document.querySelectorAll('.modal')].pop()?.innerText || ''), null, { timeout: 3000 }).then(() => true, () => false), 'frase troppo corta accettata');
   await pw.nth(0).fill('frase-di-prova-1'); await pw.nth(1).fill('frase-di-prova-1'); await page.locator('.modal .btn', { hasText: 'Conferma' }).click(); await page.waitForTimeout(1500);
   // a riposo il profilo è cifrato (lettura diretta dalla memoria del browser, senza passare dal centro privacy)
   const rawv = await page.evaluate(() => { const f = Object.getPrototypeOf(localStorage); const d = document.createElement('iframe'); document.body.append(d); const v = d.contentWindow.Storage.prototype.getItem.call(localStorage, 'officina-profilo'); d.remove(); return v; });
