@@ -29,6 +29,15 @@ Al primo collegamento il computer manda al telefono, sul canale cifrato, una chi
 
 Dal ponte passano solo questi messaggi cifrati, di poche centinaia di byte: mai una foto, mai un indirizzo in chiaro.
 
+## Dal telefono: la firma
+
+Nella finestra «La tua firma» (Modifica, Compila e ogni strumento che chiede una firma), solo dal computer, la scheda «Col telefono». L'attesa del telefono è la stessa della scansione (QR, ponte, chiamata); poi il computer manda `chiedi` con `cosa: 'firma'`.
+
+- **Sul telefono.** Un foglio bianco a proporzione fissa 2:1, grande quanto lo schermo permette (girando il telefono cambia la grandezza, non la forma). I tratti si registrano in coordinate del foglio (larghezza = 1), con gli eventi del puntatore raggruppati; lo spessore segue la velocità del dito. «Togli l'ultimo tratto», «Cancella», «Fatto».
+- **Sul canale.** Mentre si firma, il telefono manda i tratti interi al massimo ~16 volte al secondo e subito a ogni tratto finito (`firma`); con «Fatto» li manda un'ultima volta (`firma-fine`). Il computer accetta solo liste di numeri entro i limiti del foglio (al massimo 400 tratti da 2000 punti).
+- **Sul computer.** L'anteprima si ridisegna dal vivo con lo stesso algoritmo del telefono; la firma finale si disegna a 1600 × 800 px nell'inchiostro scelto, si ritaglia e diventa un PNG trasparente, come quelle disegnate a mano o prese da foto (e con «Ricorda» resta tra le salvate).
+- Una firma disegnata è una firma elettronica semplice (firma grafica sul documento): la finestra lo dice.
+
 ## Quando il telefono non raggiunge il computer
 
 Nello schema base è solo il telefono a bussare. Ci sono due casi in cui non basta:
@@ -73,5 +82,5 @@ Da verificare sui dispositivi:
   - abbinamento con il link, file identici nei due sensi, risultato mandato al telefono, apertura in un altro strumento con il collegamento attivo, secondo collegamento con il solo QR, controllo a 4 cifre uguale;
   - fotocamera simulata in un secondo browser e immagine di abbinamento sul computer.
 - Una terza prova d'interfaccia: computer irraggiungibile dal telefono, causa spiegata, codice di rete, collegamento chiamato dal computer.
-- `test/suite/telefono.test.js`: riconoscimento del foglio e nitidezza; Libro, Foto, Documento, Scontrino e rotazione; in due browser con fotocamera finta, abbinamento senza link, scatto automatico e PDF in Unisci, Documento su un A4, richiesta col collegamento aperto, «Non ora», chiamata dopo il ricaricamento; dal ponte locale solo pochi byte cifrati e nessun messaggio conservato alla fine.
+- `test/suite/telefono.test.js`: riconoscimento del foglio e nitidezza; firma col telefono (anteprima dal vivo, togli tratto, foglio 2:1 anche in orizzontale, PNG trasparente salvato, «Riapri sul telefono», chiusura dal computer); Libro, Foto, Documento, Scontrino e rotazione; in due browser con fotocamera finta, abbinamento senza link, scatto automatico e PDF in Unisci, Documento su un A4, richiesta col collegamento aperto, «Non ora», chiamata dopo il ricaricamento; dal ponte locale solo pochi byte cifrati e nessun messaggio conservato alla fine.
 - `test/bench/passa_bench.js`: QR ≤ 200 caratteri; 1 GB identico a ≥ 20 MB/s; secondo collegamento in meno di 2 s; nessuna richiesta di rete.

@@ -205,9 +205,10 @@ const Telefono = (() => {
       try { localStorage.setItem('file360-tel', '1'); } catch { }
       ascolta(true);
     } else if (m.t === 'chiedi') richiesta(can, m);
-    else if (m.t === 'chiedi-chiuso') Scanner.chiusoDalComputer(m);
+    else if (m.t === 'chiedi-chiuso') { Scanner.chiusoDalComputer(m); Firma.chiusoDalComputer(m); }
   }
   function suComputer(can, m) {
+    if (m.t === 'firma' || m.t === 'firma-fine') { if (trattiValidi(m.tratti)) RICHIESTE.get(m.id)?.messaggio(m); return; }
     if (m.t === 'scan-fine' || m.t === 'scan-chiuso' || m.t === 'chiedi-no' || m.t === 'pag-via') {
       const r = RICHIESTE.get(m.id) || (m.id === 0 ? liberaDi(can) : null); r?.messaggio(m);
     }
@@ -218,12 +219,12 @@ const Telefono = (() => {
      ===================================================================== */
   function richiesta(can, m) {
     document.querySelector('.tf-chiede')?.remove();
-    if (Scanner.aperto) { Scanner.adotta(m); return; }
+    if (Scanner.aperto && m.cosa !== 'firma') { Scanner.adotta(m); return; }
     const per = m.per ? ` per «${String(m.per).slice(0, 60)}»` : '';
     const titolo = { scan: `${can.nomeAltro || 'Il computer'} chiede una scansione${per}`, foto: `${can.nomeAltro || 'Il computer'} chiede una foto${per}`, firma: `${can.nomeAltro || 'Il computer'} chiede la tua firma${per}` }[m.cosa] || 'Richiesta dal computer';
     const sotto = m.cosa === 'firma' ? 'Firma con il dito sullo schermo: la firma compare subito sul computer.' : 'Inquadra i fogli uno dopo l’altro: lo scatto parte da solo quando il foglio è fermo e a fuoco.';
     const no = () => { box.remove(); can.manda({ t: 'chiedi-no', id: m.id }); };
-    const via = () => { box.remove(); if (m.cosa === 'firma' && typeof Telefono.firma === 'function') Telefono.firma(can, m); else Scanner.apri(can, { rid: m.id, modo: m.cosa === 'foto' ? 'foto' : (m.modo || 'pagine') }); };
+    const via = () => { box.remove(); if (m.cosa === 'firma') Firma.apri(can, m); else Scanner.apri(can, { rid: m.id, modo: m.cosa === 'foto' ? 'foto' : (m.modo || 'pagine') }); };
     const box = h('div', { class: 'tf-chiede', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tf-chiede-t' },
       h('div', { class: 'tf-chiede-in' }, h('span', { class: 'tf-chiede-ic' }, ic(m.cosa === 'firma' ? 'penna' : 'camera', 30)), h('h2', { id: 'tf-chiede-t' }, titolo), h('p', {}, sotto),
         h('button', { type: 'button', class: 'btn primary big', 'data-autofocus': '', onclick: via }, ic(m.cosa === 'firma' ? 'penna' : 'camera', 20), m.cosa === 'firma' ? 'Firma' : 'Inizia'),
@@ -542,6 +543,106 @@ const Telefono = (() => {
     return { apri, chiusoDalComputer, adotta, get aperto() { return !!st && st.vivo; }, _rileva: rileva };
   })();
 
+  /* ---------- la firma: tratti in coordinate del foglio (larghezza = 1), stessa resa sul telefono e sul computer ----------
+     Il foglio ha sempre proporzione 2:1 (girando il telefono cambia solo la grandezza, non la forma). Lo spessore
+     segue la velocità del dito, come una penna vera; il computer ridisegna i tratti a 1600 px, quindi la firma è
+     nitida a qualsiasi grandezza e ha lo sfondo trasparente. */
+  const FIRMA_AR = 2;
+  function disegnaTratti(g, tratti, W, colore) {
+    g.strokeStyle = g.fillStyle = colore; g.lineCap = g.lineJoin = 'round';
+    for (const s of tratti) {
+      if (s.length < 2) continue;
+      if (s.length === 2) { g.beginPath(); g.arc(s[0] * W, s[1] * W, 0.0045 * W, 0, 7); g.fill(); continue; }
+      for (let i = 2; i < s.length; i += 2) disegnaPezzo(g, s, i, W);
+    }
+  }
+  // il pezzo che finisce nel punto i (indici pari): curva tra i punti medi, spessore dalla velocità
+  function disegnaPezzo(g, s, i, W) {
+    const qx = s[i - 2], qy = s[i - 1], px = s[i], py = s[i + 1], v = Math.hypot(px - qx, py - qy);
+    g.lineWidth = Math.min(0.0089, Math.max(0.0039, 0.0089 - v * 0.06)) * W;
+    g.beginPath();
+    if (i >= 4) { const ox = s[i - 4], oy = s[i - 3]; g.moveTo((ox + qx) / 2 * W, (oy + qy) / 2 * W); g.quadraticCurveTo(qx * W, qy * W, (qx + px) / 2 * W, (qy + py) / 2 * W); }
+    else { g.moveTo(qx * W, qy * W); g.lineTo(px * W, py * W); }
+    g.stroke();
+  }
+  const trattiValidi = x => Array.isArray(x) && x.length <= 400 && x.every(s => Array.isArray(s) && s.length <= 4000 && s.every(n => typeof n === 'number' && n >= -0.2 && n <= 1.2));
+
+  const Firma = (() => {
+    let st = null;
+    function apri(can, m) {
+      if (st) chiudi({ muto: true });
+      const tela = h('canvas', { class: 'tf-firma-tela', role: 'img', 'aria-label': 'Spazio per la firma: firma con il dito' });
+      const foglio = h('div', { class: 'sig-foglio tf-firma-foglio' }, tela, h('span', { class: 'sig-x', 'aria-hidden': 'true' }, '×'), h('span', { class: 'sig-riga', 'aria-hidden': 'true' }));
+      const indietro = h('button', { type: 'button', class: 'tf-tb', disabled: true, 'aria-label': 'Togli l’ultimo tratto', title: 'Togli l’ultimo tratto', onclick: () => { st.tratti.pop(); ridisegna(); manda(true); } }, ic('undo', 20));
+      const cancella = h('button', { type: 'button', class: 'btn big tf-firma-canc', disabled: true, onclick: () => { st.tratti = []; ridisegna(); manda(true); } }, 'Cancella');
+      const fatto = h('button', { type: 'button', class: 'btn primary big tf-firma-ok', disabled: true, onclick: () => fine() }, ic('check', 18), 'Fatto');
+      const box = h('div', { class: 'tf-firma', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tf-firma-t' },
+        h('div', { class: 'tf-alto' }, h('button', { type: 'button', class: 'tf-tb', 'aria-label': 'Chiudi senza firmare', title: 'Chiudi', onclick: () => chiudi({ no: true }) }, ic('x', 22)),
+          h('div', { class: 'tf-firma-testa' }, h('b', { id: 'tf-firma-t' }, 'Firma qui'), h('span', {}, 'La vedi subito sul computer')), indietro),
+        h('div', { class: 'tf-firma-area' }, foglio),
+        h('p', { class: 'tf-firma-aiuto' }, 'Firma con il dito, come su carta. Gira il telefono in orizzontale per avere più spazio.'),
+        h('div', { class: 'tf-firma-basso' }, cancella, fatto));
+      st = { can, rid: m.id, tratti: [], box, tela, foglio, indietro, cancella, fatto, inviato: 0, attesa: 0 };
+      document.body.append(box); document.documentElement.classList.add('tf-aperto');
+      const s = st;
+      s.misura = () => {
+        const ar = box.querySelector('.tf-firma-area'), cs = getComputedStyle(ar);
+        const aw = ar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = ar.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const W = Math.max(120, Math.min(aw, ah * FIRMA_AR)), H = W / FIRMA_AR, dpr = Math.min(3, devicePixelRatio || 1);
+        foglio.style.width = W + 'px'; foglio.style.height = H + 'px'; tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr); s.W = W; s.dpr = dpr; ridisegna();
+      };
+      s.ro = new ResizeObserver(() => s.misura()); s.ro.observe(box.querySelector('.tf-firma-area'));
+      let cur = null;
+      const punto = e => { const r = tela.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / s.W * 1e4) / 1e4, Math.round((e.clientY - r.top) / s.W * 1e4) / 1e4]; };
+      tela.addEventListener('pointerdown', e => { if (cur || s.tratti.length >= 400) return; tela.setPointerCapture(e.pointerId); cur = { id: e.pointerId, s: punto(e) }; s.tratti.push(cur.s); ridisegna(); manda(); e.preventDefault(); });
+      tela.addEventListener('pointermove', e => {
+        if (!cur || e.pointerId !== cur.id) return;
+        for (const ev of e.getCoalescedEvents?.() || [e]) {
+          const [x, y] = punto(ev), q = cur.s; if (q.length >= 4000 || Math.hypot(x - q[q.length - 2], y - q[q.length - 1]) < 0.002) continue;   // gli stessi limiti che il computer accetta
+          q.push(x, y); const g = tela.getContext('2d'); g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0); g.strokeStyle = '#0B1F66'; g.lineCap = g.lineJoin = 'round'; disegnaPezzo(g, q, q.length - 2, s.W);
+        }
+        manda();
+      });
+      const su = e => { if (!cur || e.pointerId !== cur.id) return; cur = null; ridisegna(); manda(true); };
+      tela.addEventListener('pointerup', su); tela.addEventListener('pointercancel', su);
+      s.offCan = can.on(t => { if (t === 'chiuso') { toast('Collegamento con il computer interrotto', 'error'); chiudi({ muto: true }); } });
+      s.tasto = e => { if (e.key === 'Escape') chiudi({ no: true }); }; document.addEventListener('keydown', s.tasto);
+      requestAnimationFrame(() => s.misura());
+      vibra(30);
+    }
+    function ridisegna() {
+      const s = st; if (!s || !s.W) return;
+      const g = s.tela.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.tela.width, s.tela.height); g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+      disegnaTratti(g, s.tratti, s.W, '#0B1F66');
+      const vuoto = !s.tratti.length; s.indietro.disabled = s.cancella.disabled = s.fatto.disabled = vuoto;
+    }
+    // al computer i tratti interi, al massimo ~16 volte al secondo mentre si firma (e subito a ogni tratto finito)
+    function manda(subito = false) {
+      const s = st; if (!s) return;
+      const via = () => { s.attesa = 0; s.inviato = performance.now(); s.can.manda({ t: 'firma', id: s.rid, tratti: s.tratti }); };
+      if (subito) { clearTimeout(s.attesa); via(); return; }
+      if (s.attesa) return;
+      const dopo = Math.max(0, 60 - (performance.now() - s.inviato)); s.attesa = setTimeout(via, dopo);
+    }
+    function fine() {
+      const s = st; if (!s || !s.tratti.length) return;
+      clearTimeout(s.attesa); s.can.manda({ t: 'firma-fine', id: s.rid, tratti: s.tratti });
+      const ok = h('div', { class: 'tf-fatto' }, h('span', { class: 'tf-fatto-ic' }, ic('check', 34, 2.6)), h('h2', {}, 'Firma mandata'), h('p', { class: 'tf-fatto-s' }, `È su ${s.can.nomeAltro || 'il computer'}, pronta da mettere nel documento.`),
+        h('div', { class: 'tf-fatto-b' }, h('button', { type: 'button', class: 'btn primary big', onclick: () => chiudi({ muto: true }) }, 'Chiudi')));
+      s.box.replaceChildren(ok); s.ro.disconnect(); s.finita = true;
+      setTimeout(() => { if (st === s) chiudi({ muto: true }); }, 2500);
+    }
+    function chiudi({ no = false, muto = false } = {}) {
+      const s = st; if (!s) return; st = null;
+      clearTimeout(s.attesa); s.ro.disconnect(); s.offCan?.(); document.removeEventListener('keydown', s.tasto);
+      s.box.remove(); document.documentElement.classList.remove('tf-aperto');
+      if (no && !s.finita) s.can.manda({ t: 'chiedi-no', id: s.rid });
+      void muto;
+    }
+    function chiusoDalComputer(m) { if (st && (!m.id || st.rid === m.id) && !st.finita) { chiudi({ muto: true }); toast(m.esito === 'fatto' ? 'Fatto: la firma è sul computer' : 'Il computer ha chiuso la richiesta'); } }
+    return { apri, chiusoDalComputer, get aperto() { return !!st; } };
+  })();
+
   /* =====================================================================
      COMPUTER: la richiesta, le pagine che arrivano, il PDF
      ===================================================================== */
@@ -673,18 +774,130 @@ const Telefono = (() => {
     return r;
   }
 
+  /* ---------- computer: in attesa del telefono (comune a scansione e firma) ----------
+     QR di Invia file, abbinamento dei telefoni nuovi sul ponte, chiamata a quelli già abbinati; quando(canale) appena
+     un telefono si collega. Restituisce la funzione che ferma tutto. */
+  const PASSI = {
+    scan: u => [['Inquadra i fogli', 'Il telefono scatta da solo quando il foglio è fermo e a fuoco. Uno dopo l’altro, senza toccare niente.'], ['Ecco il file', u === 'img' ? 'Le immagini arrivano raddrizzate e pulite, pronte per lo strumento.' : 'Un PDF con le pagine raddrizzate e pulite, pronto per lo strumento.']],
+    foto: () => [['Scatta', 'La foto arriva qui com’è, a piena risoluzione.'], ['Ecco il file', 'Pronta per lo strumento.']],
+    firma: () => [['Firma con il dito', 'Sullo schermo del telefono: la vedi comparire qui mentre firmi.'], ['Ecco la firma', 'Nitida a qualsiasi grandezza, con lo sfondo trasparente.']],
+  };
+  function attesaTelefono(dove, { cosa = 'scan', uscita = 'pdf', stretta = false, quando }) {
+    let fermo = false, sessione = null, fermaAbb = null, chiamata = null, timer = 0;
+    const pulisci = () => { clearTimeout(timer); fermaAbb?.(); fermaAbb = null; chiamata?.fine(); chiamata = null; };
+    async function giro() {
+      pulisci(); sessione?.chiudi(); sessione = null; if (fermo) return;
+      const qrBox = h('div', { class: 'pa-qr-img tf-qr', role: 'img', 'aria-label': 'Codice QR per collegare il telefono' }, h('div', { class: 'pa-qr-load' }, 'Preparo il collegamento…'));
+      const avviso = h('p', { class: 'tf-avviso small', 'aria-live': 'polite' });
+      dove.replaceChildren(h('div', { class: 'tf-attesa' + (stretta ? ' stretta' : '') }, h('div', { class: 'tf-qrcol' }, qrBox, h('b', {}, 'Inquadra con la fotocamera del telefono')),
+        h('div', { class: 'tf-passi' },
+          h('ol', {}, h('li', {}, h('b', {}, 'Inquadra il QR'), h('span', {}, 'Con la fotocamera del telefono: si apre file360 e si collega da solo.')),
+            ...(PASSI[cosa] || PASSI.scan)(uscita).map(([b, s]) => h('li', {}, h('b', {}, b), h('span', {}, s)))),
+          avviso)));
+      try {
+        const s = await Passa.ospita({ onCanale: c => { if (fermo || s !== sessione) return; sessione = null; s.chiudi(); pulisci(); quando(c); } });
+        if (fermo) { s.chiudi(); return; }
+        sessione = s;
+        qrBox.dataset.url = s.url; qrBox.innerHTML = QR.svg(QR.encode(s.url, { ecl: 'L' }), { border: 3 });
+        // telefono nuovo: si annuncia sul ponte (niente link da mandarsi)
+        const q = Passa.leggiQR(s.url);
+        fermaAbb = ascoltaAbbinamenti(q.seme, async t => {
+          const io = await Passa.identita(); if (t.fp === io.fp || fermo) return;
+          const L = await Passa.dispositivi(); if (!L.some(d => d.fp === t.fp)) await Passa.abbina(t);
+          avviso.textContent = `${t.nome}: collegamento in corso…`;
+          if (!(sessione && await sessione.attivaNuovo(t))) giro();
+        });
+        // i telefoni abbinati con file360 aperto ricevono l'avviso
+        const ch = await chiama(s, cosa).catch(() => null);
+        if (fermo || sessione !== s) { ch?.fine(); return; }
+        chiamata = ch;
+        if (ch?.chiamati.length) avviso.textContent = `Ho avvisato ${ch.chiamati.join(', ')}: ${ch.chiamati.length > 1 ? 'se uno ha' : 'se ha'} file360 aperto, basta toccare «Apri».`;
+        timer = setTimeout(() => { if (!fermo && sessione === s) giro(); }, 10 * 60e3);
+      } catch (e) { qrBox.replaceChildren(h('div', { class: 'pa-err' }, ic('alert', 22), h('p', {}, e.message || 'Non riesco a preparare il collegamento.'), h('button', { type: 'button', class: 'btn sm', onclick: giro }, 'Riprova'))); }
+    }
+    giro();
+    return () => { fermo = true; pulisci(); sessione?.chiudi(); sessione = null; };
+  }
+  // computer: un telefono non ancora confermato mostra il codice di controllo da confrontare
+  function confermaTelefono(c, slot, dopoNo) {
+    Passa.dispositivi().then(L => {
+      const d = L.find(x => x.fp === c.fpAltro); if (!d) return;
+      Passa.aggiornaDispositivo(d.fp, { ultimo: Date.now(), nome: c.nomeAltro || d.nome });
+      if (d.confermato) return;
+      slot.replaceChildren(h('div', { class: 'pa-conf' }, h('b', {}, `Sul telefono compare ${c.sas}?`), h('span', { class: 'small' }, 'Se il numero è lo stesso, il collegamento è proprio con il tuo telefono.'),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary sm', onclick: async () => { await Passa.aggiornaDispositivo(c.fpAltro, { confermato: true }); slot.replaceChildren(); } }, ic('check', 14), 'Sì, coincide'),
+          h('button', { type: 'button', class: 'btn sm', onclick: async () => { await Passa.togli(c.fpAltro); dopoNo?.(); c.chiudi(); toast('Telefono tolto: inquadra di nuovo il QR'); } }, 'No'))));
+    });
+  }
+
+  /* ---------- computer: la firma dal telefono, dentro un riquadro (la finestra «La tua firma») ----------
+     colore(): l'inchiostro scelto sul computer; strumenti: comandi da mettere accanto a «Usa questa firma»; quando(tela): la firma finita, 1600 px di larghezza, sfondo trasparente.
+     Restituisce { ferma, ridisegna }. */
+  function firmaIn(dove, { colore = () => '#0B1F66', per = '', strumenti = null, quando = () => { } } = {}) {
+    const id = ++nRich; let can = null, fermo = false, fermaAttesa = null, offCan = null, tratti = [], finita = false, no = false, consegnata = false;
+    const tela = h('canvas', { class: 'tf-fpc-tela', role: 'img', 'aria-label': 'Anteprima della firma' });
+    const vuoto = h('span', { class: 'sig-vuoto' }, 'La firma compare qui mentre firmi sul telefono');
+    const foglio = h('div', { class: 'sig-foglio tf-fpc-foglio vuoto' }, tela, h('span', { class: 'sig-x', 'aria-hidden': 'true' }, '×'), h('span', { class: 'sig-riga', 'aria-hidden': 'true' }), vuoto);
+    const stato = h('div', { class: 'pa-stato tf-stato' }), conferma = h('div', { class: 'tf-conf-slot' });
+    const usaBtn = h('button', { type: 'button', class: 'btn primary', disabled: true, onclick: () => consegna() }, ic('check', 16), 'Usa questa firma');
+    function disegna() {
+      if (fermo) return;
+      const W = foglio.clientWidth; if (!W) return;
+      const dpr = Math.max(2, devicePixelRatio || 1); tela.width = Math.round(W * dpr); tela.height = Math.round(W / FIRMA_AR * dpr);
+      const g = tela.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); disegnaTratti(g, tratti, W, colore());
+      foglio.classList.toggle('vuoto', !tratti.length); usaBtn.disabled = !tratti.length;
+    }
+    function consegna() {
+      if (!tratti.length || consegnata) return; consegnata = true;
+      const W = 1600, c = document.createElement('canvas'); c.width = W; c.height = W / FIRMA_AR;
+      disegnaTratti(c.getContext('2d'), tratti, W, colore()); quando(c);
+    }
+    function statoUi() {
+      if (fermo || !can && !tratti.length) return;
+      stato.replaceChildren(h('span', { class: 'pa-dot' }), h('div', {}, h('b', {}, can ? `${can.nomeAltro || 'Telefono'} collegato` : 'Telefono scollegato'),
+        h('span', { class: 'small muted' }, !can ? 'La firma arrivata resta: puoi usarla.' : no ? 'Sul telefono la firma è stata chiusa.' : finita ? 'Firma arrivata.' : tratti.length ? 'Firma in corso sul telefono…' : 'Firma sul telefono con il dito: la vedi comparire qui.')));
+      if (can && no) stato.append(h('button', { type: 'button', class: 'btn sm', onclick: () => { no = false; chiedi(); statoUi(); } }, ic('penna', 14), 'Riapri sul telefono'));
+      stato.classList.toggle('off', !can);
+    }
+    const chiedi = () => can?.manda({ t: 'chiedi', id, cosa: 'firma', per });
+    RICHIESTE.set(id, { messaggio: m => {
+      if (m.t === 'firma') { tratti = m.tratti; no = false; disegna(); statoUi(); }
+      else if (m.t === 'firma-fine') { tratti = m.tratti; finita = true; disegna(); statoUi(); consegna(); }
+      else if (m.t === 'chiedi-no') { no = true; statoUi(); }
+    } });
+    function collegato(c) {
+      if (fermo) return;
+      can = c; PassaSessione.imposta(c);
+      offCan = c.on(t => { if (t === 'chiuso' && !fermo) { can = null; offCan?.(); if (tratti.length) statoUi(); else attendi(); } if (t === 'ciao') statoUi(); });
+      dove.replaceChildren(h('div', { class: 'tf-fpc' }, stato, conferma, foglio, h('div', { class: 'tf-azioni tf-fpc-azioni' }, strumenti || '', usaBtn)));
+      confermaTelefono(c, conferma);
+      if (c.nomeAltro) chiedi(); else { const off = c.on(t => { if (t === 'ciao') { off(); chiedi(); } }); }
+      statoUi(); requestAnimationFrame(disegna);
+    }
+    function attendi() { fermaAttesa?.(); fermaAttesa = attesaTelefono(dove, { cosa: 'firma', stretta: true, quando: c => { fermaAttesa = null; collegato(c); } }); }
+    const gia = PassaSessione.canale;
+    if (gia && gia.lato === 'pc') collegato(gia); else attendi();
+    return {
+      ridisegna: disegna,
+      ferma() {
+        if (fermo) return; fermo = true; fermaAttesa?.(); offCan?.(); RICHIESTE.delete(id);
+        if (can && !can.chiuso) can.manda({ t: 'chiedi-chiuso', id, esito: consegnata ? 'fatto' : 'annullato' });
+      },
+    };
+  }
+
   /* ---------- la finestra del computer ---------- */
   // cosa: 'scan' | 'foto'; uscita: 'pdf' | 'img'; restituisce i file (o null se si chiude senza)
   function chiedi(cosa = 'scan', { per = '', uscita = 'pdf', multiplo = true } = {}) {
     return new Promise(fine => {
-      const id = ++nRich; let esito = null, sessione = null, fermaAbb = null, chiamata = null, can = null, chiuso = false, timer = 0;
+      const id = ++nRich; let esito = null, fermaAttesa = null, can = null, chiuso = false;
       const raccolta = new Raccolta({ quando: () => ridisegna() });
       const corpo = h('div', { class: 'tf-pc' });
       const titolo = h('h3', {}, cosa === 'foto' ? 'Foto dal telefono' : 'Scansiona col telefono');
       const m = modal(h('div', { class: 'tf-modal' }, h('div', { class: 'tf-pc-testa' }, h('span', { class: 'tf-logo' }, ic('phone', 22)), titolo, iconBtn('x', 'Chiudi', () => m.close())), corpo,
         h('p', { class: 'pa-priv small muted' }, ic('shield', 14), ' Dal telefono al computer direttamente, sulla tua rete, cifrato. Le foto non passano da nessun server.')), {
         width: 860, cls: 'tf-finestra', onClose: () => {
-          chiuso = true; clearTimeout(timer); fermaAbb?.(); chiamata?.fine(); sessione?.chiudi(); RICHIESTE.delete(id); offCan?.();
+          chiuso = true; fermaAttesa?.(); RICHIESTE.delete(id); offCan?.();
           if (can && !can.chiuso) can.manda({ t: 'chiedi-chiuso', id, esito: esito ? 'fatto' : 'annullato' });
           if (!esito) raccolta.chiudi();
           fine(esito);
@@ -710,34 +923,7 @@ const Telefono = (() => {
       }
 
       /* --- 1: in attesa del telefono --- */
-      async function attendi() {
-        const qrBox = h('div', { class: 'pa-qr-img tf-qr', role: 'img', 'aria-label': 'Codice QR per collegare il telefono' }, h('div', { class: 'pa-qr-load' }, 'Preparo il collegamento…'));
-        const avviso = h('p', { class: 'tf-avviso small', 'aria-live': 'polite' });
-        corpo.replaceChildren(h('div', { class: 'tf-attesa' }, h('div', { class: 'tf-qrcol' }, qrBox, h('b', {}, 'Inquadra con la fotocamera del telefono')),
-          h('div', { class: 'tf-passi' },
-            h('ol', {}, h('li', {}, h('b', {}, 'Inquadra il QR'), h('span', {}, 'Con la fotocamera del telefono: si apre file360 e si collega da solo.')),
-              h('li', {}, h('b', {}, cosa === 'foto' ? 'Scatta' : 'Inquadra i fogli'), h('span', {}, cosa === 'foto' ? 'La foto arriva qui com’è, a piena risoluzione.' : 'Il telefono scatta da solo quando il foglio è fermo e a fuoco. Uno dopo l’altro, senza toccare niente.')),
-              h('li', {}, h('b', {}, 'Ecco il file'), h('span', {}, uscita === 'img' ? 'Le immagini arrivano raddrizzate e pulite, pronte per lo strumento.' : 'Un PDF con le pagine raddrizzate e pulite, pronto per lo strumento.'))),
-            avviso)));
-        try {
-          const s = await Passa.ospita({ onCanale: (c, t) => { if (chiuso || s !== sessione) return; sessione = null; s.chiudi(); fermaAbb?.(); chiamata?.fine(); collegato(c); } });
-          if (chiuso) { s.chiudi(); return; }
-          sessione = s;
-          qrBox.dataset.url = s.url; qrBox.innerHTML = QR.svg(QR.encode(s.url, { ecl: 'L' }), { border: 3 });
-          // telefono nuovo: si annuncia sul ponte (niente link da mandarsi)
-          const q = Passa.leggiQR(s.url);
-          fermaAbb = ascoltaAbbinamenti(q.seme, async t => {
-            const io = await Passa.identita(); if (t.fp === io.fp || chiuso) return;
-            const L = await Passa.dispositivi(); if (!L.some(d => d.fp === t.fp)) await Passa.abbina(t);
-            avviso.textContent = `${t.nome}: collegamento in corso…`;
-            if (!(sessione && await sessione.attivaNuovo(t))) attendi();
-          });
-          // i telefoni abbinati con file360 aperto ricevono l'avviso
-          chiamata = await chiama(s, cosa).catch(() => null);
-          if (chiamata?.chiamati.length && !chiuso) avviso.textContent = `Ho avvisato ${chiamata.chiamati.join(', ')}: ${chiamata.chiamati.length > 1 ? 'se uno ha' : 'se ha'} file360 aperto, basta toccare «Apri».`;
-          timer = setTimeout(() => { if (!chiuso && sessione === s && !can) { fermaAbb?.(); chiamata?.fine(); attendi(); } }, 10 * 60e3);
-        } catch (e) { qrBox.replaceChildren(h('div', { class: 'pa-err' }, ic('alert', 22), h('p', {}, e.message || 'Non riesco a preparare il collegamento.'), h('button', { type: 'button', class: 'btn sm', onclick: attendi }, 'Riprova'))); }
-      }
+      function attendi() { fermaAttesa?.(); fermaAttesa = attesaTelefono(corpo, { cosa, uscita, quando: c => { fermaAttesa = null; collegato(c); } }); }
 
       /* --- 2: collegato: le pagine arrivano --- */
       const griglia = h('div', { class: 'tf-griglia', 'aria-live': 'polite' });
@@ -749,10 +935,7 @@ const Telefono = (() => {
       function collegato(c) {
         can = c; PassaSessione.imposta(c);
         offCan = c.on(t => { if (t === 'chiuso' && !chiuso) { toast('Il telefono si è scollegato', 'error'); can = null; if (raccolta.pag.length) ridisegna(); else attendi(); } if (t === 'ciao') ridisegna(); });
-        Passa.dispositivi().then(L => { const d = L.find(x => x.fp === c.fpAltro); if (!d) return; Passa.aggiornaDispositivo(d.fp, { ultimo: Date.now(), nome: c.nomeAltro || d.nome });
-          if (!d.confermato) conferma.replaceChildren(h('div', { class: 'pa-conf' }, h('b', {}, `Sul telefono compare ${c.sas}?`), h('span', { class: 'small' }, 'Se il numero è lo stesso, il collegamento è proprio con il tuo telefono.'),
-            h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary sm', onclick: async () => { await Passa.aggiornaDispositivo(c.fpAltro, { confermato: true }); conferma.replaceChildren(); } }, ic('check', 14), 'Sì, coincide'),
-              h('button', { type: 'button', class: 'btn sm', onclick: async () => { await Passa.togli(c.fpAltro); raccolta.chiudi(); c.chiudi(); toast('Telefono tolto: inquadra di nuovo il QR'); } }, 'No')))); });
+        confermaTelefono(c, conferma, () => raccolta.chiudi());
         const manda = () => c.manda({ t: 'chiedi', id, cosa, per, modo: cosa === 'foto' ? 'foto' : 'pagine' });
         if (c.nomeAltro) manda(); else { const off = c.on(t => { if (t === 'ciao') { off(); manda(); } }); }
         ridisegna();
@@ -788,5 +971,5 @@ const Telefono = (() => {
     });
   }
 
-  return { chiedi, aggancia, ascolta, annuncia, ascoltaAbbinamenti, scanner: (can, o) => Scanner.apri(can, o), get scannerAperto() { return Scanner.aperto; }, computer, _t: { rileva, nitidezza, Raccolta, inPdf, inImmagini, elabora } };
+  return { chiedi, firmaIn, aggancia, ascolta, annuncia, ascoltaAbbinamenti, firma: (can, m) => Firma.apri(can, m), scanner: (can, o) => Scanner.apri(can, o), get scannerAperto() { return Scanner.aperto; }, computer, _t: { rileva, nitidezza, Raccolta, inPdf, inImmagini, elabora, disegnaTratti } };
 })();
