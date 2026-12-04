@@ -18315,7 +18315,11 @@ const Activity = (() => {
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. */
 const VERSIONI = [
-  { v: '2.9', nome: 'Dal telefono', data: '2026-12-03', punti: [
+  { v: '2.10', nome: 'Firma col telefono', data: '2026-12-04', punti: [
+    'Nella finestra «La tua firma», dal computer, c\'è «Col telefono»: inquadri il QR (o, se il telefono è già abbinato e ha file360 aperto, basta toccare «Apri») e firmi con il dito sullo schermo del telefono. Mentre firmi la vedi comparire sul computer; con «Fatto» entra nel documento.',
+    'La firma arriva come tratti, non come foto: il computer la ridisegna a 1600 px, quindi resta nitida a qualsiasi grandezza e ha lo sfondo trasparente. Si può togliere l\'ultimo tratto, ricominciare e scegliere il colore dell\'inchiostro; con «Ricorda» resta tra le firme salvate.',
+    'Una firma disegnata è una firma elettronica semplice: vale come firma grafica sul documento, non come firma digitale o qualificata. La finestra lo dice.'] },
+  { v: '2.9', nome: 'Dal telefono', data: '2026-12-04', punti: [
     'Il telefono fa da scanner: negli strumenti che prendono PDF o immagini c\'è «Scansiona col telefono» (anche nella ricerca rapida). Inquadri il QR, poi i fogli uno dopo l\'altro: il telefono scatta da solo quando il foglio è fermo e a fuoco, il computer lo raddrizza e lo pulisce a piena risoluzione e il PDF entra direttamente nello strumento.',
     'Cinque modi di scansione: Pagine, Libro (due pagine per scatto), Documento (fronte e retro su un A4, a grandezza vera), Scontrino (alla sua misura) e Foto (com\'è, senza ritocchi). Sul computer scegli Colori, Grigi o Bianco e nero, giri o togli le pagine prima di usarle.',
     'Dalla seconda volta non serve il QR: se sul telefono è aperto file360, il computer lo chiama e si collega da solo. E il primo collegamento non chiede più di copiare un link, né qui né in «Invia file».',

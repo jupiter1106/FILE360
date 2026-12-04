@@ -106,7 +106,7 @@ input[type=color]{width:34px;height:34px;padding:0;border:1px solid var(--line-2
 input[type=color]::-webkit-color-swatch-wrapper{padding:3px}
 input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-2);cursor:pointer;padding:0}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-3);cursor:pointer;padding:0}
 .sw.on{box-shadow:0 0 0 2px var(--ink)}
 
 /* ---------- home ---------- */

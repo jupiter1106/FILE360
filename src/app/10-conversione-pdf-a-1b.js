@@ -1436,9 +1436,21 @@ const FillKit = (() => {
       const body = h('div', { class: 'sig-body' });
       const remember = h('input', { type: 'checkbox', checked: true });
       const tabs = h('div', { class: 'seg' });
-      const drawTabs = () => tabs.replaceChildren(...[['draw', 'Disegna'], ['upload', 'Da foto'], ...(sigs().length ? [['saved', 'Salvate']] : [])].map(([v, l]) => h('button', { class: tab === v ? 'on' : '', onclick: () => { tab = v; drawTabs(); show(); } }, l)));
+      // dal computer si può firmare sul telefono (sul telefono «Disegna» è già lì sotto il dito)
+      const drawTabs = () => tabs.replaceChildren(...[['draw', 'Disegna'], ...(IS_TOUCH ? [] : [['phone', 'Col telefono']]), ['upload', 'Da foto'], ...(sigs().length ? [['saved', 'Salvate']] : [])].map(([v, l]) => h('button', { class: tab === v ? 'on' : '', onclick: () => { tab = v; drawTabs(); show(); } }, l)));
+      let tel = null, inchiostro = '#0B1F66';
+      const INCHIOSTRI = [['#0B1F66', 'Blu scuro'], ['#111111', 'Nero'], ['#1D4ED8', 'Blu']];
       const keep = url => { if (remember.checked) { const a = sigs().filter(s => s !== url); a.unshift(url); saveSigs(a); } finish(url); };
       function show() {
+        tel?.ferma(); tel = null;
+        if (tab === 'phone') {
+          const box = h('div', { class: 'sig-tel' });
+          const colori = h('div', { class: 'swatches grow', role: 'group', 'aria-label': 'Colore dell’inchiostro' }, ...INCHIOSTRI.map(([c, n]) => h('button', { type: 'button', class: 'sw' + (c === inchiostro ? ' on' : ''), style: { background: c }, title: n, 'aria-label': n, 'aria-pressed': String(c === inchiostro), onclick: e => { inchiostro = c; e.currentTarget.parentNode.querySelectorAll('.sw').forEach(s => { s.classList.toggle('on', s === e.currentTarget); s.setAttribute('aria-pressed', String(s === e.currentTarget)); }); tel?.ridisegna(); } })));
+          body.replaceChildren(box, h('p', { class: 'muted small sig-nota' }, 'Una firma disegnata è una firma elettronica semplice: vale come firma grafica sul documento, non come firma digitale o qualificata.'));
+          Later.serve('Telefono');
+          tel = Telefono.firmaIn(box, { colore: () => inchiostro, strumenti: colori, quando: c => { const x = trimCanvas(c, 8); if (x) keep(x.toDataURL('image/png')); } });
+          return;
+        }
         if (tab === 'saved') {
           const list = sigs();
           body.replaceChildren(h('div', { class: 'sig-saved' }, ...list.map((u, i) => h('div', { class: 'sig-item' },
@@ -1498,7 +1510,7 @@ const FillKit = (() => {
         h('h3', {}, 'La tua firma'),
         tabs, body,
         h('label', { class: 'check', style: { marginTop: '10px' } }, remember, h('span', {}, 'Ricorda questa firma su questo dispositivo')),
-      ], { width: 600, onClose: () => { if (!done) { done = true; resolve(null); } } });
+      ], { width: 600, onClose: () => { tel?.ferma(); tel = null; if (!done) { done = true; resolve(null); } } });
       drawTabs(); show();
     });
   }

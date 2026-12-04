@@ -150,6 +150,83 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
   });
 
+  await prova('firma col telefono: «La tua firma» › «Col telefono»; la firma compare sul computer mentre si firma, «Fatto» la consegna nitida e trasparente; annulla tratto e Cancella; in orizzontale il foglio resta 2:1 e dentro lo schermo', async () => {
+    await tel.goto(APP + '#'); await tel.waitForTimeout(500);
+    await pc.evaluate(() => PassaSessione.canale?.chiudi()); await pc.waitForTimeout(800);
+    await pc.evaluate(() => { Later.need('FillKit'); window.__sig = undefined; FillKit.signatureDialog().then(u => { window.__sig = u; }); });
+    await pc.waitForSelector('.sig-body'); await pc.locator('.seg button', { hasText: 'Col telefono' }).click();
+    await pc.waitForSelector('.sig-tel .tf-qr svg', { timeout: 20000 });
+    ok(/firma elettronica semplice/.test(await pc.locator('.sig-nota').innerText()), 'manca la nota sul valore della firma');
+    await tel.goto(APP + '#' + (await pc.getAttribute('.sig-tel .tf-qr', 'data-url')).split('#')[1]);
+    await tel.waitForSelector('.tf-chiede', { timeout: 30000 });
+    ok(/firma/.test(await tel.locator('.tf-chiede h2').innerText()), 'la richiesta sul telefono non parla di firma');
+    await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela'); await tel.waitForTimeout(300);
+    const dentro = async () => tel.evaluate(() => { const r = document.querySelector('.tf-firma-foglio').getBoundingClientRect(); return { ar: r.width / r.height, ok: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 }; });
+    let d = await dentro(); ok(d.ok && Math.abs(d.ar - 2) < 0.02, 'foglio in verticale: ' + JSON.stringify(d));
+    const r = await tel.locator('.tf-firma-tela').boundingBox();
+    const tratto = async pts => { const P = pts.map(([x, y]) => [r.x + x * r.width, r.y + y * r.height]); await tel.mouse.move(...P[0]); await tel.mouse.down(); for (const p of P.slice(1)) await tel.mouse.move(...p, { steps: 4 }); await tel.mouse.up(); };
+    const onda = []; for (let i = 0; i <= 30; i++) onda.push([0.1 + i * 0.022, 0.6 - Math.sin(i / 3) * 0.18]);
+    await tratto(onda);
+    await pc.waitForFunction(() => !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 5000 });
+    // un tratto che esce dal foglio (il dito scende fino in fondo allo schermo) arriva lo stesso, fermato al bordo
+    const inchiostro = () => pc.evaluate(() => { const c = document.querySelector('.tf-fpc-tela'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
+    // (e non blocca i tratti dopo: il computer scarta un messaggio con punti fuori dai limiti)
+    await tratto([[0.6, 0.5], [0.62, (660 - r.y) / r.height]]); await pc.waitForTimeout(400); const dopoFuori = await inchiostro();
+    await tratto([[0.15, 0.15], [0.3, 0.2]]); await pc.waitForTimeout(400);
+    ok(await inchiostro() > dopoFuori + 100, 'dopo un tratto uscito dal foglio la firma non arriva più sul computer');
+    for (let k = 0; k < 2; k++) await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
+    await tratto([[0.75, 0.3], [0.8, 0.7]]);
+    await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
+    await tratto([[0.72, 0.35], [0.8, 0.7], [0.88, 0.4]]);
+    await pc.waitForTimeout(400);
+    const inchiostroPc = await pc.evaluate(() => { const c = document.querySelector('.tf-fpc-tela'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
+    ok(inchiostroPc > 500, 'l’anteprima sul computer è vuota');
+    await tel.setViewportSize({ width: 667, height: 375 }); await tel.waitForTimeout(400);
+    d = await dentro(); ok(d.ok && Math.abs(d.ar - 2) < 0.02, 'foglio in orizzontale: ' + JSON.stringify(d));
+    await tel.locator('.tf-firma-ok').click();
+    await pc.waitForFunction(() => window.__sig !== undefined, null, { timeout: 10000 });
+    const info = await pc.evaluate(async () => { const u = window.__sig; if (!u) return null; const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) if (d[i] === 0) t++; return { w: im.width, h: im.height, trasparente: t / (d.length / 4), salvata: JSON.parse(localStorage.getItem('officina-firme') || '[]').includes(u) }; });
+    ok(info && info.w > 1000, 'firma piccola: ' + JSON.stringify(info));
+    ok(info.trasparente > 0.8, 'sfondo non trasparente: ' + info.trasparente);
+    ok(info.salvata, 'la firma non è tra le salvate («Ricorda» attivo)');
+    ok(!(await pc.$('.sig-body')), 'la finestra della firma non si chiude');
+    await tel.waitForSelector('.tf-firma .tf-fatto', { timeout: 3000 });
+    await tel.setViewportSize({ width: 375, height: 667 });
+    ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
+  });
+
+  await prova('firma: chiudere sul telefono lascia «Riapri sul telefono»; chiudere la finestra sul computer chiude il foglio sul telefono; sul telefono la scheda non c’è', async () => {
+    await pc.evaluate(() => { window.__sig = undefined; FillKit.signatureDialog().then(u => { window.__sig = u; }); });
+    await pc.waitForSelector('.sig-body'); await pc.locator('.seg button', { hasText: 'Col telefono' }).click();
+    await tel.waitForSelector('.tf-chiede', { timeout: 10000 }); await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela');
+    await tel.locator('.tf-firma .tf-tb[aria-label="Chiudi senza firmare"]').click();
+    await pc.waitForSelector('.tf-fpc .tf-stato button', { timeout: 10000 });
+    ok(/Riapri sul telefono/.test(await pc.locator('.tf-fpc .tf-stato button').innerText()), 'manca «Riapri sul telefono»');
+    await pc.locator('.tf-fpc .tf-stato button').click(); await tel.waitForSelector('.tf-chiede', { timeout: 10000 }); await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela');
+    await pc.keyboard.press('Escape'); await pc.waitForFunction(() => window.__sig === null, null, { timeout: 5000 });
+    await tel.waitForSelector('.tf-firma', { state: 'detached', timeout: 10000 });
+    // telefono che si scollega a firma iniziata: la firma arrivata resta utilizzabile, «Collega di nuovo» rimostra il QR
+    await pc.evaluate(() => { window.__sig = undefined; FillKit.signatureDialog().then(u => { window.__sig = u; }); });
+    await pc.waitForSelector('.sig-body'); await pc.locator('.modal .seg button', { hasText: 'Col telefono' }).click();
+    await tel.waitForSelector('.tf-chiede', { timeout: 10000 }); await tel.locator('.tf-chiede .btn.primary').click(); await tel.waitForSelector('.tf-firma-tela'); await tel.waitForTimeout(300);
+    const rr = await tel.locator('.tf-firma-tela').boundingBox();
+    await tel.mouse.move(rr.x + rr.width * 0.2, rr.y + rr.height * 0.5); await tel.mouse.down(); await tel.mouse.move(rr.x + rr.width * 0.7, rr.y + rr.height * 0.4, { steps: 8 }); await tel.mouse.up();
+    await pc.waitForFunction(() => !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 5000 });
+    await tel.evaluate(() => PassaSessione.canale?.chiudi());
+    await pc.waitForSelector('.tf-fpc .tf-stato button:has-text("Collega di nuovo")', { timeout: 10000 });
+    ok(!(await pc.locator('.tf-fpc-azioni .btn.primary').isDisabled()), '«Usa questa firma» spento dopo lo scollegamento');
+    // il telefono è abbinato e ha file360 aperto: la chiamata lo ricollega da solo, la firma arrivata resta e la richiesta torna sul telefono
+    await pc.locator('.tf-fpc .tf-stato button:has-text("Collega di nuovo")').click();
+    await tel.waitForSelector('.tf-chiede', { timeout: 30000 });
+    await pc.waitForFunction(() => /collegato/.test(document.querySelector('.tf-fpc .tf-stato')?.innerText || '') && !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 10000 });
+    await tel.locator('.tf-chiede .btn.ghost').click();
+    await pc.keyboard.press('Escape'); await pc.waitForFunction(() => window.__sig === null, null, { timeout: 5000 });
+    const { page: mt } = await open(b, 'iphoneSE');
+    const schede = await mt.evaluate(async () => { Later.need('FillKit'); FillKit.signatureDialog(); await new Promise(r => setTimeout(r, 300)); return [...document.querySelectorAll('.modal .seg button')].map(b => b.textContent); });
+    ok(schede.length && !schede.includes('Col telefono'), 'sul telefono compare «Col telefono»: ' + schede.join(', '));
+    ok(pc.errs.length === 0 && tel.errs.length === 0 && mt.errs.length === 0, [...pc.errs, ...tel.errs, ...mt.errs].join(' | '));
+  });
+
   await prova('privacy: dal servizio di incontro passano solo pochi messaggi cifrati, nessuna foto e nessun indirizzo in chiaro; alla fine non resta niente di conservato', async () => {
     await pc.waitForTimeout(2000);
     const tot = passati.reduce((s, x) => s + x.n, 0), max = Math.max(...passati.map(x => x.n));
