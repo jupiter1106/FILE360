@@ -4,7 +4,8 @@
 const { chromium, fx } = require('../lib'); const fs = require('fs'); const { spawn } = require('child_process'); const path = require('path');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
-  const PORT = 8000 + Math.floor(Math.random() * 900), srv = spawn('python3', [path.join(__dirname, '..', 'csp_server.py'), String(PORT)], { stdio: 'ignore' });
+  // porta in un intervallo solo suo: la batteria esegue le prove in parallelo
+  const PORT = 8000 + Math.floor(Math.random() * 250), srv = spawn('python3', [path.join(__dirname, '..', 'csp_server.py'), String(PORT)], { stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 900));
   const b = await chromium.launch(); let fail = 0;
   const step = async (name, fn) => { try { await fn(); console.log('  ✓', name); } catch (e) { fail++; console.log('  ✗', name, '\n      ', String(e.message).split('\n')[0]); } };

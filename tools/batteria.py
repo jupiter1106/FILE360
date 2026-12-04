@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Batteria prima di ogni pubblicazione: build, suite, banchi, stress, revisione — le stesse prove di sempre, in parallelo.
+
+Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata prova …]
+      (di solito attraverso  bash tools/batteria.sh …)
+
+- Completa (predefinita): tutte le prove. Si fa una volta, alla fine, prima di pubblicare.
+- --mirata ui:Privacy scoperta novita: build + controlli del codice + solo le prove indicate (per «ui» anche un filtro
+  sul nome dopo i due punti). Serve mentre si lavora: dice in pochi minuti se ciò che si è toccato regge.
+
+Come resta affidabile pur andando in parallelo:
+- ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che
+  insieme fanno tutte le sue prove; le prove con un server locale usano porte in intervalli separati;
+- una prova che fallisce mentre le altre girano viene rifatta da sola, alla fine. Se da sola è verde lo si scrive
+  («verde solo da sola»: lentezza dovuta al carico, non un errore del prodotto); se fallisce ancora la batteria è rossa.
+Ultima riga: «BATTERIA VERDE…» oppure «BATTERIA ROSSA: <prove fallite>». Esce con 0 solo se è tutto verde.
+"""
+import json, os, re, signal, subprocess, sys, time, pathlib, threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+os.chdir(ROOT)
+TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell'ultimo giro: si parte dalle più lunghe
+
+SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip']
+BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench']
+
+
+def prove(parti_ui, mirate=None):
+    """Elenco delle prove: (nome, comando, variabili in più, tempo massimo in secondi, controllo extra sul log)."""
+    tutte = []
+    filtro_ui = {m.split(':', 1)[1] for m in (mirate or []) if m.startswith('ui:')}
+    for k in range(parti_ui):
+        arg = [next(iter(filtro_ui))] if len(filtro_ui) == 1 else []
+        tutte.append((f'ui-{k + 1}di{parti_ui}', ['node', 'test/suite/ui.test.js', *arg], {'PARTE': f'{k}/{parti_ui}'}, 3600, None))
+    tutte += [(t, ['node', f'test/suite/{t}.test.js'], {}, 3600, None) for t in SUITE]
+    tutte.append(('ponte', ['node', 'test/suite/rete.test.js'], {'PONTE': '1'}, 900, None))
+    tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
+    tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
+    tutte.append(('rete_stress', ['node', 'test/stress/rete_stress.js'], {}, 2400, None))
+    tutte.append(('testo_sporco', ['node', 'test/stress/testo_sporco.js'], {}, 2400, None))
+    tutte.append(('revisione', ['node', 'test/revisione_24.js'], {}, 1800, 'tutti superati'))
+    if mirate is None: return tutte
+    nomi = {m.split(':', 1)[0] for m in mirate}
+    sconosciute = nomi - {'ui'} - {n for n, *_ in tutte}
+    if sconosciute: sys.exit('prove sconosciute: ' + ', '.join(sorted(sconosciute)))
+    if len(filtro_ui) > 1: sys.exit('per «ui» un solo filtro alla volta')
+    return [p for p in tutte if p[0] in nomi or (p[0].startswith('ui-') and 'ui' in nomi)]
+
+
+def esegui(nome, cmd, env, limite, cerca, out, suffisso=''):
+    """Esegue una prova nel suo gruppo di processi (alla scadenza si chiude anche il browser). → (verde, secondi)"""
+    log = out / f'{nome}{suffisso}.log'
+    t0 = time.time()
+    with open(log, 'w') as f:
+        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **env}, start_new_session=True)
+        ATTIVI.add(p)
+        try: rc = p.wait(timeout=limite)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL); p.wait(); rc = 124
+            f.write(f'\n[batteria] tempo massimo di {limite} s superato\n')
+        finally: ATTIVI.discard(p)
+        try: os.killpg(p.pid, signal.SIGKILL)   # niente processi rimasti (server locali, browser)
+        except ProcessLookupError: pass
+    verde = rc == 0 and (not cerca or cerca in log.read_text('utf-8', 'replace'))
+    return verde, time.time() - t0, rc
+
+
+def sequenze_vietate():
+    """Dentro i <script> eseguibili non devono comparire «<!--» né «</script» (solo la chiusura del tag stesso)."""
+    cattivi = []
+    for f in [pathlib.Path('dist/file360.html'), *pathlib.Path('dist/netlify').rglob('*.js'), *pathlib.Path('src').rglob('*.js')]:
+        t = f.read_text('utf-8', 'replace')
+        corpi = [m.group(1) for m in re.finditer(r'<script\b[^>]*>(.*?)</script>', t, re.S)] if f.suffix == '.html' else [t]
+        if any('<!--' in c or re.search(r'</script', c, re.I) for c in corpi): cattivi.append(str(f))
+    return cattivi
+
+
+def rosse_ui(rosse): return any(r.startswith('ui-') for r in rosse)   # una parte rossa ha già prove fallite: il conteggio non aggiunge nulla
+
+
+ATTIVI = set()
+STAMPA = threading.Lock()
+def riga(s):
+    with STAMPA: print(s, flush=True)
+def durata(s): return f'{int(s // 60)} min {int(s % 60):02d} s' if s >= 60 else f'{s:.0f} s'
+
+
+def main():
+    a = sys.argv[1:]
+    out = pathlib.Path('/tmp/batteria'); paralleli = 3; parti_ui = 4; mirate = None
+    while a:
+        x = a.pop(0)
+        if x == '--paralleli': paralleli = max(1, int(a.pop(0)))
+        elif x == '--parti-ui': parti_ui = max(1, int(a.pop(0)))
+        elif x == '--mirata': mirate, a = a, []
+        else: out = pathlib.Path(x)
+    out.mkdir(parents=True, exist_ok=True)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    rosse, sole, tempi = [], [], {}
+    t_inizio = time.time()
+
+    # 1. build (file unico e sito: «--netlify» rifà anche dist/file360.html) e controlli del codice, prima di tutto
+    v, s, rc = esegui('build', ['python3', 'build.py', '--netlify'], {}, 900, None, out)
+    riga(f"{'✓' if v else '✗'} build e sito  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/build.log)'))
+    if not v:
+        print('BATTERIA ROSSA: build'); return 1
+    cattivi = sequenze_vietate()
+    (out / 'sequenze.log').write_text(''.join(f'sequenza vietata in {c}\n' for c in cattivi))
+    riga(('✗ sequenze-vietate: ' + ', '.join(cattivi)) if cattivi else '✓ sequenze-vietate'); rosse += ['sequenze-vietate'] if cattivi else []
+    v, s, rc = esegui('tokens', ['python3', 'tools/tokens.py'], {}, 300, None, out)
+    riga('✓ tokens' if v else f'✗ tokens (log in {out}/tokens.log)'); rosse += [] if v else ['tokens']
+
+    # 2. tutte le prove, in parallelo, dalle più lunghe (secondo l'ultimo giro)
+    elenco = prove(parti_ui, mirate)
+    try: prima = json.loads(TEMPI.read_text())
+    except Exception: prima = {}
+    elenco.sort(key=lambda p: -prima.get(p[0], 900 if p[0].startswith('ui-') else 60))
+    cadute = []
+    with ThreadPoolExecutor(paralleli) as pool:
+        lavori = {pool.submit(esegui, *p, out): p for p in elenco}
+        for fut in as_completed(lavori):
+            p = lavori[fut]; v, s, rc = fut.result(); tempi[p[0]] = s
+            if v: riga(f'✓ {p[0]}  ({durata(s)})')
+            else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append(p)
+
+    # 3. ciò che è caduto si rifà da solo, senza altre prove in corso
+    for p in cadute:
+        (out / f'{p[0]}.log').rename(out / f'{p[0]}.in-parallelo.log')
+        v, s, rc = esegui(*p, out)
+        if v: sole.append(p[0]); riga(f'✓ {p[0]}  ({durata(s)}, da sola: con le altre in corso era fallita, log in {out}/{p[0]}.in-parallelo.log)')
+        else: rosse.append(p[0]); riga(f'✗ {p[0]} (uscita {rc} anche da sola, log in {out}/{p[0]}.log)')
+
+    # 4. le parti di ui insieme devono aver fatto tutte le sue prove (o almeno una, col filtro): niente buchi
+    log_ui = [out / f'{n}.log' for n, *_ in elenco if n.startswith('ui-')]
+    if log_ui:
+        fatte = sum(len(re.findall(r'^  ✓ ', l.read_text('utf-8', 'replace'), re.M)) for l in log_ui)
+        attese = len(re.findall(r'^test\(', pathlib.Path('test/suite/ui.test.js').read_text('utf-8'), re.M))
+        con_filtro = any(m.startswith('ui:') for m in (mirate or []))
+        if (fatte == 0) if con_filtro else (fatte != attese and not rosse_ui(rosse)):
+            rosse.append('ui-conteggio'); riga(f'✗ ui: fatte {fatte} prove' + ('' if con_filtro else f' su {attese}') + ' (le parti non le coprono tutte o il filtro non trova nulla)')
+        else: riga(f'✓ ui: {fatte} prove' + ('' if con_filtro else f' su {attese}') + f' in {len(log_ui)} parti')
+
+    if mirate is None:
+        try: TEMPI.parent.mkdir(parents=True, exist_ok=True); TEMPI.write_text(json.dumps(tempi))
+        except OSError: pass
+    tot = durata(time.time() - t_inizio)
+    if rosse:
+        print(f'BATTERIA ROSSA: {" ".join(rosse)}  ({tot})'); return 1
+    nota = f'; verdi solo da sole: {", ".join(sole)}' if sole else ''
+    print(f'BATTERIA {"MIRATA " if mirate is not None else ""}VERDE  ({tot}{nota})'); return 0
+
+
+if __name__ == '__main__':
+    try: sys.exit(main())
+    except (KeyboardInterrupt, SystemExit) as e:
+        for p in list(ATTIVI):
+            try: os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError: pass
+        raise

@@ -45,6 +45,8 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
    6. Se le correzioni sono più di una, falle tutte sullo stesso ramo `segnalazioni-AAAA-MM-GG`, un commit per segnalazione. Nel messaggio di commit scrivi il codice della segnalazione e la descrizione generica.
 6. **Pubblicazione** (solo se c'è almeno una correzione):
    1. `bash tools/batteria.sh /tmp/batteria`. Deve finire con «BATTERIA VERDE».
+      - Mentre correggi usa la batteria mirata, solo sulle prove toccate: `bash tools/batteria.sh /tmp/mirata --mirata ui:<parte del nome> <suite>`. La batteria completa si fa una volta, qui, alla fine.
+      - «verdi solo da sole» nella riga finale vuol dire che una prova è caduta mentre le altre giravano ed è passata rifatta da sola. Conta come verde, ma riportalo nel registro.
       - Se è rossa per colpa della correzione, sistemala e ripeti, al massimo due volte.
       - Se resta rossa, non pubblicare. Apri la PR senza unirla, scrivi nel registro l'esito `pr-in-attesa` e avvisa.
    2. Aggiungi un punto in `src/app/17-novita.js`, nella versione corrente o in una nuova versione di correzione (per esempio 2.7.1), con una frase semplice su cosa ora funziona.
