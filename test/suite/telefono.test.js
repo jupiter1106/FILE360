@@ -168,6 +168,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const onda = []; for (let i = 0; i <= 30; i++) onda.push([0.1 + i * 0.022, 0.6 - Math.sin(i / 3) * 0.18]);
     await tratto(onda);
     await pc.waitForFunction(() => !document.querySelector('.tf-fpc-foglio.vuoto'), null, { timeout: 5000 });
+    // un tratto che esce dal foglio (il dito scende fino in fondo allo schermo) arriva lo stesso, fermato al bordo
+    const inchiostro = () => pc.evaluate(() => { const c = document.querySelector('.tf-fpc-tela'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
+    await pc.waitForTimeout(300); const primaFuori = await inchiostro();
+    await tratto([[0.6, 0.5], [0.62, (660 - r.y) / r.height]]); await pc.waitForTimeout(400);
+    ok(await inchiostro() > primaFuori + 200, 'il tratto uscito dal foglio non è arrivato sul computer');
+    await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
     await tratto([[0.75, 0.3], [0.8, 0.7]]);
     await tel.locator('.tf-firma .tf-tb[aria-label="Togli l’ultimo tratto"]').click();
     await tratto([[0.72, 0.35], [0.8, 0.7], [0.88, 0.4]]);

@@ -593,7 +593,9 @@ const Telefono = (() => {
       };
       s.ro = new ResizeObserver(() => s.misura()); s.ro.observe(box.querySelector('.tf-firma-area'));
       let cur = null;
-      const punto = e => { const r = tela.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / s.W * 1e4) / 1e4, Math.round((e.clientY - r.top) / s.W * 1e4) / 1e4]; };
+      // il dito può uscire dal foglio (il puntatore resta catturato): il tratto si ferma al bordo, così il computer lo accetta sempre
+      const dentro = (v, max) => Math.min(max + 0.02, Math.max(-0.02, v));
+      const punto = e => { const r = tela.getBoundingClientRect(); return [Math.round(dentro((e.clientX - r.left) / s.W, 1) * 1e4) / 1e4, Math.round(dentro((e.clientY - r.top) / s.W, 1 / FIRMA_AR) * 1e4) / 1e4]; };
       tela.addEventListener('pointerdown', e => { if (cur || s.tratti.length >= 400) return; tela.setPointerCapture(e.pointerId); cur = { id: e.pointerId, s: punto(e) }; s.tratti.push(cur.s); ridisegna(); manda(); e.preventDefault(); });
       tela.addEventListener('pointermove', e => {
         if (!cur || e.pointerId !== cur.id) return;
@@ -856,6 +858,7 @@ const Telefono = (() => {
       if (fermo || !can && !tratti.length) return;
       stato.replaceChildren(h('span', { class: 'pa-dot' }), h('div', {}, h('b', {}, can ? `${can.nomeAltro || 'Telefono'} collegato` : 'Telefono scollegato'),
         h('span', { class: 'small muted' }, !can ? 'La firma arrivata resta: puoi usarla.' : no ? 'Sul telefono la firma è stata chiusa.' : finita ? 'Firma arrivata.' : tratti.length ? 'Firma in corso sul telefono…' : 'Firma sul telefono con il dito: la vedi comparire qui.')));
+      if (!can) stato.append(h('button', { type: 'button', class: 'btn sm', onclick: () => attendi() }, ic('phone', 14), 'Collega di nuovo'));
       if (can && no) stato.append(h('button', { type: 'button', class: 'btn sm', onclick: () => { no = false; chiedi(); statoUi(); } }, ic('penna', 14), 'Riapri sul telefono'));
       stato.classList.toggle('off', !can);
     }

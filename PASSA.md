@@ -33,9 +33,10 @@ Dal ponte passano solo questi messaggi cifrati, di poche centinaia di byte: mai 
 
 Nella finestra «La tua firma» (Modifica, Compila e ogni strumento che chiede una firma), solo dal computer, la scheda «Col telefono». L'attesa del telefono è la stessa della scansione (QR, ponte, chiamata); poi il computer manda `chiedi` con `cosa: 'firma'`.
 
-- **Sul telefono.** Un foglio bianco a proporzione fissa 2:1, grande quanto lo schermo permette (girando il telefono cambia la grandezza, non la forma). I tratti si registrano in coordinate del foglio (larghezza = 1), con gli eventi del puntatore raggruppati; lo spessore segue la velocità del dito. «Togli l'ultimo tratto», «Cancella», «Fatto».
+- **Sul telefono.** Un foglio bianco a proporzione fissa 2:1, grande quanto lo schermo permette (girando il telefono cambia la grandezza, non la forma). I tratti si registrano in coordinate del foglio (larghezza = 1), con gli eventi del puntatore raggruppati (se il dito esce dal foglio, il tratto si ferma al bordo); lo spessore segue la velocità del dito. «Togli l'ultimo tratto», «Cancella», «Fatto».
 - **Sul canale.** Mentre si firma, il telefono manda i tratti interi al massimo ~16 volte al secondo e subito a ogni tratto finito (`firma`); con «Fatto» li manda un'ultima volta (`firma-fine`). Il computer accetta solo liste di numeri entro i limiti del foglio (al massimo 400 tratti da 2000 punti).
 - **Sul computer.** L'anteprima si ridisegna dal vivo con lo stesso algoritmo del telefono; la firma finale si disegna a 1600 × 800 px nell'inchiostro scelto, si ritaglia e diventa un PNG trasparente, come quelle disegnate a mano o prese da foto (e con «Ricorda» resta tra le salvate).
+- Se il telefono si scollega, la firma già arrivata resta utilizzabile e «Collega di nuovo» rimostra il QR.
 - Una firma disegnata è una firma elettronica semplice (firma grafica sul documento): la finestra lo dice.
 
 ## Quando il telefono non raggiunge il computer
