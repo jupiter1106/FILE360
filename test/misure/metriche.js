@@ -6,6 +6,8 @@
 //                     solo informativa (le macchine di GitHub cambiano e hanno un altro processore);
 //          'mai'    → informativa (cresce con le funzioni: non è un difetto in sé).
 // tolleranza: peggioramento ammesso rispetto al riferimento, il maggiore tra rel (frazione) e abs (unità della misura).
+//             Il TBT conta solo la parte dei compiti oltre 50 ms: amplifica le variazioni della macchina (con il
+//             processore più lento del 20 % sale del 35 % circa), per questo la sua tolleranza è più larga.
 'use strict';
 const ms = (rel = 0.3, abs = 60) => ({ rel, abs });
 const fisso = (abs = 0) => ({ rel: 0, abs });
@@ -62,14 +64,14 @@ const M = {
   'avvio.telefono_prima.fcp_ms': { nome: 'Telefono, prima visita: primo contenuto', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.2, 250), obiettivo: 1500, fase: 3 },
   'avvio.telefono_prima.usabile_ms': { nome: 'Telefono, prima visita: home usabile', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.2, 300), obiettivo: 2500, fase: 3 },
   'avvio.telefono_prima.blocco_max_ms': { nome: 'Telefono, prima visita: blocco più lungo', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 50), obiettivo: 100, fase: 2 },
-  'avvio.telefono_prima.tbt_ms': { nome: 'Telefono, prima visita: tempo bloccato (TBT)', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: 150, fase: 2 },
+  'avvio.telefono_prima.tbt_ms': { nome: 'Telefono, prima visita: tempo bloccato (TBT)', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.5, 150), obiettivo: 150, fase: 2 },
   'avvio.telefono_prima.script_ms': { nome: 'Telefono, prima visita: JavaScript', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: null, fase: null },
   'avvio.telefono_prima.stile_ms': { nome: 'Telefono, prima visita: stile e impaginazione', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: null, fase: null },
   'avvio.telefono_prima.scaricati_kb': { nome: 'Telefono, prima visita: scaricati in 6 s', unita: 'KB', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.1, 50), obiettivo: null, fase: null },
   'avvio.telefono_ritorno.fcp_ms': { nome: 'Telefono, ritorno: primo contenuto', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.25, 150), obiettivo: 600, fase: 1 },
   'avvio.telefono_ritorno.usabile_ms': { nome: 'Telefono, ritorno: home usabile', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.25, 150), obiettivo: 700, fase: 1 },
   'avvio.telefono_ritorno.blocco_max_ms': { nome: 'Telefono, ritorno: blocco più lungo', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 50), obiettivo: 100, fase: 2 },
-  'avvio.telefono_ritorno.tbt_ms': { nome: 'Telefono, ritorno: tempo bloccato (TBT)', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: 100, fase: 2 },
+  'avvio.telefono_ritorno.tbt_ms': { nome: 'Telefono, ritorno: tempo bloccato (TBT)', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.5, 150), obiettivo: 100, fase: 2 },
   'avvio.telefono_ritorno.script_ms': { nome: 'Telefono, ritorno: JavaScript', unita: 'ms', meglio: 'meno', blocca: 'mai', tolleranza: ms(), obiettivo: null, fase: null },
   'avvio.telefono_ritorno.stile_ms': { nome: 'Telefono, ritorno: stile e impaginazione', unita: 'ms', meglio: 'meno', blocca: 'mai', tolleranza: ms(), obiettivo: null, fase: null },
   'avvio.telefono_ritorno.scaricati_kb': { nome: 'Telefono, ritorno: scaricati dalla rete', unita: 'KB', meglio: 'meno', blocca: 'mai', tolleranza: ms(), obiettivo: null, fase: null },
