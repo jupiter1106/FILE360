@@ -1,0 +1,78 @@
+# Controllo automatico a ogni push e a ogni richiesta di unione: compila il sito e fa girare il banco di misura.
+# Blocca se una misura deterministica (peso, codice, stile, repository, memoria, DOM) peggiora oltre la tolleranza
+# di test/misure/metriche.js. Le misure di tempo nel browser qui sono solo informative: le macchine di GitHub non sono
+# quella del riferimento (le fa bloccare la batteria, tools/batteria.py, sempre sulla stessa macchina).
+# La mappa stradale (1,8 GB) non si scarica: la build pubblica allora solo l'Italia d'insieme, come previsto.
+name: controlli
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+concurrency:
+  group: controlli-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-e-misure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Codice (senza la mappa stradale)
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/sito/mappa/
+            !/dati/mappa/
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/node/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Dipendenze della build
+        run: |
+          python -m pip install --quiet pillow fonttools brotli
+          npm ci --prefix tools/node --no-audit --no-fund
+          npm install --global --no-audit --no-fund playwright@1.63.0
+          npx --yes playwright@1.63.0 install --with-deps chromium
+
+      - name: Build del sito
+        shell: bash
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          python build.py --netlify
+
+      - name: Banco di misura
+        shell: bash
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          node test/misure/misura.js --giri 1 --controlla --json misure.json | tee misure.txt
+
+      - name: Riepilogo
+        if: always()
+        shell: bash
+        run: |
+          [ -f misure.txt ] && { echo '### Banco di misura'; echo '```'; cat misure.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Risultati
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: misure
+          path: |
+            misure.json
+            misure.txt
+          if-no-files-found: ignore
