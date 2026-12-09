@@ -12,6 +12,12 @@
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
+  { v: '2.15', nome: 'Più veloce e i tuoi file in primo piano', data: '2026-12-09', punti: [
+    ['meglio', 'file360 si apre molto più in fretta, soprattutto sul telefono: la pagina è pronta in circa metà del tempo di prima.'],
+    ['meglio', 'Aprendo un file con file360 (doppio clic o «Apri con») vedi subito il file, senza l’animazione iniziale.'],
+    ['nuovo', 'Se dal file aperto passi a uno strumento, in alto trovi «Torna alla visualizzazione» (su telefono «Torna») per tornare al file con un clic.'],
+    ['nuovo', 'Su Windows i file che apri con file360 hanno un’icona con il formato scritto in viola (PDF, DOC, XLS, ZIP...). Avvia di nuovo lo script del tasto destro e scegli 1.'],
+    ['corretto', 'Tasto destro sugli ZIP: se sul computer c’erano più installazioni di file360, lo script ora sceglie quella giusta e ti dice come togliere le vecchie.']] },
   { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
     ['corretto', 'Clic destro su uno ZIP › file360 › «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.']] },
   { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
@@ -179,7 +185,9 @@ const Novita = (() => {
     const corpo = tante
       ? [h('b', { class: 'nv-pop-h' }, `${lista.length} aggiornamenti dalla tua ultima visita`),
         h('ol', { class: 'nv-perse' }, lista.slice(0, max).map(v => h('li', {}, h('span', { class: 'nv-num' }, v.v), h('div', {}, h('b', {}, v.nome), h('span', {}, v.punti[0][1]), apriVoce(v, chiudi))))),
-        lista.length > max ? h('p', { class: 'muted small' }, `E ${plural(lista.length - max, 'versione', 'versioni')} prima: in «Tutte le versioni».`) : null]
+        lista.length > max ? h('p', { class: 'muted small' }, `E ${plural(lista.length - max, 'versione', 'versioni')} prima: in «Tutte le versioni».`) : null,
+        // gli strumenti nuovi arrivati in quelle versioni non si perdono: «Apri» anche per loro
+        lista.length > max ? apriVoce({ strumenti: [...new Set(lista.slice(max).flatMap(v => v.strumenti || []))] }, chiudi) : null]
       : [h('b', { class: 'nv-pop-h' }, `file360 ${x.v} · ${x.nome}`), ...gruppi(x.punti, 4), apriVoce(x, chiudi)];
     const el = h('aside', { class: 'nv-pop' + (tante ? ' nv-tante' : ''), role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Novità di file360' },
       h('div', { class: 'nv-pop-t' }, h('span', { class: 'nv-kick' }, ic('spark', 14), ' Novità · ' + quando(x)), iconBtn('x', 'Chiudi le novità', chiudi)),

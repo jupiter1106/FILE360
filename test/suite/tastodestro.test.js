@@ -35,21 +35,47 @@ prova('Chrome con "%1": quattro voci sotto «file360», lo ZIP e il file-segnale
   ok(radice.MUIVerb === 'file360' && radice.SubCommands === '' && /file360\.exe",0$/.test(radice.Icon), 'voce principale: ' + JSON.stringify(radice));
   ok(Object.keys(c).sort().join() === '1qui,2cartella,3scegli,4vedi', 'voci: ' + Object.keys(c));
   for (const [k, v] of Object.entries(c)) {
-    ok(/--app-id=abcdefghijklmnop "%1" "[^"]+[\\/]file360[\\/]tasto-destro[\\/]\w+\.f360\.zip"$/.test(v), 'comando ' + k + ': ' + v);
+    ok(/--app-id=gfjochgkcgahdecbmphomjnlmepmoijl "%1" "[^"]+[\\/]file360[\\/]tasto-destro[\\/]\w+\.f360\.zip"$/.test(v), 'comando ' + k + ': ' + v);
     ok(st.segnali[k.slice(1) + '.f360.zip'] === JSON.stringify({ azione: k.slice(1) }), 'segnale ' + k);
   }
 });
+const icone = st => Object.fromEntries(Object.entries(st.chiavi).filter(([k]) => /\\DefaultIcon$/i.test(k)).map(([k, v]) => [k.split('\\').at(-2), v['']]));
+prova('icone dei formati: ogni tipo di file aperto con file360 ha il foglio col formato in viola; «2» rimette le icone di prima', () => {
+  const r = giro('virgolette'), st = r.js.at(-1), i = icone(st);
+  ok(/[\\/]icone[\\/]PDF\.ico$/.test(i['FILE360.pdf789']), 'PDF: ' + JSON.stringify(i));
+  ok(/[\\/]icone[\\/]ZIP\.ico$/.test(i['FILE360.abc123']), 'ZIP: ' + JSON.stringify(i));
+  ok(!i['FILE360.misto'], 'icona di un solo formato su un tipo con più formati');
+  ok(/[\\/]icone[\\/]DOC\.ico$/.test(i['FILE360.def456']), 'DOC: ' + JSON.stringify(i));
+  ok(!i['Altro.Programma'], 'icona messa a un altro programma');
+  const f = Object.fromEntries(st.icone.map(x => x.split(':')));
+  ok(+f['PDF.ico'] > 1000 && +f['DOC.ico'] > 1000 && +f['ZIP.ico'] > 1000, 'file .ico: ' + st.icone);
+  ok(/icona con il formato in viola/.test(r.out), 'manca il messaggio');
+  // di nuovo con «1»: le icone di prima annotate restano quelle di Chrome; poi «2» le rimette
+  const a = giro('virgolette+1+2'), fine = icone(a.js.at(-1));
+  ok(fine['FILE360.pdf789'] === 'C:\\chrome\\app.ico,0', 'PDF dopo «2»: ' + fine['FILE360.pdf789']);
+  ok(!fine['FILE360.abc123'], 'ZIP dopo «2»: ' + fine['FILE360.abc123']);
+  ok(!fine['FILE360.def456'], 'DOC dopo «2» (non aveva un’icona): ' + fine['FILE360.def456']);
+});
 prova('comando senza virgolette su %1', () => {
   const c = comandi(giro('senza').js.at(-1));
-  ok(/--app-id=abcdefghijklmnop "%1" "[^"]+qui\.f360\.zip"$/.test(c['1qui']), c['1qui']);
+  ok(/--app-id=gfjochgkcgahdecbmphomjnlmepmoijl "%1" "[^"]+qui\.f360\.zip"$/.test(c['1qui']), c['1qui']);
 });
 prova('chrome_proxy.exe senza %1, nome dell’app nella chiave Application', () => {
   const c = comandi(giro('proxy').js.at(-1));
-  ok(/chrome_proxy\.exe" --profile-directory=Default --app-id=abcdefghijklmnop "%1" "[^"]+vedi\.f360\.zip"$/.test(c['4vedi']), c['4vedi']);
+  ok(/chrome_proxy\.exe" --profile-directory=Default --app-id=gfjochgkcgahdecbmphomjnlmepmoijl "%1" "[^"]+vedi\.f360\.zip"$/.test(c['4vedi']), c['4vedi']);
 });
 prova('file360 non elencata in «Apri con» degli ZIP: la trova tra tutte le app', () => {
   const r = giro('virgolette_nascosto'); ok(Object.keys(comandi(r.js.at(-1))).length === 4, r.out.slice(-400));
   ok(/non compare ancora in "Apri con"/.test(r.out), 'manca l’avviso su «Apri con»');
+});
+prova('due file360 sul computer (una vecchia, di un altro indirizzo, prima in «Apri con»): usa quella del sito', () => {
+  const r = giro('doppia'), c = comandi(r.js.at(-1));
+  ok(Object.keys(c).length === 4 && Object.values(c).every(v => /--app-id=gfjochgkcgahdecbmphomjnlmepmoijl "%1" "[^"]+\.f360\.zip"$/.test(v)), 'comandi: ' + JSON.stringify(c));
+  ok(/altre 1 installazioni di file360/.test(r.out), 'manca l’avviso sulla vecchia installazione: ' + r.out.slice(-500));
+});
+prova('solo una file360 di un altro indirizzo: la usa ma avvisa che non è quella del sito', () => {
+  const r = giro('vecchia'); ok(Object.keys(comandi(r.js.at(-1))).length === 4, r.out.slice(-400));
+  ok(/non e'' quella del sito attuale|non e' quella del sito attuale/.test(r.out), 'manca l’avviso: ' + r.out.slice(-500));
 });
 prova('file360 non installata: spiega cosa fare e non scrive nulla', () => {
   const r = giro('assente'); ok(/Non trovo file360/.test(r.out), r.out.slice(-300));

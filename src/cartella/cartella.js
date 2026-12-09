@@ -395,7 +395,7 @@ const Cartella = (() => {
       ['upload', 'Apri un altro archivio…', () => scegliArchivio()],
       '-',
       [st.sistema ? 'eye' : 'eye', st.sistema ? 'Nascondi i file di sistema' : 'Mostra i file di sistema (__MACOSX, Thumbs.db…)', () => { st.sistema = !st.sistema; disegna(); }],
-      /Windows NT/.test(navigator.userAgent) ? ['download', 'Aggiungi file360 al tasto destro di Windows…', () => { scaricaUrl('/windows/file360-tasto-destro.cmd', 'file360-tasto-destro.cmd'); avviso('Apri «file360-tasto-destro.cmd» dalla cartella Download: poi clic destro su uno ZIP › file360', 'ok'); }] : null,
+      /Windows NT/.test(navigator.userAgent) ? ['download', 'Aggiungi file360 al tasto destro di Windows…', () => { scriptTastoDestro().then(b => scarica(b, 'file360-tasto-destro.cmd')).catch(() => scaricaUrl('/windows/file360-tasto-destro.cmd', 'file360-tasto-destro.cmd')); avviso('Apri «file360-tasto-destro.cmd» dalla cartella Download: poi clic destro su uno ZIP › file360', 'ok'); }] : null,
       FS ? ['folder', 'Dimentica le cartelle ricordate', async () => { await Ricordo.svuota(); avviso('Le cartelle non sono più ricordate: la prossima volta te le chiedo di nuovo', 'ok'); }] : null,
     ]);
   }
@@ -417,6 +417,14 @@ const Cartella = (() => {
       return;
     }
     scarica(b, n.nome);
+  }
+  // come nella pagina principale: lo script riconosce file360 anche dall'indirizzo di questo sito
+  function scriptTastoDestro() {
+    return fetch('/windows/file360-tasto-destro.cmd').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => {
+      const o = location.origin + '/', riga = "$SITI = @('https://file360.vercel.app/')";
+      if (/^https:\/\/[\x21-\x7e]+\/$/.test(o) && !t.includes("'" + o + "'") && t.includes(riga)) t = t.replace(riga, riga.slice(0, -1) + ", '" + o.replace(/'/g, '') + "')");
+      return new Blob([t], { type: 'application/octet-stream' });
+    });
   }
   function scaricaUrl(u, nome) { const a = h('a', { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); }
   function scarica(b, nome) { const u = URL.createObjectURL(b); const a = h('a', { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }

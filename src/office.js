@@ -11,7 +11,7 @@
    figure (Figure con testo alternativo). Ogni pezzo di contenuto è racchiuso fra BDC (con il suo MCID) ed EMC; ciò che
    non è contenuto (bordi, sfondi, intestazioni e piè di pagina) è marcato come Artifact. Si finisce con ParentTree,
    StructParents su ogni pagina, MarkInfo, lingua e titolo mostrato dal lettore. */
-const TagPdf = (() => {
+const TagPdf = pigro(() => {
   const { PDFName, PDFNumber, PDFString, PDFHexString, PDFOperator, PDFArray } = PDFLib;
   const N = s => PDFName.of(s);
   const node = (S, parent = null, o = {}) => { const n = { S, kids: [], mcr: [], parent, ...o }; if (parent) parent.kids.push(n); return n; };
@@ -72,7 +72,7 @@ const TagPdf = (() => {
     pdf.setTitle(title || 'Documento', { showInWindowTitleBar: true });
   }
   return { node, begin, end, artifact, finish, meta, state: () => ({ pages: new Map() }) };
-})();
+});
 
 const FlowPdf = (() => {
   const PT = 1, MM = 72 / 25.4;
@@ -1770,7 +1770,7 @@ async function startPdfPpt(stage, files) {
    sulle scansioni segue il riquadro tracciato), Testo (un commento scritto sulla pagina). Ogni annotazione ha autore,
    data, colore e il suo aspetto disegnato (/AP), così appare uguale in ogni programma. Si può scaricare anche il
    riepilogo dei commenti, con il testo evidenziato accanto. */
-const Annota = (() => {
+const Annota = pigro(() => {
   const { PDFName, PDFString, PDFHexString, PDFNumber, PDFArray } = PDFLib;
   const N = s => PDFName.of(s);
   const COL = { note: '#F7C843', highlight: '#FFE14D', underline: '#2E90FA', strike: '#E0453A', box: '#E0453A' };
@@ -1842,7 +1842,7 @@ const Annota = (() => {
     return `Commenti a «${name}»${author ? ' · ' + author : ''} · ${new Date().toLocaleDateString('it-IT')}\n\n` + [...anns].sort((a, b) => a.page - b.page || (a.y ?? a.y0 ?? 0) - (b.y ?? b.y0 ?? 0)).map((a, k) => `${k + 1}. Pagina ${a.page} · ${K[a.kind]}${a.quote ? `\n   «${a.quote}»` : ''}${a.text ? `\n   ${a.text}` : ''}`).join('\n\n') + '\n';
   }
   return { quadsFor, textItems, save, summary, COL };
-})();
+});
 
 async function startAnnota(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));

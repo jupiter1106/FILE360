@@ -39,7 +39,7 @@
   --hue-ink:var(--hue); --hue-fill:var(--hue); --hue-soft:color-mix(in srgb,var(--hue) 12%,var(--surface)); --hue-line:color-mix(in srgb,var(--hue) 35%,var(--line));
 
   /* tipografia: scala modulare 1,2 su base 15 · interlinee sulla griglia di 4 */
-  --font:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font:"Instrument Sans","Instrument Sans Ripiego",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   --t-micro:600 11px/16px var(--font); --t-caption:500 12px/16px var(--font); --t-small:500 13px/20px var(--font);
   --t-body:500 15px/24px var(--font); --t-label:650 14px/20px var(--font); --t-lead:500 17px/26px var(--font);
@@ -863,9 +863,9 @@ details.adv[open] > summary .adv-sum{display:none}
   --focus:oklch(.56 .22 4);
   --sel:oklch(.5 .27 283); --sel-soft:oklch(.5 .27 283 / .12);
   --sh-ink:40 22 110;
-  --font:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --font-display:"Unbounded","Instrument Sans",ui-sans-serif,system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --font:"Instrument Sans","Instrument Sans Ripiego",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Unbounded","Unbounded Ripiego","Instrument Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"IBM Plex Mono","IBM Plex Mono Ripiego",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   --t-micro:600 11px/16px var(--mono);
   --t-title:700 18px/24px var(--font);
   --t-heading:700 21px/28px var(--font-display); --t-display:700 31px/38px var(--font-display); --t-hero:700 38px/44px var(--font-display);
@@ -3889,3 +3889,10 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 .inst-tip .btn{flex:none}
 .dr-inst{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--r);background:#1D1940;border:1px solid #2E2860}
 .dr-inst-go .dr-ic{background:#5A2BFF;color:#fff}
+
+/* «Torna alla visualizzazione»: accanto a Home quando si arriva a uno strumento dal visore; ben visibile, anche sul telefono */
+.toolhead .th-visore{flex:none;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 30%,transparent)}
+.toolhead .th-visore:hover{background:color-mix(in oklch,var(--accent) 18%,var(--surface))}
+@media (max-width:640px){.toolhead .th-visore .th-l{display:inline}}
+.docbar .db-vis{display:none}
+@media (max-width:640px){.docbar .db-vis{display:inline-flex;flex:none;gap:4px;padding-inline:10px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 30%,transparent)}}

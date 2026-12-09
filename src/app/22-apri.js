@@ -20,7 +20,13 @@ const Apri = (() => {
   let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0, tutti = false;   // tutti: la galleria con le anteprime di ogni file
   // l'app è stata aperta da un file: finché il file non arriva (pochi istanti) si mostra il visore vuoto, non la home
   let attesa = /[?&]apri(=|&|$)/.test(location.search) && ('launchQueue' in window || /[?&]consegna=/.test(location.search));
-  if (attesa) setTimeout(() => { if (!attesa) return; attesa = false; try { history.replaceState(null, '', location.pathname); } catch { } route(); }, 4000);
+  // se il file non arriva, non si torna in silenzio alla home: si dice perché (Chrome o Edge hanno aperto file360 senza
+  // consegnarle il file: permesso per quel tipo di file negato, o il tasto destro che punta a una vecchia installazione)
+  if (attesa) setTimeout(() => {
+    if (!attesa) return; attesa = false; try { history.replaceState(null, '', location.pathname); } catch { } route();
+    toastActions('file360 si è aperta per un file, ma il browser non gliel’ha consegnato. Prova: clic destro sul file › Apri con › file360, e consenti. Se usi il tasto destro sugli ZIP, scarica di nuovo lo script e scegli 1.',
+      /Windows NT/.test(navigator.userAgent) && typeof Installa !== 'undefined' ? [['Tasto destro sugli ZIP', () => Installa.tastoDestro()]] : [], 30000, 'alert');
+  }, 4000);
   let V = null;   // la vista disegnata ora: { root, box, it, ... }
 
   const ext = f => (f.name.match(/\.([a-z0-9]{1,6})$/i)?.[1] || '').toLowerCase();
@@ -766,6 +772,8 @@ const Apri = (() => {
     // il visore c'è da mostrare (anche mentre il file sta arrivando dal sistema)
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
+    // da uno strumento si torna al file aperto: sul sito gli strumenti hanno un indirizzo proprio, il visore è #apri sulla home
+    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (navHandler) navHandler(); else route(); },
     annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove

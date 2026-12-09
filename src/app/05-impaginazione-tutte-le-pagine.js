@@ -7,7 +7,7 @@
 const PAPER = { a4: [595.28, 841.89, 'A4'], a3: [841.89, 1190.55, 'A3'], a5: [419.53, 595.28, 'A5'], letter: [612, 792, 'Lettera'], legal: [612, 1008, 'Legale'] };
 const MMPT = 72 / 25.4;
 
-const Impose = (() => {
+const Impose = pigro(() => {
   const { PDFName, PDFArray, PDFDict, PDFNumber, PDFRef, PDFPage, PDFStream } = PDFLib;
   const R = (x, y, w, hh) => ({ x, y, w, h: hh });
   // il rettangolo più grande con le proporzioni sw:sh dentro «box», centrato
@@ -328,7 +328,7 @@ const Impose = (() => {
     return R(x0 * k, y0 * k, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k);
   }
   return { plan, build, contentBox, fitRect, commonSize, landscape };
-})();
+});
 
 async function startImpagina(stage, files, tool, opt = {}) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
@@ -562,7 +562,7 @@ async function startImpagina(stage, files, tool, opt = {}) {
      (stampa, copia, modifica…).
    Usato anche da openPdf: un PDF protetto si apre in ogni strumento chiedendo la password.
    ===================================================================== */
-const PdfCrypt = (() => {
+const PdfCrypt = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream, PDFString, PDFHexString, PDFNumber, PDFParser, PDFObjectStreamParser, ParseSpeeds } = PDFLib;
   const PAD = Uint8Array.from([0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A]);
   const cat = (...a) => { const n = a.reduce((t, x) => t + x.length, 0), o = new Uint8Array(n); let k = 0; for (const x of a) { o.set(x, k); k += x.length; } return o; };
@@ -824,7 +824,7 @@ const PdfCrypt = (() => {
     return doc.save({ useObjectStreams: false, updateFieldAppearances: false, addDefaultPage: false });
   }
   return { looksEncrypted, inspect, decrypt, decryptToBytes, encrypt, PERMS, permsOf, md5, rc4 };
-})();
+});
 
 /* finestra per la password, usata da openPdf e da «Proteggi e sblocca» */
 function askPdfPassword(name, { wrong = false } = {}) {
@@ -974,7 +974,7 @@ async function startProteggi(stage, files) {
    Le combinazioni usate spesso diventano «ricette» (anche proposte da sole, guardando come lavori),
    da rilanciare su uno o tanti file.
    ===================================================================== */
-const Pipeline = (() => {
+const Pipeline = pigro(() => {
   const { PDFName, PDFRawStream, PDFNumber, PDFDict, PDFRef, PDFArray, decodePDFRawStream } = PDFLib;
   /* —— immagini più leggere, testo intatto (a differenza della compressione che trasforma le pagine in foto) —— */
   async function shrinkImages(bytes, { maxSide = 1700, q = 0.75 } = {}, onProgress = () => {}) {
@@ -1085,7 +1085,7 @@ const Pipeline = (() => {
     } finally { doc.pdfjs.destroy?.(); }
   }
   return { shrinkImages, compressTo, clean, flatten, orient, a4, ocr, pdfa, LEVELS };
-})();
+});
 
 /* —— i passaggi possibili, con il loro perché —— */
 const STEPS = {

@@ -404,7 +404,6 @@ const Cmd = (() => {
 function initApp() {
   if (window.__oauthPopup) return;   // finestra di ritorno dall'accesso a un servizio cloud
   Prefs.apply();
-  measureBaselines();
   // logo nella barra in alto e come icona della scheda
   $('#brand-logo').innerHTML = Brand.logoSvg(46, { live: true });
   let link = document.querySelector('link[rel=icon]');
@@ -965,7 +964,7 @@ async function startMerge(stage, files, tool) {
    Unisci, Dividi, Organizza e Migliora creano un PDF nuovo con le pagine copiate: senza questo, segnalibri (anche a
    più livelli) e file allegati andavano persi. I segnalibri si rileggono come albero e si riportano sulle pagine nella
    loro nuova posizione; gli allegati si copiano così come sono. */
-const DocStruct = (() => {
+const DocStruct = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFString, PDFHexString, PDFNumber, PDFObjectCopier } = PDFLib;
   const N = s => PDFName.of(s);
   const txt = o => o && o.decodeText ? o.decodeText() : o instanceof PDFName ? o.decodeText() : '';
@@ -1184,7 +1183,7 @@ const DocStruct = (() => {
     if (parts.some(p => p.src && p.tags !== false)) try { tags(out, parts.filter(p => p.tags !== false)); } catch (e) { console.warn('tag', e); out.catalog.delete(N('StructTreeRoot')); }
   }
   return { outline, remap, writeOutline, attachments, copyAttachments, carry, tags };
-})();
+});
 
 /* ----------------------------- shared page grid --------------------------- */
 function pageCard(doc, pageNo, { extraRot = 0, sortKey = null, label = null } = {}) {
@@ -1647,7 +1646,7 @@ async function startRotate(stage, files) {
         done++;
         if (!alive) return;
         autoBar.style.width = Math.round(done / N * 100) + '%';
-        autoMsg.textContent = `Controllo del verso di ogni pagina… ${done} di ${N}`;
+        setText(autoMsg, `Controllo del verso di ogni pagina… ${done} di ${N}`);
         markCard(i);
       }
     };
@@ -1943,7 +1942,7 @@ async function startNumbers(stage, files) {
     let list; try { list = pagesSet(); err.textContent = ''; } catch (e) { err.textContent = e.message; return; }
     const slots = slotsFor(pi + 1, list); if (!slots) return;
     const W = viewer.vw, H = viewer.vh, m = mm(st.margin), S = st.size;
-    const kb = BASELINE[st.font + '1'] ?? 0.85;
+    measureBaselines(); const kb = BASELINE[st.font + '1'] ?? 0.85;
     for (const [k, text] of Object.entries(slots)) {
       const baseline = k[0] === 't' ? m + S * 0.72 : H - m;
       const el = h('div', { class: 'num-prev' + (k[1] === 'c' ? ' c' : ''), style: {

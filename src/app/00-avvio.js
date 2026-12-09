@@ -2,9 +2,39 @@
 /* =====================================================================
    file360 — core
    ===================================================================== */
-const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
-  pushGraphicsState, popGraphicsState, beginText, endText, setFontAndSize, showText,
-  setTextRenderingMode, TextRenderingMode, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze } = PDFLib;
+/* ---------- librerie su richiesta: pdf-lib, JSZip, Tesseract e i caratteri del marchio ----------
+   La home non le usa: build.py le mette in blocchi rimandati (data-lib) che si eseguono la prima volta che il programma
+   ne nomina una (PDFLib e i suoi PDFDocument, rgb…, JSZip, Tesseract, BRAND_TTF), come pdf.js. Sul sito il codice si
+   scarica in anticipo nei momenti liberi; LibPigre.pronta() lo prepara senza mai bloccare la pagina in attesa della rete. */
+/* un modulo che usa pdf-lib nasce al primo uso, non all'avvio: fuori è un oggetto qualsiasi (proprietà, metodi,
+   «in», chiavi), dentro la funzione che lo crea gira una volta sola, alla prima volta che lo si tocca */
+function pigro(crea) {
+  let m = null; const v = () => m || (m = crea());
+  return new Proxy({}, {
+    get: (_, k) => v()[k], set: (_, k, x) => { v()[k] = x; return true; }, has: (_, k) => k in v(),
+    ownKeys: () => Reflect.ownKeys(v()), deleteProperty: (_, k) => Reflect.deleteProperty(v(), k),
+    defineProperty: (_, k, d) => Reflect.defineProperty(v(), k, d),
+    getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(v(), k); if (d) d.configurable = true; return d; },
+  });
+}
+const LibPigre = {
+  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF' },
+  el(lib) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`); return el && !el._fatto ? el : null; },
+  esegui(lib) { const el = this.el(lib); if (el) Later._run(el, false); },
+  // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
+  async pronta(lib) {
+    const el = this.el(lib); if (!el) return;
+    if (el.dataset.src && !el.textContent) { try { const r = await fetch(el.dataset.src); if (r.ok && !el.textContent) el.textContent = await r.text(); } catch { } }
+    this.esegui(lib);
+  },
+};
+for (const [lib, nome] of Object.entries(LibPigre.GLOBALI)) if (LibPigre.el(lib)) Object.defineProperty(window, nome, { configurable: true,
+  get() { delete window[nome]; LibPigre.esegui(lib); return window[nome]; },
+  set(v) { Object.defineProperty(window, nome, { value: v, writable: true, configurable: true }); } });
+// i nomi di pdf-lib usati direttamente dal programma: globali che, al primo uso, prendono il valore da PDFLib (e poi restano)
+for (const n of ['PDFDocument', 'StandardFonts', 'rgb', 'degrees', 'BlendMode', 'LineCapStyle', 'pushGraphicsState', 'popGraphicsState', 'beginText',
+  'endText', 'setFontAndSize', 'showText', 'setTextRenderingMode', 'TextRenderingMode', 'rotateAndSkewTextDegreesAndTranslate', 'setCharacterSqueeze'])
+  Object.defineProperty(window, n, { configurable: true, get() { const v = PDFLib[n]; Object.defineProperty(window, n, { value: v, writable: true, configurable: true }); return v; } });
 
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
@@ -65,7 +95,14 @@ const Later = {
   lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
   need(name) { if (this.LIBS[name] && !(name in globalThis)) { this.lib(this.LIBS[name]); return; } const b = this._blocks(); const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1; if (k < 0) { if (name && !(name in globalThis)) this.all(); else { const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); } return; } /* non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto subito dopo */ while (this.i <= k && this.next()); const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); },
   // sito: scarica in sottofondo il codice dei blocchi (si esegue sempre e solo quando serve)
-  prefetch() { this._pre = Promise.all([...document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { }))); return this._pre; },
+  // prima i blocchi che si eseguono da soli nei momenti liberi (Later.idle li aspetta), poi, a pagina caricata e senza
+  // fretta, le librerie degli strumenti (con «risparmio dati» acceso, solo quando servono)
+  prefetch() {
+    const prendi = sel => Promise.all([...document.querySelectorAll(`script[type="text/x-officina-later"][data-src]${sel}`)].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { })));
+    this._pre = prendi(':not([data-lib])');
+    if (!navigator.connection?.saveData) this._pre.then(() => { const poi = () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => prendi('[data-lib]:not([data-lib="mappa"])'), { timeout: 5000 }); document.readyState === 'complete' ? poi() : addEventListener('load', poi, { once: true }); });
+    return this._pre;
+  },
   // nei momenti liberi ogni blocco in due tempi: prima si decomprime, poi (al momento libero dopo) si esegue: due attese brevi invece di una lunga
   idle() { const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 }); const step = () => { const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i]; if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; } if (!this.next()) return; later(step); }; (this._pre || Promise.resolve()).then(() => setTimeout(step, 50)); },
 };
@@ -188,7 +225,9 @@ async function loadInline(name) {
 function warmLibs(id, now = false) {
   // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
-  if (!id) { if (!IS_TOUCH && typeof PdfJs !== 'undefined') idle(() => PdfJs.load(), { timeout: 3000 }); return; }
+  if (!id) { if (!IS_TOUCH && typeof PdfJs !== 'undefined') idle(() => { PdfJs.load(); idle(() => LibPigre.pronta('pdflib'), { timeout: 4000 }); }, { timeout: 3000 }); return; }
+  // quasi ogni strumento scrive PDF: pdf-lib si prepara appena lo strumento si apre (senza aspettare il primo clic)
+  idle(() => LibPigre.pronta('pdflib'), { timeout: 1500 });
   const want = { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] || [];
   const list = want.filter(n => inlineLib(n) && !(LAZY_LIBS && LAZY_LIBS[n]));
   const next = () => { const n = list.shift(); if (!n) return; idle(() => need(n).catch(() => {}).finally(next), { timeout: 4000 }); };
@@ -427,6 +466,9 @@ const BgWork = {
   guard(e) { e.preventDefault(); e.returnValue = ''; return ''; },
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// cambia il testo di un elemento senza sostituirne il nodo: per i messaggi aggiornati di continuo (avanzamento),
+// perché ogni nodo inserito fa ricontrollare le regole :has() e con migliaia di miniature costa il ricalcolo di tutta la pagina
+const setText = (el, t) => { if (!el) return; t = String(t); const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== t) n.data = t; } else if (el.textContent !== t) el.textContent = t; };
 const stripExt = n => n.replace(/\.[^.]+$/, '');
 // testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
 // iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
@@ -554,8 +596,8 @@ function segnalaRisultato(outputs, fr = {}, note = '') {
   const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
   segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '—', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
 }
-function toastActions(msg, actions, ms = 7000) {
-  const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
+function toastActions(msg, actions, ms = 7000, icona = 'check') {
+  const t = h('div', { class: 'toast act', role: 'status' }, ic(icona, 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
   $('#toasts').replaceChildren(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, ms);
@@ -1102,7 +1144,7 @@ const Busy = {
     let line = J ? Eta.line(J) : el > 2500 ? `${fmtDur(el)} trascorsi` : '';
     if (J && J.f == null) { const g = Eta.guess(J); if (g != null) { this.barEl.style.width = (g * 100).toFixed(1) + '%'; this.barEl.parentNode.classList.add('guess'); } else this.barEl.parentNode.classList.add('indet'); }
     else this.barEl?.parentNode?.classList.remove('indet', 'guess');
-    if (this.etaEl && this.etaEl.textContent !== line) this.etaEl.textContent = line;
+    setText(this.etaEl, line);
     if (this.bgBtn && el > 3000 && !this.bgBtn.classList.contains('primary')) { this.bgBtn.classList.add('primary', 'pulse'); const hint = this.el.querySelector('.busy-hint'); if (hint) hint.hidden = false; }
   },
   set(frac, msg) {
@@ -1118,8 +1160,8 @@ const Busy = {
   flush() {
     if (!this.el || this.quick) return;
     if (this._f != null) this.barEl.parentNode.classList.remove('indet', 'guess');
-    if (this._f != null) { const w = (clamp(this._f, 0, 1) * 100).toFixed(1) + '%'; if (this.barEl.style.width !== w) this.barEl.style.width = w; const pc = Math.round(clamp(this._f, 0, 1) * 100); if (this.pctEl && this.pctEl.textContent !== pc + '%') { this.pctEl.textContent = pc + '%'; this.barBox?.setAttribute('aria-valuenow', String(pc)); } if (!Jobs.running) BgWork.progress(this._f); }
-    if (this._m != null && this.msgEl.textContent !== this._m) this.msgEl.textContent = this._m;
+    if (this._f != null) { const w = (clamp(this._f, 0, 1) * 100).toFixed(1) + '%'; if (this.barEl.style.width !== w) this.barEl.style.width = w; const pc = Math.round(clamp(this._f, 0, 1) * 100); if (this.pctEl && this.pctEl.textContent !== pc + '%') { setText(this.pctEl, pc + '%'); this.barBox?.setAttribute('aria-valuenow', String(pc)); } if (!Jobs.running) BgWork.progress(this._f); }
+    if (this._m != null) setText(this.msgEl, this._m);
   },
   title(t) { if (Jobs.running) { Jobs.running.title = t; Jobs.render(); } this._retitle(t); },
   // chiude l'attesa visibile (quella breve, o la finestra di un lavoro, che allora continua in silenzio)
@@ -1624,9 +1666,11 @@ const FONT_CSS = {
 };
 const FONT_LABEL = { helv: 'Helvetica / Arial', times: 'Times New Roman', cour: 'Courier' };
 const STD = {
-  helv: [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique],
-  times: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold, StandardFonts.TimesRomanItalic, StandardFonts.TimesRomanBoldItalic],
-  cour: [StandardFonts.Courier, StandardFonts.CourierBold, StandardFonts.CourierOblique, StandardFonts.CourierBoldOblique],
+  /* i nomi dei 14 font standard di pdf-lib (StandardFonts.*), scritti per esteso: leggerli da pdf-lib qui
+     costringerebbe a caricare la libreria all'avvio */
+  helv: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'],
+  times: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'],
+  cour: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'],
 };
 function fontCache(pdf) {
   const m = new Map();
@@ -1638,7 +1682,9 @@ function fontCache(pdf) {
 }
 /* CSS baseline position (fraction of font-size) for line-height 1.2 and 1, measured on the real browser font */
 const BASELINE = {};
+// si misura alla prima scrittura che ne ha bisogno (non all'avvio: ogni misura costringe il browser a impaginare)
 function measureBaselines() {
+  if (BASELINE._ok) return; BASELINE._ok = true;
   for (const fam of Object.keys(FONT_CSS)) for (const lh of [1.2, 1]) {
     const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: FONT_CSS[fam], fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
     const mark = h('span', { style: { display: 'inline-block', width: '1px', height: '0px', verticalAlign: 'baseline' } });
@@ -1704,12 +1750,22 @@ async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot
   canvas.style.width = (vp.width / DPR()) + 'px'; canvas.style.height = (vp.height / DPR()) + 'px';
   canvas.getContext('2d').drawImage(c, 0, 0);
 }
+// le schede delle pagine fuori vista non si calcolano (content-visibility nello stile): al loro posto un segnaposto alto
+// quanto una scheda vera, misurata sulla prima che si vede, così la barra di scorrimento non cambia mentre si scorre
+const cardRO = new ResizeObserver(es => { for (const e of es) { const g = e.target.parentElement, hh = Math.round(e.borderBoxSize?.[0]?.blockSize || e.target.offsetHeight); if (g && hh > 40) g.style.setProperty('--card-h', hh + 'px'); } });
 const thumbObs = new IntersectionObserver(entries => {
-  for (const e of entries) if (e.isIntersecting) { thumbObs.unobserve(e.target); e.target._job?.(); }
+  for (const e of entries) if (e.isIntersecting) {
+    thumbObs.unobserve(e.target); e.target.classList.remove('sk-via');
+    const card = e.target.closest('.cards > .card'); if (card && !card.parentElement._misura) { card.parentElement._misura = true; cardRO.observe(card); }
+    e.target._job?.();
+  }
 }, { rootMargin: '400px' });
 function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
   const gen = GEN;
   canvas._job = () => { thumbQueue.push(async () => { if (gen !== GEN) return; await drawThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot); }); pumpThumbs(); };
+  // lo scintillio d'attesa solo sulle miniature vicine allo schermo: centinaia di animazioni fuori vista costringono il
+  // browser a ricalcolare lo stile di tutta la pagina a ogni fotogramma (Ruota/Organizza su 300 pagine: secondi di blocco)
+  canvas.classList.add('sk-via');
   requestAnimationFrame(() => thumbObs.observe(canvas));
   return canvas;
 }
@@ -2191,6 +2247,7 @@ const Brand = (() => {
   /* Instrument Sans nel PDF (r 500, m 600, b 700, x 700; corsivo = inclinato); se manca, Helvetica */
   async function pdfFonts(pdf) {
     try { await need('fontkit'); } catch { }
+    await LibPigre.pronta('brandttf');
     const T = window.BRAND_TTF;
     if (!T || typeof fontkit === 'undefined') {
       const r = await pdf.embedFont(StandardFonts.Helvetica), b = await pdf.embedFont(StandardFonts.HelveticaBold);

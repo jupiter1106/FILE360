@@ -197,11 +197,13 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
   await prova('arrivo con «Apri con file360»: subito il visore (non la home), poi il file; Novità e «Lo sapevi?» non lo coprono', async () => {
     const { chromium: ch } = require('playwright');
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
-    await ctx.addInitScript(() => { window.FILE360_RETE_PONTI = []; Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__lq = fn; } } }); try { localStorage.setItem('officina.novita', '1.0'); } catch { } });
+    await ctx.addInitScript(() => { window.FILE360_RETE_PONTI = []; window.__forceIntro = true; Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__lq = fn; } } }); try { localStorage.setItem('officina.novita', '1.0'); } catch { } });
     const p2 = await ctx.newPage(); const errs = []; p2.on('pageerror', e => errs.push(e.message)); p2.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     const { APP } = require('../lib');
     await p2.goto(APP + '?apri');
     await p2.waitForSelector('#main .av .av-stato', { timeout: 20000 });
+    // aperta per un file: niente animazione d'apertura, subito il contenuto (anche quando l'intro sarebbe prevista)
+    ok(await p2.evaluate(() => !document.getElementById('intro') && !document.documentElement.classList.contains('intro-on')), 'c’è l’animazione d’apertura');
     ok(await p2.locator('#main .home').count() === 0, 'si vede la home in attesa del file');
     const b64 = fs.readFileSync(fx('contratto.pdf')).toString('base64');
     await p2.waitForFunction(() => typeof window.__lq === 'function');
@@ -211,13 +213,20 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     ok(!/[?&]apri/.test(await p2.evaluate(() => location.search)), 'l’indirizzo tiene ?apri');
     await p2.waitForTimeout(2500);
     ok(await p2.locator('.nv-pop, .sc-pop').count() === 0, 'un avviso automatico copre il file');
+    // dal visore a uno strumento e ritorno: «Torna alla visualizzazione» riporta al file, alla stessa pagina
+    await p2.locator('.av-sg').first().click();
+    await p2.waitForSelector('#main .tool .th-visore', { timeout: 20000 });
+    ok(/Torna alla visualizzazione/.test(await p2.locator('.th-visore').innerText()), 'testo del pulsante');
+    await p2.locator('.th-visore').click();
+    await p2.waitForSelector('#main .av .av-pg .av-cv', { timeout: 20000 });
+    ok(await p2.locator('.av-bar h1').innerText() === 'arrivato.pdf', 'tornando non c’è il file');
     ok(!errs.length, 'errori: ' + errs.join('\n'));
     // senza file (pagina ricaricata con ?apri): dopo l'attesa si torna alla home
     const p3 = await ctx.newPage(); await p3.goto(APP + '?apri'); await p3.waitForSelector('#main .home', { timeout: 15000 });
     await ctx.close();
   });
 
-  await prova('telefono: il visore riempie lo schermo, il pannello è un foglio dal basso', async () => {
+  await prova('telefono: il visore riempie lo schermo, il pannello è un foglio dal basso, da uno strumento si torna con «Torna»', async () => {
     const { page: pm } = await open(b, 'iphone13');
     await pm.evaluate(b64 => Apri.mostra([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'contratto.pdf')]), fs.readFileSync(fx('contratto.pdf')).toString('base64'));
     await pm.waitForSelector('.av-pg .av-cv', { timeout: 30000 });
@@ -227,6 +236,14 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     await pm.locator('.av-lav').click(); await pm.waitForSelector('.av-lato:not([hidden])');
     const lb = await pm.locator('.av-lato').boundingBox();
     ok(lb.y + lb.height >= pm.viewportSize().height - 2 && lb.y > 100, 'il pannello non è un foglio dal basso: ' + JSON.stringify(lb));
+    // da Modifica (barra del documento, fascia dello strumento nascosta) si torna al visore con «Torna», in alto a sinistra
+    await pm.evaluate(() => [...document.querySelectorAll('.av-sg')].find(x => /Riscrivi/.test(x.title)).click());
+    await pm.waitForSelector('#main .tool .docbar .db-vis', { timeout: 20000 });
+    const vb = await pm.locator('.db-vis').boundingBox(), on = await pm.locator('.db-t.on').boundingBox();
+    ok(vb && vb.x < 40 && vb.height >= 43.5 && on.x >= vb.x + vb.width - 1, '«Torna» non è in vista: ' + JSON.stringify([vb, on]));
+    await pm.locator('.db-vis').click();
+    await pm.waitForSelector('.av-pg .av-cv', { timeout: 20000 });
+    ok(await pm.locator('.av-bar h1').innerText() === 'contratto.pdf', 'tornando non c’è il file');
     ok(!pm.errs.length, 'errori: ' + pm.errs.join('\n'));
   });
 

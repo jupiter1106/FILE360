@@ -52,7 +52,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(n === Math.min(6, atteso), 'versioni elencate ' + n + ' su ' + atteso);
     const apri = page.locator('.nv-pop .nv-vai', { hasText: 'Apri ZIP' }); ok(await apri.count(), 'manca «Apri ZIP»');
     await apri.click(); await page.waitForSelector('.tool .toolhead', { timeout: 8000 }); await page.waitForTimeout(600);
-    ok(await page.evaluate(() => location.hash === '#dividizip' && !document.querySelector('.nv-pop')), 'non apre lo strumento'); await ctx.close();
+    ok(await page.evaluate(() => routeId() === 'dividizip' && !document.querySelector('.nv-pop')), 'non apre lo strumento'); await ctx.close();
   });
   await prova('la cronologia divide ogni versione in Nuovo, Migliorato e Corretto', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(800);
