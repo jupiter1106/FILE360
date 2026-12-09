@@ -259,7 +259,7 @@ const Scoperta = (() => {
     // le sezioni (Progetti, Attività…) usano lo stesso contenitore degli strumenti: conta quale strumento è aperto
     if ((typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL) || !document.querySelector('#main > *')) return false;
     if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return false;
-    return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog');
+    return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog, #main .av');
   }
   function mostra(k = scegli()) {
     if (!k || !SAPEVI[k] || !TOOLS[k]) return null;
@@ -290,7 +290,7 @@ const Scoperta = (() => {
   // a ogni cambio di sezione: in uno strumento il suggerimento si chiude; altrove, dopo qualche secondo di calma (e poi
   // ogni mezzo minuto), se è il momento, arriva
   function pagina(id) {
-    if (TOOLS[id]) { const el = document.querySelector('.sc-pop'); if (el && !el.classList.contains('via')) el._chiudi(); clearTimeout(timer); return; }
+    if (TOOLS[id] || id === 'apri') { const el = document.querySelector('.sc-pop'); if (el && !el.classList.contains('via')) el._chiudi(); clearTimeout(timer); return; }
     forse();
   }
   let timer = 0, giro = 0;

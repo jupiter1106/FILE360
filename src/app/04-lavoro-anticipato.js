@@ -1460,8 +1460,10 @@ const DocInsight = (() => {
     const pii = Object.entries(f.pii).filter(([, c]) => c);
     if (pii.length) {
       const order = typeof PiiKit !== 'undefined' ? PiiKit.ORDER : [];
-      const lbl = { cf: ['codice fiscale', 'codici fiscali'], iban: ['IBAN', 'IBAN'], email: ['email', 'email'], tel: ['telefono', 'telefoni'], piva: ['partita IVA', 'partite IVA'], doc: ['documento d’identità', 'documenti d’identità'], targa: ['targa', 'targhe'], nascita: ['data di nascita', 'date di nascita'], indirizzo: ['indirizzo', 'indirizzi'], nome: ['nome', 'nomi'] };
-      const parts = pii.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 3).map(([c, k]) => `${k} ${k === 1 ? lbl[c]?.[0] : lbl[c]?.[1]}`);
+      const lbl = { cf: ['codice fiscale', 'codici fiscali'], iban: ['IBAN', 'IBAN'], email: ['email', 'email'], tel: ['telefono', 'telefoni'], piva: ['partita IVA', 'partite IVA'], doc: ['documento d’identità', 'documenti d’identità'], targa: ['targa', 'targhe'], nascita: ['data di nascita', 'date di nascita'], indirizzo: ['indirizzo', 'indirizzi'], nome: ['nome', 'nomi'],
+        carta: ['carta di pagamento', 'carte di pagamento'], utenza: ['codice di utenza', 'codici di utenza'], web: ['indirizzo web', 'indirizzi web'], catasto: ['dato catastale', 'dati catastali'], ente: ['società o ente', 'società o enti'], luogo: ['luogo', 'luoghi'],
+        sanita: ['dato sanitario', 'dati sanitari'], giudiziari: ['dato giudiziario', 'dati giudiziari'], particolari: ['dato particolare', 'dati particolari'], segno: ['segno particolare', 'segni particolari'], importo: ['importo', 'importi'], data: ['data', 'date'] };
+      const parts = pii.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 3).map(([c, k]) => `${k} ${(lbl[c] || ['dato personale', 'dati personali'])[k === 1 ? 0 : 1]}`);
       add('oscura', 62, `Contiene dati personali (${parts.join(', ')}${pii.length > 3 ? '…' : ''}): prima di pubblicarlo o inoltrarlo puoi oscurarli.`, 'Oscura');
     }
     if (f.restricted && !f.needsPassword) add('proteggi', 45, 'Ha limitazioni (stampa, copia o modifica bloccate).', 'Togli le limitazioni');

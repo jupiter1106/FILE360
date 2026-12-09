@@ -79,14 +79,7 @@ const UX = (() => {
     const body = document.querySelector('#main > .tool > :not(.toolhead), #main > .home, #main > .tool.page .page-body');
     if (body) try { body.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch { }
   }
-  /* ---------- installata come app: i file aperti dal sistema («Apri con file360») arrivano qui ---------- */
-  try {
-    if ('launchQueue' in window && window.launchQueue.setConsumer) window.launchQueue.setConsumer(async p => {
-      if (!p.files || !p.files.length) return;
-      const files = await Promise.all(p.files.map(fh => fh.getFile()));
-      Flow.setWorkbench(files); if (routeId()) nav(''); else route();
-    });
-  } catch (e) { console.warn(e); }
+  /* (i file aperti dal sistema, «Apri con file360», arrivano al visore: vedi Apri e initApp) */
   return { help, undo, redo, transition };
 })();
 

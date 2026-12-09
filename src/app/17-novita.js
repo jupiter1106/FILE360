@@ -12,6 +12,12 @@
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
+  { v: '2.13', nome: 'Apri con file360', data: '2026-12-09', punti: [
+    ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
+    ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],
+    ['nuovo', '«Lavora sul file», in alto, apre a lato tutto ciò che puoi farci; se non lo tocchi resta solo il file. Con «indietro» torni al file.'],
+    ['nuovo', 'Nel visore: testo selezionabile e cercabile, zoom (anche Ctrl + e Ctrl −), password chiesta nella pagina, più file aperti insieme.'],
+    ['corretto', '«Cosa ho notato» elenca per nome tutti i dati personali trovati (società, date, importi…), senza voci incomplete.']] },
   { v: '2.12.1', nome: 'Nomi accentati negli ZIP', data: '2026-12-04', punti: [
     ['corretto', 'Gli ZIP creati da file360 mostrano i nomi con accenti giusti anche su Linux: «perché.pdf» resta «perché.pdf» quando lo apri.', 'dividizip'],
     ['corretto', 'Lo ZIP dei PDF delle fatture conserva gli accenti nei nomi (per esempio «Forlì») anche aperto su Linux.', 'fatture']] },
@@ -180,7 +186,7 @@ const Novita = (() => {
       if (vista === ultima) return;
       const giaUsato = !!vista || GIA;
       // con uno strumento aperto la scheda aspetta il ritorno alla home: non copre mai il lavoro in corso
-      const inStrumento = () => !!document.querySelector('#main .tool');
+      const inStrumento = () => !!document.querySelector('#main .tool, #main .av');
       if (giaUsato && inStrumento()) { addEventListener('hashchange', function dopo() { setTimeout(() => { if (inStrumento()) return; removeEventListener('hashchange', dopo); controlla(); }, 400); }); return; }
       localStorage.setItem(KEY, ultima);
       if (giaUsato) { mostra(perse(vista)); if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita(); }

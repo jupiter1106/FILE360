@@ -29,22 +29,159 @@
  ],
  "file_handlers": [
   {
-   "action": "/",
+   "action": "/?apri",
    "accept": {
     "application/pdf": [
      ".pdf"
-    ],
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "image/jpeg": [
      ".jpg",
-     ".jpeg"
+     ".jpeg",
+     ".jfif"
     ],
     "image/png": [
      ".png"
+    ],
+    "image/webp": [
+     ".webp"
+    ],
+    "image/gif": [
+     ".gif"
+    ],
+    "image/bmp": [
+     ".bmp"
+    ],
+    "image/tiff": [
+     ".tif",
+     ".tiff"
+    ],
+    "image/heic": [
+     ".heic"
+    ],
+    "image/heif": [
+     ".heif"
+    ],
+    "image/avif": [
+     ".avif"
+    ],
+    "image/svg+xml": [
+     ".svg"
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "application/xml": [
+     ".xml",
+     ".xbrl"
+    ],
+    "application/pkcs7-mime": [
+     ".p7m",
+     ".p7s",
+     ".tsd",
+     ".m7m"
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+     ".docx"
+    ],
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+     ".xlsx",
+     ".xlsm"
+    ],
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
+     ".pptx"
+    ],
+    "application/msword": [
+     ".doc"
+    ],
+    "application/vnd.ms-excel": [
+     ".xls"
+    ],
+    "application/vnd.ms-powerpoint": [
+     ".ppt"
+    ],
+    "application/vnd.oasis.opendocument.text": [
+     ".odt"
+    ],
+    "application/vnd.oasis.opendocument.spreadsheet": [
+     ".ods"
+    ],
+    "application/rtf": [
+     ".rtf"
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "text/plain": [
+     ".txt",
+     ".log"
+    ],
+    "text/markdown": [
+     ".md"
+    ],
+    "text/csv": [
+     ".csv"
+    ],
+    "text/html": [
+     ".html",
+     ".htm"
+    ],
+    "application/json": [
+     ".json"
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "application/zip": [
+     ".zip"
+    ]
+   }
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "audio/mpeg": [
+     ".mp3"
+    ],
+    "audio/mp4": [
+     ".m4a"
+    ],
+    "audio/wav": [
+     ".wav"
+    ],
+    "audio/ogg": [
+     ".ogg",
+     ".opus"
+    ],
+    "video/mp4": [
+     ".mp4",
+     ".m4v"
+    ],
+    "video/webm": [
+     ".webm"
+    ],
+    "video/quicktime": [
+     ".mov"
     ]
    }
   }
  ],
  "launch_handler": {
-  "client_mode": "focus-existing"
+  "client_mode": "navigate-new"
  }
 }

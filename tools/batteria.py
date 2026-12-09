@@ -26,7 +26,7 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
 CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip']
+SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip', 'apri']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench']
 
 
