@@ -772,6 +772,8 @@ const Apri = (() => {
     // il visore c'è da mostrare (anche mentre il file sta arrivando dal sistema)
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
+    // da uno strumento si torna al file aperto: sul sito gli strumenti hanno un indirizzo proprio, il visore è #apri sulla home
+    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (navHandler) navHandler(); else route(); },
     annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove

@@ -1931,7 +1931,7 @@ const Flow = (() => {
     m = modal([h('h3', { class: 'db-m-name' }, v.name),
       h('p', { class: 'muted small', style: { margin: '2px 0 12px' } }, `${many() ? `Versione ${S.cur + 1} di ${S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`),
       h('div', { class: 'pm-list' },
-        typeof Apri !== 'undefined' && Apri.ha() ? item('eye', 'Torna alla visualizzazione del file', () => nav('apri')) : null,
+        typeof Apri !== 'undefined' && Apri.ha() ? item('eye', 'Torna alla visualizzazione del file', () => Apri.torna()) : null,
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
         many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
         item('count', 'Conta parole e caratteri', () => { Later.all(); quickCount(cur().bytes, cur().name); }),
@@ -1964,7 +1964,7 @@ const Flow = (() => {
       const v = cur();
       const tools = h('div', { class: 'db-tools', role: 'toolbar', 'aria-label': 'Passa a un altro strumento' }, BAR.flatMap(([g, ids], gi) => [gi ? h('span', { class: 'db-sep' }) : null, ...ids.map(t => h('button', { class: 'db-t' + (t === id ? ' on' : ''), style: { '--hue': TOOLS[t].hue }, 'data-tip': TOOLS[t].title, 'aria-label': TOOLS[t].title, 'aria-current': t === id ? 'page' : null, onclick: () => go(t) }, ic(TOOLS[t].icon, 15), h('span', { class: 'db-tl' }, TOOLS[t].short)))]).filter(Boolean));
       // telefono: la fascia dello strumento è nascosta, quindi il ritorno al file aperto con file360 sta qui, per primo
-      const vis = typeof Apri !== 'undefined' && Apri.ha() ? h('button', { class: 'btn sm db-vis', title: 'Torna al file che stavi guardando', 'aria-label': 'Torna alla visualizzazione', onclick: () => nav('apri') }, ic('eye', 16), h('span', {}, 'Torna')) : null;
+      const vis = typeof Apri !== 'undefined' && Apri.ha() ? h('button', { class: 'btn sm db-vis', title: 'Torna al file che stavi guardando', 'aria-label': 'Torna alla visualizzazione', onclick: () => Apri.torna() }, ic('eye', 16), h('span', {}, 'Torna')) : null;
       el.replaceChildren(vis,
         h('div', { class: 'db-doc' },
           h('span', { class: 'db-ic' }, ic('file', 16)),

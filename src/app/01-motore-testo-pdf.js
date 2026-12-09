@@ -2580,7 +2580,7 @@ function openTool(id, preload, { fresh = false } = {}) {
     h('div', { class: 'toolhead' },
       iconBtn('back', 'Home', () => nav('')),
       // arrivati qui dal visore (un file aperto da Esplora file o con «Apri»): si torna con un clic al file, come lo si era lasciato
-      id !== 'apri' && typeof Apri !== 'undefined' && Apri.ha() ? h('button', { class: 'btn sm th-visore', title: 'Torna al file che stavi guardando', onclick: () => nav('apri') }, ic('eye', 16), h('span', { class: 'th-l' }, 'Torna alla visualizzazione')) : null,
+      id !== 'apri' && typeof Apri !== 'undefined' && Apri.ha() ? h('button', { class: 'btn sm th-visore', title: 'Torna al file che stavi guardando', onclick: () => Apri.torna() }, ic('eye', 16), h('span', { class: 'th-l' }, 'Torna alla visualizzazione')) : null,
       h('div', { class: 't-ic' }, ic(t.icon, 22)),
       h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', { title: t.desc }, t.desc)),
       famTabs(id),
