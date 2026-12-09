@@ -90,6 +90,28 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
     await c2.close();
   });
 
+  await prova('Windows con l’app installata: nel menu «Tasto destro sugli ZIP», istruzioni e script da scaricare', async () => {
+    const w = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'it-IT', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
+    const p = await w.newPage(); p.on('pageerror', e => errori.push('windows: ' + e.message));
+    await p.addInitScript(() => localStorage.setItem('file360-installata', JSON.stringify({ t: Date.now(), come: 'pulsante' })));
+    await p.goto(BASE + '/'); await p.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await p.click('#menu-btn'); await p.waitForSelector('.drawer.open');
+    const riga = p.locator('.drawer .dr-row', { hasText: 'Tasto destro sugli ZIP' });
+    ok(await riga.count() === 1, 'manca la riga nel menu');
+    await riga.click();
+    const link = p.locator('a[download="file360-tasto-destro.cmd"]'); await link.waitFor();
+    ok(await link.getAttribute('href') === '/windows/file360-tasto-destro.cmd', 'indirizzo dello script');
+    const r = await p.request.get(BASE + '/windows/file360-tasto-destro.cmd');
+    ok(r.ok() && (await r.text()).includes('#==PS==#'), 'lo script non si scarica dal sito');
+    await w.close();
+    // fuori da Windows la riga non c'è
+    const l = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'it-IT' }), q = await l.newPage();
+    await q.addInitScript(() => localStorage.setItem('file360-installata', JSON.stringify({ t: Date.now(), come: 'pulsante' })));
+    await q.goto(BASE + '/'); await q.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await q.click('#menu-btn'); await q.waitForSelector('.drawer.open');
+    ok(await q.locator('.drawer .dr-inst.ok').count() === 1 && await q.locator('.drawer .dr-row', { hasText: 'Tasto destro' }).count() === 0, 'la riga compare anche fuori da Windows');
+    await l.close();
+  });
   await prova('nessun errore in console', async () => { ok(!errori.length, errori.slice(0, 3).join(' | ')); });
   await b.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ninstalla: tutte le prove superate');

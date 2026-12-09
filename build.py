@@ -26,7 +26,8 @@ FILE_HANDLERS = [{'action': '/?apri', 'accept': a} for a in (
     {'audio/mpeg': ['.mp3'], 'audio/mp4': ['.m4a'], 'audio/wav': ['.wav'], 'audio/ogg': ['.ogg', '.opus'], 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov']},
 )]
 # gli archivi ZIP si aprono nella finestra leggera «come una cartella» (src/cartella): sfogliare ed estrarre
-FILE_HANDLERS.append({'action': '/cartella/?apri', 'accept': {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip']}})
+# .f360op: il file-segnale che il tasto destro di Windows passa insieme allo ZIP («Estrai qui»…; src/windows)
+FILE_HANDLERS.append({'action': '/cartella/?apri', 'accept': {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip'], 'application/x-file360-azione': ['.f360op']}})
 TEMA_JS = ("(function(){try{var v=localStorage.getItem('file360-theme');var d=v==='dark'||(v!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);"
            "document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();\n")
 def cartella_zip(out):
@@ -43,6 +44,9 @@ def cartella_zip(out):
     tema, css, jsu = metti('cartella-tema', TEMA_JS, 'js'), metti('cartella', rd('cartella/cartella.css'), 'css'), metti('cartella', js, 'js')
     html = rd('cartella/index.html').replace('__TEMA__', tema).replace('__STYLE__', '/assets/' + style).replace('__CSS__', css).replace('__JS__', jsu)
     (out / 'cartella').mkdir(exist_ok=True); (out / 'cartella' / 'index.html').write_text(html, encoding='utf-8')
+    # lo script per il tasto destro di Windows: righe con a capo di Windows (cmd lo richiede), solo caratteri ASCII
+    cmd = rd('windows/file360-tasto-destro.cmd'); cmd.encode('ascii')
+    (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
 LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')

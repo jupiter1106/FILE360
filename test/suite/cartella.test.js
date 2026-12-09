@@ -197,6 +197,40 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok(/1 file estratto in «protetto»/.test(t), 'esito: ' + t);
     ok(await testo('dest', 'protetto/segreto.txt') === 'contenuto riservato di prova', 'contenuto decifrato sbagliato');
   });
+  // dal tasto destro di Windows: lo ZIP e il file-segnale con l'azione arrivano insieme
+  const dalTastoDestro = azione => page.evaluate(async azione => {
+    const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('dest', { create: true }), sg = await r.getDirectoryHandle('segnali', { create: true });
+    const z = await d.getFileHandle('prova.zip', { create: true }); if (!(await z.getFile()).size) { const w = await z.createWritable(); await w.write(await (await fetch('/__prova/prova.zip')).blob()); await w.close(); }
+    const f = await sg.getFileHandle(azione + '.f360op', { create: true }), w = await f.createWritable(); await w.write(JSON.stringify({ azione })); await w.close();
+    window.__scelte = []; await Cartella._arrivo([z, f]);
+  }, azione);
+  await prova('tasto destro › «Estrai qui» con la cartella già ricordata: estrae subito, senza chiedere', async () => {
+    await dalTastoDestro('qui');
+    const t = await fine();
+    ok(/17 file estratti in «dest»/.test(t), 'esito: ' + t);
+    ok((await page.evaluate(() => window.__scelte)).length === 0, 'ha chiesto la cartella');
+  });
+  await prova('tasto destro › «Estrai in una cartella» la prima volta: un pulsante chiaro, poi la cartella nuova', async () => {
+    await page.evaluate(() => Cartella._Ricordo.svuota());
+    await dalTastoDestro('cartella');
+    await page.waitForSelector('#cz-proponi');
+    const b = await page.locator('#cz-proponi').innerText();
+    ok(/Estrai in una cartella: 17 file/.test(b) && /«prova»/.test(b), 'barra: ' + b);
+    ok(await page.evaluate(() => document.activeElement?.matches('#cz-proponi .btn.primary')), 'il pulsante non ha il fuoco');
+    await page.click('#cz-proponi .btn.primary');
+    const t = await fine();
+    ok(/17 file estratti in «prova( \(\d+\))?»/.test(t), 'esito: ' + t);
+    ok(!(await page.locator('#cz-proponi').count()), 'la barra resta');
+  });
+  await prova('tasto destro › «Estrai con le tue scelte» apre il pannello; «Visualizza» mostra solo il contenuto', async () => {
+    await dalTastoDestro('scegli');
+    await page.waitForSelector('.cz-dlg'); await page.keyboard.press('Escape');
+    await page.waitForSelector('.cz-dlg', { state: 'detached' });
+    await dalTastoDestro('vedi');
+    await page.waitForSelector('.cz-lista .cz-riga');
+    ok(!(await page.locator('.cz-dlg, #cz-proponi').count()) && !(await page.evaluate(() => Cartella._stato().lavoro)), 'ha fatto qualcosa oltre a mostrare');
+    ok((await page.evaluate(() => window.__scelte)).length === 0, 'ha chiesto una cartella');
+  });
   await prova('«Apri» su un file: lo passa a file360, che lo mostra nel visore (e non lo lascia nel browser)', async () => {
     await apriDaCartella('prova.zip'); await page.waitForSelector('.cz-lista .cz-riga');
     const [nuova] = await Promise.all([ctx.waitForEvent('page'), page.locator('.cz-riga', { hasText: 'leggimi.txt' }).dblclick()]);

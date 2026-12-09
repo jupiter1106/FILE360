@@ -85,8 +85,33 @@ const Installa = (() => {
     aggiorna();
   }
   // la riga per il menu laterale
+  // Windows: «file360 ›» nel menu del tasto destro sugli ZIP (Estrai qui, in una cartella, con le tue scelte, Visualizza).
+  // Una pagina web non può scrivere nel menu di Esplora file: lo fa un piccolo script leggibile (windows/file360-tasto-destro.cmd)
+  // che si avvia una volta, scrive solo nel registro dell'utente e si toglie avviandolo di nuovo
+  const WIN = /Windows NT/.test(navigator.userAgent) && !IS_TOUCH;
+  function tastoDestro() {
+    const passi = [['download', 'Scarica «file360-tasto-destro.cmd»', 'un file di testo: puoi leggerlo con il Blocco note'],
+      ['play', 'Aprilo con un doppio clic', 'se Windows dice «PC protetto»: «Ulteriori informazioni» › «Esegui comunque». Non servono permessi di amministratore'],
+      ['zip', 'Clic destro su un file .zip › file360', 'Estrai qui, in una cartella con il nome dello ZIP, con le tue scelte, o Visualizza il contenuto. Su Windows 11 la voce è in «Mostra altre opzioni»']];
+    const m = modal([h('h3', {}, 'file360 nel tasto destro sugli ZIP'),
+      h('p', { class: 'muted small' }, 'Serve file360 installata e scelta almeno una volta in «Apri con» su un file .zip. Lo script scrive solo nel registro del tuo utente; per togliere la voce lo riavvii e scegli 2.'),
+      h('ol', { class: 'inst-passi' }, passi.map(([i, t, x]) => h('li', {}, h('span', { class: 'inst-pi' }, ic(i, 18)), h('span', {}, h('b', {}, t), h('span', { class: 'muted small' }, x))))),
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: 'var(--s-2)', marginTop: 'var(--s-4)' } },
+        h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Chiudi'),
+        h('a', { class: 'btn primary', href: '/windows/file360-tasto-destro.cmd', download: 'file360-tasto-destro.cmd', onclick: () => setTimeout(() => toast('Scaricato: aprilo dalla cartella Download con un doppio clic'), 300) }, ic('download', 17), 'Scarica lo script'))],
+      { label: 'file360 nel tasto destro sugli ZIP', width: 500 });
+  }
+  function rigaTastoDestro() {
+    if (!WIN || !installata()) return null;
+    return h('button', { type: 'button', class: 'dr-row', onclick: () => { Drawer.close?.(); tastoDestro(); } },
+      h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('zip', 18)), h('span', { class: 'dr-tx' }, h('b', {}, 'Tasto destro sugli ZIP'), h('span', {}, 'Estrai qui, in una cartella, con le tue scelte: da Esplora file')));
+  }
   function riga() {
     if (IS_ARTIFACT || !window.OFFICINA_PWA) return null;
+    const r = [rigaInst(), rigaTastoDestro()].filter(Boolean);
+    return r.length ? r : null;
+  }
+  function rigaInst() {
     const v = leggi();
     if (installata() && v) return h('div', { class: 'dr-inst ok' }, h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('check', 18)),
       h('span', { class: 'dr-tx' }, h('b', {}, 'Installata su questo dispositivo'), h('span', {}, (v.stima ? 'In uso come app dal ' : 'Il ') + quando(v))));
@@ -95,5 +120,5 @@ const Installa = (() => {
     return h('button', { type: 'button', class: 'dr-row dr-inst-go', onclick: () => { Drawer.close?.(); installa(); } },
       h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('download', 18)), h('span', { class: 'dr-tx' }, h('b', {}, 'Installa l’app'), h('span', {}, 'Si apre come un programma, apre i tuoi file e funziona anche senza internet')));
   }
-  return { init, installa, installata, proponibile, riga, quando, leggi, onCambio: f => ascolta.push(f) };
+  return { init, installa, installata, proponibile, riga, tastoDestro, quando, leggi, onCambio: f => ascolta.push(f) };
 })();

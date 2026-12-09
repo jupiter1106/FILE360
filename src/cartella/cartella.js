@@ -97,7 +97,7 @@ const Cartella = (() => {
     cwd: null, dietro: [], avanti: [],
     sel: new Set(), ancora: -1, fuoco: -1,
     ordine: { k: 'nome', dir: 1 }, cerca: '', sistema: false, lato: false,
-    pw: '', pwOk: null, lavoro: null,
+    pw: '', pwOk: null, lavoro: null, proposta: null,
   };
   const corr = () => st.a?.pila.length ? st.a.pila[st.a.pila.length - 1] : st.a;
 
@@ -206,7 +206,7 @@ const Cartella = (() => {
     spaz = h('div', { class: 'cz-spaz' });
     lista = h('div', { class: 'cz-lista', role: 'grid', tabindex: '0', 'aria-label': 'Contenuto dell’archivio', 'aria-multiselectable': 'true', onscroll: () => disegnaRighe(), onkeydown: tasti, oncontextmenu: e => { if (e.target === lista || e.target === spaz) { e.preventDefault(); st.sel.clear(); disegnaRighe(); menuContesto(e, null); } } }, spaz);
     corpo = h('div', { class: 'cz-corpo' + (st.lato ? ' lato' : '') }, h('div', { class: 'cz-tab' }, testaL, lista), st.lato ? h('aside', { class: 'cz-lato', 'aria-label': 'Anteprima' }) : null);
-    app.replaceChildren(...[testa, schede, nav, pw, corpo].filter(Boolean), h('footer', { class: 'cz-piede', 'aria-live': 'polite' }), $('#cz-prog') || h('div', { id: 'cz-prog', hidden: true }));
+    app.replaceChildren(...[testa, barraProposta(), schede, nav, pw, corpo].filter(Boolean), h('footer', { class: 'cz-piede', 'aria-live': 'polite' }), $('#cz-prog') || h('div', { id: 'cz-prog', hidden: true }));
     disegnaLista(); piede(); lato();
   }
   function disegnaLista() {
@@ -394,6 +394,7 @@ const Cartella = (() => {
       ['upload', 'Apri un altro archivio…', () => scegliArchivio()],
       '-',
       [st.sistema ? 'eye' : 'eye', st.sistema ? 'Nascondi i file di sistema' : 'Mostra i file di sistema (__MACOSX, Thumbs.db…)', () => { st.sistema = !st.sistema; disegna(); }],
+      /Windows NT/.test(navigator.userAgent) ? ['download', 'Aggiungi file360 al tasto destro di Windows…', () => { scaricaUrl('/windows/file360-tasto-destro.cmd', 'file360-tasto-destro.cmd'); avviso('Apri «file360-tasto-destro.cmd» dalla cartella Download: poi clic destro su uno ZIP › file360', 'ok'); }] : null,
       FS ? ['folder', 'Dimentica le cartelle ricordate', async () => { await Ricordo.svuota(); avviso('Le cartelle non sono più ricordate: la prossima volta te le chiedo di nuovo', 'ok'); }] : null,
     ]);
   }
@@ -416,6 +417,7 @@ const Cartella = (() => {
     }
     scarica(b, n.nome);
   }
+  function scaricaUrl(u, nome) { const a = h('a', { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); }
   function scarica(b, nome) { const u = URL.createObjectURL(b); const a = h('a', { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 
   /* ---------- cartelle ricordate (handle con permesso: «Estrai qui» senza chiedere di nuovo) ---------- */
@@ -436,15 +438,20 @@ const Cartella = (() => {
     try { if ((await dir.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return chiedi && (await dir.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch { return false; }
   }
   // la cartella dello ZIP: tra quelle ricordate (che la contengono), altrimenti scelta (la finestra si apre già lì)
-  async function cartellaDelloZip() {
+  async function cartellaRicordata(chiedi = true) {
     const hz = st.a.handle;
     if (hz && hz.kind === 'file') for (const d of await Ricordo.lista()) {
       try {
         const p = await d.resolve(hz); if (!p) continue;
         let dir = d; for (const s of p.slice(0, -1)) dir = await dir.getDirectoryHandle(s);
-        if (await permesso(d)) return dir;
+        if (await permesso(d, chiedi)) return dir;
       } catch { }
     }
+    return null;
+  }
+  async function cartellaDelloZip() {
+    const hz = st.a.handle, ric = await cartellaRicordata();
+    if (ric) return ric;
     const dir = await window.showDirectoryPicker({ id: 'f360-cartella', mode: 'readwrite', startIn: hz || 'downloads' });
     Ricordo.metti(dir).catch(() => { });
     return dir;
@@ -616,10 +623,40 @@ const Cartella = (() => {
   }
 
   /* ---------- avvio ---------- */
+  // dal tasto destro di Windows («file360 › Estrai qui…», vedi windows/file360-tasto-destro.cmd): insieme allo ZIP arriva
+  // un piccolo file-segnale .f360op con l'azione scelta
+  const AZIONI = { qui: 'Estrai qui', cartella: 'Estrai in una cartella', scegli: 'Estrai con le tue scelte', vedi: '' };
+  async function arrivo(handles) {
+    let azione = 'vedi'; const zip = [];
+    for (const fh of handles) {
+      if (/\.f360op$/i.test(fh.name)) { try { const a = JSON.parse(await (await fh.getFile()).text()).azione; if (a in AZIONI) azione = a; } catch { } }
+      else zip.push(fh);
+    }
+    if (!zip.length) { vuoto(); return; }
+    for (let i = 0; i < zip.length; i++) await apri(zip[i], { aggiungi: i > 0 });
+    if (!st.a || azione === 'vedi') return;
+    if (azione === 'scegli') { pannelloEstrai(); return; }
+    // senza un clic il browser non apre la scelta della cartella: se la cartella dello ZIP è già ricordata (con il permesso)
+    // si estrae subito, altrimenti un solo pulsante grande conferma
+    const dir = await cartellaRicordata(false);
+    if (dir) { estraiRapido(azione); return; }
+    proponi(azione);
+  }
+  function proponi(azione) { st.proposta = azione; disegna(); $('#cz-proponi .btn.primary')?.focus(); }
+  function barraProposta() {
+    const azione = st.proposta; if (!azione || !st.a) return null;
+    const chiudi = () => { st.proposta = null; $('#cz-proponi')?.remove(); };
+    const dove = azione === 'qui' ? 'nella cartella dello ZIP' : `nella nuova cartella «${stem(st.a.nome)}», accanto allo ZIP`;
+    return h('div', { id: 'cz-proponi', class: 'cz-proponi', role: 'region', 'aria-label': 'Estrazione chiesta dal tasto destro' },
+      ic('folder', 20), h('div', { class: 'cz-pr-t' }, h('b', {}, `${AZIONI[azione]}: ${plur(st.a.radice.nFile, 'file', 'file')} ${dove}`),
+        h('span', {}, 'Conferma con il pulsante: la prima volta scegli la cartella dello ZIP (la finestra si apre già lì), poi file360 la ricorda.')),
+      h('button', { type: 'button', class: 'btn primary', onclick: () => { chiudi(); estraiRapido(azione); } }, ic('extract', 17), AZIONI[azione]),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: chiudi }, ic('x', 18)));
+  }
   function avvia() {
     const attende = /[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window;
     if (attende) stato('Apro l’archivio…'); else vuoto();
-    if ('launchQueue' in window) launchQueue.setConsumer(p => { (p.files || []).forEach((fh, i) => apri(fh, { aggiungi: i > 0 })); });
+    if ('launchQueue' in window) launchQueue.setConsumer(p => arrivo(p.files || []));
     if (attende) setTimeout(() => { if (!st.a) vuoto(); }, 4000);
     // trascinare uno ZIP nella finestra
     addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('cz-drop'); } });
@@ -633,7 +670,7 @@ const Cartella = (() => {
     addEventListener('resize', () => disegnaRighe(true));
     Consegne.pulisci();
   }
-  return { avvia, apri, _stato: () => st, _estrai: estrai, _Ricordo: Ricordo };
+  return { avvia, apri, _arrivo: arrivo, _stato: () => st, _estrai: estrai, _Ricordo: Ricordo };
 })();
 
 /* lo scambio con le altre finestre di file360: i file restano nel browser (IndexedDB) giusto il tempo di passare */

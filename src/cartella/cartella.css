@@ -30,6 +30,11 @@ body{margin:0}
 .cz-cw{position:relative;display:flex;align-items:center;flex:0 1 280px;min-width:150px}
 .cz-cw>.ic{position:absolute;left:10px;color:var(--muted);pointer-events:none}
 .cz-cerca{width:100%;min-height:36px;padding-left:34px}
+.cz-proponi{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-4);background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--accent)}
+.cz-proponi .cz-pr-t{flex:1;min-width:0;display:grid;gap:2px;color:var(--ink)}
+.cz-proponi .cz-pr-t span{color:var(--muted);font-size:13px}
+.cz-proponi .btn{flex:none}
+@media (max-width:640px){.cz-proponi{flex-wrap:wrap}.cz-proponi .btn.primary{flex:1;justify-content:center}}
 .cz-pw{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;padding:var(--s-2) var(--s-4);background:var(--warn-soft,var(--surface-2));border-bottom:1px solid var(--line);font:500 13px/18px var(--font)}
 .cz-pw .input{max-width:220px;min-height:32px}
 .cz-pw-no{color:var(--danger-fill);font-weight:600}
