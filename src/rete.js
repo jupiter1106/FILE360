@@ -778,7 +778,7 @@ const Rete = (() => {
       const risposta = h('div', { class: 'ch-av-r', hidden: true }, campo, h('button', { type: 'button', class: 'btn sm primary', 'aria-label': 'Invia la risposta', onclick: () => manda() }, ic('send', 14)));
       const manda = async () => { const t = campo.value.trim(); if (!t) return; campo.disabled = true; try { await scrivi(g === '*' ? '*' : g.split(',').filter(d => d !== ID.d), { testo: t }, g === '*'); await leggi(g); toast('Risposta mandata a ' + nome); chiudi(); } catch (e) { campo.disabled = false; toast(e.message, 'error'); } };
       campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); manda(); } if (e.key === 'Escape') { risposta.hidden = true; } });
-      const el = h('div', { class: 'ch-av', role: 'status' },
+      const el = h('div', { class: 'ch-nota', role: 'status' },
         h('div', { class: 'ch-av-h' }, h('b', {}), iconBtn('x', 'Chiudi l\'avviso', () => chiudi())), corpo,
         h('div', { class: 'ch-av-az' }, h('button', { type: 'button', class: 'btn sm primary', onclick: () => { risposta.hidden = false; campo.focus(); } }, ic('send', 14), 'Rispondi'), h('button', { type: 'button', class: 'btn sm', onclick: apri }, 'Apri la chat')),
         risposta,

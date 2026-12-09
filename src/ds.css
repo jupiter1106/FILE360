@@ -3449,10 +3449,10 @@ body.sc-pip{margin:0;background:var(--surface)}
 
 /* ---------- chat: avvisi in ogni schermata, copia dei messaggi, file da scaricare ---------- */
 .ch-avvisi{position:fixed;top:76px;right:var(--s-4);z-index:280;display:flex;flex-direction:column;gap:var(--s-2);width:min(360px,calc(100vw - 2 * var(--s-4)))}
-.ch-av{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
-.ch-av.nuovo{animation:ch-av-in .35s ease-out}
+.ch-nota{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
+.ch-nota.nuovo{animation:ch-av-in .35s ease-out}
 @keyframes ch-av-in{from{transform:translateY(-8px);opacity:0}}
-html[data-anim=off] .ch-av.nuovo{animation:none}
+html[data-anim=off] .ch-nota.nuovo{animation:none}
 .ch-av-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
 .ch-av-h b{font:600 14px/18px var(--font);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-av-c p{margin:0;font:400 14px/20px var(--font);color:var(--ink);overflow-wrap:anywhere}
