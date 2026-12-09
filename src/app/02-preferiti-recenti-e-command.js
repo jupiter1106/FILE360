@@ -404,7 +404,6 @@ const Cmd = (() => {
 function initApp() {
   if (window.__oauthPopup) return;   // finestra di ritorno dall'accesso a un servizio cloud
   Prefs.apply();
-  measureBaselines();
   // logo nella barra in alto e come icona della scheda
   $('#brand-logo').innerHTML = Brand.logoSvg(46, { live: true });
   let link = document.querySelector('link[rel=icon]');
@@ -1943,7 +1942,7 @@ async function startNumbers(stage, files) {
     let list; try { list = pagesSet(); err.textContent = ''; } catch (e) { err.textContent = e.message; return; }
     const slots = slotsFor(pi + 1, list); if (!slots) return;
     const W = viewer.vw, H = viewer.vh, m = mm(st.margin), S = st.size;
-    const kb = BASELINE[st.font + '1'] ?? 0.85;
+    measureBaselines(); const kb = BASELINE[st.font + '1'] ?? 0.85;
     for (const [k, text] of Object.entries(slots)) {
       const baseline = k[0] === 't' ? m + S * 0.72 : H - m;
       const el = h('div', { class: 'num-prev' + (k[1] === 'c' ? ' c' : ''), style: {

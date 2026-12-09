@@ -328,6 +328,12 @@ def netlify():
     if not cfg.get('contatto'): print('  nota: nessun indirizzo per le segnalazioni (site.json → "contatto")')
     # service worker: si tengono subito pagine principali e codice; dati pesanti e motore OCR al primo uso
     zipc = cartella_zip(out)
+    # le pagine scritte a parte (Informazioni, finestra ZIP…) chiedono subito i caratteri come la home
+    pre_font = ''.join(re.findall(r'<link rel="preload" href="/assets/font-[^>]*>', r['html']))
+    for f in out.rglob('index.html'):
+        t = f.read_text(encoding='utf-8')
+        if pre_font and 'rel="preload" href="/assets/font-' not in t and '<link rel="stylesheet" href="/assets/style.' in t:
+            f.write_text(t.replace('<link rel="stylesheet" href="/assets/style.', pre_font + '<link rel="stylesheet" href="/assets/style.', 1), encoding='utf-8')
     pre = zipc + ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
     ver = hashlib.sha256(''.join(sorted(r['assets']) + zipc).encode() + (out / 'index.html').read_bytes()).hexdigest()[:12]
     (out / 'sw.js').write_text(SW.replace('__VER__', ver).replace('__PRE__', json.dumps(pre)), encoding='utf-8')

@@ -84,7 +84,18 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
         url = asset(f'app-{js_n[0]}', body.encode('utf-8'), 'js')
         return f'<script defer src="{url}"></script>'
     html = re.sub(r'<script([^>]*)>(.*?)</script>', take_script, html, flags=re.S)
-    html = html.replace('\x00STYLE\x00', f'<link rel="stylesheet" href="{asset("style", "".join(css).encode("utf-8"), "css")}">', 1)
+    # i caratteri scritti nello stile (comodi nel file unico) sul sito diventano file a parte: lo stile, che blocca la
+    # prima immagine, si alleggerisce; quelli usati in ogni pagina (testo latino e titoli) partono subito insieme allo
+    # stile (con le etichette in Plex Mono 600 della home), gli altri solo se servono (unicode-range); intanto il ripiego con le stesse misure tiene il posto
+    css_txt, precarica = ''.join(css), []
+    def take_font(m):
+        face, fam = m.group(0), re.search(r"font-family:'([^']+)'", m.group(0)).group(1)
+        url = asset('font-' + re.sub(r'\W+', '-', fam.lower()), base64.b64decode(m.group(2)), 'woff2')
+        if (fam in ('Instrument Sans', 'Unbounded') or (fam == 'IBM Plex Mono' and 'font-weight:600' in face)) and re.search(r'unicode-range:U\+0000-00FF', face): precarica.append(url)
+        return m.group(1) + url + m.group(3)
+    css_txt = re.sub(r"(@font-face\{[^}]*?src:url\()data:font/woff2;base64,([A-Za-z0-9+/=]+)(\)[^}]*\})", take_font, css_txt)
+    pre = ''.join(f'<link rel="preload" href="{u}" as="font" type="font/woff2" crossorigin>' for u in precarica)
+    html = html.replace('\x00STYLE\x00', f'{pre}<link rel="stylesheet" href="{asset("style", css_txt.encode("utf-8"), "css")}">', 1)
 
     # 3. configurazione del sito: prima di ogni altro script (scritta nella pagina, con la sua impronta)
     # la proposta di installazione può arrivare prima del codice dell'app: la si tiene per il pulsante «Installa l'app»

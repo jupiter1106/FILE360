@@ -57,7 +57,8 @@ const Orbita = (() => {
     if (el.dataset.ill === '1') return; el.dataset.ill = '1';
     const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's');   // il fotogramma da mostrare se le animazioni sono spente
-    scala(el); ro?.observe(el);
+    // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
+    if (ro) ro.observe(el); else scala(el);
   }
   function osserva(root) {
     const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
@@ -288,7 +289,7 @@ const Orbita = (() => {
       document.body.classList.toggle('orb-dark', r.bottom - sfuma * .6 > 70);
     };
     const cima = () => { if (!raf) raf = requestAnimationFrame(misura); };
-    misura(); document.addEventListener('scroll', cima, { capture: true, passive: true }); addEventListener('resize', cima);
+    document.body.classList.add('orb-cima'); cima(); document.addEventListener('scroll', cima, { capture: true, passive: true }); addEventListener('resize', cima);
     // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('orb-viva')));
     const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null; ro2?.observe(hero);

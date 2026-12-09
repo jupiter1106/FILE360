@@ -95,7 +95,14 @@ const Later = {
   lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
   need(name) { if (this.LIBS[name] && !(name in globalThis)) { this.lib(this.LIBS[name]); return; } const b = this._blocks(); const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1; if (k < 0) { if (name && !(name in globalThis)) this.all(); else { const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); } return; } /* non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto subito dopo */ while (this.i <= k && this.next()); const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); },
   // sito: scarica in sottofondo il codice dei blocchi (si esegue sempre e solo quando serve)
-  prefetch() { this._pre = Promise.all([...document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { }))); return this._pre; },
+  // prima i blocchi che si eseguono da soli nei momenti liberi (Later.idle li aspetta), poi, a pagina caricata e senza
+  // fretta, le librerie degli strumenti (con «risparmio dati» acceso, solo quando servono)
+  prefetch() {
+    const prendi = sel => Promise.all([...document.querySelectorAll(`script[type="text/x-officina-later"][data-src]${sel}`)].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { })));
+    this._pre = prendi(':not([data-lib])');
+    if (!navigator.connection?.saveData) this._pre.then(() => { const poi = () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => prendi('[data-lib]:not([data-lib="mappa"])'), { timeout: 5000 }); document.readyState === 'complete' ? poi() : addEventListener('load', poi, { once: true }); });
+    return this._pre;
+  },
   // nei momenti liberi ogni blocco in due tempi: prima si decomprime, poi (al momento libero dopo) si esegue: due attese brevi invece di una lunga
   idle() { const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 }); const step = () => { const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i]; if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; } if (!this.next()) return; later(step); }; (this._pre || Promise.resolve()).then(() => setTimeout(step, 50)); },
 };
@@ -1672,7 +1679,9 @@ function fontCache(pdf) {
 }
 /* CSS baseline position (fraction of font-size) for line-height 1.2 and 1, measured on the real browser font */
 const BASELINE = {};
+// si misura alla prima scrittura che ne ha bisogno (non all'avvio: ogni misura costringe il browser a impaginare)
 function measureBaselines() {
+  if (BASELINE._ok) return; BASELINE._ok = true;
   for (const fam of Object.keys(FONT_CSS)) for (const lh of [1.2, 1]) {
     const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: FONT_CSS[fam], fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
     const mark = h('span', { style: { display: 'inline-block', width: '1px', height: '0px', verticalAlign: 'baseline' } });
