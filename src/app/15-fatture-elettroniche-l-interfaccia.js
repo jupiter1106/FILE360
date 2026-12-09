@@ -912,6 +912,7 @@ const Promo = (() => {
 @keyframes pvEnter{from{clip-path:inset(0 0 0 100% round 20px);transform:translateX(40px) scale(.97)}to{clip-path:inset(0 0 0 0 round 20px);transform:none}}
 @keyframes pvEnterUp{from{clip-path:inset(0 0 100% 0 round 20px);transform:translateY(18px) scale(.97)}to{clip-path:inset(0 0 0 0 round 20px);transform:none}}
 @media (max-width:980px){.pv{animation-name:pvEnterUp}}
+.pv-ferma [data-a]{animation-play-state:paused}
 @keyframes pvRec{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes pvSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.pv{animation:none}.pv-dot,.pv-spin{animation:none}}
@@ -1328,9 +1329,25 @@ const Promo = (() => {
   };
 
   /* —— in pausa quando la scheda non si vede (risparmio di CPU): si fermano e ripartono insieme —— */
-  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(es => es.forEach(e => { for (const an of e.target.__pvAnims || []) e.isIntersecting ? an.play() : an.pause(); })) : null;
+  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('pv-ferma', !e.isIntersecting))) : null;
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const POSTER = 5.0; // fotogramma fermo per chi preferisce meno movimento
+  /* Le tracce diventano @keyframes CSS (una volta per scena): un'animazione CSS si ferma da sola quando la scheda
+     esce dal documento, quindi una home sostituita non resta in memoria (con element.animate infinito la timeline
+     del documento la teneva viva). Stesse curve e stessi tempi: l'easing di ogni fotogramma vale per il tratto
+     che parte da lì, come in WAAPI. */
+  const fatte = new Set();
+  const PCSS = { opacity: 'opacity', transform: 'transform', clipPath: 'clip-path', width: 'width' };
+  const nome = (id, k) => 'pv-' + id + '-' + k.replace(/[^\w-]/g, '');
+  function regole(id, all) {
+    if (fatte.has(id)) return; fatte.add(id);
+    let css = '';
+    for (const [k, track] of Object.entries(all)) {
+      css += '@keyframes ' + nome(id, k) + '{' + keyframes(track.fr).map(f => (Math.round(f.offset * 1e5) / 1e3) + '%{' +
+        Object.keys(PCSS).filter(p => f[p] != null).map(p => PCSS[p] + ':' + f[p]).join(';') + ';animation-timing-function:' + f.easing + '}').join('') + '}\n';
+    }
+    document.head.append(h('style', { dataset: { pv: id } }, css));
+  }
 
   function card(id, t) {
     const f = S[id]; if (!f) return null;
@@ -1346,15 +1363,15 @@ const Promo = (() => {
       _c1: a({ clip: 'inset(0% 100% 0% 0%)', y: 4 }).at(.3, { clip: 'inset(0% 0% 0% 0%)', y: 0 }).go(capAt - .25, capAt, { clip: 'inset(0% 0% 0% 100%)', y: 0 }),
       _c2: a({ clip: 'inset(0% 100% 0% 0%)', y: 4 }).go(capAt, capAt + .3, { clip: 'inset(0% 0% 0% 0%)', y: 0 }).go(6.6, 6.95, { clip: 'inset(0% 0% 0% 100%)', y: 0 }),
       _bar: a({ sx: 0 }).at(7, { sx: 1 }, LIN) };
-    const anims = [];
-    if (Element.prototype.animate) {
-      for (const node of el.querySelectorAll('[data-a]')) {
-        const k = node.getAttribute('data-a'), track = all[k]; if (!track) continue;
-        try { anims.push(node.animate(keyframes(track.fr), { duration: T * 1000, iterations: Infinity, fill: 'both' })); } catch (e) { console.warn('promo', id, k, e); }
-      }
-      if (reduce()) for (const an of anims) { an.pause(); an.currentTime = POSTER * 1000; }
-      else if (io) { el.__pvAnims = anims; io.observe(el); }
+    try { regole(id, all); } catch (e) { console.warn('promo', id, e); return el; }
+    const ferma = reduce();
+    // solo le proprietà dell'animazione, non lo stato: «in pausa» lo decide la classe pv-ferma (fuori vista o meno movimento)
+    for (const node of el.querySelectorAll('[data-a]')) {
+      const k = node.getAttribute('data-a'); if (!all[k]) continue;
+      Object.assign(node.style, { animationName: nome(id, k), animationDuration: T + 's', animationTimingFunction: 'linear',
+        animationDelay: ferma ? -POSTER + 's' : '0s', animationIterationCount: 'infinite', animationFillMode: 'both' });
     }
+    if (ferma) el.classList.add('pv-ferma'); else if (io) io.observe(el);
     return el;
   }
   return { card, ids: () => Object.keys(S), T };

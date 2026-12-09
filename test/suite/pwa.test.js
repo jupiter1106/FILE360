@@ -19,6 +19,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await step('il service worker si attiva e controlla la pagina', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.intent, .tool-card');
     ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'la pagina non è controllata dal service worker');
+    // il resto del codice si conserva appena la pagina è ferma: senza rete serve averlo tutto
+    await page.waitForFunction(async () => { const t = await (await fetch('/sw.js')).text(), d = JSON.parse(t.match(/DOPO = (\[.*?\]);/)[1]);
+      const c = await caches.open((await caches.keys()).find(k => /^file360-(?!ocr)/.test(k))); return (await Promise.all(d.map(u => c.match(u)))).every(Boolean); }, null, { timeout: 30000, polling: 500 });
   });
   await step('senza rete: l’app si apre e Unisci lavora', async () => {
     await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.intent, .tool-card', { timeout: 20000 });

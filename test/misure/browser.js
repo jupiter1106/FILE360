@@ -99,8 +99,8 @@ async function memoria(browser, base, giri = 10) {
   await page.goto(base + '/', { waitUntil: 'load' }); await homePronta(page); await page.waitForTimeout(4000);
   const conta = async () => { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(200); await cdp.send('HeapProfiler.collectGarbage'); const m = await metriche(); return { n: m.Nodes, a: m.JSEventListeners, h: m.JSHeapUsedSize }; };
   const ids = ['comprimi', 'ocr', 'word'];
-  // un primo giro a vuoto: ciò che si crea una volta sola (moduli, cache) non è una perdita
-  for (const id of ids) { const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
+  // due giri a vuoto: ciò che si crea una volta sola (moduli, cache che si riempiono) non è una perdita
+  for (const id of [...ids, ...ids]) { const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
   const a = await conta();
   for (let g = 0; g < giri; g++) { const id = ids[g % ids.length]; const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
   const z = await conta();
@@ -149,7 +149,10 @@ async function riposo(browser, base) {
   const a = await metriche(); await page.waitForTimeout(5000); const z = await metriche();
   const dom = await page.evaluate(() => {
     const anim = document.getAnimations(); let fuori = 0;
-    for (const x of anim) { const t = x.effect && x.effect.target; if (!t || x.playState !== 'running' || x.effect.getTiming().iterations !== Infinity) continue; const r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.width === 0) fuori++; }
+    for (const x of anim) { const t = x.effect && x.effect.target; if (!t || x.playState !== 'running' || x.effect.getTiming().iterations !== Infinity) continue; // fuori vista: né l'elemento né i suoi discendenti hanno un pezzo nello schermo (un contenitore di misura zero con i figli
+      // posizionati, come i pezzi rotanti del logo, si vede eccome)
+      const vede = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+      if (!(t.checkVisibility ? t.checkVisibility({ visibilityProperty: true }) : true) || !(vede(t) || [...t.querySelectorAll('*')].some(vede))) fuori++; }
     return { nodi: document.getElementsByTagName('*').length, svg: document.querySelectorAll('svg, svg *').length, fuori };
   });
   await ctx.close();

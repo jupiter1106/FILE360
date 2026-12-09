@@ -134,11 +134,16 @@ const Orbita = (() => {
     const stage = h('div', { class: 'orb-persp' }, h('div', { class: 'orb-stage' }, h('div', { class: 'orb-track t1' }), h('div', { class: 'orb-track t2' }), ringPill(ring(RING1, 'r1')), ringPill(ring(RING2, 'r2')), disc));
     // al passaggio del mouse (o con Tab) l'orbita rallenta dolcemente fino a fermarsi, e riparte allo stesso modo
     const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));
-    let vel = 1, raf = 0;
+    let vel = 1, raf = 0, inVista = true;
+    // fuori dallo schermo l'orbita si ferma (nessun lavoro per ciò che non si vede) e riparte dov'era quando torna
+    if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(([e]) => {
+      inVista = e.isIntersecting;
+      giri().forEach(a => { if (!inVista) a.pause(); else if (vel > .002) { a.playbackRate = vel; a.play(); } });
+    }).observe(stage);
     function verso(meta, durata) {
       cancelAnimationFrame(raf);
       const da = vel, t0 = performance.now(), L = giri(); if (!L.length) { vel = meta; return; }
-      if (meta > 0) L.forEach(a => { if (a.playState === 'paused') { a.playbackRate = Math.max(vel, .001); a.play(); } });
+      if (meta > 0 && inVista) L.forEach(a => { if (a.playState === 'paused') { a.playbackRate = Math.max(vel, .001); a.play(); } });
       const passo = now => {
         const x = Math.min(1, (now - t0) / durata), e = meta < da ? 1 - Math.pow(1 - x, 3) : x * x * (3 - 2 * x);   // frenata morbida, ripartenza dolce
         vel = da + (meta - da) * e;

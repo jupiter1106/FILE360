@@ -2562,7 +2562,19 @@ function showPage(id) {
   try { P.render(body); } catch (e) { Errors.show(e); }
 }
 function openTool(id, preload, { fresh = false } = {}) {
-  { const fn = String(TOOLS[id]?.start || '').match(/\b(start[A-Z]\w*)/)?.[1]; Later.need(fn); } warmLibs(id);
+  const fn = String(TOOLS[id]?.start || '').match(/\b(start[A-Z]\w*)/)?.[1];
+  // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
+  // il codice c'è; la pagina non si ferma mai ad aspettare la rete
+  if (Later.mancano(fn)) {
+    const g = ++GEN, t = TOOLS[id];
+    runCleanups(); markRail(id); setMeta(id);
+    $('#main').replaceChildren(h('div', { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
+      h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(t.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc))),
+      h('div', { class: 'stage' }, h('div', { class: 'tool-attesa', role: 'status' }, h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }), h('span', { class: 'muted' }, 'Preparo lo strumento…')))));
+    Later.prepara(fn).then(() => { if (GEN === g) openTool(id, preload, { fresh }); }, e => { if (GEN === g) Errors.show(e); });
+    return;
+  }
+  Later.need(fn); warmLibs(id);
   runCleanups(); GEN++;
   document.querySelectorAll('#toasts .toast.act').forEach(t => t.remove());
   const t = TOOLS[id]; CURRENT_TOOL = id; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail(id);

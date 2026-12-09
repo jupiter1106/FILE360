@@ -87,13 +87,39 @@ const Later = {
   blocco(sel) { const el = document.querySelector(sel); return el && !el._fatto ? el : null; },
   next() { const b = this._blocks(); if (this.i >= b.length) return false; this._run(b[this.i++]); return true; },
   all() { while (this.next()); },
+  /* il testo di un blocco senza mai fermare la pagina: sul sito si scarica (una volta sola, anche se lo chiedono in tanti) */
+  manca(el) { return !!(el && el.dataset.src && !el.textContent && el._txt == null && !el._fatto); },
+  testo(el) {
+    if (!this.manca(el)) return Promise.resolve();
+    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); return r.text(); })
+      .then(t => { if (!el.textContent) el.textContent = t; }, e => { el._p = null; throw e; });
+  },
+  // il prossimo blocco, aspettando la rete invece di bloccare: per i cicli che lavorano in sottofondo
+  async avanza() { const b = this._blocks(); while (this.i < b.length && this.manca(b[this.i])) await this.testo(b[this.i]); return this.next(); },
+  _resto() { const go = () => this.avanza().then(ok => { if (ok) setTimeout(go, 0); }, e => console.warn('moduli', e)); setTimeout(go, 0); },
+  // i blocchi che servono per «name» (gli stessi che need eseguirebbe subito), da scaricare prima di aprire lo strumento
+  perNome(name) {
+    const b = this._blocks().slice(this.i);
+    if (this.LIBS[name] && !(name in globalThis)) return [...b, this.blocco(`script[type="text/x-officina-later"][data-lib="${this.LIBS[name]}"]`)].filter(Boolean);
+    const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1;
+    return k >= 0 ? b.slice(0, k + 1) : name && !(name in globalThis) ? b : [];
+  },
+  mancano(name) { return this.perNome(name).some(el => this.manca(el)); },
+  prepara(name) { return Promise.all(this.perNome(name).map(el => this.testo(el))); },
   // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
   // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
   LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startDividiZip: 'zipdivisa', ZipDivisa: 'zipdivisa', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Telefono: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
   // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
   serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
   lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
-  need(name) { if (this.LIBS[name] && !(name in globalThis)) { this.lib(this.LIBS[name]); return; } const b = this._blocks(); const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1; if (k < 0) { if (name && !(name in globalThis)) this.all(); else { const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); } return; } /* non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto subito dopo */ while (this.i <= k && this.next()); const go = () => { if (this.next()) setTimeout(go, 0); }; setTimeout(go, 0); },
+  need(name) {
+    if (this.LIBS[name] && !(name in globalThis)) { this.lib(this.LIBS[name]); return; }
+    const b = this._blocks(), k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1;
+    // non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto in sottofondo
+    if (k < 0) { if (name && !(name in globalThis)) this.all(); else this._resto(); return; }
+    while (this.i <= k && this.next());
+    this._resto();
+  },
   // sito: scarica in sottofondo il codice dei blocchi (si esegue sempre e solo quando serve)
   // prima i blocchi che si eseguono da soli nei momenti liberi (Later.idle li aspetta), poi, a pagina caricata e senza
   // fretta, le librerie degli strumenti (con «risparmio dati» acceso, solo quando servono)
@@ -104,7 +130,16 @@ const Later = {
     return this._pre;
   },
   // nei momenti liberi ogni blocco in due tempi: prima si decomprime, poi (al momento libero dopo) si esegue: due attese brevi invece di una lunga
-  idle() { const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 }); const step = () => { const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i]; if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; } if (!this.next()) return; later(step); }; (this._pre || Promise.resolve()).then(() => setTimeout(step, 50)); },
+  idle() {
+    const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
+    const step = () => {
+      const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i];
+      if (this.manca(el)) { this.testo(el).then(() => later(step), () => setTimeout(step, 5000)); return; }   // la rete non blocca mai la pagina
+      if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; }
+      if (!this.next()) return; later(step);
+    };
+    (this._pre || Promise.resolve()).then(() => setTimeout(step, 50));
+  },
 };
 
 /* ---------- pdf.js su richiesta ----------
