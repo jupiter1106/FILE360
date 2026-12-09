@@ -7,6 +7,9 @@ Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata pro
 - Completa (predefinita): tutte le prove. Si fa una volta, alla fine, prima di pubblicare.
 - --mirata ui:Privacy scoperta novita: build + controlli del codice + solo le prove indicate (per «ui» anche un filtro
   sul nome dopo i due punti). Serve mentre si lavora: dice in pochi minuti se ciò che si è toccato regge.
+  «--mirata misure» rifà il banco di misura nel browser (test/misure): tempi, memoria, primo tocco.
+- Il banco di misura: le misure deterministiche (peso, codice, stile, repository) subito dopo la build, quelle nel
+  browser alla fine, da sole a macchina ferma; peggioramenti oltre la tolleranza di test/misure/metriche.js = rossa.
 
 Come resta affidabile pur andando in parallelo:
 - ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che
@@ -46,7 +49,7 @@ def prove(parti_ui, mirate=None):
     tutte.append(('revisione', ['node', 'test/revisione_24.js'], {}, 1800, 'tutti superati'))
     if mirate is None: return tutte
     nomi = {m.split(':', 1)[0] for m in mirate}
-    sconosciute = nomi - {'ui', 'testo_sporco'} - {n for n, *_ in tutte}
+    sconosciute = nomi - {'ui', 'testo_sporco', 'misure'} - {n for n, *_ in tutte}
     if sconosciute: sys.exit('prove sconosciute: ' + ', '.join(sorted(sconosciute)))
     if len(filtro_ui) > 1: sys.exit('per «ui» un solo filtro alla volta')
     return [p for p in tutte if p[0] in nomi or any(p[0].startswith(g + '-') and g in nomi for g in ('ui', 'testo_sporco'))]
@@ -114,9 +117,14 @@ def main():
     riga(('✗ sequenze-vietate: ' + ', '.join(cattivi)) if cattivi else '✓ sequenze-vietate'); rosse += ['sequenze-vietate'] if cattivi else []
     v, s, rc = esegui('tokens', ['python3', 'tools/tokens.py'], {}, 300, None, out)
     riga('✓ tokens' if v else f'✗ tokens (log in {out}/tokens.log)'); rosse += [] if v else ['tokens']
+    # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
+    v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
+    riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']
 
     # 2. tutte le prove, in parallelo, dalle più lunghe (secondo l'ultimo giro)
-    elenco = prove(parti_ui, mirate)
+    misure = mirate is None or any(m.split(':', 1)[0] == 'misure' for m in mirate)
+    if mirate is not None: mirate = [m for m in mirate if m.split(':', 1)[0] != 'misure']
+    elenco = prove(parti_ui, mirate) if mirate is None or mirate else []
     try: prima = json.loads(TEMPI.read_text())
     except Exception: prima = {}
     stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 1300 / PARTI_SPORCO if p[0].startswith('testo_sporco-') else 60)
@@ -137,6 +145,13 @@ def main():
         v, s, rc = esegui(*p, out)
         if v: sole.append(p[0]); riga(f'✓ {p[0]}  ({durata(s)}, da sola: con le altre in corso era fallita, log in {out}/{p[0]}.in-parallelo.log)')
         else: rosse.append(p[0]); riga(f'✗ {p[0]} (uscita {rc} anche da sola, log in {out}/{p[0]}.log)')
+
+    # 3b. il banco di misura nel browser (tempi, memoria, primo tocco): da solo, a macchina ferma, altrimenti i tempi
+    #     misurerebbero il carico delle altre prove e non il prodotto
+    if misure:
+        v, s, rc = esegui('misure', ['node', 'test/misure/misura.js', '--giri', '3', '--controlla'], {}, 2400, None, out)
+        tempi['misure'] = s
+        riga(f'✓ misure  ({durata(s)})' if v else f'✗ misure: peggiorate oltre la tolleranza (log in {out}/misure.log)'); rosse += [] if v else ['misure']
 
     # 4. le parti di ui insieme devono aver fatto tutte le sue prove (o almeno una, col filtro): niente buchi
     log_ui = [out / f'{n}.log' for n, *_ in elenco if n.startswith('ui-')]
