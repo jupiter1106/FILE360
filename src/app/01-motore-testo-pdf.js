@@ -2460,7 +2460,7 @@ function showPage(id) {
   const main = $('#main');
   const body = h('div', { class: 'page-body' });
   main.replaceChildren(h('div', { class: 'tool page', style: { '--hue': P.hue } },
-    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', {}, P.desc))),
+    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', { title: P.desc }, P.desc))),
     body), siteFoot());
   main.scrollTop = 0;
   try { P.render(body); } catch (e) { Errors.show(e); }
@@ -2484,7 +2484,7 @@ function openTool(id, preload, { fresh = false } = {}) {
     h('div', { class: 'toolhead' },
       iconBtn('back', 'Home', () => nav('')),
       h('div', { class: 't-ic' }, ic(t.icon, 22)),
-      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', {}, t.desc)),
+      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', { title: t.desc }, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined' ? (() => { const b = h('button', { class: 'icon-btn th-fav' + (Favs.has(id) ? ' on' : ''), 'aria-pressed': String(Favs.has(id)), title: Favs.has(id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)', onclick: () => { const on = Favs.toggle(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)'; b.replaceChildren(ic(on ? 'star' : 'star-o', 18)); toast(on ? `«${t.short}» tra i preferiti` : `«${t.short}» tolto dai preferiti`); } }, ic(Favs.has(id) ? 'star' : 'star-o', 18)); return b; })() : null,
       // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso

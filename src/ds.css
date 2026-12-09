@@ -281,6 +281,15 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 .toolhead p{font:var(--t-small);color:var(--muted)}
 .toolhead .t-ic{border-radius:var(--r-sm);box-shadow:inset 0 0 0 1px var(--hue-line)}
 .tool:has(.docbar) .toolhead h1{font:var(--t-title)}
+/* fascia dello strumento sottile: titolo e descrizione su una riga sola (la descrizione intera al passaggio del mouse),
+   icona più piccola, meno margine: lo strumento sotto si vede tutto senza scorrere */
+@media (min-width:721px){
+  .toolhead{padding-block:10px;min-height:0}
+  .toolhead > .t-ic{width:36px;height:36px}
+  .toolhead .th-text{display:flex;align-items:baseline;gap:var(--s-3);min-width:0}
+  .toolhead .th-text h1{flex:none;white-space:nowrap}
+  .toolhead .th-text p{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .toolhead .th-fav.on,.icon-btn.th-fav.on{color:var(--gold-ink);background:color-mix(in oklch,var(--gold) 16%,transparent)}
 /* barra del documento */
 .docbar{background:color-mix(in oklch,var(--surface) 70%,var(--bg));border-bottom:1px solid var(--line)}
@@ -3273,6 +3282,14 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .ch-imp-w h3{margin:0 0 var(--s-3)}
 .ch-imp{border:0;padding:0}
 .ch-imp > summary{display:none}
+/* la chat dello studio riempie lo spazio sotto la fascia e le schede: la pagina non scorre, scorrono solo i messaggi */
+@media (min-width:721px){
+  .stage:has(.ch){min-height:0}
+  .pa-wrap:has(.ch){flex:1 1 auto;min-height:0;padding-bottom:var(--s-4)}
+  .pa-wrap:has(.ch) .pa-tabs{margin-bottom:var(--s-3)}
+  .pa-main:has(> .ch){flex:1;min-height:0}
+  .ch{height:auto;flex:1 1 0;min-height:380px;max-height:920px}
+}
 @media (max-width:720px){
   .ch{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 72px);min-height:460px;border-radius:var(--r);scroll-margin-top:64px}
   .ch-f{grid-template-columns:36px minmax(0,1fr) auto;gap:var(--s-2)}
