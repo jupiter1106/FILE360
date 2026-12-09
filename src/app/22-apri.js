@@ -19,7 +19,7 @@ const Apri = (() => {
   const ZOOMS = [.5, .67, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
   let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0;
   // l'app è stata aperta da un file: finché il file non arriva (pochi istanti) si mostra il visore vuoto, non la home
-  let attesa = /[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window;
+  let attesa = /[?&]apri(=|&|$)/.test(location.search) && ('launchQueue' in window || /[?&]consegna=/.test(location.search));
   if (attesa) setTimeout(() => { if (!attesa) return; attesa = false; try { history.replaceState(null, '', location.pathname); } catch { } route(); }, 4000);
   let V = null;   // la vista disegnata ora: { root, box, it, ... }
 
@@ -636,6 +636,7 @@ const Apri = (() => {
     // il visore c'è da mostrare (anche mentre il file sta arrivando dal sistema)
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
+    annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove
     _stato: () => ({ items: items.map(x => ({ nome: x.file.name, tipo: x.tipo, stato: x.stato, pdf: !!x.pdf, conv: x.conv, pagine: x.pagine, firma: !!x.firma, voci: x.voci?.length ?? null })), cur, lato, scala: V?.scala || 0 }),

@@ -459,6 +459,7 @@ function initApp() {
     apply();
     themeBtn.onclick = () => Theme.set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   }
+  if (typeof Installa !== 'undefined') { Installa.init(); Installa.onCambio(() => { Drawer.refresh(); document.querySelectorAll('.inst-tip').forEach(t => { if (!Installa.proponibile()) t.remove(); }); }); }
   $('#brand').onclick = () => nav('');
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => e.preventDefault());
@@ -482,6 +483,19 @@ function initApp() {
     const files = (await Promise.all((p.files || []).map(fh => fh.getFile().catch(() => null)))).filter(Boolean); if (!files.length) return;
     Apri.mostra(files);
   });
+  // file passati dalla finestra della cartella ZIP: restano nel browser (IndexedDB) solo il tempo del passaggio
+  { const cid = location.search.match(/[?&]consegna=([a-z0-9]{6,24})/)?.[1]; if (cid) (async () => {
+    let v = null;
+    try {
+      const d = await new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+      v = await new Promise((ok, ko) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'), q = s.get(cid); s.delete(cid); t.oncomplete = () => ok(q.result); t.onerror = () => ko(t.error); });
+      d.close();
+    } catch (e) { console.warn('consegna', e); }
+    const files = (v?.files || []).filter(f => f instanceof Blob);
+    try { history.replaceState(null, '', location.pathname); } catch { }
+    if (!files.length) { if (Apri.inArrivo()) { Apri.annullaArrivo(); route(); } toast('I file non sono più disponibili: riaprili dalla cartella.', 'warn'); return; }
+    if (v.strumento && TOOLS[v.strumento]) handoff(v.strumento, files.length > 1 ? files : files[0]); else Apri.mostra(files);
+  })(); }
   if (PATH_MODE) window.addEventListener('popstate', navHandler);
   buildRail();
   route(); lastUrl = location.href;

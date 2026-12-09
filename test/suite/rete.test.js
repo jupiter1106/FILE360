@@ -65,6 +65,12 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     ok((await pb.locator('.ch-m.in .ch-m-t').last().innerText()) === 'Ciao, ti mando la relazione.\nGuarda pagina 3.', 'testo diverso');
     ok(await pb.locator('.ch-badge').count() === 0, 'aperta la conversazione, resta il «da leggere»');
     ok(await pa.locator('.ch-in').inputValue() === '', 'la casella non si è svuotata');
+    // spunte: prima di aprirlo, due spunte grigie («consegnato»); aperto da B, colorate («visualizzato alle …», con chi e quando)
+    await pa.waitForSelector('.ch-m.out:last-child .ch-st.visto', { timeout: 30000 }).catch(() => { throw new Error('A non vede «visualizzato» dopo che B ha aperto la conversazione'); });
+    const st = pa.locator('.ch-m.out:last-child .ch-st');
+    ok(/^visualizzato alle \d\d:\d\d$/.test((await st.innerText()).trim()), 'testo delle spunte: ' + await st.innerText());
+    ok((await st.getAttribute('title')).includes(nomeB), 'passando sopra non si vede chi l’ha visualizzato');
+    ok(await st.locator('.ch-tk svg').count() === 1, 'mancano le due spunte');
   });
   await prova('compiti: A assegna a B; B lo riceve con l’avviso, propone un’altra scadenza, A accetta; B lo segna fatto, A lo verifica e lo approva', async () => {
     const dB = await pb.evaluate(() => Rete.io), dA = await pa.evaluate(() => Rete.io);
@@ -227,7 +233,8 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     const L = await (await fetch(BASE + '/__test/blob')).json();
     ok(!L.some(x => x.p.startsWith('cassetta/') && x.p.includes('/' + dB + '/')), 'la cassetta di B non si è svuotata');
     const pa3 = await ctxA.newPage(); await pa3.goto(BASE + '/passa-file/#rete');
-    await pa3.waitForFunction(() => /consegnato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify((await Rete.storia()).slice(-1)[0]?.stati))); });
+    // «consegnato» (due spunte) o, se B l'ha già aperto, «visualizzato» (che vuol dire anche consegnato)
+    await pa3.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify([(await Rete.storia()).slice(-1)[0]?.stati, (await Rete.storia()).slice(-1)[0]?.visti, document.querySelector('.ch-m.out:last-child .ch-st')?.innerText, document.querySelectorAll('.ch-m.out').length]))); });
   });
   await A.close(); await B.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

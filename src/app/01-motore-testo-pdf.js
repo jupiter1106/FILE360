@@ -2137,6 +2137,7 @@ const Drawer = (() => {
         h('div', { class: 'dr-brand' }, h('span', { class: 'dr-logo', html: Brand.logoSvg(64, { live: true }) }),
           h('div', {}, h('div', { class: 'dr-wm' }, 'file', h('b', {}, '360')), h('p', { class: 'dr-motto' }, 'Ogni lavoro sui tuoi file, in un giro solo.'))),
         h('button', { type: 'button', class: 'dr-x', 'aria-label': 'Chiudi il menu', onclick: () => close() }, ic('x', 20))),
+      (() => { const r = typeof Installa !== 'undefined' ? Installa.riga() : null; return r ? h('section', { class: 'dr-sec', 'aria-label': 'App' }, h('h3', {}, 'App'), r) : null; })(),
       h('nav', { class: 'dr-sec', 'aria-label': 'Inizia' }, h('h3', {}, 'Inizia'),
         row('upload', 'Apri un file', 'PDF, foto, .p7m, fatture XML, bilanci', () => fileIn.click(), { cls: 'main' }),
         row('search', 'Cerca uno strumento', 'Scrivi cosa devi fare, anche a parole tue', () => Cmd.show(), { kbd: MOD + ' K' }),
@@ -2441,9 +2442,11 @@ const InstallTip = {
   standalone: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   el() {
     if (!IS_TOUCH || IS_ARTIFACT || this.standalone() || !/^https:$/.test(location.protocol)) return null;
+    if (typeof Installa !== 'undefined' && !Installa.proponibile()) return null;
     try { if (localStorage.getItem(this.K)) return null; } catch { return null; }
     const ios = IS_IOS, box = h('div', { class: 'inst-tip' }, h('span', { class: 'inst-ic' }, ic('phone', 20)),
-      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un’app'), h('span', { class: 'muted small' }, ios ? 'Tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».' : 'Dal menu del browser scegli «Installa app» o «Aggiungi a schermata Home».')),
+      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un’app'), h('span', { class: 'muted small' }, 'Si apre a tutto schermo, apre i tuoi file e funziona anche senza internet.')),
+      typeof Installa !== 'undefined' ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => Installa.installa() }, ios ? 'Come si fa' : 'Installa') : null,
       h('button', { class: 'icon-btn', title: 'Chiudi', 'aria-label': 'Chiudi', onclick: () => { try { localStorage.setItem(this.K, '1'); } catch { } box.remove(); } }, ic('x', 16)));
     return box;
   },
