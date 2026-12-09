@@ -27,6 +27,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const slugs = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'index.html')));
     for (const sl of slugs) {
       const r = await fetch(`http://127.0.0.1:${PORT}/${sl}/`); const t = await r.text();
+      if (/<meta name="robots" content="noindex"/.test(t)) continue;   // finestre dell'app (es. /cartella/ per gli ZIP aperti dal computer): non sono pagine da cercare
       const h1 = (t.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]; const title = (t.match(/<title>([^<]*)/) || [])[1] || '';
       if (r.status !== 200 || !h1 || !/<meta name="description" content="[^"]{60,}"/.test(t) || !/<link rel="canonical"/.test(t) || title.length < 10) bad.push(sl);
     }
