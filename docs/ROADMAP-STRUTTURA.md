@@ -96,7 +96,8 @@ Cosa dicono i numeri, in ordine di peso per chi usa file360:
    Il caricamento è fatto in casa (`Later`, `LibPigre`, `pigro`, 6 getter su `window`, 2 modifiche ai prototipi del
    DOM) e i blocchi rimandati si eseguono come testo, senza la cache del codice del browser, con 43 impronte nella CSP.
 7. **Il repository pesa 1.959 MB, il 93 % dei quali sono tessere della mappa**, tracciate in git insieme alla build.
-   Alla radice ci sono 21 file, 15 dei quali documenti; fino a oggi mancavano README e controlli automatici.
+   Alla radice c'erano 21 file, 15 dei quali documenti, e mancavano README e controlli automatici (con la fase 0
+   i file sono 22 e i documenti 16, README compreso).
 
 Ciò che va già bene e va difeso: ritorno sul telefono con il primo contenuto in 244 ms (dalla memoria del
 dispositivo), computer con il primo contenuto in 200 ms, home ferma che non consuma (2,8 ms di lavoro in 5 s, nessun
@@ -159,11 +160,11 @@ oltre la tolleranza (sempre) e **l'obiettivo** della fase in corso (alla fine de
 
 | Misura | Oggi | Obiettivo | Fase | Leva principale |
 |---|---|---|---|---|
-| Repository tracciato | 1.959 MB | 130 MB | 4 | mappa fuori da git |
+| Repository tracciato | 1.960 MB | 130 MB | 4 | mappa fuori da git |
 | Build pubblicata dentro git | 1.831 MB | 45 MB | 4 | idem (0 con la decisione B2) |
 | Tessere della mappa dentro git | 1.827 MB | 0 MB | 4 | decisione A |
-| File alla radice | 21 | 8 | 4 | `docs/`, Netlify tolto |
-| Documenti alla radice | 15 | 1 | 4 | `docs/` |
+| File alla radice | 22 | 8 | 4 | `docs/`, Netlify tolto |
+| Documenti alla radice | 16 (README compreso) | 1 | 4 | `docs/` |
 | README / controlli automatici | 1 / 1 | 1 / 1 | 0 | fatto |
 | Resti di Netlify | 4 | 0 | 4 | tolti |
 
