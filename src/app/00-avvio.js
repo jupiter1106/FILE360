@@ -208,6 +208,7 @@ const MAX_CANVAS_PX = 16e6; // under the iOS canvas limit (16.7 MP)
 
 /* ---------- icons ---------- */
 const ICONS = {
+  print:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/><path d="M17.5 12h.01"/>',
   crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
   alert:'<path d="M12 3.5 2.6 19.5h18.8z"/><path d="M12 10v4.5"/><path d="M12 17.2v.3"/>',
   keyboard:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/>',

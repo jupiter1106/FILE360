@@ -254,6 +254,8 @@ const Apri = (() => {
     root.addEventListener('drop', e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); root.classList.remove('over'); mostra([...e.dataTransfer.files], { aggiungi: true }); });
     const tasti = e => {
       if (e.key === 'Escape' && lato && !OPEN_MODALS.size) { apriLato(false); return; }
+      // Ctrl+P stampa il file, non la pagina di file360 che lo mostra
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p' && V && stampabile(V.it) && !OPEN_MODALS.size) { e.preventDefault(); stampa(V.it); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || !V || !(V.it.pdf || V.it.foto)) return;
       if (e.key === '+' || e.key === '=') { e.preventDefault(); passoZoom(1); } else if (e.key === '-') { e.preventDefault(); passoZoom(-1); } else if (e.key === '0') { e.preventDefault(); setZoom(1); }
     };
@@ -289,7 +291,9 @@ const Apri = (() => {
       iconBtn('minus', 'Riduci (Ctrl −)', () => passoZoom(-1)),
       h('button', { type: 'button', class: 'av-zl', title: 'Adatta alla larghezza (Ctrl 0)', onclick: () => setZoom(1) }, percento()),
       iconBtn('plus', 'Ingrandisci (Ctrl +)', () => passoZoom(1))) : null;
-    const scarica = it.pdf && (it.conv || it.dentro) ? h('button', { type: 'button', class: 'btn sm ghost av-dl', title: 'Salva il PDF sul dispositivo', onclick: () => download(it.pdf, it.pdfNome || stripExt((it.dentro || f).name) + '.pdf') }, ic('download', 15), h('span', { class: 'av-l' }, 'Scarica PDF')) : null;
+    // un file che non è un PDF (Word, XML, bilancio XBRL, fattura, testo…) si vede già convertito: si salva come PDF con un clic
+    const scarica = it.pdf && (it.conv || it.dentro) ? h('button', { type: 'button', class: 'btn sm ghost av-dl', title: 'Salva sul dispositivo il PDF che vedi', onclick: () => download(it.pdf, it.pdfNome || stripExt((it.dentro || f).name) + '.pdf') }, ic('download', 15), h('span', { class: 'av-l' }, 'Salva come PDF')) : null;
+    const stampaB = stampabile(it) ? h('button', { type: 'button', class: 'btn sm ghost av-dl av-pr', title: 'Stampa (Ctrl+P)', onclick: () => stampa(it) }, ic('print', 15), h('span', { class: 'av-l' }, 'Stampa')) : null;
     const sug = suggeriti(it).slice(0, 3).map(id => h('button', { type: 'button', class: 'btn sm ghost av-sg', style: { '--hue': TOOLS[id].hue }, title: TOOLS[id].desc, onclick: () => usa(id) }, ic(TOOLS[id].icon, 15), TOOLS[id].short || TOOLS[id].title));
     const lav = h('button', { type: 'button', class: 'btn sm primary av-lav', 'aria-expanded': String(lato), 'aria-controls': 'av-lato', onclick: () => apriLato(!lato) }, ic('wand', 15), h('span', { class: 'av-l' }, 'Lavora sul file'));
     barra.replaceChildren(
@@ -297,12 +301,68 @@ const Apri = (() => {
         iconBtn('back', 'Home', () => nav('')),
         h('i', { class: 'wb-ext', style: { background: col }, 'aria-hidden': 'true' }, e),
         h('div', { class: 'av-tt' }, h('h1', { title: f.name }, f.name), h('span', { class: 'av-meta' }, meta, h('span', { class: 'av-pn' }, V?.pn || ''))),
-        zoomEl, scarica, sug.length ? h('div', { class: 'av-sug' }, sug) : null, lav),
+        zoomEl, stampaB, scarica, sug.length ? h('div', { class: 'av-sug' }, sug) : null, lav),
       items.length > 1 ? h('nav', { class: 'av-tabs', 'aria-label': 'File aperti' }, items.map((x, i) => h('div', { class: 'av-tab' + (i === cur ? ' on' : '') },
         h('button', { type: 'button', class: 'av-tb', 'aria-current': i === cur ? 'true' : null, title: x.file.name, onclick: () => scegliFile(i) }, h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }), x.file.name),
         iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx')))) : null);
     // l'altezza della barra: le pagine raggiunte con un salto e il pannello laterale si fermano sotto di lei
     const b = barra; requestAnimationFrame(() => { if (b.isConnected) b.parentElement.style.setProperty('--av-bar', b.offsetHeight + 'px'); });
+  }
+  /* ---------- stampa ----------
+     Il PDF (originale o convertito) va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
+     Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione
+     (200 dpi), che funziona ovunque. Le foto si stampano una per foglio. Il file non esce dal dispositivo. */
+  const stampabile = it => it.stato === 'pronto' && !!(it.pdf || it.foto?.length);
+  let stampaInCorso = false;
+  async function stampa(it) {
+    if (stampaInCorso || !stampabile(it)) return;
+    stampaInCorso = true;
+    try {
+      if (it.pdf && !IS_TOUCH && !window.__f360StampaImmagini && await stampaVettoriale(it.pdf)) return;
+      if (it.pdf) {
+        const urls = [];
+        await withBusy('Preparo la stampa…', async () => {
+          const pd = await pdfDocument({ data: it.pdf.slice(), isEvalSupported: false }).promise;
+          try {
+            for (let p = 1; p <= pd.numPages; p++) {
+              Busy.check(); if (pd.numPages > 3) Busy.set((p - 1) / pd.numPages, `Pagina ${p} di ${pd.numPages}`);
+              const r = await renderPageCanvas(pd, p, IS_TOUCH ? 150 : 200);
+              urls.push(URL.createObjectURL(await new Promise(ok => r.canvas.toBlob(ok, 'image/jpeg', 0.92))));
+              r.canvas.width = r.canvas.height = 0;
+            }
+          } finally { pd.destroy(); }
+        });
+        if (urls.length) await stampaImmagini(urls, true);
+      } else await stampaImmagini(it.foto.map(x => x.url), false);
+    } catch (e) { if (!(e?.name === 'AbortError' || /annull/i.test(e?.message || ''))) Errors.show(e); }
+    finally { stampaInCorso = false; }
+  }
+  // il PDF in una cornice invisibile (della stessa origine: blob), stampato dal visore PDF del browser
+  function stampaVettoriale(bytes) {
+    return new Promise(fatto => {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const fr = h('iframe', { class: 'av-print-fr', src: url, title: 'Stampa', 'aria-hidden': 'true', tabIndex: -1 });
+      let finito = false;
+      const via = () => setTimeout(() => { fr.remove(); URL.revokeObjectURL(url); }, 60000);
+      const t = setTimeout(() => { if (finito) return; finito = true; fr.remove(); URL.revokeObjectURL(url); fatto(false); }, 8000);
+      fr.onload = () => setTimeout(() => {
+        if (finito) return; finito = true; clearTimeout(t);
+        try { fr.contentWindow.focus(); fr.contentWindow.print(); via(); fatto(true); }
+        catch (e) { console.warn('stampa del PDF', e); fr.remove(); URL.revokeObjectURL(url); fatto(false); }
+      }, 250);
+      document.body.append(fr);
+    });
+  }
+  // immagini una per foglio, in un contenitore che in stampa è l'unica cosa visibile
+  async function stampaImmagini(urls, proprie) {
+    document.querySelector('.av-stampa')?.remove();
+    const box = h('div', { class: 'av-stampa', 'aria-hidden': 'true' }, urls.map(u => h('img', { src: u, alt: '' })));
+    document.body.append(box);
+    await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => { })));
+    document.body.classList.add('av-stampando');
+    const fine = () => { removeEventListener('afterprint', fine); document.body.classList.remove('av-stampando'); box.remove(); if (proprie) urls.forEach(u => URL.revokeObjectURL(u)); };
+    addEventListener('afterprint', fine);
+    window.print();
   }
   const percento = () => V && V.scala ? Math.round(V.scala / (96 / 72) * 100) + '%' : 'Adatta';
   // i tre suggerimenti: ciò che il documento chiede (scansione senza testo, pagine storte…), poi i più utili per il tipo
@@ -632,6 +692,7 @@ const Apri = (() => {
   }
 
   return {
+    _stampa: stampa,
     mostra,
     // il visore c'è da mostrare (anche mentre il file sta arrivando dal sistema)
     ha: () => attesa || items.length > 0,

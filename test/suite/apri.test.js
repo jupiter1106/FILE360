@@ -97,6 +97,31 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     }
   });
 
+  await prova('Stampa e «Salva come PDF»: il PDF si stampa com’è (cornice invisibile, nessun blocco della sicurezza del sito), le pagine come immagini dove serve; Ctrl+P stampa il file; un XML si salva come PDF', async () => {
+    const errori = []; const su = m => { if (/Refused|Content Security Policy/i.test(m.text())) errori.push(m.text()); }; page.on('console', su);
+    try {
+      await manda([path.join(D, 'impostazioni.xml')]); await pronto(); await pagine();
+      ok(await page.locator('.av-bar .av-dl', { hasText: 'Salva come PDF' }).count() === 1, 'manca «Salva come PDF» per un file XML');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.av-bar .av-dl', { hasText: 'Salva come PDF' }).click()]);
+      ok(/\.pdf$/.test(dl.suggestedFilename()) && fs.readFileSync(await dl.path()).slice(0, 5).toString() === '%PDF-', 'il file salvato non è un PDF: ' + dl.suggestedFilename());
+      await manda([fx('contratto.pdf')]); await pronto(); await pagine();
+      ok(await page.locator('.av-bar .av-dl', { hasText: 'Salva come PDF' }).count() === 0, 'un PDF non ha bisogno di «Salva come PDF»');
+      // stampa vettoriale: il PDF in una cornice blob della stessa origine, consentita dalla politica di sicurezza
+      await page.locator('.av-bar .av-pr').click();
+      await page.waitForSelector('iframe.av-print-fr', { state: 'attached', timeout: 5000 });
+      ok(/^blob:/.test(await page.getAttribute('iframe.av-print-fr', 'src')), 'la cornice non usa il PDF in memoria');
+      await page.waitForTimeout(1500);
+      ok(!errori.length, 'la sicurezza del sito blocca la stampa: ' + errori.join(' | '));
+      // pagine come immagini (telefono, tablet o browser che non stampa il PDF): una per foglio, poi si ripulisce
+      await page.evaluate(() => { window.__f360StampaImmagini = true; window.__stampe = []; window.print = () => { window.__stampe.push({ img: document.querySelectorAll('.av-stampa img').length, cl: document.body.classList.contains('av-stampando') }); setTimeout(() => dispatchEvent(new Event('afterprint')), 50); }; });
+      await page.keyboard.press('Control+p');
+      await page.waitForFunction(() => window.__stampe.length === 1, null, { timeout: 30000 });
+      const st = await page.evaluate(() => window.__stampe[0]), it = (await stato()).items.at(-1);
+      ok(st.cl && st.img === it.pagine, `stampa per immagini: ${JSON.stringify(st)} su ${it.pagine} pagine`);
+      await page.waitForFunction(() => !document.querySelector('.av-stampa') && !document.body.classList.contains('av-stampando'), null, { timeout: 5000 });
+    } finally { page.off('console', su); await page.evaluate(() => { delete window.__f360StampaImmagini; }); }
+  });
+
   await prova('Word ed Excel: convertiti in PDF nel visore', async () => {
     await manda([fx('ai/ai-docxjs.docx')]); let it = await pronto(90000);
     ok(it.pdf && /Convertito da Word/.test(it.conv), 'docx: ' + JSON.stringify(it)); await pagine();
