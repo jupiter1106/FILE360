@@ -35,20 +35,21 @@ prova('Chrome con "%1": quattro voci sotto «file360», lo ZIP e il file-segnale
   ok(radice.MUIVerb === 'file360' && radice.SubCommands === '' && /file360\.exe",0$/.test(radice.Icon), 'voce principale: ' + JSON.stringify(radice));
   ok(Object.keys(c).sort().join() === '1qui,2cartella,3scegli,4vedi', 'voci: ' + Object.keys(c));
   for (const [k, v] of Object.entries(c)) {
-    ok(/--app-id=abcdefghijklmnop "%1" "[^"]+[\\/]file360[\\/]tasto-destro[\\/]\w+\.f360op"$/.test(v), 'comando ' + k + ': ' + v);
-    ok(st.segnali[k.slice(1) + '.f360op'] === JSON.stringify({ azione: k.slice(1) }), 'segnale ' + k);
+    ok(/--app-id=abcdefghijklmnop "%1" "[^"]+[\\/]file360[\\/]tasto-destro[\\/]\w+\.f360\.zip"$/.test(v), 'comando ' + k + ': ' + v);
+    ok(st.segnali[k.slice(1) + '.f360.zip'] === JSON.stringify({ azione: k.slice(1) }), 'segnale ' + k);
   }
 });
 prova('comando senza virgolette su %1', () => {
   const c = comandi(giro('senza').js.at(-1));
-  ok(/--app-id=abcdefghijklmnop "%1" "[^"]+qui\.f360op"$/.test(c['1qui']), c['1qui']);
+  ok(/--app-id=abcdefghijklmnop "%1" "[^"]+qui\.f360\.zip"$/.test(c['1qui']), c['1qui']);
 });
 prova('chrome_proxy.exe senza %1, nome dell’app nella chiave Application', () => {
   const c = comandi(giro('proxy').js.at(-1));
-  ok(/chrome_proxy\.exe" --profile-directory=Default --app-id=abcdefghijklmnop "%1" "[^"]+vedi\.f360op"$/.test(c['4vedi']), c['4vedi']);
+  ok(/chrome_proxy\.exe" --profile-directory=Default --app-id=abcdefghijklmnop "%1" "[^"]+vedi\.f360\.zip"$/.test(c['4vedi']), c['4vedi']);
 });
 prova('file360 non elencata in «Apri con» degli ZIP: la trova tra tutte le app', () => {
   const r = giro('virgolette_nascosto'); ok(Object.keys(comandi(r.js.at(-1))).length === 4, r.out.slice(-400));
+  ok(/non compare ancora in "Apri con"/.test(r.out), 'manca l’avviso su «Apri con»');
 });
 prova('file360 non installata: spiega cosa fare e non scrive nulla', () => {
   const r = giro('assente'); ok(/Non trovo file360/.test(r.out), r.out.slice(-300));
