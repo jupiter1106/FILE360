@@ -1957,6 +1957,8 @@ const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pag
 // l'indirizzo venga riscritto, e non arrivano mai al server
 let PASSA_INGRESSO = '';
 function routeId() {
+  // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
+  if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
   if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { PASSA_INGRESSO = location.hash; return 'passa'; }
   if (location.hash === '#novita') { setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch { } Novita.cronologia(); }, 0); return ''; }
   if (location.hash.length > 1) return decodeURIComponent(location.hash.slice(1));
@@ -2644,14 +2646,15 @@ function route() {
   closeAllModals(); Jobs.onNavigate();
   const id = routeId();
   const pre = pendingHandoff; pendingHandoff = null;
-  const show = () => { if (TOOLS[id]) openTool(id, pre); else if (PAGES[id]) showPage(id); else showHome(); };
+  const visore = id === 'apri' && typeof Apri !== 'undefined' && Apri.ha();
+  const show = () => { if (TOOLS[id]) openTool(id, pre); else if (PAGES[id]) showPage(id); else if (visore) Apri.pagina(); else showHome(); };
   // il primo disegno è immediato; poi il cambio di schermata è un passaggio (se il browser lo sa fare e il movimento non è ridotto)
   const kb = route.started && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools, .wb-fun'));
   if (typeof UX !== 'undefined' && route.started) UX.transition(show, id); else show();
   if (kb && !OPEN_MODALS.size) requestAnimationFrame(() => { const t = document.querySelector('#main h1'), ae = document.activeElement; if (t && (!ae || ae === document.body || !ae.isConnected || ae.closest('.cmd-overlay'))) { t.tabIndex = -1; try { t.focus({ preventScroll: true }); } catch { } } });
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
-  if (PATH_MODE && !PAGES[id]) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
+  if (PATH_MODE && !PAGES[id] && !visore) { const want = urlFor(TOOLS[id] ? id : ''); if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search); }
   // messaggi dello studio da leggere: il pulsante in basso segue la pagina (sparisce nella chat)
   if (typeof Rete !== 'undefined' && Rete.pillola) setTimeout(() => Rete.pillola(), 400);
   // «Lo sapevi?»: si chiude entrando in uno strumento; nelle altre sezioni (home, Progetti, Attività…) può arrivare

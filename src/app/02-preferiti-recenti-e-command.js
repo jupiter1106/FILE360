@@ -477,9 +477,10 @@ function initApp() {
     const reg = () => navigator.serviceWorker.register(new URL('sw.js', SITE_BASE).href, { scope: new URL(SITE_BASE).pathname }).catch(e => console.warn('app senza rete non disponibile', e));
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
   }
+  // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window) launchQueue.setConsumer(async p => {
     const files = (await Promise.all((p.files || []).map(fh => fh.getFile().catch(() => null)))).filter(Boolean); if (!files.length) return;
-    location.hash = ''; setTimeout(() => { const inp = document.querySelector('.wb-input'); if (!inp) return; const dt = new DataTransfer(); files.forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event('change')); }, 400);
+    Apri.mostra(files);
   });
   if (PATH_MODE) window.addEventListener('popstate', navHandler);
   buildRail();

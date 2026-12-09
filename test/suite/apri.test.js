@@ -1,0 +1,210 @@
+// «Apri con file360» (app installata): ogni tipo di file si apre nel visore, con il file al centro.
+// PDF con pagine e testo selezionabile; immagini come sono; fattura elettronica, bilancio XBRL, XML, Word, Excel e testo
+// già convertiti in PDF; file firmati (.p7m) aperti con chi ha firmato; ZIP con l'elenco da cui aprire ogni file;
+// password chiesta nella pagina; file sconosciuti con una scheda. La barra resta sottile e il pannello «Lavora sul
+// file» compare solo se lo chiedi; da lì una funzione riceve il file giusto (l'originale o il PDF) e «indietro» torna
+// al visore. L'arrivo dal sistema (launchQueue, ?apri) mostra subito il visore, mai la home. Nessun errore in console.
+const path = require('path'), fs = require('fs'), os = require('os');
+const { chromium, open, fx, closeAll } = require('../lib');
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
+
+(async () => {
+  const D = fs.mkdtempSync(path.join(os.tmpdir(), 'f360-apri-'));
+  // file sintetici: XML generico, JSON, testo con estensione ignota, binario ignoto
+  fs.writeFileSync(path.join(D, 'impostazioni.xml'), '<?xml version="1.0"?>\n<config versione="2"><nome>Studio Prova</nome><voci><voce id="1">Alfa</voce><voce id="2">Beta</voce></voci></config>\n');
+  fs.writeFileSync(path.join(D, 'dati.json'), JSON.stringify({ cliente: 'Prova srl', righe: [{ q: 1, d: 'Consulenza' }, { q: 2, d: 'Visura' }] }));
+  fs.writeFileSync(path.join(D, 'note.cfg'), '[generale]\nnome = Prova\n  rientro = sì\n');
+  fs.writeFileSync(path.join(D, 'misterioso.bin'), Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));
+  const b = await chromium.launch();
+  let fallito = 0;
+  const prova = async (nome, f) => { const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const { page } = await open(b, 'desk1440');
+  // i file arrivano come dal sistema operativo: oggetti File passati al visore
+  const manda = (files, aggiungi = false) => page.evaluate(([list, ag]) => { const fs2 = list.map(([n, b64]) => new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n)); Apri.mostra(fs2, { aggiungi: ag }); }, [files.map(p => [path.basename(p), fs.readFileSync(p).toString('base64')]), aggiungi]);
+  const stato = () => page.evaluate(() => Apri._stato());
+  const pronto = async (ms = 60000) => { await page.waitForFunction(() => { const s = Apri._stato(), it = s.items[s.cur]; return it && it.stato !== 'attesa' && it.stato !== 'lavoro' && (!it.pdf || it.pagine || document.querySelector('.av-scheda')); }, null, { timeout: ms }); const s = await stato(); return s.items[s.cur]; };
+  const pagine = () => page.waitForFunction(() => document.querySelector('.av-pg .av-cv') && document.querySelector('.av-pg .textLayer span'), null, { timeout: 30000 });
+  const testoPdf = () => page.evaluate(() => [...document.querySelectorAll('.av-pg .textLayer')].map(t => t.textContent).join(' '));
+
+  await prova('un PDF si apre nel visore: pagine disegnate, testo selezionabile, barra sottile, nessun pannello', async () => {
+    await manda([fx('contratto.pdf')]); const it = await pronto(); await pagine();
+    ok(it.tipo === 'pdf' && it.pdf && !it.conv, 'stato: ' + JSON.stringify(it));
+    ok(await page.locator('#main .av').count() === 1 && await page.evaluate(() => location.hash) === '#apri', 'non è nel visore');
+    ok(await page.locator('.av-bar h1').innerText() === 'contratto.pdf', 'titolo: ' + await page.locator('.av-bar h1').innerText());
+    ok(await page.locator('.av-lato').isHidden(), 'il pannello è aperto da solo');
+    ok((await page.locator('.av-bar').boundingBox()).height <= 72, 'barra alta ' + (await page.locator('.av-bar').boundingBox()).height);
+    const n = await page.locator('.av-pg').count(); ok(n === it.pagine && n > 0, `pagine ${n} su ${it.pagine}`);
+    const vw = await page.locator('.av-vista').boundingBox(), pg = await page.locator('.av-pg').first().boundingBox();
+    ok(pg.width > vw.width * .5, 'la pagina occupa poco: ' + pg.width + ' su ' + vw.width);
+    ok((await testoPdf()).replace(/\s+/g, ' ').length > 100, 'testo della pagina non selezionabile');
+    ok(/contratto|locazione|parti/i.test(await testoPdf()), 'testo del PDF non trovato nel livello di testo');
+    ok(/pagin/.test(await page.locator('.av-meta').innerText()), 'meta: ' + await page.locator('.av-meta').innerText());
+  });
+
+  await prova('zoom: + e − cambiano la misura delle pagine e si ridisegnano nitide; Ctrl 0 torna ad adattare', async () => {
+    const w0 = (await page.locator('.av-pg').first().boundingBox()).width;
+    await page.locator('.av-zoom .icon-btn').last().click(); await page.waitForTimeout(500);
+    const w1 = (await page.locator('.av-pg').first().boundingBox()).width;
+    ok(w1 > w0 * 1.05, `non ingrandisce: ${w0} → ${w1}`);
+    await page.waitForFunction(() => { const p = document.querySelector('.av-pg'), c = p.querySelector('.av-cv'); return c && c.width >= p.getBoundingClientRect().width * .99; }, null, { timeout: 10000 });
+    await page.keyboard.press('Control+0'); await page.waitForTimeout(300);
+    ok(Math.abs((await page.locator('.av-pg').first().boundingBox()).width - w0) < 2, 'Ctrl 0 non torna alla larghezza adattata');
+  });
+
+  await prova('«Lavora sul file» apre il pannello con «Cosa ho notato» e le funzioni; Esc lo chiude', async () => {
+    await page.locator('.av-lav').click();
+    await page.waitForSelector('.av-lato:not([hidden]) .wb-f[data-id="modifica"]');
+    ok(await page.locator('.av-lav').getAttribute('aria-expanded') === 'true', 'aria-expanded');
+    ok(await page.locator('.av-lato .wb-ins').count() === 1, 'manca «Cosa ho notato»');
+    const pw = (await page.locator('.av-pg').first().boundingBox()).width;
+    ok(pw > 400, 'con il pannello aperto la pagina resta piccola: ' + pw);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    ok(await page.locator('.av-lato').isHidden(), 'Esc non chiude il pannello');
+  });
+
+  await prova('una funzione scelta dal pannello riceve il documento; «indietro» torna al visore, alla stessa pagina', async () => {
+    await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="ruota"], .av-lato .wb-f[data-id="modifica"]').first().click();
+    await page.waitForFunction(() => typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL && !document.querySelector('#main .av'), null, { timeout: 20000 });
+    await page.waitForFunction(() => !document.querySelector('.tool .dropzone'), null, { timeout: 20000 });
+    ok(await page.evaluate(() => /contratto/.test(document.querySelector('.docbar-slot')?.textContent || '') || Flow.preloadFor(CURRENT_TOOL)?.[0]?.name === 'contratto.pdf'), 'lo strumento non ha il documento');
+    await page.goBack(); await page.waitForSelector('#main .av .av-pg', { timeout: 20000 });
+    ok(await page.locator('.av-bar h1').innerText() === 'contratto.pdf', 'tornando indietro non c’è il visore con il file');
+  });
+
+  await prova('fattura elettronica XML: si vede già in PDF; «Fatture» riceve l’XML originale', async () => {
+    await manda([fx('IT01234567890_FPR01.xml')]); const it = await pronto(); await pagine();
+    ok(it.tipo === 'fattura' && it.pdf && /Fattura elettronica in PDF/.test(it.conv), 'stato: ' + JSON.stringify(it));
+    ok(/fattura/i.test(await testoPdf()), 'il PDF non mostra la fattura');
+    ok(/Fattura elettronica in PDF/.test(await page.locator('.av-meta').innerText()), 'la barra non dice che è convertito');
+    await page.locator('.av-bar .av-sg', { hasText: /Fatture/ }).first().click().catch(async () => { await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="fatture"]').click(); });
+    await page.waitForFunction(() => CURRENT_TOOL === 'fatture', null, { timeout: 20000 });
+    await page.waitForFunction(() => /1\b.*fattur|fattur/i.test(document.querySelector('#main .tool .stage')?.innerText || ''), null, { timeout: 30000 });
+    await page.goBack(); await page.waitForSelector('#main .av');
+  });
+
+  await prova('bilancio XBRL: si apre già impaginato in PDF, con le voci del bilancio', async () => {
+    await manda([BIL]); const it = await pronto(90000);
+    ok(it.tipo === 'xbrl' && it.pdf && /XBRL in PDF/.test(it.conv), 'stato: ' + JSON.stringify(it)); await pagine();
+    ok(/attivo|patrimonio|bilancio/i.test(await testoPdf()), 'il PDF non mostra il bilancio');
+  });
+
+  await prova('XML generico, JSON e testo con estensione ignota: impaginati in PDF, rientri e contenuto leggibili', async () => {
+    for (const [f, re, conv] of [['impostazioni.xml', /Studio Prova[\s\S]*Alfa/, /XML in PDF/], ['dati.json', /Prova srl[\s\S]*Consulenza/, /JSON in PDF/], ['note.cfg', /generale[\s\S]*rientro/, /Testo in PDF/]]) {
+      await manda([path.join(D, f)]); const it = await pronto(); await pagine();
+      ok(it.pdf && conv.test(it.conv), f + ': ' + JSON.stringify(it));
+      ok(re.test(await testoPdf()), f + ': contenuto mancante nel PDF: ' + (await testoPdf()).slice(0, 200));
+    }
+  });
+
+  await prova('Word ed Excel: convertiti in PDF nel visore', async () => {
+    await manda([fx('ai/ai-docxjs.docx')]); let it = await pronto(90000);
+    ok(it.pdf && /Convertito da Word/.test(it.conv), 'docx: ' + JSON.stringify(it)); await pagine();
+    await manda([fx('ai/ai-openpyxl.xlsx')]); it = await pronto(90000);
+    ok(it.pdf && /Convertito da Excel/.test(it.conv), 'xlsx: ' + JSON.stringify(it));
+  });
+
+  await prova('immagini: la foto si vede com’è (niente conversione) e lo zoom funziona; «Salva come PDF» nel pannello', async () => {
+    await manda([fx('foto-documento.jpg')]); const it = await pronto();
+    ok(it.tipo === 'img' && !it.pdf, 'stato: ' + JSON.stringify(it));
+    await page.waitForFunction(() => document.querySelector('.av-foto img')?.naturalWidth > 0, null, { timeout: 10000 });
+    const w0 = (await page.locator('.av-foto img').boundingBox()).width;
+    await page.locator('.av-zoom .icon-btn').first().click(); await page.waitForTimeout(200);
+    ok((await page.locator('.av-foto img').boundingBox()).width < w0 - 5, 'lo zoom non cambia la foto');
+    await page.locator('.av-lav').click();
+    ok(await page.locator('.av-lato .btn', { hasText: 'Salva come PDF' }).count() === 1, 'manca «Salva come PDF»');
+    ok(await page.locator('.av-lato .wb-f[data-id="ocr"], .av-lato .wb-f[data-id="immagini"]').count() >= 1, 'le funzioni per le foto mancano');
+    await page.keyboard.press('Escape');
+  });
+
+  await prova('file firmato .p7m: si vede il PDF contenuto; nel pannello chi ha firmato e «Verifica la firma»', async () => {
+    await manda([fx('delibera.pdf.p7m')]); const it = await pronto(); await pagine();
+    ok(it.pdf && it.firma && /firmato/i.test(it.conv), 'stato: ' + JSON.stringify(it));
+    ok(/File firmato/.test(await page.locator('.av-meta').innerText()), 'meta: ' + await page.locator('.av-meta').innerText());
+    await page.locator('.av-lav').click(); await page.waitForSelector('.av-firma');
+    ok(await page.locator('.av-firma .btn', { hasText: 'Verifica la firma' }).count() === 1, 'manca «Verifica la firma»');
+    await page.keyboard.press('Escape');
+  });
+
+  await prova('PDF protetto: la password si chiede nella pagina (sbagliata → avviso, giusta → pagine)', async () => {
+    await manda([fx('protetto.pdf')]); await page.waitForSelector('.av-scheda input[type=password]', { timeout: 20000 });
+    await page.fill('.av-scheda input[type=password]', 'sbagliata'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /non è corretta/.test(document.querySelector('.av-scheda')?.innerText || ''), null, { timeout: 10000 });
+    await page.fill('.av-scheda input[type=password]', 'segreta'); await page.keyboard.press('Enter');
+    await pagine();
+  });
+
+  await prova('ZIP: elenco dei file; un file dell’archivio si apre in una nuova scheda del visore', async () => {
+    await manda([fx('vendite.zip')]); const it = await pronto();
+    ok(it.tipo === 'zip' && it.voci > 0, 'stato: ' + JSON.stringify(it));
+    const n = await page.locator('.av-zv').count(); ok(n === it.voci, `voci ${n} su ${it.voci}`);
+    await page.locator('.av-zv').first().click();
+    await page.waitForFunction(() => Apri._stato().items.length === 2 && Apri._stato().cur === 1, null, { timeout: 20000 });
+    await pronto(); ok(await page.locator('.av-tabs .av-tab').count() === 2, 'mancano le schede dei file');
+    await page.locator('.av-tabs .av-tb').first().click(); await page.waitForSelector('.av-zv');
+  });
+
+  await prova('file sconosciuto e file vuoto: una scheda chiara con ciò che si può fare, nessun errore', async () => {
+    await manda([path.join(D, 'misterioso.bin')]); let it = await pronto();
+    ok(it.tipo === 'altro' && await page.locator('.av-scheda h2', { hasText: 'Nessuna anteprima' }).count() === 1, 'stato: ' + JSON.stringify(it));
+    await page.locator('.av-scheda .btn', { hasText: 'Lavora sul file' }).click();
+    ok(await page.locator('.av-lato .wb-f[data-id="dividizip"]').count() >= 1, 'manca la funzione ZIP per i file di ogni tipo');
+    await page.keyboard.press('Escape');
+    fs.writeFileSync(path.join(D, 'vuoto.pdf'), ''); await manda([path.join(D, 'vuoto.pdf')]); it = await pronto();
+    ok(await page.locator('.av-scheda h2', { hasText: 'vuoto' }).count() === 1, 'file vuoto: ' + JSON.stringify(it));
+  });
+
+  await prova('più file insieme: una scheda per file e «Con tutti i N file» nel pannello', async () => {
+    await manda([fx('contratto.pdf'), fx('appunti-2.pdf'), fx('foto-documento.jpg')]); await pronto(); await pagine();
+    ok(await page.locator('.av-tabs .av-tab').count() === 3, 'schede: ' + await page.locator('.av-tabs .av-tab').count());
+    await page.locator('.av-lav').click();
+    ok(/Con tutti i 3 file/.test(await page.locator('.av-lato').innerText()), 'manca «Con tutti i 3 file»');
+    await page.locator('.av-lato .av-sez', { hasText: 'Con tutti i 3 file' }).locator('.btn', { hasText: /Unisci/ }).click();
+    await page.waitForFunction(() => CURRENT_TOOL === 'unisci', null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll('#main .tool .card[data-sort], #main .tool .cards .card:not(.add-card)').length >= 3, null, { timeout: 30000 });
+  });
+
+  ok(!page.errs.length, 'errori nella console:\n' + page.errs.join('\n'));
+  await closeAll();
+
+  // l'arrivo dal sistema: la pagina si apre con ?apri, il file arriva dalla launchQueue; prima del file il visore, mai la home
+  await prova('arrivo con «Apri con file360»: subito il visore (non la home), poi il file; Novità e «Lo sapevi?» non lo coprono', async () => {
+    const { chromium: ch } = require('playwright');
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(() => { window.FILE360_RETE_PONTI = []; Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__lq = fn; } } }); try { localStorage.setItem('officina.novita', '1.0'); } catch { } });
+    const p2 = await ctx.newPage(); const errs = []; p2.on('pageerror', e => errs.push(e.message)); p2.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    const { APP } = require('../lib');
+    await p2.goto(APP + '?apri');
+    await p2.waitForSelector('#main .av .av-stato', { timeout: 20000 });
+    ok(await p2.locator('#main .home').count() === 0, 'si vede la home in attesa del file');
+    const b64 = fs.readFileSync(fx('contratto.pdf')).toString('base64');
+    await p2.waitForFunction(() => typeof window.__lq === 'function');
+    await p2.evaluate(b => window.__lq({ files: [{ getFile: async () => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'arrivato.pdf', { type: 'application/pdf' }) }] }), b64);
+    await p2.waitForSelector('#main .av .av-pg .av-cv', { timeout: 30000 });
+    ok(await p2.locator('.av-bar h1').innerText() === 'arrivato.pdf', 'titolo: ' + await p2.locator('.av-bar h1').innerText());
+    ok(!/[?&]apri/.test(await p2.evaluate(() => location.search)), 'l’indirizzo tiene ?apri');
+    await p2.waitForTimeout(2500);
+    ok(await p2.locator('.nv-pop, .sc-pop').count() === 0, 'un avviso automatico copre il file');
+    ok(!errs.length, 'errori: ' + errs.join('\n'));
+    // senza file (pagina ricaricata con ?apri): dopo l'attesa si torna alla home
+    const p3 = await ctx.newPage(); await p3.goto(APP + '?apri'); await p3.waitForSelector('#main .home', { timeout: 15000 });
+    await ctx.close();
+  });
+
+  await prova('telefono: il visore riempie lo schermo, il pannello è un foglio dal basso', async () => {
+    const { page: pm } = await open(b, 'iphone13');
+    await pm.evaluate(b64 => Apri.mostra([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'contratto.pdf')]), fs.readFileSync(fx('contratto.pdf')).toString('base64'));
+    await pm.waitForSelector('.av-pg .av-cv', { timeout: 30000 });
+    const vw = pm.viewportSize().width, pg = await pm.locator('.av-pg').first().boundingBox();
+    ok(pg.width >= vw * .9 && pg.width <= vw, 'pagina larga ' + pg.width + ' su ' + vw);
+    ok(await pm.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'scorrimento orizzontale');
+    await pm.locator('.av-lav').click(); await pm.waitForSelector('.av-lato:not([hidden])');
+    const lb = await pm.locator('.av-lato').boundingBox();
+    ok(lb.y + lb.height >= pm.viewportSize().height - 2 && lb.y > 100, 'il pannello non è un foglio dal basso: ' + JSON.stringify(lb));
+    ok(!pm.errs.length, 'errori: ' + pm.errs.join('\n'));
+  });
+
+  await closeAll(); await b.close();
+  console.log(fallito ? `\n${fallito} prove fallite` : '\nvisore: tutte le prove superate');
+  process.exit(fallito ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

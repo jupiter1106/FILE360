@@ -10,6 +10,22 @@ DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuor
 APP_FILES = ([f'app/{f.name}' for f in sorted((S / 'app').glob('*.js'))] if (S / 'app').is_dir() else ['app.js']) + ['ux.js']
 # moduli eseguiti dopo il primo disegno: da questo titolo di sezione (compreso) fino a quello finale (escluso)
 LAZY_PDFJS = True
+# «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.
+# Si aprono tutti nel visore: PDF e immagini come sono, XBRL, fatture, XML, Office e testo già convertiti in PDF.
+FILE_HANDLERS = [{'action': '/?apri', 'accept': a} for a in (
+    {'application/pdf': ['.pdf']},
+    {'image/jpeg': ['.jpg', '.jpeg', '.jfif'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/gif': ['.gif'], 'image/bmp': ['.bmp'],
+     'image/tiff': ['.tif', '.tiff'], 'image/heic': ['.heic'], 'image/heif': ['.heif'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg']},
+    {'application/xml': ['.xml', '.xbrl'], 'application/pkcs7-mime': ['.p7m', '.p7s', '.tsd', '.m7m']},
+    {'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'],
+     'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
+     'application/msword': ['.doc'], 'application/vnd.ms-excel': ['.xls'], 'application/vnd.ms-powerpoint': ['.ppt'],
+     'application/vnd.oasis.opendocument.text': ['.odt'], 'application/vnd.oasis.opendocument.spreadsheet': ['.ods'], 'application/rtf': ['.rtf']},
+    {'text/plain': ['.txt', '.log'], 'text/markdown': ['.md'], 'text/csv': ['.csv'], 'text/html': ['.html', '.htm'], 'application/json': ['.json']},
+    {'application/zip': ['.zip']},
+    {'audio/mpeg': ['.mp3'], 'audio/mp4': ['.m4a'], 'audio/wav': ['.wav'], 'audio/ogg': ['.ogg', '.opus'], 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov']},
+)]
 LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
@@ -259,8 +275,8 @@ def netlify():
                 'background_color': '#ffffff', 'theme_color': '#5B2EFF', 'description': 'Strumenti PDF che lavorano nel tuo browser: nessun file viene caricato su un server.',
                 'icons': [{'src': '/icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': '/icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
                           {'src': '/icons/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
-                'file_handlers': [{'action': '/', 'accept': {'application/pdf': ['.pdf'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png']}}],
-                'launch_handler': {'client_mode': 'focus-existing'}}
+                # «Apri con file360»: ogni file si apre nel visore (?apri), in una finestra sua (il lavoro aperto in un'altra non si perde)
+                'file_handlers': FILE_HANDLERS, 'launch_handler': {'client_mode': 'navigate-new'}}
     (out / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
     if (ROOT / 'cloud.json').exists(): shutil.copyfile(ROOT / 'cloud.json', out / 'cloud.json')
     else: (out / 'cloud.json').write_text('{}', encoding='utf-8')   # nessun cloud: risposta vuota (niente errore 404 nella console)
