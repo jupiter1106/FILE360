@@ -12,8 +12,19 @@
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
-  { v: '2.13.1', nome: 'Avvisi dei messaggi', data: '2026-12-09', punti: [
-    ['corretto', 'L\'avviso di un messaggio nuovo dai colleghi, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']] },
+  { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
+    ['corretto', 'Clic destro su uno ZIP › file360 › «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.'],
+    ['corretto', 'L\'avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']]] },
+  { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
+    ['nuovo', 'Modifica PDF › Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.', 'modifica'],
+    ['nuovo', 'Nel visore c’è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],
+    ['nuovo', 'Aprendo uno ZIP, file360 propone cosa farci: aprire le fatture, leggere il bilancio, unire i PDF, mettere le foto in un PDF, verificare le firme.'],
+    ['nuovo', '«Vedi tutti»: le anteprime di tutti i file dello ZIP in una griglia da scorrere; con un clic apri quello che ti serve.'],
+    ['nuovo', 'Su Windows, clic destro su uno ZIP › file360: estrai qui, in una cartella o con le tue scelte, oppure guarda cosa contiene. Dal menu laterale.'],
+    ['meglio', 'Nomi più chiari: «Collega il telefono al computer» e «Chat dello studio» (messaggi, file, schermo e compiti con i colleghi).', 'passa'],
+    ['meglio', 'La chat dello studio mostra le spunte: consegnato al computer del collega e letto.', 'passa'],
+    ['meglio', 'Fasce in alto più sottili in ogni strumento: più spazio per il file e meno scorrimento.'],
+    ['meglio', 'Il pulsante «Installa» è in vista finché file360 non è installata; nel menu laterale vedi da quando è installata.']] },
   { v: '2.13', nome: 'Apri con file360', data: '2026-12-09', punti: [
     ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
     ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],

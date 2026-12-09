@@ -209,6 +209,8 @@ const MAX_CANVAS_PX = 16e6; // under the iOS canvas limit (16.7 MP)
 
 /* ---------- icons ---------- */
 const ICONS = {
+  print:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/><path d="M17.5 12h.01"/>',
+  crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
   alert:'<path d="M12 3.5 2.6 19.5h18.8z"/><path d="M12 10v4.5"/><path d="M12 17.2v.3"/>',
   keyboard:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
@@ -1280,7 +1282,7 @@ function reteBtn(outs, size) {
   if (typeof Rete === 'undefined' || !Rete.attiva) return null;
   const altri = Rete.altri(); if (!altri.length) return null;
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
-  const vai = async m => { toast(`Mando a ${m.nome}\u2026`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file \u203a Colleghi dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
+  const vai = async m => { toast(`Mando a ${m.nome}\u2026`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file \u203a Chat dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
   const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
   return h('button', { class: 'btn ' + size + ' res-rete', title: label, 'aria-label': label, onclick: e => {
     if (altri.length === 1) { vai(altri[0]); e.currentTarget.disabled = true; return; }
@@ -3302,7 +3304,103 @@ const PT = (() => {
     page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
     return drop.size;
   }
-  return { removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
+  /* ---------- ritaglio della pagina: toglie dal contenuto ciò che resta fuori da un rettangolo ----------
+     rect in punti della vista (vt = utente \u2192 vista). Lettere (anche quelle invisibili di una scansione letta), disegni,
+     immagini e commenti interamente fuori si tolgono davvero dal file, non solo si nascondono: chi cerca o copia il
+     testo non li ritrova. Le lettere restano dove sono (al posto di quelle tolte, uno spostamento della stessa misura).
+     Quello che sta a cavallo del bordo resta intero, e si vede solo la parte dentro. Poi i riquadri della pagina
+     (MediaBox, CropBox, \u2026) diventano il rettangolo. */
+  function cropPage(pdfDoc, pageIndex, vt, r) {
+    const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context;
+    const R = { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h };
+    const fuori = b => b.x1 < R.x0 - 0.5 || b.x0 > R.x1 + 0.5 || b.y1 < R.y0 - 0.5 || b.y0 > R.y1 + 0.5;
+    const dentro = (x, y) => x >= R.x0 - 0.5 && x <= R.x1 + 0.5 && y >= R.y0 - 0.5 && y <= R.y1 + 0.5;
+    const bbox = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+    const stat = { lettere: 0, disegni: 0, immagini: 0, commenti: 0, aCavallo: 0 };
+    const bytes = pageContent(page), ops = parseContent(bytes);
+    const repl = new Map(), drop = new Set();
+    // lettere
+    let shows = [];
+    try { shows = interpret(page, bytes, ops, pageFonts(page, null)); } catch (e) { console.warn('ritaglio: testo', e); }
+    for (const s of shows) {
+      if (!s.F || !s.gs.Tfs) continue;
+      const S = [s.gs.Tfs * s.gs.Th, 0, 0, s.gs.Tfs, 0, s.gs.Trise];
+      const via = new Set();
+      for (const g of s.els) {
+        if (g.code == null) continue;
+        const [ux, uy] = apply(mul(mul(S, g.Tm), s.gs.ctm), g.w / 2000, 0.33), [x, y] = apply(vt, ux, uy);
+        if (!dentro(x, y)) via.add(g);
+      }
+      if (!via.size) continue;
+      stat.lettere += via.size;
+      const gs = s.gs, two = s.F.twoByte;
+      let out = s.op === "'" ? 'T*\n' : s.op === '"' ? `${fmt(gs.Tw)} Tw ${fmt(gs.Tc)} Tc T*\n` : '';
+      const elems = []; let run = [];
+      const chiudi = () => { if (run.length) { elems.push('<' + run.map(hex2).join('') + '>'); run = []; } };
+      for (const el of s.els) {
+        if (el.num != null) { chiudi(); elems.push(fmt(el.num)); continue; }
+        if (via.has(el)) { chiudi(); elems.push(fmt(-(el.w + (gs.Tc + (!two && el.code === 32 ? gs.Tw : 0)) * 1000 / gs.Tfs))); }
+        else if (two) run.push(el.code >> 8, el.code & 255); else run.push(el.code);
+      }
+      chiudi();
+      out += elems.length ? '[' + elems.join(' ') + '] TJ\n' : '';
+      repl.set(s.idx, out);
+    }
+    // disegni e immagini
+    const PATH = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're']), PAINT = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
+    let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+    let path = [], pts = [], clip = false;
+    const quadrato = M => bbox([[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => apply(M, x, y)));
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i], v = o.args.map(x => x && x.t === '#' ? x.v : NaN);
+      if (o.op === 'q') st.push(ctm); else if (o.op === 'Q') { if (st.length) ctm = st.pop(); }
+      else if (o.op === 'cm' && v.length === 6 && v.every(isFinite)) ctm = mul(v, ctm);
+      else if (PATH.has(o.op)) {
+        path.push(i); const M = mul(ctm, vt);
+        if (o.op === 're' && v.length === 4) { for (const [x, y] of [[v[0], v[1]], [v[0] + v[2], v[1] + v[3]]]) pts.push(apply(M, x, y)); }
+        else for (let k = 0; k + 1 < v.length; k += 2) if (isFinite(v[k]) && isFinite(v[k + 1])) pts.push(apply(M, v[k], v[k + 1]));
+      } else if (o.op === 'W' || o.op === 'W*') clip = true;
+      else if (PAINT.has(o.op)) {
+        // un percorso che ritaglia resta (toglierlo cambierebbe quello che c'è dopo)
+        if (pts.length && !clip && fuori(bbox(pts))) { for (const k of path) drop.add(k); drop.add(i); stat.disegni++; }
+        path = []; pts = []; clip = false;
+      } else if (o.op === 'Do' || o.op === 'BI') {
+        const b = quadrato(mul(ctm, vt));
+        if (fuori(b)) { drop.add(i); stat.immagini++; }
+        else if (b.x0 < R.x0 - 0.5 || b.x1 > R.x1 + 0.5 || b.y0 < R.y0 - 0.5 || b.y1 > R.y1 + 0.5) stat.aCavallo++;
+      }
+    }
+    if (repl.size || drop.size) {
+      const pieces = [asciiBytes('q\n')]; let pos = 0;
+      ops.forEach((o, idx) => {
+        if (drop.has(idx)) { pieces.push(bytes.subarray(pos, o.start), asciiBytes('\n')); pos = o.end; }
+        else if (repl.has(idx)) { pieces.push(bytes.subarray(pos, o.start), asciiBytes(repl.get(idx))); pos = o.end; }
+      });
+      pieces.push(bytes.subarray(pos), asciiBytes('\nQ\n'));
+      let len = 0; pieces.forEach(p => len += p.length);
+      const out = new Uint8Array(len); let k = 0; pieces.forEach(p => { out.set(p, k); k += p.length; });
+      page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+    }
+    // commenti e collegamenti fuori (i campi dei moduli restano: sono legati al modulo del documento)
+    const an = look(ctx, page.node.get(N('Annots')));
+    if (an instanceof PDFArray) {
+      const keep = [];
+      for (const ref of an.asArray()) {
+        const d = look(ctx, ref), rc = d instanceof PDFDict ? arr(ctx, d.get(N('Rect')))?.map(num) : null;
+        if (!rc || rc.length !== 4 || !rc.every(isFinite) || nm(d.get(N('Subtype'))) === 'Widget') { keep.push(ref); continue; }
+        if (fuori(bbox([[rc[0], rc[1]], [rc[2], rc[3]]].map(([x, y]) => apply(vt, x, y))))) stat.commenti++; else keep.push(ref);
+      }
+      if (stat.commenti) page.node.set(N('Annots'), ctx.obj(keep));
+    }
+    // i riquadri della pagina: il rettangolo, in coordinate del PDF
+    const iv = inv(vt), b = bbox([[R.x0, R.y0], [R.x1, R.y1]].map(([x, y]) => apply(iv, x, y)));
+    const w = b.x1 - b.x0, hh = b.y1 - b.y0;
+    page.setMediaBox(b.x0, b.y0, w, hh); page.setCropBox(b.x0, b.y0, w, hh);
+    for (const k of ['BleedBox', 'TrimBox', 'ArtBox']) page.node.delete(N(k));
+    return stat;
+  }
+
+  return { cropPage, removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
 })();
 
 /* =====================================================================
@@ -4366,6 +4464,7 @@ const Drawer = (() => {
         h('div', { class: 'dr-brand' }, h('span', { class: 'dr-logo', html: Brand.logoSvg(64, { live: true }) }),
           h('div', {}, h('div', { class: 'dr-wm' }, 'file', h('b', {}, '360')), h('p', { class: 'dr-motto' }, 'Ogni lavoro sui tuoi file, in un giro solo.'))),
         h('button', { type: 'button', class: 'dr-x', 'aria-label': 'Chiudi il menu', onclick: () => close() }, ic('x', 20))),
+      (() => { const r = typeof Installa !== 'undefined' ? Installa.riga() : null; return r ? h('section', { class: 'dr-sec', 'aria-label': 'App' }, h('h3', {}, 'App'), r) : null; })(),
       h('nav', { class: 'dr-sec', 'aria-label': 'Inizia' }, h('h3', {}, 'Inizia'),
         row('upload', 'Apri un file', 'PDF, foto, .p7m, fatture XML, bilanci', () => fileIn.click(), { cls: 'main' }),
         row('search', 'Cerca uno strumento', 'Scrivi cosa devi fare, anche a parole tue', () => Cmd.show(), { kbd: MOD + ' K' }),
@@ -4670,9 +4769,11 @@ const InstallTip = {
   standalone: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   el() {
     if (!IS_TOUCH || IS_ARTIFACT || this.standalone() || !/^https:$/.test(location.protocol)) return null;
+    if (typeof Installa !== 'undefined' && !Installa.proponibile()) return null;
     try { if (localStorage.getItem(this.K)) return null; } catch { return null; }
     const ios = IS_IOS, box = h('div', { class: 'inst-tip' }, h('span', { class: 'inst-ic' }, ic('phone', 20)),
-      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un\u2019app'), h('span', { class: 'muted small' }, ios ? 'Tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».' : 'Dal menu del browser scegli «Installa app» o «Aggiungi a schermata Home».')),
+      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un\u2019app'), h('span', { class: 'muted small' }, 'Si apre a tutto schermo, apre i tuoi file e funziona anche senza internet.')),
+      typeof Installa !== 'undefined' ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => Installa.installa() }, ios ? 'Come si fa' : 'Installa') : null,
       h('button', { class: 'icon-btn', title: 'Chiudi', 'aria-label': 'Chiudi', onclick: () => { try { localStorage.setItem(this.K, '1'); } catch { } box.remove(); } }, ic('x', 16)));
     return box;
   },
@@ -4686,7 +4787,7 @@ function showPage(id) {
   const main = $('#main');
   const body = h('div', { class: 'page-body' });
   main.replaceChildren(h('div', { class: 'tool page', style: { '--hue': P.hue } },
-    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', {}, P.desc))),
+    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', { title: P.desc }, P.desc))),
     body), siteFoot());
   main.scrollTop = 0;
   try { P.render(body); } catch (e) { Errors.show(e); }
@@ -4710,7 +4811,7 @@ function openTool(id, preload, { fresh = false } = {}) {
     h('div', { class: 'toolhead' },
       iconBtn('back', 'Home', () => nav('')),
       h('div', { class: 't-ic' }, ic(t.icon, 22)),
-      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', {}, t.desc)),
+      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', { title: t.desc }, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined' ? (() => { const b = h('button', { class: 'icon-btn th-fav' + (Favs.has(id) ? ' on' : ''), 'aria-pressed': String(Favs.has(id)), title: Favs.has(id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)', onclick: () => { const on = Favs.toggle(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)'; b.replaceChildren(ic(on ? 'star' : 'star-o', 18)); toast(on ? `«${t.short}» tra i preferiti` : `«${t.short}» tolto dai preferiti`); } }, ic(Favs.has(id) ? 'star' : 'star-o', 18)); return b; })() : null,
       // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso
@@ -5355,6 +5456,7 @@ function initApp() {
     apply();
     themeBtn.onclick = () => Theme.set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   }
+  if (typeof Installa !== 'undefined') { Installa.init(); Installa.onCambio(() => { Drawer.refresh(); document.querySelectorAll('.inst-tip').forEach(t => { if (!Installa.proponibile()) t.remove(); }); }); }
   $('#brand').onclick = () => nav('');
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => e.preventDefault());
@@ -5375,9 +5477,35 @@ function initApp() {
   }
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window) launchQueue.setConsumer(async p => {
-    const files = (await Promise.all((p.files || []).map(fh => fh.getFile().catch(() => null)))).filter(Boolean); if (!files.length) return;
-    Apri.mostra(files);
+    const hs = p.files || [];
+    const files = (await Promise.all(hs.map(fh => fh.getFile().catch(() => null)))); if (!files.some(Boolean)) return;
+    // tasto destro di Windows sugli ZIP («file360 \u203a Estrai qui\u2026»): se Chrome ha ancora in memoria il manifest di prima,
+    // lo ZIP e il file-segnale arrivano qui invece che alla finestra ZIP: glieli si passa con l'azione scelta (solo il
+    // contenuto: un handle salvato in IndexedDB e riletto da un'altra pagina può far chiudere il browser)
+    if (window.OFFICINA_PWA && hs.some(fh => /\.f360(op|\.zip)$/i.test(fh.name))) {
+      try {
+        const voci = files.filter(Boolean).map(file => ({ file }));
+        const d = await new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        await new Promise((ok, ko) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put({ voci }, id); t.oncomplete = ok; t.onerror = () => ko(t.error); }); d.close();
+        location.replace(new URL('cartella/?consegna=' + id, SITE_BASE).href); return;
+      } catch (e) { console.warn('passaggio alla finestra ZIP', e); }
+    }
+    Apri.mostra(files.filter(Boolean));
   });
+  // file passati dalla finestra della cartella ZIP: restano nel browser (IndexedDB) solo il tempo del passaggio
+  { const cid = location.search.match(/[?&]consegna=([a-z0-9]{6,24})/)?.[1]; if (cid) (async () => {
+    let v = null;
+    try {
+      const d = await new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+      v = await new Promise((ok, ko) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'), q = s.get(cid); s.delete(cid); t.oncomplete = () => ok(q.result); t.onerror = () => ko(t.error); });
+      d.close();
+    } catch (e) { console.warn('consegna', e); }
+    const files = (v?.files || []).filter(f => f instanceof Blob);
+    try { history.replaceState(null, '', location.pathname); } catch { }
+    if (!files.length) { if (Apri.inArrivo()) { Apri.annullaArrivo(); route(); } toast('I file non sono più disponibili: riaprili dalla cartella.', 'warn'); return; }
+    if (v.strumento && TOOLS[v.strumento]) handoff(v.strumento, files.length > 1 ? files : files[0]); else Apri.mostra(files, { galleria: v.strumento === 'galleria' });
+  })(); }
   if (PATH_MODE) window.addEventListener('popstate', navHandler);
   buildRail();
   route(); lastUrl = location.href;
@@ -7700,6 +7828,131 @@ const OcrCheck = (() => {
   }
 
   return { measure, verdict, analyze, improve, sourceFor, planOf, cameraExif };
+})();
+
+/* =====================================================================
+   Installa file360 come app (computer e telefono).
+   - In alto, un pulsante ben visibile «Installa l'app», solo dove si può davvero installare (Chrome, Edge, Android:
+     l'evento beforeinstallprompt; iPhone/iPad e Safari su Mac: le istruzioni) e solo se su questo dispositivo
+     file360 non è già installata.
+   - Già installata: il pulsante non compare più; nel menu laterale «Installata su questo dispositivo il \u2026 alle \u2026».
+   Come si sa se è installata (dallo stesso dispositivo e browser, nessun dato esce):
+   - l'app aperta come app (display-mode standalone o window-controls-overlay);
+   - l'evento appinstalled (anche se si installa dal menu del browser): data e ora esatte;
+   - getInstalledRelatedApps (Chrome/Edge): vale anche nella scheda del browser;
+   - se il browser propone di nuovo l'installazione, l'app è stata tolta: la data si cancella.
+   ===================================================================== */
+const Installa = (() => {
+  const K = 'file360-installata';
+  const leggi = () => { try { const v = JSON.parse(localStorage.getItem(K) || 'null'); return v && v.t ? v : null; } catch { return null; } };
+  const scrivi = v => { try { v ? localStorage.setItem(K, JSON.stringify(v)) : localStorage.removeItem(K); } catch { } };
+  const comeApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true;
+  const SAFARI_MAC = !IS_IOS && /Macintosh/.test(navigator.userAgent) && /Version\/(1[7-9]|[2-9]\d)/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+  let bip = window.__bip || null, relativa = false, btn = null;
+  const ascolta = [];
+
+  function quando(v) {
+    const d = new Date(v.t);
+    return `${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })} alle ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  // installata su questo dispositivo? (vero, falso, o null se non si può sapere: iPhone dal browser)
+  function installata() {
+    if (comeApp() || relativa) return true;
+    if (bip) return false;
+    return !!leggi();
+  }
+  // si può proporre l'installazione qui?
+  function proponibile() {
+    if (IS_ARTIFACT || !window.OFFICINA_PWA || !/^https:$|^http:$/.test(location.protocol)) return false;
+    if (installata()) return false;
+    if (bip) return true;
+    return (IS_IOS && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) || SAFARI_MAC;
+  }
+  function segna(come) {
+    const v = leggi();
+    if (!v || v.stima) scrivi({ t: Date.now(), come });
+    bip = null; aggiorna();
+  }
+  function aggiorna() {
+    if (btn) btn.hidden = !proponibile();
+    ascolta.forEach(f => { try { f(); } catch { } });
+  }
+  // istruzioni dove il browser non ha un pulsante da chiamare (iPhone, iPad, Safari su Mac)
+  function istruzioni() {
+    const passi = IS_IOS
+      ? [['share', 'Tocca Condividi', 'il quadrato con la freccia in su, in basso (su iPad in alto)'], ['plus', 'Scegli «Aggiungi alla schermata Home»', 'scorri l\u2019elenco se non lo vedi subito'], ['check', 'Tocca «Aggiungi»', 'file360 compare tra le tue app']]
+      : [['share', 'Apri il menu «File» di Safari', 'oppure il pulsante Condividi nella barra'], ['plus', 'Scegli «Aggiungi al Dock»', ''], ['check', 'Conferma con «Aggiungi»', 'file360 si apre dal Dock, come le altre app']];
+    const m = modal([h('h3', {}, 'Installa file360'), h('p', { class: 'muted small' }, 'Tre passaggi, una volta sola. Poi file360 si apre come un\u2019app, a tutto schermo, e funziona anche senza internet.'),
+      h('ol', { class: 'inst-passi' }, passi.map(([i, t, s]) => h('li', {}, h('span', { class: 'inst-pi' }, ic(i, 18)), h('span', {}, h('b', {}, t), s ? h('span', { class: 'muted small' }, s) : null)))),
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: 'var(--s-2)', marginTop: 'var(--s-4)' } },
+        h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Più tardi'),
+        h('button', { class: 'btn primary', onclick: () => { m.close(); segna(IS_IOS ? 'ios' : 'safari'); toast('Fatto: da ora il pulsante «Installa» non compare più su questo dispositivo'); } }, 'L\u2019ho aggiunta'))], { label: 'Installa file360', width: 460 });
+  }
+  async function installa() {
+    if (!bip) { istruzioni(); return; }
+    const e = bip;
+    try {
+      await e.prompt();
+      const r = await e.userChoice;
+      if (r?.outcome === 'accepted') { segna('pulsante'); toast(IS_TOUCH ? 'file360 è installata: la trovi tra le tue app' : 'file360 è installata: la trovi nel menu Start (o nelle Applicazioni) e sul desktop'); }
+    } catch (err) { console.warn(err); toast('Il browser non ha aperto la richiesta di installazione: riprova dal menu del browser («Installa file360»)', 'error'); }
+    if (bip === e) bip = null;   // un evento si usa una volta sola
+    aggiorna();
+  }
+  function init() {
+    if (IS_ARTIFACT) return;
+    // pulsante in alto, prima della ricerca
+    const cerca = document.getElementById('search-btn');
+    if (cerca && !btn) {
+      btn = h('button', { type: 'button', class: 'inst-btn', id: 'inst-btn', hidden: true, title: 'Installa file360 su questo dispositivo: si apre come un\u2019app, apre i tuoi file con «Apri con» e funziona anche senza internet', onclick: () => installa() },
+        ic('download', 17), h('span', { class: 'inst-btn-l' }, 'Installa l\u2019app'));
+      cerca.before(btn);
+    }
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; relativa = false; const v = leggi(); if (v && !comeApp()) scrivi(null); aggiorna(); });
+    window.addEventListener('appinstalled', () => segna('browser'));
+    if (bip) { const v = leggi(); if (v && !comeApp()) scrivi(null); }
+    // aperta come app ma senza data (installata prima di questa versione): da quando la si usa come app, detto come tale
+    if (comeApp() && !leggi()) scrivi({ t: Date.now(), stima: true });
+    navigator.getInstalledRelatedApps?.().then(a => { if (a?.length) { relativa = true; if (!leggi()) scrivi({ t: Date.now(), stima: true }); aggiorna(); } }).catch(() => { });
+    aggiorna();
+  }
+  // la riga per il menu laterale
+  // Windows: «file360 \u203a» nel menu del tasto destro sugli ZIP (Estrai qui, in una cartella, con le tue scelte, Visualizza).
+  // Una pagina web non può scrivere nel menu di Esplora file: lo fa un piccolo script leggibile (windows/file360-tasto-destro.cmd)
+  // che si avvia una volta, scrive solo nel registro dell'utente e si toglie avviandolo di nuovo
+  const WIN = /Windows NT/.test(navigator.userAgent) && !IS_TOUCH;
+  function tastoDestro() {
+    const passi = [['download', 'Scarica «file360-tasto-destro.cmd»', 'un file di testo: puoi leggerlo con il Blocco note'],
+      ['play', 'Aprilo con un doppio clic', 'se Windows dice «PC protetto»: «Ulteriori informazioni» \u203a «Esegui comunque». Non servono permessi di amministratore'],
+      ['zip', 'Clic destro su un file .zip \u203a file360', 'Estrai qui, in una cartella con il nome dello ZIP, con le tue scelte, o Visualizza il contenuto. Su Windows 11 la voce è in «Mostra altre opzioni»']];
+    const m = modal([h('h3', {}, 'file360 nel tasto destro sugli ZIP'),
+      h('p', { class: 'muted small' }, 'Serve file360 installata e scelta almeno una volta in «Apri con» su un file .zip. Lo script scrive solo nel registro del tuo utente; per togliere la voce lo riavvii e scegli 2.'),
+      h('ol', { class: 'inst-passi' }, passi.map(([i, t, x]) => h('li', {}, h('span', { class: 'inst-pi' }, ic(i, 18)), h('span', {}, h('b', {}, t), h('span', { class: 'muted small' }, x))))),
+      h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: 'var(--s-2)', marginTop: 'var(--s-4)' } },
+        h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Chiudi'),
+        h('a', { class: 'btn primary', href: '/windows/file360-tasto-destro.cmd', download: 'file360-tasto-destro.cmd', onclick: () => setTimeout(() => toast('Scaricato: aprilo dalla cartella Download con un doppio clic'), 300) }, ic('download', 17), 'Scarica lo script'))],
+      { label: 'file360 nel tasto destro sugli ZIP', width: 500 });
+  }
+  function rigaTastoDestro() {
+    if (!WIN || !installata()) return null;
+    return h('button', { type: 'button', class: 'dr-row', onclick: () => { Drawer.close?.(); tastoDestro(); } },
+      h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('zip', 18)), h('span', { class: 'dr-tx' }, h('b', {}, 'Tasto destro sugli ZIP'), h('span', {}, 'Estrai qui, in una cartella, con le tue scelte: da Esplora file')));
+  }
+  function riga() {
+    if (IS_ARTIFACT || !window.OFFICINA_PWA) return null;
+    const r = [rigaInst(), rigaTastoDestro()].filter(Boolean);
+    return r.length ? r : null;
+  }
+  function rigaInst() {
+    const v = leggi();
+    if (installata() && v) return h('div', { class: 'dr-inst ok' }, h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('check', 18)),
+      h('span', { class: 'dr-tx' }, h('b', {}, 'Installata su questo dispositivo'), h('span', {}, (v.stima ? 'In uso come app dal ' : 'Il ') + quando(v))));
+    if (installata()) return h('div', { class: 'dr-inst ok' }, h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('check', 18)), h('span', { class: 'dr-tx' }, h('b', {}, 'Installata su questo dispositivo')));
+    if (!proponibile()) return null;
+    return h('button', { type: 'button', class: 'dr-row dr-inst-go', onclick: () => { Drawer.close?.(); installa(); } },
+      h('span', { class: 'dr-ic', 'aria-hidden': 'true' }, ic('download', 18)), h('span', { class: 'dr-tx' }, h('b', {}, 'Installa l\u2019app'), h('span', {}, 'Si apre come un programma, apre i tuoi file e funziona anche senza internet')));
+  }
+  return { init, installa, installata, proponibile, riga, tastoDestro, quando, leggi, onCambio: f => ascolta.push(f) };
 })();
 
 /* =====================================================================
@@ -18365,8 +18618,20 @@ const Activity = (() => {
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
-  { v: '2.13.1', nome: 'Avvisi dei messaggi', data: '2026-12-09', punti: [
-    ['corretto', 'L\'avviso di un messaggio nuovo dai colleghi, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']] },
+  { v: '2.14.2', nome: 'Avvisi della chat', data: '2026-12-09', punti: [
+    ['corretto', 'L\'avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']] },
+  { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
+    ['corretto', 'Clic destro su uno ZIP \u203a file360 \u203a «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.']] },
+  { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
+    ['nuovo', 'Modifica PDF \u203a Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.', 'modifica'],
+    ['nuovo', 'Nel visore c\u2019è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],
+    ['nuovo', 'Aprendo uno ZIP, file360 propone cosa farci: aprire le fatture, leggere il bilancio, unire i PDF, mettere le foto in un PDF, verificare le firme.'],
+    ['nuovo', '«Vedi tutti»: le anteprime di tutti i file dello ZIP in una griglia da scorrere; con un clic apri quello che ti serve.'],
+    ['nuovo', 'Su Windows, clic destro su uno ZIP \u203a file360: estrai qui, in una cartella o con le tue scelte, oppure guarda cosa contiene. Dal menu laterale.'],
+    ['meglio', 'Nomi più chiari: «Collega il telefono al computer» e «Chat dello studio» (messaggi, file, schermo e compiti con i colleghi).', 'passa'],
+    ['meglio', 'La chat dello studio mostra le spunte: consegnato al computer del collega e letto.', 'passa'],
+    ['meglio', 'Fasce in alto più sottili in ogni strumento: più spazio per il file e meno scorrimento.'],
+    ['meglio', 'Il pulsante «Installa» è in vista finché file360 non è installata; nel menu laterale vedi da quando è installata.']] },
   { v: '2.13', nome: 'Apri con file360', data: '2026-12-09', punti: [
     ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
     ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],
@@ -19043,8 +19308,8 @@ const Orbita = (() => {
     return h('section', { class: 'orb-net', 'aria-labelledby': 'orb-net-h' },
       h('div', { class: 'orb-net-h' }, h('h2', { id: 'orb-net-h' }, 'Passa i file sulla tua rete'), h('p', {}, 'Diretti da un dispositivo all\u2019altro, cifrati. Niente cloud, niente cavi, niente account.')),
       h('div', { class: 'orb-net-l' },
-        card('tel', 'TELEFONO \u2194 COMPUTER', 'Dal telefono al computer, e ritorno', 'Inquadri il QR una volta: poi foto e documenti passano da soli, di qualsiasi dimensione.', 'Collega il telefono', () => Flow.go('passa')),
-        card('pc', 'COMPUTER \u2194 COMPUTER', 'Tra i computer dello studio', 'Come una cartella condivisa: scegli il collega, trascini i file, arrivano a lui.', 'Apri la rete dello studio', () => { location.hash = 'rete'; })));
+        card('tel', 'TELEFONO \u2194 COMPUTER', 'Collega il telefono al computer', 'Inquadri il QR una volta: foto, scansioni e documenti passano dal telefono al computer e viceversa, di qualsiasi dimensione. Senza cavi né email.', 'Collega il telefono', () => Flow.go('passa')),
+        card('pc', 'TRA COLLEGHI', 'Chat e file con i colleghi', 'La chat dello studio: messaggi e file ai colleghi (anche a chi ha il computer spento), schermo condiviso e compiti.', 'Apri la chat dello studio', () => { location.hash = 'rete'; })));
   }
 
   /* ---------- i più usati ---------- */
@@ -19329,9 +19594,9 @@ const Apri = (() => {
   const IMG_NATIVE = /^(jpg|png|gif|webp|avif|bmp)$/;
   const TESTO_MAX = 3e6;          // oltre, il testo si mostra com'è (convertirlo in PDF richiederebbe migliaia di pagine)
   const ZOOMS = [.5, .67, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
-  let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0;
+  let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0, tutti = false;   // tutti: la galleria con le anteprime di ogni file
   // l'app è stata aperta da un file: finché il file non arriva (pochi istanti) si mostra il visore vuoto, non la home
-  let attesa = /[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window;
+  let attesa = /[?&]apri(=|&|$)/.test(location.search) && ('launchQueue' in window || /[?&]consegna=/.test(location.search));
   if (attesa) setTimeout(() => { if (!attesa) return; attesa = false; try { history.replaceState(null, '', location.pathname); } catch { } route(); }, 4000);
   let V = null;   // la vista disegnata ora: { root, box, it, ... }
 
@@ -19370,7 +19635,7 @@ const Apri = (() => {
   }
 
   /* ---------- preparazione: ciò che si vede (il PDF convertito, le immagini, l'elenco dello ZIP) ---------- */
-  function stato(it, s, msg = '') { it.stato = s; it.msg = msg; if (V && V.it === it) disegnaVista(); aggiornaBarra(); }
+  function stato(it, s, msg = '') { it.stato = s; it.msg = msg; if (V && V.it === it) disegnaVista(); if (G) G.carta(it); aggiornaBarra(); }
   async function prepara(it) {
     if (it.prep) return it.prep;
     return it.prep = (async () => {
@@ -19524,9 +19789,10 @@ const Apri = (() => {
 
   /* ---------- arrivo dei file ---------- */
   function nuovo(f) { return { id: ++seq, file: f, stato: 'attesa', msg: '', tipo: null, pdf: null, conv: '', note: [], pagine: null, pos: null }; }
-  function mostra(files, { aggiungi = false } = {}) {
+  function mostra(files, { aggiungi = false, galleria = false } = {}) {
     files = [...files].filter(Boolean); if (!files.length) return;
     if (!aggiungi) { chiudiTutti(); lato = false; zoom = 1; }
+    tutti = galleria && items.length + files.length > 1;
     const nuovi = files.map(nuovo); items.push(...nuovi); cur = items.indexOf(nuovi[0]);
     if (typeof Counter !== 'undefined') try { Counter.files(files); } catch { }
     nuovi.forEach((it, i) => { if (i === 0) prepara(it); else setTimeout(() => prepara(it), 300 * i); });
@@ -19566,6 +19832,8 @@ const Apri = (() => {
     root.addEventListener('drop', e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); root.classList.remove('over'); mostra([...e.dataTransfer.files], { aggiungi: true }); });
     const tasti = e => {
       if (e.key === 'Escape' && lato && !OPEN_MODALS.size) { apriLato(false); return; }
+      // Ctrl+P stampa il file, non la pagina di file360 che lo mostra
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p' && V && stampabile(V.it) && !OPEN_MODALS.size) { e.preventDefault(); stampa(V.it); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || !V || !(V.it.pdf || V.it.foto)) return;
       if (e.key === '+' || e.key === '=') { e.preventDefault(); passoZoom(1); } else if (e.key === '-') { e.preventDefault(); passoZoom(-1); } else if (e.key === '0') { e.preventDefault(); setZoom(1); }
     };
@@ -19574,6 +19842,7 @@ const Apri = (() => {
     const mia = barra;
     onLeave(() => { document.removeEventListener('keydown', tasti); document.removeEventListener('wheel', rotella); if (barra !== mia) return; salvaPos(); chiudiVista(); insOff?.(); insOff = null; gen++; barra = corpo = latoEl = null; });
     if (!items.length) { V = null; box.replaceChildren(h('div', { class: 'av-stato' }, h('span', { class: 'av-spin', 'aria-hidden': 'true' }), h('p', {}, 'Apro il file\u2026'))); aggiornaBarra(); return; }
+    if (tutti && items.length > 1) { V = null; document.title = plural(items.length, 'file', 'file') + ' · file360'; aggiornaBarra(); galleria(box); return; }
     const it = items[cur];
     document.title = it.file.name + ' · file360';
     V = { it, box, root };
@@ -19583,6 +19852,7 @@ const Apri = (() => {
     prepara(it);
   }
   function scegliFile(i) {
+    if (tutti && items[i]) { salvaPos(); tutti = false; cur = i; pagina(); return; }
     if (i === cur || !items[i]) return;
     salvaPos(); cur = i; lato && latoEl && (latoEl.hidden = false);
     pagina();
@@ -19593,6 +19863,27 @@ const Apri = (() => {
     if (!barra || !barra.isConnected) return;
     const it = items[cur];
     if (!it) { barra.replaceChildren(h('div', { class: 'av-r1' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 'av-tt' }, h('h1', {}, 'Apri con file360')))); return; }
+    const schede = () => items.length > 1 ? h('nav', { class: 'av-tabs', 'aria-label': 'File aperti' },
+      h('div', { class: 'av-tab av-tab-tutti' + (tutti ? ' on' : '') }, h('button', { type: 'button', class: 'av-tb', 'aria-current': tutti ? 'true' : null, title: 'Le anteprime di tutti i file', onclick: () => { if (!tutti) { salvaPos(); tutti = true; pagina(); } } }, ic('grid', 14), `Tutti (${items.length})`)),
+      items.map((x, i) => h('div', { class: 'av-tab' + (!tutti && i === cur ? ' on' : '') },
+        h('button', { type: 'button', class: 'av-tb', 'aria-current': !tutti && i === cur ? 'true' : null, title: x.file.name, onclick: () => scegliFile(i) }, h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }), x.file.name),
+        iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx')))) : null;
+    if (tutti && items.length > 1) {
+      // la galleria: quanti file e di che tipo, e le funzioni che lavorano con tutti insieme
+      const conta = new Map(); for (const x of items) { const l = x.stato === 'attesa' ? null : (TIPI[x.tipo || 'altro'] || TIPI.altro)[0]; if (l) conta.set(l, (conta.get(l) || 0) + 1); }
+      const pag = items.reduce((n, x) => n + (x.pagine || 0), 0);
+      const meta = [[...conta].map(([l, n]) => `${n} ${l}`).join(', '), pag ? plural(pag, 'pagina', 'pagine') + ' in tutto' : null, fmtSize(items.reduce((n, x) => n + x.file.size, 0))].filter(Boolean).join(' · ');
+      const sugT = (() => { try { return Flow.suggest(items.map(x => x.file)).filter(id => TOOLS[id]?.multiple).slice(0, 3); } catch { return []; } })();
+      barra.replaceChildren(
+        h('div', { class: 'av-r1' },
+          iconBtn('back', 'Home', () => nav('')),
+          h('i', { class: 'wb-ext', style: { background: 'var(--accent)' }, 'aria-hidden': 'true' }, items.length),
+          h('div', { class: 'av-tt' }, h('h1', {}, plural(items.length, 'file aperto', 'file aperti')), h('span', { class: 'av-meta' }, meta)),
+          sugT.length ? h('div', { class: 'av-sug av-sug-tutti' }, sugT.map(id => h('button', { type: 'button', class: 'btn sm ' + (id === sugT[0] ? 'primary' : 'ghost av-sg'), style: { '--hue': TOOLS[id].hue }, title: TOOLS[id].desc, onclick: () => usa(id, true) }, ic(TOOLS[id].icon, 15), (TOOLS[id].short || TOOLS[id].title) + ' tutti'))) : null),
+        schede());
+      const b0 = barra; requestAnimationFrame(() => { if (b0.isConnected) b0.parentElement.style.setProperty('--av-bar', b0.offsetHeight + 'px'); });
+      return;
+    }
     const [lab, col] = TIPI[it.tipo || 'altro'] || TIPI.altro;
     const f = it.file, e = (ext(f) || '?').toUpperCase().slice(0, 4);
     const meta = [it.dentro ? 'File firmato · ' + (TIPI[it.tipo]?.[0] || 'File') : lab, it.pagine ? plural(it.pagine, 'pagina', 'pagine') : null, it.voci ? plural(it.voci.length, 'file', 'file') : null, fmtSize(f.size), it.conv || null].filter(Boolean).join(' · ');
@@ -19601,7 +19892,9 @@ const Apri = (() => {
       iconBtn('minus', 'Riduci (Ctrl \u2212)', () => passoZoom(-1)),
       h('button', { type: 'button', class: 'av-zl', title: 'Adatta alla larghezza (Ctrl 0)', onclick: () => setZoom(1) }, percento()),
       iconBtn('plus', 'Ingrandisci (Ctrl +)', () => passoZoom(1))) : null;
-    const scarica = it.pdf && (it.conv || it.dentro) ? h('button', { type: 'button', class: 'btn sm ghost av-dl', title: 'Salva il PDF sul dispositivo', onclick: () => download(it.pdf, it.pdfNome || stripExt((it.dentro || f).name) + '.pdf') }, ic('download', 15), h('span', { class: 'av-l' }, 'Scarica PDF')) : null;
+    // un file che non è un PDF (Word, XML, bilancio XBRL, fattura, testo\u2026) si vede già convertito: si salva come PDF con un clic
+    const scarica = it.pdf && (it.conv || it.dentro) ? h('button', { type: 'button', class: 'btn sm ghost av-dl', title: 'Salva sul dispositivo il PDF che vedi', onclick: () => download(it.pdf, it.pdfNome || stripExt((it.dentro || f).name) + '.pdf') }, ic('download', 15), h('span', { class: 'av-l' }, 'Salva come PDF')) : null;
+    const stampaB = stampabile(it) ? h('button', { type: 'button', class: 'btn sm ghost av-dl av-pr', title: 'Stampa (Ctrl+P)', onclick: () => stampa(it) }, ic('print', 15), h('span', { class: 'av-l' }, 'Stampa')) : null;
     const sug = suggeriti(it).slice(0, 3).map(id => h('button', { type: 'button', class: 'btn sm ghost av-sg', style: { '--hue': TOOLS[id].hue }, title: TOOLS[id].desc, onclick: () => usa(id) }, ic(TOOLS[id].icon, 15), TOOLS[id].short || TOOLS[id].title));
     const lav = h('button', { type: 'button', class: 'btn sm primary av-lav', 'aria-expanded': String(lato), 'aria-controls': 'av-lato', onclick: () => apriLato(!lato) }, ic('wand', 15), h('span', { class: 'av-l' }, 'Lavora sul file'));
     barra.replaceChildren(
@@ -19609,12 +19902,113 @@ const Apri = (() => {
         iconBtn('back', 'Home', () => nav('')),
         h('i', { class: 'wb-ext', style: { background: col }, 'aria-hidden': 'true' }, e),
         h('div', { class: 'av-tt' }, h('h1', { title: f.name }, f.name), h('span', { class: 'av-meta' }, meta, h('span', { class: 'av-pn' }, V?.pn || ''))),
-        zoomEl, scarica, sug.length ? h('div', { class: 'av-sug' }, sug) : null, lav),
-      items.length > 1 ? h('nav', { class: 'av-tabs', 'aria-label': 'File aperti' }, items.map((x, i) => h('div', { class: 'av-tab' + (i === cur ? ' on' : '') },
-        h('button', { type: 'button', class: 'av-tb', 'aria-current': i === cur ? 'true' : null, title: x.file.name, onclick: () => scegliFile(i) }, h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }), x.file.name),
-        iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx')))) : null);
+        zoomEl, stampaB, scarica, sug.length ? h('div', { class: 'av-sug' }, sug) : null, lav),
+      schede());
     // l'altezza della barra: le pagine raggiunte con un salto e il pannello laterale si fermano sotto di lei
     const b = barra; requestAnimationFrame(() => { if (b.isConnected) b.parentElement.style.setProperty('--av-bar', b.offsetHeight + 'px'); });
+  }
+  /* ---------- galleria: le anteprime di tutti i file aperti ----------
+     Una griglia che si scorre: per ogni file la prima pagina (o la foto), il nome, il tipo e le pagine; un clic lo apre.
+     Le anteprime si disegnano solo quando entrano nello schermo, due alla volta, così anche cento PDF scorrono fluidi. */
+  let G = null;
+  function galleria(box) {
+    G?.chiudi();
+    const carte = new Map(), coda = [], io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = e.target._it; io.unobserve(e.target); metti(it); } }, { rootMargin: '400px 0px' });
+    let attivi = 0, chiuso = false;
+    const metti = it => { if (!coda.includes(it)) coda.push(it); avanti(); };
+    const avanti = () => { while (attivi < 2 && coda.length) { const it = coda.shift(); attivi++; disegnaMini(it).finally(() => { attivi--; avanti(); }); } };
+    async function disegnaMini(it) {
+      const c = carte.get(it); if (!c || chiuso) return;
+      if (it.stato === 'attesa' || it.stato === 'lavoro') { await prepara(it); }
+      if (chiuso || !c.isConnected) return;
+      const t = c.querySelector('.av-gt'); if (t.dataset.ok) return;
+      if (it.foto?.length) { t.replaceChildren(h('img', { src: it.foto[0].url, alt: '', loading: 'lazy', decoding: 'async' })); t.dataset.ok = '1'; return; }
+      if (it.pdf) {
+        let pd = null;
+        try {
+          pd = await pdfDocument({ data: it.pdf.slice(), isEvalSupported: false }).promise;
+          if (!it.pagine) it.pagine = pd.numPages;
+          const pg = await pd.getPage(1), v1 = pg.getViewport({ scale: 1 }), w = Math.min(560, Math.round(t.clientWidth * (devicePixelRatio || 1)) || 320), vp = pg.getViewport({ scale: w / v1.width });
+          const cv = h('canvas', { width: Math.round(vp.width), height: Math.round(vp.height) }), x = cv.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: x, viewport: vp }).promise;
+          if (chiuso) return;
+          t.replaceChildren(cv); t.dataset.ok = '1'; aggiornaCarta(it);
+        } catch (e) { console.warn('anteprima', e); } finally { try { pd?.destroy(); } catch { } }
+      }
+    }
+    const metaDi = it => [it.stato === 'attesa' || it.stato === 'lavoro' ? 'apro\u2026' : (TIPI[it.tipo || 'altro'] || TIPI.altro)[0], it.pagine ? plural(it.pagine, 'pagina', 'pagine') : null, fmtSize(it.file.size)].filter(Boolean).join(' · ');
+    function aggiornaCarta(it) { const c = carte.get(it); if (c) c.querySelector('.av-gm').textContent = metaDi(it); }
+    const griglia = h('div', { class: 'av-gal', role: 'list' }, items.map((it, i) => {
+      const e = (ext(it.file) || '?').toUpperCase().slice(0, 4), col = (TIPI[it.tipo || 'altro'] || TIPI.altro)[1];
+      const c = h('button', { type: 'button', class: 'av-gc', role: 'listitem', title: it.file.name, onclick: () => scegliFile(i) },
+        h('span', { class: 'av-gt' }, h('i', { class: 'wb-ext', style: { background: col }, 'aria-hidden': 'true' }, e)),
+        h('span', { class: 'av-gn' }, it.file.name), h('span', { class: 'av-gm' }, metaDi(it)));
+      c._it = it; carte.set(it, c); io.observe(c); return c;
+    }));
+    box.replaceChildren(griglia);
+    G = {
+      carta: it => { const c = carte.get(it); if (!c) return; aggiornaCarta(it); const t = c.querySelector('.av-gt'); if (!t.dataset.ok && (it.pdf || it.foto) && it.stato === 'pronto') { const r = c.getBoundingClientRect(); if (r.bottom > -400 && r.top < innerHeight + 400) metti(it); } },
+      chiudi: () => { chiuso = true; io.disconnect(); coda.length = 0; G = null; },
+    };
+    onLeave(() => G?.chiudi());
+  }
+
+  /* ---------- stampa ----------
+     Il PDF (originale o convertito) va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
+     Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione
+     (200 dpi), che funziona ovunque. Le foto si stampano una per foglio. Il file non esce dal dispositivo. */
+  const stampabile = it => it.stato === 'pronto' && !!(it.pdf || it.foto?.length);
+  let stampaInCorso = false;
+  async function stampa(it) {
+    if (stampaInCorso || !stampabile(it)) return;
+    stampaInCorso = true;
+    try {
+      if (it.pdf && !IS_TOUCH && !window.__f360StampaImmagini && await stampaVettoriale(it.pdf)) return;
+      if (it.pdf) {
+        const urls = [];
+        await withBusy('Preparo la stampa\u2026', async () => {
+          const pd = await pdfDocument({ data: it.pdf.slice(), isEvalSupported: false }).promise;
+          try {
+            for (let p = 1; p <= pd.numPages; p++) {
+              Busy.check(); if (pd.numPages > 3) Busy.set((p - 1) / pd.numPages, `Pagina ${p} di ${pd.numPages}`);
+              const r = await renderPageCanvas(pd, p, IS_TOUCH ? 150 : 200);
+              urls.push(URL.createObjectURL(await new Promise(ok => r.canvas.toBlob(ok, 'image/jpeg', 0.92))));
+              r.canvas.width = r.canvas.height = 0;
+            }
+          } finally { pd.destroy(); }
+        });
+        if (urls.length) await stampaImmagini(urls, true);
+      } else await stampaImmagini(it.foto.map(x => x.url), false);
+    } catch (e) { if (!(e?.name === 'AbortError' || /annull/i.test(e?.message || ''))) Errors.show(e); }
+    finally { stampaInCorso = false; }
+  }
+  // il PDF in una cornice invisibile (della stessa origine: blob), stampato dal visore PDF del browser
+  function stampaVettoriale(bytes) {
+    return new Promise(fatto => {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const fr = h('iframe', { class: 'av-print-fr', src: url, title: 'Stampa', 'aria-hidden': 'true', tabIndex: -1 });
+      let finito = false;
+      const via = () => setTimeout(() => { fr.remove(); URL.revokeObjectURL(url); }, 60000);
+      const t = setTimeout(() => { if (finito) return; finito = true; fr.remove(); URL.revokeObjectURL(url); fatto(false); }, 8000);
+      fr.onload = () => setTimeout(() => {
+        if (finito) return; finito = true; clearTimeout(t);
+        try { fr.contentWindow.focus(); fr.contentWindow.print(); via(); fatto(true); }
+        catch (e) { console.warn('stampa del PDF', e); fr.remove(); URL.revokeObjectURL(url); fatto(false); }
+      }, 250);
+      document.body.append(fr);
+    });
+  }
+  // immagini una per foglio, in un contenitore che in stampa è l'unica cosa visibile
+  async function stampaImmagini(urls, proprie) {
+    document.querySelector('.av-stampa')?.remove();
+    const box = h('div', { class: 'av-stampa', 'aria-hidden': 'true' }, urls.map(u => h('img', { src: u, alt: '' })));
+    document.body.append(box);
+    await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => { })));
+    document.body.classList.add('av-stampando');
+    const fine = () => { removeEventListener('afterprint', fine); document.body.classList.remove('av-stampando'); box.remove(); if (proprie) urls.forEach(u => URL.revokeObjectURL(u)); };
+    addEventListener('afterprint', fine);
+    window.print();
   }
   const percento = () => V && V.scala ? Math.round(V.scala / (96 / 72) * 100) + '%' : 'Adatta';
   // i tre suggerimenti: ciò che il documento chiede (scansione senza testo, pagine storte\u2026), poi i più utili per il tipo
@@ -19944,10 +20338,12 @@ const Apri = (() => {
   }
 
   return {
+    _stampa: stampa,
     mostra,
     // il visore c'è da mostrare (anche mentre il file sta arrivando dal sistema)
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
+    annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove
     _stato: () => ({ items: items.map(x => ({ nome: x.file.name, tipo: x.tipo, stato: x.stato, pdf: !!x.pdf, conv: x.conv, pagine: x.pagine, firma: !!x.firma, voci: x.voci?.length ?? null })), cur, lato, scala: V?.scala || 0 }),

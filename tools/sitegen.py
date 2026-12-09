@@ -87,7 +87,9 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     html = html.replace('\x00STYLE\x00', f'<link rel="stylesheet" href="{asset("style", "".join(css).encode("utf-8"), "css")}">', 1)
 
     # 3. configurazione del sito: prima di ogni altro script (scritta nella pagina, con la sua impronta)
+    # la proposta di installazione può arrivare prima del codice dell'app: la si tiene per il pulsante «Installa l'app»
     cfg = ("window.OFFICINA_ENV='site';window.OFFICINA_BASE=location.origin+'/';window.OFFICINA_PWA=1;"
+           "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e});"
            f"window.OFFICINA_PDFWORKER={json.dumps(pdfworker)};window.OFFICINA_LIBS={json.dumps(libs)};window.OFFICINA_DATA={json.dumps(data)};"
            + (f"window.OFFICINA_SITE={json.dumps(site_url.rstrip('/') + '/')};" if site_url else '')
            + (f"window.OFFICINA_MAPPA={json.dumps(mappa)};" if mappa else ''))

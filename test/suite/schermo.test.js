@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.rt-crea', { timeout: 30000 });
     await pa.click('.rt-crea'); await pa.waitForSelector('.rt-codice .rt-cod'); const codice = (await pa.locator('.rt-codice .rt-cod').innerText()).trim();
     await pa.locator('.rt-codice button', { hasText: 'Fatto' }).click();
-    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Colleghi dello studio' }).click(); await pb.waitForSelector('.rt-in-cod');
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Chat dello studio' }).click(); await pb.waitForSelector('.rt-in-cod');
     await pb.fill('.rt-in-cod', codice); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();
     for (const p of [pa, pb]) { await p.waitForSelector('.ch-c .ch-dot.acceso', { timeout: 20000 }); await p.locator('.ch-c').filter({ has: p.locator('.ch-dot.acceso') }).first().click(); await p.waitForSelector('.ch-h h3'); }
     ok(await pa.locator('.ch-schermo').count() === 1 && await pa.locator('.ch-chiedi').count() === 1, 'mancano «Mostra lo schermo» o «Chiedi lo schermo»');

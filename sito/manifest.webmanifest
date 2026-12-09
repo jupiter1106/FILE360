@@ -147,14 +147,6 @@
   {
    "action": "/?apri",
    "accept": {
-    "application/zip": [
-     ".zip"
-    ]
-   }
-  },
-  {
-   "action": "/?apri",
-   "accept": {
     "audio/mpeg": [
      ".mp3"
     ],
@@ -179,9 +171,29 @@
      ".mov"
     ]
    }
+  },
+  {
+   "action": "/cartella/?apri",
+   "accept": {
+    "application/zip": [
+     ".zip"
+    ],
+    "application/x-zip-compressed": [
+     ".zip"
+    ],
+    "application/x-file360-azione": [
+     ".f360op"
+    ]
+   }
   }
  ],
  "launch_handler": {
   "client_mode": "navigate-new"
- }
+ },
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "/manifest.webmanifest"
+  }
+ ]
 }

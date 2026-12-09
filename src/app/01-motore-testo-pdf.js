@@ -1073,7 +1073,103 @@ const PT = (() => {
     page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
     return drop.size;
   }
-  return { removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
+  /* ---------- ritaglio della pagina: toglie dal contenuto ciò che resta fuori da un rettangolo ----------
+     rect in punti della vista (vt = utente → vista). Lettere (anche quelle invisibili di una scansione letta), disegni,
+     immagini e commenti interamente fuori si tolgono davvero dal file, non solo si nascondono: chi cerca o copia il
+     testo non li ritrova. Le lettere restano dove sono (al posto di quelle tolte, uno spostamento della stessa misura).
+     Quello che sta a cavallo del bordo resta intero, e si vede solo la parte dentro. Poi i riquadri della pagina
+     (MediaBox, CropBox, …) diventano il rettangolo. */
+  function cropPage(pdfDoc, pageIndex, vt, r) {
+    const page = pdfDoc.getPage(pageIndex), ctx = pdfDoc.context;
+    const R = { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h };
+    const fuori = b => b.x1 < R.x0 - 0.5 || b.x0 > R.x1 + 0.5 || b.y1 < R.y0 - 0.5 || b.y0 > R.y1 + 0.5;
+    const dentro = (x, y) => x >= R.x0 - 0.5 && x <= R.x1 + 0.5 && y >= R.y0 - 0.5 && y <= R.y1 + 0.5;
+    const bbox = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+    const stat = { lettere: 0, disegni: 0, immagini: 0, commenti: 0, aCavallo: 0 };
+    const bytes = pageContent(page), ops = parseContent(bytes);
+    const repl = new Map(), drop = new Set();
+    // lettere
+    let shows = [];
+    try { shows = interpret(page, bytes, ops, pageFonts(page, null)); } catch (e) { console.warn('ritaglio: testo', e); }
+    for (const s of shows) {
+      if (!s.F || !s.gs.Tfs) continue;
+      const S = [s.gs.Tfs * s.gs.Th, 0, 0, s.gs.Tfs, 0, s.gs.Trise];
+      const via = new Set();
+      for (const g of s.els) {
+        if (g.code == null) continue;
+        const [ux, uy] = apply(mul(mul(S, g.Tm), s.gs.ctm), g.w / 2000, 0.33), [x, y] = apply(vt, ux, uy);
+        if (!dentro(x, y)) via.add(g);
+      }
+      if (!via.size) continue;
+      stat.lettere += via.size;
+      const gs = s.gs, two = s.F.twoByte;
+      let out = s.op === "'" ? 'T*\n' : s.op === '"' ? `${fmt(gs.Tw)} Tw ${fmt(gs.Tc)} Tc T*\n` : '';
+      const elems = []; let run = [];
+      const chiudi = () => { if (run.length) { elems.push('<' + run.map(hex2).join('') + '>'); run = []; } };
+      for (const el of s.els) {
+        if (el.num != null) { chiudi(); elems.push(fmt(el.num)); continue; }
+        if (via.has(el)) { chiudi(); elems.push(fmt(-(el.w + (gs.Tc + (!two && el.code === 32 ? gs.Tw : 0)) * 1000 / gs.Tfs))); }
+        else if (two) run.push(el.code >> 8, el.code & 255); else run.push(el.code);
+      }
+      chiudi();
+      out += elems.length ? '[' + elems.join(' ') + '] TJ\n' : '';
+      repl.set(s.idx, out);
+    }
+    // disegni e immagini
+    const PATH = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're']), PAINT = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
+    let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+    let path = [], pts = [], clip = false;
+    const quadrato = M => bbox([[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => apply(M, x, y)));
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i], v = o.args.map(x => x && x.t === '#' ? x.v : NaN);
+      if (o.op === 'q') st.push(ctm); else if (o.op === 'Q') { if (st.length) ctm = st.pop(); }
+      else if (o.op === 'cm' && v.length === 6 && v.every(isFinite)) ctm = mul(v, ctm);
+      else if (PATH.has(o.op)) {
+        path.push(i); const M = mul(ctm, vt);
+        if (o.op === 're' && v.length === 4) { for (const [x, y] of [[v[0], v[1]], [v[0] + v[2], v[1] + v[3]]]) pts.push(apply(M, x, y)); }
+        else for (let k = 0; k + 1 < v.length; k += 2) if (isFinite(v[k]) && isFinite(v[k + 1])) pts.push(apply(M, v[k], v[k + 1]));
+      } else if (o.op === 'W' || o.op === 'W*') clip = true;
+      else if (PAINT.has(o.op)) {
+        // un percorso che ritaglia resta (toglierlo cambierebbe quello che c'è dopo)
+        if (pts.length && !clip && fuori(bbox(pts))) { for (const k of path) drop.add(k); drop.add(i); stat.disegni++; }
+        path = []; pts = []; clip = false;
+      } else if (o.op === 'Do' || o.op === 'BI') {
+        const b = quadrato(mul(ctm, vt));
+        if (fuori(b)) { drop.add(i); stat.immagini++; }
+        else if (b.x0 < R.x0 - 0.5 || b.x1 > R.x1 + 0.5 || b.y0 < R.y0 - 0.5 || b.y1 > R.y1 + 0.5) stat.aCavallo++;
+      }
+    }
+    if (repl.size || drop.size) {
+      const pieces = [asciiBytes('q\n')]; let pos = 0;
+      ops.forEach((o, idx) => {
+        if (drop.has(idx)) { pieces.push(bytes.subarray(pos, o.start), asciiBytes('\n')); pos = o.end; }
+        else if (repl.has(idx)) { pieces.push(bytes.subarray(pos, o.start), asciiBytes(repl.get(idx))); pos = o.end; }
+      });
+      pieces.push(bytes.subarray(pos), asciiBytes('\nQ\n'));
+      let len = 0; pieces.forEach(p => len += p.length);
+      const out = new Uint8Array(len); let k = 0; pieces.forEach(p => { out.set(p, k); k += p.length; });
+      page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+    }
+    // commenti e collegamenti fuori (i campi dei moduli restano: sono legati al modulo del documento)
+    const an = look(ctx, page.node.get(N('Annots')));
+    if (an instanceof PDFArray) {
+      const keep = [];
+      for (const ref of an.asArray()) {
+        const d = look(ctx, ref), rc = d instanceof PDFDict ? arr(ctx, d.get(N('Rect')))?.map(num) : null;
+        if (!rc || rc.length !== 4 || !rc.every(isFinite) || nm(d.get(N('Subtype'))) === 'Widget') { keep.push(ref); continue; }
+        if (fuori(bbox([[rc[0], rc[1]], [rc[2], rc[3]]].map(([x, y]) => apply(vt, x, y))))) stat.commenti++; else keep.push(ref);
+      }
+      if (stat.commenti) page.node.set(N('Annots'), ctx.obj(keep));
+    }
+    // i riquadri della pagina: il rettangolo, in coordinate del PDF
+    const iv = inv(vt), b = bbox([[R.x0, R.y0], [R.x1, R.y1]].map(([x, y]) => apply(iv, x, y)));
+    const w = b.x1 - b.x0, hh = b.y1 - b.y0;
+    page.setMediaBox(b.x0, b.y0, w, hh); page.setCropBox(b.x0, b.y0, w, hh);
+    for (const k of ['BleedBox', 'TrimBox', 'ArtBox']) page.node.delete(N(k));
+    return stat;
+  }
+
+  return { cropPage, removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
 })();
 
 /* =====================================================================
@@ -2137,6 +2233,7 @@ const Drawer = (() => {
         h('div', { class: 'dr-brand' }, h('span', { class: 'dr-logo', html: Brand.logoSvg(64, { live: true }) }),
           h('div', {}, h('div', { class: 'dr-wm' }, 'file', h('b', {}, '360')), h('p', { class: 'dr-motto' }, 'Ogni lavoro sui tuoi file, in un giro solo.'))),
         h('button', { type: 'button', class: 'dr-x', 'aria-label': 'Chiudi il menu', onclick: () => close() }, ic('x', 20))),
+      (() => { const r = typeof Installa !== 'undefined' ? Installa.riga() : null; return r ? h('section', { class: 'dr-sec', 'aria-label': 'App' }, h('h3', {}, 'App'), r) : null; })(),
       h('nav', { class: 'dr-sec', 'aria-label': 'Inizia' }, h('h3', {}, 'Inizia'),
         row('upload', 'Apri un file', 'PDF, foto, .p7m, fatture XML, bilanci', () => fileIn.click(), { cls: 'main' }),
         row('search', 'Cerca uno strumento', 'Scrivi cosa devi fare, anche a parole tue', () => Cmd.show(), { kbd: MOD + ' K' }),
@@ -2441,9 +2538,11 @@ const InstallTip = {
   standalone: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   el() {
     if (!IS_TOUCH || IS_ARTIFACT || this.standalone() || !/^https:$/.test(location.protocol)) return null;
+    if (typeof Installa !== 'undefined' && !Installa.proponibile()) return null;
     try { if (localStorage.getItem(this.K)) return null; } catch { return null; }
     const ios = IS_IOS, box = h('div', { class: 'inst-tip' }, h('span', { class: 'inst-ic' }, ic('phone', 20)),
-      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un’app'), h('span', { class: 'muted small' }, ios ? 'Tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».' : 'Dal menu del browser scegli «Installa app» o «Aggiungi a schermata Home».')),
+      h('div', { class: 'inst-t' }, h('b', {}, 'Usala come un’app'), h('span', { class: 'muted small' }, 'Si apre a tutto schermo, apre i tuoi file e funziona anche senza internet.')),
+      typeof Installa !== 'undefined' ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => Installa.installa() }, ios ? 'Come si fa' : 'Installa') : null,
       h('button', { class: 'icon-btn', title: 'Chiudi', 'aria-label': 'Chiudi', onclick: () => { try { localStorage.setItem(this.K, '1'); } catch { } box.remove(); } }, ic('x', 16)));
     return box;
   },
@@ -2457,7 +2556,7 @@ function showPage(id) {
   const main = $('#main');
   const body = h('div', { class: 'page-body' });
   main.replaceChildren(h('div', { class: 'tool page', style: { '--hue': P.hue } },
-    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', {}, P.desc))),
+    h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(P.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, P.title), h('p', { title: P.desc }, P.desc))),
     body), siteFoot());
   main.scrollTop = 0;
   try { P.render(body); } catch (e) { Errors.show(e); }
@@ -2481,7 +2580,7 @@ function openTool(id, preload, { fresh = false } = {}) {
     h('div', { class: 'toolhead' },
       iconBtn('back', 'Home', () => nav('')),
       h('div', { class: 't-ic' }, ic(t.icon, 22)),
-      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', {}, t.desc)),
+      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', { title: t.desc }, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined' ? (() => { const b = h('button', { class: 'icon-btn th-fav' + (Favs.has(id) ? ' on' : ''), 'aria-pressed': String(Favs.has(id)), title: Favs.has(id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)', onclick: () => { const on = Favs.toggle(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti (in cima alla barra e nella ricerca)'; b.replaceChildren(ic(on ? 'star' : 'star-o', 18)); toast(on ? `«${t.short}» tra i preferiti` : `«${t.short}» tolto dai preferiti`); } }, ic(Favs.has(id) ? 'star' : 'star-o', 18)); return b; })() : null,
       // un problema mentre si usa lo strumento: si segnala da qui, con lo strumento e (se lo vuoi) il file in uso

@@ -293,7 +293,7 @@ const ZipDivisa = (() => {
       }
       v.off += sposta;
       v.nomeB = nomeB; v.nome = nomeDi(nomeB, v.flags & 0x800); v.xC = senzaZip64(x.slice()); v.comm = cd.slice(o + 46 + nl + xl, o + 46 + nl + xl + cl);
-      v.dir = /[\\/]$/.test(v.nome) && v.csize === 0; v.cifrato = !!(v.flags & 1); v.ord = i; v.fonte = file;
+      v.dir = /[\\/]$/.test(v.nome) && v.usize === 0; v.cifrato = !!(v.flags & 1); v.ord = i; v.fonte = file;
       voci.push(v); o += 46 + nl + xl + cl;
     }
     // le intestazioni locali: dove cominciano i dati e quali campi extra hanno (pochi byte per file, a gruppi)

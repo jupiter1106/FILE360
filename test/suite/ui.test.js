@@ -126,6 +126,61 @@ test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più
   txt = await salva(page);
   ok(!/Revisione conti|Ricavi 2026|495,13|Pratica SUAP/.test(txt), 'il testo della tabella eliminata resta nel PDF: ' + txt.slice(0, 160));
 });
+test('Modifica › Ritaglia pagina: riquadro con maniglie, annulla, margini in mm, uguale su tutte; nel PDF salvato la pagina è il riquadro e il testo fuori è eliminato davvero', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  await page.locator('.rb[data-mode="crop"]').click();
+  ok(await page.locator('.v-overlay').getAttribute('data-tool') === 'crop', 'la modalità Ritaglia non si attiva');
+  const ov = await page.locator('.v-overlay').boundingBox();
+  const trascina = async (x0, y0, x1, y1) => { await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 }); await page.mouse.move(x1, y1, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(250); };
+  await trascina(ov.x + ov.width * 0.03, ov.y + ov.height * 0.08, ov.x + ov.width * 0.97, ov.y + ov.height * 0.42);
+  ok(await page.locator('.crop-box.on').count() === 1 && await page.locator('.crop-velo').count() === 4, 'riquadro o velo mancanti');
+  ok(await page.locator('.crop-box .crop-h').count() === 8, 'mancano le 8 maniglie');
+  ok(/\d+ × \d+ mm/.test(await page.locator('.crop-mis').innerText()), 'misura del riquadro assente');
+  const box = () => page.locator('.crop-box').boundingBox();
+  const b1 = await box();
+  // maniglia in basso a destra: il riquadro si stringe; Ctrl+Z lo riporta com'era
+  const se = await page.locator('.crop-se').boundingBox();
+  await trascina(se.x + se.width / 2, se.y + se.height / 2, se.x - 60, se.y - 40);
+  const b2 = await box(); ok(b2.width < b1.width - 40 && b2.height < b1.height - 25, 'la maniglia non ridimensiona');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(250);
+  const b3 = await box(); ok(Math.abs(b3.width - b1.width) < 2 && Math.abs(b3.height - b1.height) < 2, 'Ctrl+Z non riporta il riquadro com’era');
+  // margine «Sopra» in millimetri
+  const sopra = page.locator('.crop-m input').first();
+  await sopra.fill('20'); await sopra.press('Enter'); await page.waitForTimeout(250);
+  ok(await page.locator('.crop-m input').first().inputValue() === '20', 'il margine scritto non resta');
+  // uguale su tutte le pagine
+  await page.locator('.crop-az .btn', { hasText: 'Uguale su tutte le pagine' }).click(); await page.waitForTimeout(400);
+  const N = await page.evaluate(() => document.querySelectorAll('.v-th').length);
+  ok(N > 1 && new RegExp(`${N} pagine ritagliate`).test(await page.locator('.side').innerText()), 'il ritaglio non è su tutte le pagine: ' + N);
+  // dove sta il riquadro, in punti della pagina
+  const R = await page.evaluate(() => { const o = document.querySelector('.v-overlay'), c = document.querySelector('.crop-box'), k = o.getBoundingClientRect(), r = c.getBoundingClientRect(); return { fx0: (r.left - k.left) / k.width, fy0: (r.top - k.top) / k.height, fx1: (r.right - k.left) / k.width, fy1: (r.bottom - k.top) / k.height }; });
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  ok(/pagine ritagliate: fuori dal riquadro eliminati dal file \d+ caratteri/.test(await page.locator('.modal.res').innerText()), 'nota del risultato: ' + (await page.locator('.modal.res').innerText()).slice(0, 300));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const fs = require('fs'), dati = [...fs.readFileSync(await dl.path())], orig = [...fs.readFileSync(fx('contratto.pdf'))];
+  const v = await page.evaluate(async ([a, o, R]) => {
+    const prima = await pdfjsLib.getDocument({ data: new Uint8Array(o) }).promise, dopo = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise;
+    const p0 = await prima.getPage(1), vp = p0.getViewport({ scale: 1 }), p1 = await dopo.getPage(1), v1 = p1.getViewport({ scale: 1 });
+    const x0 = R.fx0 * vp.width, x1 = R.fx1 * vp.width, y0 = R.fy0 * vp.height, y1 = R.fy1 * vp.height;
+    const dentro = [], fuori = [];
+    for (const it of (await p0.getTextContent()).items) {
+      const s = it.str.trim(); if (s.length < 6) continue;
+      const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]), w = it.width, hh = it.height;
+      if (x >= x0 + 1 && x + w <= x1 - 1 && y - hh >= y0 + 1 && y <= y1 - 1) dentro.push(s);
+      else if (y < y0 - 2 || y - hh > y1 + 2) fuori.push(s);
+    }
+    const testo = (await p1.getTextContent()).items.map(i => i.str).join(' ');
+    // il contratto di prova ripete alcune frasi: contano solo quelle che sulla pagina compaiono una volta
+    const tutte = (await p0.getTextContent()).items.map(i => i.str.trim()), una = s => tutte.filter(x => x.includes(s) || s.includes(x) && x.length >= 6).length === 1;
+    return { w: v1.width, h: v1.height, attesa: { w: x1 - x0, h: y1 - y0 }, dentro, fuori: fuori.filter(una), testo, n: dopo.numPages, w2: (await dopo.getPage(2)).getViewport({ scale: 1 }).width };
+  }, [dati, orig, R]);
+  ok(Math.abs(v.w - v.attesa.w) < 2 && Math.abs(v.h - v.attesa.h) < 2, `la pagina salvata non è il riquadro: ${v.w}×${v.h} invece di ${v.attesa.w.toFixed(1)}×${v.attesa.h.toFixed(1)}`);
+  ok(v.dentro.length >= 3, 'troppo poco testo dentro il riquadro per la prova: ' + JSON.stringify({ d: v.dentro.length, f: v.fuori.length, R, a: v.attesa }));
+  ok(v.dentro.every(s => v.testo.includes(s)), 'testo dentro il riquadro perso: ' + v.dentro.filter(s => !v.testo.includes(s)).slice(0, 3).join(' | '));
+  ok(v.fuori.length >= 3 && v.fuori.every(s => !v.testo.includes(s)), 'testo fuori dal riquadro ancora nel file: ' + v.fuori.filter(s => v.testo.includes(s)).slice(0, 3).join(' | '));
+  ok(Math.abs(v.w2 - v.w) < 2, 'la seconda pagina non ha lo stesso ritaglio');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('home: i compiti di tutti i giorni aprono lo strumento giusto con un tocco', async b => {
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.intent').count() >= 10, 'meno di 10 compiti');
