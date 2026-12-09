@@ -30,6 +30,17 @@ with zipfile.ZipFile(d + '/prova.zip', 'w', zipfile.ZIP_DEFLATED) as z:
   for i in range(1, 13): z.writestr(f'Serie/file {i}.txt', f'n {i}')
 `, DIR]);
 fs.writeFileSync(path.join(DIR, 'segreto.txt'), 'contenuto riservato di prova');
+// archivio misto (file sintetici di prova): PDF, foto, una fattura elettronica dal nome e una riconoscibile solo dal contenuto
+{ const FX = path.join(__dirname, '..', 'fixtures'); execFileSync('python3', ['-I', '-c', `
+import zipfile, sys
+d, fx = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(d + '/misto.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+  for n in ['contratto.pdf', 'referto-1.pdf', 'referto-2.pdf']: z.write(fx + '/' + n, 'Documenti/' + n)
+  z.write(fx + '/foto-documento.jpg', 'Foto/uno.jpg'); z.write(fx + '/foto-documento.jpg', 'Foto/due.jpg')
+  x = open(fx + '/IT01234567890_FPR01.xml', 'rb').read()
+  z.writestr('Fatture/IT01234567890_FPR01.xml', x); z.writestr('Fatture/fattura-marzo.xml', x.replace(b'<Numero>', b'<Numero>B', 1))
+  z.writestr('Fatture/impostazioni.xml', '<?xml version="1.0"?><config><v>1</v></config>')
+`, DIR, FX]); }
 execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 'protetto.zip'), path.join(DIR, 'segreto.txt')], { stdio: 'ignore' });
 
 (async () => {
@@ -239,6 +250,32 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok(!/consegna=/.test(nuova.url()), 'l’indirizzo conserva la consegna: ' + nuova.url());
     const resto = await nuova.evaluate(() => new Promise(ok => { const r = indexedDB.open('file360-consegne', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').count(); q.onsuccess = () => ok(q.result); }; }));
     ok(resto === 0, 'la consegna resta nel browser');
+    await nuova.close();
+  });
+  await prova('archivio misto: propone «Apri le fatture» (anche quella riconosciuta dal contenuto), «Vedi tutti» e «Unisci»; «Vedi tutti» apre le anteprime da scorrere', async () => {
+    await apriDaCartella('misto.zip'); await page.waitForSelector('#cz-idee');
+    await page.waitForFunction(() => /2 fatture elettroniche/.test(document.querySelector('#cz-idee')?.innerText || ''), null, { timeout: 10000 });
+    const t = await page.locator('#cz-idee').innerText();
+    ok(/3 PDF e 2 foto/.test(t) && /Vedi tutti/.test(t) && /Unisci i 3 PDF/.test(t) && /Apri le fatture/.test(t), 'proposte: ' + t.replace(/\s+/g, ' '));
+    // le fatture vanno allo strumento giusto, solo loro
+    let [nuova] = await Promise.all([ctx.waitForEvent('page'), page.locator('#cz-idee .btn', { hasText: 'Apri le fatture' }).click()]);
+    nuova.on('pageerror', e => errori.push('file360: ' + e.message));
+    await nuova.waitForFunction(() => location.pathname.includes('fattur') || location.hash.includes('fatture'), null, { timeout: 20000 });
+    await nuova.waitForFunction(() => /\b2 di 2\b|2 fatture/.test(document.querySelector('#main')?.innerText || ''), null, { timeout: 30000 }).catch(async () => { throw new Error('Fatture non ha ricevuto i 2 file: ' + nuova.url() + ' ' + (await nuova.locator('#main').innerText()).slice(0, 300).replace(/\s+/g, ' ')); });
+    await nuova.close();
+    // «Vedi tutti»: il visore con le anteprime di tutti i PDF e le foto, disegnate mentre si scorre
+    [nuova] = await Promise.all([ctx.waitForEvent('page'), page.locator('#cz-idee .btn', { hasText: 'Vedi tutti' }).click()]);
+    nuova.on('pageerror', e => errori.push('file360: ' + e.message));
+    await nuova.waitForSelector('.av-gal .av-gc', { timeout: 20000 });
+    ok(await nuova.locator('.av-gal .av-gc').count() === 5, 'anteprime: ' + await nuova.locator('.av-gal .av-gc').count());
+    await nuova.waitForFunction(() => document.querySelectorAll('.av-gt canvas').length === 3 && document.querySelectorAll('.av-gt img').length === 2, null, { timeout: 30000 }).catch(async () => { throw new Error('anteprime disegnate: ' + await nuova.evaluate(() => document.querySelectorAll('.av-gt canvas').length + ' pdf, ' + document.querySelectorAll('.av-gt img').length + ' foto · ' + JSON.stringify(Apri._stato().items.map(x => [x.nome, x.stato, x.tipo])))); });
+    ok(/5 file aperti/.test(await nuova.locator('.av-bar h1').innerText()), 'titolo: ' + await nuova.locator('.av-bar h1').innerText());
+    ok(await nuova.locator('.av-tab-tutti.on').count() === 1, 'la scheda «Tutti» non è quella attiva');
+    // un clic su un’anteprima apre il file; la scheda «Tutti» riporta alla galleria
+    await nuova.locator('.av-gc', { hasText: 'referto-1.pdf' }).click();
+    await nuova.waitForSelector('.av-pg .av-cv', { timeout: 20000 });
+    ok(await nuova.locator('.av-bar h1').innerText() === 'referto-1.pdf', 'non ha aperto il file scelto');
+    await nuova.locator('.av-tab-tutti .av-tb').click(); await nuova.waitForSelector('.av-gal');
     await nuova.close();
   });
   await prova('telefono: niente scorrimento orizzontale, azioni raggiungibili', async () => {

@@ -494,7 +494,7 @@ function initApp() {
     const files = (v?.files || []).filter(f => f instanceof Blob);
     try { history.replaceState(null, '', location.pathname); } catch { }
     if (!files.length) { if (Apri.inArrivo()) { Apri.annullaArrivo(); route(); } toast('I file non sono più disponibili: riaprili dalla cartella.', 'warn'); return; }
-    if (v.strumento && TOOLS[v.strumento]) handoff(v.strumento, files.length > 1 ? files : files[0]); else Apri.mostra(files);
+    if (v.strumento && TOOLS[v.strumento]) handoff(v.strumento, files.length > 1 ? files : files[0]); else Apri.mostra(files, { galleria: v.strumento === 'galleria' });
   })(); }
   if (PATH_MODE) window.addEventListener('popstate', navHandler);
   buildRail();

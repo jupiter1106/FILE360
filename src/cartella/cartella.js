@@ -206,7 +206,7 @@ const Cartella = (() => {
     spaz = h('div', { class: 'cz-spaz' });
     lista = h('div', { class: 'cz-lista', role: 'grid', tabindex: '0', 'aria-label': 'Contenuto dell’archivio', 'aria-multiselectable': 'true', onscroll: () => disegnaRighe(), onkeydown: tasti, oncontextmenu: e => { if (e.target === lista || e.target === spaz) { e.preventDefault(); st.sel.clear(); disegnaRighe(); menuContesto(e, null); } } }, spaz);
     corpo = h('div', { class: 'cz-corpo' + (st.lato ? ' lato' : '') }, h('div', { class: 'cz-tab' }, testaL, lista), st.lato ? h('aside', { class: 'cz-lato', 'aria-label': 'Anteprima' }) : null);
-    app.replaceChildren(...[testa, barraProposta(), schede, nav, pw, corpo].filter(Boolean), h('footer', { class: 'cz-piede', 'aria-live': 'polite' }), $('#cz-prog') || h('div', { id: 'cz-prog', hidden: true }));
+    app.replaceChildren(...[testa, barraProposta(), barraIdee(), schede, nav, pw, corpo].filter(Boolean), h('footer', { class: 'cz-piede', 'aria-live': 'polite' }), $('#cz-prog') || h('div', { id: 'cz-prog', hidden: true }));
     disegnaLista(); piede(); lato();
   }
   function disegnaLista() {
@@ -310,13 +310,14 @@ const Cartella = (() => {
   // un file passa a file360 (finestra nuova): si lascia nell'archivio del browser, la finestra lo prende e lo cancella
   async function apriInFile360(nodi, strumento) {
     const files = [];
+    if (nodi.length > 5) avviso(`Preparo ${plur(nodi.length, 'file', 'file')} per file360…`, 'ok');
     for (const n of nodi) { const b = await blobDi(n); if (!b) return; files.push(new File([b], n.nome, { type: mime(n.nome), lastModified: +(n.t || Date.now()) })); }
     await consegna(files, strumento);
   }
   async function consegna(files, strumento) {
     try {
       const id = await Consegne.metti({ files, strumento: strumento || null, t: Date.now() });
-      const u = '/?' + (strumento ? '' : 'apri&') + 'consegna=' + id;
+      const u = '/?' + (strumento && strumento !== 'galleria' ? '' : 'apri&') + 'consegna=' + id;
       if (!window.open(u, '_blank')) location.href = u;
     } catch (e) { avviso('Non riesco a passare il file a file360: ' + e.message, 'bad'); }
   }
@@ -652,6 +653,59 @@ const Cartella = (() => {
         h('span', {}, 'Conferma con il pulsante: la prima volta scegli la cartella dello ZIP (la finestra si apre già lì), poi file360 la ricorda.')),
       h('button', { type: 'button', class: 'btn primary', onclick: () => { chiudi(); estraiRapido(azione); } }, ic('extract', 17), AZIONI[azione]),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: chiudi }, ic('x', 18)));
+  }
+  /* ---------- che cosa c'è nell'archivio, e cosa farne con file360 ----------
+     Dai nomi subito, poi (per gli XML) da un'occhiata all'inizio del file: fatture elettroniche → «Fatture»; bilanci
+     XBRL → «XBRL»; più PDF o foto → «Vedi tutti» (le anteprime da scorrere nel visore di file360) e «Unisci»; file
+     firmati → «Firme». Un clic passa a file360 solo i file che servono, sempre sul computer. */
+  const FATTURA_NOME = /^[A-Z]{2}[A-Z0-9]{2,28}_[A-Z0-9]{1,5}(_[A-Z]{2}_[0-9]{3})?\.xml(\.p7m)?$/i;
+  function idee(a) {
+    if (a.idee) return a.idee;
+    const tutti = fileSotto(a.radice).filter(n => !n.sistema);
+    const I = a.idee = { fatture: [], xbrl: [], pdf: [], img: [], firmati: [], letti: false };
+    const xml = [];
+    for (const n of tutti) {
+      const e = ext(n.nome), nm = n.nome;
+      if (FATTURA_NOME.test(nm)) I.fatture.push(n);
+      else if (e === 'xbrl') I.xbrl.push(n);
+      else if (e === 'xml') xml.push(n);
+      else if (e === 'pdf') I.pdf.push(n);
+      else if (/^(jpg|jpeg|jfif|png|webp|gif|bmp|heic|heif|tif|tiff|avif)$/.test(e)) I.img.push(n);
+      else if (/^(p7m|tsd|m7m)$/.test(e)) I.firmati.push(n);
+    }
+    // gli XML con un nome qualsiasi: si guarda l'inizio (al massimo 60 file piccoli)
+    (async () => {
+      for (const n of xml.slice(0, 60)) {
+        if (n.size > 8e6 || (Z.serveP(n.v) && !st.pw)) continue;
+        const b = await blobDi(n, { zitto: true }); if (!b) continue;
+        const t = await b.slice(0, 6000).text();
+        if (/FatturaElettronica/.test(t)) I.fatture.push(n); else if (/xbrl/i.test(t)) I.xbrl.push(n);
+      }
+      I.letti = true;
+      if (st.a && corr() === a) { const v = $('#cz-idee'), nuovo = barraIdee(); if (v && nuovo) v.replaceWith(nuovo); else if (!v && nuovo) ($('#cz-proponi') || $('#cz .cz-testa'))?.after(nuovo); }
+    })();
+    return I;
+  }
+  function barraIdee() {
+    const a = corr(); if (!a) return null;
+    const I = idee(a), voci = [];
+    const btn = (icona, testo, fn, primo = false) => h('button', { type: 'button', class: 'btn sm' + (primo ? ' primary' : ''), onclick: fn }, ic(icona, 15), testo);
+    const vedibili = [...I.pdf, ...I.img];
+    if (I.fatture.length) voci.push([plur(I.fatture.length, 'fattura elettronica', 'fatture elettroniche'), btn('invoice', I.fatture.length > 1 ? 'Apri le fatture' : 'Apri la fattura', () => apriInFile360(I.fatture, 'fatture'), true)]);
+    if (I.xbrl.length) voci.push([plur(I.xbrl.length, 'bilancio XBRL', 'bilanci XBRL'), btn('xbrl', 'Leggi il bilancio', () => apriInFile360(I.xbrl.slice(0, 1), 'xbrl'), !I.fatture.length)]);
+    if (vedibili.length > 1) {
+      const lab = I.pdf.length && I.img.length ? `${plur(I.pdf.length, 'PDF', 'PDF')} e ${plur(I.img.length, 'foto', 'foto')}` : I.pdf.length ? plur(I.pdf.length, 'PDF', 'PDF') : plur(I.img.length, 'foto', 'foto');
+      const troppi = vedibili.length > 200;
+      voci.push([lab,
+        btn('grid', troppi ? 'Vedi i primi 200' : 'Vedi tutti', () => apriInFile360(vedibili.slice(0, 200), 'galleria'), !voci.length),
+        I.pdf.length > 1 ? btn('merge', `Unisci i ${I.pdf.length} PDF`, () => apriInFile360(I.pdf, 'unisci')) : null,
+        I.img.length > 1 && !I.pdf.length ? btn('photo', 'Foto in un PDF', () => apriInFile360(I.img, 'immagini')) : null]);
+    }
+    if (I.firmati.length) voci.push([plur(I.firmati.length, 'file firmato', 'file firmati'), btn('seal', 'Verifica le firme', () => apriInFile360(I.firmati, 'firme'))]);
+    if (!voci.length) return null;
+    return h('div', { id: 'cz-idee', class: 'cz-idee', role: 'region', 'aria-label': 'Cosa fare con questi file' },
+      h('span', { class: 'cz-id-t' }, ic('wand', 16), 'Nell’archivio'),
+      voci.map(([t, ...bs]) => h('div', { class: 'cz-idea' }, h('span', { class: 'cz-idea-t' }, t), bs)));
   }
   function avvia() {
     const attende = /[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window;

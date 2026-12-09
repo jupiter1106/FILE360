@@ -35,6 +35,12 @@ body{margin:0}
 .cz-proponi .cz-pr-t span{color:var(--muted);font-size:13px}
 .cz-proponi .btn{flex:none}
 @media (max-width:640px){.cz-proponi{flex-wrap:wrap}.cz-proponi .btn.primary{flex:1;justify-content:center}}
+/* cosa c'è nell'archivio e cosa farne: una riga sottile sotto il titolo */
+.cz-idee{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2) var(--s-4);padding:var(--s-2) var(--s-4);border-bottom:1px solid var(--line);background:var(--surface-2)}
+.cz-id-t{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent)}
+.cz-idea{display:inline-flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.cz-idea-t{font-size:13px;color:var(--muted)}
+.cz-idea .btn{flex:none}
 .cz-pw{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;padding:var(--s-2) var(--s-4);background:var(--warn-soft,var(--surface-2));border-bottom:1px solid var(--line);font:500 13px/18px var(--font)}
 .cz-pw .input{max-width:220px;min-height:32px}
 .cz-pw-no{color:var(--danger-fill);font-weight:600}

@@ -17,7 +17,7 @@ const Apri = (() => {
   const IMG_NATIVE = /^(jpg|png|gif|webp|avif|bmp)$/;
   const TESTO_MAX = 3e6;          // oltre, il testo si mostra com'è (convertirlo in PDF richiederebbe migliaia di pagine)
   const ZOOMS = [.5, .67, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
-  let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0;
+  let items = [], cur = 0, seq = 0, zoom = 1, lato = false, gen = 0, tutti = false;   // tutti: la galleria con le anteprime di ogni file
   // l'app è stata aperta da un file: finché il file non arriva (pochi istanti) si mostra il visore vuoto, non la home
   let attesa = /[?&]apri(=|&|$)/.test(location.search) && ('launchQueue' in window || /[?&]consegna=/.test(location.search));
   if (attesa) setTimeout(() => { if (!attesa) return; attesa = false; try { history.replaceState(null, '', location.pathname); } catch { } route(); }, 4000);
@@ -58,7 +58,7 @@ const Apri = (() => {
   }
 
   /* ---------- preparazione: ciò che si vede (il PDF convertito, le immagini, l'elenco dello ZIP) ---------- */
-  function stato(it, s, msg = '') { it.stato = s; it.msg = msg; if (V && V.it === it) disegnaVista(); aggiornaBarra(); }
+  function stato(it, s, msg = '') { it.stato = s; it.msg = msg; if (V && V.it === it) disegnaVista(); if (G) G.carta(it); aggiornaBarra(); }
   async function prepara(it) {
     if (it.prep) return it.prep;
     return it.prep = (async () => {
@@ -212,9 +212,10 @@ const Apri = (() => {
 
   /* ---------- arrivo dei file ---------- */
   function nuovo(f) { return { id: ++seq, file: f, stato: 'attesa', msg: '', tipo: null, pdf: null, conv: '', note: [], pagine: null, pos: null }; }
-  function mostra(files, { aggiungi = false } = {}) {
+  function mostra(files, { aggiungi = false, galleria = false } = {}) {
     files = [...files].filter(Boolean); if (!files.length) return;
     if (!aggiungi) { chiudiTutti(); lato = false; zoom = 1; }
+    tutti = galleria && items.length + files.length > 1;
     const nuovi = files.map(nuovo); items.push(...nuovi); cur = items.indexOf(nuovi[0]);
     if (typeof Counter !== 'undefined') try { Counter.files(files); } catch { }
     nuovi.forEach((it, i) => { if (i === 0) prepara(it); else setTimeout(() => prepara(it), 300 * i); });
@@ -264,6 +265,7 @@ const Apri = (() => {
     const mia = barra;
     onLeave(() => { document.removeEventListener('keydown', tasti); document.removeEventListener('wheel', rotella); if (barra !== mia) return; salvaPos(); chiudiVista(); insOff?.(); insOff = null; gen++; barra = corpo = latoEl = null; });
     if (!items.length) { V = null; box.replaceChildren(h('div', { class: 'av-stato' }, h('span', { class: 'av-spin', 'aria-hidden': 'true' }), h('p', {}, 'Apro il file…'))); aggiornaBarra(); return; }
+    if (tutti && items.length > 1) { V = null; document.title = plural(items.length, 'file', 'file') + ' · file360'; aggiornaBarra(); galleria(box); return; }
     const it = items[cur];
     document.title = it.file.name + ' · file360';
     V = { it, box, root };
@@ -273,6 +275,7 @@ const Apri = (() => {
     prepara(it);
   }
   function scegliFile(i) {
+    if (tutti && items[i]) { salvaPos(); tutti = false; cur = i; pagina(); return; }
     if (i === cur || !items[i]) return;
     salvaPos(); cur = i; lato && latoEl && (latoEl.hidden = false);
     pagina();
@@ -283,6 +286,27 @@ const Apri = (() => {
     if (!barra || !barra.isConnected) return;
     const it = items[cur];
     if (!it) { barra.replaceChildren(h('div', { class: 'av-r1' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 'av-tt' }, h('h1', {}, 'Apri con file360')))); return; }
+    const schede = () => items.length > 1 ? h('nav', { class: 'av-tabs', 'aria-label': 'File aperti' },
+      h('div', { class: 'av-tab av-tab-tutti' + (tutti ? ' on' : '') }, h('button', { type: 'button', class: 'av-tb', 'aria-current': tutti ? 'true' : null, title: 'Le anteprime di tutti i file', onclick: () => { if (!tutti) { salvaPos(); tutti = true; pagina(); } } }, ic('grid', 14), `Tutti (${items.length})`)),
+      items.map((x, i) => h('div', { class: 'av-tab' + (!tutti && i === cur ? ' on' : '') },
+        h('button', { type: 'button', class: 'av-tb', 'aria-current': !tutti && i === cur ? 'true' : null, title: x.file.name, onclick: () => scegliFile(i) }, h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }), x.file.name),
+        iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx')))) : null;
+    if (tutti && items.length > 1) {
+      // la galleria: quanti file e di che tipo, e le funzioni che lavorano con tutti insieme
+      const conta = new Map(); for (const x of items) { const l = x.stato === 'attesa' ? null : (TIPI[x.tipo || 'altro'] || TIPI.altro)[0]; if (l) conta.set(l, (conta.get(l) || 0) + 1); }
+      const pag = items.reduce((n, x) => n + (x.pagine || 0), 0);
+      const meta = [[...conta].map(([l, n]) => `${n} ${l}`).join(', '), pag ? plural(pag, 'pagina', 'pagine') + ' in tutto' : null, fmtSize(items.reduce((n, x) => n + x.file.size, 0))].filter(Boolean).join(' · ');
+      const sugT = (() => { try { return Flow.suggest(items.map(x => x.file)).filter(id => TOOLS[id]?.multiple).slice(0, 3); } catch { return []; } })();
+      barra.replaceChildren(
+        h('div', { class: 'av-r1' },
+          iconBtn('back', 'Home', () => nav('')),
+          h('i', { class: 'wb-ext', style: { background: 'var(--accent)' }, 'aria-hidden': 'true' }, items.length),
+          h('div', { class: 'av-tt' }, h('h1', {}, plural(items.length, 'file aperto', 'file aperti')), h('span', { class: 'av-meta' }, meta)),
+          sugT.length ? h('div', { class: 'av-sug av-sug-tutti' }, sugT.map(id => h('button', { type: 'button', class: 'btn sm ' + (id === sugT[0] ? 'primary' : 'ghost av-sg'), style: { '--hue': TOOLS[id].hue }, title: TOOLS[id].desc, onclick: () => usa(id, true) }, ic(TOOLS[id].icon, 15), (TOOLS[id].short || TOOLS[id].title) + ' tutti'))) : null),
+        schede());
+      const b0 = barra; requestAnimationFrame(() => { if (b0.isConnected) b0.parentElement.style.setProperty('--av-bar', b0.offsetHeight + 'px'); });
+      return;
+    }
     const [lab, col] = TIPI[it.tipo || 'altro'] || TIPI.altro;
     const f = it.file, e = (ext(f) || '?').toUpperCase().slice(0, 4);
     const meta = [it.dentro ? 'File firmato · ' + (TIPI[it.tipo]?.[0] || 'File') : lab, it.pagine ? plural(it.pagine, 'pagina', 'pagine') : null, it.voci ? plural(it.voci.length, 'file', 'file') : null, fmtSize(f.size), it.conv || null].filter(Boolean).join(' · ');
@@ -302,12 +326,57 @@ const Apri = (() => {
         h('i', { class: 'wb-ext', style: { background: col }, 'aria-hidden': 'true' }, e),
         h('div', { class: 'av-tt' }, h('h1', { title: f.name }, f.name), h('span', { class: 'av-meta' }, meta, h('span', { class: 'av-pn' }, V?.pn || ''))),
         zoomEl, stampaB, scarica, sug.length ? h('div', { class: 'av-sug' }, sug) : null, lav),
-      items.length > 1 ? h('nav', { class: 'av-tabs', 'aria-label': 'File aperti' }, items.map((x, i) => h('div', { class: 'av-tab' + (i === cur ? ' on' : '') },
-        h('button', { type: 'button', class: 'av-tb', 'aria-current': i === cur ? 'true' : null, title: x.file.name, onclick: () => scegliFile(i) }, h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }), x.file.name),
-        iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx')))) : null);
+      schede());
     // l'altezza della barra: le pagine raggiunte con un salto e il pannello laterale si fermano sotto di lei
     const b = barra; requestAnimationFrame(() => { if (b.isConnected) b.parentElement.style.setProperty('--av-bar', b.offsetHeight + 'px'); });
   }
+  /* ---------- galleria: le anteprime di tutti i file aperti ----------
+     Una griglia che si scorre: per ogni file la prima pagina (o la foto), il nome, il tipo e le pagine; un clic lo apre.
+     Le anteprime si disegnano solo quando entrano nello schermo, due alla volta, così anche cento PDF scorrono fluidi. */
+  let G = null;
+  function galleria(box) {
+    G?.chiudi();
+    const carte = new Map(), coda = [], io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = e.target._it; io.unobserve(e.target); metti(it); } }, { rootMargin: '400px 0px' });
+    let attivi = 0, chiuso = false;
+    const metti = it => { if (!coda.includes(it)) coda.push(it); avanti(); };
+    const avanti = () => { while (attivi < 2 && coda.length) { const it = coda.shift(); attivi++; disegnaMini(it).finally(() => { attivi--; avanti(); }); } };
+    async function disegnaMini(it) {
+      const c = carte.get(it); if (!c || chiuso) return;
+      if (it.stato === 'attesa' || it.stato === 'lavoro') { await prepara(it); }
+      if (chiuso || !c.isConnected) return;
+      const t = c.querySelector('.av-gt'); if (t.dataset.ok) return;
+      if (it.foto?.length) { t.replaceChildren(h('img', { src: it.foto[0].url, alt: '', loading: 'lazy', decoding: 'async' })); t.dataset.ok = '1'; return; }
+      if (it.pdf) {
+        let pd = null;
+        try {
+          pd = await pdfDocument({ data: it.pdf.slice(), isEvalSupported: false }).promise;
+          if (!it.pagine) it.pagine = pd.numPages;
+          const pg = await pd.getPage(1), v1 = pg.getViewport({ scale: 1 }), w = Math.min(560, Math.round(t.clientWidth * (devicePixelRatio || 1)) || 320), vp = pg.getViewport({ scale: w / v1.width });
+          const cv = h('canvas', { width: Math.round(vp.width), height: Math.round(vp.height) }), x = cv.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: x, viewport: vp }).promise;
+          if (chiuso) return;
+          t.replaceChildren(cv); t.dataset.ok = '1'; aggiornaCarta(it);
+        } catch (e) { console.warn('anteprima', e); } finally { try { pd?.destroy(); } catch { } }
+      }
+    }
+    const metaDi = it => [it.stato === 'attesa' || it.stato === 'lavoro' ? 'apro…' : (TIPI[it.tipo || 'altro'] || TIPI.altro)[0], it.pagine ? plural(it.pagine, 'pagina', 'pagine') : null, fmtSize(it.file.size)].filter(Boolean).join(' · ');
+    function aggiornaCarta(it) { const c = carte.get(it); if (c) c.querySelector('.av-gm').textContent = metaDi(it); }
+    const griglia = h('div', { class: 'av-gal', role: 'list' }, items.map((it, i) => {
+      const e = (ext(it.file) || '?').toUpperCase().slice(0, 4), col = (TIPI[it.tipo || 'altro'] || TIPI.altro)[1];
+      const c = h('button', { type: 'button', class: 'av-gc', role: 'listitem', title: it.file.name, onclick: () => scegliFile(i) },
+        h('span', { class: 'av-gt' }, h('i', { class: 'wb-ext', style: { background: col }, 'aria-hidden': 'true' }, e)),
+        h('span', { class: 'av-gn' }, it.file.name), h('span', { class: 'av-gm' }, metaDi(it)));
+      c._it = it; carte.set(it, c); io.observe(c); return c;
+    }));
+    box.replaceChildren(griglia);
+    G = {
+      carta: it => { const c = carte.get(it); if (!c) return; aggiornaCarta(it); const t = c.querySelector('.av-gt'); if (!t.dataset.ok && (it.pdf || it.foto) && it.stato === 'pronto') { const r = c.getBoundingClientRect(); if (r.bottom > -400 && r.top < innerHeight + 400) metti(it); } },
+      chiudi: () => { chiuso = true; io.disconnect(); coda.length = 0; G = null; },
+    };
+    onLeave(() => G?.chiudi());
+  }
+
   /* ---------- stampa ----------
      Il PDF (originale o convertito) va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
      Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione
