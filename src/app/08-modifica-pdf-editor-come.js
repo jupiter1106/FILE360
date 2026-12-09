@@ -1109,7 +1109,7 @@ async function startEdit(stage, files) {
   const undoBtn = rbtn('undo', 'Annulla (Ctrl+Z)', undoNow), resetAllBtn = rbtn('reset', 'Ripristina tutto: il documento com’era all’apertura', restoreAll), redoBtn = rbtn('redo', 'Ripeti (Ctrl+Y)', () => editing ? document.execCommand('redo') : redo());
   rib.append(
     group(null, undoBtn, redoBtn, resetAllBtn),
-    group('Strumenti', modeBtn('edittext', 'textedit', 'Modifica testo', 'Modifica il testo del documento: clicca su un paragrafo, una cella o una riga (M)'), modeBtn('select', 'cursor', 'Seleziona', 'Seleziona, sposta e ridimensiona (V)'), modeBtn('text', 'type', 'Casella di testo', 'Aggiungi testo: clicca o trascina per una casella larga quanto vuoi (T)')),
+    group('Strumenti', modeBtn('edittext', 'textedit', 'Modifica testo', 'Modifica il testo del documento: clicca su un paragrafo, una cella o una riga (M)'), modeBtn('select', 'cursor', 'Seleziona', 'Seleziona, sposta e ridimensiona (V)'), modeBtn('text', 'type', 'Casella di testo', 'Aggiungi testo: clicca o trascina per una casella larga quanto vuoi (T)'), modeBtn('crop', 'crop', 'Ritaglia', 'Ritaglia la pagina: tieni solo la parte che scegli, il resto si elimina dal PDF (K)')),
     group('Carattere', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, brushBtn, stiliBtn, fontSel, h('span', { class: 'rsel-w' }, sizeIn, h('span', { class: 'rsel-u', 'aria-hidden': 'true' }, 'pt')), sizeList, rbtn('growfont', 'Aumenta dimensione', () => stepSize(1)), rbtn('shrinkfont', 'Riduci dimensione', () => stepSize(-1))),
       h('div', { class: 'rg-row' }, togBtn('bold', 'b', 'Grassetto (Ctrl+B)'), togBtn('italic', 'i', 'Corsivo (Ctrl+I)'), togBtn('underline', 'u', 'Sottolineato (Ctrl+U)'), togBtn('strike', 's', 'Barrato'), vaBtn('sup', 'sup', 'Apice'), vaBtn('sub', 'sub', 'Pedice'), colorBtn, hlBtn, caseBtn, spazLettere, clearBtn))),
     group('Paragrafo', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, listBtn('bullets', 'bullet', 'Elenco puntato'), listBtn('numbers', 'number', 'Elenco numerato'), rbtn('indentout', 'Riduci rientro', () => indent(-1)), rbtn('indentin', 'Aumenta rientro', () => indent(1)), spacingBtn),
@@ -1449,6 +1449,7 @@ async function startEdit(stage, files) {
       if (it.type === 'mask' && ghost) continue;   // l'anteprima ha già le linee vecchie tolte
       const el = itemEl(it, z, ghost && (baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== activeId && it.coverOf !== activeId); if (el) kids.push(...[].concat(el));
     }
+    kids.push(...cropEls(pi, z));
     ov.replaceChildren(...kids);
     addGrip(); hoverGrip(); paintMulti(); barraTabella();
     syncUi();
@@ -1463,6 +1464,7 @@ async function startEdit(stage, files) {
   function itemEl(it, z, ghost) {
     const box = (x, y, w, hh) => ({ left: x * z + 'px', top: y * z + 'px', width: w * z + 'px', height: hh * z + 'px' });
     let el;
+    if (it.type === 'crop') return null;   // il ritaglio si disegna a parte (cropEls)
     switch (it.type) {
       case 'cover': {
         if (ghost) return null;
@@ -1707,11 +1709,12 @@ async function startEdit(stage, files) {
   }
   function syncUi() {
     const edited = items.flatMap(a => a.filter(i => i.type === 'text' && i.srcs?.length));
-    const added = items.reduce((s, a) => s + a.filter(i => i.type !== 'cover' && !(i.type === 'text' && i.srcs?.length)).length, 0);
+    const added = items.reduce((s, a) => s + a.filter(i => i.type !== 'cover' && i.type !== 'crop' && !(i.type === 'text' && i.srcs?.length)).length, 0);
+    const ritagli = items.filter(a => a.some(i => i.type === 'crop')).length;
     let nat = 0, cov = 0;
     items.forEach((a, pi) => { const p = previews.get(pi); if (!p || p.sig !== textSig(pi)) return; a.forEach(i => { const r = p.res?.get(i.id); if (r && i.srcs?.length) { if (r.failed.length) cov++; else nat++; } }); });
-    statEl.replaceChildren(edited.length || added
-      ? h('div', {}, `${plural(edited.length, 'blocco di testo modificato', 'blocchi di testo modificati')} · ${plural(added, 'elemento aggiunto', 'elementi aggiunti')}`,
+    statEl.replaceChildren(edited.length || added || ritagli
+      ? h('div', {}, [edited.length || !ritagli ? plural(edited.length, 'blocco di testo modificato', 'blocchi di testo modificati') : '', added || !ritagli ? plural(added, 'elemento aggiunto', 'elementi aggiunti') : '', ritagli ? plural(ritagli, 'pagina ritagliata', 'pagine ritagliate') : ''].filter(Boolean).join(' · '),
         nat || cov ? h('div', { class: 'small', style: { marginTop: '4px', color: cov ? 'var(--warn)' : 'var(--ok)' } }, cov ? `${nat} riscritti nel PDF · ${cov} coperti e riscritti sopra` : 'Tutti riscritti direttamente nel PDF') : null)
       : readFixed.size ? `Lettura corretta ${readFixed.size === 1 ? 'in una pagina' : 'in ' + readFixed.size + ' pagine'}: il PDF salvato si cerca con il testo corretto, la pagina resta identica.` : 'Nessuna modifica per ora.');
     viewer.thumbBtns.forEach((b, i) => b.style.boxShadow = items[i].length ? 'inset 0 -3px 0 var(--hue)' : '');
@@ -1896,8 +1899,111 @@ async function startEdit(stage, files) {
     for (const it of its) { if (it.type === 'text' && it.srcs?.length) { it.runs = []; relayout(it); compSoon(pi, its); } else if (it.type === 'scanobj') it.del = true; else removeItem(it.id); }
     mSet([]); selId = null; commit(); render(); drawProps();
   }
+  /* ---------- ritaglia la pagina ----------
+     Un riquadro per pagina (un elemento «crop» della pagina, così annulla e ripeti valgono anche qui): si tiene solo
+     quello che c'è dentro, il resto si elimina dal PDF salvato (PT.cropPage). Coordinate in punti della vista. */
+  const MM = 25.4 / 72, CROP_MIN = 12;
+  const cropOf = pi => items[pi].find(x => x.type === 'crop') || null;
+  const pagWH = () => ({ W: ov.offsetWidth / viewer.cur, H: ov.offsetHeight / viewer.cur });
+  const pageWHof = async pi => { const v = (await doc.pdfjs.getPage(pi + 1)).getViewport({ scale: 1 }); return { W: v.width, H: v.height }; };
+  function cropEls(pi, z) {
+    const c = cropOf(pi); if (!c) return [];
+    const on = mode === 'crop', { W, H } = pagWH();
+    const b = (x, y, w, hh) => ({ left: x * z + 'px', top: y * z + 'px', width: Math.max(0, w) * z + 'px', height: Math.max(0, hh) * z + 'px' });
+    const v = 'crop-velo' + (on ? '' : ' quieto');
+    const box = h('div', { class: 'crop-box' + (on ? ' on' : ''), style: b(c.x, c.y, c.w, c.h) });
+    if (on) {
+      for (const k of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) box.append(h('div', { class: 'crop-h crop-' + k, dataset: { h: k } }));
+      box.append(h('span', { class: 'crop-mis' }, `${Math.round(c.w * MM)} × ${Math.round(c.h * MM)} mm`));
+    }
+    return [h('div', { class: v, style: b(0, 0, W, c.y) }), h('div', { class: v, style: b(0, c.y + c.h, W, H - c.y - c.h) }),
+      h('div', { class: v, style: b(0, c.y, c.x, c.h) }), h('div', { class: v, style: b(c.x + c.w, c.y, W - c.x - c.w, c.h) }), box];
+  }
+  const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  function cropDown(e) {
+    e.preventDefault();
+    const pi = viewer.page - 1, p = viewer.toPt(e), { W, H } = pagWH();
+    let c = cropOf(pi);
+    const prima = c ? { x: c.x, y: c.y, w: c.w, h: c.h } : null, hk = e.target.closest('.crop-h')?.dataset.h;
+    // maniglia: si allarga o si stringe; dentro il riquadro: si sposta; fuori: se ne traccia uno nuovo
+    const tipo = hk && c ? hk : c && p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h ? 'sposta' : 'nuovo';
+    if (!c) { c = { id: nid(), type: 'crop', x: p.x, y: p.y, w: 0, h: 0 }; items[pi].push(c); }
+    const x0 = cl(p.x, 0, W), y0 = cl(p.y, 0, H);
+    dragLoop(e, q => {
+      const qx = cl(q.x, 0, W), qy = cl(q.y, 0, H);
+      if (tipo === 'nuovo') return Object.assign(c, { x: Math.min(x0, qx), y: Math.min(y0, qy), w: Math.abs(qx - x0), h: Math.abs(qy - y0) });
+      if (tipo === 'sposta') return Object.assign(c, { x: cl(prima.x + q.x - p.x, 0, W - prima.w), y: cl(prima.y + q.y - p.y, 0, H - prima.h) });
+      let L = prima.x, T = prima.y, R = prima.x + prima.w, B = prima.y + prima.h;
+      if (tipo.includes('w')) L = Math.min(qx, R - CROP_MIN); if (tipo.includes('e')) R = Math.max(qx, L + CROP_MIN);
+      if (tipo.includes('n')) T = Math.min(qy, B - CROP_MIN); if (tipo.includes('s')) B = Math.max(qy, T + CROP_MIN);
+      Object.assign(c, { x: L, y: T, w: R - L, h: B - T });
+    }, () => {
+      // un clic senza trascinare (o un riquadro minuscolo) non cambia niente
+      if (c.w < CROP_MIN || c.h < CROP_MIN) { if (prima) Object.assign(c, prima); else items[pi] = items[pi].filter(x => x !== c); }
+      else if (!prima || ['x', 'y', 'w', 'h'].some(k => Math.abs(c[k] - prima[k]) > 0.01)) commit();
+      render(); drawProps();
+    });
+  }
+  function setCrop(pi, r) {
+    items[pi] = items[pi].filter(x => x.type !== 'crop');
+    if (r) items[pi].push({ id: nid(), type: 'crop', x: r.x, y: r.y, w: r.w, h: r.h });
+  }
+  async function cropContenuto(pi) {
+    const b = await Impose.contentBox(doc.pdfjs, pi + 1).catch(() => null);
+    if (!b) return null;
+    const { W, H } = await pageWHof(pi), m = 4;   // un filo di margine attorno a quello che c'è
+    const x = Math.max(0, b.x - m), y = Math.max(0, b.y - m);
+    return { x, y, w: Math.min(W, b.x + b.w + m) - x, h: Math.min(H, b.y + b.h + m) - y };
+  }
+  function cropPanel(pi) {
+    const c = cropOf(pi), { W, H } = pagWH();
+    const out = [];
+    if (c) {
+      const mg = { top: c.y, bottom: H - c.y - c.h, left: c.x, right: W - c.x - c.w };
+      const campo = (k, lab) => h('label', { class: 'crop-m' }, h('span', {}, lab),
+        h('input', { class: 'input', type: 'number', min: 0, step: 1, inputmode: 'decimal', value: Math.round(mg[k] * MM), 'aria-label': `Da togliere ${lab.toLowerCase()} (mm)`,
+          onchange: ev => {
+            const m = { ...mg, [k]: Math.max(0, (+String(ev.target.value).replace(',', '.') || 0) / MM) };
+            const L = m.left, T = m.top, R = W - m.right, B = H - m.bottom;
+            if (R - L < CROP_MIN || B - T < CROP_MIN) { ev.target.value = Math.round(mg[k] * MM); return toast('Così non resterebbe niente della pagina', 'error'); }
+            Object.assign(c, { x: L, y: T, w: R - L, h: B - T }); commit(); render(); drawProps();
+          } }), h('small', {}, 'mm'));
+      out.push(h('div', { class: 'sec-t' }, 'Da togliere ai bordi'),
+        h('div', { class: 'crop-mg' }, campo('top', 'Sopra'), campo('bottom', 'Sotto'), campo('left', 'Sinistra'), campo('right', 'Destra')),
+        h('div', { class: 'small muted' }, `Resta ${Math.round(c.w * MM)} × ${Math.round(c.h * MM)} mm della pagina (${Math.round(W * MM)} × ${Math.round(H * MM)} mm).`));
+    }
+    const tutte = async () => {
+      const r = cropOf(pi); if (!r) return;
+      const base = await pageWHof(pi); let fatte = 0, diverse = 0;
+      for (let j = 0; j < N; j++) { if (j === pi) continue; const s2 = await pageWHof(j); if (Math.abs(s2.W - base.W) > 1 || Math.abs(s2.H - base.H) > 1) { diverse++; continue; } setCrop(j, r); fatte++; }
+      if (fatte) commit(); render(); drawProps();
+      toast(fatte ? `Stesso ritaglio su ${plural(fatte, 'altra pagina', 'altre pagine')}${diverse ? ` (${plural(diverse, 'pagina di formato diverso lasciata', 'pagine di formato diverso lasciate')} com’era)` : ''}` : 'Nessun’altra pagina dello stesso formato', fatte ? 'ok' : 'error');
+    };
+    const adatta = async () => {
+      const r = await withBusy('Ricerca del contenuto…', () => cropContenuto(pi));
+      if (!r) return toast('La pagina è bianca: non c’è niente da tenere', 'error');
+      setCrop(pi, r); commit(); render(); drawProps();
+    };
+    const adattaTutte = async () => {
+      let fatte = 0;
+      await withBusy('Ricerca del contenuto in ogni pagina…', async () => {
+        for (let j = 0; j < N; j++) { Busy.set(j / N, `Pagina ${j + 1} di ${N}`); const r = await cropContenuto(j); if (r) { setCrop(j, r); fatte++; } }
+      });
+      if (fatte) commit(); render(); drawProps();
+      toast(fatte ? `${plural(fatte, 'pagina ritagliata', 'pagine ritagliate')} attorno al contenuto` : 'Le pagine sono bianche', fatte ? 'ok' : 'error');
+    };
+    out.push(h('div', { class: 'crop-az' },
+      h('button', { class: 'btn sm', onclick: adatta, title: 'Il riquadro si stringe attorno a quello che c’è sulla pagina (testo, disegni, immagini)' }, ic('crop', 15), 'Adatta al contenuto'),
+      c ? h('button', { class: 'btn sm', onclick: tutte, title: 'Lo stesso riquadro su ogni pagina dello stesso formato' }, ic('copy', 15), 'Uguale su tutte le pagine') : null,
+      h('button', { class: 'btn sm ghost', onclick: adattaTutte, title: 'Ogni pagina ritagliata attorno al suo contenuto' }, 'Adatta ogni pagina'),
+      c ? h('button', { class: 'btn sm ghost', onclick: () => { setCrop(pi, null); commit(); render(); drawProps(); } }, ic('trash', 15), 'Togli il ritaglio') : null));
+    const quante = items.filter(a => a.some(x => x.type === 'crop')).length;
+    if (quante) out.push(h('div', { class: 'small muted' }, `${plural(quante, 'pagina', 'pagine')} con il ritaglio. Fuori dal riquadro testo, disegni, immagini e commenti vengono eliminati dal PDF, non solo nascosti.`));
+    return out;
+  }
   ov.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
+    if (mode === 'crop') { closePop(); cropDown(e); return; }
     // scrittura dal vivo: clic e trascinamento sulle lettere vere spostano il cursore e selezionano
     if (editing && live && !e.target.closest('.handle, .mv-grip')) {
       const p0 = viewer.toPt(e);
@@ -2402,8 +2508,10 @@ async function startEdit(stage, files) {
       line: 'Trascina per tracciare una linea (Maiuscolo: orizzontale o verticale).', arrow: 'Trascina per tracciare una freccia.',
       pen: 'Tieni premuto e disegna a mano libera.',
       white: 'Trascina sopra ciò che vuoi far sparire: verrà coperto con il bianco. Per eliminare dati sensibili in modo definitivo usa lo strumento Oscura.',
+      crop: cropOf(pi) ? 'Sposta il riquadro o tira le maniglie per aggiustarlo; trascina fuori per tracciarne uno nuovo. Canc lo toglie.' : 'Trascina sulla parte del foglio da tenere: tutto il resto viene eliminato dal PDF.',
     }[mode];
     const kids = [h('div', { class: 'hint' }, help)];
+    if (mode === 'crop') { kids.push(...cropPanel(pi)); propsEl.replaceChildren(...kids); return; }
     if (mRefs().length > 1) {
       kids.unshift(h('div', { class: 'ed-multi' }, h('b', {}, `${mRefs().length} elementi scelti`),
         h('div', { class: 'small muted' }, 'Trascinane uno (o la maniglia del gruppo) per spostarli insieme; frecce per spostarli di poco (Maiusc: di più); Esc per lasciarli.'),
@@ -2506,6 +2614,8 @@ async function startEdit(stage, files) {
         compSoon(pi, its); commit(); render(); return;
       }
     }
+    if (mode === 'crop' && (k === 'delete' || k === 'backspace') && cropOf(viewer.page - 1)) { e.preventDefault(); setCrop(viewer.page - 1, null); commit(); render(); drawProps(); return; }
+    if (mode === 'crop' && k === 'escape') { e.preventDefault(); setMode('edittext'); return; }
     if ((k === 'delete' || k === 'backspace') && selId) { e.preventDefault(); deleteSelected(); return; }
     if (k.startsWith('arrow') && selId) {
       e.preventDefault(); const it = selected(); const d = e.shiftKey ? 10 : 1;
@@ -2514,7 +2624,7 @@ async function startEdit(stage, files) {
     }
     if (k === 'pageup') { e.preventDefault(); viewer.go(viewer.page - 1); return; }
     if (k === 'pagedown') { e.preventDefault(); viewer.go(viewer.page + 1); return; }
-    const map = { v: 'select', t: 'text', h: 'hl', r: 'rect', p: 'pen', e: 'white', m: 'edittext' };
+    const map = { v: 'select', t: 'text', h: 'hl', r: 'rect', p: 'pen', e: 'white', m: 'edittext', k: 'crop' };
     if (map[k]) setMode(map[k]);
   };
   document.addEventListener('keydown', keyh);
@@ -2698,6 +2808,17 @@ async function startEdit(stage, files) {
         }
         await tick();
       }
+      // ritaglio: per ultimo, quando sulla pagina c'è già tutto (anche ciò che è stato aggiunto)
+      const tagli = { pagine: 0, lettere: 0, disegni: 0, immagini: 0, commenti: 0, aCavallo: 0 };
+      for (let i = 0; i < N; i++) {
+        const c = items[i].find(x => x.type === 'crop'); if (!c) continue;
+        Busy.set(0.96, `Ritaglio della pagina ${i + 1}`);
+        // utente → vista, dalla pagina com'è adesso (vale anche per una pagina ricostruita)
+        const T = pageTransform(pagesL[i]), o = T(0, 0), ex = T(1, 0), ey = T(0, 1);
+        const vt = PT.inv([ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y]);
+        const r = PT.cropPage(out, i, vt, c);
+        tagli.pagine++; for (const k of ['lettere', 'disegni', 'immagini', 'commenti', 'aCavallo']) tagli[k] += r[k];
+      }
       Busy.set(1, 'Salvataggio…');
       const bytes = await saveDoc(out);
       const blocksN = natives + covered;
@@ -2705,6 +2826,10 @@ async function startEdit(stage, files) {
       if (blocksN) note = covered
         ? `${natives} blocchi di testo riscritti direttamente nel PDF, ${covered} coperti e riscritti sopra${rebuilt ? ` (${plural(rebuilt, 'pagina ricostruita', 'pagine ricostruite')})` : ''}.`
         : `${plural(blocksN, 'blocco di testo riscritto', 'blocchi di testo riscritti')} direttamente nel PDF, nel font del documento.`;
+      if (tagli.pagine) {
+        const tolti = [tagli.lettere && plural(tagli.lettere, 'carattere', 'caratteri'), tagli.disegni && plural(tagli.disegni, 'disegno', 'disegni'), tagli.immagini && plural(tagli.immagini, 'immagine', 'immagini'), tagli.commenti && plural(tagli.commenti, 'commento o collegamento', 'commenti o collegamenti')].filter(Boolean);
+        note = [note, `${plural(tagli.pagine, 'pagina ritagliata', 'pagine ritagliate')}${tolti.length ? `: fuori dal riquadro eliminati dal file ${tolti.join(', ')}` : ''}.${tagli.aCavallo ? ` ${plural(tagli.aCavallo, 'immagine a cavallo del bordo resta', 'immagini a cavallo del bordo restano')} nel file intera, ma si vede solo la parte dentro.` : ''}`].filter(Boolean).join(' ');
+      }
       return { bytes, note };
     }
   }

@@ -52,6 +52,8 @@ run('stress rapido: Oscura senza dati nascosti residui, firme false mai «valide
 run('firme e p7m', ['node', 'test/suite/firme.test.js'], lambda o: 'tutti verdi' in o)
 run('Apri con file360: visore di ogni tipo di file (PDF, immagini, fatture, XBRL, XML, Office, P7M, ZIP), arrivo dal sistema, pannello «Lavora sul file»', ['node', 'test/suite/apri.test.js'], lambda o: 'tutte le prove superate' in o)
 run('ZIP: cartella in uno o più ZIP, password AES-256 e compatibile, ZIP da 100 MB diviso sotto i 30 MB, estrazione con password, controllati con 7-Zip', ['node', 'test/suite/zip.test.js'], lambda o: 'tutti verdi' in o)
+run('Installa l’app: pulsante evidente solo dove si può installare, nascosto se già installata, data e ora nel menu', ['node', 'test/suite/installa.test.js'], lambda o: 'tutte le prove superate' in o)
+run('Cartella ZIP: archivio sfogliato come una cartella, Estrai qui / in una cartella / con le tue scelte, password, passaggio a file360', ['node', 'test/suite/cartella.test.js'], lambda o: 'tutte le prove superate' in o)
 num = lambda o, rx: float(re.search(rx, o).group(1).replace(',', '.'))
 run('modifica fedele (prova 1): 13/13 righe identiche', ['node', 'test/bench/edit_bench.js'], lambda o: 'identico al pixel: 13/13' in o and 'fuori dalle righe toccate: 0 pixel' in o)
 run('modifica fedele (prova 2): 7/7', ['node', 'test/bench/edit_bench.js', '--pdf', 'prova2'], lambda o: 'identico al pixel: 7/7' in o)

@@ -259,6 +259,22 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 .it-cover{pointer-events:none}
 .it-hl{mix-blend-mode:multiply;opacity:.45}
 .it-white{background:#fff}
+/* ritaglia la pagina: fuori dal riquadro la pagina si scurisce (quello che si eliminerà), dentro resta com'è */
+.v-overlay[data-tool="crop"]{touch-action:none;cursor:crosshair}
+.crop-velo{position:absolute;background:rgba(0,0,0,.55);pointer-events:none}
+.crop-velo.quieto{background:rgba(0,0,0,.28)}
+.crop-box{position:absolute;outline:1.5px dashed rgba(255,255,255,.75);pointer-events:none;box-sizing:border-box}
+.crop-box.on{pointer-events:auto;cursor:move;outline:2px solid var(--hue,var(--accent));box-shadow:0 0 0 1px rgba(255,255,255,.9) inset}
+.crop-h{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;background:#fff;border:2px solid var(--hue,var(--accent));border-radius:var(--r-xs);box-shadow:var(--shadow-sm)}
+.crop-nw{left:0;top:0;cursor:nwse-resize}.crop-n{left:50%;top:0;cursor:ns-resize}.crop-ne{left:100%;top:0;cursor:nesw-resize}.crop-e{left:100%;top:50%;cursor:ew-resize}
+.crop-se{left:100%;top:100%;cursor:nwse-resize}.crop-s{left:50%;top:100%;cursor:ns-resize}.crop-sw{left:0;top:100%;cursor:nesw-resize}.crop-w{left:0;top:50%;cursor:ew-resize}
+.crop-mis{position:absolute;left:0;bottom:100%;margin-bottom:6px;padding:2px 8px;border-radius:var(--r-xs);background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.crop-mg{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:6px 0}
+.crop-m{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;font-size:13px}
+.crop-m span{grid-column:1/-1;color:var(--muted)}
+.crop-m .input{min-width:0;padding-block:6px}
+.crop-az{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+@media (pointer:coarse){.crop-h{width:22px;height:22px;margin:-11px 0 0 -11px}}
 .it-white.sel{outline-color:var(--sel)}
 /* già disegnato nell'anteprima, sotto il testo riscritto: resta cliccabile ma non copre il testo */
 .it.it-sotto{background:transparent!important;border-color:transparent!important}

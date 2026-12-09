@@ -23,9 +23,31 @@ FILE_HANDLERS = [{'action': '/?apri', 'accept': a} for a in (
      'application/msword': ['.doc'], 'application/vnd.ms-excel': ['.xls'], 'application/vnd.ms-powerpoint': ['.ppt'],
      'application/vnd.oasis.opendocument.text': ['.odt'], 'application/vnd.oasis.opendocument.spreadsheet': ['.ods'], 'application/rtf': ['.rtf']},
     {'text/plain': ['.txt', '.log'], 'text/markdown': ['.md'], 'text/csv': ['.csv'], 'text/html': ['.html', '.htm'], 'application/json': ['.json']},
-    {'application/zip': ['.zip']},
     {'audio/mpeg': ['.mp3'], 'audio/mp4': ['.m4a'], 'audio/wav': ['.wav'], 'audio/ogg': ['.ogg', '.opus'], 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov']},
 )]
+# gli archivi ZIP si aprono nella finestra leggera «come una cartella» (src/cartella): sfogliare ed estrarre
+# .f360op: il file-segnale che il tasto destro di Windows passa insieme allo ZIP («Estrai qui»…; src/windows)
+FILE_HANDLERS.append({'action': '/cartella/?apri', 'accept': {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip'], 'application/x-file360-azione': ['.f360op']}})
+TEMA_JS = ("(function(){try{var v=localStorage.getItem('file360-theme');var d=v==='dark'||(v!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);"
+           "document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();\n")
+def cartella_zip(out):
+    """/cartella/: la finestra per gli archivi ZIP aperti dal computer. Una pagina leggera (non tutto file360): il motore ZIP,
+    le icone, lo stile del sito e il suo codice. Restituisce gli indirizzi da tenere nel service worker."""
+    import hashlib, re
+    a = out / 'assets'
+    style = next(x.name for x in a.glob('style.*.css'))
+    icons = re.search(r'const ICONS = \{[\s\S]*?\n\};', rd('app/00-avvio.js')).group(0)
+    js = icons + '\n' + rd('zipcifra.js') + '\n' + rd('zipdivisa.js') + '\n' + rd('cartella/cartella.js')
+    assert '<!--' not in js and '</script' not in js.lower()
+    def metti(nome, testo, est):
+        b = testo.encode('utf-8'); f = f'{nome}.{hashlib.sha256(b).hexdigest()[:10]}.{est}'; (a / f).write_bytes(b); return '/assets/' + f
+    tema, css, jsu = metti('cartella-tema', TEMA_JS, 'js'), metti('cartella', rd('cartella/cartella.css'), 'css'), metti('cartella', js, 'js')
+    html = rd('cartella/index.html').replace('__TEMA__', tema).replace('__STYLE__', '/assets/' + style).replace('__CSS__', css).replace('__JS__', jsu)
+    (out / 'cartella').mkdir(exist_ok=True); (out / 'cartella' / 'index.html').write_text(html, encoding='utf-8')
+    # lo script per il tasto destro di Windows: righe con a capo di Windows (cmd lo richiede), solo caratteri ASCII
+    cmd = rd('windows/file360-tasto-destro.cmd'); cmd.encode('ascii')
+    (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
+    return ['/cartella/', tema, css, jsu]
 LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
@@ -161,7 +183,7 @@ def csp():
     m = ['https://login.microsoftonline.com', 'https://graph.microsoft.com']
     js = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'] + (['https://accounts.google.com', 'https://apis.google.com'] if cloud else [])
     con = ["'self'", 'https://cdn.jsdelivr.net', 'blob:', 'data:'] + (g + d + m if cloud else [])
-    fr = (['https://accounts.google.com', 'https://docs.google.com', 'https://content.googleapis.com', 'https://www.dropbox.com', 'https://login.microsoftonline.com'] if cloud else ["'none'"])
+    fr = (['https://accounts.google.com', 'https://docs.google.com', 'https://content.googleapis.com', 'https://www.dropbox.com', 'https://login.microsoftonline.com'] if cloud else []) + ["'self'", 'blob:']
     parts = [("default-src", ["'self'"]), ("script-src", js), ("worker-src", ["'self'", 'blob:']), ("connect-src", con),
              ("img-src", ["'self'", 'data:', 'blob:'] + (['https://*.googleusercontent.com'] if cloud else [])), ("font-src", ["'self'", 'data:']),
              ("style-src", ["'self'", "'unsafe-inline'"]), ("media-src", ["'self'", 'blob:', 'data:']), ("frame-src", fr),
@@ -214,7 +236,7 @@ def site_csp(hashes):
     # rete dello studio senza database: i due servizi pubblici di appuntamento (solo messaggi cifrati, mai file)
     ponti = ['wss://broker.hivemq.com:8884', 'wss://broker.emqx.io:8084', 'wss://public.cloud.shiftr.io']
     con = ["'self'", 'blob:', 'data:'] + ponti + (g + d + m if cloud else [])
-    fr = (['https://accounts.google.com', 'https://docs.google.com', 'https://content.googleapis.com', 'https://www.dropbox.com', 'https://login.microsoftonline.com'] if cloud else ["'none'"])
+    fr = (['https://accounts.google.com', 'https://docs.google.com', 'https://content.googleapis.com', 'https://www.dropbox.com', 'https://login.microsoftonline.com'] if cloud else []) + ["'self'", 'blob:']
     parts = [("default-src", ["'self'"]), ("script-src", js), ("worker-src", ["'self'", 'blob:']), ("connect-src", con),
              ("img-src", ["'self'", 'data:', 'blob:'] + (['https://*.googleusercontent.com'] if cloud else [])), ("font-src", ["'self'", 'data:']),
              ("style-src", ["'self'", "'unsafe-inline'"]), ("media-src", ["'self'", 'blob:', 'data:']), ("manifest-src", ["'self'"]), ("frame-src", fr),
@@ -277,6 +299,8 @@ def netlify():
                           {'src': '/icons/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
                 # «Apri con file360»: ogni file si apre nel visore (?apri), in una finestra sua (il lavoro aperto in un'altra non si perde)
                 'file_handlers': FILE_HANDLERS, 'launch_handler': {'client_mode': 'navigate-new'}}
+    # così la pagina nel browser sa se l'app è già installata su questo dispositivo (navigator.getInstalledRelatedApps)
+    manifest['related_applications'] = [{'platform': 'webapp', 'url': (url or '') + '/manifest.webmanifest'}]
     (out / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
     if (ROOT / 'cloud.json').exists(): shutil.copyfile(ROOT / 'cloud.json', out / 'cloud.json')
     else: (out / 'cloud.json').write_text('{}', encoding='utf-8')   # nessun cloud: risposta vuota (niente errore 404 nella console)
@@ -290,8 +314,9 @@ def netlify():
     (out / '_redirects').write_text('/contatti /informazioni/#contatti 301\n/contatti/ /informazioni/#contatti 301\n', encoding='utf-8')
     if not cfg.get('contatto'): print('  nota: nessun indirizzo per le segnalazioni (site.json → "contatto")')
     # service worker: si tengono subito pagine principali e codice; dati pesanti e motore OCR al primo uso
-    pre = ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
-    ver = hashlib.sha256(''.join(sorted(r['assets'])).encode() + (out / 'index.html').read_bytes()).hexdigest()[:12]
+    zipc = cartella_zip(out)
+    pre = zipc + ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
+    ver = hashlib.sha256(''.join(sorted(r['assets']) + zipc).encode() + (out / 'index.html').read_bytes()).hexdigest()[:12]
     (out / 'sw.js').write_text(SW.replace('__VER__', ver).replace('__PRE__', json.dumps(pre)), encoding='utf-8')
     # same-origin-allow-popups: la finestra di accesso di Google (e Dropbox, OneDrive) deve poter rispondere alla pagina
     (out / '_headers').write_text('/*\n  Cross-Origin-Opener-Policy: same-origin-allow-popups\n  Referrer-Policy: strict-origin-when-cross-origin\n'
