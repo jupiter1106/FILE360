@@ -165,8 +165,8 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     const n = await page.locator('.av-zv').count(); ok(n === it.voci, `voci ${n} su ${it.voci}`);
     await page.locator('.av-zv').first().click();
     await page.waitForFunction(() => Apri._stato().items.length === 2 && Apri._stato().cur === 1, null, { timeout: 20000 });
-    await pronto(); ok(await page.locator('.av-tabs .av-tab').count() === 2, 'mancano le schede dei file');
-    await page.locator('.av-tabs .av-tb').first().click(); await page.waitForSelector('.av-zv');
+    await pronto(); ok(await page.locator('.av-tabs .av-tab:not(.av-tab-tutti)').count() === 2, 'mancano le schede dei file');
+    await page.locator('.av-tabs .av-tab:not(.av-tab-tutti) .av-tb').first().click(); await page.waitForSelector('.av-zv');
   });
 
   await prova('file sconosciuto e file vuoto: una scheda chiara con ciò che si può fare, nessun errore', async () => {
@@ -181,7 +181,8 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
 
   await prova('più file insieme: una scheda per file e «Con tutti i N file» nel pannello', async () => {
     await manda([fx('contratto.pdf'), fx('appunti-2.pdf'), fx('foto-documento.jpg')]); await pronto(); await pagine();
-    ok(await page.locator('.av-tabs .av-tab').count() === 3, 'schede: ' + await page.locator('.av-tabs .av-tab').count());
+    ok(await page.locator('.av-tabs .av-tab:not(.av-tab-tutti)').count() === 3, 'schede: ' + await page.locator('.av-tabs .av-tab:not(.av-tab-tutti)').count());
+    ok(/Tutti \(3\)/.test(await page.locator('.av-tab-tutti').innerText()), 'manca la scheda «Tutti (3)»');
     await page.locator('.av-lav').click();
     ok(/Con tutti i 3 file/.test(await page.locator('.av-lato').innerText()), 'manca «Con tutti i 3 file»');
     await page.locator('.av-lato .av-sez', { hasText: 'Con tutti i 3 file' }).locator('.btn', { hasText: /Unisci/ }).click();
