@@ -262,6 +262,16 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok(!err2.length, 'errori: ' + err2.join(' | '));
     await p2.close();
   });
+  await prova('aperta per un file che il browser non consegna: dopo pochi istanti la home con la spiegazione (non in silenzio)', async () => {
+    const p3 = await ctx.newPage(); const err3 = []; p3.on('pageerror', e => err3.push(e.message));
+    await p3.addInitScript(() => { try { localStorage.setItem('f360-onboard', '1'); } catch { } Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer() { } } }); });
+    await p3.goto(BASE + '/?apri');
+    const t = await p3.waitForSelector('.toast', { timeout: 20000 }).then(e => e.innerText());
+    ok(/non gliel’ha consegnato/.test(t) && /Apri con › file360/.test(t), 'avviso: ' + t);
+    ok(!/apri/.test(new URL(p3.url()).search), 'l’indirizzo resta con ?apri: ' + p3.url());
+    ok(!err3.length, 'errori: ' + err3.join(' | '));
+    await p3.close();
+  });
   await prova('«Apri» su un file: lo passa a file360, che lo mostra nel visore (e non lo lascia nel browser)', async () => {
     await apriDaCartella('prova.zip'); await page.waitForSelector('.cz-lista .cz-riga');
     const [nuova] = await Promise.all([ctx.waitForEvent('page'), page.locator('.cz-riga', { hasText: 'leggimi.txt' }).dblclick()]);

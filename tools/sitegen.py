@@ -22,6 +22,26 @@ def sha256_b64(text: str) -> str:
     return base64.b64encode(hashlib.sha256(text.encode('utf-8')).digest()).decode()
 
 
+_MINI = {'n': 0, 'prima': 0, 'dopo': 0}
+def mini(ROOT: pathlib.Path, code: str) -> str:
+    """Il codice di file360 sul sito, compattato con esbuild (spazi, commenti, nomi locali): meno da scaricare e da
+    leggere per il browser. I nomi globali restano (gli script si chiamano tra loro per nome) e le librerie già
+    compattate (righe lunghissime: pdf-lib, pdf.js, mappa…) restano come sono: alcune contano sui nomi delle loro classi.
+    Senza esbuild (tools/node: npm install) il codice resta leggibile e tutto funziona uguale."""
+    exe = ROOT / 'tools' / 'node' / 'node_modules' / '.bin' / 'esbuild'
+    if not exe.exists() or len(code) / (code.count('\n') + 1) > 2000: return code
+    r = subprocess.run([str(exe), '--minify', '--charset=utf8', '--legal-comments=eof', '--loader=js', '--target=esnext', '--log-level=error'],
+                       input=code.encode('utf-8'), capture_output=True)
+    if r.returncode != 0: sys.exit('ERRORE: esbuild non riesce a compattare un blocco\n' + r.stderr.decode('utf-8', 'replace')[-1500:])
+    out = r.stdout.decode('utf-8')
+    # le stesse regole del file unico: mai «<!--» né «</script» nel codice. esbuild unisce le stringhe che il sorgente
+    # tiene spezzate apposta ('<!-' + '- '): si riscrivono con una sequenza di escape (stesso testo, nelle stringhe e nelle regex)
+    out = out.replace('<!--', '<!\\x2d-').replace('</script', '<\\/script')
+    if re.search(r'<!--|</script', out, re.I): return code
+    _MINI['n'] += 1; _MINI['prima'] += len(code.encode('utf-8')); _MINI['dopo'] += len(r.stdout)
+    return out
+
+
 def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_url: str = '', mappa: dict = None) -> dict:
     assets = out / 'assets'; assets.mkdir(parents=True, exist_ok=True)
     written = {}
@@ -69,6 +89,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
         if typ == 'text/x-officina-later':
             raw = body.strip()
             code = gzip.decompress(base64.b64decode(raw)).decode('utf-8') if 'data-gz' in attrs else body
+            code = mini(ROOT, code)
             lib = re.search(r'data-lib="([^"]+)"', attrs)
             n = re.search(r'data-n="(\d+)"', attrs)
             url = asset('later-' + (lib.group(1) if lib else n.group(1)), code.encode('utf-8'), 'js')
@@ -81,7 +102,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
             hashes.append(sha256_b64(body))
             return m.group(0)
         js_n[0] += 1
-        url = asset(f'app-{js_n[0]}', body.encode('utf-8'), 'js')
+        url = asset(f'app-{js_n[0]}', mini(ROOT, body).encode('utf-8'), 'js')
         return f'<script defer src="{url}"></script>'
     html = re.sub(r'<script([^>]*)>(.*?)</script>', take_script, html, flags=re.S)
     # i caratteri scritti nello stile (comodi nel file unico) sul sito diventano file a parte: lo stile, che blocca la
@@ -123,6 +144,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
 
     # 5. CSP con le impronte (nessuno script scritto nella pagina senza impronta, nessun dominio esterno)
     csp = csp_parts(hashes)
+    if _MINI['n']: print(f"  codice compattato: {_MINI['n']} blocchi, da {_MINI['prima'] // 1024} KB a {_MINI['dopo'] // 1024} KB")
     return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes)}
 
 

@@ -19,13 +19,23 @@ $hk = [Chiave]::new($reg, 'HKCU'); $reg['hkcu'] = @{ nome = 'HKCU'; valori = @{}
 $exe = Join-Path $Dati 'Web Applications\_crx_abc\file360.exe'
 New-Item -ItemType Directory -Force -Path (Split-Path $exe) | Out-Null; Set-Content -Path $exe -Value 'x'
 $pid1 = 'FILE360.abc123'
+# l'identita' di file360 del sito (impronta di https://file360.vercel.app/, come la calcola Chrome) e di una vecchia installazione
+$GIUSTO = 'gfjochgkcgahdecbmphomjnlmepmoijl'; $VECCHIO = 'abcdefghijklmnopabcdefghijklmnop'
+$id = if ($Scenario -like 'vecchia*') { $VECCHIO } else { $GIUSTO }
 switch -Wildcard ($Scenario) {
-  'virgolette*' { $c = "`"$exe`" --profile-directory=Default --app-id=abcdefghijklmnop `"%1`"" }
-  'senza*' { $c = "`"$exe`" --profile-directory=Default --app-id=abcdefghijklmnop %1" }
-  'proxy*' { $c = "`"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe`" --profile-directory=Default --app-id=abcdefghijklmnop" }
+  'virgolette*' { $c = "`"$exe`" --profile-directory=Default --app-id=$id `"%1`"" }
+  'doppia*' { $c = "`"$exe`" --profile-directory=Default --app-id=$id `"%1`"" }
+  'vecchia*' { $c = "`"$exe`" --profile-directory=Default --app-id=$id `"%1`"" }
+  'senza*' { $c = "`"$exe`" --profile-directory=Default --app-id=$id %1" }
+  'proxy*' { $c = "`"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe`" --profile-directory=Default --app-id=$id" }
   'assente*' { $c = $null }
 }
 if ($c) {
+  # «doppia»: prima, in «Apri con», una vecchia file360 con lo stesso nome (un altro indirizzo); poi quella del sito
+  if ($Scenario -like 'doppia*') {
+    $hk.CreateSubKey('Software\Classes\FILE360.vecchia\shell\open\command').SetValue('', "`"C:\vecchia\file360.exe`" --profile-directory=Default --app-id=$VECCHIO `"%1`"")
+    $hk.CreateSubKey('Software\Classes\.zip\OpenWithProgids').SetValue('FILE360.vecchia', '')
+  }
   $hk.CreateSubKey("Software\Classes\$pid1\shell\open\command").SetValue('', $c)
   if ($Scenario -like 'proxy*') { $hk.CreateSubKey("Software\Classes\$pid1\Application").SetValue('ApplicationName', 'file360') }
   if ($Scenario -notlike '*nascosto') { $hk.CreateSubKey('Software\Classes\.zip\OpenWithProgids').SetValue($pid1, '') }

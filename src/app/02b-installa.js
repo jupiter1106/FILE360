@@ -85,6 +85,15 @@ const Installa = (() => {
     aggiorna();
   }
   // la riga per il menu laterale
+  // lo script riconosce file360 dall'indirizzo del sito: se questa pagina viene da un altro indirizzo (un dominio proprio)
+  // lo si aggiunge, così sceglie proprio questa installazione e non un'altra file360 rimasta sul computer
+  function scriptTastoDestro() {
+    return fetch('/windows/file360-tasto-destro.cmd').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => {
+      const o = location.origin + '/', riga = "$SITI = @('https://file360.vercel.app/')";
+      if (/^https:\/\/[\x21-\x7e]+\/$/.test(o) && !t.includes("'" + o + "'") && t.includes(riga)) t = t.replace(riga, riga.slice(0, -1) + ", '" + o.replace(/'/g, '') + "')");
+      return new Blob([t], { type: 'application/octet-stream' });
+    });
+  }
   // Windows: «file360 ›» nel menu del tasto destro sugli ZIP (Estrai qui, in una cartella, con le tue scelte, Visualizza).
   // Una pagina web non può scrivere nel menu di Esplora file: lo fa un piccolo script leggibile (windows/file360-tasto-destro.cmd)
   // che si avvia una volta, scrive solo nel registro dell'utente e si toglie avviandolo di nuovo
@@ -98,7 +107,7 @@ const Installa = (() => {
       h('ol', { class: 'inst-passi' }, passi.map(([i, t, x]) => h('li', {}, h('span', { class: 'inst-pi' }, ic(i, 18)), h('span', {}, h('b', {}, t), h('span', { class: 'muted small' }, x))))),
       h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: 'var(--s-2)', marginTop: 'var(--s-4)' } },
         h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Chiudi'),
-        h('a', { class: 'btn primary', href: '/windows/file360-tasto-destro.cmd', download: 'file360-tasto-destro.cmd', onclick: () => setTimeout(() => toast('Scaricato: aprilo dalla cartella Download con un doppio clic'), 300) }, ic('download', 17), 'Scarica lo script'))],
+        h('a', { class: 'btn primary', href: '/windows/file360-tasto-destro.cmd', download: 'file360-tasto-destro.cmd', onclick: e => { e.preventDefault(); scriptTastoDestro().then(b => download(b, 'file360-tasto-destro.cmd')).catch(() => { location.href = '/windows/file360-tasto-destro.cmd'; }); setTimeout(() => toast('Scaricato: aprilo dalla cartella Download con un doppio clic'), 300); } }, ic('download', 17), 'Scarica lo script'))],
       { label: 'file360 nel tasto destro sugli ZIP', width: 500 });
   }
   function rigaTastoDestro() {

@@ -593,8 +593,8 @@ function segnalaRisultato(outputs, fr = {}, note = '') {
   const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
   segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '—', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
 }
-function toastActions(msg, actions, ms = 7000) {
-  const t = h('div', { class: 'toast act', role: 'status' }, ic('check', 16, 2.4), h('span', { class: 'toast-m' }, msg),
+function toastActions(msg, actions, ms = 7000, icona = 'check') {
+  const t = h('div', { class: 'toast act', role: 'status' }, ic(icona, 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
   $('#toasts').replaceChildren(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, ms);

@@ -50,30 +50,51 @@ if ($HK.OpenSubKey($MENU)) {
 # il comando con cui Windows apre gli ZIP con l'app file360 installata (quello di "Apri con > file360"):
 # lo scrive Chrome o Edge quando installi file360 e gli permetti di aprire i file
 function Testo($k, $v = '') { try { $x = $HK.OpenSubKey($k); if ($x) { $r = $x.GetValue($v); $x.Close(); return [string]$r } } catch { }; return '' }
+# l'identita' con cui Chrome ed Edge registrano un'app installata: l'impronta SHA-256 del suo indirizzo, in lettere a-p.
+# Cosi' si sceglie proprio file360 di questo sito, anche se sul computer c'e' una vecchia installazione con lo stesso nome
+# (che aprirebbe la sua pagina iniziale senza sapere cosa fare)
+$SITI = @('https://file360.vercel.app/')
+function AppId([string]$u) {
+  $h = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($u)); $s = ''
+  foreach ($b in $h[0..15]) { $s += [char](97 + ($b -shr 4)); $s += [char](97 + ($b -band 15)) }
+  return $s
+}
+$GIUSTI = @($SITI | ForEach-Object { AppId $_ })
 function ComandoDi($progid) {
   $c = Testo "$CLASSI\$progid\shell\open\command"
-  if (-not $c -or $c -notmatch '--app-id=') { return $null }
+  if (-not $c -or $c -notmatch '--app-id=([a-p]{32})') { return $null }
+  $id = $Matches[1]
   $nomi = @($c, (Testo "$CLASSI\$progid"), (Testo "$CLASSI\$progid\Application" 'ApplicationName'), (Testo "$CLASSI\$progid\Application" 'ApplicationDescription'))
-  if (($nomi -join ' ') -match 'file360') { return $c }
+  if (($GIUSTI -contains $id) -or (($nomi -join ' ') -match 'file360')) { return [pscustomobject]@{ Cmd = $c; Id = $id; Giusta = ($GIUSTI -contains $id); Zip = $false } }
   return $null
 }
-$cmd = $null
+# tutte le installazioni di file360: prima quelle in "Apri con" per i .zip, poi le altre app registrate
+$trovate = @()
 $ow = $HK.OpenSubKey("$CLASSI\.zip\OpenWithProgids")
-if ($ow) { foreach ($p in $ow.GetValueNames()) { $c = ComandoDi $p; if ($c) { $cmd = $c; break } }; $ow.Close() }
-$nascosta = $false
-if (-not $cmd) {
-  $nascosta = $true
-  Scrivi '  Cerco file360 tra le app installate...' 'DarkGray'
-  $cl = $HK.OpenSubKey($CLASSI)
-  if ($cl) { foreach ($p in $cl.GetSubKeyNames()) { if ($p.StartsWith('.')) { continue }; $c = ComandoDi $p; if ($c) { $cmd = $c; break } } }
-}
-if (-not $cmd) {
+if ($ow) { foreach ($p in $ow.GetValueNames()) { $c = ComandoDi $p; if ($c) { $c.Zip = $true; $trovate += $c } }; $ow.Close() }
+Scrivi '  Cerco file360 tra le app installate...' 'DarkGray'
+$cl = $HK.OpenSubKey($CLASSI)
+if ($cl) { foreach ($p in $cl.GetSubKeyNames()) { if ($p.StartsWith('.')) { continue }; $c = ComandoDi $p; if ($c -and -not ($trovate | Where-Object { $_.Cmd -eq $c.Cmd })) { $trovate += $c } }; $cl.Close() }
+$scelta = $trovate | Where-Object { $_.Giusta -and $_.Zip } | Select-Object -First 1
+if (-not $scelta) { $scelta = $trovate | Where-Object { $_.Giusta } | Select-Object -First 1 }
+if (-not $scelta) { $scelta = $trovate | Where-Object { $_.Zip } | Select-Object -First 1 }
+if (-not $scelta) { $scelta = $trovate | Select-Object -First 1 }
+if (-not $scelta) {
   Scrivi '  Non trovo file360 installata su questo computer con il permesso di aprire gli ZIP.' 'Yellow'
   Scrivi ''
   Scrivi '  1. Apri file360 in Chrome o Edge e installala (pulsante "Installa l''app" in alto).'
   Scrivi '  2. Fai clic destro su un file .zip > Apri con > file360, e consenti quando te lo chiede.'
   Scrivi '  3. Poi avvia di nuovo questo file.'
   Fine
+}
+$cmd = $scelta.Cmd
+$nascosta = -not $scelta.Zip
+$altre = @($trovate | Where-Object { $_.Id -ne $scelta.Id } | ForEach-Object { $_.Id } | Select-Object -Unique)
+if (-not $scelta.Giusta) {
+  Scrivi '  Attenzione: la file360 installata qui non e'' quella del sito attuale' 'Yellow'
+  Scrivi ('  (' + ($SITI -join ', ') + '): le voci potrebbero aprire solo la sua pagina iniziale.') 'Yellow'
+  Scrivi '  Apri il sito, installa l''app da li'' e avvia di nuovo questo file.' 'Yellow'
+  Scrivi ''
 }
 
 # il programma che avvia l'app (per l'icona della voce)
@@ -111,6 +132,12 @@ if ($nascosta) {
   Scrivi ''
   Scrivi '  Nota: file360 non compare ancora in "Apri con" per gli ZIP. Se la voce apre solo' 'Yellow'
   Scrivi '  la pagina iniziale: clic destro su un .zip > Apri con > file360 (e consenti), poi riprova.' 'Yellow'
+}
+if ($altre.Count -gt 0) {
+  Scrivi ''
+  Scrivi ('  Su questo computer ci sono altre ' + $altre.Count + ' installazioni di file360 (vecchie): non le uso.') 'Yellow'
+  Scrivi '  Se in "Apri con" vedi piu'' di un file360, togli quelle vecchie (Chrome: chrome://apps,' 'Yellow'
+  Scrivi '  clic destro sull''icona > Rimuovi da Chrome; Edge: edge://apps).' 'Yellow'
 }
 Scrivi '  Per toglierla: avvia di nuovo questo file e scegli 2.' 'DarkGray'
 Fine
