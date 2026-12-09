@@ -209,12 +209,13 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok(await testo('dest', 'protetto/segreto.txt') === 'contenuto riservato di prova', 'contenuto decifrato sbagliato');
   });
   // dal tasto destro di Windows: lo ZIP e il file-segnale con l'azione arrivano insieme
-  const dalTastoDestro = azione => page.evaluate(async azione => {
+  // (il file-segnale si chiama «qui.f360.zip»; «qui.f360op» è quello della prima versione dello script, ancora accettato)
+  const dalTastoDestro = (azione, est = '.f360.zip') => page.evaluate(async ([azione, est]) => {
     const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('dest', { create: true }), sg = await r.getDirectoryHandle('segnali', { create: true });
     const z = await d.getFileHandle('prova.zip', { create: true }); if (!(await z.getFile()).size) { const w = await z.createWritable(); await w.write(await (await fetch('/__prova/prova.zip')).blob()); await w.close(); }
-    const f = await sg.getFileHandle(azione + '.f360op', { create: true }), w = await f.createWritable(); await w.write(JSON.stringify({ azione })); await w.close();
+    const f = await sg.getFileHandle(azione + est, { create: true }), w = await f.createWritable(); await w.write(JSON.stringify({ azione })); await w.close();
     window.__scelte = []; await Cartella._arrivo([z, f]);
-  }, azione);
+  }, [azione, est]);
   await prova('tasto destro › «Estrai qui» con la cartella già ricordata: estrae subito, senza chiedere', async () => {
     await dalTastoDestro('qui');
     const t = await fine();
@@ -223,7 +224,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
   });
   await prova('tasto destro › «Estrai in una cartella» la prima volta: un pulsante chiaro, poi la cartella nuova', async () => {
     await page.evaluate(() => Cartella._Ricordo.svuota());
-    await dalTastoDestro('cartella');
+    await dalTastoDestro('cartella', '.f360op');
     await page.waitForSelector('#cz-proponi');
     const b = await page.locator('#cz-proponi').innerText();
     ok(/Estrai in una cartella: 17 file/.test(b) && /«prova»/.test(b), 'barra: ' + b);
@@ -241,6 +242,25 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     await page.waitForSelector('.cz-lista .cz-riga');
     ok(!(await page.locator('.cz-dlg, #cz-proponi').count()) && !(await page.evaluate(() => Cartella._stato().lavoro)), 'ha fatto qualcosa oltre a mostrare');
     ok((await page.evaluate(() => window.__scelte)).length === 0, 'ha chiesto una cartella');
+  });
+  await prova('tasto destro con il manifest di prima: lo ZIP e il segnale arrivano alla pagina principale, che li passa alla finestra ZIP', async () => {
+    // Chrome può avere ancora in memoria il manifest della versione precedente (gli ZIP aperti da «/?apri»): la pagina
+    // principale non deve mostrare la home né il visore, ma la finestra ZIP con l'azione scelta
+    const p2 = await ctx.newPage(); const err2 = []; p2.on('pageerror', e => err2.push(e.message));
+    await p2.addInitScript(() => { try { localStorage.setItem('f360-onboard', '1'); } catch { } Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__lq = fn; } } }); });
+    await p2.goto(BASE + '/?apri'); await p2.waitForFunction(() => typeof window.__lq === 'function', null, { timeout: 30000 });
+    await p2.evaluate(async () => {
+      const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('dest', { create: true }), sg = await r.getDirectoryHandle('segnali', { create: true });
+      const z = await d.getFileHandle('prova.zip'), f = await sg.getFileHandle('cartella.f360.zip', { create: true }), w = await f.createWritable(); await w.write('{"azione":"cartella"}'); await w.close();
+      window.__lq({ files: [z, f] });
+    });
+    await p2.waitForURL(u => u.pathname === '/cartella/', { timeout: 20000 });
+    await p2.waitForSelector('#cz-proponi', { timeout: 20000 });
+    const b = await p2.locator('#cz-proponi').innerText();
+    ok(/Estrai in una cartella: 17 file/.test(b), 'barra: ' + b);
+    ok(!/consegna=/.test(p2.url()), 'l’indirizzo tiene la consegna: ' + p2.url());
+    ok(!err2.length, 'errori: ' + err2.join(' | '));
+    await p2.close();
   });
   await prova('«Apri» su un file: lo passa a file360, che lo mostra nel visore (e non lo lascia nel browser)', async () => {
     await apriDaCartella('prova.zip'); await page.waitForSelector('.cz-lista .cz-riga');

@@ -625,16 +625,26 @@ const Cartella = (() => {
 
   /* ---------- avvio ---------- */
   // dal tasto destro di Windows («file360 › Estrai qui…», vedi windows/file360-tasto-destro.cmd): insieme allo ZIP arriva
-  // un piccolo file-segnale .f360op con l'azione scelta
+  // un piccolo file-segnale con l'azione scelta: «qui.f360.zip» (estensione .zip, così Chrome lo passa sempre insieme allo
+  // ZIP, qualunque versione del manifest abbia in memoria) o, dagli script della prima versione, «qui.f360op»
   const AZIONI = { qui: 'Estrai qui', cartella: 'Estrai in una cartella', scegli: 'Estrai con le tue scelte', vedi: '' };
-  async function arrivo(handles) {
+  const SEGNALE = /\.f360(op|\.zip)$/i;
+  // il file-segnale: nome riconosciuto, pochi byte, un oggetto JSON con l'azione (un vero ZIP con quel nome resta uno ZIP)
+  async function azioneDi(f) {
+    if (!SEGNALE.test(f.name) || f.size > 512) return null;
+    try { const a = JSON.parse(await f.text()).azione; return a in AZIONI ? a : null; } catch { return null; }
+  }
+  // voci: handle (dalla launchQueue) oppure { file, handle } (passati dalla pagina principale di file360)
+  async function arrivo(voci) {
     let azione = 'vedi'; const zip = [];
-    for (const fh of handles) {
-      if (/\.f360op$/i.test(fh.name)) { try { const a = JSON.parse(await (await fh.getFile()).text()).azione; if (a in AZIONI) azione = a; } catch { } }
-      else zip.push(fh);
+    for (const v of voci) {
+      let file = null, handle = null;
+      try { if (v instanceof Blob) file = v; else if (v?.file instanceof Blob) { file = v.file; handle = v.handle || null; } else { handle = v; file = await v.getFile(); } } catch (e) { console.warn('file non leggibile', e); continue; }
+      const a = await azioneDi(file);
+      if (a) azione = a; else zip.push({ file, handle });
     }
     if (!zip.length) { vuoto(); return; }
-    for (let i = 0; i < zip.length; i++) await apri(zip[i], { aggiungi: i > 0 });
+    for (let i = 0; i < zip.length; i++) await apri(zip[i].file, { handle: zip[i].handle, aggiungi: i > 0 });
     if (!st.a || azione === 'vedi') return;
     if (azione === 'scegli') { pannelloEstrai(); return; }
     // senza un clic il browser non apre la scelta della cartella: se la cartella dello ZIP è già ricordata (con il permesso)
@@ -650,7 +660,8 @@ const Cartella = (() => {
     const dove = azione === 'qui' ? 'nella cartella dello ZIP' : `nella nuova cartella «${stem(st.a.nome)}», accanto allo ZIP`;
     return h('div', { id: 'cz-proponi', class: 'cz-proponi', role: 'region', 'aria-label': 'Estrazione chiesta dal tasto destro' },
       ic('folder', 20), h('div', { class: 'cz-pr-t' }, h('b', {}, `${AZIONI[azione]}: ${plur(st.a.radice.nFile, 'file', 'file')} ${dove}`),
-        h('span', {}, 'Conferma con il pulsante: la prima volta scegli la cartella dello ZIP (la finestra si apre già lì), poi file360 la ricorda.')),
+        h('span', {}, st.a.handle ? 'Conferma con il pulsante: la prima volta scegli la cartella dello ZIP (la finestra si apre già lì), poi file360 la ricorda.'
+          : 'Conferma con il pulsante e scegli la cartella dove si trova lo ZIP: file360 la ricorda per le prossime volte.')),
       h('button', { type: 'button', class: 'btn primary', onclick: () => { chiudi(); estraiRapido(azione); } }, ic('extract', 17), AZIONI[azione]),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: chiudi }, ic('x', 18)));
   }
@@ -708,9 +719,14 @@ const Cartella = (() => {
       voci.map(([t, ...bs]) => h('div', { class: 'cz-idea' }, h('span', { class: 'cz-idea-t' }, t), bs)));
   }
   function avvia() {
-    const attende = /[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window;
+    const attende = (/[?&]apri(=|&|$)/.test(location.search) && 'launchQueue' in window) || /[?&]consegna=/.test(location.search);
     if (attende) stato('Apro l’archivio…'); else vuoto();
     if ('launchQueue' in window) launchQueue.setConsumer(p => arrivo(p.files || []));
+    // passati dalla pagina principale di file360 (tasto destro con l'app che ha ancora il manifest di prima)
+    const cid = location.search.match(/[?&]consegna=([a-z0-9]{6,24})/)?.[1];
+    if (cid) {
+      Consegne.prendi(cid).then(v => { try { history.replaceState(null, '', location.pathname); } catch { } if (v?.voci?.length) arrivo(v.voci); else vuoto(); }, () => vuoto());
+    }
     if (attende) setTimeout(() => { if (!st.a) vuoto(); }, 4000);
     // trascinare uno ZIP nella finestra
     addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('cz-drop'); } });
@@ -732,6 +748,7 @@ const Consegne = (() => {
   let p = null; const db = () => p ||= new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
   const op = async (m, f) => { const d = await db(); return new Promise((ok, ko) => { const t = d.transaction('kv', m), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q?.result); t.onerror = () => ko(t.error); }); };
   return {
+    async prendi(id) { let v; await op('readwrite', s => { const q = s.get(id); q.onsuccess = () => { v = q.result; s.delete(id); }; return q; }); return v; },
     async metti(v) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await op('readwrite', s => s.put(v, id)); return id; },
     async pulisci() { try { const ks = await op('readonly', s => s.getAllKeys()); const vecchi = ks.filter(k => Date.now() - parseInt(String(k).slice(0, 8), 36) > 3600e3); if (vecchi.length) await op('readwrite', s => vecchi.forEach(k => s.delete(k))); } catch { } },
   };

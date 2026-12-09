@@ -5477,8 +5477,21 @@ function initApp() {
   }
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window) launchQueue.setConsumer(async p => {
-    const files = (await Promise.all((p.files || []).map(fh => fh.getFile().catch(() => null)))).filter(Boolean); if (!files.length) return;
-    Apri.mostra(files);
+    const hs = p.files || [];
+    const files = (await Promise.all(hs.map(fh => fh.getFile().catch(() => null)))); if (!files.some(Boolean)) return;
+    // tasto destro di Windows sugli ZIP («file360 \u203a Estrai qui\u2026»): se Chrome ha ancora in memoria il manifest di prima,
+    // lo ZIP e il file-segnale arrivano qui invece che alla finestra ZIP: glieli si passa con l'azione scelta (solo il
+    // contenuto: un handle salvato in IndexedDB e riletto da un'altra pagina può far chiudere il browser)
+    if (window.OFFICINA_PWA && hs.some(fh => /\.f360(op|\.zip)$/i.test(fh.name))) {
+      try {
+        const voci = files.filter(Boolean).map(file => ({ file }));
+        const d = await new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        await new Promise((ok, ko) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put({ voci }, id); t.oncomplete = ok; t.onerror = () => ko(t.error); }); d.close();
+        location.replace(new URL('cartella/?consegna=' + id, SITE_BASE).href); return;
+      } catch (e) { console.warn('passaggio alla finestra ZIP', e); }
+    }
+    Apri.mostra(files.filter(Boolean));
   });
   // file passati dalla finestra della cartella ZIP: restano nel browser (IndexedDB) solo il tempo del passaggio
   { const cid = location.search.match(/[?&]consegna=([a-z0-9]{6,24})/)?.[1]; if (cid) (async () => {
@@ -18605,6 +18618,8 @@ const Activity = (() => {
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
+  { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
+    ['corretto', 'Clic destro su uno ZIP \u203a file360 \u203a «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.']] },
   { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
     ['nuovo', 'Modifica PDF \u203a Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.', 'modifica'],
     ['nuovo', 'Nel visore c\u2019è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],

@@ -480,8 +480,21 @@ function initApp() {
   }
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window) launchQueue.setConsumer(async p => {
-    const files = (await Promise.all((p.files || []).map(fh => fh.getFile().catch(() => null)))).filter(Boolean); if (!files.length) return;
-    Apri.mostra(files);
+    const hs = p.files || [];
+    const files = (await Promise.all(hs.map(fh => fh.getFile().catch(() => null)))); if (!files.some(Boolean)) return;
+    // tasto destro di Windows sugli ZIP («file360 › Estrai qui…»): se Chrome ha ancora in memoria il manifest di prima,
+    // lo ZIP e il file-segnale arrivano qui invece che alla finestra ZIP: glieli si passa con l'azione scelta (solo il
+    // contenuto: un handle salvato in IndexedDB e riletto da un'altra pagina può far chiudere il browser)
+    if (window.OFFICINA_PWA && hs.some(fh => /\.f360(op|\.zip)$/i.test(fh.name))) {
+      try {
+        const voci = files.filter(Boolean).map(file => ({ file }));
+        const d = await new Promise((ok, ko) => { const r = indexedDB.open('file360-consegne', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        await new Promise((ok, ko) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put({ voci }, id); t.oncomplete = ok; t.onerror = () => ko(t.error); }); d.close();
+        location.replace(new URL('cartella/?consegna=' + id, SITE_BASE).href); return;
+      } catch (e) { console.warn('passaggio alla finestra ZIP', e); }
+    }
+    Apri.mostra(files.filter(Boolean));
   });
   // file passati dalla finestra della cartella ZIP: restano nel browser (IndexedDB) solo il tempo del passaggio
   { const cid = location.search.match(/[?&]consegna=([a-z0-9]{6,24})/)?.[1]; if (cid) (async () => {

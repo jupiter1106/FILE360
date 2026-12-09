@@ -60,7 +60,9 @@ function ComandoDi($progid) {
 $cmd = $null
 $ow = $HK.OpenSubKey("$CLASSI\.zip\OpenWithProgids")
 if ($ow) { foreach ($p in $ow.GetValueNames()) { $c = ComandoDi $p; if ($c) { $cmd = $c; break } }; $ow.Close() }
+$nascosta = $false
 if (-not $cmd) {
+  $nascosta = $true
   Scrivi '  Cerco file360 tra le app installate...' 'DarkGray'
   $cl = $HK.OpenSubKey($CLASSI)
   if ($cl) { foreach ($p in $cl.GetSubKeyNames()) { if ($p.StartsWith('.')) { continue }; $c = ComandoDi $p; if ($c) { $cmd = $c; break } } }
@@ -77,7 +79,9 @@ if (-not $cmd) {
 # il programma che avvia l'app (per l'icona della voce)
 $exe = if ($cmd -match '^\s*"([^"]+)"') { $Matches[1] } else { ($cmd -split '\s+')[0] }
 
-# per ogni azione un piccolo file-segnale: Windows lo passa a file360 insieme allo ZIP e la finestra sa cosa fare
+# per ogni azione un piccolo file-segnale: Windows lo passa a file360 insieme allo ZIP e la finestra sa cosa fare.
+# Ha l'estensione .zip, cosi' Chrome o Edge lo consegnano sempre insieme all'archivio (un'estensione propria,
+# usata dalla prima versione di questo script, poteva far aprire solo la pagina iniziale di file360)
 New-Item -ItemType Directory -Force -Path $DATI | Out-Null
 Togli
 New-Item -ItemType Directory -Force -Path $DATI | Out-Null
@@ -86,7 +90,7 @@ $k.SetValue('MUIVerb', 'file360')
 $k.SetValue('SubCommands', '')
 if (Test-Path -LiteralPath $exe) { $k.SetValue('Icon', "`"$exe`",0") }
 foreach ($v in $VOCI) {
-  $segnale = Join-Path $DATI ($v[2] + '.f360op')
+  $segnale = Join-Path $DATI ($v[2] + '.f360.zip')
   [IO.File]::WriteAllText($segnale, '{"azione":"' + $v[2] + '"}')
   $file = '"%1" "' + $segnale + '"'
   if ($cmd -match '"%1"') { $riga = $cmd.Replace('"%1"', $file) }
@@ -102,5 +106,11 @@ Scrivi '  Fatto! Fai clic destro su un file .zip: trovi "file360" con' 'Green'
 foreach ($v in $VOCI) { Scrivi ('     - ' + $v[1]) 'Green' }
 Scrivi ''
 Scrivi '  Su Windows 11 la voce e'' in "Mostra altre opzioni" (o Maiusc + clic destro).' 'DarkGray'
+Scrivi '  Se file360 e'' aperta, chiudila e riaprila una volta: cosi'' si aggiorna.' 'DarkGray'
+if ($nascosta) {
+  Scrivi ''
+  Scrivi '  Nota: file360 non compare ancora in "Apri con" per gli ZIP. Se la voce apre solo' 'Yellow'
+  Scrivi '  la pagina iniziale: clic destro su un .zip > Apri con > file360 (e consenti), poi riprova.' 'Yellow'
+}
 Scrivi '  Per toglierla: avvia di nuovo questo file e scegli 2.' 'DarkGray'
 Fine
