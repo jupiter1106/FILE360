@@ -12,22 +12,31 @@ APP_FILES = ([f'app/{f.name}' for f in sorted((S / 'app').glob('*.js'))] if (S /
 LAZY_PDFJS = True
 # «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.
 # Si aprono tutti nel visore: PDF e immagini come sono, XBRL, fatture, XML, Office e testo già convertiti in PDF.
-FILE_HANDLERS = [{'action': '/?apri', 'accept': a} for a in (
-    {'application/pdf': ['.pdf']},
-    {'image/jpeg': ['.jpg', '.jpeg', '.jfif'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/gif': ['.gif'], 'image/bmp': ['.bmp'],
-     'image/tiff': ['.tif', '.tiff'], 'image/heic': ['.heic'], 'image/heif': ['.heif'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg']},
-    {'application/xml': ['.xml', '.xbrl'], 'application/pkcs7-mime': ['.p7m', '.p7s', '.tsd', '.m7m']},
-    {'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
-     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'],
-     'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
-     'application/msword': ['.doc'], 'application/vnd.ms-excel': ['.xls'], 'application/vnd.ms-powerpoint': ['.ppt'],
-     'application/vnd.oasis.opendocument.text': ['.odt'], 'application/vnd.oasis.opendocument.spreadsheet': ['.ods'], 'application/rtf': ['.rtf']},
-    {'text/plain': ['.txt', '.log'], 'text/markdown': ['.md'], 'text/csv': ['.csv'], 'text/html': ['.html', '.htm'], 'application/json': ['.json']},
-    {'audio/mpeg': ['.mp3'], 'audio/mp4': ['.m4a'], 'audio/wav': ['.wav'], 'audio/ogg': ['.ogg', '.opus'], 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov']},
-)]
-# gli archivi ZIP si aprono nella finestra leggera «come una cartella» (src/cartella): sfogliare ed estrarre
-# .f360op: il file-segnale che il tasto destro di Windows passa insieme allo ZIP («Estrai qui»…; src/windows)
-FILE_HANDLERS.append({'action': '/cartella/?apri', 'accept': {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip'], 'application/x-file360-azione': ['.f360op']}})
+# Un gestore per formato, con la sua icona (un foglio con il formato scritto in viola, tools/icone_tipo.py): Esplora file
+# mostra quella al posto del foglio bianco. Le immagini restano insieme (si scelgono spesso miste: una finestra sola).
+TIPI_FILE = [
+    ('PDF', '/?apri', {'application/pdf': ['.pdf']}),
+    ('IMG', '/?apri', {'image/jpeg': ['.jpg', '.jpeg', '.jfif'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/gif': ['.gif'], 'image/bmp': ['.bmp'],
+                       'image/tiff': ['.tif', '.tiff'], 'image/heic': ['.heic'], 'image/heif': ['.heif'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg']}),
+    ('XML', '/?apri', {'application/xml': ['.xml', '.xbrl']}),
+    ('P7M', '/?apri', {'application/pkcs7-mime': ['.p7m', '.p7s', '.tsd', '.m7m']}),
+    ('DOC', '/?apri', {'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/msword': ['.doc'],
+                       'application/vnd.oasis.opendocument.text': ['.odt'], 'application/rtf': ['.rtf']}),
+    ('XLS', '/?apri', {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'], 'application/vnd.ms-excel': ['.xls'],
+                       'application/vnd.oasis.opendocument.spreadsheet': ['.ods']}),
+    ('PPT', '/?apri', {'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'], 'application/vnd.ms-powerpoint': ['.ppt']}),
+    ('TXT', '/?apri', {'text/plain': ['.txt', '.log'], 'text/markdown': ['.md']}),
+    ('CSV', '/?apri', {'text/csv': ['.csv']}),
+    ('HTML', '/?apri', {'text/html': ['.html', '.htm']}),
+    ('JSON', '/?apri', {'application/json': ['.json']}),
+    ('AUDIO', '/?apri', {'audio/mpeg': ['.mp3'], 'audio/mp4': ['.m4a'], 'audio/wav': ['.wav'], 'audio/ogg': ['.ogg', '.opus']}),
+    ('VIDEO', '/?apri', {'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov']}),
+    # gli archivi ZIP si aprono nella finestra leggera «come una cartella» (src/cartella): sfogliare ed estrarre
+    # .f360op: il file-segnale della prima versione dello script del tasto destro di Windows (src/windows)
+    ('ZIP', '/cartella/?apri', {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip'], 'application/x-file360-azione': ['.f360op']}),
+]
+FILE_HANDLERS = [{'action': act, 'accept': acc, 'icons': [{'src': f'/icons/tipo-{lab.lower()}.png', 'sizes': '256x256', 'type': 'image/png'}]}
+                 for lab, act, acc in TIPI_FILE]
 TEMA_JS = ("(function(){try{var v=localStorage.getItem('file360-theme');var d=v==='dark'||(v!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);"
            "document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();\n")
 def cartella_zip(out):
@@ -46,6 +55,12 @@ def cartella_zip(out):
     (out / 'cartella').mkdir(exist_ok=True); (out / 'cartella' / 'index.html').write_text(html, encoding='utf-8')
     # lo script per il tasto destro di Windows: righe con a capo di Windows (cmd lo richiede), solo caratteri ASCII
     cmd = rd('windows/file360-tasto-destro.cmd'); cmd.encode('ascii')
+    # le icone dei formati (in .ico, scritte nello script: niente da scaricare) e quali estensioni ha ogni formato
+    sys.path.insert(0, str(ROOT / 'tools')); import icone_tipo
+    icone = '\n'.join(f"$ICONE['{lab}'] = '{base64.b64encode(icone_tipo.ico(ROOT, lab)).decode()}'" for lab, *_ in TIPI_FILE)
+    estensioni = '\n'.join(f"$FORMATI['{e}'] = '{lab}'" for lab, _, acc in TIPI_FILE for es in acc.values() for e in es if e != '.f360op')
+    if '#==ICONE==#' not in cmd: sys.exit('ERRORE: manca #==ICONE==# nello script del tasto destro')
+    cmd = cmd.replace('#==ICONE==#', '$ICONE = @{}; $FORMATI = @{}\n' + estensioni + '\n' + icone)
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
 LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
@@ -306,6 +321,8 @@ def netlify():
     r = Site.make_site(ROOT, (ROOT / 'dist' / 'file360.html').read_text(encoding='utf-8'), out, site_csp, url, mappa)
     (out / 'icons').mkdir(exist_ok=True)
     for f in (S / 'icons').glob('*.png'): shutil.copyfile(f, out / 'icons' / f.name)
+    sys.path.insert(0, str(ROOT / 'tools')); import icone_tipo
+    for lab, *_ in TIPI_FILE: (out / 'icons' / f'tipo-{lab.lower()}.png').write_bytes(icone_tipo.png(ROOT, lab, 256))
     manifest = {'name': 'file360 — strumenti PDF nel tuo browser', 'short_name': 'file360', 'lang': 'it', 'start_url': '/', 'scope': '/', 'display': 'standalone', 'id': '/',
                 'background_color': '#ffffff', 'theme_color': '#5B2EFF', 'description': 'Strumenti PDF che lavorano nel tuo browser: nessun file viene caricato su un server.',
                 'icons': [{'src': '/icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': '/icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},

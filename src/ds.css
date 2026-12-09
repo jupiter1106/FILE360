@@ -3889,3 +3889,10 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 .inst-tip .btn{flex:none}
 .dr-inst{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--r);background:#1D1940;border:1px solid #2E2860}
 .dr-inst-go .dr-ic{background:#5A2BFF;color:#fff}
+
+/* «Torna alla visualizzazione»: accanto a Home quando si arriva a uno strumento dal visore; ben visibile, anche sul telefono */
+.toolhead .th-visore{flex:none;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 30%,transparent)}
+.toolhead .th-visore:hover{background:color-mix(in oklch,var(--accent) 18%,var(--surface))}
+@media (max-width:640px){.toolhead .th-visore .th-l{display:inline}}
+.docbar .db-vis{display:none}
+@media (max-width:640px){.docbar .db-vis{display:inline-flex;flex:none;gap:4px;padding-inline:10px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 30%,transparent)}}

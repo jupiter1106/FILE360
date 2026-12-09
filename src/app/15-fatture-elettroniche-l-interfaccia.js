@@ -1931,6 +1931,7 @@ const Flow = (() => {
     m = modal([h('h3', { class: 'db-m-name' }, v.name),
       h('p', { class: 'muted small', style: { margin: '2px 0 12px' } }, `${many() ? `Versione ${S.cur + 1} di ${S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`),
       h('div', { class: 'pm-list' },
+        typeof Apri !== 'undefined' && Apri.ha() ? item('eye', 'Torna alla visualizzazione del file', () => nav('apri')) : null,
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
         many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
         item('count', 'Conta parole e caratteri', () => { Later.all(); quickCount(cur().bytes, cur().name); }),
@@ -1962,7 +1963,9 @@ const Flow = (() => {
       if (!S) { el.remove(); return; }
       const v = cur();
       const tools = h('div', { class: 'db-tools', role: 'toolbar', 'aria-label': 'Passa a un altro strumento' }, BAR.flatMap(([g, ids], gi) => [gi ? h('span', { class: 'db-sep' }) : null, ...ids.map(t => h('button', { class: 'db-t' + (t === id ? ' on' : ''), style: { '--hue': TOOLS[t].hue }, 'data-tip': TOOLS[t].title, 'aria-label': TOOLS[t].title, 'aria-current': t === id ? 'page' : null, onclick: () => go(t) }, ic(TOOLS[t].icon, 15), h('span', { class: 'db-tl' }, TOOLS[t].short)))]).filter(Boolean));
-      el.replaceChildren(
+      // telefono: la fascia dello strumento è nascosta, quindi il ritorno al file aperto con file360 sta qui, per primo
+      const vis = typeof Apri !== 'undefined' && Apri.ha() ? h('button', { class: 'btn sm db-vis', title: 'Torna al file che stavi guardando', 'aria-label': 'Torna alla visualizzazione', onclick: () => nav('apri') }, ic('eye', 16), h('span', {}, 'Torna')) : null;
+      el.replaceChildren(vis,
         h('div', { class: 'db-doc' },
           h('span', { class: 'db-ic' }, ic('file', 16)),
           h('div', { class: 'db-name' }, h('b', { title: v.name }, v.name), h('span', {}, `${many() ? `v${S.cur + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`))),
@@ -1975,7 +1978,7 @@ const Flow = (() => {
           h('button', { class: 'icon-btn db-x', title: 'Chiudi il documento', 'aria-label': 'Chiudi il documento', onclick: async () => { if (await closeDoc()) { skipGuard = true; nav(''); } } }, ic('x', 16)),
           // telefono: nome del file e azioni meno frequenti in un menu, così la barra sta su una riga e il documento ha più spazio
           h('button', { class: 'icon-btn db-more', title: 'Documento: nome, pagine, versioni, chiudi', 'aria-label': 'Altre azioni sul documento', 'aria-haspopup': 'dialog', onclick: () => moreMenu() }, ic('more', 18))));
-      requestAnimationFrame(() => { const on = tools.querySelector('.db-t.on'); if (on && tools.scrollWidth > tools.clientWidth) tools.scrollLeft = on.offsetLeft - tools.clientWidth / 2 + on.offsetWidth / 2; });
+      requestAnimationFrame(() => { const on = tools.querySelector('.db-t.on'); if (on && tools.scrollWidth > tools.clientWidth) { const r = on.getBoundingClientRect(), t = tools.getBoundingClientRect(); tools.scrollLeft += r.left - t.left - (t.width - r.width) / 2; } });
     };
     draw();
     listeners.add(draw); onLeave(() => listeners.delete(draw));

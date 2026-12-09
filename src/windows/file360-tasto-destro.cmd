@@ -11,12 +11,16 @@ exit /b
 $ErrorActionPreference = 'Stop'
 try { $Host.UI.RawUI.WindowTitle = 'file360 - tasto destro sugli ZIP' } catch { }
 function Scrivi([string]$t, [string]$c = 'Gray') { Write-Host $t -ForegroundColor $c }
+function ScriviIcona([string]$f, [string]$b) { [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String($b)) }
 function Fine { Scrivi ''; Read-Host 'Premi Invio per chiudere' | Out-Null; exit }
 
 $HK = [Microsoft.Win32.Registry]::CurrentUser
 $CLASSI = 'Software\Classes'
 $MENU = "$CLASSI\SystemFileAssociations\.zip\shell\file360"
 $DATI = Join-Path $env:LOCALAPPDATA 'file360\tasto-destro'
+$ICO = Join-Path $DATI 'icone'
+# le icone dei formati (un foglio con PDF, DOC, ZIP... in viola) e il formato di ogni estensione: le scrive build.py
+#==ICONE==#
 # le voci: chiave (ordina il menu), testo, azione passata a file360
 $VOCI = @(
   @('1qui', 'Estrai qui', 'qui'),
@@ -32,6 +36,13 @@ Scrivi ''
 
 function Togli {
   try { $HK.DeleteSubKeyTree($MENU, $false) } catch { }
+  # le icone di prima sui tipi di file (quelle che c'erano prima di questo script)
+  $orig = Join-Path $ICO 'originali.txt'
+  if (Test-Path -LiteralPath $orig) {
+    foreach ($r in [IO.File]::ReadAllLines($orig)) { $i = $r.IndexOf('='); if ($i -lt 1) { continue }
+      $k = $HK.CreateSubKey("$CLASSI\" + $r.Substring(0, $i) + '\DefaultIcon'); $v = $r.Substring($i + 1)
+      if ($v) { $k.SetValue('', $v) } else { try { $k.DeleteValue('') } catch { } }; $k.Close() }
+  }
   if (Test-Path -LiteralPath $DATI) { Remove-Item -LiteralPath $DATI -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
@@ -65,7 +76,7 @@ function ComandoDi($progid) {
   if (-not $c -or $c -notmatch '--app-id=([a-p]{32})') { return $null }
   $id = $Matches[1]
   $nomi = @($c, (Testo "$CLASSI\$progid"), (Testo "$CLASSI\$progid\Application" 'ApplicationName'), (Testo "$CLASSI\$progid\Application" 'ApplicationDescription'))
-  if (($GIUSTI -contains $id) -or (($nomi -join ' ') -match 'file360')) { return [pscustomobject]@{ Cmd = $c; Id = $id; Giusta = ($GIUSTI -contains $id); Zip = $false } }
+  if (($GIUSTI -contains $id) -or (($nomi -join ' ') -match 'file360')) { return [pscustomobject]@{ P = $progid; Cmd = $c; Id = $id; Giusta = ($GIUSTI -contains $id); Zip = $false } }
   return $null
 }
 # tutte le installazioni di file360: prima quelle in "Apri con" per i .zip, poi le altre app registrate
@@ -74,7 +85,7 @@ $ow = $HK.OpenSubKey("$CLASSI\.zip\OpenWithProgids")
 if ($ow) { foreach ($p in $ow.GetValueNames()) { $c = ComandoDi $p; if ($c) { $c.Zip = $true; $trovate += $c } }; $ow.Close() }
 Scrivi '  Cerco file360 tra le app installate...' 'DarkGray'
 $cl = $HK.OpenSubKey($CLASSI)
-if ($cl) { foreach ($p in $cl.GetSubKeyNames()) { if ($p.StartsWith('.')) { continue }; $c = ComandoDi $p; if ($c -and -not ($trovate | Where-Object { $_.Cmd -eq $c.Cmd })) { $trovate += $c } }; $cl.Close() }
+if ($cl) { foreach ($p in $cl.GetSubKeyNames()) { if ($p.StartsWith('.')) { continue }; $c = ComandoDi $p; if ($c -and -not ($trovate | Where-Object { $_.P -eq $c.P })) { $trovate += $c } }; $cl.Close() }
 $scelta = $trovate | Where-Object { $_.Giusta -and $_.Zip } | Select-Object -First 1
 if (-not $scelta) { $scelta = $trovate | Where-Object { $_.Giusta } | Select-Object -First 1 }
 if (-not $scelta) { $scelta = $trovate | Where-Object { $_.Zip } | Select-Object -First 1 }
@@ -123,9 +134,34 @@ foreach ($v in $VOCI) {
 }
 $k.Close()
 
+# le icone dei formati sui tipi di file che si aprono con file360: in Esplora file, al posto del foglio bianco, un foglio
+# con il formato scritto in viola (PDF, DOC, ZIP...). Le icone di prima si annotano e tornano togliendo la voce (scelta 2)
+$conIcona = 0
+if ($ICONE.Count) {
+  New-Item -ItemType Directory -Force -Path $ICO | Out-Null
+  # le icone di prima gia' annotate (se lo script si avvia di nuovo restano quelle originali, non le nostre)
+  $orig = Join-Path $ICO 'originali.txt'; $prima = [ordered]@{}
+  if (Test-Path -LiteralPath $orig) { foreach ($r in [IO.File]::ReadAllLines($orig)) { $i = $r.IndexOf('='); if ($i -gt 0) { $prima[$r.Substring(0, $i)] = $r.Substring($i + 1) } } }
+  foreach ($r in @($trovate | Where-Object { $_.Id -eq $scelta.Id })) {
+    $conta = @{}
+    foreach ($e in $FORMATI.Keys) { $o = $HK.OpenSubKey("$CLASSI\$e\OpenWithProgids"); if ($o) { if ($o.GetValueNames() -contains $r.P) { $f = $FORMATI[$e]; $conta[$f] = 1 + [int]$conta[$f] }; $o.Close() } }
+    # solo se tutti i formati di questo tipo sono uno stesso formato (Chrome registra un tipo per ogni gruppo del sito)
+    if ($conta.Count -ne 1) { continue }
+    $f = @($conta.Keys)[0]
+    $file = Join-Path $ICO ($f + '.ico')
+    if (-not (Test-Path -LiteralPath $file)) { ScriviIcona $file $ICONE[$f] }
+    if (-not $prima.Contains($r.P)) { $prima[$r.P] = Testo "$CLASSI\$($r.P)\DefaultIcon" }
+    $d = $HK.CreateSubKey("$CLASSI\$($r.P)\DefaultIcon"); $d.SetValue('', $file); $d.Close(); $conIcona++
+  }
+  if ($prima.Count) { [IO.File]::WriteAllLines($orig, [string[]]@($prima.Keys | ForEach-Object { $_ + '=' + $prima[$_] })) }
+  # Esplora file rilegge le icone subito
+  try { Add-Type -Namespace F360 -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, int f, System.IntPtr a, System.IntPtr b);'; [F360.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero) } catch { }
+}
+
 Scrivi '  Fatto! Fai clic destro su un file .zip: trovi "file360" con' 'Green'
 foreach ($v in $VOCI) { Scrivi ('     - ' + $v[1]) 'Green' }
 Scrivi ''
+if ($conIcona) { Scrivi '  I file che apri con file360 hanno ora un''icona con il formato in viola (PDF, DOC, ZIP...).' 'Green' }
 Scrivi '  Su Windows 11 la voce e'' in "Mostra altre opzioni" (o Maiusc + clic destro).' 'DarkGray'
 Scrivi '  Se file360 e'' aperta, chiudila e riaprila una volta: cosi'' si aggiorna.' 'DarkGray'
 if ($nascosta) {
