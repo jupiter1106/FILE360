@@ -153,9 +153,22 @@ def build():
         code = vendor[a + len('<script>'):z - len('</script>')]
         later = f'<script type="text/x-officina-later" data-lib="pdfjs" data-gz="1">{base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode()}</script>\n' + later
         vendor = vendor[:a] + vendor[z:]
+    # librerie che la home non usa (pdf-lib, JSZip, Tesseract) e i caratteri del marchio per i PDF: blocchi rimandati come
+    # pdf.js, eseguiti la prima volta che il programma ne nomina una (LibPigre in src/app/00-avvio.js)
+    lazy_html = rd('lazy.html')
+    def rimanda(testo, prova, nome):
+        nonlocal later
+        m = next((m for m in re.finditer(r'<script>(.*?)</script>\n?', testo, re.S) if prova(m.group(1))), None)
+        if not m: sys.exit(f'ERRORE: libreria {nome} non trovata')
+        later = f'<script type="text/x-officina-later" data-lib="{nome}" data-gz="1">{base64.b64encode(gzip.compress(m.group(1).encode("utf-8"), 9, mtime=0)).decode()}</script>\n' + later
+        return testo[:m.start()] + testo[m.end():]
+    vendor = rimanda(vendor, lambda c: 'PDFLib={}' in c[:400], 'pdflib')
+    vendor = rimanda(vendor, lambda c: 'JSZip v3' in c[:200], 'jszip')
+    vendor = rimanda(vendor, lambda c: 'tesseract.min.js' in c[:200], 'tesseract')
+    lazy_html = rimanda(lazy_html, lambda c: c.lstrip().startswith('window.BRAND_TTF'), 'brandttf')
     head = rd('head.html')
     if DS_FILES: head = head.replace('<html lang="it">', '<html lang="it" data-ds="2">')
-    html = '\n'.join([head, '<style>', css, '</style>', vendor, cloud_script(), '</head>', rd('body.html'), rd('lazy.html') + tsl_block() + mappa_lib() + vendite_lib() + data_block_pezzi('mappaitalia', MAPPA_INSIEME), later + '<script>', js, '</script>', rd('tail.html')])
+    html = '\n'.join([head, '<style>', css, '</style>', vendor, cloud_script(), '</head>', rd('body.html'), lazy_html + tsl_block() + mappa_lib() + vendite_lib() + data_block_pezzi('mappaitalia', MAPPA_INSIEME), later + '<script>', js, '</script>', rd('tail.html')])
 
     # il JS deve essere valido (core e blocchi rimandati): un errore di sintassi qui spegnerebbe tutto il programma
     import subprocess, tempfile

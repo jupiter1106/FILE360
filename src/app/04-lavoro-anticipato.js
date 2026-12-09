@@ -2315,7 +2315,7 @@ async function startEstrai(stage, files) {
    scelta, oppure ciò che il PDF contiene: le immagini originali (le JPEG senza ricompressione, le altre
    in PNG con la trasparenza), il testo, gli allegati. Più PDF insieme, ognuno separato.
    ===================================================================== */
-const PdfExtract = (() => {
+const PdfExtract = pigro(() => {
   const { PDFName, PDFDict, PDFRawStream, PDFArray, PDFRef, PDFNumber, decodePDFRawStream } = PDFLib;
   const nm = o => (o && o.asString ? o.asString() : String(o || '')).replace(/^\//, '');
   const look = (ctx, o) => (o instanceof PDFRef ? ctx.lookup(o) : o);
@@ -2476,7 +2476,7 @@ const PdfExtract = (() => {
     return a ? Object.values(a).filter(x => x.content).map(x => ({ name: x.filename || 'allegato', bytes: x.content })) : [];
   }
   return { images, imagesViaRender, text, attachments };
-})();
+});
 
 async function startToImages(stage, files) {
   const docs = await batchOpenPdfs(files);

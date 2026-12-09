@@ -965,7 +965,7 @@ async function startMerge(stage, files, tool) {
    Unisci, Dividi, Organizza e Migliora creano un PDF nuovo con le pagine copiate: senza questo, segnalibri (anche a
    più livelli) e file allegati andavano persi. I segnalibri si rileggono come albero e si riportano sulle pagine nella
    loro nuova posizione; gli allegati si copiano così come sono. */
-const DocStruct = (() => {
+const DocStruct = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFString, PDFHexString, PDFNumber, PDFObjectCopier } = PDFLib;
   const N = s => PDFName.of(s);
   const txt = o => o && o.decodeText ? o.decodeText() : o instanceof PDFName ? o.decodeText() : '';
@@ -1184,7 +1184,7 @@ const DocStruct = (() => {
     if (parts.some(p => p.src && p.tags !== false)) try { tags(out, parts.filter(p => p.tags !== false)); } catch (e) { console.warn('tag', e); out.catalog.delete(N('StructTreeRoot')); }
   }
   return { outline, remap, writeOutline, attachments, copyAttachments, carry, tags };
-})();
+});
 
 /* ----------------------------- shared page grid --------------------------- */
 function pageCard(doc, pageNo, { extraRot = 0, sortKey = null, label = null } = {}) {

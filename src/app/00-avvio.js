@@ -2,9 +2,39 @@
 /* =====================================================================
    file360 — core
    ===================================================================== */
-const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
-  pushGraphicsState, popGraphicsState, beginText, endText, setFontAndSize, showText,
-  setTextRenderingMode, TextRenderingMode, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze } = PDFLib;
+/* ---------- librerie su richiesta: pdf-lib, JSZip, Tesseract e i caratteri del marchio ----------
+   La home non le usa: build.py le mette in blocchi rimandati (data-lib) che si eseguono la prima volta che il programma
+   ne nomina una (PDFLib e i suoi PDFDocument, rgb…, JSZip, Tesseract, BRAND_TTF), come pdf.js. Sul sito il codice si
+   scarica in anticipo nei momenti liberi; LibPigre.pronta() lo prepara senza mai bloccare la pagina in attesa della rete. */
+/* un modulo che usa pdf-lib nasce al primo uso, non all'avvio: fuori è un oggetto qualsiasi (proprietà, metodi,
+   «in», chiavi), dentro la funzione che lo crea gira una volta sola, alla prima volta che lo si tocca */
+function pigro(crea) {
+  let m = null; const v = () => m || (m = crea());
+  return new Proxy({}, {
+    get: (_, k) => v()[k], set: (_, k, x) => { v()[k] = x; return true; }, has: (_, k) => k in v(),
+    ownKeys: () => Reflect.ownKeys(v()), deleteProperty: (_, k) => Reflect.deleteProperty(v(), k),
+    defineProperty: (_, k, d) => Reflect.defineProperty(v(), k, d),
+    getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(v(), k); if (d) d.configurable = true; return d; },
+  });
+}
+const LibPigre = {
+  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF' },
+  el(lib) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`); return el && !el._fatto ? el : null; },
+  esegui(lib) { const el = this.el(lib); if (el) Later._run(el, false); },
+  // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
+  async pronta(lib) {
+    const el = this.el(lib); if (!el) return;
+    if (el.dataset.src && !el.textContent) { try { const r = await fetch(el.dataset.src); if (r.ok && !el.textContent) el.textContent = await r.text(); } catch { } }
+    this.esegui(lib);
+  },
+};
+for (const [lib, nome] of Object.entries(LibPigre.GLOBALI)) if (LibPigre.el(lib)) Object.defineProperty(window, nome, { configurable: true,
+  get() { delete window[nome]; LibPigre.esegui(lib); return window[nome]; },
+  set(v) { Object.defineProperty(window, nome, { value: v, writable: true, configurable: true }); } });
+// i nomi di pdf-lib usati direttamente dal programma: globali che, al primo uso, prendono il valore da PDFLib (e poi restano)
+for (const n of ['PDFDocument', 'StandardFonts', 'rgb', 'degrees', 'BlendMode', 'LineCapStyle', 'pushGraphicsState', 'popGraphicsState', 'beginText',
+  'endText', 'setFontAndSize', 'showText', 'setTextRenderingMode', 'TextRenderingMode', 'rotateAndSkewTextDegreesAndTranslate', 'setCharacterSqueeze'])
+  Object.defineProperty(window, n, { configurable: true, get() { const v = PDFLib[n]; Object.defineProperty(window, n, { value: v, writable: true, configurable: true }); return v; } });
 
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
@@ -188,7 +218,9 @@ async function loadInline(name) {
 function warmLibs(id, now = false) {
   // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
-  if (!id) { if (!IS_TOUCH && typeof PdfJs !== 'undefined') idle(() => PdfJs.load(), { timeout: 3000 }); return; }
+  if (!id) { if (!IS_TOUCH && typeof PdfJs !== 'undefined') idle(() => { PdfJs.load(); idle(() => LibPigre.pronta('pdflib'), { timeout: 4000 }); }, { timeout: 3000 }); return; }
+  // quasi ogni strumento scrive PDF: pdf-lib si prepara appena lo strumento si apre (senza aspettare il primo clic)
+  idle(() => LibPigre.pronta('pdflib'), { timeout: 1500 });
   const want = { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] || [];
   const list = want.filter(n => inlineLib(n) && !(LAZY_LIBS && LAZY_LIBS[n]));
   const next = () => { const n = list.shift(); if (!n) return; idle(() => need(n).catch(() => {}).finally(next), { timeout: 4000 }); };
@@ -1624,9 +1656,11 @@ const FONT_CSS = {
 };
 const FONT_LABEL = { helv: 'Helvetica / Arial', times: 'Times New Roman', cour: 'Courier' };
 const STD = {
-  helv: [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique],
-  times: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold, StandardFonts.TimesRomanItalic, StandardFonts.TimesRomanBoldItalic],
-  cour: [StandardFonts.Courier, StandardFonts.CourierBold, StandardFonts.CourierOblique, StandardFonts.CourierBoldOblique],
+  /* i nomi dei 14 font standard di pdf-lib (StandardFonts.*), scritti per esteso: leggerli da pdf-lib qui
+     costringerebbe a caricare la libreria all'avvio */
+  helv: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'],
+  times: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'],
+  cour: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'],
 };
 function fontCache(pdf) {
   const m = new Map();
@@ -2191,6 +2225,7 @@ const Brand = (() => {
   /* Instrument Sans nel PDF (r 500, m 600, b 700, x 700; corsivo = inclinato); se manca, Helvetica */
   async function pdfFonts(pdf) {
     try { await need('fontkit'); } catch { }
+    await LibPigre.pronta('brandttf');
     const T = window.BRAND_TTF;
     if (!T || typeof fontkit === 'undefined') {
       const r = await pdf.embedFont(StandardFonts.Helvetica), b = await pdf.embedFont(StandardFonts.HelveticaBold);

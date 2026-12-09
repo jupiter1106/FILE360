@@ -4,7 +4,7 @@
    - font della pagina: larghezze, codifiche, ToUnicode, programma TrueType
    - riscrittura nativa di righe di testo con lo stesso font e stato grafico
    ===================================================================== */
-const PT = (() => {
+const PT = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFNumber, PDFRawStream, decodePDFRawStream, PDFString, PDFHexString } = PDFLib;
   const N = s => PDFName.of(s);
 
@@ -1170,7 +1170,7 @@ const PT = (() => {
   }
 
   return { cropPage, removeLines, glyphUni, ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC }, parseContent, pageContent, pageFonts, interpret, makeFont, parseTT, streamBytes, collectUsage, applyEdits, applyBlocks, matchLine, latin1, asciiBytes, look, num, nm, arr, mul, apply, inv, fmt };
-})();
+});
 
 /* =====================================================================
    Testi per i motori di ricerca: indirizzo, titolo e descrizione di ogni pagina,
