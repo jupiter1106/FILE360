@@ -12,6 +12,8 @@
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
+  { v: '2.13.1', nome: 'Avvisi dei messaggi', data: '2026-12-09', punti: [
+    ['corretto', 'L\'avviso di un messaggio nuovo dai colleghi, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']] },
   { v: '2.13', nome: 'Apri con file360', data: '2026-12-09', punti: [
     ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
     ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],
