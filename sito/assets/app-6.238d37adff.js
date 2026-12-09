@@ -18619,7 +18619,8 @@ const Activity = (() => {
    per questo il testo di ogni punto deve stare in piedi da solo. */
 const VERSIONI = [
   { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
-    ['corretto', 'Clic destro su uno ZIP \u203a file360 \u203a «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.']] },
+    ['corretto', 'Clic destro su uno ZIP \u203a file360 \u203a «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.'],
+    ['corretto', 'L\'avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa']] },
   { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
     ['nuovo', 'Modifica PDF \u203a Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.', 'modifica'],
     ['nuovo', 'Nel visore c\u2019è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],
