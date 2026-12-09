@@ -174,6 +174,9 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 
 /* ---------- cards (pages/files) ---------- */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px;align-items:start}
+/* schede delle pagine: quelle fuori vista non si calcolano (con 300 pagine, secondi di blocco in meno); il segnaposto è alto
+   quanto una scheda vera (--card-h, misurata in thumbObs) */
+.cards > .card{content-visibility:auto;contain-intrinsic-size:auto 240px auto var(--card-h,340px)}
 .card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s,border-color .15s,transform .15s,opacity .15s;user-select:none}
 .card:hover{box-shadow:var(--shadow);border-color:var(--line-2)}
 .card.dragging{opacity:.35;transform:scale(.97)}
@@ -182,6 +185,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 .thumb canvas,.thumb img{max-width:calc(100% - 16px);max-height:calc(100% - 16px);box-shadow:var(--shadow);background:#fff;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
 .thumb canvas:not([width]){width:110px;height:150px;background:linear-gradient(100deg,#eee 30%,#f7f7f7 50%,#eee 70%);background-size:300% 100%;animation:sk 1.3s infinite}
 @keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
+.thumb canvas.sk-via:not([width]){animation:none}
 .card-meta{min-width:0}
 .card-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .page-label{text-align:center;font-size:13px;font-weight:700;color:var(--ink-2)}

@@ -1646,7 +1646,7 @@ async function startRotate(stage, files) {
         done++;
         if (!alive) return;
         autoBar.style.width = Math.round(done / N * 100) + '%';
-        autoMsg.textContent = `Controllo del verso di ogni pagina… ${done} di ${N}`;
+        setText(autoMsg, `Controllo del verso di ogni pagina… ${done} di ${N}`);
         markCard(i);
       }
     };

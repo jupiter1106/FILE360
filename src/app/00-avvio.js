@@ -466,6 +466,9 @@ const BgWork = {
   guard(e) { e.preventDefault(); e.returnValue = ''; return ''; },
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// cambia il testo di un elemento senza sostituirne il nodo: per i messaggi aggiornati di continuo (avanzamento),
+// perché ogni nodo inserito fa ricontrollare le regole :has() e con migliaia di miniature costa il ricalcolo di tutta la pagina
+const setText = (el, t) => { if (!el) return; t = String(t); const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== t) n.data = t; } else if (el.textContent !== t) el.textContent = t; };
 const stripExt = n => n.replace(/\.[^.]+$/, '');
 // testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
 // iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
@@ -1141,7 +1144,7 @@ const Busy = {
     let line = J ? Eta.line(J) : el > 2500 ? `${fmtDur(el)} trascorsi` : '';
     if (J && J.f == null) { const g = Eta.guess(J); if (g != null) { this.barEl.style.width = (g * 100).toFixed(1) + '%'; this.barEl.parentNode.classList.add('guess'); } else this.barEl.parentNode.classList.add('indet'); }
     else this.barEl?.parentNode?.classList.remove('indet', 'guess');
-    if (this.etaEl && this.etaEl.textContent !== line) this.etaEl.textContent = line;
+    setText(this.etaEl, line);
     if (this.bgBtn && el > 3000 && !this.bgBtn.classList.contains('primary')) { this.bgBtn.classList.add('primary', 'pulse'); const hint = this.el.querySelector('.busy-hint'); if (hint) hint.hidden = false; }
   },
   set(frac, msg) {
@@ -1157,8 +1160,8 @@ const Busy = {
   flush() {
     if (!this.el || this.quick) return;
     if (this._f != null) this.barEl.parentNode.classList.remove('indet', 'guess');
-    if (this._f != null) { const w = (clamp(this._f, 0, 1) * 100).toFixed(1) + '%'; if (this.barEl.style.width !== w) this.barEl.style.width = w; const pc = Math.round(clamp(this._f, 0, 1) * 100); if (this.pctEl && this.pctEl.textContent !== pc + '%') { this.pctEl.textContent = pc + '%'; this.barBox?.setAttribute('aria-valuenow', String(pc)); } if (!Jobs.running) BgWork.progress(this._f); }
-    if (this._m != null && this.msgEl.textContent !== this._m) this.msgEl.textContent = this._m;
+    if (this._f != null) { const w = (clamp(this._f, 0, 1) * 100).toFixed(1) + '%'; if (this.barEl.style.width !== w) this.barEl.style.width = w; const pc = Math.round(clamp(this._f, 0, 1) * 100); if (this.pctEl && this.pctEl.textContent !== pc + '%') { setText(this.pctEl, pc + '%'); this.barBox?.setAttribute('aria-valuenow', String(pc)); } if (!Jobs.running) BgWork.progress(this._f); }
+    if (this._m != null) setText(this.msgEl, this._m);
   },
   title(t) { if (Jobs.running) { Jobs.running.title = t; Jobs.render(); } this._retitle(t); },
   // chiude l'attesa visibile (quella breve, o la finestra di un lavoro, che allora continua in silenzio)
@@ -1747,12 +1750,22 @@ async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot
   canvas.style.width = (vp.width / DPR()) + 'px'; canvas.style.height = (vp.height / DPR()) + 'px';
   canvas.getContext('2d').drawImage(c, 0, 0);
 }
+// le schede delle pagine fuori vista non si calcolano (content-visibility nello stile): al loro posto un segnaposto alto
+// quanto una scheda vera, misurata sulla prima che si vede, così la barra di scorrimento non cambia mentre si scorre
+const cardRO = new ResizeObserver(es => { for (const e of es) { const g = e.target.parentElement, hh = Math.round(e.borderBoxSize?.[0]?.blockSize || e.target.offsetHeight); if (g && hh > 40) g.style.setProperty('--card-h', hh + 'px'); } });
 const thumbObs = new IntersectionObserver(entries => {
-  for (const e of entries) if (e.isIntersecting) { thumbObs.unobserve(e.target); e.target._job?.(); }
+  for (const e of entries) if (e.isIntersecting) {
+    thumbObs.unobserve(e.target); e.target.classList.remove('sk-via');
+    const card = e.target.closest('.cards > .card'); if (card && !card.parentElement._misura) { card.parentElement._misura = true; cardRO.observe(card); }
+    e.target._job?.();
+  }
 }, { rootMargin: '400px' });
 function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
   const gen = GEN;
   canvas._job = () => { thumbQueue.push(async () => { if (gen !== GEN) return; await drawThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot); }); pumpThumbs(); };
+  // lo scintillio d'attesa solo sulle miniature vicine allo schermo: centinaia di animazioni fuori vista costringono il
+  // browser a ricalcolare lo stile di tutta la pagina a ogni fotogramma (Ruota/Organizza su 300 pagine: secondi di blocco)
+  canvas.classList.add('sk-via');
   requestAnimationFrame(() => thumbObs.observe(canvas));
   return canvas;
 }
