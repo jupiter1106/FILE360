@@ -183,8 +183,8 @@ const Orbita = (() => {
     return h('section', { class: 'orb-net', 'aria-labelledby': 'orb-net-h' },
       h('div', { class: 'orb-net-h' }, h('h2', { id: 'orb-net-h' }, 'Passa i file sulla tua rete'), h('p', {}, 'Diretti da un dispositivo all’altro, cifrati. Niente cloud, niente cavi, niente account.')),
       h('div', { class: 'orb-net-l' },
-        card('tel', 'TELEFONO ↔ COMPUTER', 'Dal telefono al computer, e ritorno', 'Inquadri il QR una volta: poi foto e documenti passano da soli, di qualsiasi dimensione.', 'Collega il telefono', () => Flow.go('passa')),
-        card('pc', 'COMPUTER ↔ COMPUTER', 'Tra i computer dello studio', 'Come una cartella condivisa: scegli il collega, trascini i file, arrivano a lui.', 'Apri la rete dello studio', () => { location.hash = 'rete'; })));
+        card('tel', 'TELEFONO ↔ COMPUTER', 'Collega il telefono al computer', 'Inquadri il QR una volta: foto, scansioni e documenti passano dal telefono al computer e viceversa, di qualsiasi dimensione. Senza cavi né email.', 'Collega il telefono', () => Flow.go('passa')),
+        card('pc', 'TRA COLLEGHI', 'Chat e file con i colleghi', 'La chat dello studio: messaggi e file ai colleghi (anche a chi ha il computer spento), schermo condiviso e compiti.', 'Apri la chat dello studio', () => { location.hash = 'rete'; })));
   }
 
   /* ---------- i più usati ---------- */

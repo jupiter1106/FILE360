@@ -377,7 +377,7 @@ const PassaSessione = (() => {
 async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
   const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
-  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Colleghi dello studio', 'pcs'));
+  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Chat dello studio', 'pcs'));
   stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
   const ingresso = (typeof PASSA_INGRESSO !== 'undefined' && PASSA_INGRESSO) || ''; if (typeof PASSA_INGRESSO !== 'undefined') PASSA_INGRESSO = '';
   const io = await Passa.identita();

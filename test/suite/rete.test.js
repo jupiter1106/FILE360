@@ -29,14 +29,14 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   let codice = '';
   await prova('il primo computer crea la rete e ottiene il codice dello studio', async () => {
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.rt-crea', { timeout: 30000 });
-    ok(await pa.locator('.pa-tab.on', { hasText: 'Colleghi dello studio' }).count() === 1, 'scheda non attiva');
+    ok(await pa.locator('.pa-tab.on', { hasText: 'Chat dello studio' }).count() === 1, 'scheda non attiva');
     await pa.click('.rt-crea'); await pa.waitForSelector('.rt-codice .rt-cod');
     codice = (await pa.locator('.rt-codice .rt-cod').innerText()).trim();
     ok(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/.test(codice), 'codice strano: ' + codice);
     await pa.locator('.rt-codice button', { hasText: 'Fatto' }).click();
   });
   await prova('un codice sbagliato di un carattere viene rifiutato (niente studio vuoto per errore)', async () => {
-    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Colleghi dello studio' }).click();
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Chat dello studio' }).click();
     await pb.waitForSelector('.rt-in-cod');
     const sbagliato = codice.slice(0, 5) + (codice[5] === 'A' ? 'B' : 'A') + codice.slice(6);
     await pb.fill('.rt-in-cod', sbagliato); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();

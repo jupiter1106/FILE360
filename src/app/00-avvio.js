@@ -1281,7 +1281,7 @@ function reteBtn(outs, size) {
   if (typeof Rete === 'undefined' || !Rete.attiva) return null;
   const altri = Rete.altri(); if (!altri.length) return null;
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
-  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Colleghi dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
+  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
   const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
   return h('button', { class: 'btn ' + size + ' res-rete', title: label, 'aria-label': label, onclick: e => {
     if (altri.length === 1) { vai(altri[0]); e.currentTarget.disabled = true; return; }

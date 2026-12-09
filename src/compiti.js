@@ -380,7 +380,7 @@ const Compiti = (() => {
     const elenco = h('div', { class: 'cp-elenco' }); V.elenco = elenco;
     V.box.replaceChildren(
       h('div', { class: 'cp-nuovo' }, F.el,
-        !rete() ? h('p', { class: 'small muted cp-solo' }, ic('pcs', 14), ' Per assegnare compiti ai colleghi entra nella rete dello studio (Invia file → Colleghi dello studio). I tuoi compiti funzionano anche così.') : null),
+        !rete() ? h('p', { class: 'small muted cp-solo' }, ic('pcs', 14), ' Per assegnare compiti ai colleghi entra nella rete dello studio (Invia file → Chat dello studio). I tuoi compiti funzionano anche così.') : null),
       h('div', { class: 'cp-barra' }, tabs, cerca), elenco);
     disegnaElenco();
   }
