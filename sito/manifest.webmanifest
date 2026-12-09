@@ -34,7 +34,14 @@
     "application/pdf": [
      ".pdf"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-pdf.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/?apri",
@@ -72,7 +79,14 @@
     "image/svg+xml": [
      ".svg"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-img.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/?apri",
@@ -80,14 +94,33 @@
     "application/xml": [
      ".xml",
      ".xbrl"
-    ],
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-xml.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "application/pkcs7-mime": [
      ".p7m",
      ".p7s",
      ".tsd",
      ".m7m"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-p7m.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/?apri",
@@ -95,32 +128,63 @@
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
      ".docx"
     ],
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
-     ".xlsx",
-     ".xlsm"
-    ],
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
-     ".pptx"
-    ],
     "application/msword": [
      ".doc"
-    ],
-    "application/vnd.ms-excel": [
-     ".xls"
-    ],
-    "application/vnd.ms-powerpoint": [
-     ".ppt"
     ],
     "application/vnd.oasis.opendocument.text": [
      ".odt"
     ],
-    "application/vnd.oasis.opendocument.spreadsheet": [
-     ".ods"
-    ],
     "application/rtf": [
      ".rtf"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-doc.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+     ".xlsx",
+     ".xlsm"
+    ],
+    "application/vnd.ms-excel": [
+     ".xls"
+    ],
+    "application/vnd.oasis.opendocument.spreadsheet": [
+     ".ods"
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-xls.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
+     ".pptx"
+    ],
+    "application/vnd.ms-powerpoint": [
+     ".ppt"
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-ppt.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/?apri",
@@ -131,18 +195,61 @@
     ],
     "text/markdown": [
      ".md"
-    ],
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-txt.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "text/csv": [
      ".csv"
-    ],
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-csv.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "text/html": [
      ".html",
      ".htm"
-    ],
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-html.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "application/json": [
      ".json"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-json.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/?apri",
@@ -159,7 +266,19 @@
     "audio/ogg": [
      ".ogg",
      ".opus"
-    ],
+    ]
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-audio.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "action": "/?apri",
+   "accept": {
     "video/mp4": [
      ".mp4",
      ".m4v"
@@ -170,7 +289,14 @@
     "video/quicktime": [
      ".mov"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-video.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   },
   {
    "action": "/cartella/?apri",
@@ -184,7 +310,14 @@
     "application/x-file360-azione": [
      ".f360op"
     ]
-   }
+   },
+   "icons": [
+    {
+     "src": "/icons/tipo-zip.png",
+     "sizes": "256x256",
+     "type": "image/png"
+    }
+   ]
   }
  ],
  "launch_handler": {
