@@ -192,7 +192,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
       await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
       // C è nella chat: la conversazione di gruppo compare tra i gruppi; B è sulla home: avviso con «Rispondi» e messaggio nella storia
       await pc.waitForFunction(() => [...document.querySelectorAll('.ch-c')].some(c => c.dataset.g.split(',').length === 3 && /Riunione alle 15/.test(c.innerText) && /Segreteria/.test(c.innerText)), null, { timeout: 15000 }).catch(() => { throw new Error('C non ha la conversazione di gruppo «Segreteria»'); });
-      await finche(pb2, async () => (await Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
+      await finche(pb2, async () => (await file360.Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
       // l'avviso passa dopo qualche secondo; il pulsante dei messaggi da leggere resta finché non li leggi
       await pb2.waitForSelector('.ch-pill', { timeout: 8000 }).catch(() => { throw new Error('B (fuori dalla chat) non ha il pulsante dei messaggi nuovi'); });
       ok(/messagg/.test(await pb2.locator('.ch-pill').innerText()), 'pulsante dei messaggi senza testo');
