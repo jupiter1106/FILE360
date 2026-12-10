@@ -1,10 +1,10 @@
-import { checkbox, pdfSafe, saveDoc, seg, showResult, toast } from '../app/00-avvio.js';
-import { onLeave } from '../app/01-motore-testo-pdf.js';
-import { Impose, MMPT } from '../app/05-impaginazione-tutte-le-pagine.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
+import { checkbox, pdfSafe, saveDoc, seg, showResult, toast } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
+import { Impose, MMPT } from '../app/impagina.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts } from '../app/librerie.js';
+import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
 /* Copia conforme e timbri */
 /* ---------- i miei timbri: immagini PNG trasparenti salvate in questo browser (da «Immagine in SVG»), per Copia conforme e Modifica ---------- */

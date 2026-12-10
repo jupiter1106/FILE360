@@ -1,10 +1,10 @@
-import { checkbox, download, fmtSize, modal, plural, seg, toast } from './app/00-avvio.js';
-import { handoff } from './app/01-motore-testo-pdf.js';
-import { Flow, Preview } from './app/15-anteprima-documento-attivo-progetti.js';
 import { workspace } from './app/attrezzi-pdf.js';
+import { checkbox, download, fmtSize, modal, plural, seg, toast } from './app/avvio.js';
+import { Flow, Preview } from './app/documento-attivo.js';
 import { codedError } from './app/errori.js';
 import { IS_ARTIFACT, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
+import { handoff } from './app/navigazione.js';
 import { canShareFiles } from './app/risultato.js';
 import { TOOLS } from './app/strumenti-elenco.js';
 import { ZipCifra } from './zipcifra.js';

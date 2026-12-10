@@ -1,4 +1,4 @@
-import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
+import { BilAnalisi } from './bil-analisi.js';
 import { AnalisiDati } from './bilancio-kit.js';
 /* Analisi di bilancio: valutazione e informazioni sugli indici */
 /* =====================================================================

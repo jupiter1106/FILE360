@@ -1,9 +1,9 @@
-import { Stato, canvasToBytes, carica, closeAllModals, copyText, modal, renderPageCanvas, segnala, stripExt, toast } from './00-avvio.js';
-import { handoff, nav, openTool } from './01-motore-testo-pdf.js';
-import { Activity } from './16-firma-digitale-pades-con.js';
+import { Stato, canvasToBytes, carica, closeAllModals, copyText, modal, renderPageCanvas, segnala, stripExt, toast } from './avvio.js';
 import { $, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, librerie, pdfDocument } from './librerie.js';
+import { handoff, nav, openTool } from './navigazione.js';
+import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* Errori spiegati in parole semplici e riparazione dei PDF danneggiati */
 export function codedError(msg, code) {

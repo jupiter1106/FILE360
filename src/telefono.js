@@ -1,8 +1,8 @@
-import { Stato, iconBtn, modal, saveDoc, seg, toast, toastActions } from './app/00-avvio.js';
-import { route } from './app/01-motore-testo-pdf.js';
+import { Stato, iconBtn, modal, saveDoc, seg, toast, toastActions } from './app/avvio.js';
 import { h, ic } from './app/fondamenta.js';
 import { PDFDocument, degrees, librerie } from './app/librerie.js';
 import { ScanWork } from './app/migliora.js';
+import { route } from './app/navigazione.js';
 import { Passa, PassaSessione } from './passa.js';
 import { QR } from './pro/qr.js';
 /* =====================================================================

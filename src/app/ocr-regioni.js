@@ -1,5 +1,5 @@
-import { OCRLayout } from './03-analisi-della-pagina-per.js';
 import { LEXICON_IT, pako } from './librerie.js';
+import { OCRLayout } from './ocr-layout.js';
 import { tessRead } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 /* OCR: regioni della pagina (OCRRegions) e correzioni del testo letto (OCRFix) */

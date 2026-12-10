@@ -1,5 +1,5 @@
-import { fmtSize, plural, seg, showResult, stripExt } from '../app/00-avvio.js';
 import { sec, workspace } from '../app/attrezzi-pdf.js';
+import { fmtSize, plural, seg, showResult, stripExt } from '../app/avvio.js';
 import { DocStruct } from '../app/docstruct.js';
 import { Errors, codedError } from '../app/errori.js';
 import { h, ic } from '../app/fondamenta.js';

@@ -1,5 +1,5 @@
-import { Moduli, carica, isImage, loadLib, renderPageCanvas } from './00-avvio.js';
 import { inParallel, openPdf, pageTransform, parallelSlots, tick } from './attrezzi-pdf.js';
+import { Moduli, carica, isImage, loadLib, renderPageCanvas } from './avvio.js';
 import { rgb } from './librerie.js';
 import { pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';

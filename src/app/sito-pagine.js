@@ -1,9 +1,9 @@
-import { carica, segnala } from './00-avvio.js';
-import { nav } from './01-motore-testo-pdf.js';
-import { Ads, Flow } from './15-anteprima-documento-attivo-progetti.js';
-import { Novita } from './17-novita.js';
+import { carica, segnala } from './avvio.js';
+import { Ads, Flow } from './documento-attivo.js';
 import { IS_ARTIFACT, IS_SITE, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 import { Brand } from './marchio.js';
+import { nav } from './navigazione.js';
+import { Novita } from './novita.js';
 import { GROUPS, SEO, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 /* Indirizzi e pagine del sito: titoli, descrizioni, domande frequenti, piè di pagina */
 /* ---------- indirizzi ----------

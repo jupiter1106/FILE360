@@ -1,6 +1,6 @@
-import { download, modal, toast } from './00-avvio.js';
-import { Installa } from './02b-installa.js';
+import { download, modal, toast } from './avvio.js';
 import { IS_IOS, h, ic } from './fondamenta.js';
+import { Installa } from './installa.js';
 /* file360 · Installa: le istruzioni passo passo e lo script del tasto destro sugli ZIP (nel nucleo resta la facciata Installa) */
 export const InstallaGuida = (() => {
   // istruzioni dove il browser non ha un pulsante da chiamare (iPhone, iPad, Safari su Mac)

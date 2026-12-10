@@ -1,5 +1,5 @@
-import { canvasToBytes, renderPageCanvas } from './00-avvio.js';
 import { parallelSlots, prefetcher, tick } from './attrezzi-pdf.js';
+import { canvasToBytes, renderPageCanvas } from './avvio.js';
 import { pigro } from './fondamenta.js';
 import { PDFDocument, PDFLib, inlineText, pdfDocument, pdfjsLib } from './librerie.js';
 import { PT } from './testo-pdf.js';

@@ -1,5 +1,5 @@
-import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageCanvas, seg, showResult, stripExt, toast } from '../app/00-avvio.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
+import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageCanvas, seg, showResult, stripExt, toast } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
 import { decodeImageFile } from '../app/immagini.js';
 import { withBusy } from '../app/lavori.js';

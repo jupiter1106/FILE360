@@ -1,10 +1,10 @@
-import { carica, clamp, renderPageCanvas } from './00-avvio.js';
-import { OCRLayout, makeOCRLayout } from './03-analisi-della-pagina-per.js';
 import { parallelSlots } from './attrezzi-pdf.js';
+import { carica, clamp, renderPageCanvas } from './avvio.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
 import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
+import { OCRLayout, makeOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine, celle delle tabelle */

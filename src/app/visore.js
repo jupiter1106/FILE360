@@ -1,5 +1,5 @@
-import { DPR, clamp, iconBtn, lazyThumb } from './00-avvio.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */

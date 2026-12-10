@@ -1,7 +1,6 @@
-import { canvasToBytes, carica, checkbox, clamp, loadLib, pdfSafe, plural, renderPageCanvas, seg, showResult, toast, toastActions } from './00-avvio.js';
-import { onLeave } from './01-motore-testo-pdf.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { inParallel, openPdf, parallelSlots, sec, storiaModifiche, tick, toHex, toolBtn, workspace } from './attrezzi-pdf.js';
+import { canvasToBytes, carica, checkbox, clamp, loadLib, pdfSafe, plural, renderPageCanvas, seg, showResult, toast, toastActions } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
 import {
@@ -24,6 +23,7 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { onLeave } from './navigazione.js';
 import { OCR_STATUS, TESS_OUT, canvasToTess, makeOcrWorker, pageHasImage } from './ocr-motore.js';
 import { pageMixed } from './ocr-revisione.js';
 import { REDACT_MODELS, RedactKit, startRedactMany } from './oscura-kit.js';

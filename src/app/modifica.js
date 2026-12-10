@@ -1,24 +1,4 @@
 import {
-  READ_CACHE,
-  canvasToBytes,
-  checkbox,
-  clamp,
-  loadImage,
-  loadLib,
-  modal,
-  pdfSafe,
-  plural,
-  renderPageCanvas,
-  saveDoc,
-  seg,
-  showResult,
-  stripExt,
-  toast,
-} from './00-avvio.js';
-import { onLeave } from './01-motore-testo-pdf.js';
-import { Impose } from './05-impaginazione-tutte-le-pagine.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
-import {
   FONT_CSS,
   FONT_LABEL,
   charOffsets,
@@ -39,6 +19,24 @@ import {
   toHex,
   workspace,
 } from './attrezzi-pdf.js';
+import {
+  READ_CACHE,
+  canvasToBytes,
+  checkbox,
+  clamp,
+  loadImage,
+  loadLib,
+  modal,
+  pdfSafe,
+  plural,
+  renderPageCanvas,
+  saveDoc,
+  seg,
+  showResult,
+  stripExt,
+  toast,
+} from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { DocxOut } from './docx-out.js';
 import { Errors } from './errori.js';
 import { ExcelKit } from './excel.js';
@@ -46,6 +44,7 @@ import { FillKit } from './fillkit.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { FormDetect } from './form-detect.js';
 import { decodeImageFile } from './immagini.js';
+import { Impose } from './impagina.js';
 import { Busy, withBusy } from './lavori.js';
 import {
   BlendMode,
@@ -69,6 +68,7 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { onLeave } from './navigazione.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { embedImageFile } from './risultato.js';

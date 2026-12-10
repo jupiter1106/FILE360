@@ -1,4 +1,4 @@
-import { carica } from './00-avvio.js';
+import { carica } from './avvio.js';
 import { Errors } from './errori.js';
 import { PAGES } from './fondamenta.js';
 /* ---------- Segnalazioni ricevute (pagina di chi sviluppa file360) ----------

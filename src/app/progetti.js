@@ -1,11 +1,11 @@
-import { Stato, carica, isImage, isPdf, plural, stripExt, toast, toastActions } from './00-avvio.js';
-import { nav } from './01-motore-testo-pdf.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Store } from './archivio.js';
+import { Stato, carica, isImage, isPdf, plural, stripExt, toast, toastActions } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { PAGES, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
+import { nav } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* Progetti: i lavori salvati e la ripresa */
 /* =====================================================================

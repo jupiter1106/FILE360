@@ -1,5 +1,5 @@
-import { Moduli, READ_CACHE, carica, toastActions } from './00-avvio.js';
 import { Store } from './archivio.js';
+import { Moduli, READ_CACHE, carica, toastActions } from './avvio.js';
 import { Errors } from './errori.js';
 /* Centro privacy: cosa resta sul dispositivo, cosa si può cancellare */
 /* =====================================================================

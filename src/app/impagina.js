@@ -1,10 +1,10 @@
-import { checkbox, clamp, iconBtn, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './00-avvio.js';
-import { handoff } from './01-motore-testo-pdf.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfWithPages, say, sec, tick, workspace } from './attrezzi-pdf.js';
+import { checkbox, clamp, iconBtn, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, degrees, rgb } from './librerie.js';
+import { handoff } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
 /* =====================================================================

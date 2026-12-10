@@ -1,4 +1,4 @@
-import { clamp } from './00-avvio.js';
+import { clamp } from './avvio.js';
 /* TextStyle: misura della formattazione del testo (carattere, dimensione, colore) */
 /* =====================================================================
    Misura della formattazione del testo sull'immagine della pagina

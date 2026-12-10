@@ -1,7 +1,7 @@
-import { carica, download, isImage, pdfSafe, plural, showResult, toast } from './app/00-avvio.js';
-import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { openPdf, testoDaByte, tick, workspace } from './app/attrezzi-pdf.js';
+import { carica, download, isImage, pdfSafe, plural, showResult, toast } from './app/avvio.js';
 import { XlsxOut } from './app/excel.js';
+import { FattureKit } from './app/fatture-kit.js';
 import { h, ic } from './app/fondamenta.js';
 import { imagesToPdfFile } from './app/immagini.js';
 import { Busy, withBusy } from './app/lavori.js';

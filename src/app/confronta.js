@@ -1,11 +1,11 @@
-import { checkbox, iconBtn, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './00-avvio.js';
-import { acceptFiles, onLeave } from './01-motore-testo-pdf.js';
 import { parallelSlots, sec, workspace } from './attrezzi-pdf.js';
+import { checkbox, iconBtn, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { XlsxOut } from './excel.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, disponibile } from './librerie.js';
+import { acceptFiles, onLeave } from './navigazione.js';
 import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { batchOpenPdfs, batchRow, batchThumb } from './ocr-strumento.js';

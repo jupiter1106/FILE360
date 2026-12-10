@@ -1,7 +1,7 @@
-import { seg, showResult, toast } from './app/00-avvio.js';
-import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { tick, workspace } from './app/attrezzi-pdf.js';
+import { seg, showResult, toast } from './app/avvio.js';
 import { XlsxOut } from './app/excel.js';
+import { FattureKit } from './app/fatture-kit.js';
 import { h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { GEO_IT } from './geo-it.js';

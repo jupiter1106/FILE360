@@ -1,5 +1,5 @@
-import { checkbox, download, modal, plural, seg, showResult, toast } from './app/00-avvio.js';
 import { openPdf, workspace } from './app/attrezzi-pdf.js';
+import { checkbox, download, modal, plural, seg, showResult, toast } from './app/avvio.js';
 import { FillKit } from './app/fillkit.js';
 import { h, ic } from './app/fondamenta.js';
 import { withBusy } from './app/lavori.js';

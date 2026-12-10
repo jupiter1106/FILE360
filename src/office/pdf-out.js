@@ -1,5 +1,5 @@
-import { checkbox, lazyThumb, plural, seg, showResult, toast } from '../app/00-avvio.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
+import { checkbox, lazyThumb, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
 import { h, ic } from '../app/fondamenta.js';
 import { Busy, withBusy } from '../app/lavori.js';

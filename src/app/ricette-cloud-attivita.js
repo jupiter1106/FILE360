@@ -1,9 +1,9 @@
-import { Moduli, Stato, carica } from './00-avvio.js';
-import { Scoperta } from './17b-scoperta.js';
 import { Sha256, Store } from './archivio.js';
+import { Moduli, Stato, carica } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, PAGES, SITE_BASE } from './fondamenta.js';
 import { Jobs } from './lavori.js';
+import { Scoperta } from './scoperta.js';
 import { TOOLS } from './strumenti-elenco.js';
 
 /* Ricette — la facciata nel nucleo. La pagina, l'editor e l'esecuzione (RicetteCorpo, in ricette.js) arrivano quando si

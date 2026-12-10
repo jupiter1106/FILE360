@@ -1,4 +1,4 @@
-import { download, iconBtn, toast, toastActions } from './app/00-avvio.js';
+import { download, iconBtn, toast, toastActions } from './app/avvio.js';
 import { h, ic } from './app/fondamenta.js';
 import { Rete } from './rete.js';
 /* Rete dello studio: Mostra lo schermo */

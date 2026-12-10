@@ -1,12 +1,12 @@
-import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './00-avvio.js';
-import { handoff } from './01-motore-testo-pdf.js';
-import { PDFACheck } from './09-verifica-pdf-a-iso.js';
-import { PDFA, pdfaYield } from './10-conversione-pdf-a-1b.js';
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
+import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
+import { handoff } from './navigazione.js';
+import { PDFA, pdfaYield } from './pdfa-conversione.js';
+import { PDFACheck } from './pdfa-verifica.js';
 import { Report } from './tipo-documento.js';
 /* PDF/A: profili, esito e strumento di conversione */
 const PDFA_PROFILES = [

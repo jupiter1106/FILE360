@@ -1,10 +1,10 @@
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
-import { Activity } from './16-firma-digitale-pades-con.js';
-import { Scoperta } from './17b-scoperta.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { Jobs } from './lavori.js';
 import { Blocchi, LIBRERIE_DEGLI_STRUMENTI, PDFDocument, librerie } from './librerie.js';
+import { Activity } from './ricette-cloud-attivita.js';
+import { Scoperta } from './scoperta.js';
 import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con

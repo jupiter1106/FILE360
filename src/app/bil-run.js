@@ -1,4 +1,4 @@
-import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
+import { BilAnalisi } from './bil-analisi.js';
 import { BilValuta } from './bil-valuta.js';
 /* Analisi di bilancio: esecuzione dell'analisi */
 /* =====================================================================

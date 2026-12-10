@@ -1,4 +1,4 @@
-import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
+import { FattureKit } from './app/fatture-kit.js';
 import { GEO_IT } from './geo-it.js';
 /* =====================================================================
    Analisi delle vendite dalle fatture attive: dove sono i clienti (mappa), chi sono, che cosa comprano, quando,

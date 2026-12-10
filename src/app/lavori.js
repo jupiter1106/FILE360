@@ -1,10 +1,10 @@
-import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural, setText, showResult, toast, toastActions } from './00-avvio.js';
-import { cleanups, nav, routeId } from './01-motore-testo-pdf.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
-import { Activity } from './16-firma-digitale-pades-con.js';
+import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural, setText, showResult, toast, toastActions } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, h, ic } from './fondamenta.js';
 import { Brand } from './marchio.js';
+import { cleanups, nav, routeId } from './navigazione.js';
+import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* Lavori in corso: attese, tempo rimanente, coda dei lavori, titolo della scheda */
 /* ---------- tempo rimanente ----------

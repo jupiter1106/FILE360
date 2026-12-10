@@ -1,5 +1,5 @@
-import { download, fmtSize, iconBtn, modal, plural } from './00-avvio.js';
-import { Preview } from './15-anteprima-documento-attivo-progetti.js';
+import { download, fmtSize, iconBtn, modal, plural } from './avvio.js';
+import { Preview } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
 /* file360 · Anteprima di un risultato prima di scaricarlo (arriva al primo «Anteprima»; nel nucleo resta la facciata Preview) */

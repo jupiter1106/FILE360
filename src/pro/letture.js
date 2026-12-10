@@ -1,5 +1,5 @@
-import { modal, plural, renderPageCanvas } from '../app/00-avvio.js';
 import { correggiOcrCodici } from '../app/attrezzi-pdf.js';
+import { modal, plural, renderPageCanvas } from '../app/avvio.js';
 import { DocFields } from '../app/docfields.js';
 import { h } from '../app/fondamenta.js';
 import { disponibile } from '../app/librerie.js';

@@ -1,8 +1,8 @@
-import { carica, showResult } from './00-avvio.js';
-import { nav } from './01-motore-testo-pdf.js';
-import { Favs, Recents } from './02-preferiti-recenti-e-command.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { carica, showResult } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, PAGES, h, ic } from './fondamenta.js';
+import { nav } from './navigazione.js';
+import { Favs, Recents } from './preferiti-comandi.js';
 import { RicetteCorpo } from './ricette.js';
 import { SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 /* file360 · la ricerca (Ctrl K): finestra, classifica e sinonimi. Arriva alla prima ricerca; nel nucleo restano la facciata Cmd e le scorciatoie */

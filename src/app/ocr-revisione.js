@@ -1,9 +1,8 @@
-import { canvasToBytes, carica, clamp, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc } from './00-avvio.js';
-import { OCRLayout } from './03-analisi-della-pagina-per.js';
-import { OcrCheck } from './04-lavoro-anticipato.js';
 import { inParallel, pageTransform, parallelSlots, tick } from './attrezzi-pdf.js';
+import { canvasToBytes, carica, clamp, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc } from './avvio.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, Jobs } from './lavori.js';
+import { OcrCheck } from './lavoro-anticipato.js';
 import {
   PDFLib,
   StandardFonts,
@@ -18,6 +17,7 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { OCRLayout } from './ocr-layout.js';
 import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { OCRFix } from './ocr-regioni.js';

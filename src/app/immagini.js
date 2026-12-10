@@ -1,4 +1,4 @@
-import { canvasToBytes, loadImage } from './00-avvio.js';
+import { canvasToBytes, loadImage } from './avvio.js';
 import { h } from './fondamenta.js';
 import { PDFDocument, UTIF, degrees, heic2any, librerie } from './librerie.js';
 /* Immagini: lettura (anche HEIC e TIFF), orientamento, impaginazione in PDF */

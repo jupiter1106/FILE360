@@ -1,4 +1,4 @@
-import { Moduli } from './00-avvio.js';
+import { Moduli } from './avvio.js';
 import { IMG_ACCEPT } from './fondamenta.js';
 /* L'elenco degli strumenti: schede, testi per i motori di ricerca, gruppi e famiglie */
 /* =====================================================================

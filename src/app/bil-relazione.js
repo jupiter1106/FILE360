@@ -1,4 +1,4 @@
-import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
+import { BilAnalisi } from './bil-analisi.js';
 import { Brand } from './marchio.js';
 /* Analisi di bilancio: relazione */
 /* ---------------- relazione (blocchi per PDF e Word) e foglio Excel ---------------- */

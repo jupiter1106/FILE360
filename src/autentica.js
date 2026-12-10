@@ -1,10 +1,10 @@
-import { download, pdfSafe, plural, showResult, toast } from './app/00-avvio.js';
-import { handoff, onLeave } from './app/01-motore-testo-pdf.js';
-import { DocDiff, annotateDiff } from './app/07-confronta-pdf-due-o.js';
 import { workspace } from './app/attrezzi-pdf.js';
+import { download, pdfSafe, plural, showResult, toast } from './app/avvio.js';
+import { DocDiff, annotateDiff } from './app/confronta.js';
 import { h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, pdfDocument, pdfjsLib } from './app/librerie.js';
+import { handoff, onLeave } from './app/navigazione.js';
 import { PdfCrypt } from './app/pdfcrypt.js';
 /* =====================================================================
    Verifica di autenticità di un PDF: i segni che un documento è stato modificato dopo la creazione.

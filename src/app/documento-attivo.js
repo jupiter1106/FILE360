@@ -1,3 +1,4 @@
+import { Apri } from './apri.js';
 import {
   Moduli,
   OPEN_MODALS,
@@ -19,18 +20,17 @@ import {
   stripExt,
   toast,
   toastActions,
-} from './00-avvio.js';
-import { handoff, nav, onLeave, pendingHandoff } from './01-motore-testo-pdf.js';
-import { Favs } from './02-preferiti-recenti-e-command.js';
-import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
-import { Orbita } from './18-orbita.js';
-import { Apri } from './22-apri.js';
+} from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { CAT_STYLE, InstallTip, dropOpens, starWrap } from './home.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
 import { JSZip, degrees, librerie, pdfDocument } from './librerie.js';
+import { handoff, nav, onLeave, pendingHandoff } from './navigazione.js';
+import { Orbita } from './orbita.js';
+import { Favs } from './preferiti-comandi.js';
 import { Projects, Resume } from './progetti.js';
+import { Cloud, Ricette } from './ricette-cloud-attivita.js';
 import { urlFor } from './sito-pagine.js';
 import { FISCAL_GROUP, GROUPS, SEO, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 

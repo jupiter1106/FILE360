@@ -1,6 +1,5 @@
-import { checkbox, clamp, fmtSize, isImage, plural, seg, showResult, stripExt } from './00-avvio.js';
-import { onLeave } from './01-motore-testo-pdf.js';
 import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
+import { checkbox, clamp, fmtSize, isImage, plural, seg, showResult, stripExt } from './avvio.js';
 import { BilancioKit } from './bilancio-kit.js';
 import { DocxOut } from './docx-out.js';
 import { Errors } from './errori.js';
@@ -10,6 +9,7 @@ import { imagesToPdfFile } from './immagini.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
 import { disponibile } from './librerie.js';
 import { Brand } from './marchio.js';
+import { onLeave } from './navigazione.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { pageMixed } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';

@@ -1,6 +1,6 @@
-import { Stato, carica, download, iconBtn, toast, toastActions } from './app/00-avvio.js';
-import { nav } from './app/01-motore-testo-pdf.js';
+import { Stato, carica, download, iconBtn, toast, toastActions } from './app/avvio.js';
 import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { nav } from './app/navigazione.js';
 import { Passa } from './passa.js';
 /* =====================================================================
    Rete dello studio: i computer dello stesso studio si mandano file come in una cartella condivisa.

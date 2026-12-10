@@ -1,4 +1,4 @@
-import { plural } from '../app/00-avvio.js';
+import { plural } from '../app/avvio.js';
 import { codedError } from '../app/errori.js';
 import { JSZip } from '../app/librerie.js';
 import { FlowPdf } from './tag-pdf.js';

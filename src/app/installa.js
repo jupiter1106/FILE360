@@ -1,4 +1,4 @@
-import { carica, toast } from './00-avvio.js';
+import { carica, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
 import { Drawer } from './home.js';

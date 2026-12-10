@@ -1,6 +1,6 @@
 /* file360 · i testi delle pagine degli strumenti: titolo e descrizione (motori di ricerca, anteprime dei link), h1 e h2,
    strumenti correlati, come si usa (passi) e domande frequenti. Una voce per strumento, l'unico posto dove si scrivono.
-   Arrivano con lo strumento (CON_LO_STRUMENTO in 01-motore-testo-pdf.js) e nelle pagine prerenderizzate sono già
+   Arrivano con lo strumento (CON_LO_STRUMENTO in navigazione.js) e nelle pagine prerenderizzate sono già
    nell'HTML; nel nucleo resta solo l'indirizzo di ogni pagina (SEO.slug), che serve subito ai collegamenti della home. */
 export const SEO_TESTI = {
   unisci: {

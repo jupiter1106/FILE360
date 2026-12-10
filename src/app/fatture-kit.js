@@ -1,5 +1,5 @@
-import { pdfSafe } from './00-avvio.js';
 import { correggiOcrCodici } from './attrezzi-pdf.js';
+import { pdfSafe } from './avvio.js';
 import { PDFLib, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, librerie, pdfjsLib } from './librerie.js';
 import { Brand } from './marchio.js';
 import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';

@@ -1,11 +1,11 @@
-import { Stato, iconBtn, toast } from './00-avvio.js';
-import { Favs, Recents } from './02-preferiti-recenti-e-command.js';
-import { Flow } from './15-anteprima-documento-attivo-progetti.js';
-import { Activity } from './16-firma-digitale-pades-con.js';
-import { VERSIONI } from './17-novita.js';
+import { Stato, iconBtn, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Prefs } from './home.js';
+import { Favs, Recents } from './preferiti-comandi.js';
+import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
+import { VERSIONI } from './versioni.js';
 /* ---------- Scoperta: far trovare tutto ciò che file360 sa fare ----------
    Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
    - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al

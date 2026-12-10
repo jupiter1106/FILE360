@@ -1,10 +1,10 @@
-import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './00-avvio.js';
-import { handoff, onLeave } from './01-motore-testo-pdf.js';
-import { Activity } from './16-firma-digitale-pades-con.js';
+import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
 import { PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { handoff, onLeave } from './navigazione.js';
+import { Activity } from './ricette-cloud-attivita.js';
 import { showResultNow } from './risultato.js';
 import { SEO, TOOLS } from './strumenti-elenco.js';
 /* file360 · attrezzi comuni degli strumenti PDF (apertura, intervalli di pagine, caratteri, linee di base, lavori in parallelo): arrivano con gli strumenti */

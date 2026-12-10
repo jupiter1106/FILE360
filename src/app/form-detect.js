@@ -1,5 +1,5 @@
-import { clamp } from './00-avvio.js';
 import { charOffsets, guessFont } from './attrezzi-pdf.js';
+import { clamp } from './avvio.js';
 import { h } from './fondamenta.js';
 import { ImgKit } from './imgkit.js';
 import { pdfjsLib } from './librerie.js';

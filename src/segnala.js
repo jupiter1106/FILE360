@@ -1,8 +1,8 @@
-import { Stato, download, fmtSize, modal, toast } from './app/00-avvio.js';
-import { handoff, nav } from './app/01-motore-testo-pdf.js';
-import { Flow } from './app/15-anteprima-documento-attivo-progetti.js';
-import { Novita } from './app/17-novita.js';
+import { Stato, download, fmtSize, modal, toast } from './app/avvio.js';
+import { Flow } from './app/documento-attivo.js';
 import { h, ic } from './app/fondamenta.js';
+import { handoff, nav } from './app/navigazione.js';
+import { Novita } from './app/novita.js';
 import { zipOutputs } from './app/risultato.js';
 import { TOOLS } from './app/strumenti-elenco.js';
 /* ---------- Segnalazioni e idee ----------

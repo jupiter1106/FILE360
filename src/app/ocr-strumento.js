@@ -1,12 +1,12 @@
-import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './00-avvio.js';
-import { handoff, onLeave } from './01-motore-testo-pdf.js';
-import { OcrCheck } from './04-lavoro-anticipato.js';
 import { advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
+import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
+import { OcrCheck } from './lavoro-anticipato.js';
 import { disponibile } from './librerie.js';
+import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
 import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
 import { pageCard } from './strumenti-pagine.js';

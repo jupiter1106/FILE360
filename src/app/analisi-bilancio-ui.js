@@ -1,8 +1,6 @@
-import { checkbox, isImage, modal, seg, showResult, toast } from './00-avvio.js';
-import { onLeave } from './01-motore-testo-pdf.js';
-import { XbrlKit } from './12-xbrlkit-dal-file-xbrl.js';
-import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
 import { openPdf } from './attrezzi-pdf.js';
+import { checkbox, isImage, modal, seg, showResult, toast } from './avvio.js';
+import { BilAnalisi } from './bil-analisi.js';
 import { AnReport } from './bil-relazione.js';
 import { BilRun } from './bil-run.js';
 import { AnInfo } from './bil-valuta.js';
@@ -13,10 +11,12 @@ import { IMG_ACCEPT, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { librerie } from './librerie.js';
+import { onLeave } from './navigazione.js';
 import { makeOcrWorker } from './ocr-motore.js';
 import { excelEngine } from './pdf-in-excel.js';
 import { Report } from './tipo-documento.js';
 import { xbrlAskTaxonomy, xbrlPrepare } from './xbrl-pdf.js';
+import { XbrlKit } from './xbrl.js';
 /* Analisi di bilancio: interfaccia dello strumento */
 /* =====================================================================
    «Analisi di bilancio»: uno o più bilanci (XBRL, PDF, anche scansionati) → riclassificazioni, indici,

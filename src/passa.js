@@ -1,7 +1,7 @@
-import { Stato } from './app/00-avvio.js';
-import { nav } from './app/01-motore-testo-pdf.js';
+import { Stato } from './app/avvio.js';
 import { codedError } from './app/errori.js';
 import { IS_SITE, SITE_BASE, h, ic } from './app/fondamenta.js';
+import { nav } from './app/navigazione.js';
 import { pagePath } from './app/sito-pagine.js';
 import { SEO } from './app/strumenti-elenco.js';
 import { QR } from './pro/qr.js';

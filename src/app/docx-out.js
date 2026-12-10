@@ -1,5 +1,5 @@
-import { canvasToBytes, clamp } from './00-avvio.js';
 import { charOffsets, guessFont } from './attrezzi-pdf.js';
+import { canvasToBytes, clamp } from './avvio.js';
 import { ImgKit } from './imgkit.js';
 import { JSZip, pdfjsLib } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';

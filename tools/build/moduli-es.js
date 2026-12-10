@@ -7,7 +7,7 @@
 //
 // Regole che il controllo fa rispettare:
 // - nucleo e moduli rimandati: il nucleo è ciò che src/main.js importa (e ciò che quei file importano). Un file del nucleo che
-//   importasse un modulo rimandato lo porterebbe nell'avvio: per quei nomi si usa carica('X') o Moduli.X (vedi src/app/00-avvio.js).
+//   importasse un modulo rimandato lo porterebbe nell'avvio: per quei nomi si usa carica('X') o Moduli.X (vedi src/app/avvio.js).
 // - nomi usati mentre il file si carica (fuori da ogni funzione, o in una funzione chiamata subito): il file che li definisce deve
 //   essersi già eseguito. Per il nucleo si simula l'ordine reale dei moduli ES (in profondità, nell'ordine degli import); per i moduli
 //   rimandati il file che definisce il nome non deve dipendere, nemmeno indirettamente, da chi lo usa.

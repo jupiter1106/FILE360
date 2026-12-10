@@ -1,5 +1,5 @@
-import { Moduli, fmtSize, pdfSafe, plural } from './00-avvio.js';
 import { tick } from './attrezzi-pdf.js';
+import { Moduli, fmtSize, pdfSafe, plural } from './avvio.js';
 import { JSZip, PDFDocument, pdfDocument, rgb } from './librerie.js';
 import { Brand } from './marchio.js';
 import { PageOrient } from './ocr-motore.js';

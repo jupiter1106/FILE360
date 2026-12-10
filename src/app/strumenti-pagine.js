@@ -1,3 +1,4 @@
+import { ensurePdf, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
 import {
   MAX_CANVAS_PX,
   canvasToBytes,
@@ -16,15 +17,14 @@ import {
   showResult,
   stripExt,
   toast,
-} from './00-avvio.js';
-import { acceptFiles, onLeave } from './01-motore-testo-pdf.js';
-import { ensurePdf, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
+} from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
+import { acceptFiles, onLeave } from './navigazione.js';
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */
 export async function startImages(stage, files, tool) {

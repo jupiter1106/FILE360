@@ -1,4 +1,4 @@
-import { Moduli } from './00-avvio.js';
+import { Moduli } from './avvio.js';
 /* PiiKit: riconoscimento dei dati personali (Oscura) */
 /* =====================================================================
    PiiKit — riconosce i dati personali in un testo (italiano): codici fiscali

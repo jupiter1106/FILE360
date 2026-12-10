@@ -1,4 +1,4 @@
-import { pdfSafe } from './00-avvio.js';
+import { pdfSafe } from './avvio.js';
 import { IS_SITE } from './fondamenta.js';
 import { BRAND_TTF, StandardFonts, fontkit, librerie, pronte, rgb } from './librerie.js';
 /* Il marchio file360: logo animato */

@@ -1,4 +1,4 @@
-import { Ads } from './15-anteprima-documento-attivo-progetti.js';
+import { Ads } from './documento-attivo.js';
 import { SITE_BASE, h, ic } from './fondamenta.js';
 /* file360 · Spazi pubblicitari: sponsor, AdSense e anteprima (nel nucleo resta la facciata Ads, che li accende solo se configurati) */
 export const AdsCorpo = (() => {

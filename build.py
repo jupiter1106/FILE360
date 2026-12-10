@@ -40,7 +40,7 @@ def libreria(nome):
         if bad in code: sys.exit(f'ERRORE: la sequenza {bad!r} compare nella libreria {nome}')
     return code.strip()
 def libreria_gz(nome, code):
-    """libreria compressa dentro la pagina (gzip + base64), eseguita la prima volta che serve (need in src/app/00-avvio.js)"""
+    """libreria compressa dentro la pagina (gzip + base64), eseguita la prima volta che serve (need in src/app/librerie.js)"""
     b = code.encode('utf-8')
     return f'<script type="text/x-officina-gz" id="lazy-{nome}" data-size="{len(b)}">' + base64.b64encode(gzip.compress(b, 9, mtime=0)).decode() + '</script>'
 def librerie_html():
@@ -189,7 +189,7 @@ def build():
         later = f'<script type="text/x-officina-later" data-lib="pdfjs" data-gz="1">{base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode()}</script>\n' + later
         vendor = vendor[:a] + vendor[z:]
     # librerie che la home non usa (pdf-lib, JSZip, Tesseract) e i caratteri del marchio per i PDF: blocchi rimandati come
-    # pdf.js, eseguiti la prima volta che il programma ne nomina una (LibPigre in src/app/00-avvio.js)
+    # pdf.js, eseguiti la prima volta che il programma ne nomina una (src/app/librerie.js)
     def rimanda(testo, prova, nome):
         nonlocal later
         m = next((m for m in re.finditer(r'<script>(.*?)</script>\n?', testo, re.S) if prova(m.group(1))), None)

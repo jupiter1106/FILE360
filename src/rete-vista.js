@@ -1,6 +1,6 @@
-import { download, iconBtn, modal, toast } from './app/00-avvio.js';
-import { handoff, onLeave } from './app/01-motore-testo-pdf.js';
+import { download, iconBtn, modal, toast } from './app/avvio.js';
 import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { handoff, onLeave } from './app/navigazione.js';
 import { Passa } from './passa.js';
 import { SchermoUI } from './rete-schermo.js';
 import { Rete } from './rete.js';

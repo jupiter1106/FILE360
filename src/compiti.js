@@ -1,6 +1,6 @@
-import { download, iconBtn, modal, toast, toastActions } from './app/00-avvio.js';
-import { handoff, nav } from './app/01-motore-testo-pdf.js';
+import { download, iconBtn, modal, toast, toastActions } from './app/avvio.js';
 import { h, ic } from './app/fondamenta.js';
+import { handoff, nav } from './app/navigazione.js';
 import { Rete } from './rete.js';
 /* =====================================================================
    Compiti: il lavoro da fare, tuo e dello studio.

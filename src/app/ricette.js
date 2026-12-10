@@ -1,11 +1,11 @@
-import { Stato, carica, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast } from './00-avvio.js';
-import { filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
-import { Cloud } from './16-firma-digitale-pades-con.js';
 import { Store } from './archivio.js';
+import { Stato, carica, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast } from './avvio.js';
 import { Errors, codedError } from './errori.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } from './librerie.js';
+import { filesFromDrop, onLeave } from './navigazione.js';
+import { Cloud } from './ricette-cloud-attivita.js';
 import { AutoName, embedImageFile } from './risultato.js';
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
