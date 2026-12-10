@@ -221,8 +221,16 @@ def csp():
 # il motore OCR e i modelli di lingua conservati dopo il primo uso. Nessuna richiesta con dati dell'utente passa di qui.
 SW = """// file360: la pagina, il codice e, dopo il primo uso, il motore OCR restano sul dispositivo (funziona anche senza rete).
 // I file dell'utente non passano mai di qui: non vengono mai inviati né salvati.
-const V = 'file360-__VER__', OCR = 'file360-ocr', PRE = __PRE__;
+// In due tempi: all'installazione solo ciò che apre la home (PRE); il resto (DOPO) quando la pagina lo chiede, cioè
+// con la pagina ferma e la rete non a consumo, oppure subito se file360 è installato come app (deve funzionare senza rete).
+const V = 'file360-__VER__', OCR = 'file360-ocr', PRE = __PRE__, DOPO = __DOPO__;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(PRE)).then(() => self.skipWaiting())); });
+let completo = null;
+self.addEventListener('message', e => {
+  if (!e.data || e.data.t !== 'completa') return;
+  // uno alla volta e senza ripetere ciò che c'è già: non contende la rete con quello che la persona sta facendo
+  e.waitUntil(completo ||= caches.open(V).then(c => DOPO.reduce((p, u) => p.then(() => c.match(u).then(hit => hit || c.add(u)).catch(() => { })), Promise.resolve())));
+});
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== OCR).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 const fromCache = (name, r) => caches.open(name).then(c => c.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; })));
 self.addEventListener('fetch', e => {
@@ -351,9 +359,12 @@ def netlify():
         t = f.read_text(encoding='utf-8')
         if pre_font and 'rel="preload" href="/assets/font-' not in t and '<link rel="stylesheet" href="/assets/style.' in t:
             f.write_text(t.replace('<link rel="stylesheet" href="/assets/style.', pre_font + '<link rel="stylesheet" href="/assets/style.', 1), encoding='utf-8')
-    pre = zipc + ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
+    tutto = zipc + ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
+    # subito: ciò che serve per aprire la home (pagina, codice principale, stile, caratteri, icone); il resto in un secondo tempo
+    pre = [u for u in tutto if not u.startswith('/assets/') and u in ('/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png') or re.match(r'/assets/(app-\d+|style|font-)', u)]
+    dopo = [u for u in tutto if u not in pre]
     ver = hashlib.sha256(''.join(sorted(r['assets']) + zipc).encode() + (out / 'index.html').read_bytes()).hexdigest()[:12]
-    (out / 'sw.js').write_text(SW.replace('__VER__', ver).replace('__PRE__', json.dumps(pre)), encoding='utf-8')
+    (out / 'sw.js').write_text(SW.replace('__VER__', ver).replace('__PRE__', json.dumps(pre)).replace('__DOPO__', json.dumps(dopo)), encoding='utf-8')
     # same-origin-allow-popups: la finestra di accesso di Google (e Dropbox, OneDrive) deve poter rispondere alla pagina
     (out / '_headers').write_text('/*\n  Cross-Origin-Opener-Policy: same-origin-allow-popups\n  Referrer-Policy: strict-origin-when-cross-origin\n'
                                   '  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n'

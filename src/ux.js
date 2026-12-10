@@ -108,11 +108,19 @@ const BgFlow = (() => {
     x.fillStyle = '#fff'; x.font = `700 ${9 * k}px "IBM Plex Mono", ui-monospace, monospace`; x.textBaseline = 'middle'; x.fillText(label, 11 * k, h - bh / 2 - 7 * k + 0.5 * k);
     return c;
   }
+  // il colore di fondo della pagina letto senza toccare il documento: un elemento aggiunto solo per leggerlo
+  // costringerebbe il browser a ricalcolare lo stile della pagina (il valore si prova sulla tela: se non lo capisce,
+  // si legge come prima, con l'elemento di prova)
+  function fondo() {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (v && ctx) { ctx.fillStyle = '#010203'; ctx.fillStyle = v; if (ctx.fillStyle !== '#010203') return ctx.fillStyle; }
+    const probe = document.createElement('i'); probe.style.cssText = 'position:absolute;width:0;height:0;color:var(--bg)'; document.body.append(probe);
+    const c = getComputedStyle(probe).color; probe.remove(); return c;
+  }
   function theme() {
     const r = document.documentElement;
     dark = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-    const probe = document.createElement('i'); probe.style.cssText = 'position:absolute;width:0;height:0;color:var(--bg)'; document.body.append(probe);
-    bg = getComputedStyle(probe).color || (dark ? '#100D20' : '#F6F4FD'); probe.remove();
+    bg = fondo() || (dark ? '#100D20' : '#F6F4FD');
     sprites = Object.fromEntries(FMT.map(([l, c]) => [l, sprite(l, c)]));
     if (ctx) { ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
   }
@@ -171,15 +179,17 @@ const BgFlow = (() => {
   function start() {
     if (cv || window.__oauthPopup || document.documentElement.dataset.anim === 'off') return;
     cv = document.createElement('canvas'); cv.className = 'bg-flow'; cv.setAttribute('aria-hidden', 'true');
-    document.body.prepend(cv);
     ctx = cv.getContext('2d', { alpha: false });
+    // prima si legge (misure della finestra, colori), poi si cambia la pagina: letture dopo una modifica costringono il
+    // browser a ricalcolare lo stile di tutta la pagina, una volta per lettura
     size();
+    still = reduce(); if (still) paintStill();   // l'immagine ferma si disegna prima che la tela entri nella pagina
+    document.body.prepend(cv);
     if (!start._l) { start._l = 1;
       addEventListener('resize', () => { if (!cv) return; clearTimeout(start._r); start._r = setTimeout(() => { size(); if (still) paintStill(); }, 150); });
       new MutationObserver(() => setTimeout(() => cv && theme(), 30)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
       matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => setTimeout(() => cv && theme(), 30)); }
-    still = reduce();
-    if (still) paintStill(); else raf = requestAnimationFrame(loop);
+    if (!still) raf = requestAnimationFrame(loop);
     document.documentElement.classList.add('has-flow');
   }
   // preferenza «Animazioni»: con «No» lo sfondo di documenti non c'è proprio (tela tolta dalla pagina); con «Sì» si muove,

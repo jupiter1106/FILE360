@@ -474,7 +474,16 @@ function initApp() {
   // sito installato come app: funziona anche senza rete (service worker) e apre i PDF scelti con «Apri con»
   if (window.OFFICINA_PWA && 'serviceWorker' in navigator && /^https:$|^http:$/.test(location.protocol)) {
     // (dalla radice del sito, anche se la pagina aperta è quella di uno strumento; subito se la pagina è già caricata)
-    const reg = () => navigator.serviceWorker.register(new URL('sw.js', SITE_BASE).href, { scope: new URL(SITE_BASE).pathname }).catch(e => console.warn('app senza rete non disponibile', e));
+    // il resto del codice (strumenti, pagine, finestra ZIP) si conserva in un secondo tempo: subito se file360 è installato
+    // come app, altrimenti appena la pagina è ferma e solo se la rete non è a risparmio o lenta (lì arriva strumento per strumento)
+    const completa = () => navigator.serviceWorker.ready.then(r => r.active?.postMessage({ t: 'completa' })).catch(() => { });
+    const comeApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const reteLibera = () => { const c = navigator.connection; return !c || (!c.saveData && !/(^|-)(2g|3g)$/.test(c.effectiveType || '')); };
+    const reg = () => {
+      navigator.serviceWorker.register(new URL('sw.js', SITE_BASE).href, { scope: new URL(SITE_BASE).pathname }).catch(e => console.warn('app senza rete non disponibile', e));
+      if (comeApp()) completa(); else navigator.serviceWorker.ready.then(() => (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => { if (reteLibera()) completa(); }, { timeout: 4000 }));
+    };
+    addEventListener('appinstalled', completa);
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
   }
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro

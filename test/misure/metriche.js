@@ -21,8 +21,8 @@ const M = {
   'peso.css_br_kb': { nome: 'Stile compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 2 }, obiettivo: 38, fase: 3 },
   'peso.avvio_br_kb': { nome: 'Totale obbligatorio alla prima visita (compresso)', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 260, fase: 3 },
   'peso.blocchi_rimandati': { nome: 'Blocchi di codice rimandati', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
-  'peso.precache_kb': { nome: 'Scaricato dal service worker all’installazione', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 1 },
-  'peso.precache_br_kb': { nome: '…compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 20 }, obiettivo: 500, fase: 1 },
+  'peso.precache_kb': { nome: 'Scaricato dal service worker all’installazione', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 2 },
+  'peso.precache_br_kb': { nome: '…compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 20 }, obiettivo: 500, fase: 2 },
   'peso.csp_impronte': { nome: 'Impronte di script nella CSP', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 3, fase: 2 },
 
   /* —— struttura del codice —— */
@@ -34,7 +34,7 @@ const M = {
   'codice.globali': { nome: 'Nomi globali di primo livello', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 10, fase: 2 },
   'codice.accoppiamenti': { nome: 'Dipendenze implicite tra file (nomi globali)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 0, fase: 2 },
   'codice.moduli_es_pct': { nome: 'File in moduli ES (import/export)', unita: '%', meglio: 'piu', blocca: 'sempre', tolleranza: fisso(), obiettivo: 100, fase: 2 },
-  'codice.xhr_sincrone': { nome: 'Scaricamenti sincroni (bloccano la pagina)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 1 },
+  'codice.xhr_sincrone': { nome: 'Scaricamenti sincroni (bloccano la pagina)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
   'codice.patch_prototipi': { nome: 'Modifiche ai prototipi del DOM', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
   'codice.getter_su_window': { nome: 'Getter magici su window', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
   'codice.innerhtml': { nome: 'Assegnazioni innerHTML', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 5, fase: 2 },
@@ -101,7 +101,7 @@ const M = {
   'memoria.nodi_per_ritorno': { nome: 'Nodi trattenuti per ogni ritorno alla home', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(60), obiettivo: 0, fase: 1 },
   'memoria.ascoltatori_per_ritorno': { nome: 'Ascoltatori trattenuti per ritorno', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(10), obiettivo: 0, fase: 1 },
   'memoria.heap_kb_per_ritorno': { nome: 'Memoria JS trattenuta per ritorno', unita: 'KB', meglio: 'meno', blocca: 'locale', tolleranza: fisso(60), obiettivo: 10, fase: 1 },
-  'memoria.nodi_dopo_10_ritorni': { nome: 'Nodi vivi dopo 10 ritorni', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.1, abs: 300 }, obiettivo: 4500, fase: 1 },
+  'memoria.nodi_dopo_10_ritorni': { nome: 'Nodi vivi dopo 10 ritorni (testo compreso)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.1, abs: 300 }, obiettivo: 5000, fase: 3 },
 
   /* —— primo tocco su rete mobile —— */
   'tocco.strumento_ms': { nome: 'Primo tocco: strumento a schermo', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 300), obiettivo: 400, fase: 1 },

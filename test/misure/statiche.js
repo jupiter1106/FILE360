@@ -18,7 +18,7 @@ function peso(sito) {
   const later = assets.filter(n => /^later-/.test(n));
   // ciò che la prima visita scarica per forza: pagina, codice d'avvio, stile, caratteri precaricati
   const pre = [...html.toString().matchAll(/<link rel="preload" href="\/assets\/([^"]+)"/g)].map(m => fs.readFileSync(path.join(A, m[1])));
-  const sw = leggi(path.join(sito, 'sw.js')), lista = JSON.parse((sw.match(/PRE = (\[.*?\]);/) || [, '[]'])[1]);
+  const sw = leggi(path.join(sito, 'sw.js')), lista = JSON.parse((sw.match(/PRE = (\[.*?\])[,;]/) || [, '[]'])[1]);
   const precache = lista.map(u => path.join(sito, u.endsWith('/') ? u + 'index.html' : u)).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f));
   const csp = (leggi(path.join(sito, '_headers')).match(/Content-Security-Policy: (.*)/) || [, ''])[1];
   return {

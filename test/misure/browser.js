@@ -16,6 +16,12 @@ const SCHEDA = id => `.intent[data-id="${id}"]:visible`;
 const PREPARA = () => {
   try { localStorage.setItem('f360-onboard', '1'); } catch { }
   window.__lt = []; window.__ev = []; window.__sx = [];
+  // home usabile: il fotogramma dopo che la scheda «Comprimi» costruita dal codice (con i suoi comportamenti) è nella
+  // pagina. Si registra nella pagina stessa: aspettarla da fuori aggiungerebbe la latenza di Playwright (centinaia di ms
+  // con il processore rallentato), che non è del prodotto
+  window.__pronta = 0;
+  new MutationObserver(() => { const c = document.querySelector('.intent[data-id="comprimi"]'); if (c && c !== window.__scheda) { window.__scheda = c; requestAnimationFrame(() => { if (window.__scheda === c) window.__pronta = performance.now(); }); } })
+    .observe(document, { childList: true, subtree: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) window.__ev.push(e.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
   const o = XMLHttpRequest.prototype.open, s = XMLHttpRequest.prototype.send;
@@ -54,7 +60,7 @@ async function avvio(browser, base, profilo, visita) {
   let byte = 0; cdp.on('Network.loadingFinished', e => { byte += e.encodedDataLength; });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await homePronta(page);
-  const usabile = await page.evaluate(() => performance.now());
+  const usabile = await page.evaluate(() => window.__pronta || performance.now());
   await page.waitForTimeout(P.cpu > 1 ? 6000 : 3000);
   const m = await page.evaluate(() => {
     const f = performance.getEntriesByName('first-contentful-paint')[0], lt = window.__lt;
@@ -93,19 +99,21 @@ async function interazioni(browser, base) {
 }
 
 /* ---------- memoria: andata e ritorno da uno strumento, ripetuti; si conta ciò che resta dopo la raccolta ---------- */
-async function memoria(browser, base, giri = 10) {
+async function memoria(browser, base, giri = 20) {
   const { ctx, page, cdp, metriche } = await pagina(browser, 'computer', { rete: false });
   await cdp.send('HeapProfiler.enable');
   await page.goto(base + '/', { waitUntil: 'load' }); await homePronta(page); await page.waitForTimeout(4000);
   const conta = async () => { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(200); await cdp.send('HeapProfiler.collectGarbage'); const m = await metriche(); return { n: m.Nodes, a: m.JSEventListeners, h: m.JSHeapUsedSize }; };
   const ids = ['comprimi', 'ocr', 'word'];
-  // un primo giro a vuoto: ciò che si crea una volta sola (moduli, cache) non è una perdita
-  for (const id of ids) { const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
-  const a = await conta();
-  for (let g = 0; g < giri; g++) { const id = ids[g % ids.length]; const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
-  const z = await conta();
+  // due giri a vuoto: ciò che si crea una volta sola (moduli, cache che si riempiono) non è una perdita
+  for (const id of [...ids, ...ids]) { const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
+  const andata = async n => { for (let g = 0; g < n; g++) { const id = ids[g % ids.length]; const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); } };
+  // la crescita per ritorno è la pendenza tra il 10° e il 10°+«giri» ritorno: ciò che si riempie una volta sola nei primi
+  // usi (verificato: con 10 ritorni pesava 3 nodi e 9 KB «per ritorno» che con 30 sparivano) non è una perdita
+  await andata(10); const a = await conta();
+  await andata(giri); const z = await conta();
   await ctx.close();
-  return { 'memoria.nodi_per_ritorno': (z.n - a.n) / giri, 'memoria.ascoltatori_per_ritorno': (z.a - a.a) / giri, 'memoria.heap_kb_per_ritorno': (z.h - a.h) / giri / 1024, 'memoria.nodi_dopo_10_ritorni': z.n };
+  return { 'memoria.nodi_per_ritorno': (z.n - a.n) / giri, 'memoria.ascoltatori_per_ritorno': (z.a - a.a) / giri, 'memoria.heap_kb_per_ritorno': (z.h - a.h) / giri / 1024, 'memoria.nodi_dopo_10_ritorni': a.n };
 }
 
 /* ---------- primo tocco: telefono su rete mobile, si tocca uno strumento appena la home è usabile ---------- */
@@ -115,9 +123,10 @@ async function primoTocco(browser, base, id = 'word') {
   const c = page.locator(SCHEDA(id)).first(); await c.waitFor({ timeout: 120000 });
   await page.waitForFunction(() => typeof initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
   await page.waitForTimeout(500);
-  const t0 = await page.evaluate(() => performance.now());
+  // l'istante in cui lo strumento compare si prende nella pagina (un osservatore), non con le domande periodiche di Playwright
+  const t0 = await page.evaluate(() => { window.__tool = 0; new MutationObserver((_, o) => { if (document.querySelector('.tool')) { window.__tool = performance.now(); o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); return performance.now(); });
   await c.click({ noWaitAfter: true });
-  const pronto = await page.waitForFunction(() => document.querySelector('.tool') && performance.now(), null, { timeout: 120000, polling: 50 }).then(h => h.jsonValue());
+  const pronto = await page.waitForFunction(() => window.__tool, null, { timeout: 120000, polling: 50 }).then(h => h.jsonValue());
   await page.waitForTimeout(12000);   // il lavoro che segue il tocco (codice dello strumento) finisce entro questo tempo anche su rete lenta
   const r = await page.evaluate(t => ({ lt: window.__lt.filter(([s]) => s >= t - 50).map(x => x[1]), sx: window.__sx }), t0);
   await ctx.close();
@@ -149,7 +158,10 @@ async function riposo(browser, base) {
   const a = await metriche(); await page.waitForTimeout(5000); const z = await metriche();
   const dom = await page.evaluate(() => {
     const anim = document.getAnimations(); let fuori = 0;
-    for (const x of anim) { const t = x.effect && x.effect.target; if (!t || x.playState !== 'running' || x.effect.getTiming().iterations !== Infinity) continue; const r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.width === 0) fuori++; }
+    for (const x of anim) { const t = x.effect && x.effect.target; if (!t || x.playState !== 'running' || x.effect.getTiming().iterations !== Infinity) continue; // fuori vista: né l'elemento né i suoi discendenti hanno un pezzo nello schermo (un contenitore di misura zero con i figli
+      // posizionati, come i pezzi rotanti del logo, si vede eccome)
+      const vede = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+      if (!(t.checkVisibility ? t.checkVisibility({ visibilityProperty: true }) : true) || !(vede(t) || [...t.querySelectorAll('*')].some(vede))) fuori++; }
     return { nodi: document.getElementsByTagName('*').length, svg: document.querySelectorAll('svg, svg *').length, fuori };
   });
   await ctx.close();
@@ -158,4 +170,4 @@ async function riposo(browser, base) {
 }
 
 async function apri() { return chromium.launch(); }
-module.exports = { apri, avvio, interazioni, memoria, primoTocco, copertura, riposo };
+module.exports = { apri, avvio, interazioni, memoria, primoTocco, copertura, riposo, pagina };

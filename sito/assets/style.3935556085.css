@@ -6047,4 +6047,10 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 @media (max-width:640px){.toolhead .th-visore .th-l{display:inline}}
 .docbar .db-vis{display:none}
 @media (max-width:640px){.docbar .db-vis{display:inline-flex;flex:none;gap:4px;padding-inline:10px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 30%,transparent)}}
+/* attesa del codice di uno strumento (sito, prima visita su rete lenta): la cornice resta, al centro il marchio che gira */
+.tool-attesa{display:flex;flex-direction:column;align-items:center;gap:var(--s-3);padding:var(--s-12) var(--s-4);text-align:center}
+.tool-attesa .spinner-brand{width:40px;height:40px;margin:0}
+/* «Tutti i servizi»: una sezione lontana dallo schermo non si stila né si impagina finché non ci si avvicina (ricerca,
+   scorrimento e apertura della home più leggeri); il margine di ritaglio lascia intere ombre e sollevamenti delle schede */
+.orb-tutti .orb-grp{content-visibility:auto;contain-intrinsic-size:auto 720px;overflow-clip-margin:40px}
 

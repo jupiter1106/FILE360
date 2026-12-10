@@ -6,6 +6,7 @@
 //   --sito DIR        sito compilato da misurare (predefinito: dist/netlify, se manca sito/)
 //   --giri N          ripetizioni delle misure nel browser; si tiene la mediana (predefinito 3)
 //   --solo statiche   solo le misure senza browser (pochi secondi)
+//   --gruppi a,b      solo questi scenari nel browser: avvio, reattivita, memoria, tocco, copertura, riposo
 //   --controlla       esce con 1 se una misura che blocca è peggiorata oltre la tolleranza
 //   --aggiorna        scrive i valori di questo giro come nuovo riferimento (con --motivo "…")
 //   --json FILE       salva tutti i valori misurati
@@ -19,6 +20,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const flag = k => process.argv.includes(k);
 const SITO = path.resolve(arg('--sito', fs.existsSync(path.join(ROOT, 'dist', 'netlify', 'index.html')) ? path.join(ROOT, 'dist', 'netlify') : path.join(ROOT, 'sito')));
 const GIRI = Math.max(1, +arg('--giri', 3)), SOLO = arg('--solo', ''), CI = !!process.env.CI;
+const GRUPPI = arg('--gruppi', '') ? arg('--gruppi', '').split(',') : null;   // solo alcuni scenari nel browser (durante il lavoro)
 const mediana = a => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
 const arrot = v => Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
@@ -27,19 +29,19 @@ async function nelBrowser() {
   const { avvia } = require('./server'), B = require('./browser');
   const srv = await avvia(SITO), browser = await B.apri(), giri = [];
   const scenari = [
-    ['avvio telefono, prima visita', b => B.avvio(b, srv.base, 'telefono', 'prima')],
-    ['avvio telefono, ritorno', b => B.avvio(b, srv.base, 'telefono', 'ritorno')],
-    ['avvio computer', b => B.avvio(b, srv.base, 'computer', 'prima')],
-    ['reattività sul telefono', b => B.interazioni(b, srv.base)],
-    ['memoria', b => B.memoria(b, srv.base)],
-    ['primo tocco su rete mobile', b => B.primoTocco(b, srv.base)],
-    ['copertura', b => B.copertura(b, srv.base)],
-    ['riposo e DOM', b => B.riposo(b, srv.base)],
-  ];
+    ['avvio', 'avvio telefono, prima visita', b => B.avvio(b, srv.base, 'telefono', 'prima')],
+    ['avvio', 'avvio telefono, ritorno', b => B.avvio(b, srv.base, 'telefono', 'ritorno')],
+    ['avvio', 'avvio computer', b => B.avvio(b, srv.base, 'computer', 'prima')],
+    ['reattivita', 'reattività sul telefono', b => B.interazioni(b, srv.base)],
+    ['memoria', 'memoria', b => B.memoria(b, srv.base)],
+    ['tocco', 'primo tocco su rete mobile', b => B.primoTocco(b, srv.base)],
+    ['copertura', 'copertura', b => B.copertura(b, srv.base)],
+    ['riposo', 'riposo e DOM', b => B.riposo(b, srv.base)],
+  ].filter(([g]) => !GRUPPI || GRUPPI.includes(g));
   try {
     for (let g = 0; g < GIRI; g++) {
       const r = {};
-      for (const [nome, f] of scenari) {
+      for (const [, nome, f] of scenari) {
         const t = Date.now();
         try { Object.assign(r, await f(browser)); log(`  giro ${g + 1}/${GIRI} · ${nome} (${((Date.now() - t) / 1000).toFixed(0)} s)`); }
         catch (e) { log(`  giro ${g + 1}/${GIRI} · ${nome}: NON MISURATO (${e.message.split('\n')[0]})`); }
