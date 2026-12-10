@@ -213,9 +213,9 @@ export function warmLibs(id, now = false) {
   // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   if (!id) { if (!IS_TOUCH) idle(() => librerie('pdfjs').then(() => idle(() => librerie('pdflib').catch(() => { }), { timeout: 4000 }), () => { }), { timeout: 3000 }); return; }
-  // le librerie di base sono già pronte: openTool le aspetta insieme al codice dello strumento
+  // prima le librerie di base, che ogni strumento aspetta prima di lavorare il file (vedi begin in openTool), poi le sue
   const want = { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] || [];
-  const list = want.filter(n => inlineLib(n) && !_pronte[n]);
+  const list = [...LIBRERIE_DEGLI_STRUMENTI.filter(n => !_pronte[n]), ...want.filter(n => inlineLib(n) && !_pronte[n])];
   const next = () => { const n = list.shift(); if (!n) return; idle(() => librerie(n).catch(() => { }).finally(next), { timeout: 4000 }); };
   if (now) next(); else setTimeout(next, 600);
 }
