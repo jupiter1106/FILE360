@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ricostruisce dist/file360.html dalle parti in src/.
    CSS_FILES sono concatenati nell'ordine indicato; il codice sono i moduli ES di src/ (src/main.js), uniti da tools/build/bundle.js."""
-import pathlib, sys, re, gzip, base64
+import pathlib, sys, re, gzip, base64, subprocess
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
@@ -44,8 +44,9 @@ def cartella_zip(out):
     import hashlib, re
     a = out / 'assets'
     style = next(x.name for x in a.glob('style.*.css'))
-    icons = re.search(r'const ICONS = \{[\s\S]*?\n\};', rd('app/00-avvio.js')).group(0)
-    js = icons + '\n' + rd('zipcifra.js') + '\n' + rd('zipdivisa.js') + '\n' + rd('cartella/cartella.js')
+    # cartella.js importa le icone e il motore ZIP: esbuild ne fa un solo file (minificato come il resto del sito)
+    js = subprocess.run([str(ROOT / 'tools/node/node_modules/.bin/esbuild'), str(ROOT / 'src' / 'cartella' / 'cartella.js'), '--bundle', '--format=iife',
+                         '--minify', '--charset=utf8', '--log-level=warning'], check=True, capture_output=True, text=True).stdout
     assert '<!--' not in js and '</script' not in js.lower()
     def metti(nome, testo, est):
         b = testo.encode('utf-8'); f = f'{nome}.{hashlib.sha256(b).hexdigest()[:10]}.{est}'; (a / f).write_bytes(b); return '/assets/' + f

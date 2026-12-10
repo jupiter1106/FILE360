@@ -21,8 +21,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
   const b = await chromium.launch();
   const ctx0 = await b.newContext({ serviceWorkers: 'block' }); const p0 = await ctx0.newPage();
   await p0.goto(ORIGIN + '/'); await p0.waitForSelector('.intent, .hm-tool', { timeout: 60000 });
-  const tools = await p0.evaluate(() => Object.keys(TOOLS).filter(id => SEO.P[id]).map(id => ({ id, slug: SEO.slug(id), p: { title: SEO.P[id].title, desc: SEO.P[id].desc, h1: SEO.P[id].h1, faq: SEO.P[id].faq || [], steps: SEO.P[id].steps || [] } })));
-  const home = await p0.evaluate(() => ({ name: SEO.NAME, faq: (SEO.HOME.faq || []).filter(q => q[2] !== 'site' || (IS_SITE && window.OFFICINA_COUNTER)) }));
+  const tools = await p0.evaluate(() => Object.keys(file360.TOOLS).filter(id => file360.SEO.P[id]).map(id => ({ id, slug: file360.SEO.slug(id), p: { title: file360.SEO.P[id].title, desc: file360.SEO.P[id].desc, h1: file360.SEO.P[id].h1, faq: file360.SEO.P[id].faq || [], steps: file360.SEO.P[id].steps || [] } })));
+  const home = await p0.evaluate(() => ({ name: file360.SEO.NAME, faq: (file360.SEO.HOME.faq || []).filter(q => q[2] !== 'site' || (file360.IS_SITE && window.OFFICINA_COUNTER)) }));
   await ctx0.close();
   const fix = s => s.split(ORIGIN).join(SITE);   // indirizzi assoluti: quelli del sito (o relativi, se non è indicato)
   const write = async (rel, id) => {

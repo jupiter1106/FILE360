@@ -113,7 +113,7 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
   await prova('accenti e simboli nei nomi di cartelle e file restano uguali (UTF-8) per 7-Zip, unzip e Python', async () => {
     await page.evaluate(() => {
       const f = (rel, testo) => { const x = new File([testo], rel.split('/').pop(), { lastModified: Date.UTC(2026, 0, 2) }); x._rel = rel; return x; };
-      openTool('dividizip', [f('Pratica è/Foto è/nota àèìòù €.txt', 'Accenti. '.repeat(500)), f('Pratica è/perché.txt', 'ciao'), f('Pratica è/日本語.txt', 'ok')]);
+      file360.openTool('dividizip', [f('Pratica è/Foto è/nota àèìòù €.txt', 'Accenti. '.repeat(500)), f('Pratica è/perché.txt', 'ciao'), f('Pratica è/日本語.txt', 'ok')]);
     });
     await pronto();
     ok(await page.locator('.zd-lato input[aria-label="Nome dello ZIP"]').inputValue() === 'Pratica è', 'nome proposto: ' + await page.locator('.zd-lato input[aria-label="Nome dello ZIP"]').inputValue());
@@ -228,8 +228,8 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
   await prova('anche gli altri ZIP di file360 (risultati di più file, fatture) hanno i nomi accentati giusti per unzip di Linux', async () => {
     const zips = await page.evaluate(async () => {
       const b = s => new TextEncoder().encode(s);
-      const a = await zipOutputs([{ name: 'perché è così.pdf', bytes: b('uno') }, { name: 'Società Più.xml', bytes: b('due') }]);
-      const c = FattureKit.zipCreate([{ name: 'Fattura Città di Forlì.xml', data: b('tre') }]);
+      const a = await file360.zipOutputs([{ name: 'perché è così.pdf', bytes: b('uno') }, { name: 'Società Più.xml', bytes: b('due') }]);
+      const c = file360.FattureKit.zipCreate([{ name: 'Fattura Città di Forlì.xml', data: b('tre') }]);
       return [Array.from(a), Array.from(c)];
     });
     const attesi = [['perché è così.pdf', 'Società Più.xml'], ['Fattura Città di Forlì.xml']];

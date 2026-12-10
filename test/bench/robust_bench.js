@@ -13,7 +13,7 @@ const only = process.argv[2];
 const LIMIT = 90000;   // oltre questo tempo senza esito è un blocco
 (async () => {
   const b = await chromium.launch();
-  const ids = await (async () => { const { page } = await open(b, 'desk1280'); const r = await page.evaluate(() => Object.keys(TOOLS).filter(k => !['tesi', 'qrsepa'].includes(k) || true)); await page.context().close(); return r; })();
+  const ids = await (async () => { const { page } = await open(b, 'desk1280'); const r = await page.evaluate(() => Object.keys(file360.TOOLS).filter(k => !['tesi', 'qrsepa'].includes(k) || true)); await page.context().close(); return r; })();
   const rows = []; let fails = 0;
   for (const id of ids.filter(i => !only || i === only)) {
     for (const [label, file] of INPUTS) {

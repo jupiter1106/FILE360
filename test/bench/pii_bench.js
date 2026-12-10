@@ -16,9 +16,9 @@ const NORMALE = `Una bella giornata di sole: dopo il calcio siamo andati al lago
 Al centro della piazza c'è una fontana; la cascina è vicina alla campagna. Il Presidente della Repubblica promulga le leggi.`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(APP); await p.waitForSelector('.intent, .hm-tool, .tool-card'); await p.evaluate(() => Later.all());
-  const r = await p.evaluate(([t, n, cost]) => ({ t: PiiKit.detect(t, {}).map(f => [f.cat, f.text]), n: PiiKit.detect(n, {}).filter(f => !['importo', 'data'].includes(f.cat)).map(f => [f.cat, f.text]),
-    cost: PiiKit.detect(cost, {}).filter(f => ['luogo', 'ente', 'catasto', 'nome'].includes(f.cat)).map(f => [f.cat, f.text]) }), [TESTO, NORMALE, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'ai', 'costituzione.txt'), 'utf8')]);
+  await p.goto(APP); await p.waitForSelector('.intent, .hm-tool, .tool-card'); await p.evaluate(async () => await file360.carica.tutti());
+  const r = await p.evaluate(([t, n, cost]) => ({ t: file360.PiiKit.detect(t, {}).map(f => [f.cat, f.text]), n: file360.PiiKit.detect(n, {}).filter(f => !['importo', 'data'].includes(f.cat)).map(f => [f.cat, f.text]),
+    cost: file360.PiiKit.detect(cost, {}).filter(f => ['luogo', 'ente', 'catasto', 'nome'].includes(f.cat)).map(f => [f.cat, f.text]) }), [TESTO, NORMALE, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'ai', 'costituzione.txt'), 'utf8')]);
   const has = (cat, v) => r.t.some(([c, x]) => c === cat && x.replace(/\s+/g, ' ').includes(v));
   for (const [cat, vs] of Object.entries(ATTESI)) { const miss = vs.filter(v => !has(cat, v)); step(`contratto: ${cat} (${vs.length})`, !miss.length, miss.length ? 'mancano: ' + miss.join(', ') : ''); }
   step('testo comune: nessun dato inventato («bella», «calcio», «lago», «piano», «scala», «foglio», «fermo», «alto», «cascina»…)', !r.n.length, r.n.map(x => x.join(':')).join(' | '));

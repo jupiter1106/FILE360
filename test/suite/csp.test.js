@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await ctx.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || '').slice(0, 80))); });
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   const resp = await page.goto(`http://127.0.0.1:${PORT}/`); await page.waitForSelector('.intent, .tool-card');
-  const tool = async (id, files) => { await page.evaluate(i => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 50); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(files.map(fx)); };
+  const tool = async (id, files) => { await page.evaluate(i => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 50); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(files.map(fx)); };
   const viol = () => page.evaluate(() => window.__csp.slice());
   await step('le intestazioni di sicurezza arrivano dal sito', async () => { const h = resp.headers(); ok(/connect-src/.test(h['content-security-policy'] || '') && h['x-frame-options'] === 'DENY', JSON.stringify(h).slice(0, 200)); });
   await step('Modifica: la scansione si legge (OCR in un worker, modelli di lingua)', async () => { await tool('modifica', ['scansione-firma.pdf']); await page.waitForSelector('.ed-read.done', { timeout: 180000 }); ok((await viol()).length === 0, (await viol()).join(' | ')); });
@@ -65,7 +65,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     for (let i = 0; i * P < buf.length; i++) fs.writeFileSync(path.join(dst, String(i).padStart(4, '0') + '.bin'), buf.subarray(i * P, (i + 1) * P));
     try {
       const r = await page.evaluate(async () => {
-        await Mappa.libreria(); const p = new pmtiles.PMTiles(new Mappa.APezzi({ base: '/mappa/prova-pezzi/', nome: 'prova', pezzo: 1 << 20 })); const h = await p.getHeader();
+        await file360.Mappa.libreria(); const p = new pmtiles.PMTiles(new file360.Mappa.APezzi({ base: '/mappa/prova-pezzi/', nome: 'prova', pezzo: 1 << 20 })); const h = await p.getHeader();
         const t = await p.getZxy(14, 8708, 5926); return { maxZoom: h.maxZoom, tile: t ? t.data.byteLength : 0 };
       });
       ok(r.maxZoom === 14 && r.tile > 1000, JSON.stringify(r));

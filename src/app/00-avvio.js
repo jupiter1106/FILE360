@@ -113,10 +113,10 @@ export const Moduli = {};
 function registra(ns) {
   for (const k of Object.keys(ns)) if (k !== 'default' && !Object.prototype.hasOwnProperty.call(Moduli, k)) Object.defineProperty(Moduli, k, { enumerable: true, get: () => ns[k] });
 }
-const _moduli = new Map();
+const _moduli = new Map(), _pronti = new Set();
 function modulo(i) {
   let p = _moduli.get(i);
-  if (!p) _moduli.set(i, p = CARICA[i]().then(registra, e => { _moduli.delete(i); console.warn('modulo', e); throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); }));
+  if (!p) _moduli.set(i, p = CARICA[i]().then(ns => { _pronti.add(i); registra(ns); }, e => { _moduli.delete(i); console.warn('modulo', e); throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); }));
   return p;
 }
 export function carica(...nomi) {
@@ -130,6 +130,7 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 carica.tutti = () => Promise.all(SOTTOFONDO.map(modulo)).then(() => Moduli);
+carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
    scaricano subito tutti insieme (modulepreload, senza eseguirli); a pagina caricata e senza fretta anche le librerie e i
    moduli degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina. */
@@ -1171,7 +1172,7 @@ function passaBtn(outs, size) {
     can.invia(outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }))); toast(`Mandato a ${altro}: arriva identico`); e.currentTarget.disabled = true; } },
     ic('phone', size === 'big' ? 18 : 16), size === 'big' ? 'Manda a ' + altro : null);
 }
-function reteBtn(outs, size) {
+export function reteBtn(outs, size) {
   const Rete = Moduli.Rete; if (!Rete?.attiva) return null;   // rete dello studio non attiva (o mai aperta): niente pulsante
   const altri = Rete.altri(); if (!altri.length) return null;
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));

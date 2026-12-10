@@ -993,7 +993,7 @@ export const Rete = (() => {
    Indica (il puntatore), Freccia, Cerchia, Penna e Commento (una nota scritta che resta qualche secondo). Foto: salva
    l'istantanea con i segni. Chi condivide: una barra sempre visibile (Pausa, Dove indica, Interrompi) e il riquadro «Dove
    indica», con il proprio schermo e i segni di chi guarda; se il browser lo permette resta sopra le altre finestre. */
-const SchermoUI = (() => {
+export const SchermoUI = (() => {
   const DURA = { cerchio: 10000, freccia: 10000, penna: 10000, commento: Infinity }, ROSSO = '#E5484D';   // i commenti restano finché qualcuno li elimina
   const segniVuoti = () => ({ cerchi: [], frecce: [], penne: [], commenti: [], punti: {} });
   // il rettangolo (coordinate dello schermo) dove il video mostra davvero il contenuto: object-fit contain + zoom

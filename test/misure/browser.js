@@ -121,7 +121,7 @@ async function primoTocco(browser, base, id = 'word') {
   const { ctx, page } = await pagina(browser, 'telefono', { rete: true, sw: 'allow' });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   const c = page.locator(SCHEDA(id)).first(); await c.waitFor({ timeout: 120000 });
-  await page.waitForFunction(() => typeof initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
+  await page.waitForFunction(() => typeof file360.initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
   await page.waitForTimeout(500);
   // l'istante in cui lo strumento compare si prende nella pagina (un osservatore), non con le domande periodiche di Playwright
   const t0 = await page.evaluate(() => { window.__tool = 0; new MutationObserver((_, o) => { if (document.querySelector('.tool')) { window.__tool = performance.now(); o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); return performance.now(); });

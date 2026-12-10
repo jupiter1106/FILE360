@@ -11,7 +11,7 @@ import { BankRead, DocRead } from './pro.js';
    movimenti della banca non hanno una fattura. Tutto sul dispositivo: estratti conto in PDF (anche scansionati, con l'OCR)
    o CSV dell'home banking, fatture XML, P7M, ZIP o PDF. Nessuna intelligenza artificiale: regole sui dati scritti.
    ===================================================================== */
-const Incassi = (() => {
+export const Incassi = (() => {
   const DAY = 864e5, r2 = v => Math.round(v * 100) / 100;
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   // parole che non distinguono una controparte (forma societaria, parole comuni nelle causali)

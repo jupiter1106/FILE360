@@ -2581,12 +2581,15 @@ export function openTool(id, preload, { fresh = false } = {}) {
     runCleanups(); markRail(id); setMeta(id);
     $('#main').replaceChildren(h('div', { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
       h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(t.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc))),
-      h('div', { class: 'stage' }, h('div', { class: 'tool-attesa', role: 'status' }, h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }), h('span', { class: 'muted' }, 'Preparo lo strumento…')))));
+      h('div', { class: 'stage' }, h('div', { class: 'tool-attesa', role: 'status', hidden: true }, h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }), h('span', { class: 'muted' }, 'Preparo lo strumento…')))));
+    // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
+    setTimeout(() => { if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden'); }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
     carica(fn).then(() => { if (Stato.gen === g) openTool(id, preload, { fresh }); }, e => {
       if (Stato.gen !== g) return;
       $('#main .tool')?.removeAttribute('aria-busy');
-      $('#main .tool-attesa')?.replaceChildren(h('span', {}, e.message || 'Impossibile scaricare lo strumento.'), h('button', { type: 'button', class: 'btn primary', onclick: () => openTool(id, preload, { fresh }) }, 'Riprova'));
+      const a = $('#main .tool-attesa'); a?.removeAttribute('hidden');
+      a?.replaceChildren(h('span', {}, e.message || 'Impossibile scaricare lo strumento.'), h('button', { type: 'button', class: 'btn primary', onclick: () => openTool(id, preload, { fresh }) }, 'Riprova'));
     });
     return;
   }

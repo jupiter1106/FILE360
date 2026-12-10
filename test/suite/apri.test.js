@@ -21,9 +21,9 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
   const prova = async (nome, f) => { const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const { page } = await open(b, 'desk1440');
   // i file arrivano come dal sistema operativo: oggetti File passati al visore
-  const manda = (files, aggiungi = false) => page.evaluate(([list, ag]) => { const fs2 = list.map(([n, b64]) => new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n)); Apri.mostra(fs2, { aggiungi: ag }); }, [files.map(p => [path.basename(p), fs.readFileSync(p).toString('base64')]), aggiungi]);
-  const stato = () => page.evaluate(() => Apri._stato());
-  const pronto = async (ms = 60000) => { await page.waitForFunction(() => { const s = Apri._stato(), it = s.items[s.cur]; return it && it.stato !== 'attesa' && it.stato !== 'lavoro' && (!it.pdf || it.pagine || document.querySelector('.av-scheda')); }, null, { timeout: ms }); const s = await stato(); return s.items[s.cur]; };
+  const manda = (files, aggiungi = false) => page.evaluate(([list, ag]) => { const fs2 = list.map(([n, b64]) => new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n)); file360.Apri.mostra(fs2, { aggiungi: ag }); }, [files.map(p => [path.basename(p), fs.readFileSync(p).toString('base64')]), aggiungi]);
+  const stato = () => page.evaluate(() => file360.Apri._stato());
+  const pronto = async (ms = 60000) => { await page.waitForFunction(() => { const s = file360.Apri._stato(), it = s.items[s.cur]; return it && it.stato !== 'attesa' && it.stato !== 'lavoro' && (!it.pdf || it.pagine || document.querySelector('.av-scheda')); }, null, { timeout: ms }); const s = await stato(); return s.items[s.cur]; };
   const pagine = () => page.waitForFunction(() => document.querySelector('.av-pg .av-cv') && document.querySelector('.av-pg .textLayer span'), null, { timeout: 30000 });
   const testoPdf = () => page.evaluate(() => [...document.querySelectorAll('.av-pg .textLayer')].map(t => t.textContent).join(' '));
 
@@ -65,9 +65,9 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
 
   await prova('una funzione scelta dal pannello riceve il documento; «indietro» torna al visore, alla stessa pagina', async () => {
     await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="ruota"], .av-lato .wb-f[data-id="modifica"]').first().click();
-    await page.waitForFunction(() => typeof Stato !== 'undefined' && Stato.strumento && !document.querySelector('#main .av'), null, { timeout: 20000 });
+    await page.waitForFunction(() => typeof file360.Stato !== 'undefined' && file360.Stato.strumento && !document.querySelector('#main .av'), null, { timeout: 20000 });
     await page.waitForFunction(() => !document.querySelector('.tool .dropzone'), null, { timeout: 20000 });
-    ok(await page.evaluate(() => /contratto/.test(document.querySelector('.docbar-slot')?.textContent || '') || Flow.preloadFor(Stato.strumento)?.[0]?.name === 'contratto.pdf'), 'lo strumento non ha il documento');
+    ok(await page.evaluate(() => /contratto/.test(document.querySelector('.docbar-slot')?.textContent || '') || file360.Flow.preloadFor(file360.Stato.strumento)?.[0]?.name === 'contratto.pdf'), 'lo strumento non ha il documento');
     await page.goBack(); await page.waitForSelector('#main .av .av-pg', { timeout: 20000 });
     ok(await page.locator('.av-bar h1').innerText() === 'contratto.pdf', 'tornando indietro non c’è il visore con il file');
   });
@@ -78,7 +78,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     ok(/fattura/i.test(await testoPdf()), 'il PDF non mostra la fattura');
     ok(/Fattura elettronica in PDF/.test(await page.locator('.av-meta').innerText()), 'la barra non dice che è convertito');
     await page.locator('.av-bar .av-sg', { hasText: /Fatture/ }).first().click().catch(async () => { await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="fatture"]').click(); });
-    await page.waitForFunction(() => Stato.strumento === 'fatture', null, { timeout: 20000 });
+    await page.waitForFunction(() => file360.Stato.strumento === 'fatture', null, { timeout: 20000 });
     await page.waitForFunction(() => /1\b.*fattur|fattur/i.test(document.querySelector('#main .tool .stage')?.innerText || ''), null, { timeout: 30000 });
     await page.goBack(); await page.waitForSelector('#main .av');
   });
@@ -164,7 +164,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     ok(it.tipo === 'zip' && it.voci > 0, 'stato: ' + JSON.stringify(it));
     const n = await page.locator('.av-zv').count(); ok(n === it.voci, `voci ${n} su ${it.voci}`);
     await page.locator('.av-zv').first().click();
-    await page.waitForFunction(() => Apri._stato().items.length === 2 && Apri._stato().cur === 1, null, { timeout: 20000 });
+    await page.waitForFunction(() => file360.Apri._stato().items.length === 2 && file360.Apri._stato().cur === 1, null, { timeout: 20000 });
     await pronto(); ok(await page.locator('.av-tabs .av-tab:not(.av-tab-tutti)').count() === 2, 'mancano le schede dei file');
     await page.locator('.av-tabs .av-tab:not(.av-tab-tutti) .av-tb').first().click(); await page.waitForSelector('.av-zv');
   });
@@ -186,7 +186,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     await page.locator('.av-lav').click();
     ok(/Con tutti i 3 file/.test(await page.locator('.av-lato').innerText()), 'manca «Con tutti i 3 file»');
     await page.locator('.av-lato .av-sez', { hasText: 'Con tutti i 3 file' }).locator('.btn', { hasText: /Unisci/ }).click();
-    await page.waitForFunction(() => Stato.strumento === 'unisci', null, { timeout: 20000 });
+    await page.waitForFunction(() => file360.Stato.strumento === 'unisci', null, { timeout: 20000 });
     await page.waitForFunction(() => document.querySelectorAll('#main .tool .card[data-sort], #main .tool .cards .card:not(.add-card)').length >= 3, null, { timeout: 30000 });
   });
 
@@ -228,7 +228,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
 
   await prova('telefono: il visore riempie lo schermo, il pannello è un foglio dal basso, da uno strumento si torna con «Torna»', async () => {
     const { page: pm } = await open(b, 'iphone13');
-    await pm.evaluate(b64 => Apri.mostra([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'contratto.pdf')]), fs.readFileSync(fx('contratto.pdf')).toString('base64'));
+    await pm.evaluate(b64 => file360.Apri.mostra([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'contratto.pdf')]), fs.readFileSync(fx('contratto.pdf')).toString('base64'));
     await pm.waitForSelector('.av-pg .av-cv', { timeout: 30000 });
     const vw = pm.viewportSize().width, pg = await pm.locator('.av-pg').first().boundingBox();
     ok(pg.width >= vw * .9 && pg.width <= vw, 'pagina larga ' + pg.width + ' su ' + vw);

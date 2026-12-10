@@ -9,7 +9,7 @@ const VERA = process.env.VERAPDF || '/tmp/claude-0/-home-user/d8050b4f-331e-5402
   const b = await chromium.launch(); const { page } = await open(b, 'desk1280'); const outs = [];
   try {
     for (const f of ['scansione-firma.pdf', '_ua-scan-fax.pdf']) {
-      await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(200);
+      await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(200);
       await openTool(page, 'ocr', [f]); await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click();
       await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 240000 });
       const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);

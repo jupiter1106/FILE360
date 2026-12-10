@@ -298,7 +298,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     nuova.on('pageerror', e => errori.push('file360: ' + e.message));
     await nuova.waitForSelector('.av-gal .av-gc', { timeout: 20000 });
     ok(await nuova.locator('.av-gal .av-gc').count() === 5, 'anteprime: ' + await nuova.locator('.av-gal .av-gc').count());
-    await nuova.waitForFunction(() => document.querySelectorAll('.av-gt canvas').length === 3 && document.querySelectorAll('.av-gt img').length === 2, null, { timeout: 30000 }).catch(async () => { throw new Error('anteprime disegnate: ' + await nuova.evaluate(() => document.querySelectorAll('.av-gt canvas').length + ' pdf, ' + document.querySelectorAll('.av-gt img').length + ' foto · ' + JSON.stringify(Apri._stato().items.map(x => [x.nome, x.stato, x.tipo])))); });
+    await nuova.waitForFunction(() => document.querySelectorAll('.av-gt canvas').length === 3 && document.querySelectorAll('.av-gt img').length === 2, null, { timeout: 30000 }).catch(async () => { throw new Error('anteprime disegnate: ' + await nuova.evaluate(() => document.querySelectorAll('.av-gt canvas').length + ' pdf, ' + document.querySelectorAll('.av-gt img').length + ' foto · ' + JSON.stringify(file360.Apri._stato().items.map(x => [x.nome, x.stato, x.tipo])))); });
     ok(/5 file aperti/.test(await nuova.locator('.av-bar h1').innerText()), 'titolo: ' + await nuova.locator('.av-bar h1').innerText());
     ok(await nuova.locator('.av-tab-tutti.on').count() === 1, 'la scheda «Tutti» non è quella attiva');
     // un clic su un’anteprima apre il file; la scheda «Tutti» riporta alla galleria

@@ -14,8 +14,11 @@ function peso(sito) {
   const file = re => assets.filter(n => re.test(n)).map(n => fs.readFileSync(path.join(A, n)));
   const somma = (bs, f = b => b.length) => bs.reduce((s, b) => s + f(b), 0);
   const html = fs.readFileSync(path.join(sito, 'index.html'));
-  const core = file(/^app-\d+\.[0-9a-f]+\.js$/), css = file(/^style\.[0-9a-f]+\.css$/);
-  const later = assets.filter(n => /^later-/.test(n));
+  // codice d'avvio: i moduli che la pagina chiede in partenza (script type=module e modulepreload); gli altri file m-*.js
+  // sono i moduli rimandati (strumenti, servizi), scaricati dopo o quando servono
+  const avvio = new Set([...html.toString().matchAll(/<(?:script type="module" src|link rel="modulepreload" href)="\/assets\/([^"]+)"/g)].map(m => m[1]));
+  const core = [...avvio].map(n => fs.readFileSync(path.join(A, n))), css = file(/^style\.[0-9a-f]+\.css$/);
+  const later = assets.filter(n => /^m-.*\.js$/.test(n) && !avvio.has(n));
   // ciò che la prima visita scarica per forza: pagina, codice d'avvio, stile, caratteri precaricati
   const pre = [...html.toString().matchAll(/<link rel="preload" href="\/assets\/([^"]+)"/g)].map(m => fs.readFileSync(path.join(A, m[1])));
   const sw = leggi(path.join(sito, 'sw.js')), lista = JSON.parse((sw.match(/PRE = (\[.*?\])[,;]/) || [, '[]'])[1]);

@@ -1228,7 +1228,7 @@ export async function startOffice(stage, files) {
 }
 
 /* ---------- Filigrana: testo o immagine su tutte le pagine (o solo alcune) ---------- */
-const Filigrana = (() => {
+export const Filigrana = (() => {
   // in coordinate della pagina come si vede (anche se è ruotata)
   function frame(pg) {
     const rot = ((pg.getRotation().angle % 360) + 360) % 360, { width, height } = pg.getSize();

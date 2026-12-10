@@ -4,7 +4,7 @@
 // Uso: node shared_read_bench.js
 const { chromium, open } = require('../lib'); const path = require('path'), fs = require('fs');
 const F = path.join(__dirname, 'shared', 'scan4.pdf');
-const toolOpen = async (page, id) => { await page.evaluate(i => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 50); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached', timeout: 30000 }); await page.locator('.tool .dz-input').first().setInputFiles(F); };
+const toolOpen = async (page, id) => { await page.evaluate(i => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 50); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached', timeout: 30000 }); await page.locator('.tool .dz-input').first().setInputFiles(F); };
 async function run(b, shared) {
   const { page } = await open(b, 'desk1440');
   if (!shared) await page.evaluate(() => { window.__noSharedRead = true; });
@@ -19,7 +19,7 @@ async function run(b, shared) {
   // 3. PDF OCR: PDF ricercabile
   t0 = Date.now(); await toolOpen(page, 'ocr'); await page.waitForSelector('.tool .btn-run', { timeout: 60000 });
   await page.locator('.tool .btn-run').first().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 600000 }); t.ocr = Date.now() - t0;
-  const st = await page.evaluate(() => typeof SharedRead !== 'undefined' ? { ...SharedRead.stats } : null);
+  const st = await page.evaluate(() => typeof file360.SharedRead !== 'undefined' ? { ...file360.SharedRead.stats } : null);
   const errs = page.errs.slice(0, 3); await page.context().close();
   return { t, st, errs };
 }

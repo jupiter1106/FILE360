@@ -137,16 +137,19 @@ const chiusura = (info, radici) => { const s = new Set(); const giu = n => { if 
 // il caricatore del file unico: pezzi registrati con def(nome, funzione); richiedi(nome) li esegue una volta sola (come
 // require); importa(nome) prima decomprime ed esegue i blocchi che mancano (il pezzo e quelli che importa), poi lo richiede
 const CARICATORE = `var __f360 = (function () {
-  var defs = {}, fatti = {}, dip = __DIP__, attese = {};
+  var defs = {}, fatti = {}, dip = __DIP__, attese = {}, via = [], tv;
+  // i blocchi eseguiti si tolgono tutti insieme, dopo una pausa: togliere un nodo dalla pagina fa ricalcolare lo stile (regole con :has())
+  function togli(L) { via.push.apply(via, L); clearTimeout(tv); tv = setTimeout(function () { var x = via; via = []; x.forEach(function (e) { e.remove(); }); }, 1500); }
   function nome(n) { return String(n).replace(/^\\.\\//, ''); }
   function richiedi(n) {
     n = nome(n); var m = fatti[n]; if (m) return m.exports;
     if (!defs[n]) throw new Error('Componente mancante: ' + n);
     m = fatti[n] = { exports: {} }; defs[n].call(m.exports, m, m.exports, richiedi); return m.exports;
   }
+  function pezzi(el) { return el.dataset.parts ? [].slice.call(document.querySelectorAll('script[type="text/x-officina-part"][data-of="' + el.dataset.pname + '"]')) : []; }
   function testo(el) {
     var t = el.textContent;   // i blocchi grandi sono in pezzi (build.py, a_pezzi): il primo e i successivi, nell'ordine
-    if (el.dataset.parts) document.querySelectorAll('script[type="text/x-officina-part"][data-of="' + el.dataset.pname + '"]').forEach(function (x) { t += x.textContent; x.remove(); });
+    pezzi(el).forEach(function (x) { t += x.textContent; });
     var bin = atob(t.trim()), u = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     if (typeof DecompressionStream !== 'undefined') return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
@@ -158,7 +161,7 @@ const CARICATORE = `var __f360 = (function () {
       if (defs[n]) return;
       var el = document.querySelector('script[type="text/x-file360-mod"][data-mod="' + n + '"]');
       if (!el) throw new Error('Componente mancante: ' + n);
-      return testo(el).then(function (t) { var s = document.createElement('script'); s.textContent = t; document.head.append(s); s.remove(); el.remove(); });
+      return testo(el).then(function (t) { var s = document.createElement('script'); s.textContent = t; document.head.append(s); s.remove(); togli([el].concat(pezzi(el))); });
     }).catch(function (e) { delete attese[n]; throw e; }));
   }
   return { def: function (n, f) { defs[n] = f; }, richiedi: richiedi, importa: function (n) { return prepara(n).then(function () { return richiedi(n); }); } };

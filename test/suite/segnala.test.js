@@ -31,7 +31,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     const dl = ps.waitForEvent('download'); await ps.locator('.rt-card button', { hasText: 'Crea la chiave' }).click();
     const d = await dl; ok(d.suggestedFilename() === 'chiave-segnalazioni-file360.json', 'copia della chiave non scaricata');
     const j = JSON.parse(fs.readFileSync(await d.path(), 'utf8')); ok(j.ePriv && j.fPriv, 'copia della chiave incompleta');
-    chiave = await ps.evaluate(async () => Segnala._prova.pubblica((await Segnala._prova.chiavi()).j));
+    chiave = await ps.evaluate(async () => file360.Segnala._prova.pubblica((await file360.Segnala._prova.chiavi()).j));
     await fetch(BASE + '/__test/chiave', { method: 'POST', body: chiave });
     await ps.waitForSelector('.sg-ch h2'); ok(/Segnalazioni ricevute/.test(await ps.locator('.sg-ch h2').innerText()), 'pagina non aperta');
   });
@@ -71,7 +71,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
   });
   await prova('un errore imprevisto o un file che non si apre ha «Segnala»: il modulo si apre già scritto', async () => {
     await pu.goto(BASE + '/'); await pu.waitForSelector('.foot-sg');
-    await pu.evaluate(() => Errors.show(new Error('Qualcosa di strano nella tabella'), { tool: 'word' }));
+    await pu.evaluate(() => file360.Errors.show(new Error('Qualcosa di strano nella tabella'), { tool: 'word' }));
     await pu.locator('.err-toast .toast-b', { hasText: 'Segnala' }).click(); await pu.waitForSelector('.sg-t');
     ok(/Qualcosa non ha funzionato/.test(await pu.locator('.sg-t').inputValue()), 'testo non precompilato');
     ok(/errore/.test(await pu.locator('.sg-tech').textContent()), 'dettaglio tecnico non incluso');

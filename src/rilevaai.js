@@ -14,7 +14,7 @@ import { MODELLO_AI } from './rilevaai-modello.js';
    Le prove e lo stile restano separati e non si mescolano in un solo numero.
    Nessuna AI esterna, nessuna richiesta di rete: il modello è un insieme di pesi dentro la pagina, tutto è calcolo locale.
    ===================================================================== */
-const RilevaAI = (() => {
+export const RilevaAI = (() => {
   /* ---------- testo: parole, frasi, paragrafi ---------- */
   const WORD = /\p{L}+(?:['’]\p{L}+)*/gu;
   const words = t => t.match(WORD) || [];

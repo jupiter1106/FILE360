@@ -92,14 +92,14 @@ test('QR di pagamento: IBAN sbagliato segnalato; dati scritti a mano → PNG; st
   ok(/IBAN non è valido/.test(await page.locator('.qr-err').innerText()), 'IBAN sbagliato non segnalato');
   await inp.nth(1).fill('IT60X0542811101000000123456'); await inp.nth(2).fill('1.220,00'); await inp.nth(3).fill('Fattura n. 12/2026');
   ok(await page.locator('.qr-img svg').count() === 1, 'niente codice');
-  const payload = await page.evaluate(() => EpcQr.build({ name: 'Studio Esempio', iban: 'IT60X0542811101000000123456', amount: 1220, text: 'Fattura n. 12/2026' }).payload);
+  const payload = await page.evaluate(() => file360.EpcQr.build({ name: 'Studio Esempio', iban: 'IT60X0542811101000000123456', amount: 1220, text: 'Fattura n. 12/2026' }).payload);
   ok(payload === 'BCD\n002\n1\nSCT\n\nStudio Esempio\nIT60X0542811101000000123456\nEUR1220.00\n\n\nFattura n. 12/2026', JSON.stringify(payload));
   await runTool(page); const png = await download(page); ok(png[1] === 0x50 && png[2] === 0x4E, 'non è un PNG');
   const { page: p2 } = await open(b, 'desk1440'); await openTool(p2, 'qrsepa', ['contratto.pdf']); await p2.waitForSelector('.qr-card');
   await p2.locator('.side .field input').nth(0).fill('Mario Rossi'); await p2.locator('.side .field input').nth(2).fill('100,00');
   await p2.locator('.side .check', { hasText: 'Immagine PNG' }).click();
   await runTool(p2); const pdf = await download(p2);
-  const t = await p2.evaluate(async a => { const d = await pdfDocument({ data: new Uint8Array(a) }).promise; let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' '); return { n: d.numPages, s }; }, [...pdf]);
+  const t = await p2.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' '); return { n: d.numPages, s }; }, [...pdf]);
   ok(/Paga con l.app della banca/.test(t.s) && /100,00/.test(t.s) && t.n >= 3, JSON.stringify({ n: t.n }));
 });
 test('copia conforme: dicitura con nome e impronta in calce; nessun passaggio alla firma digitale (tolta)', async b => {
@@ -107,14 +107,14 @@ test('copia conforme: dicitura con nome e impronta in calce; nessun passaggio al
   await page.locator('.side .field input').first().fill('Maria Esempio'); await page.waitForTimeout(200);
   ok(/Maria Esempio/.test(await page.locator('.conf-text').inputValue()), 'il nome non entra nella dicitura');
   await runTool(page); const pdf = await download(page);
-  const t = await page.evaluate(async a => { const d = await pdfDocument({ data: new Uint8Array(a) }).promise; let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' ') + ' '; return s; }, [...pdf]);
+  const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' ') + ' '; return s; }, [...pdf]);
   ok(/196-octies/.test(t) && /Maria Esempio/.test(t) && /SHA-256/.test(t), 'dicitura mancante');
   ok(await page.locator('.modal.res .btn', { hasText: 'Firma digitalmente' }).count() === 0, 'la firma digitale non è più nel prodotto');
 });
 test('misure in scala: con l’aggancio agli spigoli la quota di 5 m e la stanza di 60 m² sono esatte; scala 1:100 letta dalla tavola', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'misure', ['tavola-a1.pdf']); await page.waitForSelector('.ms-svg'); await page.waitForTimeout(800);
   ok(/Trovata sulla tavola: 1:100/.test(await page.locator('.side').innerText()), 'scala non letta');
-  const MM = 72 / 25.4, pt = (x, y) => page.evaluate(([x, y]) => { const v = Viewer.current, r = v.overlay.getBoundingClientRect(); return [r.left + x * r.width / v.vw, r.top + y * r.height / v.vh, v.vh]; }, [x, y]);
+  const MM = 72 / 25.4, pt = (x, y) => page.evaluate(([x, y]) => { const v = file360.Viewer.current, r = v.overlay.getBoundingClientRect(); return [r.left + x * r.width / v.vw, r.top + y * r.height / v.vh, v.vh]; }, [x, y]);
   const H = (await pt(0, 0))[2];
   for (const [x, y] of [[200, H - 280], [200 + 50 * MM, H - 280]]) { const [cx, cy] = await pt(x + 1.5, y - 1.5); await page.mouse.move(cx, cy); await page.mouse.click(cx, cy); await page.waitForTimeout(150); }
   await page.click('.ms-tools .tbtn:nth-child(3)');
@@ -127,7 +127,7 @@ test('tavola grande: un A1 in scala reale diventa 15 fogli A4 (5 × 3) con i cro
   const { page } = await open(b, 'desk1440'); await openTool(page, 'tavola', ['tavola-a1.pdf']); await idle(page, 30000); await page.waitForTimeout(800);
   ok(/15 fogli A4.*\(5 × 3\)/.test(await page.locator('.side .hint').first().innerText()), await page.locator('.side .hint').first().innerText());
   await runTool(page); const pdf = await download(page);
-  const n = await page.evaluate(async a => { const d = await pdfDocument({ data: new Uint8Array(a) }).promise; const t = (await (await d.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); return [d.numPages, /Foglio A1/.test(t)]; }, [...pdf]);
+  const n = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; const t = (await (await d.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); return [d.numPages, /Foglio A1/.test(t)]; }, [...pdf]);
   ok(n[0] === 15 && n[1], JSON.stringify(n));
 });
 test('conta parole: PDF e testo incollato; limite di battute; nella barra del documento «Parole»', async b => {
@@ -167,7 +167,7 @@ test('immagine in SVG: il timbro diventa vettoriale senza macchie; un clic togli
 test('OCR: codici e importi corretti (O→0, l→1, 1T→IT, H5O1) senza toccare le parole', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(() => [['1.25O,0O', '1.250,00'], ['l2/O3/2025', '12/03/2025'], ['1T60X0542811101000000123456', 'IT60X0542811101000000123456'], ['1T01234567890', 'IT01234567890'], ['H5O1', 'H501'], ['1O4O', '1040'],
-    ['Olio', 'Olio'], ['IO', 'IO'], ['Il', 'Il'], ['COOP', 'COOP'], ['2025', '2025'], ['Bonifico', 'Bonifico'], ['ROMA', 'ROMA']].filter(([a, w]) => correggiOcrCodici(a) !== w).map(([a, w]) => `${a} → ${correggiOcrCodici(a)} (atteso ${w})`));
+    ['Olio', 'Olio'], ['IO', 'IO'], ['Il', 'Il'], ['COOP', 'COOP'], ['2025', '2025'], ['Bonifico', 'Bonifico'], ['ROMA', 'ROMA']].filter(([a, w]) => file360.correggiOcrCodici(a) !== w).map(([a, w]) => `${a} → ${file360.correggiOcrCodici(a)} (atteso ${w})`));
   ok(r.length === 0, r.join('; '));
 });
 test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu; la home mette in cima gli strumenti del mestiere', async b => {
@@ -175,7 +175,7 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   const page = await ctx.newPage(); await page.goto(APP); await page.waitForSelector('.intent'); await page.waitForTimeout(4000);
   ok(await page.locator('.ob, .modal').count() === 0, 'all’avvio compare ancora una domanda');
   ok(!/che lavoro fai/i.test(await page.locator('#main').innerText()), 'la home chiede ancora che lavoro fai');
-  ok(await page.evaluate(() => typeof ICONS.pdf === 'string' && ICONS.pdf.length > 20), 'manca l’icona di «Word, Excel, PowerPoint in PDF»');
+  ok(await page.evaluate(() => typeof file360.ICONS.pdf === 'string' && file360.ICONS.pdf.length > 20), 'manca l’icona di «Word, Excel, PowerPoint in PDF»');
   const orb = () => page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.currentTime || 0);
   const o1 = await orb(); await page.waitForTimeout(800); ok(Math.abs(await orb() - o1) > 100, 'l’orbita della home non gira');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');
@@ -205,7 +205,7 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
 
 test('«Separa fatture e cedolini» non c’è più: né tra gli strumenti né nella ricerca; il vecchio indirizzo porta alla home', async b => {
   const { page } = await open(b, 'desk1440');
-  ok(await page.evaluate(() => !('separa' in TOOLS) && !Object.values(TOOLS).some(t => /Separa fatture/.test(t.title))), 'lo strumento c’è ancora');
+  ok(await page.evaluate(() => !('separa' in file360.TOOLS) && !Object.values(file360.TOOLS).some(t => /Separa fatture/.test(t.title))), 'lo strumento c’è ancora');
   await page.evaluate(() => { location.hash = 'separa'; }); await page.waitForTimeout(600);
   ok(!(await page.locator('.tool').count()), 'il vecchio indirizzo apre ancora uno strumento');
   ok(!page.errs.filter(e => /^pageerror/.test(e)).length, page.errs.join(' | '));

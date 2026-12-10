@@ -23,9 +23,9 @@ const LUOGHI = { 'Verdi Costruzioni S.r.l.': 'Modena', 'Bianchi Elettrotecnica S
     const ms = await carica(page);
     log('S1 dal file alla panoramica (465 fatture, ZIP)', ms, 'ms');
     const r = await page.evaluate(async ([b64, att, luoghi]) => {
-      const files = await FattureKit.zipRead(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), invs = [];
-      for (const f of files) invs.push(...FattureKit.leggiBytes(f.data, f.name));
-      const D = Vendite.prepara(invs), A = Vendite.analizza(D, {}, D.fatture[D.fatture.length - 1].t);
+      const files = await file360.FattureKit.zipRead(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), invs = [];
+      for (const f of files) invs.push(...file360.FattureKit.leggiBytes(f.data, f.name));
+      const D = file360.Vendite.prepara(invs), A = file360.Vendite.analizza(D, {}, D.fatture[D.fatture.length - 1].t);
       const ok = (a, b) => Math.abs(a - b) < 0.01;
       // per cliente: ogni importo atteso deve corrispondere a un cliente diverso (i privati in fattura hanno nome e cognome, non il nome di prova)
       const usati = new Set(); const cli = Object.values(att.per_cliente).filter(v => { const c = A.clienti.find(c => !usati.has(c.key) && ok(c.fatt, v)); if (c) usati.add(c.key); return !!c; }).length;
@@ -37,11 +37,11 @@ const LUOGHI = { 'Verdi Costruzioni S.r.l.': 'Modena', 'Bianchi Elettrotecnica S
       const fatti = {
         concentrazione: A.scoperte.some(s => /da 3 clienti/.test(s.titolo)) && Math.abs(A.pareto.top3 - att.quota_top3) < 0.01,
         dormiente: A.clienti.find(c => c.nome === att.dormiente)?.segmento === 'da recuperare' && S.includes(att.dormiente),
-        stagione: new RegExp(Vendite.MESI[att.mese_migliore - 1], 'i').test(A.scoperte.find(s => s.tipo === 'stagione')?.titolo || '') && new RegExp(Vendite.MESI[att.mese_peggiore - 1]).test(A.scoperte.find(s => s.tipo === 'stagione')?.testo || ''),
+        stagione: new RegExp(file360.Vendite.MESI[att.mese_migliore - 1], 'i').test(A.scoperte.find(s => s.tipo === 'stagione')?.titolo || '') && new RegExp(file360.Vendite.MESI[att.mese_peggiore - 1]).test(A.scoperte.find(s => s.tipo === 'stagione')?.testo || ''),
         coppia: A.coppie[0] && [A.coppie[0].nomeA, A.coppie[0].nomeB].sort().join() === [...att.coppia].sort().join() && S.includes('si comprano insieme'),
         prezzo: A.prodotti.find(p => p.desc === att.prezzo_su)?.variazione > 0.06 && S.includes('salito'),
         estero: A.estero.length === att.estero,
-        pa: Vendite.analizza(D, { tipoCli: 'pa' }).clienti.map(c => c.nome).join() === att.pa,
+        pa: file360.Vendite.analizza(D, { tipoCli: 'pa' }).clienti.map(c => c.nome).join() === att.pa,
       };
       // 5.000 fatture: le stesse ripetute con date spostate (analisi completa e cambio di filtro)
       const big = { ...D, clienti: new Map(D.clienti), fatture: [] }; for (let k = 0; k < 11; k++) for (const f of D.fatture) big.fatture.push({ ...f, t: f.t - k * 3e10, cli: f.cli + (k % 3) });
@@ -57,9 +57,9 @@ const LUOGHI = { 'Verdi Costruzioni S.r.l.': 'Modena', 'Bianchi Elettrotecnica S
           margine: !!A.margini?.find(m => m.desc === aa.rivenduto && m.margine > 0.3 && m.margine < 0.42),
           ritenute: okA(B?.ritenute?.tot, aa.ritenute) && A.scoperte.some(s => /Ritenute/.test(s.titolo)),
           contanti: B?.contanti?.soglia.length === aa.contanti_soglia && A.scoperte.some(s => /contanti da 5\.000/.test(s.titolo)),
-          categorie: Object.entries(aa.categorie).every(([f, c]) => B?.fornitori.find(g => g.nome === f)?.voci.every(v => Vendite.nomeCat[Vendite.categoria(v)] === c || c === 'Merci e materiali')),
+          categorie: Object.entries(aa.categorie).every(([f, c]) => B?.fornitori.find(g => g.nome === f)?.voci.every(v => file360.Vendite.nomeCat[file360.Vendite.categoria(v)] === c || c === 'Merci e materiali')),
           mappa: B?.terr?.luoghi.length >= 8 && B.terr.estero.length === 1 && B.terr.distanze?.fasce.some(f => f.n > 0) } };
-      const t0 = performance.now(); Vendite.analizza(big, {}); const t1 = performance.now(); Vendite.analizza(big, { regione: 'Lombardia' }); const t2 = performance.now();
+      const t0 = performance.now(); file360.Vendite.analizza(big, {}); const t1 = performance.now(); file360.Vendite.analizza(big, { regione: 'Lombardia' }); const t2 = performance.now();
       return { acq, fatt: A.fatturato, note: A.note, nF: A.nFatture + A.nNote, nC: A.nClienti, cli, nCli: Object.keys(att.per_cliente).length, prod, nProd: Object.keys(att.per_prodotto).length, mesi, nMesi: Object.keys(att.per_mese).length, pos, nPos: Object.keys(luoghi).length, posTutti, nIta: ita.length, fatti, big: big.fatture.length, msBig: Math.round(t1 - t0), msFiltro: Math.round(t2 - t1) };
     }, [fs.readFileSync(ZIP).toString('base64'), ATT, LUOGHI]);
     const esatti = Math.abs(r.fatt - ATT.fatturato) < 0.01 && Math.abs(r.note - ATT.note) < 0.01 && r.nF === ATT.fatture && r.nC === ATT.clienti;
@@ -70,7 +70,7 @@ const LUOGHI = { 'Verdi Costruzioni S.r.l.': 'Modena', 'Bianchi Elettrotecnica S
     log('C9 acquisti: spesa, IVA, note, fatture e fornitori esatti; importi per fornitore; doppioni e integrazioni esclusi', `${[r.acq.spesa, r.acq.doppie, r.acq.td16].filter(Boolean).length}/3 · ${r.acq.perF}/${r.acq.nPerF}`); M.C9 = ([r.acq.spesa, r.acq.doppie, r.acq.td16].filter(Boolean).length / 3) * (r.acq.perF / r.acq.nPerF);
     const fattiA = Object.entries(r.acq.fatti); log('D2 fatti nascosti negli acquisti', `${fattiA.filter(x => x[1]).length}/${fattiA.length}`, fattiA.map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(', ')); M.D2 = fattiA.filter(x => x[1]).length / fattiA.length;
     // solo fatture di acquisto: l'azienda è chi le riceve (prima si sceglieva chi emetteva di più: un fornitore)
-    const solo = await page.evaluate(async b64 => { const files = await FattureKit.zipRead(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), invs = []; for (const f of files) invs.push(...FattureKit.leggiBytes(f.data, f.name)); const D = Vendite.prepara(invs); return { me: D.me?.nome, vendite: D.fatture.length, acquisti: D.acquisti.length }; }, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'acquisti-solo.zip')).toString('base64'));
+    const solo = await page.evaluate(async b64 => { const files = await file360.FattureKit.zipRead(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), invs = []; for (const f of files) invs.push(...file360.FattureKit.leggiBytes(f.data, f.name)); const D = file360.Vendite.prepara(invs); return { me: D.me?.nome, vendite: D.fatture.length, acquisti: D.acquisti.length }; }, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'acquisti-solo.zip')).toString('base64'));
     log('C10 solo fatture di acquisto: l’azienda giusta', solo.me === 'Alfa Forniture S.r.l.' && solo.vendite === 0 && solo.acquisti > 200, JSON.stringify(solo)); M.C10 = solo.me === 'Alfa Forniture S.r.l.' && solo.vendite === 0;
     const fatti = Object.entries(r.fatti); log('D1 fatti nascosti scoperti', `${fatti.filter(x => x[1]).length}/${fatti.length}`, fatti.map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(', ')); M.D1 = fatti.filter(x => x[1]).length / fatti.length;
     log('S2 analisi completa di 5.000 fatture', r.msBig, `ms (${r.big} fatture)`); log('S3 cambio di filtro su 5.000 fatture', r.msFiltro, 'ms');

@@ -10,10 +10,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const contrasto = tema => async () => {
     const { page, ctx } = await L.open(b, 'desk1440', tema); await page.waitForTimeout(800);
     const r = await page.evaluate(async tema => {
-      document.documentElement.dataset.theme = tema; document.querySelector('.nv-pop')?.remove(); Prefs.set({ anim: 'off', asked: true });
+      document.documentElement.dataset.theme = tema; document.querySelector('.nv-pop')?.remove(); file360.Prefs.set({ anim: 'off', asked: true });
       const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:1300px;z-index:9999;display:grid;grid-template-columns:repeat(4,300px);gap:6px;background:var(--bg)';
       document.querySelector('.home').append(box);
-      for (const id of Object.keys(ORBITA_ILL)) { const w = document.createElement('div'); w.className = 'orb-bx'; w.style.cssText = 'height:150px;position:relative;overflow:hidden;--c:oklch(.56 .25 285)'; const il = document.createElement('span'); il.className = 'orb-il in-vista'; il.dataset.id = id; il.style.cssText = 'position:absolute;inset:0;display:block;height:auto'; w.append(il); box.append(w); Orbita.riempi(il); il.style.setProperty('--s', '1'); }
+      for (const id of Object.keys(file360.ORBITA_ILL)) { const w = document.createElement('div'); w.className = 'orb-bx'; w.style.cssText = 'height:150px;position:relative;overflow:hidden;--c:oklch(.56 .25 285)'; const il = document.createElement('span'); il.className = 'orb-il in-vista'; il.dataset.id = id; il.style.cssText = 'position:absolute;inset:0;display:block;height:auto'; w.append(il); box.append(w); file360.Orbita.riempi(il); il.style.setProperty('--s', '1'); }
       await new Promise(r => setTimeout(r, 300));
       const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; };
@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('tema chiaro: tutti i testi delle 51 scene si leggono (contrasto AA)', contrasto('light'));
   for (const v of ['desk1440', 'desk1280', 'iphone13']) await prova(`animazioni spente (${v}): orbita ferma, funzioni dritte, tutte visibili e senza sovrapposizioni`, async () => {
     const { page, ctx } = await L.open(b, v); await page.waitForTimeout(800);
-    await page.evaluate(() => { Prefs.set({ anim: 'off', asked: true }); document.querySelector('.nv-pop')?.remove(); document.querySelector('.orb-hero').scrollIntoView(); });
+    await page.evaluate(() => { file360.Prefs.set({ anim: 'off', asked: true }); document.querySelector('.nv-pop')?.remove(); document.querySelector('.orb-hero').scrollIntoView(); });
     // (sul telefono le icone in orbita non si toccano per scelta: per vedere se qualcosa le copre, qui si rendono «toccabili»)
     await page.addStyleTag({ content: '.orb-pill{pointer-events:auto!important}' });
     await page.waitForTimeout(400);

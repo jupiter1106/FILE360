@@ -9,7 +9,7 @@ const DIR = path.join(__dirname, 'reali'), names = process.argv[2].split(','), o
     const url = await page.evaluate(async ({ b64, name }) => {
       const img = new Image(); img.src = 'data:image/jpeg;base64,' + b64; await img.decode();
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-      const dbg = { full: true }; const q = ScanKit.findQuad(c, null, dbg);
+      const dbg = { full: true }; const q = file360.ScanKit.findQuad(c, null, dbg);
       const Hh = 1000, k = Hh / c.height, t = document.createElement('canvas'); t.width = Math.round(c.width * k) * 2 + 10; t.height = Hh; const x = t.getContext('2d'); const Wd = Math.round(c.width * k);
       x.drawImage(c, 0, 0, Wd, Hh); x.drawImage(c, Wd + 10, 0, Wd, Hh);
       const poly = (qq, col, lw, ox = 0) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); qq.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](ox + p[0] * Wd, p[1] * Hh)); x.closePath(); x.stroke(); };

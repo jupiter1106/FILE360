@@ -2,6 +2,7 @@
 // in cui parte. Tutto il resto (i moduli dei singoli strumenti, i servizi per professione, Office…) arriva quando serve con
 // carica(nome) (src/app/00-avvio.js): la build ne fa pezzi separati, scaricati o decompressi solo quando servono.
 // Import ed export fra i file li scrive e li controlla tools/build/moduli-es.js.
+import * as icone from './app/icone.js';
 import * as fondamenta from './app/fondamenta.js';
 import * as preparazione from './app/ocr-preparazione.js';
 import * as avvio from './app/00-avvio.js';
@@ -24,6 +25,6 @@ import * as ux from './ux.js';
 
 // la partenza, quando tutti i moduli del nucleo si sono eseguiti: i loro nomi entrano in Moduli (window.file360 per le prove),
 // il cloud legge la sua configurazione, l'interfaccia parte
-avvio.registraNucleo([fondamenta, preparazione, avvio, motore, preferiti, installa, analisi, anticipo, impagina, anteprima, firme, novita, scoperta, orbita, orbitaIll, segnalazioni, compiti, apri, ux]);
+avvio.registraNucleo([icone, fondamenta, preparazione, avvio, motore, preferiti, installa, analisi, anticipo, impagina, anteprima, firme, novita, scoperta, orbita, orbitaIll, segnalazioni, compiti, apri, ux]);
 firme.Cloud.init();
 ux.parti();

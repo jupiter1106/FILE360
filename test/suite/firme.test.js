@@ -14,10 +14,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const vis = await page.evaluate(() => [...document.querySelectorAll('.tl-w:not([hidden])')].map(w => w.dataset.id));
     ok(vis.includes('firme') && !vis.includes('firma'), JSON.stringify(vis));
     await page.fill('.home-search-input', '');
-    ok(await page.evaluate(() => typeof TOOLS !== 'undefined' ? !TOOLS.firma && !TOOLS.ricevute : true), 'strumenti ancora registrati');
+    ok(await page.evaluate(() => typeof file360.TOOLS !== 'undefined' ? !file360.TOOLS.firma && !file360.TOOLS.ricevute : true), 'strumenti ancora registrati');
   });
   for (const [label, f, who] of [['busta .p7m (CAdES)', 'firmato-cades.pdf.p7m', /BIANCHI ANNA/], ['firma dentro il PDF (PAdES)', 'firmato-pades.pdf', /BIANCHI ANNA/], ['delibera .p7m', 'delibera.pdf.p7m', /\S/]]) await step(`${label}: si verifica e il PDF si apre`, async () => {
-    await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = 'firme'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+    await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = 'firme'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
     await page.locator('.tool .dz-input').first().setInputFiles(fx(f));
     await page.waitForSelector('.tool .ws', { timeout: 30000 }); await idle(page); await page.waitForTimeout(800);
     const t = await page.locator('.tool .ws').textContent();
@@ -26,7 +26,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(400);
   });
   // certificato fatto in casa che si dichiara «qualificato»: mai «valida», si dice che il certificatore non è riconosciuto
-  const open1 = async f => { await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'firme'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(f); await page.waitForSelector('.tool .sig-head', { timeout: 30000 }); await idle(page); await page.waitForTimeout(600); return page.locator('.tool .ws').innerText(); };
+  const open1 = async f => { await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'firme'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(f); await page.waitForSelector('.tool .sig-head', { timeout: 30000 }); await idle(page); await page.waitForTimeout(600); return page.locator('.tool .ws').innerText(); };
   await step('firma con certificato inventato («qualificato» per finta): integra ma certificatore non riconosciuto, mai «valida»', async () => {
     const t = await open1(require('path').join(__dirname, '..', 'stress', 'corpus', 'firma-falsa.pdf.p7m'));
     const head = await page.locator('.tool .sig-head b').innerText();

@@ -11,7 +11,7 @@ import { h, ic } from './app/fondamenta.js';
    quella finale. Tutto sul dispositivo, nessuna intelligenza artificiale: regole sui dati del file.
    Un PDF non si può dimostrare autentico: si possono trovare, o non trovare, i segni di una modifica.
    ===================================================================== */
-const Autentica = (() => {
+export const Autentica = (() => {
   const latin = b => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return s; };
   const r1 = v => Math.round(v * 10) / 10;
 

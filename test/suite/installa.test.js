@@ -23,7 +23,7 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error') errori.push(m.text()); });
   page.on('pageerror', e => errori.push(e.message));
-  await page.goto(BASE + '/'); await page.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+  await page.goto(BASE + '/'); await page.waitForFunction(() => typeof file360.Installa !== 'undefined' && document.querySelector('.home'));
 
   await prova('senza proposta del browser (es. Firefox) il pulsante non c’è', async () => {
     ok(await page.locator('#inst-btn').count() === 1, 'pulsante non creato');
@@ -52,7 +52,7 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
     ok(t.includes(oggi), `la data non è oggi (${oggi}): ${t}`);
     ok(await page.locator('.drawer .dr-inst-go').count() === 0, 'nel menu si propone ancora di installare');
     await page.keyboard.press('Escape');
-    await page.reload(); await page.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await page.reload(); await page.waitForFunction(() => typeof file360.Installa !== 'undefined' && document.querySelector('.home'));
     ok(await page.locator('#inst-btn').isHidden(), 'ricaricata la pagina, il pulsante torna');
   });
   await prova('anche se si installa dal menu del browser (appinstalled) la data è quella giusta', async () => {
@@ -78,7 +78,7 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
     const c2 = await b.newContext({ ...devices['iPhone 13'], locale: 'it-IT' });
     const p2 = await c2.newPage();
     p2.on('pageerror', e => errori.push(e.message));
-    await p2.goto(BASE + '/'); await p2.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await p2.goto(BASE + '/'); await p2.waitForFunction(() => typeof file360.Installa !== 'undefined' && document.querySelector('.home'));
     await p2.waitForSelector('#inst-btn:not([hidden])', { timeout: 3000 });
     await p2.locator('#inst-btn').tap();
     await p2.waitForSelector('.inst-passi li');
@@ -94,7 +94,7 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
     const w = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'it-IT', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
     const p = await w.newPage(); p.on('pageerror', e => errori.push('windows: ' + e.message));
     await p.addInitScript(() => localStorage.setItem('file360-installata', JSON.stringify({ t: Date.now(), come: 'pulsante' })));
-    await p.goto(BASE + '/'); await p.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await p.goto(BASE + '/'); await p.waitForFunction(() => typeof file360.Installa !== 'undefined' && document.querySelector('.home'));
     await p.click('#menu-btn'); await p.waitForSelector('.drawer.open');
     const riga = p.locator('.drawer .dr-row', { hasText: 'Tasto destro sugli ZIP' });
     ok(await riga.count() === 1, 'manca la riga nel menu');
@@ -107,7 +107,7 @@ const PORTA = 8990 + Math.floor(Math.random() * 40), BASE = `http://127.0.0.1:${
     // fuori da Windows la riga non c'è
     const l = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'it-IT' }), q = await l.newPage();
     await q.addInitScript(() => localStorage.setItem('file360-installata', JSON.stringify({ t: Date.now(), come: 'pulsante' })));
-    await q.goto(BASE + '/'); await q.waitForFunction(() => typeof Installa !== 'undefined' && document.querySelector('.home'));
+    await q.goto(BASE + '/'); await q.waitForFunction(() => typeof file360.Installa !== 'undefined' && document.querySelector('.home'));
     await q.click('#menu-btn'); await q.waitForSelector('.drawer.open');
     ok(await q.locator('.drawer .dr-inst.ok').count() === 1 && await q.locator('.drawer .dr-row', { hasText: 'Tasto destro' }).count() === 0, 'la riga compare anche fuori da Windows');
     await l.close();

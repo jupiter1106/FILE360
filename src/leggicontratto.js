@@ -10,7 +10,7 @@ import { TextOf } from './pro.js';
    segnare in calendario, la lettera con le richieste di modifica. Tutto sul dispositivo, nessuna intelligenza
    artificiale: regole scritte sul testo. Non sostituisce il parere di un professionista.
    ===================================================================== */
-const Clausole = (() => {
+export const Clausole = (() => {
   const PAROLE = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, undici: 11, dodici: 12, quindici: 15, diciotto: 18, venti: 20, ventiquattro: 24, trenta: 30, trentasei: 36, sessanta: 60, novanta: 90, centoventi: 120, centottanta: 180 };
   const numero = s => { s = String(s || '').toLowerCase().trim(); if (/^\d+([.,]\d+)?$/.test(s)) return parseFloat(s.replace(',', '.')); return PAROLE[s] ?? null; };
   const euro = s => { const m = /(?:€|euro|eur\b)\s*([\d.]+(?:,\d{1,2})?)|([\d.]+(?:,\d{1,2})?)\s*(?:€|euro\b|eur\b)/i.exec(s || ''); if (!m) return null; const v = parseFloat((m[1] || m[2]).replace(/\./g, '').replace(',', '.')); return isFinite(v) && v > 0 ? v : null; };

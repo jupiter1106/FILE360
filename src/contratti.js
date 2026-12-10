@@ -14,7 +14,7 @@ import { CatastoRead, DocRead } from './pro.js';
    (deposito oltre tre mensilità, foro diverso da quello dell'immobile, registro tutto al conduttore, aggiornamento
    oltre il 75% nell'uso diverso, rinuncia all'avviamento). Tutto resta nel browser.
    ===================================================================== */
-const Contratti = (() => {
+export const Contratti = (() => {
   /* ---------- tipi di contratto ---------- */
   const TIPI = {
     libero: { label: 'Abitativo 4+4 (canone libero)', desc: 'Il più diffuso: canone libero, 4 anni rinnovabili di altri 4.', titolo: 'CONTRATTO DI LOCAZIONE AD USO ABITATIVO', sotto: 'ai sensi dell’art. 2, comma 1, della legge 9 dicembre 1998, n. 431', anni: [4, 30], abit: true },

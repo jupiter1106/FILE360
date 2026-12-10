@@ -18,11 +18,11 @@ const step = (name, cond, det) => { out.push(`${cond ? '✓' : '✗'} ${name}${d
   let dialogs = 0; p.on('dialog', d => { dialogs++; d.dismiss(); });
   const net = []; p.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith('file:')) net.push(r.url()); });
   await p.goto(APP); await p.waitForSelector('.intent, .hm-tool, .tool-card');
-  await p.evaluate(() => Later.all());
+  await p.evaluate(async () => await file360.carica.tutti());
   const conv = async (file, opt = {}) => p.evaluate(async ([name, b64, opt]) => {
     const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const t0 = performance.now();
-    const r = await OfficePdf.convert(new File([u], name), opt);
-    const d = await pdfDocument({ data: r.bytes.slice(), isEvalSupported: false }).promise; const pages = [];
+    const r = await file360.OfficePdf.convert(new File([u], name), opt);
+    const d = await file360.pdfDocument({ data: r.bytes.slice(), isEvalSupported: false }).promise; const pages = [];
     let imgs = 0, out = 0;
     for (let k = 1; k <= d.numPages; k++) {
       const pg = await d.getPage(k), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
@@ -55,7 +55,7 @@ const step = (name, cond, det) => { out.push(`${cond ? '✓' : '✗'} ${name}${d
 
   // PowerPoint
   const pp = await conv('presentazione.pptx'); const po = inOrder(norm(pp.pages.join(' ')), E['presentazione.pptx'].words);
-  const alts = await p.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const r = await OfficePdf.convert(new File([u], 'p.pptx'), {}); const d = await PDFLib.PDFDocument.load(r.bytes); const out = []; for (const [, o] of d.context.enumerateIndirectObjects()) { if (o instanceof PDFLib.PDFDict && o.get(PDFLib.PDFName.of('S'))?.toString() === '/Figure') { const a = o.get(PDFLib.PDFName.of('Alt')); if (a) out.push(a.decodeText()); } } return out; }, fs.readFileSync(T('presentazione.pptx')).toString('base64'));
+  const alts = await p.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const r = await file360.OfficePdf.convert(new File([u], 'p.pptx'), {}); const d = await PDFLib.PDFDocument.load(r.bytes); const out = []; for (const [, o] of d.context.enumerateIndirectObjects()) { if (o instanceof PDFLib.PDFDict && o.get(PDFLib.PDFName.of('S'))?.toString() === '/Figure') { const a = o.get(PDFLib.PDFName.of('Alt')); if (a) out.push(a.decodeText()); } } return out; }, fs.readFileSync(T('presentazione.pptx')).toString('base64'));
   step('PowerPoint · grafici disegnati dai dati, con testo alternativo che riporta i valori', E['presentazione.pptx'].charts.every(c => alts.some(a => a.includes(c))), alts.filter(a => /Grafico/.test(a)).map(a => a.slice(0, 70)).join(' | '));
   step('PowerPoint · una pagina per diapositiva, testo di caselle, elenchi e tabella nell’ordine, immagine', pp.n === E['presentazione.pptx'].slides && po.ok === E['presentazione.pptx'].words.length && pp.imgs >= 1 && pp.out === 0, `${pp.n} pagine · ${po.ok}/${E['presentazione.pptx'].words.length}${po.miss.length ? ' · mancano: ' + po.miss.join(' | ') : ''} · ${pp.imgs} immagini · ${pp.ms} ms`);
   // Markdown e HTML
@@ -67,8 +67,8 @@ const step = (name, cond, det) => { out.push(`${cond ? '✓' : '✗'} ${name}${d
   step('HTML · l’immagine esterna non inclusa è segnalata', hh.notes.some(n => /esterna/.test(n)), hh.notes.join(' | '));
   // Filigrana: solo sulle pagine dispari, il testo del documento resta
   const fl = await p.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-    const r = await Filigrana.apply(u, { kind: 'text', text: 'RISERVATO', opacity: 20, size: 'auto', layout: 'diag', pages: 'odd' });
-    const d = await pdfDocument({ data: r.bytes.slice(), isEvalSupported: false }).promise, o = await pdfDocument({ data: u.slice(), isEvalSupported: false }).promise, out = [];
+    const r = await file360.Filigrana.apply(u, { kind: 'text', text: 'RISERVATO', opacity: 20, size: 'auto', layout: 'diag', pages: 'odd' });
+    const d = await file360.pdfDocument({ data: r.bytes.slice(), isEvalSupported: false }).promise, o = await file360.pdfDocument({ data: u.slice(), isEvalSupported: false }).promise, out = [];
     for (let k = 1; k <= d.numPages; k++) { const t = (await (await d.getPage(k)).getTextContent()).items.map(i => i.str).join(' '), t0 = (await (await o.getPage(k)).getTextContent()).items.map(i => i.str).join(' '); out.push({ has: /RISERVATO/.test(t), kept: t.includes(t0.slice(0, 60)) }); }
     return out; }, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'contratto.pdf')).toString('base64'));
   step('Filigrana · solo sulle pagine dispari, testo del documento intatto e selezionabile', fl.every((x, k) => x.has === (k % 2 === 0) && x.kept), fl.map((x, k) => `p.${k + 1}: ${x.has ? 'sì' : 'no'}`).join(' '));
@@ -77,10 +77,10 @@ const step = (name, cond, det) => { out.push(`${cond ? '✓' : '✗'} ${name}${d
   if (fs.existsSync(VERA)) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ua-')); const files = [];
     for (const f of ['relazione.docx', 'bilancio.xlsx', 'presentazione.pptx', 'note.md', 'pagina.html']) {
-      const b64 = await p.evaluate(async ([n, b]) => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const r = await OfficePdf.convert(new File([u], n), {}); let s = ''; for (const x of r.bytes) s += String.fromCharCode(x); return btoa(s); }, [f, fs.readFileSync(T(f)).toString('base64')]);
+      const b64 = await p.evaluate(async ([n, b]) => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const r = await file360.OfficePdf.convert(new File([u], n), {}); let s = ''; for (const x of r.bytes) s += String.fromCharCode(x); return btoa(s); }, [f, fs.readFileSync(T(f)).toString('base64')]);
       const o = path.join(dir, f + '.pdf'); fs.writeFileSync(o, Buffer.from(b64, 'base64')); files.push(o);
     }
-    const all = await p.evaluate(async list => { const outs = []; for (const [n, b] of list) { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); outs.push((await OfficePdf.convert(new File([u], n), {})).bytes); } const m = await OfficePdf.merge(outs, 'Documenti'); let s = ''; for (const x of m) s += String.fromCharCode(x); return btoa(s); }, ['relazione.docx', 'note.md'].map(f => [f, fs.readFileSync(T(f)).toString('base64')]));
+    const all = await p.evaluate(async list => { const outs = []; for (const [n, b] of list) { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); outs.push((await file360.OfficePdf.convert(new File([u], n), {})).bytes); } const m = await file360.OfficePdf.merge(outs, 'Documenti'); let s = ''; for (const x of m) s += String.fromCharCode(x); return btoa(s); }, ['relazione.docx', 'note.md'].map(f => [f, fs.readFileSync(T(f)).toString('base64')]));
     const om = path.join(dir, 'unione.pdf'); fs.writeFileSync(om, Buffer.from(all, 'base64')); files.push(om);
     let res = ''; try { res = execFileSync(VERA, ['--flavour', 'ua1', '--format', 'text', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 300000 }); } catch (e) { res = String(e.stdout || ''); }
     const pass = (res.match(/^PASS /gm) || []).length;

@@ -245,9 +245,9 @@ test('tastiera: ? mostra le scorciatoie, G H torna a casa, Ctrl+Invio esegue, Ct
   await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
   await page.locator('.toolhead h1').click(); await page.keyboard.press('Control+Enter');
   await page.waitForSelector('.scrim:not(.busy) .modal.res'); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => Flow.state().n) === 2, 'Ctrl+Invio non ha creato la versione 2');
+  ok(await page.evaluate(() => file360.Flow.state().n) === 2, 'Ctrl+Invio non ha creato la versione 2');
   await page.locator('.toolhead h1').click(); await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => Flow.state().cur) === 0, 'Ctrl+Z non è tornato alla versione precedente');
+  ok(await page.evaluate(() => file360.Flow.state().cur) === 0, 'Ctrl+Z non è tornato alla versione precedente');
   ok(await page.locator('.toast .toast-b', { hasText: 'Ripristina' }).count() === 1, 'manca «Ripristina»');
   await page.keyboard.press('g'); await page.keyboard.press('h'); await page.waitForSelector('.home'); 
 });
@@ -483,7 +483,7 @@ test('Annulla e Ripristina: in Modifica Ctrl+Z funziona anche dalla barra e da u
   ok(page.errs.length === 0, page.errs.join(' | '));
   // Annota: un commento aggiunto si annulla e si rimette
   const p2 = (await open(b, 'desk1280')).page; await openTool(p2, 'annota', ['contratto.pdf']); await p2.waitForSelector('.tool .v-canvas'); await p2.waitForTimeout(1200);
-  const box = await p2.locator('.tool .v-overlay').boundingBox(); const k = await p2.evaluate(() => Viewer.current.cur);
+  const box = await p2.locator('.tool .v-overlay').boundingBox(); const k = await p2.evaluate(() => file360.Viewer.current.cur);
   await p2.locator('.an-modes button', { hasText: 'Nota' }).click(); await p2.mouse.click(box.x + 400 * k, box.y + 130 * k); await p2.waitForTimeout(300);
   const c = () => p2.locator('.an-list textarea').count();
   ok(await c() === 1, 'nessun commento aggiunto'); await p2.evaluate(() => document.activeElement?.blur()); await p2.keyboard.press('Control+z'); await p2.waitForTimeout(200);
@@ -505,7 +505,7 @@ test('Rileva AI: un PDF scansionato si legge con l’OCR prima dell’analisi (t
 });
 test('Fatture: una fattura scansionata si migliora e si legge con l’OCR (numero, parti, importi, pagamento), segnata «OCR» e da verificare', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'fatture', ['fattura-scansionata.pdf']); await page.waitForSelector('.ft-tw:not([hidden]), .ft-err:not([hidden])', { timeout: 180000 });
-  const f = await page.evaluate(() => FT.fatture.map(i => ({ n: i.numero, d: i.data, tot: i.totale, imp: i.imponibile, ced: i.cedente?.nome, mp: (i.metodo?.codici || []).join(), scan: i.daScansione, av: (i.avvisi || []).length })));
+  const f = await page.evaluate(() => file360.FT.fatture.map(i => ({ n: i.numero, d: i.data, tot: i.totale, imp: i.imponibile, ced: i.cedente?.nome, mp: (i.metodo?.codici || []).join(), scan: i.daScansione, av: (i.avvisi || []).length })));
   ok(f.length === 1 && f[0].n === '145/2026' && f[0].d === '2026-03-12' && f[0].tot === 1525 && f[0].imp === 1250 && /ALFA SERVIZI/.test(f[0].ced) && f[0].mp === 'MP05' && f[0].scan && f[0].av >= 1, JSON.stringify(f));
   ok(await page.locator('.ft-table .ft-orig', { hasText: 'OCR' }).count() === 1, 'manca il segno «OCR» nel registro');
   ok(page.errs.length === 0, page.errs.join(' | '));
@@ -552,7 +552,7 @@ test('telefono: con un documento aperto il documento occupa almeno il 65% dell�
 test('pannelli: al massimo 60 parole di spiegazione visibili; le altre si aprono con «?» (e si leggono)', async b => {
   const { page } = await open(b, 'desk1280'); const bad = [];
   for (const [tool, f] of [['oscura', 'contratto.pdf'], ['excel', 'contratto.pdf'], ['modifica', 'contratto.pdf'], ['pdfa', 'contratto.pdf'], ['ordina', 'contratto.pdf'], ['moduli', 'contratto.pdf'], ['ocr', 'contratto.pdf']]) {
-    await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
+    await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
     await openTool(page, tool, [f]); await page.waitForSelector('.tool .side'); await page.waitForTimeout(1200);
     const n = await page.evaluate(() => { const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; const seen = []; let w = 0;
       for (const e of document.querySelectorAll('.tool .side .hint, .tool .side .muted, .tool .side .small, .tool .side p')) { if (!vis(e) || e.closest('button, .seg') || seen.some(s => s.contains(e))) continue; seen.push(e); w += e.innerText.trim().split(/\s+/).filter(Boolean).length; } return w; });
@@ -585,7 +585,7 @@ test('zoom al 400% (320×256): nessuno scorrimento orizzontale della pagina, in 
   const sw = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (await sw() > 1) bad.push('home');
   for (const t of ['unisci', 'comprimi', 'modifica', 'oscura', 'pdfa', 'filigrana', 'officepdf']) {
-    await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
+    await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
     await page.evaluate(i => { location.hash = i; }, t); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
     if (t !== 'officepdf') { await page.locator('.tool .dz-input').first().setInputFiles([require('../lib').fx('contratto.pdf')]); await page.waitForTimeout(2000); }
     if (await sw() > 1) bad.push(t);
@@ -653,7 +653,7 @@ test('Compiti: il modulo completo è quello di base (niente «Con i dettagli»):
   await page.fill('.cp-q-in', 'Rinnovare la PEC #studio'); await page.fill('.cp-nf input[type=date]', '2030-01-15'); await page.selectOption('.cp-nf select[aria-label="Priorità"]', 'alta');
   await page.fill('.cp-nf input[aria-label="Etichette"]', 'fisco'); await page.fill('.cp-nf textarea', 'chiamare il gestore');
   await page.locator('.cp-nf-ok').click(); await page.waitForSelector('.cp-card');
-  const c = await page.evaluate(async () => (await Compiti.lista())[0]);
+  const c = await page.evaluate(async () => (await file360.Compiti.lista())[0]);
   ok(c.titolo === 'Rinnovare la PEC' && c.scadenza === '2030-01-15' && c.priorita === 'alta' && c.tag.join() === 'studio,fisco' && c.descr === 'chiamare il gestore', 'compito salvato: ' + JSON.stringify(c));
   ok(await page.inputValue('.cp-nf input[type=date]') === '' && await page.inputValue('.cp-nf textarea') === '' && await page.inputValue('.cp-q-in') === '', 'il modulo non si è svuotato');
   ok(!page.errs.length, 'errori: ' + page.errs.join(' | '));
@@ -673,14 +673,14 @@ test('PDF in PowerPoint: una diapositiva per pagina, pacchetto valido, testo mod
 test('PDF in testo e HTML: paragrafi e titoli nell’ordine, anche da una scansione', async b => {
   const { page } = await open(b, 'desk1280');
   for (const [f, want] of [['contratto.pdf', /Contratto di fornitura[\s\S]*Il presente contratto/], ['scansione-firma.pdf', /\w{4,}/]]) {
-    await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
+    await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(150);
     await openTool(page, 'pdftesto', [f]); await page.waitForFunction(() => document.querySelectorAll('.pt-prev p, .pt-prev h3').length > 1, null, { timeout: 120000 });
     const t = await page.locator('.pt-prev').innerText(); ok(want.test(t), f + ': ' + t.slice(0, 120));
   }
 });
 test('Commenti e note: evidenziatura agganciata alle parole e nota, annotazioni vere con commento e riepilogo', async b => {
   const { page } = await open(b, 'desk1280'); await openTool(page, 'annota', ['contratto.pdf']); await page.waitForSelector('.tool .v-canvas'); await page.waitForTimeout(1200);
-  const box = await page.locator('.tool .v-overlay').boundingBox(); const k = await page.evaluate(() => Viewer.current.cur);
+  const box = await page.locator('.tool .v-overlay').boundingBox(); const k = await page.evaluate(() => file360.Viewer.current.cur);
   await page.mouse.move(box.x + 60 * k, box.y + 50 * k); await page.mouse.down(); await page.mouse.move(box.x + 330 * k, box.y + 66 * k, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(400);
   await page.locator('.an-list textarea').first().fill('Controllare il numero');
   await page.locator('.an-modes button', { hasText: 'Nota' }).click(); await page.mouse.click(box.x + 400 * k, box.y + 130 * k); await page.waitForTimeout(300);
@@ -689,7 +689,7 @@ test('Commenti e note: evidenziatura agganciata alle parole e nota, annotazioni 
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const zip = require('fs').readFileSync(await dl.path()).toString('base64');
   const r = await page.evaluate(async z64 => { const z = await JSZip.loadAsync(Uint8Array.from(atob(z64), c => c.charCodeAt(0))); const pdfName = Object.keys(z.files).find(n => /\.pdf$/.test(n)), txtName = Object.keys(z.files).find(n => /\.txt$/.test(n));
-    const d = await pdfDocument({ data: await z.file(pdfName).async('uint8array') }).promise; const a = await (await d.getPage(1)).getAnnotations();
+    const d = await file360.pdfDocument({ data: await z.file(pdfName).async('uint8array') }).promise; const a = await (await d.getPage(1)).getAnnotations();
     return { a: a.map(x => [x.subtype, x.contentsObj?.str]), sum: await z.file(txtName).async('string') }; }, zip);
   ok(JSON.stringify(r.a) === JSON.stringify([['Highlight', 'Controllare il numero'], ['Text', 'Da rivedere']]), JSON.stringify(r.a));
   ok(/«Contratto di fornitura n\. 145\/2026»/.test(r.sum), r.sum.slice(0, 200));
@@ -1013,7 +1013,7 @@ test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue
 test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria; Chiudi riporta l\'orbita', async b => {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
   await page.goto(require('../lib').APP); await page.waitForSelector('.orb-pick'); await page.waitForTimeout(400);
-  const per = await page.evaluate(() => ({ pdf: Flow.compatibili([{ name: 'a.pdf', type: 'application/pdf' }]), img: Flow.compatibili([{ name: 'a.jpg', type: 'image/jpeg' }]), doc: Flow.compatibili([{ name: 'a.docx', type: '' }]), p7m: Flow.compatibili([{ name: 'a.pdf.p7m', type: '' }]) }));
+  const per = await page.evaluate(() => ({ pdf: file360.Flow.compatibili([{ name: 'a.pdf', type: 'application/pdf' }]), img: file360.Flow.compatibili([{ name: 'a.jpg', type: 'image/jpeg' }]), doc: file360.Flow.compatibili([{ name: 'a.docx', type: '' }]), p7m: file360.Flow.compatibili([{ name: 'a.pdf.p7m', type: '' }]) }));
   ok(per.pdf.includes('modifica') && per.pdf.includes('oscura') && per.pdf.includes('firme') && !per.pdf.includes('immagini') && !per.pdf.includes('officepdf') && !per.pdf.includes('passa') && !per.pdf.includes('fatture'), 'pdf ' + per.pdf);
   ok(per.img.includes('immagini') && per.img.includes('ocr') && !per.img.includes('modifica'), 'img ' + per.img);
   ok(per.doc.includes('officepdf') && !per.doc.includes('comprimi'), 'docx ' + per.doc);
@@ -1075,7 +1075,7 @@ test('impagina: si tolgono e si riordinano le pagine, il PDF esce con quelle sce
   await page.locator('.btn-run').last().click({ force: true }); await page.waitForSelector('.modal.res', { timeout: 60000 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica il file' }).click()]);
   const bytes = require('fs').readFileSync(await dl.path());
-  const r = await page.evaluate(async a => (await loadLib(new Uint8Array(a))).getPageCount(), [...bytes]);
+  const r = await page.evaluate(async a => (await file360.loadLib(new Uint8Array(a))).getPageCount(), [...bytes]);
   ok(r === 1, 'fogli in uscita: ' + r);
   ok(bytes.length > 1000, 'PDF vuoto');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -1122,7 +1122,7 @@ test('Modifica › casella di testo: si sposta (maniglia e frecce), cambia carat
 });
 test('Modifica › le caselle restano libere sopra la pagina fino al salvataggio, e la nuova prende carattere, dimensione e colore della precedente', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
-  const info = re => page.evaluate(r => { const e = [...document.querySelectorAll('.v-overlay .it-text')].find(x => new RegExp(r).test(x.textContent)); if (!e) return null; const cs = getComputedStyle(e.querySelector('[data-p]') || e); return { ghost: e.classList.contains('ghost'), font: cs.fontFamily, size: parseFloat(cs.fontSize), color: cs.color, key: Viewer.current.renderedKey }; }, re);
+  const info = re => page.evaluate(r => { const e = [...document.querySelectorAll('.v-overlay .it-text')].find(x => new RegExp(r).test(x.textContent)); if (!e) return null; const cs = getComputedStyle(e.querySelector('[data-p]') || e); return { ghost: e.classList.contains('ghost'), font: cs.fontFamily, size: parseFloat(cs.fontSize), color: cs.color, key: file360.Viewer.current.renderedKey }; }, re);
   await page.keyboard.press('t'); const ov = await page.locator('.v-overlay').boundingBox();
   await page.mouse.click(ov.x + 150, ov.y + 60); await page.waitForTimeout(150); await page.keyboard.type('Prima casella');
   await page.locator('.ed-box input[type=number]').fill('20'); await page.locator('.ed-box input[type=number]').press('Enter');
@@ -1246,7 +1246,7 @@ test('Modifica › livelli per TUTTO: conta l’ultima azione, anche uno spostam
   ok(ink[1] < 20, 'bianchetto spostato dopo il testo: non copre (' + ink[1] + ' pixel scuri) · ordine ' + ordine.join(','));
 });
 test('Modifica › scansione: le lettere lette male non si usano per scrivere (un «9» letto «1», «08» letto «0») e il testo spostato non si porta dietro pezzi delle righe vicine', async b => {
-  const { page } = await open(b, 'desk1440'); await page.evaluate(d => { Later.all?.(); window.__dbgPng = d; }, !!process.env.DBG_PNG);
+  const { page } = await open(b, 'desk1440'); await page.evaluate(async d => { await file360.carica.tutti(); window.__dbgPng = d; }, !!process.env.DBG_PNG);
   const r = await page.evaluate(async () => {
     // scansione sintetica: tre righe fitte (gambe sotto nella prima, aste alte nella terza), Helvetica 11 pt a 300 dpi
     const s = 300 / 72, W = 1600, H = 420, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true });
@@ -1257,12 +1257,12 @@ test('Modifica › scansione: le lettere lette male non si usano per scrivere (u
       [['ldhbk', 'ldhbk'], ['lltt', 'lltt'], ['dbhk', 'dbhk']]];
     const words = []; lines.forEach((ln, li) => { let X = 20; for (const [drawn, read] of ln) { const m = x.measureText(drawn), base = bases[li]; x.fillText(drawn, X * s, base * s); const x0 = X + (-(m.actualBoundingBoxLeft || 0)) / s, x1 = X + (m.actualBoundingBoxRight || m.width) / s; words.push({ t: read, x0, x1, base, size, y0: base - (m.actualBoundingBoxAscent / s), y1: base + (m.actualBoundingBoxDescent / s), f: 'std:helv', ln: 'L' + li, li }); X = x1 + 7; } });
     const id = x.getImageData(0, 0, W, H), hi = { w: W, h: H, rgba: id.data, s };
-    const L = ScanEdit.library(hi, words); L.s = s;
+    const L = file360.ScanEdit.library(hi, words); L.s = s;
     const lib = ch => (L.lib.get(ch) || []).map(q => q.m.w);
     // la riga di mezzo spostata di poco: sopra e sotto non devono comparire pezzi delle righe vicine
     const l2 = words.filter(w => w.li === 1), text = l2.map(w => w.t).join(' ');
     const box = { x: l2[0].x0, y: 37.5 - 9, w: l2[l2.length - 1].x1 - l2[0].x0, h: 12 };
-    const P = await ScanEdit.rewrite(hi, L, [l2], text, { box, wrap: false, st: { fam: 'helv', b: false, i: false, size, f: 'std:helv' }, dx: 5, dy: 2.5 });
+    const P = await file360.ScanEdit.rewrite(hi, L, [l2], text, { box, wrap: false, st: { fam: 'helv', b: false, i: false, size, f: 'std:helv' }, dx: 5, dy: 2.5 });
     if (!P?.bytes) return { lib1: lib('1'), lib0: lib('0'), lib9: lib('9'), err: 'nessuna riscrittura' };
     const im = await createImageBitmap(new Blob([P.bytes], { type: 'image/png' })), c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x2 = c2.getContext('2d'); x2.drawImage(im, 0, 0); const pd = x2.getImageData(0, 0, im.width, im.height).data;
     // inchiostro nuovo (dove la pagina era carta) fuori dalla fascia della riga spostata
@@ -1484,20 +1484,20 @@ test('Privacy: il bollino apre il centro privacy; frase segreta (cifrati a ripos
   ok(/^enc1:/.test(rawv || '') && !/PRVPRV/.test(rawv), 'il profilo non è cifrato a riposo: ' + String(rawv).slice(0, 30));
   await page.reload(); await page.waitForSelector('.intent, .tool-card'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => localStorage.getItem('officina-profilo')) === null, 'dopo la riapertura il profilo si legge senza la frase');
-  ok(await page.evaluate(() => Privacy.unlock('sbagliata')) === false, 'frase sbagliata accettata');
-  ok(await page.evaluate(async () => await Privacy.unlock('frase-di-prova-1') && JSON.parse(localStorage.getItem('officina-profilo')).cf), 'frase giusta: profilo non leggibile');
+  ok(await page.evaluate(() => file360.Privacy.unlock('sbagliata')) === false, 'frase sbagliata accettata');
+  ok(await page.evaluate(async () => await file360.Privacy.unlock('frase-di-prova-1') && JSON.parse(localStorage.getItem('officina-profilo')).cf), 'frase giusta: profilo non leggibile');
   // scadenza: un progetto vecchio di 100 giorni sparisce all'apertura (90 giorni di base), uno recente resta
-  await page.evaluate(async () => { await Store.put('progetti', { id: 'pvecchio', name: 'vecchio', created: Date.now() - 100 * 864e5, updated: Date.now() - 100 * 864e5, versions: [], files: [], results: [] }); await Store.put('progetti', { id: 'pnuovo', name: 'nuovo', created: Date.now(), updated: Date.now(), versions: [], files: [], results: [] }); });
-  await page.evaluate(() => Privacy.startup()); await page.waitForTimeout(300);
-  const ids = await page.evaluate(async () => (await Store.all('progetti')).map(p => p.id));
+  await page.evaluate(async () => { await file360.Store.put('progetti', { id: 'pvecchio', name: 'vecchio', created: Date.now() - 100 * 864e5, updated: Date.now() - 100 * 864e5, versions: [], files: [], results: [] }); await file360.Store.put('progetti', { id: 'pnuovo', name: 'nuovo', created: Date.now(), updated: Date.now(), versions: [], files: [], results: [] }); });
+  await page.evaluate(() => file360.Privacy.startup()); await page.waitForTimeout(300);
+  const ids = await page.evaluate(async () => (await file360.Store.all('progetti')).map(p => p.id));
   ok(!ids.includes('pvecchio') && ids.includes('pnuovo'), 'scadenza: ' + JSON.stringify(ids));
   // nessuna traccia: alla riapertura non resta niente (tranne la scelta stessa)
-  await page.evaluate(() => Privacy.setCfg({ ...Privacy.cfg(), temp: true }));
+  await page.evaluate(() => file360.Privacy.setCfg({ ...file360.Privacy.cfg(), temp: true }));
   await page.reload(); await page.waitForSelector('.intent, .tool-card'); await page.waitForTimeout(2500);
-  const left = await page.evaluate(async () => ({ favs: localStorage.getItem('officina-favs'), prog: (await Store.all('progetti')).length }));
+  const left = await page.evaluate(async () => ({ favs: localStorage.getItem('officina-favs'), prog: (await file360.Store.all('progetti')).length }));
   ok(left.favs === null && left.prog === 0, 'nessuna traccia: ' + JSON.stringify(left));
   // cancella tutto
-  await page.evaluate(() => { Privacy.setCfg({}); localStorage.setItem('officina-favs', '["x"]'); });
+  await page.evaluate(() => { file360.Privacy.setCfg({}); localStorage.setItem('officina-favs', '["x"]'); });
   await page.locator('.privacy').click(); await page.waitForSelector('.pd-modal'); page.once('dialog', d => d.accept());
   await page.locator('.pd-modal .btn', { hasText: 'Cancella tutto' }).click(); await page.waitForTimeout(600);
   ok(await page.evaluate(() => localStorage.getItem('officina-favs')) === null, 'cancella tutto non cancella le preferenze');
@@ -1647,7 +1647,7 @@ test('Unisci e Organizza › i tag di accessibilità restano: pagine rimappate, 
   ok(u.root && !u.broken && !u.dupKeys, 'Unisci: albero assente o rotto ' + JSON.stringify(u));
   ok(u.per.slice(0, 4).every(x => x > 5) && u.per.slice(4).every(x => x === 0), 'Unisci: contenuti con tag per pagina ' + u.per.join(','));
   // Organizza: via la pagina 2
-  await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'ordina'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'ordina'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
   await page.locator('.tool .dz-input').first().setInputFiles(TAG); await page.waitForSelector('.cards .card .ord-chk', { timeout: 60000 }); await page.waitForTimeout(500);
   await page.locator('.cards .card').nth(1).click(); await page.keyboard.press('Delete'); ok(await page.locator('.cards .card').count() === 3, 'pagina non tolta');
   await runTo(page); const o = await tagsOf(await dl());
@@ -1893,7 +1893,7 @@ test('Passa file: il telefono inquadra il QR, si abbina con il link, i file pass
   ok(url1.length < 200 && /#c=/.test(url1), 'QR troppo lungo o senza dati: ' + url1.length);
   await tel.goto(APPURL + '#' + url1.split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
   ok(/Primo collegamento/.test(await tel.locator('.pa-msg').innerText()), 'il telefono nuovo non chiede l’abbinamento');
-  const link = await tel.evaluate(() => Passa.linkAbbinamento());
+  const link = await tel.evaluate(() => file360.Passa.linkAbbinamento());
   await pc.fill('.pa-in-abb', link); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
   await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 }); await pc.waitForTimeout(400);
   const sas = t => (/Controllo (\d\d-\d\d)/.exec(t) || [])[1];
@@ -1905,7 +1905,7 @@ test('Passa file: il telefono inquadra il QR, si abbina con il link, i file pass
   await pc.waitForSelector('.pa-it.in .au-chip.ok', { timeout: 30000 });
   ok(/foto-documento\.jpg/.test(await pc.locator('.pa-it.in').first().innerText()) && /arrivato, identico/.test(await pc.locator('.pa-it.in').first().innerText()), 'file non arrivato identico');
   // un risultato qualsiasi si manda al telefono
-  await pc.evaluate(() => showResult([{ name: 'risultato.pdf', bytes: new Uint8Array(200000).fill(3), type: 'application/pdf' }], { title: 'Pronto' }));
+  await pc.evaluate(() => file360.showResult([{ name: 'risultato.pdf', bytes: new Uint8Array(200000).fill(3), type: 'application/pdf' }], { title: 'Pronto' }));
   await pc.waitForSelector('.res-passa'); await pc.locator('.res-passa').first().click(); await pc.keyboard.press('Escape');
   await tel.waitForSelector('.pa-it.in .au-chip.ok', { timeout: 30000 });
   ok(/risultato\.pdf/.test(await tel.locator('.pa-list').innerText()), 'il risultato non è arrivato al telefono');
@@ -1938,7 +1938,7 @@ f.close()`]);
     await tel.evaluate(() => { location.hash = 'passa'; }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
     await tel.locator('.pa-big').click(); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
     // l'immagine di abbinamento del telefono, trascinata (qui: scelta) sul computer
-    const img = await tel.evaluate(async () => { const f = await Passa.immagineAbbinamento(); const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
+    const img = await tel.evaluate(async () => { const f = await file360.Passa.immagineAbbinamento(); const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
     fs.writeFileSync(path.join(dir, 'abbina.png'), Buffer.from(img, 'base64'));
     await pc.locator('.pa-abb input[type=file]').setInputFiles(path.join(dir, 'abbina.png'));
     // collegamento vero tra due browser (WebRTC): con la batteria che occupa tutti i processori può superare i 30 s
@@ -1953,10 +1953,10 @@ test('Passa file: se il telefono non raggiunge il computer (firewall, nome .loca
     const APP = pc.url().split('#')[0];
     await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
     await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-    await pc.fill('.pa-in-abb', await tel.evaluate(() => Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
+    await pc.fill('.pa-in-abb', await tel.evaluate(() => file360.Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
     await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 });
     await pc.locator('.pa-stato button', { hasText: 'Scollega' }).click(); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
-    await tel.evaluate(() => { const o = Passa.leggiQR; Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(() => '10.255.255.1'); return q; }; });
+    await tel.evaluate(() => { const o = file360.Passa.leggiQR; file360.Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(() => '10.255.255.1'); return q; }; });
     await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]);
     await tel.waitForSelector('.pa-netcode', { timeout: 40000 });
     ok(/non risponde|non trova/.test(await tel.locator('.pa-diag').innerText()), 'la causa non è spiegata');
@@ -1972,7 +1972,7 @@ test('Passa file: con l’indirizzo IP del computer scritto una volta, il telefo
     const APP = pc.url().split('#')[0];
     await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
     await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-    await pc.fill('.pa-in-abb', await tel.evaluate(() => Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
+    await pc.fill('.pa-in-abb', await tel.evaluate(() => file360.Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
     await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 });
     const ip = await tel.evaluate(async () => { const st = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null); const p = new RTCPeerConnection(); p.createDataChannel('x'); await p.setLocalDescription(await p.createOffer()); await new Promise(r => setTimeout(r, 1500)); st?.getTracks().forEach(t => t.stop()); return (/ (\d+\.\d+\.\d+\.\d+) \d+ typ host/.exec(p.localDescription.sdp) || [])[1]; });
     ok(ip, 'indirizzo della macchina non trovato');
@@ -1980,7 +1980,7 @@ test('Passa file: con l’indirizzo IP del computer scritto una volta, il telefo
     const prima = await pc.getAttribute('.pa-qr-img', 'data-url');
     await pc.locator('.pa-ip summary').click(); await pc.fill('.pa-in-ip', ip); await pc.locator('.pa-in-ip').press('Tab');
     await pc.waitForFunction(u => document.querySelector('.pa-qr-img')?.dataset.url && document.querySelector('.pa-qr-img').dataset.url !== u, prima, { timeout: 20000 });
-    await tel.evaluate(() => { const o = Passa.leggiQR; Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(a => /\.local$/.test(a) ? '10.255.255.1' : a); return q; }; });
+    await tel.evaluate(() => { const o = file360.Passa.leggiQR; file360.Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(a => /\.local$/.test(a) ? '10.255.255.1' : a); return q; }; });
     await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]);
     await tel.waitForSelector('.pa-stato, .pa-netcode', { timeout: 30000 });
     ok(await tel.locator('.pa-stato').count() === 1, 'con l’indirizzo del computer nel QR ha chiesto comunque il codice');
