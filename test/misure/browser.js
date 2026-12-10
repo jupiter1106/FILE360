@@ -16,6 +16,12 @@ const SCHEDA = id => `.intent[data-id="${id}"]:visible`;
 const PREPARA = () => {
   try { localStorage.setItem('f360-onboard', '1'); } catch { }
   window.__lt = []; window.__ev = []; window.__sx = [];
+  // home usabile: il fotogramma dopo che la scheda «Comprimi» costruita dal codice (con i suoi comportamenti) è nella
+  // pagina. Si registra nella pagina stessa: aspettarla da fuori aggiungerebbe la latenza di Playwright (centinaia di ms
+  // con il processore rallentato), che non è del prodotto
+  window.__pronta = 0;
+  new MutationObserver(() => { const c = document.querySelector('.intent[data-id="comprimi"]'); if (c && c !== window.__scheda) { window.__scheda = c; requestAnimationFrame(() => { if (window.__scheda === c) window.__pronta = performance.now(); }); } })
+    .observe(document, { childList: true, subtree: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) window.__ev.push(e.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
   const o = XMLHttpRequest.prototype.open, s = XMLHttpRequest.prototype.send;
@@ -54,7 +60,7 @@ async function avvio(browser, base, profilo, visita) {
   let byte = 0; cdp.on('Network.loadingFinished', e => { byte += e.encodedDataLength; });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await homePronta(page);
-  const usabile = await page.evaluate(() => performance.now());
+  const usabile = await page.evaluate(() => window.__pronta || performance.now());
   await page.waitForTimeout(P.cpu > 1 ? 6000 : 3000);
   const m = await page.evaluate(() => {
     const f = performance.getEntriesByName('first-contentful-paint')[0], lt = window.__lt;

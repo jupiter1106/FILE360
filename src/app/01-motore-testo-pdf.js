@@ -2485,7 +2485,10 @@ function showHome() {
     typeof Ads !== 'undefined' ? Ads.slot('home') : null,
     seoHome(),
     siteFoot()));
-  main.scrollTop = 0; showHome.seen = true;
+  // in cima; la prima volta nel fotogramma successivo, che impagina comunque: qui forzerebbe stile e impaginazione
+  // della pagina intera dentro il compito dell'avvio
+  if (showHome.seen) main.scrollTop = 0; else requestAnimationFrame(() => { if (main.scrollTop) main.scrollTop = 0; });
+  showHome.seen = true;
   if (typeof Counter !== 'undefined') Counter.show();
 }
 /* le schede degli strumenti in home: prima i preferiti, poi gli altri gruppi (senza ripetere i preferiti) */

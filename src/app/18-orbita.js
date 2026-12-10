@@ -210,19 +210,35 @@ const Orbita = (() => {
     if (!VISTA.modo) VISTA.modo = 'cat';
     if (!VISTA.att) VISTA.att = atts[0]?.[0];
     const cats = CAT.map(c => [c, c[5].filter(esiste)]).filter(([, L]) => L.length);
-    // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa
-    const secCat = cats.map(([c, L]) => h('section', { class: 'tcat orb-grp', dataset: { k: 'cat:' + c[0] }, 'aria-label': c[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz, { lista: true })))));
-    const secAtt = atts.map(p => { const L = p[3].filter(esiste); return h('section', { class: 'orb-grp orb-att', dataset: { k: 'att:' + p[0] }, 'aria-label': p[1] }, h('div', { class: 'orb-bento' }, mosaico(L).map(([id, sz]) => riquadro(id, sz)))); });
+    // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa.
+    // Le schede (il lavoro più grande della home) si costruiscono quando servono: subito quelle della sezione che si vede,
+    // le altre una sezione alla volta nei momenti liberi, oppure all'istante se si cambia sezione o si cerca. Solo alla prima
+    // apertura, quando la pagina sta ancora partendo: ai ritorni si costruisce tutto insieme (a pezzi lo stile della
+    // pagina andrebbe ricalcolato a ogni pezzo)
+    const gruppi = [...cats.map(([c, L]) => ({ k: 'cat:' + c[0], nome: c[1], L, lista: true })), ...atts.map(p => ({ k: 'att:' + p[0], nome: p[1], L: p[3].filter(esiste), lista: false }))];
+    gruppi.forEach(g => { g.bento = h('div', { class: 'orb-bento' }); g.sec = h('section', { class: g.lista ? 'tcat orb-grp' : 'orb-grp orb-att', dataset: { k: g.k }, 'aria-label': g.nome, hidden: true }, g.bento); });
+    // le schede di una sezione si preparano fuori dalla pagina (nessun ricalcolo dello stile) e vi entrano tutte insieme
+    const prepara = g => { if (g.fatto || g.frag) return; g.frag = document.createDocumentFragment(); g.frag.append(...mosaico(g.L).map(([id, sz]) => riquadro(id, sz, { lista: g.lista }))); };
+    const riempiGruppo = g => {
+      if (!g || g.fatto) return; prepara(g); g.fatto = true;
+      // preferiti cambiati mentre le schede aspettavano fuori dalla pagina
+      if (typeof Favs !== 'undefined') g.frag.querySelectorAll('.tl-w').forEach(w => { const on = Favs.has(w.dataset.id); if (w.classList.contains('fav') !== on) { w.classList.toggle('fav', on); w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id)); } });
+      g.bento.append(g.frag); g.frag = null;
+    };
+    const libero = window.requestIdleCallback || (f => setTimeout(f, 60));
+    // nei momenti liberi una sezione alla volta; quando sono pronte tutte, entrano nella pagina in un passo solo
+    const avanti = () => { if (!box.isConnected) return; const g = gruppi.find(x => !x.fatto && !x.frag); if (g) { prepara(g); libero(avanti, { timeout: 3000 }); return; } gruppi.forEach(riempiGruppo); box.dataset.pieno = '1'; osserva(box); };
     const titolo = h('h3', {}), conta = h('span', {});
     const none = h('p', { class: 'tcat-none', hidden: true });
     const modo = h('div', { class: 'orb-mode', role: 'tablist', 'aria-label': 'Come vuoi vederli' });
     const scelte = h('div', { class: 'orb-choices' });
     const box = h('section', { class: 'intents orb-sec orb-tutti', id: 'orb-tutti', 'aria-labelledby': 'intents-h' },
-      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'intents-h' }, 'Tutti i servizi'), modo), scelte, h('div', { class: 'orb-sel-h' }, titolo, conta), none, h('div', { class: 'tcats' }, secCat, secAtt));
+      h('div', { class: 'orb-sec-h' }, h('h2', { id: 'intents-h' }, 'Tutti i servizi'), modo), scelte, h('div', { class: 'orb-sel-h' }, titolo, conta), none, h('div', { class: 'tcats' }, gruppi.map(g => g.sec)));
     function mostra() {
       // le schede si ridisegnano: chi le usa con la tastiera resta sulla scheda che ha scelto
       const f = document.activeElement, chi = f && (scelte.contains(f) || modo.contains(f)) ? f.dataset.k : null;
       const k = VISTA.modo === 'cat' ? 'cat:' + VISTA.cat : 'att:' + VISTA.att;
+      riempiGruppo(gruppi.find(g => g.k === k));
       box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = s.dataset.k !== k; });
       box.querySelectorAll('.tl-w').forEach(w => { w.hidden = false; });
       const c = cats.find(([x]) => x[0] === VISTA.cat), p = atts.find(x => x[0] === VISTA.att);
@@ -237,13 +253,15 @@ const Orbita = (() => {
       if (chi) box.querySelector(`[data-k="${chi}"]`)?.focus({ preventScroll: true });
       osserva(box);
     }
-    mostra();
+    if (tutti.prima) { gruppi.forEach(riempiGruppo); box.dataset.pieno = '1'; }
+    mostra(); if (!tutti.prima) { tutti.prima = true; libero(avanti, { timeout: 3000 }); }
     // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
     queueMicrotask(() => {
       const input = document.querySelector('.orb-hero .home-search-input');
       input?.addEventListener('input', () => {
         const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
         if (!words.length) { box.classList.remove('cerca'); none.hidden = true; mostra(); return; }
+        gruppi.forEach(g => g.lista && riempiGruppo(g));
         box.classList.add('cerca'); let shown = 0;
         box.querySelectorAll('.tl-w').forEach(w => { const ok = words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
         box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])'); });

@@ -30,6 +30,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(ORIGIN + '/' + rel);
     await page.waitForSelector(id ? '.tool .dz-input, .tool .dropzone, .tool .stage > *' : '.intent', { state: 'attached', timeout: 60000 });
+    // la home costruisce «Tutti i servizi» a pezzi nei momenti liberi: si scrive quando ci sono tutte le schede
+    if (!id) await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';
