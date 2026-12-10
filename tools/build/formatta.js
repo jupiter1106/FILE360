@@ -16,10 +16,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const DATI = [/^src\/dati\//, /^src\/vendor\//, /^src\/(geo-it|comuni-it|rilevaai-modello)\.js$/];
 
 const daFormattare = () =>
-  execFileSync('git', ['ls-files', 'src'], { cwd: ROOT })
+  execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: ROOT })
     .toString()
     .split('\n')
-    .filter(f => f.endsWith('.js') && !DATI.some(r => r.test(f)));
+    .filter(f => f.endsWith('.js') && !DATI.some(r => r.test(f)) && fs.existsSync(path.join(ROOT, f)));
 
 let prettier;
 const regole = async file => {

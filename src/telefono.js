@@ -4,7 +4,7 @@ import { ScanWork } from './app/06-migliora-scansioni-e-foto.js';
 import { h, ic } from './app/fondamenta.js';
 import { PDFDocument, degrees, librerie } from './app/librerie.js';
 import { Passa, PassaSessione } from './passa.js';
-import { QR } from './pro.js';
+import { QR } from './pro/qr.js';
 /* =====================================================================
    Dal telefono: il telefono come scanner, fotocamera e (F2) penna del computer.
    - Il computer chiede («Scansiona col telefono» in ogni riquadro dei file): mostra il QR di Invia file e avvisa i

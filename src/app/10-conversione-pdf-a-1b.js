@@ -21,15 +21,16 @@ import {
 } from './00-avvio.js';
 import { handoff } from './01-motore-testo-pdf.js';
 import { ImgKit } from './03-analisi-della-pagina-per.js';
-import { Report, itemCharBox } from './04-lavoro-anticipato.js';
 import { PDFACheck } from './09-verifica-pdf-a-iso.js';
 import { STD, charOffsets, guessFont, openPdf, parallelSlots, prefetcher, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { PDFDocument, PDFLib, inlineText, pdfDocument, pdfjsLib } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { itemCharBox } from './ocr-strumento.js';
 import { PT } from './testo-pdf.js';
-import { PageText } from '../pro.js';
+import { Report } from './tipo-documento.js';
+import { PageText } from '../pro/testo-pagine.js';
 /* =====================================================================
    Conversione PDF/A-1b / PDF/A-2b
    - pagine conformi: copiate e sanate (vettoriali, testo originale)

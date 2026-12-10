@@ -1,12 +1,13 @@
 import { Busy, Errors, canvasToBytes, checkbox, clamp, iconBtn, plural, renderPageCanvas, saveDoc, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { TOOLS, acceptFiles, onLeave } from './01-motore-testo-pdf.js';
 import { ImgKit, OCRFix, TextStyle, makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
-import { Report, batchOpenPdfs, batchRow, batchThumb } from './04-lavoro-anticipato.js';
-import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
 import { charOffsets, guessFont, parallelSlots, sec, workspace } from './attrezzi-pdf.js';
+import { XlsxOut } from './excel.js';
 import { h, ic } from './fondamenta.js';
 import { JSZip, PDFDocument, PDFLib, disponibile, pdfjsLib } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { batchOpenPdfs, batchRow, batchThumb } from './ocr-strumento.js';
+import { Report } from './tipo-documento.js';
 /* =====================================================================
    Confronta PDF: due o più versioni dello stesso documento. Le parole (anche dalle scansioni, con l'OCR)
    si allineano e restano le differenze vere: aggiunte, eliminazioni, modifiche, in evidenza gli importi

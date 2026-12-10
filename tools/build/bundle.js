@@ -16,8 +16,8 @@ const esbuild = require(path.join(NM, 'esbuild')), espree = require(path.join(NM
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'dist', 'moduli');
 
 // i moduli rimandati che si preparano da soli nei momenti liberi dopo l'avvio (gli altri solo quando uno strumento li chiede):
-// gli strumenti PDF di src/app, i servizi per professione, Office e l'elenco dei Comuni
-const SOTTOFONDO = f => f.startsWith('app/') || ['pro.js', 'office.js', 'comuni-it.js'].includes(f);
+// gli strumenti PDF di src/app, i servizi per professione (src/pro), Office (src/office) e l'elenco dei Comuni
+const SOTTOFONDO = f => /^(app|pro|office)\//.test(f) || f === 'comuni-it.js';
 // le librerie esterne si chiedono con librerie('nome'): i nomi validi sono le chiavi di GLOBALE in app/librerie.js
 const LIBRERIE = new Set(Object.keys(Function('return ' + /const GLOBALE = (\{[^}]*\})/.exec(fs.readFileSync(path.join(SRC, 'app/librerie.js'), 'utf8'))[1])()));
 
@@ -35,7 +35,7 @@ function esporta(f) {
 }
 
 // nucleo: ciò che main.js raggiunge con import statici; rimandati: tutti gli altri moduli del programma
-const tutti = [...fs.readdirSync(path.join(SRC, 'app')).filter(n => n.endsWith('.js')).map(n => 'app/' + n), ...fs.readdirSync(SRC).filter(n => n.endsWith('.js') && n !== 'main.js')].sort();
+const tutti = require('./elenco.js').fileDelProgramma().sort();
 const nucleo = new Set(); (function giu(f) { if (nucleo.has(f)) return; nucleo.add(f); for (const d of importStatici(f)) if (d.endsWith('.js') && !d.startsWith('vendor/')) giu(d); })('main.js');
 nucleo.delete('main.js');
 const rimandati = tutti.filter(f => !nucleo.has(f));
@@ -67,7 +67,7 @@ if (mancano.length) { console.error('ERRORE: carica chiede nomi che nessun modul
 // dopo l'avvio trova già pronta la parte comune e aspetta solo il modulo dello strumento; poi gli altri, in ordine
 const PRIMA = ['app/promo.js', 'app/loader.js', 'app/seo-testi.js', 'app/risultato.js',
   // poi la base degli strumenti più usati (Unisci, Comprimi, Dividi, Ruota…), prima dei motori grandi (OCR, analisi)
-  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js'];
+  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js', 'app/dividi-ruota.js', 'app/organizza-numera.js'];
 const ordineSottofondo = () => {
   const L = rimandati.map((f, i) => SOTTOFONDO(f) ? i : -1).filter(i => i >= 0);
   const pos = i => { const k = PRIMA.indexOf(rimandati[i]); return k < 0 ? PRIMA.length : k; };

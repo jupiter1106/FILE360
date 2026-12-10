@@ -23,7 +23,6 @@ import {
 } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
-import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
 import {
@@ -67,9 +66,13 @@ import {
   showText,
 } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { ocrDocument, pageMixed } from './ocr-revisione.js';
+import { batchRow, itemCharBox } from './ocr-strumento.js';
+import { PiiKit } from './pii.js';
 import { RicetteCorpo } from './ricette.js';
 import { AutoName } from './risultato.js';
 import { pageCard } from './strumenti-pagine.js';
+import { DocInsight } from './tipo-documento.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da

@@ -1,12 +1,16 @@
 import { Brand, Busy, Errors, checkbox, codedError, isImage, modal, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { makeOcrWorker } from './03-analisi-della-pagina-per.js';
-import { Report } from './04-lavoro-anticipato.js';
-import { AnalisiDati, BilancioKit, ExcelKit, XbrlKit, XlsxOut, excelEngine, xbrlAskTaxonomy, xbrlPrepare } from './12-xbrlkit-dal-file-xbrl.js';
+import { XbrlKit } from './12-xbrlkit-dal-file-xbrl.js';
 import { openPdf } from './attrezzi-pdf.js';
+import { AnalisiDati, BilancioKit } from './bilancio-kit.js';
+import { ExcelKit, XlsxOut } from './excel.js';
 import { IMG_ACCEPT, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { librerie } from './librerie.js';
+import { excelEngine } from './pdf-in-excel.js';
+import { Report } from './tipo-documento.js';
+import { xbrlAskTaxonomy, xbrlPrepare } from './xbrl-pdf.js';
 /* =====================================================================
    Analisi di bilancio — il motore (dal progetto DeltaFinance, riscritto per girare nel browser).
    1) lettura: dal file XBRL per concetto della tassonomia, dal PDF per voce (schema OIC, art. 2424 e 2425 c.c.);

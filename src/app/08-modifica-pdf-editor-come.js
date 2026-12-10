@@ -23,7 +23,6 @@ import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells,
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
 import { DocxOut } from './07-confronta-pdf-due-o.js';
 import { FillKit, FormDetect } from './10-conversione-pdf-a-1b.js';
-import { ExcelKit } from './12-xbrlkit-dal-file-xbrl.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import {
   FONT_CSS,
@@ -46,6 +45,7 @@ import {
   toHex,
   workspace,
 } from './attrezzi-pdf.js';
+import { ExcelKit } from './excel.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import {
@@ -74,7 +74,8 @@ import { OCRPrep } from './ocr-preparazione.js';
 import { embedImageFile } from './risultato.js';
 import { PT } from './testo-pdf.js';
 import { Viewer } from './visore.js';
-import { PageText, ScanEdit } from '../pro.js';
+import { ScanEdit } from '../pro/scan-edit.js';
+import { PageText } from '../pro/testo-pagine.js';
 /* =====================================================================
    Modifica PDF — editor come Word
    - il testo del PDF si riconosce a blocchi: paragrafi interi, celle di tabella, righe singole

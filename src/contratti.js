@@ -5,8 +5,8 @@ import { openPdf, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { JSZip } from './app/librerie.js';
 import { COMUNI_IT } from './comuni-it.js';
-import { FlowPdf } from './office.js';
-import { CatastoRead, DocRead } from './pro.js';
+import { FlowPdf } from './office/tag-pdf.js';
+import { CatastoRead, DocRead } from './pro/letture.js';
 /* =====================================================================
    Contratti di locazione e comodato (analisi e fonti in CONTRATTI.md)
    Compilazione guidata nella colonna laterale, anteprima del contratto dal vivo, clausole facoltative con i loro

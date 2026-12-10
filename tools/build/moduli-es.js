@@ -22,12 +22,8 @@ const SCRIVI = process.argv.includes('--scrivi');
 const { formattaTesto } = require('./formatta.js');
 const OPZ = { ecmaVersion: 2024, range: true, loc: true };
 
-// i file del programma: src/app/*.js e src/*.js (le cartelle vendor, cartella e windows sono altro: librerie e pagine a parte)
-function elenco() {
-  const app = fs.readdirSync(path.join(SRC, 'app')).filter(n => n.endsWith('.js')).sort().map(n => 'app/' + n);
-  const altri = fs.readdirSync(SRC).filter(n => n.endsWith('.js') && n !== MAIN).sort();
-  return [...app, ...altri];
-}
+// i file del programma (tools/build/elenco.js: src e le sue cartelle, tranne vendor, dati, cartella e windows)
+const elenco = () => require('./elenco.js').fileDelProgramma();
 const relativo = (da, a) => { let r = path.relative(path.dirname(path.join(SRC, da)), path.join(SRC, a)).split(path.sep).join('/'); return r.startsWith('.') ? r : './' + r; };
 const risolvi = (da, spec) => path.relative(SRC, path.resolve(path.dirname(path.join(SRC, da)), spec)).split(path.sep).join('/');
 
@@ -51,7 +47,9 @@ for (const f of files) {
   const testo = fs.readFileSync(path.join(SRC, f), 'utf8');
   let { ast, sourceType, sm } = parse(testo);
   // gli import verso altri file di src/ si ricalcolano: si analizza il testo senza
-  const nostri = ast.body.filter(n => n.type === 'ImportDeclaration' && /^\.\.?\//.test(n.source.value) && files.includes(risolvi(f, n.source.value)));
+  // anche gli import verso un file di src che non c'è più (spostato o diviso): si tolgono e si ricalcolano
+  const nostro = r => files.includes(r) || (r.endsWith('.js') && !r.startsWith('vendor/') && !fs.existsSync(path.join(SRC, r)));
+  const nostri = ast.body.filter(n => n.type === 'ImportDeclaration' && /^\.\.?\//.test(n.source.value) && nostro(risolvi(f, n.source.value)));
   let senza = testo;
   for (const n of [...nostri].reverse()) senza = senza.slice(0, n.range[0]) + senza.slice(n.range[1]).replace(/^[ \t]*\r?\n/, '');
   if (nostri.length) ({ ast, sourceType, sm } = parse(senza));

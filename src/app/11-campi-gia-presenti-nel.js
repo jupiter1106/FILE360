@@ -19,12 +19,12 @@ import {
 } from './00-avvio.js';
 import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
-import { batchMain, batchNote, batchPool, batchRow, batchSlots, itemCharBox, uniqueNames } from './04-lavoro-anticipato.js';
 import { FillKit, FormDetect, FormMemory, formMemoryDialog } from './10-conversione-pdf-a-1b.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, baselineFor, fontCache, guessFont, openPdf, pageTransform, sec, storiaModifiche, tick, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { PDFDocument, PDFLib, StandardFonts, degrees, inlineText, librerie, pdfDocument, rgb } from './librerie.js';
+import { batchMain, batchNote, batchPool, batchRow, batchSlots, itemCharBox, uniqueNames } from './ocr-strumento.js';
 import { PT } from './testo-pdf.js';
 import { Viewer } from './visore.js';
 /* ---------- campi già presenti nel PDF ---------- */
