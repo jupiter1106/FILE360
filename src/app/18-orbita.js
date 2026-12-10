@@ -1,9 +1,8 @@
-import { cameraButton, plural } from './00-avvio.js';
+import { Moduli, cameraButton, carica, plural } from './00-avvio.js';
 import { INTENTS, PROFILES, Prefs, TOOLS, dropOpens, favStar, foldText, homeSearch, nav, onLeave, urlFor } from './01-motore-testo-pdf.js';
 import { CMD_SYNONYMS, Cmd, Favs } from './02-preferiti-recenti-e-command.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Scoperta } from './17b-scoperta.js';
-import { ORBITA_ILL } from './19-orbita-ill.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { BgFlow } from '../ux.js';
 /* ---------- Home «Orbita» ----------
@@ -63,7 +62,9 @@ export const Orbita = (() => {
   const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return; el.dataset.ill = '1';
-    const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+    // le scene arrivano col loro modulo (dati, fuori dall'avvio): a pagina ferma sono già lì, si riempiono quando la scheda si avvicina
+    const metti = ill => { const html = ill[el.dataset.id]; if (html) el.innerHTML = html; };   // testo fisso del programma, nessun dato dell'utente
+    if (Moduli.ORBITA_ILL) metti(Moduli.ORBITA_ILL); else carica('ORBITA_ILL').then(m => metti(m.ORBITA_ILL)).catch(() => { });
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's');   // il fotogramma da mostrare se le animazioni sono spente
     // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
     if (ro) ro.observe(el); else scala(el);

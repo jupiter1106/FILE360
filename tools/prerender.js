@@ -21,7 +21,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
   const b = await chromium.launch();
   const ctx0 = await b.newContext({ serviceWorkers: 'block' }); const p0 = await ctx0.newPage();
   await p0.goto(ORIGIN + '/'); await p0.waitForSelector('.intent, .hm-tool', { timeout: 60000 });
-  const tools = await p0.evaluate(() => Object.keys(file360.TOOLS).filter(id => file360.SEO.P[id]).map(id => ({ id, slug: file360.SEO.slug(id), p: { title: file360.SEO.P[id].title, desc: file360.SEO.P[id].desc, h1: file360.SEO.P[id].h1, faq: file360.SEO.P[id].faq || [], steps: file360.SEO.P[id].steps || [] } })));
+  await p0.evaluate(() => file360.carica('SEO_TESTI'));   // passi e domande frequenti: modulo a parte
+  const tools = await p0.evaluate(() => Object.keys(file360.TOOLS).filter(id => file360.SEO.P[id]).map(id => ({ id, slug: file360.SEO.slug(id), p: { title: file360.SEO.P[id].title, desc: file360.SEO.P[id].desc, h1: file360.SEO.P[id].h1, faq: file360.SEO_TESTI[id]?.faq || [], steps: file360.SEO_TESTI[id]?.steps || [] } })));
   const home = await p0.evaluate(() => ({ name: file360.SEO.NAME, faq: (file360.SEO.HOME.faq || []).filter(q => q[2] !== 'site' || (file360.IS_SITE && window.OFFICINA_COUNTER)) }));
   await ctx0.close();
   const fix = s => s.split(ORIGIN).join(SITE);   // indirizzi assoluti: quelli del sito (o relativi, se non è indicato)
@@ -32,6 +33,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     await page.waitForSelector(id ? '.tool .dz-input, .tool .dropzone, .tool .stage > *' : '.intent', { state: 'attached', timeout: 60000 });
     // la home costruisce «Tutti i servizi» a pezzi nei momenti liberi: si scrive quando ci sono tutte le schede
     if (!id) await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 });
+    // i passi arrivano col loro modulo (negli strumenti che mostrano la sezione «Come funziona»)
+    else await page.waitForFunction(() => { const o = document.querySelector('.seo-steps'); return !o || o.children.length > 0; }, null, { timeout: 60000 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';

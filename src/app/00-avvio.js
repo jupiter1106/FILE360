@@ -1,5 +1,5 @@
 import { SEO, TOOLS, cleanups, handoff, nav, onLeave, openTool, routeId } from './01-motore-testo-pdf.js';
-import { Ads, Flow, Loader, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
+import { Ads, Flow, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
 import { Activity, Cloud } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
@@ -967,7 +967,7 @@ export const Busy = {
       onCancel ? h('button', { class: 'btn ghost sm', onclick: onCancel }, 'Annulla') : null].filter(Boolean);
     // l'animazione dello strumento al lavoro (o, se non c'è, il logo che gira)
     const ldId = (this.job && this.job.tool) || (Stato.strumento) || (typeof routeId === 'function' ? routeId() : '');
-    let anim = null; try { anim = typeof Loader !== 'undefined' && ldId && document.documentElement.dataset.anim !== 'off' ? Loader.el(ldId) : null; } catch (e) { console.warn('animazione', e); }
+    let anim = null; try { anim = Moduli.Loader && ldId && document.documentElement.dataset.anim !== 'off' ? Moduli.Loader.el(ldId) : null; } catch (e) { console.warn('animazione', e); }
     this.pctEl = h('span', { class: 'busy-pct' });
     this.barBox = h('div', { class: 'bar', role: 'progressbar', 'aria-label': title, 'aria-valuemin': '0', 'aria-valuemax': '100' }, this.barEl);
     const card = h('div', { class: 'modal busy-card' + (anim ? ' with-ld' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, anim || (typeof Brand !== 'undefined' ? h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(58) }) : h('div', { class: 'spinner' })), this.titleEl, this.msgEl,

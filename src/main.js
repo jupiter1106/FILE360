@@ -13,7 +13,6 @@ import * as firme from './app/16-firma-digitale-pades-con.js';
 import * as novita from './app/17-novita.js';
 import * as scoperta from './app/17b-scoperta.js';
 import * as orbita from './app/18-orbita.js';
-import * as orbitaIll from './app/19-orbita-ill.js';
 import * as segnalazioni from './app/20-segnalazioni.js';
 import * as compiti from './app/21-compiti.js';
 import * as apri from './app/22-apri.js';
@@ -21,6 +20,6 @@ import * as ux from './ux.js';
 
 // la partenza, quando tutti i moduli del nucleo si sono eseguiti: i loro nomi entrano in Moduli (window.file360 per le prove),
 // il cloud legge la sua configurazione, l'interfaccia parte
-avvio.registraNucleo([icone, fondamenta, avvio, motore, preferiti, installa, anteprima, firme, novita, scoperta, orbita, orbitaIll, segnalazioni, compiti, apri, ux]);
+avvio.registraNucleo([icone, fondamenta, avvio, motore, preferiti, installa, anteprima, firme, novita, scoperta, orbita, segnalazioni, compiti, apri, ux]);
 firme.Cloud.init();
 ux.parti();

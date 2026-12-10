@@ -1,4 +1,4 @@
-import { Busy, Errors, Jobs, OPEN_MODALS, Stato, Store, Viewer, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, inLegacy, isImage, isPdf, loadLib, modal, osservaDoc, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, Jobs, Moduli, OPEN_MODALS, Stato, Store, Viewer, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, inLegacy, isImage, isPdf, loadLib, modal, osservaDoc, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { CAT_STYLE, FISCAL_GROUP, GROUPS, InstallTip, SEO, SHORT_DESC, TOOLS, dropOpens, handoff, nav, onLeave, pendingHandoff, starWrap, urlFor } from './01-motore-testo-pdf.js';
 import { Favs } from './02-preferiti-recenti-e-command.js';
 import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
@@ -1745,7 +1745,9 @@ export const Flow = (() => {
         cameraButton(f => addFiles(f), { label: 'Fotografa un documento' }),
         typeof Cloud !== 'undefined' ? h('button', { class: 'btn sm ghost dz-cloud cloud-btn', title: 'Apri dal cloud', onclick: async e => { e.stopPropagation(); const f = await Cloud.pick({ multiple: true }); if (f?.length) addFiles(f); } }, ic('cloud', 15), 'Apri dal cloud') : null,
         h('span', { class: 'dz-note' }, ic('shield', 14), IS_SITE ? 'Elaborato nel browser, senza caricamenti su un server' : 'Resta sul tuo dispositivo: nessun caricamento online'), input);
-      const pv = typeof Promo !== 'undefined' ? Promo.card('flow', { hue: 'var(--accent)', title: 'file360' }) : null;
+      // l'animazione arriva col suo modulo (fuori dall'avvio): se non c'è ancora, la pagina si ridisegna appena arriva
+      if (!Moduli.Promo) carica('Promo').then(() => { if (box.isConnected && !box.querySelector('.wb-start.with-pv')) draw(); }).catch(() => { });
+      const pv = Moduli.Promo?.card('flow', { hue: 'var(--accent)', title: 'file360' }) || null;
       const rs = typeof Resume !== 'undefined' ? Resume.card(() => draw()) : null;
       const quick = quickChips();
       box.replaceChildren(...[typeof InstallTip !== 'undefined' ? InstallTip.el() : null, rs, quick, h('div', { class: 'wb-start' + (pv ? ' with-pv' : '') }, dz, pv)].filter(Boolean));
