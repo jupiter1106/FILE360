@@ -1,0 +1,1 @@
+import{a}from"./m-parte.IRF2DK2G.js";import"./m-parte.VSQ4UMEF.js";import"./m-parte.6FDELGCP.js";import"./m-parte.IRXL63HM.js";import"./m-parte.LUGGJLIP.js";import"./m-parte.PYGBQ3ND.js";import"./m-parte.G4HIMUF2.js";import"./m-parte.CDWZIUYS.js";import"./m-parte.T7OGSSFD.js";import"./m-parte.GQO2KNOT.js";import"./m-parte.TJIUOKCO.js";export{a as DocxOut};

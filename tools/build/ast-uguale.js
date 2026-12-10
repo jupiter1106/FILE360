@@ -4,6 +4,10 @@
 
      node tools/build/ast-uguale.js            confronta con HEAD
      node tools/build/ast-uguale.js <rev>      confronta con una revisione qualsiasi
+     node tools/build/ast-uguale.js --spostamenti [rev]
+                                               per gli spostamenti tra file (tools/build/sposta.js): le istruzioni di
+                                               primo livello di tutto src, prese insieme, sono le stesse (contate una per
+                                               una, ovunque stiano); import ed export sono solo collegamenti e non contano
 
    Si ignorano posizioni, commenti, parentesi e la forma dei letterali (apici, 0.2 / .2); due sole equivalenze in più:
    le catene a || (b || c) = a || b || c (stesso valore, stesso corto circuito) e l'ordine dei flag delle regex.
@@ -11,7 +15,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), espree = require(path.join(ROOT, 'node_modules', 'espree'));
-const rev = process.argv[2] || 'HEAD';
+const SPOST = process.argv.includes('--spostamenti');
+const rev = process.argv.slice(2).find(a => !a.startsWith('--')) || 'HEAD';
 
 const pulisci = n => {
   if (Array.isArray(n)) return n.map(pulisci);
@@ -35,6 +40,7 @@ const albero = t => JSON.stringify(pulisci(espree.parse(t, { ecmaVersion: 2024, 
 
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, maxBuffer: 1 << 28 }).toString();
 const prima = git('ls-tree', '-r', '--name-only', rev, 'src').split('\n').filter(f => f.endsWith('.js'));
+if (SPOST) spostamenti();
 let diversi = 0, mancanti = 0;
 for (const f of prima) {
   const p = path.join(ROOT, f);
@@ -46,3 +52,32 @@ for (const f of prima) {
 }
 console.log(`file ${prima.length}: alberi identici ${prima.length - diversi - mancanti}, diversi ${diversi}, non più presenti ${mancanti} (rispetto a ${rev})`);
 process.exit(diversi || mancanti ? 1 : 0);
+
+function spostamenti() {
+  const ora = git('ls-files', '--cached', '--others', '--exclude-standard', 'src').split('\n').filter(f => f.endsWith('.js') && fs.existsSync(path.join(ROOT, f)));
+  // ogni istruzione di primo livello, senza «export» davanti; via import, «export { … }» e 'use strict'
+  const istruzioni = (testo, f, m) => {
+    for (const n of espree.parse(testo, { ecmaVersion: 2024, sourceType: 'module' }).body) {
+      if (n.type === 'ImportDeclaration' || (n.type === 'ExportNamedDeclaration' && !n.declaration) || n.directive) continue;
+      const x = n.type === 'ExportNamedDeclaration' ? n.declaration : n;
+      const k = JSON.stringify(pulisci(x));
+      const nome = x.id?.name || x.declarations?.map(d => d.id.name).join(',') || x.type;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(`${f.replace('src/', '')}:${nome}`);
+    }
+  };
+  const A = new Map(), B = new Map();
+  for (const f of prima) istruzioni(git('show', `${rev}:${f}`), f, A);
+  for (const f of ora) istruzioni(fs.readFileSync(path.join(ROOT, f), 'utf8'), f, B);
+  const solo = (X, Y) => [...X].flatMap(([k, v]) => (Y.get(k) || []).length < v.length ? v.slice((Y.get(k) || []).length) : []);
+  const via = solo(A, B), nuove = solo(B, A);
+  let spostate = 0;
+  for (const [k, v] of A) if (B.has(k) && v.join() !== B.get(k).join()) spostate++;
+  console.log(`istruzioni di primo livello: ${[...A.values()].reduce((s, v) => s + v.length, 0)} prima, ${[...B.values()].reduce((s, v) => s + v.length, 0)} dopo; cambiate di file ${spostate}; file ${prima.length} → ${ora.length} (rispetto a ${rev})`);
+  if (via.length || nuove.length) {
+    console.log(`DIVERSE: solo prima ${via.length} (${via.slice(0, 8).join(', ')}), solo dopo ${nuove.length} (${nuove.slice(0, 8).join(', ')})`);
+    process.exit(1);
+  }
+  console.log('stesse istruzioni: il programma è lo stesso, cambiano solo i file in cui stanno');
+  process.exit(0);
+}

@@ -38,11 +38,14 @@ function peso(sito) {
 /* ---------- struttura del codice (src/) ---------- */
 function codice() {
   const S = path.join(ROOT, 'src');
-  const app = fs.readdirSync(path.join(S, 'app')).filter(n => n.endsWith('.js')).map(n => path.join(S, 'app', n));
-  const altri = fs.readdirSync(S).filter(n => n.endsWith('.js')).map(n => path.join(S, n));
+  // i file del programma (tools/build/elenco.js), più main.js e la pagina a parte della cartella
+  const app = [...require('../../tools/build/elenco.js').fileDelProgramma(), 'main.js'].map(f => path.join(S, f)), altri = [];
   const cartella = path.join(S, 'cartella'); const zip = fs.existsSync(cartella) ? fs.readdirSync(cartella).filter(n => n.endsWith('.js')).map(n => path.join(cartella, n)) : [];
-  // i file di soli dati (una riga sola lunghissima: comuni, coordinate, modello statistico) non sono codice da leggere
-  const tutti = [...app, ...altri, ...zip].map(f => ({ f, t: leggi(f) })).filter(x => x.t.split('\n').length > 5);
+  // i file di soli dati (dizionari, comuni, coordinate, modello statistico, caratteri) non sono codice da leggere:
+  // sono gli stessi che la formattazione lascia stare (tools/build/formatta.js); le righe contate sono quelle formattate
+  const { DATI } = require('../../tools/build/formatta.js');
+  const rel = f => path.relative(ROOT, f).split(path.sep).join('/');
+  const tutti = [...app, ...altri, ...zip].filter(f => !DATI.some(r => r.test(rel(f)))).map(f => ({ f, t: leggi(f) }));
   const righe = tutti.map(x => x.t.split('\n'));
   const top = /^(?:async\s+)?(?:function\*?\s+([A-Za-z_$][\w$]*)|(?:const|let|var|class)\s+([A-Za-z_$][\w$]*))/gm;
   // un file è un modulo ES se importa o esporta: i suoi nomi di primo livello restano suoi (non sono globali)

@@ -7,7 +7,8 @@
 //   non può leggere altri file): ognuno è una funzione registrata presso un caricatore minimo (__f360). Il nucleo è
 //   scritto nella pagina; i moduli rimandati sono blocchi compressi, decompressi ed eseguiti la prima volta che servono.
 //
-// La mappa nome → modulo per carica() è un modulo generato qui («file360:moduli»): gli export di ogni modulo rimandato.
+// La mappa nome → modulo per carica() è un modulo generato qui («file360:moduli»): gli export dei moduli rimandati che
+// qualcuno chiede per nome (citati fra virgolette in src, test o tools).
 // Uso: node tools/build/bundle.js   (lo chiama build.py; scrive dist/moduli/{sito,unico} e dist/moduli/manifesto.json)
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -16,8 +17,8 @@ const esbuild = require(path.join(NM, 'esbuild')), espree = require(path.join(NM
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'dist', 'moduli');
 
 // i moduli rimandati che si preparano da soli nei momenti liberi dopo l'avvio (gli altri solo quando uno strumento li chiede):
-// gli strumenti PDF di src/app, i servizi per professione, Office e l'elenco dei Comuni
-const SOTTOFONDO = f => f.startsWith('app/') || ['pro.js', 'office.js', 'comuni-it.js'].includes(f);
+// gli strumenti PDF di src/app, i servizi per professione (src/pro), Office (src/office) e l'elenco dei Comuni
+const SOTTOFONDO = f => /^(app|pro|office)\//.test(f) || f === 'comuni-it.js';
 // le librerie esterne si chiedono con librerie('nome'): i nomi validi sono le chiavi di GLOBALE in app/librerie.js
 const LIBRERIE = new Set(Object.keys(Function('return ' + /const GLOBALE = (\{[^}]*\})/.exec(fs.readFileSync(path.join(SRC, 'app/librerie.js'), 'utf8'))[1])()));
 
@@ -35,12 +36,24 @@ function esporta(f) {
 }
 
 // nucleo: ciò che main.js raggiunge con import statici; rimandati: tutti gli altri moduli del programma
-const tutti = [...fs.readdirSync(path.join(SRC, 'app')).filter(n => n.endsWith('.js')).map(n => 'app/' + n), ...fs.readdirSync(SRC).filter(n => n.endsWith('.js') && n !== 'main.js')].sort();
+const tutti = require('./elenco.js').fileDelProgramma().sort();
 const nucleo = new Set(); (function giu(f) { if (nucleo.has(f)) return; nucleo.add(f); for (const d of importStatici(f)) if (d.endsWith('.js') && !d.startsWith('vendor/')) giu(d); })('main.js');
 nucleo.delete('main.js');
 const rimandati = tutti.filter(f => !nucleo.has(f));
+// i nomi che qualcuno chiede per nome: ogni identificatore scritto fra virgolette in src, test e tools (carica('X'),
+// «avvio: 'startX'», CON_LO_STRUMENTO, le prove). Solo questi entrano nella mappa scritta nel nucleo: gli altri export
+// (quelli che i moduli rimandati si passano fra loro) non si chiedono mai con carica() e peserebbero sull'avvio
+const citati = new Set();
+function cita(d) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.isDirectory()) { if (!['vendor', 'dati', 'fixtures', 'node_modules'].includes(e.name)) cita(path.join(d, e.name)); continue; }
+    if (/\.(js|py|ps1|sh|html)$/.test(e.name)) for (const m of fs.readFileSync(path.join(d, e.name), 'utf8').matchAll(/['"`]([A-Za-z_$][\w$]*)['"`]/g)) citati.add(m[1]);
+  }
+}
+[SRC, path.join(ROOT, 'test'), path.join(ROOT, 'tools')].forEach(cita);
 const MODULI = {}, doppi = [];
 rimandati.forEach((f, i) => { for (const n of esporta(f)) { if (n in MODULI) doppi.push(n); MODULI[n] = i; } });
+for (const n of Object.keys(MODULI)) if (!citati.has(n)) delete MODULI[n];
 // per ogni rimandato, i rimandati che importa (anche indirettamente): eseguiti con lui, entrano in Moduli con lui
 const DIPENDE = rimandati.map(f => { const v = new Set(); (function giu(g) { for (const d of importStatici(g)) if (!nucleo.has(d) && rimandati.includes(d) && d !== f && !v.has(d)) { v.add(d); giu(d); } })(f); return [...v].map(d => rimandati.indexOf(d)).sort((a, b) => a - b); });
 const delNucleo = new Set([...nucleo].flatMap(esporta));
@@ -67,7 +80,7 @@ if (mancano.length) { console.error('ERRORE: carica chiede nomi che nessun modul
 // dopo l'avvio trova già pronta la parte comune e aspetta solo il modulo dello strumento; poi gli altri, in ordine
 const PRIMA = ['app/promo.js', 'app/loader.js', 'app/seo-testi.js', 'app/risultato.js',
   // poi la base degli strumenti più usati (Unisci, Comprimi, Dividi, Ruota…), prima dei motori grandi (OCR, analisi)
-  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js'];
+  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js', 'app/dividi-ruota.js', 'app/organizza-numera.js'];
 const ordineSottofondo = () => {
   const L = rimandati.map((f, i) => SOTTOFONDO(f) ? i : -1).filter(i => i >= 0);
   const pos = i => { const k = PRIMA.indexOf(rimandati[i]); return k < 0 ? PRIMA.length : k; };

@@ -29,15 +29,15 @@ const M = {
   'codice.file': { nome: 'File di codice', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'codice.righe': { nome: 'Righe di codice', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'codice.file_oltre_1500_righe': { nome: 'File oltre 1.500 righe', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.righe_max_file': { nome: 'Righe del file più lungo', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 800, fase: 2 },
+  'codice.righe_max_file': { nome: 'Righe del file più lungo', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 2 },   // righe formattate (Prettier, 2.7a)
   'codice.righe_oltre_200_car': { nome: 'Righe oltre 200 caratteri', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 30 }, obiettivo: 300, fase: 2 },
   'codice.globali': { nome: 'Nomi globali di primo livello', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 10, fase: 2 },
   'codice.accoppiamenti': { nome: 'Dipendenze implicite tra file (nomi globali)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 0, fase: 2 },
   'codice.moduli_es_pct': { nome: 'File in moduli ES (import/export)', unita: '%', meglio: 'piu', blocca: 'sempre', tolleranza: fisso(), obiettivo: 100, fase: 2 },
   'codice.xhr_sincrone': { nome: 'Scaricamenti sincroni (bloccano la pagina)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.patch_prototipi': { nome: 'Modifiche ai prototipi del DOM', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
+  'codice.patch_prototipi': { nome: 'Modifiche ai prototipi del DOM', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 2, fase: 2 },   // 2.7b: le due che restano sono volute (ROADMAP, riga 2.7b)
   'codice.getter_su_window': { nome: 'Getter magici su window', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.innerhtml': { nome: 'Assegnazioni innerHTML', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 5, fase: 2 },
+  'codice.innerhtml': { nome: 'Assegnazioni innerHTML', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 20, fase: 2 },   // 2.7b: rivista una per una; conta che non crescano (ROADMAP, riga 2.7b)
   'codice.animate_infinite': { nome: 'Animazioni JS infinite', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 1 },
   'codice.css_nel_js_kb': { nome: 'Stile scritto dentro il JS', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(1), obiettivo: 0, fase: 3 },
 

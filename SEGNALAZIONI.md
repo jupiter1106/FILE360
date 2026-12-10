@@ -59,7 +59,7 @@ Fino a quando la configurazione non è completa, il modulo dice che le segnalazi
 | File | Contenuto |
 | --- | --- |
 | `src/segnala.js` | Modulo di invio, cifratura, pagina di lettura (caricato solo quando serve) |
-| `src/app/20-segnalazioni.js` | La pagina nascosta `#segnalazioni` |
+| `src/app/segnalazioni-pagina.js` | La pagina nascosta `#segnalazioni` |
 | `api/segnala.mjs`, `api/_segnala.mjs` | Il servizio su Vercel e la sua logica |
 | `api/_blob.mjs` | Vercel Blob senza dipendenze: le quattro chiamate dell'API versione 13 |
 | `test/suite/segnala.test.js` | La prova completa: usa la funzione vera e un finto Vercel Blob in `test/rete_server.mjs` |

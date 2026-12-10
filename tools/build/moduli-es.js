@@ -7,7 +7,7 @@
 //
 // Regole che il controllo fa rispettare:
 // - nucleo e moduli rimandati: il nucleo è ciò che src/main.js importa (e ciò che quei file importano). Un file del nucleo che
-//   importasse un modulo rimandato lo porterebbe nell'avvio: per quei nomi si usa carica('X') o Moduli.X (vedi src/app/00-avvio.js).
+//   importasse un modulo rimandato lo porterebbe nell'avvio: per quei nomi si usa carica('X') o Moduli.X (vedi src/app/avvio.js).
 // - nomi usati mentre il file si carica (fuori da ogni funzione, o in una funzione chiamata subito): il file che li definisce deve
 //   essersi già eseguito. Per il nucleo si simula l'ordine reale dei moduli ES (in profondità, nell'ordine degli import); per i moduli
 //   rimandati il file che definisce il nome non deve dipendere, nemmeno indirettamente, da chi lo usa.
@@ -19,14 +19,11 @@ const espree = require(path.join(NM, 'espree')), escope = require(path.join(NM, 
 
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), MAIN = 'main.js';
 const SCRIVI = process.argv.includes('--scrivi');
+const { formattaTesto } = require('./formatta.js');
 const OPZ = { ecmaVersion: 2024, range: true, loc: true };
 
-// i file del programma: src/app/*.js e src/*.js (le cartelle vendor, cartella e windows sono altro: librerie e pagine a parte)
-function elenco() {
-  const app = fs.readdirSync(path.join(SRC, 'app')).filter(n => n.endsWith('.js')).sort().map(n => 'app/' + n);
-  const altri = fs.readdirSync(SRC).filter(n => n.endsWith('.js') && n !== MAIN).sort();
-  return [...app, ...altri];
-}
+// i file del programma (tools/build/elenco.js: src e le sue cartelle, tranne vendor, dati, cartella e windows)
+const elenco = () => require('./elenco.js').fileDelProgramma();
 const relativo = (da, a) => { let r = path.relative(path.dirname(path.join(SRC, da)), path.join(SRC, a)).split(path.sep).join('/'); return r.startsWith('.') ? r : './' + r; };
 const risolvi = (da, spec) => path.relative(SRC, path.resolve(path.dirname(path.join(SRC, da)), spec)).split(path.sep).join('/');
 
@@ -50,7 +47,9 @@ for (const f of files) {
   const testo = fs.readFileSync(path.join(SRC, f), 'utf8');
   let { ast, sourceType, sm } = parse(testo);
   // gli import verso altri file di src/ si ricalcolano: si analizza il testo senza
-  const nostri = ast.body.filter(n => n.type === 'ImportDeclaration' && /^\.\.?\//.test(n.source.value) && files.includes(risolvi(f, n.source.value)));
+  // anche gli import verso un file di src che non c'è più (spostato o diviso): si tolgono e si ricalcolano
+  const nostro = r => files.includes(r) || (r.endsWith('.js') && !r.startsWith('vendor/') && !fs.existsSync(path.join(SRC, r)));
+  const nostri = ast.body.filter(n => n.type === 'ImportDeclaration' && /^\.\.?\//.test(n.source.value) && nostro(risolvi(f, n.source.value)));
   let senza = testo;
   for (const n of [...nostri].reverse()) senza = senza.slice(0, n.range[0]) + senza.slice(n.range[1]).replace(/^[ \t]*\r?\n/, '');
   if (nostri.length) ({ ast, sourceType, sm } = parse(senza));
@@ -168,7 +167,8 @@ for (const x of info.values()) for (const [n, u] of x.usati) {
   else if (!nucleo.has(da) && raggiunge(da, x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} dipende da ${x.f}`);
 }
 
-// scrittura
+// scrittura (async: i file riscritti passano da Prettier, come tutto src; vedi tools/build/formatta.js)
+(async () => {
 let scritti = 0;
 const daScrivere = [];
 for (const x of info.values()) {
@@ -184,7 +184,8 @@ for (const x of info.values()) {
   }
   t = t.replace(/^'use strict';\r?\n/, '');
   // le righe di import in cima, prima di tutto il resto
-  const nuovo = (righe.length ? righe.join('\n') + '\n' : '') + t;
+  let nuovo = (righe.length ? righe.join('\n') + '\n' : '') + t;
+  try { nuovo = await formattaTesto(nuovo, path.join(SRC, x.f)); } catch (e) { problemi.push(`${x.f}: Prettier non lo legge (${e.message.split('\n')[0]})`); continue; }
   const vecchio = fs.readFileSync(path.join(SRC, x.f), 'utf8');
   if (nuovo !== vecchio) daScrivere.push([x.f, nuovo]);
 }
@@ -200,3 +201,4 @@ if (process.argv.includes('--usi')) console.log('usi al caricamento:\n  ' + usiA
 if (SCRIVI) console.log(`riscritti ${scritti} file`); else if (daScrivere.length) problemi.push(`${daScrivere.length} file con import o export da aggiornare (node tools/build/moduli-es.js --scrivi): ${daScrivere.slice(0, 6).map(x => x[0]).join(', ')}${daScrivere.length > 6 ? '…' : ''}`);
 if (problemi.length) { console.log(`\n${problemi.length} problemi:\n  ` + problemi.join('\n  ')); process.exit(1); }
 console.log('moduli in ordine');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,6 +1,6 @@
 // Sposta dichiarazioni di primo livello da un file di src/ a un altro (nuovo o esistente), con i commenti che le precedono.
-// Gli import/export li riscrive poi tools/build/moduli-es.js --scrivi.
-//   node tools/build/sposta.js app/02-preferiti.js app/strumenti-pagine.js startSplit startMerge …
+// Gli import/export li riscrive poi tools/build/moduli-es.js --scrivi, che formatta anche i due file con Prettier.
+//   node tools/build/sposta.js app/preferiti-comandi.js app/strumenti-pagine.js startSplit startMerge …
 //   node tools/build/sposta.js --titolo "Strumenti di pagina: …" da a nomi…   (intestazione del file nuovo)
 // Si ferma se un nome non è dichiarato nel file d'origine o se la dichiarazione ne contiene altri non elencati
 // (const a = 1, b = 2): lo spostamento non lascia mai metà di un'istruzione.

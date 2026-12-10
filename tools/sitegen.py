@@ -58,7 +58,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     def take_part(m): pezzi.setdefault(m.group(1), []).append(m.group(2)); return ''
     html = re.sub(r'<script type="text/x-officina-part" data-of="([\w-]+)">(.*?)</script>\n?', take_part, html, flags=re.S)
     html = re.sub(r'(<script[^>]*?) data-parts="\d+" data-pname="([\w-]+)">(.*?)</script>', lambda m: f'{m.group(1)}>{m.group(3)}{"".join(pezzi.get(m.group(2), []))}</script>', html, flags=re.S)
-    hashes = []          # impronte degli script scritti nella pagina o eseguiti dal codice (blocchi dei moduli)
+    hashes = []          # impronte degli script scritti nella pagina (le librerie rimandate sono file: bastano 'self')
     libs, data, pdfworker = {}, {}, None
 
     # 1. stile: un solo file
@@ -102,8 +102,8 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
             code = mini(ROOT, code)
             lib = re.search(r'data-lib="([^"]+)"', attrs)
             n = re.search(r'data-n="(\d+)"', attrs)
-            url = asset('later-' + (lib.group(1) if lib else n.group(1)), code.encode('utf-8'), 'js')
-            hashes.append(sha256_b64(code if lib else '"use strict";\n' + code))
+            # si esegue come <script src> (Blocchi.esegui): stessa origine, nessuna impronta nella CSP
+            url = asset('later-' + (lib.group(1) if lib else n.group(1)), (code if lib else '"use strict";\n' + code).encode('utf-8'), 'js')
             a2 = re.sub(r'\s*data-gz="1"', '', attrs)
             return f'<script{a2} data-src="{url}"></script>'
         if typ and typ not in ('text/javascript', 'module'):
@@ -113,7 +113,6 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
         if not typ and '.pako=e()' in body[:800]:
             code = mini(ROOT, body)
             url = asset('later-pako', code.encode('utf-8'), 'js')
-            hashes.append(sha256_b64(code))
             return f'<script type="text/x-officina-later" data-lib="pako" data-src="{url}"></script>'
         if len(body) < 4000 and 'src=' not in attrs:
             hashes.append(sha256_b64(body))
