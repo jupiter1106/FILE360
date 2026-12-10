@@ -294,7 +294,7 @@ const Rete = (() => {
     }
     if (m.k === 'compito') {
       const id = String(m.id || '').slice(0, 24); if (!id) return;
-      if (!(await giaVisto(id))) compitiPronti(), evento('compito', { cp: m.cp, da, nome: chi.nome });
+      if (!(await giaVisto(id))) { await compitiPronti(); evento('compito', { cp: m.cp, da, nome: chi.nome }); }
       const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da)); chiama('manda', { a: da, msg: ok }, ok).catch(() => { });
       return;
     }
@@ -581,7 +581,7 @@ const Rete = (() => {
   /* ---------- compiti: gli aggiornamenti viaggiano come i messaggi (cifrati, con conferma, in coda o nella cassetta) ---------- */
   async function giaVisto(id) { const L = (await DB.get('cpVisti')) || []; if (L.includes(id)) return true; L.push(id); await DB.set('cpVisti', L.slice(-800)); return false; }
   // un compito arrivato con la pagina Compiti mai aperta: il modulo si carica e si mette in ascolto prima dell'evento
-  function compitiPronti() { try { if (typeof Compiti === 'undefined' && typeof Later !== 'undefined') Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.avvia(); } catch (e) { console.warn('compiti', e); } }
+  function compitiPronti() { return carica('Compiti').then(({ Compiti }) => Compiti.avvia(), e => console.warn('compiti', e)); }
   async function mandaCompito(d, cp, id = idSess()) {
     const m = membri.find(x => x.d === d); if (!m) return 'errore';
     if (statoDi(m) === 'acceso') {
@@ -670,7 +670,7 @@ const Rete = (() => {
   // fuori dalla chat: un pulsante fisso con i messaggi da leggere (l'avviso passa, questo resta finché non li leggi)
   function pillola() {
     if (typeof document === 'undefined' || !STORIA) return;
-    const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto), inChat = typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.querySelector('.ch');
+    const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto), inChat = Stato.strumento === 'passa' && document.querySelector('.ch');
     let el = document.getElementById('ch-pill');
     if (!nuovi.length || inChat) { el?.remove(); return; }
     const ultimo = nuovi[nuovi.length - 1], gs = new Set(nuovi.map(x => x.g));
@@ -753,7 +753,7 @@ const Rete = (() => {
     const m0 = await decifra(busta.c, `cassetta|${ST.g}|${v.da}|${ID.d}|${v.id}`); if (!m0 || m0.k !== 'cassetta' || m0.id !== v.id) return; const m = normale(m0);
     const via = () => fetch(apiC() + '?' + qC({ op: 'ritira', a: ID.d, id: v.id, r: m.r }), { method: 'POST' });
     if (m.ricevuta) { segna(String(m.ricevuta).slice(0, 24), v.da, 'consegnato'); await via(); return; }
-    if (m.cp) { if (!(await giaVisto(m.id))) compitiPronti(), evento('compito', { cp: m.cp, da: v.da, nome: mitt.nome || m.nome }); await via(); return; }
+    if (m.cp) { if (!(await giaVisto(m.id))) { await compitiPronti(); evento('compito', { cp: m.cp, da: v.da, nome: mitt.nome || m.nome }); } await via(); return; }
     const g = chiave(m.g, v.da); nomeArrivato(g, m.gn);
     if (!STORIA.some(x => x.id === m.id)) {
       const files = [];
@@ -907,7 +907,7 @@ const Rete = (() => {
       }
     } catch (e) { console.warn(e); }
     download(x.file, x.nome, x.tipo || 'application/octet-stream'); x.salvato = 'Download';
-    if (!(typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa')) toast(`Arrivato da ${da}: ${x.nome}`);
+    if (!(Stato.strumento === 'passa')) toast(`Arrivato da ${da}: ${x.nome}`);
   }
   async function scegliCartella() {
     if (!window.showDirectoryPicker) throw new Error('Questo browser salva i file arrivati nella cartella Download');

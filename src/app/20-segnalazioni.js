@@ -4,5 +4,5 @@
 Object.defineProperty(PAGES, 'segnalazioni', {
   enumerable: false,
   value: { title: 'Segnalazioni ricevute', short: 'Segnalazioni', icon: 'comment', hue: '#7C3AED', desc: 'Problemi, idee e file allegati da chi usa file360: cifrati, si leggono solo con la chiave di chi sviluppa.',
-    render(body) { Later.serve('Segnala'); if (typeof Segnala !== 'undefined') Segnala.casella(body); } },
+    render(body) { carica('Segnala').then(({ Segnala }) => { if (body.isConnected) Segnala.casella(body); }, e => Errors.show(e)); } },
 });

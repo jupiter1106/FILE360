@@ -78,7 +78,7 @@ const Apri = (() => {
     if (!f.size && !it.dentro) { it.tipo = 'altro'; it.vuoto = true; return; }
     const tipo = await riconosci(f);
     if (tipo === 'firmato' && !it.dentro) {
-      stato(it, 'lavoro', 'Apro il file firmato…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Apro il file firmato…'); await pausa(); const { FirmaKit } = await carica('FirmaKit');
       let r = null;
       try { r = await FirmaKit.open(new Uint8Array(await f.arrayBuffer()), f.name); }
       catch (e) { if (FIRMATO.test(f.name)) throw new Error(`«${f.name}» sembra un file firmato digitalmente, ma la busta non si legge: il file è danneggiato o incompleto.`); }
@@ -95,7 +95,7 @@ const Apri = (() => {
     if (tipo === 'pdf') { it.pdf = new Uint8Array(await f.arrayBuffer()); if (it.dentro) it.conv = 'Estratto dal file firmato'; return; }
     if (tipo === 'img') { await immagini(it, f); return; }
     if (tipo === 'fattura') {
-      stato(it, 'lavoro', 'Preparo la fattura in PDF…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Preparo la fattura in PDF…'); await pausa(); const { FattureKit, FT, OfficePdf } = await carica('FattureKit', 'FT', 'OfficePdf');
       // dal file originale (anche .p7m): il motore delle fatture legge da sé la busta firmata
       let list = [];
       try { list = FattureKit.leggiBytes(new Uint8Array(await it.file.arrayBuffer()), it.file.name); } catch (e) { list = []; }
@@ -110,11 +110,11 @@ const Apri = (() => {
       it.tipo = 'xml';   // XML dello SdI che non è una fattura (ricevute, metadati): si legge come XML
     }
     if (tipo === 'xbrl') {
-      stato(it, 'lavoro', 'Impagino il bilancio…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Impagino il bilancio…'); await pausa(); const { xbrlPrepare, xbrlConvert, xbrlOutName } = await carica('xbrlPrepare', 'xbrlConvert', 'xbrlOutName');
       try {
         const p = await xbrlPrepare(it.file);
         const out = await xbrlConvert(p.text, { signers: p.signers });
-        it.pdf = out.bytes; it.conv = 'Bilancio XBRL in PDF'; it.pdfNome = (typeof xbrlOutName === 'function' ? xbrlOutName(out.D) : nome + '.pdf');
+        it.pdf = out.bytes; it.conv = 'Bilancio XBRL in PDF'; it.pdfNome = xbrlOutName(out.D);
         if (out.missing?.length) it.note = [`${plural(out.missing.length, 'dato del file non riportato', 'dati del file non riportati')} nel PDF`];
         return;
       } catch (e) {
@@ -124,7 +124,7 @@ const Apri = (() => {
     }
     if (it.tipo === 'xml' || tipo === 'json') {
       if (f.size > TESTO_MAX) { it.tipo = 'testo'; it.testo = await testoDi(f); return; }
-      stato(it, 'lavoro', 'Converto in PDF…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Converto in PDF…'); await pausa();
       const txt = await testoDi(f);
       // XML o JSON non validi: si impagina il testo com'è
       const lette = tipo === 'json' ? righeJson(txt) : righeXml(txt), righe = lette || { l: righeTesto(txt), tagliato: '' };
@@ -136,7 +136,7 @@ const Apri = (() => {
     if (tipo === 'office') {
       const k = OfficeKind(f.name);
       if (f.size > TESTO_MAX && /^(txt|md|csv)$/.test(k || '')) { it.tipo = 'testo'; it.testo = await testoDi(f); return; }
-      stato(it, 'lavoro', 'Converto in PDF…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Converto in PDF…'); await pausa(); const { OfficePdf } = await carica('OfficePdf');
       const src = k ? f : fileDi(f, f.name + '.txt', 'text/plain');
       const r = await OfficePdf.convert(src, {}, m => stato(it, 'lavoro', 'Converto in PDF: ' + m + '…'));
       it.pdf = r.bytes; it.conv = 'Convertito da ' + (OfficePdf.LABEL[r.kind] || 'documento'); it.pdfNome = nome + '.pdf'; it.note = r.notes || [];
@@ -144,7 +144,7 @@ const Apri = (() => {
     }
     if (tipo === 'testo') {
       if (f.size > TESTO_MAX) { it.testo = await testoDi(f); return; }
-      stato(it, 'lavoro', 'Converto in PDF…'); await pausa(); Later.all();
+      stato(it, 'lavoro', 'Converto in PDF…'); await pausa();
       const r = await codicePdf(righeTesto(await testoDi(f)), nome);
       it.pdf = r.bytes; it.conv = 'Testo in PDF'; it.pdfNome = nome + '.pdf';
       return;
@@ -208,6 +208,7 @@ const Apri = (() => {
   }
   const righeTesto = t => t.replace(/\r\n?/g, '\n').split('\n').slice(0, MAX_RIGHE).map(s => { const m = /^([ \t]*)(.*)$/.exec(s); return { d: m[1].replace(/\t/g, '    ').length / 4, r: [{ t: corto(m[2]) }] }; });
   async function codicePdf(righe, titolo) {
+    const { FlowPdf } = await carica('FlowPdf');
     const M = 2 / 2.54 * 72, sz = 8.5;
     const blocks = righe.map(x => ({ type: 'p', runs: x.r.map(r => ({ fam: 'mono', size: sz, ...r })), size: sz, fam: 'mono', left: Math.min(x.d, 24) * 9, hang: 0, after: 0, lh: 1.32 }));
     if (!blocks.length) blocks.push({ type: 'p', runs: [{ t: '(file vuoto)', color: C_NOTA }], size: sz, after: 0 });
@@ -228,7 +229,7 @@ const Apri = (() => {
     const arrivo = attesa; attesa = false;
     const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri';
     if (routeId() === 'apri' || arrivo) { try { history.replaceState(null, '', url); } catch { } route(); }
-    else { history.pushState(null, '', url); if (navHandler) navHandler(); else route(); }
+    else { history.pushState(null, '', url); if (Stato.navHandler) Stato.navHandler(); else route(); }
   }
   function chiudiTutti() {
     for (const it of items) { (it.foto || []).forEach(x => { if (x.propria) URL.revokeObjectURL(x.url); }); if (it.url) URL.revokeObjectURL(it.url); }
@@ -245,7 +246,7 @@ const Apri = (() => {
   /* ---------- la pagina del visore ---------- */
   let barra = null, corpo = null, latoEl = null, scegli = null;
   function pagina() {
-    runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail('');
+    runCleanups(); Stato.gen++; Stato.strumento = null; Stato.soggetto = ''; Stato.input = []; markRail('');
     Flow.onOpen(null);
     const main = $('#main');
     gen++;
@@ -557,7 +558,7 @@ const Apri = (() => {
     if (it.stato === 'tassonomia') {
       chiudiVista();
       box.replaceChildren(scheda('xbrl', 'Serve la tassonomia del bilancio', it.tassonomia.message,
-        [h('button', { type: 'button', class: 'btn sm primary', onclick: async () => { try { await xbrlAskTaxonomy(it.tassonomia); it.prep = null; it.tassonomia = null; it._comp = null; stato(it, 'lavoro'); prepara(it); } catch { } } }, ic('upload', 15), 'Scegli lo zip della tassonomia'), orig]));
+        [h('button', { type: 'button', class: 'btn sm primary', onclick: async () => { try { const { xbrlAskTaxonomy } = await carica('xbrlAskTaxonomy'); await xbrlAskTaxonomy(it.tassonomia); it.prep = null; it.tassonomia = null; it._comp = null; stato(it, 'lavoro'); prepara(it); } catch { } } }, ic('upload', 15), 'Scegli lo zip della tassonomia'), orig]));
       return;
     }
     if (it.pdf) { if (V.pdfDi !== it) vistaPdf(it); return; }
@@ -773,7 +774,7 @@ const Apri = (() => {
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
     // da uno strumento si torna al file aperto: sul sito gli strumenti hanno un indirizzo proprio, il visore è #apri sulla home
-    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (navHandler) navHandler(); else route(); },
+    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (Stato.navHandler) Stato.navHandler(); else route(); },
     annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove

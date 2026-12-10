@@ -196,7 +196,7 @@ const Scoperta = (() => {
   // hai dato un file allo strumento: se non ha un pulsante per avviare il lavoro (lettori, verifiche, analisi), è già usarlo
   function file(id) {
     if (!TOOLS[id]) return; carica(); st.f[id] = 1; salva();
-    setTimeout(() => { if (CURRENT_TOOL !== id) return; st.r[id] = document.querySelector('#main .tool .btn-run') ? 1 : 0; salva(); }, 1500);
+    setTimeout(() => { if (Stato.strumento !== id) return; st.r[id] = document.querySelector('#main .tool .btn-run') ? 1 : 0; salva(); }, 1500);
   }
   // sei arrivato a un risultato (dal registro delle attività o da un file salvato)
   function fatto(id) { if (!TOOLS[id]) return; carica(); if (st.c[id] && st.f[id]) return; st.c[id] = 1; st.f[id] = 1; st.u[id] = Math.max(st.u[id] || 0, 1); salva(); }
@@ -257,7 +257,7 @@ const Scoperta = (() => {
     if (st.basta || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
     if (Date.now() - (st.t || 0) < (st.ig >= 3 ? INTERVALLO_LENTO : INTERVALLO)) return false;
     // le sezioni (Progetti, Attività…) usano lo stesso contenitore degli strumenti: conta quale strumento è aperto
-    if ((typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL) || !document.querySelector('#main > *')) return false;
+    if ((Stato.strumento) || !document.querySelector('#main > *')) return false;
     if (document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]')) return false;
     return !document.querySelector('.orb-work .wb-doc, .orb-work .wb-head, .scrim, .drawer.open, .nv-pop, .sc-pop, #cmd-dialog, #main .av');
   }

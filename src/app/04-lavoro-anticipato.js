@@ -247,9 +247,9 @@ async function openOcrReview({ doc, st, cache, items, onApply }) {
 
 // le pagine da leggere con l'OCR (quelle con testo si saltano; per il Word le scansioni con testo già riconosciuto si rileggono;
 // le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già)
-const pageMixed = async (doc, p) => { if (typeof PageText === 'undefined') Later.all(); return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed'; };
+const pageMixed = async (doc, p) => { const { PageText } = await carica('PageText'); return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed'; };
 async function ocrTodo(doc, st, pages, hasText, wordMode) {
-  const todo = [], reread = new Set();
+  const todo = [], reread = new Set(), { FormDetect } = await carica('FormDetect');
   for (const p of pages) {
     if (st.skipText) {
       if (hasText[p - 1] == null) hasText[p - 1] = await pageHasText(doc.pdfjs, p);
@@ -273,6 +273,7 @@ async function ocrDocument(doc, st, opts) {
   return ocrDocumentOn(doc, st, opts);
 }
 async function ocrDocumentOn(doc, st, { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null }) {
+  const { DocxOut, PageText, TagPdf } = await carica('DocxOut', 'PageText', 'TagPdf');   // Word, testo già presente, tag di accessibilità
   const learned = OcrLearn.load();
   const N = doc.numPages, Q = OCR_QUALITY[st.quality];
   pages = pages || Array.from({ length: N }, (_, i) => i + 1);
@@ -376,7 +377,7 @@ async function ocrDocumentOn(doc, st, { wordMode = false, word = false, pages = 
         toPage = (x, y) => T(...disp(x, y));
         // il testo che il PDF ha già (es. scritto sopra una scansione) non si ripete nello strato invisibile
         // (se si forza la rilettura delle pagine con testo, invece, l'OCR le riscrive: il loro testo può essere illeggibile)
-        if (st.skipText) try { const pg = await doc.pdfjs.getPage(p); had = typeof PageText !== 'undefined' ? PageText.boxes(await pg.getTextContent(), pg.getViewport({ scale: 1 })) : []; } catch { }
+        if (st.skipText) try { const pg = await doc.pdfjs.getPage(p); had = PageText.boxes(await pg.getTextContent(), pg.getViewport({ scale: 1 })); } catch { }
       }
       const key = page.node.newFontDictionary(font.name, font.ref);
       const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
@@ -440,7 +441,6 @@ async function ocrDocumentOn(doc, st, { wordMode = false, word = false, pages = 
   tagPages.sort((a, b) => a.p - b.p);
   if (tagIt && tagPages.length) {
     try {
-      if (typeof TagPdf === 'undefined') await Later.all();
       const root = TagPdf.node('Document'), tstate = TagPdf.state(), C = pdf.context, PO = PDFLib.PDFOperator, PN = PDFLib.PDFName;
       for (const tp of tagPages) {
         // il contenuto originale (la scansione) è una decorazione: il testo vero è quello riconosciuto
@@ -471,7 +471,7 @@ async function ocrDocumentOn(doc, st, { wordMode = false, word = false, pages = 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const OCR_LANGS = [['ita', 'Italiano'], ['eng', 'Inglese'], ['fra', 'Francese'], ['deu', 'Tedesco'], ['spa', 'Spagnolo']];
 
-async function startOcr(stage, files, { wordMode = false } = {}) {
+async function startOcr(stage, files, t, { wordMode = false } = {}) {
   if (files.length > 1) return startOcrMany(stage, files, { wordMode });
   let file = files[0];
   if (isImage(file)) file = await withBusy('Preparazione dell’immagine…', () => imagesToPdfFile([file], stripExt(file.name) + '.pdf'));
@@ -487,9 +487,9 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
   for (let p = 1; p <= N; p++) { const c = pageCard(doc, p); c.lbl = c.el.querySelector('.page-label'); cards.push(c); grid.append(c.el); }
   const textInfo = h('div', { class: 'hint' }, 'Analisi delle pagine in corso…'), mixed = [];
   (async () => {
-    const gen = GEN;
+    const gen = Stato.gen;
     for (let p = 1; p <= N; p++) {
-      if (gen !== GEN) return;
+      if (gen !== Stato.gen) return;
       try { hasText[p - 1] = await pageHasText(doc.pdfjs, p); } catch { hasText[p - 1] = false; }
       if (hasText[p - 1] && await pageMixed(doc, p).catch(() => false)) mixed.push(p);
       cards[p - 1].lbl.replaceChildren(`Pagina ${p}`, h('div', { class: 'muted small', style: { fontWeight: 600 } }, mixed.includes(p) ? 'scansione + testo aggiunto' : hasText[p - 1] ? 'contiene già testo' : 'immagine / scansione'));
@@ -501,7 +501,7 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
      scansioni di libri perdono bande nere e pagina accanto. Se il guadagno è chiaro si fa da sé (si può togliere), se è
      dubbio solo un consiglio. L'OCR legge «src»: l'originale o la copia con le pagine migliorate. */
   let src = doc;
-  const gen0 = GEN;
+  const gen0 = Stato.gen;
   const imp = { check: OcrCheck.analyze(doc, { file: files[0] }).catch(e => { console.warn('controllo delle pagine', e); return null; }), pages: new Set(), held: new Set(), job: null, a: null };
   const improveEl = h('div', { class: 'stack', hidden: true });
   // il documento con le pagine scelte migliorate (una volta per ogni scelta)
@@ -585,7 +585,7 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
   specUpdate({ delay: 700 });
   // l'esito del controllo: pre-trattamento automatico (con l'opzione per toglierlo) o consiglio
   imp.check.then(a => {
-    if (!a || GEN !== gen0) return;
+    if (!a || Stato.gen !== gen0) return;
     imp.a = a;
     const pp = list => list.length === N ? (N > 1 ? 'tutte le pagine' : 'la pagina') : `${list.length > 1 ? 'pagine' : 'pagina'} ${list.join(', ')}`;
     const whyOf = list => [...new Set(list.flatMap(p => a.pages[p - 1]?.why || []))].join(', ');
@@ -596,7 +596,7 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
       status.textContent = st.improve && imp.pages.size ? 'Preparazione delle pagine migliorate…' : '';
       ensureSource().then(() => { status.textContent = st.improve && src.improved?.length ? `Pronto: ${pp(src.improved)} ${src.improved.length > 1 ? 'migliorate' : 'migliorata'}.` : ''; drawCmp(); });
     };
-    const cmpBtn = h('button', { class: 'btn sm', hidden: true, onclick: () => compareModal(doc.bytes, src.bytes, { title: 'Prima e dopo il miglioramento', labels: ['Originale', 'Migliorata'] }) }, ic('eye', 15), 'Prima e dopo');
+    const cmpBtn = h('button', { class: 'btn sm', hidden: true, onclick: () => carica('compareModal').then(({ compareModal }) => compareModal(doc.bytes, src.bytes, { title: 'Prima e dopo il miglioramento', labels: ['Originale', 'Migliorata'] }), e => Errors.show(e)) }, ic('eye', 15), 'Prima e dopo');
     const drawCmp = () => { cmpBtn.hidden = !(st.improve && src.improved?.length); };
     const toMigliora = () => handoff('migliora', [files[0]]);
     const kids = [];
@@ -755,7 +755,7 @@ const batchNote = (n, errors, extra = []) => [`${plural(n, 'file pronto', 'file 
 
 async function startOcrMany(stage, files, { wordMode = false } = {}) {
   const docs = await batchOpenPdfs(files);
-  if (docs.length === 1) return startOcr(stage, [docs[0].file], { wordMode });
+  if (docs.length === 1) return startOcr(stage, [docs[0].file], null, { wordMode });
   const st = { langs: new Set(['ita']), quality: 'acc', skipText: true, auto: true, clean: false, word: wordMode, wordImages: true, wordFont: 'auto', fix: true, overlap: 'behind', improve: true };
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const chips = h('div', { class: 'chips' });
@@ -1418,7 +1418,7 @@ const DocInsight = (() => {
       // proporzione sul documento intero (se si è guardato un campione)
       if (f.sampled < f.pages) f.scannedShare = f.scanned.length / f.sampled;
       const sample2 = f.text.slice(0, 60000);
-      if (typeof BilancioKit !== 'undefined') f.bilancio = BilancioKit.looksLike(sample2);
+      if (Moduli.BilancioKit) f.bilancio = Moduli.BilancioKit.looksLike(sample2);   // solo se il suo codice c'è già: è un'analisi in sottofondo
       if (typeof PiiKit !== 'undefined' && sample2.trim()) {
         try { for (const x of PiiKit.detect(sample2, { cfs: PiiKit.cfsOf(sample2) })) if (x.sure) f.pii[x.cat] = (f.pii[x.cat] || 0) + 1; } catch (e) { console.warn(e); }
       }
@@ -2263,8 +2263,8 @@ async function startEstrai(stage, files) {
       await Busy.until(reading);
       const on = catsOn();
       const base = many ? `Dati estratti (${docs.length} documenti)` : `${docs[0].base} - dati`;
-      const outs = [];
-      if (st.xlsx) outs.push({ name: base + '.xlsx', bytes: await buildXlsx(on), type: XlsxOut.MIME, info: many ? 'Riepilogo (una riga per documento) e tutti i dati' : 'Riepilogo e tutti i dati, con la pagina' });
+      const outs = [], { XlsxOut } = await carica('XlsxOut');
+      if (st.xlsx) outs.push({ name: base + '.xlsx', bytes: await buildXlsx(XlsxOut, on), type: XlsxOut.MIME, info: many ? 'Riepilogo (una riga per documento) e tutti i dati' : 'Riepilogo e tutti i dati, con la pagina' });
       const blocks = buildBlocks(on);
       if (st.docx) outs.push({ name: base + '.docx', bytes: await Report.docx({ title: many ? 'Dati estratti dai documenti' : `Dati estratti: ${docs[0].name}`, subtitle: subtitle(), blocks }), type: Report.DOCX, info: 'Scheda dei dati' });
       if (st.pdf) outs.push({ name: base + '.pdf', bytes: await Report.pdf({ title: many ? 'Dati estratti dai documenti' : `Dati estratti: ${docs[0].name}`, subtitle: subtitle(), blocks, label: 'Dati estratti' }), info: 'Scheda dei dati' });
@@ -2288,7 +2288,7 @@ async function startEstrai(stage, files) {
     });
     return blocks;
   }
-  async function buildXlsx(on) {
+  async function buildXlsx(XlsxOut, on) {
     const H = (v, w) => ({ t: 's', v, bold: true, fill: '#17181C', color: '#FFFFFF', valign: 'center', wrap: true });
     const S = v => v ? { t: 's', v: String(v), wrap: String(v).length > 40 } : null;
     const N = v => v == null ? null : { t: 'n', v, fmt: '#,##0.00' };

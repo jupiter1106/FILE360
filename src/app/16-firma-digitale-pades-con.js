@@ -124,7 +124,7 @@ const Ricette = (() => {
   async function toPdf(f) {
     const bytes = new Uint8Array(await f.arrayBuffer());
     if (isPdf(f) && !isImage(f)) {
-      if (typeof FirmaKit !== 'undefined' && !FirmaKit.isPdf(bytes)) { const r = await FirmaKit.open(bytes, f.name); if (r.signed && r.type.ext === 'pdf') return { name: stripExt(r.name), bytes: r.content }; }
+      if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) { const { FirmaKit } = await carica('FirmaKit'), r = await FirmaKit.open(bytes, f.name); if (r.signed && r.type.ext === 'pdf') return { name: stripExt(r.name), bytes: r.content }; }
       return { name: stripExt(f.name), bytes };
     }
     const pdf = await PDFDocument.create(), img = await embedImageFile(pdf, f);
@@ -273,7 +273,7 @@ const Ricette = (() => {
     if (!files.length) return toast('Nessun file da elaborare', 'error');
     const sec = await askSecrets(r); if (!sec) return;
     const notes = [];
-    CURRENT_INPUT = [...files];
+    Stato.input = [...files];
     const outs = await withBusy(`Ricetta «${r.name}»…`, () => run(r, files, { ...sec, notes }), { job: true, cancellable: true, subject: `${r.name} · ${plural(files.length, 'file', 'file')}`, bytes: files.reduce((a, f) => a + f.size, 0) });
     if (!outs) return;
     const all = list(); const rec = all.find(x => x.id === r.id); if (rec) { rec.runs = (rec.runs || 0) + 1; rec.last = Date.now(); store(all); }
@@ -351,7 +351,7 @@ const Ricette = (() => {
     const tpl = h('div', { class: 'rc-tpl' });
     /* file (o cartelle) trascinati sopra una ricetta: si esegue su quelli, come con «Esegui su file» */
     const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-    const dropFiles = async e => (typeof filesFromDrop === 'function' ? await filesFromDrop(e.dataTransfer) : [...e.dataTransfer.files]).filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
+    const dropFiles = async e => (await filesFromDrop(e.dataTransfer)).filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
     function dropRun(r, card) {
       card.addEventListener('dragenter', e => { if (hasFiles(e)) { e.preventDefault(); card.classList.add('dropping'); } });
       card.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch { /* niente */ } card.classList.add('dropping'); });
@@ -670,7 +670,7 @@ const Activity = (() => {
   const toolOf = (tool, title) => tool && TOOLS[tool] ? TOOLS[tool].title : title ? title.replace(/…$/, '') : 'file360';
   let lastMark = { gen: -1, at: Date.now() };
   // inizio di un'attesa (anche breve): la durata di un risultato senza lavoro si conta da qui
-  const mark = () => { lastMark = { gen: GEN, at: Date.now() }; };
+  const mark = () => { lastMark = { gen: Stato.gen, at: Date.now() }; };
   let seq = 0, writing = Promise.resolve();
   async function save(e) {
     writing = writing.then(async () => {
@@ -696,7 +696,7 @@ const Activity = (() => {
     return e;
   }
   // lavori (con la coda): inizio e fine
-  function begin(J) { open.set(J, { at: Date.now(), tool: J.tool, title: J.title, inputs: CURRENT_INPUT.slice() }); }
+  function begin(J) { open.set(J, { at: Date.now(), tool: J.tool, title: J.title, inputs: Stato.input.slice() }); }
   function finish(J, state) {
     const o = open.get(J); open.delete(J); if (!o) return;
     const outs = J.result?.outputs || J._outs || [];
@@ -708,11 +708,11 @@ const Activity = (() => {
   function result(outputs, opts = {}) {
     const J = Jobs.running;
     if (J && open.has(J) && !Jobs.light) { J._outs = outputs; return; }
-    record({ tool: CURRENT_TOOL, title: opts.title || '', inputs: CURRENT_INPUT, outputs, outcome: 'completato', ms: lastMark.gen === GEN ? Date.now() - lastMark.at : 0 });
+    record({ tool: Stato.strumento, title: opts.title || '', inputs: Stato.input, outputs, outcome: 'completato', ms: lastMark.gen === Stato.gen ? Date.now() - lastMark.at : 0 });
   }
   function error(info, ctx = {}) {
     if (ctx.job && open.has(ctx.job)) return;   // lo registra la fine del lavoro
-    record({ tool: ctx.tool || CURRENT_TOOL, title: '', inputs: ctx.file ? [ctx.file] : CURRENT_INPUT, outcome: 'errore', ms: lastMark.gen === GEN ? Date.now() - lastMark.at : 0, error: info.text, tech: info.tech });
+    record({ tool: ctx.tool || Stato.strumento, title: '', inputs: ctx.file ? [ctx.file] : Stato.input, outcome: 'errore', ms: lastMark.gen === Stato.gen ? Date.now() - lastMark.at : 0, error: info.text, tech: info.tech });
   }
   const listeners = new Set();
   const changed = () => listeners.forEach(f => { try { f(); } catch { } });

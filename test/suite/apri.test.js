@@ -65,9 +65,9 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
 
   await prova('una funzione scelta dal pannello riceve il documento; «indietro» torna al visore, alla stessa pagina', async () => {
     await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="ruota"], .av-lato .wb-f[data-id="modifica"]').first().click();
-    await page.waitForFunction(() => typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL && !document.querySelector('#main .av'), null, { timeout: 20000 });
+    await page.waitForFunction(() => typeof Stato !== 'undefined' && Stato.strumento && !document.querySelector('#main .av'), null, { timeout: 20000 });
     await page.waitForFunction(() => !document.querySelector('.tool .dropzone'), null, { timeout: 20000 });
-    ok(await page.evaluate(() => /contratto/.test(document.querySelector('.docbar-slot')?.textContent || '') || Flow.preloadFor(CURRENT_TOOL)?.[0]?.name === 'contratto.pdf'), 'lo strumento non ha il documento');
+    ok(await page.evaluate(() => /contratto/.test(document.querySelector('.docbar-slot')?.textContent || '') || Flow.preloadFor(Stato.strumento)?.[0]?.name === 'contratto.pdf'), 'lo strumento non ha il documento');
     await page.goBack(); await page.waitForSelector('#main .av .av-pg', { timeout: 20000 });
     ok(await page.locator('.av-bar h1').innerText() === 'contratto.pdf', 'tornando indietro non c’è il visore con il file');
   });
@@ -78,7 +78,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     ok(/fattura/i.test(await testoPdf()), 'il PDF non mostra la fattura');
     ok(/Fattura elettronica in PDF/.test(await page.locator('.av-meta').innerText()), 'la barra non dice che è convertito');
     await page.locator('.av-bar .av-sg', { hasText: /Fatture/ }).first().click().catch(async () => { await page.locator('.av-lav').click(); await page.locator('.av-lato .wb-f[data-id="fatture"]').click(); });
-    await page.waitForFunction(() => CURRENT_TOOL === 'fatture', null, { timeout: 20000 });
+    await page.waitForFunction(() => Stato.strumento === 'fatture', null, { timeout: 20000 });
     await page.waitForFunction(() => /1\b.*fattur|fattur/i.test(document.querySelector('#main .tool .stage')?.innerText || ''), null, { timeout: 30000 });
     await page.goBack(); await page.waitForSelector('#main .av');
   });
@@ -186,7 +186,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     await page.locator('.av-lav').click();
     ok(/Con tutti i 3 file/.test(await page.locator('.av-lato').innerText()), 'manca «Con tutti i 3 file»');
     await page.locator('.av-lato .av-sez', { hasText: 'Con tutti i 3 file' }).locator('.btn', { hasText: /Unisci/ }).click();
-    await page.waitForFunction(() => CURRENT_TOOL === 'unisci', null, { timeout: 20000 });
+    await page.waitForFunction(() => Stato.strumento === 'unisci', null, { timeout: 20000 });
     await page.waitForFunction(() => document.querySelectorAll('#main .tool .card[data-sort], #main .tool .cards .card:not(.add-card)').length >= 3, null, { timeout: 30000 });
   });
 

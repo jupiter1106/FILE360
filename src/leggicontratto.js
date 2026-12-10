@@ -230,7 +230,6 @@ async function startLeggiContratto(stage, files = []) {
     let worker = null;
     await withBusy('Lettura del contratto…', async () => {
       try {
-        Later.all();
         const r = await TextOf.fromFile(f, { getWorker: async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); }, onProg: (x, m) => Busy.set?.(x, m) });
         const pages = TextOf.stripRepeated(r.pages);
         testoOrig = pages.map(p => p.body).join('\n\n'); nome = f.name; info = `${r.kind}${pages.some(p => p.ocr) ? ', letto con l’OCR' : ''} · ${plural(pages.length, 'pagina', 'pagine')}`;

@@ -63,7 +63,7 @@ def cartella_zip(out):
     cmd = cmd.replace('#==ICONE==#', '$ICONE = @{}; $FORMATI = @{}\n' + estensioni + '\n' + icone)
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
-LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
+LATER_FROM, LATER_TO = '   Migliora scansioni e foto: ritaglio', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
 # Sono chiavi pubbliche per natura (ID client OAuth, chiave API limitata al sito): nessun segreto.
@@ -112,9 +112,28 @@ def solo_latin1(html):
         pos = m.end()
     out.append(tx(html[pos:]))
     return ''.join(out)
+# carica (src/app/00-avvio.js): ogni blocco di codice mette a disposizione i nomi che il programma chiede per nome
+# (carica('X'), Moduli.X, «avvio» nel registro degli strumenti): una riga Later.esporta({...}) in fondo al blocco.
+# Un nome chiesto che non è definito da nessuna parte ferma la build.
+TOP_DEF = re.compile(r'^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^(?:const|class)\s+([A-Za-z_$][\w$]*)', re.M)
+def nomi_definiti(code): return [a or b for a, b in TOP_DEF.findall(code)]
+_CHIESTI = None
+def nomi_chiesti():
+    global _CHIESTI
+    if _CHIESTI is None:
+        testi = '\n'.join(f.read_text(encoding='utf-8') for f in sorted(S.rglob('*.js')) if 'vendor' not in f.parts)
+        chiesti = set(re.findall(r"\bavvio: '(\w+)'", testi)) | set(re.findall(r'\bModuli\.(\w+)', testi))
+        for args in re.findall(r'\bcarica(?:\.pronto|\.subito)?\(([^()]*)\)', testi): chiesti |= set(re.findall(r"'(\w+)'", args))
+        _CHIESTI = chiesti - {'pdflib', 'jszip', 'tesseract', 'brandttf', 'pdfjs'}
+    return _CHIESTI
+_ESPORTATI = set()
+def esporta(code):
+    nomi = sorted(set(nomi_definiti(code)) & nomi_chiesti())
+    _ESPORTATI.update(nomi)
+    return code + ('\nLater.esporta({ ' + ', '.join(nomi) + ' });\n' if nomi else '')
 def lib_blocco(nome, files):
     if not (S / files[-1]).exists(): return ''
-    code = "'use strict';\n" + '\n'.join(rd(f) for f in files if (S / f).exists())
+    code = esporta("'use strict';\n" + '\n'.join(rd(f) for f in files if (S / f).exists()))
     return a_pezzi(f'<script type="text/x-officina-later" data-lib="{nome}" data-gz="1"', base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode(), 'lib-' + nome)
 # moduli di un solo strumento: Analisi di vendite e acquisti (con la mappa), Contratti, Rileva AI (con il modello statistico)
 def vendite_lib():
@@ -154,11 +173,12 @@ def build():
             size += len(L[i]) + 1
             if size > 48000 and i + 1 < z and top.match(L[i + 1]) and re.search(r'[;})]\s*$|\*/\s*$', L[i]): cur.append(i + 1); size = 0
         cur.append(z)
-        chunks = ['\n'.join(L[p:q]) for p, q in zip(cur, cur[1:])]
+        chunks = [esporta('\n'.join(L[p:q])) for p, q in zip(cur, cur[1:])]
         # compressi (gzip + base64) come le librerie: l'HTML da leggere all'apertura è un terzo
-        defs = lambda c: ' '.join(re.findall(r'^(?:async )?function (\w+)', c, re.M))   # funzioni di primo livello del blocco (per Later.need)
+        defs = lambda c: ' '.join(nomi_definiti(c))   # nomi di primo livello del blocco (per Later.need: si esegue fino a quel blocco)
         later = ''.join(f'<script type="text/x-officina-later" data-n="{k}" data-defs="{defs(c)}" data-gz="1">{base64.b64encode(gzip.compress(c.encode("utf-8"), 9, mtime=0)).decode()}</script>\n' for k, c in enumerate(chunks))
         js = '\n'.join(L[:a] + L[z:])
+    js = esporta(js)
     for bad in ('<!--', '</script'):
         if bad in js or any(bad in c for c in chunks): sys.exit(f'ERRORE: la sequenza {bad!r} compare nel JS')
     # pdf.js (370 KB) non si esegue all'apertura: blocco compresso, eseguito alla prima richiesta di pdfjsLib (vedi PdfJs in app.js)
@@ -184,6 +204,8 @@ def build():
     head = rd('head.html')
     if DS_FILES: head = head.replace('<html lang="it">', '<html lang="it" data-ds="2">')
     html = '\n'.join([head, '<style>', css, '</style>', vendor, cloud_script(), '</head>', rd('body.html'), lazy_html + tsl_block() + mappa_lib() + vendite_lib() + data_block_pezzi('mappaitalia', MAPPA_INSIEME), later + '<script>', js, '</script>', rd('tail.html')])
+    mancano = nomi_chiesti() - _ESPORTATI
+    if mancano: sys.exit('ERRORE: carica chiede nomi che nessun blocco definisce: ' + ', '.join(sorted(mancano)))
 
     # il JS deve essere valido (core e blocchi rimandati): un errore di sintassi qui spegnerebbe tutto il programma
     import subprocess, tempfile

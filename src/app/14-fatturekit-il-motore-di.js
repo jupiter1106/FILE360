@@ -2536,7 +2536,7 @@ const FattureKit = (() => {
   async function leggiPdf(bytes, nome){
     let r;
     // il motore pronto prima di leggere (alla prima apertura il worker si sta ancora preparando)
-    try { PdfJs.load(); if (PDF_PORT_READY) await PDF_PORT_READY; r = await estraiDocumento(pdfjsLib, bytes.slice(), PDF_SHARED_WORKER || null); }
+    try { await PdfJs.pronta(); if (PDF_PORT_READY) await PDF_PORT_READY; r = await estraiDocumento(pdfjsLib, bytes.slice(), PDF_SHARED_WORKER || null); }
     catch (e) { throw new Error(/password/i.test(e && e.name || "") ? "PDF protetto da password" : "PDF danneggiato o non leggibile"); }
     if (r.allegati) {
       const inc = [];
@@ -2596,7 +2596,6 @@ const FattureKit = (() => {
     return { hr, vr };
   }
   async function pagineDaScansione(bytes, pagine){
-    if (typeof makeOcrWorker !== "function" && typeof Later !== "undefined") try { Later.all(); } catch (e) { /* moduli già eseguiti */ }
     if (typeof makeOcrWorker !== "function" || typeof ocrRecognizePage !== "function" || typeof OCRPrep === "undefined") return null;
     if (typeof need === "function") await need("tesseract");
     const doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;

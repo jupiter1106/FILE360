@@ -1078,6 +1078,7 @@ const Pipeline = pigro(() => {
     } finally { doc.pdfjs.destroy?.(); }
   }
   async function pdfa(bytes, name, part = 1, onProgress = () => {}) {
+    const { pdfaMake } = await carica('pdfaMake');
     const doc = await openPdf(new File([bytes], name, { type: 'application/pdf' }));
     try {
       const r = await pdfaMake(bytes, doc.pdfjs, { part, mode: 'auto', dpi: 200, quality: 0.85, check: () => Busy.check(), onProgress: f => onProgress(f) });
@@ -1390,6 +1391,7 @@ const RedactKit = (() => {
   }
   /* indice di una pagina scansionata: le parole lette dall'OCR, riportate nelle coordinate della pagina */
   async function ocrIndex(worker, pdfjs, p, { skip = null } = {}) {
+    const { PageText } = await carica('PageText');
     const { data, prep, r } = await ocrRecognizePage(worker, pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']), pixels: false });
     const Mi = OCRPrep.inv(prep.M);
     const toPt = (x, y) => OCRPrep.apply(Mi, x, y).map(v => v / r.scale);
@@ -1538,6 +1540,7 @@ const RedactKit = (() => {
   }
   /* le zone lette una per una, ad alta risoluzione, come righe di testo; le parole già lette (skip) non si ripetono */
   async function ocrZones(worker, pdfjs, p, zones, { skip = null } = {}) {
+    const { PageText } = await carica('PageText');
     if (!zones.length) return { text: '', norm: '', map: [], ocr: true };
     const r = await renderPageCanvas(pdfjs, p, 300, { maxPixels: 40e6 }), k = r.scale;
     let text = ''; const map = [];
@@ -1671,7 +1674,7 @@ async function startRedact(stage, files, _tool, auto = null) {
           if ((few || inv || mixed) && typeof Tesseract !== 'undefined') {
             const w = { then: (res, rej) => getWorker(slot).then(res, rej) };   // avviato solo se la pagina non è già stata letta
             Busy.set(null, `${label || 'Pagina'} ${p} di ${N}: lettura della scansione (OCR)…`);
-            if (mixed) { const pg = await doc.pdfjs.getPage(p), had = PageText.boxes(await pg.getTextContent(), pg.getViewport({ scale: 1 })); idx = RK.mergeIdx(idx, await RK.ocrIndex(w, doc.pdfjs, p, { skip: had })); }
+            if (mixed) { const { PageText } = await carica('PageText'), pg = await doc.pdfjs.getPage(p), had = PageText.boxes(await pg.getTextContent(), pg.getViewport({ scale: 1 })); idx = RK.mergeIdx(idx, await RK.ocrIndex(w, doc.pdfjs, p, { skip: had })); }
             else idx = await RK.ocrIndex(w, doc.pdfjs, p);
           }
         }
@@ -1920,7 +1923,7 @@ async function startRedact(stage, files, _tool, auto = null) {
           // bianco, è un foglio anche se la lettura rapida l'ha preso per una foto)
           const paper = () => { let w = 0, n = 0; for (let j = 0; j < pim.a.length; j += 4 * 7) { n++; if (pim.a[j] > 200 && pim.a[j + 1] > 200 && pim.a[j + 2] > 200) w++; } return w / Math.max(1, n) > 0.85; };
           if (idx.scan && (!idx.photo || paper())) {
-            if (typeof ScanEdit === 'undefined') await Later.all();
+            const { ScanEdit } = await carica('ScanEdit');
             const g = new Uint8Array(pim.w * pim.h); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (pim.a[j] * 77 + pim.a[j + 1] * 150 + pim.a[j + 2] * 29) >> 8;
             // le «parole» lette con poca sicurezza o senza senso (i tratti di una firma letti come lettere) non sono testo:
             // se restassero, la firma che coprono non si troverebbe
@@ -2355,12 +2358,3 @@ async function startRedactMany(stage, files) {
     }, { cancellable: true });
   }
 }
-
-/* =====================================================================
-   Documento Word (.docx) dal testo riconosciuto (OCR) o dal testo del PDF:
-   paragrafi, allineamento, rientri, elenchi, formattazione misurata parola per parola
-   (carattere, dimensione, grassetto, corsivo, sottolineato, barrato, colore, evidenziazione),
-   tabelle vere (anche con celle unite e sfondi), immagini separate (loghi, firme, timbri).
-   Unità interne: punti tipografici, pagina "dritta" con origine in alto a sinistra.
-   ===================================================================== */
-// (spostato qui: si carica con gli strumenti, non all’avvio)

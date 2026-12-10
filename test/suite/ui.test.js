@@ -1941,7 +1941,8 @@ f.close()`]);
     const img = await tel.evaluate(async () => { const f = await Passa.immagineAbbinamento(); const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
     fs.writeFileSync(path.join(dir, 'abbina.png'), Buffer.from(img, 'base64'));
     await pc.locator('.pa-abb input[type=file]').setInputFiles(path.join(dir, 'abbina.png'));
-    await tel.waitForSelector('.pa-stato', { timeout: 30000 }); await pc.waitForSelector('.pa-stato', { timeout: 30000 });
+    // collegamento vero tra due browser (WebRTC): con la batteria che occupa tutti i processori può superare i 30 s
+    await tel.waitForSelector('.pa-stato', { timeout: 60000 }); await pc.waitForSelector('.pa-stato', { timeout: 60000 });
     ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
   } finally { await b2?.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

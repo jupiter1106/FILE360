@@ -264,7 +264,6 @@ const RilevaAI = (() => {
       const raw = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 30e6)));
       for (const m of raw.matchAll(/\/(?:BaseFont|FontName)\s*\/(?:[A-Z]{6}\+)?([^\s/<>\[\]()]+)/g)) fonts.add(m[1].replace(/#20/g, ' ').replace(/[-,](?:Bold|Italic|Regular|Medium|Light|BoldItalic|Semibold)$/i, ''));
       // scansione: le pagine si migliorano e si leggono con l'OCR (motore condiviso), poi l'analisi lavora sul testo letto
-      if (R0.text.replace(/\s/g, '').length < 40 && doc.numPages && typeof makeOcrWorker !== 'function') try { Later.all(); } catch { }
       if (R0.text.replace(/\s/g, '').length < 40 && doc.numPages && typeof makeOcrWorker === 'function') {
         let w = null;
         try {
@@ -391,7 +390,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RilevaAI;
 /* ---------- lo strumento ---------- */
 async function startRilevaAI(stage, files = []) {
   const R = RilevaAI;
-  if (!R.modello() && typeof Later !== 'undefined') Later.all();  // il modello dello stile sta in un blocco eseguito dopo
   const docs = []; let cur = 0, refs = [], pasteMeta = null;
   const LIVELLO = d => d.prove.some(p => p.forza === 'certa') ? 'certa' : d.prove.some(p => p.forza === 'forte') ? 'forte' : d.stile?.ai ? 'stile' : d.stile?.parte ? 'parte' : d.prove.length ? 'indizio' : d.stile?.vicino ? 'incerto' : 'nessuna';
   const analizza = d => { d.prove = R.prove(d.text, d); d.stile = R.stile(d.text); d.conf = refs.length ? R.confronta(d.text, refs) : []; return d; };
