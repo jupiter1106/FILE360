@@ -56,6 +56,8 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text().slice(0, 300)); });
   await page.goto(appUrl());
   await page.waitForSelector('.tool-card, .hm-tool, .intent');
+  // la home completa «Tutti i servizi» nei momenti liberi subito dopo l'apertura: le prove partono a home completa
+  await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 20000 }).catch(() => { });
   return { ctx, page };
 }
 // apre uno strumento e gli dà i file (dal riquadro di caricamento)
@@ -68,4 +70,13 @@ async function openTool(page, id, files = FILE_FOR[id]) {
   }
 }
 const idle = async (page, ms = 20000) => { await page.waitForFunction(() => !document.querySelector('.scrim.busy'), null, { timeout: ms }).catch(() => {}); };
-module.exports = { closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };
+// attende che una condizione asincrona nella pagina sia vera (waitForFunction non aspetta le promesse: una promessa è sempre «vera»)
+async function finche(page, fn, arg, { timeout = 15000, ogni = 300 } = {}) {
+  const fine = Date.now() + timeout;
+  for (; ;) {
+    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (Date.now() > fine) throw new Error('condizione non raggiunta in ' + timeout + ' ms');
+    await new Promise(r => setTimeout(r, ogni));
+  }
+}
+module.exports = { finche, closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };
