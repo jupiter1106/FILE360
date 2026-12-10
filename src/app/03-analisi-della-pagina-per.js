@@ -1,4 +1,5 @@
-import { Busy, carica, clamp, need, parallelSlots, renderPageCanvas } from './00-avvio.js';
+import { Busy, carica, clamp, need, renderPageCanvas } from './00-avvio.js';
+import { parallelSlots } from './attrezzi-pdf.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 /* =====================================================================

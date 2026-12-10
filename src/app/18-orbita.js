@@ -1,9 +1,8 @@
-import { cameraButton, plural } from './00-avvio.js';
+import { Moduli, cameraButton, carica, plural } from './00-avvio.js';
 import { INTENTS, PROFILES, Prefs, TOOLS, dropOpens, favStar, foldText, homeSearch, nav, onLeave, urlFor } from './01-motore-testo-pdf.js';
-import { CMD_SYNONYMS, Cmd, Favs } from './02-preferiti-recenti-e-command.js';
+import { Cmd, Favs } from './02-preferiti-recenti-e-command.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Scoperta } from './17b-scoperta.js';
-import { ORBITA_ILL } from './19-orbita-ill.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { BgFlow } from '../ux.js';
 /* ---------- Home «Orbita» ----------
@@ -49,7 +48,7 @@ export const Orbita = (() => {
   const catOf = {}; CAT.forEach(c => c[5].forEach(id => { catOf[id] = c; }));
   const esiste = id => !!TOOLS[id] && !!T[id];
   const vai = id => e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); Flow.go(id); };
-  const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', (typeof CMD_SYNONYMS !== 'undefined' && CMD_SYNONYMS[id]) || ''].join(' '));
+  const qOf = id => foldText([T[id][0], T[id][1], TOOLS[id].title, TOOLS[id].short, TOOLS[id].desc, (typeof INTENTS !== 'undefined' && INTENTS.find(y => y[0] === id)?.[1]) || '', Moduli.CMD_SYNONYMS?.[id] || ''].join(' '));
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
   let io = null, vista = null;
@@ -63,7 +62,9 @@ export const Orbita = (() => {
   const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return; el.dataset.ill = '1';
-    const html = ORBITA_ILL[el.dataset.id]; if (html) el.innerHTML = html;   // testo fisso del programma, nessun dato dell'utente
+    // le scene arrivano col loro modulo (dati, fuori dall'avvio): a pagina ferma sono già lì, si riempiono quando la scheda si avvicina
+    const metti = ill => { const html = ill[el.dataset.id]; if (html) el.innerHTML = html; };   // testo fisso del programma, nessun dato dell'utente
+    if (Moduli.ORBITA_ILL) metti(Moduli.ORBITA_ILL); else carica('ORBITA_ILL').then(m => metti(m.ORBITA_ILL)).catch(() => { });
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's');   // il fotogramma da mostrare se le animazioni sono spente
     // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
     if (ro) ro.observe(el); else scala(el);
@@ -90,7 +91,7 @@ export const Orbita = (() => {
       h('span', { class: 'led', 'aria-hidden': 'true' }));
     dropOpens(a, id);
     if (!lista) return a;
-    const w = h('div', { class: 'tl-w orb-w' + (sz ? ' ' + sz : '') + (typeof Favs !== 'undefined' && Favs.has(id) ? ' fav' : ''), dataset: { id, q: qOf(id) } }, a);
+    const w = h('div', { class: 'tl-w orb-w' + (sz ? ' ' + sz : '') + (typeof Favs !== 'undefined' && Favs.has(id) ? ' fav' : ''), dataset: { id } }, a);
     if (typeof Favs !== 'undefined') w.append(favStar(id));
     return w;
   }
@@ -266,12 +267,18 @@ export const Orbita = (() => {
     // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
     queueMicrotask(() => {
       const input = document.querySelector('.orb-hero .home-search-input');
+      // i sinonimi della ricerca arrivano col loro modulo: si chiedono appena si mette il cursore nella casella e, se
+      // si scrive prima che ci siano, la ricerca si ripete da sola quando arrivano (stessi risultati di sempre)
+      const sinonimi = () => Moduli.CMD_SYNONYMS ? null : carica('CMD_SYNONYMS').then(() => { if (input.value.trim()) input.dispatchEvent(new Event('input')); }, () => { });
+      input?.addEventListener('focus', sinonimi, { once: true });
       input?.addEventListener('input', () => {
         const words = foldText(input.value).split(/\s+/).filter(w => w.length > 1);
+        if (words.length && !Moduli.CMD_SYNONYMS) sinonimi();
+        const qDi = w => w.dataset.q || (Moduli.CMD_SYNONYMS ? (w.dataset.q = qOf(w.dataset.id)) : qOf(w.dataset.id));
         if (!words.length) { box.classList.remove('cerca'); none.hidden = true; mostra(); return; }
         gruppi.forEach(g => g.lista && riempiGruppo(g));
         box.classList.add('cerca'); let shown = 0;
-        box.querySelectorAll('.tl-w').forEach(w => { const ok = words.every(x => w.dataset.q.includes(x)); w.hidden = !ok; if (ok) shown++; });
+        box.querySelectorAll('.tl-w').forEach(w => { const q = qDi(w), ok = words.every(x => q.includes(x)); w.hidden = !ok; if (ok) shown++; });
         box.querySelectorAll('.orb-grp').forEach(s => { s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])'); });
         titolo.textContent = 'Risultati'; conta.textContent = plural(shown, 'servizio', 'servizi');
         none.hidden = !!shown;
@@ -353,7 +360,9 @@ export const Orbita = (() => {
     let q = '';
     const cerca = () => {
       n = 0;
-      const r = typeof Cmd !== 'undefined' && Cmd.rank ? Cmd.rank(q) : Object.keys(TOOLS).filter(id => (TOOLS[id].title + ' ' + TOOLS[id].desc).toLowerCase().includes(q.toLowerCase()));
+      // la classifica della ricerca generale: se non è ancora arrivata, la ricerca si ripete appena c'è
+      if (!Moduli.CmdPalette) Cmd.prepara().then(() => { if (q && lista.isConnected) cerca(); }, () => { });
+      const r = Cmd.rank(q);
       const qui = r.filter(id => ok.has(id)), fuori = r.filter(id => !ok.has(id) && TOOLS[id]).slice(0, 6);
       const altro = id => h('a', { class: 'wb-f-x', href: urlFor(id), dataset: { id }, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); nav(id); } },
         h('span', { class: 'wb-f-xi', 'aria-hidden': 'true' }, ic(TOOLS[id].icon, 15)), (T[id] || [TOOLS[id].title])[0]);

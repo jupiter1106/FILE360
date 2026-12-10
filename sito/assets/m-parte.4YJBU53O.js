@@ -1,0 +1,1 @@
+import{a}from"./m-parte.UUKPPPK2.js";import"./m-parte.U5DF2UN3.js";import"./m-parte.IUKKPYAL.js";import"./m-parte.U5HQFMKS.js";import"./m-parte.LUGGJLIP.js";import"./m-parte.7VFF3MSC.js";import"./m-parte.BG2OJR7V.js";import"./m-parte.TJIUOKCO.js";export{a as FattureKit};

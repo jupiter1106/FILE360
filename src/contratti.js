@@ -1,6 +1,7 @@
-import { checkbox, download, modal, openPdf, plural, seg, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { checkbox, download, modal, plural, seg, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
 import { FillKit } from './app/10-conversione-pdf-a-1b.js';
+import { openPdf, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { COMUNI_IT } from './comuni-it.js';
 import { FlowPdf } from './office.js';

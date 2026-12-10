@@ -1,13 +1,15 @@
-import { Busy, Errors, FONT_CSS, Stato, Viewer, advanced, canvasToBytes, checkbox, closeAllModals, confirmDlg, copyText, correggiOcrCodici, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, openPdf, parallelSlots, parseRanges, pdfDocument, pdfSafe, plural, rangesText, renderPageCanvas, saveDoc, sec, seg, showResult, storiaModifiche, stripExt, testoDaByte, toast, withBusy, workspace } from './app/00-avvio.js';
+import { Busy, Errors, Stato, canvasToBytes, checkbox, closeAllModals, copyText, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
 import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
-import { decodeImageFile, imagesToPdfFile } from './app/02-preferiti-recenti-e-command.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { DocFields, PiiKit, Report, batchOpenPdfs, batchRow, batchThumb } from './app/04-lavoro-anticipato.js';
 import { Impose, MMPT, askText } from './app/05-impaginazione-tutte-le-pagine.js';
 import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
 import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { FT } from './app/14b-fatture-elettroniche-interfaccia.js';
+import { FONT_CSS, advanced, confirmDlg, correggiOcrCodici, openPdf, parallelSlots, parseRanges, rangesText, sec, storiaModifiche, testoDaByte, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
+import { decodeImageFile, imagesToPdfFile } from './app/immagini.js';
+import { Viewer } from './app/visore.js';
 /* =====================================================================
    Servizi per professione (src/pro.js): letture di documenti ricorrenti (estratto conto, F24 e dichiarazioni,
    visure, esami di laboratorio), QR di pagamento SEPA, copia conforme, misure in scala, conteggio delle parole,

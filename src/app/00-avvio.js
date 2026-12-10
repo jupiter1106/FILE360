@@ -1,10 +1,6 @@
-import { SEO, TOOLS, cleanups, handoff, nav, onLeave, openTool, routeId } from './01-motore-testo-pdf.js';
-import { DocStruct } from './02-preferiti-recenti-e-command.js';
-import { OcrPool, SharedRead } from './03-analisi-della-pagina-per.js';
-import { DocKind } from './04-lavoro-anticipato.js';
-import { PdfCrypt, unlockForOpen } from './05-impaginazione-tutte-le-pagine.js';
-import { Ads, Flow, Loader, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
-import { Activity, Cloud } from './16-firma-digitale-pades-con.js';
+import { TOOLS, cleanups, handoff, nav, openTool, routeId } from './01-motore-testo-pdf.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Activity } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
@@ -50,7 +46,7 @@ export const Blocchi = {
   },
 };
 const LibPigre = {
-  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF' },
+  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF', pako: 'pako' },   // pako rimandata solo sul sito
   el(lib) { return Blocchi.el(lib); },
   esegui(lib) { Blocchi.esegui(this.el(lib)); },
   // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
@@ -131,6 +127,13 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 carica.tutti = () => Promise.all(SOTTOFONDO.map(modulo)).then(() => Moduli);
+// «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
+// c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
+export function osservaDoc(bytes, paint) {
+  let sub = null, spento = false;
+  carica('DocInsight').then(({ DocInsight }) => { if (!spento) sub = DocInsight.of(bytes, f => paint(f, DocInsight)); }).catch(e => console.warn('analisi del documento', e));
+  return { off() { spento = true; sub?.off?.(); } };
+}
 carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
    scaricano subito tutti insieme (modulepreload, senza eseguirli); a pagina caricata e senza fretta anche le librerie e i
@@ -274,15 +277,6 @@ export function cameraButton(onFiles, { label = 'Scatta una foto', cls = '' } = 
 }
 export const MAX_CANVAS_PX = 16e6; // under the iOS canvas limit (16.7 MP)
 
-
-// pausa minima per lasciare respirare la pagina. Non usa setTimeout: nelle schede in secondo piano il browser lo rallenta
-// (fino a una volta al minuto) e le elaborazioni sembravano ferme finché non si tornava su Officina.
-export const tick = (() => {
-  if (typeof MessageChannel === 'undefined') return () => new Promise(r => setTimeout(r, 0));
-  const ch = new MessageChannel(), q = [];
-  ch.port1.onmessage = () => { const r = q.shift(); r && r(); };
-  return () => new Promise(r => { q.push(r); ch.port2.postMessage(0); });
-})();
 /* lavoro in corso con la scheda in secondo piano: avanzamento nel titolo della scheda, avviso a fine lavoro,
    niente chiusura accidentale e la scheda resta attiva (un «lock» impedisce al browser di sospenderla) */
 const BgWork = {
@@ -314,20 +308,6 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // perché ogni nodo inserito fa ricontrollare le regole :has() e con migliaia di miniature costa il ricalcolo di tutta la pagina
 export const setText = (el, t) => { if (!el) return; t = String(t); const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== t) n.data = t; } else if (el.textContent !== t) el.textContent = t; };
 export const stripExt = n => n.replace(/\.[^.]+$/, '');
-// testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
-// iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
-export function testoDaByte(bytes, name = 'file') {
-  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 3 && bytes[3] === 4) throw new Error(`«${name}» è un archivio compresso (ZIP), non un testo: estrai i documenti e caricali uno per uno.`);
-  if ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF)) return new TextDecoder(bytes[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(bytes).replace(/^\ufeff/, '');
-  const testa = bytes.subarray(0, 65536); let ctrl = 0;
-  for (const b of testa) if (b === 0 || b < 9 || (b > 13 && b < 32 && b !== 27)) ctrl++;
-  if (testa.includes(0) || ctrl > Math.max(8, testa.length * 0.02)) throw new Error(`«${name}» non contiene testo leggibile: sembra un file binario o danneggiato.`);
-  const t = new TextDecoder('utf-8').decode(bytes), rotti = (t.match(/\ufffd/g) || []).length;
-  // quasi tutti i caratteri non ASCII illeggibili in UTF-8: è un testo salvato in Latin-1 / Windows-1252
-  if (rotti && rotti > (t.match(/[^\x00-\x7f]/g) || []).length * 0.5) return new TextDecoder('windows-1252').decode(bytes);
-  return t.replace(/^\ufeff/, '');
-}
-export const ensurePdf = n => { n = (n || 'documento').trim().replace(/[\\/:*?"<>|]+/g, '-'); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
 export const isImage = f => IMG_EXT_RE.test(f.name) || (/^image\//.test(f.type) && !/svg/.test(f.type));
 export const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) || /\.pdf(\.p7m)+$|\.(p7m|tsd|m7m)$/i.test(f.name);
 export function fmtSize(b) {
@@ -336,70 +316,8 @@ export function fmtSize(b) {
   return (b / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
 }
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-export function hexToRgb(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '') || [0, '000000'];
-  const n = parseInt(m[1], 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-export const toHex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-export function loadImage(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Immagine non leggibile')); i.src = src; });
-}
 export function canvasToBytes(canvas, type = 'image/jpeg', q = 0.85) {
   return new Promise((res, rej) => canvas.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a))) : rej(new Error('Conversione immagine non riuscita')), type, q));
-}
-
-/* gli stili aggiunti a pagina aperta (animazioni degli strumenti) stanno nello stesso livello del CSS storico:
-   così tra loro valgono le regole di sempre e il design system, fuori dai livelli, ha l'ultima parola */
-export const inLegacy = css => document.documentElement.dataset.ds ? '@layer legacy{' + css + '}' : css;
-
-/* ---------- page ranges ---------- */
-export function parseRanges(str, max) {
-  const groups = [];
-  for (const tok of String(str).split(/[,;]+/)) {
-    const t = tok.trim();
-    if (!t) continue;
-    let a, b;
-    const m = t.match(/^(\d*)\s*[-–]\s*(\d*)$/);
-    if (m && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : max; }
-    else if (/^\d+$/.test(t)) a = b = +t;
-    else throw new Error(`"${t}" non è un intervallo valido (es. 1-3, 5, 8-)`);
-    if (a < 1 || b > max || a > b) throw new Error(`"${t}" è fuori dalle pagine 1–${max}`);
-    const g = []; for (let i = a; i <= b; i++) g.push(i);
-    groups.push(g);
-  }
-  if (!groups.length) throw new Error('Indica almeno una pagina');
-  return groups;
-}
-
-// [2,3,4,7] → «2-4, 7»
-export function rangesText(list) {
-  const a = [...new Set(list)].sort((x, y) => x - y), out = [];
-  for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}-${a[j]}` : `${a[i]}`); i = j; }
-  return out.join(', ');
-}
-/* ---------- estrai pagine (Organizza, Modifica) ----------
-   Le pagine estratte diventano un PDF in più; il documento di partenza resta com'è, oppure (se si sceglie di toglierle)
-   la sua nuova versione senza quelle pagine diventa il documento su cui si continua a lavorare. */
-export async function pdfWithPages(bytes, idx) {
-  const src = await loadLib(bytes), out = await PDFDocument.create();
-  const cp = await out.copyPages(src, idx); cp.forEach(p => out.addPage(p));
-  DocStruct.carry(out, [{ src, map: k => { const j = idx.indexOf(k); return j >= 0 ? j : undefined; } }]);
-  return saveDoc(out);
-}
-// posizione nel file nuovo di ogni pagina d'origine (la prima volta che compare: le copie non hanno segnalibri)
-export function posMap(entries) {
-  const m = new Map(), all = new Map(); entries.forEach((e, j) => { if (e.src === 'blank') return; if (!m.has(e.src)) m.set(e.src, j); if (!all.has(e.src)) all.set(e.src, []); all.get(e.src).push(j); });
-  const f = k => m.get(k); f.all = k => all.get(k) || []; return f;   // (all: tutte le posizioni di una pagina usata più volte)
-}
-export function showExtracted({ base, positions, extracted, rest = null }) {
-  const n = positions.length, lab = n === 1 ? `pagina-${positions[0]}` : `pagine ${rangesText(positions)}`;
-  const ex = { name: `${base}-${lab}.pdf`, bytes: extracted, info: n === 1 ? 'pagina estratta' : `${n} pagine estratte` };
-  const title = n === 1 ? 'Pagina estratta' : 'Pagine estratte';
-  if (typeof Activity !== 'undefined') try { Activity.result(rest ? [ex, { name: `${base}-senza.pdf`, bytes: rest }] : [ex], { title }); } catch { }
-  if (!rest) return showResultNow([ex], { title, note: 'Il documento di partenza resta com’è: le pagine sono anche nel nuovo PDF.', noNext: true, _fromJob: true });
-  const r = { name: `${base}-senza ${lab.replace(/^pagina-/, 'pagina ')}.pdf`, bytes: rest, info: 'il documento senza le pagine estratte' };
-  return showResultNow([ex, r], { title, note: n === 1 ? 'La pagina è stata tolta dal documento: continui a lavorare sulla versione senza di essa.' : 'Le pagine sono state tolte dal documento: continui a lavorare sulla versione senza di esse.', primary: 0, version: 1, noNext: true, reloadAfter: true });
 }
 
 /* ---------- toast ---------- */
@@ -408,36 +326,9 @@ export function toast(msg, kind = '') {
   $('#toasts').append(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, kind === 'error' ? 5200 : 3200);
 }
-/* annuncio per chi usa un lettore di schermo (una sola regione, discreta) */
-export function say(msg) {
-  let r = document.getElementById('sr-say');
-  if (!r) { r = h('div', { id: 'sr-say', class: 'sr-only', role: 'status' }); document.body.append(r); }
-  r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 60);
-}
-/* spostare una scheda con i pulsanti: il fuoco resta sullo stesso pulsante (o sull'altro, se si è arrivati in fondo) e lo si annuncia */
-export function keepMoveFocus(el, label, other, msg) {
-  requestAnimationFrame(() => {
-    const b = el.querySelector(`[aria-label="${label}"]`), o = el.querySelector(`[aria-label="${other}"]`);
-    (b && !b.disabled ? b : o || b)?.focus();
-    say(msg);
-  });
-}
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
 // «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
 export function segnala(opz = {}) { return carica('Segnala').then(({ Segnala }) => Segnala.apri(opz), e => Errors.show(e)); }
-/* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
-   servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */
-function segnalaRisultato(outputs, fr = {}, note = '') {
-  const tipoDi = n => /\.pdf$/i.test(n) ? 'application/pdf' : '';
-  const src = [];
-  try { if (fr.pushed && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) src.push(new File([pb], outputs[0]?.name || 'documento.pdf', { type: 'application/pdf' })); } } catch { }
-  if (!src.length) for (const f of Stato.input) if (f && f.size != null && !outputs.some(o => o.bytes?.length === f.size && o.name === f.name)) src.push(f);
-  if (!src.length) try { const st = typeof Flow !== 'undefined' && Flow.active() ? Flow.exportSession?.() : null; const v = st?.versions?.[st.cur ?? st.versions.length - 1]; if (v?.bytes) src.push(new File([v.bytes], v.name || 'documento.pdf', { type: 'application/pdf' })); } catch { }
-  const tag = (f, ruolo) => { try { f.ruolo = ruolo; } catch { } return f; };
-  const files = [...src.slice(0, 4).map(f => tag(f, 'di partenza')), ...outputs.slice(0, 4).map(o => tag(new File([o.bytes], o.name, { type: o.type || tipoDi(o.name) }), 'prodotto'))];
-  const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
-  segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '—', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
-}
 export function toastActions(msg, actions, ms = 7000, icona = 'check') {
   const t = h('div', { class: 'toast act', role: 'status' }, ic(icona, 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
@@ -456,7 +347,6 @@ class CancelError extends Error { constructor() { super('Operazione annullata');
 // errore con un codice (per spiegarlo meglio a chi lo vede)
 // letture delle scansioni fatte in questa sessione (Modifica): solo in memoria, si perdono chiudendo la scheda
 export const READ_CACHE = new Map();
-export const cloneRead = v => { try { return structuredClone(v); } catch { return null; } };
 /* =====================================================================
    Centro privacy. I documenti non escono mai dal dispositivo; qui si vede (e si cancella) tutto ciò che il
    prodotto tiene in questo browser: progetti e versioni, registro, dati personali per compilare i moduli,
@@ -516,7 +406,7 @@ export const Privacy = (() => {
   function lock() { key = null; plain.clear(); }
   async function unprotect(pass) { if (!key && !(await unlock(pass))) return false; for (const [n, v] of plain) raw.set(n, v); const c = cfg(); delete c.vault; setCfg(c); lock(); return true; }
   // cancellazioni
-  const memClear = () => { try { SharedRead.clear(); } catch { } try { READ_CACHE.clear(); } catch { } try { OcrPool.clear(); } catch { } };
+  const memClear = () => { try { Moduli.SharedRead?.clear(); } catch { } try { READ_CACHE.clear(); } catch { } try { Moduli.OcrPool?.clear(); } catch { } };
   async function clearProjects() { try { await Store.clear('progetti'); await Store.clear('blobs'); await Store.clear('ripresa'); } catch (e) { console.warn(e); } }
   async function clearLog() { try { await Store.clear('attivita'); } catch (e) { console.warn(e); } }
   function clearPersonal() { for (const n of personalKeys()) raw.del(n); plain.clear(); }
@@ -538,68 +428,10 @@ export const Privacy = (() => {
     setTimeout(() => { startup(); if (vaultOn() && personalKeys().length && typeof toastActions === 'function') toastActions('I tuoi dati personali salvati sono protetti dalla frase segreta', [['Sblocca', () => open()]], 9000); }, 1500);
     window.addEventListener('pagehide', () => { if (cfg().temp) { clearPersonal(); clearPrefs(); clearProjects(); clearLog(); } });
   }
-  // la finestra
-  async function sizes() {
-    const n = async s => { try { return (await Store.keys(s)).length; } catch { return 0; } };
-    let blobBytes = 0; try { for (const b of await Store.all('blobs')) blobBytes += b?.size || 0; } catch { }
-    let personal = 0, prefs = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !OURS(k) || KEEP(k)) continue; const len = (raw.get(k) || '').length * 2; if (PERSONAL(k)) personal += len; else prefs += len; } } catch { }
-    return { projects: await n('progetti'), blobBytes, log: await n('attivita'), personal, prefs, mem: (() => { try { return SharedRead.size(); } catch { return 0; } })() };
-  }
-  async function askPass(title, { confirm = false } = {}) {
-    return new Promise(res => {
-      let done = false;
-      const p1 = h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Frase segreta' }), p2 = confirm ? h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Ripeti la frase', style: { marginTop: '8px' } }) : null;
-      const msg = h('div', { class: 'small', style: { color: 'var(--danger, #c00)', minHeight: '18px', marginTop: '6px' } });
-      const fin = v => { if (done) return; if (v != null && confirm) { if (v.length < 8) { msg.textContent = 'Almeno 8 caratteri.'; return; } if (v !== p2.value) { msg.textContent = 'Le due frasi non coincidono.'; return; } } done = true; m.close(); res(v); };
-      [p1, p2].filter(Boolean).forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') fin(p1.value); }));
-      const m = modal([h('h3', {}, title), p1, p2, msg, h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '8px' } }, h('button', { class: 'btn', onclick: () => fin(null) }, 'Annulla'), h('button', { class: 'btn primary', onclick: () => fin(p1.value) }, 'Conferma'))], { width: 420, onClose: () => { if (!done) { done = true; res(null); } } });
-      setTimeout(() => p1.focus(), 30);
-    });
-  }
-  async function open() {
-    // tre parti: in alto titolo e chiusura, al centro l'elenco che scorre, in basso le due azioni sempre visibili
-    const body = h('div', { class: 'pd-scroll' }), foot = h('div', { class: 'pd-foot' });
-    let m = null;
-    const head = h('div', { class: 'pd-head' },
-      h('span', { class: 'pd-mark', 'aria-hidden': 'true' }, ic('shield', 20)),
-      h('div', { class: 'pd-ht' }, h('h3', {}, 'Privacy e dati sul dispositivo'),
-        h('p', {}, 'I documenti non vengono mai caricati su internet. Qui sotto trovi quello che resta in questo browser: puoi cancellarlo quando vuoi.')),
-      h('button', { type: 'button', class: 'icon-btn pd-x', title: 'Chiudi', 'aria-label': 'Chiudi', onclick: () => m?.close() }, ic('x', 18)));
-    m = modal([head, body, foot], { width: 600, cls: 'pd-modal' });
-    const kb = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-    async function draw() {
-      const z = await sizes(), c = cfg(), locked = vaultOn() && !key;
-      const item = (icon, title, desc, info, label, fn, ok) => h('div', { class: 'pd-item' + (info ? '' : ' is-empty') },
-        h('span', { class: 'pd-ic', 'aria-hidden': 'true' }, ic(icon, 17)),
-        h('div', { class: 'pd-txt' }, h('b', {}, title), h('span', {}, desc)),
-        h('div', { class: 'pd-side' }, h('span', { class: 'pd-size' }, info || 'Vuoto'),
-          info ? h('button', { type: 'button', class: 'btn sm ghost pd-del', 'aria-label': `${label}: ${title}`, onclick: async () => { await fn(); toast(ok); draw(); } }, label) : null));
-      const sec = (title, ...kids) => h('section', { class: 'pd-sec' }, h('h4', {}, title), ...kids);
-      body.replaceChildren(
-        sec('Cosa resta su questo dispositivo',
-          h('div', { class: 'pd-list' },
-            item('project', 'Progetti e versioni', 'File aperti, versioni e risultati, per riprendere il lavoro.', z.projects ? `${z.projects} · ${kb(z.blobBytes)}` : '', 'Cancella', clearProjects, 'Progetti cancellati'),
-            item('activity', 'Registro delle attività', 'Le operazioni fatte, con l’impronta dei file (mai il contenuto).', z.log ? `${z.log} voci` : '', 'Cancella', clearLog, 'Registro cancellato'),
-            item('form', 'Dati personali per i moduli', 'Profilo, valori ricordati, firme e timbri, bozza del contratto.' + (vaultOn() ? (locked ? ' Protetti e bloccati.' : ' Protetti.') : ''), z.personal ? kb(z.personal) : '', 'Cancella', async () => clearPersonal(), 'Dati personali cancellati'),
-            item('star', 'Preferenze', 'Preferiti, ricette e scelte degli strumenti.', z.prefs ? kb(z.prefs) : '', 'Cancella', async () => clearPrefs(), 'Preferenze cancellate'),
-            item('ocr', 'Letture in memoria', 'Testo letto dalle scansioni in questa scheda: sparisce chiudendola.', z.mem ? `${z.mem} pagine` : '', 'Svuota', async () => memClear(), 'Memoria svuotata'))),
-        sec('Cancellazione automatica',
-          h('p', { class: 'pd-note' }, 'Progetti e registro più vecchi di così si cancellano da soli all’apertura.'),
-          seg([[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni'], [0, 'Mai']], c.days ?? 90, v => { setCfg({ ...cfg(), days: +v }); toast(+v ? `Cancellazione dopo ${v} giorni` : 'Cancellazione automatica spenta'); }),
-          h('div', { class: 'pd-check' }, checkbox('Nessuna traccia', !!c.temp, v => { setCfg({ ...cfg(), temp: !!v }); toast(v ? 'Nessuna traccia: tutto si cancella alla chiusura della scheda' : 'I progetti si conservano di nuovo'); }, 'Per i computer condivisi: tutto si cancella quando chiudi la scheda.'))),
-        typeof crypto !== 'undefined' && crypto.subtle ? sec('Frase segreta per i dati personali',
-          h('p', { class: 'pd-note' }, vaultOn() ? 'I dati personali sono cifrati (AES-GCM 256). Se dimentichi la frase, quei dati vanno persi; il resto no.' : 'Cifra i dati personali salvati (AES-GCM 256): senza la frase restano illeggibili.'),
-          h('div', { class: 'pd-acts' }, ...(vaultOn() ? [
-            locked ? h('button', { class: 'btn sm primary', onclick: async () => { const p = await askPass('Sblocca i dati personali'); if (p == null) return; if (await unlock(p)) { toast('Dati personali sbloccati'); draw(); } else toast('Frase non corretta', 'error'); } }, ic('key', 15), 'Sblocca') : h('button', { class: 'btn sm', onclick: () => { lock(); toast('Dati personali bloccati'); draw(); } }, ic('key', 15), 'Blocca'),
-            h('button', { class: 'btn sm ghost', onclick: async () => { const p = locked ? await askPass('Frase segreta attuale') : ''; if (p == null) return; if (await unprotect(p)) { toast('Protezione tolta'); draw(); } else toast('Frase non corretta', 'error'); } }, 'Togli la protezione')] : [
-            h('button', { class: 'btn sm', onclick: async () => { const p = await askPass('Scegli una frase segreta', { confirm: true }); if (p == null) return; await protect(p); toast('Dati personali protetti'); draw(); } }, ic('key', 15), 'Proteggi con una frase segreta')]))) : null);
-      foot.replaceChildren(
-        h('button', { class: 'btn ghost pd-all', onclick: async () => { if (!confirm('Cancellare tutto ciò che file360 tiene in questo browser? Progetti, registro, dati personali e preferenze non si potranno recuperare.')) return; await clearAll(); toast('Tutto cancellato'); draw(); } }, ic('trash', 16), 'Cancella tutto'),
-        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Fatto'));
-    }
-    draw();
-  }
-  return { open, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear, cfg, setCfg, startup, vaultOn, isLocked: () => vaultOn() && !key };
+  // la finestra (PrivacyFinestra, in privacy-finestra.js) arriva quando si apre
+  const open = () => carica('PrivacyFinestra').then(m => m.PrivacyFinestra.open(), e => Errors.show(e));
+  return { open, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear, cfg, setCfg, startup, vaultOn, isLocked: () => vaultOn() && !key,
+    chiavi: { raw, OURS, KEEP, PERSONAL } };
 })();
 export function codedError(msg, code) { const e = new Error(msg); e.code = code; return e; }
 
@@ -624,7 +456,7 @@ export const Errors = (() => {
     if (e?.cancel || name === 'AbortError' || name === 'AbortException') return r('abort', 'Operazione annullata', 'Operazione annullata.', []);
     if (name === 'PasswordException' || code === 'PASSWORD' || code === 'WRONG' || /protett[oa] da password|password (errata|sbagliata|non corretta)/i.test(msg))
       return r('password', 'PDF protetto da password', 'Il PDF è protetto da password: inseriscila per aprirlo (la protezione non resta nel file che salvi).',
-        [file && typeof unlockForOpen === 'function' ? ['Inserisci la password', async () => { try { const b = new Uint8Array(await file.arrayBuffer()); const u = await unlockForOpen(b, file.name); handoff(tool || 'proteggi', new File([u.bytes], file.name, { type: 'application/pdf' })); } catch (er) { show(er); } }] : ['Apri «Proteggi e sblocca»', go('proteggi', file)]]);
+        [file ? ['Inserisci la password', async () => { try { const b = new Uint8Array(await file.arrayBuffer()); const u = await (await carica('unlockForOpen')).unlockForOpen(b, file.name); handoff(tool || 'proteggi', new File([u.bytes], file.name, { type: 'application/pdf' })); } catch (er) { show(er); } }] : ['Apri «Proteggi e sblocca»', go('proteggi', file)]]);
     if (name === 'InvalidPDFException' || code === 'INVALID' || /non sembra un PDF valido|danneggiat|corrott|Invalid PDF|No PDF header|Failed to parse|Invalid object ref|Expected instance of PDF/i.test(msg))
       return r('invalid', 'File non valido', userText(msg) && !/^Invalid|Failed|Expected/i.test(msg) ? msg.replace(/^Error:\s*/, '') : 'Il file non è un PDF valido o è danneggiato.', [file ? ['Prova a ripararlo', () => Repair.run(file, tool)] : null, ['Formati supportati', showFormats]]);
     if (name === 'MissingPDFException' || name === 'NotFoundError' || name === 'NotReadableError' || code === 'MISSING')
@@ -859,7 +691,7 @@ export const Jobs = {
     toastActions(`Pronto: ${J.subject ? (TOOLS[J.tool]?.short || J.title.replace(/…$/, '')) + ' · ' + J.subject : J.title.replace(/…$/, '')}`, [['Apri', () => this.open(J)]], 9000);
   },
   // nello stesso strumento il risultato segue le regole di sempre (documento attivo); altrove si mostra e basta
-  open(J, here = false) { const r = J.result; this.list = this.list.filter(x => x !== J); this.render(); if (r) showResultNow(r.outputs, { ...r.opts, _fromJob: !here || J.gen !== Stato.gen }); },
+  open(J, here = false) { const r = J.result; this.list = this.list.filter(x => x !== J); this.render(); if (r) showResult(r.outputs, { ...r.opts, _fromJob: !here || J.gen !== Stato.gen }); },
   cancel(J) {
     J.cancelled = true;
     try { J.rejectCancel?.(new CancelError()); } catch { }
@@ -958,7 +790,7 @@ export const Busy = {
       onCancel ? h('button', { class: 'btn ghost sm', onclick: onCancel }, 'Annulla') : null].filter(Boolean);
     // l'animazione dello strumento al lavoro (o, se non c'è, il logo che gira)
     const ldId = (this.job && this.job.tool) || (Stato.strumento) || (typeof routeId === 'function' ? routeId() : '');
-    let anim = null; try { anim = typeof Loader !== 'undefined' && ldId && document.documentElement.dataset.anim !== 'off' ? Loader.el(ldId) : null; } catch (e) { console.warn('animazione', e); }
+    let anim = null; try { anim = Moduli.Loader && ldId && document.documentElement.dataset.anim !== 'off' ? Moduli.Loader.el(ldId) : null; } catch (e) { console.warn('animazione', e); }
     this.pctEl = h('span', { class: 'busy-pct' });
     this.barBox = h('div', { class: 'bar', role: 'progressbar', 'aria-label': title, 'aria-valuemin': '0', 'aria-valuemax': '100' }, this.barEl);
     const card = h('div', { class: 'modal busy-card' + (anim ? ' with-ld' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, anim || (typeof Brand !== 'undefined' ? h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(58) }) : h('div', { class: 'spinner' })), this.titleEl, this.msgEl,
@@ -1029,30 +861,6 @@ export async function withBusy(title, fn, opts = {}) {
   finally { if (!Busy.job) { Busy._dom(); if (!Jobs.running) BgWork.stop(); } }
 }
 
-/* ---------- più pagine (o file) insieme ----------
-   quante elaborazioni pesanti in parallelo: una per processore, entro la memoria del dispositivo */
-export function parallelSlots(n = Infinity) {
-  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory;
-  const memCap = !mem ? 4 : mem >= 8 ? 6 : mem >= 4 ? 4 : 1;
-  const k = IS_TOUCH ? (mem >= 6 ? 2 : 1) : Math.min(cores, memCap);
-  return Math.max(1, Math.min(n, k));
-}
-// esegue fn su ogni voce, k alla volta; i risultati restano nell'ordine originale
-export async function inParallel(items, k, fn) {
-  const out = new Array(items.length); let next = 0;
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(k, items.length)) }, async (_, slot) => {
-    for (;;) { Busy.check(); const i = next++; if (i >= items.length) return; out[i] = await fn(items[i], i, slot); }
-  }));
-  return out;
-}
-// avvia in anticipo (k alla volta, nell'ordine) i calcoli delle voci; get(i) restituisce il risultato quando serve
-export function prefetcher(items, k, fn) {
-  const started = new Map(); let next = 0, running = 0;
-  const pump = () => { while (running < k && next < items.length) { const i = next++; running++; const pr = Promise.resolve().then(() => fn(items[i], i)); pr.catch(() => {}).finally(() => { running--; pump(); }); started.set(items[i], pr); } };
-  pump();
-  return { get: it => started.get(it) || null };
-}
-
 /* ---------- modal ---------- */
 export const OPEN_MODALS = new Set();
 export const closeAllModals = () => [...OPEN_MODALS].forEach(c => c());
@@ -1097,14 +905,6 @@ export function modal(content, { onClose, width, cls = '', label = '' } = {}) {
   requestAnimationFrame(() => { if (closed || box.contains(document.activeElement)) return; const t = box.querySelector('[data-autofocus]') || box.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]),textarea:not([readonly])') || box.querySelector('.btn.primary:not([disabled])') || box; try { t.focus({ preventScroll: true }); } catch { } });
   return { close, box };
 }
-// conferma semplice (Continua / Annulla)
-export function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
-  return new Promise(res => {
-    let done = false; const fin = v => { if (done) return; done = true; res(v); m.close(); };
-    const m = modal([h('p', { class: 'cf-msg' }, msg), h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '16px', gap: '8px' } }, h('button', { class: 'btn', onclick: () => fin(false) }, cancel), h('button', { class: 'btn primary', onclick: () => fin(true) }, ok))],
-      { width: 460, onClose: () => { if (!done) { done = true; res(false); } } });
-  });
-}
 
 /* ---------- download & results ---------- */
 let _dl = null;
@@ -1129,351 +929,25 @@ export async function download(data, name, type = 'application/pdf') {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-/* native share sheet (phones): WhatsApp, Mail, PEC apps… */
-export function canShareFiles() {
-  if (IS_ARTIFACT || !navigator.canShare) return false;
-  try { return navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] }); } catch { return false; }
-}
-async function shareFile(data, name, type = 'application/pdf') {
-  try { await navigator.share({ files: [new File([data], name, { type })], title: name }); }
-  catch (e) { if (e && e.name !== 'AbortError') toast('Condivisione non riuscita', 'error'); }
-}
 export async function copyText(text, fallbackEl) {
   try { await navigator.clipboard.writeText(text); toast('Testo copiato negli appunti'); }
   catch { if (fallbackEl) { fallbackEl.focus(); fallbackEl.select?.(); } toast('Seleziona il testo e copialo dal menu', 'error'); }
-}
-export async function zipOutputs(outputs) {
-  const zip = new JSZip();
-  const used = new Set();
-  for (const o of outputs) {
-    let n = o.name, k = 2;
-    while (used.has(n)) n = stripExt(o.name) + ` (${k++})` + (o.name.match(/\.[^.]+$/)?.[0] || '');
-    used.add(n); zip.file(n, o.bytes);
-  }
-  return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
 }
 // lo stato del programma condiviso tra i file (un solo oggetto: ogni file legge e cambia gli stessi campi)
 //   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
 //   passaIngresso: l'indirizzo con cui si è arrivati a «Passa file» (QR del telefono, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
 export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
-let _ignoreLet = 0;   // strumento aperto e file su cui lavora (per il pannello «Lavori»)
 export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined') try { Activity.result(outputs, opts); } catch (e) { console.warn(e); }
   // lavoro finito in secondo piano: il risultato aspetta nel pannello «Lavori» (salvo l'applicazione automatica del documento attivo)
   const J = Jobs.running;
   if (J && J.bg && !Jobs.light && !opts._fromJob && !(J.gen === Stato.gen && typeof Flow !== 'undefined' && Flow.isCapturing && Flow.isCapturing())) { J.result = { outputs, opts }; return; }
-  return showResultNow(outputs, opts);
-}
-// con un telefono (o un computer) collegato in «Invia file», il risultato si manda all'altro dispositivo con un tocco
-function passaBtn(outs, size) {
-  const can = Moduli.PassaSessione?.canale; if (!can) return null;
-  const altro = can.nomeAltro || 'telefono';
-  return h('button', { class: 'btn ' + size + ' res-passa', title: 'Manda a ' + altro, 'aria-label': 'Manda a ' + altro, onclick: e => {
-    can.invia(outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }))); toast(`Mandato a ${altro}: arriva identico`); e.currentTarget.disabled = true; } },
-    ic('phone', size === 'big' ? 18 : 16), size === 'big' ? 'Manda a ' + altro : null);
-}
-export function reteBtn(outs, size) {
-  const Rete = Moduli.Rete; if (!Rete?.attiva) return null;   // rete dello studio non attiva (o mai aperta): niente pulsante
-  const altri = Rete.altri(); if (!altri.length) return null;
-  const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
-  const vai = async m => { toast(`Mando a ${m.nome}…`); const s = await Rete.manda(m.d, files()); toast(s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`, s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error'); };
-  const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
-  return h('button', { class: 'btn ' + size + ' res-rete', title: label, 'aria-label': label, onclick: e => {
-    if (altri.length === 1) { vai(altri[0]); e.currentTarget.disabled = true; return; }
-    let mref = null;
-    mref = modal(h('div', { class: 'rt-scegli' }, h('h3', {}, 'A quale computer?'), ...altri.map(m => h('button', { type: 'button', class: 'btn rt-scegli-b', onclick: () => { mref.close(); vai(m); } }, ic(m.tipo === 'telefono' ? 'phone' : 'pcs', 18), h('span', {}, m.nome), h('span', { class: 'small muted' }, { acceso: 'disponibile', avviso: 'riceve con un avviso', spento: 'spento: va in coda' }[Rete.statoDi(m)])))), { width: 420, label: 'Manda a un computer dello studio' });
-  } }, ic('pcs', size === 'big' ? 18 : 16), size === 'sm' ? null : label);
-}
-function showResultNow(outputs, { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {}) {
-  // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
-  const fr = typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false };
-  if (fr.captured) return;
-  // nel progetto: i risultati (il PDF che è diventato una nuova versione del documento c'è già, tra le versioni)
-  if (typeof Projects !== 'undefined') try { const vb = fr.pushed && Flow.exportSession()?.versions; const curLen = vb ? vb[vb.length - 1].bytes.length : -1; Projects.addResults(outputs.filter(o => !(fr.pushed && /\.pdf$/i.test(o.name) && o.bytes?.length === curLen)), Stato.strumento); } catch (e) { console.warn(e); }
-  // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
-  const COMPARE = new Set(['comprimi', 'pdfa', 'oscura', 'numeri', 'ocr', 'modifica', 'moduli', 'ruota']);
-  if (fr.pushed && COMPARE.has(Stato.strumento) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) outputs[0].from = pb; }
-  const cmpBtn = (o, big) => o.from && /\.pdf$/i.test(o.name)
-    ? h('button', { class: big ? 'btn big res-cmp' : 'btn sm res-cmp', title: 'Confronta con l’originale', 'aria-label': 'Confronta con l’originale', onclick: () => carica('compareModal').then(({ compareModal }) => compareModal(o.from, o.bytes), e => Errors.show(e)) }, ic('swap', big ? 18 : 16), big ? 'Confronta' : null) : null;
-  // ritocco del documento aperto: niente finestra, solo un avviso con «Scarica» e «Annulla»
-  // ritocco del documento aperto: si vede sempre il risultato (anteprima e download); chiusa la finestra si continua sulla nuova versione
-  const reload = fr.quick || (reloadAfter && fr.pushed) ? Flow.reloader(reloadAfter) : null;
-  if (fr.unchanged && !title) title = 'Il file era già a posto';
-  const multi = outputs.length > 1 && primary == null;
-  // nomi: quelli di sempre, oppure letti dal contenuto; ognuno si può correggere con un clic
-  const nameEls = [];
-  const refreshNames = () => nameEls.forEach(([o, el, sub]) => { el.textContent = o.name; el.title = o.name + ' — clicca per rinominare'; if (sub) sub.textContent = o.name !== o._orig ? `era «${o._orig}»` : ''; });
-  const namesBar = resultNames(outputs, refreshNames);
-  const list = h('div', { class: 'res-list' }, outputs.map(o => h('div', { class: 'res-row' },
-    h('span', { class: 'muted' }, ic(/\.txt$/.test(o.name) ? 'type' : /\.docx$/.test(o.name) ? 'textedit' : 'file', 22)),
-    h('div', { class: 'rn' }, (() => { const b = h('b', { title: o.name }, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, b, was]); editableName(o, b, refreshNames); return h('div', { class: 'rn-name' }, b, was); })(), h('span', { class: 'muted small' }, fmtSize(o.bytes.length) + (o.info ? ' · ' + o.info : ''))),
-    canShareFiles() ? h('button', { class: 'btn sm', title: 'Condividi', 'aria-label': 'Condividi', onclick: () => shareFile(o.bytes, o.name, o.type || 'application/pdf') }, ic('share', 16)) : null,
-    passaBtn([o], 'sm'), reteBtn([o], 'sm'),
-    multi ? cmpBtn(o, false) : null,
-    typeof Preview !== 'undefined' && Preview.can(o) ? h('button', { class: 'btn sm res-pv', title: 'Anteprima', 'aria-label': 'Anteprima di ' + o.name, onclick: () => Preview.open(o) }, ic('eye', 16), h('span', { class: 'res-pv-l' }, 'Anteprima')) : null,
-    h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'))));
-  const pdfOut = outputs.find(o => /\.pdf$/i.test(o.name));
-  let navigating = false;
-  // «Continua con questo file»: sul documento aggiornato (versione nuova) o con i file appena prodotti
-  const next = noNext ? null : fr.pushed ? Flow.continua(() => { navigating = true; mref?.close(); }) : Flow.continua(() => { navigating = true; mref?.close(); }, pdfOut && outputs.filter(o => /\.pdf$/i.test(o.name)).length === 1 && !multi ? [pdfOut] : outputs);
-  const o0 = outputs[primary ?? 0];
-  const main = multi
-    ? h('button', { class: 'btn primary big', 'data-autofocus': '', onclick: async () => download(await zipOutputs(outputs), zipName || 'file.zip', 'application/zip') }, ic('zip', 18), `Scarica tutto (ZIP, ${outputs.length} file)`)
-    : h('button', { class: 'btn primary big res-main', 'data-autofocus': '', onclick: () => download(o0.bytes, o0.name, o0.type || 'application/pdf') }, ic('download', 18), primary != null ? (/\.docx$/i.test(o0.name) ? 'Scarica il documento Word' : /\.pdf$/i.test(o0.name) ? 'Scarica il PDF' : 'Scarica il file') : 'Scarica il file');
-  const wordOut = primary != null && !/\.docx$/i.test(o0.name) ? outputs.find(o => /\.docx$/i.test(o.name)) : null;
-  const share = !multi && canShareFiles() ? h('button', { class: 'btn big res-share', onclick: () => shareFile(o0.bytes, o0.name, o0.type || 'application/pdf') }, ic('share', 18), 'Condividi') : passaBtn(outputs, 'big');
-  // azioni secondarie, tutte sulla stessa riga: guardare, confrontare, altri formati, cloud
-  const more = [
-    !multi && typeof Preview !== 'undefined' && Preview.can(o0) ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima') : null,
-    !multi ? cmpBtn(o0, true) : null,
-    reteBtn(multi ? outputs : [o0], ''),
-    wordOut ? h('button', { class: 'btn res-word', onclick: () => download(wordOut.bytes, wordOut.name, wordOut.type) }, ic('textedit', 16), 'Scarica in Word') : null,
-    typeof Cloud !== 'undefined' ? h('button', { class: 'btn res-cloud cloud-btn', title: 'Salva sul cloud', onclick: () => Cloud.saveOutputs(multi ? outputs : [o0]) }, ic('cloud', 16), multi ? 'Salva tutti sul cloud' : 'Salva sul cloud') : null,
-  ].filter(Boolean);
-  more.forEach(bn => bn.classList.remove('big'));
-  let mref = null;
-  const flowEl = fr.pushed ? Flow.resultNote(true) : null;
-  const where = IS_SITE ? 'Elaborato nel browser, senza caricare il file su un server' : IS_TOUCH ? 'Elaborato sul tuo dispositivo, nessun caricamento online' : 'Elaborato sul tuo computer, nessun caricamento online';
-  const stat = resStat(outputs, { multi, primary });
-  const head = h('div', { class: 'res-head' },
-    h('div', { class: 'res-art' }, resThumb(o0, multi ? outputs.length : 0), h('div', { class: 'res-ok', 'aria-hidden': 'true' }, ic('check', 18, 3))),
-    h('div', {}, h('h3', {}, title || (multi ? 'I tuoi file sono pronti' : 'Il tuo file è pronto')), stat ? stat.el : null,
-      h('div', { class: 'res-sub' }, ic('shield', 13, 2.2), where)));
-  const body = h('div', { class: 'res-scroll' },
-    head,
-    // il risparmio di peso è già il numero in alto: la nota si mostra solo se dice altro
-    note && !(stat && stat.saving && /^Peso ridotto/.test(String(note))) ? h('div', { class: 'hint ok res-note' }, note) : null,
-    // prima l'azione, poi i dettagli (testo letto, correzioni, elenchi): il pulsante principale resta nel primo sguardo
-    h('div', { class: 'res-cta' + (share ? ' two' : '') }, main, share),
-    more.length ? h('div', { class: 'res-more' }, more) : null,
-    extra || null,
-    namesBar,
-    outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
-    next,
-    h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish res-sg-b', onclick: () => segnalaRisultato(outputs, fr, note) }, 'Segnala questo risultato'), ': con il file di partenza e quello prodotto lo esaminiamo e lo miglioriamo.'),
-    typeof Ads !== 'undefined' ? Ads.slot('result', Stato.strumento) : null);
-  const m = mref = modal([body,
-    h('div', { class: 'res-foot' }, (() => {
-      const st = fr.pushed && Flow.state ? Flow.state() : null;
-      if (!st || st.n < 2) return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
-      return h('span', { class: 'res-ver' }, h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
-    })(),
-      h('div', { class: 'res-fa' },
-        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[Stato.strumento] ? `Resta in ${TOOLS[Stato.strumento].short}` : 'Chiudi'),
-        fr.pushed ? h('button', { class: 'btn res-doc', onclick: () => { navigating = true; m.close(); nav(''); } }, ic('layers', 15), 'Torna al documento') : null))],
-    { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() });
-  if (stat && stat.celebrate) resConfetti(m.box);
-  resFly(m.box);
-}
-// niente movimenti decorativi: «riduci movimento» del dispositivo o «Animazioni: No» nel menu
-const senzaMoto = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.anim === 'off';
-/* la miniatura del risultato parte da dove si vedeva il documento (l'anteprima dello strumento) e si posa nella finestra */
-function resFly(box) {
-  const art = box.querySelector('.res-art'); if (!art || senzaMoto()) return;
-  const src = [...document.querySelectorAll('.tool .v-page, .tool .thumb canvas, .tool .ws canvas, .tool .ws img')].find(e => { const r = e.getBoundingClientRect(); return r.width > 60 && r.height > 60 && r.bottom > 0 && r.top < innerHeight; });
-  if (!src) return;
-  requestAnimationFrame(() => {
-    const a = src.getBoundingClientRect(), b = art.getBoundingClientRect(); if (!b.width) return;
-    const sc = Math.min(3, Math.max(a.width / b.width, 0.3)), dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
-    try { art.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--e-spring').trim() || 'cubic-bezier(.3,1.5,.5,1)' }); } catch { }
-  });
-}
-/* «cosa fare dopo» quando il risultato non è il documento aperto: i passi più probabili, gli altri a richiesta */
-function resNext(pdfOut, onGo) {
-  const all = Object.entries(TOOLS).filter(([id, t]) => id !== Stato.strumento && t.pdfIn !== false && t.chain !== false).map(([id]) => id);
-  const rel = ((typeof SEO !== 'undefined' && SEO.P[Stato.strumento]?.rel) || []).filter(t => all.includes(t));
-  const first = [...new Set([...rel, ...['comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'proteggi'].filter(t => all.includes(t))])].slice(0, 5), rest = all.filter(t => !first.includes(t));
-  const chip = id => h('button', { class: 'chip', style: { '--hue': TOOLS[id].hue }, onclick: () => { onGo(); handoff(id, new File([pdfOut.bytes], pdfOut.name, { type: 'application/pdf' })); } }, ic(TOOLS[id].icon, 14), TOOLS[id].short);
-  const box = h('div', { class: 'chips' }, first.map(chip));
-  if (rest.length) box.append(h('button', { class: 'chip more', onclick: e => { e.currentTarget.replaceWith(...rest.map(chip)); } }, `Altri ${rest.length}…`));
-  return h('div', { class: 'res-next' }, h('div', { class: 'sec-t' }, 'Cosa fare dopo'), box);
-}
-/* la miniatura del risultato: la prima pagina del PDF (o l'immagine), altrimenti la sigla del formato */
-function resThumb(o, many) {
-  const ext = (o.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'file').toUpperCase();
-  const box = h('div', { class: 'res-thumb sk' }, h('span', { class: 'ext' }, many ? `${many} file` : ext));
-  (async () => {
-    try {
-      if (/\.pdf$/i.test(o.name) && o.bytes?.length && o.bytes.length < 60e6) {
-        const d = await pdfDocument({ data: o.bytes.slice() }).promise;
-        try { const pg = await d.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 168 / v0.width }); const cv = h('canvas', { width: Math.round(v.width), height: Math.round(v.height) }); await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; if (box.isConnected) { box.replaceChildren(cv); box.classList.remove('sk'); } } finally { d.destroy(); }
-      } else if (/\.(jpe?g|png|webp|gif)$/i.test(o.name) && o.bytes?.length < 30e6) {
-        const url = URL.createObjectURL(new Blob([o.bytes])); const im = h('img', { alt: '', onload: () => { URL.revokeObjectURL(url); box.classList.remove('sk'); } }); im.src = url; box.replaceChildren(im);
-      }
-    } catch (e) { /* resta la sigla */ }
-    if (!box.querySelector('img')) box.classList.remove('sk');
-  })();
-  return box;
-}
-/* il numero che conta: quanto peso in meno (quando c'è), altrimenti cosa è stato prodotto */
-function resStat(outputs, { multi, primary }) {
-  const o = outputs[primary ?? 0], inB = Stato.input.reduce((a, f) => a + (f?.size || 0), 0), outB = multi ? outputs.reduce((a, x) => a + (x.bytes?.length || 0), 0) : (o.bytes?.length || 0);
-  const samePdf = !multi && /\.pdf$/i.test(o.name) && Stato.input.length === 1 && /\.pdf$/i.test(Stato.input[0]?.name || '');
-  if (samePdf && inB > 0 && outB < inB * 0.95) {
-    const pct = Math.round((1 - outB / inB) * 100), big = h('b', { class: 'tnum' }, `−${pct}%`);
-    // il numero sale da zero (in un attimo): si vede il risparmio «accadere»
-    if (!senzaMoto()) { const t0 = performance.now(), step = t => { const k = Math.min(1, (t - t0) / 700), e = 1 - (1 - k) ** 3; big.textContent = `−${Math.round(pct * e)}%`; if (k < 1 && big.isConnected) requestAnimationFrame(step); }; big.textContent = '−0%'; requestAnimationFrame(step); }
-    const el = h('div', {}, h('div', { class: 'res-stat', role: 'img', 'aria-label': `Peso ridotto del ${pct} per cento: da ${fmtSize(inB)} a ${fmtSize(outB)}` }, big, h('span', {}, `da ${fmtSize(inB)} a ${fmtSize(outB)}`)),
-      h('div', { class: 'res-meter', 'aria-hidden': 'true' }, h('i', { style: { '--to': String(Math.max(0.03, outB / inB)) } })));
-    return { el, celebrate: pct >= 60, saving: true };
-  }
-  // OCR e conversioni: il numero che conta è quanto testo è stato letto
-  const allInfo = outputs.map(x => x.info || '').join(' '), words = allInfo.match(/([\d.]+)\s+parole/), pages = allInfo.match(/(\d+)\s+pagin[ae]\s+riconosciut/);
-  if (words) {
-    const n = parseInt(words[1].replace(/\./g, ''), 10);
-    if (n > 0) return { el: h('div', {}, h('div', { class: 'res-stat', role: 'img', 'aria-label': `${n} parole lette${pages ? ' in ' + pages[1] + ' pagine' : ''}` }, h('b', { class: 'tnum' }, n.toLocaleString('it-IT')), h('span', {}, `parole lette${pages ? ` in ${plural(+pages[1], 'pagina', 'pagine')}` : ''}: ora il testo si cerca e si copia`))), celebrate: false };
-  }
-  const txt = multi ? `${outputs.length} file · ${fmtSize(outB)} in tutto` : [fmtSize(outB), o.info].filter(Boolean).join(' · ');
-  return { el: h('div', { class: 'res-stat' }, h('span', {}, txt)), celebrate: false };
-}
-/* coriandoli di carta: pochi, una volta, solo quando il risultato lo merita (peso più che dimezzato) */
-function resConfetti(box) {
-  if (senzaMoto()) return;
-  const art = box.querySelector('.res-art'); if (!art) return;
-  const cols = ['var(--accent)', 'var(--gold)', 'var(--ok)', 'var(--sel)', 'var(--line-3)'], wrap = h('div', { class: 'confetti', 'aria-hidden': 'true' });
-  // a ventaglio verso l'alto e a sinistra del timbro: il testo, a destra, resta pulito
-  for (let i = 0; i < 14; i++) { const a = Math.PI * (0.55 + 0.75 * i / 13), d = 34 + (i * 23) % 36; wrap.append(h('i', { style: { '--c': cols[i % cols.length], '--dx': Math.round(Math.cos(a) * d) + 'px', '--dy': Math.round(-Math.abs(Math.sin(a)) * d - 30) + 'px', '--rot': (i % 2 ? 1 : -1) * (160 + i * 37) + 'deg', '--dl': (i * 22) + 'ms' } })); }
-  art.append(wrap); setTimeout(() => wrap.remove(), 1700);
+  // la finestra del risultato (risultato.js) arriva con ogni strumento: qui c'è già; altrimenti si aspetta un attimo
+  const R = Moduli.showResultNow; if (R) return R(outputs, opts);
+  return carica('showResultNow').then(m => m.showResultNow(outputs, opts), e => Errors.show(e));
 }
 
-/* ---------- nomi dei file presi dal contenuto ----------
-   «scan0001.pdf» diventa «2026-03-12 Fattura n. 145-2026 - ALFA SERVIZI SRL.pdf»: tipo, data, numero, controparte e
-   oggetto letti dal documento prodotto (anche da una scansione appena resa ricercabile). Non si rinomina mai di
-   nascosto: nella finestra del risultato si sceglie «Come prima» o «Dal contenuto» (proposto da solo quando i nomi
-   sono generici) e ogni nome si può correggere a mano. La scelta si ricorda. */
-export const AutoName = (() => {
-  const GENERIC = /^(?:scan|scansion[ei]|scanned|img|image|immagine|foto|photo|dsc|dcim|pxl|cam|doc|documento|document|file|senza[\s_-]*titolo|untitled|nuovo[\s_-]*documento|stampa|print|whatsapp|wa|download|allegato|attachment|pdf|output|copia|copy|nuovo|new|cattura|screenshot)(?=[\s_\-().\d]|$)[\w\s\-().]*$/i;
-  const TECH = /[-_ ](?:ocr|compresso|ruotato|unito|diviso|pdfa|testo|raddrizzato|pagine?[\s_-]*\d+(?:[-–]\d+)?|parte[\s_-]*\d+|\d+)$/i;
-  const core = name => { let b = stripExt(name); for (let i = 0; i < 3 && TECH.test(b); i++) b = b.replace(TECH, ''); return b.trim(); };
-  const isGeneric = name => { const b = core(name); return !b || GENERIC.test(b) || /^[\d\s_\-.()]+$/.test(b) || /^[a-f0-9\-]{12,}$/i.test(b) || /^\d{6,}[_-]/.test(b) && b.replace(/^\d+[_-]/, '').length < 4; };
-  const clean = s => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[.\s-]+|[.\s-]+$/g, '').trim();
-  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-  function fromKind(k) {
-    if (!k || (!k.type && !k.subject)) return null;
-    const label = k.type ? cap(k.label) : 'Documento';
-    const parts = [k.date || null, label + (k.number ? ` n. ${String(k.number).replace(/[\/\\]+/g, '-')}` : '')].filter(Boolean).join(' ');
-    let name = parts;
-    // forme societarie scritte in breve nei nomi dei file («S.R.L.» → «Srl»)
-    const party = k.party && k.party.replace(/\bS\.?\s?R\.?\s?L\.?(\s?S\.?)?$/i, (m, s2) => s2 ? 'Srls' : 'Srl').replace(/\bS\.?\s?P\.?\s?A\.?$/i, 'Spa').replace(/\bS\.?\s?N\.?\s?C\.?$/i, 'Snc').replace(/\bS\.?\s?A\.?\s?S\.?$/i, 'Sas').trim();
-    if (party && !new RegExp(party.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(name)) name += ' - ' + party;
-    if (k.subject && name.length < 70) name += ' - ' + k.subject.split(/\s+/).slice(0, 9).join(' ');
-    name = clean(name);
-    if (name.length > 110) name = name.slice(0, 110).replace(/\s+\S*$/, '');
-    // solo tipo senza altro: troppo vago per un nome utile
-    if (!k.date && !k.number && !k.party && !k.subject) return null;
-    return name || null;
-  }
-  async function textOf(bytes) {
-    const d = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
-    try {
-      let t = '';
-      for (let p = 1; p <= Math.min(2, d.numPages); p++) { const tc = await (await d.getPage(p)).getTextContent(); t += tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('') + '\n'; }
-      const md = await d.getMetadata().catch(() => null);
-      return { text: t, title: (md?.info?.Title || '').trim() };
-    } finally { d.destroy(); }
-  }
-  // nome proposto per un PDF (senza estensione), o null se il contenuto non basta
-  async function propose(bytes) {
-    if (typeof DocKind === 'undefined' || !bytes || bytes.length > 150e6) return null;
-    const { text, title } = await textOf(bytes);
-    if (text.replace(/\s/g, '').length < 40) return null;
-    return fromKind(DocKind.classify(text, { title: /^(untitled|senza titolo|microsoft word|documento\d*)/i.test(title) ? '' : title }));
-  }
-  const PREF = 'officina.nomi';
-  const pref = () => { try { return localStorage.getItem(PREF); } catch { return null; } };
-  const setPref = v => { try { localStorage.setItem(PREF, v); } catch { } };
-  return { propose, isGeneric, core, clean, fromKind, pref, setPref };
-})();
-// rende univoci i nomi di un elenco (« (2)», « (3)»…)
-function dedupeNames(outputs) {
-  const seen = new Map();
-  for (const o of outputs) { const k = o.name.toLowerCase(); const c = seen.get(k) || 0; seen.set(k, c + 1); if (c) o.name = o.name.replace(/(\.[^.]+)?$/, m => ` (${c + 1})${m}`); }
-}
-// la barra dei nomi nella finestra del risultato (proposte dal contenuto, scelta, modifica a mano)
-function resultNames(outputs, onChange) {
-  const bar = h('div', { class: 'res-names', hidden: true });
-  outputs.forEach(o => { o._orig ||= o.name; });
-  (async () => {
-    const pdfs = outputs.filter(o => /\.pdf$/i.test(o.name) && o.bytes?.length).slice(0, 40);
-    if (!pdfs.length || typeof AutoName === 'undefined') return;
-    const byBase = new Map();
-    for (const o of pdfs) { try { const n = await AutoName.propose(o.bytes); if (n) byBase.set(AutoName.core(o._orig).toLowerCase(), n); o._auto = n; } catch (e) { console.warn('nome dal contenuto', e); } }
-    // gli altri file (Word, testo, Excel) dello stesso documento prendono lo stesso nome
-    for (const o of outputs) if (!o._auto) { const n = byBase.get(AutoName.core(o._orig).toLowerCase()); if (n) o._auto = n; }
-    const withAuto = outputs.filter(o => o._auto && o._auto + o._orig.match(/\.[^.]+$/)?.[0] !== o._orig);
-    if (!withAuto.length || !bar.isConnected && !document.body.contains(bar)) return;
-    const generic = withAuto.filter(o => AutoName.isGeneric(o._orig)).length;
-    const p = AutoName.pref();
-    let mode = p === 'contenuto' || p === 'originali' ? p : generic >= withAuto.length / 2 ? 'contenuto' : 'originali';
-    const apply = () => {
-      for (const o of outputs) { const ext = o._orig.match(/\.[^.]+$/)?.[0] || ''; o.name = o._manual || (mode === 'contenuto' && o._auto ? o._auto + ext : o._orig); }
-      dedupeNames(outputs); onChange();
-    };
-    const segEl = seg([['originali', 'Come prima'], ['contenuto', 'Dal contenuto']], mode, v => { mode = v; AutoName.setPref(v); apply(); });
-    bar.replaceChildren(h('span', { class: 'res-names-l' }, ic('textedit', 15), 'Nomi dei file'), segEl,
-      h('span', { class: 'muted small', title: withAuto.length === 1 ? withAuto[0]._auto : '' }, withAuto.length === 1 ? `es. «${withAuto[0]._auto}»` : `${withAuto.length} nomi letti dal contenuto`));
-    bar.hidden = false;
-    apply();
-  })().catch(e => console.warn(e));
-  return bar;
-}
-// nome modificabile con un clic
-function editableName(o, el, onChange) {
-  el.title = o.name + ' — clicca per rinominare';
-  el.classList.add('rn-edit');
-  el.onclick = () => {
-    const ext = o.name.match(/\.[^.]+$/)?.[0] || '';
-    const inp = h('input', { class: 'input rn-in', value: stripExt(o.name) });
-    let closed = false;
-    const done = ok => { if (closed) return; closed = true; if (ok) { const v = AutoName.clean(inp.value); if (v) { o._manual = v + ext; o.name = o._manual; } } if (inp.isConnected) inp.replaceWith(el); onChange(); };
-    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
-    inp.onblur = () => done(true);
-    el.replaceWith(inp); inp.focus(); inp.select();
-  };
-}
-
-/* ---------- file loading ---------- */
-let DOC_SEQ = 0;
-export async function openPdf(file) {
-  let bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
-  if (!bytes.length) throw codedError(`«${file.name}» è vuoto (0 byte): prova a salvarlo di nuovo sul computer.`, 'INVALID');
-  // file firmato digitalmente (.p7m, .tsd, .m7m): si usa il PDF contenuto
-  if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) {
-    try {
-      const { FirmaKit } = await carica('FirmaKit');
-      const r = await FirmaKit.open(bytes, file.name || '');
-      if (r.signed && r.type.ext === 'pdf') { bytes = r.content; file = new File([bytes], r.name, { type: 'application/pdf' }); toast('PDF estratto dal file firmato digitalmente: la firma non resta nel file modificato'); }
-      else if (r.signed) throw new Error(`«${file.name}» è un file firmato che contiene un ${r.type.label}, non un PDF: aprilo con «Firme digitali e P7M».`);
-    } catch (e) { if (/contiene un/.test(e.message)) throw e; }
-  }
-  // PDF protetto: si apre chiedendo la password (o senza, se ha solo dei limiti) e si lavora sulla copia in chiaro
-  if (typeof PdfCrypt !== 'undefined' && PdfCrypt.looksEncrypted(bytes)) {
-    let r = null;
-    try { r = await unlockForOpen(bytes, file.name || 'documento'); }
-    catch (e) { if (e.code === 'CERT' || /password/i.test(e.message)) throw e; console.warn('decifratura non riuscita', e); }
-    if (r && r.info) {
-      bytes = r.bytes; file = new File([bytes], file.name, { type: 'application/pdf' });
-      toast(r.asked ? 'PDF aperto con la password: ciò che salvi da qui non avrà la password (per rimetterla usa «Proteggi e sblocca»).' : 'Il PDF aveva dei limiti (stampa, copia o modifica): ciò che salvi da qui non li avrà.');
-    }
-  }
-  let pdfjs;
-  try {
-    pdfjs = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
-  } catch (e) {
-    const n = e && e.name;
-    if (n === 'PasswordException') throw codedError(`«${file.name}» è protetto da password: rimuovi prima la protezione.`, 'PASSWORD');
-    if (n === 'InvalidPDFException' || n === 'MissingPDFException') {
-      const head = new TextDecoder('latin1').decode(bytes.subarray(0, 2048));
-      if (/\.p7m$/i.test(file.name) || /^0\x80|^\x30/.test(head)) throw new Error(`«${file.name}» sembra un file con firma digitale ma non è stato possibile leggerlo: prova con lo strumento «Firme digitali e P7M».`);
-      if (/<html|<!doctype/i.test(head)) throw codedError(`«${file.name}» in realtà è una pagina web salvata con estensione .pdf, non un PDF.`, 'FORMAT');
-      throw codedError(`«${file.name}» non sembra un PDF valido (file danneggiato o di un altro formato).`, n === 'MissingPDFException' && !bytes.length ? 'MISSING' : 'INVALID');
-    }
-    console.error(e);
-    throw new Error(`Impossibile leggere «${file.name}»: ${(e && e.message) || e}. Prova ad aprire file360 direttamente in Chrome, Edge o Firefox.`);
-  }
-  return { id: ++DOC_SEQ, file, name: file.name, base: stripExt(file.name), size: bytes.length, bytes, pdfjs, numPages: pdfjs.numPages };
-}
 export async function loadLib(bytes) {
   const d = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   return d;
@@ -1482,86 +956,7 @@ export async function saveDoc(doc) {
   doc.setProducer('file360'); doc.setModificationDate(new Date());
   return doc.save({ useObjectStreams: true });
 }
-export async function embedImageFile(pdf, file) {
-  const buf = new Uint8Array(await file.arrayBuffer());
-  const n = file.name.toLowerCase(), t = (file.type || '').toLowerCase();
-  if (t === 'image/jpeg' || /\.jpe?g$/.test(n)) { try { return await pdf.embedJpg(buf); } catch { } }
-  if (t === 'image/png' || /\.png$/.test(n)) { try { return await pdf.embedPng(buf); } catch { } }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(url);
-    const c = h('canvas', { width: img.naturalWidth, height: img.naturalHeight });
-    c.getContext('2d').drawImage(img, 0, 0);
-    return pdf.embedPng(await canvasToBytes(c, 'image/png'));
-  } finally { URL.revokeObjectURL(url); }
-}
-/* ---------- display <-> PDF coordinates ----------
-   "Display" space = page as shown (rotation applied), in points, origin top-left. */
-export function pageTransform(page) {
-  const cb = page.getCropBox();
-  const r = ((page.getRotation().angle % 360) + 360) % 360;
-  const { x: x0, y: y0, width: W, height: H } = cb;
-  const f = (dx, dy) => {
-    switch (r) {
-      case 90: return { x: x0 + dy, y: y0 + dx };
-      case 180: return { x: x0 + W - dx, y: y0 + dy };
-      case 270: return { x: x0 + W - dy, y: y0 + H - dx };
-      default: return { x: x0 + dx, y: y0 + H - dy };
-    }
-  };
-  f.rot = r; f.dw = r % 180 ? H : W; f.dh = r % 180 ? W : H;
-  return f;
-}
 
-/* ---------- fonts ---------- */
-export const FONT_CSS = {
-  helv: 'Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif',
-  times: '"Times New Roman", Times, "Liberation Serif", "Nimbus Roman", serif',
-  cour: '"Courier New", Courier, "Liberation Mono", "Nimbus Mono PS", monospace',
-};
-export const FONT_LABEL = { helv: 'Helvetica / Arial', times: 'Times New Roman', cour: 'Courier' };
-export const STD = {
-  /* i nomi dei 14 font standard di pdf-lib (StandardFonts.*), scritti per esteso: leggerli da pdf-lib qui
-     costringerebbe a caricare la libreria all'avvio */
-  helv: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'],
-  times: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'],
-  cour: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'],
-};
-export function fontCache(pdf) {
-  const m = new Map();
-  return async (fam = 'helv', bold = false, italic = false) => {
-    const name = STD[fam][(bold ? 1 : 0) + (italic ? 2 : 0)];
-    if (!m.has(name)) m.set(name, await pdf.embedFont(name));
-    return m.get(name);
-  };
-}
-/* CSS baseline position (fraction of font-size) for line-height 1.2 and 1, measured on the real browser font */
-export const BASELINE = {};
-// si misura alla prima scrittura che ne ha bisogno (non all'avvio: ogni misura costringe il browser a impaginare)
-export function measureBaselines() {
-  if (BASELINE._ok) return; BASELINE._ok = true;
-  for (const fam of Object.keys(FONT_CSS)) for (const lh of [1.2, 1]) {
-    const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: FONT_CSS[fam], fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
-    const mark = h('span', { style: { display: 'inline-block', width: '1px', height: '0px', verticalAlign: 'baseline' } });
-    box.append('Hg', mark); document.body.append(box);
-    BASELINE[fam + lh] = (mark.getBoundingClientRect().top - box.getBoundingClientRect().top) / 100;
-    box.remove();
-  }
-}
-const _blCache = new Map();
-export function baselineFor(css, lh = 1.2) {
-  const key = css + '|' + lh;
-  if (_blCache.has(key)) return _blCache.get(key);
-  const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: css, fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
-  const mark = h('span', { style: { display: 'inline-block', width: '1px', height: '0px', verticalAlign: 'baseline' } });
-  box.append('Hg', mark); document.body.append(box);
-  const v = (mark.getBoundingClientRect().top - box.getBoundingClientRect().top) / 100;
-  box.remove();
-  const first = (css.match(/^"([^"]+)"/) || [])[1];
-  let loaded = true; try { if (first) loaded = document.fonts.check(`10px "${first}"`); } catch { }
-  if (loaded) _blCache.set(key, v);
-  return v;
-}
 const WINANSI_EXTRA = { '−': '-', '‐': '-', '‑': '-', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '′': "'", '″': '"', 'ﬁ': 'fi', 'ﬂ': 'fl' };
 const _fontChars = new WeakMap();
 export function pdfSafe(font, s) {
@@ -1646,251 +1041,10 @@ export async function renderPageCanvas(pdfjs, pageNo, dpi, { maxPixels = MAX_CAN
   return { canvas: c, scale: c.width / v1.width, w: v1.width, h: v1.height };
 }
 
-/* ---------- sortable grid (drag & drop) ---------- */
-export function makeSortable(container, onChange) {
-  let dragEl = null;
-  container.addEventListener('dragstart', e => {
-    const c = e.target.closest?.('[data-sort]'); if (!c) return;
-    dragEl = c; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.dataset.sort);
-    requestAnimationFrame(() => c.classList.add('dragging'));
-  });
-  container.addEventListener('dragover', e => {
-    if (!dragEl) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    const over = e.target.closest?.('[data-sort]');
-    if (!over || over === dragEl) return;
-    const r = over.getBoundingClientRect();
-    const after = (e.clientX - r.left) > r.width / 2;
-    const ref = after ? over.nextSibling : over;
-    if (ref !== dragEl && ref !== dragEl.nextSibling || !after && over.previousSibling !== dragEl) container.insertBefore(dragEl, ref);
-  });
-  container.addEventListener('drop', e => { if (dragEl) e.preventDefault(); });
-  container.addEventListener('dragend', () => {
-    if (!dragEl) return;
-    dragEl.classList.remove('dragging'); dragEl = null;
-    onChange([...container.querySelectorAll('[data-sort]')].map(el => el.dataset.sort));
-  });
-  // touch: press and hold a card, then move it (normal swipes keep scrolling the page)
-  let touch = null;
-  const endTouch = commit => {
-    if (!touch) return;
-    clearTimeout(touch.timer);
-    if (touch.active) {
-      touch.card.classList.remove('dragging'); touch.ghost.remove();
-      if (commit) onChange([...container.querySelectorAll('[data-sort]')].map(el => el.dataset.sort));
-    }
-    touch = null;
-  };
-  container.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch') return;
-    const card = e.target.closest('[data-sort]');
-    if (!card || e.target.closest('button,input,select')) return;
-    endTouch(false);
-    touch = { card, x: e.clientX, y: e.clientY, active: false };
-    touch.timer = setTimeout(() => {
-      if (!touch) return;
-      const r = card.getBoundingClientRect();
-      touch.active = true; touch.dx = touch.x - r.left; touch.dy = touch.y - r.top;
-      touch.ghost = card.cloneNode(true);
-      Object.assign(touch.ghost.style, { position: 'fixed', left: '0', top: '0', width: r.width + 'px', zIndex: 70, pointerEvents: 'none', boxShadow: 'var(--shadow-lg)', transform: `translate(${r.left}px,${r.top}px) scale(1.04)` });
-      document.body.append(touch.ghost);
-      card.classList.add('dragging');
-      try { navigator.vibrate?.(12); } catch { }
-    }, 380);
-  });
-  container.addEventListener('touchmove', e => {
-    if (!touch) return;
-    const t = e.touches[0];
-    if (!touch.active) { if (Math.hypot(t.clientX - touch.x, t.clientY - touch.y) > 10) endTouch(false); return; }
-    e.preventDefault();
-    touch.ghost.style.transform = `translate(${t.clientX - touch.dx}px,${t.clientY - touch.dy}px) scale(1.04)`;
-    const over = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-sort]');
-    if (over && over !== touch.card && over.parentNode === container) {
-      const r = over.getBoundingClientRect();
-      container.insertBefore(touch.card, t.clientX > r.left + r.width / 2 ? over.nextSibling : over);
-    }
-  }, { passive: false });
-  container.addEventListener('touchend', () => endTouch(true));
-  container.addEventListener('touchcancel', () => endTouch(false));
-  container.addEventListener('contextmenu', e => { if (touch) e.preventDefault(); });
-}
-
-/* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
-export class Viewer {
-  constructor(doc, { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false } = {}) {
-    this.fitMode = fit; this.pageSource = pageSource; this.noForms = noForms;
-    this.doc = doc; this.page = 1; this.zoom = null; this.cur = 1; this.k = 1; this.rgen = 0;
-    Viewer.current = this;
-    { const wp = typeof Flow !== 'undefined' ? Flow.takeWantPage() : null; if (wp) this.page = clamp(wp, 1, doc.numPages); }
-    this.onOverlay = onOverlay; this.beforeChange = beforeChange; this.onChange = onChange;
-    this.canvas = h('canvas', { class: 'v-canvas' });
-    this.overlay = h('div', { class: 'v-overlay' });
-    this.pageEl = h('div', { class: 'v-page' }, this.canvas, this.overlay);
-    this.scroll = h('div', { class: 'v-scroll', tabindex: '0', role: 'region', 'aria-label': 'Pagina del documento' }, this.pageEl);
-    this.pageLabel = h('span', { class: 'v-pageno' });
-    this.zoomLabel = h('span', { class: 'v-zoom' });
-    this.prevBtn = iconBtn('left', 'Pagina precedente (PagSu)', () => this.go(this.page - 1));
-    this.nextBtn = iconBtn('right', 'Pagina successiva (PagGiù)', () => this.go(this.page + 1));
-    const nav = h('div', { class: 'v-nav' }, this.prevBtn, this.pageLabel, this.nextBtn);
-    const zoom = h('div', { class: 'v-zoomctl' },
-      iconBtn('zoomout', 'Riduci', () => this.setZoom(this.cur / 1.25)), this.zoomLabel,
-      iconBtn('zoomin', 'Ingrandisci', () => this.setZoom(this.cur * 1.25)),
-      iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)));
-    this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
-    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom);
-    this.thumbs = h('div', { class: 'v-thumbs' });
-    this.thumbBtns = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const c = h('canvas');
-      const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, c, String(i));
-      lazyThumb(doc.pdfjs, i, c, 96, 128);
-      this.thumbBtns.push(b); this.thumbs.append(b);
-    }
-    this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
-    let rt = 0;
-    this.ro = new ResizeObserver(() => { if (this.zoom == null) { clearTimeout(rt); rt = setTimeout(() => this.render(), 120); } });
-    this.ro.observe(this.scroll);
-  }
-  toPt(e) {
-    const r = this.overlay.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / this.cur, y: (e.clientY - r.top) / this.cur };
-  }
-  go(n) {
-    n = clamp(n, 1, this.doc.numPages);
-    if (n === this.page) return;
-    this.beforeChange?.();
-    this.page = n; this.render(); this.scroll.scrollTop = 0;
-    this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
-  }
-  setZoom(z) { this.beforeChange?.(); this.zoom = z == null ? null : clamp(z, 0.2, 6); this.render(); }
-  refresh() { this.onOverlay?.(this.page - 1, this.overlay, this.cur); }
-  async render() {
-    const gen = ++this.rgen;
-    const src = this.pageSource ? this.pageSource(this.page) : null;
-    let page;
-    try { page = src ? await src.doc.getPage(1) : await this.doc.pdfjs.getPage(this.page); }
-    catch (e) { page = await this.doc.pdfjs.getPage(this.page); }
-    const srcKey = src ? src.key : 'orig';
-    if (gen !== this.rgen) return;
-    const v1 = page.getViewport({ scale: 1 });
-    this.vw = v1.width; this.vh = v1.height;
-    const sw = this.scroll.clientWidth - 48, sh = this.scroll.clientHeight - 110;
-    const fit = this.fitMode === 'width' ? Math.max(0.15, Math.min(sw / v1.width, 1.6)) : Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
-    this.cur = this.zoom ?? fit;
-    const k = this.cur * DPR();
-    const vp = page.getViewport({ scale: k });
-    const c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    try { this.task?.cancel(); } catch { }
-    // set geometry immediately so the overlay is usable while rendering
-    this.pageEl.style.width = v1.width * this.cur + 'px'; this.pageEl.style.height = v1.height * this.cur + 'px';
-    this.pageLabel.textContent = `${this.page} / ${this.doc.numPages}`;
-    this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
-    this.prevBtn.disabled = this.page <= 1; this.nextBtn.disabled = this.page >= this.doc.numPages;
-    this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
-    this.refresh();
-    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
-    try { await this.task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
-    if (gen !== this.rgen) return;
-    this.canvas.width = c.width; this.canvas.height = c.height; this.k = c.width / v1.width;
-    this.canvas.getContext('2d').drawImage(c, 0, 0);
-    this.rendered = this.page; this.renderedKey = srcKey;
-    this.onChange?.(this.page);
-  }
-  destroy() { this.ro.disconnect(); }
-}
 export function iconBtn(icon, title, onclick, cls = 'icon-btn') {
   return h('button', { class: cls, title, 'aria-label': title, onclick }, ic(icon, 18));
 }
-/* annulla, ripeti e «ripristina tutto» per gli strumenti che modificano. get() dà lo stato (copiabile in JSON), set(s) lo
-   rimette e ridisegna. Si chiama prima() PRIMA di ogni modifica. Ctrl+Z, Ctrl+Y e Ctrl+Maiusc+Z finché lo strumento è aperto
-   (non dentro un campo di testo). «Ripristina tutto» torna allo stato dell'apertura e si annulla a sua volta. */
-/* errori tipici dell'OCR su codici e importi (estratti conto, F24, fatture): «O» al posto di 0 e «l», «I», «|» al posto di 1
-   dentro i numeri, «1T» al posto di «IT» in partite IVA e IBAN, «O» nei codici ente dell'F24 (H5O1). Le parole restano com'erano:
-   si tocca solo ciò che ha almeno due cifre vere e nessun'altra lettera. */
-export function correggiOcrCodici(t) {
-  t = String(t ?? '');
-  if (/^[1lI]T\d{11}$/.test(t) || /^[1lI]T\d{2}[A-Z]\d{10}[A-Z0-9]{12}$/i.test(t)) return 'IT' + t.slice(2);
-  const cifre = (t.match(/\d/g) || []).length;
-  if (cifre >= 2 && /[OoIl|]/.test(t) && /^[-+(]?[\d.,'\/OoIl|-]+[)%€]?$/.test(t)) return t.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
-  if (cifre >= 1 && /^[A-Z][0-9O]{3}$/.test(t) && /O/.test(t)) return t[0] + t.slice(1).replace(/O/g, '0');
-  return t;
-}
-export function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pulsanti = 'tbtn' }) {
-  // prima(): si chiama PRIMA di una modifica; registra(): DOPO (per gli strumenti che confrontano con l'ultimo stato);
-  // fissa(): lo stato attuale diventa quello «dell'apertura» (dopo aver letto campi e dati del documento)
-  const hist = [], fut = [], cur = () => JSON.stringify(get()); let orig = cur(), ultimo = orig; const btns = { u: [], r: [], t: [] }, cbs = [];
-  const agg = () => { const c = cur(); btns.u.forEach(b => { b.disabled = !hist.some(x => x !== c); }); btns.r.forEach(b => { b.disabled = !fut.length; }); btns.t.forEach(b => { b.disabled = c === orig; }); cbs.forEach(f => { try { f(); } catch { } }); };
-  const metti = s => { set(JSON.parse(s)); ultimo = cur(); };
-  const H = {
-    prima() { const c = cur(); if (hist[hist.length - 1] === c) return; hist.push(c); if (hist.length > 100) hist.shift(); fut.length = 0; ultimo = c; setTimeout(agg, 0); },
-    registra() { const c = cur(); if (c === ultimo) return false; hist.push(ultimo); if (hist.length > 100) hist.shift(); ultimo = c; fut.length = 0; agg(); return true; },
-    fissa() { orig = ultimo = cur(); hist.length = 0; fut.length = 0; agg(); },
-    aggiungi(snap) { if (!snap || snap === cur() || hist[hist.length - 1] === snap) return; hist.push(snap); if (hist.length > 100) hist.shift(); fut.length = 0; agg(); },   // uno stato «prima» già salvato
-    // un'istantanea uguale allo stato attuale (presa entrando in un campo senza poi cambiare nulla) non è un passo: si salta
-    undo() { const c = cur(); while (hist.length && hist[hist.length - 1] === c) hist.pop(); if (!hist.length) { agg(); return false; } fut.push(c); metti(hist.pop()); agg(); return true; },
-    redo() { const c = cur(); while (fut.length && fut[fut.length - 1] === c) fut.pop(); if (!fut.length) { agg(); return false; } hist.push(c); metti(fut.pop()); agg(); return true; },
-    async tutto() {
-      const c = cur(); if (c === orig) return toast(`Il ${cosa} è già com’era all’apertura`);
-      if (!(await confirmDlg(`Tolgo tutte le modifiche e torno al ${cosa} com’era all’apertura? Puoi rimetterle con Annulla (Ctrl+Z).`, { ok: 'Ripristina tutto' }))) return;
-      hist.push(c); fut.length = 0; metti(orig); agg(); toast(`Ripristinato com’era all’apertura`);
-    },
-    agg,
-    get passi() { return hist.length; }, get avanti() { return fut.length; }, get originale() { return orig; }, get modificato() { return cur() !== orig; },
-    quando(f) { cbs.push(f); },
-    // i pulsanti (anche più serie, per barre diverse dello stesso strumento): Annulla, Ripeti, Ripristina tutto
-    bottoni({ ripeti = true } = {}) {
-      const u = toolBtn('undo', 'Annulla', 'Annulla l’ultima modifica (Ctrl+Z)', () => H.undo()), r = ripeti ? toolBtn('redo', 'Ripeti', 'Ripeti (Ctrl+Y)', () => H.redo()) : null;
-      const t = toolBtn('reset', pulsanti === 'compatti' ? '' : 'Ripristina', `Ripristina tutto: il ${cosa} com’era all’apertura`, () => H.tutto());
-      btns.u.push(u); if (r) btns.r.push(r); btns.t.push(t); agg(); return [u, r, t];
-    },
-  };
-  const key = e => {
-    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('.scrim')) return;
-    const a = document.activeElement; if (a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|email|url|tel|password|number)$/.test(a.type || 'text')))) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey ? H.undo() : (k === 'y' || (k === 'z' && e.shiftKey)) && H.redo()) e.preventDefault();
-  };
-  if (tasti) { document.addEventListener('keydown', key); if (typeof onLeave === 'function') onLeave(() => document.removeEventListener('keydown', key)); }
-  return H;
-}
-export function toolBtn(icon, label, title, onclick) {
-  // al telefono si legge la prima parola sotto l'icona («Anteprima», «Svuota»): mai icone mute
-  const short = label ? label.split(' ')[0] : '';
-  return h('button', { class: 'tbtn' + (label ? '' : ' only'), title, 'aria-label': label ? null : title, onclick }, ic(icon, 18),
-    label ? h('span', { class: 'lbl' }, label) : null, label ? h('span', { class: 'lbl-s' }, short) : null);
-}
-export function guessFont(name = '', family = '') {
-  const s = (name + ' ' + family).toLowerCase();
-  if (/courier|mono|consol/.test(s)) return 'cour';
-  if (/times|serif|roman|garamond|georgia|cambria|book|minion|palatino/.test(s) && !/sans/.test(s)) return 'times';
-  return 'helv';
-}
-const _mctx = document.createElement('canvas').getContext('2d');
-/* relative x offset (0..1) of each character boundary inside a pdf.js text item */
-export function charOffsets(it, fam) {
-  if (it._offs) return it._offs;
-  _mctx.font = `100px ${FONT_CSS[fam] || FONT_CSS.helv}`;
-  const total = _mctx.measureText(it.str).width || 1;
-  const offs = [0];
-  for (let k = 1; k <= it.str.length; k++) offs.push(Math.min(1, _mctx.measureText(it.str.slice(0, k)).width / total));
-  return (it._offs = offs);
-}
 
-/* ---------- side panel helpers ---------- */
-/* opzioni che servono di rado: chiuse sotto «Altre opzioni» con il riassunto di come sono impostate; si ricorda se l'utente le ha aperte (per strumento) */
-export function advanced(key, summaryOf, ...kids) {
-  const K = 'officina.adv.' + key; let open = false; try { open = localStorage.getItem(K) === '1'; } catch { }
-  const sum = h('span', { class: 'adv-sum' });
-  const d = h('details', { class: 'adv', open, ontoggle: () => { try { localStorage.setItem(K, d.open ? '1' : '0'); } catch { } } }, h('summary', {}, 'Altre opzioni', sum), ...kids.filter(Boolean));
-  const upd = () => { try { sum.textContent = summaryOf ? summaryOf() : ''; } catch { } }; upd(); d.addEventListener('change', () => setTimeout(upd, 0)); d.addEventListener('click', () => setTimeout(upd, 0));
-  return d;
-}
-export function sec(title, ...kids) {
-  // il titolo della sezione fa da etichetta ai campi che contiene e che non ne hanno una loro
-  if (title && typeof title === 'string') for (const k of kids.flat(3)) if (k && k.nodeType === 1) { const f = k.matches?.('input,select,textarea') ? [k] : [...(k.querySelectorAll?.('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea') || [])]; f.forEach(el => { if (!el.getAttribute('aria-label') && !el.id && !el.closest('label')) el.setAttribute('aria-label', title); }); }
-  return h('div', { class: 'sec' }, title ? h('div', { class: 'sec-t' }, title) : null, kids);
-}
 export function seg(options, value, onChange) {
   const el = h('div', { class: 'seg' });
   const draw = () => el.replaceChildren(...options.map(([v, l]) => h('button', { class: v === value ? 'on' : '', onclick: () => { value = v; draw(); onChange(v); } }, l)));
@@ -1903,7 +1057,7 @@ export function checkbox(label, checked, onChange, sub) {
 /* aiuti a richiesta: le spiegazioni sotto le opzioni (testo grigio) restano nella pagina ma si aprono con «?» accanto al
    titolo della sezione; i messaggi di stato (.hint: cosa è stato trovato, cosa manca) restano sempre visibili.
    Chi preferisce vederle sempre le lascia aperte: la scelta si ricorda su questo dispositivo. */
-const HelpOnDemand = (() => {
+export const HelpOnDemand = (() => {
   const KEY = 'file360.help.open';
   let always = false; try { always = localStorage.getItem(KEY) === '1'; } catch { }
   const nWords = e => (e.textContent || '').trim().split(/\s+/).filter(Boolean).length;
@@ -1932,13 +1086,6 @@ const HelpOnDemand = (() => {
   }
   return { enhance, watch };
 })();
-export function workspace(stage, mainEl, sideKids, footKids) {
-  const side = h('aside', { class: 'side' }, h('div', { class: 'side-scroll' }, sideKids), h('div', { class: 'side-foot' }, footKids));
-  HelpOnDemand.watch(side.firstChild);
-  const ws = h('div', { class: 'ws' }, mainEl, side);
-  stage.replaceChildren(ws);
-  return ws;
-}
 
 /* =====================================================================
    Archivio locale (IndexedDB) condiviso: progetti, versioni, risultati, registro delle attività.
@@ -2137,3 +1284,8 @@ export const Brand = (() => {
   const XL = { font: 'Instrument Sans', head: C.ink, headInk: '#FFFFFF', accent: C.accent, band: C.surface2, soft: C.soft, muted: C.muted, line: C.line2 };
   return { C, logoSvg, spinnerSvg, favicon, drawLogo, pdfFonts, italic, rgbHex, XL, hexPath, decorate, ORBIT };
 })();
+
+/* file360 · la finestra del risultato (scarica, anteprima, nomi dal contenuto, manda al telefono o a un collega): arriva con ogni strumento */
+export function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Immagine non leggibile')); i.src = src; });
+}

@@ -1,14 +1,18 @@
-import { Busy, Errors, FONT_CSS, FONT_LABEL, READ_CACHE, Viewer, canvasToBytes, charOffsets, checkbox, clamp, cloneRead, embedImageFile, ensurePdf, fontCache, guessFont, hexToRgb, loadImage, loadLib, modal, need, openPdf, pageTransform, parseRanges, pdfDocument, pdfSafe, pdfWithPages, plural, rangesText, renderPageCanvas, saveDoc, sec, seg, showExtracted, showResult, storiaModifiche, stripExt, tick, toHex, toast, withBusy, workspace } from './00-avvio.js';
-import { PT, onLeave } from './01-motore-testo-pdf.js';
-import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
+import { Busy, Errors, READ_CACHE, canvasToBytes, checkbox, clamp, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
 import { DocxOut } from './07-confronta-pdf-due-o.js';
 import { FillKit, FormDetect } from './10-conversione-pdf-a-1b.js';
 import { ExcelKit } from './12-xbrlkit-dal-file-xbrl.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { FONT_CSS, FONT_LABEL, charOffsets, cloneRead, ensurePdf, fontCache, guessFont, hexToRgb, openPdf, pageTransform, parseRanges, pdfWithPages, rangesText, sec, showExtracted, storiaModifiche, tick, toHex, workspace } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
+import { decodeImageFile } from './immagini.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { embedImageFile } from './risultato.js';
+import { PT } from './testo-pdf.js';
+import { Viewer } from './visore.js';
 import { PageText, ScanEdit } from '../pro.js';
 /* =====================================================================
    Modifica PDF — editor come Word

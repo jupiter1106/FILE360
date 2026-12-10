@@ -1,12 +1,16 @@
-import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, guessFont, iconBtn, inParallel, keepMoveFocus, loadLib, makeSortable, modal, need, openPdf, parallelSlots, pdfDocument, pdfSafe, pdfWithPages, plural, renderPageCanvas, saveDoc, say, sec, seg, showResult, storiaModifiche, stripExt, tick, toHex, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
+import { Busy, Errors, Jobs, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
-import { pageCard } from './02-preferiti-recenti-e-command.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
+import { guessFont, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfCifrato, pdfWithPages, say, sec, storiaModifiche, tick, toHex, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { RicetteCorpo } from './ricette.js';
+import { AutoName } from './risultato.js';
+import { pageCard } from './strumenti-pagine.js';
+import { Viewer } from './visore.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
    stampare fronte/retro, margini (per la rilegatura o rifilati), pagine doppie divise in due.
@@ -663,11 +667,7 @@ export const PdfCrypt = pigro(() => {
     await origFor(raw).parseIntoContext();
     for (const n of nums) { if (keep.has(n)) { const v = keep.get(n); if (v) ctx.assign(PDFRef.of(n, 0), v); } else s.inStm.add(n); }
   }
-  const looksEncrypted = bytes => {
-    const dec = u => new TextDecoder('latin1').decode(u);
-    const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
-    return re.test(dec(bytes.subarray(Math.max(0, bytes.length - 131072)))) || re.test(dec(bytes.subarray(0, 131072)));
-  };
+  const looksEncrypted = pdfCifrato;
   async function parse(bytes) {
     const parser = PDFParser.forBytesWithOptions(bytes, ParseSpeeds.Slow, false, false);
     const s = { pending: [], inStm: new Set(), last: null, open: false, seq: 0, top: new Map() };
@@ -1192,13 +1192,13 @@ const Recipes = (() => {
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
   // le ricette stanno tutte nella pagina «Ricette»: qui si vedono quelle fatte solo di passaggi dell'assistente
-  const list = () => typeof Ricette === 'undefined' ? load(K, []) : Ricette.list().filter(r => r.steps.length && r.steps.every(x => STEPS[x.id])).map(r => ({ id: r.id, name: r.name, steps: r.steps.map(x => x.id), mb: r.steps.find(x => x.id === 'compress' && x.p?.mode === 'target')?.p.mb }));
+  const list = () => typeof Ricette === 'undefined' ? load(K, []) : RicetteCorpo.list().filter(r => r.steps.length && r.steps.every(x => STEPS[x.id])).map(r => ({ id: r.id, name: r.name, steps: r.steps.map(x => x.id), mb: r.steps.find(x => x.id === 'compress' && x.p?.mode === 'target')?.p.mb }));
   const save = r => {
     if (typeof Ricette === 'undefined') { const a = load(K, []).filter(x => x.name.toLowerCase() !== r.name.toLowerCase()); a.unshift({ ...r, id: 'r' + Date.now().toString(36), at: Date.now() }); store(K, a.slice(0, 20)); return; }
-    const old = Ricette.list().find(x => x.name.toLowerCase() === r.name.toLowerCase());
-    Ricette.save({ id: old?.id, name: r.name, steps: r.steps.map(id => ({ id, p: id === 'compress' ? { mode: 'target', mb: r.mb || 5 } : id === 'name' ? { pattern: '{contenuto}' } : { ...(Ricette.STEPS[id]?.def || {}) } })) });
+    const old = RicetteCorpo.list().find(x => x.name.toLowerCase() === r.name.toLowerCase());
+    RicetteCorpo.save({ id: old?.id, name: r.name, steps: r.steps.map(id => ({ id, p: id === 'compress' ? { mode: 'target', mb: r.mb || 5 } : id === 'name' ? { pattern: '{contenuto}' } : { ...(RicetteCorpo.STEPS[id]?.def || {}) } })) });
   };
-  const remove = id => typeof Ricette === 'undefined' ? store(K, load(K, []).filter(r => r.id !== id)) : Ricette.remove(id);
+  const remove = id => typeof Ricette === 'undefined' ? store(K, load(K, []).filter(r => r.id !== id)) : RicetteCorpo.remove(id);
   // strumenti del documento attivo → passaggi automatici
   const MAP = { ruota: 'orient', ocr: 'ocr', pdfa: 'pdfa', comprimi: 'compress', impagina: 'a4' };
   let lastChain = '';

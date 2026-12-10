@@ -1,8 +1,9 @@
-import { Stato, download, fmtSize, modal, toast, zipOutputs } from './app/00-avvio.js';
+import { Stato, download, fmtSize, modal, toast } from './app/00-avvio.js';
 import { TOOLS, handoff, nav } from './app/01-motore-testo-pdf.js';
 import { Flow } from './app/15-anteprima-documento-attivo-progetti.js';
 import { Novita } from './app/17-novita.js';
 import { h, ic } from './app/fondamenta.js';
+import { zipOutputs } from './app/risultato.js';
 /* ---------- Segnalazioni e idee ----------
    Chi usa file360 manda un problema, un'idea o una miglioria, anche con il file che non viene elaborato bene: diventa
    un caso di prova per migliorare. Tutto viene cifrato qui, nel browser, con la chiave pubblica di chi sviluppa file360

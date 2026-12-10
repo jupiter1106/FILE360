@@ -110,7 +110,7 @@ const M = {
   'tocco.xhr_sincrone': { nome: 'Primo tocco: scaricamenti sincroni', unita: '', meglio: 'meno', blocca: 'locale', tolleranza: fisso(1), obiettivo: 0, fase: 1 },
 
   /* —— copertura —— */
-  'copertura.core_js_usato_pct': { nome: 'Codice d’avvio usato dalla home', unita: '%', meglio: 'piu', blocca: 'locale', tolleranza: fisso(3), obiettivo: 70, fase: 2 },
+  'copertura.core_js_usato_pct': { nome: 'Codice d’avvio usato dalla home', unita: '%', meglio: 'piu', blocca: 'locale', tolleranza: fisso(3), obiettivo: 70, fase: 3 },
   'copertura.css_usato_pct': { nome: 'Stile usato dalla home', unita: '%', meglio: 'piu', blocca: 'locale', tolleranza: fisso(3), obiettivo: 75, fase: 3 },
 
   /* —— riposo e DOM —— */
