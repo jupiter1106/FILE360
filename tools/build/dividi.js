@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+/* Passo 2.9 della roadmap: le grandi dichiarazioni diventano codice di primo livello che si può dividere in file.
+
+     node tools/build/dividi.js sciogli <file> [vecchio=nuovo …]
+         Un modulo scritto come funzione eseguita subito (export const X = (() => { …; return { … }; })();, oppure
+         pigro(() => { … }) quando aspettava pdf-lib) diventa codice di primo livello del file:
+         export const X = { … }; in fondo. Poi le sue funzioni si spostano in altri file con tools/build/sposta.js.
+         I nomi interni diventano nomi del modulo: se uno coincide con un nome che il file importa o con un nome globale
+         del browser usato altrove (che moduli-es.js trasformerebbe in un import), lo strumento si ferma e chiede un nome
+         nuovo (vecchio=nuovo). Un nome uguale a quello di un altro modulo va bene: moduli-es.js ferma gli usi ambigui. In pigro(), la destrutturazione iniziale di una libreria
+         (const { PDFName, … } = PDFLib) diventa PDFLib.PDFName nei punti d'uso: la libreria si legge quando serve.
+
+     node tools/build/dividi.js prova <file> [rev]
+         La prova, indipendente dalla trasformazione: rifà al contrario sul file nuovo (nomi rinominati riportati,
+         PDFLib.X → X) e confronta l'albero sintattico con quello della revisione (HEAD se non indicata), istruzione per
+         istruzione; import ed export sono solo collegamenti e non contano.
+
+   Condizioni controllate prima di sciogliere: un solo return, l'ultimo; nessun this o arguments della funzione;
+   nessun uso della libreria destrutturata mentre il modulo si carica. */
+'use strict';
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), NM = path.join(ROOT, 'node_modules');
+const espree = require(path.join(NM, 'espree')), escope = require(path.join(NM, 'eslint-scope'));
+const { formattaTesto } = require('./formatta.js');
+const OPZ = { ecmaVersion: 2024, sourceType: 'module', range: true, loc: true, comment: true };
+const parse = t => espree.parse(t, OPZ);
+const analizza = ast => escope.analyze(ast, { ecmaVersion: 2024, sourceType: 'module' });
+const esci = m => { console.error('ERRORE: ' + m); process.exit(1); };
+
+function figli(n, f) {
+  for (const k in n) { if (k === 'range' || k === 'loc' || k === 'parent') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(x => x && typeof x.type === 'string' && f(x)); else if (v && typeof v.type === 'string') f(v); }
+}
+function genitori(ast) { const P = new Map(); (function g(n, p) { P.set(n, p); figli(n, x => g(x, n)); })(ast, null); return P; }
+const nomiDi = n => {
+  const d = n.type === 'ExportNamedDeclaration' ? n.declaration : n; if (!d) return [];
+  if (d.id) return [d.id.name];
+  const ids = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => ids(x.value || x.argument)) : p.type === 'ArrayPattern' ? p.elements.flatMap(ids) : p.type === 'AssignmentPattern' ? ids(p.left) : p.type === 'RestElement' ? ids(p.argument) : [];
+  return d.declarations ? d.declarations.flatMap(x => ids(x.id)) : [];
+};
+
+// la dichiarazione da sciogliere: [export] const X = (() => {…})() | (function(){…})() | pigro(() => {…})
+function trova(ast) {
+  for (const s of ast.body) {
+    const d = s.type === 'ExportNamedDeclaration' ? s.declaration : s;
+    if (!d || d.type !== 'VariableDeclaration' || d.declarations.length !== 1) continue;
+    const x = d.declarations[0], i = x.init; if (!i || i.type !== 'CallExpression') continue;
+    let fn = null, pigro = false;
+    if (/^(Arrow)?FunctionExpression$/.test(i.callee.type) && !i.arguments.length && !i.callee.params.length) fn = i.callee;
+    else if (i.callee.type === 'Identifier' && i.callee.name === 'pigro' && i.arguments.length === 1 && /^(Arrow)?FunctionExpression$/.test(i.arguments[0].type)) { fn = i.arguments[0]; pigro = true; }
+    if (!fn || fn.body.type !== 'BlockStatement' || fn.async || fn.generator) continue;
+    if (s.loc.end.line - s.loc.start.line < 300) continue;
+    return { s, d, nome: x.id.name, fn, pigro, esportato: s.type === 'ExportNamedDeclaration' };
+  }
+  return null;
+}
+
+// nomi di primo livello di tutti gli altri file e nomi liberi (globali) che usano
+function nomiAltrove(escluso) {
+  const definiti = new Map(), liberi = new Map();
+  for (const f of require('./elenco.js').fileDelProgramma()) {
+    if (f === escluso) continue;
+    const ast = parse(fs.readFileSync(path.join(SRC, f), 'utf8')), sm = analizza(ast);
+    for (const n of ast.body) for (const x of nomiDi(n)) definiti.set(x, f);
+    for (const r of sm.globalScope.childScopes[0].through) if (!liberi.has(r.identifier.name)) liberi.set(r.identifier.name, f);
+  }
+  return { definiti, liberi };
+}
+
+function sciogli(file, rinomine) {
+  const p = path.join(SRC, file), testo = fs.readFileSync(p, 'utf8'), ast = parse(testo), sm = analizza(ast), P = genitori(ast);
+  const T = trova(ast); if (!T) esci(`in ${file} non c'è un modulo scritto come funzione eseguita subito`);
+  const { s, nome, fn, pigro, esportato } = T, corpo = fn.body.body, ultimo = corpo[corpo.length - 1];
+  if (!ultimo || ultimo.type !== 'ReturnStatement' || !ultimo.argument) esci('l\'ultima istruzione non è return { … }');
+  // un solo return al livello della funzione; niente this/arguments suoi
+  (function g(n) {
+    if (n !== fn && /Function/.test(n.type) && n.type !== 'ArrowFunctionExpression') return;   // hanno this/arguments propri
+    if (n !== fn && /Function/.test(n.type)) { g(n.body); return; }
+    if (n.type === 'ReturnStatement' && n !== ultimo && !dentroFunzione(n)) esci(`return in mezzo al modulo (riga ${n.loc.start.line})`);
+    if (fn.type === 'FunctionExpression' && (n.type === 'ThisExpression' || (n.type === 'Identifier' && n.name === 'arguments'))) esci(`${n.type === 'ThisExpression' ? 'this' : 'arguments'} della funzione (riga ${n.loc.start.line})`);
+    figli(n, g);
+  })(fn.body);
+  function dentroFunzione(n) { for (let q = P.get(n); q && q !== fn; q = P.get(q)) if (/Function/.test(q.type)) return true; return false; }
+
+  const sc = sm.acquire(fn), vars = sc.variables.filter(v => v.name !== 'arguments' && v.defs.length);
+  // collisioni
+  const { definiti, liberi } = nomiAltrove(file);
+  const delFile = new Set(ast.body.filter(n => n !== s).flatMap(n => n.type === 'ImportDeclaration' ? n.specifiers.map(x => x.local.name) : nomiDi(n)));
+  const mappa = new Map(rinomine.map(r => r.split('=')));
+  const male = [];
+  for (const v of vars) {
+    const n = mappa.get(v.name) || v.name;
+    // un nome uguale a quello di un altro modulo va bene (moduli-es.js ferma gli usi ambigui); non vanno bene un nome
+    // globale del browser usato altrove (diventerebbe un import) e un nome che il file usa già fuori dal modulo
+    const dove = liberi.has(n) && !definiti.has(n) ? `nome globale usato in ${liberi.get(n)}` : delFile.has(n) ? `già usato da ${file} fuori dal modulo` : null;
+    if (dove) male.push(`${v.name}${n !== v.name ? ' → ' + n : ''} (${dove})`);
+  }
+  for (const [a] of mappa) if (!vars.some(v => v.name === a)) male.push(`${a}: non è un nome del modulo`);
+  if (male.length) esci(`nomi da cambiare (vecchio=nuovo):\n  ${male.join('\n  ')}`);
+
+  const modifiche = [];   // [inizio, fine, testo]
+  const sost = (id, nuovo) => {
+    const q = P.get(id);
+    if (q && q.type === 'Property' && q.shorthand && q.value === id) modifiche.push([id.range[0], id.range[1], `${id.name}: ${nuovo}`]);
+    else if (q && q.type === 'Property' && q.shorthand && q.value.type === 'AssignmentPattern' && q.value.left === id) modifiche.push([id.range[0], id.range[1], `${id.name}: ${nuovo}`]);
+    else modifiche.push([id.range[0], id.range[1], nuovo]);
+  };
+  for (const v of vars) { const n = mappa.get(v.name); if (!n) continue; const ids = new Set([...v.defs.map(d => d.name), ...v.references.map(r => r.identifier)]); for (const id of ids) sost(id, n); }
+
+  // pigro: la destrutturazione della libreria all'inizio diventa PDFLib.X nei punti d'uso
+  let tolta = null;
+  if (pigro) {
+    const d0 = corpo[0];
+    if (d0 && d0.type === 'VariableDeclaration' && d0.declarations.length === 1 && d0.declarations[0].init?.type === 'Identifier' && d0.declarations[0].id.type === 'ObjectPattern') {
+      const lib = d0.declarations[0].init.name;
+      for (const pr of d0.declarations[0].id.properties) {
+        if (pr.type !== 'Property' || pr.computed || pr.value.type !== 'Identifier') esci('destrutturazione iniziale non semplice');
+        const v = vars.find(x => x.name === pr.value.name);
+        for (const r of v.references) {
+          if (r.init) continue;
+          if (r.isWrite()) esci(`${v.name} riassegnato`);
+          // usata mentre il modulo si carica? (fuori da ogni funzione del corpo)
+          let q = r.from; while (q && q !== sc && q.type !== 'function') q = q.upper;
+          if (q === sc) esci(`${v.name} (${lib}) usato mentre il modulo si carica, riga ${r.identifier.loc.start.line}`);
+          sost(r.identifier, `${lib}.${pr.key.name}`);
+        }
+      }
+      tolta = d0;
+    }
+  }
+  // il testo: il corpo senza l'ultimo return, poi export const X = …;
+  const applica = (a, b) => { let t = testo.slice(a, b); for (const [i, f, x] of [...modifiche].filter(m => m[0] >= a && m[1] <= b).sort((m, n) => n[0] - m[0])) t = t.slice(0, i - a) + x + t.slice(f - a); return t; };
+  const inizioCorpo = tolta ? tolta.range[1] : fn.body.range[0] + 1;
+  const dentro = applica(inizioCorpo, ultimo.range[0]).replace(/^[ \t]*;?\n/, '');
+  const api = applica(ultimo.argument.range[0], ultimo.argument.range[1]);
+  // commento subito dopo il return finale (raro) si perde: si ferma
+  if (/\S/.test(testo.slice(ultimo.range[1], fn.body.range[1] - 1).replace(/^\s*;/, ''))) esci('testo dopo il return finale');
+  const nuovo = testo.slice(0, s.range[0]) + dentro.replace(/\s*$/, '\n\n') + `${esportato ? 'export ' : ''}const ${nome} = ${api};` + testo.slice(s.range[1]).replace(/^;/, '');
+  return { nuovo, nome, mappa, lib: tolta ? { nome: tolta.declarations[0].init.name, chiavi: tolta.declarations[0].id.properties.map(x => [x.key.name, x.value.name]) } : null };
+}
+
+// ---------- parti ----------
+// piano: [{ file: 'app/modifica/testo.js', titolo: '…', righe: [[120, 480], …] }, …]: le istruzioni di primo livello
+// che cominciano dentro uno degli intervalli (estremi compresi) vanno nella parte, con i commenti che le precedono
+// (anche il titolo della sezione), nello stesso ordine.
+// Gli import li scrive poi moduli-es.js --scrivi; la prova è ast-uguale.js --spostamenti.
+function parti(file, piano) {
+  const p = path.join(SRC, file), testo = fs.readFileSync(p, 'utf8'), ast = parse(testo);
+  const base = file.replace(/\.js$/, '') + '/';
+  const pezzi = new Map(piano.map(x => [x, []]));
+  for (const n of ast.body) {
+    if (n.type === 'ImportDeclaration') continue;
+    const l = n.loc.start.line, x = piano.find(q => q.righe.some(([a, b]) => l >= a && l <= b)); if (!x) continue;
+    const da = x.righe.find(([a, b]) => l >= a && l <= b)[0];
+    if (!x.file.startsWith(base)) esci(`${x.file} non è nella cartella ${base}`);
+    // i commenti fra l'istruzione precedente e questa vanno con lei (anche il titolo della sezione, righe vuote comprese),
+    // purché comincino dentro l'intervallo della parte
+    let inizio = n.range[0];
+    const prima = ast.body[ast.body.indexOf(n) - 1]?.range[1] ?? 0;
+    for (const c of ast.comments) if (c.range[0] >= prima && c.range[1] <= n.range[0] && c.loc.start.line >= da) { inizio = Math.min(inizio, c.range[0]); }
+    inizio = testo.lastIndexOf('\n', inizio - 1) + 1;
+    let fine = n.range[1]; const ac = testo.indexOf('\n', fine); fine = ac < 0 ? testo.length : ac + 1;
+    pezzi.get(x).push([inizio, fine]);
+  }
+  let resto = testo;
+  const tutti = [...pezzi.values()].flat().sort((a, b) => b[0] - a[0]);
+  for (const [i, f] of tutti) resto = resto.slice(0, i) + resto.slice(f);
+  for (const [x, L] of pezzi) {
+    if (!L.length) esci(`${x.file}: nessuna istruzione nelle righe ${JSON.stringify(x.righe)}`);
+    const dest = path.join(SRC, x.file);
+    if (fs.existsSync(dest)) esci(`${x.file} esiste già`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, `/* ${x.titolo} */\n` + L.map(([i, f]) => testo.slice(i, f)).join('\n'));
+    console.log(`  ${x.file}: ${L.length} istruzioni, ${L.reduce((s, [i, f]) => s + testo.slice(i, f).split('\n').length - 1, 0)} righe`);
+  }
+  fs.writeFileSync(p, resto.replace(/\n{3,}/g, '\n\n'));
+}
+
+// ---------- prova ----------
+const pulisci = n => {
+  if (Array.isArray(n)) return n.map(pulisci);
+  if (typeof n === 'bigint') return n.toString() + 'n';
+  if (!n || typeof n !== 'object') return n;
+  if (n.type === 'Property' && n.shorthand) n = { ...n, shorthand: false };
+  const o = {};
+  for (const k of Object.keys(n).sort()) {
+    if (['start', 'end', 'range', 'loc', 'raw', 'comments', 'tokens', 'parent'].includes(k)) continue;
+    if (k === 'regex') { o.regex = { pattern: n.regex.pattern, flags: [...n.regex.flags].sort().join('') }; continue; }
+    if (k === 'value' && n.type === 'Literal' && n.regex) continue;
+    if (k === 'value' && n.type === 'TemplateElement') { o.value = n.value.cooked; continue; }
+    o[k] = pulisci(n[k]);
+  }
+  return o;
+};
+// le istruzioni che contano (senza import; export X → X)
+const istruzioni = ast => ast.body.filter(n => n.type !== 'ImportDeclaration').map(n => n.type === 'ExportNamedDeclaration' && n.declaration ? n.declaration : n).filter(n => n.type !== 'ExportNamedDeclaration');
+
+function prova(file, rev, info) {
+  const vecchio = execFileSync('git', ['show', `${rev}:src/${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const va = parse(vecchio), T = trova(va); if (!T) esci(`prova: in ${rev}:${file} non c'è il modulo`);
+  // atteso: le istruzioni del corpo al posto della dichiarazione, poi const X = <ciò che il return restituiva>
+  const corpo = T.fn.body.body.slice(0, -1), ret = T.fn.body.body.at(-1).argument;
+  let lib = info?.lib;
+  if (T.pigro && !lib && corpo[0]?.type === 'VariableDeclaration' && corpo[0].declarations[0].init?.type === 'Identifier' && corpo[0].declarations[0].id.type === 'ObjectPattern')
+    lib = { nome: corpo[0].declarations[0].init.name, chiavi: corpo[0].declarations[0].id.properties.map(x => [x.key.name, x.value.name]) };
+  const atteso = [];
+  for (const n of istruzioni(va)) {
+    if (n !== T.d) { atteso.push(n); continue; }
+    atteso.push(...(lib ? corpo.slice(1) : corpo), { type: 'VariableDeclaration', kind: 'const', declarations: [{ type: 'VariableDeclarator', id: T.d.declarations[0].id, init: ret }] });
+  }
+  // trovato: il file nuovo con le trasformazioni al contrario
+  const nuovo = fs.readFileSync(path.join(SRC, file), 'utf8'), na = parse(nuovo);
+  const indietro = new Map([...(info?.mappa || new Map())].map(([a, b]) => [b, a]));
+  const chiavi = new Map((lib?.chiavi || []).map(([k, v]) => [k, v]));
+  (function g(n) {
+    figli(n, x => {
+      g(x);
+      for (const k in n) {
+        const v = n[k];
+        const sostituisci = y => {
+          if (y && y.type === 'MemberExpression' && lib && !y.computed && y.object.type === 'Identifier' && y.object.name === lib.nome && chiavi.has(y.property.name)) return { type: 'Identifier', name: chiavi.get(y.property.name) };
+          return y;
+        };
+        if (Array.isArray(v)) v.forEach((y, i) => { v[i] = sostituisci(y); }); else if (v && typeof v.type === 'string') n[k] = sostituisci(v);
+      }
+    });
+    if (n.type === 'Identifier' && indietro.has(n.name)) n.name = indietro.get(n.name);
+  })(na);
+  const trovato = istruzioni(na);
+  const A = atteso.map(x => JSON.stringify(pulisci(x))), B = trovato.map(x => JSON.stringify(pulisci(x)));
+  if (A.length !== B.length) esci(`prova: ${A.length} istruzioni attese, ${B.length} trovate`);
+  for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) {
+    let k = 0; while (A[i][k] === B[i][k]) k++;
+    esci(`prova: istruzione ${i + 1} (riga ${trovato[i].loc?.start.line}) diversa:\n  attesa ${A[i].slice(Math.max(0, k - 80), k + 80)}\n  trovata ${B[i].slice(Math.max(0, k - 80), k + 80)}`);
+  }
+  console.log(`prova superata: ${file} = ${rev} con il modulo ${T.nome} sciolto (${A.length} istruzioni identiche${indietro.size ? `, ${indietro.size} nomi cambiati` : ''}${lib ? `, ${chiavi.size} nomi di ${lib.nome} letti quando servono` : ''})`);
+}
+
+(async () => {
+  const [cmd, file, ...resto] = process.argv.slice(2);
+  if (cmd === 'sciogli' && file) {
+    const r = sciogli(file, resto);
+    const t = await formattaTesto(r.nuovo, path.join(SRC, file));
+    fs.writeFileSync(path.join(SRC, file), t);
+    console.log(`${file}: modulo ${r.nome} sciolto (${t.split('\n').length} righe)`);
+    prova(file, 'HEAD', r);
+  } else if (cmd === 'parti' && file) {
+    parti(file, JSON.parse(fs.readFileSync(resto[0], 'utf8')));
+  } else if (cmd === 'prova' && file) {
+    const rin = resto.filter(x => x.includes('=')), rev = resto.find(x => !x.includes('=')) || 'HEAD';
+    prova(file, rev, { mappa: new Map(rin.map(x => x.split('='))) });
+  } else { console.error('uso: node tools/build/dividi.js sciogli <file> [vecchio=nuovo …] | prova <file> [rev] [vecchio=nuovo …]'); process.exit(2); }
+})().catch(e => { console.error(e); process.exit(1); });

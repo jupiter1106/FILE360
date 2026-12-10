@@ -11,7 +11,9 @@
 // - nomi usati mentre il file si carica (fuori da ogni funzione, o in una funzione chiamata subito): il file che li definisce deve
 //   essersi già eseguito. Per il nucleo si simula l'ordine reale dei moduli ES (in profondità, nell'ordine degli import); per i moduli
 //   rimandati il file che definisce il nome non deve dipendere, nemmeno indirettamente, da chi lo usa.
-// - un nome di primo livello è definito da un solo file.
+// - ogni nome preso da un altro file ha un solo candidato: prima la famiglia del file (un modulo diviso e le sue parti,
+//   passo 2.9), poi i moduli che non sono parti. Così i nomi privati di moduli diversi possono coincidere (latin1, hex…)
+//   ma un uso ambiguo ferma il controllo. I nomi chiesti per nome (carica('X'), Moduli.X, file360.X) sono unici.
 'use strict';
 const fs = require('fs'), path = require('path');
 const NM = path.join(__dirname, '..', '..', 'node_modules');
@@ -105,7 +107,9 @@ for (const f of files) {
     const d = n.declaration; if (d.id) esportati.add(d.id.name); else for (const x of d.declarations || []) for (const id of idsDi(x.id)) esportati.add(id);
   } else if (n.type === 'ExportNamedDeclaration') for (const s of n.specifiers) esportati.add(s.local.name);
   const altriImport = ast.body.filter(n => n.type === 'ImportDeclaration').map(n => n.source.value);
-  info.set(f, { f, testo: senza, ast, sourceType, definiti, usati, esportati, altriImport, nostriPrima: nostri.length });
+  // nomi presi da fuori a cui il file assegna un valore: un import non si riassegna (serve un oggetto di stato)
+  const scritti = new Set((sourceType === 'module' ? top.through : sm.globalScope.through).filter(r => r.isWrite()).map(r => r.identifier.name));
+  info.set(f, { f, testo: senza, ast, sourceType, definiti, usati, esportati, altriImport, scritti, nostriPrima: nostri.length });
 }
 function idsDi(p) {
   if (!p) return []; if (p.type === 'Identifier') return [p.name];
@@ -116,10 +120,24 @@ function idsDi(p) {
 
 const problemi = [];
 // chi definisce ogni nome
-const chi = new Map();
-for (const x of info.values()) for (const n of x.definiti.keys()) {
-  if (chi.has(n)) problemi.push(`il nome ${n} è definito sia in ${chi.get(n)} sia in ${x.f}`); else chi.set(n, x.f);
+// parti di un modulo diviso (app/modifica/*.js accanto ad app/modifica.js, passo 2.9): la build le mette nel pezzo del
+// modulo, quindi le importano solo il modulo e le altre parti della stessa cartella
+const parteDi = f => { const m = /^(.+)\/[^/]+\.js$/.exec(f); return m && files.includes(m[1] + '.js') ? m[1] : null; };
+const famiglia = f => { const p = parteDi(f); return p ? p : f.replace(/\.js$/, ''); };
+const inFamiglia = (f, g) => { const r = famiglia(f); return g === r + '.js' || g.startsWith(r + '/'); };
+const defs = new Map();   // nome → file che lo definiscono al primo livello
+for (const x of info.values()) for (const n of x.definiti.keys()) (defs.get(n) || defs.set(n, []).get(n)).push(x.f);
+const ambigui = new Set();
+// il file da cui u prende il nome n (null: nome globale del browser o definito da u stesso)
+function chi(u, n) {
+  const c = defs.get(n); if (!c || info.get(u)?.definiti.has(n)) return null;
+  const fam = c.filter(g => inFamiglia(u, g));
+  const L = fam.length ? fam : c.filter(g => !parteDi(g));
+  if (L.length > 1 && !ambigui.has(u + n)) { ambigui.add(u + n); problemi.push(`${u} usa ${n}, definito in più file (${L.join(', ')}): un nome diverso, o lo si prende dal modulo giusto`); }
+  return L[0] || (c.length ? c[0] : null);
 }
+// un nome chiesto per nome si cerca fra tutti: un solo file che non sia una parte
+const unico = n => { const c = (defs.get(n) || []).filter(g => !parteDi(g)); if (c.length > 1) problemi.push(`${n} è chiesto per nome ma lo definiscono ${c.join(', ')}`); return c[0]; };
 // nomi chiesti per nome (carica('X'), Moduli.X, «avvio» del registro degli strumenti) e dalle prove (file360.X): devono essere esportati
 const chiesti = new Set();
 const leggiTutti = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (/node_modules|fixtures|corpus|vendor/.test(e.name) ? [] : leggiTutti(path.join(d, e.name))) : /\.(js|mjs)$/.test(e.name) ? [path.join(d, e.name)] : []) : [];
@@ -128,16 +146,21 @@ for (const p of [...leggiTutti(SRC), ...leggiTutti(path.join(ROOT, 'test'))]) {
   for (const m of t.matchAll(/\bavvio: '(\w+)'|\b(?:Moduli|file360)\.(\w+)/g)) chiesti.add(m[1] || m[2]);
   for (const m of t.matchAll(/\bcarica(?:\.pronto|\.subito)?\(([^()]*)\)/g)) for (const q of m[1].matchAll(/'(\w+)'/g)) chiesti.add(q[1]);
 }
-for (const n of [...chiesti]) if (!chi.has(n)) chiesti.delete(n);   // librerie (pdflib…), metodi di carica, proprietà d'altro tipo
+for (const n of [...chiesti]) if (!defs.has(n)) chiesti.delete(n);   // librerie (pdflib…), metodi di carica, proprietà d'altro tipo
 
 // import da scrivere: per ogni file, i nomi presi da altri file
 const imp = new Map(), servono = new Map(files.map(f => [f, new Set()]));
 for (const x of info.values()) {
   const per = new Map();
-  for (const n of x.usati.keys()) { const da = chi.get(n); if (!da || da === x.f) continue; (per.get(da) || per.set(da, []).get(da)).push(n); servono.get(da).add(n); }
+  for (const n of x.usati.keys()) { const da = chi(x.f, n); if (!da || da === x.f) continue; (per.get(da) || per.set(da, []).get(da)).push(n); servono.get(da).add(n); }
   imp.set(x.f, per);
 }
-for (const n of chiesti) servono.get(chi.get(n)).add(n);
+for (const n of chiesti) { const da = unico(n); if (da) servono.get(da).add(n); }
+for (const x of info.values()) for (const n of x.scritti) { const da = chi(x.f, n); if (da) problemi.push(`${x.f} assegna un valore a ${n}, definito in ${da}: un import non si riassegna`); }
+for (const [f, per] of imp) for (const da of per.keys()) {
+  const p = parteDi(da); if (!p) continue;
+  if (f !== p + '.js' && !f.startsWith(p + '/')) problemi.push(`${f} importa ${per.get(da).join(', ')} da ${da}, che è una parte di ${p}.js: si passa dal modulo`);
+}
 
 // nucleo: ciò che main.js importa, e ciò che quei file importano
 const mainTesto = fs.readFileSync(path.join(SRC, MAIN), 'utf8');
@@ -161,7 +184,7 @@ for (const f of nucleo) if (!dichiarato.has(f)) {
 const raggiunge = (da, a, visti = new Set()) => { if (da === a) return true; if (visti.has(da)) return false; visti.add(da); return [...imp.get(da).keys()].some(d => raggiunge(d, a, visti)); };
 const usiAlCaricamento = [];
 for (const x of info.values()) for (const [n, u] of x.usati) {
-  const da = chi.get(n); if (!da || da === x.f || !u.righe.length) continue;
+  const da = chi(x.f, n); if (!da || da === x.f || !u.righe.length) continue;
   usiAlCaricamento.push(`${x.f}:${u.righe.slice(0, 4).join(',')} usa ${n} (di ${da})`);
   if (nucleo.has(x.f) && nucleo.has(da)) { if (ordine.indexOf(da) > ordine.indexOf(x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} si esegue dopo`); }
   else if (!nucleo.has(da) && raggiunge(da, x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} dipende da ${x.f}`);
