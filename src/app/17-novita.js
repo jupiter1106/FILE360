@@ -14,6 +14,10 @@ import { Scoperta } from './17b-scoperta.js';
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
+  { v: '2.16', nome: 'Prendi da un altro file', data: '2026-12-10', prova: ['modifica'], punti: [
+    ['nuovo', 'Modifica PDF › Inserisci › «Da un altro file»: scegli una parte di un PDF, di una foto o di un file Word ed Excel e mettila nel documento come immagine o come testo.', 'modifica'],
+    ['nuovo', 'Modifica PDF: un’immagine inserita si ritaglia con «Ritaglia immagine», tenendo solo la parte che ti serve.', 'modifica'],
+    ['meglio', 'Invia file: se sei nella chat dello studio la trovi subito aperta, come prima scheda; il collegamento diretto col telefono resta nella sua scheda.', 'passa']] },
   { v: '2.15', nome: 'Più veloce e i tuoi file in primo piano', data: '2026-12-09', punti: [
     ['meglio', 'file360 si apre molto più in fretta, soprattutto sul telefono: la pagina è pronta in circa metà del tempo di prima.'],
     ['meglio', 'Aprendo un file con file360 (doppio clic o «Apri con») vedi subito il file, senza l’animazione iniziale.'],
