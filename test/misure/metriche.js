@@ -35,9 +35,9 @@ const M = {
   'codice.accoppiamenti': { nome: 'Dipendenze implicite tra file (nomi globali)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 0, fase: 2 },
   'codice.moduli_es_pct': { nome: 'File in moduli ES (import/export)', unita: '%', meglio: 'piu', blocca: 'sempre', tolleranza: fisso(), obiettivo: 100, fase: 2 },
   'codice.xhr_sincrone': { nome: 'Scaricamenti sincroni (bloccano la pagina)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.patch_prototipi': { nome: 'Modifiche ai prototipi del DOM', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
+  'codice.patch_prototipi': { nome: 'Modifiche ai prototipi del DOM', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 2, fase: 2 },   // 2.7b: le due che restano sono volute (ROADMAP, riga 2.7b)
   'codice.getter_su_window': { nome: 'Getter magici su window', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.innerhtml': { nome: 'Assegnazioni innerHTML', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 5, fase: 2 },
+  'codice.innerhtml': { nome: 'Assegnazioni innerHTML', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 20, fase: 2 },   // 2.7b: rivista una per una; conta che non crescano (ROADMAP, riga 2.7b)
   'codice.animate_infinite': { nome: 'Animazioni JS infinite', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 1 },
   'codice.css_nel_js_kb': { nome: 'Stile scritto dentro il JS', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(1), obiettivo: 0, fase: 3 },
 

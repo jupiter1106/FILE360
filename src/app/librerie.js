@@ -177,11 +177,7 @@ function prepara(lib) {
 // il codice di una libreria: blocco rimandato (testa della pagina), blocco compresso (corpo) o file del sito; poi si esegue
 async function esegui(lib) {
   const el = Blocchi.el(lib);
-  if (el) {
-    await Blocchi.testo(el);
-    Blocchi.esegui(el);
-    return;
-  }
+  if (el) return Blocchi.esegui(el);
   if (inlineLib(lib)) {
     const code = await inlineText(lib);
     conHeic(lib, () => {
@@ -251,55 +247,55 @@ function conHeic(lib, fai) {
 }
 
 /* ---------- blocchi rimandati: <script type="text/x-officina-later" data-lib="…"> (librerie e mappa) ----------
-   Il browser non li esegue: nel file unico sono compressi dentro la pagina, sul sito sono file a parte (data-src). */
+   Il browser non li esegue da sé. Nel file unico sono compressi dentro la pagina e si eseguono dal loro testo; sul sito sono
+   file a parte (data-src) e si eseguono come <script src>: la CSP non ha bisogno di un'impronta per ciascuno e il browser
+   tiene in cache anche il codice già compilato, così dalla seconda visita la libreria è pronta prima. */
 export const Blocchi = {
   el(lib) {
     const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`);
     return el && !el._fatto ? el : null;
   },
-  manca(el) {
-    return !!(el && el.dataset.src && !el.textContent && !el._fatto);
-  },
-  // il testo di un blocco senza mai fermare la pagina: sul sito si scarica (una volta sola, anche se lo chiedono in tanti)
-  testo(el) {
-    if (!this.manca(el)) return Promise.resolve();
-    const msg = 'Impossibile scaricare un componente necessario: controlla la connessione e riprova.';
-    return (el._p ||= fetch(el.dataset.src)
-      .then(
-        r => {
-          if (!r.ok) throw new Error(msg);
-          return r.text();
-        },
-        () => {
-          throw new Error(msg);
-        },
-      )
-      .then(
-        t => {
-          if (!el.textContent) el.textContent = t;
-        },
-        e => {
-          el._p = null;
-          throw e;
-        },
-      ));
-  },
-  // il codice di un blocco già scaricato (Blocchi.testo): chi esegue aspetta sempre il download, mai letture sincrone
-  _src(el) {
-    if (this.manca(el)) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
-    if (!el.dataset.gz) return el.textContent;
-    const bin = atob(testoAPezzi(el).trim()),
-      u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(pako.ungzip(u));
-  },
+  // esegue un blocco una volta sola (anche se lo chiedono in tanti) senza mai fermare la pagina
   esegui(el) {
-    if (!el || el._fatto) return;
+    if (!el || el._fatto) return Promise.resolve();
+    return (el._p ||= (el.dataset.src ? this._daFile(el) : Promise.resolve().then(() => this._daTesto(el))).then(
+      () => this.fatto(el),
+      e => {
+        el._p = null;
+        throw e;
+      },
+    ));
+  },
+  // sito: il file del blocco, come script della stessa origine
+  _daFile(el) {
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = el.dataset.src;
+      s.async = true;
+      s.onload = () => {
+        s.remove();
+        res();
+      };
+      s.onerror = () => {
+        s.remove();
+        rej(new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'));
+      };
+      document.head.append(s);
+    });
+  },
+  // file unico: il testo del blocco (compresso, a volte in più pezzi)
+  _daTesto(el) {
+    let code = el.textContent;
+    if (el.dataset.gz) {
+      const bin = atob(testoAPezzi(el).trim()),
+        u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      code = new TextDecoder().decode(pako.ungzip(u));
+    }
     const s = document.createElement('script');
-    s.textContent = this._src(el);
+    s.textContent = code;
     document.head.append(s);
     s.remove();
-    this.fatto(el);
   },
   /* un blocco eseguito si segna e si toglie dalla pagina più tardi, insieme agli altri: ogni rimozione faceva ricalcolare lo
      stile di tutta la home (le regole con :has() guardano i figli del corpo pagina). Così il ricalcolo è uno solo. */
@@ -316,10 +312,18 @@ export const Blocchi = {
       for (const x of L) x.remove();
     }, 1500);
   },
-  // sito: a pagina caricata e senza fretta si scaricano le librerie (non la mappa; con «risparmio dati» acceso, solo quando servono)
+  // sito: a pagina caricata e senza fretta si scaricano le librerie nella cache del browser, senza eseguirle (non la mappa;
+  // con «risparmio dati» acceso, solo quando servono). Poi lo <script src> le trova già lì: i file in /assets non scadono.
   prefetch() {
     if (navigator.connection?.saveData) return;
-    for (const el of document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')) this.testo(el).catch(() => {});
+    for (const el of document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])'))
+      if (!el._fatto && !el._p)
+        fetch(el.dataset.src)
+          .then(
+            r => r.blob(),
+            () => {},
+          )
+          .catch(() => {});
   },
 };
 
