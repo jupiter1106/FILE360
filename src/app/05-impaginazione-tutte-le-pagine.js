@@ -1,12 +1,12 @@
-import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, guessFont, iconBtn, inParallel, keepMoveFocus, loadLib, makeSortable, modal, need, openPdf, parallelSlots, pdfDocument, pdfSafe, pdfWithPages, plural, renderPageCanvas, saveDoc, say, sec, seg, showResult, storiaModifiche, stripExt, tick, toHex, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
+import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, guessFont, iconBtn, inParallel, keepMoveFocus, loadLib, makeSortable, modal, need, openPdf, parallelSlots, pdfCifrato, pdfDocument, pdfSafe, pdfWithPages, plural, renderPageCanvas, saveDoc, say, sec, seg, showResult, storiaModifiche, stripExt, tick, toHex, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
-import { pageCard } from './02-preferiti-recenti-e-command.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { pageCard } from './strumenti-pagine.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
    stampare fronte/retro, margini (per la rilegatura o rifilati), pagine doppie divise in due.
@@ -663,11 +663,7 @@ export const PdfCrypt = pigro(() => {
     await origFor(raw).parseIntoContext();
     for (const n of nums) { if (keep.has(n)) { const v = keep.get(n); if (v) ctx.assign(PDFRef.of(n, 0), v); } else s.inStm.add(n); }
   }
-  const looksEncrypted = bytes => {
-    const dec = u => new TextDecoder('latin1').decode(u);
-    const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
-    return re.test(dec(bytes.subarray(Math.max(0, bytes.length - 131072)))) || re.test(dec(bytes.subarray(0, 131072)));
-  };
+  const looksEncrypted = pdfCifrato;
   async function parse(bytes) {
     const parser = PDFParser.forBytesWithOptions(bytes, ParseSpeeds.Slow, false, false);
     const s = { pending: [], inStm: new Set(), last: null, open: false, seq: 0, top: new Map() };

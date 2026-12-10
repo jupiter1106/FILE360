@@ -1,7 +1,7 @@
 import { Busy, Errors, Viewer, checkbox, codedError, fmtSize, inlineText, lazyThumb, need, openPdf, parseRanges, pdfDocument, pdfSafe, plural, sec, seg, showResult, storiaModifiche, stripExt, toast, withBusy, workspace } from './app/00-avvio.js';
 import { PT } from './app/01-motore-testo-pdf.js';
-import { DocStruct } from './app/02-preferiti-recenti-e-command.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
+import { DocStruct } from './app/docstruct.js';
 import { h, ic, pigro } from './app/fondamenta.js';
 import { DocRead, PageText } from './pro.js';
 /* =====================================================================

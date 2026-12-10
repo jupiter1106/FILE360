@@ -1,8 +1,7 @@
-import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, pdfDocument, plural, renderPageCanvas, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, osservaDoc, pdfDocument, plural, renderPageCanvas, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { PATH_MODE, TOOLS, handoff, markRail, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
 import { decodeImageFile, imagesToPdfFile, sniffImage } from './02-preferiti-recenti-e-command.js';
 import { Installa } from './02b-installa.js';
-import { DocInsight, zipNames } from './04-lavoro-anticipato.js';
 import { Counter, Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Orbita } from './18-orbita.js';
 import { $, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
@@ -180,7 +179,7 @@ export const Apri = (() => {
     if (f.size < 3e8 && typeof JSZip !== 'undefined') {
       try { const z = await JSZip.loadAsync(f); it.jz = z; voci = Object.values(z.files).filter(x => !x.dir).map(x => ({ nome: x.name, size: x._data?.uncompressedSize ?? null })); } catch (e) { console.warn(e); }
     }
-    if (!voci && typeof zipNames === 'function') voci = ((await zipNames(f).catch(() => null)) || []).filter(n => !n.endsWith('/')).map(nome => ({ nome, size: null }));
+    if (!voci) voci = ((await carica('zipNames').then(m => m.zipNames(f)).catch(() => null)) || []).filter(n => !n.endsWith('/')).map(nome => ({ nome, size: null }));
     it.voci = voci || [];
   }
 
@@ -531,21 +530,20 @@ export const Apri = (() => {
   function insight(it) {
     insOff?.(); insOff = null;
     const box = h('section', { class: 'av-sez wb-ins', 'aria-live': 'polite' });
-    if (typeof DocInsight === 'undefined') return null;
-    const paint = f => {
+    const paint = (f, DocInsight) => {
       if (!box.isConnected) return;
       const adv = DocInsight.advise(f), sum = DocInsight.summary(f);
       box.replaceChildren(
         h('div', { class: 'wb-ins-h' }, f.done ? ic('check', 15, 2.6) : h('span', { class: 'jp-spin' }), h('b', {}, f.done ? (adv.length ? 'Cosa ho notato' : 'Nessun intervento necessario') : 'Analisi del documento…'), sum ? h('span', { class: 'muted small' }, sum) : null),
         ...adv.slice(0, 4).map(a => h('div', { class: 'wb-ins-row', style: { '--hue': TOOLS[a.tool].hue } }, h('span', { class: 't-ic' }, ic(TOOLS[a.tool].icon, 17)), h('span', { class: 'wb-ins-t' }, a.text), h('button', { class: 'btn sm', onclick: () => usa(a.tool) }, a.cta, ic('arrow', 14)))));
     };
-    insOff = DocInsight.of(it.pdf, f => { requestAnimationFrame(() => paint(f)); }).off;
+    insOff = osservaDoc(it.pdf, (f, DI) => { requestAnimationFrame(() => paint(f, DI)); }).off;
     return box;
   }
   // l'analisi del PDF anche a pannello chiuso: i suggerimenti della barra seguono ciò che il documento chiede
   function consigli(it) {
-    if (it._cons || !it.pdf || typeof DocInsight === 'undefined') return; it._cons = true;
-    const sub = DocInsight.of(it.pdf, f => { if (!f.done) return; it.consigli = DocInsight.advise(f); if (items[cur] === it) aggiornaBarra(); setTimeout(() => sub?.off?.(), 0); });
+    if (it._cons || !it.pdf) return; it._cons = true;
+    const sub = osservaDoc(it.pdf, (f, DocInsight) => { if (!f.done) return; it.consigli = DocInsight.advise(f); if (items[cur] === it) aggiornaBarra(); setTimeout(() => sub?.off?.(), 0); });
   }
 
   /* ---------- la vista del file ---------- */

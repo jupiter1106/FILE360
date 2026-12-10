@@ -1,7 +1,5 @@
 import { AutoName, Busy, Errors, Jobs, Sha256, Stato, Store, carica, codedError, copyText, download, embedImageFile, fmtDur, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { TOOLS, filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
-import { makeOcrWorker } from './03-analisi-della-pagina-per.js';
-import { PdfCrypt, Pipeline } from './05-impaginazione-tutte-le-pagine.js';
 import { Scoperta } from './17b-scoperta.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
@@ -190,6 +188,7 @@ export const Ricette = (() => {
     let docs = [];
     for (const [i, f] of files.entries()) { Busy.set(0, `Lettura di ${f.name}`); try { docs.push({ ...(await toPdf(f)), did: [] }); } catch (e) { ctx.notes?.push(`${f.name}: ${Errors.explain(e).text}`); } }
     if (!docs.length) throw codedError('Nessun file utilizzabile: servono PDF o immagini.', 'FORMAT');
+    const { Pipeline, PdfCrypt, makeOcrWorker } = await carica('Pipeline', 'PdfCrypt', 'makeOcrWorker');   // motori fuori dal nucleo
     let worker = null; const getWorker = async () => worker ||= await makeOcrWorker(new Set(['ita']), 300);
     try {
       const steps = r.steps.filter(s => S[s.id]);

@@ -1,8 +1,6 @@
-import { Busy, Errors, Jobs, OPEN_MODALS, Stato, Store, Viewer, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, inLegacy, isImage, isPdf, loadLib, modal, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, Jobs, OPEN_MODALS, Stato, Store, Viewer, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, inLegacy, isImage, isPdf, loadLib, modal, osservaDoc, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { CAT_STYLE, FISCAL_GROUP, GROUPS, InstallTip, SEO, SHORT_DESC, TOOLS, dropOpens, handoff, nav, onLeave, pendingHandoff, starWrap, urlFor } from './01-motore-testo-pdf.js';
 import { Favs } from './02-preferiti-recenti-e-command.js';
-import { DocInsight, zipNames } from './04-lavoro-anticipato.js';
-import { askText } from './05-impaginazione-tutte-le-pagine.js';
 import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
@@ -1265,7 +1263,7 @@ export const Flow = (() => {
         else if (/xbrl/i.test(head)) f._kind = 'xbrl';
       } else if (/\.zip$/.test(n) && f.size < 2e9) {
         // basta l'indice in fondo all'archivio (anche per ZIP di centinaia di MB); se non si legge, si apre tutto
-        let names = typeof zipNames === 'function' ? await zipNames(f).catch(() => null) : null;
+        let names = await carica('zipNames').then(m => m.zipNames(f)).catch(() => null);
         if (!names && f.size < 300e6 && typeof JSZip !== 'undefined') names = Object.keys((await JSZip.loadAsync(await f.arrayBuffer())).files);
         names ||= [];
         if (names.some(x => /(^|\/)[A-Za-z]{2}[A-Za-z0-9]{8,28}_[A-Za-z0-9]{1,5}\.xml(\.p7m)?$/i.test(x))) f._kind = 'fattura';
@@ -1581,16 +1579,16 @@ export const Flow = (() => {
       const v = cur(), tutte = compatibili([{ name: v.name, type: 'application/pdf' }]).filter(t => t !== Stato.strumento);
       const first = [...new Set([...rel, 'comprimi', 'modifica', 'pdfa', 'unisci', 'word', 'oscura'])].filter(t => tutte.includes(t)).slice(0, 6);
       const noto = h('div', { class: 'cf-noto', 'aria-live': 'polite' });
-      if (typeof DocInsight !== 'undefined') {
+      {
         let visto = false, attese = 0;
-        const paint = f => {
-          if (noto.isConnected) visto = true; else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
+        const paint = (f, DocInsight) => {
+          if (noto.isConnected) visto = true; else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f, DocInsight)); return; }
           const adv = DocInsight.advise(f).filter(a => a.tool !== Stato.strumento && TOOLS[a.tool]).slice(0, 3);
           noto.replaceChildren(...(!f.done ? [h('div', { class: 'cf-wait small muted' }, h('span', { class: 'jp-spin' }), 'Guardo la nuova versione…')] : adv.map(a =>
             h('div', { class: 'cf-row', style: { '--hue': TOOLS[a.tool].hue } }, h('span', { class: 't-ic' }, ic(TOOLS[a.tool].icon, 15)), h('span', { class: 'cf-t' }, a.text),
               h('button', { type: 'button', class: 'btn sm', onclick: () => { closeModal(); go(a.tool); } }, a.cta, ic('arrow', 14))))));
         };
-        const sub = DocInsight.of(v.bytes, paint); onLeave(() => sub.off());
+        const sub = osservaDoc(v.bytes, paint); onLeave(() => sub.off());
       }
       return h('section', { class: 'res-next cf', 'aria-labelledby': 'cf-h' },
         h('div', { class: 'cf-head' }, h('h4', { id: 'cf-h' }, ic('layers', 16), 'Continua con questo file'), h('span', { class: 'small muted' }, `il documento aggiornato, versione ${S.versions.length}`)),
@@ -1772,13 +1770,12 @@ export const Flow = (() => {
     function insightBox(v) {
       insOff?.(); insOff = null;
       const box2 = h('div', { class: 'wb-ins', 'aria-live': 'polite' });
-      if (typeof DocInsight === 'undefined') return box2;
       // l'analisi già pronta (versione già vista) arriva subito, prima che il riquadro sia sulla pagina: si aspetta che
       // ci sia, invece di perderla (era il riquadro vuoto dopo Ruota, Proteggi, Oscura…); un riquadro già tolto si ignora
       let visto = false, attese = 0;
-      const paint = f => {
+      const paint = (f, DocInsight) => {
         if (box2.isConnected) visto = true;
-        else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f)); return; }
+        else { if (!visto && attese++ < 120) requestAnimationFrame(() => paint(f, DocInsight)); return; }
         const adv = DocInsight.advise(f), sum = DocInsight.summary(f);
         box2.replaceChildren(
           h('div', { class: 'wb-ins-h' }, f.done ? ic('check', 15, 2.6) : h('span', { class: 'jp-spin' }),
@@ -1790,7 +1787,7 @@ export const Flow = (() => {
             h('button', { class: 'btn sm', onclick: () => go(a.tool) }, a.cta, ic('arrow', 14)))),
           ...(f.done && !adv.length ? [h('div', { class: 'muted small', style: { padding: '2px 4px 4px' } }, 'Il documento ha già il testo, nessuna pagina storta, un peso contenuto: scegli tu cosa fare.')] : []));
       };
-      const sub = DocInsight.of(v.bytes, paint);
+      const sub = osservaDoc(v.bytes, paint);
       insOff = sub.off;
       return box2;
     }
@@ -2047,7 +2044,7 @@ export const Projects = (() => {
         h('div', { class: 'pj-acts' },
           h('button', { class: 'btn sm primary pj-open', onclick: () => openProject(p.id) }, 'Apri'),
           h('button', { class: 'btn sm pj-more', onclick: () => { st.open = st.open === p.id ? null : p.id; draw(); } }, st.open === p.id ? 'Chiudi' : 'Contenuto'),
-          iconBtn('edit', 'Rinomina', async () => { const n = typeof askText === 'function' ? await askText('Nome del progetto', p.name) : prompt('Nome del progetto', p.name); if (n) { await rename(p.id, n); load(); } }),
+          iconBtn('edit', 'Rinomina', async () => { const n = await (await carica('askText')).askText('Nome del progetto', p.name); if (n) { await rename(p.id, n); load(); } }),
           iconBtn('trash', 'Elimina il progetto', () => {
             const m = modal([h('h3', {}, 'Eliminare il progetto?'), h('p', {}, `«${p.name}»: file, versioni e risultati vengono cancellati da questo browser. I file che hai già scaricato restano dove li hai salvati.`),
               h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: '8px' } }, h('button', { class: 'btn', onclick: () => m.close() }, 'Annulla'),

@@ -1,8 +1,4 @@
 import { SEO, TOOLS, cleanups, handoff, nav, onLeave, openTool, routeId } from './01-motore-testo-pdf.js';
-import { DocStruct } from './02-preferiti-recenti-e-command.js';
-import { OcrPool, SharedRead } from './03-analisi-della-pagina-per.js';
-import { DocKind } from './04-lavoro-anticipato.js';
-import { PdfCrypt, unlockForOpen } from './05-impaginazione-tutte-le-pagine.js';
 import { Ads, Flow, Loader, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
 import { Activity, Cloud } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
@@ -131,6 +127,19 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 carica.tutti = () => Promise.all(SOTTOFONDO.map(modulo)).then(() => Moduli);
+// «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
+// c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
+export function osservaDoc(bytes, paint) {
+  let sub = null, spento = false;
+  carica('DocInsight').then(({ DocInsight }) => { if (!spento) sub = DocInsight.of(bytes, f => paint(f, DocInsight)); }).catch(e => console.warn('analisi del documento', e));
+  return { off() { spento = true; sub?.off?.(); } };
+}
+// PDF cifrato? Lo dice il dizionario /Encrypt nelle ultime o nelle prime 128 KB (controllo veloce, a ogni apertura)
+export function pdfCifrato(bytes) {
+  const dec = u => new TextDecoder('latin1').decode(u);
+  const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
+  return re.test(dec(bytes.subarray(Math.max(0, bytes.length - 131072)))) || re.test(dec(bytes.subarray(0, 131072)));
+}
 carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
    scaricano subito tutti insieme (modulepreload, senza eseguirli); a pagina caricata e senza fretta anche le librerie e i
@@ -384,7 +393,7 @@ export function rangesText(list) {
 export async function pdfWithPages(bytes, idx) {
   const src = await loadLib(bytes), out = await PDFDocument.create();
   const cp = await out.copyPages(src, idx); cp.forEach(p => out.addPage(p));
-  DocStruct.carry(out, [{ src, map: k => { const j = idx.indexOf(k); return j >= 0 ? j : undefined; } }]);
+  (await carica('DocStruct')).DocStruct.carry(out, [{ src, map: k => { const j = idx.indexOf(k); return j >= 0 ? j : undefined; } }]);
   return saveDoc(out);
 }
 // posizione nel file nuovo di ogni pagina d'origine (la prima volta che compare: le copie non hanno segnalibri)
@@ -516,7 +525,7 @@ export const Privacy = (() => {
   function lock() { key = null; plain.clear(); }
   async function unprotect(pass) { if (!key && !(await unlock(pass))) return false; for (const [n, v] of plain) raw.set(n, v); const c = cfg(); delete c.vault; setCfg(c); lock(); return true; }
   // cancellazioni
-  const memClear = () => { try { SharedRead.clear(); } catch { } try { READ_CACHE.clear(); } catch { } try { OcrPool.clear(); } catch { } };
+  const memClear = () => { try { Moduli.SharedRead?.clear(); } catch { } try { READ_CACHE.clear(); } catch { } try { Moduli.OcrPool?.clear(); } catch { } };
   async function clearProjects() { try { await Store.clear('progetti'); await Store.clear('blobs'); await Store.clear('ripresa'); } catch (e) { console.warn(e); } }
   async function clearLog() { try { await Store.clear('attivita'); } catch (e) { console.warn(e); } }
   function clearPersonal() { for (const n of personalKeys()) raw.del(n); plain.clear(); }
@@ -543,7 +552,7 @@ export const Privacy = (() => {
     const n = async s => { try { return (await Store.keys(s)).length; } catch { return 0; } };
     let blobBytes = 0; try { for (const b of await Store.all('blobs')) blobBytes += b?.size || 0; } catch { }
     let personal = 0, prefs = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !OURS(k) || KEEP(k)) continue; const len = (raw.get(k) || '').length * 2; if (PERSONAL(k)) personal += len; else prefs += len; } } catch { }
-    return { projects: await n('progetti'), blobBytes, log: await n('attivita'), personal, prefs, mem: (() => { try { return SharedRead.size(); } catch { return 0; } })() };
+    return { projects: await n('progetti'), blobBytes, log: await n('attivita'), personal, prefs, mem: (() => { try { return Moduli.SharedRead?.size() || 0; } catch { return 0; } })() };
   }
   async function askPass(title, { confirm = false } = {}) {
     return new Promise(res => {
@@ -624,7 +633,7 @@ export const Errors = (() => {
     if (e?.cancel || name === 'AbortError' || name === 'AbortException') return r('abort', 'Operazione annullata', 'Operazione annullata.', []);
     if (name === 'PasswordException' || code === 'PASSWORD' || code === 'WRONG' || /protett[oa] da password|password (errata|sbagliata|non corretta)/i.test(msg))
       return r('password', 'PDF protetto da password', 'Il PDF è protetto da password: inseriscila per aprirlo (la protezione non resta nel file che salvi).',
-        [file && typeof unlockForOpen === 'function' ? ['Inserisci la password', async () => { try { const b = new Uint8Array(await file.arrayBuffer()); const u = await unlockForOpen(b, file.name); handoff(tool || 'proteggi', new File([u.bytes], file.name, { type: 'application/pdf' })); } catch (er) { show(er); } }] : ['Apri «Proteggi e sblocca»', go('proteggi', file)]]);
+        [file ? ['Inserisci la password', async () => { try { const b = new Uint8Array(await file.arrayBuffer()); const u = await (await carica('unlockForOpen')).unlockForOpen(b, file.name); handoff(tool || 'proteggi', new File([u.bytes], file.name, { type: 'application/pdf' })); } catch (er) { show(er); } }] : ['Apri «Proteggi e sblocca»', go('proteggi', file)]]);
     if (name === 'InvalidPDFException' || code === 'INVALID' || /non sembra un PDF valido|danneggiat|corrott|Invalid PDF|No PDF header|Failed to parse|Invalid object ref|Expected instance of PDF/i.test(msg))
       return r('invalid', 'File non valido', userText(msg) && !/^Invalid|Failed|Expected/i.test(msg) ? msg.replace(/^Error:\s*/, '') : 'Il file non è un PDF valido o è danneggiato.', [file ? ['Prova a ripararlo', () => Repair.run(file, tool)] : null, ['Formati supportati', showFormats]]);
     if (name === 'MissingPDFException' || name === 'NotFoundError' || name === 'NotReadableError' || code === 'MISSING')
@@ -1375,7 +1384,8 @@ export const AutoName = (() => {
   }
   // nome proposto per un PDF (senza estensione), o null se il contenuto non basta
   async function propose(bytes) {
-    if (typeof DocKind === 'undefined' || !bytes || bytes.length > 150e6) return null;
+    if (!bytes || bytes.length > 150e6) return null;
+    const DocKind = (await carica('DocKind').catch(() => null))?.DocKind; if (!DocKind) return null;
     const { text, title } = await textOf(bytes);
     if (text.replace(/\s/g, '').length < 40) return null;
     return fromKind(DocKind.classify(text, { title: /^(untitled|senza titolo|microsoft word|documento\d*)/i.test(title) ? '' : title }));
@@ -1448,9 +1458,9 @@ export async function openPdf(file) {
     } catch (e) { if (/contiene un/.test(e.message)) throw e; }
   }
   // PDF protetto: si apre chiedendo la password (o senza, se ha solo dei limiti) e si lavora sulla copia in chiaro
-  if (typeof PdfCrypt !== 'undefined' && PdfCrypt.looksEncrypted(bytes)) {
+  if (pdfCifrato(bytes)) {
     let r = null;
-    try { r = await unlockForOpen(bytes, file.name || 'documento'); }
+    try { r = await (await carica('unlockForOpen')).unlockForOpen(bytes, file.name || 'documento'); }
     catch (e) { if (e.code === 'CERT' || /password/i.test(e.message)) throw e; console.warn('decifratura non riuscita', e); }
     if (r && r.info) {
       bytes = r.bytes; file = new File([bytes], file.name, { type: 'application/pdf' });
