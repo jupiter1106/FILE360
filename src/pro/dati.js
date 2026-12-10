@@ -1,12 +1,14 @@
-import { Busy, Stato, checkbox, fmtSize, plural, showResult, toast, withBusy } from '../app/00-avvio.js';
-import { TOOLS, handoff, onLeave } from '../app/01-motore-testo-pdf.js';
+import { Stato, checkbox, fmtSize, plural, showResult, toast } from '../app/00-avvio.js';
+import { handoff, onLeave } from '../app/01-motore-testo-pdf.js';
 import { Impose } from '../app/05-impaginazione-tutte-le-pagine.js';
 import { parallelSlots, sec, workspace } from '../app/attrezzi-pdf.js';
 import { XlsxOut } from '../app/excel.js';
 import { h, ic } from '../app/fondamenta.js';
+import { Busy, withBusy } from '../app/lavori.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb } from '../app/ocr-strumento.js';
 import { PiiKit } from '../app/pii.js';
+import { TOOLS } from '../app/strumenti-elenco.js';
 import { BankRead, CameraleRead, CatastoRead, DichRead, DocRead, F24Read, LabRead } from './letture.js';
 import { EpcQr } from './qr.js';
 

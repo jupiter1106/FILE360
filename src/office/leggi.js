@@ -1,4 +1,5 @@
-import { codedError, plural } from '../app/00-avvio.js';
+import { plural } from '../app/00-avvio.js';
+import { codedError } from '../app/errori.js';
 import { JSZip } from '../app/librerie.js';
 import { FlowPdf } from './tag-pdf.js';
 /* Office: lettura di Word, Excel e testo */

@@ -1,9 +1,11 @@
-import { Busy, Errors, carica, checkbox, clamp, iconBtn, loadLib, plural, saveDoc, seg, setText, showResult, toast, withBusy } from './00-avvio.js';
+import { carica, checkbox, clamp, iconBtn, loadLib, plural, saveDoc, seg, setText, showResult, toast } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { openPdf, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
+import { Errors } from './errori.js';
 import { h, ic } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { pageCard } from './strumenti-pagine.js';
 /* Strumenti di pagina: Dividi e Ruota */

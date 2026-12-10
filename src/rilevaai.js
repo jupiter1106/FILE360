@@ -1,5 +1,5 @@
-import { Busy } from './app/00-avvio.js';
 import { testoDaByte } from './app/attrezzi-pdf.js';
+import { Busy } from './app/lavori.js';
 import { JSZip, librerie, pdfDocument } from './app/librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/ocr-motore.js';
 import { MODELLO_AI } from './rilevaai-modello.js';

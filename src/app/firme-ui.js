@@ -1,10 +1,13 @@
-import { Brand, Busy, checkbox, fmtSize, loadLib, pdfSafe, plural, showResult, stripExt, withBusy } from './00-avvio.js';
-import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
+import { checkbox, fmtSize, loadLib, pdfSafe, plural, showResult, stripExt } from './00-avvio.js';
+import { handoff, onLeave } from './01-motore-testo-pdf.js';
 import { openPdf, pageTransform, sec, workspace } from './attrezzi-pdf.js';
 import { FirmaKit } from './firme.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, StandardFonts, degrees, pdfDocument, rgb } from './librerie.js';
+import { Brand } from './marchio.js';
 import { batchMain, batchNote, batchPool, batchRow, batchSlots, uniqueNames } from './ocr-strumento.js';
+import { TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* Firme: interfaccia dello strumento */
 /* ============================================================

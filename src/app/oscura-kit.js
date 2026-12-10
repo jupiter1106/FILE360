@@ -1,7 +1,8 @@
-import { Busy, carica, checkbox, pdfSafe, plural, renderPageCanvas, seg, showResult, toast, withBusy } from './00-avvio.js';
+import { carica, checkbox, pdfSafe, plural, renderPageCanvas, seg, showResult, toast } from './00-avvio.js';
 import { handoff } from './01-motore-testo-pdf.js';
 import { guessFont, sec, tick, workspace } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, StandardFonts, pdfjsLib, rgb } from './librerie.js';
 import { TESS_OUT, canvasToTess, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';

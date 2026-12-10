@@ -1,4 +1,5 @@
-import { Errors, carica } from './00-avvio.js';
+import { carica } from './00-avvio.js';
+import { Errors } from './errori.js';
 import { PAGES } from './fondamenta.js';
 /* ---------- Segnalazioni ricevute (pagina di chi sviluppa file360) ----------
    Non compare nei menu e nella barra: ci si arriva dal menu laterale solo dal browser che ha la chiave, oppure con

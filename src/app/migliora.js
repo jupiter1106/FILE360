@@ -1,4 +1,4 @@
-import { Busy, checkbox, fmtSize, iconBtn, loadLib, modal, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, withBusy } from './00-avvio.js';
+import { checkbox, fmtSize, iconBtn, loadLib, modal, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { ScanKit, makeScanKit } from './06-migliora-scansioni-e-foto.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
@@ -6,6 +6,7 @@ import { inParallel, openPdf, parallelSlots, sec, workspace } from './attrezzi-p
 import { DocStruct } from './docstruct.js';
 import { h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './ocr-motore.js';
 import { makeOCRPrep } from './ocr-preparazione.js';

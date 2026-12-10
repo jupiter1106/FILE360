@@ -1,7 +1,10 @@
-import { Errors, Jobs, Moduli, Sha256, Stato, Store, carica } from './00-avvio.js';
-import { TOOLS } from './01-motore-testo-pdf.js';
+import { Moduli, Stato, carica } from './00-avvio.js';
 import { Scoperta } from './17b-scoperta.js';
+import { Sha256, Store } from './archivio.js';
+import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, PAGES, SITE_BASE } from './fondamenta.js';
+import { Jobs } from './lavori.js';
+import { TOOLS } from './strumenti-elenco.js';
 
 /* Ricette — la facciata nel nucleo. La pagina, l'editor e l'esecuzione (RicetteCorpo, in ricette.js) arrivano quando si
    apre «Ricette» o se ne crea una; la home ne mostra subito numero e nomi, letti come sono salvati sul dispositivo. */

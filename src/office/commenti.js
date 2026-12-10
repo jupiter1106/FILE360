@@ -1,6 +1,7 @@
-import { pdfSafe, plural, showResult, withBusy } from '../app/00-avvio.js';
+import { pdfSafe, plural, showResult } from '../app/00-avvio.js';
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
 import { h, ic, pigro } from '../app/fondamenta.js';
+import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfjsLib } from '../app/librerie.js';
 import { Viewer } from '../app/visore.js';
 /* Commenti sul PDF */

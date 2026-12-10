@@ -1,6 +1,4 @@
 import {
-  Busy,
-  Errors,
   MAX_CANVAS_PX,
   canvasToBytes,
   carica,
@@ -18,13 +16,14 @@ import {
   showResult,
   stripExt,
   toast,
-  withBusy,
 } from './00-avvio.js';
 import { acceptFiles, onLeave } from './01-motore-testo-pdf.js';
 import { ensurePdf, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
+import { Errors } from './errori.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */

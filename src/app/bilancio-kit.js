@@ -1,5 +1,5 @@
-import { Brand } from './00-avvio.js';
 import { ExcelKit } from './excel.js';
+import { Brand } from './marchio.js';
 /* BilancioKit e analisi dei dati del bilancio */
 /* =====================================================================
    BilancioKit — il bilancio (da XBRL o da PDF, anche scansionato) in un foglio Excel

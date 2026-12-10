@@ -1,9 +1,10 @@
-import { Busy, canvasToBytes, checkbox, isPdf, pdfSafe, plural, saveDoc, seg, showResult, stripExt, toast, withBusy } from '../app/00-avvio.js';
+import { canvasToBytes, checkbox, isPdf, pdfSafe, plural, saveDoc, seg, showResult, stripExt, toast } from '../app/00-avvio.js';
 import { Impose, MMPT } from '../app/05-impaginazione-tutte-le-pagine.js';
 import { FattureKit } from '../app/14-fatturekit-il-motore-di.js';
 import { FT } from '../app/14b-fatture-elettroniche-interfaccia.js';
 import { advanced, confirmDlg, openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { h, ic } from '../app/fondamenta.js';
+import { Busy, withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie, pdfDocument } from '../app/librerie.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { DocRead } from './letture.js';

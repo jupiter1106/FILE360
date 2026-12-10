@@ -1,5 +1,6 @@
-import { Errors, carica } from './00-avvio.js';
+import { carica } from './00-avvio.js';
 import { Scoperta } from './17b-scoperta.js';
+import { Errors } from './errori.js';
 /* ---------- Novità e cronologia delle versioni ----------
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta

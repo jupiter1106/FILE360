@@ -1,6 +1,7 @@
-import { Busy, checkbox, fmtSize, modal, plural, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { checkbox, fmtSize, modal, plural, seg, showResult, stripExt, toast } from './00-avvio.js';
 import { pdfCifrato, sec, tick, workspace } from './attrezzi-pdf.js';
 import { h, ic, pigro } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
 import { batchRow } from './ocr-strumento.js';
 /* PdfCrypt: proteggere e sbloccare i PDF con password */

@@ -1,4 +1,5 @@
-import { Errors, carica } from './00-avvio.js';
+import { carica } from './00-avvio.js';
+import { Errors } from './errori.js';
 import { PAGES } from './fondamenta.js';
 /* ---------- Compiti: il lavoro da fare, tuo e dello studio ----------
    La pagina (in alto, accanto a Progetti, Ricette e Attività) con il numero delle cose da guardare: compiti in ritardo o

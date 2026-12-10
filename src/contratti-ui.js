@@ -1,7 +1,8 @@
-import { checkbox, download, modal, plural, seg, showResult, toast, withBusy } from './app/00-avvio.js';
+import { checkbox, download, modal, plural, seg, showResult, toast } from './app/00-avvio.js';
 import { openPdf, workspace } from './app/attrezzi-pdf.js';
 import { FillKit } from './app/fillkit.js';
 import { h, ic } from './app/fondamenta.js';
+import { withBusy } from './app/lavori.js';
 import { makeOcrWorker } from './app/ocr-motore.js';
 import { Contratti } from './contratti.js';
 import { CatastoRead, DocRead } from './pro/letture.js';

@@ -1,6 +1,8 @@
-import { Errors, pdfSafe, plural, seg, showResult, toast, withBusy } from '../app/00-avvio.js';
+import { pdfSafe, plural, seg, showResult, toast } from '../app/00-avvio.js';
 import { openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
+import { Errors } from '../app/errori.js';
 import { h, ic } from '../app/fondamenta.js';
+import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfDocument } from '../app/librerie.js';
 /* Filigrana */
 /* ---------- Filigrana: testo o immagine su tutte le pagine (o solo alcune) ---------- */

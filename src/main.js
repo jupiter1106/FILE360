@@ -6,10 +6,19 @@ import * as icone from './app/icone.js';
 import * as fondamenta from './app/fondamenta.js';
 import * as librerie from './app/librerie.js';
 import * as avvio from './app/00-avvio.js';
+import * as privacy from './app/privacy.js';
+import * as errori from './app/errori.js';
+import * as lavori from './app/lavori.js';
+import * as archivio from './app/archivio.js';
+import * as marchio from './app/marchio.js';
 import * as motore from './app/01-motore-testo-pdf.js';
+import * as strumentiElenco from './app/strumenti-elenco.js';
+import * as sitoPagine from './app/sito-pagine.js';
+import * as home from './app/home.js';
 import * as preferiti from './app/02-preferiti-recenti-e-command.js';
 import * as installa from './app/02b-installa.js';
 import * as anteprima from './app/15-anteprima-documento-attivo-progetti.js';
+import * as progetti from './app/progetti.js';
 import * as firme from './app/16-firma-digitale-pades-con.js';
 import * as novita from './app/17-novita.js';
 import * as scoperta from './app/17b-scoperta.js';
@@ -26,10 +35,19 @@ avvio.registraNucleo([
   fondamenta,
   librerie,
   avvio,
+  privacy,
+  errori,
+  lavori,
+  archivio,
+  marchio,
   motore,
+  strumentiElenco,
+  sitoPagine,
+  home,
   preferiti,
   installa,
   anteprima,
+  progetti,
   firme,
   novita,
   scoperta,

@@ -1,8 +1,9 @@
-import { checkbox, plural, seg, showResult, withBusy } from '../app/00-avvio.js';
+import { checkbox, plural, seg, showResult } from '../app/00-avvio.js';
 import { handoff } from '../app/01-motore-testo-pdf.js';
 import { openPdf, rangesText, sec, workspace } from '../app/attrezzi-pdf.js';
 import { DocFields } from '../app/docfields.js';
 import { h, ic } from '../app/fondamenta.js';
+import { withBusy } from '../app/lavori.js';
 import { JSZip } from '../app/librerie.js';
 import { Report } from '../app/tipo-documento.js';
 import { TextOf, WordStats, statsCards } from './conta-parole.js';

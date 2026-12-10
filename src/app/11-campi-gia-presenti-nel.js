@@ -1,13 +1,15 @@
-import { Busy, Privacy, checkbox, clamp, loadImage, loadLib, modal, pdfSafe, plural, seg, showResult, toast, toastActions, withBusy } from './00-avvio.js';
+import { checkbox, clamp, loadImage, loadLib, modal, pdfSafe, plural, seg, showResult, toast, toastActions } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, baselineFor, fontCache, guessFont, openPdf, pageTransform, sec, storiaModifiche, tick, toolBtn, workspace } from './attrezzi-pdf.js';
 import { FillKit, FormMemory, formMemoryDialog } from './fillkit.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { FormDetect } from './form-detect.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFLib, degrees, librerie, rgb } from './librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';
 import { itemCharBox } from './ocr-strumento.js';
+import { Privacy } from './privacy.js';
 import { Viewer } from './visore.js';
 /* ---------- campi già presenti nel PDF ---------- */
 function displayRectFromPdf(page, r) {

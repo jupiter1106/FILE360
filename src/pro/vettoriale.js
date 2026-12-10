@@ -1,7 +1,8 @@
-import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageCanvas, seg, showResult, stripExt, toast, withBusy } from '../app/00-avvio.js';
+import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageCanvas, seg, showResult, stripExt, toast } from '../app/00-avvio.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { h, ic } from '../app/fondamenta.js';
 import { decodeImageFile } from '../app/immagini.js';
+import { withBusy } from '../app/lavori.js';
 import { Stamps } from './conforme.js';
 /* Immagine in SVG */
 /* ---------- immagine in SVG: sfondo tolto, colori ridotti, contorni tracciati in curve (timbri, loghi, firme) ---------- */

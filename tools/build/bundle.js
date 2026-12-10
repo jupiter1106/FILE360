@@ -7,7 +7,8 @@
 //   non può leggere altri file): ognuno è una funzione registrata presso un caricatore minimo (__f360). Il nucleo è
 //   scritto nella pagina; i moduli rimandati sono blocchi compressi, decompressi ed eseguiti la prima volta che servono.
 //
-// La mappa nome → modulo per carica() è un modulo generato qui («file360:moduli»): gli export di ogni modulo rimandato.
+// La mappa nome → modulo per carica() è un modulo generato qui («file360:moduli»): gli export dei moduli rimandati che
+// qualcuno chiede per nome (citati fra virgolette in src, test o tools).
 // Uso: node tools/build/bundle.js   (lo chiama build.py; scrive dist/moduli/{sito,unico} e dist/moduli/manifesto.json)
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -39,8 +40,20 @@ const tutti = require('./elenco.js').fileDelProgramma().sort();
 const nucleo = new Set(); (function giu(f) { if (nucleo.has(f)) return; nucleo.add(f); for (const d of importStatici(f)) if (d.endsWith('.js') && !d.startsWith('vendor/')) giu(d); })('main.js');
 nucleo.delete('main.js');
 const rimandati = tutti.filter(f => !nucleo.has(f));
+// i nomi che qualcuno chiede per nome: ogni identificatore scritto fra virgolette in src, test e tools (carica('X'),
+// «avvio: 'startX'», CON_LO_STRUMENTO, le prove). Solo questi entrano nella mappa scritta nel nucleo: gli altri export
+// (quelli che i moduli rimandati si passano fra loro) non si chiedono mai con carica() e peserebbero sull'avvio
+const citati = new Set();
+function cita(d) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.isDirectory()) { if (!['vendor', 'dati', 'fixtures', 'node_modules'].includes(e.name)) cita(path.join(d, e.name)); continue; }
+    if (/\.(js|py|ps1|sh|html)$/.test(e.name)) for (const m of fs.readFileSync(path.join(d, e.name), 'utf8').matchAll(/['"`]([A-Za-z_$][\w$]*)['"`]/g)) citati.add(m[1]);
+  }
+}
+[SRC, path.join(ROOT, 'test'), path.join(ROOT, 'tools')].forEach(cita);
 const MODULI = {}, doppi = [];
 rimandati.forEach((f, i) => { for (const n of esporta(f)) { if (n in MODULI) doppi.push(n); MODULI[n] = i; } });
+for (const n of Object.keys(MODULI)) if (!citati.has(n)) delete MODULI[n];
 // per ogni rimandato, i rimandati che importa (anche indirettamente): eseguiti con lui, entrano in Moduli con lui
 const DIPENDE = rimandati.map(f => { const v = new Set(); (function giu(g) { for (const d of importStatici(g)) if (!nucleo.has(d) && rimandati.includes(d) && d !== f && !v.has(d)) { v.add(d); giu(d); } })(f); return [...v].map(d => rimandati.indexOf(d)).sort((a, b) => a - b); });
 const delNucleo = new Set([...nucleo].flatMap(esporta));

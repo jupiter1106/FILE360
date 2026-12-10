@@ -1,8 +1,11 @@
-import { Store, carica, download, fmtSize, iconBtn, isPdf, modal, plural, stripExt, toast } from './00-avvio.js';
-import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
-import { Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
+import { carica, download, fmtSize, iconBtn, isPdf, modal, plural, stripExt, toast } from './00-avvio.js';
+import { handoff, nav, onLeave } from './01-motore-testo-pdf.js';
+import { Preview } from './15-anteprima-documento-attivo-progetti.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
+import { Store } from './archivio.js';
 import { h, ic } from './fondamenta.js';
+import { Projects } from './progetti.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* file360 · Progetti: la pagina (nel nucleo restano il salvataggio, «Riprendi» e la facciata Projects) */
 export const ProgettiPagina = (() => {
   const { getBytes, openProject, remove, rename, list, gc, ST, ago, counts } = Projects;

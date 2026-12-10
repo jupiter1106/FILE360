@@ -1,9 +1,12 @@
 import { Moduli, cameraButton, carica, plural } from './00-avvio.js';
-import { INTENTS, PROFILES, Prefs, TOOLS, dropOpens, favStar, foldText, homeSearch, nav, onLeave, urlFor } from './01-motore-testo-pdf.js';
+import { nav, onLeave } from './01-motore-testo-pdf.js';
 import { Cmd, Favs } from './02-preferiti-recenti-e-command.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Scoperta } from './17b-scoperta.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { INTENTS, PROFILES, Prefs, dropOpens, favStar, foldText, homeSearch } from './home.js';
+import { urlFor } from './sito-pagine.js';
+import { TOOLS } from './strumenti-elenco.js';
 import { BgFlow } from '../ux.js';
 /* ---------- Home «Orbita» ----------
    In alto il file al centro e gli strumenti che gli girano intorno (ognuno si apre con un clic); sotto «I più usati» e

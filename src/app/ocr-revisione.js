@@ -1,8 +1,9 @@
-import { Busy, Jobs, canvasToBytes, carica, clamp, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc } from './00-avvio.js';
+import { canvasToBytes, carica, clamp, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc } from './00-avvio.js';
 import { OCRLayout } from './03-analisi-della-pagina-per.js';
 import { OcrCheck } from './04-lavoro-anticipato.js';
 import { inParallel, pageTransform, parallelSlots, tick } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
+import { Busy, Jobs } from './lavori.js';
 import {
   PDFLib,
   StandardFonts,

@@ -1,10 +1,12 @@
-import { Busy, Errors, canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, toast } from './00-avvio.js';
 import { nav } from './01-motore-testo-pdf.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
 import { openPdf, tick } from './attrezzi-pdf.js';
+import { Errors } from './errori.js';
 import { h, ic, pigro } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
 import { PageOrient, makeOcrWorker } from './ocr-motore.js';
 import { ocrDocument } from './ocr-revisione.js';

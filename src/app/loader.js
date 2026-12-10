@@ -1,6 +1,6 @@
-import { TOOLS } from './01-motore-testo-pdf.js';
 import { inLegacy } from './attrezzi-pdf.js';
 import { PAGES, h } from './fondamenta.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* file360 · Loader: le animazioni d'attesa di ogni strumento (arrivano con lo strumento) */
 /* =====================================================================
    Loader — durante l'attesa, una piccola animazione in loop dedicata allo strumento

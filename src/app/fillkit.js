@@ -1,5 +1,6 @@
-import { DPR, Errors, carica, checkbox, clamp, iconBtn, loadImage, modal, pdfSafe, plural, renderPageCanvas, toast } from './00-avvio.js';
+import { DPR, carica, checkbox, clamp, iconBtn, loadImage, modal, pdfSafe, plural, renderPageCanvas, toast } from './00-avvio.js';
 import { STD } from './attrezzi-pdf.js';
+import { Errors } from './errori.js';
 import { IMG_ACCEPT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { PDFLib } from './librerie.js';

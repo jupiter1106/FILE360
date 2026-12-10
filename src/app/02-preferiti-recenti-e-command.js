@@ -1,10 +1,16 @@
-import { Brand, Errors, Moduli, Privacy, Stato, carica, toast } from './00-avvio.js';
-import { Drawer, PATH_MODE, Prefs, RAIL_ON, TOOLS, buildRail, handoff, markRail, nav, route } from './01-motore-testo-pdf.js';
+import { Moduli, Stato, carica, toast } from './00-avvio.js';
+import { handoff, nav, route } from './01-motore-testo-pdf.js';
 import { Installa } from './02b-installa.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Apri } from './22-apri.js';
+import { Errors } from './errori.js';
 import { $, IS_ARTIFACT, IS_SITE, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
+import { Drawer, Prefs, RAIL_ON, buildRail, markRail } from './home.js';
 import { warmLibs } from './librerie.js';
+import { Brand } from './marchio.js';
+import { Privacy } from './privacy.js';
+import { PATH_MODE } from './sito-pagine.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* =====================================================================
    Preferiti, Recenti e Command Palette — il cuore dell’efficienza
    Pensati per chi apre lo stesso strumento 20 volte al giorno e per

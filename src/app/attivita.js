@@ -1,7 +1,10 @@
-import { Store, copyText, download, fmtDur, fmtSize, modal, plural } from './00-avvio.js';
-import { TOOLS, onLeave } from './01-motore-testo-pdf.js';
+import { copyText, download, fmtSize, modal, plural } from './00-avvio.js';
+import { onLeave } from './01-motore-testo-pdf.js';
 import { Activity } from './16-firma-digitale-pades-con.js';
+import { Store } from './archivio.js';
 import { h, ic } from './fondamenta.js';
+import { fmtDur } from './lavori.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* file360 · Attività: la pagina del registro e l'esportazione CSV/JSON (la registrazione resta nel nucleo, facciata Activity in 16-firma) */
 export const AttivitaPagina = (() => {
   const { ST, list } = Activity;

@@ -1,5 +1,4 @@
 import {
-  Errors,
   Moduli,
   Stato,
   canvasToBytes,
@@ -15,11 +14,14 @@ import {
   stripExt,
   toast,
 } from './00-avvio.js';
-import { TOOLS, nav } from './01-motore-testo-pdf.js';
-import { Ads, Flow, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
+import { nav } from './01-motore-testo-pdf.js';
+import { Ads, Flow, Preview } from './15-anteprima-documento-attivo-progetti.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
+import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
+import { Projects } from './progetti.js';
+import { TOOLS } from './strumenti-elenco.js';
 
 /* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
    servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */

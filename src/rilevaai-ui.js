@@ -1,6 +1,8 @@
-import { Busy, Errors, modal, plural, showResult, toast, withBusy } from './app/00-avvio.js';
+import { modal, plural, showResult, toast } from './app/00-avvio.js';
 import { sec, workspace } from './app/attrezzi-pdf.js';
+import { Errors } from './app/errori.js';
 import { h, ic } from './app/fondamenta.js';
+import { Busy, withBusy } from './app/lavori.js';
 import { FlowPdf } from './office/tag-pdf.js';
 import { RilevaAI } from './rilevaai.js';
 /* Rileva AI: interfaccia dello strumento */

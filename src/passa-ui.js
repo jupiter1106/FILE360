@@ -1,6 +1,7 @@
 import { Stato, download, iconBtn, toast } from './app/00-avvio.js';
-import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
+import { handoff, onLeave } from './app/01-motore-testo-pdf.js';
 import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { TOOLS } from './app/strumenti-elenco.js';
 import { Passa, PassaSessione } from './passa.js';
 import { QR } from './pro/qr.js';
 import { vistaRete } from './rete-vista.js';

@@ -1,7 +1,8 @@
 import { Moduli, Stato, carica, toastActions } from './00-avvio.js';
-import { PATH_MODE, nav, route } from './01-motore-testo-pdf.js';
+import { nav, route } from './01-motore-testo-pdf.js';
 import { Installa } from './02b-installa.js';
 import { SITE_BASE } from './fondamenta.js';
+import { PATH_MODE } from './sito-pagine.js';
 /* =====================================================================
    Apri con file360 — la facciata nel nucleo. Il visore vero (ApriVisore, in apri-visore.js) arriva solo quando si apre
    un file: qui restano l'arrivo del file dal sistema (che va riconosciuto subito, all'avvio) e le domande che la home

@@ -1,6 +1,8 @@
-import { Busy, Errors, checkbox, lazyThumb, plural, seg, showResult, toast, withBusy } from '../app/00-avvio.js';
+import { checkbox, lazyThumb, plural, seg, showResult, toast } from '../app/00-avvio.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
+import { Errors } from '../app/errori.js';
 import { h, ic } from '../app/fondamenta.js';
+import { Busy, withBusy } from '../app/lavori.js';
 import { JSZip, PDFLib, disponibile, pdfDocument, pdfjsLib } from '../app/librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from '../app/ocr-motore.js';
 import { PT } from '../app/testo-pdf.js';

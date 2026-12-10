@@ -1,4 +1,4 @@
-import { Busy, Errors, checkbox, codedError, isImage, modal, seg, showResult, toast, withBusy } from './00-avvio.js';
+import { checkbox, isImage, modal, seg, showResult, toast } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { XbrlKit } from './12-xbrlkit-dal-file-xbrl.js';
 import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
@@ -7,9 +7,11 @@ import { AnReport } from './bil-relazione.js';
 import { BilRun } from './bil-run.js';
 import { AnInfo } from './bil-valuta.js';
 import { BilancioKit } from './bilancio-kit.js';
+import { Errors, codedError } from './errori.js';
 import { ExcelKit, XlsxOut } from './excel.js';
 import { IMG_ACCEPT, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
+import { Busy, withBusy } from './lavori.js';
 import { librerie } from './librerie.js';
 import { makeOcrWorker } from './ocr-motore.js';
 import { excelEngine } from './pdf-in-excel.js';

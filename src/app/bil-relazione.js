@@ -1,5 +1,5 @@
-import { Brand } from './00-avvio.js';
 import { BilAnalisi } from './13-analisi-di-bilancio-il.js';
+import { Brand } from './marchio.js';
 /* Analisi di bilancio: relazione */
 /* ---------------- relazione (blocchi per PDF e Word) e foglio Excel ---------------- */
 export const AnReport = (() => {

@@ -1,5 +1,5 @@
-import { checkbox, clamp, iconBtn, loadLib, pdfSafe, plural, saveDoc, seg, showResult, toast, toastActions, withBusy } from './00-avvio.js';
-import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
+import { checkbox, clamp, iconBtn, loadLib, pdfSafe, plural, saveDoc, seg, showResult, toast, toastActions } from './00-avvio.js';
+import { handoff, onLeave } from './01-motore-testo-pdf.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import {
   BASELINE,
@@ -22,7 +22,9 @@ import {
 } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
+import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
 import { Viewer } from './visore.js';
 /* Strumenti di pagina: Organizza e Numerazione */

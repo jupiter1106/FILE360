@@ -1,9 +1,10 @@
-import { Brand, Moduli, fmtSize, pdfSafe, plural } from './00-avvio.js';
-import { TOOLS } from './01-motore-testo-pdf.js';
+import { Moduli, fmtSize, pdfSafe, plural } from './00-avvio.js';
 import { tick } from './attrezzi-pdf.js';
 import { JSZip, PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { Brand } from './marchio.js';
 import { PageOrient } from './ocr-motore.js';
 import { PiiKit } from './pii.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* Tipo di documento, riconoscimento al caricamento e rapporti */
 /* =====================================================================
    Che documento è? Tipo, data, numero, controparte e oggetto, letti dal testo.

@@ -1,6 +1,4 @@
 import {
-  Busy,
-  Errors,
   READ_CACHE,
   canvasToBytes,
   checkbox,
@@ -16,7 +14,6 @@ import {
   showResult,
   stripExt,
   toast,
-  withBusy,
 } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
@@ -43,11 +40,13 @@ import {
   workspace,
 } from './attrezzi-pdf.js';
 import { DocxOut } from './docx-out.js';
+import { Errors } from './errori.js';
 import { ExcelKit } from './excel.js';
 import { FillKit } from './fillkit.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { FormDetect } from './form-detect.js';
 import { decodeImageFile } from './immagini.js';
+import { Busy, withBusy } from './lavori.js';
 import {
   BlendMode,
   LineCapStyle,

@@ -1,8 +1,9 @@
-import { Busy, seg, showResult, toast, withBusy } from './app/00-avvio.js';
+import { seg, showResult, toast } from './app/00-avvio.js';
 import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { tick, workspace } from './app/attrezzi-pdf.js';
 import { XlsxOut } from './app/excel.js';
 import { h, ic } from './app/fondamenta.js';
+import { Busy, withBusy } from './app/lavori.js';
 import { GEO_IT } from './geo-it.js';
 import { Mappa } from './mappa.js';
 import { Vendite } from './vendite.js';

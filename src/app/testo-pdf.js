@@ -1,9 +1,11 @@
-import { FAM_OF, FISCAL_GROUP, GROUPS, SHORT_DESC, TOOLS, dropOpens, starWrap, urlFor } from './01-motore-testo-pdf.js';
 import { Favs } from './02-preferiti-recenti-e-command.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { STD, guessFont } from './attrezzi-pdf.js';
 import { h, ic, pigro } from './fondamenta.js';
+import { dropOpens, starWrap } from './home.js';
 import { PDFLib, StandardFonts, fontkit, librerie } from './librerie.js';
+import { urlFor } from './sito-pagine.js';
+import { FAM_OF, FISCAL_GROUP, GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 /* file360 · motore del testo PDF (PT) e schede degli strumenti fuori dalla home: arrivano con gli strumenti */
 /* =====================================================================
    Motore testo PDF

@@ -1,9 +1,11 @@
-import { Busy, Errors, checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast, withBusy } from './00-avvio.js';
+import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './00-avvio.js';
 import { handoff } from './01-motore-testo-pdf.js';
 import { PDFACheck } from './09-verifica-pdf-a-iso.js';
 import { PDFA, pdfaYield } from './10-conversione-pdf-a-1b.js';
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
+import { Errors } from './errori.js';
 import { h, ic } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
 import { Report } from './tipo-documento.js';
 /* PDF/A: profili, esito e strumento di conversione */

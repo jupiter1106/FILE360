@@ -1,26 +1,16 @@
-import {
-  Busy,
-  Errors,
-  OPEN_MODALS,
-  Stato,
-  carica,
-  download,
-  fmtSize,
-  iconBtn,
-  osservaDoc,
-  plural,
-  renderPageCanvas,
-  stripExt,
-  toast,
-  withBusy,
-} from './00-avvio.js';
-import { PATH_MODE, TOOLS, handoff, markRail, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
+import { OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, osservaDoc, plural, renderPageCanvas, stripExt, toast } from './00-avvio.js';
+import { handoff, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
 import { Counter, Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
+import { Errors } from './errori.js';
 import { $, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
+import { markRail } from './home.js';
 import { decodeImageFile, imagesToPdfFile, sniffImage } from './immagini.js';
+import { Busy, withBusy } from './lavori.js';
 import { JSZip, librerie, pdfDocument, pdfjsLib } from './librerie.js';
+import { PATH_MODE } from './sito-pagine.js';
+import { TOOLS } from './strumenti-elenco.js';
 /* file360 · Apri con file360: il visore (arriva quando si apre un file; nel nucleo resta solo la facciata Apri in 22-apri.js) */
 /* =====================================================================
    Apri con file360: il visore dei file aperti dal sistema (app installata sul computer)

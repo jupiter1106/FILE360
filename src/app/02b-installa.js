@@ -1,6 +1,7 @@
-import { Errors, carica, toast } from './00-avvio.js';
-import { Drawer } from './01-motore-testo-pdf.js';
+import { carica, toast } from './00-avvio.js';
+import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
+import { Drawer } from './home.js';
 /* =====================================================================
    Installa file360 come app (computer e telefono).
    - In alto, un pulsante ben visibile «Installa l'app», solo dove si può davvero installare (Chrome, Edge, Android:

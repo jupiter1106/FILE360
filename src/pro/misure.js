@@ -1,9 +1,10 @@
-import { checkbox, iconBtn, pdfSafe, plural, saveDoc, seg, showResult, toast, withBusy } from '../app/00-avvio.js';
+import { checkbox, iconBtn, pdfSafe, plural, saveDoc, seg, showResult, toast } from '../app/00-avvio.js';
 import { onLeave } from '../app/01-motore-testo-pdf.js';
 import { askText } from '../app/assistente.js';
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
 import { XlsxOut } from '../app/excel.js';
 import { h, ic } from '../app/fondamenta.js';
+import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, pdfjsLib } from '../app/librerie.js';
 import { Viewer } from '../app/visore.js';
 import { XC } from './dati.js';

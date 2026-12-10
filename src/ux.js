@@ -1,9 +1,11 @@
-import { Busy, OPEN_MODALS, Stato, carica, modal, toast, toastActions } from './app/00-avvio.js';
-import { TOOLS, nav } from './app/01-motore-testo-pdf.js';
+import { OPEN_MODALS, Stato, carica, modal, toast, toastActions } from './app/00-avvio.js';
+import { nav } from './app/01-motore-testo-pdf.js';
 import { initApp } from './app/02-preferiti-recenti-e-command.js';
 import { Flow } from './app/15-anteprima-documento-attivo-progetti.js';
 import { Novita } from './app/17-novita.js';
 import { PAGES, h } from './app/fondamenta.js';
+import { Busy } from './app/lavori.js';
+import { TOOLS } from './app/strumenti-elenco.js';
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,
    avanzamento leggibile, apertura dei file dal sistema (quando file360 è installata come app).

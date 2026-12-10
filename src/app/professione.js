@@ -1,6 +1,7 @@
 import { modal } from './00-avvio.js';
-import { Drawer, PROFILES, Prefs, routeId, showHome } from './01-motore-testo-pdf.js';
+import { routeId } from './01-motore-testo-pdf.js';
 import { h, ic } from './fondamenta.js';
+import { Drawer, PROFILES, Prefs, showHome } from './home.js';
 /* Il tuo lavoro: scelta della professione (dal menu laterale) */
 export const Onboard = (() => {
   // la scelta del lavoro: facoltativa, solo dal menu ☰ (nessuna domanda all'avvio). Le animazioni si scelgono nel menu.
