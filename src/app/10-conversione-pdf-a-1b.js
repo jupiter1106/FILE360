@@ -1447,8 +1447,9 @@ const FillKit = (() => {
           const box = h('div', { class: 'sig-tel' });
           const colori = h('div', { class: 'swatches grow', role: 'group', 'aria-label': 'Colore dell’inchiostro' }, ...INCHIOSTRI.map(([c, n]) => h('button', { type: 'button', class: 'sw' + (c === inchiostro ? ' on' : ''), style: { background: c }, title: n, 'aria-label': n, 'aria-pressed': String(c === inchiostro), onclick: e => { inchiostro = c; e.currentTarget.parentNode.querySelectorAll('.sw').forEach(s => { s.classList.toggle('on', s === e.currentTarget); s.setAttribute('aria-pressed', String(s === e.currentTarget)); }); tel?.ridisegna(); } })));
           body.replaceChildren(box, h('p', { class: 'muted small sig-nota' }, 'Una firma disegnata è una firma elettronica semplice: vale come firma grafica sul documento, non come firma digitale o qualificata.'));
-          Later.serve('Telefono');
-          tel = Telefono.firmaIn(box, { colore: () => inchiostro, strumenti: colori, quando: c => { const x = trimCanvas(c, 8); if (x) keep(x.toDataURL('image/png')); } });
+          carica('Telefono').then(({ Telefono }) => {
+            if (box.isConnected) tel = Telefono.firmaIn(box, { colore: () => inchiostro, strumenti: colori, quando: c => { const x = trimCanvas(c, 8); if (x) keep(x.toDataURL('image/png')); } });
+          }, e => Errors.show(e));
           return;
         }
         if (tab === 'saved') {

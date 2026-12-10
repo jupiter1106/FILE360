@@ -124,7 +124,7 @@ const Ricette = (() => {
   async function toPdf(f) {
     const bytes = new Uint8Array(await f.arrayBuffer());
     if (isPdf(f) && !isImage(f)) {
-      if (typeof FirmaKit !== 'undefined' && !FirmaKit.isPdf(bytes)) { const r = await FirmaKit.open(bytes, f.name); if (r.signed && r.type.ext === 'pdf') return { name: stripExt(r.name), bytes: r.content }; }
+      if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) { const { FirmaKit } = await carica('FirmaKit'), r = await FirmaKit.open(bytes, f.name); if (r.signed && r.type.ext === 'pdf') return { name: stripExt(r.name), bytes: r.content }; }
       return { name: stripExt(f.name), bytes };
     }
     const pdf = await PDFDocument.create(), img = await embedImageFile(pdf, f);
@@ -351,7 +351,7 @@ const Ricette = (() => {
     const tpl = h('div', { class: 'rc-tpl' });
     /* file (o cartelle) trascinati sopra una ricetta: si esegue su quelli, come con «Esegui su file» */
     const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-    const dropFiles = async e => (typeof filesFromDrop === 'function' ? await filesFromDrop(e.dataTransfer) : [...e.dataTransfer.files]).filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
+    const dropFiles = async e => (await filesFromDrop(e.dataTransfer)).filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
     function dropRun(r, card) {
       card.addEventListener('dragenter', e => { if (hasFiles(e)) { e.preventDefault(); card.classList.add('dropping'); } });
       card.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch { /* niente */ } card.classList.add('dropping'); });

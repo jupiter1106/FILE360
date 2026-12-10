@@ -1461,7 +1461,7 @@ const Flow = (() => {
         typeof Apri !== 'undefined' && Apri.ha() ? item('eye', 'Torna alla visualizzazione del file', () => Apri.torna()) : null,
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
         many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
-        item('count', 'Conta parole e caratteri', () => { Later.all(); quickCount(cur().bytes, cur().name); }),
+        item('count', 'Conta parole e caratteri', () => contaParole(cur())),
         item('download', 'Scarica la versione attuale', downloadCurrent),
         item('x', 'Chiudi il documento', async () => { if (await closeDoc()) { skipGuard = true; nav(''); } }, 'danger'))], { width: 440 });
   }
@@ -1500,7 +1500,7 @@ const Flow = (() => {
         h('div', { class: 'db-acts' },
           h('button', { class: 'btn sm ghost', title: 'Azioni sulla pagina: ruota, pagina bianca, duplica, elimina', 'aria-label': 'Azioni sulla pagina', onclick: e => pageMenu(e.currentTarget) }, ic('blank', 15), h('span', { class: 'db-l' }, 'Pagina')),
           many() ? h('button', { class: 'btn sm ghost', title: 'Cronologia delle versioni', 'aria-label': 'Versioni', onclick: () => showHistory() }, ic('clock', 15), h('span', { class: 'db-l' }, 'Versioni')) : null,
-          h('button', { class: 'btn sm ghost', title: 'Parole e caratteri del documento', 'aria-label': 'Conta parole e caratteri', onclick: () => { Later.all(); quickCount(cur().bytes, cur().name); } }, ic('count', 15), h('span', { class: 'db-l' }, 'Parole')),
+          h('button', { class: 'btn sm ghost', title: 'Parole e caratteri del documento', 'aria-label': 'Conta parole e caratteri', onclick: () => contaParole(cur()) }, ic('count', 15), h('span', { class: 'db-l' }, 'Parole')),
           h('button', { class: 'btn sm db-dl', title: 'Scarica la versione attuale', 'aria-label': 'Scarica', onclick: downloadCurrent }, ic('download', 15), h('span', { class: 'db-l' }, 'Scarica')),
           h('button', { class: 'icon-btn db-x', title: 'Chiudi il documento', 'aria-label': 'Chiudi il documento', onclick: async () => { if (await closeDoc()) { skipGuard = true; nav(''); } } }, ic('x', 16)),
           // telefono: nome del file e azioni meno frequenti in un menu, così la barra sta su una riga e il documento ha più spazio
@@ -2101,3 +2101,5 @@ setTimeout(() => { try { Projects.start(); } catch (e) { console.warn(e); } }, 0
    Esempio «Chiusura mensile»: comprimi le fatture, uniscile in un PDF, aggiungi la dicitura della marca da bollo. Si lanciano su file scelti o su una cartella (che si ricorda: il mese dopo basta un clic) e
    i risultati si scaricano, finiscono nella stessa cartella o sul cloud.
    ===================================================================== */
+// «Conta parole» sul documento aperto: il codice del conteggio (servizi per professione) arriva quando serve
+function contaParole(d) { return carica('quickCount').then(({ quickCount }) => quickCount(d.bytes, d.name), e => Errors.show(e)); }

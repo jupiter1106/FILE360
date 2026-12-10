@@ -612,7 +612,7 @@ async function startPassa(stage) {
     fermaCam?.(); fermaCam = null;
     schede.querySelectorAll('.pa-tab').forEach(b => { const on = (b.dataset.r === 'studio') === (ruolo === 'studio'); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     main._vista = null;
-    if (ruolo === 'studio') { Later.serve('vistaRete'); return vistaRete(main); }
+    if (ruolo === 'studio') return vistaRete(main);
     const c = PassaSessione.canale; if (c) return vistaCollegato(c);
     if (ruolo === 'computer') return vistaComputer();
     return vistaTelefono();

@@ -14,22 +14,6 @@ try { Object.assign(FT.cfg, JSON.parse(localStorage.getItem('officina.fatture.cf
 const ftSaveCfg = () => { try { localStorage.setItem('officina.fatture.cfg', JSON.stringify(FT.cfg)); } catch (e) { /* niente */ } };
 const FT_EXT = /\.(xml|p7m|zip|pdf)$/i;
 
-/* —— file da una cartella trascinata (anche sottocartelle) —— */
-async function filesFromDrop(dt) {
-  const direct = dt.files ? [...dt.files] : [];
-  const entries = [];
-  if (dt.items && dt.items.length && dt.items[0].webkitGetAsEntry) for (const it of [...dt.items]) { if (it.kind && it.kind !== 'file') continue; const en = it.webkitGetAsEntry(); if (en) entries.push(en); }
-  if (!entries.some(e => e.isDirectory)) return direct;
-  const out = [];
-  const walk = async en => {
-    // il percorso dentro la cartella resta sul file (_rel): serve a chi ricrea le cartelle, come Dividi ZIP
-    if (en.isFile) await new Promise(res => en.file(f => { try { f._rel = String(en.fullPath || '').replace(/^\/+/, ''); } catch { } out.push(f); res(); }, res));
-    else if (en.isDirectory) { const r = en.createReader(); let batch; do { batch = await new Promise(res => r.readEntries(res, () => res([]))); for (const e of batch) await walk(e); } while (batch.length); }
-  };
-  for (const en of entries) { try { await walk(en); } catch (e) { /* voce saltata */ } }
-  return out.length ? out : direct;
-}
-
 async function startFatture(stage, files) {
   const K = FattureKit, { eur, qty, price, dt } = K.fmt;
   const c = FT.cfg;

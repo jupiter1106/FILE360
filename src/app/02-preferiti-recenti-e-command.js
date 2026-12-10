@@ -207,7 +207,7 @@ const Cmd = (() => {
   const pick = id => {
     close({ restoreFocus: false });
     if (id && id.startsWith('page:')) { nav(id.slice(5)); return; }
-    if (id === 'act:telefono') { Later.serve('Telefono'); Telefono.chiedi('scan', { per: '' }).then(async f => { if (f?.length) showResult(await Promise.all(f.map(async x => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()), type: x.type }))), { title: 'Scansione pronta' }); }); return; }
+    if (id === 'act:telefono') { carica('Telefono').then(({ Telefono }) => Telefono.chiedi('scan', { per: '' })).then(async f => { if (f?.length) showResult(await Promise.all(f.map(async x => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()), type: x.type }))), { title: 'Scansione pronta' }); }); return; }
     if (id && id.startsWith('recipe:')) { nav('ricette'); setTimeout(() => { const c = document.querySelector(`.rc-card[data-id="${id.slice(7)}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1600); } }, 300); return; }
     if (id && TOOLS[id]) {
       Recents.push(id);
@@ -1285,6 +1285,7 @@ const PageLook = {
 
 /* ----------------------------- DIVIDI ------------------------------ */
 async function startSplit(stage, files, tool, opt = {}) {
+  const { SplitAuto } = await carica('SplitAuto');   // «per documento»: tagli e nomi trovati leggendo le pagine
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   const N = doc.numPages;
@@ -1300,7 +1301,7 @@ async function startSplit(stage, files, tool, opt = {}) {
     if (auto.info || auto.busy) return; auto.busy = true; update();
     let w = null; const getWorker = () => (w ||= makeOcrWorker(new Set(['ita']), 300));
     let alive = true; onLeave(() => { alive = false; w?.then(x => x.terminate()).catch(() => {}); });
-    try { Later.all(); auto.info = await SplitAuto.analyze(doc, { getWorker, alive: () => alive, onProg: (f, m) => { auto.prog = m; summary.textContent = m; } }); }
+    try { auto.info = await SplitAuto.analyze(doc, { getWorker, alive: () => alive, onProg: (f, m) => { auto.prog = m; summary.textContent = m; } }); }
     catch (e) { console.error(e); toast('Lettura delle pagine non riuscita: ' + e.message, 'error'); }
     finally { auto.busy = false; w?.then(x => x.terminate()).catch(() => {}); w = null; }
     if (alive) { drawOpts(); update(); }
@@ -1453,6 +1454,7 @@ async function startSplit(stage, files, tool, opt = {}) {
 
 /* ----------------------------- COMPRIMI ---------------------------- */
 async function startCompress(stage, files) {
+  const { beforeAfter, scrollToInk } = await carica('beforeAfter', 'scrollToInk');   // anteprima della qualità
   const docs = [];
   await withBusy('Apertura dei file…', async () => {
     for (const [i, f] of files.entries()) { Busy.set(i / files.length, f.name); try { docs.push(await openPdf(f)); } catch (e) { Errors.show(e, { file: f, skipped: files.length > 1 }); } }
@@ -2627,6 +2629,7 @@ const OcrCheck = (() => {
 
   /* le misure di una pagina (canvas della miniatura) */
   function measure(c, photoHint = false) {
+    const { ScanKit } = Moduli;   // già caricato da analyze
     const t0 = performance.now();
     const w = c.width, hh = c.height, n = w * hh;
     const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, hh).data;
@@ -2741,6 +2744,7 @@ const OcrCheck = (() => {
     if (memo.has(doc)) return memo.get(doc);
     const pr = (async () => {
       const t0 = performance.now();
+      await carica('ScanKit');   // i bordi del foglio (measure)
       let camera = false;
       try { camera = cameraExif(doc.bytes) || (file && isImage(file) ? cameraExif(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer())) : false); } catch { }
       const pages = []; let quiet = 0, cut = false;
@@ -2774,6 +2778,7 @@ const OcrCheck = (() => {
        senza ricompressione, con le stesse misure: le posizioni non cambiano).
      plan: Map pagina → { kind, quad, cut } (da planOf) */
   async function improve(doc, list, { progress = () => {}, plan = null } = {}) {
+    const { ScanWork } = await carica('ScanWork');
     list = [...new Set(list)].filter(p => p >= 1 && p <= doc.numPages).sort((a, b) => a - b);
     if (!list.length) return doc;
     const t0 = performance.now(), kindOf = p => plan?.get(p)?.kind || 'photo';

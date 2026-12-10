@@ -3,6 +3,6 @@
    di oggi, da accettare, da verificare. Il modulo vero (src/compiti.js) si carica quando serve: all'apertura della
    pagina, all'avvio se ci sono compiti salvati (per i promemoria) o quando un collega ne manda uno. */
 PAGES.compiti = { title: 'Compiti', short: 'Compiti', icon: 'list', hue: '#C2410C', desc: 'Le cose da fare, tue e dello studio: scadenze, promemoria, compiti da assegnare ai colleghi con risposta, verifica e cronologia.',
-  render(body) { Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.vista(body); } };
+  render(body) { carica('Compiti').then(({ Compiti }) => { if (body.isConnected) Compiti.vista(body); }, e => Errors.show(e)); } };
 // con compiti salvati su questo computer i promemoria e il numero sul pulsante partono da soli, senza aprire la pagina
-setTimeout(() => { try { if (localStorage.getItem('file360-compiti') === '1') { Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.avvia(); } } catch (e) { console.warn(e); } }, 3000);
+setTimeout(() => { try { if (localStorage.getItem('file360-compiti') === '1') carica('Compiti').then(({ Compiti }) => Compiti.avvia(), e => console.warn(e)); } catch (e) { console.warn(e); } }, 3000);

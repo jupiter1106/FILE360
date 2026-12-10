@@ -2434,6 +2434,7 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
   }
   // analisi della pagina (gruppi, riquadri ruotati, curvatura delle righe) prima della lettura principale
   const T = { t0: Date.now() };
+  const { DocxOut } = await carica('DocxOut');   // tabelle e bande di testo della pagina
   const runLayout = async () => {
     const t = Date.now();
     try {
@@ -2636,6 +2637,7 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
    con per ogni cella le righe di testo lette, gli stili dei bordi e l'allineamento del testo. */
 async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita']), fix = true, pageWords = [], onCell = null, only = null } = {}) {
   await need('lexicon');
+  const { DocxOut } = await carica('DocxOut');
   const img = prep.img, W = img.w, H = img.h, g = img.g;
   const tables = DocxOut.detectTables(g, W, H, scale, 150);
   if (window.__tabcap) window.__tabcap.push({ png: prep.canvas.toDataURL(), W, H, scale, tables: tables.map(t => ({ ...t, lines: undefined })) });

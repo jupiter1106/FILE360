@@ -581,7 +581,7 @@ const Rete = (() => {
   /* ---------- compiti: gli aggiornamenti viaggiano come i messaggi (cifrati, con conferma, in coda o nella cassetta) ---------- */
   async function giaVisto(id) { const L = (await DB.get('cpVisti')) || []; if (L.includes(id)) return true; L.push(id); await DB.set('cpVisti', L.slice(-800)); return false; }
   // un compito arrivato con la pagina Compiti mai aperta: il modulo si carica e si mette in ascolto prima dell'evento
-  function compitiPronti() { try { if (typeof Compiti === 'undefined' && typeof Later !== 'undefined') Later.serve('Compiti'); if (typeof Compiti !== 'undefined') Compiti.avvia(); } catch (e) { console.warn('compiti', e); } }
+  function compitiPronti() { try { carica('Compiti').then(({ Compiti }) => Compiti.avvia(), e => console.warn(e)); } catch (e) { console.warn('compiti', e); } }
   async function mandaCompito(d, cp, id = idSess()) {
     const m = membri.find(x => x.d === d); if (!m) return 'errore';
     if (statoDi(m) === 'acceso') {

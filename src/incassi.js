@@ -212,8 +212,7 @@ const Incassi = (() => {
 
 /* ---------- lo strumento ---------- */
 async function startIncassi(stage, files = []) {
-  Later.serve('Vendite');
-  const V = Vendite, eur = V.eur, DAY = 864e5;
+  const { Vendite: V } = await carica('Vendite'), eur = V.eur, DAY = 864e5;
   const data = t => t ? new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
   const invs = [], movimenti = [], errori = [], estratti = [];
   let worker = null; const getW = async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); };
@@ -244,7 +243,7 @@ async function startIncassi(stage, files = []) {
       } catch (e) { errori.push([name, e.message || 'file non leggibile']); }
     }
   }
-  if (files.length) await withBusy('Lettura di fatture ed estratti conto…', async () => { Later.all(); for (const [i, f] of files.entries()) { Busy.set?.(i / files.length, f.name); await leggi(f.name, new Uint8Array(await f.arrayBuffer())); } }).finally(() => { try { worker?.terminate(); } catch { } });
+  if (files.length) await withBusy('Lettura di fatture ed estratti conto…', async () => { for (const [i, f] of files.entries()) { Busy.set?.(i / files.length, f.name); await leggi(f.name, new Uint8Array(await f.arrayBuffer())); } }).finally(() => { try { worker?.terminate(); } catch { } });
   const D = V.prepara(invs);
   // IBAN dell'azienda dai dati di pagamento delle sue fatture (per il sollecito)
   const ibanMio = (() => { for (const f of invs) { if (D.me && String(f.cedente?.piva || f.cedente?.cf || '').toUpperCase().replace(/\s/g, '') !== D.me.key) continue; for (const p of f.pagamenti || []) for (const d of p.dettagli || []) if (d.iban) return d.iban; } return ''; })();
