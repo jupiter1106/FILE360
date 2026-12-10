@@ -4,7 +4,7 @@ import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
 import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
-import { OCRLayout, makeOCRLayout } from './ocr-layout.js';
+import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine, celle delle tabelle */
@@ -270,7 +270,7 @@ const PageWork = (() => {
         url = URL.createObjectURL(
           new Blob(
             [
-              `const OCRPrep = (${makeOCRPrep.toString()})();\nconst ImgKit = (${makeImgKit.toString()})();\nconst OCRLayout = (${makeOCRLayout.toString()})(OCRPrep);\n(${workerMain.toString()})(OCRPrep, ImgKit, OCRLayout);`,
+              `const OCRPrep = (${makeOCRPrep.toString()})();\nconst ImgKit = (${makeImgKit.toString()})();\n${sorgenteOCRLayout()}(${workerMain.toString()})(OCRPrep, ImgKit, OCRLayout);`,
             ],
             { type: 'text/javascript' },
           ),

@@ -9,7 +9,7 @@ import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
 import { onLeave } from './navigazione.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './ocr-motore.js';
 import { makeOCRPrep } from './ocr-preparazione.js';
-import { ScanKit, makeScanKit } from './scan-kit.js';
+import { ScanKit, sorgenteScanKit } from './scan-kit.js';
 /* Migliora scansioni e foto: lo strumento, prima/dopo, confronto pagina per pagina */
 /* le pagine in parallelo, nei worker (se il browser li ha); altrimenti nella pagina */
 export const ScanWork = (() => {
@@ -49,10 +49,7 @@ export const ScanWork = (() => {
       try {
         if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return false;
         url = URL.createObjectURL(
-          new Blob(
-            [`const OCRPrep = (${makeOCRPrep.toString()})();\nconst ScanKit = (${makeScanKit.toString()})(OCRPrep);\n(${workerMain.toString()})(ScanKit);`],
-            { type: 'text/javascript' },
-          ),
+          new Blob([`const OCRPrep = (${makeOCRPrep.toString()})();\n${sorgenteScanKit()}(${workerMain.toString()})(ScanKit);`], { type: 'text/javascript' }),
         );
         return true;
       } catch {
