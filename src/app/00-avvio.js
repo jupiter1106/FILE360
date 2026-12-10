@@ -625,7 +625,7 @@ function segnalaRisultato(outputs, fr = {}, note = '') {
   const tipoDi = n => /\.pdf$/i.test(n) ? 'application/pdf' : '';
   const src = [];
   try { if (fr.pushed && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) src.push(new File([pb], outputs[0]?.name || 'documento.pdf', { type: 'application/pdf' })); } } catch { }
-  if (!src.length && typeof CURRENT_INPUT !== 'undefined') for (const f of CURRENT_INPUT) if (f && f.size != null && !outputs.some(o => o.bytes?.length === f.size && o.name === f.name)) src.push(f);
+  if (!src.length) for (const f of Stato.input) if (f && f.size != null && !outputs.some(o => o.bytes?.length === f.size && o.name === f.name)) src.push(f);
   if (!src.length) try { const st = typeof Flow !== 'undefined' && Flow.active() ? Flow.exportSession?.() : null; const v = st?.versions?.[st.cur ?? st.versions.length - 1]; if (v?.bytes) src.push(new File([v.bytes], v.name || 'documento.pdf', { type: 'application/pdf' })); } catch { }
   const tag = (f, ruolo) => { try { f.ruolo = ruolo; } catch { } return f; };
   const files = [...src.slice(0, 4).map(f => tag(f, 'di partenza')), ...outputs.slice(0, 4).map(o => tag(new File([o.bytes], o.name, { type: o.type || tipoDi(o.name) }), 'prodotto'))];
@@ -806,11 +806,11 @@ const Errors = (() => {
     modal([h('h3', {}, 'Formati supportati'), h('div', { class: 'err-formats' }, FORMATS.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', { class: 'muted small' }, v)))),
       h('p', { class: 'muted small', style: { marginTop: '12px' } }, 'Documenti Word, Excel o pagine web vanno prima salvati in PDF dal programma che li apre (File › Salva come › PDF).')], { width: 460 });
   }
-  const curFile = ctx => ctx.file || (typeof CURRENT_INPUT !== 'undefined' && CURRENT_INPUT.length === 1 ? CURRENT_INPUT[0] : null);
+  const curFile = ctx => ctx.file || (Stato.input.length === 1 ? Stato.input[0] : null);
   const userText = m => /[àèéìòù]|\b(il|la|non|del|della|file|pagina|prova)\b/i.test(m) && m.length < 400;
   function explain(e, ctx = {}) {
     const name = e?.name || '', msg = String(e?.message || e || ''), code = e?.code;
-    const file = curFile(ctx), tool = ctx.tool || (typeof CURRENT_TOOL !== 'undefined' ? CURRENT_TOOL : null);
+    const file = curFile(ctx), tool = ctx.tool || Stato.strumento;
     const retry = ctx.retry ? ['Riprova', ctx.retry] : null;
     const go = (id, f) => () => { if (f && TOOLS[id]) handoff(id, f); else if (TOOLS[id]) nav(id); };
     const tech = [name && name !== 'Error' ? name : null, code ? 'codice ' + code : null, msg].filter(Boolean).join(' · ') + (e?.stack ? '\n\n' + String(e.stack).split('\n').slice(0, 8).join('\n') : '');
@@ -990,7 +990,7 @@ const Jobs = {
     if (n > 0) { this.perGen.set(gen, n); return; }
     this.perGen.delete(gen);
     const fns = this.deferred.get(gen); this.deferred.delete(gen);
-    if (fns) { if (gen === GEN) cleanups.push(...fns); else fns.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); }
+    if (fns) { if (gen === Stato.gen) cleanups.push(...fns); else fns.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); }
   },
   async run(title, fn, opts = {}) {
     // un lavoro leggero (unire, ruotare, salvare…) chiesto mentre uno pesante è in secondo piano: parte subito, non in coda
@@ -1001,9 +1001,9 @@ const Jobs = {
       catch (e) { Errors.show(e, { retry: () => this.run(title, fn, opts) }); return null; }
       finally { this.light--; if (!Busy.job) Busy._dom(); }
     }
-    const J = { id: ++this.seq, title, msg: '', f: null, opts, gen: GEN, tool: typeof CURRENT_TOOL !== 'undefined' ? CURRENT_TOOL : null, subject: opts.subject || (typeof CURRENT_SUBJECT !== 'undefined' ? CURRENT_SUBJECT : ''),
+    const J = { id: ++this.seq, title, msg: '', f: null, opts, gen: Stato.gen, tool: Stato.strumento, subject: opts.subject || (Stato.soggetto || ''),
       state: 'queued', cancelled: false, bg: false, result: null, error: null, t0: 0,
-      inBytes: opts.bytes ?? (typeof CURRENT_INPUT !== 'undefined' ? CURRENT_INPUT.reduce((a, f) => a + (f?.size || 0), 0) : 0) };
+      inBytes: opts.bytes ?? Stato.input.reduce((a, f) => a + (f?.size || 0), 0) };
     J.durKey = (J.tool || '') + '|' + title.replace(/…$/, '');
     // annullare deve funzionare anche se un motore (OCR) fermato non risponde più: le attese lunghe corrono contro questa
     J.cancelP = new Promise((_, rej) => { J.rejectCancel = rej; }); J.cancelP.catch(() => {});
@@ -1049,11 +1049,11 @@ const Jobs = {
   // risultato di un lavoro finito in secondo piano: si apre subito se si è ancora lì, altrimenti dal pannello
   _ready(J) {
     TabStatus.notify('file360: pronto', `${J.subject || J.title.replace(/…$/, '')} · ${fmtDur(J.t1 - J.t0)}`);
-    if (J.gen === GEN && !OPEN_MODALS.size && !Busy.el && !document.hidden) return this.open(J, true);
+    if (J.gen === Stato.gen && !OPEN_MODALS.size && !Busy.el && !document.hidden) return this.open(J, true);
     toastActions(`Pronto: ${J.subject ? (TOOLS[J.tool]?.short || J.title.replace(/…$/, '')) + ' · ' + J.subject : J.title.replace(/…$/, '')}`, [['Apri', () => this.open(J)]], 9000);
   },
   // nello stesso strumento il risultato segue le regole di sempre (documento attivo); altrove si mostra e basta
-  open(J, here = false) { const r = J.result; this.list = this.list.filter(x => x !== J); this.render(); if (r) showResultNow(r.outputs, { ...r.opts, _fromJob: !here || J.gen !== GEN }); },
+  open(J, here = false) { const r = J.result; this.list = this.list.filter(x => x !== J); this.render(); if (r) showResultNow(r.outputs, { ...r.opts, _fromJob: !here || J.gen !== Stato.gen }); },
   cancel(J) {
     J.cancelled = true;
     try { J.rejectCancel?.(new CancelError()); } catch { }
@@ -1133,7 +1133,7 @@ const Busy = {
   show(title, { cancellable = false, onCancel = null } = {}) {
     if (this.job) return this._retitle(title);
     this.hide();
-    this._gen = GEN; this._cancelled = false; this.onCancel = onCancel;
+    this._gen = Stato.gen; this._cancelled = false; this.onCancel = onCancel;
     this._build(title, cancellable ? () => { this._cancelled = true; this.set(null, 'Annullamento…'); this.onCancel?.(); } : null, null);
     this.quick = !!(Jobs.running && Jobs.running.bg);
     // attesa breve: la barra non resta ferma e vuota (dopo un attimo si vede che si sta lavorando)
@@ -1151,7 +1151,7 @@ const Busy = {
     const acts = [this.bgBtn,
       onCancel ? h('button', { class: 'btn ghost sm', onclick: onCancel }, 'Annulla') : null].filter(Boolean);
     // l'animazione dello strumento al lavoro (o, se non c'è, il logo che gira)
-    const ldId = (this.job && this.job.tool) || (typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL) || (typeof routeId === 'function' ? routeId() : '');
+    const ldId = (this.job && this.job.tool) || (Stato.strumento) || (typeof routeId === 'function' ? routeId() : '');
     let anim = null; try { anim = typeof Loader !== 'undefined' && ldId && document.documentElement.dataset.anim !== 'off' ? Loader.el(ldId) : null; } catch (e) { console.warn('animazione', e); }
     this.pctEl = h('span', { class: 'busy-pct' });
     this.barBox = h('div', { class: 'bar', role: 'progressbar', 'aria-label': title, 'aria-valuemin': '0', 'aria-valuemax': '100' }, this.barEl);
@@ -1291,12 +1291,20 @@ function modal(content, { onClose, width, cls = '', label = '' } = {}) {
   requestAnimationFrame(() => { if (closed || box.contains(document.activeElement)) return; const t = box.querySelector('[data-autofocus]') || box.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]),textarea:not([readonly])') || box.querySelector('.btn.primary:not([disabled])') || box; try { t.focus({ preventScroll: true }); } catch { } });
   return { close, box };
 }
+// conferma semplice (Continua / Annulla)
+function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (done) return; done = true; res(v); m.close(); };
+    const m = modal([h('p', { class: 'cf-msg' }, msg), h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '16px', gap: '8px' } }, h('button', { class: 'btn', onclick: () => fin(false) }, cancel), h('button', { class: 'btn primary', onclick: () => fin(true) }, ok))],
+      { width: 460, onClose: () => { if (!done) { done = true; res(false); } } });
+  });
+}
 
 /* ---------- download & results ---------- */
 let _dl = null;
 async function download(data, name, type = 'application/pdf') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
-  if (CURRENT_TOOL && typeof Scoperta !== 'undefined') try { Scoperta.fatto(CURRENT_TOOL); } catch { }   // un file salvato: strumento usato
+  if (Stato.strumento && typeof Scoperta !== 'undefined') try { Scoperta.fatto(Stato.strumento); } catch { }   // un file salvato: strumento usato
   if (IS_ARTIFACT) {
     try {
       if (!_dl) _dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
@@ -1338,13 +1346,17 @@ async function zipOutputs(outputs) {
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
 }
-let CURRENT_TOOL = null, CURRENT_SUBJECT = '', CURRENT_INPUT = [];   // CURRENT_INPUT: i file su cui lavora lo strumento (registro, errori, stime)
+// lo stato del programma condiviso tra i file (un solo oggetto: ogni file legge e cambia gli stessi campi)
+//   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
+//   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
+//   passaIngresso: l'indirizzo con cui si è arrivati a «Passa file» (QR del telefono, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
+const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
 let _ignoreLet = 0;   // strumento aperto e file su cui lavora (per il pannello «Lavori»)
 function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined') try { Activity.result(outputs, opts); } catch (e) { console.warn(e); }
   // lavoro finito in secondo piano: il risultato aspetta nel pannello «Lavori» (salvo l'applicazione automatica del documento attivo)
   const J = Jobs.running;
-  if (J && J.bg && !Jobs.light && !opts._fromJob && !(J.gen === GEN && typeof Flow !== 'undefined' && Flow.isCapturing && Flow.isCapturing())) { J.result = { outputs, opts }; return; }
+  if (J && J.bg && !Jobs.light && !opts._fromJob && !(J.gen === Stato.gen && typeof Flow !== 'undefined' && Flow.isCapturing && Flow.isCapturing())) { J.result = { outputs, opts }; return; }
   return showResultNow(outputs, opts);
 }
 // con un telefono (o un computer) collegato in «Invia file», il risultato si manda all'altro dispositivo con un tocco
@@ -1372,10 +1384,10 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
   const fr = typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false };
   if (fr.captured) return;
   // nel progetto: i risultati (il PDF che è diventato una nuova versione del documento c'è già, tra le versioni)
-  if (typeof Projects !== 'undefined') try { const vb = fr.pushed && Flow.exportSession()?.versions; const curLen = vb ? vb[vb.length - 1].bytes.length : -1; Projects.addResults(outputs.filter(o => !(fr.pushed && /\.pdf$/i.test(o.name) && o.bytes?.length === curLen)), CURRENT_TOOL); } catch (e) { console.warn(e); }
+  if (typeof Projects !== 'undefined') try { const vb = fr.pushed && Flow.exportSession()?.versions; const curLen = vb ? vb[vb.length - 1].bytes.length : -1; Projects.addResults(outputs.filter(o => !(fr.pushed && /\.pdf$/i.test(o.name) && o.bytes?.length === curLen)), Stato.strumento); } catch (e) { console.warn(e); }
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
   const COMPARE = new Set(['comprimi', 'pdfa', 'oscura', 'numeri', 'ocr', 'modifica', 'moduli', 'ruota']);
-  if (fr.pushed && COMPARE.has(CURRENT_TOOL) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) outputs[0].from = pb; }
+  if (fr.pushed && COMPARE.has(Stato.strumento) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') { const pb = Flow.prevBytes(); if (pb) outputs[0].from = pb; }
   const cmpBtn = (o, big) => o.from && /\.pdf$/i.test(o.name) && typeof compareModal === 'function'
     ? h('button', { class: big ? 'btn big res-cmp' : 'btn sm res-cmp', title: 'Confronta con l’originale', 'aria-label': 'Confronta con l’originale', onclick: () => compareModal(o.from, o.bytes) }, ic('swap', big ? 18 : 16), big ? 'Confronta' : null) : null;
   // ritocco del documento aperto: niente finestra, solo un avviso con «Scarica» e «Annulla»
@@ -1434,7 +1446,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
     outputs.length > 1 || outputs[0].info ? list : (() => { const o = outputs[0], bN = h('b', {}, o.name), was = h('span', { class: 'rn-was muted small' }); nameEls.push([o, bN, was]); editableName(o, bN, refreshNames); return h('div', { class: 'res-single-name' }, ic('file', 16), bN, was); })(),
     next,
     h('p', { class: 'res-sg small muted' }, 'Il risultato non ti convince? ', h('button', { type: 'button', class: 'linkish res-sg-b', onclick: () => segnalaRisultato(outputs, fr, note) }, 'Segnala questo risultato'), ': con il file di partenza e quello prodotto lo esaminiamo e lo miglioriamo.'),
-    typeof Ads !== 'undefined' ? Ads.slot('result', CURRENT_TOOL) : null);
+    typeof Ads !== 'undefined' ? Ads.slot('result', Stato.strumento) : null);
   const m = mref = modal([body,
     h('div', { class: 'res-foot' }, (() => {
       const st = fr.pushed && Flow.state ? Flow.state() : null;
@@ -1442,7 +1454,7 @@ function showResultNow(outputs, { note, title, zipName, extra, primary = null, v
       return h('span', { class: 'res-ver' }, h('button', { class: 'btn sm ghost flow-undo', onclick: () => { closeAllModals(); Flow.resumeVersion(st.n - 2); toast(`Tornato alla versione ${st.n - 1}`); } }, ic('undo', 15), `Torna alla v${st.n - 1}`));
     })(),
       h('div', { class: 'res-fa' },
-        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[CURRENT_TOOL] ? `Resta in ${TOOLS[CURRENT_TOOL].short}` : 'Chiudi'),
+        h('button', { class: 'btn ghost res-done', onclick: () => m.close() }, TOOLS[Stato.strumento] ? `Resta in ${TOOLS[Stato.strumento].short}` : 'Chiudi'),
         fr.pushed ? h('button', { class: 'btn res-doc', onclick: () => { navigating = true; m.close(); nav(''); } }, ic('layers', 15), 'Torna al documento') : null))],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() });
   if (stat && stat.celebrate) resConfetti(m.box);
@@ -1463,8 +1475,8 @@ function resFly(box) {
 }
 /* «cosa fare dopo» quando il risultato non è il documento aperto: i passi più probabili, gli altri a richiesta */
 function resNext(pdfOut, onGo) {
-  const all = Object.entries(TOOLS).filter(([id, t]) => id !== CURRENT_TOOL && t.pdfIn !== false && t.chain !== false).map(([id]) => id);
-  const rel = ((typeof SEO !== 'undefined' && SEO.P[CURRENT_TOOL]?.rel) || []).filter(t => all.includes(t));
+  const all = Object.entries(TOOLS).filter(([id, t]) => id !== Stato.strumento && t.pdfIn !== false && t.chain !== false).map(([id]) => id);
+  const rel = ((typeof SEO !== 'undefined' && SEO.P[Stato.strumento]?.rel) || []).filter(t => all.includes(t));
   const first = [...new Set([...rel, ...['comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'proteggi'].filter(t => all.includes(t))])].slice(0, 5), rest = all.filter(t => !first.includes(t));
   const chip = id => h('button', { class: 'chip', style: { '--hue': TOOLS[id].hue }, onclick: () => { onGo(); handoff(id, new File([pdfOut.bytes], pdfOut.name, { type: 'application/pdf' })); } }, ic(TOOLS[id].icon, 14), TOOLS[id].short);
   const box = h('div', { class: 'chips' }, first.map(chip));
@@ -1490,8 +1502,8 @@ function resThumb(o, many) {
 }
 /* il numero che conta: quanto peso in meno (quando c'è), altrimenti cosa è stato prodotto */
 function resStat(outputs, { multi, primary }) {
-  const o = outputs[primary ?? 0], inB = typeof CURRENT_INPUT !== 'undefined' ? CURRENT_INPUT.reduce((a, f) => a + (f?.size || 0), 0) : 0, outB = multi ? outputs.reduce((a, x) => a + (x.bytes?.length || 0), 0) : (o.bytes?.length || 0);
-  const samePdf = !multi && /\.pdf$/i.test(o.name) && CURRENT_INPUT.length === 1 && /\.pdf$/i.test(CURRENT_INPUT[0]?.name || '');
+  const o = outputs[primary ?? 0], inB = Stato.input.reduce((a, f) => a + (f?.size || 0), 0), outB = multi ? outputs.reduce((a, x) => a + (x.bytes?.length || 0), 0) : (o.bytes?.length || 0);
+  const samePdf = !multi && /\.pdf$/i.test(o.name) && Stato.input.length === 1 && /\.pdf$/i.test(Stato.input[0]?.name || '');
   if (samePdf && inB > 0 && outB < inB * 0.95) {
     const pct = Math.round((1 - outB / inB) * 100), big = h('b', { class: 'tnum' }, `−${pct}%`);
     // il numero sale da zero (in un attimo): si vede il risparmio «accadere»
@@ -1765,7 +1777,6 @@ function pdfSafe(font, s) {
 }
 
 /* ---------- rendering ---------- */
-let GEN = 0;
 const thumbQueue = []; let thumbBusy = false;
 async function pumpThumbs() {
   if (thumbBusy) return; thumbBusy = true;
@@ -1797,8 +1808,8 @@ const thumbObs = new IntersectionObserver(entries => {
   }
 }, { rootMargin: '400px' });
 function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
-  const gen = GEN;
-  canvas._job = () => { thumbQueue.push(async () => { if (gen !== GEN) return; await drawThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot); }); pumpThumbs(); };
+  const gen = Stato.gen;
+  canvas._job = () => { thumbQueue.push(async () => { if (gen !== Stato.gen) return; await drawThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot); }); pumpThumbs(); };
   // lo scintillio d'attesa solo sulle miniature vicine allo schermo: centinaia di animazioni fuori vista costringono il
   // browser a ricalcolare lo stile di tutta la pagina a ogni fotogramma (Ruota/Organizza su 300 pagine: secondi di blocco)
   canvas.classList.add('sk-via');
@@ -2014,7 +2025,6 @@ function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pulsanti 
     redo() { const c = cur(); while (fut.length && fut[fut.length - 1] === c) fut.pop(); if (!fut.length) { agg(); return false; } hist.push(c); metti(fut.pop()); agg(); return true; },
     async tutto() {
       const c = cur(); if (c === orig) return toast(`Il ${cosa} è già com’era all’apertura`);
-      if (typeof confirmDlg === 'undefined') Later.all();
       if (!(await confirmDlg(`Tolgo tutte le modifiche e torno al ${cosa} com’era all’apertura? Puoi rimetterle con Annulla (Ctrl+Z).`, { ok: 'Ripristina tutto' }))) return;
       hist.push(c); fut.length = 0; metti(orig); agg(); toast(`Ripristinato com’era all’apertura`);
     },

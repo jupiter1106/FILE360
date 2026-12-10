@@ -464,13 +464,13 @@ function initApp() {
   window.addEventListener('drop', e => e.preventDefault());
   // cambio di pagina (anche con «indietro» del browser): prima si applicano le modifiche in sospeso
   let lastUrl = location.href;
-  navHandler = async () => {
+  Stato.navHandler = async () => {
     if (location.href === lastUrl) return;
     const ok = await Flow.beforeRoute();
     if (!ok) { history.replaceState(null, '', lastUrl); return; }
     route(); lastUrl = location.href;
   };
-  window.addEventListener('hashchange', navHandler);
+  window.addEventListener('hashchange', Stato.navHandler);
   // sito installato come app: funziona anche senza rete (service worker) e apre i PDF scelti con «Apri con»
   if (window.OFFICINA_PWA && 'serviceWorker' in navigator && /^https:$|^http:$/.test(location.protocol)) {
     // (dalla radice del sito, anche se la pagina aperta è quella di uno strumento; subito se la pagina è già caricata)
@@ -517,7 +517,7 @@ function initApp() {
     if (!files.length) { if (Apri.inArrivo()) { Apri.annullaArrivo(); route(); } toast('I file non sono più disponibili: riaprili dalla cartella.', 'warn'); return; }
     if (v.strumento && TOOLS[v.strumento]) handoff(v.strumento, files.length > 1 ? files : files[0]); else Apri.mostra(files, { galleria: v.strumento === 'galleria' });
   })(); }
-  if (PATH_MODE) window.addEventListener('popstate', navHandler);
+  if (PATH_MODE) window.addEventListener('popstate', Stato.navHandler);
   buildRail();
   route(); lastUrl = location.href;
   warmLibs();

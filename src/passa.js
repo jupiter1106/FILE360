@@ -363,7 +363,7 @@ const PassaSessione = (() => {
     aggiornaPill();
   }
   function aggiornaPill() {
-    const fuori = typeof CURRENT_TOOL !== 'undefined' ? CURRENT_TOOL !== 'passa' : true;
+    const fuori = Stato.strumento !== 'passa';
     if (!can || can.chiuso || !fuori) { pill?.remove(); pill = null; return; }
     // nella barra in alto (accanto a «I file restano…»): da lì non copre mai i pulsanti degli strumenti
     if (!pill) { pill = h('button', { type: 'button', class: 'pa-pill', title: 'Telefono collegato: apri Invia file', onclick: () => nav('passa') }); const top = document.querySelector('.topbar'); if (top) top.insertBefore(pill, top.querySelector('.privacy') || top.querySelector('#search-btn')); else document.body.append(pill); }
@@ -379,7 +379,7 @@ async function startPassa(stage) {
   const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
   const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Chat dello studio', 'pcs'));
   stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
-  const ingresso = (typeof PASSA_INGRESSO !== 'undefined' && PASSA_INGRESSO) || ''; if (typeof PASSA_INGRESSO !== 'undefined') PASSA_INGRESSO = '';
+  const ingresso = (Stato.passaIngresso) || ''; Stato.passaIngresso = '';
   const io = await Passa.identita();
   let ruolo = ingresso === '#rete' || (typeof Rete !== 'undefined' && Rete.apriConv) ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
   let sessione = null, fermaCam = null, vivo = true, timer = null;

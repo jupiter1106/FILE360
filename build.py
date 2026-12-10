@@ -63,7 +63,7 @@ def cartella_zip(out):
     cmd = cmd.replace('#==ICONE==#', '$ICONE = @{}; $FORMATI = @{}\n' + estensioni + '\n' + icone)
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
-LATER_FROM, LATER_TO = '   Documento Word (.docx) dal testo', '   Anteprima di un risultato prima di scaricarlo'
+LATER_FROM, LATER_TO = '   Migliora scansioni e foto: ritaglio', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
 # Sono chiavi pubbliche per natura (ID client OAuth, chiave API limitata al sito): nessun segreto.

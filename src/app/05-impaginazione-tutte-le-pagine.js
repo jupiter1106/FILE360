@@ -2355,12 +2355,3 @@ async function startRedactMany(stage, files) {
     }, { cancellable: true });
   }
 }
-
-/* =====================================================================
-   Documento Word (.docx) dal testo riconosciuto (OCR) o dal testo del PDF:
-   paragrafi, allineamento, rientri, elenchi, formattazione misurata parola per parola
-   (carattere, dimensione, grassetto, corsivo, sottolineato, barrato, colore, evidenziazione),
-   tabelle vere (anche con celle unite e sfondi), immagini separate (loghi, firme, timbri).
-   Unità interne: punti tipografici, pagina "dritta" con origine in alto a sinistra.
-   ===================================================================== */
-// (spostato qui: si carica con gli strumenti, non all’avvio)

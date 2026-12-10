@@ -29,7 +29,7 @@ const Segnala = (() => {
     return { raw, cifra: async u8 => { const iv = crypto.getRandomValues(new Uint8Array(12)); return unisci(iv, new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv }, k, u8))); } };
   }
   const tecnico = (extra = {}) => ({
-    versione: typeof Novita !== 'undefined' ? Novita.ultima.v : '', strumento: typeof CURRENT_TOOL !== 'undefined' ? CURRENT_TOOL || 'home' : '',
+    versione: typeof Novita !== 'undefined' ? Novita.ultima.v : '', strumento: Stato.strumento || 'home',
     pagina: location.pathname + location.hash, browser: navigator.userAgent, lingua: navigator.language, schermo: `${screen.width}×${screen.height} @${devicePixelRatio}`,
     finestra: `${innerWidth}×${innerHeight}`, memoria: navigator.deviceMemory || null, processori: navigator.hardwareConcurrency || null, tema: document.documentElement.dataset.theme || 'auto', ...extra,
   });
@@ -67,7 +67,7 @@ const Segnala = (() => {
   function suggeriti() {
     const L = [];
     try { const st = typeof Flow !== 'undefined' && Flow.active() ? Flow.exportSession?.() : null; const v = st?.versions?.[st.cur ?? st.versions.length - 1]; if (v?.bytes) L.push(new File([v.bytes], v.name || 'documento.pdf', { type: 'application/pdf' })); } catch { }
-    if (typeof CURRENT_INPUT !== 'undefined') for (const f of CURRENT_INPUT) if (f && f.size != null && !L.some(x => x.name === f.name)) L.push(f);
+    for (const f of Stato.input) if (f && f.size != null && !L.some(x => x.name === f.name)) L.push(f);
     return L.slice(0, 4);
   }
 

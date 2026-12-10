@@ -169,7 +169,7 @@ const BgFlow = (() => {
     raf = requestAnimationFrame(loop);
     if (document.hidden) return;
     // dentro uno strumento lo sfondo resta fermo all'ultima immagine: il tempo di ogni fotogramma va al lavoro (mappa, anteprime)
-    if (now - busyAt > 500) { busyAt = now; busy = !!document.querySelector('.scrim.busy, .drawer.open') || (typeof CURRENT_TOOL !== 'undefined' && !!CURRENT_TOOL); }
+    if (now - busyAt > 500) { busyAt = now; busy = !!document.querySelector('.scrim.busy, .drawer.open') || (!!Stato.strumento); }
     if (busy) return;
     // telefoni e computer lenti: mezza frequenza
     if (++frame % (innerWidth < 700 ? 2 : 1)) return;

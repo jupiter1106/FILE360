@@ -670,7 +670,7 @@ const Rete = (() => {
   // fuori dalla chat: un pulsante fisso con i messaggi da leggere (l'avviso passa, questo resta finché non li leggi)
   function pillola() {
     if (typeof document === 'undefined' || !STORIA) return;
-    const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto), inChat = typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa' && document.querySelector('.ch');
+    const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto), inChat = Stato.strumento === 'passa' && document.querySelector('.ch');
     let el = document.getElementById('ch-pill');
     if (!nuovi.length || inChat) { el?.remove(); return; }
     const ultimo = nuovi[nuovi.length - 1], gs = new Set(nuovi.map(x => x.g));
@@ -907,7 +907,7 @@ const Rete = (() => {
       }
     } catch (e) { console.warn(e); }
     download(x.file, x.nome, x.tipo || 'application/octet-stream'); x.salvato = 'Download';
-    if (!(typeof CURRENT_TOOL !== 'undefined' && CURRENT_TOOL === 'passa')) toast(`Arrivato da ${da}: ${x.nome}`);
+    if (!(Stato.strumento === 'passa')) toast(`Arrivato da ${da}: ${x.nome}`);
   }
   async function scegliCartella() {
     if (!window.showDirectoryPicker) throw new Error('Questo browser salva i file arrivati nella cartella Download');

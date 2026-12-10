@@ -2017,8 +2017,8 @@ function fitsAccept(f, accept) {
 }
 // passa a un'altra funzione della stessa famiglia portandosi dietro i file, se vanno bene anche lì
 function famGo(to) {
-  const t = TOOLS[to]; if (!t || to === CURRENT_TOOL) return;
-  const f = CURRENT_INPUT || [];
+  const t = TOOLS[to]; if (!t || to === Stato.strumento) return;
+  const f = Stato.input || [];
   if (typeof Flow !== 'undefined' && Flow.active && Flow.active()) return nav(to);   // il documento aperto viene ripreso da solo
   if (f.length && f.every(x => fitsAccept(x, t.accept))) return handoff(to, t.multiple ? [...f] : [f[0]]);
   nav(to);
@@ -2034,7 +2034,7 @@ function onLeave(fn) { cleanups.push(fn); }
 function runCleanups() {
   const c = cleanups; cleanups = [];
   // un lavoro di questo strumento è ancora in corso o in coda: le sue risorse restano finché non finisce
-  if (typeof Jobs !== 'undefined' && Jobs.activeFor(GEN)) { Jobs.defer(GEN, c); return; }
+  if (typeof Jobs !== 'undefined' && Jobs.activeFor(Stato.gen)) { Jobs.defer(Stato.gen, c); return; }
   c.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 }
 
@@ -2051,11 +2051,10 @@ function urlFor(id) { return PATH_MODE ? new URL(pagePath(id), SITE_BASE).pathna
 const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pagePath(id);
 // i link di «Invia file» (QR del computer, abbinamento del telefono) portano i dati dopo «#»: si conservano qui prima che
 // l'indirizzo venga riscritto, e non arrivano mai al server
-let PASSA_INGRESSO = '';
 function routeId() {
   // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
   if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
-  if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { PASSA_INGRESSO = location.hash; return 'passa'; }
+  if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { Stato.passaIngresso = location.hash; return 'passa'; }
   if (location.hash === '#novita') { setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch { } Novita.cronologia(); }, 0); return ''; }
   if (location.hash.length > 1) return decodeURIComponent(location.hash.slice(1));
   if (!PATH_MODE) return '';
@@ -2064,13 +2063,12 @@ function routeId() {
 }
 /* pagine dell'area di lavoro (non sono strumenti): progetti, ricette, attività; sempre con l'indirizzo #pagina */
 const PAGES = {};
-let navHandler = null;
 function nav(id) {
-  if (!PATH_MODE || PAGES[id]) { if (PATH_MODE && location.pathname !== new URL(SITE_BASE).pathname) { history.pushState(null, '', new URL(SITE_BASE).pathname + '#' + id); if (navHandler) navHandler(); return; } location.hash = id || ''; return; }
+  if (!PATH_MODE || PAGES[id]) { if (PATH_MODE && location.pathname !== new URL(SITE_BASE).pathname) { history.pushState(null, '', new URL(SITE_BASE).pathname + '#' + id); if (Stato.navHandler) Stato.navHandler(); return; } location.hash = id || ''; return; }
   const url = urlFor(id);
   if (url === location.pathname && !location.hash) return;
   history.pushState(null, '', url);
-  if (navHandler) navHandler();
+  if (Stato.navHandler) Stato.navHandler();
 }
 function setMeta(id) {
   const m = SEO.meta(id);
@@ -2470,7 +2468,7 @@ const Onboard = (() => {
 })();
 // in home, sotto il riquadro del file: gli strumenti utili a tutti, e quelli del tuo lavoro
 function showHome() {
-  runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail('');
+  runCleanups(); Stato.gen++; Stato.strumento = null; Stato.soggetto = ''; Stato.input = []; markRail('');
   Flow.onOpen(null);
   setMeta('');
   const main = $('#main');
@@ -2552,7 +2550,7 @@ const InstallTip = {
 };
 function showPage(id) {
   Later.all();
-  runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail(id);
+  runCleanups(); Stato.gen++; Stato.strumento = null; Stato.soggetto = ''; Stato.input = []; markRail(id);
   Flow.onOpen(null);
   const P = PAGES[id];
   document.title = P.title + ' · file360';
@@ -2569,23 +2567,23 @@ function openTool(id, preload, { fresh = false } = {}) {
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete
   if (Later.mancano(fn)) {
-    const g = ++GEN, t = TOOLS[id];
+    const g = ++Stato.gen, t = TOOLS[id];
     runCleanups(); markRail(id); setMeta(id);
     $('#main').replaceChildren(h('div', { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
       h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(t.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc))),
       h('div', { class: 'stage' }, h('div', { class: 'tool-attesa', role: 'status' }, h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }), h('span', { class: 'muted' }, 'Preparo lo strumento…')))));
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    Later.prepara(fn).then(() => { if (GEN === g) openTool(id, preload, { fresh }); }, e => {
-      if (GEN !== g) return;
+    Later.prepara(fn).then(() => { if (Stato.gen === g) openTool(id, preload, { fresh }); }, e => {
+      if (Stato.gen !== g) return;
       $('#main .tool')?.removeAttribute('aria-busy');
       $('#main .tool-attesa')?.replaceChildren(h('span', {}, e.message || 'Impossibile scaricare lo strumento.'), h('button', { type: 'button', class: 'btn primary', onclick: () => openTool(id, preload, { fresh }) }, 'Riprova'));
     });
     return;
   }
   Later.need(fn); warmLibs(id);
-  runCleanups(); GEN++;
+  runCleanups(); Stato.gen++;
   document.querySelectorAll('#toasts .toast.act').forEach(t => t.remove());
-  const t = TOOLS[id]; CURRENT_TOOL = id; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail(id);
+  const t = TOOLS[id]; Stato.strumento = id; Stato.soggetto = ''; Stato.input = []; markRail(id);
   if (typeof Recents !== 'undefined') Recents.push(id);
   if (typeof Scoperta !== 'undefined') Scoperta.apri(id);
   Flow.onOpen(id);
@@ -2621,9 +2619,9 @@ function openTool(id, preload, { fresh = false } = {}) {
   const seoBox = seoTool(id);
   const withDz = () => [dropzone(t, begin), seoBox].filter(Boolean);
   const begin = async files => {
-    const gen = GEN;
-    CURRENT_SUBJECT = files.length === 1 ? (files[0]?.name || '') : files.length > 1 ? `${files.length} file` : '';
-    CURRENT_INPUT = [...files];
+    const gen = Stato.gen;
+    Stato.soggetto = files.length === 1 ? (files[0]?.name || '') : files.length > 1 ? `${files.length} file` : '';
+    Stato.input = [...files];
     if (!files._fromSession && typeof Counter !== 'undefined') Counter.files(files);
     if (files.length && typeof Scoperta !== 'undefined') Scoperta.file(id);
     if (seoBox) seoBox.remove();
@@ -2644,10 +2642,10 @@ function openTool(id, preload, { fresh = false } = {}) {
         throw e;
       }
       await t.start(stage, files, t);
-      if (gen === GEN && stage.querySelector('.ws') && !t.resume) changeBtn.hidden = false;   // chi riprende il lavoro (Fatture) ha già «Aggiungi» e «Svuota»
+      if (gen === Stato.gen && stage.querySelector('.ws') && !t.resume) changeBtn.hidden = false;   // chi riprende il lavoro (Fatture) ha già «Aggiungi» e «Svuota»
     } catch (e) {
       Busy.hide();
-      if (gen !== GEN) return;
+      if (gen !== Stato.gen) return;
       const info = Errors.show(e, { tool: id, file: e?.file || (files.length === 1 ? files[0] : null), retry: files.length ? () => openTool(id, files) : null, inline: true });
       // un file che non si è potuto aprire (rotto, non un PDF, sparito) non resta come «documento aperto»
       if (!files._fromSession && info && ['invalid', 'format', 'missing'].includes(info.kind) && Flow.active() && Flow.state()?.n === 1) { Flow.close(); fillBar(); }
@@ -2698,7 +2696,7 @@ function acceptFiles(t, list) {
     const kinds = other.map(f => typeof Flow !== 'undefined' ? Flow.kindOf(f) : 'other');
     const dest = { fattura: 'fatture', xbrl: 'xbrl', p7m: 'firme', img: 'immagini', pdf: null, zip: 'fatture', office: 'officepdf' }[kinds[0]];
     const same = kinds.every(k => k === kinds[0]);
-    if (dest && same && TOOLS[dest] && dest !== CURRENT_TOOL && typeof toastActions === 'function')
+    if (dest && same && TOOLS[dest] && dest !== Stato.strumento && typeof toastActions === 'function')
       toastActions(`${plural(skipped, 'file non adatto', 'file non adatti')} a ${t.short}: ${kinds[0] === 'img' ? 'sono immagini' : 'si apr' + (skipped > 1 ? 'ono' : 'e') + ' con ' + TOOLS[dest].short}.`, [[`Apri in ${TOOLS[dest].short}`, () => handoff(dest, other)]], 9000);
     else toast(`${plural(skipped, 'file ignorato', 'file ignorati')}: formato non supportato`, 'error');
   }
@@ -2709,7 +2707,7 @@ function prewarm(t) {
   const id = Object.keys(TOOLS).find(k => TOOLS[k] === t) || '';
   setTimeout(() => { try { if (typeof PdfJs !== 'undefined' && (!t || t.pdfIn !== false)) PdfJs.load(); warmLibs(id, true); } catch (e) { console.warn(e); } }, 30);
 }
-addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { const t = TOOLS[CURRENT_TOOL]; prewarm(t || null); } }, { once: false, passive: true });
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { const t = TOOLS[Stato.strumento]; prewarm(t || null); } }, { once: false, passive: true });
 // sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
 const NO_TELEFONO = new Set(['verificapdfa', 'autentica', 'immaginipdf']);
 function telefonoButton(t, onFiles) {

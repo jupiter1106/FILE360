@@ -484,6 +484,13 @@ async function startConfronta(stage, files, tool) {
   }
 }
 
+/* =====================================================================
+   Documento Word (.docx) dal testo riconosciuto (OCR) o dal testo del PDF:
+   paragrafi, allineamento, rientri, elenchi, formattazione misurata parola per parola
+   (carattere, dimensione, grassetto, corsivo, sottolineato, barrato, colore, evidenziazione),
+   tabelle vere (anche con celle unite e sfondi), immagini separate (loghi, firme, timbri).
+   Unità interne: punti tipografici, pagina "dritta" con origine in alto a sinistra.
+   ===================================================================== */
 const DocxOut = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '');
   const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };

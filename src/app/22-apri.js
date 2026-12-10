@@ -228,7 +228,7 @@ const Apri = (() => {
     const arrivo = attesa; attesa = false;
     const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri';
     if (routeId() === 'apri' || arrivo) { try { history.replaceState(null, '', url); } catch { } route(); }
-    else { history.pushState(null, '', url); if (navHandler) navHandler(); else route(); }
+    else { history.pushState(null, '', url); if (Stato.navHandler) Stato.navHandler(); else route(); }
   }
   function chiudiTutti() {
     for (const it of items) { (it.foto || []).forEach(x => { if (x.propria) URL.revokeObjectURL(x.url); }); if (it.url) URL.revokeObjectURL(it.url); }
@@ -245,7 +245,7 @@ const Apri = (() => {
   /* ---------- la pagina del visore ---------- */
   let barra = null, corpo = null, latoEl = null, scegli = null;
   function pagina() {
-    runCleanups(); GEN++; CURRENT_TOOL = null; CURRENT_SUBJECT = ''; CURRENT_INPUT = []; markRail('');
+    runCleanups(); Stato.gen++; Stato.strumento = null; Stato.soggetto = ''; Stato.input = []; markRail('');
     Flow.onOpen(null);
     const main = $('#main');
     gen++;
@@ -773,7 +773,7 @@ const Apri = (() => {
     ha: () => attesa || items.length > 0,
     inArrivo: () => attesa,
     // da uno strumento si torna al file aperto: sul sito gli strumenti hanno un indirizzo proprio, il visore è #apri sulla home
-    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (navHandler) navHandler(); else route(); },
+    torna() { if (!(attesa || items.length)) return nav(''); const url = (PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname) + '#apri'; history.pushState(null, '', url); if (Stato.navHandler) Stato.navHandler(); else route(); },
     annullaArrivo: () => { attesa = false; },
     pagina,
     // per le prove

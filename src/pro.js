@@ -1877,7 +1877,7 @@ function datiCols(kind) {
 }
 
 async function startDati(stage, files, tool) {
-  const toolId = Object.keys(DATI).find(k => TOOLS[k] === tool) || CURRENT_TOOL, cfg = DATI[toolId];
+  const toolId = Object.keys(DATI).find(k => TOOLS[k] === tool) || Stato.strumento, cfg = DATI[toolId];
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1, res = new Array(docs.length).fill(null);
   const st = { xlsx: true, csv: false, oneSheet: true, pivot: true, byCode: true };
@@ -2131,15 +2131,6 @@ const SplitAuto = (() => {
   }
   return { analyze, starts, nameOf };
 })();
-
-// conferma semplice (Continua / Annulla)
-function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
-  return new Promise(res => {
-    let done = false; const fin = v => { if (done) return; done = true; res(v); m.close(); };
-    const m = modal([h('p', { class: 'cf-msg' }, msg), h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '16px', gap: '8px' } }, h('button', { class: 'btn', onclick: () => fin(false) }, cancel), h('button', { class: 'btn primary', onclick: () => fin(true) }, ok))],
-      { width: 460, onClose: () => { if (!done) { done = true; res(false); } } });
-  });
-}
 
 /* ---------- QR di pagamento SEPA: dati dalla fattura (XML o PDF) o scritti a mano; PNG, SVG, o stampato sulla fattura ---------- */
 const QrPay = (() => {

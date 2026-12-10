@@ -487,9 +487,9 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
   for (let p = 1; p <= N; p++) { const c = pageCard(doc, p); c.lbl = c.el.querySelector('.page-label'); cards.push(c); grid.append(c.el); }
   const textInfo = h('div', { class: 'hint' }, 'Analisi delle pagine in corso…'), mixed = [];
   (async () => {
-    const gen = GEN;
+    const gen = Stato.gen;
     for (let p = 1; p <= N; p++) {
-      if (gen !== GEN) return;
+      if (gen !== Stato.gen) return;
       try { hasText[p - 1] = await pageHasText(doc.pdfjs, p); } catch { hasText[p - 1] = false; }
       if (hasText[p - 1] && await pageMixed(doc, p).catch(() => false)) mixed.push(p);
       cards[p - 1].lbl.replaceChildren(`Pagina ${p}`, h('div', { class: 'muted small', style: { fontWeight: 600 } }, mixed.includes(p) ? 'scansione + testo aggiunto' : hasText[p - 1] ? 'contiene già testo' : 'immagine / scansione'));
@@ -501,7 +501,7 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
      scansioni di libri perdono bande nere e pagina accanto. Se il guadagno è chiaro si fa da sé (si può togliere), se è
      dubbio solo un consiglio. L'OCR legge «src»: l'originale o la copia con le pagine migliorate. */
   let src = doc;
-  const gen0 = GEN;
+  const gen0 = Stato.gen;
   const imp = { check: OcrCheck.analyze(doc, { file: files[0] }).catch(e => { console.warn('controllo delle pagine', e); return null; }), pages: new Set(), held: new Set(), job: null, a: null };
   const improveEl = h('div', { class: 'stack', hidden: true });
   // il documento con le pagine scelte migliorate (una volta per ogni scelta)
@@ -585,7 +585,7 @@ async function startOcr(stage, files, { wordMode = false } = {}) {
   specUpdate({ delay: 700 });
   // l'esito del controllo: pre-trattamento automatico (con l'opzione per toglierlo) o consiglio
   imp.check.then(a => {
-    if (!a || GEN !== gen0) return;
+    if (!a || Stato.gen !== gen0) return;
     imp.a = a;
     const pp = list => list.length === N ? (N > 1 ? 'tutte le pagine' : 'la pagina') : `${list.length > 1 ? 'pagine' : 'pagina'} ${list.join(', ')}`;
     const whyOf = list => [...new Set(list.flatMap(p => a.pages[p - 1]?.why || []))].join(', ');
