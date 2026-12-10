@@ -3,7 +3,7 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Activity } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
-import { BRAND_TTF, Blocchi, PDFDocument, StandardFonts, fontkit, librerie, pdfDocument, pronte, rgb } from './librerie.js';
+import { BRAND_TTF, Blocchi, LIBRERIE_DEGLI_STRUMENTI, PDFDocument, StandardFonts, fontkit, librerie, pdfDocument, pronte, rgb } from './librerie.js';
 import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
@@ -42,8 +42,8 @@ carica.subito = (...nomi) => {
   return Moduli;
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
-// (con le due librerie che quasi ogni lavoro usa: pdf-lib per scrivere i PDF, JSZip per ZIP e Office)
-carica.tutti = () => Promise.all([...SOTTOFONDO.map(modulo), librerie('pdflib', 'jszip')]).then(() => Moduli);
+// (con le librerie di base che quasi ogni lavoro usa, le stesse che openTool aspetta)
+carica.tutti = () => Promise.all([...SOTTOFONDO.map(modulo), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => Moduli);
 // «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
 // c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
 export function osservaDoc(bytes, paint) {
@@ -1051,7 +1051,7 @@ export const Brand = (() => {
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const ITAL = new WeakSet();
   /* Instrument Sans nel PDF (r 500, m 600, b 700, x 700; corsivo = inclinato); se manca, Helvetica */
-  async function pdfFonts(pdf) {
+  async function pdfFonts(pdf) { await librerie('pdflib');
     try { await librerie('fontkit', 'brandttf'); } catch { }
     const T = pronte('brandttf') ? BRAND_TTF : null;
     if (!T || !pronte('fontkit')) {

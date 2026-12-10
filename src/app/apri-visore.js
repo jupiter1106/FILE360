@@ -710,7 +710,7 @@ export const ApriVisore = (() => {
     if (P.st === 3 && V.vis.has(P)) metti(P);
     if (!P.txt) testo(P, page).catch(() => { });
   }
-  async function testo(P, page) {
+  async function testo(P, page) { await librerie('pdfjs');
     if (P.txt) return; P.txt = 1;
     const doc = V.doc; page ||= await doc.getPage(P.n);
     const tc = await page.getTextContent(); if (!V || V.doc !== doc) return;

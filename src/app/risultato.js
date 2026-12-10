@@ -3,7 +3,7 @@ import { TOOLS, nav } from './01-motore-testo-pdf.js';
 import { Ads, Flow, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
 import { IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
-import { JSZip, pdfDocument } from './librerie.js';
+import { JSZip, librerie, pdfDocument } from './librerie.js';
 
 /* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
    servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */
@@ -30,7 +30,7 @@ async function shareFile(data, name, type = 'application/pdf') {
   catch (e) { if (e && e.name !== 'AbortError') toast('Condivisione non riuscita', 'error'); }
 }
 
-export async function zipOutputs(outputs) {
+export async function zipOutputs(outputs) { await librerie('jszip');
   const zip = new JSZip();
   const used = new Set();
   for (const o of outputs) {

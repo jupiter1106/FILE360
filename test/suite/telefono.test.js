@@ -54,7 +54,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await file360.carica('Telefono'); await file360.carica.tutti();
       const img = async (W, H, pts) => { const c = new OffscreenCanvas(W, H), g = c.getContext('2d'); g.fillStyle = '#4a3a2a'; g.fillRect(0, 0, W, H); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H)); g.closePath(); g.fillStyle = '#f2f0ea'; g.fill(); g.save(); g.clip(); g.fillStyle = '#333'; for (let y = 0; y < H; y += 18) g.fillRect(0, y, W * .8, 5); g.restore(); return new File([await c.convertToBlob({ type: 'image/jpeg', quality: .92 })], 'x.jpg', { type: 'image/jpeg' }); };
       const rac = async (voci, colore = 'color') => { const R = new file360.Telefono._t.Raccolta({ colore }); for (const [f, meta] of voci) R.aggiungi(f, meta); while (!R.pronte) await new Promise(r => setTimeout(r, 100)); return R; };
-      const pagine = async f => (await PDFDocument.load(await f.arrayBuffer())).getPages().map(p => p.getSize()).map(s => [Math.round(s.width), Math.round(s.height)]);
+      const pagine = async f => (await (await file360.librerie('pdflib')).PDFDocument.load(await f.arrayBuffer())).getPages().map(p => p.getSize()).map(s => [Math.round(s.width), Math.round(s.height)]);
       const out = {};
       const libro = await rac([[await img(2000, 1300, [[.05, .08], [.95, .08], [.95, .92], [.05, .92]]), { modo: 'libro', n: 1 }]]);
       out.libro = libro.elenco().map(x => x.w > x.hh ? 'orizz' : 'vert');
@@ -82,7 +82,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const { page: tel, ctx: ctel } = await open(b2, 'iphoneSE'); await ctel.grantPermissions(['camera']); await conPonti(tel, ctel);
   const APP = pc.url().split('#')[0];
   const chiedi = o => pc.evaluate(async o => { window.__avviso = ''; new MutationObserver(() => { const a = document.querySelector('.tf-avviso'); if (a && a.textContent) window.__avviso = a.textContent; }).observe(document.body, { subtree: true, childList: true, characterData: true }); await file360.carica('Telefono'); window.__file = null; file360.Telefono.chiedi('scan', o).then(f => { window.__file = f || []; }); }, o);
-  const pdfPagine = () => pc.evaluate(async () => (await PDFDocument.load(await window.__file[0].arrayBuffer())).getPages().map(p => p.getSize()).map(s => [Math.round(s.width), Math.round(s.height)]));
+  const pdfPagine = () => pc.evaluate(async () => (await (await file360.librerie('pdflib')).PDFDocument.load(await window.__file[0].arrayBuffer())).getPages().map(p => p.getSize()).map(s => [Math.round(s.width), Math.round(s.height)]));
 
   await prova('Unisci › «Scansiona col telefono»: il telefono nuovo inquadra il QR e si abbina senza link; scatta da solo un foglio dopo l’altro; il PDF arriva nello strumento', async () => {
     await pc.evaluate(() => { location.hash = 'unisci'; }); await pc.waitForSelector('.dz-tel');

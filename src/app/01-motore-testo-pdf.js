@@ -8,7 +8,7 @@ import { Scoperta } from './17b-scoperta.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
 import { $, CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
-import { PdfJs, warmLibs } from './librerie.js';
+import { LIBRERIE_DEGLI_STRUMENTI, PdfJs, librerie, pronte, warmLibs } from './librerie.js';
 import { BgFlow, UX } from '../ux.js';
 
 /* =====================================================================
@@ -669,8 +669,9 @@ const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
-  // il codice c'è; la pagina non si ferma mai ad aspettare la rete
-  if (!carica.pronto(fn, ...CON_LO_STRUMENTO)) {
+  // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Ogni strumento parte con le librerie di base pronte
+  // (LIBRERIE_DEGLI_STRUMENTI: scrivere PDF, ZIP e Office, decomprimere): il suo codice può usarle anche in funzioni sincrone
+  if (!carica.pronto(fn, ...CON_LO_STRUMENTO) || !pronte(...LIBRERIE_DEGLI_STRUMENTI)) {
     const g = ++Stato.gen, t = TOOLS[id];
     runCleanups(); markRail(id); setMeta(id);
     $('#main').replaceChildren(h('div', { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
@@ -679,7 +680,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => { if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden'); }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...CON_LO_STRUMENTO).then(() => { if (Stato.gen === g) openTool(id, preload, { fresh }); }, e => {
+    Promise.all([carica(fn, ...CON_LO_STRUMENTO), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => { if (Stato.gen === g) openTool(id, preload, { fresh }); }, e => {
       if (Stato.gen !== g) return;
       $('#main .tool')?.removeAttribute('aria-busy');
       const a = $('#main .tool-attesa'); a?.removeAttribute('hidden');

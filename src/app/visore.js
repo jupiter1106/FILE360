@@ -1,7 +1,7 @@
 import { DPR, clamp, iconBtn, lazyThumb } from './00-avvio.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { h } from './fondamenta.js';
-import { pdfjsLib } from './librerie.js';
+import { librerie, pdfjsLib } from './librerie.js';
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {
@@ -52,7 +52,7 @@ export class Viewer {
   }
   setZoom(z) { this.beforeChange?.(); this.zoom = z == null ? null : clamp(z, 0.2, 6); this.render(); }
   refresh() { this.onOverlay?.(this.page - 1, this.overlay, this.cur); }
-  async render() {
+  async render() { await librerie('pdfjs');
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;

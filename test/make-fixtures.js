@@ -8,6 +8,7 @@ const OUT = path.join(__dirname, 'fixtures');
   await page.goto('file://' + path.resolve(process.argv[2] || 'dist/file360.html'));
   await page.waitForSelector('.intent');
   const files = await page.evaluate(async () => {
+    const { PDFDocument, StandardFonts, rgb, degrees } = await file360.librerie('pdflib');
     const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
     const out = {};
     const LOREM = 'Il presente contratto disciplina i rapporti tra le parti in relazione alla fornitura dei servizi descritti. Le parti convengono quanto segue e si impegnano a rispettarne ogni clausola in buona fede.';

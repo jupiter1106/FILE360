@@ -2,7 +2,7 @@ import { Stato, iconBtn, modal, saveDoc, seg, toast, toastActions } from './app/
 import { route } from './app/01-motore-testo-pdf.js';
 import { ScanWork } from './app/06-migliora-scansioni-e-foto.js';
 import { h, ic } from './app/fondamenta.js';
-import { PDFDocument, degrees } from './app/librerie.js';
+import { PDFDocument, degrees, librerie } from './app/librerie.js';
 import { Passa, PassaSessione } from './passa.js';
 import { QR } from './pro.js';
 /* =====================================================================
@@ -718,7 +718,7 @@ export const Telefono = (() => {
   }
   const nomeScansione = () => { const d = new Date(); return `Scansione ${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`; };
   // il PDF: A4 nel verso della pagina; scontrini alla loro misura (200 dpi); documento d'identità fronte e retro su un A4 a grandezza vera
-  async function inPdf(raccolta) {
+  async function inPdf(raccolta) { await librerie('pdflib');
     const pdf = await PDFDocument.create(), L = raccolta.elenco();
     const emb = async x => x.tipo === 'image/png' ? pdf.embedPng(new Uint8Array(await x.blob.arrayBuffer())) : pdf.embedJpg(new Uint8Array(await x.blob.arrayBuffer()));
     for (let i = 0; i < L.length; i++) {

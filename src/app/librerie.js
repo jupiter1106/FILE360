@@ -37,7 +37,9 @@ const PRENDI = {
 };
 const GLOBALE = { pdflib: 'PDFLib', pdfjs: 'pdfjsLib', jszip: 'JSZip', tesseract: 'Tesseract', pako: 'pako', fontkit: 'fontkit', forge: 'forge', utif: 'UTIF', heic: 'heic2any', lexicon: 'LEXICON_IT', brandttf: 'BRAND_TTF' };
 // UTIF cerca pako mentre si carica
-const PRIMA_DI = { utif: ['pako'] };
+const PRIMA_DI = { utif: ['pako'], lexicon: ['pako'] };
+// pronte prima che uno strumento parta (openTool): pdf-lib (scrivere PDF), JSZip (ZIP e Office), pako (flussi compressi)
+export const LIBRERIE_DEGLI_STRUMENTI = ['pdflib', 'jszip', 'pako'];
 const _pronte = {}, _fatte = new Set();
 // pako nel file unico parte con la pagina (serve al caricatore dei moduli dove manca DecompressionStream)
 if (window.pako) { PRENDI.pako(); _fatte.add('pako'); }
@@ -211,8 +213,7 @@ export function warmLibs(id, now = false) {
   // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   if (!id) { if (!IS_TOUCH) idle(() => librerie('pdfjs').then(() => idle(() => librerie('pdflib').catch(() => { }), { timeout: 4000 }), () => { }), { timeout: 3000 }); return; }
-  // quasi ogni strumento scrive PDF: pdf-lib si prepara appena lo strumento si apre (senza aspettare il primo clic)
-  idle(() => librerie('pdflib').catch(() => { }), { timeout: 1500 });
+  // le librerie di base sono già pronte: openTool le aspetta insieme al codice dello strumento
   const want = { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] || [];
   const list = want.filter(n => inlineLib(n) && !_pronte[n]);
   const next = () => { const n = list.shift(); if (!n) return; idle(() => librerie(n).catch(() => { }).finally(next), { timeout: 4000 }); };

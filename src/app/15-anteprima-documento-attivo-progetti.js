@@ -338,7 +338,7 @@ export const Flow = (() => {
   async function pageAction(kind, n) {
     if (!S) return;
     if (Stato.strumento) { const ok = await applyPending(null); if (!ok) return; }
-    const res = await withBusy('Aggiornamento del documento…', async () => {
+    const res = await withBusy('Aggiornamento del documento…', async () => { await librerie('pdflib');
       const src = await loadLib(cur().bytes);
       const N = src.getPageCount(); const i = clamp(n, 1, N) - 1;
       let label, show = i + 1;
