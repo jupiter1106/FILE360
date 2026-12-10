@@ -1,10 +1,10 @@
 import { Busy, canvasToBytes, carica, checkbox, copyText, fmtSize, plural, renderPageCanvas, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
-import { makeOcrWorker, ocrRecognizePage, pageHasText } from './03-analisi-della-pagina-per.js';
 import { inParallel, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { DocFields, KeyData } from './docfields.js';
 import { h, ic, pigro } from './fondamenta.js';
 import { PDFDocument, PDFLib, UTIF, disponibile, librerie, pdfjsLib } from './librerie.js';
+import { makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { pageCard } from './strumenti-pagine.js';
 import { Report } from './tipo-documento.js';

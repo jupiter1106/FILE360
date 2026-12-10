@@ -1,11 +1,11 @@
 import { Errors, checkbox, closeAllModals, copyText, isImage, modal, plural, seg, showResult, stripExt, toast, withBusy } from '../app/00-avvio.js';
 import { handoff, onLeave } from '../app/01-motore-testo-pdf.js';
-import { makeOcrWorker } from '../app/03-analisi-della-pagina-per.js';
 import { openPdf, parseRanges, sec, testoDaByte, workspace } from '../app/attrezzi-pdf.js';
 import { XlsxOut } from '../app/excel.js';
 import { h, ic } from '../app/fondamenta.js';
 import { imagesToPdfFile } from '../app/immagini.js';
 import { JSZip } from '../app/librerie.js';
+import { makeOcrWorker } from '../app/ocr-motore.js';
 import { batchRow } from '../app/ocr-strumento.js';
 import { XC } from './dati.js';
 import { DocRead } from './letture.js';

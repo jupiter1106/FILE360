@@ -1,7 +1,7 @@
 import { Moduli, carica, isImage, loadLib, renderPageCanvas } from './00-avvio.js';
-import { pageHasText } from './03-analisi-della-pagina-per.js';
 import { inParallel, openPdf, pageTransform, parallelSlots, tick } from './attrezzi-pdf.js';
 import { rgb } from './librerie.js';
+import { pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 
 /* =====================================================================

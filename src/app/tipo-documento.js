@@ -1,8 +1,8 @@
 import { Brand, Moduli, fmtSize, pdfSafe, plural } from './00-avvio.js';
 import { TOOLS } from './01-motore-testo-pdf.js';
-import { PageOrient } from './03-analisi-della-pagina-per.js';
 import { tick } from './attrezzi-pdf.js';
 import { JSZip, PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { PageOrient } from './ocr-motore.js';
 import { PiiKit } from './pii.js';
 /* Tipo di documento, riconoscimento al caricamento e rapporti */
 /* =====================================================================

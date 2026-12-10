@@ -1,11 +1,11 @@
 import { Busy, carica, download, isImage, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
-import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
 import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { openPdf, testoDaByte, tick, workspace } from './app/attrezzi-pdf.js';
 import { XlsxOut } from './app/excel.js';
 import { h, ic } from './app/fondamenta.js';
 import { imagesToPdfFile } from './app/immagini.js';
 import { PDFDocument, StandardFonts, librerie } from './app/librerie.js';
+import { makeOcrWorker } from './app/ocr-motore.js';
 import { BankRead, DocRead } from './pro/letture.js';
 /* =====================================================================
    Incassi e pagamenti veri: l'estratto conto abbinato alle fatture emesse e ricevute. Quali fatture sono state davvero

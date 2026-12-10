@@ -19,10 +19,7 @@ import {
   withBusy,
 } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
-import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
-import { DocxOut } from './07-confronta-pdf-due-o.js';
-import { FillKit, FormDetect } from './10-conversione-pdf-a-1b.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import {
   FONT_CSS,
@@ -45,8 +42,11 @@ import {
   toHex,
   workspace,
 } from './attrezzi-pdf.js';
+import { DocxOut } from './docx-out.js';
 import { ExcelKit } from './excel.js';
+import { FillKit } from './fillkit.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
+import { FormDetect } from './form-detect.js';
 import { decodeImageFile } from './immagini.js';
 import {
   BlendMode,
@@ -70,6 +70,7 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { embedImageFile } from './risultato.js';
 import { PT } from './testo-pdf.js';

@@ -1,5 +1,5 @@
 import { Busy, Jobs, canvasToBytes, carica, clamp, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc } from './00-avvio.js';
-import { OCRFix, OCRLayout, OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
+import { OCRLayout } from './03-analisi-della-pagina-per.js';
 import { OcrCheck } from './04-lavoro-anticipato.js';
 import { inParallel, pageTransform, parallelSlots, tick } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
@@ -17,7 +17,9 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { OCRFix } from './ocr-regioni.js';
 /* OCR: memoria delle letture, revisione rapida delle parole incerte e OCR di un documento */
 /* ---------- lavoro anticipato ----------
    Appena il file è aperto, le pagine da leggere con l'OCR si cominciano a leggere con le impostazioni del momento,

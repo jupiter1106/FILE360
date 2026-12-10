@@ -3,7 +3,8 @@ import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
 import { IS_TOUCH, h, ic } from './app/fondamenta.js';
 import { Passa, PassaSessione } from './passa.js';
 import { QR } from './pro/qr.js';
-import { Rete, vistaRete } from './rete.js';
+import { vistaRete } from './rete-vista.js';
+import { Rete } from './rete.js';
 import { Telefono } from './telefono.js';
 /* Passa file: interfaccia (computer e telefono) */
 /* ---------- lo strumento ---------- */

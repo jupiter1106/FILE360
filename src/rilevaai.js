@@ -1,7 +1,7 @@
 import { Busy } from './app/00-avvio.js';
-import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { testoDaByte } from './app/attrezzi-pdf.js';
 import { JSZip, librerie, pdfDocument } from './app/librerie.js';
+import { makeOcrWorker, ocrRecognizePage } from './app/ocr-motore.js';
 import { MODELLO_AI } from './rilevaai-modello.js';
 /* =====================================================================
    Rilevatore di testo AI (analisi e misure in RILEVATORE-AI.md)

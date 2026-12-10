@@ -17,12 +17,12 @@ import {
   withBusy,
 } from './00-avvio.js';
 import { handoff, onLeave } from './01-motore-testo-pdf.js';
-import { OCR_QUALITY, makeOcrWorker, pageHasText } from './03-analisi-della-pagina-per.js';
 import { OcrCheck } from './04-lavoro-anticipato.js';
 import { advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { disponibile } from './librerie.js';
+import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
 import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
 import { pageCard } from './strumenti-pagine.js';
 /* Strumento OCR: un file e più file insieme */

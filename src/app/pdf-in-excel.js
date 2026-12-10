@@ -1,13 +1,13 @@
 import { Brand, Busy, Errors, Jobs, checkbox, clamp, fmtSize, isImage, plural, seg, showResult, stripExt, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
-import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
-import { DocxOut } from './07-confronta-pdf-due-o.js';
 import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { BilancioKit } from './bilancio-kit.js';
+import { DocxOut } from './docx-out.js';
 import { ExcelKit, XlsxOut } from './excel.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { disponibile } from './librerie.js';
+import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { pageMixed } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { Viewer } from './visore.js';

@@ -1,10 +1,10 @@
 import { Brand, checkbox, fmtSize, modal, pdfSafe, plural, showResult, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
-import { FirmaKit } from './11-campi-gia-presenti-nel.js';
 import { XbrlKit } from './12-xbrlkit-dal-file-xbrl.js';
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
 import { BilancioKit } from './bilancio-kit.js';
 import { XlsxOut } from './excel.js';
+import { FirmaKit } from './firme.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { JSZip, PDFDocument, degrees, librerie, rgb } from './librerie.js';
 import { batchMain, batchNote, batchPool, batchRow, uniqueNames } from './ocr-strumento.js';

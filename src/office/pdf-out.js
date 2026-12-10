@@ -1,8 +1,8 @@
 import { Busy, Errors, checkbox, lazyThumb, plural, seg, showResult, toast, withBusy } from '../app/00-avvio.js';
-import { makeOcrWorker, ocrRecognizePage } from '../app/03-analisi-della-pagina-per.js';
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { h, ic } from '../app/fondamenta.js';
 import { JSZip, PDFLib, disponibile, pdfDocument, pdfjsLib } from '../app/librerie.js';
+import { makeOcrWorker, ocrRecognizePage } from '../app/ocr-motore.js';
 import { PT } from '../app/testo-pdf.js';
 import { DocRead } from '../pro/letture.js';
 import { PageText } from '../pro/testo-pagine.js';

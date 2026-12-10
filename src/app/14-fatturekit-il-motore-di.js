@@ -1,7 +1,7 @@
 import { Brand, pdfSafe } from './00-avvio.js';
-import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
 import { correggiOcrCodici } from './attrezzi-pdf.js';
 import { PDFLib, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, librerie, pdfjsLib } from './librerie.js';
+import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    FattureKit — il motore di «Fatture XML» v2.5 integrato in file360.

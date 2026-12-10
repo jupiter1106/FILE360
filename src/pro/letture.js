@@ -1,9 +1,9 @@
 import { modal, plural, renderPageCanvas } from '../app/00-avvio.js';
-import { ocrRecognizePage } from '../app/03-analisi-della-pagina-per.js';
 import { correggiOcrCodici } from '../app/attrezzi-pdf.js';
 import { DocFields } from '../app/docfields.js';
 import { h } from '../app/fondamenta.js';
 import { disponibile } from '../app/librerie.js';
+import { ocrRecognizePage } from '../app/ocr-motore.js';
 import { PiiKit } from '../app/pii.js';
 import { EpcQr } from './qr.js';
 import { PageText } from './testo-pagine.js';
