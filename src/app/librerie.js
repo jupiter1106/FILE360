@@ -492,11 +492,11 @@ export function warmLibs(id, now = false) {
       );
     return;
   }
-  // le librerie di base sono già pronte: openTool le aspetta insieme al codice dello strumento
+  // prima le librerie di base, che ogni strumento aspetta prima di lavorare il file (vedi begin in openTool), poi le sue
   const want =
     { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] ||
     [];
-  const list = want.filter(n => inlineLib(n) && !_pronte[n]);
+  const list = [...LIBRERIE_DEGLI_STRUMENTI.filter(n => !_pronte[n]), ...want.filter(n => inlineLib(n) && !_pronte[n])];
   const next = () => {
     const n = list.shift();
     if (!n) return;
