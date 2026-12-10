@@ -35,263 +35,70 @@ export const SEO = (() => {
       ['Funziona con le scansioni?', 'Sì. Il riconoscimento del testo (OCR) rende ricercabili e copiabili le scansioni e le foto dei documenti, e permette di convertirle in Word o in Excel e di oscurarne i dati personali.'],
     ],
   };
-  const P = {
-    unisci: {
-      slug: 'unire-pdf', title: 'Unire PDF online gratis, anche con immagini',
-      desc: 'Unisci più PDF e immagini in un unico file, nell’ordine che vuoi. Gratis e senza limiti, senza registrazione né upload su server. Trascina i file e inizia.',
-      h1: 'Unisci PDF', h2: 'Come unire due o più PDF in un unico file', rel: ["comprimi", "ordina", "numeri"],
-    },
-    immagini: {
-      slug: 'jpg-in-pdf', title: 'JPG in PDF: converti foto, PNG e HEIC gratis',
-      desc: 'Trasforma foto JPG, PNG e HEIC dell’iPhone in un PDF ordinato, con formato pagina e margini a scelta. Gratis e senza limiti. Scegli le foto e crea il PDF.',
-      h1: 'JPG in PDF', h2: 'Come trasformare foto e immagini in un PDF', rel: ["unisci", "comprimi", "ocr"],
-    },
-    dividi: {
-      slug: 'dividere-pdf', title: 'Dividere PDF ed estrarre pagine gratis',
-      desc: 'Dividi un PDF in più file: ogni pagina, ogni N pagine, per intervalli, o estrai solo le pagine che ti servono. Gratis e senza limiti. Prova ora.',
-      h1: 'Dividi PDF', h2: 'Come dividere un PDF o estrarre solo alcune pagine', rel: ["ordina", "unisci"],
-    },
-    comprimi: {
-      slug: 'comprimere-pdf', title: 'Comprimere PDF: riduci la dimensione gratis',
-      desc: 'Riduci il peso dei PDF per email, PEC e portali con 4 livelli di compressione e confronta il peso prima e dopo. Gratis e senza limiti. Prova ora.',
-      h1: 'Comprimi PDF', h2: 'Come ridurre la dimensione di un PDF per email e PEC', rel: ["pdfa", "dividi", "unisci"],
-    },
-    modifica: {
-      slug: 'modificare-pdf', title: 'Modificare PDF online gratis: testo e firma',
-      desc: 'Correggi il testo di un PDF come in Word, aggiungi testo, immagini, firma ed evidenziazioni. Editor gratis e senza limiti, senza account. Apri il PDF.',
-      h1: 'Modifica PDF', h2: 'Come modificare il testo di un PDF e aggiungere una firma', rel: ["moduli", "oscura", "word"],
-    },
-    ruota: {
-      slug: 'ruotare-pdf', title: 'Ruotare PDF: gira le pagine e salva gratis',
-      desc: 'Ruota una pagina, quelle selezionate o tutto il PDF e salvalo nel verso giusto, senza perdere qualità. Gratis e senza limiti. Apri il PDF e ruotalo.',
-      h1: 'Ruota PDF', h2: 'Come ruotare un PDF e salvarlo nel verso giusto', rel: ["ordina", "ocr"],
-    },
-    ordina: {
-      slug: 'eliminare-pagine-pdf', title: 'Eliminare pagine PDF e riordinarle gratis',
-      desc: 'Elimina le pagine che non servono, riordinale trascinandole, duplicale o aggiungi pagine bianche. Gratis e senza limiti, senza registrazione. Apri il PDF.',
-      h1: 'Elimina e riordina pagine PDF', h2: 'Come eliminare, spostare e aggiungere pagine in un PDF', rel: ["dividi", "unisci", "ruota"],
-    },
-    numeri: {
-      slug: 'numerare-pagine-pdf', title: 'Numerare pagine PDF online gratis',
-      desc: 'Aggiungi i numeri di pagina a un PDF («Pagina 1 di 12», «Pag. 1»), intestazione e piè di pagina, con anteprima dal vivo. Gratis e senza limiti. Prova ora.',
-      h1: 'Numera pagine PDF', h2: 'Come inserire i numeri di pagina in un PDF', rel: ["unisci", "pdfa"],
-    },
-    ocr: {
-      slug: 'ocr-pdf', title: 'OCR PDF gratis: scansioni ricercabili',
-      desc: 'Riconosci il testo di PDF scansionati e foto: il documento diventa ricercabile e copiabile, con correzione dell’italiano. Gratis e senza limiti. Prova ora.',
-      h1: 'OCR PDF', h2: 'Come rendere ricercabile un PDF scansionato', rel: ["word", "excel", "oscura"],
-    },
-    word: {
-      slug: 'pdf-in-word', title: 'PDF in Word gratis: convertire in DOCX',
-      desc: 'Converti PDF e scansioni in un Word modificabile, con tabelle, stili e immagini al loro posto. Gratis e senza limiti, senza registrazione. Prova ora.',
-      h1: 'PDF in Word', h2: 'Come convertire un PDF in Word modificabile', rel: ["ocr", "excel"],
-    },
-    pdfa: {
-      slug: 'pdf-in-pdf-a', title: 'Convertire PDF in PDF/A gratis (1b e 2b)',
-      desc: 'Crea PDF/A-1b o PDF/A-2b per Registro imprese, PEC, processo telematico e conservazione, con verifica di conformità. Gratis e senza limiti. Converti ora.',
-      h1: 'Converti PDF in PDF/A', h2: 'Come trasformare un PDF in PDF/A-1b o PDF/A-2b', rel: ["verificapdfa", "comprimi", "firme"],
-    },
-    moduli: {
-      slug: 'pdf-compilabile', title: 'PDF compilabile: crea e compila moduli gratis',
-      desc: 'Compila un modulo PDF o rendilo compilabile: caselle e campi vengono riconosciuti da soli, anche nelle scansioni. Gratis e senza limiti. Apri il modulo.',
-      h1: 'Compila un PDF o rendilo compilabile', h2: 'Come compilare un modulo PDF o renderlo compilabile', rel: ["modifica", "pdfa"],
-    },
-    firme: {
-      slug: 'aprire-file-p7m', title: 'Aprire file P7M e verificare la firma gratis',
-      desc: 'Apri i file .p7m (anche .tsd e .m7m), estrai il PDF e verifica chi ha firmato e quando. Senza programmi di firma, gratis e senza limiti. Trascina il file.',
-      h1: 'Apri file P7M e verifica la firma', h2: 'Come aprire un file P7M e convertirlo in PDF', rel: ["fatture", "pdfa", "xbrl"],
-    },
-    xbrl: {
-      slug: 'bilancio-xbrl-in-pdf', title: 'Bilancio XBRL in PDF ed Excel: aprilo gratis',
-      desc: 'Apri il bilancio XBRL (anche .xbrl.p7m) e ottieni un PDF leggibile con stato patrimoniale, conto economico e nota integrativa, più Excel e CSV. Gratis.',
-      h1: 'Bilancio XBRL in PDF ed Excel', h2: 'Come aprire e leggere un bilancio XBRL', rel: ["firme", "fatture", "excel"],
-    },
-    excel: {
-      slug: 'pdf-in-excel', title: 'PDF in Excel gratis: tabelle e importi',
-      desc: 'Estrai le tabelle di un PDF in Excel: colonne riconosciute anche senza linee, importi e date come numeri, scansioni lette con l’OCR. Gratis e senza limiti.',
-      h1: 'PDF in Excel', h2: 'Come convertire un PDF in Excel mantenendo le tabelle', rel: ["ocr", "word"],
-    },
-    fatture: {
-      slug: 'fattura-elettronica-pdf', title: 'Fattura elettronica XML e P7M in PDF gratis',
-      desc: 'Visualizza e converti in PDF le fatture elettroniche XML e P7M, anche ZIP del cassetto fiscale o cartelle intere. Registro in Excel. Gratis e senza limiti.',
-      h1: 'Visualizzatore fatture elettroniche', h2: 'Come aprire una fattura elettronica XML e convertirla in PDF', rel: ["firme", "pdfa", "unisci"],
-    },
-    assistente: {
-      slug: 'preparare-pdf-pec-portali', title: 'Preparare un PDF per PEC, portali e stampa',
-      desc: 'Dici cosa ti serve (PEC, portale con limite di peso, stampa, archivio) e file360 sceglie i passaggi: raddrizza, comprime, rende ricercabile, converte in PDF/A.',
-      h1: 'Prepara il file', h2: 'Come preparare un PDF per PEC, portali e stampa in un passaggio', rel: ['comprimi', 'pdfa', 'ocr'],
-    },
-    immaginipdf: {
-      slug: 'pdf-in-jpg', title: 'PDF in JPG e PNG: pagine e immagini contenute',
-      desc: 'Converti le pagine di un PDF in JPG, PNG, WebP o TIFF alla risoluzione che vuoi, oppure estrai le foto, il testo e gli allegati contenuti nel PDF. Gratis.',
-      h1: 'PDF in immagini', h2: 'Come trasformare un PDF in immagini JPG o PNG', rel: ['immagini', 'comprimi', 'dividi'],
-    },
-    impagina: {
-      slug: 'impaginare-pdf', title: 'Impaginare PDF: A4, più pagine per foglio, libretto',
-      desc: 'Porta tutte le pagine in A4, metti 2, 4 o 9 pagine per foglio, crea un libretto da piegare, aggiungi o togli margini, dividi le scansioni a doppia pagina. Gratis.',
-      h1: 'Impagina PDF', h2: 'Come cambiare formato e impaginazione delle pagine di un PDF', rel: ['ordina', 'numeri', 'dividi'],
-    },
-    proteggi: {
-      slug: 'proteggere-pdf-password', title: 'Proteggere un PDF con password o sbloccarlo',
-      desc: 'Metti una password al PDF con cifratura AES a 256 bit, limita stampa e copia, oppure togli password e limiti da un PDF di cui conosci la password. Gratis.',
-      h1: 'Proteggi e sblocca', h2: 'Come proteggere un PDF con password o togliere la protezione', rel: ['firme', 'oscura', 'comprimi'],
-    },
-    migliora: {
-      slug: 'migliorare-scansioni-foto', title: 'Migliorare scansioni e foto di documenti',
-      desc: 'Rendi nitide e leggibili le foto dei documenti: taglio automatico dei bordi, prospettiva raddrizzata, ombre tolte, bianco e nero o colore. Con confronto prima e dopo.',
-      h1: 'Migliora scansioni e foto', h2: 'Come migliorare la foto o la scansione di un documento', rel: ['ocr', 'comprimi', 'immagini'],
-    },
-    estrai: {
-      slug: 'estrarre-dati-documenti', title: 'Estrarre dati da PDF e scansioni in Excel',
-      desc: 'Trova da soli i dati chiave di uno o più documenti, anche scansioni: tipo, data, numero, importi, codici fiscali, partite IVA, IBAN, CIG, CUP, PEC. In Excel, Word o PDF.',
-      h1: 'Estrai i dati', h2: 'Come estrarre i dati principali da tanti documenti', rel: ['excel', 'ocr', 'confronta'],
-    },
-    verificapdfa: {
-      slug: 'verifica-pdf-a', title: 'Verificare se un PDF è PDF/A valido (validatore gratis)',
-      desc: 'Controlla se un PDF è davvero PDF/A-1b, 2b, 2u, 3b o livello A secondo la norma ISO 19005: font, colori, metadati, trasparenze. Rapporto in PDF o Word, gratis.',
-      h1: 'Verifica PDF/A', h2: 'Come controllare se un PDF/A è valido', rel: ['pdfa', 'firme', 'comprimi'],
-    },
-    analisi: {
-      slug: 'analisi-di-bilancio', title: 'Analisi di bilancio gratis: indici, flussi e valore dell’azienda',
-      desc: 'Dal bilancio XBRL o PDF un’analisi chiara: riclassificati, indici, rendiconto finanziario, valore stimato dell’azienda e che cosa pesa di più sul risultato. Relazione in PDF, Word ed Excel.',
-      h1: 'Analisi di bilancio', h2: 'Come analizzare un bilancio e stimare il valore di un’azienda', rel: ['xbrl', 'excel', 'confronta'],
-    },
-    confronta: {
-      slug: 'confrontare-pdf', title: 'Confrontare due PDF e trovare le differenze',
-      desc: 'Confronta due o più versioni di un documento, anche scansioni: aggiunte, eliminazioni e modifiche evidenziate parola per parola, importi e date cambiati in primo piano.',
-      h1: 'Confronta PDF', h2: 'Come confrontare due versioni di un PDF', rel: ['estrai', 'modifica', 'ocr'],
-    },
-    oscura: {
-      slug: 'oscurare-pdf', title: 'Oscurare PDF: anonimizza i dati sensibili',
-      desc: 'Oscura per sempre nomi, codici fiscali, IBAN e indirizzi in un PDF: vengono trovati da soli, anche nelle scansioni. Gratis e senza limiti. Apri il PDF.',
-      h1: 'Oscura PDF', h2: 'Come oscurare parti di un PDF in modo definitivo', rel: ["ocr", "pdfa", "comprimi"],
-    },
-    estrattoconto: {
-      slug: 'estratto-conto-in-excel', title: 'Estratto conto PDF in Excel, con verifica dei saldi',
-      desc: 'Trasforma gli estratti conto in PDF, anche scansioni, in un foglio Excel con data, valuta, descrizione, entrate, uscite e saldo. Gratis, senza upload su server.',
-      h1: 'Estratto conto in Excel', h2: 'Come portare i movimenti del conto corrente in Excel', rel: ["excel", "f24", "ocr"],
-    },
-    f24: {
-      slug: 'f24-dichiarazioni-in-excel', title: 'F24, CU, 730 e Redditi in Excel: codici tributo e importi',
-      desc: 'Estrai codici tributo, righi e importi da F24, CU, 730, Redditi, IRAP e IVA in PDF, anche scansioni, in un foglio Excel con il riepilogo. Gratis e senza upload.',
-      h1: 'F24 e dichiarazioni in Excel', h2: 'Come portare F24 e dichiarazioni dei redditi in Excel', rel: ["estrattoconto", "excel", "fatture"],
-    },
-    visure: {
-      slug: 'visure-camerali-catastali-dati', title: 'Visure camerali e catastali: dati in Excel',
-      desc: 'Ricava dai PDF delle visure camerali denominazione, codice fiscale, REA, PEC, ATECO e amministratori; dalle catastali foglio, particella, rendita e valore IMU.',
-      h1: 'Visure camerali e catastali in dati', h2: 'Come ricavare i dati da una visura camerale o catastale', rel: ["excel", "estrattoconto", "ocr"],
-    },
-    laboratorio: {
-      slug: 'esami-laboratorio-tabella', title: 'Esami del sangue in tabella: confronta i referti nel tempo',
-      desc: 'Metti in tabella i valori dei referti di laboratorio, con unità e intervalli di riferimento, e confronta più esami nel tempo. Nessun dato sanitario esce dal dispositivo.',
-      h1: 'Esami di laboratorio in tabella', h2: 'Come mettere in tabella e confrontare gli esami del sangue', rel: ["excel", "ocr", "oscura"],
-    },
-    qrsepa: {
-      slug: 'qr-pagamento-sepa', title: 'QR di pagamento SEPA per bonifico, anche dalla fattura',
-      desc: 'Crea il codice QR per pagare con bonifico (standard EPC): con l’app della banca si compilano IBAN, beneficiario, importo e causale. Dalla fattura XML o a mano.',
-      h1: 'QR di pagamento SEPA', h2: 'Come creare un QR code per ricevere un bonifico', rel: ["fatture", "conforme", "numeri"],
-    },
-    conforme: {
-      slug: 'copia-conforme-pdf', title: 'Copia conforme all’originale: dicitura sul PDF',
-      desc: 'Aggiungi al PDF la dicitura di conformità all’originale, con luogo, data, nome e impronta del file, in calce, su ogni pagina o su un foglio a parte. Gratis.',
-      h1: 'Copia conforme', h2: 'Come aggiungere l’attestazione di conformità a un PDF', rel: ["pdfa", "firme", "numeri"],
-    },
-    misure: {
-      slug: 'misurare-pdf-in-scala', title: 'Misurare distanze e superfici su un PDF in scala',
-      desc: 'Misura distanze, percorsi, superfici e angoli su tavole e planimetrie in PDF: imposta la scala o tarala su una quota nota. Misure salvate nel PDF e in Excel.',
-      h1: 'Misure in scala sul PDF', h2: 'Come misurare una planimetria in PDF', rel: ["tavola", "modifica", "impagina"],
-    },
-    conta: {
-      slug: 'contare-parole-caratteri', title: 'Conta parole e caratteri di PDF e Word, con le cartelle',
-      desc: 'Conta parole, caratteri con e senza spazi, cartelle editoriali da 1.800 battute, frasi e paragrafi di PDF, Word e testi incollati. Gratis e senza upload.',
-      h1: 'Conta parole e caratteri', h2: 'Come contare le parole e i caratteri di un documento', rel: ["tesi", "word", "ocr"],
-    },
-    tesi: {
-      slug: 'tesi-modello-controllo', title: 'Tesi di laurea: modello Word e controllo del PDF finale',
-      desc: 'Scarica il modello Word per la tesi (frontespizio, indice, margini, interlinea, numeri di pagina) e controlla il PDF finale: margini, carattere, pagine e PDF/A.',
-      h1: 'Tesi: modello e controllo', h2: 'Come impaginare la tesi e controllare il PDF da consegnare', rel: ["pdfa", "conta", "word"],
-    },
-    vettoriale: {
-      slug: 'immagine-in-svg', title: 'Timbro o logo da foto a SVG vettoriale e PNG trasparente',
-      desc: 'Trasforma la foto di un timbro, di un logo o di una firma in un disegno vettoriale pulito: SVG o PNG senza sfondo, con colore e spessore regolabili. Gratis.',
-      h1: 'Immagine in SVG', h2: 'Come trasformare un timbro o un logo in SVG', rel: ["modifica", "immagini", "migliora"],
-    },
-    tavola: {
-      slug: 'stampare-tavola-grande-a4', title: 'Stampare una tavola A0 o A1 su fogli A4 o A3, in scala',
-      desc: 'Stampa una tavola A0, A1 o A2 in scala reale su fogli A4 o A3, con le parti sovrapposte per incollarli, i crocini e il numero di ogni foglio. Gratis e senza upload.',
-      h1: 'Stampa una tavola grande', h2: 'Come stampare un PDF grande su più fogli A4', rel: ["misure", "impagina", "dividi"],
-    },
-    officepdf: {
-      slug: 'word-excel-in-pdf', title: 'Word, Excel e PowerPoint in PDF, gratis e senza upload',
-      desc: 'Converti documenti Word (.docx), fogli Excel (.xlsx), presentazioni PowerPoint (.pptx), testi e pagine HTML in PDF nel browser: titoli, tabelle, immagini e numeri di pagina al loro posto.',
-      h1: 'Word, Excel e PowerPoint in PDF', h2: 'Come trasformare un documento Word, un foglio Excel o una presentazione in PDF', rel: ["unisci", "pdfa", "comprimi"],
-    },
-    filigrana: {
-      slug: 'filigrana-pdf', title: 'Filigrana su PDF: scritta o logo su ogni pagina',
-      desc: 'Aggiungi una filigrana a un PDF: «COPIA», «BOZZA» o il tuo logo, in diagonale, al centro, in basso o ripetuta, su tutte le pagine o solo su alcune. Gratis e senza upload.',
-      h1: 'Filigrana PDF', h2: 'Come aggiungere una filigrana a un PDF', rel: ["numeri", "proteggi", "modifica"],
-    },
-    pdftesto: {
-      slug: 'pdf-in-testo', title: 'PDF in testo e HTML: estrai il testo, anche dalle scansioni',
-      desc: 'Estrai il testo di un PDF nell’ordine di lettura, anche dalle scansioni con l’OCR: file .txt e pagina web .html con titoli e paragrafi. Gratis e senza upload.',
-      h1: 'PDF in testo e HTML', h2: 'Come estrarre il testo da un PDF', rel: ["ocr", "word", "conta"],
-    },
-    pdfppt: {
-      slug: 'pdf-in-powerpoint', title: 'PDF in PowerPoint modificabile, anche da scansione, gratis',
-      desc: 'Trasforma un PDF in una presentazione PowerPoint (.pptx) con il testo modificabile: carattere, dimensione, colore e posizione dell’originale. Anche dalle scansioni. Senza upload.',
-      h1: 'PDF in PowerPoint', h2: 'Come trasformare un PDF in una presentazione modificabile', rel: ["officepdf", "immaginipdf", "word"],
-    },
-    annota: {
-      slug: 'commentare-pdf', title: 'Commentare un PDF: evidenzia, note e commenti, gratis',
-      desc: 'Evidenzia, sottolinea e barra il testo di un PDF, aggiungi note e commenti con il tuo nome: si leggono in Acrobat, Anteprima e nei browser. Senza upload.',
-      h1: 'Commenti e note sul PDF', h2: 'Come evidenziare e commentare un PDF', rel: ["modifica", "confronta", "unisci"],
-    },
-    contratto: {
-      slug: 'contratto-affitto-comodato', title: 'Contratto di affitto e comodato gratuito: compilazione guidata, PDF e Word',
-      desc: 'Contratto di locazione 4+4, 3+2 a canone concordato, transitorio, per studenti, a uso negozio o ufficio, uso foresteria, box auto, affitto di terreni agricoli e comodato d’uso gratuito: compilazione guidata, clausole a scelta, testo modificabile, PDF e Word. Senza upload.',
-      h1: 'Contratto di affitto e comodato', h2: 'Come scrivere un contratto di affitto o di comodato', rel: ["visure", "firme", "modifica"],
-    },
-    passa: {
-      slug: 'passa-file', title: 'Invia file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
-      desc: 'Passa foto, documenti e file di ogni dimensione tra telefono e computer inquadrando un QR: collegamento diretto sulla tua rete, cifrato, senza app, account, cloud né cavi. Funziona tra iPhone, Android, Windows e Mac. Ogni file arriva con l’impronta verificata.',
-      h1: 'Invia file tra telefono, computer e colleghi', h2: 'Come passare un file dal telefono al computer senza cavo né cloud', rel: ["immagini", "migliora", "comprimi"],
-    },
-    leggicontratto: {
-      slug: 'analisi-contratto-clausole', title: 'Analisi di un contratto ricevuto: clausole vessatorie e illegittime prima di firmare',
-      desc: 'Carica il contratto da firmare (PDF anche scansionato, Word o testo): deposito oltre tre mensilità, durata sotto il minimo, foro sbagliato, recesso escluso, spese straordinarie all’inquilino, rinnovo tacito, penali, modifiche unilaterali, clausole senza doppia firma. Frase esatta, norma e modifica da chiedere. Senza upload.',
-      h1: 'Analisi di un contratto ricevuto', h2: 'Come controllare un contratto prima di firmarlo', rel: ["contratto", "confronta", "oscura"],
-    },
-    dividizip: {
-      slug: 'dividere-file-zip', title: 'Creare, dividere ed estrarre file ZIP, anche con password',
-      desc: 'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',
-      h1: 'Creare, dividere ed estrarre ZIP', h2: 'Come creare, dividere o aprire uno ZIP', rel: ['comprimi', 'passa', 'unisci'],
-    },
-    autentica: {
-      slug: 'verifica-autenticita-pdf', title: 'Verifica di autenticità di un PDF: il documento è stato modificato?',
-      desc: 'Controlla se un PDF ricevuto (fattura, contratto, certificato, estratto conto) è stato modificato dopo la creazione: versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi dei metadati, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Senza upload.',
-      h1: 'Verifica di autenticità di un PDF', h2: 'Come capire se un PDF è stato modificato', rel: ["firme", "confronta", "verificapdfa"],
-    },
-    incassi: {
-      slug: 'incassi-estratto-conto-fatture', title: 'Incassi e pagamenti veri: estratto conto abbinato alle fatture, scaduti e solleciti',
-      desc: 'Carica l’estratto conto (PDF anche scansionato o CSV dell’home banking) e le fatture emesse e ricevute: quali fatture sono state davvero incassate o pagate, quando e con quanto ritardo, quali sono scadute, il sollecito già scritto, i movimenti senza fattura. Senza upload.',
-      h1: 'Incassi e pagamenti veri', h2: 'Come sapere quali fatture sono state davvero pagate', rel: ["vendite", "estrattoconto", "fatture"],
-    },
-    vendite: {
-      slug: 'analisi-vendite-fatture', title: 'Analisi di vendite e acquisti dalle fatture elettroniche: clienti, fornitori, mappa e statistiche',
-      desc: 'Carica le fatture emesse e ricevute (XML, P7M, ZIP del cassetto fiscale o PDF): mappa dei clienti fino al civico, chi sono e che cosa comprano, fornitori e rincari, vendite meno acquisti, cassa prevista, IVA stimata, stima dei prossimi mesi ed Excel. Senza upload.',
-      h1: 'Analisi di vendite e acquisti', h2: 'Come analizzare vendite e acquisti partendo dalle fatture', rel: ["fatture", "excel", "f24"],
-    },
-    rilevaai: {
-      slug: 'rilevatore-testo-ai', title: 'Rilevatore di testo AI e antiplagio: Claude, ChatGPT, Gemini, senza upload',
-      desc: 'Verifica se un compito, una tesina o un documento è stato scritto con Claude (Haiku, Sonnet, Opus): modello statistico dello stile, passaggi evidenziati, prove nei file Word, PowerPoint, Excel e PDF, residui di chat, testo nascosto, passaggi identici. Tutto sul tuo dispositivo.',
-      h1: 'Testo scritto con l’AI?', h2: 'Come verificare se un testo è stato scritto con l’AI', rel: ["confronta", "conta", "oscura"],
-    },
+  // l'indirizzo della pagina di ogni strumento (serve subito: i collegamenti della home); i testi delle pagine sono in seo-testi.js
+  const SLUG = {
+    unisci: "unire-pdf",
+    immagini: "jpg-in-pdf",
+    dividi: "dividere-pdf",
+    comprimi: "comprimere-pdf",
+    modifica: "modificare-pdf",
+    ruota: "ruotare-pdf",
+    ordina: "eliminare-pagine-pdf",
+    numeri: "numerare-pagine-pdf",
+    ocr: "ocr-pdf",
+    word: "pdf-in-word",
+    pdfa: "pdf-in-pdf-a",
+    moduli: "pdf-compilabile",
+    firme: "aprire-file-p7m",
+    xbrl: "bilancio-xbrl-in-pdf",
+    excel: "pdf-in-excel",
+    fatture: "fattura-elettronica-pdf",
+    assistente: "preparare-pdf-pec-portali",
+    immaginipdf: "pdf-in-jpg",
+    impagina: "impaginare-pdf",
+    proteggi: "proteggere-pdf-password",
+    migliora: "migliorare-scansioni-foto",
+    estrai: "estrarre-dati-documenti",
+    verificapdfa: "verifica-pdf-a",
+    analisi: "analisi-di-bilancio",
+    confronta: "confrontare-pdf",
+    oscura: "oscurare-pdf",
+    estrattoconto: "estratto-conto-in-excel",
+    f24: "f24-dichiarazioni-in-excel",
+    visure: "visure-camerali-catastali-dati",
+    laboratorio: "esami-laboratorio-tabella",
+    qrsepa: "qr-pagamento-sepa",
+    conforme: "copia-conforme-pdf",
+    misure: "misurare-pdf-in-scala",
+    conta: "contare-parole-caratteri",
+    tesi: "tesi-modello-controllo",
+    vettoriale: "immagine-in-svg",
+    tavola: "stampare-tavola-grande-a4",
+    officepdf: "word-excel-in-pdf",
+    filigrana: "filigrana-pdf",
+    pdftesto: "pdf-in-testo",
+    pdfppt: "pdf-in-powerpoint",
+    annota: "commentare-pdf",
+    contratto: "contratto-affitto-comodato",
+    passa: "passa-file",
+    leggicontratto: "analisi-contratto-clausole",
+    dividizip: "dividere-file-zip",
+    autentica: "verifica-autenticita-pdf",
+    incassi: "incassi-estratto-conto-fatture",
+    vendite: "analisi-vendite-fatture",
+    rilevaai: "rilevatore-testo-ai",
   };
-  const BY_SLUG = Object.fromEntries(Object.entries(P).map(([id, p]) => [p.slug, id]));
-  const slug = id => (P[id] || {}).slug || id;
-  const idFromSlug = s => BY_SLUG[s] || (P[s] || (typeof TOOLS !== 'undefined' && TOOLS[s]) ? s : '');
-  const meta = id => P[id] ? { title: P[id].title + ' · ' + NAME, desc: P[id].desc } : { title: HOME.title, desc: HOME.desc };
-  return { NAME, HOME, P, slug, idFromSlug, meta };
+  const BY_SLUG = Object.fromEntries(Object.entries(SLUG).map(([id, s]) => [s, id]));
+  const slug = id => SLUG[id] || id;
+  const idFromSlug = s => BY_SLUG[s] || (SLUG[s] || (typeof TOOLS !== 'undefined' && TOOLS[s]) ? s : '');
+  // i testi delle pagine (titolo, descrizione, h1, h2, correlati, passi, domande) arrivano con lo strumento (CON_LO_STRUMENTO)
+  const testi = () => Moduli.SEO_TESTI || {};
+  const meta = id => {
+    const p = testi()[id], t = typeof TOOLS !== 'undefined' && TOOLS[id];
+    // finché i testi non sono arrivati (pochi istanti, all'apertura dello strumento) il titolo è quello dello strumento
+    return p ? { title: p.title + ' · ' + NAME, desc: p.desc } : SLUG[id] && t ? { title: t.title + ' · ' + NAME, desc: t.desc } : { title: HOME.title, desc: HOME.desc };
+  };
+  return { NAME, HOME, get P() { return testi(); }, slug, idFromSlug, meta };
 })();
 
 /* =====================================================================
@@ -873,7 +680,7 @@ function showPage(id) {
   try { P.render(body); } catch (e) { Errors.show(e); }
 }
 // arrivano con ogni strumento (fuori dall'avvio): l'animazione accanto al riquadro del file, quella dell'attesa, i testi della pagina
-const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI'];
+const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena

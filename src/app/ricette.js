@@ -1,7 +1,8 @@
-import { AutoName, Busy, Errors, Stato, Store, carica, codedError, embedImageFile, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, Stato, Store, carica, codedError, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
+import { AutoName, embedImageFile } from './risultato.js';
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
 const PadesSign = (() => {

@@ -207,7 +207,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   });
   await prova('dal risultato di uno strumento: «Manda a …» il computer dello studio', async () => {
     await pa.goto(BASE + '/passa-file/'); await pa.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva && file360.Rete.altri().length > 0, null, { timeout: 20000 });
-    const b = await pa.evaluate(() => { const el = file360.reteBtn([{ bytes: new Uint8Array([37, 80, 68, 70]), name: 'risultato.pdf', type: 'application/pdf' }], 'big'); return el ? el.textContent : null; });
+    const b = await pa.evaluate(async () => { await file360.carica('reteBtn'); const el = file360.reteBtn([{ bytes: new Uint8Array([37, 80, 68, 70]), name: 'risultato.pdf', type: 'application/pdf' }], 'big'); return el ? el.textContent : null; });
     ok(b && /Manda a /.test(b), 'pulsante assente: ' + b);
   });
   await prova('cassetta dello studio: B ha file360 chiuso, A manda testo e file e spegne; B riapre e li riceve, A poi vede «consegnato»', async () => {

@@ -228,6 +228,7 @@ const prova7z = (f, pw = '') => /Everything is Ok/.test(sh('7z', ['t', '-p' + (p
   await prova('anche gli altri ZIP di file360 (risultati di più file, fatture) hanno i nomi accentati giusti per unzip di Linux', async () => {
     const zips = await page.evaluate(async () => {
       const b = s => new TextEncoder().encode(s);
+      await file360.carica('zipOutputs');   // con la finestra del risultato: fuori dall'avvio
       const a = await file360.zipOutputs([{ name: 'perché è così.pdf', bytes: b('uno') }, { name: 'Società Più.xml', bytes: b('due') }]);
       const c = file360.FattureKit.zipCreate([{ name: 'Fattura Città di Forlì.xml', data: b('tre') }]);
       return [Array.from(a), Array.from(c)];

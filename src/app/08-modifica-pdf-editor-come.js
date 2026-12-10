@@ -1,4 +1,4 @@
-import { Busy, Errors, READ_CACHE, Viewer, canvasToBytes, checkbox, clamp, embedImageFile, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, READ_CACHE, Viewer, canvasToBytes, checkbox, clamp, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
@@ -10,6 +10,7 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, FONT_LABEL, charOffsets, cloneRead, ensurePdf, fontCache, guessFont, hexToRgb, openPdf, pageTransform, parseRanges, pdfWithPages, rangesText, sec, showExtracted, storiaModifiche, tick, toHex, workspace } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { embedImageFile } from './risultato.js';
 import { PT } from './testo-pdf.js';
 import { PageText, ScanEdit } from '../pro.js';
 /* =====================================================================
