@@ -39,7 +39,10 @@ function esporta(f) {
 const tutti = require('./elenco.js').fileDelProgramma().sort();
 const nucleo = new Set(); (function giu(f) { if (nucleo.has(f)) return; nucleo.add(f); for (const d of importStatici(f)) if (d.endsWith('.js') && !d.startsWith('vendor/')) giu(d); })('main.js');
 nucleo.delete('main.js');
-const rimandati = tutti.filter(f => !nucleo.has(f));
+// parti di un modulo diviso (passo 2.9): i file di una cartella col nome di un modulo (app/modifica/*.js accanto ad
+// app/modifica.js) non sono punti d'ingresso; esbuild le mette nello stesso pezzo del modulo, come prima della divisione
+const parteDi = f => { const m = /^(.+)\/[^/]+\.js$/.exec(f); return m && tutti.includes(m[1] + '.js') ? m[1] + '.js' : null; };
+const rimandati = tutti.filter(f => !nucleo.has(f) && !parteDi(f));
 // i nomi che qualcuno chiede per nome: ogni identificatore scritto fra virgolette in src, test e tools (carica('X'),
 // «avvio: 'startX'», CON_LO_STRUMENTO, le prove). Solo questi entrano nella mappa scritta nel nucleo: gli altri export
 // (quelli che i moduli rimandati si passano fra loro) non si chiedono mai con carica() e peserebbero sull'avvio
@@ -51,9 +54,18 @@ function cita(d) {
   }
 }
 [SRC, path.join(ROOT, 'test'), path.join(ROOT, 'tools')].forEach(cita);
+// i nomi che un modulo diviso esporta solo per le sue parti (le parti li importano, nessun altro file sì) restano privati
+const daParti = {}, daFuori = {};
+for (const g of tutti) for (const n of parse(g).body) {
+  if (n.type !== 'ImportDeclaration' || !n.source.value.startsWith('.')) continue;
+  const f = rel(path.resolve(path.dirname(path.join(SRC, g)), n.source.value)), dove = parteDi(g) === f ? daParti : daFuori;
+  for (const s of n.specifiers) if (s.imported) (dove[f] = dove[f] || new Set()).add(s.imported.name);
+}
+const soloPerLeParti = (f, n) => daParti[f] && daParti[f].has(n) && !(daFuori[f] && daFuori[f].has(n));
 const MODULI = {}, doppi = [];
-rimandati.forEach((f, i) => { for (const n of esporta(f)) { if (n in MODULI) doppi.push(n); MODULI[n] = i; } });
-for (const n of Object.keys(MODULI)) if (!citati.has(n)) delete MODULI[n];
+// i nomi privati di moduli diversi possono coincidere (passo 2.9: moduli-es.js ferma gli usi ambigui); quelli chiesti per
+// nome no: carica('X') deve sapere quale modulo eseguire
+rimandati.forEach((f, i) => { for (const n of esporta(f)) { if (!citati.has(n) || soloPerLeParti(f, n)) continue; if (n in MODULI) doppi.push(n); MODULI[n] = i; } });
 // per ogni rimandato, i rimandati che importa (anche indirettamente): eseguiti con lui, entrano in Moduli con lui
 const DIPENDE = rimandati.map(f => { const v = new Set(); (function giu(g) { for (const d of importStatici(g)) if (!nucleo.has(d) && rimandati.includes(d) && d !== f && !v.has(d)) { v.add(d); giu(d); } })(f); return [...v].map(d => rimandati.indexOf(d)).sort((a, b) => a - b); });
 const delNucleo = new Set([...nucleo].flatMap(esporta));

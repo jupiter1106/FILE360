@@ -1,0 +1,32 @@
+/* Migliora scansioni: le funzioni del motore condivise fra le sue parti (una sola volta per pagina e per worker) */
+// tutti i campi fin dall'inizio: così V8 tiene l'oggetto in modalità veloce (aggiunti uno alla volta, tanti campi lo
+// renderebbero un dizionario, molto più lento da leggere)
+export const statoScanKit = () => ({
+  OCRPrep: undefined,
+  newCanvas: undefined,
+  lum: undefined,
+  boxBlur: undefined,
+  otsu: undefined,
+  area: undefined,
+  hull: undefined,
+  findQuad: undefined,
+  edgeMap: undefined,
+  houghLines: undefined,
+  intersect: undefined,
+  quadsFromLines: undefined,
+  inQuad: undefined,
+  orderQuad: undefined,
+  scoreQuad: undefined,
+  edgeRun: undefined,
+  sideSupport: undefined,
+  closedSheet: undefined,
+  extendQuad: undefined,
+  region: undefined,
+  refineQuad: undefined,
+  homography: undefined,
+  quadSize: undefined,
+  warp: undefined,
+  despeckle: undefined,
+  enhance: undefined,
+  process: undefined,
+});

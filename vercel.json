@@ -31,7 +31,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-d3X0iQQW/NIzmmFyyMXBzQAdiOKrUb2WcicQqtdjs/s=' 'sha256-dR1yt41AX7W6w3nEhvmLMe2+Amg8NVf+QWyan3h+aRg='; worker-src 'self' blob:; connect-src 'self' blob: data: wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084 wss://public.cloud.shiftr.io; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; manifest-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-B/Uto0ptA5F5G9eclTzLiohHsQ6x23FWlDUPHscRLyo=' 'sha256-dR1yt41AX7W6w3nEhvmLMe2+Amg8NVf+QWyan3h+aRg='; worker-src 'self' blob:; connect-src 'self' blob: data: wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084 wss://public.cloud.shiftr.io; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; manifest-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     },
