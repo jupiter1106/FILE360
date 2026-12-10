@@ -2574,7 +2574,12 @@ function openTool(id, preload, { fresh = false } = {}) {
     $('#main').replaceChildren(h('div', { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
       h('div', { class: 'toolhead' }, iconBtn('back', 'Home', () => nav('')), h('div', { class: 't-ic' }, ic(t.icon, 22)), h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc))),
       h('div', { class: 'stage' }, h('div', { class: 'tool-attesa', role: 'status' }, h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }), h('span', { class: 'muted' }, 'Preparo lo strumento…')))));
-    Later.prepara(fn).then(() => { if (GEN === g) openTool(id, preload, { fresh }); }, e => { if (GEN === g) Errors.show(e); });
+    // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
+    Later.prepara(fn).then(() => { if (GEN === g) openTool(id, preload, { fresh }); }, e => {
+      if (GEN !== g) return;
+      $('#main .tool')?.removeAttribute('aria-busy');
+      $('#main .tool-attesa')?.replaceChildren(h('span', {}, e.message || 'Impossibile scaricare lo strumento.'), h('button', { type: 'button', class: 'btn primary', onclick: () => openTool(id, preload, { fresh }) }, 'Riprova'));
+    });
     return;
   }
   Later.need(fn); warmLibs(id);

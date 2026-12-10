@@ -99,7 +99,7 @@ async function interazioni(browser, base) {
 }
 
 /* ---------- memoria: andata e ritorno da uno strumento, ripetuti; si conta ciò che resta dopo la raccolta ---------- */
-async function memoria(browser, base, giri = 10) {
+async function memoria(browser, base, giri = 20) {
   const { ctx, page, cdp, metriche } = await pagina(browser, 'computer', { rete: false });
   await cdp.send('HeapProfiler.enable');
   await page.goto(base + '/', { waitUntil: 'load' }); await homePronta(page); await page.waitForTimeout(4000);
@@ -107,11 +107,13 @@ async function memoria(browser, base, giri = 10) {
   const ids = ['comprimi', 'ocr', 'word'];
   // due giri a vuoto: ciò che si crea una volta sola (moduli, cache che si riempiono) non è una perdita
   for (const id of [...ids, ...ids]) { const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
-  const a = await conta();
-  for (let g = 0; g < giri; g++) { const id = ids[g % ids.length]; const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); }
-  const z = await conta();
+  const andata = async n => { for (let g = 0; g < n; g++) { const id = ids[g % ids.length]; const c = page.locator(SCHEDA(id)).first(); await c.scrollIntoViewIfNeeded(); await c.click(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700); } };
+  // la crescita per ritorno è la pendenza tra il 10° e il 10°+«giri» ritorno: ciò che si riempie una volta sola nei primi
+  // usi (verificato: con 10 ritorni pesava 3 nodi e 9 KB «per ritorno» che con 30 sparivano) non è una perdita
+  await andata(10); const a = await conta();
+  await andata(giri); const z = await conta();
   await ctx.close();
-  return { 'memoria.nodi_per_ritorno': (z.n - a.n) / giri, 'memoria.ascoltatori_per_ritorno': (z.a - a.a) / giri, 'memoria.heap_kb_per_ritorno': (z.h - a.h) / giri / 1024, 'memoria.nodi_dopo_10_ritorni': z.n };
+  return { 'memoria.nodi_per_ritorno': (z.n - a.n) / giri, 'memoria.ascoltatori_per_ritorno': (z.a - a.a) / giri, 'memoria.heap_kb_per_ritorno': (z.h - a.h) / giri / 1024, 'memoria.nodi_dopo_10_ritorni': a.n };
 }
 
 /* ---------- primo tocco: telefono su rete mobile, si tocca uno strumento appena la home è usabile ---------- */
@@ -121,9 +123,10 @@ async function primoTocco(browser, base, id = 'word') {
   const c = page.locator(SCHEDA(id)).first(); await c.waitFor({ timeout: 120000 });
   await page.waitForFunction(() => typeof initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
   await page.waitForTimeout(500);
-  const t0 = await page.evaluate(() => performance.now());
+  // l'istante in cui lo strumento compare si prende nella pagina (un osservatore), non con le domande periodiche di Playwright
+  const t0 = await page.evaluate(() => { window.__tool = 0; new MutationObserver((_, o) => { if (document.querySelector('.tool')) { window.__tool = performance.now(); o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); return performance.now(); });
   await c.click({ noWaitAfter: true });
-  const pronto = await page.waitForFunction(() => document.querySelector('.tool') && performance.now(), null, { timeout: 120000, polling: 50 }).then(h => h.jsonValue());
+  const pronto = await page.waitForFunction(() => window.__tool, null, { timeout: 120000, polling: 50 }).then(h => h.jsonValue());
   await page.waitForTimeout(12000);   // il lavoro che segue il tocco (codice dello strumento) finisce entro questo tempo anche su rete lenta
   const r = await page.evaluate(t => ({ lt: window.__lt.filter(([s]) => s >= t - 50).map(x => x[1]), sx: window.__sx }), t0);
   await ctx.close();
@@ -167,4 +170,4 @@ async function riposo(browser, base) {
 }
 
 async function apri() { return chromium.launch(); }
-module.exports = { apri, avvio, interazioni, memoria, primoTocco, copertura, riposo };
+module.exports = { apri, avvio, interazioni, memoria, primoTocco, copertura, riposo, pagina };

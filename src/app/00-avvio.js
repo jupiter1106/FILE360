@@ -91,7 +91,8 @@ const Later = {
   manca(el) { return !!(el && el.dataset.src && !el.textContent && el._txt == null && !el._fatto); },
   testo(el) {
     if (!this.manca(el)) return Promise.resolve();
-    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); return r.text(); })
+    const msg = 'Impossibile scaricare un componente necessario: controlla la connessione e riprova.';
+    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error(msg); return r.text(); }, () => { throw new Error(msg); })
       .then(t => { if (!el.textContent) el.textContent = t; }, e => { el._p = null; throw e; });
   },
   // il prossimo blocco, aspettando la rete invece di bloccare: per i cicli che lavorano in sottofondo

@@ -262,10 +262,23 @@ trattenuta per ritorno 0 nodi e 0 ascoltatori, precache ≤ 1,5 MB, blocco al pr
 | 1.4 | Service worker in due tempi: all'installazione solo la home; il resto appena la pagina è ferma (subito se installata come app; mai su rete a risparmio o lenta, dove arriva strumento per strumento) | scaricato all'installazione 10,1 → 2,1 MB (compresso 3,4 → 0,64 MB). L'obiettivo 1,5 MB / 0,5 MB richiede il codice diviso: spostato in fase 2. Prova «senza rete» della suite verde |
 | 1.5 | Misurato prima di fare: ricostruire la home costa poco; il tempo se ne andava in **ricalcoli di stile forzati** (lo sfondo animato leggeva le misure dopo aver cambiato la pagina: 3 ricalcoli da ~30 ms; `scrollTop` a fine home). Letture prima delle scritture; «Tutti i servizi» preparato fuori dalla pagina nei momenti liberi ed entrato in un passo solo | TBT telefono prima visita 340 → ~150 ms, ritorno 189 → ~60 ms, blocco più lungo al ritorno 105 → ~85 ms |
 | 1.6 | `content-visibility: auto` sulle sezioni di «Tutti i servizi»: fuori dallo schermo non si stilano né si impaginano. Verificato a pixel (differenze solo sub-pixel) | ricerca: risposta al tasto 128 → ~80 ms |
+| 1.7 | Senza rete il codice di uno strumento può non arrivare: al posto dell'attesa infinita la cornice dice perché e offre «Riprova» (la Home resta in alto) | provato togliendo la rete: messaggio in italiano, «Riprova» apre lo strumento appena la rete torna |
+
+Riferimento finale (banco, 3 giri): TBT prima visita **148 ms** (era 340), ritorno usabile **590 ms** (940), TBT
+ritorno **42 ms** (189), nodi e ascoltatori trattenuti per ritorno **0** (5.155 e 974), memoria per ritorno
+**4,5 KB** (101), primo tocco: pagina bloccata in totale **308 ms** (3.372), scaricamenti sincroni **0** (4).
+Al limite restano due misure del primo tocco (strumento a schermo 376–427 ms per 400, blocco più lungo 140–172 ms
+per 150): il blocco è il ricalcolo dello stile quando la home lascia il posto allo strumento, prima di qualunque
+codice dello strumento (misurato: i blocchi di codice durano 4–22 ms l'uno). Lo toglie la fase 3 (sistema di stile).
 
 Il banco è stato corretto in due punti: «home usabile» si registra nella pagina (aspettarla da fuori aggiungeva
 ~300 ms di latenza di Playwright con la CPU rallentata: misurato col codice di partenza, il ritorno era già 649 ms,
-non 940), e le animazioni fuori vista contano anche i contenitori larghi zero con figli visibili.
+non 940), e le animazioni fuori vista contano anche i contenitori larghi zero con figli visibili. Poi altri due:
+il primo tocco si registra anch'esso nella pagina, e la memoria è la pendenza tra il 10° e il 30° ritorno (con 10
+ritorni pesavano 3 nodi e ~10 KB «per ritorno» che con 30 sparivano: cose che si riempiono una volta sola, non
+perdite; un conteggio diretto degli oggetti su 30 ritorni non trova nessun nodo in più). Nella suite, l'attesa
+«tutto in memoria» della prova senza rete passava subito (`waitForFunction` non aspetta una promessa): ora un aiuto
+`finche()` in `test/lib.js` aspetta davvero, e la prova non fallisce più a caso.
 
 ### Fase 2 — Moduli ES e una build vera (il cuore della ristrutturazione)
 
