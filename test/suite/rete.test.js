@@ -49,6 +49,14 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     await pa.waitForSelector('.ch-c .ch-dot.acceso', { timeout: 15000 });
     ok(await pa.locator('.ch-c[data-g="*"]').count() === 1, 'manca il canale «Tutto lo studio»');
   });
+  await prova('chi è nella rete dello studio apre «Invia file» direttamente sulla chat, anche se l’ultima volta aveva scelto il telefono', async () => {
+    await pb.evaluate(() => localStorage.setItem('passa-ruolo', 'computer'));
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.ch-c .ch-dot', { timeout: 30000 });
+    ok(await pb.locator('.pa-tab.on', { hasText: 'Chat dello studio' }).count() === 1, 'la scheda attiva non è la chat dello studio');
+    ok(/Chat dello studio/.test(await pb.locator('.pa-tab').first().innerText()), 'la chat dello studio non è la prima scheda');
+    await pb.locator('.pa-tab', { hasText: 'Il mio telefono' }).click(); await pb.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
+    await pb.locator('.pa-tab', { hasText: 'Chat dello studio' }).click(); await pb.waitForSelector('.ch-c .ch-dot', { timeout: 20000 });
+  });
   const nomeB = (await pb.evaluate(async () => (await file360.Passa.identita()).nome));
   const conB = () => pa.locator('.ch-c', { hasText: nomeB }).first();
   await prova('A scrive a B: il messaggio arriva, B lo vede da leggere, A vede «consegnato»', async () => {

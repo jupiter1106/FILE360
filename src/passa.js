@@ -385,11 +385,14 @@ export const PassaSessione = (() => {
 export async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
   const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
-  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Chat dello studio', 'pcs'));
+  const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('studio', 'Chat dello studio', 'pcs'), scheda('tel', 'Il mio telefono', 'phone'));
   stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
   const ingresso = (Stato.passaIngresso) || ''; Stato.passaIngresso = '';
   const io = await Passa.identita();
-  let ruolo = ingresso === '#rete' || (typeof Rete !== 'undefined' && Rete.apriConv) ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
+  // chi è già nella rete dello studio trova subito la chat: da lì passano file e messaggi anche con il telefono entrato nello
+  // studio. Il collegamento diretto col telefono resta nella sua scheda (e serve allo scanner e alla firma dal telefono).
+  const nelloStudio = (() => { try { return localStorage.getItem('file360-rete') === '1'; } catch { return false; } })();
+  let ruolo = ingresso === '#rete' || (typeof Rete !== 'undefined' && Rete.apriConv) || (nelloStudio && !/[#&]c=|abbina=/.test(ingresso)) ? 'studio' : /[#&]c=/.test(ingresso) ? 'telefono' : /abbina=/.test(ingresso) ? 'computer' : (() => { try { return localStorage.getItem('passa-ruolo'); } catch { return null; } })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
   let sessione = null, fermaCam = null, vivo = true, timer = null;
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('file360-passa') : null;
   onLeave(() => { vivo = false; fermaCam?.(); sessione?.chiudi(); clearTimeout(timer); bc?.close(); setTimeout(() => PassaSessione.aggiornaPill(), 50); });

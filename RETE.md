@@ -8,7 +8,7 @@ trascinano i file sul suo riquadro. La rete si prepara una volta sola, con un co
    dello studio (16 caratteri, es. `7K2Q-M9XD-4RTB-H1PZ`).
 2. Su ogni altro computer: **Passa file › Computer dello studio**, scrivi il codice e premi **Entra**. Basta farlo
    una volta: il computer lo ricorda.
-3. La rete è una **chat dello studio**, come una chat aziendale.
+3. La rete è una **chat dello studio**, come una chat aziendale. Chi è entrato nella rete apre **Invia file** direttamente sulla chat (prima scheda); il collegamento diretto col telefono resta nella scheda «Il mio telefono».
    - **A sinistra le conversazioni:**
      - «Tutto lo studio», per scrivere a tutti;
      - le persone, con il pallino verde se hanno file360 aperto;
