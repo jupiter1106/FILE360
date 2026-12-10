@@ -6,8 +6,6 @@ ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
 DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuori dai livelli, quindi vince sempre sullo storico
-# il codice dell'app sta in moduli (src/app/NN-nome.js, tools/moduli.py): riuniti nell'ordine dei nomi danno lo stesso file
-# moduli eseguiti dopo il primo disegno: da questo titolo di sezione (compreso) fino a quello finale (escluso)
 LAZY_PDFJS = True
 # «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.
 # Si aprono tutti nel visore: PDF e immagini come sono, XBRL, fatture, XML, Office e testo già convertiti in PDF.
