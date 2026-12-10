@@ -1,8 +1,5 @@
 import { Busy, Errors, MAX_CANVAS_PX, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, isImage, lazyThumb, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, setText, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, acceptFiles, handoff, onLeave } from './01-motore-testo-pdf.js';
-import { PageOrient, makeOcrWorker, pageHasImage } from './03-analisi-della-pagina-per.js';
-import { batchSlots } from './04-lavoro-anticipato.js';
-import { Pipeline } from './05-impaginazione-tutte-le-pagine.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { BASELINE, FONT_CSS, FONT_LABEL, ensurePdf, fontCache, hexToRgb, inParallel, keepMoveFocus, makeSortable, measureBaselines, openPdf, pageTransform, parallelSlots, parseRanges, posMap, rangesText, sec, showExtracted, storiaModifiche, tick, workspace } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
@@ -281,6 +278,8 @@ export async function startSplit(stage, files, tool, opt = {}) {
   const auto = { info: null, busy: false, prog: '', add: new Set(), del: new Set(), names: [] };
   async function readAuto() {
     if (auto.info || auto.busy) return; auto.busy = true; update();
+    // il motore OCR arriva solo quando si leggono davvero le pagine (non all'apertura dello strumento)
+    let makeOcrWorker; try { ({ makeOcrWorker } = await carica('makeOcrWorker')); } catch (e) { auto.busy = false; update(); Errors.show(e); return; }
     let w = null; const getWorker = () => (w ||= makeOcrWorker(new Set(['ita']), 300));
     let alive = true; onLeave(() => { alive = false; w?.then(x => x.terminate()).catch(() => {}); });
     try { auto.info = await SplitAuto.analyze(doc, { getWorker, alive: () => alive, onProg: (f, m) => { auto.prog = m; summary.textContent = m; } }); }
@@ -510,6 +509,7 @@ export async function startCompress(stage, files) {
     // documento senza immagini (testo e grafica): trasformare le pagine in foto non lo alleggerisce mai e su documenti lunghi
     // costava minuti; si fa solo la compressione senza perdita (testo e grafica restano veri)
     if (!st.gray) {
+      const { pageHasImage } = await carica('pageHasImage');
       let img = false;
       for (let p = 1; p <= d.numPages && !img; p++) { img = await pageHasImage(d.pdfjs, p).catch(() => true); if (p % 50 === 0) Busy.set(null, `${d.name} — analisi delle pagine (${p} di ${d.numPages})`); }
       if (!img) {
@@ -536,8 +536,9 @@ export async function startCompress(stage, files) {
     const raster = await out.save({ useObjectStreams: true });
     // in alternativa: solo le immagini alleggerite, testo e grafica restano veri (selezionabili, nitidi).
     // Si sceglie questa se pesa al massimo poco più delle pagine-foto.
-    if (!st.gray && typeof Pipeline !== 'undefined') {
+    if (!st.gray) {
       try {
+        const { Pipeline } = await carica('Pipeline');
         const side = { balanced: 1750, strong: 1300, extreme: 850 }[lv.id];
         const smart = (await Pipeline.shrinkImages(d.bytes, { maxSide: side, q: lv.q })).bytes;
         if (smart.length <= raster.length * 1.15 && smart.length < d.size) { smart.keptText = true; return smart; }
@@ -628,6 +629,9 @@ export async function startRotate(stage, files) {
   const orientWorkers = [];
   onLeave(() => { alive = false; orientWorkers.forEach(w => w.then(x => x.terminate()).catch(() => {})); });
   (async () => {
+    // il riconoscimento del verso (motore OCR) arriva con il controllo, non con l'apertura dello strumento
+    let PageOrient, makeOcrWorker, batchSlots;
+    try { ({ PageOrient, makeOcrWorker, batchSlots } = await carica('PageOrient', 'makeOcrWorker', 'batchSlots')); } catch (e) { console.warn('verso delle pagine', e); autoBox.remove(); return; }
     let next = 0, done = 0;
     const slot = async () => {
       let wp = null;
