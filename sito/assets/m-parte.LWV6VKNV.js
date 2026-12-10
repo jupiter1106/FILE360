@@ -1,0 +1,1 @@
+import{a,b,c,d,e,f,g,h,i}from"./m-parte.LQKCHUHA.js";import"./m-parte.RBVR7X52.js";import"./m-parte.NQBXT5I3.js";import"./m-parte.NP7AY5OH.js";import"./m-parte.KGJ2FQHB.js";import"./m-parte.TJIUOKCO.js";export{e as Filigrana,b as FlowPdf,c as OfficePdf,a as TagPdf,i as startAnnota,f as startFiligrana,d as startOffice,h as startPdfPpt,g as startPdfTesto};
