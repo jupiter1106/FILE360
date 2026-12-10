@@ -1120,6 +1120,56 @@ test('Modifica › casella di testo: si sposta (maniglia e frecce), cambia carat
   await page.locator('.side button', { hasText: 'Modifica il testo' }).click(); await page.keyboard.press('End'); await page.keyboard.type(' bis'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok((await info()).t === 'Casella di prova bis', 'non si riscrive');
 });
+test('Modifica › Da un altro file: una parte di un PDF entra come testo e come immagine, un’immagine si prende a pezzi; «Ritaglia immagine» tiene solo la parte scelta, anche nel PDF salvato', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  await page.locator('.rbtab', { hasText: 'Inserisci' }).click();
+  const altro = page.locator('.tool input[type=file][accept*=".docx"]'); ok(await altro.count() === 1, 'manca «Da un altro file»');
+  const trascina = async (fx0, fy0, fx1, fy1) => { const a = await page.locator('.rq-area').boundingBox(); await page.mouse.move(a.x + a.width * fx0, a.y + a.height * fy0); await page.mouse.down(); await page.mouse.move(a.x + a.width * fx1, a.y + a.height * fy1, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(150); };
+  const conta = () => page.evaluate(() => ({ img: document.querySelectorAll('.v-overlay .it-img').length, testi: [...document.querySelectorAll('.v-overlay .it-text')].map(e => e.textContent) }));
+  const prima = await conta();
+  // 1) PDF di più pagine: si va alla seconda e si torna alla prima, poi la parte alta (il titolo) entra come testo
+  await altro.setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.rq-modal .rq-area', { timeout: 30000 });
+  ok(/Pagina 1 di 3/.test(await page.locator('.rq-nav').textContent()), 'manca la scelta della pagina');
+  await page.locator('.rq-nav button', { hasText: 'Pagina dopo' }).click(); await page.waitForFunction(() => /Pagina 2 di 3/.test(document.querySelector('.rq-nav')?.textContent || ''), null, { timeout: 20000 });
+  await page.locator('.rq-nav button', { hasText: 'Pagina prima' }).click(); await page.waitForFunction(() => /Pagina 1 di 3/.test(document.querySelector('.rq-nav')?.textContent || ''), null, { timeout: 20000 });
+  ok(await page.locator('.rq-modal [data-azione=testo]').isDisabled(), 'senza riquadro si può già inserire');
+  await trascina(0.02, 0.02, 0.98, 0.1); await page.locator('.rq-modal [data-azione=testo]').click(); await page.waitForSelector('.rq-modal', { state: 'detached' }); await page.waitForTimeout(400);
+  const dopoT = await conta(); const nuovo = dopoT.testi.find(t => !prima.testi.includes(t)) || '';
+  ok(/Contratto di fornitura n\. 145\/2026/.test(nuovo), 'il testo preso dal PDF non è quello del riquadro: ' + JSON.stringify(nuovo));
+  ok(!/clausola in buona fede/.test(nuovo), 'il testo prende anche righe fuori dal riquadro: ' + JSON.stringify(nuovo));
+  // 2) la stessa parte come immagine
+  await altro.setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.rq-modal .rq-area', { timeout: 30000 });
+  await trascina(0.05, 0.05, 0.6, 0.25); await page.locator('.rq-modal [data-azione=immagine]').click(); await page.waitForSelector('.rq-modal', { state: 'detached' }); await page.waitForTimeout(500);
+  ok((await conta()).img === prima.img + 1, 'la parte non entra come immagine');
+  // 3) un'immagine: se ne prende un pezzo
+  await altro.setInputFiles(fx('timbro.png')); await page.waitForSelector('.rq-modal .rq-area', { timeout: 30000 });
+  ok(await page.locator('.rq-nav').count() === 0, 'un’immagine non ha pagine da scegliere');
+  await trascina(0.1, 0.1, 0.6, 0.6); await page.locator('.rq-modal [data-azione=immagine]').click(); await page.waitForSelector('.rq-modal', { state: 'detached' }); await page.waitForTimeout(500);
+  ok((await conta()).img === prima.img + 2, 'il pezzo dell’immagine non entra');
+  // 4) Ritaglia immagine (l'ultima inserita è selezionata): metà larghezza, stessa scala, «Annulla» la rimette intera
+  const misura = () => page.evaluate(() => { const e = [...document.querySelectorAll('.v-overlay .it-img')].pop(); const r = e.getBoundingClientRect(), i = e.querySelector('img'); return { x: r.x, w: r.width, h: r.height, nw: i.naturalWidth, nh: i.naturalHeight }; });
+  const m0 = await misura();
+  await page.locator('.side button', { hasText: 'Ritaglia immagine' }).click(); await page.waitForSelector('.rq-modal .rq-area');
+  ok(!(await page.locator('.rq-modal [data-azione=ritaglia]').isDisabled()), 'all’apertura il riquadro non è già tutta l’immagine');
+  await trascina(0, 0, 0.5, 1); await page.locator('.rq-modal [data-azione=ritaglia]').click(); await page.waitForSelector('.rq-modal', { state: 'detached' }); await page.waitForTimeout(500);
+  const m1 = await misura();
+  ok(Math.abs(m1.w / m0.w - 0.5) < 0.05 && Math.abs(m1.h - m0.h) < 2 && Math.abs(m1.x - m0.x) < 2, 'ritaglio: misure ' + JSON.stringify([m0, m1]));
+  ok(Math.abs(m1.nw / m0.nw - 0.5) < 0.05 && m1.nh === m0.nh, 'l’immagine non è stata ritagliata davvero: ' + JSON.stringify([m0, m1]));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(400);
+  ok(Math.abs((await misura()).w - m0.w) < 2, 'Annulla non rimette l’immagine intera');
+  await page.keyboard.press('Control+y'); await page.waitForTimeout(400);
+  // 5) nel PDF salvato c'è il testo preso dall'altro file
+  // 5) nel PDF salvato: il titolo preso dall'altro file è testo vero (due volte: l'originale e quello inserito) e le due immagini in più ci sono
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const fs = require('fs'), dati = [...fs.readFileSync(await dl.path())], orig = [...fs.readFileSync(fx('contratto.pdf'))];
+  const leggi = a => page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, p = await d.getPage(1);
+    const t = (await p.getTextContent()).items.map(x => x.str).join(' '), ops = await p.getOperatorList();
+    return { titoli: (t.match(/Contratto di fornitura n\. ?145\/2026/g) || []).length, immagini: ops.fnArray.filter(f => f === 85 || f === 86).length }; }, a);
+  const v = await leggi(dati), v0 = await leggi(orig);
+  ok(v.titoli === v0.titoli + 1, 'il testo inserito non è nel PDF salvato: ' + JSON.stringify([v0, v]));
+  ok(v.immagini === v0.immagini + 2, 'le immagini inserite non sono tutte nel PDF salvato: ' + JSON.stringify([v0, v]));
+});
 test('Modifica › le caselle restano libere sopra la pagina fino al salvataggio, e la nuova prende carattere, dimensione e colore della precedente', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
   const info = re => page.evaluate(r => { const e = [...document.querySelectorAll('.v-overlay .it-text')].find(x => new RegExp(r).test(x.textContent)); if (!e) return null; const cs = getComputedStyle(e.querySelector('[data-p]') || e); return { ghost: e.classList.contains('ghost'), font: cs.fontFamily, size: parseFloat(cs.fontSize), color: cs.color, key: file360.Viewer.current.renderedKey }; }, re);

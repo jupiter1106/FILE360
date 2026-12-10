@@ -1,6 +1,6 @@
 import { Busy, Errors, READ_CACHE, canvasToBytes, checkbox, clamp, loadImage, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
-import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
+import { OCR_STATUS, SharedRead, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
 import { DocxOut } from './07-confronta-pdf-due-o.js';
 import { FillKit, FormDetect } from './10-conversione-pdf-a-1b.js';
@@ -11,6 +11,7 @@ import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { BlendMode, LineCapStyle, PDFDocument, StandardFonts, TextRenderingMode, beginText, degrees, endText, librerie, pdfDocument, pdfjsLib, popGraphicsState, pronte, pushGraphicsState, rgb, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze, setFontAndSize, setTextRenderingMode, showText } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { apriFonte, ritaglioCanvas, scegliRiquadro } from './parte-da-file.js';
 import { embedImageFile } from './risultato.js';
 import { PT } from './testo-pdf.js';
 import { Viewer } from './visore.js';
@@ -1120,6 +1121,7 @@ export async function startEdit(stage, files) {
   const indent = d => setPara(it => { const dx = d * 18; it.x += dx; if (it.wrap) it.w = Math.max(20, it.w - dx); });
   // inserisci
   const imgInput = h('input', { type: 'file', accept: IMG_ACCEPT, hidden: true, onchange: async () => { const f = imgInput.files[0]; imgInput.value = ''; if (f) { try { await addImage(f); } catch (e) { Busy.hide(); toast(e.message || 'Immagine non leggibile', 'error'); } } } });
+  const altroInput = h('input', { type: 'file', hidden: true, accept: '.pdf,application/pdf,' + IMG_ACCEPT + ',.docx,.xlsx,.xlsm,.pptx,.csv,.txt,.md,.html,.htm', onchange: () => { const f = altroInput.files[0]; altroInput.value = ''; if (f) daAltroFile(f).catch(e => { Busy.hide(); toast(e.message || 'File non leggibile', 'error'); }); } });
   const SYMBOLS = ['€', '£', '$', '©', '®', '™', '§', '¶', '°', '±', '×', '÷', '≤', '≥', '≠', '≈', '½', '¼', '¾', '•', '–', '—', '…', '«', '»', '“', '”', '‘', '’', '✓', '✗', '☐', '☑', '→', '←', '↑', '↓', 'Ω', 'µ', 'à', 'è', 'é', 'ì', 'ò', 'ù', 'À', 'È', 'É'];
   let rbText = () => {};
   const undoBtn = rbtn('undo', 'Annulla (Ctrl+Z)', undoNow), resetAllBtn = rbtn('reset', 'Ripristina tutto: il documento com’era all’apertura', restoreAll), redoBtn = rbtn('redo', 'Ripeti (Ctrl+Y)', () => editing ? document.execCommand('redo') : redo());
@@ -1130,7 +1132,7 @@ export async function startEdit(stage, files) {
       h('div', { class: 'rg-row' }, togBtn('bold', 'b', 'Grassetto (Ctrl+B)'), togBtn('italic', 'i', 'Corsivo (Ctrl+I)'), togBtn('underline', 'u', 'Sottolineato (Ctrl+U)'), togBtn('strike', 's', 'Barrato'), vaBtn('sup', 'sup', 'Apice'), vaBtn('sub', 'sub', 'Pedice'), colorBtn, hlBtn, caseBtn, spazLettere, clearBtn))),
     group('Paragrafo', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, listBtn('bullets', 'bullet', 'Elenco puntato'), listBtn('numbers', 'number', 'Elenco numerato'), rbtn('indentout', 'Riduci rientro', () => indent(-1)), rbtn('indentin', 'Aumenta rientro', () => indent(1)), spacingBtn),
       h('div', { class: 'rg-row' }, alignBtn('aleft', 'left', 'Allinea a sinistra'), alignBtn('acenter', 'center', 'Centra'), alignBtn('aright', 'right', 'Allinea a destra'), alignBtn('ajust', 'justify', 'Giustifica')))),
-    group('Inserisci', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click()), rbtn('sign', 'Firma', signatureDialog), rbtn('table', 'Tabella', e => tableMenu(e.currentTarget)), rbtn('cal', 'Data di oggi', () => insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }))), rbtn('symbol', 'Simbolo', e => symbolMenu(e.currentTarget)), imgInput),
+    group('Inserisci', h('div', { class: 'rcol' }, h('div', { class: 'rg-row' }, rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click()), rbtn('extract', 'Da un altro file: una parte di un PDF, di un’immagine o di un file Word come immagine o come testo', () => altroInput.click()), rbtn('sign', 'Firma', signatureDialog), rbtn('table', 'Tabella', e => tableMenu(e.currentTarget)), rbtn('cal', 'Data di oggi', () => insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }))), rbtn('symbol', 'Simbolo', e => symbolMenu(e.currentTarget)), imgInput, altroInput),
       h('div', { class: 'rg-row' }, modeBtn('rect', 'square', '', 'Rettangolo (R)'), modeBtn('ellipse', 'ellipse', '', 'Ellisse'), modeBtn('line', 'line', '', 'Linea'), modeBtn('arrow', 'arrowline', '', 'Freccia'), modeBtn('pen', 'pen', '', 'Penna a mano libera (P)'), modeBtn('hl', 'highlight', '', 'Evidenzia un’area (H)'), modeBtn('white', 'eraser', '', 'Bianchetto (E)')))),
     group('Trova', rbtn('replace', 'Trova e sostituisci (Ctrl+F)', () => findReplace())),
   );
@@ -2423,6 +2425,63 @@ export async function startEdit(stage, files) {
     items[pi].push(it); selId = it.id; commit(); setMode('select');
     toast('Immagine inserita: trascinala dove vuoi, ridimensiona dall’angolo');
   }
+  // ritaglia un'immagine inserita: tiene solo la parte scelta, alla stessa scala e nello stesso punto della pagina
+  async function ritagliaImmagine(it) {
+    const S = imgStore.get(it.img); if (!S) return;
+    const im = await loadImage(S.url), src = h('canvas', { width: im.naturalWidth, height: im.naturalHeight });
+    src.getContext('2d').drawImage(im, 0, 0);
+    const res = await scegliRiquadro(src, { titolo: 'Ritaglia l’immagine', nota: 'Trascina sull’immagine per scegliere la parte da tenere. Il resto si toglie anche dal PDF salvato.', tutto: true, azioni: [{ id: 'ritaglia', testo: 'Ritaglia', icona: 'crop', primo: true }] });
+    if (!res) return;
+    const { r } = res, png = /png/i.test(S.file.type);
+    const c = h('canvas', { width: r.w, height: r.h }); c.getContext('2d').drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    const file = new File([await canvasToBytes(c, png ? 'image/png' : 'image/jpeg', 0.92)], stripExt(S.file.name || 'immagine') + (png ? '.png' : '.jpg'), { type: png ? 'image/png' : 'image/jpeg' });
+    const url = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(file); });
+    const id = 'img' + (++uid); imgStore.set(id, { url, file });   // l'immagine di prima resta: «Annulla» la rimette
+    const kx = it.w / src.width, ky = it.h / src.height;
+    Object.assign(it, { img: id, x: it.x + r.x * kx, y: it.y + r.y * ky, w: r.w * kx, h: r.h * ky });
+    commit(); render(); drawProps();
+    toast('Immagine ritagliata');
+  }
+
+  // prendi una parte da un altro file (PDF, immagine, Word, Excel, PowerPoint…) e mettila qui come immagine o come testo
+  async function daAltroFile(file) {
+    const fonte = await apriFonte(file);
+    let n = 1;
+    for (;;) {
+      Busy.show('Preparo la pagina…'); let P; try { P = await fonte.pagina(n); } finally { Busy.hide(); }
+      let vai = 0;
+      const nav = fonte.pagine > 1 ? h('div', { class: 'row rq-nav', style: { gap: '8px', alignItems: 'center', marginBottom: '8px' } },
+        h('button', { type: 'button', class: 'btn sm', disabled: n <= 1, onclick: e => { vai = -1; e.currentTarget.closest('.modal').querySelector('.btn.ghost').click(); } }, ic('left', 15), 'Pagina prima'),
+        h('span', { class: 'small' }, `Pagina ${n} di ${fonte.pagine}`),
+        h('button', { type: 'button', class: 'btn sm', disabled: n >= fonte.pagine, onclick: e => { vai = 1; e.currentTarget.closest('.modal').querySelector('.btn.ghost').click(); } }, 'Pagina dopo', ic('chevron', 15))) : null;
+      const res = await scegliRiquadro(P.canvas, { titolo: 'Prendi una parte da «' + file.name + '»', nota: 'Trascina sulla pagina per scegliere la parte da portare nel documento, poi scegli se metterla come immagine (identica) o come testo da modificare.', sopra: nav,
+        azioni: [{ id: 'testo', testo: 'Metti come testo', icona: 'type' }, { id: 'immagine', testo: 'Metti come immagine', icona: 'image', primo: true }] });
+      if (vai) { n += vai; continue; }
+      if (!res) return;
+      const { r } = res, larg = r.w / P.s;   // larghezza in punti nel file di partenza: la parte entra alla stessa grandezza
+      if (res.azione === 'immagine') {
+        const c = ritaglioCanvas(P.canvas, r);
+        await addImage(new File([await canvasToBytes(c, 'image/png')], 'parte.png', { type: 'image/png' }), { width: Math.min(viewer.vw - 40, larg) });
+        return;
+      }
+      let t = P.testo(r);
+      if (!t) {   // nessun testo nel file (scansione, foto): si legge la parte scelta
+        Busy.show('Lettura del testo…');
+        try { const w = await ocrWorkerAt(0), c = ritaglioCanvas(P.canvas, r); const { data } = await Busy.until(w.recognize(canvasToTess(c), {}, TESS_OUT)); t = String(data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim(); }
+        finally { Busy.hide(); }
+      }
+      if (!t) { toast('Nessun testo trovato nella parte scelta: mettila come immagine', 'error'); continue; }
+      addTextBox(t, Math.min(viewer.vw - 40, Math.max(120, larg)));
+      return;
+    }
+  }
+  function addTextBox(t, w) {
+    const d = defaultRun(), pi = viewer.page - 1;
+    const it = { id: nid(), type: 'text', kind: 'box', x: Math.max(20, (viewer.vw - w) / 2), y: viewer.vh * 0.3, w, wrap: true, lh: Math.round(d.sz * 1.2 * 100) / 100, align: 'left', indent: 0, runs: [{ ...d, t }], def: propsOf(d) };
+    relayout(it); items[pi].push(it); selId = it.id; commit(); setMode('select'); render(); drawProps();
+    toast('Testo inserito: trascinalo dove vuoi, modificalo come una casella di testo');
+  }
+
   async function signatureDialog() {
     const url = await FillKit.signatureDialog(); if (!url) return;
     const bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
@@ -2598,7 +2657,7 @@ export async function startEdit(stage, files) {
       if (it?.type === 'scanobj') kids.push(h('div', { class: 'sec-t' }, 'Timbro, firma o logo'), h('div', { class: 'hint' }, it.del ? 'Tolto dalla pagina: al suo posto resta la carta, ricostruita.' : 'Trascinalo dove vuoi: si sposta con il suo inchiostro vero. Al suo posto resta la carta, ricostruita.'),
         h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, it.del ? null : h('button', { class: 'btn sm', onclick: () => { it.del = true; commit(); render(); drawProps(); } }, ic('trash', 15), 'Togli dalla pagina'),
           h('button', { class: 'btn sm ghost', onclick: () => { removeItem(it.id); selId = null; commit(); render(); drawProps(); } }, 'Rimetti com’era')));
-      else if (it && it.type !== 'cover') kids.push(h('button', { class: 'btn sm', onclick: () => { removeItem(it.id); if (it.type === 'grid') for (let i = 0; i < N; i++) items[i] = items[i].filter(x => x.inGrid !== it.id); selId = null; commit(); render(); drawProps(); } }, ic('trash', 15), 'Elimina elemento'));
+      else if (it && it.type !== 'cover') kids.push(...(it.type === 'img' ? [h('button', { class: 'btn sm', onclick: () => ritagliaImmagine(it).catch(e => toast(e.message || 'Ritaglio non riuscito', 'error')) }, ic('crop', 15), 'Ritaglia immagine')] : []), h('button', { class: 'btn sm', onclick: () => { removeItem(it.id); if (it.type === 'grid') for (let i = 0; i < N; i++) items[i] = items[i].filter(x => x.inGrid !== it.id); selId = null; commit(); render(); drawProps(); } }, ic('trash', 15), 'Elimina elemento'));
     }
     propsEl.replaceChildren(...kids);
   }
