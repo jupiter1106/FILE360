@@ -1,0 +1,1 @@
+import{a,b,c}from"./m-parte.K67SPAQQ.js";import"./m-parte.RMVWYBU7.js";import"./m-parte.T7OGSSFD.js";import"./m-parte.GQO2KNOT.js";import"./m-parte.TJIUOKCO.js";export{a as DocxIn,c as TextIn,b as XlsxIn};
