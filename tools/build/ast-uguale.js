@@ -75,7 +75,7 @@ function spostamenti() {
   for (const [k, v] of A) if (B.has(k) && v.join() !== B.get(k).join()) spostate++;
   console.log(`istruzioni di primo livello: ${[...A.values()].reduce((s, v) => s + v.length, 0)} prima, ${[...B.values()].reduce((s, v) => s + v.length, 0)} dopo; cambiate di file ${spostate}; file ${prima.length} → ${ora.length} (rispetto a ${rev})`);
   if (via.length || nuove.length) {
-    console.log(`DIVERSE: solo prima ${via.length} (${via.slice(0, 8).join(', ')}), solo dopo ${nuove.length} (${nuove.slice(0, 8).join(', ')})`);
+    console.log(`DIVERSE: solo prima ${via.length} (${via.slice(0, process.env.TUTTE ? 1e9 : 8).join(', ')}), solo dopo ${nuove.length} (${nuove.slice(0, process.env.TUTTE ? 1e9 : 8).join(', ')})`);
     process.exit(1);
   }
   console.log('stesse istruzioni: il programma è lo stesso, cambiano solo i file in cui stanno');

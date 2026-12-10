@@ -1,0 +1,821 @@
+import { clamp } from '../avvio.js';
+import { BULLET, capOf, esc, median, pct, textW } from '../docx-out.js';
+/* DocxOut: da righe a paragrafi, colori di Word, caselle di testo, dimensioni */
+/* ---------- da righe a paragrafi ---------- */
+// line: { x0, x1, top, bottom, base, size, words: [{ t, x0, x1, b, i, u, st, color, hl, font, size, glue }] }   (pt)
+/* testo su due colonne: si trova lo spazio verticale vuoto fra le colonne, ogni riga si divide in parte sinistra e destra
+     e, in ogni fascia a due colonne, si legge prima tutta la colonna di sinistra e poi quella di destra (prima le righe
+     delle due colonne finivano alternate nello stesso paragrafo). Ogni colonna si riporta sulla larghezza della pagina:
+     in Word il testo scorre su una colonna, con i paragrafi ricomposti. */
+function splitColumns(lines) {
+  if (lines.length < 8) return lines;
+  const xs0 = Math.min(...lines.map(l => l.x0)),
+    xs1 = Math.max(...lines.map(l => l.x1)),
+    Wt = xs1 - xs0;
+  if (Wt < 200) return lines;
+  // per ogni posizione nella fascia centrale: quante righe hanno lì uno spazio largo fra due parole, quante una parola sopra
+  const step = 2,
+    a = xs0 + Wt * 0.28,
+    z = xs0 + Wt * 0.72;
+  let best = null;
+  for (let x = a; x <= z; x += step) {
+    let gap = 0,
+      cross = 0;
+    for (const l of lines) {
+      if (l.words.some(w => w.x0 < x && w.x1 > x)) {
+        cross++;
+        continue;
+      }
+      const L = l.words.filter(w => w.x1 <= x),
+        R = l.words.filter(w => w.x0 >= x);
+      if (L.length && R.length && Math.min(...R.map(w => w.x0)) - Math.max(...L.map(w => w.x1)) > l.size * 1.2) gap++;
+    }
+    const sc = gap - cross * 2;
+    if (!best || sc > best.sc) best = { x, sc, gap, cross };
+  }
+  if (!best || best.gap < 6 || best.gap < lines.length * 0.3) return lines;
+  const gx = best.x;
+  // righe divise (le parole a cavallo dello spazio fanno la riga «piena»: titoli e testo su tutta la larghezza)
+  const parts = [];
+  for (const l of lines) {
+    if (l.words.some(w => w.x0 < gx && w.x1 > gx)) {
+      parts.push({ ...l, col: null });
+      continue;
+    }
+    const L = l.words.filter(w => w.x1 <= gx),
+      R = l.words.filter(w => w.x0 >= gx);
+    for (const [ws, c] of [
+      [L, 0],
+      [R, 1],
+    ])
+      if (ws.length) parts.push({ ...l, words: ws, x0: Math.min(...ws.map(w => w.x0)), x1: Math.max(...ws.map(w => w.x1)), col: c });
+  }
+  parts.sort((p, q) => p.top - q.top || p.x0 - q.x0);
+  // fasce: righe di colonna consecutive (una riga piena chiude la fascia)
+  const out = [];
+  let band = [];
+  const flush = () => {
+    if (!band.length) return;
+    const left = band.filter(p => p.col === 0),
+      right = band.filter(p => p.col === 1);
+    if (left.length >= 2 && right.length >= 2) {
+      const bTop = Math.min(...band.map(p => p.top)),
+        bBot = Math.max(...band.map(p => p.bottom));
+      const cL0 = Math.min(...left.map(p => p.x0)),
+        cL1 = Math.max(...left.map(p => p.x1)),
+        cR0 = Math.min(...right.map(p => p.x0)),
+        cR1 = Math.max(...right.map(p => p.x1));
+      const full0 = cL0,
+        full1 = Math.max(cR1, cL1);
+      const remap = (p, c0, c1) => {
+        const k = (full1 - full0) / Math.max(20, c1 - c0),
+          f = x => full0 + (x - c0) * k;
+        return { ...p, x0: f(p.x0), x1: f(p.x1), words: p.words.map(w => ({ ...w, x0: f(w.x0), x1: f(w.x1) })), colRemap: true, colK: k };
+      };
+      for (const p of left) out.push({ ...remap(p, cL0, cL1), ord: p.top });
+      for (const p of right) out.push({ ...remap(p, cR0, cR1), ord: bBot + 0.001 * (p.top - bTop + 1) });
+    } else for (const p of band) out.push(p.col == null ? p : { ...p, col: null });
+    band = [];
+  };
+  for (const p of parts) {
+    if (p.col == null) {
+      flush();
+      out.push(p);
+      continue;
+    }
+    const last = band[band.length - 1];
+    if (last && p.top - Math.max(...band.map(q => q.bottom)) > Math.min(p.size, last.size) * 1.8) flush();
+    band.push(p);
+  }
+  flush();
+  return out;
+}
+
+export function layoutPage(lines, images, tables, opts = {}) {
+  lines = splitColumns(lines.filter(l => l.words.length)).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
+  const rows = [];
+  for (const l of lines) {
+    const vOver = o => Math.min(o.bottom, l.bottom) - Math.max(o.top, l.top) > Math.min(o.bottom - o.top, l.bottom - l.top) * 0.55;
+    const r =
+      !l.colRemap &&
+      rows.find(
+        o =>
+          !o.colRemap &&
+          (Math.abs(o.base - l.base) < Math.min(o.size, l.size) * 0.45 || (vOver(o) && Math.abs(o.base - l.base) < Math.max(o.size, l.size) * 1.2)) &&
+          (l.x0 >= o.x1 - 2 || l.x1 <= o.x0 + 2),
+      );
+    if (r) {
+      const parts = [r, l].sort((a, b) => a.x0 - b.x0);
+      const n0 = parts[0].words.length,
+        n1 = parts[1].words.length;
+      const far = parts[1].x0 - parts[0].x1 > Math.min(r.size, l.size) * 2.5;
+      rows[rows.indexOf(r)] = {
+        ...parts[0],
+        base: (n0 >= n1 ? parts[0] : parts[1]).base,
+        x1: parts[1].x1,
+        words: [...parts[0].words, ...(far ? [{ tab: true }] : []), ...parts[1].words],
+        size: n0 >= n1 ? parts[0].size : parts[1].size,
+        top: Math.min(r.top, l.top),
+        bottom: Math.max(r.bottom, l.bottom),
+      };
+    } else rows.push(l);
+  }
+  rows.sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
+  // righe accanto a una tabella (alla sua altezza, fuori dalla griglia): nel flusso finirebbero sotto la tabella e spingerebbero giù il resto
+  const side = [];
+  for (const t of tables)
+    for (const r of [...rows])
+      if (r.base > t.y0 + 2 && r.top < t.y1 - 2 && (r.x1 < t.x0 + 2 || r.x0 > t.x1 - 2)) {
+        rows.splice(rows.indexOf(r), 1);
+        side.push(r);
+      }
+  const full = rows.filter(r => r.words.length > 3);
+  const L = full.length
+    ? pct(
+        full.map(r => r.x0),
+        0.12,
+      )
+    : pct(
+        rows.map(r => r.x0),
+        0.1,
+      ) || 56;
+  const R = full.length
+    ? pct(
+        full.map(r => r.x1),
+        0.9,
+      )
+    : Math.max(
+        L + 100,
+        pct(
+          rows.map(r => r.x1),
+          0.9,
+        ),
+      );
+  const BW = Math.max(50, R - L);
+  // immagini e caselle di testo: ancorate alla pagina nella posizione originale (il testo che scorre è rimesso al suo posto
+  // dagli spazi prima dei paragrafi, così nessuna delle due cose sposta l'altra); con «in linea» le immagini entrano nel flusso
+  const floats = [],
+    inline = [];
+  for (const im of images) {
+    if (im.cell) continue; // segni dentro le celle: li scrive la tabella
+    im.margin = im.x1 < L + 4 || im.x0 > R - 4;
+    if (!im.box && im.margin && (!im.kind || im.kind === 'Immagine')) im.kind = 'Sigla a margine';
+    if (im.box || opts.overlap !== 'inline') floats.push(im);
+    else inline.push(im);
+  }
+  const sideG = [];
+  for (const r of side.sort((a, b) => a.base - b.base)) {
+    const g = sideG.find(g => r.base - g.rows[g.rows.length - 1].base < Math.max(r.size, 8) * 2.5 && Math.min(g.x1, r.x1) > Math.max(g.x0, r.x0) - 4);
+    if (g) {
+      g.rows.push(r);
+      g.x0 = Math.min(g.x0, r.x0);
+      g.x1 = Math.max(g.x1, r.x1);
+      g.bottom = Math.max(g.bottom, r.bottom);
+    } else sideG.push({ rows: [r], x0: r.x0, x1: r.x1, top: r.top, bottom: r.bottom });
+  }
+  for (const g of sideG) floats.push({ x0: g.x0, x1: g.x1, top: g.top, bottom: g.bottom, side: g.rows, kind: 'Testo accanto alla tabella' });
+  const items = [
+    ...rows.map(r => ({ kind: 'line', y: r.ord ?? r.top, r })),
+    ...inline.map(im => ({ kind: 'img', y: im.top, im })),
+    ...tables.map(t => ({ kind: 'table', y: t.y0, t })),
+  ].sort((a, b) => a.y - b.y);
+  const sizes = [];
+  rows.forEach(r => {
+    const n = r.words.reduce((t, w) => t + (w.t ? w.t.length : 0), 0);
+    for (let k = 0; k < Math.min(n, 200); k += 4) sizes.push(r.size);
+  });
+  const body = median(sizes) || 11;
+  // segni di elenco letti male dall'OCR (✓ → "v", "vv", "Y", "/"…) a inizio riga e seguiti da uno spazio
+  for (const r of rows) {
+    const w0 = r.words[0],
+      w1 = r.words[1];
+    if (!w0 || !w1 || w0.tab || w1.tab || w0.img || w1.img) continue;
+    const t = (w0.t || '').trim(),
+      gapW = w1.x0 - w0.x1,
+      atL = r.x0 <= L + BW * 0.04;
+    if (t.length > 3) continue;
+    const nextLower = /^\p{Ll}/u.test(w1.t || '');
+    if (
+      /^[✓✔√©®]$|^[vVyY]{1,2}_$/.test(t) ||
+      (/^[vVyYwW\/\\]{1,2}[.,]?$/.test(t) && (gapW > r.size * 0.5 || nextLower)) ||
+      (atL && /^(vi|Vi|J|¥)$/.test(t) && gapW > r.size * 1.2)
+    ) {
+      w0.t = '✓';
+      w0.bullet = true;
+      w0.b = false;
+    } else if (gapW > r.size * 1.2 && (BULLET.test(t) || /^\d{1,2}[.)]$|^[a-z][.)]$/i.test(t))) w0.bullet = true;
+    else if (gapW > r.size * 0.6 && /^\d{1,2}[.)]$|^[a-z][.)]$/i.test(t)) {
+      // numero di elenco con un rientro più stretto: lo spazio dopo il numero è molto più largo degli altri spazi della riga
+      // (una riga giustificata che comincia per «2.» ha tutti gli spazi larghi allo stesso modo)
+      const gaps = [];
+      for (let k = 2; k < r.words.length; k++) {
+        const a = r.words[k - 1],
+          b = r.words[k];
+        if (a.x1 != null && b.x0 != null && !a.tab && !b.tab) gaps.push(b.x0 - a.x1);
+      }
+      if (!gaps.length || gapW > (median(gaps) || 0) * 2.2) w0.bullet = true;
+    }
+  }
+  const pitches = [];
+  for (let i = 1; i < rows.length; i++) {
+    const d = rows[i].base - rows[i - 1].base;
+    if (d > body * 0.9 && d < body * 2.4) pitches.push(d);
+  }
+  const pitch = median(pitches) || body * 1.3;
+  const alignOf = r => {
+    const cx = (r.x0 + r.x1) / 2,
+      mid = (L + R) / 2;
+    if (r.x0 > L + BW * 0.06 && r.x1 < R - BW * 0.06 && Math.abs(cx - mid) < BW * 0.05) return 'center';
+    if (r.x1 > R - BW * 0.04 && r.x0 > L + BW * 0.35) return 'right';
+    return 'left';
+  };
+  const paras = [];
+  let cur = null,
+    prevBottom = null,
+    prevBase = null;
+  const startsBullet = r =>
+    r.words[0] && (r.words[0].bullet || (BULLET.test((r.words[0].t || '').trim()) && r.words[1] && r.words[1].x0 - r.words[0].x1 > r.size * 0.6));
+  for (const it of items) {
+    if (it.kind === 'img') {
+      const im = it.im;
+      const cx = (im.x0 + im.x1) / 2;
+      const align = Math.abs(cx - (L + R) / 2) < BW * 0.08 && im.x0 > L + BW * 0.05 ? 'center' : im.x0 > L + BW * 0.45 ? 'right' : 'left';
+      paras.push({
+        kind: 'img',
+        images: [im],
+        align,
+        ind: align === 'left' ? Math.max(0, im.x0 - L) : 0,
+        before: prevBottom == null ? 0 : Math.max(0, im.top - prevBottom - 2),
+      });
+      prevBottom = im.bottom;
+      prevBase = null;
+      cur = null;
+      continue;
+    }
+    if (it.kind === 'table') {
+      const t = it.t;
+      paras.push({ kind: 'table', t, ind: t.x0 - L, before: prevBottom == null ? 0 : Math.max(0, t.y0 - prevBottom - 3) });
+      prevBottom = t.y1;
+      prevBase = t.y1 + body * 0.25;
+      cur = null;
+      continue;
+    }
+    const r = it.r,
+      al = alignOf(r);
+    const gap = prevBase == null ? null : r.base - prevBase;
+    const last = cur && cur.rows[cur.rows.length - 1];
+    const join =
+      cur &&
+      cur.align !== 'center' &&
+      cur.align !== 'right' &&
+      al === 'left' &&
+      gap != null &&
+      gap <= pitch * 1.3 &&
+      gap > 0 &&
+      last.x1 >= R - BW * 0.14 * (last.colK || 1) &&
+      Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
+      !startsBullet(r) &&
+      !r.words.some(w => w.tab) &&
+      (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
+        (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
+        (cur.rows.length > 1 && Math.abs(r.x0 - cur.rows[1].x0) < BW * 0.03));
+    if (join) cur.rows.push(r);
+    else {
+      cur = {
+        kind: 'text',
+        rows: [r],
+        align: al,
+        before: prevBase == null ? (prevBottom == null ? 0 : Math.max(0, r.top - prevBottom - 2)) : Math.max(0, gap - pitch),
+      };
+      if (startsBullet(r) && r.words[1] && r.words[1].t) {
+        cur.textStart = r.words[1].x0;
+        cur.marker = r.words[0];
+      }
+      paras.push(cur);
+    }
+    prevBase = r.base;
+    prevBottom = r.bottom;
+  }
+  for (const p of paras) {
+    if (p.kind !== 'text') continue;
+    const rs = p.rows;
+    if (rs.length >= 2) {
+      const inner = rs.slice(0, -1),
+        fullN = inner.filter(r => r.x1 >= R - BW * 0.035).length;
+      if (p.align === 'left' && fullN >= Math.max(1, inner.length * 0.6)) p.align = 'both';
+      const second = rs[1].x0;
+      p.ind = Math.max(0, second - L);
+      p.first = rs[0].x0 - L - p.ind;
+      const ds = [];
+      for (let i = 1; i < rs.length; i++) ds.push(rs[i].base - rs[i - 1].base);
+      p.pitch = median(ds);
+    } else {
+      p.ind = p.align === 'left' ? Math.max(0, rs[0].x0 - L) : 0;
+      p.first = 0;
+      if (p.textStart != null) {
+        p.ind = Math.max(0, p.textStart - L);
+        p.first = rs[0].x0 - p.textStart;
+      }
+    }
+    if (Math.abs(p.ind) < BW * 0.012) p.ind = 0;
+    if (Math.abs(p.first) < BW * 0.012) p.first = 0;
+    // dentro un paragrafo il testo ha una sola dimensione: le piccole differenze di misura si uniformano
+    const ws = rs.flatMap(r => r.words).filter(w => w.size && w.t);
+    const sz = [];
+    for (const w of ws) for (let k = 0; k < Math.min(30, w.t.length); k++) sz.push(w.size);
+    const pm = median(sz);
+    if (pm) for (const w of ws) if (Math.abs(w.size / pm - 1) < 0.18) w.size = pm;
+    p.size = pm || median(rs.map(r => r.size));
+  }
+  return {
+    paras,
+    floats,
+    L,
+    R,
+    body,
+    pitch,
+    top: rows.length ? Math.min(...rows.map(r => r.top)) : 56,
+    bottom: Math.max(rows.length ? Math.max(...rows.map(r => r.bottom)) : 56, ...tables.map(t => t.y1)),
+  };
+}
+
+/* colori: misure vicine ai colori standard di Word diventano esattamente quelli (e le evidenziazioni usano i colori di Word) */
+const TEXT_COLORS = [
+  'C00000',
+  'FF0000',
+  'FFC000',
+  'FFFF00',
+  '92D050',
+  '00B050',
+  '00B0F0',
+  '0070C0',
+  '002060',
+  '7030A0',
+  '0000FF',
+  '008000',
+  '800080',
+  '808080',
+  '1F4E79',
+  'ED7D31',
+  '843C0C',
+];
+
+const HL = {
+  yellow: 'FFFF00',
+  green: '00FF00',
+  cyan: '00FFFF',
+  magenta: 'FF00FF',
+  blue: '0000FF',
+  red: 'FF0000',
+  darkBlue: '000080',
+  darkCyan: '008080',
+  darkGreen: '008000',
+  darkMagenta: '800080',
+  darkRed: '800000',
+  darkYellow: '808000',
+  darkGray: '808080',
+  lightGray: 'C0C0C0',
+};
+
+const rgbOf = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+
+const dist = (a, b) => {
+  const x = rgbOf(a),
+    y = rgbOf(b);
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+function snapColor(h) {
+  if (!h) return null;
+  let best = h,
+    bd = 70;
+  for (const c of TEXT_COLORS) {
+    const d = dist(h, c);
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function snapHL(h) {
+  if (!h) return null;
+  // la carta stampata o scansionata schiarisce: si confronta la tinta, non la luminosità
+  const [r, g, b] = rgbOf(h),
+    mx = Math.max(r, g, b) || 1,
+    n = [(r / mx) * 255, (g / mx) * 255, (b / mx) * 255]
+      .map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase();
+  let best = null,
+    bd = 110;
+  for (const [name, c] of Object.entries(HL)) {
+    const d = dist(n, c);
+    if (d < bd) {
+      bd = d;
+      best = name;
+    }
+  }
+  return best ? { name: best } : { fill: h };
+}
+
+/* ---------- XML ---------- */
+export const tw = pt => Math.round(pt * 20);
+
+export const hs = sz => Math.round(sz * 2);
+
+function rPr(f, ctx) {
+  const fnt = ctx.forceFont || f.font;
+  return (
+    '<w:rPr>' +
+    (fnt && fnt !== ctx.font ? `<w:rFonts w:ascii="${esc(fnt)}" w:hAnsi="${esc(fnt)}" w:cs="${esc(fnt)}"/>` : '') +
+    (f.b ? '<w:b/><w:bCs/>' : '') +
+    (f.i ? '<w:i/><w:iCs/>' : '') +
+    (f.st ? '<w:strike/>' : '') +
+    (f.color ? `<w:color w:val="${f.color}"/>` : '') +
+    (ctx.condense ? `<w:spacing w:val="${-ctx.condense}"/>` : '') +
+    (ctx.scale && ctx.scale < 100 ? `<w:w w:val="${ctx.scale}"/>` : '') +
+    `<w:sz w:val="${hs(f.size * (ctx.fscale || 1))}"/><w:szCs w:val="${hs(f.size * (ctx.fscale || 1))}"/>` +
+    (f.hl?.name ? `<w:highlight w:val="${f.hl.name}"/>` : '') +
+    (f.u ? '<w:u w:val="single"/>' : '') +
+    (f.hl && !f.hl.name ? `<w:shd w:val="clear" w:color="auto" w:fill="${f.hl.fill}"/>` : '') +
+    '</w:rPr>'
+  );
+}
+
+const keyOf = f => [f.b, f.i, f.u, f.st, f.color, f.hl?.name || f.hl?.fill, f.font, f.size, f.link || ''].join('|');
+
+function runsXml(rows, size, ctx) {
+  const out = [];
+  let buf = '',
+    fmt = null;
+  const flush = () => {
+    if (!buf) return;
+    const pr = rPr(fmt, ctx);
+    const rx = buf
+      .split('\t')
+      .map((t, k) => (k ? `<w:r>${pr}<w:tab/></w:r>` : '') + (t ? `<w:r>${pr}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : ''))
+      .join('');
+    // collegamento del PDF: resta un collegamento (cliccabile) nel documento Word
+    if (fmt.link && ctx.links) {
+      let k = ctx.links.indexOf(fmt.link);
+      if (k < 0) {
+        ctx.links.push(fmt.link);
+        k = ctx.links.length - 1;
+      }
+      out.push(`<w:hyperlink r:id="rIdL${k + 1}" w:history="1">${rx}</w:hyperlink>`);
+    } else out.push(rx);
+    buf = '';
+  };
+  const styleOf = w => ({
+    b: !!w.b,
+    i: !!w.i,
+    u: !!w.u,
+    st: !!w.st,
+    color: snapColor(w.color),
+    hl: snapHL(w.hl),
+    font: w.font || null,
+    size: w.size || size,
+    link: w.link || null,
+  });
+  const sameHL = (a, b) => a && b && (a.name || a.fill) === (b.name || b.fill);
+  const between = (a, b) => ({
+    link: a.link && a.link === b.link ? a.link : null,
+    b: !!(a.b && b.b),
+    i: !!(a.i && b.i),
+    u: !!(a.u && b.u),
+    st: !!(a.st && b.st),
+    color: a.color === b.color ? a.color : null,
+    hl: sameHL(a.hl, b.hl) ? a.hl : null,
+    font: a.font || b.font,
+    size: Math.min(a.size, b.size),
+  });
+  const put = (txt, f) => {
+    if (!fmt || keyOf(fmt) !== keyOf(f)) {
+      flush();
+      fmt = f;
+    }
+    buf += txt;
+  };
+  let prevW = null;
+  rows.forEach((r, ri) => {
+    r.words.forEach((w, wi) => {
+      if (w.tab) {
+        put('\t', fmt || styleOf({ size }));
+        return;
+      }
+      if (w.img) {
+        put(wi > 0 && prevW && prevW.x1 != null && w.x0 - prevW.x1 > size * 2.6 ? '\t' : ' ', fmt || styleOf({ size }));
+        flush();
+        out.push(picXml(w.img, null, ctx));
+        prevW = null;
+        return;
+      }
+      const t = w.t;
+      if (!t) return;
+      const sw = styleOf(w);
+      if (prevW && wi > 0 && !r.words[wi - 1].tab) {
+        if (prevW.bullet) put('\t', styleOf({ size: sw.size }));
+        else if (!prevW.glue) put(prevW.x1 != null && w.x0 - prevW.x1 > sw.size * 2.6 ? '\t' : ' ', between(styleOf(prevW), sw));
+      } else if (wi === 0 && ri > 0 && prevW) {
+        // a capo dentro il paragrafo: unisci le parole spezzate col trattino
+        if (/[\p{L}]-$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
+        else if (!prevW.glue) put(' ', between(styleOf(prevW), sw));
+      }
+      put(t, sw);
+      prevW = w;
+    });
+  });
+  flush();
+  return out.join('');
+}
+
+export function paraXml(p, ctx) {
+  if (p.kind === 'table') return tableXml(p, ctx);
+  const ppr = [];
+  if (p.pageBreak) ppr.push('<w:pageBreakBefore/>');
+  // interlinea esatta = passo misurato (la posizione delle righe non dipende dal carattere); immagini in linea: interlinea singola
+  const sp = p.kind === 'img' ? ' w:line="240" w:lineRule="auto"' : p.lineH ? ` w:line="${tw(p.lineH)}" w:lineRule="exact"` : '';
+  ppr.push(`<w:spacing w:before="${tw(clamp(p.before || 0, 0, 800))}" w:after="0"${sp}/>`);
+  // elenco vero: il segno (• o il numero) lo scrive Word, il rientro resta quello misurato
+  if (p.list) ctx.lists = (ctx.lists || 0) + 1;
+  if (p.list) ppr.push(`<w:numPr><w:ilvl w:val="${p.list.lvl}"/><w:numId w:val="${p.list.numId}"/></w:numPr>`);
+  if (p.ind || p.first || p.list)
+    ppr.push(
+      `<w:ind w:left="${tw(p.ind || 0)}"${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
+    );
+  if (p.align && p.align !== 'left') ppr.push(`<w:jc w:val="${p.align}"/>`);
+  if (p.size) ppr.push(`<w:rPr><w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
+  if (p.kind === 'img') return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${p.images.map(im => picXml(im, null, ctx)).join('')}</w:p>`;
+  {
+    const ws = p.rows.flatMap(r => r.words.filter(w => w.t)),
+      len = ws.reduce((t, w) => t + w.t.length + 1, 0),
+      sz = median(ws.map(w => w.size || p.size || ctx.body)) || ctx.body;
+    const big = sz >= ctx.body * 1.45 ? 1 : sz >= ctx.body * 1.15 ? 2 : 0,
+      bold = ws.length && ws.every(w => w.b),
+      last = ws[ws.length - 1]?.t || '';
+    const lvl =
+      ws.length &&
+      p.rows.length <= 3 &&
+      len <= 160 &&
+      !/[.;,:]$/.test(last) &&
+      /[\p{L}\p{N}]/u.test(last) &&
+      ws.some(w => /\p{L}{2}/u.test(w.t)) &&
+      (big || (bold && len <= 100 && p.align !== 'right'))
+        ? big || 3
+        : 0;
+    if (lvl) {
+      ppr.unshift(`<w:pStyle w:val="Heading${lvl}"/>`, '<w:keepNext/>');
+      ctx.headings = (ctx.headings || 0) + 1;
+    }
+  }
+  ctx.scale = p.scale;
+  ctx.condense = p.condense;
+  const runs = runsXml(p.list ? [{ ...p.rows[0], words: p.rows[0].words.slice(1) }, ...p.rows.slice(1)] : p.rows, p.size, ctx);
+  ctx.scale = ctx.condense = 0;
+  return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${runs}</w:p>`;
+}
+
+function tableXml(p, ctx) {
+  const t = p.t;
+  ctx.fscale = p.tScale || 1;
+  const widths = t.xs.slice(1).map((x, j) => x - t.xs[j]);
+  const bsz = t.border || 4;
+  const edge = (on, side) => `<w:${side} w:val="${on ? 'single' : 'nil'}"${on ? ` w:sz="${bsz}" w:space="0" w:color="000000"` : ''}/>`;
+  const rowsXml = [];
+  const body = ctx.body;
+  for (let i = 0; i < t.R; i++) {
+    const tcs = [];
+    for (let j = 0; j < t.C;) {
+      const c = t.cells.find(c => c.r0 <= i && i < c.r1 && c.c0 === j);
+      if (!c) {
+        tcs.push(`<w:tc><w:tcPr><w:tcW w:w="${tw(widths[j])}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`);
+        j++;
+        continue;
+      }
+      const span = c.c1 - c.c0,
+        wdt = widths.slice(c.c0, c.c1).reduce((a, b) => a + b, 0);
+      const vm = c.r1 - c.r0 > 1 ? (i === c.r0 ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>') : '';
+      const pr = `<w:tcPr><w:tcW w:w="${tw(wdt)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${vm}<w:tcBorders>${edge(c.bt, 'top')}${edge(c.bl, 'left')}${edge(c.bb, 'bottom')}${edge(c.br, 'right')}</w:tcBorders>${c.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.fill}"/>` : ''}${c.valign ? `<w:vAlign w:val="${c.valign}"/>` : ''}</w:tcPr>`;
+      let content = '<w:p/>';
+      if (i === c.r0 && (c.paras?.length || c.marks?.length)) {
+        const items = (c.paras || []).map(cp => ({
+          y: cp.rows[0].base,
+          xml: `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>${cp.align !== 'left' ? `<w:jc w:val="${cp.align}"/>` : ''}<w:rPr><w:sz w:val="${hs(cp.size * (ctx.fscale || 1))}"/></w:rPr></w:pPr>${runsXml(cp.rows, cp.size, ctx)}</w:p>`,
+        }));
+        // segni a mano nella cella (crocette, spunte): piccola immagine, nella parte della cella dove stanno
+        for (const im of c.marks || []) {
+          if (!im.bytes) continue;
+          const cx = (im.x0 + im.x1) / 2,
+            cw = c.x1 - c.x0,
+            al = Math.abs(cx - (c.x0 + c.x1) / 2) < cw * 0.18 ? 'center' : cx > c.x0 + cw * 0.6 ? 'right' : 'left';
+          items.push({
+            y: im.bottom,
+            xml: `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>${al !== 'left' ? `<w:jc w:val="${al}"/>` : ''}${al === 'left' ? `<w:ind w:left="${tw(Math.max(0, im.x0 - c.x0 - 3))}"/>` : ''}<w:rPr><w:sz w:val="4"/></w:rPr></w:pPr>${picXml(im, null, ctx)}</w:p>`,
+          });
+        }
+        content =
+          items
+            .sort((a, b) => a.y - b.y)
+            .map(x => x.xml)
+            .join('') || '<w:p/>';
+      }
+      tcs.push(`<w:tc>${pr}${content}</w:tc>`);
+      j += span;
+    }
+    const rh = t.ys[i + 1] - t.ys[i];
+    rowsXml.push(`<w:tr><w:trPr><w:trHeight w:val="${tw(rh)}" w:hRule="atLeast"/></w:trPr>${tcs.join('')}</w:tr>`);
+  }
+  const ind = Math.round(p.ind + (ctx.shiftAbs || 0));
+  ctx.fscale = 1;
+  return (
+    `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.x1 - t.x0)}" w:type="dxa"/><w:tblInd w:w="${tw(ind)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="57" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${tw(w)}"/>`).join('')}</w:tblGrid>${rowsXml.join('')}</w:tbl>` +
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/><w:rPr><w:sz w:val="4"/></w:rPr></w:pPr></w:p>`
+  );
+}
+
+export function picXml(im, floatAt, ctx) {
+  const id = ++ctx.imgN,
+    rid = 'rIdImg' + id;
+  ctx.media.push({ name: `image${id}.${im.ext}`, bytes: im.bytes, rid });
+  const kind = im.kind || 'Immagine';
+  ctx.kinds[kind] = (ctx.kinds[kind] || 0) + 1;
+  const name = `${kind} ${ctx.kinds[kind]}`;
+  const cx = Math.round((im.x1 - im.x0) * 12700),
+    cy = Math.round((im.bottom - im.top) * 12700);
+  const graphic = `<wp:docPr id="${id}" name="${esc(name)}" descr="${esc(kind + ' ritagliata dal documento originale')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${esc(name)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+  if (!floatAt)
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>${graphic}</wp:inline></w:drawing></w:r>`;
+  const behind = ctx.overlap !== 'front' ? 1 : 0;
+  return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251658240 + id}" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${Math.round(floatAt.x * 12700)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>${Math.round(floatAt.y * 12700)}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>${graphic}</wp:anchor></w:drawing></w:r>`;
+}
+
+/* casella di testo verticale ancorata alla pagina (DrawingML wps con ripiego VML): il testo ruotato resta modificabile.
+     Geometria in pt; riga di testo con interlinea esatta h: linea di base a 0,8·h dal lato da cui la riga parte */
+export function boxXml(im, ctx) {
+  const B = im.box,
+    font = ctx.forceFont || ctx.font,
+    cap = capOf(font),
+    v270 = B.vert === 'vert270';
+  const L = B.lines,
+    n = L.length,
+    nat = L.map(l => Math.max(1e-3, textW(l.t, font, 1)));
+  // corpo: la lunghezza dell'inchiostro di ogni riga diviso la sua larghezza naturale; mai più dello spessore delle righe permette
+  let size = B.size || median(L.map((l, k) => (l.len ? l.len / nat[k] : 0)).filter(v => v > 0)) || (B.thick || 8) / 0.95;
+  if (B.thick) size = Math.min(size, B.thick / 0.62);
+  size = clamp(size, 4, 40);
+  const bases = L.map(l => (l.base != null ? l.base : l.inkA != null ? (v270 ? l.inkA + cap * size : l.inkB - cap * size) : null));
+  const ds = [];
+  for (let k = 1; k < n; k++) if (bases[k] != null && bases[k - 1] != null) ds.push(Math.abs(bases[k] - bases[k - 1]));
+  const h = Math.max(size * 1.02, median(ds) || size * 1.2);
+  let x0 = B.x0,
+    x1 = B.x1,
+    y0 = B.y0,
+    y1 = B.y1;
+  // lato dove partono le righe (vert270: sinistra, vert: destra) e inizio lungo la riga (vert270: in basso, vert: in alto)
+  let lI = 0,
+    rI = 0,
+    tI = 0,
+    bI = 0;
+  if (bases[0] != null) {
+    if (v270) {
+      lI = bases[0] - x0 - 0.8 * h;
+      if (lI < 0) {
+        x0 += lI;
+        lI = 0;
+      }
+    } else {
+      rI = x1 - bases[0] - 0.8 * h;
+      if (rI < 0) {
+        x1 -= rI;
+        rI = 0;
+      }
+    }
+  }
+  if (v270) x1 = Math.max(x1, x0 + lI + n * h + 1);
+  else x0 = Math.min(x0, x1 - rI - n * h - 1);
+  const st = L.map(l => (l.start != null ? l.start : v270 ? y1 : y0));
+  const s0 = v270 ? Math.max(...st) : Math.min(...st);
+  if (v270) {
+    bI = Math.max(0, y1 - s0);
+  } else {
+    tI = Math.max(0, s0 - y0);
+  }
+  const ind = st.map(v => Math.max(0, v270 ? s0 - v : v - s0));
+  // le righe devono stare nella lunghezza del riquadro (niente a capo): se serve si riduce il corpo
+  const room = y1 - y0 - tI - bI;
+  let fit = 1;
+  L.forEach((l, k) => {
+    const need = ind[k] + nat[k] * size;
+    if (need > room * 0.98) fit = Math.min(fit, (room * 0.98 - ind[k]) / (nat[k] * size));
+  });
+  if (fit < 1) size = Math.max(3, size * Math.max(0.5, fit));
+  const body = L.map(
+    (l, k) =>
+      `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${ind[k] > 0.5 ? `<w:ind w:left="${tw(ind[k])}"/>` : ''}<w:rPr><w:sz w:val="${hs(size)}"/><w:szCs w:val="${hs(size)}"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val="${hs(size)}"/><w:szCs w:val="${hs(size)}"/></w:rPr><w:t xml:space="preserve">${esc(l.t)}</w:t></w:r></w:p>`,
+  ).join('');
+  return shapeXml(ctx, {
+    x0: x0 + (ctx.dx || 0),
+    y0,
+    w: x1 - x0,
+    h: y1 - y0,
+    vert: B.vert,
+    ins: [lI, tI, rI, bI],
+    frame: B.frame,
+    body,
+    name: 'Testo verticale',
+    descr: 'Testo ruotato del documento originale',
+  });
+}
+
+/* casella di testo ancorata alla pagina (wps, con ripiego VML), senza adattamento automatico; vert: horz | vert | vert270 */
+function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame = false, body, name, descr }) {
+  const id = ++ctx.imgN;
+  ctx.boxN = (ctx.boxN || 0) + 1;
+  const E = v => Math.round(v * 12700),
+    pt2 = v => +v.toFixed(2),
+    [lI, tI, rI, bI] = ins;
+  const ln = frame ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>';
+  const flow = vert === 'horz' ? '' : `layout-flow:vertical;mso-layout-flow-alt:${vert === 'vert270' ? 'bottom-to-top' : 'top-to-bottom'}`;
+  return (
+    `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251659240 + id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>` +
+    `<wp:positionH relativeFrom="page"><wp:posOffset>${E(x0)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>${E(y0)}</wp:posOffset></wp:positionV><wp:extent cx="${E(w)}" cy="${E(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+    `<wp:docPr id="${id}" name="${esc(name + ' ' + ctx.boxN)}" descr="${esc(descr)}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/>` +
+    `<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>${ln}</wps:spPr><wps:txbx><w:txbxContent>${body}</w:txbxContent></wps:txbx>` +
+    `<wps:bodyPr rot="0" vert="${vert}" wrap="${vert === 'horz' ? 'none' : 'square'}" lIns="${E(lI)}" tIns="${E(tI)}" rIns="${E(rI)}" bIns="${E(bI)}" anchor="t" anchorCtr="0"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>` +
+    `<mc:Fallback><w:pict><v:shape id="tb${id}" type="#_x0000_t202" style="position:absolute;margin-left:${pt2(x0)}pt;margin-top:${pt2(y0)}pt;width:${pt2(w)}pt;height:${pt2(h)}pt;z-index:${id};mso-position-horizontal-relative:page;mso-position-vertical-relative:page${flow ? ';' + flow : ''}" ${frame ? 'strokeweight=".75pt"' : 'stroked="f"'} filled="f">` +
+    `<v:textbox inset="${pt2(lI)}pt,${pt2(tI)}pt,${pt2(rI)}pt,${pt2(bI)}pt"${flow ? ` style="${flow}"` : ''}><w:txbxContent>${body}</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>`
+  );
+}
+
+/* righe di testo accanto a una tabella (stessa altezza, fuori dalla griglia): casella di testo al loro posto, fuori dal flusso */
+export function sideBoxXml(im, ctx) {
+  const rows = im.side,
+    size = median(rows.map(r => r.size)) || 10;
+  const ds = [];
+  for (let k = 1; k < rows.length; k++) ds.push(rows[k].base - rows[k - 1].base);
+  const h = Math.max(size * 1.0, median(ds.filter(d => d > 0)) || size * 1.17);
+  const body = rows
+    .map((r, k) => {
+      const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
+      return `<w:p><w:pPr><w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
+    })
+    .join('');
+  const tI = Math.max(0, rows[0].base - 0.8 * h - im.top);
+  return shapeXml(ctx, {
+    x0: im.x0 + (ctx.dx || 0),
+    y0: im.top,
+    w: (im.x1 - im.x0) * 1.15 + 4,
+    h: Math.max(im.bottom - im.top, tI + rows.length * h + 2),
+    ins: [0, tI, 0, 0],
+    body,
+    name: 'Testo accanto alla tabella',
+    descr: 'Righe di testo accanto a una tabella',
+  });
+}
+
+/* dimensioni: le misure vicine si raccolgono attorno ai valori davvero usati nel documento */
+export function snapSizes(pages) {
+  const all = [];
+  for (const pg of pages) for (const l of pg.lines) for (const w of l.words) if (w.size && w.t) all.push([w.size, w.t.length]);
+  for (const t of pages.flatMap(p => p.tables || []))
+    for (const c of t.cells) for (const r of c.rows || []) for (const w of r.words) if (w.size) all.push([w.size, w.t.length]);
+  if (!all.length) return;
+  // istogramma a mezzi punti, picchi = dimensioni reali
+  // le dimensioni intere sono di gran lunga le più usate: il mezzo punto solo se la misura è proprio lì
+  const half = v => (Math.abs(v - Math.round(v)) < 0.35 ? Math.round(v) : Math.round(v * 2) / 2);
+  const hist = new Map();
+  for (const [s, n] of all) {
+    const k = half(s);
+    hist.set(k, (hist.get(k) || 0) + n);
+  }
+  const keys = [...hist.keys()].sort((a, b) => hist.get(b) - hist.get(a));
+  const peaks = [];
+  // un picco è una dimensione usata davvero: almeno 8 lettere (o il 3% del testo), non una parola misurata da sola
+  const tot = all.reduce((t, [, n]) => t + n, 0),
+    minimo = Math.min(8, Math.max(1, tot * 0.03));
+  for (const k of keys) if (hist.get(k) >= minimo && !peaks.some(p => Math.abs(p - k) <= 0.75)) peaks.push(k);
+  const snap = v => {
+    let best = half(v),
+      bd = 0.8;
+    for (const p of peaks) {
+      const d = Math.abs(p - v);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return best;
+  };
+  const apply = w => {
+    if (w.size) w.size = snap(w.size);
+  };
+  for (const pg of pages) {
+    for (const l of pg.lines) {
+      for (const w of l.words) apply(w);
+      l.size = median(l.words.filter(w => w.size).map(w => w.size)) || l.size;
+    }
+  }
+  for (const t of pages.flatMap(p => p.tables || [])) for (const c of t.cells) for (const r of c.rows || []) for (const w of r.words) apply(w);
+}

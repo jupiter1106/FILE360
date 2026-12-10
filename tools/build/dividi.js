@@ -15,6 +15,18 @@
          PDFLib.X → X) e confronta l'albero sintattico con quello della revisione (HEAD se non indicata), istruzione per
          istruzione; import ed export sono solo collegamenti e non contano.
 
+     node tools/build/dividi.js parti <file> <piano.json>
+         Divide il file per sezioni. Il piano è [{file, titolo, righe: [[da, a], …]}, …]: le istruzioni di primo livello
+         che cominciano negli intervalli vanno nel file indicato (una cartella col nome del modulo: app/x.js → app/x/*.js),
+         con i commenti che le precedono. Un estremo può essere un testo: la riga in cui compare la prima volta (come
+         fine, la riga prima). Le parti non sono punti d'ingresso: la build le mette nel pezzo del loro modulo. Gli import
+         li scrive poi moduli-es.js --scrivi; la prova è ast-uguale.js --spostamenti (stesse istruzioni, file diversi).
+
+     node tools/build/dividi.js stato <file> <nome> variabile …
+         Le let di primo livello che parti diverse riassegnerebbero (un import non si riassegna) diventano campi di un
+         oggetto del modulo: const nome = { x: valore iniziale, … }; e ogni x diventa nome.x. Solo valori iniziali inerti;
+         la prova rifà al contrario e confronta l'albero sintattico con quello di prima.
+
    Condizioni controllate prima di sciogliere: un solo return, l'ultimo; nessun this o arguments della funzione;
    nessun uso della libreria destrutturata mentre il modulo si carica. */
 'use strict';
@@ -146,6 +158,10 @@ function sciogli(file, rinomine) {
 function parti(file, piano) {
   const p = path.join(SRC, file), testo = fs.readFileSync(p, 'utf8'), ast = parse(testo);
   const base = file.replace(/\.js$/, '') + '/';
+  // un estremo può essere un testo: la riga in cui compare la prima volta (come fine: la riga prima)
+  const righe = testo.split('\n');
+  const riga = (v, fine) => { if (typeof v === 'number') return v; const i = righe.findIndex(r => r.includes(v)); if (i < 0) esci(`«${v}» non è in ${file}`); return fine ? i : i + 1; };
+  for (const x of piano) x.righe = x.righe.map(([a, b]) => [riga(a, false), riga(b, true)]);
   const pezzi = new Map(piano.map(x => [x, []]));
   // fine della riga dopo la posizione i, compresi i commenti che cominciano su quella riga (anche se ne occupano altre)
   const fineRiga = i => {
@@ -184,6 +200,101 @@ function parti(file, piano) {
   // ogni file dev'essere leggibile prima di scrivere qualcosa
   for (const [d, tt] of scrivere) try { parse(tt); } catch (e) { esci(`${path.relative(SRC, d)} non sarebbe leggibile (${e.message})`); }
   for (const [d, tt] of scrivere) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, tt); }
+}
+
+// ---------- stato ----------
+// variabili di primo livello riassegnate da sezioni diverse → campi di un oggetto di stato del modulo, prima di dividerlo
+// (una parte non può riassegnare un nome importato). let x = 0, y = null; → const stato = { x: 0, y: null }; e ogni uso
+// x → stato.x. Valori iniziali solo «inerti» (letterali, funzioni, new Map() …): l'oggetto nasce dove stava la prima
+// variabile. Si ferma se un nome è esportato o se in qualche punto d'uso «stato» indica altro.
+function inerte(n) {
+  if (!n) return true;
+  switch (n.type) {
+    case 'Literal': return true;
+    case 'Identifier': return n.name === 'undefined';
+    case 'TemplateLiteral': return !n.expressions.length;
+    case 'UnaryExpression': return inerte(n.argument);
+    case 'ArrayExpression': return n.elements.every(inerte);
+    case 'ObjectExpression': return n.properties.every(p => p.type === 'Property' && !p.computed && inerte(p.value));
+    case 'ArrowFunctionExpression': case 'FunctionExpression': return true;
+    case 'NewExpression': return n.callee.type === 'Identifier' && /^(Map|Set|WeakMap|WeakSet)$/.test(n.callee.name) && !n.arguments.length;
+  }
+  return false;
+}
+async function stato(file, nome, nomi) {
+  const p = path.join(SRC, file), testo = fs.readFileSync(p, 'utf8'), ast = parse(testo), sm = analizza(ast), P = genitori(ast);
+  const mod = sm.globalScope.childScopes[0];
+  if (mod.set.has(nome)) esci(`${nome} esiste già in ${file}`);
+  const modifiche = [], campi = [];
+  const esportati = new Set(ast.body.filter(n => n.type === 'ExportNamedDeclaration').flatMap(n => n.declaration ? nomiDi(n) : n.specifiers.map(s => s.local.name)));
+  const togli = new Map();   // dichiarazione → declarator da togliere
+  for (const x of nomi) {
+    const v = mod.set.get(x); if (!v) esci(`${x} non è un nome di primo livello di ${file}`);
+    const d = v.defs[0];
+    if (v.defs.length !== 1 || d.type !== 'Variable' || d.parent.kind !== 'let' || d.node.id.type !== 'Identifier') esci(`${x} non è dichiarato con let x = …`);
+    if (esportati.has(x)) esci(`${x} è esportato: lo usano altri file`);
+    // anche una costante del modulo dichiarata prima della prima variabile (let P = P_GRAY)
+    const costantePrima = i => i?.type === 'Identifier' && mod.set.get(i.name)?.defs[0]?.parent?.kind === 'const' && mod.set.get(i.name).defs[0].node.range[1] < Math.min(...nomi.map(n => mod.set.get(n)?.defs[0]?.parent.range[0] ?? Infinity));
+    if (!inerte(d.node.init) && !costantePrima(d.node.init)) esci(`${x}: valore iniziale non inerte (${testo.slice(d.node.init.range[0], d.node.init.range[0] + 60)})`);
+    if (!ast.body.includes(d.parent) && !(P.get(d.parent)?.type === 'ExportNamedDeclaration')) esci(`${x} non è di primo livello`);
+    // commento sulla stessa riga, dopo il declarator
+    const riga = d.node.loc.end.line;
+    const com = ast.comments.find(c => c.loc.start.line === riga && c.range[0] >= d.node.range[1] && c.type === 'Line');
+    campi.push({ x, init: d.node.init ? testo.slice(d.node.init.range[0], d.node.init.range[1]) : 'undefined', com: com ? com.value.trim() : null, d });
+    (togli.get(d.parent) || togli.set(d.parent, []).get(d.parent)).push(d.node);
+    for (const r of v.references) {
+      if (r.init) continue;
+      // «stato» deve arrivare al primo livello da ogni punto d'uso
+      for (let s = r.from; s && s !== mod; s = s.upper) if (s.set.has(nome)) esci(`riga ${r.identifier.loc.start.line}: ${nome} è un nome locale`);
+      const id = r.identifier, q = P.get(id);
+      if (q && q.type === 'Property' && q.shorthand && q.value === id) modifiche.push([id.range[0], id.range[1], `${x}: ${nome}.${x}`]);
+      else modifiche.push([id.range[0], id.range[1], `${nome}.${x}`]);
+    }
+  }
+  // le dichiarazioni: si tolgono i declarator (con il commento sulla loro riga); l'oggetto nasce al posto della prima
+  const prime = [...togli.keys()].sort((a, b) => a.range[0] - b.range[0]);
+  const obj = `const ${nome} = {\n${campi.map(c => `  ${c.x}: ${c.init},${c.com ? ' // ' + c.com : ''}`).join('\n')}\n};\n`;
+  for (const decl of prime) {
+    const via = togli.get(decl), resta = decl.declarations.filter(x => !via.includes(x));
+    const stmt = P.get(decl)?.type === 'ExportNamedDeclaration' ? P.get(decl) : decl;
+    const inizio = stmt.range[0];
+    let fine = stmt.range[1];
+    // il commento in coda all'ultima riga dell'istruzione va via con lei se tutte le variabili sono tolte
+    const coda = ast.comments.find(c => c.loc.start.line === stmt.loc.end.line && c.range[0] >= fine);
+    let nuovo = resta.length ? (stmt !== decl ? 'export ' : '') + `let ${resta.map(x => testo.slice(x.range[0], x.range[1])).join(', ')};` : '';
+    // il commento in coda è di una variabile spostata: va via con lei (resta solo se l'istruzione non perde variabili sue)
+    if (coda && campi.some(c => c.com === coda.value.trim())) fine = coda.range[1];
+    if (decl === prime[0]) nuovo = obj + nuovo;
+    modifiche.push([inizio, fine, nuovo]);
+  }
+  modifiche.sort((a, b) => b[0] - a[0]);
+  for (let i = 1; i < modifiche.length; i++) if (modifiche[i][1] > modifiche[i - 1][0]) esci('modifiche sovrapposte');
+  let t = testo; for (const [i, f, x] of modifiche) t = t.slice(0, i) + x + t.slice(f);
+  t = await formattaTesto(t, p);
+  // prova: nel testo nuovo stato.x → x e senza l'oggetto; nel vecchio senza i declarator tolti: stessi alberi
+  const na = parse(t);
+  const norm = (a, vecchio) => {
+    const out = [];
+    for (let n of a.body) {
+      const d = n.type === 'ExportNamedDeclaration' && n.declaration ? n.declaration : n;
+      if (!vecchio && d.type === 'VariableDeclaration' && d.declarations[0]?.id.name === nome) continue;
+      if (vecchio && d.type === 'VariableDeclaration') { const ds = d.declarations.filter(x => !(x.id.type === 'Identifier' && nomi.includes(x.id.name))); if (!ds.length) continue; n = JSON.parse(JSON.stringify(n)); (n.declaration || n).declarations = ds; }
+      out.push(n);
+    }
+    return out;
+  };
+  const sostituisci = n => {
+    if (Array.isArray(n)) return n.map(sostituisci);
+    if (!n || typeof n !== 'object') return n;
+    if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && n.object.name === nome && nomi.includes(n.property.name)) return { type: 'Identifier', name: n.property.name };
+    const o = {}; for (const k in n) o[k] = ['range', 'loc'].includes(k) ? undefined : sostituisci(n[k]); return o;
+  };
+  const A = norm(ast, true).map(x => JSON.stringify(pulisci(x))), B = norm(na, false).map(x => JSON.stringify(pulisci(sostituisci(x))));
+  if (A.length !== B.length || A.some((x, i) => x !== B[i])) { const i = A.findIndex((x, i) => x !== B[i]); esci(`prova dello stato non superata (istruzione ${i + 1})`); }
+  const ini = parse(t).body.find(n => n.type === 'VariableDeclaration' && n.declarations[0].id.name === nome).declarations[0].init.properties;
+  for (const c of campi) { const pr = ini.find(q => q.key.name === c.x); if (JSON.stringify(pulisci(pr.value)) !== JSON.stringify(pulisci(c.d.node.init || { type: 'Identifier', name: 'undefined' }))) esci(`prova: valore iniziale di ${c.x} diverso`); }
+  fs.writeFileSync(p, t);
+  console.log(`${file}: ${nomi.length} variabili nello stato ${nome} (prova superata)`);
 }
 
 // ---------- prova ----------
@@ -254,10 +365,12 @@ function prova(file, rev, info) {
     fs.writeFileSync(path.join(SRC, file), t);
     console.log(`${file}: modulo ${r.nome} sciolto (${t.split('\n').length} righe)`);
     prova(file, 'HEAD', r);
+  } else if (cmd === 'stato' && file) {
+    await stato(file, resto[0], resto.slice(1));
   } else if (cmd === 'parti' && file) {
     parti(file, JSON.parse(fs.readFileSync(resto[0], 'utf8')));
   } else if (cmd === 'prova' && file) {
     const rin = resto.filter(x => x.includes('=')), rev = resto.find(x => !x.includes('=')) || 'HEAD';
     prova(file, rev, { mappa: new Map(rin.map(x => x.split('='))) });
-  } else { console.error('uso: node tools/build/dividi.js sciogli <file> [vecchio=nuovo …] | prova <file> [rev] [vecchio=nuovo …]'); process.exit(2); }
+  } else { console.error('uso: node tools/build/dividi.js sciogli <file> [vecchio=nuovo …] | prova <file> [rev] [vecchio=nuovo …] | parti <file> <piano.json> | stato <file> <nome> variabile …'); process.exit(2); }
 })().catch(e => { console.error(e); process.exit(1); });

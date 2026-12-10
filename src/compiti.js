@@ -1,6 +1,7 @@
-import { download, iconBtn, modal, toast, toastActions } from './app/avvio.js';
-import { h, ic } from './app/fondamenta.js';
-import { handoff, nav } from './app/navigazione.js';
+import { toastActions } from './app/avvio.js';
+import { nav } from './app/navigazione.js';
+import { dettaglio, on } from './compiti/modulo-dettaglio.js';
+import { V, disegna, vista } from './compiti/pagina.js';
 import { Rete } from './rete.js';
 /* =====================================================================
    Compiti: il lavoro da fare, tuo e dello studio.
@@ -12,7 +13,7 @@ import { Rete } from './rete.js';
    Tutto resta su questo computer (IndexedDB); i compiti condivisi viaggiano cifrati nella rete dello studio, come i
    messaggi della chat (con la coda e la cassetta per chi ha file360 chiuso). Gli allegati passano come file della chat.
    ===================================================================== */
-const STATI = {
+export const STATI = {
   'da fare': { t: 'Da fare', c: 'todo' },
   'in corso': { t: 'In corso', c: 'doing' },
   'in attesa': { t: 'In attesa', c: 'wait' },
@@ -21,8 +22,8 @@ const STATI = {
   completato: { t: 'Completato', c: 'done' },
   annullato: { t: 'Annullato', c: 'off' },
 };
-const APERTI = ['da fare', 'in corso', 'in attesa', 'sospeso', 'da verificare'];
-const PRIO = { alta: 'Alta', media: 'Media', bassa: 'Bassa' };
+export const APERTI = ['da fare', 'in corso', 'in attesa', 'sospeso', 'da verificare'];
+export const PRIO = { alta: 'Alta', media: 'Media', bassa: 'Bassa' };
 const DB = (() => {
   let p = null;
   const db = () =>
@@ -49,7 +50,7 @@ const DB = (() => {
   };
 })();
 const nid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-const ascolta = new Set(),
+export const ascolta = new Set(),
   evento = (t, x) =>
     ascolta.forEach(f => {
       try {
@@ -58,10 +59,10 @@ const ascolta = new Set(),
         console.warn(e);
       }
     });
-let LISTA = null;
-const lista = async () => LISTA || (LISTA = (await DB.get('lista')) || []);
+export let LISTA = null;
+export const lista = async () => LISTA || (LISTA = (await DB.get('lista')) || []);
 let salvaT = 0;
-const salva = () => {
+export const salva = () => {
   clearTimeout(salvaT);
   salvaT = setTimeout(() => {
     badge();
@@ -71,13 +72,13 @@ const salva = () => {
     } catch {}
   }, 150);
 };
-const rete = () => typeof Rete !== 'undefined' && Rete.attiva;
-const io = () => (rete() && Rete.io) || 'io';
-const nomeDi = d => (d === io() || d === 'io' ? 'Tu' : (typeof Rete !== 'undefined' && Rete.membri.find(m => m.d === d)?.nome) || 'Un collega');
-const partecipanti = c => [...new Set([c.da, ...(c.a || [])])];
-const altri = c => partecipanti(c).filter(d => d !== io() && d !== 'io');
-const mio = c => (c.a || []).includes(io()) || (!(c.a || []).length && c.da === io()); // lo devo fare io
-const dato = c => c.da === io() && (c.a || []).some(d => d !== io()); // l'ho dato a qualcun altro
+export const rete = () => typeof Rete !== 'undefined' && Rete.attiva;
+export const io = () => (rete() && Rete.io) || 'io';
+export const nomeDi = d => (d === io() || d === 'io' ? 'Tu' : (typeof Rete !== 'undefined' && Rete.membri.find(m => m.d === d)?.nome) || 'Un collega');
+export const partecipanti = c => [...new Set([c.da, ...(c.a || [])])];
+export const altri = c => partecipanti(c).filter(d => d !== io() && d !== 'io');
+export const mio = c => (c.a || []).includes(io()) || (!(c.a || []).length && c.da === io()); // lo devo fare io
+export const dato = c => c.da === io() && (c.a || []).some(d => d !== io()); // l'ho dato a qualcun altro
 
 /* ---------- date ---------- */
 const giornoISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -86,14 +87,14 @@ const oggi0 = () => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
-const daISO = s => {
+export const daISO = s => {
   const [y, m, g] = String(s).split('-').map(Number);
   return new Date(y, m - 1, g);
 };
 const giorniA = s => Math.round((daISO(s) - oggi0()) / 864e5);
 const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-function quando(c) {
+export function quando(c) {
   if (!c.scadenza) return '';
   const n = giorniA(c.scadenza),
     d = daISO(c.scadenza),
@@ -104,7 +105,7 @@ function quando(c) {
   if (n > 1 && n < 7) return GIORNI[d.getDay()] + ora;
   return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ora;
 }
-const urgenza = c =>
+export const urgenza = c =>
   !c.scadenza
     ? 'senza'
     : giorniA(c.scadenza) < 0
@@ -121,7 +122,7 @@ const urgenza = c =>
      «Mandare F24 a Rossi venerdì alle 15 @Marco !alta #fisco» → titolo, scadenza, ora, persona, priorità, etichetta.
      Capisce: oggi, domani, dopodomani, i giorni della settimana, «tra 3 giorni / 2 settimane», «fine mese», «fine
      settimana», 12/12, 12/12/2027, «15 dicembre», «alle 15», «ore 9:30», «ogni mese il 16», «ogni lunedì». */
-function leggi(testo, membri = []) {
+export function leggi(testo, membri = []) {
   let t = ' ' + String(testo || '') + ' ';
   const out = { titolo: '', scadenza: null, ora: null, a: [], priorita: 'media', tag: [], ricorrenza: null };
   const togli = re => {
@@ -239,7 +240,7 @@ function prossima(r, dopo, anche = false) {
   }
   return d;
 }
-const descriviRic = r =>
+export const descriviRic = r =>
   !r
     ? ''
     : r.ogni === 'mese'
@@ -252,7 +253,7 @@ const descriviRic = r =>
 
 /* ---------- il motore ---------- */
 const voce = (cosa, extra = {}) => ({ id: nid(), t: Date.now(), chi: io(), cosa, ...extra });
-async function crea(dati, files = []) {
+export async function crea(dati, files = []) {
   await lista();
   const c = {
     id: nid(),
@@ -286,8 +287,8 @@ async function crea(dati, files = []) {
   await condividi(c);
   return c;
 }
-const trova = id => LISTA?.find(c => c.id === id);
-async function cambia(id, cambi, { cosa = 'modificato', motivo = '', silenzioso = false } = {}) {
+export const trova = id => LISTA?.find(c => c.id === id);
+export async function cambia(id, cambi, { cosa = 'modificato', motivo = '', silenzioso = false } = {}) {
   await lista();
   const c = trova(id);
   if (!c) return null;
@@ -307,7 +308,7 @@ async function cambia(id, cambi, { cosa = 'modificato', motivo = '', silenzioso 
   return c;
 }
 // stati con le regole del lavoro vero: chi riceve un compito lo segna fatto, chi l'ha dato lo verifica
-async function stato(id, nuovo, motivo = '') {
+export async function stato(id, nuovo, motivo = '') {
   const c = trova(id);
   if (!c) return;
   if (nuovo === 'completato' && c.da !== io() && c.stato !== 'da verificare') nuovo = 'da verificare';
@@ -329,22 +330,22 @@ async function ripeti(c) {
     g: c.g,
   });
 }
-async function passo(id, testo) {
+export async function passo(id, testo) {
   const c = trova(id);
   if (!c || !String(testo).trim()) return;
   await cambia(id, { passi: [...c.passi, { id: nid(), t: String(testo).trim().slice(0, 300), fatto: false }] }, { cosa: 'passi' });
 }
-async function spunta(id, pid) {
+export async function spunta(id, pid) {
   const c = trova(id);
   if (!c) return;
   await cambia(id, { passi: c.passi.map(p => (p.id === pid ? { ...p, fatto: !p.fatto } : p)) }, { cosa: 'passi' });
 }
-async function togliPasso(id, pid) {
+export async function togliPasso(id, pid) {
   const c = trova(id);
   if (!c) return;
   await cambia(id, { passi: c.passi.filter(p => p.id !== pid) }, { cosa: 'passi' });
 }
-async function commenta(id, testo) {
+export async function commenta(id, testo) {
   const c = trova(id);
   if (!c || !String(testo).trim()) return;
   c.commenti.push({ id: nid(), t: Date.now(), chi: io(), testo: String(testo).trim().slice(0, 4000) });
@@ -354,7 +355,7 @@ async function commenta(id, testo) {
   await condividi(c, { commento: true });
 }
 // risposta di chi riceve: accetta, propone un'altra scadenza, non può
-async function rispondi(id, tipo, { scadenza = null, ora = null, motivo = '' } = {}) {
+export async function rispondi(id, tipo, { scadenza = null, ora = null, motivo = '' } = {}) {
   const c = trova(id);
   if (!c) return;
   c.risposte = { ...c.risposte, [io()]: { tipo, scadenza, ora, motivo: String(motivo || '').slice(0, 300), t: Date.now() } };
@@ -366,7 +367,7 @@ async function rispondi(id, tipo, { scadenza = null, ora = null, motivo = '' } =
   await condividi(c);
 }
 // chi ha dato il compito decide sulla proposta di una nuova scadenza
-async function decidi(id, d, si) {
+export async function decidi(id, d, si) {
   const c = trova(id);
   const r = c?.risposte?.[d];
   if (!r || r.tipo !== 'proposta') return;
@@ -385,7 +386,7 @@ async function decidi(id, d, si) {
     await condividi(c);
   }
 }
-async function elimina(id) {
+export async function elimina(id) {
   const c = trova(id);
   if (!c) return;
   if (c.da !== io() && altri(c).length) throw new Error('Solo chi ha creato il compito può eliminarlo: puoi annullarlo o segnarlo fatto');
@@ -396,7 +397,7 @@ async function elimina(id) {
   await condividi(resta);
 }
 // allegati: conservati qui; ai colleghi arrivano come file della chat (con la coda e la cassetta della rete)
-async function allega(id, files, manda = true) {
+export async function allega(id, files, manda = true) {
   const c = trova(id);
   if (!c) return;
   files = [...files].filter(f => f && f.size != null);
@@ -418,7 +419,7 @@ async function allega(id, files, manda = true) {
   evento('cambiato', c);
   if (manda) await condividi(c);
 }
-async function file(c, a) {
+export async function file(c, a) {
   const f = await DB.get('f|' + c.id + '|' + a.nome);
   if (f) return f;
   if (a.msg && typeof Rete !== 'undefined') {
@@ -669,7 +670,7 @@ async function promemoria() {
   badge();
 }
 // il numero sul pulsante «Compiti» in alto: in ritardo, di oggi, da accettare e da verificare
-async function badge() {
+export async function badge() {
   const L = await lista();
   const n = L.filter(
     c =>
@@ -684,7 +685,7 @@ async function badge() {
   }
 }
 let avviato = false;
-function avvia() {
+export function avvia() {
   if (avviato) return;
   avviato = true;
   if (typeof Rete !== 'undefined')
@@ -698,1113 +699,6 @@ function avvia() {
   });
   setInterval(promemoria, 60e3);
 }
-
-/* ---------- finestre di domanda (al posto di prompt e confirm del browser: stesso stile, tastiera, telefono) ---------- */
-function chiedi(titolo, { sotto = '', valore = '', segnaposto = '', ok = 'Salva', obbligatorio = false } = {}) {
-  return new Promise(res => {
-    let fatto = false,
-      m = null;
-    const inp = h('textarea', { class: 'input cp-ask-t', rows: 2, maxlength: 300, placeholder: segnaposto, 'aria-label': titolo });
-    inp.value = valore;
-    const fine = v => {
-      if (fatto) return;
-      if (v != null && obbligatorio && !v.trim()) {
-        inp.focus();
-        inp.classList.add('err');
-        return;
-      }
-      fatto = true;
-      m.close();
-      res(v == null ? null : v.trim());
-    };
-    inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        fine(inp.value);
-      }
-    });
-    m = modal(
-      h(
-        'div',
-        { class: 'cp-mod cp-ask' },
-        h('h3', {}, titolo),
-        sotto ? h('p', { class: 'small muted' }, sotto) : null,
-        inp,
-        h(
-          'div',
-          { class: 'row cp-az' },
-          h('button', { type: 'button', class: 'btn ghost', onclick: () => fine(null) }, 'Annulla'),
-          h('button', { type: 'button', class: 'btn primary', onclick: () => fine(inp.value) }, ok),
-        ),
-      ),
-      { width: 460, label: titolo, onClose: () => fine(null) },
-    );
-    setTimeout(() => {
-      inp.focus();
-      inp.select();
-    }, 40);
-  });
-}
-function conferma(titolo, sotto, ok, pericolo = false) {
-  return new Promise(res => {
-    let fatto = false,
-      m = null;
-    const fine = v => {
-      if (fatto) return;
-      fatto = true;
-      m.close();
-      res(v);
-    };
-    m = modal(
-      h(
-        'div',
-        { class: 'cp-mod cp-ask' },
-        h('h3', {}, titolo),
-        sotto ? h('p', { class: 'small muted' }, sotto) : null,
-        h(
-          'div',
-          { class: 'row cp-az' },
-          h('button', { type: 'button', class: 'btn ghost', onclick: () => fine(false) }, 'Annulla'),
-          h('button', { type: 'button', class: 'btn ' + (pericolo ? 'danger' : 'primary'), 'data-autofocus': '', onclick: () => fine(true) }, ok),
-        ),
-      ),
-      { width: 420, label: titolo, onClose: () => fine(false) },
-    );
-  });
-}
-
-/* ---------- la pagina ---------- */
-let V = null; // { box, filtro, vista, cerca }
-const avv = (d, cls = '') => {
-  const n = nomeDi(d);
-  return h(
-    'span',
-    { class: 'cp-av ' + cls, title: n, 'aria-label': n },
-    n === 'Tu'
-      ? 'Tu'
-      : n
-          .split(/\s+/)
-          .map(w => w[0])
-          .join('')
-          .slice(0, 2)
-          .toUpperCase(),
-  );
-};
-const chipStato = c => h('span', { class: 'cp-st ' + (STATI[c.stato]?.c || '') }, STATI[c.stato]?.t || c.stato);
-const nRimod = c => (c.storia || []).filter(v => v.cosa === 'rimodulato').length;
-function scheda(c) {
-  const u = APERTI.includes(c.stato) ? urgenza(c) : '';
-  const fatti = c.passi.filter(p => p.fatto).length;
-  const daAccettare = mio(c) && c.da !== io() && !c.risposte?.[io()] && APERTI.includes(c.stato);
-  const el = h(
-    'article',
-    {
-      class: 'cp-card prio-' + c.priorita + (c.nuovo ? ' nuovo' : ''),
-      tabindex: '0',
-      draggable: 'true',
-      dataset: { id: c.id },
-      'aria-label': c.titolo,
-      onclick: () => dettaglio(c.id),
-      onkeydown: e => {
-        if (e.key === 'Enter') dettaglio(c.id);
-      },
-    },
-    h(
-      'div',
-      { class: 'cp-card-t' },
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'cp-fatto' + (c.stato === 'completato' ? ' on' : ''),
-          'aria-label': c.stato === 'completato' ? 'Riapri' : 'Segna fatto',
-          title: c.stato === 'completato' ? 'Riapri' : c.da !== io() ? "Segna fatto (poi lo verifica chi te l'ha dato)" : 'Segna fatto',
-          onclick: e => {
-            e.stopPropagation();
-            stato(c.id, c.stato === 'completato' ? 'in corso' : 'completato');
-          },
-        },
-        ic('check', 13, 3),
-      ),
-      h('b', {}, c.titolo),
-    ),
-    h(
-      'div',
-      { class: 'cp-card-m' },
-      c.scadenza ? h('span', { class: 'cp-q ' + u }, ic('cal', 13), quando(c)) : null,
-      c.stato !== 'da fare' ? chipStato(c) : null,
-      daAccettare ? h('span', { class: 'cp-st review' }, 'Da accettare') : null,
-      c.ricorrenza ? h('span', { class: 'cp-i', title: descriviRic(c.ricorrenza) }, ic('reset', 13)) : null,
-      c.passi.length ? h('span', { class: 'cp-i' }, ic('check', 13), `${fatti}/${c.passi.length}`) : null,
-      c.allegati.length ? h('span', { class: 'cp-i' }, ic('clip', 13), String(c.allegati.length)) : null,
-      c.commenti.length ? h('span', { class: 'cp-i' }, ic('comment', 13), String(c.commenti.length)) : null,
-      nRimod(c)
-        ? h('span', { class: 'cp-i cp-rim', title: 'Scadenza cambiata ' + nRimod(c) + ' volte' }, 'rimodulato' + (nRimod(c) > 1 ? ' ×' + nRimod(c) : ''))
-        : null,
-      ...c.tag.map(t => h('span', { class: 'cp-tag' }, '#' + t)),
-      altri(c).length ? h('span', { class: 'cp-chi' }, ...((c.a || []).length ? c.a.slice(0, 3).map(d => avv(d)) : [avv(c.da)])) : null,
-    ),
-  );
-  el.addEventListener('dragstart', e => {
-    e.dataTransfer.setData('text/plain', c.id);
-    el.classList.add('trascino');
-  });
-  el.addEventListener('dragend', () => el.classList.remove('trascino'));
-  return el;
-}
-const FILTRI = [
-  ['mio', 'Il mio lavoro'],
-  ['dati', 'Ho assegnato'],
-  ['bacheca', 'Bacheca'],
-  ['archivio', 'Archivio'],
-];
-const GRUPPI = [
-  ['ritardo', 'In ritardo'],
-  ['oggi', 'Oggi'],
-  ['domani', 'Domani'],
-  ['settimana', 'Questa settimana'],
-  ['dopo', 'Più avanti'],
-  ['senza', 'Senza scadenza'],
-];
-const COLONNE = [
-  ['da fare', 'Da fare'],
-  ['in corso', 'In corso'],
-  ['in attesa', 'In attesa / sospesi'],
-  ['da verificare', 'Da verificare'],
-  ['completato', 'Completati'],
-];
-async function vista(body) {
-  avvia();
-  const box = h('div', { class: 'cp' });
-  body.replaceChildren(box);
-  V = { box, filtro: sessionStorage.getItem('f360-cp-filtro') || 'mio', cerca: '' };
-  await disegna();
-  const da = sessionStorage.getItem('f360-cp-apri');
-  if (da) {
-    sessionStorage.removeItem('f360-cp-apri');
-    dettaglio(da);
-  }
-}
-async function disegna() {
-  if (!V || !V.box.isConnected) {
-    V = null;
-    return;
-  }
-  const L = await lista();
-  const membri = rete() ? Rete.altri() : [];
-  // il modulo di un compito nuovo, completo e sempre aperto: il titolo capisce anche data, @persona, !priorità e #etichetta
-  const F = moduloNuovo(membri);
-  const campo = F.titolo;
-
-  const cerca = h('input', { type: 'search', class: 'input cp-cerca', placeholder: 'Cerca nei compiti', 'aria-label': 'Cerca nei compiti', value: V.cerca });
-  cerca.addEventListener('input', () => {
-    V.cerca = cerca.value;
-    clearTimeout(cerca._t);
-    cerca._t = setTimeout(() => disegnaElenco(), 150);
-  });
-  const tabs = h(
-    'div',
-    { class: 'cp-tabs', role: 'tablist' },
-    FILTRI.map(([id, t]) => {
-      const n =
-        id === 'mio'
-          ? L.filter(c => mio(c) && APERTI.includes(c.stato)).length
-          : id === 'dati'
-            ? L.filter(c => dato(c) && APERTI.includes(c.stato)).length
-            : null;
-      return h(
-        'button',
-        {
-          type: 'button',
-          role: 'tab',
-          class: 'cp-tab',
-          'aria-selected': String(V.filtro === id),
-          onclick: () => {
-            V.filtro = id;
-            try {
-              sessionStorage.setItem('f360-cp-filtro', id);
-            } catch {}
-            disegna();
-          },
-        },
-        t,
-        n ? h('span', { class: 'cp-n' }, String(n)) : null,
-      );
-    }),
-  );
-  const elenco = h('div', { class: 'cp-elenco' });
-  V.elenco = elenco;
-  V.box.replaceChildren(
-    h(
-      'div',
-      { class: 'cp-nuovo' },
-      F.el,
-      !rete()
-        ? h(
-            'p',
-            { class: 'small muted cp-solo' },
-            ic('pcs', 14),
-            ' Per assegnare compiti ai colleghi entra nella rete dello studio (Invia file → Chat dello studio). I tuoi compiti funzionano anche così.',
-          )
-        : null,
-    ),
-    h('div', { class: 'cp-barra' }, tabs, cerca),
-    elenco,
-  );
-  disegnaElenco();
-}
-function disegnaElenco() {
-  if (!V?.elenco) return;
-  const L = LISTA || [];
-  const q = V.cerca.trim().toLowerCase();
-  const ok = c => !q || [c.titolo, c.descr, ...c.tag, ...(c.a || []).map(nomeDi), nomeDi(c.da)].join(' ').toLowerCase().includes(q);
-  const ord = (a, b) =>
-    (a.scadenza || '9999').localeCompare(b.scadenza || '9999') ||
-    (a.ora || '99').localeCompare(b.ora || '99') ||
-    { alta: 0, media: 1, bassa: 2 }[a.priorita] - { alta: 0, media: 1, bassa: 2 }[b.priorita];
-  let parti = [];
-  if (V.filtro === 'mio' || V.filtro === 'dati') {
-    const S = L.filter(c => (V.filtro === 'mio' ? mio(c) : dato(c)) && APERTI.includes(c.stato) && ok(c)).sort(ord);
-    if (V.filtro === 'mio') {
-      const acc = S.filter(c => c.da !== io() && !c.risposte?.[io()]);
-      if (acc.length) parti.push(gruppo('Da accettare', acc, 'acc'));
-    }
-    for (const [k, t] of GRUPPI) {
-      const G = S.filter(c => urgenza(c) === k && !(V.filtro === 'mio' && c.da !== io() && !c.risposte?.[io()]));
-      if (G.length) parti.push(gruppo(t, G, k));
-    }
-    if (!parti.length)
-      parti.push(
-        h(
-          'div',
-          { class: 'cp-vuoto' },
-          h('b', {}, V.filtro === 'mio' ? 'Niente da fare: tutto in ordine' : 'Non hai compiti assegnati ai colleghi'),
-          h(
-            'p',
-            { class: 'small muted' },
-            V.filtro === 'mio'
-              ? 'Scrivi un compito qui sopra: data, @persona e #etichetta si capiscono da soli.'
-              : 'Scrivi un compito con @ e il nome di un collega: gli arriva subito, e qui segui come procede.',
-          ),
-        ),
-      );
-  } else if (V.filtro === 'bacheca') {
-    const S = L.filter(c => c.stato !== 'annullato' && ok(c) && (c.stato !== 'completato' || Date.now() - c.aggiornato < 14 * 864e5));
-    parti.push(
-      h(
-        'div',
-        { class: 'cp-bacheca' },
-        COLONNE.map(([st, t]) => {
-          const G = S.filter(c => (st === 'in attesa' ? ['in attesa', 'sospeso'].includes(c.stato) : c.stato === st)).sort(ord);
-          const col = h(
-            'section',
-            { class: 'cp-col', dataset: { st }, 'aria-label': t },
-            h('h3', {}, t, h('span', { class: 'cp-n' }, String(G.length))),
-            h('div', { class: 'cp-col-c' }, schede(G)),
-          );
-          col.addEventListener('dragover', e => {
-            e.preventDefault();
-            col.classList.add('sopra');
-          });
-          col.addEventListener('dragleave', () => col.classList.remove('sopra'));
-          col.addEventListener('drop', e => {
-            e.preventDefault();
-            col.classList.remove('sopra');
-            const id = e.dataTransfer.getData('text/plain');
-            if (id) stato(id, st).then(disegna);
-          });
-          return col;
-        }),
-      ),
-    );
-  } else {
-    const S = L.filter(c => ['completato', 'annullato'].includes(c.stato) && ok(c)).sort((a, b) => b.aggiornato - a.aggiornato);
-    parti.push(S.length ? gruppo('Completati e annullati', S, 'arch') : h('div', { class: 'cp-vuoto' }, h('b', {}, 'Ancora niente in archivio')));
-  }
-  V.elenco.replaceChildren(...parti);
-}
-// schede a blocchi: con migliaia di compiti la pagina resta pronta subito; «Mostra altri» aggiunge il blocco seguente
-const BLOCCO = 60;
-function schede(L, da = 0) {
-  const fine = Math.min(L.length, da + (da ? 200 : BLOCCO)),
-    out = L.slice(da, fine).map(scheda);
-  if (fine < L.length) {
-    const b = h(
-      'button',
-      {
-        type: 'button',
-        class: 'btn sm ghost cp-altri',
-        onclick: () => {
-          const nuovi = schede(L, fine);
-          b.replaceWith(...nuovi);
-          nuovi[0]?.focus?.({ preventScroll: true });
-        },
-      },
-      `Mostra altri ${Math.min(200, L.length - fine)} di ${L.length - fine}`,
-    );
-    out.push(b);
-  }
-  return out;
-}
-const gruppo = (t, L, k) =>
-  h('section', { class: 'cp-gr ' + k }, h('h3', {}, t, h('span', { class: 'cp-n' }, String(L.length))), h('div', { class: 'cp-gr-c' }, schede(L)));
-
-// il modulo del compito nuovo, nel pannello e sempre completo: titolo, scadenza, ora, priorità, ripetizione,
-// persone, etichette, descrizione e allegati. Quello che si scrive nel titolo («venerdì alle 15 @Marco !alta #fisco»)
-// vale se il campo corrispondente è rimasto vuoto; un campo compilato a mano vince sempre.
-function moduloNuovo(membri) {
-  const titolo = h('input', {
-    class: 'input cp-q-in',
-    placeholder: 'Che cosa va fatto (es. «Mandare F24 a Rossi venerdì alle 15»)',
-    'aria-label': 'Titolo del compito nuovo',
-    maxlength: 300,
-  });
-  const anteprima = h('div', { class: 'cp-ant', 'aria-live': 'polite' });
-  const descr = h('textarea', {
-    class: 'input cp-nf-descr',
-    rows: 2,
-    maxlength: 8000,
-    placeholder: 'Istruzioni, link, note (facoltativo)',
-    'aria-label': 'Descrizione',
-  });
-  const data = h('input', { type: 'date', class: 'input', 'aria-label': 'Scadenza' }),
-    ora = h('input', { type: 'time', class: 'input', 'aria-label': 'Ora della scadenza' });
-  const prio = h(
-    'select',
-    { class: 'input', 'aria-label': 'Priorità' },
-    Object.entries(PRIO).map(([k, t]) => h('option', { value: k, selected: k === 'media' }, t)),
-  );
-  const ric = h(
-    'select',
-    { class: 'input', 'aria-label': 'Si ripete' },
-    [
-      ['', 'No'],
-      ['settimana', 'Ogni settimana'],
-      ['mese', 'Ogni mese'],
-      ['anno', 'Ogni anno'],
-    ].map(([v, t]) => h('option', { value: v }, t)),
-  );
-  const tag = h('input', { class: 'input', placeholder: 'es. fisco, clienti', 'aria-label': 'Etichette' });
-  const chi = membri.map(m => h('label', { class: 'cp-chk' }, h('input', { type: 'checkbox', value: m.d }), avv(m.d), m.nome));
-  let files = [];
-  const nomiF = h('span', { class: 'small muted cp-nf-file' });
-  const pick = h('input', {
-    type: 'file',
-    multiple: true,
-    hidden: true,
-    onchange: () => {
-      files = [...files, ...pick.files];
-      nomiF.textContent = files.map(f => f.name).join(', ');
-      pick.value = '';
-    },
-  });
-  let toccati = new Set();
-  for (const [k, el] of [
-    ['data', data],
-    ['ora', ora],
-    ['prio', prio],
-    ['ric', ric],
-    ['tag', tag],
-  ])
-    el.addEventListener('input', () => toccati.add(k));
-  // quello che il titolo dice da solo, mostrato sotto: si vede subito che cosa verrà salvato
-  const mostra = () => {
-    const v = titolo.value;
-    const x = leggi(v, membri);
-    anteprima.replaceChildren(
-      ...(v.trim()
-        ? [
-            x.scadenza && !toccati.has('data')
-              ? h('span', { class: 'cp-q' }, ic('cal', 13), quando(x))
-              : x.ora && !toccati.has('ora')
-                ? h('span', { class: 'cp-q' }, ic('clock', 13), 'alle ' + x.ora + ' (oggi)')
-                : null,
-            x.ricorrenza && !toccati.has('ric') ? h('span', { class: 'cp-i' }, ic('reset', 13), descriviRic(x.ricorrenza)) : null,
-            ...x.a.map(d => h('span', { class: 'cp-i' }, ic('user', 13), nomeDi(d === 'io' ? io() : d))),
-            x.priorita !== 'media' && !toccati.has('prio') ? h('span', { class: 'cp-i prio-' + x.priorita }, 'priorità ' + x.priorita) : null,
-            ...x.tag.map(t => h('span', { class: 'cp-tag' }, '#' + t)),
-          ].filter(Boolean)
-        : []),
-    );
-  };
-  titolo.addEventListener('input', mostra);
-  const svuota = () => {
-    titolo.value = '';
-    descr.value = '';
-    data.value = '';
-    ora.value = '';
-    prio.value = 'media';
-    ric.value = '';
-    tag.value = '';
-    chi.forEach(l => {
-      l.querySelector('input').checked = false;
-    });
-    files = [];
-    nomiF.textContent = '';
-    toccati = new Set();
-    mostra();
-  };
-  const salva = async () => {
-    const v = titolo.value.trim();
-    if (!v) {
-      toast('Scrivi che cosa va fatto');
-      return titolo.focus();
-    }
-    const x = leggi(v, membri);
-    if (!x.titolo) {
-      toast('Scrivi il titolo del compito');
-      return titolo.focus();
-    }
-    const scelti = chi
-      .map(l => l.querySelector('input'))
-      .filter(i => i.checked)
-      .map(i => i.value);
-    const giorno = data.value || x.scadenza || null;
-    const r = ric.value
-      ? {
-          ogni: ric.value,
-          ...(ric.value === 'mese' && giorno ? { giorno: daISO(giorno).getDate() } : {}),
-          ...(ric.value === 'settimana' && giorno ? { gs: daISO(giorno).getDay() } : {}),
-        }
-      : toccati.has('ric')
-        ? null
-        : x.ricorrenza || null;
-    const etichette = [
-      ...new Set([
-        ...x.tag,
-        ...tag.value
-          .split(/[,\s]+/)
-          .map(t => t.replace(/^#/, '').toLowerCase())
-          .filter(Boolean),
-      ]),
-    ];
-    const dati = {
-      ...x,
-      descr: descr.value,
-      scadenza: giorno,
-      ora: ora.value || x.ora || null,
-      priorita: toccati.has('prio') ? prio.value : x.priorita !== 'media' ? x.priorita : prio.value,
-      a: [...new Set([...x.a, ...scelti])],
-      tag: etichette,
-      ricorrenza: r,
-    };
-    const c = await crea(dati, files);
-    svuota();
-    const altri = c.a.filter(d => d !== io());
-    toast(altri.length ? `Compito assegnato a ${altri.map(nomeDi).join(', ')}` : 'Compito aggiunto');
-    disegna();
-  };
-  titolo.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      salva();
-    }
-  });
-  const f = (t, el, cls = '') => h('label', { class: 'cp-f ' + cls }, h('span', {}, t), el);
-  const el = h(
-    'div',
-    { class: 'cp-nf' },
-    h('div', { class: 'cp-nuovo-r' }, ic('plus', 18), titolo),
-    anteprima,
-    h('div', { class: 'cp-nf-g' }, f('Scadenza', data), f('Ora', ora), f('Priorità', prio), f('Si ripete', ric)),
-    membri.length ? h('div', { class: 'cp-f' }, h('span', {}, 'Assegna a (nessuno: è un tuo compito)'), h('div', { class: 'cp-chi-l' }, chi)) : null,
-    h('div', { class: 'cp-nf-g2' }, f('Etichette', tag), f('Descrizione', descr, 'cp-nf-d')),
-    h(
-      'div',
-      { class: 'row cp-nf-az' },
-      h('button', { type: 'button', class: 'btn sm', onclick: () => pick.click() }, ic('clip', 14), 'Allega file'),
-      nomiF,
-      pick,
-      h('button', { type: 'button', class: 'btn primary cp-nf-ok', onclick: salva }, 'Aggiungi il compito'),
-    ),
-  );
-  return { el, titolo };
-}
-
-// il dettaglio: tutto modificabile al suo posto, con le azioni giuste per chi guarda
-async function dettaglio(id) {
-  await lista();
-  const c = trova(id);
-  if (!c) return toast("Questo compito non c'è più", 'error');
-  if (c.nuovo) {
-    delete c.nuovo;
-    salva();
-  }
-  let mref = null;
-  const corpo = h('div', { class: 'cp-det' });
-  const ridisegna = () => {
-    const x = trova(id);
-    if (!x) {
-      mref?.close();
-      return;
-    }
-    corpo.replaceChildren(...contenuto(x).filter(Boolean));
-  };
-  const off = (() => {
-    const f = (t, x) => {
-      if (t === 'cambiato' && (!x || x.id === id)) ridisegna();
-    };
-    ascolta.add(f);
-    return () => ascolta.delete(f);
-  })();
-  function contenuto(c) {
-    const sonoA = mio(c) && c.da !== io(),
-      sonoDa = c.da === io(),
-      r = c.risposte?.[io()];
-    const banner = [];
-    if (sonoA && !r && APERTI.includes(c.stato))
-      banner.push(
-        h(
-          'div',
-          { class: 'cp-ban' },
-          h('span', {}, h('b', {}, nomeDi(c.da)), ' ti ha assegnato questo compito' + (c.scadenza ? ` per ${quando(c)}` : '') + '.'),
-          h('button', { type: 'button', class: 'btn sm primary', onclick: () => rispondi(c.id, 'accetto') }, 'Accetto'),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => proponi(c) }, "Proponi un'altra scadenza"),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn sm ghost',
-              onclick: async () => {
-                const m = await chiedi('Perché non puoi farlo?', {
-                  sotto: `Lo legge ${nomeDi(c.da)}, che potrà darlo a qualcun altro.`,
-                  segnaposto: 'es. «sono fuori sede fino a giovedì»',
-                  ok: 'Manda',
-                  obbligatorio: true,
-                });
-                if (m != null) rispondi(c.id, 'rifiuto', { motivo: m });
-              },
-            },
-            'Non posso',
-          ),
-        ),
-      );
-    if (sonoDa)
-      for (const [d, x] of Object.entries(c.risposte || {})) {
-        if (x.tipo === 'proposta')
-          banner.push(
-            h(
-              'div',
-              { class: 'cp-ban' },
-              h(
-                'span',
-                {},
-                h('b', {}, nomeDi(d)),
-                ` propone ${x.scadenza ? daISO(x.scadenza).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) : "un'altra data"}${x.ora ? ' alle ' + x.ora : ''}${x.motivo ? ': «' + x.motivo + '»' : ''}.`,
-              ),
-              h('button', { type: 'button', class: 'btn sm primary', onclick: () => decidi(c.id, d, true) }, 'Va bene'),
-              h('button', { type: 'button', class: 'btn sm', onclick: () => decidi(c.id, d, false) }, 'Resta la data'),
-            ),
-          );
-        if (x.tipo === 'rifiuto')
-          banner.push(
-            h(
-              'div',
-              { class: 'cp-ban warn' },
-              h('span', {}, h('b', {}, nomeDi(d)), ` non può farlo${x.motivo ? ': «' + x.motivo + '»' : ''}.`),
-              h('button', { type: 'button', class: 'btn sm', onclick: () => riassegna(c) }, 'Assegna a qualcun altro'),
-            ),
-          );
-      }
-    if (sonoDa && c.stato === 'da verificare')
-      banner.push(
-        h(
-          'div',
-          { class: 'cp-ban ok' },
-          h('span', {}, 'Segnato come fatto. Va bene così?'),
-          h('button', { type: 'button', class: 'btn sm primary', onclick: () => stato(c.id, 'completato') }, 'Approva'),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn sm',
-              onclick: async () => {
-                const m = await chiedi('Cosa manca?', { sotto: 'Lo legge chi l’ha fatto, e il compito torna «In corso».', ok: 'Riapri', obbligatorio: true });
-                if (m != null) {
-                  commenta(c.id, 'Riaperto: ' + m);
-                  stato(c.id, 'in corso', m);
-                }
-              },
-            },
-            'Riapri',
-          ),
-        ),
-      );
-    // titolo su più righe se serve (al telefono non si taglia), Invio conferma
-    const tit = h('textarea', { class: 'cp-det-tit', rows: 1, maxlength: 200, 'aria-label': 'Titolo del compito' });
-    tit.value = c.titolo;
-    const alto = () => {
-      tit.style.height = 'auto';
-      tit.style.height = tit.scrollHeight + 'px';
-    };
-    tit.addEventListener('input', alto);
-    requestAnimationFrame(alto);
-    tit.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        tit.blur();
-      }
-    });
-    tit.addEventListener('change', () => cambia(c.id, { titolo: tit.value.replace(/\s+/g, ' ').trim() || c.titolo }));
-    const statoBtns = h(
-      'div',
-      { class: 'cp-stati', role: 'group', 'aria-label': 'Stato' },
-      ['da fare', 'in corso', 'in attesa', 'sospeso', 'completato', 'annullato'].map(s =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'cp-sb ' + STATI[s].c,
-            'aria-pressed': String(c.stato === s || (s === 'completato' && c.stato === 'da verificare')),
-            onclick: async () => {
-              if (s === 'in attesa') {
-                const m = await chiedi('In attesa di cosa?', { valore: c.attesa || '', segnaposto: 'es. «documenti del cliente»', ok: 'Metti in attesa' });
-                if (m == null) return;
-                stato(c.id, s, m);
-              } else if (s === 'annullato' || s === 'sospeso') {
-                const m = await chiedi(s === 'annullato' ? 'Perché si annulla?' : 'Perché si sospende?', {
-                  sotto: 'Facoltativo: resta nella cronologia.',
-                  ok: s === 'annullato' ? 'Annulla il compito' : 'Sospendi',
-                });
-                if (m == null) return;
-                stato(c.id, s, m);
-              } else stato(c.id, s);
-            },
-          },
-          s === 'completato' && c.da !== io() ? 'Fatto' : STATI[s].t,
-        ),
-      ),
-    );
-    const data = h('input', { type: 'date', class: 'input', value: c.scadenza || '', 'aria-label': 'Scadenza' }),
-      ora = h('input', { type: 'time', class: 'input', value: c.ora || '', 'aria-label': 'Ora' });
-    const cambiaData = async () => {
-      if ((data.value || null) === (c.scadenza || null) && (ora.value || null) === (c.ora || null)) return;
-      const m = c.scadenza
-        ? await chiedi('Perché cambia la scadenza?', {
-            sotto: 'Facoltativo: resta nella cronologia, così si sa perché è stata rimodulata.',
-            segnaposto: 'es. «il cliente manda i documenti lunedì»',
-            ok: 'Cambia la scadenza',
-          })
-        : '';
-      if (m == null) {
-        data.value = c.scadenza || '';
-        ora.value = c.ora || '';
-        return;
-      }
-      cambia(c.id, { scadenza: data.value || null, ora: ora.value || null }, { motivo: m });
-    };
-    data.addEventListener('change', cambiaData);
-    ora.addEventListener('change', cambiaData);
-    const prio = h(
-      'select',
-      { class: 'input', 'aria-label': 'Priorità' },
-      Object.entries(PRIO).map(([k, t]) => h('option', { value: k, selected: c.priorita === k }, t)),
-    );
-    prio.addEventListener('change', () => cambia(c.id, { priorita: prio.value }));
-    const descr = h('textarea', { class: 'input cp-descr', rows: 4, maxlength: 8000, placeholder: 'Aggiungi i dettagli…', 'aria-label': 'Descrizione' });
-    descr.value = c.descr || '';
-    descr.addEventListener('change', () => cambia(c.id, { descr: descr.value }));
-    const nuovoPasso = h('input', { class: 'input', placeholder: 'Aggiungi un passo e premi Invio', 'aria-label': 'Nuovo passo' });
-    nuovoPasso.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && nuovoPasso.value.trim()) {
-        passo(c.id, nuovoPasso.value);
-        nuovoPasso.value = '';
-      }
-    });
-    const pick = h('input', {
-      type: 'file',
-      multiple: true,
-      hidden: true,
-      onchange: () => {
-        allega(c.id, [...pick.files]);
-        pick.value = '';
-      },
-    });
-    const com = h('textarea', { class: 'input', rows: 2, maxlength: 4000, placeholder: 'Scrivi un commento (Invio per mandare)', 'aria-label': 'Commento' });
-    com.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        if (com.value.trim()) {
-          commenta(c.id, com.value);
-          com.value = '';
-        }
-      }
-    });
-    const persone = (c.a || []).length ? c.a : [c.da];
-    return [
-      ...banner,
-      h('div', { class: 'cp-det-h' }, tit),
-      statoBtns,
-      c.stato === 'in attesa' && c.attesa ? h('p', { class: 'small muted' }, 'In attesa di: ' + c.attesa) : null,
-      h(
-        'div',
-        { class: 'cp-det-g' },
-        h('label', { class: 'cp-f' }, h('span', {}, 'Scadenza'), h('div', { class: 'row' }, data, ora)),
-        h('label', { class: 'cp-f' }, h('span', {}, 'Priorità'), prio),
-        h(
-          'div',
-          { class: 'cp-f' },
-          h('span', {}, 'Chi lo fa'),
-          h(
-            'div',
-            { class: 'row cp-pers' },
-            ...persone.map(d =>
-              h(
-                'span',
-                { class: 'cp-pchip' },
-                avv(d),
-                nomeDi(d),
-                c.risposte?.[d]
-                  ? h(
-                      'small',
-                      { class: 'muted' },
-                      ' · ' +
-                        ({ accetto: 'ha accettato', proposta: "propone un'altra data", rifiuto: 'non può', respinta: 'proposta respinta' }[
-                          c.risposte[d].tipo
-                        ] || ''),
-                    )
-                  : null,
-              ),
-            ),
-            c.da === io() && rete() && Rete.altri().length
-              ? h('button', { type: 'button', class: 'btn sm ghost', onclick: () => riassegna(c) }, altri(c).length ? 'Cambia' : 'Assegna a un collega')
-              : null,
-          ),
-        ),
-        h(
-          'div',
-          { class: 'cp-f' },
-          h('span', {}, altri(c).length ? 'Dato da' : 'Creato'),
-          h(
-            'div',
-            { class: 'row cp-pers' },
-            altri(c).length ? h('span', { class: 'cp-pchip' }, avv(c.da), nomeDi(c.da)) : null,
-            h('small', { class: 'muted' }, new Date(c.creato).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })),
-          ),
-        ),
-        c.ricorrenza ? h('div', { class: 'cp-f' }, h('span', {}, 'Si ripete'), h('span', {}, descriviRic(c.ricorrenza))) : null,
-      ),
-      h('div', { class: 'cp-f' }, h('span', {}, 'Descrizione'), descr),
-      h(
-        'div',
-        { class: 'cp-f' },
-        h('span', {}, `Passi${c.passi.length ? ` (${c.passi.filter(p => p.fatto).length} di ${c.passi.length})` : ''}`),
-        h(
-          'div',
-          { class: 'cp-passi' },
-          c.passi.map(p =>
-            h(
-              'div',
-              { class: 'cp-passo' + (p.fatto ? ' fatto' : '') },
-              h('label', {}, h('input', { type: 'checkbox', checked: p.fatto, onchange: () => spunta(c.id, p.id) }), h('span', {}, p.t)),
-              iconBtn('x', 'Togli il passo', () => togliPasso(c.id, p.id)),
-            ),
-          ),
-        ),
-        nuovoPasso,
-      ),
-      h(
-        'div',
-        { class: 'cp-f' },
-        h('span', {}, 'Allegati'),
-        h(
-          'div',
-          { class: 'cp-all' },
-          c.allegati.map(a =>
-            h(
-              'div',
-              { class: 'cp-alleg' },
-              ic('file', 16),
-              h('span', { class: 'cp-alleg-n', title: a.nome }, a.nome),
-              h('small', { class: 'muted' }, Rete?.peso ? Rete.peso(a.size) : ''),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'btn sm',
-                  'aria-label': 'Scarica ' + a.nome,
-                  onclick: async () => {
-                    const f = await file(c, a);
-                    if (!f) return toast('Il file non è ancora arrivato su questo computer: riprova tra poco', 'error');
-                    download(f, a.nome, a.tipo || f.type || 'application/octet-stream');
-                  },
-                },
-                ic('download', 14),
-              ),
-              /\.pdf$/i.test(a.nome)
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: 'btn sm',
-                      'aria-label': 'Apri ' + a.nome + ' in file360',
-                      onclick: async () => {
-                        const f = await file(c, a);
-                        if (!f) return toast('Il file non è ancora arrivato su questo computer', 'error');
-                        mref.close();
-                        handoff('modifica', [f instanceof File ? f : new File([f], a.nome, { type: 'application/pdf' })]);
-                      },
-                    },
-                    'Apri',
-                  )
-                : null,
-            ),
-          ),
-        ),
-        h('button', { type: 'button', class: 'btn sm', onclick: () => pick.click() }, ic('clip', 14), 'Allega file'),
-        pick,
-      ),
-      h(
-        'div',
-        { class: 'cp-f' },
-        h('span', {}, 'Commenti'),
-        h(
-          'div',
-          { class: 'cp-com' },
-          c.commenti.map(k =>
-            h(
-              'div',
-              { class: 'cp-c' },
-              avv(k.chi),
-              h(
-                'div',
-                {},
-                h('b', {}, nomeDi(k.chi)),
-                h(
-                  'small',
-                  { class: 'muted' },
-                  ' ' + new Date(k.t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-                ),
-                h('p', {}, k.testo),
-              ),
-            ),
-          ),
-        ),
-        com,
-      ),
-      h(
-        'details',
-        { class: 'cp-storia' },
-        h('summary', {}, `Cronologia (${c.storia.length})`),
-        h(
-          'ol',
-          {},
-          [...c.storia]
-            .reverse()
-            .map(v =>
-              h(
-                'li',
-                {},
-                h(
-                  'small',
-                  { class: 'muted' },
-                  new Date(v.t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ',
-                ),
-                racconta(v),
-              ),
-            ),
-        ),
-      ),
-      h(
-        'div',
-        { class: 'row cp-az' },
-        dato(c) && APERTI.includes(c.stato)
-          ? h(
-              'button',
-              {
-                type: 'button',
-                class: 'btn sm',
-                onclick: () => {
-                  commenta(c.id, '⏰ Promemoria: come procede?');
-                  toast('Promemoria mandato');
-                },
-              },
-              ic('bell', 14),
-              'Sollecita',
-            )
-          : null,
-        h('button', { type: 'button', class: 'btn sm ghost', onclick: () => copia(c) }, ic('copy', 14), 'Copia'),
-        c.da === io() || !altri(c).length
-          ? h(
-              'button',
-              {
-                type: 'button',
-                class: 'btn sm danger-ghost',
-                onclick: async () => {
-                  if (
-                    !(await conferma(
-                      'Eliminare il compito?',
-                      altri(c).length
-                        ? 'Sparisce anche per i colleghi a cui l’hai assegnato. Se è solo da chiudere, segnalo fatto o annullato.'
-                        : 'Non si può annullare.',
-                      'Elimina',
-                      true,
-                    ))
-                  )
-                    return;
-                  try {
-                    await elimina(c.id);
-                  } catch (e) {
-                    return toast(e.message, 'error');
-                  }
-                  mref.close();
-                  disegna();
-                },
-              },
-              'Elimina',
-            )
-          : null,
-        h('button', { type: 'button', class: 'btn sm primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi'),
-      ),
-    ];
-  }
-  ridisegna();
-  mref = modal(corpo, {
-    width: 760,
-    label: 'Compito',
-    onClose: () => {
-      off();
-      disegna();
-      badge();
-    },
-  });
-}
-function racconta(v) {
-  const chi = nomeDi(v.chi),
-    dd = x => (x && x[0] ? daISO(x[0]).toLocaleDateString('it-IT') + (x[1] ? ' ' + x[1] : '') : 'nessuna');
-  switch (v.cosa) {
-    case 'creato':
-      return `${chi} ha creato il compito` + ((v.a || []).length ? ` per ${(v.a || []).map(nomeDi).join(', ')}` : '');
-    case 'rimodulato':
-      return `${chi} ha rimodulato la scadenza: da ${dd(v.da)} a ${dd(v.a)}` + (v.motivo ? ` — «${v.motivo}»` : '');
-    case 'stato':
-      return `${chi}: da «${STATI[v.da]?.t || v.da}» a «${STATI[v.a]?.t || v.a}»` + (v.motivo ? ` — «${v.motivo}»` : '');
-    case 'modificato':
-      return `${chi} ha modificato ${(v.campi || []).map(k => ({ titolo: 'il titolo', descr: 'la descrizione', priorita: 'la priorità', tag: 'le etichette', ricorrenza: 'la ripetizione' })[k] || k).join(', ')}`;
-    case 'assegnato':
-      return `${chi} l'ha assegnato a ${(v.a || []).map(nomeDi).join(', ') || 'sé'}`;
-    case 'accettato':
-      return `${chi} ha accettato`;
-    case 'proposta':
-      return `${chi} ha proposto ${v.scadenza ? daISO(v.scadenza).toLocaleDateString('it-IT') : "un'altra data"}` + (v.motivo ? ` — «${v.motivo}»` : '');
-    case 'proposta respinta':
-      return `${chi} ha tenuto la scadenza`;
-    case 'rifiutato':
-      return `${chi} non può farlo` + (v.motivo ? ` — «${v.motivo}»` : '');
-    case 'allegato':
-      return `${chi} ha allegato ${(v.nomi || []).join(', ')}`;
-    default:
-      return `${chi}: ${v.cosa}`;
-  }
-}
-function proponi(c) {
-  let mref = null;
-  const data = h('input', { type: 'date', class: 'input', value: c.scadenza || '', 'aria-label': 'Nuova scadenza' }),
-    ora = h('input', { type: 'time', class: 'input', value: c.ora || '', 'aria-label': 'Ora' }),
-    mot = h('input', { class: 'input', maxlength: 300, placeholder: 'Perché (es. «aspetto i documenti dal cliente»)', 'aria-label': 'Motivo' });
-  mref = modal(
-    h(
-      'div',
-      { class: 'cp-mod' },
-      h('h3', {}, "Proponi un'altra scadenza"),
-      h('p', { class: 'small muted' }, `La vede ${nomeDi(c.da)}, che può accettarla o tenere la data.`),
-      h('div', { class: 'cp-f2' }, h('label', { class: 'cp-f' }, h('span', {}, 'Scadenza'), data), h('label', { class: 'cp-f' }, h('span', {}, 'Ora'), ora)),
-      h('label', { class: 'cp-f' }, h('span', {}, 'Motivo'), mot),
-      h(
-        'div',
-        { class: 'row cp-az' },
-        h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'),
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn primary',
-            onclick: async () => {
-              if (!data.value) return data.focus();
-              await rispondi(c.id, 'proposta', { scadenza: data.value, ora: ora.value || null, motivo: mot.value });
-              mref.close();
-              toast('Proposta mandata a ' + nomeDi(c.da));
-            },
-          },
-          'Manda la proposta',
-        ),
-      ),
-    ),
-    { width: 460, label: "Proponi un'altra scadenza" },
-  );
-}
-function riassegna(c) {
-  let mref = null;
-  const membri = rete() ? Rete.altri() : [];
-  const chi = membri.map(m =>
-    h('label', { class: 'cp-chk' }, h('input', { type: 'checkbox', value: m.d, checked: (c.a || []).includes(m.d) }), avv(m.d), m.nome),
-  );
-  mref = modal(
-    h(
-      'div',
-      { class: 'cp-mod' },
-      h('h3', {}, 'Chi lo fa'),
-      h(
-        'div',
-        { class: 'cp-chi-l' },
-        h('label', { class: 'cp-chk' }, h('input', { type: 'checkbox', value: io(), checked: (c.a || []).includes(io()) }), avv(io()), 'Io'),
-        chi,
-      ),
-      h(
-        'div',
-        { class: 'row cp-az' },
-        h('button', { type: 'button', class: 'btn ghost', onclick: () => mref.close() }, 'Annulla'),
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn primary',
-            onclick: async () => {
-              const a = [...mref.box.querySelectorAll('input:checked')].map(i => i.value),
-                prima = altri(c);
-              const nuovoA = a.filter(d => d !== io());
-              c.risposte = Object.fromEntries(Object.entries(c.risposte || {}).filter(([d]) => a.includes(d) && !['rifiuto'].includes(c.risposte[d].tipo)));
-              await cambia(c.id, { a });
-              const tolti = prima.filter(d => !partecipanti(c).includes(d));
-              for (const d of tolti) Rete.mandaCompito(d, { compito: { ...c } }).catch(() => {}); // chi è stato tolto lo sa (e lo toglie dalla sua lista)
-              mref.close();
-              toast(nuovoA.length ? 'Assegnato a ' + nuovoA.map(nomeDi).join(', ') : 'Ora è un tuo compito');
-            },
-          },
-          'Salva',
-        ),
-      ),
-    ),
-    { width: 460, label: 'Chi lo fa' },
-  );
-}
-async function copia(c) {
-  const t = [
-    `${c.titolo}`,
-    c.scadenza ? `Scadenza: ${daISO(c.scadenza).toLocaleDateString('it-IT')}${c.ora ? ' ' + c.ora : ''}` : null,
-    `Stato: ${STATI[c.stato]?.t}`,
-    (c.a || []).length ? `Lo fa: ${c.a.map(nomeDi).join(', ')}` : null,
-    c.descr ? '\n' + c.descr : null,
-    c.passi.length ? '\n' + c.passi.map(p => (p.fatto ? '☑ ' : '☐ ') + p.t).join('\n') : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
-  try {
-    await navigator.clipboard.writeText(t);
-  } catch {
-    const x = h('textarea');
-    x.value = t;
-    document.body.append(x);
-    x.select();
-    try {
-      document.execCommand('copy');
-    } finally {
-      x.remove();
-    }
-  }
-  toast('Compito copiato');
-}
-const on = f => (ascolta.add(f), () => ascolta.delete(f));
 
 export const Compiti = {
   leggi,
