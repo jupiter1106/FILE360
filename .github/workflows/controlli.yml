@@ -49,6 +49,11 @@ jobs:
           npm install --global --no-audit --no-fund playwright@1.63.0
           npx --yes playwright@1.63.0 install --with-deps chromium
 
+      - name: Codice formattato e moduli in ordine
+        run: |
+          node tools/build/formatta.js --controlla
+          node tools/build/moduli-es.js
+
       - name: Build del sito
         shell: bash
         run: |

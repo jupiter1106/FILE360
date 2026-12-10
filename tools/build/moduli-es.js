@@ -19,6 +19,7 @@ const espree = require(path.join(NM, 'espree')), escope = require(path.join(NM, 
 
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), MAIN = 'main.js';
 const SCRIVI = process.argv.includes('--scrivi');
+const { formattaTesto } = require('./formatta.js');
 const OPZ = { ecmaVersion: 2024, range: true, loc: true };
 
 // i file del programma: src/app/*.js e src/*.js (le cartelle vendor, cartella e windows sono altro: librerie e pagine a parte)
@@ -168,7 +169,8 @@ for (const x of info.values()) for (const [n, u] of x.usati) {
   else if (!nucleo.has(da) && raggiunge(da, x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} dipende da ${x.f}`);
 }
 
-// scrittura
+// scrittura (async: i file riscritti passano da Prettier, come tutto src; vedi tools/build/formatta.js)
+(async () => {
 let scritti = 0;
 const daScrivere = [];
 for (const x of info.values()) {
@@ -184,7 +186,8 @@ for (const x of info.values()) {
   }
   t = t.replace(/^'use strict';\r?\n/, '');
   // le righe di import in cima, prima di tutto il resto
-  const nuovo = (righe.length ? righe.join('\n') + '\n' : '') + t;
+  let nuovo = (righe.length ? righe.join('\n') + '\n' : '') + t;
+  try { nuovo = await formattaTesto(nuovo, path.join(SRC, x.f)); } catch (e) { problemi.push(`${x.f}: Prettier non lo legge (${e.message.split('\n')[0]})`); continue; }
   const vecchio = fs.readFileSync(path.join(SRC, x.f), 'utf8');
   if (nuovo !== vecchio) daScrivere.push([x.f, nuovo]);
 }
@@ -200,3 +203,4 @@ if (process.argv.includes('--usi')) console.log('usi al caricamento:\n  ' + usiA
 if (SCRIVI) console.log(`riscritti ${scritti} file`); else if (daScrivere.length) problemi.push(`${daScrivere.length} file con import o export da aggiornare (node tools/build/moduli-es.js --scrivi): ${daScrivere.slice(0, 6).map(x => x[0]).join(', ')}${daScrivere.length > 6 ? '…' : ''}`);
 if (problemi.length) { console.log(`\n${problemi.length} problemi:\n  ` + problemi.join('\n  ')); process.exit(1); }
 console.log('moduli in ordine');
+})().catch(e => { console.error(e); process.exit(1); });

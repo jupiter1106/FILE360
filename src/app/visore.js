@@ -6,11 +6,23 @@ import { librerie, pdfjsLib } from './librerie.js';
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {
   constructor(doc, { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false } = {}) {
-    this.fitMode = fit; this.pageSource = pageSource; this.noForms = noForms;
-    this.doc = doc; this.page = 1; this.zoom = null; this.cur = 1; this.k = 1; this.rgen = 0;
+    this.fitMode = fit;
+    this.pageSource = pageSource;
+    this.noForms = noForms;
+    this.doc = doc;
+    this.page = 1;
+    this.zoom = null;
+    this.cur = 1;
+    this.k = 1;
+    this.rgen = 0;
     Viewer.current = this;
-    { const wp = typeof Flow !== 'undefined' ? Flow.takeWantPage() : null; if (wp) this.page = clamp(wp, 1, doc.numPages); }
-    this.onOverlay = onOverlay; this.beforeChange = beforeChange; this.onChange = onChange;
+    {
+      const wp = typeof Flow !== 'undefined' ? Flow.takeWantPage() : null;
+      if (wp) this.page = clamp(wp, 1, doc.numPages);
+    }
+    this.onOverlay = onOverlay;
+    this.beforeChange = beforeChange;
+    this.onChange = onChange;
     this.canvas = h('canvas', { class: 'v-canvas' });
     this.overlay = h('div', { class: 'v-overlay' });
     this.pageEl = h('div', { class: 'v-page' }, this.canvas, this.overlay);
@@ -20,10 +32,14 @@ export class Viewer {
     this.prevBtn = iconBtn('left', 'Pagina precedente (PagSu)', () => this.go(this.page - 1));
     this.nextBtn = iconBtn('right', 'Pagina successiva (PagGiù)', () => this.go(this.page + 1));
     const nav = h('div', { class: 'v-nav' }, this.prevBtn, this.pageLabel, this.nextBtn);
-    const zoom = h('div', { class: 'v-zoomctl' },
-      iconBtn('zoomout', 'Riduci', () => this.setZoom(this.cur / 1.25)), this.zoomLabel,
+    const zoom = h(
+      'div',
+      { class: 'v-zoomctl' },
+      iconBtn('zoomout', 'Riduci', () => this.setZoom(this.cur / 1.25)),
+      this.zoomLabel,
       iconBtn('zoomin', 'Ingrandisci', () => this.setZoom(this.cur * 1.25)),
-      iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)));
+      iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)),
+    );
     this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
     this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom);
     this.thumbs = h('div', { class: 'v-thumbs' });
@@ -32,11 +48,17 @@ export class Viewer {
       const c = h('canvas');
       const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, c, String(i));
       lazyThumb(doc.pdfjs, i, c, 96, 128);
-      this.thumbBtns.push(b); this.thumbs.append(b);
+      this.thumbBtns.push(b);
+      this.thumbs.append(b);
     }
     this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
     let rt = 0;
-    this.ro = new ResizeObserver(() => { if (this.zoom == null) { clearTimeout(rt); rt = setTimeout(() => this.render(), 120); } });
+    this.ro = new ResizeObserver(() => {
+      if (this.zoom == null) {
+        clearTimeout(rt);
+        rt = setTimeout(() => this.render(), 120);
+      }
+    });
     this.ro.observe(this.scroll);
   }
   toPt(e) {
@@ -47,43 +69,74 @@ export class Viewer {
     n = clamp(n, 1, this.doc.numPages);
     if (n === this.page) return;
     this.beforeChange?.();
-    this.page = n; this.render(); this.scroll.scrollTop = 0;
+    this.page = n;
+    this.render();
+    this.scroll.scrollTop = 0;
     this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
   }
-  setZoom(z) { this.beforeChange?.(); this.zoom = z == null ? null : clamp(z, 0.2, 6); this.render(); }
-  refresh() { this.onOverlay?.(this.page - 1, this.overlay, this.cur); }
-  async render() { await librerie('pdfjs');
+  setZoom(z) {
+    this.beforeChange?.();
+    this.zoom = z == null ? null : clamp(z, 0.2, 6);
+    this.render();
+  }
+  refresh() {
+    this.onOverlay?.(this.page - 1, this.overlay, this.cur);
+  }
+  async render() {
+    await librerie('pdfjs');
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;
-    try { page = src ? await src.doc.getPage(1) : await this.doc.pdfjs.getPage(this.page); }
-    catch (e) { page = await this.doc.pdfjs.getPage(this.page); }
+    try {
+      page = src ? await src.doc.getPage(1) : await this.doc.pdfjs.getPage(this.page);
+    } catch (e) {
+      page = await this.doc.pdfjs.getPage(this.page);
+    }
     const srcKey = src ? src.key : 'orig';
     if (gen !== this.rgen) return;
     const v1 = page.getViewport({ scale: 1 });
-    this.vw = v1.width; this.vh = v1.height;
-    const sw = this.scroll.clientWidth - 48, sh = this.scroll.clientHeight - 110;
-    const fit = this.fitMode === 'width' ? Math.max(0.15, Math.min(sw / v1.width, 1.6)) : Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
+    this.vw = v1.width;
+    this.vh = v1.height;
+    const sw = this.scroll.clientWidth - 48,
+      sh = this.scroll.clientHeight - 110;
+    const fit =
+      this.fitMode === 'width' ? Math.max(0.15, Math.min(sw / v1.width, 1.6)) : Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
     this.cur = this.zoom ?? fit;
     const k = this.cur * DPR();
     const vp = page.getViewport({ scale: k });
     const c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    try { this.task?.cancel(); } catch { }
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    try {
+      this.task?.cancel();
+    } catch {}
     // set geometry immediately so the overlay is usable while rendering
-    this.pageEl.style.width = v1.width * this.cur + 'px'; this.pageEl.style.height = v1.height * this.cur + 'px';
+    this.pageEl.style.width = v1.width * this.cur + 'px';
+    this.pageEl.style.height = v1.height * this.cur + 'px';
     this.pageLabel.textContent = `${this.page} / ${this.doc.numPages}`;
     this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
-    this.prevBtn.disabled = this.page <= 1; this.nextBtn.disabled = this.page >= this.doc.numPages;
+    this.prevBtn.disabled = this.page <= 1;
+    this.nextBtn.disabled = this.page >= this.doc.numPages;
     this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
     this.refresh();
     this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
-    try { await this.task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
+    try {
+      await this.task.promise;
+    } catch (e) {
+      if (e?.name === 'RenderingCancelledException') return;
+      throw e;
+    }
     if (gen !== this.rgen) return;
-    this.canvas.width = c.width; this.canvas.height = c.height; this.k = c.width / v1.width;
+    this.canvas.width = c.width;
+    this.canvas.height = c.height;
+    this.k = c.width / v1.width;
     this.canvas.getContext('2d').drawImage(c, 0, 0);
-    this.rendered = this.page; this.renderedKey = srcKey;
+    this.rendered = this.page;
+    this.renderedKey = srcKey;
     this.onChange?.(this.page);
   }
-  destroy() { this.ro.disconnect(); }
+  destroy() {
+    this.ro.disconnect();
+  }
 }

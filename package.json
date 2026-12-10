@@ -5,7 +5,8 @@
   "scripts": {
     "build": "python3 build.py --netlify",
     "misura": "node test/misure/misura.js",
-    "batteria": "bash tools/batteria.sh"
+    "batteria": "bash tools/batteria.sh",
+    "formatta": "node tools/build/formatta.js"
   },
   "dependencies": {
     "@netlify/blobs": "^10.7.13",
@@ -32,6 +33,14 @@
     "axe-core": "4.14.0",
     "esbuild": "0.24.2",
     "eslint-scope": "9.1.2",
-    "espree": "11.2.0"
+    "espree": "11.2.0",
+    "prettier": "3.10.2"
+  },
+  "prettier": {
+    "printWidth": 160,
+    "singleQuote": true,
+    "arrowParens": "avoid",
+    "quoteProps": "preserve",
+    "embeddedLanguageFormatting": "off"
   }
 }

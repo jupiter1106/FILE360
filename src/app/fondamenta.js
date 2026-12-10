@@ -8,17 +8,31 @@ import { ICONS } from './icone.js';
 /* un modulo che usa pdf-lib nasce al primo uso, non all'avvio: fuori è un oggetto qualsiasi (proprietà, metodi,
    «in», chiavi), dentro la funzione che lo crea gira una volta sola, alla prima volta che lo si tocca */
 export function pigro(crea) {
-  let m = null; const v = () => m || (m = crea());
-  return new Proxy({}, {
-    get: (_, k) => v()[k], set: (_, k, x) => { v()[k] = x; return true; }, has: (_, k) => k in v(),
-    ownKeys: () => Reflect.ownKeys(v()), deleteProperty: (_, k) => Reflect.deleteProperty(v(), k),
-    defineProperty: (_, k, d) => Reflect.defineProperty(v(), k, d),
-    getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(v(), k); if (d) d.configurable = true; return d; },
-  });
+  let m = null;
+  const v = () => m || (m = crea());
+  return new Proxy(
+    {},
+    {
+      get: (_, k) => v()[k],
+      set: (_, k, x) => {
+        v()[k] = x;
+        return true;
+      },
+      has: (_, k) => k in v(),
+      ownKeys: () => Reflect.ownKeys(v()),
+      deleteProperty: (_, k) => Reflect.deleteProperty(v(), k),
+      defineProperty: (_, k, d) => Reflect.defineProperty(v(), k, d),
+      getOwnPropertyDescriptor: (_, k) => {
+        const d = Reflect.getOwnPropertyDescriptor(v(), k);
+        if (d) d.configurable = true;
+        return d;
+      },
+    },
+  );
 }
 /* ---------- environment ---------- */
 export const IS_ARTIFACT = window.OFFICINA_ENV === 'artifact';
-export const IS_SITE = window.OFFICINA_ENV === 'site';      // sito pubblicato: una pagina per strumento, librerie pesanti caricate al primo uso
+export const IS_SITE = window.OFFICINA_ENV === 'site'; // sito pubblicato: una pagina per strumento, librerie pesanti caricate al primo uso
 export const SITE_BASE = IS_SITE && window.OFFICINA_BASE ? window.OFFICINA_BASE : new URL('./', location.href).href;
 export const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 export const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -34,18 +48,27 @@ export function ic(name, size = 20, sw = 1.9) {
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   let value;
-  if (props) for (const [k, v] of Object.entries(props)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) { if (sv == null) continue; if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
-    else if (k === 'html') el.innerHTML = v;
-    else if (k === 'dataset') Object.assign(el.dataset, v);
-    else if (k === 'value') value = v;
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (typeof v === 'boolean' || typeof v === 'number' && k in el) el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
+  if (props)
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') {
+        for (const [sk, sv] of Object.entries(v)) {
+          if (sv == null) continue;
+          if (sk.startsWith('--')) el.style.setProperty(sk, sv);
+          else el.style[sk] = sv;
+        }
+      } else if (k === 'html') el.innerHTML = v;
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k === 'value') value = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (typeof v === 'boolean' || (typeof v === 'number' && k in el)) el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
   }
-  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; el.append(c instanceof Node ? c : String(c)); }
   if (value !== undefined) el.value = value;
   return el;
 }

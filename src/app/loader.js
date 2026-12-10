@@ -13,12 +13,17 @@ export const Loader = (() => {
   // pagina: righe di testo (::before) e intestazione colorata (::after)
   const pg = (cls, st = '', inner = '') => `<i class="ld-pg ${cls}" style="${st}">${inner}</i>`;
   const tag = (t, c, st = '') => `<b class="ld-tag" style="background:${c};${st}">${t}</b>`;
-  const CHK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const CHK =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ok = (cls, st) => `<i class="ld-ok ${cls}" style="${st}">${CHK}</i>`;
-  const PEN = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8z" fill="#F7C548" stroke="#1d1f25" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 20l1.2-4.6 3.4 3.4z" fill="#1d1f25"/><path d="M14 6.6l3.4 3.4" stroke="#1d1f25" stroke-width="1.4"/></svg>';
-  const SCI = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>';
-  const STAR = (s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 1.5c.6 5.3 3.2 8 10.5 10.5-7.3 2.5-9.9 5.2-10.5 10.5C11.4 17.2 8.8 14.5 1.5 12 8.8 9.5 11.4 6.8 12 1.5z" fill="var(--hue)"/></svg>`;
-  const SWAP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
+  const PEN =
+    '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8z" fill="#F7C548" stroke="#1d1f25" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 20l1.2-4.6 3.4 3.4z" fill="#1d1f25"/><path d="M14 6.6l3.4 3.4" stroke="#1d1f25" stroke-width="1.4"/></svg>';
+  const SCI =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>';
+  const STAR = (s = 20) =>
+    `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 1.5c.6 5.3 3.2 8 10.5 10.5-7.3 2.5-9.9 5.2-10.5 10.5C11.4 17.2 8.8 14.5 1.5 12 8.8 9.5 11.4 6.8 12 1.5z" fill="var(--hue)"/></svg>`;
+  const SWAP =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
   const BASE = `
 .ld{position:relative;width:224px;height:126px;margin:0 auto 12px;border-radius:16px;overflow:hidden;background:radial-gradient(120% 100% at 0% 0%,color-mix(in srgb,var(--hue) 18%,var(--surface)) 0%,color-mix(in srgb,var(--hue) 5%,var(--surface)) 62%);border:1px solid color-mix(in srgb,var(--hue) 16%,var(--line))}
 .ld::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--hue) 24%,transparent) 1px,transparent 1.2px);background-size:13px 13px;opacity:.35}
@@ -96,7 +101,7 @@ export const Loader = (() => {
 @keyframes wK{0%,49%{opacity:1}50%,100%{opacity:0}}`,
     },
     excel: {
-      html: `<i class="x-grid" style="left:46px;top:20px">${Array.from({ length: 15 }, (_, i) => `<i class="x-c${i < 3 ? ' h' : ''}" style="left:${(i % 3) * 44}px;top:${Math.floor(i / 3) * 17}px;animation-delay:${(0.1 + i * .09).toFixed(2)}s"></i>`).join('')}</i>${tag('XLS', '#1D6F42', 'left:176px;top:96px')}`,
+      html: `<i class="x-grid" style="left:46px;top:20px">${Array.from({ length: 15 }, (_, i) => `<i class="x-c${i < 3 ? ' h' : ''}" style="left:${(i % 3) * 44}px;top:${Math.floor(i / 3) * 17}px;animation-delay:${(0.1 + i * 0.09).toFixed(2)}s"></i>`).join('')}</i>${tag('XLS', '#1D6F42', 'left:176px;top:96px')}`,
       css: `.x-grid{width:132px;height:85px;background:#fff;border-radius:6px;box-shadow:0 5px 14px rgba(20,20,30,.15);overflow:hidden}
 .x-c{width:44px;height:17px;border-right:1px solid #E3E6EA;border-bottom:1px solid #E3E6EA}
 .x-c::after{content:"";position:absolute;right:6px;top:6px;width:24px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--hue) 70%,#fff);transform-origin:right;animation:inherit;animation-name:xF;animation-delay:inherit}
@@ -112,7 +117,9 @@ export const Loader = (() => {
 @keyframes rA{0%,15%{transform:rotate(-90deg);opacity:0}25%{opacity:.8}45%{transform:rotate(0);opacity:.8}60%,100%{transform:rotate(0);opacity:0}}`,
     },
     ordina: {
-      html: ['3', '1', '2'].map((n, i) => `<i class="ld-pg np or-${n}" style="left:${42 + i * 50}px;top:36px;width:40px;height:52px"><b class="or-n">${n}</b></i>`).join(''),
+      html: ['3', '1', '2']
+        .map((n, i) => `<i class="ld-pg np or-${n}" style="left:${42 + i * 50}px;top:36px;width:40px;height:52px"><b class="or-n">${n}</b></i>`)
+        .join(''),
       css: `.or-n{left:0;right:0;top:15px;text-align:center;font:800 18px/1 var(--font,system-ui);color:var(--hue)}
 .ld-pg.np[class*="or-"]::before{display:none}
 .or-3{animation-name:or3}.or-1{animation-name:or1}.or-2{animation-name:or2}
@@ -121,7 +128,15 @@ export const Loader = (() => {
 @keyframes or2{0%,40%{transform:none}55%,85%{transform:translateX(-50px)}100%{transform:none}}`,
     },
     numeri: {
-      html: [0, 1, 2].map(i => pg('nu-p', `left:${40 + i * 52}px;top:26px;animation-delay:${i * .3}s`, `<b class="nu-n" style="animation-delay:${(.35 + i * .3).toFixed(2)}s">${i + 1}</b>`)).join(''),
+      html: [0, 1, 2]
+        .map(i =>
+          pg(
+            'nu-p',
+            `left:${40 + i * 52}px;top:26px;animation-delay:${i * 0.3}s`,
+            `<b class="nu-n" style="animation-delay:${(0.35 + i * 0.3).toFixed(2)}s">${i + 1}</b>`,
+          ),
+        )
+        .join(''),
       css: `.nu-p{animation-name:nuP}@keyframes nuP{0%{transform:translateY(6px);opacity:0}12%,90%{transform:none;opacity:1}100%{opacity:0}}
 .nu-n{left:0;right:0;bottom:4px;text-align:center;font:800 9px/1 var(--font,system-ui);color:#fff;background:var(--hue);width:16px;margin:auto;border-radius:4px;padding:2px 0;animation-name:nuN}
 @keyframes nuN{0%{transform:scale(2.2);opacity:0}10%{transform:scale(.9);opacity:1}16%,85%{transform:none;opacity:1}100%{opacity:0}}`,
@@ -136,7 +151,7 @@ export const Loader = (() => {
 .pa-ok{animation-name:paO}@keyframes paO{0%,48%{transform:scale(0)}56%{transform:scale(1.2)}62%,88%{transform:none}100%{transform:scale(0)}}`,
     },
     verificapdfa: {
-      html: `${pg('', 'left:34px;top:24px;width:56px;height:76px')}<i class="vf-lens" style="left:40px;top:28px"></i>${[0, 1, 2].map(i => `<i class="vf-row" style="left:112px;top:${30 + i * 24}px;animation-delay:${(.4 + i * .45).toFixed(2)}s"><i class="vf-b"></i><i class="vf-k">${CHK}</i></i>`).join('')}`,
+      html: `${pg('', 'left:34px;top:24px;width:56px;height:76px')}<i class="vf-lens" style="left:40px;top:28px"></i>${[0, 1, 2].map(i => `<i class="vf-row" style="left:112px;top:${30 + i * 24}px;animation-delay:${(0.4 + i * 0.45).toFixed(2)}s"><i class="vf-b"></i><i class="vf-k">${CHK}</i></i>`).join('')}`,
       css: `.vf-lens{width:30px;height:30px;border-radius:50%;border:4px solid var(--hue);background:rgba(255,255,255,.35);animation-name:vfL}
 .vf-lens::after{content:"";position:absolute;width:4px;height:13px;border-radius:2px;background:var(--hue);left:27px;top:24px;transform:rotate(-45deg)}
 @keyframes vfL{0%{transform:none}30%{transform:translate(18px,12px)}60%{transform:translate(4px,36px)}85%{transform:translate(20px,24px)}100%{transform:none}}
@@ -154,7 +169,7 @@ export const Loader = (() => {
 @keyframes mdP{0%,10%{transform:translate(-6px,8px)}20%{transform:translate(4px,6px)}30%{transform:translate(14px,9px)}40%{transform:translate(24px,6px)}50%{transform:translate(34px,9px)}60%{transform:translate(44px,6px)}75%,100%{transform:translate(60px,-6px);opacity:.0}}`,
     },
     moduli: {
-      html: `<i class="ld-pg np" style="left:56px;top:12px;width:112px;height:102px">${[0, 1, 2].map(i => `<i class="mo-f" style="top:${12 + i * 26}px"><i class="mo-t" style="animation-delay:${(i * .5).toFixed(1)}s"></i></i>`).join('')}<i class="mo-box" style="left:10px;top:86px"><i class="mo-x">${CHK}</i></i><i class="md-l" style="left:28px;top:90px;width:40px"></i></i>`,
+      html: `<i class="ld-pg np" style="left:56px;top:12px;width:112px;height:102px">${[0, 1, 2].map(i => `<i class="mo-f" style="top:${12 + i * 26}px"><i class="mo-t" style="animation-delay:${(i * 0.5).toFixed(1)}s"></i></i>`).join('')}<i class="mo-box" style="left:10px;top:86px"><i class="mo-x">${CHK}</i></i><i class="md-l" style="left:28px;top:90px;width:40px"></i></i>`,
       css: `.mo-f{left:10px;right:10px;height:16px;border:1.5px solid color-mix(in srgb,var(--hue) 55%,#ccc);border-radius:4px;background:color-mix(in srgb,var(--hue) 6%,#fff)}
 .mo-t{left:5px;top:5px;width:60%;height:4px;border-radius:2px;background:#2E3138;transform-origin:left;animation-name:moT;animation-timing-function:steps(8)}
 @keyframes moT{0%,5%{transform:scaleX(0)}30%,88%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
@@ -164,7 +179,15 @@ export const Loader = (() => {
 .md-l{height:3px;border-radius:2px;background:#D7D9DF}`,
     },
     oscura: {
-      html: `<i class="ld-pg np" style="left:66px;top:14px;width:84px;height:98px">${[14, 26, 38, 50, 62, 74].map((y, i) => `<i class="os-l" style="top:${y}px;width:${[58, 46, 62, 40, 54, 36][i]}px"></i>`).join('')}${[[26, 40, .2], [50, 30, .7], [74, 26, 1.2]].map(([y, w, d]) => `<i class="os-b" style="top:${y - 2}px;width:${w + 8}px;left:${[18, 30, 12][[26, 50, 74].indexOf(y)]}px;animation-delay:${d}s"></i>`).join('')}</i>`,
+      html: `<i class="ld-pg np" style="left:66px;top:14px;width:84px;height:98px">${[14, 26, 38, 50, 62, 74].map((y, i) => `<i class="os-l" style="top:${y}px;width:${[58, 46, 62, 40, 54, 36][i]}px"></i>`).join('')}${[
+        [26, 40, 0.2],
+        [50, 30, 0.7],
+        [74, 26, 1.2],
+      ]
+        .map(
+          ([y, w, d]) => `<i class="os-b" style="top:${y - 2}px;width:${w + 8}px;left:${[18, 30, 12][[26, 50, 74].indexOf(y)]}px;animation-delay:${d}s"></i>`,
+        )
+        .join('')}</i>`,
       css: `.os-l{left:10px;height:3px;border-radius:2px;background:#D7D9DF}
 .os-b{height:8px;border-radius:2px;background:#111;transform-origin:left;animation-name:osB}
 @keyframes osB{0%{transform:scaleX(0)}18%,85%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}`,
@@ -179,14 +202,14 @@ export const Loader = (() => {
 @keyframes fiE{0%,50%{transform:scale(0) rotate(-40deg)}62%{transform:scale(1.15)}70%,90%{transform:none}100%{transform:scale(0)}}`,
     },
     xbrl: {
-      html: `<i class="ld-chip xb-t" style="left:18px;top:28px;color:var(--hue)">&lt;xbrl&gt;</i><i class="ld-chip xb-t" style="left:26px;top:58px;color:var(--hue);animation-delay:.25s">&lt;ricavi&gt;</i><i class="ld-chip xb-t" style="left:18px;top:88px;color:var(--hue);animation-delay:.5s">&lt;utile&gt;</i><i class="xb-ch" style="left:112px;top:20px">${[46, 62, 38, 74].map((hh, i) => `<i class="xb-b" style="left:${12 + i * 22}px;height:${hh}px;animation-delay:${(.5 + i * .15).toFixed(2)}s"></i>`).join('')}</i>`,
+      html: `<i class="ld-chip xb-t" style="left:18px;top:28px;color:var(--hue)">&lt;xbrl&gt;</i><i class="ld-chip xb-t" style="left:26px;top:58px;color:var(--hue);animation-delay:.25s">&lt;ricavi&gt;</i><i class="ld-chip xb-t" style="left:18px;top:88px;color:var(--hue);animation-delay:.5s">&lt;utile&gt;</i><i class="xb-ch" style="left:112px;top:20px">${[46, 62, 38, 74].map((hh, i) => `<i class="xb-b" style="left:${12 + i * 22}px;height:${hh}px;animation-delay:${(0.5 + i * 0.15).toFixed(2)}s"></i>`).join('')}</i>`,
       css: `.xb-t{animation-name:xbT}@keyframes xbT{0%{opacity:0;transform:translateX(-10px)}10%,40%{opacity:1;transform:none}55%,100%{opacity:0;transform:translateX(40px)}}
 .xb-ch{width:100px;height:86px;background:#fff;border-radius:8px;box-shadow:0 5px 14px rgba(20,20,30,.15)}
 .xb-b{bottom:10px;width:14px;border-radius:3px 3px 0 0;background:var(--hue);transform-origin:bottom;animation-name:xbB}
 @keyframes xbB{0%,10%{transform:scaleY(0)}35%,88%{transform:scaleY(1)}100%{transform:scaleY(0)}}`,
     },
     fatture: {
-      html: `${['XML', 'P7M', 'ZIP'].map((t, i) => `<i class="ft-f" style="left:${24 + i * 30}px;top:8px;animation-delay:${(i * .2).toFixed(1)}s">${tag(t, ['#0B7285', '#0F766E', '#475467'][i], 'position:static')}</i>`).join('')}<i class="ld-pg np ft-inv" style="left:118px;top:24px;width:66px;height:86px"><i class="md-l" style="left:9px;top:12px;width:30px"></i><i class="md-l" style="left:9px;top:22px;width:44px"></i><i class="md-l" style="left:9px;top:32px;width:38px"></i><i class="ft-tot">1.220,00 €</i></i>`,
+      html: `${['XML', 'P7M', 'ZIP'].map((t, i) => `<i class="ft-f" style="left:${24 + i * 30}px;top:8px;animation-delay:${(i * 0.2).toFixed(1)}s">${tag(t, ['#0B7285', '#0F766E', '#475467'][i], 'position:static')}</i>`).join('')}<i class="ld-pg np ft-inv" style="left:118px;top:24px;width:66px;height:86px"><i class="md-l" style="left:9px;top:12px;width:30px"></i><i class="md-l" style="left:9px;top:22px;width:44px"></i><i class="md-l" style="left:9px;top:32px;width:38px"></i><i class="ft-tot">1.220,00 €</i></i>`,
       css: `.ft-f{animation-name:ftF}@keyframes ftF{0%{transform:translate(0,0);opacity:0}10%{opacity:1}45%,100%{transform:translate(90px,60px) scale(.5);opacity:0}}
 .ft-inv{animation-name:ftI}@keyframes ftI{0%,35%{transform:scale(.9);opacity:.35}50%,90%{transform:none;opacity:1}100%{opacity:.35}}
 .md-l{height:3px;border-radius:2px;background:#D7D9DF}
@@ -203,7 +226,7 @@ export const Loader = (() => {
 .rc-ok{animation-name:paO}@keyframes paO{0%,48%{transform:scale(0)}56%{transform:scale(1.2)}62%,82%{transform:none}92%,100%{transform:scale(0)}}`,
     },
     immagini: {
-      html: `<i class="ld-pg np im-pg" style="left:84px;top:26px;width:58px;height:78px"></i>${[0, 1, 2].map(i => `<i class="im-ph" style="left:${88}px;top:${30}px;animation-delay:${(i * .35).toFixed(2)}s;background:${['#F59E0B', '#22C55E', '#3B82F6'][i]}"><i class="im-m"></i><i class="im-s"></i></i>`).join('')}`,
+      html: `<i class="ld-pg np im-pg" style="left:84px;top:26px;width:58px;height:78px"></i>${[0, 1, 2].map(i => `<i class="im-ph" style="left:${88}px;top:${30}px;animation-delay:${(i * 0.35).toFixed(2)}s;background:${['#F59E0B', '#22C55E', '#3B82F6'][i]}"><i class="im-m"></i><i class="im-s"></i></i>`).join('')}`,
       css: `.im-pg::before{display:none}
 .im-ph{width:50px;height:38px;border-radius:4px;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.18);border:2px solid #fff;animation-name:imP}
 .im-m{left:-6px;bottom:-10px;width:40px;height:30px;background:rgba(255,255,255,.55);transform:rotate(45deg)}
@@ -211,7 +234,7 @@ export const Loader = (() => {
 @keyframes imP{0%{transform:translate(-80px,-40px) rotate(-20deg);opacity:0}12%{opacity:1}30%,80%{transform:translate(0,0) rotate(0);opacity:1}95%,100%{transform:translate(0,0);opacity:0}}`,
     },
     immaginipdf: {
-      html: `${pg('ip-src', 'left:34px;top:30px')}${[0, 1, 2].map(i => `<i class="im-ph ip-ph" style="left:44px;top:42px;animation-delay:${(i * .3).toFixed(1)}s;background:${['#F59E0B', '#22C55E', '#3B82F6'][i]};--tx:${100 + i * 26}px;--ty:${-22 + i * 22}px"><i class="im-m"></i><i class="im-s"></i></i>`).join('')}`,
+      html: `${pg('ip-src', 'left:34px;top:30px')}${[0, 1, 2].map(i => `<i class="im-ph ip-ph" style="left:44px;top:42px;animation-delay:${(i * 0.3).toFixed(1)}s;background:${['#F59E0B', '#22C55E', '#3B82F6'][i]};--tx:${100 + i * 26}px;--ty:${-22 + i * 22}px"><i class="im-m"></i><i class="im-s"></i></i>`).join('')}`,
       css: `.im-ph{width:42px;height:32px;border-radius:4px;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.18);border:2px solid #fff}
 .im-m{left:-6px;bottom:-10px;width:36px;height:26px;background:rgba(255,255,255,.55);transform:rotate(45deg)}.im-s{right:5px;top:4px;width:8px;height:8px;border-radius:50%;background:#fff}
 .ip-ph{animation-name:ipP}@keyframes ipP{0%,10%{transform:none;opacity:0}20%{opacity:1}50%,85%{transform:translate(var(--tx),var(--ty)) rotate(6deg);opacity:1}100%{transform:translate(var(--tx),var(--ty));opacity:0}}`,
@@ -234,7 +257,7 @@ export const Loader = (() => {
 .pr-aes{animation-name:prA}@keyframes prA{0%,42%{opacity:0;transform:scale(.7)}52%,88%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     migliora: {
-      html: `<i class="mg-ph" style="left:74px;top:24px"><i class="mg-txt"></i><i class="mg-dark"></i></i>${[16, 12, 18].map((z, i) => `<i class="mg-sp" style="left:${[66, 150, 140][i]}px;top:${[18, 30, 92][i]}px;animation-delay:${(.6 + i * .2).toFixed(1)}s">${STAR(z)}</i>`).join('')}`,
+      html: `<i class="mg-ph" style="left:74px;top:24px"><i class="mg-txt"></i><i class="mg-dark"></i></i>${[16, 12, 18].map((z, i) => `<i class="mg-sp" style="left:${[66, 150, 140][i]}px;top:${[18, 30, 92][i]}px;animation-delay:${(0.6 + i * 0.2).toFixed(1)}s">${STAR(z)}</i>`).join('')}`,
       css: `.mg-ph{width:72px;height:80px;background:#fff;border-radius:4px;box-shadow:0 5px 14px rgba(20,20,30,.18);animation-name:mgP;overflow:hidden}
 @keyframes mgP{0%,15%{transform:rotate(-14deg) skewX(6deg) scale(.92)}45%,85%{transform:none}100%{transform:rotate(-14deg) skewX(6deg) scale(.92)}}
 .mg-txt{left:9px;right:12px;top:12px;bottom:10px;background:repeating-linear-gradient(#3A3D46 0 2.5px,transparent 2.5px 7px)}
@@ -251,7 +274,7 @@ export const Loader = (() => {
 .cf-sw{font:800 18px/1 var(--font,system-ui);color:var(--hue);animation-name:cfS}@keyframes cfS{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}`,
     },
     assistente: {
-      html: `<i class="as-w" style="left:26px;top:30px">${STAR(34)}</i>${[0, 1, 2].map(i => `<i class="as-r" style="left:78px;top:${24 + i * 28}px;animation-delay:${(.3 + i * .5).toFixed(1)}s"><i class="vf-k">${CHK}</i><i class="vf-b"></i></i>`).join('')}`,
+      html: `<i class="as-w" style="left:26px;top:30px">${STAR(34)}</i>${[0, 1, 2].map(i => `<i class="as-r" style="left:78px;top:${24 + i * 28}px;animation-delay:${(0.3 + i * 0.5).toFixed(1)}s"><i class="vf-k">${CHK}</i><i class="vf-b"></i></i>`).join('')}`,
       css: `.as-w{font-size:30px;color:var(--hue);line-height:1;animation-name:asW}@keyframes asW{0%,100%{transform:rotate(-12deg) scale(.9)}50%{transform:rotate(14deg) scale(1.1)}}
 .as-r{width:120px;height:18px;background:#fff;border-radius:9px;box-shadow:0 3px 8px rgba(20,20,30,.12);animation-name:asR}
 .as-r .vf-k{left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#16A34A;display:grid;place-items:center}.as-r .vf-k svg{position:static;width:9px;height:9px}
@@ -259,14 +282,14 @@ export const Loader = (() => {
 @keyframes asR{0%{opacity:0;transform:translateX(-14px)}12%,85%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     analisi: {
-      html: `<i class="xb-ch" style="left:40px;top:18px;width:144px;height:90px">${[30, 44, 38, 58, 70].map((hh, i) => `<i class="xb-b" style="left:${14 + i * 25}px;height:${hh}px;animation-delay:${(i * .15).toFixed(2)}s"></i>`).join('')}<svg class="an-ln" style="left:10px;top:8px" width="124" height="60" viewBox="0 0 124 60" fill="none" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"><path pathLength="1" d="M4 48 L30 36 L56 40 L82 22 L108 8"/></svg></i>`,
+      html: `<i class="xb-ch" style="left:40px;top:18px;width:144px;height:90px">${[30, 44, 38, 58, 70].map((hh, i) => `<i class="xb-b" style="left:${14 + i * 25}px;height:${hh}px;animation-delay:${(i * 0.15).toFixed(2)}s"></i>`).join('')}<svg class="an-ln" style="left:10px;top:8px" width="124" height="60" viewBox="0 0 124 60" fill="none" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"><path pathLength="1" d="M4 48 L30 36 L56 40 L82 22 L108 8"/></svg></i>`,
       css: `.xb-ch{background:#fff;border-radius:8px;box-shadow:0 5px 14px rgba(20,20,30,.15)}
 .xb-b{bottom:10px;width:14px;border-radius:3px 3px 0 0;background:var(--hue);transform-origin:bottom;animation-name:xbB}
 @keyframes xbB{0%,10%{transform:scaleY(0)}35%,88%{transform:scaleY(1)}100%{transform:scaleY(0)}}
 .an-ln path{stroke-dasharray:1;stroke-dashoffset:1;animation:anL ${D}s infinite ease-in-out}@keyframes anL{0%,35%{stroke-dashoffset:1}65%,88%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}`,
     },
     estrai: {
-      html: `${pg('', 'left:24px;top:22px;width:58px;height:80px')}<i class="vf-lens" style="left:34px;top:34px"></i>${['€ 1.220,00', 'IT60 X054…', '12/03/2026'].map((t, i) => `<i class="ld-chip es-c" style="left:108px;top:${26 + i * 28}px;animation-delay:${(.3 + i * .35).toFixed(2)}s">${t}</i>`).join('')}`,
+      html: `${pg('', 'left:24px;top:22px;width:58px;height:80px')}<i class="vf-lens" style="left:34px;top:34px"></i>${['€ 1.220,00', 'IT60 X054…', '12/03/2026'].map((t, i) => `<i class="ld-chip es-c" style="left:108px;top:${26 + i * 28}px;animation-delay:${(0.3 + i * 0.35).toFixed(2)}s">${t}</i>`).join('')}`,
       css: `.vf-lens{width:28px;height:28px;border-radius:50%;border:4px solid var(--hue);background:rgba(255,255,255,.35);animation-name:esL}
 .vf-lens::after{content:"";position:absolute;width:4px;height:12px;border-radius:2px;background:var(--hue);left:25px;top:22px;transform:rotate(-45deg)}
 @keyframes esL{0%{transform:none}33%{transform:translate(10px,20px)}66%{transform:translate(2px,36px)}100%{transform:none}}
@@ -274,7 +297,7 @@ export const Loader = (() => {
     },
     // pagine e lavori senza uno strumento (ricette, progetti, cloud): un nastro di passaggi
     lavoro: {
-      html: `<i class="lv-belt" style="left:20px;top:84px"></i>${[0, 1, 2].map(i => pg('lv-p', `left:-50px;top:30px;width:38px;height:50px;animation-delay:${(i * D / 3).toFixed(2)}s`)).join('')}<i class="lv-st" style="left:98px;top:16px">${STAR(24)}</i>`,
+      html: `<i class="lv-belt" style="left:20px;top:84px"></i>${[0, 1, 2].map(i => pg('lv-p', `left:-50px;top:30px;width:38px;height:50px;animation-delay:${((i * D) / 3).toFixed(2)}s`)).join('')}<i class="lv-st" style="left:98px;top:16px">${STAR(24)}</i>`,
       css: `.lv-belt{width:184px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--hue) 60%,#fff) 0 8px,color-mix(in srgb,var(--hue) 30%,#fff) 8px 16px)}
 .lv-p{animation-name:lvP;animation-timing-function:linear}
 @keyframes lvP{0%{transform:translateX(0)}100%{transform:translateX(320px)}}
@@ -285,24 +308,60 @@ export const Loader = (() => {
   const ALIAS = { pdfaverifica: 'verificapdfa' };
   // regole della scena dentro .ld-<id> e animazioni con nomi propri (due scene possono usare lo stesso nome)
   function scope(css, id) {
-    css = css.replace(/@keyframes\s+([\w-]+)/g, (m, n) => `@keyframes ${n}_${id}`).replace(/animation-name:\s*([\w-]+)/g, (m, n) => `animation-name:${n}_${id}`).replace(/animation:\s*([A-Za-z][\w-]*)\s/g, (m, n) => `animation:${n}_${id} `);
-    let out = '', i = 0, depth = 0, sel = '';
+    css = css
+      .replace(/@keyframes\s+([\w-]+)/g, (m, n) => `@keyframes ${n}_${id}`)
+      .replace(/animation-name:\s*([\w-]+)/g, (m, n) => `animation-name:${n}_${id}`)
+      .replace(/animation:\s*([A-Za-z][\w-]*)\s/g, (m, n) => `animation:${n}_${id} `);
+    let out = '',
+      i = 0,
+      depth = 0,
+      sel = '';
     while (i < css.length) {
       const c = css[i];
       if (depth === 0 && c === '{') {
-        const s2 = sel.trim(); sel = '';
-        if (s2.startsWith('@')) { let d = 1, j = i + 1; while (j < css.length && d) { if (css[j] === '{') d++; else if (css[j] === '}') d--; j++; } out += s2 + css.slice(i, j) + '\n'; i = j; continue; }
-        out += s2.split(',').map(x => `.ld-${id} ${x.trim()}`).join(',') + '{'; depth = 1; i++; continue;
+        const s2 = sel.trim();
+        sel = '';
+        if (s2.startsWith('@')) {
+          let d = 1,
+            j = i + 1;
+          while (j < css.length && d) {
+            if (css[j] === '{') d++;
+            else if (css[j] === '}') d--;
+            j++;
+          }
+          out += s2 + css.slice(i, j) + '\n';
+          i = j;
+          continue;
+        }
+        out +=
+          s2
+            .split(',')
+            .map(x => `.ld-${id} ${x.trim()}`)
+            .join(',') + '{';
+        depth = 1;
+        i++;
+        continue;
       }
-      if (depth > 0) { out += c; if (c === '{') depth++; else if (c === '}') { depth--; if (!depth) out += '\n'; } i++; continue; }
-      sel += c; i++;
+      if (depth > 0) {
+        out += c;
+        if (c === '{') depth++;
+        else if (c === '}') {
+          depth--;
+          if (!depth) out += '\n';
+        }
+        i++;
+        continue;
+      }
+      sel += c;
+      i++;
     }
     return out;
   }
   let injected = new Set();
   function inject(id) {
     if (!injected.size) document.head.append(h('style', { id: 'ld-css' }, inLegacy(BASE)));
-    if (injected.has(id)) return; injected.add(id);
+    if (injected.has(id)) return;
+    injected.add(id);
     // ogni scena con le classi dentro .ld-<id> per non pestarsi i piedi
     document.head.append(h('style', { 'data-ld': id }, inLegacy(scope(S[id].css, id))));
   }

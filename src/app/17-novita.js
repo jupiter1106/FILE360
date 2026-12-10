@@ -14,164 +14,444 @@ import { Scoperta } from './17b-scoperta.js';
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
-  { v: '2.15', nome: 'Più veloce e i tuoi file in primo piano', data: '2026-12-09', punti: [
-    ['meglio', 'file360 si apre molto più in fretta, soprattutto sul telefono: la pagina è pronta in circa metà del tempo di prima.'],
-    ['meglio', 'Aprendo un file con file360 (doppio clic o «Apri con») vedi subito il file, senza l’animazione iniziale.'],
-    ['nuovo', 'Se dal file aperto passi a uno strumento, in alto trovi «Torna alla visualizzazione» (su telefono «Torna») per tornare al file con un clic.'],
-    ['nuovo', 'Su Windows i file che apri con file360 hanno un’icona con il formato scritto in viola (PDF, DOC, XLS, ZIP...). Avvia di nuovo lo script del tasto destro e scegli 1.'],
-    ['corretto', 'Tasto destro sugli ZIP: se sul computer c’erano più installazioni di file360, lo script ora sceglie quella giusta e ti dice come togliere le vecchie.']] },
-  { v: '2.14.1', nome: 'Tasto destro sugli ZIP', data: '2026-12-09', punti: [
-    ['corretto', 'Clic destro su uno ZIP › file360 › «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.']] },
-  { v: '2.14', nome: 'Ritaglia, stampa e ZIP intelligenti', data: '2026-12-09', prova: ['modifica'], punti: [
-    ['nuovo', 'Modifica PDF › Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.', 'modifica'],
-    ['nuovo', 'Nel visore c’è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],
-    ['nuovo', 'Aprendo uno ZIP, file360 propone cosa farci: aprire le fatture, leggere il bilancio, unire i PDF, mettere le foto in un PDF, verificare le firme.'],
-    ['nuovo', '«Vedi tutti»: le anteprime di tutti i file dello ZIP in una griglia da scorrere; con un clic apri quello che ti serve.'],
-    ['nuovo', 'Su Windows, clic destro su uno ZIP › file360: estrai qui, in una cartella o con le tue scelte, oppure guarda cosa contiene. Dal menu laterale.'],
-    ['meglio', 'Nomi più chiari: «Collega il telefono al computer» e «Chat dello studio» (messaggi, file, schermo e compiti con i colleghi).', 'passa'],
-    ['meglio', 'La chat dello studio mostra le spunte: consegnato al computer del collega e letto.', 'passa'],
-    ['meglio', 'Fasce in alto più sottili in ogni strumento: più spazio per il file e meno scorrimento.'],
-    ['meglio', 'Il pulsante «Installa» è in vista finché file360 non è installata; nel menu laterale vedi da quando è installata.']] },
-  { v: '2.13', nome: 'Apri con file360', data: '2026-12-09', punti: [
-    ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
-    ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],
-    ['nuovo', '«Lavora sul file», in alto, apre a lato tutto ciò che puoi farci; se non lo tocchi resta solo il file. Con «indietro» torni al file.'],
-    ['nuovo', 'Nel visore: testo selezionabile e cercabile, zoom (anche Ctrl + e Ctrl −), password chiesta nella pagina, più file aperti insieme.'],
-    ['corretto', '«Cosa ho notato» elenca per nome tutti i dati personali trovati (società, date, importi…), senza voci incomplete.']] },
-  { v: '2.12.1', nome: 'Nomi accentati negli ZIP', data: '2026-12-04', punti: [
-    ['corretto', 'Gli ZIP creati da file360 mostrano i nomi con accenti giusti anche su Linux: «perché.pdf» resta «perché.pdf» quando lo apri.', 'dividizip'],
-    ['corretto', 'Lo ZIP dei PDF delle fatture conserva gli accenti nei nomi (per esempio «Forlì») anche aperto su Linux.', 'fatture']] },
-  { v: '2.12',nome: 'Scopri file360', data: '2026-12-04', punti: [
-    ['nuovo', 'Il bollino «Nuovo» segna gli strumenti arrivati dalla tua ultima visita; «Aggiornato» quelli che usi e che nel frattempo sono cambiati.'],
-    ['nuovo', 'Quando apri uno strumento aggiornato, una riga sotto il titolo ti dice cosa è cambiato e cosa puoi fare ora.'],
-    ['nuovo', '«Lo sapevi?», a intervalli regolari in home, Progetti, Attività e nelle altre sezioni: uno strumento che non hai mai usato o non fino in fondo, da provare con un tocco.'],
-    ['meglio', 'Le novità mostrano tutti gli aggiornamenti dalla tua ultima visita, non solo l’ultimo, con il pulsante per aprire ciò che è nuovo.'],
-    ['meglio', 'Note di rilascio riscritte: per ogni versione, in breve, cosa è nuovo, cosa è migliorato e cosa è stato corretto.']] },
-  { v: '2.11', nome: 'ZIP: crea, dividi, estrai', data: '2026-12-04', strumenti: ['dividizip'], punti: [
-    ['nuovo', 'Nuovo strumento «ZIP: crea, dividi, estrai»: una cartella o dei file diventano uno ZIP, o più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC).', 'dividizip'],
-    ['nuovo', 'Dividi uno ZIP grande, anche di centinaia di MB, in ZIP più piccoli che si aprono ognuno da solo. Ogni ZIP viene ricontrollato file per file.', 'dividizip'],
-    ['nuovo', 'Apri uno ZIP come una cartella: cerchi, scegli ed estrai i file, oppure apri un documento direttamente in file360.', 'dividizip'],
-    ['nuovo', 'Password facoltativa: AES-256, la più sicura, o «compatibile», che si apre con un doppio clic su Windows e Mac.', 'dividizip']] },
-  { v: '2.10', nome: 'Firma col telefono', data: '2026-12-04', prova: ['moduli', 'modifica'], punti: [
-    ['nuovo', 'Firma con il dito sul telefono: in «La tua firma» scegli «Col telefono», inquadri il QR e la firma compare sul computer mentre la fai.', ['moduli', 'modifica']],
-    ['nuovo', 'La firma fatta sul telefono resta nitida a qualsiasi grandezza, con lo sfondo trasparente; scegli il colore e la salvi tra le tue firme.', ['moduli', 'modifica']]] },
-  { v: '2.9', nome: 'Dal telefono', data: '2026-12-04', prova: ['immagini'], punti: [
-    ['nuovo', 'Usa il telefono come scanner: scegli «Scansiona col telefono» e i fogli arrivano sul computer già raddrizzati e puliti.', ['immagini', 'migliora', 'ocr']],
-    ['nuovo', 'Cinque modi di scansione: pagine, libro (due pagine per scatto), documento fronte e retro, scontrino e foto.', ['immagini', 'migliora', 'ocr']],
-    ['nuovo', 'Le foto passano dal telefono al computer direttamente e cifrate, senza nessun server in mezzo.'],
-    ['meglio', 'Dalla seconda volta il telefono si collega da solo, senza QR, anche in «Invia file».', 'passa']] },
-  { v: '2.8.1', nome: 'Avvio più veloce', data: '2026-12-03', punti: [
-    ['meglio', 'La pagina risponde prima nei primi secondi dopo l’apertura.']] },
-  { v: '2.8', nome: 'Più chiaro, più fluido', data: '2026-12-03', punti: [
-    ['meglio', 'Nomi più chiari per diversi strumenti: per esempio «Passa file» ora si chiama «Invia file» e «Fai tutto tu» si chiama «Prepara il file».'],
-    ['meglio', 'Compiti: il modulo per un compito nuovo mostra subito tutti i campi (scadenza, priorità, persone, allegati).', 'compiti'],
-    ['corretto', 'Modifica: quello che tocchi per ultimo sta sempre sopra, anche rispetto a una copertura bianca messa prima.', 'modifica'],
-    ['meglio', 'Tutto più fluido, soprattutto sui computer meno potenti e mentre un file viene elaborato.']] },
-  { v: '2.7', nome: 'Compiti', data: '2026-12-03', prova: ['compiti'], punti: [
-    ['nuovo', 'Compiti: le cose da fare, tue e dello studio. Scrivi «F24 a Rossi venerdì alle 15 @Marco» e data, ora e persona si capiscono da sole.', 'compiti'],
-    ['nuovo', 'Assegna un compito a un collega: lui accetta o propone un’altra data, e quando ha finito tu lo verifichi.', 'compiti'],
-    ['nuovo', 'In ogni strumento c’è «Segnala»: se un file non viene bene puoi mandarlo, con il risultato, solo se dai il consenso.'],
-    ['corretto', 'Modifica sulle scansioni: niente più cifre sbagliate (come «08» al posto di «0») e niente aloni dove sposti il testo.', 'modifica'],
-    ['meglio', 'PDF in Word da scansione: documenti d’identità come immagine intera, caratteri e cifre della grandezza giusta, niente sottolineature inventate.', 'word'],
-    ['corretto', 'Controlla contratto ti avvisa quando il testo non è un contratto, invece di dire che va tutto bene.', 'leggicontratto'],
-    ['corretto', 'Vendite e Fatture pagate usano imponibile più IVA quando il totale della fattura manca o non torna, e te lo dicono.', ['vendite', 'incassi']],
-    ['meglio', 'Un file rovinato, vuoto o del tipo sbagliato dà sempre un messaggio chiaro.']] },
-  { v: '2.6', nome: 'Avvisi ovunque', data: '2026-12-03', prova: ['passa'], punti: [
-    ['nuovo', 'I messaggi dei colleghi arrivano come avviso anche mentre usi altri programmi, e rispondi direttamente dall’avviso.', 'passa'],
-    ['meglio', 'I file ricevuti in chat restano nella conversazione finché non scegli «Scarica».', 'passa'],
-    ['nuovo', 'Copia un messaggio, più messaggi o tutta la conversazione.', 'passa'],
-    ['meglio', 'Mostra lo schermo: i commenti di chi guarda restano visibili e arrivano anche come avviso.', 'passa']] },
-  { v: '2.5', nome: 'Mostra lo schermo', data: '2026-12-02', prova: ['passa'], punti: [
-    ['nuovo', 'Mostra lo schermo a un collega dalla chat: lo vede dal vivo e ti indica cosa fare con frecce, cerchi e penna.', 'passa'],
-    ['nuovo', '«Chiedi lo schermo»: chi ti aiuta chiede di vedere, tu accetti con un clic.', 'passa'],
-    ['nuovo', 'Chi guarda può ingrandire e salvare una foto con i segni; tu puoi mettere in pausa quando apri dati riservati.', 'passa'],
-    ['nuovo', 'Lo schermo va diretto da computer a computer, cifrato, senza audio e senza registrazioni.', 'passa']] },
-  { v: '2.4', nome: 'Lo studio in una chat', data: '2026-12-02', prova: ['passa'], punti: [
-    ['nuovo', 'La rete dello studio diventa una chat: scrivi a un collega, a un gruppo o a tutti, con testo e documenti.', 'passa'],
-    ['nuovo', 'Messaggi e file per chi ha file360 chiuso arrivano appena lo riapre, anche se tu hai già spento.', 'passa'],
-    ['nuovo', 'Finito un lavoro, «Continua con questo file» ti propone i passi utili e tutti gli strumenti adatti.'],
-    ['nuovo', 'Modifica come Word: copia formato, stili rapidi, spaziatura tra le lettere e le scorciatoie di Word.', 'modifica'],
-    ['nuovo', 'Cambia le tabelle del PDF in Modifica: aggiungi o togli righe e colonne, o elimina tutta la tabella.', 'modifica'],
-    ['meglio', 'Tabelle in Word ed Excel più fedeli all’originale, anche dalle scansioni.', ['word', 'excel']],
-    ['nuovo', 'Segnala un problema o un’idea dal menu, anche allegando il file: è cifrato.']] },
-  { v: '2.3', nome: 'Anche da ferma', data: '2026-12-01', punti: [
-    ['meglio', 'Con le animazioni spente la home resta ordinata: nessuna funzione nascosta o sovrapposta.'],
-    ['meglio', 'In tema scuro tutte le illustrazioni dei servizi si leggono bene.'],
-    ['meglio', 'Clicca in qualsiasi punto della sfera al centro della home per scegliere il file.']] },
-  { v: '2.2', nome: 'Home più leggera', data: '2026-11-30', punti: [
-    ['meglio', 'La rete dello studio funziona senza database e senza costi; i file vanno sempre diretti da computer a computer.', 'passa'],
-    ['meglio', 'Home più fluida; sui computer lenti si alleggerisce da sola, togliendo gli effetti più pesanti.']] },
-  { v: '2.1', nome: 'Orbita, più armoniosa', data: '2026-11-30', punti: [
-    ['meglio', 'Home più armoniosa: nessuno stacco tra l’orbita e la pagina, funzioni più distanziate e riquadri più compatti.'],
-    ['meglio', 'Con il mouse sopra, l’orbita rallenta e si ferma: è più facile scegliere uno strumento.'],
-    ['nuovo', 'Nel menu laterale c’è «Versioni e novità».']] },
-  { v: '2.0', nome: 'Orbita', data: '2026-11-30', punti: [
-    ['nuovo', 'Nuova home: il file al centro e gli strumenti intorno. Trascini il file su uno strumento e si apre già con il file.'],
-    ['nuovo', 'Lasci il file al centro e vedi subito tutto ciò che puoi farci, con i consigli per quel documento.'],
-    ['nuovo', 'Rete dello studio: mandi file ai computer dei colleghi come in una cartella condivisa, diretti e senza cloud.', 'passa'],
-    ['nuovo', 'Dal risultato di ogni strumento, «Manda a…» un collega.'],
-    ['nuovo', 'Le novità a ogni aggiornamento e la cronologia delle versioni.']] },
-  { v: '1.9', nome: 'Passa file', data: '2026-11-27', strumenti: ['passa', 'incassi', 'autentica', 'leggicontratto'], punti: [
-    ['nuovo', 'Passa file: telefono e computer si collegano con un QR e si scambiano file diretti e cifrati, senza cloud.', 'passa'],
-    ['nuovo', 'Nuovo: Fatture pagate. Confronta l’estratto conto con le fatture e ti dice quali sono state pagate davvero.', 'incassi'],
-    ['nuovo', 'Nuovo: PDF modificato? Controlla se un PDF è stato cambiato dopo la firma o dopo la creazione.', 'autentica'],
-    ['nuovo', 'Nuovo: Controlla contratto. Trova le clausole nulle o a rischio di un contratto ricevuto, con la norma.', 'leggicontratto'],
-    ['meglio', 'Le scansioni vengono lette da sole (OCR) prima di ogni lavorazione.'],
-    ['nuovo', '«Annulla» e «Ripristina originale» in ogni strumento che modifica.']] },
-  { v: '1.8', nome: 'Pagamenti', data: '2026-11-26', punti: [
-    ['nuovo', 'Il metodo di pagamento della fattura in Fatture elettroniche, QR di pagamento e Vendite e acquisti.', ['fatture', 'qrsepa', 'vendite']],
-    ['nuovo', '«Cosa compri»: cosa acquisti da ogni fornitore.', 'vendite'],
-    ['meglio', 'Centro privacy più chiaro.']] },
-  { v: '1.7', nome: 'Acquisti e mappa', data: '2026-11-25', punti: [
-    ['nuovo', 'Vendite e acquisti: fornitori, cassa e IVA, oltre ai clienti.', 'vendite'],
-    ['nuovo', 'Mappa stradale di tutta Italia, fino al numero civico.', 'vendite']] },
-  { v: '1.6', nome: 'Vendite', data: '2026-11-20', strumenti: ['vendite'], punti: [
-    ['nuovo', 'Nuovo: analisi delle vendite dalle fatture elettroniche, con i clienti sulla mappa.', 'vendite'],
-    ['meglio', 'Contratti più veloci da compilare, con il testo modificabile ovunque.', 'contratto'],
-    ['meglio', 'Testo scritto con l’AI?: più preciso, con lo stesso basso rischio di falsi allarmi.', 'rilevaai']] },
-  { v: '1.5', nome: 'Contratti e AI', data: '2026-11-19', strumenti: ['contratto', 'rilevaai'], punti: [
-    ['nuovo', 'Nuovo: Contratto di affitto e comodato, guidato passo passo nei limiti di legge, in PDF e Word.', 'contratto'],
-    ['nuovo', 'Nuovo: Testo scritto con l’AI?, con le prove trovate nel file e gli indizi di stile.', 'rilevaai'],
-    ['meglio', 'Oscura trova anche comuni, CAP, società, dati catastali e firme.', 'oscura']] },
-  { v: '1.4', nome: 'Sito', data: '2026-11-18', strumenti: ['pdfppt', 'annota', 'officepdf'], punti: [
-    ['nuovo', 'Una pagina per ogni strumento; dopo la prima visita il sito funziona anche senza rete.'],
-    ['meglio', 'I PDF prodotti si leggono con i lettori di schermo; OCR anche in inglese, francese, tedesco e spagnolo.'],
-    ['nuovo', 'Nuovi: PDF in PowerPoint, Commenti e note, Word, Excel e PowerPoint in PDF.', ['pdfppt', 'annota', 'officepdf']]] },
-  { v: '1.3', nome: 'file360', data: '2026-11-17', punti: [
-    ['nuovo', 'Officina PDF diventa file360.'],
-    ['meglio', 'Strumenti provati con file difficili: Oscura pulisce davvero tutto il file, le firme controllano la revoca, il PDF/A non trasforma le pagine in immagini.', ['oscura', 'firme', 'pdfa']],
-    ['meglio', 'PDF in Word con elenchi veri, documenti lunghi più veloci, Oscura su più file insieme.', ['word', 'oscura']]] },
-  { v: '1.2', nome: 'Officina PDF · scansioni e dati', data: '', quando: 'prima del 17 novembre 2026', punti: [
-    ['nuovo', 'Modifica le scansioni con le lettere originali del foglio.', 'modifica'],
-    ['nuovo', 'Dai documenti a Excel: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio.', ['estrattoconto', 'f24', 'visure', 'laboratorio']],
-    ['nuovo', 'QR di pagamento, Copia conforme, Misure in scala, Tavola grande, Conta parole, Tesi, Immagine in SVG.'],
-    ['nuovo', 'Strumenti consigliati per la tua professione, Google Drive, Centro privacy.']] },
-  { v: '1.0', nome: 'Officina PDF', data: '', quando: 'le origini', punti: [
-    ['nuovo', 'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, OCR, Word ed Excel, PDF/A, firme, fatture elettroniche, modifica, oscura e altri.']] },
+  {
+    v: '2.15',
+    nome: 'Più veloce e i tuoi file in primo piano',
+    data: '2026-12-09',
+    punti: [
+      ['meglio', 'file360 si apre molto più in fretta, soprattutto sul telefono: la pagina è pronta in circa metà del tempo di prima.'],
+      ['meglio', 'Aprendo un file con file360 (doppio clic o «Apri con») vedi subito il file, senza l’animazione iniziale.'],
+      ['nuovo', 'Se dal file aperto passi a uno strumento, in alto trovi «Torna alla visualizzazione» (su telefono «Torna») per tornare al file con un clic.'],
+      [
+        'nuovo',
+        'Su Windows i file che apri con file360 hanno un’icona con il formato scritto in viola (PDF, DOC, XLS, ZIP...). Avvia di nuovo lo script del tasto destro e scegli 1.',
+      ],
+      [
+        'corretto',
+        'Tasto destro sugli ZIP: se sul computer c’erano più installazioni di file360, lo script ora sceglie quella giusta e ti dice come togliere le vecchie.',
+      ],
+    ],
+  },
+  {
+    v: '2.14.1',
+    nome: 'Tasto destro sugli ZIP',
+    data: '2026-12-09',
+    punti: [
+      [
+        'corretto',
+        'Clic destro su uno ZIP › file360 › «Estrai qui» (e le altre voci) apriva solo la pagina iniziale: ora estrae. Avvia di nuovo lo script e scegli 1 per aggiornarlo.',
+      ],
+    ],
+  },
+  {
+    v: '2.14',
+    nome: 'Ritaglia, stampa e ZIP intelligenti',
+    data: '2026-12-09',
+    prova: ['modifica'],
+    punti: [
+      [
+        'nuovo',
+        'Modifica PDF › Ritaglia: scegli la parte del foglio da tenere, il resto viene eliminato davvero dal file. Anche uguale su tutte le pagine.',
+        'modifica',
+      ],
+      ['nuovo', 'Nel visore c’è «Stampa» (anche Ctrl+P); fatture, XML, XBRL, Word ed Excel si salvano come PDF con «Salva come PDF».'],
+      [
+        'nuovo',
+        'Aprendo uno ZIP, file360 propone cosa farci: aprire le fatture, leggere il bilancio, unire i PDF, mettere le foto in un PDF, verificare le firme.',
+      ],
+      ['nuovo', '«Vedi tutti»: le anteprime di tutti i file dello ZIP in una griglia da scorrere; con un clic apri quello che ti serve.'],
+      [
+        'nuovo',
+        'Su Windows, clic destro su uno ZIP › file360: estrai qui, in una cartella o con le tue scelte, oppure guarda cosa contiene. Dal menu laterale.',
+      ],
+      ['meglio', 'Nomi più chiari: «Collega il telefono al computer» e «Chat dello studio» (messaggi, file, schermo e compiti con i colleghi).', 'passa'],
+      ['meglio', 'La chat dello studio mostra le spunte: consegnato al computer del collega e letto.', 'passa'],
+      ['meglio', 'Fasce in alto più sottili in ogni strumento: più spazio per il file e meno scorrimento.'],
+      ['meglio', 'Il pulsante «Installa» è in vista finché file360 non è installata; nel menu laterale vedi da quando è installata.'],
+    ],
+  },
+  {
+    v: '2.13',
+    nome: 'Apri con file360',
+    data: '2026-12-09',
+    punti: [
+      ['nuovo', 'Con file360 installato sul computer, «Apri con file360» apre PDF, foto, fatture, bilanci XBRL, XML, Word, Excel, ZIP e ogni altro file.'],
+      ['nuovo', 'Il file si apre a tutta pagina: PDF e foto come sono, fatture elettroniche, bilanci XBRL, XML, Word ed Excel già trasformati in PDF.'],
+      ['nuovo', '«Lavora sul file», in alto, apre a lato tutto ciò che puoi farci; se non lo tocchi resta solo il file. Con «indietro» torni al file.'],
+      ['nuovo', 'Nel visore: testo selezionabile e cercabile, zoom (anche Ctrl + e Ctrl −), password chiesta nella pagina, più file aperti insieme.'],
+      ['corretto', '«Cosa ho notato» elenca per nome tutti i dati personali trovati (società, date, importi…), senza voci incomplete.'],
+    ],
+  },
+  {
+    v: '2.12.1',
+    nome: 'Nomi accentati negli ZIP',
+    data: '2026-12-04',
+    punti: [
+      ['corretto', 'Gli ZIP creati da file360 mostrano i nomi con accenti giusti anche su Linux: «perché.pdf» resta «perché.pdf» quando lo apri.', 'dividizip'],
+      ['corretto', 'Lo ZIP dei PDF delle fatture conserva gli accenti nei nomi (per esempio «Forlì») anche aperto su Linux.', 'fatture'],
+    ],
+  },
+  {
+    v: '2.12',
+    nome: 'Scopri file360',
+    data: '2026-12-04',
+    punti: [
+      ['nuovo', 'Il bollino «Nuovo» segna gli strumenti arrivati dalla tua ultima visita; «Aggiornato» quelli che usi e che nel frattempo sono cambiati.'],
+      ['nuovo', 'Quando apri uno strumento aggiornato, una riga sotto il titolo ti dice cosa è cambiato e cosa puoi fare ora.'],
+      [
+        'nuovo',
+        '«Lo sapevi?», a intervalli regolari in home, Progetti, Attività e nelle altre sezioni: uno strumento che non hai mai usato o non fino in fondo, da provare con un tocco.',
+      ],
+      ['meglio', 'Le novità mostrano tutti gli aggiornamenti dalla tua ultima visita, non solo l’ultimo, con il pulsante per aprire ciò che è nuovo.'],
+      ['meglio', 'Note di rilascio riscritte: per ogni versione, in breve, cosa è nuovo, cosa è migliorato e cosa è stato corretto.'],
+    ],
+  },
+  {
+    v: '2.11',
+    nome: 'ZIP: crea, dividi, estrai',
+    data: '2026-12-04',
+    strumenti: ['dividizip'],
+    punti: [
+      [
+        'nuovo',
+        'Nuovo strumento «ZIP: crea, dividi, estrai»: una cartella o dei file diventano uno ZIP, o più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC).',
+        'dividizip',
+      ],
+      [
+        'nuovo',
+        'Dividi uno ZIP grande, anche di centinaia di MB, in ZIP più piccoli che si aprono ognuno da solo. Ogni ZIP viene ricontrollato file per file.',
+        'dividizip',
+      ],
+      ['nuovo', 'Apri uno ZIP come una cartella: cerchi, scegli ed estrai i file, oppure apri un documento direttamente in file360.', 'dividizip'],
+      ['nuovo', 'Password facoltativa: AES-256, la più sicura, o «compatibile», che si apre con un doppio clic su Windows e Mac.', 'dividizip'],
+    ],
+  },
+  {
+    v: '2.10',
+    nome: 'Firma col telefono',
+    data: '2026-12-04',
+    prova: ['moduli', 'modifica'],
+    punti: [
+      [
+        'nuovo',
+        'Firma con il dito sul telefono: in «La tua firma» scegli «Col telefono», inquadri il QR e la firma compare sul computer mentre la fai.',
+        ['moduli', 'modifica'],
+      ],
+      [
+        'nuovo',
+        'La firma fatta sul telefono resta nitida a qualsiasi grandezza, con lo sfondo trasparente; scegli il colore e la salvi tra le tue firme.',
+        ['moduli', 'modifica'],
+      ],
+    ],
+  },
+  {
+    v: '2.9',
+    nome: 'Dal telefono',
+    data: '2026-12-04',
+    prova: ['immagini'],
+    punti: [
+      [
+        'nuovo',
+        'Usa il telefono come scanner: scegli «Scansiona col telefono» e i fogli arrivano sul computer già raddrizzati e puliti.',
+        ['immagini', 'migliora', 'ocr'],
+      ],
+      [
+        'nuovo',
+        'Cinque modi di scansione: pagine, libro (due pagine per scatto), documento fronte e retro, scontrino e foto.',
+        ['immagini', 'migliora', 'ocr'],
+      ],
+      ['nuovo', 'Le foto passano dal telefono al computer direttamente e cifrate, senza nessun server in mezzo.'],
+      ['meglio', 'Dalla seconda volta il telefono si collega da solo, senza QR, anche in «Invia file».', 'passa'],
+    ],
+  },
+  { v: '2.8.1', nome: 'Avvio più veloce', data: '2026-12-03', punti: [['meglio', 'La pagina risponde prima nei primi secondi dopo l’apertura.']] },
+  {
+    v: '2.8',
+    nome: 'Più chiaro, più fluido',
+    data: '2026-12-03',
+    punti: [
+      ['meglio', 'Nomi più chiari per diversi strumenti: per esempio «Passa file» ora si chiama «Invia file» e «Fai tutto tu» si chiama «Prepara il file».'],
+      ['meglio', 'Compiti: il modulo per un compito nuovo mostra subito tutti i campi (scadenza, priorità, persone, allegati).', 'compiti'],
+      ['corretto', 'Modifica: quello che tocchi per ultimo sta sempre sopra, anche rispetto a una copertura bianca messa prima.', 'modifica'],
+      ['meglio', 'Tutto più fluido, soprattutto sui computer meno potenti e mentre un file viene elaborato.'],
+    ],
+  },
+  {
+    v: '2.7',
+    nome: 'Compiti',
+    data: '2026-12-03',
+    prova: ['compiti'],
+    punti: [
+      [
+        'nuovo',
+        'Compiti: le cose da fare, tue e dello studio. Scrivi «F24 a Rossi venerdì alle 15 @Marco» e data, ora e persona si capiscono da sole.',
+        'compiti',
+      ],
+      ['nuovo', 'Assegna un compito a un collega: lui accetta o propone un’altra data, e quando ha finito tu lo verifichi.', 'compiti'],
+      ['nuovo', 'In ogni strumento c’è «Segnala»: se un file non viene bene puoi mandarlo, con il risultato, solo se dai il consenso.'],
+      ['corretto', 'Modifica sulle scansioni: niente più cifre sbagliate (come «08» al posto di «0») e niente aloni dove sposti il testo.', 'modifica'],
+      [
+        'meglio',
+        'PDF in Word da scansione: documenti d’identità come immagine intera, caratteri e cifre della grandezza giusta, niente sottolineature inventate.',
+        'word',
+      ],
+      ['corretto', 'Controlla contratto ti avvisa quando il testo non è un contratto, invece di dire che va tutto bene.', 'leggicontratto'],
+      [
+        'corretto',
+        'Vendite e Fatture pagate usano imponibile più IVA quando il totale della fattura manca o non torna, e te lo dicono.',
+        ['vendite', 'incassi'],
+      ],
+      ['meglio', 'Un file rovinato, vuoto o del tipo sbagliato dà sempre un messaggio chiaro.'],
+    ],
+  },
+  {
+    v: '2.6',
+    nome: 'Avvisi ovunque',
+    data: '2026-12-03',
+    prova: ['passa'],
+    punti: [
+      ['nuovo', 'I messaggi dei colleghi arrivano come avviso anche mentre usi altri programmi, e rispondi direttamente dall’avviso.', 'passa'],
+      ['meglio', 'I file ricevuti in chat restano nella conversazione finché non scegli «Scarica».', 'passa'],
+      ['nuovo', 'Copia un messaggio, più messaggi o tutta la conversazione.', 'passa'],
+      ['meglio', 'Mostra lo schermo: i commenti di chi guarda restano visibili e arrivano anche come avviso.', 'passa'],
+    ],
+  },
+  {
+    v: '2.5',
+    nome: 'Mostra lo schermo',
+    data: '2026-12-02',
+    prova: ['passa'],
+    punti: [
+      ['nuovo', 'Mostra lo schermo a un collega dalla chat: lo vede dal vivo e ti indica cosa fare con frecce, cerchi e penna.', 'passa'],
+      ['nuovo', '«Chiedi lo schermo»: chi ti aiuta chiede di vedere, tu accetti con un clic.', 'passa'],
+      ['nuovo', 'Chi guarda può ingrandire e salvare una foto con i segni; tu puoi mettere in pausa quando apri dati riservati.', 'passa'],
+      ['nuovo', 'Lo schermo va diretto da computer a computer, cifrato, senza audio e senza registrazioni.', 'passa'],
+    ],
+  },
+  {
+    v: '2.4',
+    nome: 'Lo studio in una chat',
+    data: '2026-12-02',
+    prova: ['passa'],
+    punti: [
+      ['nuovo', 'La rete dello studio diventa una chat: scrivi a un collega, a un gruppo o a tutti, con testo e documenti.', 'passa'],
+      ['nuovo', 'Messaggi e file per chi ha file360 chiuso arrivano appena lo riapre, anche se tu hai già spento.', 'passa'],
+      ['nuovo', 'Finito un lavoro, «Continua con questo file» ti propone i passi utili e tutti gli strumenti adatti.'],
+      ['nuovo', 'Modifica come Word: copia formato, stili rapidi, spaziatura tra le lettere e le scorciatoie di Word.', 'modifica'],
+      ['nuovo', 'Cambia le tabelle del PDF in Modifica: aggiungi o togli righe e colonne, o elimina tutta la tabella.', 'modifica'],
+      ['meglio', 'Tabelle in Word ed Excel più fedeli all’originale, anche dalle scansioni.', ['word', 'excel']],
+      ['nuovo', 'Segnala un problema o un’idea dal menu, anche allegando il file: è cifrato.'],
+    ],
+  },
+  {
+    v: '2.3',
+    nome: 'Anche da ferma',
+    data: '2026-12-01',
+    punti: [
+      ['meglio', 'Con le animazioni spente la home resta ordinata: nessuna funzione nascosta o sovrapposta.'],
+      ['meglio', 'In tema scuro tutte le illustrazioni dei servizi si leggono bene.'],
+      ['meglio', 'Clicca in qualsiasi punto della sfera al centro della home per scegliere il file.'],
+    ],
+  },
+  {
+    v: '2.2',
+    nome: 'Home più leggera',
+    data: '2026-11-30',
+    punti: [
+      ['meglio', 'La rete dello studio funziona senza database e senza costi; i file vanno sempre diretti da computer a computer.', 'passa'],
+      ['meglio', 'Home più fluida; sui computer lenti si alleggerisce da sola, togliendo gli effetti più pesanti.'],
+    ],
+  },
+  {
+    v: '2.1',
+    nome: 'Orbita, più armoniosa',
+    data: '2026-11-30',
+    punti: [
+      ['meglio', 'Home più armoniosa: nessuno stacco tra l’orbita e la pagina, funzioni più distanziate e riquadri più compatti.'],
+      ['meglio', 'Con il mouse sopra, l’orbita rallenta e si ferma: è più facile scegliere uno strumento.'],
+      ['nuovo', 'Nel menu laterale c’è «Versioni e novità».'],
+    ],
+  },
+  {
+    v: '2.0',
+    nome: 'Orbita',
+    data: '2026-11-30',
+    punti: [
+      ['nuovo', 'Nuova home: il file al centro e gli strumenti intorno. Trascini il file su uno strumento e si apre già con il file.'],
+      ['nuovo', 'Lasci il file al centro e vedi subito tutto ciò che puoi farci, con i consigli per quel documento.'],
+      ['nuovo', 'Rete dello studio: mandi file ai computer dei colleghi come in una cartella condivisa, diretti e senza cloud.', 'passa'],
+      ['nuovo', 'Dal risultato di ogni strumento, «Manda a…» un collega.'],
+      ['nuovo', 'Le novità a ogni aggiornamento e la cronologia delle versioni.'],
+    ],
+  },
+  {
+    v: '1.9',
+    nome: 'Passa file',
+    data: '2026-11-27',
+    strumenti: ['passa', 'incassi', 'autentica', 'leggicontratto'],
+    punti: [
+      ['nuovo', 'Passa file: telefono e computer si collegano con un QR e si scambiano file diretti e cifrati, senza cloud.', 'passa'],
+      ['nuovo', 'Nuovo: Fatture pagate. Confronta l’estratto conto con le fatture e ti dice quali sono state pagate davvero.', 'incassi'],
+      ['nuovo', 'Nuovo: PDF modificato? Controlla se un PDF è stato cambiato dopo la firma o dopo la creazione.', 'autentica'],
+      ['nuovo', 'Nuovo: Controlla contratto. Trova le clausole nulle o a rischio di un contratto ricevuto, con la norma.', 'leggicontratto'],
+      ['meglio', 'Le scansioni vengono lette da sole (OCR) prima di ogni lavorazione.'],
+      ['nuovo', '«Annulla» e «Ripristina originale» in ogni strumento che modifica.'],
+    ],
+  },
+  {
+    v: '1.8',
+    nome: 'Pagamenti',
+    data: '2026-11-26',
+    punti: [
+      ['nuovo', 'Il metodo di pagamento della fattura in Fatture elettroniche, QR di pagamento e Vendite e acquisti.', ['fatture', 'qrsepa', 'vendite']],
+      ['nuovo', '«Cosa compri»: cosa acquisti da ogni fornitore.', 'vendite'],
+      ['meglio', 'Centro privacy più chiaro.'],
+    ],
+  },
+  {
+    v: '1.7',
+    nome: 'Acquisti e mappa',
+    data: '2026-11-25',
+    punti: [
+      ['nuovo', 'Vendite e acquisti: fornitori, cassa e IVA, oltre ai clienti.', 'vendite'],
+      ['nuovo', 'Mappa stradale di tutta Italia, fino al numero civico.', 'vendite'],
+    ],
+  },
+  {
+    v: '1.6',
+    nome: 'Vendite',
+    data: '2026-11-20',
+    strumenti: ['vendite'],
+    punti: [
+      ['nuovo', 'Nuovo: analisi delle vendite dalle fatture elettroniche, con i clienti sulla mappa.', 'vendite'],
+      ['meglio', 'Contratti più veloci da compilare, con il testo modificabile ovunque.', 'contratto'],
+      ['meglio', 'Testo scritto con l’AI?: più preciso, con lo stesso basso rischio di falsi allarmi.', 'rilevaai'],
+    ],
+  },
+  {
+    v: '1.5',
+    nome: 'Contratti e AI',
+    data: '2026-11-19',
+    strumenti: ['contratto', 'rilevaai'],
+    punti: [
+      ['nuovo', 'Nuovo: Contratto di affitto e comodato, guidato passo passo nei limiti di legge, in PDF e Word.', 'contratto'],
+      ['nuovo', 'Nuovo: Testo scritto con l’AI?, con le prove trovate nel file e gli indizi di stile.', 'rilevaai'],
+      ['meglio', 'Oscura trova anche comuni, CAP, società, dati catastali e firme.', 'oscura'],
+    ],
+  },
+  {
+    v: '1.4',
+    nome: 'Sito',
+    data: '2026-11-18',
+    strumenti: ['pdfppt', 'annota', 'officepdf'],
+    punti: [
+      ['nuovo', 'Una pagina per ogni strumento; dopo la prima visita il sito funziona anche senza rete.'],
+      ['meglio', 'I PDF prodotti si leggono con i lettori di schermo; OCR anche in inglese, francese, tedesco e spagnolo.'],
+      ['nuovo', 'Nuovi: PDF in PowerPoint, Commenti e note, Word, Excel e PowerPoint in PDF.', ['pdfppt', 'annota', 'officepdf']],
+    ],
+  },
+  {
+    v: '1.3',
+    nome: 'file360',
+    data: '2026-11-17',
+    punti: [
+      ['nuovo', 'Officina PDF diventa file360.'],
+      [
+        'meglio',
+        'Strumenti provati con file difficili: Oscura pulisce davvero tutto il file, le firme controllano la revoca, il PDF/A non trasforma le pagine in immagini.',
+        ['oscura', 'firme', 'pdfa'],
+      ],
+      ['meglio', 'PDF in Word con elenchi veri, documenti lunghi più veloci, Oscura su più file insieme.', ['word', 'oscura']],
+    ],
+  },
+  {
+    v: '1.2',
+    nome: 'Officina PDF · scansioni e dati',
+    data: '',
+    quando: 'prima del 17 novembre 2026',
+    punti: [
+      ['nuovo', 'Modifica le scansioni con le lettere originali del foglio.', 'modifica'],
+      ['nuovo', 'Dai documenti a Excel: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio.', ['estrattoconto', 'f24', 'visure', 'laboratorio']],
+      ['nuovo', 'QR di pagamento, Copia conforme, Misure in scala, Tavola grande, Conta parole, Tesi, Immagine in SVG.'],
+      ['nuovo', 'Strumenti consigliati per la tua professione, Google Drive, Centro privacy.'],
+    ],
+  },
+  {
+    v: '1.0',
+    nome: 'Officina PDF',
+    data: '',
+    quando: 'le origini',
+    punti: [
+      [
+        'nuovo',
+        'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, OCR, Word ed Excel, PDF/A, firme, fatture elettroniche, modifica, oscura e altri.',
+      ],
+    ],
+  },
 ];
 export const Novita = (() => {
   const KEY = 'file360.versioneVista';
   // si guarda all'avvio, prima che l'app salvi le sue preferenze: c'era già qualcosa di file360 su questo dispositivo?
-  const GIA = (() => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k !== KEY && /^(file360|officina|passa-ruolo)/i.test(k)) return true; } } catch { } return false; })();
+  const GIA = (() => {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        if (k !== KEY && /^(file360|officina|passa-ruolo)/i.test(k)) return true;
+      }
+    } catch {}
+    return false;
+  })();
   // la scheda delle novità e la cronologia (NovitaCorpo, in novita-corpo.js) arrivano quando servono
   const corpo = () => carica('NovitaCorpo').then(m => m.NovitaCorpo);
-  const mostra = lista => corpo().then(N => N.mostra(lista), e => console.warn(e));
-  const cronologia = () => corpo().then(N => N.cronologia(), e => Errors.show(e));
+  const mostra = lista =>
+    corpo().then(
+      N => N.mostra(lista),
+      e => console.warn(e),
+    );
+  const cronologia = () =>
+    corpo().then(
+      N => N.cronologia(),
+      e => Errors.show(e),
+    );
   // le versioni uscite dopo l'ultima vista (dalla più recente); senza traccia, solo l'ultima
-  const perse = vista => { const i = vista ? VERSIONI.findIndex(x => x.v === vista) : -1; return i > 0 ? VERSIONI.slice(0, i) : [VERSIONI[0]]; };
+  const perse = vista => {
+    const i = vista ? VERSIONI.findIndex(x => x.v === vista) : -1;
+    return i > 0 ? VERSIONI.slice(0, i) : [VERSIONI[0]];
+  };
   // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
   function controlla() {
     try {
-      const vista = localStorage.getItem(KEY), ultima = VERSIONI[0].v;
+      const vista = localStorage.getItem(KEY),
+        ultima = VERSIONI[0].v;
       if (vista === ultima) return;
       const giaUsato = !!vista || GIA;
       // con uno strumento aperto la scheda aspetta il ritorno alla home: non copre mai il lavoro in corso
       const inStrumento = () => !!document.querySelector('#main .tool, #main .av');
-      if (giaUsato && inStrumento()) { addEventListener('hashchange', function dopo() { setTimeout(() => { if (inStrumento()) return; removeEventListener('hashchange', dopo); controlla(); }, 400); }); return; }
+      if (giaUsato && inStrumento()) {
+        addEventListener('hashchange', function dopo() {
+          setTimeout(() => {
+            if (inStrumento()) return;
+            removeEventListener('hashchange', dopo);
+            controlla();
+          }, 400);
+        });
+        return;
+      }
       localStorage.setItem(KEY, ultima);
-      if (giaUsato) { mostra(perse(vista)); if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita(); }
-    } catch { }
+      if (giaUsato) {
+        mostra(perse(vista));
+        if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita();
+      }
+    } catch {}
   }
   const etichetta = () => `Versione ${VERSIONI[0].v} · Novità`;
-  return { controlla, mostra, cronologia, etichetta, get ultima() { return VERSIONI[0]; } };
+  return {
+    controlla,
+    mostra,
+    cronologia,
+    etichetta,
+    get ultima() {
+      return VERSIONI[0];
+    },
+  };
 })();

@@ -29,7 +29,7 @@ const M = {
   'codice.file': { nome: 'File di codice', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'codice.righe': { nome: 'Righe di codice', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'codice.file_oltre_1500_righe': { nome: 'File oltre 1.500 righe', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 0, fase: 2 },
-  'codice.righe_max_file': { nome: 'Righe del file più lungo', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 800, fase: 2 },
+  'codice.righe_max_file': { nome: 'Righe del file più lungo', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 2 },   // righe formattate (Prettier, 2.7a)
   'codice.righe_oltre_200_car': { nome: 'Righe oltre 200 caratteri', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 30 }, obiettivo: 300, fase: 2 },
   'codice.globali': { nome: 'Nomi globali di primo livello', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 10, fase: 2 },
   'codice.accoppiamenti': { nome: 'Dipendenze implicite tra file (nomi globali)', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(5), obiettivo: 0, fase: 2 },

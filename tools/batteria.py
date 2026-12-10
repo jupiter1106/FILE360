@@ -115,6 +115,11 @@ def main():
     cattivi = sequenze_vietate()
     (out / 'sequenze.log').write_text(''.join(f'sequenza vietata in {c}\n' for c in cattivi))
     riga(('✗ sequenze-vietate: ' + ', '.join(cattivi)) if cattivi else '✓ sequenze-vietate'); rosse += ['sequenze-vietate'] if cattivi else []
+    # codice formattato (Prettier, regole in package.json) e import/export dei moduli in ordine
+    v, s, rc = esegui('formattazione', ['node', 'tools/build/formatta.js', '--controlla'], {}, 300, None, out)
+    riga('✓ formattazione' if v else f'✗ formattazione: node tools/build/formatta.js (log in {out}/formattazione.log)'); rosse += [] if v else ['formattazione']
+    v, s, rc = esegui('moduli-es', ['node', 'tools/build/moduli-es.js'], {}, 300, None, out)
+    riga('✓ moduli-es' if v else f'✗ moduli-es: import/export da aggiornare (log in {out}/moduli-es.log)'); rosse += [] if v else ['moduli-es']
     v, s, rc = esegui('tokens', ['python3', 'tools/tokens.py'], {}, 300, None, out)
     riga('✓ tokens' if v else f'✗ tokens (log in {out}/tokens.log)'); rosse += [] if v else ['tokens']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
