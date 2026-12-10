@@ -1,7 +1,8 @@
-import { Busy, HelpOnDemand, Stato, carica, clamp, codedError, loadLib, modal, pdfDocument, saveDoc, stripExt, toast } from './00-avvio.js';
+import { Busy, HelpOnDemand, Stato, carica, clamp, codedError, loadLib, modal, saveDoc, stripExt, toast } from './00-avvio.js';
 import { SEO, TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { Activity } from './16-firma-digitale-pades-con.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { PDFDocument, pdfDocument, rgb } from './librerie.js';
 import { showResultNow } from './risultato.js';
 /* file360 · attrezzi comuni degli strumenti PDF (apertura, intervalli di pagine, caratteri, linee di base, lavori in parallelo): arrivano con gli strumenti */
 // PDF cifrato? Lo dice il dizionario /Encrypt nelle ultime o nelle prime 128 KB (controllo veloce, a ogni apertura)

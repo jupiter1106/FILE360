@@ -1,9 +1,10 @@
-import { Brand, Busy, Stato, checkbox, download, iconBtn, modal, pdfDocument, plural, seg, showResult, toast, withBusy } from './00-avvio.js';
+import { Brand, Busy, Stato, checkbox, download, iconBtn, modal, plural, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { filesFromDrop } from './01-motore-testo-pdf.js';
 import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
 import { FattureKit } from './14-fatturekit-il-motore-di.js';
 import { sec, tick, workspace } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
+import { pdfDocument } from './librerie.js';
 import { EpcQr, QrPay } from '../pro.js';
 /* =====================================================================
    Fatture elettroniche — l'interfaccia di «Fatture XML» dentro file360.

@@ -1,10 +1,11 @@
-import { Busy, Errors, Jobs, Moduli, OPEN_MODALS, Stato, Store, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, isImage, isPdf, loadLib, modal, osservaDoc, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, Jobs, Moduli, OPEN_MODALS, Stato, Store, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, isImage, isPdf, loadLib, modal, osservaDoc, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { CAT_STYLE, FISCAL_GROUP, GROUPS, InstallTip, SEO, SHORT_DESC, TOOLS, dropOpens, handoff, nav, onLeave, pendingHandoff, starWrap, urlFor } from './01-motore-testo-pdf.js';
 import { Favs } from './02-preferiti-recenti-e-command.js';
 import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
 import { IS_SITE, IS_TOUCH, PAGES, h, ic } from './fondamenta.js';
+import { JSZip, degrees, librerie, pdfDocument } from './librerie.js';
 
 /* Anteprima di un risultato prima di scaricarlo — la facciata: «si può vedere?» si sa subito dall'estensione,
    il visore (PreviewCorpo, in anteprima.js) arriva al primo clic su «Anteprima» */
@@ -158,7 +159,7 @@ export const Flow = (() => {
       } else if (/\.zip$/.test(n) && f.size < 2e9) {
         // basta l'indice in fondo all'archivio (anche per ZIP di centinaia di MB); se non si legge, si apre tutto
         let names = await carica('zipNames').then(m => m.zipNames(f)).catch(() => null);
-        if (!names && f.size < 300e6 && typeof JSZip !== 'undefined') names = Object.keys((await JSZip.loadAsync(await f.arrayBuffer())).files);
+        if (!names && f.size < 300e6 && await librerie('jszip').then(() => true, () => false)) names = Object.keys((await JSZip.loadAsync(await f.arrayBuffer())).files);
         names ||= [];
         if (names.some(x => /(^|\/)[A-Za-z]{2}[A-Za-z0-9]{8,28}_[A-Za-z0-9]{1,5}\.xml(\.p7m)?$/i.test(x))) f._kind = 'fattura';
       }

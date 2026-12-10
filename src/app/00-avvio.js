@@ -3,63 +3,8 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Activity } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { BRAND_TTF, Blocchi, PDFDocument, StandardFonts, fontkit, librerie, pdfDocument, pronte, rgb } from './librerie.js';
 import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
-/* =====================================================================
-   file360 — core
-   ===================================================================== */
-/* ---------- librerie su richiesta: pdf-lib, JSZip, Tesseract e i caratteri del marchio ----------
-   La home non le usa: build.py le mette in blocchi rimandati (data-lib) che si eseguono la prima volta che il programma
-   ne nomina una (PDFLib e i suoi PDFDocument, rgb…, JSZip, Tesseract, BRAND_TTF), come pdf.js. Sul sito il codice si
-   scarica in anticipo nei momenti liberi; LibPigre.pronta() lo prepara senza mai bloccare la pagina in attesa della rete. */
-/* ---------- librerie in blocchi: pdf.js, pdf-lib, JSZip, Tesseract, i caratteri del marchio, la mappa ----------
-   build.py le mette in blocchi <script type="text/x-officina-later" data-lib="…"> che il browser non esegue: nel file
-   unico compressi dentro la pagina, sul sito file a parte (data-src) scaricati senza mai fermare la pagina. Si eseguono
-   una volta sola, la prima volta che servono. Spariscono quando le librerie diventano moduli (fase 2, passo 2.6). */
-export const Blocchi = {
-  el(lib) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`); return el && !el._fatto ? el : null; },
-  manca(el) { return !!(el && el.dataset.src && !el.textContent && !el._fatto); },
-  // il testo di un blocco senza mai fermare la pagina: sul sito si scarica (una volta sola, anche se lo chiedono in tanti)
-  testo(el) {
-    if (!this.manca(el)) return Promise.resolve();
-    const msg = 'Impossibile scaricare un componente necessario: controlla la connessione e riprova.';
-    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error(msg); return r.text(); }, () => { throw new Error(msg); })
-      .then(t => { if (!el.textContent) el.textContent = t; }, e => { el._p = null; throw e; });
-  },
-  // solo i getter su window (PDFLib, pdfjsLib…) possono chiedere una libreria non ancora scaricata: lettura sincrona di riserva
-  _src(el) {
-    if (this.manca(el)) { const x = new XMLHttpRequest(); x.open('GET', el.dataset.src, false); x.send(); if (x.status !== 200) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); el.textContent = x.responseText; }
-    if (!el.dataset.gz) return el.textContent; const bin = atob(testoAPezzi(el).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(pako.ungzip(u));
-  },
-  esegui(el) { if (!el || el._fatto) return; const s = document.createElement('script'); s.textContent = this._src(el); document.head.append(s); s.remove(); this.fatto(el); },
-  /* un blocco eseguito si segna e si toglie dalla pagina più tardi, insieme agli altri: ogni rimozione faceva ricalcolare lo
-     stile di tutta la home (le regole con :has() guardano i figli del corpo pagina). Così il ricalcolo è uno solo. */
-  _via: [], _tv: 0,
-  fatto(el) {
-    el._fatto = true; this._via.push(el);
-    if (el.dataset.parts) document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`).forEach(x => this._via.push(x));
-    clearTimeout(this._tv); this._tv = setTimeout(() => { const L = this._via; this._via = []; for (const x of L) x.remove(); }, 1500);
-  },
-  // sito: a pagina caricata e senza fretta si scaricano le librerie (non la mappa; con «risparmio dati» acceso, solo quando servono)
-  prefetch() {
-    if (navigator.connection?.saveData) return;
-    for (const el of document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')) this.testo(el).catch(() => { });
-  },
-};
-const LibPigre = {
-  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF', pako: 'pako' },   // pako rimandata solo sul sito
-  el(lib) { return Blocchi.el(lib); },
-  esegui(lib) { Blocchi.esegui(this.el(lib)); },
-  // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
-  async pronta(lib) { const el = this.el(lib); if (!el) return; await Blocchi.testo(el); this.esegui(lib); },
-};
-for (const [lib, nome] of Object.entries(LibPigre.GLOBALI)) if (LibPigre.el(lib)) Object.defineProperty(window, nome, { configurable: true,
-  get() { delete window[nome]; LibPigre.esegui(lib); return window[nome]; },
-  set(v) { Object.defineProperty(window, nome, { value: v, writable: true, configurable: true }); } });
-// i nomi di pdf-lib usati direttamente dal programma: globali che, al primo uso, prendono il valore da PDFLib (e poi restano)
-for (const n of ['PDFDocument', 'StandardFonts', 'rgb', 'degrees', 'BlendMode', 'LineCapStyle', 'pushGraphicsState', 'popGraphicsState', 'beginText',
-  'endText', 'setFontAndSize', 'showText', 'setTextRenderingMode', 'TextRenderingMode', 'rotateAndSkewTextDegreesAndTranslate', 'setCharacterSqueeze'])
-  Object.defineProperty(window, n, { configurable: true, get() { const v = PDFLib[n]; Object.defineProperty(window, n, { value: v, writable: true, configurable: true }); return v; } });
-
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
    «condizione ? elemento : null» sarebbe comparso «null» sullo schermo. Qui quei valori si saltano, ovunque. */
@@ -68,39 +13,10 @@ for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototy
   Object.defineProperty(P, k, { configurable: true, writable: true, value: function (...a) { return orig.apply(this, a.some(x => x == null || x === false) ? a.filter(x => x != null && x !== false) : a); } });
 }
 
-/* ---------- librerie compresse dentro la pagina (file unico): si aprono al primo uso ----------
-   Nel file sono blocchi gzip in base64 che il browser non esegue all'apertura: la pagina parte molto prima. */
-const LAZY_INLINE = {};
-// blocchi grandi in pezzi (build.py, a_pezzi): il testo intero è il primo pezzo più i successivi, nell'ordine
-export function testoAPezzi(el) { return el.dataset.parts ? el.textContent + [...document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`)].map(x => x.textContent).join('') : el.textContent; }
-function inlineLib(name) { return document.getElementById('lazy-' + name); }
-export function inlineText(name) {
-  return LAZY_INLINE[name] ||= (async () => {
-    const el = inlineLib(name);
-    // sito: i dati pesanti sono file a parte, scaricati la prima volta che servono (poi restano nella memoria del browser)
-    if (!el) { const u = window.OFFICINA_DATA && window.OFFICINA_DATA[name]; if (!u) return null; const r = await fetch(u); if (!r.ok) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); return r.text(); }
-    const bin = atob(el.textContent.trim()), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    if (typeof DecompressionStream !== 'undefined') return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return new TextDecoder().decode(pako.ungzip(bytes));
-  })();
-}
-
-/* ---------- pdf.js su richiesta ----------
-   Il motore che legge e disegna i PDF (370 KB) non serve per mostrare la home: build.py lo mette in un blocco compresso
-   che si esegue la prima volta che il programma chiede «pdfjsLib» (aprire un PDF, una miniatura). Sui computer si
-   prepara da solo in un momento libero dopo l'avvio; sui telefoni solo quando serve. */
-export const PdfJs = {
-  ready: false,
-  el() { return Blocchi.el('pdfjs'); },
-  load() { if (this.ready) return; this.ready = true; Blocchi.esegui(this.el()); setupPdfJs(); },
-  async pronta() { const el = this.el(); if (el) await Blocchi.testo(el); this.load(); },
-};
-
 /* ---------- carica: l'unica porta verso il codice che non parte con la pagina ----------
    const { startEdit } = await carica('startEdit') prepara il modulo che definisce quel nome (sul sito lo scarica, nel file
-   unico lo decomprime: la pagina non si ferma mai) e restituisce Moduli, i nomi a disposizione. Vale per i moduli e per
-   le librerie (pdflib, jszip, tesseract, brandttf, pdfjs). carica.pronto(…) dice se si possono avere subito, carica.subito(…)
+   unico lo decomprime: la pagina non si ferma mai) e restituisce Moduli, i nomi a disposizione. Le librerie esterne
+   arrivano invece con librerie(…) (src/app/librerie.js). carica.pronto(…) dice se si possono avere subito, carica.subito(…)
    li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo modulo è già stato eseguito (per gli usi
    facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo la scrive la build
    (tools/build/bundle.js) a partire dagli export dei moduli rimandati. */
@@ -117,16 +33,17 @@ function modulo(i) {
   return p;
 }
 export function carica(...nomi) {
-  return Promise.all(nomi.map(n => LibPigre.GLOBALI[n] ? LibPigre.pronta(n) : n === 'pdfjs' ? PdfJs.pronta() : n in Moduli ? null
+  return Promise.all(nomi.map(n => n in Moduli ? null
     : n in MODULI ? modulo(MODULI[n]) : Promise.reject(new Error(`carica: nessun modulo definisce «${n}»`)))).then(() => Moduli);
 }
-carica.pronto = (...nomi) => nomi.every(n => LibPigre.GLOBALI[n] ? !Blocchi.manca(LibPigre.el(n)) : n === 'pdfjs' ? !Blocchi.manca(PdfJs.el()) : n in Moduli);
+carica.pronto = (...nomi) => nomi.every(n => n in Moduli);
 carica.subito = (...nomi) => {
-  for (const n of nomi) if (LibPigre.GLOBALI[n]) LibPigre.esegui(n); else if (n === 'pdfjs') PdfJs.load(); else if (!(n in Moduli)) throw new Error(`carica.subito: «${n}» non è ancora pronto`);
+  for (const n of nomi) if (!(n in Moduli)) throw new Error(`carica.subito: «${n}» non è ancora pronto`);
   return Moduli;
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
-carica.tutti = () => Promise.all(SOTTOFONDO.map(modulo)).then(() => Moduli);
+// (con le due librerie che quasi ogni lavoro usa: pdf-lib per scrivere i PDF, JSZip per ZIP e Office)
+carica.tutti = () => Promise.all([...SOTTOFONDO.map(modulo), librerie('pdflib', 'jszip')]).then(() => Moduli);
 // «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
 // c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
 export function osservaDoc(bytes, paint) {
@@ -155,120 +72,7 @@ carica.inSottofondo = () => {
 };
 // la partenza (src/main.js): i nomi del nucleo sono subito in Moduli; window.file360 è la superficie per le prove automatiche
 export function registraNucleo(nucleo) { nucleo.forEach(registra); window.file360 = Moduli; }
-if (document.querySelector('script[data-lib="pdfjs"]')) Object.defineProperty(window, 'pdfjsLib', { configurable: true,
-  get() { delete window.pdfjsLib; PdfJs.load(); return window.pdfjsLib; },
-  set(v) { Object.defineProperty(window, 'pdfjsLib', { value: v, writable: true, configurable: true }); } });
 
-/* The pdf.js engine runs in a background worker (fast); if the browser blocks workers it runs in this page instead. */
-let PDFJS_MAIN = (() => { const w = window.pdfjsWorker; try { delete window.pdfjsWorker; } catch { window.pdfjsWorker = undefined; } return w; })();
-export let PDF_MAIN_THREAD = false, PDF_PORT_READY = null, PDF_SHARED_WORKER = null;
-// apertura di un PDF con pdf.js, dopo che il suo motore in background è pronto (stessa forma di getDocument: { promise })
-// il motore si prepara prima di leggere PDF_PORT_READY: alla prima apertura l'attesa del worker è compresa
-export const pdfDocument = src => ({ promise: PdfJs.pronta().then(() => PDF_PORT_READY).then(() => pdfjsLib.getDocument(PDF_SHARED_WORKER && !src.worker ? { ...src, worker: PDF_SHARED_WORKER } : src).promise) });
-function setupPdfJs() {
-  // il motore, già pronto nel worker: un solo motore condiviso, passato a ogni documento (chiudere un documento non lo spegne per gli altri)
-  const startPort = w => {
-    let settled = false;
-    return new Promise(res => {
-      const done = ok => {
-        if (settled) return; settled = true;
-        if (ok) { try { PDF_SHARED_WORKER = pdfjsLib.PDFWorker.fromPort({ port: w }); } catch (e) { console.warn(e); try { w.terminate(); } catch { } } }
-        else { try { w.terminate(); } catch { } }
-        res(ok);
-      };
-      w.addEventListener('message', e => { if (e.data && e.data.action === 'ready') done(true); });
-      w.addEventListener('error', () => done(false));
-      setTimeout(() => done(false), 10000);
-    });
-  };
-  try {
-    // sito pubblicato: il motore è un file a parte (in cache)
-    if (window.OFFICINA_PDFWORKER) pdfjsLib.GlobalWorkerOptions.workerSrc = window.OFFICINA_PDFWORKER;
-    else if (inlineLib('pdfworker')) {
-      // file unico: il motore è compresso nella pagina; si apre subito, in parallelo al resto
-      PDF_PORT_READY = (async () => {
-        try {
-          const code = await inlineText('pdfworker');
-          pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-          await startPort(new Worker(pdfjsLib.GlobalWorkerOptions.workerSrc));
-        } catch (e) { console.warn('Worker PDF non disponibile', e); }
-        PDF_PORT_READY = null;
-      })();
-    } else {
-      const code = document.getElementById('pdfjs-worker').textContent;
-      pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-      // aperta dal disco (file://) pdf.js considererebbe il motore di un'altra origine e lavorerebbe nella pagina
-      if (location.protocol === 'file:' || location.origin === 'null') {
-        PDF_PORT_READY = startPort(new Worker(pdfjsLib.GlobalWorkerOptions.workerSrc)).then(() => { PDF_PORT_READY = null; });
-      }
-    }
-  } catch (e) { console.warn('Worker PDF non disponibile', e); }
-  // ripiego: il motore nella pagina (preso dal blocco compresso solo se serve davvero)
-  try {
-    Object.defineProperty(pdfjsLib.PDFWorker, '_setupFakeWorkerGlobal', {
-      configurable: true,
-      get() {
-        if (!PDF_MAIN_THREAD) { PDF_MAIN_THREAD = true; console.info('file360: worker bloccato, elaborazione nella pagina'); }
-        return (async () => {
-          if (!PDFJS_MAIN && inlineLib('pdfworker')) {
-            const s = document.createElement('script'); s.textContent = await inlineText('pdfworker'); document.head.append(s); s.remove();
-            PDFJS_MAIN = window.pdfjsWorker;
-          }
-          if (!PDFJS_MAIN?.WorkerMessageHandler) throw new Error('Motore PDF non disponibile');
-          return PDFJS_MAIN.WorkerMessageHandler;
-        })();
-      },
-    });
-  } catch (e) { console.warn(e); }
-}
-
-/* librerie usate solo da alcune funzioni (HEIC, TIFF, firme delle ricevute, dizionario dell'OCR): nel sito arrivano quando servono */
-const LAZY_LIBS = {};
-export function need(name) {
-  if (inlineLib(name)) return LAZY_LIBS[name] ||= loadInline(name);
-  const src = window.OFFICINA_LIBS && window.OFFICINA_LIBS[name];
-  if (!src) return Promise.resolve();
-  return LAZY_LIBS[name] || (LAZY_LIBS[name] = new Promise((res, rej) => {
-    // heic2any crea il suo worker durante il caricamento: si conserva il codice per poterlo eseguire nella pagina se i worker sono bloccati
-    let restore = null;
-    if (name === 'heic') {
-      const C = URL.createObjectURL, W = window.Worker;
-      URL.createObjectURL = function (b) { if (b instanceof Blob && /javascript/.test(b.type)) window.__heicWorkerBlob = b; return C.apply(URL, arguments); };
-      window.Worker = function (u, o) { try { return new W(u, o); } catch (e) { return { __broken: true, postMessage() { }, addEventListener() { }, terminate() { } }; } };
-      restore = () => { URL.createObjectURL = C; window.Worker = W; };
-    }
-    const s = document.createElement('script'); s.src = src; s.async = true;
-    s.onload = () => { if (restore) restore(); res(); };
-    s.onerror = () => { if (restore) restore(); delete LAZY_LIBS[name]; s.remove(); rej(new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.')); };
-    document.head.append(s);
-  }));
-}
-// libreria compressa nella pagina: si decomprime e si esegue una volta sola
-async function loadInline(name) {
-  const code = await inlineText(name);
-  let restore = null;
-  if (name === 'heic') {
-    // heic2any crea il suo worker durante il caricamento: si conserva il codice per poterlo eseguire nella pagina se i worker sono bloccati
-    const C = URL.createObjectURL, W = window.Worker;
-    URL.createObjectURL = function (b) { if (b instanceof Blob && /javascript/.test(b.type)) window.__heicWorkerBlob = b; return C.apply(URL, arguments); };
-    window.Worker = function (u, o) { try { return new W(u, o); } catch (e) { return { __broken: true, postMessage() { }, addEventListener() { }, terminate() { } }; } };
-    restore = () => { URL.createObjectURL = C; window.Worker = W; };
-  }
-  try { const s = document.createElement('script'); s.textContent = code; document.head.append(s); s.remove(); }
-  finally { restore && restore(); }
-}
-// quando il browser è libero si preparano le librerie più usate, così al primo uso sono già pronte
-export function warmLibs(id, now = false) {
-  // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
-  const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
-  if (!id) { if (!IS_TOUCH) idle(() => PdfJs.pronta().then(() => idle(() => LibPigre.pronta('pdflib'), { timeout: 4000 }), () => { }), { timeout: 3000 }); return; }
-  // quasi ogni strumento scrive PDF: pdf-lib si prepara appena lo strumento si apre (senza aspettare il primo clic)
-  idle(() => LibPigre.pronta('pdflib'), { timeout: 1500 });
-  const want = { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] || [];
-  const list = want.filter(n => inlineLib(n) && !(LAZY_LIBS && LAZY_LIBS[n]));
-  const next = () => { const n = list.shift(); if (!n) return; idle(() => need(n).catch(() => {}).finally(next), { timeout: 4000 }); };
-  if (now) next(); else setTimeout(next, 600);
-}
 // fotocamera: un pulsante che apre direttamente la fotocamera posteriore (telefoni e tablet)
 export function cameraButton(onFiles, { label = 'Scatta una foto', cls = '' } = {}) {
   if (!IS_TOUCH) return null;
@@ -531,6 +335,7 @@ const Repair = {
     if (at < 0) throw codedError('Nel file non c’è un PDF da recuperare.', 'FORMAT');
     const tail = new TextDecoder('latin1').decode(b.subarray(Math.max(0, b.length - 4096)));
     const eof = tail.lastIndexOf('%%EOF'); if (eof >= 0) b = b.subarray(0, b.length - tail.length + eof + 5);
+    await librerie('pdflib');
     try {
       const d = await PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
       if (d.getPageCount() > 0) { const out = await d.save({ useObjectStreams: true }); await (await pdfDocument({ data: out.slice() }).promise).destroy(); return { bytes: out, how: 'struttura' }; }
@@ -949,6 +754,7 @@ export function showResult(outputs, opts = {}) {
 }
 
 export async function loadLib(bytes) {
+  await librerie('pdflib');
   const d = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   return d;
 }
@@ -1246,10 +1052,9 @@ export const Brand = (() => {
   const ITAL = new WeakSet();
   /* Instrument Sans nel PDF (r 500, m 600, b 700, x 700; corsivo = inclinato); se manca, Helvetica */
   async function pdfFonts(pdf) {
-    try { await need('fontkit'); } catch { }
-    await LibPigre.pronta('brandttf');
-    const T = window.BRAND_TTF;
-    if (!T || typeof fontkit === 'undefined') {
+    try { await librerie('fontkit', 'brandttf'); } catch { }
+    const T = pronte('brandttf') ? BRAND_TTF : null;
+    if (!T || !pronte('fontkit')) {
       const r = await pdf.embedFont(StandardFonts.Helvetica), b = await pdf.embedFont(StandardFonts.HelveticaBold);
       return { r, m: b, b, x: b, i: await pdf.embedFont(StandardFonts.HelveticaOblique), bi: await pdf.embedFont(StandardFonts.HelveticaBoldOblique), brand: false };
     }

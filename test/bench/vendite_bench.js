@@ -89,7 +89,7 @@ const LUOGHI = { 'Verdi Costruzioni S.r.l.': 'Modena', 'Bianchi Elettrotecnica S
     await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
     const xb = fs.readFileSync(await dl.path()).toString('base64');
-    const xl = await page.evaluate(async b64 => { const z = await JSZip.loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const sh = Object.keys(z.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)); const s2 = await z.file('xl/worksheets/sheet2.xml').async('string'); return { fogli: sh.length, righeClienti: (s2.match(/<row /g) || []).length }; }, xb);
+    const xl = await page.evaluate(async b64 => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const sh = Object.keys(z.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)); const s2 = await z.file('xl/worksheets/sheet2.xml').async('string'); return { fogli: sh.length, righeClienti: (s2.match(/<row /g) || []).length }; }, xb);
     if (xl.fogli === 15 && xl.righeClienti === ATT.clienti + 1) ok.push('Excel con 15 fogli (vendite, acquisti, categorie, prezzi, margini, ritenute) e tutti i clienti');
     // fornitori: dalla scheda Fornitori alla scheda del fornitore con che cosa gli compri
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(200);

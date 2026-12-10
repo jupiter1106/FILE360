@@ -1,7 +1,8 @@
-import { Busy, Errors, Stato, Store, carica, codedError, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, Stato, Store, carica, codedError, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
+import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } from './librerie.js';
 import { AutoName, embedImageFile } from './risultato.js';
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
@@ -9,7 +10,7 @@ const PadesSign = (() => {
   const toBin = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return s; };
   const SIG_LEN = 24576;   // spazio per la firma (byte): certificato, catena e attributi
   async function loadP12(bytes, password) {
-    await need('forge');
+    await librerie('forge');
     let p12 = null, err = null;
     const asn1 = forge.asn1.fromDer(toBin(bytes), { strict: false });
     for (const pw of [password, password === '' ? null : undefined].filter(x => x !== undefined)) { try { p12 = forge.pkcs12.pkcs12FromAsn1(asn1, false, pw); break; } catch (e) { err = e; } }
@@ -24,7 +25,7 @@ const PadesSign = (() => {
     return { key, cert, chain: certs.filter(c => c !== cert), name: cn, expired: cert.validity.notAfter < now, notAfter: cert.validity.notAfter };
   }
   async function sign(bytes, cred, { reason = 'Firma del documento', location = '', visible = false } = {}) {
-    await need('forge');
+    await librerie('forge');
     const { PDFName, PDFString, PDFHexString, PDFNumber, PDFArray } = PDFLib;
     const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
     const ctx = pdf.context, pages = pdf.getPages(), page = pages[pages.length - 1];

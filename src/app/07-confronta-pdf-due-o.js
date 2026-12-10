@@ -5,6 +5,7 @@ import { Report, batchOpenPdfs, batchRow, batchThumb } from './04-lavoro-anticip
 import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
 import { charOffsets, guessFont, parallelSlots, sec, workspace } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
+import { JSZip, PDFDocument, PDFLib, disponibile, pdfjsLib } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Confronta PDF: due o più versioni dello stesso documento. Le parole (anche dalle scansioni, con l'OCR)
@@ -290,7 +291,7 @@ export async function startConfronta(stage, files, tool) {
     for (let p = 1; p <= d.numPages && alive; p++) {
       const page = await d.pdfjs.getPage(p);
       let t = await DocDiff.textTokens(page, p);
-      if (t.map(x => x.t).join('').length < 20 && typeof Tesseract !== 'undefined') {
+      if (t.map(x => x.t).join('').length < 20 && disponibile('tesseract')) {
         r?.prog(null, `Pagina ${p}: lettura della scansione (OCR)…`);
         try { const rec = await ocrRecognizePage(await getW(k), d.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) }); t = DocDiff.ocrTokens(rec, page, p); rec.r.canvas.width = 0; rec.prep.release?.(); ocr++; } catch (e) { console.warn(e); }
       }

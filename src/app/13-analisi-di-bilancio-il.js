@@ -6,6 +6,7 @@ import { AnalisiDati, BilancioKit, ExcelKit, XbrlKit, XlsxOut, excelEngine, xbrl
 import { openPdf } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
+import { librerie } from './librerie.js';
 /* =====================================================================
    Analisi di bilancio — il motore (dal progetto DeltaFinance, riscritto per girare nel browser).
    1) lettura: dal file XBRL per concetto della tassonomia, dal PDF per voce (schema OIC, art. 2424 e 2425 c.c.);
@@ -1799,6 +1800,7 @@ const AnUI = (() => {
       try {
         const { text } = await xbrlPrepare(file);
         let D;
+        await librerie('pako');
         try { D = XbrlKit.build(text); }
         catch (e) { if (e.needTaxonomy) { await xbrlAskTaxonomy(e); D = XbrlKit.build(text); } else throw e; }
         return { f: BilAnalisi.fromXbrl(D, file.name), fonte: 'xbrl' };

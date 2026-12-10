@@ -1,9 +1,10 @@
-import { Brand, Busy, Errors, Jobs, Moduli, Stato, canvasToBytes, carica, checkbox, clamp, closeAllModals, copyText, fmtSize, isImage, lazyThumb, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Brand, Busy, Errors, Jobs, Moduli, Stato, canvasToBytes, carica, checkbox, clamp, closeAllModals, copyText, fmtSize, isImage, lazyThumb, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { OCRFix, OCRLayout, OCR_QUALITY, OCR_STATUS, PageOrient, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
 import { advanced, charOffsets, inParallel, openPdf, pageTransform, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
+import { JSZip, PDFDocument, PDFLib, StandardFonts, TextRenderingMode, UTIF, beginText, disponibile, endText, librerie, pdfDocument, pdfjsLib, popGraphicsState, pushGraphicsState, rgb, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze, setFontAndSize, setTextRenderingMode, showText } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { pageCard } from './strumenti-pagine.js';
 /* ---------- lavoro anticipato ----------
@@ -538,7 +539,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   const cache = createOcrCache(doc);
   const specEl = h('div', { class: 'spec-note', hidden: true });
   const allPages = Array.from({ length: N }, (_, i) => i + 1);
-  const canSpec = typeof Tesseract !== 'undefined' && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6);
+  const canSpec = disponibile('tesseract') && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6);
   const makeSpec = () => canSpec ? createOcrSpec(src, cache, {
     // le pagine che aspettano il miglioramento non si leggono in anticipo dall'originale
     pages: async s2 => { await imp.check; return (await ocrTodo(src, s2, allPages, hasText, wordMode)).todo.filter(p => !imp.held.has(p)); },
@@ -2244,7 +2245,7 @@ export async function startEstrai(stage, files) {
             const page = await d.pdfjs.getPage(p);
             const tc = await page.getTextContent();
             let text = tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join(''), items = DocFields.itemsFromPdf(tc, page.getViewport({ scale: 1 }));
-            if (text.replace(/\s/g, '').length < 20 && typeof Tesseract !== 'undefined') {
+            if (text.replace(/\s/g, '').length < 20 && disponibile('tesseract')) {
               r.prog(null, `Pagina ${p}: lettura della scansione (OCR)…`);
               try { const rec = await ocrRecognizePage(getW(k), d.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) }); text = rec.data.text || '';
                 items = (rec.data.lines || []).flatMap(l => (l.words || []).filter(w => (w.text || '').trim() && w.bbox && (w.confidence ?? 100) >= 30).map(w => ({ text: w.text, x0: w.bbox.x0, x1: w.bbox.x1, y0: w.bbox.y0, y1: w.bbox.y1 })));
@@ -2558,7 +2559,7 @@ export async function startToImages(stage, files) {
         if (st.mode === 'pages') {
           let pages = Array.from({ length: d.numPages }, (_, i) => i + 1);
           if (!many && st.range === 'some') pages = [...new Set(parseRanges(st.rangeText, d.numPages).flat())].sort((a, b) => a - b);
-          if (st.fmt === 'tif') await need('utif');
+          if (st.fmt === 'tif') await librerie('utif');
           if (!pages.length) throw new Error('Nessuna pagina scelta.');
           let done = 0;
           // quante pagine insieme: dipende da quanto sono grandi (a 600 dpi una pagina A4 occupa ~140 MB)

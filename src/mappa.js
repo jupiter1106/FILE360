@@ -1,4 +1,4 @@
-import { Blocchi, testoAPezzi } from './app/00-avvio.js';
+import { Blocchi, librerie, pako, testoAPezzi } from './app/librerie.js';
 import { GEO_IT } from './geo-it.js';
 /* ---------- Mappa stradale: dall'Italia intera fino al numero civico ----------
    La mappa si disegna nel browser (MapLibre GL) con lo stile del prodotto, dalle tessere vettoriali di OpenStreetMap
@@ -111,6 +111,7 @@ export const Mappa = (() => {
   async function gunzipJson(buf) {
     const u = new Uint8Array(buf); if (u[0] !== 0x1f || u[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(u));
     if (typeof DecompressionStream !== 'undefined') return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    await librerie('pako');
     return JSON.parse(new TextDecoder().decode(pako.ungzip(u)));
   }
   function indice(prov) {
@@ -223,7 +224,7 @@ export const Mappa = (() => {
     // caratteri: un blocco compresso con l'indice (build.py); il corsivo e i caratteri mancanti diventano il normale
     let glifiP = null;
     const glifiBin = () => glifiP ||= (async () => { const bin = atob(R.glifi.gz), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      return typeof DecompressionStream !== 'undefined' ? new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : pako.ungzip(u); })();
+      return typeof DecompressionStream !== 'undefined' ? new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : (await librerie('pako'), pako.ungzip(u)); })();
     maplibregl.addProtocol('glifi', async p => {
       const m = p.url.match(/^glifi:\/\/([^/]+)\/(\d+-\d+)/); if (!m) return { data: new ArrayBuffer(0) };
       let k = decodeURIComponent(m[1]).split(',')[0].trim().toLowerCase().replace(/\s+/g, '-') + '-' + m[2];
@@ -248,7 +249,9 @@ export const Mappa = (() => {
     const el = document.getElementById('lazy-' + name);
     if (!el) { const u = window.OFFICINA_DATA?.[name]; if (!u) return null; const r = await fetch(u); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; }
     const bin = atob(testoAPezzi(el).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return u[0] === 0x1f && u[1] === 0x8b ? pako.ungzip(u) : u;
+    if (u[0] !== 0x1f || u[1] !== 0x8b) return u;
+    await librerie('pako');
+    return pako.ungzip(u);
   }
   // le fonti: l'Italia d'insieme (cartella, sito o incorporata) e, se c'è, il dettaglio
   function fonti(conInsieme = true) {

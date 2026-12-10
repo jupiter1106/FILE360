@@ -108,7 +108,7 @@ test('modifica come Word: copia formato (anche doppio clic), stili, scorciatoie 
 test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più e in meno, eliminazione; il testo tolto sparisce davvero dal PDF', async b => {
   const salva = async page => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
-    return page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...require('fs').readFileSync(await dl.path())]); };
+    return page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...require('fs').readFileSync(await dl.path())]); };
   const apri = async () => { const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['../bench/tabelle/intestazione-unita.pdf']); await page.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await page.waitForTimeout(600); await page.locator('.v-overlay .ln-cell').nth(6).click(); await page.waitForSelector('.tb-bar'); return page; };
   // righe e colonne: la cella cliccata è «Consulenza fiscale» (prima colonna)
   let page = await apri();
@@ -159,7 +159,7 @@ test('Modifica › Ritaglia pagina: riquadro con maniglie, annulla, margini in m
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const fs = require('fs'), dati = [...fs.readFileSync(await dl.path())], orig = [...fs.readFileSync(fx('contratto.pdf'))];
   const v = await page.evaluate(async ([a, o, R]) => {
-    const prima = await pdfjsLib.getDocument({ data: new Uint8Array(o) }).promise, dopo = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise;
+    const prima = await file360.pdfDocument({ data: new Uint8Array(o) }).promise, dopo = await file360.pdfDocument({ data: new Uint8Array(a) }).promise;
     const p0 = await prima.getPage(1), vp = p0.getViewport({ scale: 1 }), p1 = await dopo.getPage(1), v1 = p1.getViewport({ scale: 1 });
     const x0 = R.fx0 * vp.width, x1 = R.fx1 * vp.width, y0 = R.fy0 * vp.height, y1 = R.fy1 * vp.height;
     const dentro = [], fuori = [];
@@ -598,7 +598,7 @@ test('PDF in Word da scansione: la copia del documento d’identità resta un’
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const buf = require('fs').readFileSync(await dl.path()); await page.keyboard.press('Escape'); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
   const r = await page.evaluate(async b64 => {
-    const z = await JSZip.loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string'), st = await z.file('word/styles.xml').async('string');
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string'), st = await z.file('word/styles.xml').async('string');
     const paras = d.split(/<\/w:p>/).map(p => ({ t: [...p.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join(''), sz: [...p.matchAll(/<w:sz w:val="(\d+)"/g)].map(m => +m[1] / 2) })).filter(p => p.t.trim());
     const all = paras.map(p => p.t).join('\n'), szOf = p => p.sz.length ? p.sz.sort((a, b) => a - b)[p.sz.length >> 1] : null;
     const body = paras.filter(p => /pratica|allegati|documentazione/i.test(p.t) && !/^Delega per/.test(p.t)).map(szOf).filter(Boolean), date = paras.find(p => /12\D03\D2026/.test(p.t));
@@ -664,7 +664,7 @@ test('PDF in PowerPoint: una diapositiva per pagina, pacchetto valido, testo mod
     await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
     const buf = require('fs').readFileSync(await dl.path()); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    return page.evaluate(async b64 => { const z = await JSZip.loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const slides = Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length; const s1 = await z.file('ppt/slides/slide1.xml').async('string'); const note = await z.file('ppt/notesSlides/notesSlide1.xml')?.async('string'); return { slides, ct: !!z.file('[Content_Types].xml'), boxes: (s1.match(/txBox="1"/g) || []).length, title: /<a:t>Contratto di fornitura n\. 145\/2026<\/a:t>/.test(s1) && /b="1"/.test(s1), pic: /<p:pic>/.test(s1), note: /Contratto di fornitura/.test(note || '') }; }, buf.toString('base64'));
+    return page.evaluate(async b64 => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); const slides = Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length; const s1 = await z.file('ppt/slides/slide1.xml').async('string'); const note = await z.file('ppt/notesSlides/notesSlide1.xml')?.async('string'); return { slides, ct: !!z.file('[Content_Types].xml'), boxes: (s1.match(/txBox="1"/g) || []).length, title: /<a:t>Contratto di fornitura n\. 145\/2026<\/a:t>/.test(s1) && /b="1"/.test(s1), pic: /<p:pic>/.test(s1), note: /Contratto di fornitura/.test(note || '') }; }, buf.toString('base64'));
   };
   const r = await get(); ok(r.slides === 3 && r.ct && r.boxes >= 5 && r.title && r.pic, JSON.stringify(r));
   await page.locator('.tool .seg button', { hasText: 'Pagine identiche' }).click();
@@ -688,7 +688,7 @@ test('Commenti e note: evidenziatura agganciata alle parole e nota, annotazioni 
   await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const zip = require('fs').readFileSync(await dl.path()).toString('base64');
-  const r = await page.evaluate(async z64 => { const z = await JSZip.loadAsync(Uint8Array.from(atob(z64), c => c.charCodeAt(0))); const pdfName = Object.keys(z.files).find(n => /\.pdf$/.test(n)), txtName = Object.keys(z.files).find(n => /\.txt$/.test(n));
+  const r = await page.evaluate(async z64 => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(z64), c => c.charCodeAt(0))); const pdfName = Object.keys(z.files).find(n => /\.pdf$/.test(n)), txtName = Object.keys(z.files).find(n => /\.txt$/.test(n));
     const d = await file360.pdfDocument({ data: await z.file(pdfName).async('uint8array') }).promise; const a = await (await d.getPage(1)).getAnnotations();
     return { a: a.map(x => [x.subtype, x.contentsObj?.str]), sum: await z.file(txtName).async('string') }; }, zip);
   ok(JSON.stringify(r.a) === JSON.stringify([['Highlight', 'Controllare il numero'], ['Text', 'Da rivedere']]), JSON.stringify(r.a));
@@ -1146,7 +1146,7 @@ test('OCR › scansione con testo aggiunto dopo: la scansione si legge comunque 
   await page.waitForSelector('.tool .ws'); await page.waitForFunction(() => /testo aggiunto/.test(document.querySelector('.page-label')?.innerText || ''), null, { timeout: 20000 });
   await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 180000 }); await page.waitForTimeout(300);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'PDF' }).first().click()]);
-  const txt = await page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, [...require('fs').readFileSync(await dl.path())]);
+  const txt = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, [...require('fs').readFileSync(await dl.path())]);
   ok(/sottoscritto/.test(txt) && /codice fiscale/i.test(txt) && /Contitolare/.test(txt), 'la scansione non è stata letta: ' + txt.slice(0, 200));
   ok((txt.match(/Bianchi/g) || []).length === 1 && (txt.match(/10100/g) || []).length === 1, 'testo aggiunto ripetuto: ' + txt.slice(0, 300));
 });
@@ -1178,7 +1178,7 @@ test('Modifica › scansione: il testo si riconosce da solo, si riscrive con lo 
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())], orig = [...require('fs').readFileSync(require('../lib').fx('modulo-scansione.pdf'))];
   const m = await page.evaluate(async ([a, o]) => {
-    const draw = async bytes => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise; return { g: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, text: (await pg.getTextContent()).items.map(i => i.str).join(' ') }; };
+    const draw = async bytes => { const d = await file360.pdfDocument({ data: new Uint8Array(bytes) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise; return { g: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, text: (await pg.getTextContent()).items.map(i => i.str).join(' ') }; };
     const A = await draw(o), B = await draw(a), S = 2;
     let diff = 0, n = 0; const inBox = (x, y) => x > 414 * S && x < 556 * S && y > 30 * S && y < 76 * S;
     for (let y = 0; y < A.h; y += 2) for (let x = 0; x < A.w; x += 2) { if (inBox(x, y)) continue; n++; const i = (y * A.w + x) * 4; if (Math.abs(A.g[i] - B.g[i]) > 40) diff++; }
@@ -1210,7 +1210,7 @@ test('Modifica › livelli nell’ordine delle azioni: testo scritto dopo il bia
   const c = await page.locator('.v-canvas').boundingBox();
   const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
   const ink = await page.evaluate(async ([a, A, B]) => {
-    const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
     const dark = R => { const X0 = Math.round(R.x0 * cv.width), X1 = Math.round(R.x1 * cv.width), Y0 = Math.round(R.y0 * cv.height), Y1 = Math.round(R.y1 * cv.height), id = x.getImageData(X0, Y0, X1 - X0, Y1 - Y0).data; let n = 0; for (let i = 0; i < id.length; i += 4) if (id[i] < 120) n++; return n; };
     return [dark(A), dark(B)];
   }, [out, rel(r1), rel(r2)]);
@@ -1238,7 +1238,7 @@ test('Modifica › livelli per TUTTO: conta l’ultima azione, anche uno spostam
   const c = await page.locator('.v-canvas').boundingBox();
   const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
   const ink = await page.evaluate(async ([a, A, B]) => {
-    const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
     const dark = R => { const X0 = Math.round(R.x0 * cv.width), X1 = Math.round(R.x1 * cv.width), Y0 = Math.round(R.y0 * cv.height), Y1 = Math.round(R.y1 * cv.height), id = x.getImageData(X0, Y0, X1 - X0, Y1 - Y0).data; let n = 0; for (let i = 0; i < id.length; i += 4) if (id[i] < 120) n++; return n; };
     return [dark(A), dark(B)];
   }, [out, rel(r1), rel(r2)]);
@@ -1304,7 +1304,7 @@ test('Modifica › scansione: cambiando una cifra il resto resta identico, con l
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())], orig = [...require('fs').readFileSync(require('../lib').fx('modulo-scansione.pdf'))];
   const m = await page.evaluate(async ([a, o]) => {
-    const draw = async bytes => { const d = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise; return { g: x.getImageData(0, 0, c.width, c.height).data, w: c.width, text: (await pg.getTextContent()).items.map(i => i.str).join(' ') }; };
+    const draw = async bytes => { const d = await file360.pdfDocument({ data: new Uint8Array(bytes) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise; return { g: x.getImageData(0, 0, c.width, c.height).data, w: c.width, text: (await pg.getTextContent()).items.map(i => i.str).join(' ') }; };
     const A = await draw(o), B = await draw(a);
     // la prima riga del titolo (non toccata): identica
     let d = 0, n = 0; for (let y = 41 * 2; y < 53 * 2; y++) for (let x = 426 * 2; x < 546 * 2; x++) { const i = (y * A.w + x) * 4; n++; if (Math.abs(A.g[i] - B.g[i]) > 30) d++; }
@@ -1363,7 +1363,7 @@ test('Modifica › scansione: all’apertura si legge tutta da sola con un avvis
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())]; if (process.env.DBG) { require('fs').copyFileSync(await dl.path(), process.env.DBG); console.log(JSON.stringify(await page.evaluate(() => window.__ed.items[0].map(i => [i.type, i.key, i.del, Math.round(i.x), Math.round(i.y)])))); }
   const m = await page.evaluate(async a => {
-    const d = await pdfjsLib.getDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), S = 150 / 72, v = pg.getViewport({ scale: S }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise;
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), S = 150 / 72, v = pg.getViewport({ scale: S }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: v }).promise;
     const D = x.getImageData(0, 0, c.width, c.height).data, W = c.width;
     const colored = (x0, y0, x1, y1) => { let n = 0; for (let y = Math.round(y0 * S); y < y1 * S; y++) for (let xx = Math.round(x0 * S); xx < x1 * S; xx++) { const i = (y * W + xx) * 4; if (Math.max(D[i], D[i + 1], D[i + 2]) - Math.min(D[i], D[i + 1], D[i + 2]) > 40) n++; } return n; };
     // timbro originale (150,700) r 34; firma (400-545, 735-775)
@@ -1530,7 +1530,7 @@ test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const a = require('fs').readFileSync(await dl.path()).toString('base64');
-  const t = await page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a);
+  const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a);
   const n = w => t.split(w).length - 1;
   ok(['sottoscritto', 'residente', 'Proprietario', 'Contitolare', 'fiscale'].every(w => n(w) === 1) && n('OGGETTO') === 1, 'testo ricercabile: ' + ['sottoscritto', 'residente', 'Proprietario', 'Contitolare', 'fiscale', 'OGGETTO'].map(w => w + ':' + n(w)).join(' '));
   ok(page.errs.length === 0, page.errs.join(' | '));
@@ -1560,7 +1560,7 @@ test('Modifica › scansione: «Correggi la lettura» cambia il testo cercabile 
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const a = require('fs').readFileSync(await dl.path()).toString('base64'), o = require('fs').readFileSync(require('../lib').fx('modulo-scansione.pdf')).toString('base64');
   const res = await page.evaluate(async ([a, o]) => {
-    const load = s => pdfjsLib.getDocument({ data: Uint8Array.from(atob(s), c => c.charCodeAt(0)) }).promise;
+    const load = s => file360.pdfDocument({ data: Uint8Array.from(atob(s), c => c.charCodeAt(0)) }).promise;
     const px = async d => { const pg = await d.getPage(1), v = pg.getViewport({ scale: 1.5 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
     const A = await load(a), O = await load(o), pa = await px(A), po = await px(O); let diff = 0; for (let i = 0; i < pa.length; i += 4) if (Math.abs(pa[i] - po[i]) > 24 || Math.abs(pa[i + 1] - po[i + 1]) > 24 || Math.abs(pa[i + 2] - po[i + 2]) > 24) diff++;
     const t = (await (await A.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
@@ -1594,7 +1594,7 @@ test('Oscura: i dati personali fuori dal testo (campi, commenti, collegamenti, a
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const a = require('fs').readFileSync(await dl.path()).toString('base64');
   const r = await page.evaluate(async a => {
-    const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; let all = '';
+    const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; let all = '';
     for (let p = 1; p <= d.numPages; p++) { const pg = await d.getPage(p); all += (await pg.getTextContent()).items.map(i => i.str).join(' ') + ' ' + (await pg.getAnnotations()).map(x => [x.contentsObj?.str, x.fieldValue, x.url].join(' ')).join(' '); }
     const md = await d.getMetadata(); all += ' ' + JSON.stringify(md.info) + ' ' + (md.metadata ? JSON.stringify(md.metadata.getAll()) : '') + ' ' + JSON.stringify(Object.keys(await d.getAttachments() || {}));
     const k = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1628,6 +1628,7 @@ test('Unisci e Organizza › i tag di accessibilità restano: pagine rimappate, 
   const TAG = path.join(__dirname, '..', 'stress', 'corpus', 'taggato.pdf');
   const dl = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]); return fs.readFileSync(await d.path()).toString('base64'); };
   const tagsOf = b64 => page.evaluate(async a => {
+    const PDFLib = await file360.librerie('pdflib');
     const u = Uint8Array.from(atob(a), c => c.charCodeAt(0)), doc = await PDFLib.PDFDocument.load(u), ctx = doc.context, N = PDFLib.PDFName.of;
     const pages = new Set(doc.getPages().map(p => p.ref.toString())), annots = new Set(doc.getPages().flatMap(p => { const a = p.node.lookup(N('Annots')); return a ? a.asArray().map(r => r.toString()) : []; }));
     let broken = 0, n = 0; const seen = new Set();
@@ -1636,7 +1637,7 @@ test('Unisci e Organizza › i tag di accessibilità restano: pagine rimappate, 
       const k = d.get(N('K')); const kk = k instanceof PDFLib.PDFRef ? ctx.lookup(k) : k; (kk instanceof PDFLib.PDFArray ? kk.asArray() : k ? [k] : []).forEach(visit); };
     const root = doc.catalog.lookup(N('StructTreeRoot')); if (root) visit(root.get(N('K')));
     const keys = doc.getPages().map(p => p.node.get(N('StructParents'))).filter(Boolean).map(String);
-    const d = await pdfjsLib.getDocument({ data: u.slice() }).promise, per = [];
+    const d = await file360.pdfDocument({ data: u.slice() }).promise, per = [];
     for (let p = 1; p <= d.numPages; p++) { const t = await (await d.getPage(p)).getStructTree(); const cnt = x => (x?.children || []).reduce((s, c) => s + (c.type === 'content' ? 1 : cnt(c)), 0); per.push(cnt(t)); }
     return { root: !!root, broken, elems: n, per, dupKeys: keys.length !== new Set(keys).size };
   }, b64);
@@ -1681,7 +1682,7 @@ test('OCR › revisione: una parola incerta si elimina e sparisce dal testo estr
   const { page } = await open(b, 'desk1440'); const F = require('path').join(__dirname, '..', 'bench', 'tools', 'pii-scansione.pdf');
   await page.evaluate(() => { location.hash = 'ocr'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
   await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
-  const textOf = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica il PDF' }).first().click()]); const a = require('fs').readFileSync(await dl.path()).toString('base64'); return page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a); };
+  const textOf = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica il PDF' }).first().click()]); const a = require('fs').readFileSync(await dl.path()).toString('base64'); return page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a); };
   const before = await textOf();
   await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-del');
   const word = await page.locator('.rv-card .rv-in').first().inputValue();
@@ -1705,7 +1706,7 @@ test('Organizza: ogni pagina ha «Aggiungi una pagina bianca dopo questa»; il P
       await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res');
       const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
       const a = require('fs').readFileSync(await dl.path()).toString('base64');
-      const n = await page.evaluate(async a => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; const o = []; for (let p = 1; p <= d.numPages; p++) o.push((await (await d.getPage(p)).getTextContent()).items.length > 0); return o; }, a);
+      const n = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; const o = []; for (let p = 1; p <= d.numPages; p++) o.push((await (await d.getPage(p)).getTextContent()).items.length > 0); return o; }, a);
       ok(n.join() === 'true,false,true,true', 'pagine del PDF: ' + n.join());
     }
     ok(page.errs.length === 0, page.errs.join(' | '));

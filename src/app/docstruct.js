@@ -1,4 +1,5 @@
 import { pigro } from './fondamenta.js';
+import { PDFLib } from './librerie.js';
 /* file360 · DocStruct: la struttura di un PDF (titoli, paragrafi, tabelle) per Word, Office e Migliora. Caricato al primo uso (carica). */
 /* ---------- struttura del documento da portare nei file nuovi: segnalibri e allegati ----------
    Unisci, Dividi, Organizza e Migliora creano un PDF nuovo con le pagine copiate: senza questo, segnalibri (anche a

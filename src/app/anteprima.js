@@ -1,6 +1,7 @@
-import { download, fmtSize, iconBtn, modal, pdfDocument, plural } from './00-avvio.js';
+import { download, fmtSize, iconBtn, modal, plural } from './00-avvio.js';
 import { Preview } from './15-anteprima-documento-attivo-progetti.js';
 import { h, ic } from './fondamenta.js';
+import { JSZip, pdfDocument } from './librerie.js';
 /* file360 · Anteprima di un risultato prima di scaricarlo (arriva al primo «Anteprima»; nel nucleo resta la facciata Preview) */
 /* =====================================================================
    Anteprima di un risultato prima di scaricarlo: PDF (pagine), immagini, Word, Excel, CSV, testo/XML, ZIP

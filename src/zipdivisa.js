@@ -1,3 +1,4 @@
+import { PDFLib, disponibile, librerie } from './app/librerie.js';
 import { ZipCifra } from './zipcifra.js';
 /* =====================================================================
    ZIP: crea, dividi, estrai. Il motore.
@@ -328,7 +329,8 @@ export const ZipDivisa = (() => {
   }
   // divide un PDF in più PDF di pagine consecutive, ognuno entro «max» byte. null se non è un PDF che si può dividere
   async function dividiPdf(v, max, { annullato = () => false, onProg = null } = {}) {
-    if (v.cifrato || typeof PDFLib === 'undefined') return null;
+    if (v.cifrato || !disponibile('pdflib')) return null;
+    await librerie('pdflib');
     const bytes = await inChiaro(v);
     if (crcAgg(0, bytes) !== v.crc) throw errore(`«${v.nome}» è danneggiato nell’archivio (il controllo CRC non torna)`, 'crc');
     let src; try { src = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false }); } catch { return null; }

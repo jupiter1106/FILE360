@@ -1,3 +1,4 @@
+import { librerie, pako } from './librerie.js';
 /* =====================================================================
    Verifica PDF/A (ISO 19005-1, -2, -3; livelli A, B, U)
    Un lettore PDF proprio, byte per byte: le regole della norma riguardano anche come è scritto il file
@@ -1005,6 +1006,7 @@ export const PDFACheck = (() => {
     Rational: v => /^[+-]?\d+\/[+-]?\d+$/.test(v), GPS: v => /^\d{1,3},\d{1,2}(,\d{1,2}|\.\d+)[NSEW]$/.test(v),
   };
   async function check(bytes, opts = {}) {
+    await librerie('pako');   // per i flussi compressi
     const issues = new Map();
     let part = opts.part || null, level = opts.level || null;
     let declared = null, pages = [];

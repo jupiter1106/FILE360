@@ -1,4 +1,4 @@
-import { Busy, Errors, READ_CACHE, canvasToBytes, checkbox, clamp, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, READ_CACHE, canvasToBytes, checkbox, clamp, loadImage, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { Impose } from './05-impaginazione-tutte-le-pagine.js';
@@ -9,6 +9,7 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, FONT_LABEL, charOffsets, cloneRead, ensurePdf, fontCache, guessFont, hexToRgb, openPdf, pageTransform, parseRanges, pdfWithPages, rangesText, sec, showExtracted, storiaModifiche, tick, toHex, workspace } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
+import { BlendMode, LineCapStyle, PDFDocument, StandardFonts, TextRenderingMode, beginText, degrees, endText, librerie, pdfDocument, pdfjsLib, popGraphicsState, pronte, pushGraphicsState, rgb, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze, setFontAndSize, setTextRenderingMode, showText } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { embedImageFile } from './risultato.js';
 import { PT } from './testo-pdf.js';
@@ -451,8 +452,7 @@ export async function startEdit(stage, files) {
   const ocrSlots = () => IS_TOUCH ? 1 : Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
   function ocrWorkerAt(k) {
     return ocrPool[k] ||= (async () => {
-      if (typeof Tesseract === 'undefined' && typeof need === 'function') await need('tesseract');
-      if (typeof Tesseract === 'undefined') throw new Error('Motore OCR non disponibile in questo file.');
+      await librerie('tesseract');
       const w = await makeOcrWorker(new Set(['ita']), 300);   // dal gruppo condiviso (già avviato se un altro strumento l'ha usato)
       w._holder = { set log(f) { w._box.log = f; } }; return w;
     })().catch(e => { ocrPool[k] = null; throw e; });
@@ -514,7 +514,7 @@ export async function startEdit(stage, files) {
   function autoOcr(pi) {
     const pd = pageData.get(pi);
     if (!pd?.scan || pd.ocr || ocrRun.has(pi) || readAll.running) return;
-    if (typeof Tesseract === 'undefined') { if (typeof need === 'function' && !autoOcr.loading) { autoOcr.loading = true; need('tesseract').then(() => { if (viewer.page - 1 === pi) drawProps(); }).catch(() => {}); } return; }
+    if (!pronte('tesseract')) { if (!autoOcr.loading) { autoOcr.loading = true; librerie('tesseract').then(() => { if (viewer.page - 1 === pi) drawProps(); }).catch(() => {}); } return; }
     ocrRun.set(pi, ocrPage(pi, { quiet: true }).catch(e => { console.warn('OCR', e); toast('Riconoscimento del testo non riuscito: riprova dal pulsante.', 'error'); }).finally(() => { ocrRun.delete(pi); if (viewer.page - 1 === pi) drawProps(); }));
   }
   async function ocrPage(pi, { quiet = false, slot = 0 } = {}) {
@@ -1415,7 +1415,7 @@ export async function startEdit(stage, files) {
     try {
       const order = [viewer.page - 1, ...Array.from({ length: N }, (_, i) => i).filter(i => i !== viewer.page - 1)], todo = [];
       // le pagine si preparano tutte insieme (prima una alla volta); il motore OCR si carica intanto, in sottofondo
-      if (typeof Tesseract === 'undefined' && typeof need === 'function') need('tesseract').catch(() => {});
+      librerie('tesseract').catch(() => {});
       // (due alla volta, prima quella che si guarda; le pagine senza immagini non possono essere scansioni: si preparano solo
       // quando si aprono. Tutte insieme, su un documento lungo, la memoria esplodeva e la prima pagina arrivava tardi)
       const pds = new Array(order.length); let nx = 0;

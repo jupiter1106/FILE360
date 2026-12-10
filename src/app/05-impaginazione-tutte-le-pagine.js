@@ -1,4 +1,4 @@
-import { Busy, Errors, Jobs, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, Jobs, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
@@ -6,6 +6,7 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
 import { guessFont, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfCifrato, pdfWithPages, say, sec, storiaModifiche, tick, toHex, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { PDFDocument, PDFLib, StandardFonts, TextRenderingMode, beginText, degrees, disponibile, endText, librerie, pdfDocument, pdfjsLib, popGraphicsState, pronte, pushGraphicsState, rgb, rotateAndSkewTextDegreesAndTranslate, setCharacterSqueeze, setFontAndSize, setTextRenderingMode, showText } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { RicetteCorpo } from './ricette.js';
 import { AutoName } from './risultato.js';
@@ -1671,10 +1672,10 @@ export async function startRedact(stage, files, _tool, auto = null) {
         if (await pageHasImage(doc.pdfjs, p)) {
           const few = idx.text.replace(/\s/g, '').length < 20, inv = !few && await RK.invisibleText(doc.pdfjs, p);
           const mixed = !few && !inv && await pageMixed(doc, p).catch(() => false);
-          if ((few || inv || mixed) && typeof Tesseract === 'undefined' && typeof need === 'function') await need('tesseract').catch(() => {});
+          if (few || inv || mixed) await librerie('tesseract').catch(() => {});
           // foto (non un foglio): una lettura rapida a 108 dpi dice se c'è testo in quantità; in ogni caso si cercano le scritte
           // piccole (targhe, cartelli, didascalie) e si leggono solo quelle, ad alta risoluzione
-          const look = few && !inv && !mixed && typeof Tesseract !== 'undefined' ? await photoCheck(p, slot).catch(() => null) : null;
+          const look = few && !inv && !mixed && pronte('tesseract') ? await photoCheck(p, slot).catch(() => null) : null;
           if (look && look.photo) {
             const w = await getWorker(slot);
             if (!look.words) { const z = RK.textZones(await pageImg(p)); if (z.length) idx = RK.mergeIdx(idx, await RK.ocrZones(w, doc.pdfjs, p, z)); idx.scan = true; idx.photo = true; return idx; }
@@ -1682,7 +1683,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
             const z = RK.textZones(await pageImg(p)); if (z.length) idx = RK.mergeIdx(idx, await RK.ocrZones(w, doc.pdfjs, p, z, { skip: RK.boxesOfIdx(idx) }));
             idx.scan = true; return idx;
           }
-          if ((few || inv || mixed) && typeof Tesseract !== 'undefined') {
+          if ((few || inv || mixed) && pronte('tesseract')) {
             const w = { then: (res, rej) => getWorker(slot).then(res, rej) };   // avviato solo se la pagina non è già stata letta
             Busy.set(null, `${label || 'Pagina'} ${p} di ${N}: lettura della scansione (OCR)…`);
             if (mixed) { const { PageText } = await carica('PageText'), pg = await doc.pdfjs.getPage(p), had = PageText.boxes(await pg.getTextContent(), pg.getViewport({ scale: 1 })); idx = RK.mergeIdx(idx, await RK.ocrIndex(w, doc.pdfjs, p, { skip: had })); }
@@ -2091,7 +2092,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
   // (motori a parte, indici 100+, un processore lasciato libero, pausa durante gli altri lavori)
   let specAlive = true;
   onLeave(() => { specAlive = false; });
-  if (typeof Tesseract !== 'undefined' && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6)) setTimeout(async () => {
+  if (disponibile('tesseract') && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6)) setTimeout(async () => {
     const scans = [];
     for (let p = 1; p <= N && specAlive; p++) {
       try { if (await pageHasImage(doc.pdfjs, p)) scans.push(p); else { const idx = await RK.nativeIndex(doc.pdfjs, p); idx.scan = false; idxCache.set(p, Promise.resolve(idx)); } } catch { }
@@ -2267,7 +2268,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
       }
       if (st.verify && checks.length) {
         try {
-          if (typeof Tesseract === 'undefined' && typeof need === 'function') await need('tesseract');
+          await librerie('tesseract');
           const w = await getWorker(0);
           for (const [k, c] of checks.entries()) {
             Busy.check(); Busy.set(k / checks.length, `Verifica: rilettura della pagina ${c.page}…`);
