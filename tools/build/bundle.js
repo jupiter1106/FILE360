@@ -40,6 +40,8 @@ nucleo.delete('main.js');
 const rimandati = tutti.filter(f => !nucleo.has(f));
 const MODULI = {}, doppi = [];
 rimandati.forEach((f, i) => { for (const n of esporta(f)) { if (n in MODULI) doppi.push(n); MODULI[n] = i; } });
+// per ogni rimandato, i rimandati che importa (anche indirettamente): eseguiti con lui, entrano in Moduli con lui
+const DIPENDE = rimandati.map(f => { const v = new Set(); (function giu(g) { for (const d of importStatici(g)) if (!nucleo.has(d) && rimandati.includes(d) && d !== f && !v.has(d)) { v.add(d); giu(d); } })(f); return [...v].map(d => rimandati.indexOf(d)).sort((a, b) => a - b); });
 const delNucleo = new Set([...nucleo].flatMap(esporta));
 if (doppi.length) { console.error('ERRORE: nomi esportati da più moduli rimandati: ' + doppi.join(', ')); process.exit(1); }
 
@@ -66,6 +68,7 @@ const virtuale = {
       contents: '// generato da tools/build/bundle.js: nome → modulo rimandato\n' +
         `export const MODULI = ${JSON.stringify(MODULI)};\n` +
         `export const CARICA = [\n${rimandati.map(f => `  () => import(${JSON.stringify('./' + f)}),`).join('\n')}\n];\n` +
+        `export const DIPENDE = ${JSON.stringify(DIPENDE)};\n` +
         `export const SOTTOFONDO = ${JSON.stringify(rimandati.map((f, i) => SOTTOFONDO(f) ? i : -1).filter(i => i >= 0))};\n`,
     }));
   },

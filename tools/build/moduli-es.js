@@ -63,7 +63,15 @@ for (const f of files) {
   }
   // funzioni eseguite mentre il file si carica: chiamate subito (IIFE) e funzioni del file chiamate da codice di primo livello
   const P = genitori(ast), subito = new Set();
-  const isIIFE = fn => { const p = P.get(fn); return p && (p.type === 'CallExpression' || p.type === 'NewExpression') && p.callee === fn; };
+  // subito anche i callback che i metodi degli array (e new Promise, Array.from) eseguono prima di tornare
+  const SINCRONI = /^(filter|map|flatMap|forEach|some|every|find|findIndex|findLast|findLastIndex|reduce|reduceRight|sort|toSorted|from)$/;
+  const isIIFE = fn => {
+    const p = P.get(fn); if (!p || (p.type !== 'CallExpression' && p.type !== 'NewExpression')) return false;
+    if (p.callee === fn) return true;
+    if (!p.arguments.includes(fn)) return false;
+    if (p.type === 'NewExpression') return p.callee.type === 'Identifier' && p.callee.name === 'Promise';
+    return p.callee.type === 'MemberExpression' && !p.callee.computed && SINCRONI.test(p.callee.property.name);
+  };
   const alCaricamento = s => { for (; s && s !== top && s.type !== 'global'; s = s.upper) { if (s.type === 'function' && !(isIIFE(s.block) || subito.has(s.block))) return false; if (s.type === 'class-field-initializer') return false; } return true; };
   for (let cambia = true; cambia;) {
     cambia = false;

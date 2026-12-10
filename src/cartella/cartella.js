@@ -766,4 +766,6 @@ const Consegne = (() => {
   };
 })();
 
+// superficie per le prove automatiche (come window.file360 nella pagina principale)
+window.file360 = { Cartella };
 Cartella.avvia();

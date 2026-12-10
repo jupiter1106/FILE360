@@ -36,8 +36,9 @@ export const Favs = (() => {
 
 export const Recents = (() => {
   const KEY = 'officina-recents', MAX = 8;
+  // al caricamento la lista si legge com'è: il filtro sugli strumenti esistenti lo fa get() (TOOLS si esegue dopo questo file)
   let list = [];
-  try { list = (JSON.parse(localStorage.getItem(KEY) || '[]') || []).filter(id => TOOLS[id]); } catch { }
+  try { const x = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(x)) list = x.filter(id => typeof id === 'string'); } catch { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { } };
   const push = id => {
     if (!TOOLS[id]) return;

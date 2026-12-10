@@ -7,7 +7,7 @@ import { Ads, Flow, Loader, Preview, Projects } from './15-anteprima-documento-a
 import { Activity, Cloud } from './16-firma-digitale-pades-con.js';
 import { Scoperta } from './17b-scoperta.js';
 import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
-import { CARICA, MODULI, SOTTOFONDO } from 'file360:moduli';
+import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* =====================================================================
    file360 — core
    ===================================================================== */
@@ -116,7 +116,8 @@ function registra(ns) {
 const _moduli = new Map(), _pronti = new Set();
 function modulo(i) {
   let p = _moduli.get(i);
-  if (!p) _moduli.set(i, p = CARICA[i]().then(ns => { _pronti.add(i); registra(ns); }, e => { _moduli.delete(i); console.warn('modulo', e); throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); }));
+  // con il modulo si sono eseguiti anche i rimandati che importa: entrano in Moduli insieme (import() già risolto, niente rete)
+  if (!p) _moduli.set(i, p = Promise.all([i, ...DIPENDE[i]].map(j => CARICA[j]())).then(nss => nss.forEach((ns, k) => { _pronti.add(k ? DIPENDE[i][k - 1] : i); registra(ns); }), e => { _moduli.delete(i); console.warn('modulo', e); throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); }));
   return p;
 }
 export function carica(...nomi) {
