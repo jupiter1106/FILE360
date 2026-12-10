@@ -58,6 +58,7 @@ const FRESH = [
   if (Q.length !== 70) throw new Error('le domande devono essere 70: ' + Q.length);
   const b = await chromium.launch(); const p = await b.newPage();
   await p.goto(APP); await p.waitForSelector('.intent, .hm-tool, .tool-card');
+  await p.evaluate(() => file360.carica('CmdPalette').catch(() => { }));   // la classifica arriva col modulo della ricerca
   const res = await p.evaluate(Q => Q.map(([q, want]) => { const r = file360.Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), Q);
   const ok = res.filter(r => r.got === r.want).length, pct = Math.round(100 * ok / Q.length);
   res.filter(r => r.got !== r.want).forEach(r => console.log(`  ✗ «${r.q}» → ${r.got} (atteso ${r.want}, posizione ${r.pos || 'assente'})`));

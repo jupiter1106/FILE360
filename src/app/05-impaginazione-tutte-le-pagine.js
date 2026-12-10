@@ -7,6 +7,7 @@ import { Ricette } from './16-firma-digitale-pades-con.js';
 import { guessFont, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfCifrato, pdfWithPages, say, sec, storiaModifiche, tick, toHex, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import { RicetteCorpo } from './ricette.js';
 import { pageCard } from './strumenti-pagine.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
@@ -1189,13 +1190,13 @@ const Recipes = (() => {
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
   // le ricette stanno tutte nella pagina «Ricette»: qui si vedono quelle fatte solo di passaggi dell'assistente
-  const list = () => typeof Ricette === 'undefined' ? load(K, []) : Ricette.list().filter(r => r.steps.length && r.steps.every(x => STEPS[x.id])).map(r => ({ id: r.id, name: r.name, steps: r.steps.map(x => x.id), mb: r.steps.find(x => x.id === 'compress' && x.p?.mode === 'target')?.p.mb }));
+  const list = () => typeof Ricette === 'undefined' ? load(K, []) : RicetteCorpo.list().filter(r => r.steps.length && r.steps.every(x => STEPS[x.id])).map(r => ({ id: r.id, name: r.name, steps: r.steps.map(x => x.id), mb: r.steps.find(x => x.id === 'compress' && x.p?.mode === 'target')?.p.mb }));
   const save = r => {
     if (typeof Ricette === 'undefined') { const a = load(K, []).filter(x => x.name.toLowerCase() !== r.name.toLowerCase()); a.unshift({ ...r, id: 'r' + Date.now().toString(36), at: Date.now() }); store(K, a.slice(0, 20)); return; }
-    const old = Ricette.list().find(x => x.name.toLowerCase() === r.name.toLowerCase());
-    Ricette.save({ id: old?.id, name: r.name, steps: r.steps.map(id => ({ id, p: id === 'compress' ? { mode: 'target', mb: r.mb || 5 } : id === 'name' ? { pattern: '{contenuto}' } : { ...(Ricette.STEPS[id]?.def || {}) } })) });
+    const old = RicetteCorpo.list().find(x => x.name.toLowerCase() === r.name.toLowerCase());
+    RicetteCorpo.save({ id: old?.id, name: r.name, steps: r.steps.map(id => ({ id, p: id === 'compress' ? { mode: 'target', mb: r.mb || 5 } : id === 'name' ? { pattern: '{contenuto}' } : { ...(RicetteCorpo.STEPS[id]?.def || {}) } })) });
   };
-  const remove = id => typeof Ricette === 'undefined' ? store(K, load(K, []).filter(r => r.id !== id)) : Ricette.remove(id);
+  const remove = id => typeof Ricette === 'undefined' ? store(K, load(K, []).filter(r => r.id !== id)) : RicetteCorpo.remove(id);
   // strumenti del documento attivo → passaggi automatici
   const MAP = { ruota: 'orient', ocr: 'ocr', pdfa: 'pdfa', comprimi: 'compress', impagina: 'a4' };
   let lastChain = '';

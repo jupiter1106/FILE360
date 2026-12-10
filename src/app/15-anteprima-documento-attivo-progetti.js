@@ -694,8 +694,11 @@ export const Flow = (() => {
   // i passaggi fatti sul documento che una ricetta sa ripetere
   const RECIPE_OF = { comprimi: ['compress', { mode: 'media' }], ocr: ['ocr', {}], pdfa: ['pdfa', { part: 1 }], numeri: ['numbers', {}], impagina: ['a4', {}], migliora: null };
   function showHistory() {
+    // i passaggi che una ricetta sa ripetere vengono dal modulo delle ricette: arriva in un attimo, poi si apre
+    if (!Moduli.RicetteCorpo && !showHistory.prova) { showHistory.prova = true; Ricette.corpo().catch(() => { }).finally(showHistory); return; }
+    const R = Moduli.RicetteCorpo;
     const rows = S.versions.map((v, i) => ({ v, i })).reverse();
-    const rsteps = S.versions.map(v => RECIPE_OF[v.tool]).filter(Boolean).map(([id, p]) => ({ id, p: { ...(typeof Ricette !== 'undefined' ? Ricette.STEPS[id]?.def : {}), ...p } }));
+    const rsteps = S.versions.map(v => RECIPE_OF[v.tool]).filter(Boolean).map(([id, p]) => ({ id, p: { ...(R ? R.STEPS[id]?.def : {}), ...p } }));
     const m = modal([h('h3', {}, 'Versioni del documento'),
       h('p', { class: 'muted small', style: { marginTop: '4px' } }, 'Ogni modifica applicata crea una versione. Puoi riprenderne una precedente o scaricarla.'),
       h('div', { class: 'ver-list' }, rows.map(({ v, i }) => h('div', { class: 'ver' + (i === S.cur ? ' on' : '') },
@@ -704,7 +707,7 @@ export const Flow = (() => {
         i === S.cur ? h('span', { class: 'ver-cur' }, 'In uso') : h('button', { class: 'btn sm', onclick: () => { m.close(); resume(i); } }, 'Riprendi'),
         h('button', { class: 'icon-btn', title: 'Anteprima di questa versione', 'aria-label': 'Anteprima di questa versione', onclick: () => Preview.open({ bytes: v.bytes, name: versionName(v) }) }, ic('eye', 16)),
         h('button', { class: 'icon-btn', title: 'Scarica questa versione', 'aria-label': 'Scarica questa versione', onclick: () => download(v.bytes, versionName(v), 'application/pdf') }, ic('download', 16))))),
-      rsteps.length && typeof Ricette !== 'undefined' ? h('div', { class: 'ver-rec' }, h('span', { class: 'muted small' }, `Rifai spesso questi passaggi (${rsteps.map(x => Ricette.STEPS[x.id].label.toLowerCase()).join(', ')})?`),
+      rsteps.length && R ? h('div', { class: 'ver-rec' }, h('span', { class: 'muted small' }, `Rifai spesso questi passaggi (${rsteps.map(x => R.STEPS[x.id].label.toLowerCase()).join(', ')})?`),
         h('button', { class: 'btn sm', onclick: () => { m.close(); Ricette.editor({ name: '', steps: rsteps }, () => toast('La trovi in «Ricette»')); } }, ic('recipe', 15), 'Salvali come ricetta')) : null], { width: 560 });
   }
   /* avviso dopo un ritocco (al posto della finestra): scarica o annulla */
