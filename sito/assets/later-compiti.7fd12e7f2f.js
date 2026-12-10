@@ -2,4 +2,4 @@
 `+t.descr:null,t.passi.length?`
 `+t.passi.map(i=>(i.fatto?"☑ ":"☐ ")+i.t).join(`
 `):null].filter(Boolean).join(`
-`);try{await navigator.clipboard.writeText(o)}catch{const i=h("textarea");i.value=o,document.body.append(i),i.select();try{document.execCommand("copy")}finally{i.remove()}}toast("Compito copiato")}return{leggi:gt,prossima:vt,crea:yt,cambia:I,stato:q,passo:Et,spunta:xt,commenta:rt,rispondi:lt,decidi:wt,elimina:Ot,allega:zt,lista:M,ricevi:Nt,vista:Zt,dettaglio:ot,avvia:qt,badge:Q,promemoria:Dt,on:t=>(Z.add(t),()=>Z.delete(t)),STATI:x,_quando:J}})();
+`);try{await navigator.clipboard.writeText(o)}catch{const i=h("textarea");i.value=o,document.body.append(i),i.select();try{document.execCommand("copy")}finally{i.remove()}}toast("Compito copiato")}return{leggi:gt,prossima:vt,crea:yt,cambia:I,stato:q,passo:Et,spunta:xt,commenta:rt,rispondi:lt,decidi:wt,elimina:Ot,allega:zt,lista:M,ricevi:Nt,vista:Zt,dettaglio:ot,avvia:qt,badge:Q,promemoria:Dt,on:t=>(Z.add(t),()=>Z.delete(t)),STATI:x,_quando:J}})();Later.esporta({Compiti});
