@@ -1,3 +1,9 @@
+import { Busy, canShareFiles, checkbox, codedError, download, fmtSize, modal, plural, seg, toast, withBusy, workspace } from './app/00-avvio.js';
+import { TOOLS, handoff } from './app/01-motore-testo-pdf.js';
+import { Flow, Preview } from './app/15-anteprima-documento-attivo-progetti.js';
+import { IS_ARTIFACT, h, ic } from './app/fondamenta.js';
+import { ZipCifra } from './zipcifra.js';
+import { ZipDivisa } from './zipdivisa.js';
 /* =====================================================================
    Lo strumento «ZIP: crea, dividi, estrai»
    - file sciolti o una cartella → un solo ZIP, o più ZIP sotto un peso, o in N parti («Crea ZIP»);
@@ -6,7 +12,7 @@
    - password facoltativa sugli ZIP creati o divisi: AES-256 o «compatibile».
    La password non si salva da nessuna parte: resta in memoria finché la pagina è aperta.
    ===================================================================== */
-async function startDividiZip(stage, files = []) {
+export async function startDividiZip(stage, files = []) {
   const Z = ZipDivisa, KEY = 'file360.zip', MB = 1e6;
   let pref = {}; try { pref = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { }
   const isZip = f => /\.zip$/i.test(f.name || '') || /^application\/(x-)?zip(-compressed)?$/i.test(f.type || '');

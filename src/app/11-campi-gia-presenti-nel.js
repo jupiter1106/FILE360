@@ -1,3 +1,10 @@
+import { Brand, Busy, FONT_CSS, Privacy, Viewer, baselineFor, checkbox, clamp, fmtSize, fontCache, guessFont, inlineText, loadImage, loadLib, modal, need, openPdf, pageTransform, pdfDocument, pdfSafe, plural, sec, seg, showResult, storiaModifiche, stripExt, tick, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
+import { PT, TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
+import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
+import { batchMain, batchNote, batchPool, batchRow, batchSlots, itemCharBox, uniqueNames } from './04-lavoro-anticipato.js';
+import { FillKit, FormDetect, FormMemory, formMemoryDialog } from './10-conversione-pdf-a-1b.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { IS_TOUCH, h, ic } from './fondamenta.js';
 /* ---------- campi già presenti nel PDF ---------- */
 function displayRectFromPdf(page, r) {
   const cb = page.getCropBox(), rot = ((page.getRotation().angle % 360) + 360) % 360;
@@ -115,7 +122,7 @@ function ocrPhrases(data, k) {
   // pezzi isolati di una lettera (macchie, l'inizio di una riga di trattini letto come «o»): non sono etichette
   return out.filter(t => t.str.replace(/[^\p{L}\p{N}]/gu, '').length >= 2);
 }
-async function startForms(stage, files) {
+export async function startForms(stage, files) {
   if (typeof Privacy !== 'undefined' && Privacy.isLocked()) setTimeout(() => toastActions('Il tuo profilo e i valori ricordati sono protetti: sbloccali per compilare più in fretta', [['Sblocca', () => Privacy.open()]], 9000), 600);
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
@@ -1340,7 +1347,7 @@ async function startForms(stage, files) {
      certificato del firmatario (validità, qualificato, catena se presente), marca temporale.
    Non è possibile, senza rete, controllare l'elenco dei certificatori AgID/UE né la revoca (OCSP/CRL).
    ============================================================ */
-const FirmaKit = (() => {
+export const FirmaKit = (() => {
   /* ---------- BER / DER ---------- */
   function node(b, p, depth = 0) {
     if (depth > 60) throw new Error('struttura ASN.1 troppo profonda');
@@ -2248,7 +2255,7 @@ const FirmeUI = (() => {
   }
   return { start, report, flatten };
 })();
-const startFirme = (...a) => FirmeUI.start(...a);
+export const startFirme = (...a) => FirmeUI.start(...a);
 
 /* ============================================================
    XbrlTax — legge una tassonomia XBRL (schemi .xsd e linkbase .xml) e ne ricava un modello compatto:
@@ -2256,7 +2263,7 @@ const startFirme = (...a) => FirmeUI.start(...a);
    alberi di presentazione e relazioni di calcolo per ogni punto d'ingresso (ordinario, abbreviato, micro, consolidato).
    Funziona sia nel browser (DOMParser) sia in Node (xmldom) per precompilare la tassonomia nel file.
    ============================================================ */
-const XbrlTax = (() => {
+export const XbrlTax = (() => {
   const XS = 'http://www.w3.org/2001/XMLSchema', LINK = 'http://www.xbrl.org/2003/linkbase', XL = 'http://www.w3.org/1999/xlink', XBRLI = 'http://www.xbrl.org/2003/instance';
   const LROLE = { 'http://www.xbrl.org/2003/role/label': 'l', 'http://www.xbrl.org/2003/role/terseLabel': 'r', 'http://www.xbrl.org/2003/role/verboseLabel': 'v',
     'http://www.xbrl.org/2003/role/totalLabel': 't', 'http://www.xbrl.org/2003/role/periodStartLabel': 's', 'http://www.xbrl.org/2003/role/periodEndLabel': 'e',
@@ -2356,4 +2363,3 @@ const XbrlTax = (() => {
   }
   return { compile };
 })();
-if (typeof module !== 'undefined') module.exports = XbrlTax;

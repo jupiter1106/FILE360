@@ -1,3 +1,6 @@
+import { Busy, carica, clamp, need, parallelSlots, renderPageCanvas } from './00-avvio.js';
+import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
+import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Analisi della pagina per l'OCR: regioni speciali di una scansione
    testo stampato · testo ruotato di 90°/270° in riquadri · scrittura a mano, firme e segni nelle celle · timbri a matrice di punti
@@ -5,7 +8,7 @@
    Solo calcoli su array { w, h, g }: gira nella pagina e nei worker della preparazione (makeOCRLayout.toString()).
    Uscita per il Word e il PDF ricercabile (contratto): data.regions = [{ type, bbox, angle?, lines?, conf? }] in pixel dell'immagine preparata.
    ===================================================================== */
-function makeOCRLayout() {
+function makeOCRLayout(OCRPrep) {
   /* ---------- componenti, filetti, catene e caratteristiche dei gruppi ---------- */
   const RK = (() => {
     const median = a => { if (!a.length) return 0; const t = Float64Array.from(a).sort(); return t[t.length >> 1]; };
@@ -647,7 +650,7 @@ function makeOCRLayout() {
   }
   return { pageLayout, handZones, dyAt, unwarp, applyWarp, warpRGBA, masked, cropRot, blurCrop, rotScore: Rot.score, classify: rkClassify, decide: Hand.decide, split: Hand.split, analyze: RK.analyze, ocrFeatures: RK.ocrFeatures, blocks: Rot.blocks, dewarp: Dewarp.dewarp };
 }
-const OCRLayout = makeOCRLayout();
+export const OCRLayout = makeOCRLayout(OCRPrep);
 
 /* ---------- nella pagina: riquadri ruotati, zone a mano e pulizia della lettura (servono il motore OCR e il lessico) ---------- */
 const OCRRegions = (() => {
@@ -1316,7 +1319,7 @@ function makeImgKit() {
   }
   return { segments, detectTables, missedBands, missedWords, seedTables, cellMarks };
 }
-const ImgKit = makeImgKit();
+export const ImgKit = makeImgKit();
 
 /* =====================================================================
    Correttore del testo riconosciuto (italiano)
@@ -1325,7 +1328,7 @@ const ImgKit = makeImgKit();
      lettere mancanti o in più, parole spezzate o attaccate (con la distanza reale tra le parole sulla pagina)
    - regole di contesto: elisioni (dell’Ufficio), sì/si, è/é, accenti scritti con l'apostrofo, punteggiatura
    ===================================================================== */
-const OCRFix = (() => {
+export const OCRFix = (() => {
   let LX = null;
   const ALPH = 'abcdefghijklmnopqrstuvwxyzàèéìòù';
   const ACC = { a: 'àá', e: 'èé', i: 'ìí', o: 'òó', u: 'ùú', à: 'aá', è: 'eé', é: 'eè', ì: 'ií', ò: 'oó', ù: 'uú', á: 'aà', í: 'iì', ó: 'oò', ú: 'uù' };
@@ -1606,7 +1609,7 @@ const OCRFix = (() => {
    barrato, colore del testo ed evidenziazione.
    Coordinate in pixel dell'immagine; s = pixel per punto tipografico.
    ===================================================================== */
-const TextStyle = (() => {
+export const TextStyle = (() => {
   // proporzioni dei caratteri (frazioni dell'em): altezza x, altezza maiuscole, spessore aste normale/grassetto
   const FAM = {
     'Times New Roman': { xh: 0.448, cap: 0.662 },
@@ -2054,7 +2057,7 @@ const TESS_PATHS = IS_SITE ? (() => {
   workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
   corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
 };
-const OCR_STATUS = {
+export const OCR_STATUS = {
   'loading tesseract core': 'Caricamento del motore OCR…',
   'initializing tesseract': 'Avvio del motore OCR…',
   'initialized tesseract': 'Motore pronto',
@@ -2065,14 +2068,14 @@ const OCR_STATUS = {
   'initialized api': 'Pronto',
 };
 // la pagina contiene immagini? (una pagina senza testo e senza immagini è bianca: niente OCR)
-async function pageHasImage(pdfjs, p) {
+export async function pageHasImage(pdfjs, p) {
   try {
     const O = pdfjsLib.OPS, ops = await (await pdfjs.getPage(p)).getOperatorList();
     const img = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintJpegXObject, O.paintImageXObjectRepeat, O.paintInlineImageXObjectGroup].filter(x => x != null));
     return ops.fnArray.some(f => img.has(f));
   } catch { return true; }
 }
-async function pageHasText(pdfjs, p) {
+export async function pageHasText(pdfjs, p) {
   const page = await pdfjs.getPage(p);
   const tc = await page.getTextContent();
   return tc.items.reduce((s, it) => s + (it.str ? it.str.replace(/\s/g, '').length : 0), 0) > 20;
@@ -2082,7 +2085,7 @@ async function pageHasText(pdfjs, p) {
    Il motore riceverebbe ogni immagine come PNG: comprimerla e poi decomprimerla costa più della lettura stessa
    per le pagine intere. Le immagini in scala di grigi passano invece come PGM (i pixel così come sono, stessa identica
    immagine); per le riletture di una fascia si passa solo quella fascia, non la pagina intera. */
-const TESS_OUT = { text: true, blocks: true, hocr: false, tsv: false };
+export const TESS_OUT = { text: true, blocks: true, hocr: false, tsv: false };
 function pgmBytes(w, hh, g) {
   const head = new TextEncoder().encode(`P5\n${w} ${hh}\n255\n`);
   const out = new Uint8Array(head.length + w * hh);
@@ -2099,7 +2102,7 @@ function grayToTess(img, rect = null) {
   return { bytes: pgmBytes(w, hh, g), dx: x0, dy: y0 };
 }
 // canvas: PGM se è in scala di grigi (R = G = B), altrimenti il canvas così com'è
-function canvasToTess(c) {
+export function canvasToTess(c) {
   const w = c.width, hh = c.height;
   const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, hh).data;
   const g = new Uint8Array(w * hh);
@@ -2128,7 +2131,8 @@ async function tessRead(worker, img, rect = null) {
    la pagina resta libera e più pagine si preparano insieme, una per processore. Stesso codice (makeOCRPrep, makeImgKit),
    stessi risultati; se il browser non lo permette si lavora nella pagina come prima. */
 const PageWork = (() => {
-  function workerMain() {
+  // i moduli arrivano come parametri: il testo della funzione gira nel worker, dove i nomi del programma non esistono
+  function workerMain(OCRPrep, ImgKit, OCRLayout) {
     const cache = new Map();
     const pack = img => { const g = new Uint8ClampedArray(img.g); return [{ w: img.w, h: img.h, g }, [g.buffer]]; };
     self.onmessage = e => {
@@ -2189,7 +2193,7 @@ const PageWork = (() => {
     return ready ||= (async () => {
       try {
         if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return false;
-        url = URL.createObjectURL(new Blob([`const OCRPrep = (${makeOCRPrep.toString()})();\nconst ImgKit = (${makeImgKit.toString()})();\nconst OCRLayout = (${makeOCRLayout.toString()})();\n(${workerMain.toString()})();`], { type: 'text/javascript' }));
+        url = URL.createObjectURL(new Blob([`const OCRPrep = (${makeOCRPrep.toString()})();\nconst ImgKit = (${makeImgKit.toString()})();\nconst OCRLayout = (${makeOCRLayout.toString()})(OCRPrep);\n(${workerMain.toString()})(OCRPrep, ImgKit, OCRLayout);`], { type: 'text/javascript' }));
         const o = create();
         const ok = await Promise.race([call(o, 'hello', {}).catch(() => false), new Promise(r => setTimeout(() => r(false), 8000))]);
         if (!ok) { o.w.terminate(); return false; }
@@ -2219,7 +2223,7 @@ const PageWork = (() => {
    Con il testo nel PDF: la direzione delle righe sullo schermo (rotazione della pagina compresa).
    Nelle scansioni: si legge la fascia più fitta di testo nei quattro versi e vince quello con parole vere, lette con
    sicurezza, e con un distacco netto. Nel dubbio la pagina non viene toccata. */
-const PageOrient = (() => {
+export const PageOrient = (() => {
   const DPI = 150;
   async function fromText(page) {
     const vp = page.getViewport({ scale: 1 });
@@ -2309,7 +2313,7 @@ const PageOrient = (() => {
    estrattori di dati… Due strumenti che chiedono insieme la stessa pagina fanno una lettura sola. Chi ha bisogno
    dell'immagine preparata la riottiene identica (stesso verso, raddrizzamento e curvatura) senza rileggere.
    Solo in memoria, nella scheda aperta: niente si salva e niente esce dal dispositivo (il centro privacy la svuota). */
-const SharedRead = (() => {
+export const SharedRead = (() => {
   const done = new Map(), flying = new Map(), ids = new WeakMap(); let seq = 0;
   const MAXP = (navigator.deviceMemory || 4) >= 8 ? 600 : 250;   // pagine tenute (solo testo e posizioni: poche decine di KB l'una)
   const stats = { hits: 0, waits: 0, reads: 0, msRead: 0, msSaved: 0 };
@@ -2354,7 +2358,7 @@ const SharedRead = (() => {
     clear: () => { done.clear(); flying.clear(); for (const k in stats) stats[k] = 0; },
   };
 })();
-async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
+export async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
   const k = opts.shared === false || (typeof window !== 'undefined' && window.__noSharedRead) ? null : await SharedRead.key(pdfjs, p, opts).catch(() => null);
   if (k) {
     let e = SharedRead.get(k);
@@ -2635,7 +2639,7 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
 /* tabelle con la griglia in una scansione: ogni cella si legge da sola (testo tutto della cella, mai mescolato con le vicine).
    prep: immagine preparata da OCRPrep (raddrizzata); scale = pixel per punto. Restituisce le tabelle in pixel di prep,
    con per ogni cella le righe di testo lette, gli stili dei bordi e l'allineamento del testo. */
-async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita']), fix = true, pageWords = [], onCell = null, only = null } = {}) {
+export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita']), fix = true, pageWords = [], onCell = null, only = null } = {}) {
   await need('lexicon');
   const { DocxOut } = await carica('DocxOut');
   const img = prep.img, W = img.w, H = img.h, g = img.g;
@@ -2771,7 +2775,7 @@ async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita']), fi
 
 /* motore OCR di un documento: strato di testo invisibile nel PDF, testo semplice e (se chiesto) documento Word.
    Lo usano sia il singolo file sia l'elaborazione di più file insieme (ognuno con il suo motore, in parallelo). */
-const OCR_QUALITY = { fast: { dpi: 200, label: 'Veloce' }, acc: { dpi: 300, label: 'Accurata' }, max: { dpi: 300, label: 'Massima', twoPass: true } };
+export const OCR_QUALITY = { fast: { dpi: 200, label: 'Veloce' }, acc: { dpi: 300, label: 'Accurata' }, max: { dpi: 300, label: 'Massima', twoPass: true } };
 const OCR_START_ERR = () => new Error(IS_ARTIFACT ? 'Impossibile avviare l’OCR: controlla la connessione e riprova.' : 'Impossibile avviare l’OCR: al primo utilizzo serve internet per scaricare il motore e la lingua, e il file va aperto direttamente in Chrome, Edge o Firefox (non in un’anteprima).');
 // chiudere un motore due volte (annullamento + pulizia) o chiedergli qualcosa dopo la chiusura non deve dare errori
 function safeWorker(w) {
@@ -2784,7 +2788,7 @@ function safeWorker(w) {
 /* motori OCR condivisi: chi esce da uno strumento non li spegne, li rimette a disposizione (con le impostazioni di base);
    lo strumento seguente li trova già avviati (si risparmia l'avvio, 1-2 s a motore). Spenti da soli dopo 3 minuti senza
    lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore. */
-const OcrPool = (() => {
+export const OcrPool = (() => {
   const idle = new Map(), stats = { reused: 0, created: 0 };
   const take = key => { const l = idle.get(key); const e = l && l.pop(); if (!e) return null; clearTimeout(e.t); stats.reused++; return e.w; };
   function park(w, key, dpi) {
@@ -2806,7 +2810,7 @@ const OcrPool = (() => {
   }
   return { take, lease, stats, clear: () => { for (const l of idle.values()) for (const e of l.splice(0)) { clearTimeout(e.t); try { e.w.terminate(); } catch { } } } };
 })();
-async function makeOcrWorker(langs, dpi) {
+export async function makeOcrWorker(langs, dpi) {
   if (typeof window !== 'undefined' && window.__noSharedRead) return makeOcrWorkerNew(langs, dpi);   // (solo per il banco: come prima)
   const pkey = [...langs].sort().join('+') + '|' + dpi, again = OcrPool.take(pkey);
   if (again) return OcrPool.lease(again, pkey, dpi);

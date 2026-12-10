@@ -1,3 +1,11 @@
+import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, pdfDocument, plural, renderPageCanvas, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { PATH_MODE, TOOLS, handoff, markRail, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
+import { decodeImageFile, imagesToPdfFile, sniffImage } from './02-preferiti-recenti-e-command.js';
+import { Installa } from './02b-installa.js';
+import { DocInsight, zipNames } from './04-lavoro-anticipato.js';
+import { Counter, Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Orbita } from './18-orbita.js';
+import { $, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
 /* =====================================================================
    Apri con file360: il visore dei file aperti dal sistema (app installata sul computer)
    Il file è la cosa principale: occupa la pagina, con una barra sottile in alto (che cos'è, pagine, zoom) e al
@@ -6,7 +14,7 @@
    PowerPoint e testo si vedono già convertiti in PDF; ZIP, audio e video con il loro visore; il resto con una scheda.
    Tutto si legge e si converte sul dispositivo: il file non esce mai.
    ===================================================================== */
-const Apri = (() => {
+export const Apri = (() => {
   const TIPI = {
     pdf: ['PDF', '#E0453A'], img: ['Immagine', '#DB2777'], fattura: ['Fattura elettronica', '#0B7285'], xbrl: ['Bilancio XBRL', '#4F46E5'],
     xml: ['XML', '#5A2BFF'], json: ['JSON', '#5A2BFF'], office: ['Documento', '#2F6FE0'], testo: ['Testo', '#475467'], zip: ['Archivio ZIP', '#475467'],

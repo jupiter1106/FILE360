@@ -1,10 +1,17 @@
+import { Busy, Errors, canvasToBytes, charOffsets, checkbox, clamp, guessFont, iconBtn, parallelSlots, plural, renderPageCanvas, saveDoc, sec, seg, showResult, toast, withBusy, workspace } from './00-avvio.js';
+import { TOOLS, acceptFiles, onLeave } from './01-motore-testo-pdf.js';
+import { ImgKit, OCRFix, TextStyle, makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
+import { Report, batchOpenPdfs, batchRow, batchThumb } from './04-lavoro-anticipato.js';
+import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
+import { h, ic } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Confronta PDF: due o più versioni dello stesso documento. Le parole (anche dalle scansioni, con l'OCR)
    si allineano e restano le differenze vere: aggiunte, eliminazioni, modifiche, in evidenza gli importi
    e le date cambiati. In uscita il PDF nuovo con le modifiche evidenziate (note con il testo di prima),
    il rapporto in PDF o Word e l'elenco in Excel.
    ===================================================================== */
-const DocDiff = (() => {
+export const DocDiff = (() => {
   /* ---------- parole con la loro posizione sulla pagina (riquadri in coordinate PDF) ---------- */
   // quadrilatero di una parola: dall'inizio del primo carattere alla fine dell'ultimo, sulla linea di base
   const quadOf = (s, e) => {
@@ -169,7 +176,7 @@ const DocDiff = (() => {
 
 /* PDF nuovo con le modifiche evidenziate: evidenziatore (verde = aggiunto, arancio = modificato) con il testo di
    prima nella nota, e una nota rossa dove è stato tolto qualcosa */
-async function annotateDiff(bytes, res, { label }) {
+export async function annotateDiff(bytes, res, { label }) {
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const ctx = pdf.context, pages = pdf.getPages();
   const { PDFName, PDFString, PDFHexString } = PDFLib;
@@ -215,7 +222,7 @@ async function annotateDiff(bytes, res, { label }) {
   return { bytes: await saveDoc(pdf), n };
 }
 
-async function startConfronta(stage, files, tool) {
+export async function startConfronta(stage, files, tool) {
   tool ||= TOOLS.confronta;
   // si può partire anche da un solo file: le altre versioni si aggiungono quando sono pronte
   const docs = files.length ? await batchOpenPdfs(files) : [];
@@ -491,7 +498,7 @@ async function startConfronta(stage, files, tool) {
    tabelle vere (anche con celle unite e sfondi), immagini separate (loghi, firme, timbri).
    Unità interne: punti tipografici, pagina "dritta" con origine in alto a sinistra.
    ===================================================================== */
-const DocxOut = (() => {
+export const DocxOut = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '');
   const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
   const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)))]; };

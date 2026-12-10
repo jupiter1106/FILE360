@@ -473,7 +473,7 @@ Questi file sono già separati per strumento: la conversione è più semplice (m
 | `vendor.html` (1,1 MB) | librerie principali in linea | dipendenze npm in `package.json` | 2 | stesse versioni, `peso.core_js_kb ≤ 300` |
 | `lazy.html` (3,8 MB) | librerie su richiesta come gzip+base64 (HEIC, forge, UTIF, fontkit, lessico, worker pdf.js) | dipendenze npm caricate con `import()`; il lessico in `dati/` | 2 | `peso.html_kb ≤ 100`, nessun base64 dentro l'HTML |
 | `vendor/mappa/` | MapLibre, PMTiles, glifi, stile, confini, tessere a bassa risoluzione | MapLibre e PMTiles da npm; glifi, stile e tessere z5/z7 restano come file statici | 2 | `vendite_bench.js` |
-| `vendor/jsqr-1.4.0.txt` | libreria QR | dipendenza npm `jsqr@1.4.0` | 2 | prove del telefono |
+| `vendor/jsqr-1.4.0.js` | libreria QR | dipendenza npm `jsqr@1.4.0` | 2 | prove del telefono |
 | `cartella/` | finestra «cartella» per gli ZIP aperti dal sistema | resta, diventa `strumenti/cartella/` con il suo HTML | 2 | `cartella.test.js` |
 | `icons/` | icone dell'app installabile | `src/icone-app/` | 4 | `pwa.test.js` |
 | `windows/file360-tasto-destro.cmd` | menu del tasto destro su Windows | resta | — | `test/windows/tasto_destro.ps1` |

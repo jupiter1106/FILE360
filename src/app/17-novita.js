@@ -1,3 +1,8 @@
+import { iconBtn, modal, plural } from './00-avvio.js';
+import { TOOLS, nav } from './01-motore-testo-pdf.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Scoperta } from './17b-scoperta.js';
+import { PAGES, h, ic } from './fondamenta.js';
 /* ---------- Novità e cronologia delle versioni ----------
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
@@ -11,7 +16,7 @@
    «prova»: dove si provano le funzioni nuove. Gli strumenti citati nei punti (di ogni tipo) arrivati dopo l'ultima
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
-const VERSIONI = [
+export const VERSIONI = [
   { v: '2.15', nome: 'Più veloce e i tuoi file in primo piano', data: '2026-12-09', punti: [
     ['meglio', 'file360 si apre molto più in fretta, soprattutto sul telefono: la pagina è pronta in circa metà del tempo di prima.'],
     ['meglio', 'Aprendo un file con file360 (doppio clic o «Apri con») vedi subito il file, senza l’animazione iniziale.'],
@@ -147,7 +152,7 @@ const VERSIONI = [
   { v: '1.0', nome: 'Officina PDF', data: '', quando: 'le origini', punti: [
     ['nuovo', 'Strumenti PDF che lavorano nel browser, senza caricare i file: unisci, dividi, comprimi, OCR, Word ed Excel, PDF/A, firme, fatture elettroniche, modifica, oscura e altri.']] },
 ];
-const Novita = (() => {
+export const Novita = (() => {
   const KEY = 'file360.versioneVista';
   // si guarda all'avvio, prima che l'app salvi le sue preferenze: c'era già qualcosa di file360 su questo dispositivo?
   const GIA = (() => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k !== KEY && /^(file360|officina|passa-ruolo)/i.test(k)) return true; } } catch { } return false; })();

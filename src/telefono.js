@@ -1,3 +1,9 @@
+import { Stato, iconBtn, modal, saveDoc, seg, toast, toastActions } from './app/00-avvio.js';
+import { route } from './app/01-motore-testo-pdf.js';
+import { ScanWork } from './app/06-migliora-scansioni-e-foto.js';
+import { h, ic } from './app/fondamenta.js';
+import { Passa, PassaSessione } from './passa.js';
+import { QR } from './pro.js';
 /* =====================================================================
    Dal telefono: il telefono come scanner, fotocamera e (F2) penna del computer.
    - Il computer chiede («Scansiona col telefono» in ogni riquadro dei file): mostra il QR di Invia file e avvisa i
@@ -10,7 +16,7 @@
      pubblico, cifrata con una chiave che nasce dal QR (solo chi vede lo schermo del computer la conosce). Sul ponte
      passano solo pochi byte cifrati: niente file, niente nomi in chiaro, niente indirizzi in chiaro.
    ===================================================================== */
-const Telefono = (() => {
+export const Telefono = (() => {
   const S = crypto.subtle, enc = new TextEncoder(), dec = new TextDecoder();
   const b64u = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '==='.slice((s.length + 3) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };

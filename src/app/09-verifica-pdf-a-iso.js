@@ -5,7 +5,7 @@
    Le regole seguono i profili di validazione di veraPDF (il validatore di riferimento della PDF Association)
    e sono state tarate sul suo corpus di prova.
    ===================================================================== */
-const PDFACheck = (() => {
+export const PDFACheck = (() => {
   /* ---------- oggetti ---------- */
   class Name { constructor(v, len) { this.v = v; this.len = len; } toString() { return '/' + this.v; } }
   class Ref { constructor(n, g) { this.n = n; this.g = g; } toString() { return `${this.n} ${this.g} R`; } }

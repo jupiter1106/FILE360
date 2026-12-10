@@ -1,9 +1,15 @@
+import { Busy, seg, showResult, tick, toast, withBusy, workspace } from './app/00-avvio.js';
+import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
+import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
+import { h, ic } from './app/fondamenta.js';
+import { GEO_IT } from './geo-it.js';
+import { Mappa } from './mappa.js';
 /* =====================================================================
    Analisi delle vendite dalle fatture attive: dove sono i clienti (mappa), chi sono, che cosa comprano, quando,
    come pagano, e le scoperte che contano per l'azienda. Tutto sul dispositivo: solo i dati scritti nelle fatture,
    coordinate dei Comuni dall'elenco incorporato (GEO_IT), nessuna richiesta di rete.
    ===================================================================== */
-const Vendite = (() => {
+export const Vendite = (() => {
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
   const MESI3 = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
   // i nomi dei metodi di pagamento (MP01…MP23): la tabella unica di FattureKit
@@ -521,7 +527,7 @@ const Vendite = (() => {
 })();
 
 /* ---------- lo strumento: filtri in alto, schede, mappa, dettagli nel pannello laterale ---------- */
-async function startVendite(stage, files = []) {
+export async function startVendite(stage, files = []) {
   const V = Vendite, eur = V.eur, pct = V.pct, DAY = 864e5;
   const NS = 'http://www.w3.org/2000/svg';
   const S = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) e.setAttribute(k, v); for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c))); return e; };

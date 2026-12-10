@@ -1,3 +1,10 @@
+import { Busy, carica, download, isImage, need, openPdf, pdfSafe, plural, showResult, testoDaByte, tick, toast, withBusy, workspace } from './app/00-avvio.js';
+import { imagesToPdfFile } from './app/02-preferiti-recenti-e-command.js';
+import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
+import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
+import { h, ic } from './app/fondamenta.js';
+import { BankRead, DocRead } from './pro.js';
 /* =====================================================================
    Incassi e pagamenti veri: l'estratto conto abbinato alle fatture emesse e ricevute. Quali fatture sono state davvero
    incassate o pagate, quando, con quanto ritardo; quali sono scadute e non saldate (con il sollecito già scritto); quali
@@ -211,7 +218,7 @@ const Incassi = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startIncassi(stage, files = []) {
+export async function startIncassi(stage, files = []) {
   const { Vendite: V } = await carica('Vendite'), eur = V.eur, DAY = 864e5;
   const data = t => t ? new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
   const invs = [], movimenti = [], errori = [], estratti = [];

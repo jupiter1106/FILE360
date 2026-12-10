@@ -1,4 +1,13 @@
-'use strict';
+import { SEO, TOOLS, cleanups, handoff, nav, onLeave, openTool, routeId } from './01-motore-testo-pdf.js';
+import { DocStruct } from './02-preferiti-recenti-e-command.js';
+import { OcrPool, SharedRead } from './03-analisi-della-pagina-per.js';
+import { DocKind } from './04-lavoro-anticipato.js';
+import { PdfCrypt, unlockForOpen } from './05-impaginazione-tutte-le-pagine.js';
+import { Ads, Flow, Loader, Preview, Projects } from './15-anteprima-documento-attivo-progetti.js';
+import { Activity, Cloud } from './16-firma-digitale-pades-con.js';
+import { Scoperta } from './17b-scoperta.js';
+import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { CARICA, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* =====================================================================
    file360 — core
    ===================================================================== */
@@ -6,23 +15,46 @@
    La home non le usa: build.py le mette in blocchi rimandati (data-lib) che si eseguono la prima volta che il programma
    ne nomina una (PDFLib e i suoi PDFDocument, rgb…, JSZip, Tesseract, BRAND_TTF), come pdf.js. Sul sito il codice si
    scarica in anticipo nei momenti liberi; LibPigre.pronta() lo prepara senza mai bloccare la pagina in attesa della rete. */
-/* un modulo che usa pdf-lib nasce al primo uso, non all'avvio: fuori è un oggetto qualsiasi (proprietà, metodi,
-   «in», chiavi), dentro la funzione che lo crea gira una volta sola, alla prima volta che lo si tocca */
-function pigro(crea) {
-  let m = null; const v = () => m || (m = crea());
-  return new Proxy({}, {
-    get: (_, k) => v()[k], set: (_, k, x) => { v()[k] = x; return true; }, has: (_, k) => k in v(),
-    ownKeys: () => Reflect.ownKeys(v()), deleteProperty: (_, k) => Reflect.deleteProperty(v(), k),
-    defineProperty: (_, k, d) => Reflect.defineProperty(v(), k, d),
-    getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(v(), k); if (d) d.configurable = true; return d; },
-  });
-}
+/* ---------- librerie in blocchi: pdf.js, pdf-lib, JSZip, Tesseract, i caratteri del marchio, la mappa ----------
+   build.py le mette in blocchi <script type="text/x-officina-later" data-lib="…"> che il browser non esegue: nel file
+   unico compressi dentro la pagina, sul sito file a parte (data-src) scaricati senza mai fermare la pagina. Si eseguono
+   una volta sola, la prima volta che servono. Spariscono quando le librerie diventano moduli (fase 2, passo 2.6). */
+export const Blocchi = {
+  el(lib) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`); return el && !el._fatto ? el : null; },
+  manca(el) { return !!(el && el.dataset.src && !el.textContent && !el._fatto); },
+  // il testo di un blocco senza mai fermare la pagina: sul sito si scarica (una volta sola, anche se lo chiedono in tanti)
+  testo(el) {
+    if (!this.manca(el)) return Promise.resolve();
+    const msg = 'Impossibile scaricare un componente necessario: controlla la connessione e riprova.';
+    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error(msg); return r.text(); }, () => { throw new Error(msg); })
+      .then(t => { if (!el.textContent) el.textContent = t; }, e => { el._p = null; throw e; });
+  },
+  // solo i getter su window (PDFLib, pdfjsLib…) possono chiedere una libreria non ancora scaricata: lettura sincrona di riserva
+  _src(el) {
+    if (this.manca(el)) { const x = new XMLHttpRequest(); x.open('GET', el.dataset.src, false); x.send(); if (x.status !== 200) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); el.textContent = x.responseText; }
+    if (!el.dataset.gz) return el.textContent; const bin = atob(testoAPezzi(el).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(pako.ungzip(u));
+  },
+  esegui(el) { if (!el || el._fatto) return; const s = document.createElement('script'); s.textContent = this._src(el); document.head.append(s); s.remove(); this.fatto(el); },
+  /* un blocco eseguito si segna e si toglie dalla pagina più tardi, insieme agli altri: ogni rimozione faceva ricalcolare lo
+     stile di tutta la home (le regole con :has() guardano i figli del corpo pagina). Così il ricalcolo è uno solo. */
+  _via: [], _tv: 0,
+  fatto(el) {
+    el._fatto = true; this._via.push(el);
+    if (el.dataset.parts) document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`).forEach(x => this._via.push(x));
+    clearTimeout(this._tv); this._tv = setTimeout(() => { const L = this._via; this._via = []; for (const x of L) x.remove(); }, 1500);
+  },
+  // sito: a pagina caricata e senza fretta si scaricano le librerie (non la mappa; con «risparmio dati» acceso, solo quando servono)
+  prefetch() {
+    if (navigator.connection?.saveData) return;
+    for (const el of document.querySelectorAll('script[type="text/x-officina-later"][data-src]:not([data-lib="mappa"])')) this.testo(el).catch(() => { });
+  },
+};
 const LibPigre = {
   GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF' },
-  el(lib) { const el = document.querySelector(`script[type="text/x-officina-later"][data-lib="${lib}"]`); return el && !el._fatto ? el : null; },
-  esegui(lib) { const el = this.el(lib); if (el) Later._run(el, false); },
+  el(lib) { return Blocchi.el(lib); },
+  esegui(lib) { Blocchi.esegui(this.el(lib)); },
   // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
-  async pronta(lib) { const el = this.el(lib); if (!el) return; await Later.testo(el); this.esegui(lib); },
+  async pronta(lib) { const el = this.el(lib); if (!el) return; await Blocchi.testo(el); this.esegui(lib); },
 };
 for (const [lib, nome] of Object.entries(LibPigre.GLOBALI)) if (LibPigre.el(lib)) Object.defineProperty(window, nome, { configurable: true,
   get() { delete window[nome]; LibPigre.esegui(lib); return window[nome]; },
@@ -44,9 +76,9 @@ for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototy
    Nel file sono blocchi gzip in base64 che il browser non esegue all'apertura: la pagina parte molto prima. */
 const LAZY_INLINE = {};
 // blocchi grandi in pezzi (build.py, a_pezzi): il testo intero è il primo pezzo più i successivi, nell'ordine
-function testoAPezzi(el) { return el.dataset.parts ? el.textContent + [...document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`)].map(x => x.textContent).join('') : el.textContent; }
+export function testoAPezzi(el) { return el.dataset.parts ? el.textContent + [...document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`)].map(x => x.textContent).join('') : el.textContent; }
 function inlineLib(name) { return document.getElementById('lazy-' + name); }
-function inlineText(name) {
+export function inlineText(name) {
   return LAZY_INLINE[name] ||= (async () => {
     const el = inlineLib(name);
     // sito: i dati pesanti sono file a parte, scaricati la prima volta che servono (poi restano nella memoria del browser)
@@ -58,130 +90,76 @@ function inlineText(name) {
   })();
 }
 
-/* ---------- moduli eseguiti dopo il primo disegno ----------
-   I moduli dei singoli strumenti (Word, Modifica, PDF/A, Moduli, Firme, XBRL, Excel, Analisi, Fatture) non servono
-   per mostrare la home: build.py li mette in blocchi di testo che qui si eseguono uno alla volta nei momenti liberi,
-   così l'avvio non ha blocchi lunghi. Chi apre uno strumento li chiede con carica (più sotto). */
-const Later = {
-  i: 0, list: null,
-  _blocks() { return this.list ||= [...document.querySelectorAll('script[type="text/x-officina-later"]:not([data-lib])')]; },
-  _src(el) {
-    // sito: il codice di un modulo è un file a parte, scaricato prima da carica (o in anticipo): qui non si aspetta mai la rete.
-    // Solo le librerie lette dai getter su window (PDFLib, pdfjsLib…) hanno ancora una lettura sincrona di riserva: spariscono
-    // quando le librerie diventano moduli (fase 2, passo 2.6)
-    if (this.manca(el)) {
-      if (!el.dataset.lib || this.LIBS_BLOCCHI.has(el.dataset.lib)) throw new Error('Componente non ancora scaricato: ' + (el.dataset.lib || el.dataset.n));
-      const x = new XMLHttpRequest(); x.open('GET', el.dataset.src, false); x.send(); if (x.status !== 200) throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); el.textContent = x.responseText;
-    }
-    if (!el.dataset.gz) return el.textContent; const bin = atob(testoAPezzi(el).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(pako.ungzip(u)); },
-  _run(el, strict = true) { const s = document.createElement('script'); s.textContent = (strict ? '"use strict";\n' : '') + (el._txt ?? this._src(el)); el._txt = null; document.head.append(s); s.remove(); this.fatto(el); },
-  /* un blocco eseguito si segna e si toglie dalla pagina più tardi, insieme agli altri: ogni rimozione (o anche solo
-     svuotarlo) faceva ricalcolare lo stile di tutta la home (le regole con :has() guardano i figli del corpo pagina),
-     una decina di volte nei primi secondi. Così il ricalcolo è uno solo, a caricamento finito. */
-  _via: [], _tv: 0,
-  fatto(el) {
-    el._fatto = true; this._via.push(el);
-    if (el.dataset.parts) document.querySelectorAll(`script[type="text/x-officina-part"][data-of="${el.dataset.pname}"]`).forEach(x => this._via.push(x));
-    clearTimeout(this._tv); this._tv = setTimeout(() => { const L = this._via; this._via = []; for (const x of L) x.remove(); }, 1500);
-  },
-  // il blocco di uno strumento (o di una libreria) ancora da eseguire, se c'è
-  blocco(sel) { const el = document.querySelector(sel); return el && !el._fatto ? el : null; },
-  next() { const b = this._blocks(); if (this.i >= b.length) return false; this._run(b[this.i++]); return true; },
-  all() { while (this.next()); },
-  // tutti i blocchi del codice rimandato, scaricati senza fermare la pagina e poi eseguiti (prima di un lavoro)
-  async tutti() { await Promise.all(this._blocks().slice(this.i).map(el => this.testo(el))); this.all(); },
-  // i nomi che un blocco mette a disposizione di carica (build.py aggiunge la chiamata in fondo a ogni blocco)
-  esporta(nomi) { Object.assign(Moduli, nomi); },
-  /* il testo di un blocco senza mai fermare la pagina: sul sito si scarica (una volta sola, anche se lo chiedono in tanti) */
-  manca(el) { return !!(el && el.dataset.src && !el.textContent && el._txt == null && !el._fatto); },
-  testo(el) {
-    if (!this.manca(el)) return Promise.resolve();
-    const msg = 'Impossibile scaricare un componente necessario: controlla la connessione e riprova.';
-    return el._p ||= fetch(el.dataset.src).then(r => { if (!r.ok) throw new Error(msg); return r.text(); }, () => { throw new Error(msg); })
-      .then(t => { if (!el.textContent) el.textContent = t; }, e => { el._p = null; throw e; });
-  },
-  // il prossimo blocco, aspettando la rete invece di bloccare: per i cicli che lavorano in sottofondo
-  async avanza() { const b = this._blocks(); while (this.i < b.length && this.manca(b[this.i])) await this.testo(b[this.i]); return this.next(); },
-  _resto() { const go = () => this.avanza().then(ok => { if (ok) setTimeout(go, 0); }, e => console.warn('moduli', e)); setTimeout(go, 0); },
-  // i blocchi che servono per «name» (gli stessi che need eseguirebbe subito), da scaricare prima di aprire lo strumento
-  perNome(name) {
-    const b = this._blocks().slice(this.i);
-    if (this.LIBS[name] && !(name in Moduli)) return [...b, this.blocco(`script[type="text/x-officina-later"][data-lib="${this.LIBS[name]}"]`)].filter(Boolean);
-    const k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1;
-    return k >= 0 ? b.slice(0, k + 1) : name && !(name in Moduli) ? b : [];
-  },
-  mancano(name) { return this.perNome(name).some(el => this.manca(el)); },
-  prepara(name) { return Promise.all(this.perNome(name).map(el => this.testo(el))); },
-  // i blocchi fino a quello che definisce «name» (l'ordine conta: i blocchi dopo possono usare quelli prima); il resto a breve
-  // moduli di un solo strumento in un blocco a parte (data-lib): si eseguono quando lo strumento si apre, dopo gli altri blocchi
-  LIBS_BLOCCHI: new Set(['vendite', 'contratti', 'rilevaai', 'incassi', 'autentica', 'zipdivisa', 'leggicontratto', 'passa', 'segnala', 'compiti']),
-  LIBS: { startVendite: 'vendite', Vendite: 'vendite', Mappa: 'vendite', startContratto: 'contratti', Contratti: 'contratti', startRilevaAI: 'rilevaai', RilevaAI: 'rilevaai', startIncassi: 'incassi', Incassi: 'incassi', startAutentica: 'autentica', Autentica: 'autentica', startDividiZip: 'zipdivisa', ZipDivisa: 'zipdivisa', startLeggiContratto: 'leggicontratto', Clausole: 'leggicontratto', startPassa: 'passa', Passa: 'passa', PassaSessione: 'passa', Rete: 'passa', vistaRete: 'passa', Telefono: 'passa', Segnala: 'segnala', Compiti: 'compiti' },
-  // esegue il blocco dello strumento se non è ancora stato eseguito (si può chiamare quante volte si vuole)
-  serve(name) { if (this.LIBS[name]) this.lib(this.LIBS[name]); },   // il blocco si esegue una volta sola (poi non c'è più)
-  lib(nome) { const el = this.blocco(`script[type="text/x-officina-later"][data-lib="${nome}"]`); if (!el) return; this.all(); this._run(el, false); },
-  need(name) {
-    if (this.LIBS[name] && !(name in Moduli)) { this.lib(this.LIBS[name]); return; }
-    const b = this._blocks(), k = name ? b.findIndex(el => (' ' + (el.dataset.defs || '') + ' ').includes(' ' + name + ' ')) : -1;
-    // non trovata nei blocchi né già definita: si esegue tutto; già definita: il resto in sottofondo
-    if (k < 0) { if (name && !(name in Moduli)) this.all(); else this._resto(); return; }
-    while (this.i <= k && this.next());
-    this._resto();
-  },
-  // sito: scarica in sottofondo il codice dei blocchi (si esegue sempre e solo quando serve)
-  // prima i blocchi che si eseguono da soli nei momenti liberi (Later.idle li aspetta), poi, a pagina caricata e senza
-  // fretta, le librerie degli strumenti (con «risparmio dati» acceso, solo quando servono)
-  prefetch() {
-    const prendi = sel => Promise.all([...document.querySelectorAll(`script[type="text/x-officina-later"][data-src]${sel}`)].filter(el => !el.textContent && !el._fatto).map(el => fetch(el.dataset.src).then(r => r.ok ? r.text() : null).then(t => { if (t && !el.textContent) el.textContent = t; }).catch(() => { })));
-    this._pre = prendi(':not([data-lib])');
-    if (!navigator.connection?.saveData) this._pre.then(() => { const poi = () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => prendi('[data-lib]:not([data-lib="mappa"])'), { timeout: 5000 }); document.readyState === 'complete' ? poi() : addEventListener('load', poi, { once: true }); });
-    return this._pre;
-  },
-  // nei momenti liberi ogni blocco in due tempi: prima si decomprime, poi (al momento libero dopo) si esegue: due attese brevi invece di una lunga
-  idle() {
-    const later = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
-    const step = () => {
-      const b = this._blocks(); if (this.i >= b.length) return; const el = b[this.i];
-      if (this.manca(el)) { this.testo(el).then(() => later(step), () => setTimeout(step, 5000)); return; }   // la rete non blocca mai la pagina
-      if (el._txt == null && el.isConnected) { try { el._txt = this._src(el); } catch { } later(step); return; }
-      if (!this.next()) return; later(step);
-    };
-    (this._pre || Promise.resolve()).then(() => setTimeout(step, 50));
-  },
-};
-
 /* ---------- pdf.js su richiesta ----------
    Il motore che legge e disegna i PDF (370 KB) non serve per mostrare la home: build.py lo mette in un blocco compresso
    che si esegue la prima volta che il programma chiede «pdfjsLib» (aprire un PDF, una miniatura). Sui computer si
    prepara da solo in un momento libero dopo l'avvio; sui telefoni solo quando serve. */
-const PdfJs = {
+export const PdfJs = {
   ready: false,
-  el() { return Later.blocco('script[data-lib="pdfjs"]'); },
-  load() { if (this.ready) return; this.ready = true; const el = this.el(); if (el) Later._run(el, false); setupPdfJs(); },
-  async pronta() { const el = this.el(); if (el) await Later.testo(el); this.load(); },
+  el() { return Blocchi.el('pdfjs'); },
+  load() { if (this.ready) return; this.ready = true; Blocchi.esegui(this.el()); setupPdfJs(); },
+  async pronta() { const el = this.el(); if (el) await Blocchi.testo(el); this.load(); },
 };
 
 /* ---------- carica: l'unica porta verso il codice che non parte con la pagina ----------
-   const { startEdit } = await carica('startEdit') scarica (senza mai fermare la pagina) ed esegue il codice che
-   definisce quel nome, poi restituisce i nomi a disposizione. Vale per i moduli degli strumenti e per le librerie
-   (pdflib, jszip, tesseract, brandttf, pdfjs). carica.pronto(…) dice se si possono avere subito, senza rete;
-   carica.subito(…) li esegue e li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo codice è già
-   stato eseguito (per gli usi facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. */
-const Moduli = {};
-function carica(...nomi) {
-  return Promise.all(nomi.map(n => LibPigre.GLOBALI[n] ? LibPigre.pronta(n) : n === 'pdfjs' ? PdfJs.pronta() : Later.prepara(n).then(() => Later.need(n)))).then(() => Moduli);
+   const { startEdit } = await carica('startEdit') prepara il modulo che definisce quel nome (sul sito lo scarica, nel file
+   unico lo decomprime: la pagina non si ferma mai) e restituisce Moduli, i nomi a disposizione. Vale per i moduli e per
+   le librerie (pdflib, jszip, tesseract, brandttf, pdfjs). carica.pronto(…) dice se si possono avere subito, carica.subito(…)
+   li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo modulo è già stato eseguito (per gli usi
+   facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo la scrive la build
+   (tools/build/bundle.js) a partire dagli export dei moduli rimandati. */
+export const Moduli = {};
+// le esportazioni di un modulo eseguito entrano in Moduli (lette dal modulo a ogni accesso: sempre aggiornate)
+function registra(ns) {
+  for (const k of Object.keys(ns)) if (k !== 'default' && !Object.prototype.hasOwnProperty.call(Moduli, k)) Object.defineProperty(Moduli, k, { enumerable: true, get: () => ns[k] });
 }
-carica.pronto = (...nomi) => nomi.every(n => LibPigre.GLOBALI[n] ? !Later.manca(LibPigre.el(n)) : n === 'pdfjs' ? !Later.manca(PdfJs.el()) : !Later.mancano(n));
-carica.subito = (...nomi) => { for (const n of nomi) LibPigre.GLOBALI[n] ? LibPigre.esegui(n) : n === 'pdfjs' ? PdfJs.load() : Later.need(n); return Moduli; };
+const _moduli = new Map();
+function modulo(i) {
+  let p = _moduli.get(i);
+  if (!p) _moduli.set(i, p = CARICA[i]().then(registra, e => { _moduli.delete(i); console.warn('modulo', e); throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.'); }));
+  return p;
+}
+export function carica(...nomi) {
+  return Promise.all(nomi.map(n => LibPigre.GLOBALI[n] ? LibPigre.pronta(n) : n === 'pdfjs' ? PdfJs.pronta() : n in Moduli ? null
+    : n in MODULI ? modulo(MODULI[n]) : Promise.reject(new Error(`carica: nessun modulo definisce «${n}»`)))).then(() => Moduli);
+}
+carica.pronto = (...nomi) => nomi.every(n => LibPigre.GLOBALI[n] ? !Blocchi.manca(LibPigre.el(n)) : n === 'pdfjs' ? !Blocchi.manca(PdfJs.el()) : n in Moduli);
+carica.subito = (...nomi) => {
+  for (const n of nomi) if (LibPigre.GLOBALI[n]) LibPigre.esegui(n); else if (n === 'pdfjs') PdfJs.load(); else if (!(n in Moduli)) throw new Error(`carica.subito: «${n}» non è ancora pronto`);
+  return Moduli;
+};
+// i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
+carica.tutti = () => Promise.all(SOTTOFONDO.map(modulo)).then(() => Moduli);
+/* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
+   scaricano subito tutti insieme (modulepreload, senza eseguirli); a pagina caricata e senza fretta anche le librerie e i
+   moduli degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina. */
+function precarica(urls) {
+  for (const u of urls || []) if (!document.querySelector(`link[rel="modulepreload"][href="${u}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: u }));
+}
+carica.inSottofondo = () => {
+  const M = window.OFFICINA_MODULI, libero = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
+  if (M) precarica(M.sottofondo);
+  let k = 0;
+  const poi = () => {
+    if (!IS_SITE || navigator.connection?.saveData) return;
+    const via = () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { Blocchi.prefetch(); precarica(M?.strumenti); }, { timeout: 5000 });
+    document.readyState === 'complete' ? via() : addEventListener('load', via, { once: true });
+  };
+  const passo = () => { if (k >= SOTTOFONDO.length) return poi(); modulo(SOTTOFONDO[k]).then(() => { k++; libero(passo); }, () => setTimeout(passo, 5000)); };
+  setTimeout(passo, 50);
+};
+// la partenza (src/main.js): i nomi del nucleo sono subito in Moduli; window.file360 è la superficie per le prove automatiche
+export function registraNucleo(nucleo) { nucleo.forEach(registra); window.file360 = Moduli; }
 if (document.querySelector('script[data-lib="pdfjs"]')) Object.defineProperty(window, 'pdfjsLib', { configurable: true,
   get() { delete window.pdfjsLib; PdfJs.load(); return window.pdfjsLib; },
   set(v) { Object.defineProperty(window, 'pdfjsLib', { value: v, writable: true, configurable: true }); } });
 
 /* The pdf.js engine runs in a background worker (fast); if the browser blocks workers it runs in this page instead. */
 let PDFJS_MAIN = (() => { const w = window.pdfjsWorker; try { delete window.pdfjsWorker; } catch { window.pdfjsWorker = undefined; } return w; })();
-let PDF_MAIN_THREAD = false, PDF_PORT_READY = null, PDF_SHARED_WORKER = null;
+export let PDF_MAIN_THREAD = false, PDF_PORT_READY = null, PDF_SHARED_WORKER = null;
 // apertura di un PDF con pdf.js, dopo che il suo motore in background è pronto (stessa forma di getDocument: { promise })
 // il motore si prepara prima di leggere PDF_PORT_READY: alla prima apertura l'attesa del worker è compresa
-const pdfDocument = src => ({ promise: PdfJs.pronta().then(() => PDF_PORT_READY).then(() => pdfjsLib.getDocument(PDF_SHARED_WORKER && !src.worker ? { ...src, worker: PDF_SHARED_WORKER } : src).promise) });
+export const pdfDocument = src => ({ promise: PdfJs.pronta().then(() => PDF_PORT_READY).then(() => pdfjsLib.getDocument(PDF_SHARED_WORKER && !src.worker ? { ...src, worker: PDF_SHARED_WORKER } : src).promise) });
 function setupPdfJs() {
   // il motore, già pronto nel worker: un solo motore condiviso, passato a ogni documento (chiudere un documento non lo spegne per gli altri)
   const startPort = w => {
@@ -239,13 +217,9 @@ function setupPdfJs() {
   } catch (e) { console.warn(e); }
 }
 
-/* ---------- environment ---------- */
-const IS_ARTIFACT = window.OFFICINA_ENV === 'artifact';
-const IS_SITE = window.OFFICINA_ENV === 'site';      // sito pubblicato: una pagina per strumento, librerie pesanti caricate al primo uso
-const SITE_BASE = IS_SITE && window.OFFICINA_BASE ? window.OFFICINA_BASE : new URL('./', location.href).href;
 /* librerie usate solo da alcune funzioni (HEIC, TIFF, firme delle ricevute, dizionario dell'OCR): nel sito arrivano quando servono */
 const LAZY_LIBS = {};
-function need(name) {
+export function need(name) {
   if (inlineLib(name)) return LAZY_LIBS[name] ||= loadInline(name);
   const src = window.OFFICINA_LIBS && window.OFFICINA_LIBS[name];
   if (!src) return Promise.resolve();
@@ -279,7 +253,7 @@ async function loadInline(name) {
   finally { restore && restore(); }
 }
 // quando il browser è libero si preparano le librerie più usate, così al primo uso sono già pronte
-function warmLibs(id, now = false) {
+export function warmLibs(id, now = false) {
   // all'avvio (senza strumento) sul computer si prepara solo il motore PDF; il resto quando si apre lo strumento che lo usa
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   if (!id) { if (!IS_TOUCH) idle(() => PdfJs.pronta().then(() => idle(() => LibPigre.pronta('pdflib'), { timeout: 4000 }), () => { }), { timeout: 3000 }); return; }
@@ -290,207 +264,18 @@ function warmLibs(id, now = false) {
   const next = () => { const n = list.shift(); if (!n) return; idle(() => need(n).catch(() => {}).finally(next), { timeout: 4000 }); };
   if (now) next(); else setTimeout(next, 600);
 }
-const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
-const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// telefono: si può scegliere una cartella? (iPhone e iPad no)
-const CAN_PICK_DIR = !IS_IOS && 'webkitdirectory' in document.createElement('input');
 // fotocamera: un pulsante che apre direttamente la fotocamera posteriore (telefoni e tablet)
-function cameraButton(onFiles, { label = 'Scatta una foto', cls = '' } = {}) {
+export function cameraButton(onFiles, { label = 'Scatta una foto', cls = '' } = {}) {
   if (!IS_TOUCH) return null;
   const inp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => { const f = [...inp.files]; inp.value = ''; if (f.length) onFiles(f); } });
   return h('button', { class: 'btn dz-cam ' + cls, onclick: e => { e.stopPropagation(); inp.click(); } }, ic('camera', 18), label, inp);
 }
-const MAX_CANVAS_PX = 16e6; // under the iOS canvas limit (16.7 MP)
+export const MAX_CANVAS_PX = 16e6; // under the iOS canvas limit (16.7 MP)
 
-/* ---------- icons ---------- */
-const ICONS = {
-  print:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/><path d="M17.5 12h.01"/>',
-  crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
-  alert:'<path d="M12 3.5 2.6 19.5h18.8z"/><path d="M12 10v4.5"/><path d="M12 17.2v.3"/>',
-  keyboard:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/>',
-  chevron:'<path d="m6 9 6 6 6-6"/>',
-  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
-  cloud:'<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1 0 7.5z"/>',
-  activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  recipe:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/><path d="m8.5 6.5 1 1 2-2"/>',
-  project:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/>',
-  extract:'<path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v5h5v3"/><path d="M14 18h7"/><path d="m18 15 3 3-3 3"/>',
-  form:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="11" width="3.2" height="3.2" rx=".6"/><path d="M13.5 12.6H16"/><path d="M8 17.5h8"/>',
-  field:'<rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M7 10v4"/>',
-  checkbox:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
-  comb:'<rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M7.25 7v10M12 7v10M16.75 7v10"/>',
-  wand:'<path d="m15.5 3.5 1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4L12 7l2.4-1.1z"/><path d="M4 20l9-9"/><path d="M19 14.5v3M17.5 16h3"/>',
-  play:'<path d="M7.5 4.8v14.4L19 12z"/>',
-  cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L21.5 8H6.3"/>',
-  pdf:'<path d="M9 9V5a2 2 0 0 1 2-2h5l5 5v11a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-1"/><path d="M16 3v5h5"/><path d="M3 13.5h9"/><path d="m9 10.5 3 3-3 3"/>',
-  pdfa:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14.5 2 2 4-4.5"/>',
-  pdfacheck:'<path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v5h5v2"/><circle cx="16" cy="16" r="3.5"/><path d="m18.6 18.6 2.9 2.9"/>',
-  merge:'<rect x="3" y="3" width="7.5" height="10" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.5"/><path d="M6.75 13v2.5a2 2 0 0 0 2 2h6.5a2 2 0 0 0 2-2V13"/><path d="M12 17.5V21"/>',
-  split:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/>',
-  compress:'<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
-  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  rotate:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
-  rotl:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-  order:'<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>',
-  hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
-  ocr:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
-  redact:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6.5" y="8" width="8" height="3.2" rx=".6" fill="currentColor"/><path d="M6.5 15.5h11"/>',
-  brush:'<path d="m14.6 2.2 7.2 7.2-9.7 9.7-7.2-7.2z"/><path d="m9.5 7.3 7.2 7.2"/><path d="M4.9 11.9 2.3 21.7l9.8-2.6"/>',
-  send:'<path d="M14.5 21.7a.5.5 0 0 0 .9-.1L22 2.6a.5.5 0 0 0-.6-.6L2.4 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 10.9"/>',
-  clip:'<path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
-  settings:'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  upload:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
-  download:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
-  x:'<path d="M18 6 6 18M6 6l12 12"/>',
-  minus:'<path d="M5 12h14"/>',
-  phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
-  schermo:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 10 3-3 3 3M12 7v6"/>',
-  expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
-  pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
-  freccia:'<path d="M5 19 19 5M10 5h9v9"/>',
-  penna:'<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7 18.8l-4 1 1-4Z"/>',
-  commento:'<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 10.5h7M8.5 13.5h4"/>',
-  indica:'<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>',
-  cerchia:'<ellipse cx="12" cy="12" rx="9" ry="7" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/>',
-  pcs:'<rect x="2" y="4" width="10" height="7" rx="1.5"/><path d="M5 14h4M7 11v3"/><rect x="12" y="10" width="10" height="7" rx="1.5"/><path d="M15 20h4M17 17v3"/>',
-  camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
-  share:'<path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
-  hand:'<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-  trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
-  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
-  spark:'<path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
-  chart:'<path d="M4 20V10M9.5 20V5M15 20v-7M20.5 20V8"/><path d="M3 20.5h18"/>',
-  layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/><path d="M5.5 7h4M5.5 10h4M14.5 7h4M14.5 10h4M14.5 13h4"/>',
-  layers:'<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>',
-  back:'<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
-  arrow:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-  star:'<path d="m12 2.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 15.9 6.8 18.8l1-5.9L3.5 8.7l5.9-.9z" fill="currentColor" stroke="none"/>',
-  'star-o':'<path d="m12 2.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 15.9 6.8 18.8l1-5.9L3.5 8.7l5.9-.9z"/>',
-  menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
-  more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
-  bulb:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>',
-  orbit:'<ellipse cx="12" cy="12.5" rx="10" ry="4" transform="rotate(-24 12 12.5)"/><path d="M9 6h4l3 3v7a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 16V7.5A1.5 1.5 0 0 1 9 6z"/>',
-  disk:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  wifi0:'<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/>',
-  contractcheck:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v4a1 1 0 0 0 1 1h4v3"/><path d="M8.5 9h3M8.5 12.5h5M8.5 16h2.5"/><circle cx="17" cy="17" r="3.5"/><path d="m19.6 19.6 2 2"/>',
-  fingerprint:'<path d="M12 4a7 7 0 0 0-7 7v2"/><path d="M19 11a7 7 0 0 0-11.5-5.4"/><path d="M8.5 13v-2a3.5 3.5 0 0 1 7 0v3c0 2.5-.6 4.6-1.6 6.4"/><path d="M12 11v3c0 2.6-.9 5-2.4 6.8"/><path d="M19 13.5c0 1.6-.3 3.2-.8 4.6"/><path d="M5 16.5c.4.7.6 1.6.6 2.5"/>',
-  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>',
-  check:'<path d="M20 6 9 17l-5-5"/>',
-  seal:'<path d="M12 2.6l2.3 1.5 2.8-.1.9 2.6 2.2 1.7-.9 2.7.9 2.7-2.2 1.7-.9 2.6-2.8-.1L12 21.4l-2.3-1.5-2.8.1-.9-2.6-2.2-1.7.9-2.7-.9-2.7 2.2-1.7.9-2.6 2.8.1z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
-  key:'<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16 7l2.5 2.5M14 9l2 2"/>',
-  underline:'<path d="M7 4v7a5 5 0 0 0 10 0V4"/><path d="M5 20h14"/>',
-  strike:'<path d="M5 12h14"/><path d="M16.5 7.5C16 5.6 14.2 4.5 12 4.5c-2.6 0-4.5 1.4-4.5 3.4 0 1.5 1 2.6 3 3.1"/><path d="M8 16.5c.5 1.9 2.3 3 4.5 3 2.6 0 4.5-1.4 4.5-3.4 0-.5-.1-.9-.3-1.3"/>',
-  sup:'<path d="m4 8 8 10M12 8 4 18"/><path d="M15.5 6.5a2 2 0 1 1 3.4 1.4L15.5 11h4"/>',
-  sub:'<path d="m4 6 8 10M12 6 4 16"/><path d="M15.5 15.5a2 2 0 1 1 3.4 1.4L15.5 20h4"/>',
-  aleft:'<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
-  acenter:'<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
-  aright:'<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
-  ajust:'<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
-  bullets:'<circle cx="5" cy="7" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="17" r="1.2"/><path d="M9.5 7H20M9.5 12H20M9.5 17H20"/>',
-  numbers:'<path d="M4 5.5 5.5 4.5V10M4 10h3"/><path d="M4 14.5a1.5 1.5 0 1 1 2.6 1L4 19.5h3"/><path d="M10.5 7H20M10.5 12H20M10.5 17H20"/>',
-  indentin:'<path d="M4 6h16M11 10h9M11 14h9M4 18h16"/><path d="m4 9.5 3 2.5-3 2.5"/>',
-  indentout:'<path d="M4 6h16M11 10h9M11 14h9M4 18h16"/><path d="m7 9.5-3 2.5 3 2.5"/>',
-  fcolor:'<path d="m6 17 6-13 6 13M8.3 12h7.4"/><path d="M4 20.5h16" stroke-width="3"/>',
-  aacase:'<path d="m3 18 4.5-12L12 18M4.6 14h5.8"/><path d="M14 11.5a3 3 0 0 1 6 0V18M20 14.5h-3.5a2 2 0 1 0 0 3.5c2 0 3.5-1.3 3.5-3"/>',
-  clearfmt:'<path d="M6 5h12M12 5l-3.5 14"/><path d="m15 14 5 5M20 14l-5 5"/>',
-  ellipse:'<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>',
-  line:'<path d="M5 19 19 5"/>',
-  arrowline:'<path d="M5 19 19 5M10 5h9v9"/>',
-  replace:'<circle cx="10" cy="10" r="5.5"/><path d="m14 14 5 5"/><path d="M7.5 10h5M10 7.5v5"/>',
-  symbol:'<path d="M8 19H5v-1.5C3.2 16 2.5 13.8 2.5 12a9.5 9.5 0 0 1 19 0c0 1.8-.7 4-2.5 5.5V19h-3"/><path d="M8 19c-1.6-1.8-2.5-4-2.5-6.5"/>',
-  spacing:'<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 7.5 2-2.5 2 2.5M3.5 16.5l2 2.5 2-2.5M5.5 5v14"/>',
-  growfont:'<path d="m3 19 5-14 5 14M5 14h6"/><path d="M17 9V3M14 6h6"/>',
-  shrinkfont:'<path d="m3 19 5-14 5 14M5 14h6"/><path d="M14 6h6"/>',
-  table:'<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.3h17M3.5 14.6h17M9.2 4v16M14.8 4v16"/>',
-  invoice:'<path d="M6 3h8.5L18 6.5V21H6z"/><path d="M14.5 3v3.5H18"/><path d="M14.6 11.3a3.2 3.2 0 1 0 0 4.4M9 12.6h4.4M9 14.4h4.4"/>',
-  receipt:'<path d="M6 3h12v18l-2.2-1.4L13.6 21l-1.6-1.4-1.6 1.4-2.2-1.4L6 21z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
-  xbrl:'<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 9v11"/><path d="M12 13h5M12 16.5h3"/>',
-  dot:'<circle cx="12" cy="12" r="5" fill="currentColor"/>',
-  cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M8 14h2M12 14h2M8 17h2"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',
-  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-  cursor:'<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>',
-  type:'<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
-  textedit:'<path d="M4 6V4h12v2"/><path d="M10 4v14"/><path d="M7 18h6"/><path d="M17 11v10"/><path d="M15 11h4M15 21h4"/>',
-  square:'<rect x="3" y="3" width="18" height="18" rx="2"/>',
-  aidetect:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/><path d="M8.5 12.5 10 9.5l1.5 3M8.9 11.7h2.2M13.3 9.5v3"/>',
-  lease:'<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 14h5M9.5 17h5"/>',
-  comment:'<path d="M4 5.5h16v10H9.5L5 19.5v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
-  textbox:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 9h8M12 9v7"/>',
-  highlight:'<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
-  eraser:'<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
-  pen:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
-  photo:'<rect x="3" y="5" width="14" height="14" rx="2"/><circle cx="8" cy="10" r="1.6"/><path d="m17 15-3.5-3.5L6 19"/><path d="M20 8v11a2 2 0 0 1-2 2H8"/>',
-  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
-  sign:'<path d="M3 17c3-1 4-9 6-9s-1 9 2 9 3-5 5-5 1 4 3 4h2"/><path d="M3 21h18"/>',
-  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>',
-  redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/>',
-  zoomin:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
-  zoomout:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>',
-  fit:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
-  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-  swap:'<path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/>',
-  reset:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-  az:'<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/>',
-  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-  zip:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 6h1M10 9h1M10 12h1M10 15h1v3h-1z"/>',
-  bold:'<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
-  italic:'<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
-  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  move:'<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
-  info:'<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.6v.2"/>',
-  bank:'<path d="M3.5 9.5 12 4l8.5 5.5z"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
-  flask:'<path d="M9.5 3.5h5M10.5 3.5v5.2L5.4 18a1.8 1.8 0 0 0 1.6 2.6h10a1.8 1.8 0 0 0 1.6-2.6l-5.1-9.3V3.5"/><path d="M7.4 14.5h9.2"/>',
-  qr:'<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18.5 14h2"/>',
-  ruler:'<path d="m3.5 16.5 13-13 4 4-13 13z"/><path d="m7 13 1.8 1.8M9.6 10.4l1.2 1.2M12.2 7.8l1.8 1.8M14.8 5.2l1.2 1.2"/>',
-  cap:'<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.3c1.4 1.4 3.4 2.2 5.5 2.2s4.1-.8 5.5-2.2v-4.3M21.5 9.5v5"/>',
-  vector:'<path d="M5 19c2-9 5-13 14-14"/><rect x="2.8" y="17" width="4.4" height="4.4" rx=".6"/><rect x="16.8" y="2.6" width="4.4" height="4.4" rx=".6"/><circle cx="12" cy="9" r="1.6"/>',
-  poster:'<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M12 3v18M3 12h18"/><path d="M6.5 6.5l2 2M15.5 15.5l2 2" opacity=".6"/>',
-  count:'<path d="M4 6h11M4 11h16M4 16h8"/><path d="M16.5 15.5h4l-4 4h4"/>',
-  building:'<rect x="4.5" y="3.5" width="10" height="17" rx="1"/><path d="M14.5 9.5h5v11h-5M8 7.5h3M8 11h3M8 14.5h3M10 20.5v-2.5"/>',
-  stamp:'<path d="M9.5 3.5h5l-.8 6.5h3.3a2 2 0 0 1 2 2v2.5H5V12a2 2 0 0 1 2-2h3.3z"/><path d="M5 18h14M7 20.5h10"/>',
-  blank:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>',
-  // un documento che entra nel PDF (Word, Excel, PowerPoint in PDF)
-};
-function ic(name, size = 20, sw = 1.9) {
-  const s = document.createElement('span');
-  s.className = 'ic';
-  s.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-  return s;
-}
 
-/* ---------- DOM helper ---------- */
-function h(tag, props, ...kids) {
-  const el = document.createElement(tag);
-  let value;
-  if (props) for (const [k, v] of Object.entries(props)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) { if (sv == null) continue; if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
-    else if (k === 'html') el.innerHTML = v;
-    else if (k === 'dataset') Object.assign(el.dataset, v);
-    else if (k === 'value') value = v;
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (typeof v === 'boolean' || typeof v === 'number' && k in el) el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; el.append(c instanceof Node ? c : String(c)); }
-  if (value !== undefined) el.value = value;
-  return el;
-}
-const $ = (s, r = document) => r.querySelector(s);
 // pausa minima per lasciare respirare la pagina. Non usa setTimeout: nelle schede in secondo piano il browser lo rallenta
 // (fino a una volta al minuto) e le elaborazioni sembravano ferme finché non si tornava su Officina.
-const tick = (() => {
+export const tick = (() => {
   if (typeof MessageChannel === 'undefined') return () => new Promise(r => setTimeout(r, 0));
   const ch = new MessageChannel(), q = [];
   ch.port1.onmessage = () => { const r = q.shift(); r && r(); };
@@ -522,14 +307,14 @@ const BgWork = {
   },
   guard(e) { e.preventDefault(); e.returnValue = ''; return ''; },
 };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // cambia il testo di un elemento senza sostituirne il nodo: per i messaggi aggiornati di continuo (avanzamento),
 // perché ogni nodo inserito fa ricontrollare le regole :has() e con migliaia di miniature costa il ricalcolo di tutta la pagina
-const setText = (el, t) => { if (!el) return; t = String(t); const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== t) n.data = t; } else if (el.textContent !== t) el.textContent = t; };
-const stripExt = n => n.replace(/\.[^.]+$/, '');
+export const setText = (el, t) => { if (!el) return; t = String(t); const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== t) n.data = t; } else if (el.textContent !== t) el.textContent = t; };
+export const stripExt = n => n.replace(/\.[^.]+$/, '');
 // testo semplice da byte: archivi e file binari con un nome da testo non si leggono come testo; UTF-16 con il segno
 // iniziale (il «Unicode» del Blocco note) e i file Windows in Latin-1 si leggono con la codifica giusta
-function testoDaByte(bytes, name = 'file') {
+export function testoDaByte(bytes, name = 'file') {
   if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 3 && bytes[3] === 4) throw new Error(`«${name}» è un archivio compresso (ZIP), non un testo: estrai i documenti e caricali uno per uno.`);
   if ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF)) return new TextDecoder(bytes[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(bytes).replace(/^\ufeff/, '');
   const testa = bytes.subarray(0, 65536); let ctrl = 0;
@@ -540,36 +325,34 @@ function testoDaByte(bytes, name = 'file') {
   if (rotti && rotti > (t.match(/[^\x00-\x7f]/g) || []).length * 0.5) return new TextDecoder('windows-1252').decode(bytes);
   return t.replace(/^\ufeff/, '');
 }
-const ensurePdf = n => { n = (n || 'documento').trim().replace(/[\\/:*?"<>|]+/g, '-'); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
-const IMG_ACCEPT = 'image/*,.jpg,.jpeg,.jfif,.png,.heic,.heif,.tif,.tiff,.webp,.gif,.bmp,.avif';
-const IMG_EXT_RE = /\.(jpe?g|jfif|png|heic|heif|tiff?|webp|gif|bmp|avif)$/i;
-const isImage = f => IMG_EXT_RE.test(f.name) || (/^image\//.test(f.type) && !/svg/.test(f.type));
-const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) || /\.pdf(\.p7m)+$|\.(p7m|tsd|m7m)$/i.test(f.name);
-function fmtSize(b) {
+export const ensurePdf = n => { n = (n || 'documento').trim().replace(/[\\/:*?"<>|]+/g, '-'); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
+export const isImage = f => IMG_EXT_RE.test(f.name) || (/^image\//.test(f.type) && !/svg/.test(f.type));
+export const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) || /\.pdf(\.p7m)+$|\.(p7m|tsd|m7m)$/i.test(f.name);
+export function fmtSize(b) {
   if (b < 1024) return b + ' B';
   if (b < 1048576) return (b / 1024).toLocaleString('it-IT', { maximumFractionDigits: 0 }) + ' KB';
   return (b / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
 }
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-function hexToRgb(hex) {
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '') || [0, '000000'];
   const n = parseInt(m[1], 16);
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
-const toHex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-function loadImage(src) {
+export const toHex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+export function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Immagine non leggibile')); i.src = src; });
 }
-function canvasToBytes(canvas, type = 'image/jpeg', q = 0.85) {
+export function canvasToBytes(canvas, type = 'image/jpeg', q = 0.85) {
   return new Promise((res, rej) => canvas.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a))) : rej(new Error('Conversione immagine non riuscita')), type, q));
 }
 
 /* gli stili aggiunti a pagina aperta (animazioni degli strumenti) stanno nello stesso livello del CSS storico:
    così tra loro valgono le regole di sempre e il design system, fuori dai livelli, ha l'ultima parola */
-const inLegacy = css => document.documentElement.dataset.ds ? '@layer legacy{' + css + '}' : css;
+export const inLegacy = css => document.documentElement.dataset.ds ? '@layer legacy{' + css + '}' : css;
 
 /* ---------- page ranges ---------- */
-function parseRanges(str, max) {
+export function parseRanges(str, max) {
   const groups = [];
   for (const tok of String(str).split(/[,;]+/)) {
     const t = tok.trim();
@@ -588,7 +371,7 @@ function parseRanges(str, max) {
 }
 
 // [2,3,4,7] → «2-4, 7»
-function rangesText(list) {
+export function rangesText(list) {
   const a = [...new Set(list)].sort((x, y) => x - y), out = [];
   for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}-${a[j]}` : `${a[i]}`); i = j; }
   return out.join(', ');
@@ -596,18 +379,18 @@ function rangesText(list) {
 /* ---------- estrai pagine (Organizza, Modifica) ----------
    Le pagine estratte diventano un PDF in più; il documento di partenza resta com'è, oppure (se si sceglie di toglierle)
    la sua nuova versione senza quelle pagine diventa il documento su cui si continua a lavorare. */
-async function pdfWithPages(bytes, idx) {
+export async function pdfWithPages(bytes, idx) {
   const src = await loadLib(bytes), out = await PDFDocument.create();
   const cp = await out.copyPages(src, idx); cp.forEach(p => out.addPage(p));
   DocStruct.carry(out, [{ src, map: k => { const j = idx.indexOf(k); return j >= 0 ? j : undefined; } }]);
   return saveDoc(out);
 }
 // posizione nel file nuovo di ogni pagina d'origine (la prima volta che compare: le copie non hanno segnalibri)
-function posMap(entries) {
+export function posMap(entries) {
   const m = new Map(), all = new Map(); entries.forEach((e, j) => { if (e.src === 'blank') return; if (!m.has(e.src)) m.set(e.src, j); if (!all.has(e.src)) all.set(e.src, []); all.get(e.src).push(j); });
   const f = k => m.get(k); f.all = k => all.get(k) || []; return f;   // (all: tutte le posizioni di una pagina usata più volte)
 }
-function showExtracted({ base, positions, extracted, rest = null }) {
+export function showExtracted({ base, positions, extracted, rest = null }) {
   const n = positions.length, lab = n === 1 ? `pagina-${positions[0]}` : `pagine ${rangesText(positions)}`;
   const ex = { name: `${base}-${lab}.pdf`, bytes: extracted, info: n === 1 ? 'pagina estratta' : `${n} pagine estratte` };
   const title = n === 1 ? 'Pagina estratta' : 'Pagine estratte';
@@ -618,19 +401,19 @@ function showExtracted({ base, positions, extracted, rest = null }) {
 }
 
 /* ---------- toast ---------- */
-function toast(msg, kind = '') {
+export function toast(msg, kind = '') {
   const t = h('div', { class: 'toast ' + kind, role: kind === 'error' ? 'alert' : 'status' }, ic(kind === 'error' ? 'x' : 'check', 16, 2.4), msg);
   $('#toasts').append(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, kind === 'error' ? 5200 : 3200);
 }
 /* annuncio per chi usa un lettore di schermo (una sola regione, discreta) */
-function say(msg) {
+export function say(msg) {
   let r = document.getElementById('sr-say');
   if (!r) { r = h('div', { id: 'sr-say', class: 'sr-only', role: 'status' }); document.body.append(r); }
   r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 60);
 }
 /* spostare una scheda con i pulsanti: il fuoco resta sullo stesso pulsante (o sull'altro, se si è arrivati in fondo) e lo si annuncia */
-function keepMoveFocus(el, label, other, msg) {
+export function keepMoveFocus(el, label, other, msg) {
   requestAnimationFrame(() => {
     const b = el.querySelector(`[aria-label="${label}"]`), o = el.querySelector(`[aria-label="${other}"]`);
     (b && !b.disabled ? b : o || b)?.focus();
@@ -639,7 +422,7 @@ function keepMoveFocus(el, label, other, msg) {
 }
 /* avviso con azioni (es. «Scarica», «Annulla»): resta qualche secondo in più e si può cliccare */
 // «Segnala un problema o un'idea»: il modulo si carica la prima volta che serve
-function segnala(opz = {}) { return carica('Segnala').then(({ Segnala }) => Segnala.apri(opz), e => Errors.show(e)); }
+export function segnala(opz = {}) { return carica('Segnala').then(({ Segnala }) => Segnala.apri(opz), e => Errors.show(e)); }
 /* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
    servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */
 function segnalaRisultato(outputs, fr = {}, note = '') {
@@ -653,7 +436,7 @@ function segnalaRisultato(outputs, fr = {}, note = '') {
   const desc = L => L.map(f => `${f.name} (${fmtSize(f.size)})`).join(', ');
   segnala({ risultato: true, files, extra: { segnalato: 'dal risultato', origine: desc(src) || '—', risultato: desc(files.filter(f => f.ruolo === 'prodotto')), nota: note ? String(typeof note === 'string' ? note : note.textContent || '').slice(0, 280) : '' } });
 }
-function toastActions(msg, actions, ms = 7000, icona = 'check') {
+export function toastActions(msg, actions, ms = 7000, icona = 'check') {
   const t = h('div', { class: 'toast act', role: 'status' }, ic(icona, 16, 2.4), h('span', { class: 'toast-m' }, msg),
     ...actions.map(([label, fn]) => h('button', { class: 'toast-b', onclick: () => { t.remove(); fn(); } }, label)));
   $('#toasts').replaceChildren(t);
@@ -670,8 +453,8 @@ function toastActions(msg, actions, ms = 7000, icona = 'check') {
 class CancelError extends Error { constructor() { super('Operazione annullata'); this.cancel = true; } }
 // errore con un codice (per spiegarlo meglio a chi lo vede)
 // letture delle scansioni fatte in questa sessione (Modifica): solo in memoria, si perdono chiudendo la scheda
-const READ_CACHE = new Map();
-const cloneRead = v => { try { return structuredClone(v); } catch { return null; } };
+export const READ_CACHE = new Map();
+export const cloneRead = v => { try { return structuredClone(v); } catch { return null; } };
 /* =====================================================================
    Centro privacy. I documenti non escono mai dal dispositivo; qui si vede (e si cancella) tutto ciò che il
    prodotto tiene in questo browser: progetti e versioni, registro, dati personali per compilare i moduli,
@@ -682,7 +465,7 @@ const cloneRead = v => { try { return structuredClone(v); } catch { return null;
      cifrano con AES-GCM 256 (chiave da PBKDF2-SHA-256, 310 000 passaggi): senza la frase restano illeggibili.
      La frase non si salva da nessuna parte; dimenticarla significa perdere quei dati (non il resto).
    ===================================================================== */
-const Privacy = (() => {
+export const Privacy = (() => {
   const CFG = 'file360.privacy';
   const KEEP = k => k === CFG || k === 'officina-theme' || k === 'file360-theme';
   const OURS = k => /^(officina|file360)/.test(k);
@@ -816,11 +599,11 @@ const Privacy = (() => {
   }
   return { open, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear, cfg, setCfg, startup, vaultOn, isLocked: () => vaultOn() && !key };
 })();
-function codedError(msg, code) { const e = new Error(msg); e.code = code; return e; }
+export function codedError(msg, code) { const e = new Error(msg); e.code = code; return e; }
 
 /* ---------- errori spiegati, con un'azione accanto ----------
    ogni errore diventa: che cosa è successo (in italiano), cosa si può fare (pulsanti) e il dettaglio tecnico (a richiesta) */
-const Errors = (() => {
+export const Errors = (() => {
   const FORMATS = [['PDF', '.pdf, anche firmati .p7m, .tsd, .m7m'], ['Immagini', 'JPG, PNG, HEIC, TIFF, WebP, GIF, BMP, AVIF'], ['Fatture elettroniche', 'XML FatturaPA, P7M, ZIP del cassetto fiscale'],
     ['Bilanci', 'XBRL (.xbrl, .xml) anche firmati'], ['Archivi', 'ZIP (per fatture)']];
   function showFormats() {
@@ -956,7 +739,7 @@ const Durations = {
     return est[est.length >> 1];
   },
 };
-const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const fmtLeft = ms => { const s = Math.round(ms / 1000); if (s <= 3) return 'pochi secondi'; if (s < 60) return `circa ${s < 15 ? s : Math.round(s / 5) * 5} s`; const m = Math.round(s / 60); return m < 60 ? `circa ${m} min` : `circa ${Math.floor(m / 60)} h ${m % 60} min`; };
 const Eta = {
   // nuova misura dell'avanzamento: aggiorna la stima del tempo che manca
@@ -1000,7 +783,7 @@ const TabStatus = {
 };
 setInterval(() => { try { TabStatus.tick(); if (Jobs.running) Jobs.render(); if (Busy.el) Busy.tickEta(); } catch { } }, 1000);
 document.addEventListener('visibilitychange', () => { try { TabStatus.tick(); } catch { } });
-const Jobs = {
+export const Jobs = {
   list: [], running: null, light: 0, seq: 0, perGen: new Map(), deferred: new Map(), tray: null,
   active() { return this.list.filter(j => j.state === 'queued' || j.state === 'running'); },
   activeFor(gen) { return (this.perGen.get(gen) || 0) > 0; },
@@ -1143,7 +926,7 @@ const Jobs = {
   // mostrato per qualche secondo quando un lavoro passa in secondo piano, così si vede dove è finito
   peek() { this._render(); this.toggle(true); this._auto = setTimeout(() => this.toggle(false), 3500); },
 };
-const Busy = {
+export const Busy = {
   el: null, job: null, quick: false, onCancel: null, _cancelled: false,
   // annullamento: quello del lavoro in corso (anche in secondo piano), altrimenti dell'attesa visibile
   get cancelled() { return Jobs.running ? Jobs.running.cancelled : this._cancelled; },
@@ -1227,10 +1010,10 @@ const Busy = {
   // attesa che si interrompe subito se il lavoro viene annullato
   until(p) { const J = Jobs.running; return J && J.cancelP ? Promise.race([p, J.cancelP]) : p; },
 };
-async function withBusy(title, fn, opts = {}) {
+export async function withBusy(title, fn, opts = {}) {
   opts = opts || {};
-  // ogni operazione parte con tutto il codice pronto: i moduli eseguiti nei momenti liberi (Later) non devono mancare a metà lavoro
-  try { await Later.tutti(); } catch (e) { console.warn('moduli', e); }
+  // ogni operazione parte con tutto il codice pronto: i moduli preparati nei momenti liberi (carica.inSottofondo) non devono mancare a metà lavoro
+  try { await carica.tutti(); } catch (e) { console.warn('moduli', e); }
   if (opts.cancellable || opts.job) return Jobs.run(title, fn, opts);
   // attesa breve: niente coda
   if (typeof Activity !== 'undefined' && !Busy.el) Activity.mark();
@@ -1246,14 +1029,14 @@ async function withBusy(title, fn, opts = {}) {
 
 /* ---------- più pagine (o file) insieme ----------
    quante elaborazioni pesanti in parallelo: una per processore, entro la memoria del dispositivo */
-function parallelSlots(n = Infinity) {
+export function parallelSlots(n = Infinity) {
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory;
   const memCap = !mem ? 4 : mem >= 8 ? 6 : mem >= 4 ? 4 : 1;
   const k = IS_TOUCH ? (mem >= 6 ? 2 : 1) : Math.min(cores, memCap);
   return Math.max(1, Math.min(n, k));
 }
 // esegue fn su ogni voce, k alla volta; i risultati restano nell'ordine originale
-async function inParallel(items, k, fn) {
+export async function inParallel(items, k, fn) {
   const out = new Array(items.length); let next = 0;
   await Promise.all(Array.from({ length: Math.max(1, Math.min(k, items.length)) }, async (_, slot) => {
     for (;;) { Busy.check(); const i = next++; if (i >= items.length) return; out[i] = await fn(items[i], i, slot); }
@@ -1261,7 +1044,7 @@ async function inParallel(items, k, fn) {
   return out;
 }
 // avvia in anticipo (k alla volta, nell'ordine) i calcoli delle voci; get(i) restituisce il risultato quando serve
-function prefetcher(items, k, fn) {
+export function prefetcher(items, k, fn) {
   const started = new Map(); let next = 0, running = 0;
   const pump = () => { while (running < k && next < items.length) { const i = next++; running++; const pr = Promise.resolve().then(() => fn(items[i], i)); pr.catch(() => {}).finally(() => { running--; pump(); }); started.set(items[i], pr); } };
   pump();
@@ -1269,10 +1052,10 @@ function prefetcher(items, k, fn) {
 }
 
 /* ---------- modal ---------- */
-const OPEN_MODALS = new Set();
-const closeAllModals = () => [...OPEN_MODALS].forEach(c => c());
+export const OPEN_MODALS = new Set();
+export const closeAllModals = () => [...OPEN_MODALS].forEach(c => c());
 let MODAL_SEQ = 0;
-function modal(content, { onClose, width, cls = '', label = '' } = {}) {
+export function modal(content, { onClose, width, cls = '', label = '' } = {}) {
   document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
   const back = document.activeElement;
   const box = h('div', { class: 'modal' + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true', tabindex: '-1', style: width ? { width: `min(${width}px, calc(100vw - 32px))` } : null }, content);
@@ -1313,7 +1096,7 @@ function modal(content, { onClose, width, cls = '', label = '' } = {}) {
   return { close, box };
 }
 // conferma semplice (Continua / Annulla)
-function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
+export function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
   return new Promise(res => {
     let done = false; const fin = v => { if (done) return; done = true; res(v); m.close(); };
     const m = modal([h('p', { class: 'cf-msg' }, msg), h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '16px', gap: '8px' } }, h('button', { class: 'btn', onclick: () => fin(false) }, cancel), h('button', { class: 'btn primary', onclick: () => fin(true) }, ok))],
@@ -1323,7 +1106,7 @@ function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
 
 /* ---------- download & results ---------- */
 let _dl = null;
-async function download(data, name, type = 'application/pdf') {
+export async function download(data, name, type = 'application/pdf') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   if (Stato.strumento && typeof Scoperta !== 'undefined') try { Scoperta.fatto(Stato.strumento); } catch { }   // un file salvato: strumento usato
   if (IS_ARTIFACT) {
@@ -1345,7 +1128,7 @@ async function download(data, name, type = 'application/pdf') {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 /* native share sheet (phones): WhatsApp, Mail, PEC apps… */
-function canShareFiles() {
+export function canShareFiles() {
   if (IS_ARTIFACT || !navigator.canShare) return false;
   try { return navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] }); } catch { return false; }
 }
@@ -1353,11 +1136,11 @@ async function shareFile(data, name, type = 'application/pdf') {
   try { await navigator.share({ files: [new File([data], name, { type })], title: name }); }
   catch (e) { if (e && e.name !== 'AbortError') toast('Condivisione non riuscita', 'error'); }
 }
-async function copyText(text, fallbackEl) {
+export async function copyText(text, fallbackEl) {
   try { await navigator.clipboard.writeText(text); toast('Testo copiato negli appunti'); }
   catch { if (fallbackEl) { fallbackEl.focus(); fallbackEl.select?.(); } toast('Seleziona il testo e copialo dal menu', 'error'); }
 }
-async function zipOutputs(outputs) {
+export async function zipOutputs(outputs) {
   const zip = new JSZip();
   const used = new Set();
   for (const o of outputs) {
@@ -1371,9 +1154,9 @@ async function zipOutputs(outputs) {
 //   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
 //   passaIngresso: l'indirizzo con cui si è arrivati a «Passa file» (QR del telefono, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
-const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
+export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
 let _ignoreLet = 0;   // strumento aperto e file su cui lavora (per il pannello «Lavori»)
-function showResult(outputs, opts = {}) {
+export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined') try { Activity.result(outputs, opts); } catch (e) { console.warn(e); }
   // lavoro finito in secondo piano: il risultato aspetta nel pannello «Lavori» (salvo l'applicazione automatica del documento attivo)
   const J = Jobs.running;
@@ -1557,7 +1340,7 @@ function resConfetti(box) {
    oggetto letti dal documento prodotto (anche da una scansione appena resa ricercabile). Non si rinomina mai di
    nascosto: nella finestra del risultato si sceglie «Come prima» o «Dal contenuto» (proposto da solo quando i nomi
    sono generici) e ogni nome si può correggere a mano. La scelta si ricorda. */
-const AutoName = (() => {
+export const AutoName = (() => {
   const GENERIC = /^(?:scan|scansion[ei]|scanned|img|image|immagine|foto|photo|dsc|dcim|pxl|cam|doc|documento|document|file|senza[\s_-]*titolo|untitled|nuovo[\s_-]*documento|stampa|print|whatsapp|wa|download|allegato|attachment|pdf|output|copia|copy|nuovo|new|cattura|screenshot)(?=[\s_\-().\d]|$)[\w\s\-().]*$/i;
   const TECH = /[-_ ](?:ocr|compresso|ruotato|unito|diviso|pdfa|testo|raddrizzato|pagine?[\s_-]*\d+(?:[-–]\d+)?|parte[\s_-]*\d+|\d+)$/i;
   const core = name => { let b = stripExt(name); for (let i = 0; i < 3 && TECH.test(b); i++) b = b.replace(TECH, ''); return b.trim(); };
@@ -1650,7 +1433,7 @@ function editableName(o, el, onChange) {
 
 /* ---------- file loading ---------- */
 let DOC_SEQ = 0;
-async function openPdf(file) {
+export async function openPdf(file) {
   let bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
   if (!bytes.length) throw codedError(`«${file.name}» è vuoto (0 byte): prova a salvarlo di nuovo sul computer.`, 'INVALID');
   // file firmato digitalmente (.p7m, .tsd, .m7m): si usa il PDF contenuto
@@ -1689,15 +1472,15 @@ async function openPdf(file) {
   }
   return { id: ++DOC_SEQ, file, name: file.name, base: stripExt(file.name), size: bytes.length, bytes, pdfjs, numPages: pdfjs.numPages };
 }
-async function loadLib(bytes) {
+export async function loadLib(bytes) {
   const d = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   return d;
 }
-async function saveDoc(doc) {
+export async function saveDoc(doc) {
   doc.setProducer('file360'); doc.setModificationDate(new Date());
   return doc.save({ useObjectStreams: true });
 }
-async function embedImageFile(pdf, file) {
+export async function embedImageFile(pdf, file) {
   const buf = new Uint8Array(await file.arrayBuffer());
   const n = file.name.toLowerCase(), t = (file.type || '').toLowerCase();
   if (t === 'image/jpeg' || /\.jpe?g$/.test(n)) { try { return await pdf.embedJpg(buf); } catch { } }
@@ -1712,7 +1495,7 @@ async function embedImageFile(pdf, file) {
 }
 /* ---------- display <-> PDF coordinates ----------
    "Display" space = page as shown (rotation applied), in points, origin top-left. */
-function pageTransform(page) {
+export function pageTransform(page) {
   const cb = page.getCropBox();
   const r = ((page.getRotation().angle % 360) + 360) % 360;
   const { x: x0, y: y0, width: W, height: H } = cb;
@@ -1729,20 +1512,20 @@ function pageTransform(page) {
 }
 
 /* ---------- fonts ---------- */
-const FONT_CSS = {
+export const FONT_CSS = {
   helv: 'Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif',
   times: '"Times New Roman", Times, "Liberation Serif", "Nimbus Roman", serif',
   cour: '"Courier New", Courier, "Liberation Mono", "Nimbus Mono PS", monospace',
 };
-const FONT_LABEL = { helv: 'Helvetica / Arial', times: 'Times New Roman', cour: 'Courier' };
-const STD = {
+export const FONT_LABEL = { helv: 'Helvetica / Arial', times: 'Times New Roman', cour: 'Courier' };
+export const STD = {
   /* i nomi dei 14 font standard di pdf-lib (StandardFonts.*), scritti per esteso: leggerli da pdf-lib qui
      costringerebbe a caricare la libreria all'avvio */
   helv: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'],
   times: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'],
   cour: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'],
 };
-function fontCache(pdf) {
+export function fontCache(pdf) {
   const m = new Map();
   return async (fam = 'helv', bold = false, italic = false) => {
     const name = STD[fam][(bold ? 1 : 0) + (italic ? 2 : 0)];
@@ -1751,9 +1534,9 @@ function fontCache(pdf) {
   };
 }
 /* CSS baseline position (fraction of font-size) for line-height 1.2 and 1, measured on the real browser font */
-const BASELINE = {};
+export const BASELINE = {};
 // si misura alla prima scrittura che ne ha bisogno (non all'avvio: ogni misura costringe il browser a impaginare)
-function measureBaselines() {
+export function measureBaselines() {
   if (BASELINE._ok) return; BASELINE._ok = true;
   for (const fam of Object.keys(FONT_CSS)) for (const lh of [1.2, 1]) {
     const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: FONT_CSS[fam], fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
@@ -1764,7 +1547,7 @@ function measureBaselines() {
   }
 }
 const _blCache = new Map();
-function baselineFor(css, lh = 1.2) {
+export function baselineFor(css, lh = 1.2) {
   const key = css + '|' + lh;
   if (_blCache.has(key)) return _blCache.get(key);
   const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', fontFamily: css, fontSize: '100px', lineHeight: String(lh), whiteSpace: 'pre' } });
@@ -1779,7 +1562,7 @@ function baselineFor(css, lh = 1.2) {
 }
 const WINANSI_EXTRA = { '−': '-', '‐': '-', '‑': '-', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '′': "'", '″': '"', 'ﬁ': 'fi', 'ﬂ': 'fl' };
 const _fontChars = new WeakMap();
-function pdfSafe(font, s) {
+export function pdfSafe(font, s) {
   let cache = _fontChars.get(font); if (!cache) { cache = { ok: new Set(), bad: new Set() }; _fontChars.set(font, cache); }
   const fk = font?.embedder?.font;
   const has = c => { if (fk && typeof fk.hasGlyphForCodePoint === 'function') { for (const ch of c) if (!fk.hasGlyphForCodePoint(ch.codePointAt(0))) return false; return true; } font.encodeText(c); return true; };
@@ -1805,7 +1588,7 @@ async function pumpThumbs() {
   while (thumbQueue.length) { const job = thumbQueue.shift(); try { await job(); } catch (e) { console.warn(e); } }
   thumbBusy = false;
 }
-const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
+export const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
 async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot = 0) {
   const page = await pdfjs.getPage(pageNo);
   const rot = (page.rotate + extraRot + 360) % 360;
@@ -1829,7 +1612,7 @@ const thumbObs = new IntersectionObserver(entries => {
     e.target._job?.();
   }
 }, { rootMargin: '400px' });
-function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
+export function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
   const gen = Stato.gen;
   canvas._job = () => { thumbQueue.push(async () => { if (gen !== Stato.gen) return; await drawThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot); }); pumpThumbs(); };
   // lo scintillio d'attesa solo sulle miniature vicine allo schermo: centinaia di animazioni fuori vista costringono il
@@ -1839,7 +1622,7 @@ function lazyThumb(pdfjs, pageNo, canvas, maxW, maxH, extraRot = 0) {
   return canvas;
 }
 /* Render a page to a canvas at a given DPI (rotation applied), capped in pixels */
-async function renderPageCanvas(pdfjs, pageNo, dpi, { maxPixels = MAX_CANVAS_PX, gray = false, big = false } = {}) {
+export async function renderPageCanvas(pdfjs, pageNo, dpi, { maxPixels = MAX_CANVAS_PX, gray = false, big = false } = {}) {
   // «big»: esportazione ad alta risoluzione sul computer (il limite stretto resta per i telefoni)
   maxPixels = Math.min(maxPixels, big && !IS_TOUCH ? 80e6 : MAX_CANVAS_PX);
   const page = await pdfjs.getPage(pageNo);
@@ -1862,7 +1645,7 @@ async function renderPageCanvas(pdfjs, pageNo, dpi, { maxPixels = MAX_CANVAS_PX,
 }
 
 /* ---------- sortable grid (drag & drop) ---------- */
-function makeSortable(container, onChange) {
+export function makeSortable(container, onChange) {
   let dragEl = null;
   container.addEventListener('dragstart', e => {
     const c = e.target.closest?.('[data-sort]'); if (!c) return;
@@ -1931,7 +1714,7 @@ function makeSortable(container, onChange) {
 }
 
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
-class Viewer {
+export class Viewer {
   constructor(doc, { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false } = {}) {
     this.fitMode = fit; this.pageSource = pageSource; this.noForms = noForms;
     this.doc = doc; this.page = 1; this.zoom = null; this.cur = 1; this.k = 1; this.rgen = 0;
@@ -2014,7 +1797,7 @@ class Viewer {
   }
   destroy() { this.ro.disconnect(); }
 }
-function iconBtn(icon, title, onclick, cls = 'icon-btn') {
+export function iconBtn(icon, title, onclick, cls = 'icon-btn') {
   return h('button', { class: cls, title, 'aria-label': title, onclick }, ic(icon, 18));
 }
 /* annulla, ripeti e «ripristina tutto» per gli strumenti che modificano. get() dà lo stato (copiabile in JSON), set(s) lo
@@ -2023,7 +1806,7 @@ function iconBtn(icon, title, onclick, cls = 'icon-btn') {
 /* errori tipici dell'OCR su codici e importi (estratti conto, F24, fatture): «O» al posto di 0 e «l», «I», «|» al posto di 1
    dentro i numeri, «1T» al posto di «IT» in partite IVA e IBAN, «O» nei codici ente dell'F24 (H5O1). Le parole restano com'erano:
    si tocca solo ciò che ha almeno due cifre vere e nessun'altra lettera. */
-function correggiOcrCodici(t) {
+export function correggiOcrCodici(t) {
   t = String(t ?? '');
   if (/^[1lI]T\d{11}$/.test(t) || /^[1lI]T\d{2}[A-Z]\d{10}[A-Z0-9]{12}$/i.test(t)) return 'IT' + t.slice(2);
   const cifre = (t.match(/\d/g) || []).length;
@@ -2031,7 +1814,7 @@ function correggiOcrCodici(t) {
   if (cifre >= 1 && /^[A-Z][0-9O]{3}$/.test(t) && /O/.test(t)) return t[0] + t.slice(1).replace(/O/g, '0');
   return t;
 }
-function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pulsanti = 'tbtn' }) {
+export function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pulsanti = 'tbtn' }) {
   // prima(): si chiama PRIMA di una modifica; registra(): DOPO (per gli strumenti che confrontano con l'ultimo stato);
   // fissa(): lo stato attuale diventa quello «dell'apertura» (dopo aver letto campi e dati del documento)
   const hist = [], fut = [], cur = () => JSON.stringify(get()); let orig = cur(), ultimo = orig; const btns = { u: [], r: [], t: [] }, cbs = [];
@@ -2069,13 +1852,13 @@ function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pulsanti 
   if (tasti) { document.addEventListener('keydown', key); if (typeof onLeave === 'function') onLeave(() => document.removeEventListener('keydown', key)); }
   return H;
 }
-function toolBtn(icon, label, title, onclick) {
+export function toolBtn(icon, label, title, onclick) {
   // al telefono si legge la prima parola sotto l'icona («Anteprima», «Svuota»): mai icone mute
   const short = label ? label.split(' ')[0] : '';
   return h('button', { class: 'tbtn' + (label ? '' : ' only'), title, 'aria-label': label ? null : title, onclick }, ic(icon, 18),
     label ? h('span', { class: 'lbl' }, label) : null, label ? h('span', { class: 'lbl-s' }, short) : null);
 }
-function guessFont(name = '', family = '') {
+export function guessFont(name = '', family = '') {
   const s = (name + ' ' + family).toLowerCase();
   if (/courier|mono|consol/.test(s)) return 'cour';
   if (/times|serif|roman|garamond|georgia|cambria|book|minion|palatino/.test(s) && !/sans/.test(s)) return 'times';
@@ -2083,7 +1866,7 @@ function guessFont(name = '', family = '') {
 }
 const _mctx = document.createElement('canvas').getContext('2d');
 /* relative x offset (0..1) of each character boundary inside a pdf.js text item */
-function charOffsets(it, fam) {
+export function charOffsets(it, fam) {
   if (it._offs) return it._offs;
   _mctx.font = `100px ${FONT_CSS[fam] || FONT_CSS.helv}`;
   const total = _mctx.measureText(it.str).width || 1;
@@ -2094,24 +1877,24 @@ function charOffsets(it, fam) {
 
 /* ---------- side panel helpers ---------- */
 /* opzioni che servono di rado: chiuse sotto «Altre opzioni» con il riassunto di come sono impostate; si ricorda se l'utente le ha aperte (per strumento) */
-function advanced(key, summaryOf, ...kids) {
+export function advanced(key, summaryOf, ...kids) {
   const K = 'officina.adv.' + key; let open = false; try { open = localStorage.getItem(K) === '1'; } catch { }
   const sum = h('span', { class: 'adv-sum' });
   const d = h('details', { class: 'adv', open, ontoggle: () => { try { localStorage.setItem(K, d.open ? '1' : '0'); } catch { } } }, h('summary', {}, 'Altre opzioni', sum), ...kids.filter(Boolean));
   const upd = () => { try { sum.textContent = summaryOf ? summaryOf() : ''; } catch { } }; upd(); d.addEventListener('change', () => setTimeout(upd, 0)); d.addEventListener('click', () => setTimeout(upd, 0));
   return d;
 }
-function sec(title, ...kids) {
+export function sec(title, ...kids) {
   // il titolo della sezione fa da etichetta ai campi che contiene e che non ne hanno una loro
   if (title && typeof title === 'string') for (const k of kids.flat(3)) if (k && k.nodeType === 1) { const f = k.matches?.('input,select,textarea') ? [k] : [...(k.querySelectorAll?.('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea') || [])]; f.forEach(el => { if (!el.getAttribute('aria-label') && !el.id && !el.closest('label')) el.setAttribute('aria-label', title); }); }
   return h('div', { class: 'sec' }, title ? h('div', { class: 'sec-t' }, title) : null, kids);
 }
-function seg(options, value, onChange) {
+export function seg(options, value, onChange) {
   const el = h('div', { class: 'seg' });
   const draw = () => el.replaceChildren(...options.map(([v, l]) => h('button', { class: v === value ? 'on' : '', onclick: () => { value = v; draw(); onChange(v); } }, l)));
   draw(); return el;
 }
-function checkbox(label, checked, onChange, sub) {
+export function checkbox(label, checked, onChange, sub) {
   const inp = h('input', { type: 'checkbox', checked: !!checked, onchange: () => onChange(inp.checked) });
   return h('label', { class: 'check' }, inp, h('span', {}, label, sub ? h('div', { class: 'muted small' }, sub) : null));
 }
@@ -2147,7 +1930,7 @@ const HelpOnDemand = (() => {
   }
   return { enhance, watch };
 })();
-function workspace(stage, mainEl, sideKids, footKids) {
+export function workspace(stage, mainEl, sideKids, footKids) {
   const side = h('aside', { class: 'side' }, h('div', { class: 'side-scroll' }, sideKids), h('div', { class: 'side-foot' }, footKids));
   HelpOnDemand.watch(side.firstChild);
   const ws = h('div', { class: 'ws' }, mainEl, side);
@@ -2159,7 +1942,7 @@ function workspace(stage, mainEl, sideKids, footKids) {
    Archivio locale (IndexedDB) condiviso: progetti, versioni, risultati, registro delle attività.
    Tutto resta in questo browser; niente viene inviato altrove.
    ===================================================================== */
-const Store = (() => {
+export const Store = (() => {
   const NAME = 'officina', VER = 2;
   const STORES = { ripresa: null, attivita: { keyPath: 'id', autoIncrement: true }, progetti: { keyPath: 'id' }, blobs: null };
   let dbp = null;
@@ -2200,7 +1983,7 @@ const Store = (() => {
 
 /* ---------- impronta SHA-256 (per il registro: dimostra quale file è stato prodotto) ----------
    crypto.subtle dove c'è (pagine sicure); altrimenti un'implementazione in JS */
-const Sha256 = (() => {
+export const Sha256 = (() => {
   const K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
     0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
@@ -2239,7 +2022,7 @@ const Sha256 = (() => {
    Logo «Orbita»: il foglio al centro, un'orbita che gli gira intorno (tutto quello che puoi fare al file,
    senza che il file se ne vada) e un satellite giallo, il risultato che arriva.
    ===================================================================== */
-const Brand = (() => {
+export const Brand = (() => {
   const C = { accent: '#5A2BFF', accent2: '#4518E6', soft: '#ECE6FF', ink: '#15122E', ink2: '#38345A', muted: '#615D7E', bg: '#F4F2FF', surface2: '#F0EDFB', surface3: '#E4E0F5', line: '#E1DCF5', line2: '#CFC8EC', fold: '#B8A6FF', orbit: '#FF3D7F', sun: '#FFC234', ok: '#00875F' };
   /* esagono con gli angoli arrotondati (vertici in alto e in basso), come percorso SVG */
   function hexPath(cx, cy, r, round, ccw = false) {

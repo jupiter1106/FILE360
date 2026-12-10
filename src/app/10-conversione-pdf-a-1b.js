@@ -1,3 +1,12 @@
+import { Busy, DPR, Errors, STD, canvasToBytes, carica, charOffsets, checkbox, clamp, fmtSize, guessFont, iconBtn, inlineText, lazyThumb, loadImage, modal, openPdf, parallelSlots, pdfDocument, pdfSafe, plural, prefetcher, renderPageCanvas, sec, seg, showResult, tick, toast, withBusy, workspace } from './00-avvio.js';
+import { PT, handoff } from './01-motore-testo-pdf.js';
+import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
+import { ImgKit } from './03-analisi-della-pagina-per.js';
+import { Report, itemCharBox } from './04-lavoro-anticipato.js';
+import { PDFACheck } from './09-verifica-pdf-a-iso.js';
+import { IMG_ACCEPT, IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
+import { PageText } from '../pro.js';
 /* =====================================================================
    Conversione PDF/A-1b / PDF/A-2b
    - pagine conformi: copiate e sanate (vettoriali, testo originale)
@@ -913,7 +922,7 @@ const pdfaProfileLabel = r => `${r.profile} (ISO 19005-${r.part}, livello ${r.le
 
 /* conversione verificata: un file già conforme non si tocca; dopo la conversione il risultato si verifica con le regole
    della norma e le pagine ancora segnalate si ricostruiscono (poi, se serve, tutto il documento) */
-async function pdfaMake(bytes, pdfjs, opts = {}) {
+export async function pdfaMake(bytes, pdfjs, opts = {}) {
   const part = opts.part || 1;
   if (opts.keepValid !== false && opts.mode !== 'rebuild') {
     const pre = opts.pre || await PDFACheck.check(bytes, { part, level: 'B', yield: pdfaYield });
@@ -970,7 +979,7 @@ function pdfaReportBlocks(items) {
   return blocks;
 }
 
-async function startPdfa(stage, files, tool, { verify = false } = {}) {
+export async function startPdfa(stage, files, tool, { verify = false } = {}) {
   const docs = [];
   await withBusy('Apertura dei file…', async () => {
     for (const [i, f] of files.entries()) { Busy.set(i / files.length, f.name); try { docs.push(await openPdf(f)); } catch (e) { Errors.show(e, { file: f, skipped: files.length > 1 }); } }
@@ -1136,7 +1145,7 @@ async function startPdfa(stage, files, tool, { verify = false } = {}) {
    controlli italiani (codice fiscale, partita IVA, IBAN, CAP, e-mail/PEC, date),
    «I miei dati» per compilare in un clic, firme salvate sul dispositivo.
    ============================================================ */
-const FillKit = (() => {
+export const FillKit = (() => {
   /* ---------- metriche dei font standard (le stesse di pdf-lib) ---------- */
   const FAM_OF = name => {
     const s = String(name || '').toLowerCase();
@@ -1527,7 +1536,7 @@ const FillKit = (() => {
    modulo che ha la stessa voce. Tutto resta in questo browser; si può spegnere e cancellare.
    (In futuro, con il sito online: imparare anche dai moduli compilati da altri — vedi memoria del progetto.)
    ===================================================================== */
-const FormMemory = (() => {
+export const FormMemory = (() => {
   const KF = 'officina.moduli', KV = 'officina.moduli.valori', KON = 'officina.moduli.attiva';
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -1632,7 +1641,7 @@ const FormMemory = (() => {
 })();
 
 /* finestra «Memoria dei moduli»: cosa è ricordato, con la possibilità di cancellare */
-function formMemoryDialog(onChange) {
+export function formMemoryDialog(onChange) {
   const body = h('div', { class: 'fm-body' });
   const draw = () => {
     const L = FormMemory.list(), R = Object.entries(FormMemory.recurring());
@@ -1655,7 +1664,7 @@ function formMemoryDialog(onChange) {
    revisione, compilazione e salvataggio.
    Coordinate dei campi: "display" = pagina come mostrata, in punti, origine in alto a sinistra.
    ===================================================================== */
-const FormDetect = (() => {
+export const FormDetect = (() => {
   // caselle scritte come carattere: Unicode e le caselle di Wingdings di Word (codici privati)
   const BOX_CH = /[☐□▢❏❑❒◻☑☒⬜\uF06F\uF071\uF072\uF0A8\uF0FD\uF0FE]/, BOX_PUA = /[\uF06F\uF071\uF072\uF0A8\uF0FD\uF0FE]/;
   const DEFAULTS = { boxes: true, lines: true, checks: true, combs: true, dots: true, colon: true, tint: true };

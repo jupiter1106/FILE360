@@ -1,3 +1,12 @@
+import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, guessFont, iconBtn, inParallel, keepMoveFocus, loadLib, makeSortable, modal, need, openPdf, parallelSlots, pdfDocument, pdfSafe, pdfWithPages, plural, renderPageCanvas, saveDoc, say, sec, seg, showResult, storiaModifiche, stripExt, tick, toHex, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
+import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
+import { pageCard } from './02-preferiti-recenti-e-command.js';
+import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
+import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Ricette } from './16-firma-digitale-pades-con.js';
+import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
    stampare fronte/retro, margini (per la rilegatura o rifilati), pagine doppie divise in due.
@@ -5,9 +14,9 @@
    quello che si vede è quello che si ottiene.
    ===================================================================== */
 const PAPER = { a4: [595.28, 841.89, 'A4'], a3: [841.89, 1190.55, 'A3'], a5: [419.53, 595.28, 'A5'], letter: [612, 792, 'Lettera'], legal: [612, 1008, 'Legale'] };
-const MMPT = 72 / 25.4;
+export const MMPT = 72 / 25.4;
 
-const Impose = pigro(() => {
+export const Impose = pigro(() => {
   const { PDFName, PDFArray, PDFDict, PDFNumber, PDFRef, PDFPage, PDFStream } = PDFLib;
   const R = (x, y, w, hh) => ({ x, y, w, h: hh });
   // il rettangolo più grande con le proporzioni sw:sh dentro «box», centrato
@@ -330,7 +339,7 @@ const Impose = pigro(() => {
   return { plan, build, contentBox, fitRect, commonSize, landscape };
 });
 
-async function startImpagina(stage, files, tool, opt = {}) {
+export async function startImpagina(stage, files, tool, opt = {}) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   const N = doc.numPages;
@@ -562,7 +571,7 @@ async function startImpagina(stage, files, tool, opt = {}) {
      (stampa, copia, modifica…).
    Usato anche da openPdf: un PDF protetto si apre in ogni strumento chiedendo la password.
    ===================================================================== */
-const PdfCrypt = pigro(() => {
+export const PdfCrypt = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream, PDFString, PDFHexString, PDFNumber, PDFParser, PDFObjectStreamParser, ParseSpeeds } = PDFLib;
   const PAD = Uint8Array.from([0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A]);
   const cat = (...a) => { const n = a.reduce((t, x) => t + x.length, 0), o = new Uint8Array(n); let k = 0; for (const x of a) { o.set(x, k); k += x.length; } return o; };
@@ -847,7 +856,7 @@ function askPdfPassword(name, { wrong = false } = {}) {
   });
 }
 // apre un PDF cifrato: senza password se basta, altrimenti chiedendola. Restituisce i byte in chiaro.
-async function unlockForOpen(bytes, name) {
+export async function unlockForOpen(bytes, name) {
   let wrong = false;
   try { const r = await PdfCrypt.decryptToBytes(bytes, ''); return { ...r, asked: false }; }
   catch (e) { if (e.code !== 'WRONG') throw e; }
@@ -860,7 +869,7 @@ async function unlockForOpen(bytes, name) {
 }
 
 /* ----------------------------- lo strumento ------------------------------ */
-async function startProteggi(stage, files) {
+export async function startProteggi(stage, files) {
   const items = await withBusy('Lettura dei file…', async () => {
     const out = [];
     for (const [i, f] of files.entries()) {
@@ -974,7 +983,7 @@ async function startProteggi(stage, files) {
    Le combinazioni usate spesso diventano «ricette» (anche proposte da sole, guardando come lavori),
    da rilanciare su uno o tanti file.
    ===================================================================== */
-const Pipeline = pigro(() => {
+export const Pipeline = pigro(() => {
   const { PDFName, PDFRawStream, PDFNumber, PDFDict, PDFRef, PDFArray, decodePDFRawStream } = PDFLib;
   /* —— immagini più leggere, testo intatto (a differenza della compressione che trasforma le pagine in foto) —— */
   async function shrinkImages(bytes, { maxSide = 1700, q = 0.75 } = {}, onProgress = () => {}) {
@@ -1216,7 +1225,7 @@ const Recipes = (() => {
 setTimeout(() => { try { Recipes.watch(); } catch { } }, 0);
 
 // una domanda con risposta breve, nella grafica di Officina
-function askText(title, value = '') {
+export function askText(title, value = '') {
   return new Promise(res => {
     let done = false;
     const inp = h('input', { class: 'input', value, onkeydown: e => { if (e.key === 'Enter') fin(inp.value.trim() || null); } });
@@ -1226,7 +1235,7 @@ function askText(title, value = '') {
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
   });
 }
-async function startAssistente(stage, files) {
+export async function startAssistente(stage, files) {
   const docs = [], errs = [];
   await withBusy('Lettura dei file…', async () => {
     // (come negli altri strumenti: file vuoto o rotto detto subito, password chiesta, PDF estratto dai .p7m)
@@ -1578,7 +1587,9 @@ const REDACT_MODELS = (() => {
   const ID_CATS = ['nome', 'ente', 'cf', 'piva', 'iban', 'carta', 'email', 'tel', 'indirizzo', 'luogo', 'catasto', 'nascita', 'doc', 'targa', 'utenza', 'web'];
   return { gdpr: { label: 'Tutti i dati (GDPR)', cats: null }, albo: { label: 'Pubblicazione (albo)', cats: [...ID_CATS, 'sanita', 'giudiziari', 'particolari', 'segno'] }, sanita: { label: 'Sanità', cats: [...ID_CATS, 'sanita', 'particolari'] }, id: { label: 'Solo identificativi', cats: ID_CATS } };
 })();
-async function startRedact(stage, files, _tool, auto = null) {
+export async function startRedact(stage, files, _tool, auto = null) {
+  // l'elenco dei Comuni (riconoscere città e province) c'è sempre prima di cercare i dati: il risultato non dipende da quando lo si apre
+  await carica('COMUNI_IT').catch(() => { });
   // più file: stesso modello e stesse regole su ciascuno, in automatico (startRedactMany)
   if (!auto && files.length > 1) return startRedactMany(stage, files);
   const RK = RedactKit;

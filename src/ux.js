@@ -1,8 +1,14 @@
+import { Busy, OPEN_MODALS, Stato, carica, modal, toast, toastActions } from './app/00-avvio.js';
+import { TOOLS, nav } from './app/01-motore-testo-pdf.js';
+import { initApp } from './app/02-preferiti-recenti-e-command.js';
+import { Flow } from './app/15-anteprima-documento-attivo-progetti.js';
+import { Novita } from './app/17-novita.js';
+import { PAGES, h } from './app/fondamenta.js';
 /* =====================================================================
    Esperienza d'uso: scorciatoie da tastiera ovunque, annullamento universale, passaggi tra le schermate,
    avanzamento leggibile, apertura dei file dal sistema (quando file360 è installata come app).
    ===================================================================== */
-const UX = (() => {
+export const UX = (() => {
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || ''), MOD = isMac ? '⌘' : 'Ctrl';
   const typing = e => { const t = e.target, tag = (t && t.tagName || '').toLowerCase(); return tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable; };
   /* ---------- elenco delle scorciatoie (tasto ?) ---------- */
@@ -88,7 +94,7 @@ const UX = (() => {
    ognuno con una scia leggera del colore del suo formato. Tre profondità: i lontani piccoli, lenti e tenui.
    Discreto: pochi fogli, molto trasparenti; si ferma con la scheda nascosta, col menu aperto o mentre uno strumento
    lavora; con «riduci movimento» resta un'immagine ferma. */
-const BgFlow = (() => {
+export const BgFlow = (() => {
   let cv = null, ctx = null, W = 0, H = 0, S = 1, ps = [], raf = 0, dark = false, bg = '#fff', busyAt = 0, busy = false, still = false, frame = 0, sprites = {};
   const FMT = [['PDF', '#E8246A'], ['DOCX', '#2F6FE0'], ['XLSX', '#00A08A'], ['JPG', '#D98A00'], ['XML', '#5A2BFF'], ['P7M', '#9B30D9']];
   const ANG = 0.52;   // direzione: in basso a destra, circa 30°
@@ -234,12 +240,14 @@ const Intro = (() => {
   return { start, finish };
 })();
 
-// la costruzione della home è un passo a sé, dopo l'esecuzione del programma: nessun blocco lungo all'avvio
+/* la partenza, chiamata da src/main.js quando tutti i moduli del nucleo si sono eseguiti. La costruzione della home è un
+   passo a sé, dopo: nessun blocco lungo all'avvio; poi i moduli rimandati si preparano nei momenti liberi */
+export function parti() {
 Intro.start();
-Later.prefetch();
-setTimeout(() => { initApp(); Later.idle(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
+setTimeout(() => { initApp(); carica.inSottofondo(); setTimeout(() => { try { BgFlow.start(); } catch (e) { console.warn(e); } }, 700);
   setTimeout(() => { try { Novita.controlla(); } catch (e) { console.warn(e); } }, 1200);
   // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
   setTimeout(() => { try { if (/^https?:$/.test(location.protocol) && localStorage.getItem('file360-rete') === '1') carica('Rete').then(({ Rete }) => Rete.avvia(), e => console.warn(e)); } catch (e) { console.warn(e); } }, 2500);
   // telefono abbinato a un computer: finché file360 è aperto e visibile, sente quando il computer gli chiede una scansione
   setTimeout(() => { try { if (localStorage.getItem('file360-tel') === '1') carica('Telefono').then(({ Telefono }) => Telefono.ascolta(), e => console.warn(e)); } catch (e) { console.warn(e); } }, 3000); }, 0);
+}

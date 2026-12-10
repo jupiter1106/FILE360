@@ -1,3 +1,10 @@
+import { Stato, iconBtn, toast } from './00-avvio.js';
+import { Prefs, TOOLS } from './01-motore-testo-pdf.js';
+import { Favs, Recents } from './02-preferiti-recenti-e-command.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Activity } from './16-firma-digitale-pades-con.js';
+import { VERSIONI } from './17-novita.js';
+import { h, ic } from './fondamenta.js';
 /* ---------- Scoperta: far trovare tutto ciò che file360 sa fare ----------
    Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
    - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al
@@ -11,7 +18,7 @@
    solo il bollino e la riga (tranne nella versione in cui lo strumento è nato, che dà il bollino «Nuovo»).
    Si conta solo, in questo browser, quali strumenti apri, a quali dai un file e con quali arrivi a un risultato:
    nessun dato esce dal dispositivo. */
-const Scoperta = (() => {
+export const Scoperta = (() => {
   const KEY = 'file360.scoperta', GIORNI = 30, GIORNO = 864e5;
   // strumenti che lavorano bene insieme: chi usa il primo spesso ha bisogno anche degli altri (vale nei due sensi)
   const INSIEME = {

@@ -1,3 +1,8 @@
+import { Busy, Errors, modal, need, pdfDocument, plural, sec, showResult, testoDaByte, toast, withBusy, workspace } from './app/00-avvio.js';
+import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
+import { h, ic } from './app/fondamenta.js';
+import { FlowPdf } from './office.js';
+import { MODELLO_AI } from './rilevaai-modello.js';
 /* =====================================================================
    Rilevatore di testo AI (analisi e misure in RILEVATORE-AI.md)
    1. prove certe: impronte dei programmi che gli assistenti AI usano per creare i file (python-docx, docx.js,
@@ -385,10 +390,11 @@ const RilevaAI = (() => {
   }
   return { normStile, featStile, finestreStile, usaModello, stile, modello: () => MOD, features, piatto, FEATS, prove, confronta, segni, leggiFile, datiIncolla, fontsDaCss, tagNascosti, GENERATORI, FONT_UI, sentences, paragraphs, words };
 })();
-if (typeof module !== 'undefined' && module.exports) module.exports = RilevaAI;
+// il modello statistico (src/rilevaai-modello.js, generato da tools/rilevaai_modello.py)
+RilevaAI.usaModello(MODELLO_AI);
 
 /* ---------- lo strumento ---------- */
-async function startRilevaAI(stage, files = []) {
+export async function startRilevaAI(stage, files = []) {
   const R = RilevaAI;
   const docs = []; let cur = 0, refs = [], pasteMeta = null;
   const LIVELLO = d => d.prove.some(p => p.forza === 'certa') ? 'certa' : d.prove.some(p => p.forza === 'forte') ? 'forte' : d.stile?.ai ? 'stile' : d.stile?.parte ? 'parte' : d.prove.length ? 'indizio' : d.stile?.vicino ? 'incerto' : 'nessuna';

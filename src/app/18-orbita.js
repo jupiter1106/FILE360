@@ -1,9 +1,17 @@
+import { cameraButton, plural } from './00-avvio.js';
+import { INTENTS, PROFILES, Prefs, TOOLS, dropOpens, favStar, foldText, homeSearch, nav, onLeave, urlFor } from './01-motore-testo-pdf.js';
+import { CMD_SYNONYMS, Cmd, Favs } from './02-preferiti-recenti-e-command.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { Scoperta } from './17b-scoperta.js';
+import { ORBITA_ILL } from './19-orbita-ill.js';
+import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { BgFlow } from '../ux.js';
 /* ---------- Home «Orbita» ----------
    In alto il file al centro e gli strumenti che gli girano intorno (ognuno si apre con un clic); sotto «I più usati» e
    «Tutti i servizi», per categoria o per attività, ognuno con la sua illustrazione animata. Le illustrazioni (testo
    fisso, nessun dato dell'utente) entrano solo quando il riquadro si avvicina allo schermo: l'avvio resta leggero.
    Con «Animazioni: No» o «riduci movimento» ogni scena si ferma sul risultato e l'orbita sta ferma. */
-const Orbita = (() => {
+export const Orbita = (() => {
   const CAT = [
     ['converti', 'Converti e ottimizza', 'CONVERTI', 'gold', 'swap', ['comprimi', 'word', 'excel', 'ocr', 'pdfa', 'migliora', 'pdfppt', 'pdftesto', 'immagini', 'immaginipdf', 'officepdf', 'vettoriale']],
     ['modifica', 'Modifica e proteggi', 'MODIFICA', 'violet', 'edit', ['modifica', 'moduli', 'oscura', 'annota', 'proteggi', 'filigrana']],

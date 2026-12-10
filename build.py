@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Ricostruisce dist/file360.html dalle parti in src/.
-   CSS_FILES e APP_FILES sono concatenati nell'ordine indicato."""
+   CSS_FILES sono concatenati nell'ordine indicato; il codice sono i moduli ES di src/ (src/main.js), uniti da tools/build/bundle.js."""
 import pathlib, sys, re, gzip, base64
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
 DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuori dai livelli, quindi vince sempre sullo storico
 # il codice dell'app sta in moduli (src/app/NN-nome.js, tools/moduli.py): riuniti nell'ordine dei nomi danno lo stesso file
-APP_FILES = ([f'app/{f.name}' for f in sorted((S / 'app').glob('*.js'))] if (S / 'app').is_dir() else ['app.js']) + ['ux.js']
 # moduli eseguiti dopo il primo disegno: da questo titolo di sezione (compreso) fino a quello finale (escluso)
 LAZY_PDFJS = True
 # «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.
@@ -63,7 +62,6 @@ def cartella_zip(out):
     cmd = cmd.replace('#==ICONE==#', '$ICONE = @{}; $FORMATI = @{}\n' + estensioni + '\n' + icone)
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
-LATER_FROM, LATER_TO = '   Migliora scansioni e foto: ritaglio', '   Anteprima di un risultato prima di scaricarlo'
 def rd(n): return (S / n).read_text(encoding='utf-8')
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
 # Sono chiavi pubbliche per natura (ID client OAuth, chiave API limitata al sito): nessun segreto.
@@ -96,8 +94,6 @@ MAPPA_INSIEME = 'vendor/mappa/italia-insieme-z5.pmtiles'   # l'Italia d'insieme 
 def tsl_block(): return data_block('tsl', 'tsl-it.json') + data_block('stdfonts', 'stdfonts.json') 
 # mappa stradale (Analisi delle vendite): MapLibre GL + PMTiles + stile nei colori del prodotto + caratteri delle scritte.
 # Un blocco rimandato, eseguito solo quando si apre la mappa (vedi Mappa in src/mappa.js).
-# Analisi di vendite e acquisti (con il codice della mappa): un blocco a parte, eseguito solo quando si apre lo strumento
-# (Later.lib in src/app/00-avvio.js). Così i momenti liberi dell'avvio non eseguono 200 KB che servono a un solo strumento.
 # Il documento senza caratteri oltre il Latin-1 (’ — … € → ✓): il browser lo tiene in memoria a 8 bit invece che a 16, lo
 # decodifica e lo analizza più in fretta (all'avvio sul telefono il compito più lungo è proprio la decodifica dei 10 MB del
 # file). Gli stessi caratteri restano identici a schermo: nel JS diventano \uXXXX, nel CSS \XXXXXX, nell'HTML &#x...;
@@ -112,33 +108,6 @@ def solo_latin1(html):
         pos = m.end()
     out.append(tx(html[pos:]))
     return ''.join(out)
-# carica (src/app/00-avvio.js): ogni blocco di codice mette a disposizione i nomi che il programma chiede per nome
-# (carica('X'), Moduli.X, «avvio» nel registro degli strumenti): una riga Later.esporta({...}) in fondo al blocco.
-# Un nome chiesto che non è definito da nessuna parte ferma la build.
-TOP_DEF = re.compile(r'^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^(?:const|class)\s+([A-Za-z_$][\w$]*)', re.M)
-def nomi_definiti(code): return [a or b for a, b in TOP_DEF.findall(code)]
-_CHIESTI = None
-def nomi_chiesti():
-    global _CHIESTI
-    if _CHIESTI is None:
-        testi = '\n'.join(f.read_text(encoding='utf-8') for f in sorted(S.rglob('*.js')) if 'vendor' not in f.parts)
-        chiesti = set(re.findall(r"\bavvio: '(\w+)'", testi)) | set(re.findall(r'\bModuli\.(\w+)', testi))
-        for args in re.findall(r'\bcarica(?:\.pronto|\.subito)?\(([^()]*)\)', testi): chiesti |= set(re.findall(r"'(\w+)'", args))
-        _CHIESTI = chiesti - {'pdflib', 'jszip', 'tesseract', 'brandttf', 'pdfjs'}
-    return _CHIESTI
-_ESPORTATI = set()
-def esporta(code):
-    nomi = sorted(set(nomi_definiti(code)) & nomi_chiesti())
-    _ESPORTATI.update(nomi)
-    return code + ('\nLater.esporta({ ' + ', '.join(nomi) + ' });\n' if nomi else '')
-def lib_blocco(nome, files):
-    if not (S / files[-1]).exists(): return ''
-    code = esporta("'use strict';\n" + '\n'.join(rd(f) for f in files if (S / f).exists()))
-    return a_pezzi(f'<script type="text/x-officina-later" data-lib="{nome}" data-gz="1"', base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode(), 'lib-' + nome)
-# moduli di un solo strumento: Analisi di vendite e acquisti (con la mappa), Contratti, Rileva AI (con il modello statistico)
-def vendite_lib():
-    # le coordinate dei Comuni (geo-it.js) servono solo alle mappe di vendite e acquisti: stanno nel loro blocco
-    return lib_blocco('vendite', ['geo-it.js', 'mappa.js', 'vendite.js']) + lib_blocco('contratti', ['contratti.js']) + lib_blocco('rilevaai', ['rilevaai.js', 'rilevaai-modello.js']) + lib_blocco('incassi', ['incassi.js']) + lib_blocco('autentica', ['autentica.js']) + lib_blocco('zipdivisa', ['zipcifra.js', 'zipdivisa.js', 'zipstrumento.js']) + lib_blocco('leggicontratto', ['leggicontratto.js']) + lib_blocco('passa', ['vendor/jsqr-1.4.0.txt', 'passa.js', 'rete.js', 'telefono.js']) + lib_blocco('segnala', ['segnala.js']) + lib_blocco('compiti', ['compiti.js'])   # jsQR (Apache 2.0): libreria esterna, fuori dai moduli del progetto
 def mappa_lib():
     import json
     V = S / 'vendor' / 'mappa'
@@ -159,28 +128,17 @@ def build():
     css = '\n'.join(rd(f) for f in CSS_FILES)
     if DS_FILES:
         css = '@layer legacy{\n' + css + '\n}\n' + '\n'.join(rd(f) for f in DS_FILES)
-    js = '\n'.join(rd(f) for f in APP_FILES)
-    # i moduli dei servizi per professione (src/pro.js) stanno nei blocchi rimandati, subito prima dell'anteprima dei risultati
-    if (S / 'pro.js').exists() and LATER_TO:
-        L = js.split('\n'); i = next(k for k, l in enumerate(L) if l.startswith(LATER_TO)) - 1
-        js = '\n'.join(L[:i] + [rd('pro.js')] + ([rd('office.js')] if (S / 'office.js').exists() else []) + ([rd('comuni-it.js')] if (S / 'comuni-it.js').exists() else []) + L[i:])
-    later, chunks = '', []
-    if LATER_FROM and LATER_FROM in js:
-        L = js.split('\n'); a = next(i for i, l in enumerate(L) if l.startswith(LATER_FROM)) - 1; z = next(i for i, l in enumerate(L) if l.startswith(LATER_TO)) - 1
-        # pezzi da ~48 KB, tagliati solo dove comincia un'istruzione di primo livello (riga senza rientro, dopo una riga che chiude)
-        top = re.compile(r'^(const|let|function|async function|class|/\* )'); cur, size = [a], 0
-        for i in range(a, z):
-            size += len(L[i]) + 1
-            if size > 48000 and i + 1 < z and top.match(L[i + 1]) and re.search(r'[;})]\s*$|\*/\s*$', L[i]): cur.append(i + 1); size = 0
-        cur.append(z)
-        chunks = [esporta('\n'.join(L[p:q])) for p, q in zip(cur, cur[1:])]
-        # compressi (gzip + base64) come le librerie: l'HTML da leggere all'apertura è un terzo
-        defs = lambda c: ' '.join(nomi_definiti(c))   # nomi di primo livello del blocco (per Later.need: si esegue fino a quel blocco)
-        later = ''.join(f'<script type="text/x-officina-later" data-n="{k}" data-defs="{defs(c)}" data-gz="1">{base64.b64encode(gzip.compress(c.encode("utf-8"), 9, mtime=0)).decode()}</script>\n' for k, c in enumerate(chunks))
-        js = '\n'.join(L[:a] + L[z:])
-    js = esporta(js)
-    for bad in ('<!--', '</script'):
-        if bad in js or any(bad in c for c in chunks): sys.exit(f'ERRORE: la sequenza {bad!r} compare nel JS')
+    # il codice: i moduli ES di src/ uniti da esbuild (tools/build/bundle.js). Nel file unico il nucleo è scritto nella pagina
+    # e i moduli rimandati sono blocchi compressi (gzip + base64), decompressi ed eseguiti la prima volta che servono
+    import subprocess, json
+    r = subprocess.run(['node', str(ROOT / 'tools' / 'build' / 'bundle.js')], capture_output=True, text=True)
+    if r.returncode: sys.exit(r.stderr.strip() or 'ERRORE: tools/build/bundle.js non riuscito')
+    print(r.stdout.rstrip())
+    M = ROOT / 'dist' / 'moduli' / 'unico'
+    js = (M / 'nucleo.js').read_text(encoding='utf-8')
+    moduli = ''.join(a_pezzi(f'<script type="text/x-file360-mod" data-mod="{b["nome"]}" data-gz="1"', b['gz'], 'mod-' + b['nome'].replace('.', '-'))
+                     for b in json.loads((M / 'blocchi.json').read_text(encoding='utf-8')))
+    later = ''
     # pdf.js (370 KB) non si esegue all'apertura: blocco compresso, eseguito alla prima richiesta di pdfjsLib (vedi PdfJs in app.js)
     vendor = rd('vendor.html')
     if LAZY_PDFJS:
@@ -203,16 +161,14 @@ def build():
     lazy_html = rimanda(lazy_html, lambda c: c.lstrip().startswith('window.BRAND_TTF'), 'brandttf')
     head = rd('head.html')
     if DS_FILES: head = head.replace('<html lang="it">', '<html lang="it" data-ds="2">')
-    html = '\n'.join([head, '<style>', css, '</style>', vendor, cloud_script(), '</head>', rd('body.html'), lazy_html + tsl_block() + mappa_lib() + vendite_lib() + data_block_pezzi('mappaitalia', MAPPA_INSIEME), later + '<script>', js, '</script>', rd('tail.html')])
-    mancano = nomi_chiesti() - _ESPORTATI
-    if mancano: sys.exit('ERRORE: carica chiede nomi che nessun blocco definisce: ' + ', '.join(sorted(mancano)))
+    html = '\n'.join([head, '<style>', css, '</style>', vendor, cloud_script(), '</head>', rd('body.html'), lazy_html + tsl_block() + mappa_lib() + data_block_pezzi('mappaitalia', MAPPA_INSIEME), later + moduli + '<script id="file360-nucleo">', js, '</script>', rd('tail.html')])
 
-    # il JS deve essere valido (core e blocchi rimandati): un errore di sintassi qui spegnerebbe tutto il programma
-    import subprocess, tempfile
-    for k, part in enumerate([js] + chunks):
+    # il nucleo deve essere valido: un errore di sintassi qui spegnerebbe tutto il programma
+    import tempfile
+    for k, part in enumerate([js]):
         with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(part)
         r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True); pathlib.Path(f.name).unlink()
-        if r.returncode: sys.exit('ERRORE di sintassi nel JS' + (f' (blocco {k - 1})' if k else '') + ':\n' + r.stderr[:800])
+        if r.returncode: sys.exit('ERRORE di sintassi nel JS:\n' + r.stderr[:800])
     html = solo_latin1(html)
     (ROOT / 'dist').mkdir(exist_ok=True)
     (ROOT / 'dist' / 'file360.html').write_text(html, encoding='utf-8')
@@ -383,7 +339,7 @@ def netlify():
             f.write_text(t.replace('<link rel="stylesheet" href="/assets/style.', pre_font + '<link rel="stylesheet" href="/assets/style.', 1), encoding='utf-8')
     tutto = zipc + ['/', '/informazioni/', '/privacy/', '/termini/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'] + ['/assets/' + n for n in sorted(r['assets']) if not n.startswith('lazy-') or n.startswith('lazy-pdfworker')]
     # subito: ciò che serve per aprire la home (pagina, codice principale, stile, caratteri, icone); il resto in un secondo tempo
-    pre = [u for u in tutto if not u.startswith('/assets/') and u in ('/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png') or re.match(r'/assets/(app-\d+|style|font-)', u)]
+    pre = [u for u in tutto if not u.startswith('/assets/') and u in ('/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png') or re.match(r'/assets/(app-\d+|style|font-)', u) or u in r['subito']]
     dopo = [u for u in tutto if u not in pre]
     ver = hashlib.sha256(''.join(sorted(r['assets']) + zipc).encode() + (out / 'index.html').read_bytes()).hexdigest()[:12]
     (out / 'sw.js').write_text(SW.replace('__VER__', ver).replace('__PRE__', json.dumps(pre)).replace('__DOPO__', json.dumps(dopo)), encoding='utf-8')

@@ -1,3 +1,7 @@
+import { Stato, carica, download, iconBtn, modal, toast, toastActions } from './app/00-avvio.js';
+import { handoff, nav, onLeave } from './app/01-motore-testo-pdf.js';
+import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { Passa } from './passa.js';
 /* =====================================================================
    Rete dello studio: i computer dello stesso studio si mandano file come in una cartella condivisa.
    - Si entra una volta sola con il codice dello studio (16 caratteri); poi si sceglie il computer e si manda.
@@ -9,7 +13,7 @@
    - Se il computer di destinazione ha file360 chiuso, il servizio può svegliarlo con una notifica del browser
      (vuota: dice solo «controlla la posta»); se è spento, il file resta in coda e parte quando torna.
    ===================================================================== */
-const Rete = (() => {
+export const Rete = (() => {
   const S = crypto.subtle, enc = new TextEncoder(), dec = new TextDecoder();
   const b64u = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '==='.slice((s.length + 3) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -1300,7 +1304,7 @@ const SchermoUI = (() => {
   return { condividi, chiedi, get vista() { return V; }, get barra() { return B; }, _area: area };
 })();
 
-function vistaRete(main) {
+export function vistaRete(main) {
   const tok = {}; main._vista = tok;
   const vivo = { v: true }; onLeave(() => { vivo.v = false; off(); Rete.chat = false; Rete.convAperta = null; setTimeout(() => Rete.pillola(), 300); });
   const mio = () => vivo.v && main._vista === tok && main.isConnected;

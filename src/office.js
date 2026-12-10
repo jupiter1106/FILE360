@@ -1,3 +1,9 @@
+import { Busy, Errors, Viewer, checkbox, codedError, fmtSize, inlineText, lazyThumb, need, openPdf, parseRanges, pdfDocument, pdfSafe, plural, sec, seg, showResult, storiaModifiche, stripExt, toast, withBusy, workspace } from './app/00-avvio.js';
+import { PT } from './app/01-motore-testo-pdf.js';
+import { DocStruct } from './app/02-preferiti-recenti-e-command.js';
+import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
+import { h, ic, pigro } from './app/fondamenta.js';
+import { DocRead, PageText } from './pro.js';
 /* =====================================================================
    Word, Excel e testi in PDF, sul dispositivo (src/office.js, nei blocchi caricati quando servono).
    Un solo impaginatore (FlowPdf) riceve blocchi — paragrafi con i loro stili, elenchi, tabelle, immagini, salti di
@@ -11,7 +17,7 @@
    figure (Figure con testo alternativo). Ogni pezzo di contenuto è racchiuso fra BDC (con il suo MCID) ed EMC; ciò che
    non è contenuto (bordi, sfondi, intestazioni e piè di pagina) è marcato come Artifact. Si finisce con ParentTree,
    StructParents su ogni pagina, MarkInfo, lingua e titolo mostrato dal lettore. */
-const TagPdf = pigro(() => {
+export const TagPdf = pigro(() => {
   const { PDFName, PDFNumber, PDFString, PDFHexString, PDFOperator, PDFArray } = PDFLib;
   const N = s => PDFName.of(s);
   const node = (S, parent = null, o = {}) => { const n = { S, kids: [], mcr: [], parent, ...o }; if (parent) parent.kids.push(n); return n; };
@@ -74,7 +80,7 @@ const TagPdf = pigro(() => {
   return { node, begin, end, artifact, finish, meta, state: () => ({ pages: new Map() }) };
 });
 
-const FlowPdf = (() => {
+export const FlowPdf = (() => {
   const PT = 1, MM = 72 / 25.4;
   const SIZES = { a4: [595.28, 841.89], letter: [612, 792], a3: [841.89, 1190.55] };
   const FAMS = ['sans', 'serif', 'mono'];
@@ -1114,7 +1120,7 @@ const PptxIn = (() => {
 })();
 
 /* ---------- conversione: un file → PDF ---------- */
-const OfficePdf = (() => {
+export const OfficePdf = (() => {
   const KIND = n => /\.docx$/i.test(n) ? 'docx' : /\.pptx$/i.test(n) ? 'pptx' : /\.(xlsx|xlsm)$/i.test(n) ? 'xlsx' : /\.(md|markdown)$/i.test(n) ? 'md' : /\.csv$/i.test(n) ? 'csv' : /\.html?$/i.test(n) ? 'html' : /\.(txt|text|log)$/i.test(n) ? 'txt' : /\.(doc|xls|ppt|odt|ods|odp|rtf|pages|numbers|key)$/i.test(n) ? 'old' : null;
   const LABEL = { docx: 'Word', pptx: 'PowerPoint', xlsx: 'Excel', md: 'Markdown', csv: 'CSV', html: 'Pagina web', txt: 'Testo' };
   const A4 = FlowPdf.SIZES.a4, CM2 = 2 / 2.54 * 72;
@@ -1181,7 +1187,7 @@ const OfficePdf = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startOffice(stage, files) {
+export async function startOffice(stage, files) {
   const st = { page: 'doc', orient: 'auto', one: false };
   const items = files.map(f => ({ f, kind: OfficePdf.KIND(f.name), res: null, err: null }));
   const list = h('div', { class: 'filelist' });
@@ -1267,7 +1273,7 @@ const Filigrana = (() => {
   return { apply, pagesOf };
 })();
 
-async function startFiligrana(stage, files) {
+export async function startFiligrana(stage, files) {
   const file = files[0];
   const doc = await withBusy('Apertura del documento…', () => openPdf(file));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
@@ -1708,7 +1714,7 @@ const PdfOut = (() => {
   return { txt, html, pptx, blocksOf, paragraphs, family };
 })();
 
-async function startPdfTesto(stage, files) {
+export async function startPdfTesto(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   const st = { txt: true, html: true };
@@ -1736,7 +1742,7 @@ async function startPdfTesto(stage, files) {
   }
 }
 
-async function startPdfPpt(stage, files) {
+export async function startPdfPpt(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   const st = { q: 2, mode: 'edit' };
@@ -1844,7 +1850,7 @@ const Annota = pigro(() => {
   return { quadsFor, textItems, save, summary, COL };
 });
 
-async function startAnnota(stage, files) {
+export async function startAnnota(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   let author = ''; try { author = localStorage.getItem('file360.annota.autore') || ''; } catch { }

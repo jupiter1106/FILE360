@@ -1,10 +1,15 @@
+import { Stato, download, fmtSize, modal, toast, zipOutputs } from './app/00-avvio.js';
+import { TOOLS, handoff, nav } from './app/01-motore-testo-pdf.js';
+import { Flow } from './app/15-anteprima-documento-attivo-progetti.js';
+import { Novita } from './app/17-novita.js';
+import { h, ic } from './app/fondamenta.js';
 /* ---------- Segnalazioni e idee ----------
    Chi usa file360 manda un problema, un'idea o una miglioria, anche con il file che non viene elaborato bene: diventa
    un caso di prova per migliorare. Tutto viene cifrato qui, nel browser, con la chiave pubblica di chi sviluppa file360
    (ECDH P-256 → AES-GCM a 256 bit): il servizio sul sito conserva solo dati illeggibili. Gli allegati escono dal
    dispositivo solo con questo invio, e solo se chi scrive li aggiunge. Chi sviluppa li legge dalla pagina «Segnalazioni
    ricevute», con la chiave privata che resta nel suo browser (con una copia di sicurezza da salvare). */
-const Segnala = (() => {
+export const Segnala = (() => {
   const S = crypto.subtle, enc = new TextEncoder(), dec = new TextDecoder();
   const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); t += '==='.slice((t.length + 3) % 4); return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };

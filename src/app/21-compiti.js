@@ -1,3 +1,5 @@
+import { Errors, carica } from './00-avvio.js';
+import { PAGES } from './fondamenta.js';
 /* ---------- Compiti: il lavoro da fare, tuo e dello studio ----------
    La pagina (in alto, accanto a Progetti, Ricette e Attività) con il numero delle cose da guardare: compiti in ritardo o
    di oggi, da accettare, da verificare. Il modulo vero (src/compiti.js) si carica quando serve: all'apertura della

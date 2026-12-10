@@ -1,10 +1,21 @@
+import { Brand, Busy, Errors, Jobs, Moduli, OPEN_MODALS, PdfJs, STD, Stato, cameraButton, carica, closeAllModals, codedError, fmtSize, guessFont, iconBtn, isImage, isPdf, modal, need, plural, segnala, toast, toastActions, warmLibs } from './00-avvio.js';
+import { Cmd, Favs, Recents } from './02-preferiti-recenti-e-command.js';
+import { Installa } from './02b-installa.js';
+import { Ads, Counter, Flow, Projects, Promo, Resume } from './15-anteprima-documento-attivo-progetti.js';
+import { Activity, Cloud, Ricette } from './16-firma-digitale-pades-con.js';
+import { Novita } from './17-novita.js';
+import { Scoperta } from './17b-scoperta.js';
+import { Orbita } from './18-orbita.js';
+import { Apri } from './22-apri.js';
+import { $, CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic, pigro } from './fondamenta.js';
+import { BgFlow, UX } from '../ux.js';
 /* =====================================================================
    Motore testo PDF
    - lettura degli stream di contenuto (tokenizer + interprete testo)
    - font della pagina: larghezze, codifiche, ToUnicode, programma TrueType
    - riscrittura nativa di righe di testo con lo stesso font e stato grafico
    ===================================================================== */
-const PT = pigro(() => {
+export const PT = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFNumber, PDFRawStream, decodePDFRawStream, PDFString, PDFHexString } = PDFLib;
   const N = s => PDFName.of(s);
 
@@ -1176,7 +1187,7 @@ const PT = pigro(() => {
    Testi per i motori di ricerca: indirizzo, titolo e descrizione di ogni pagina,
    «come funziona» e domande frequenti (mostrati anche nella pagina, sotto il riquadro di caricamento)
    ===================================================================== */
-const SEO = (() => {
+export const SEO = (() => {
   const NAME = 'file360';
   const HOME = {
     title: 'Strumenti PDF online gratis e senza limiti · file360',
@@ -1841,7 +1852,7 @@ const SEO = (() => {
    ===================================================================== */
 // registro degli strumenti: «avvio» è il nome della funzione che costruisce lo strumento (openTool la chiede a carica, che
 // scarica ed esegue il suo codice solo allora), chiamata con (stage, files, t, opz)
-const TOOLS = {
+export const TOOLS = {
   unisci:   { title: 'Unisci PDF', short: 'Unisci', icon: 'merge', hue: '#7C5CFC', accept: '.pdf,application/pdf,' + IMG_ACCEPT, multiple: true,
               desc: 'Combina più PDF (e immagini) in un unico documento, nell’ordine che preferisci.', avvio: 'startMerge' },
   immagini: { title: 'Immagini in PDF', short: 'Immagini in PDF', icon: 'photo', hue: '#DB2777', accept: IMG_ACCEPT, multiple: true, pdfIn: false,
@@ -1964,7 +1975,7 @@ const TOOLS = {
 };
 
 // descrizioni brevi per le schede compatte
-const SHORT_DESC = {
+export const SHORT_DESC = {
   estrattoconto: 'Movimenti del conto in Excel, con verifica dei saldi', f24: 'F24, CU, 730, Redditi, IRAP, IVA in Excel', visure: 'Visure camerali e catastali in dati', laboratorio: 'Referti in tabella, valori fuori intervallo evidenziati',
   incassi: 'Quali fatture sono state davvero pagate', autentica: 'Il PDF è stato modificato?', dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file', passa: 'Dal telefono al computer, diretto e cifrato', leggicontratto: 'Clausole a rischio prima di firmare', vendite: 'Mappa dei clienti e statistiche dalle fatture', contratto: 'Locazione e comodato guidati', rilevaai: 'Prove di testo AI e passaggi copiati', qrsepa: 'Il QR per pagare con bonifico', conforme: 'Dicitura di conformità, poi la firma', misure: 'Distanze e superfici in scala', conta: 'Parole, caratteri, cartelle', tesi: 'Modello Word e controllo del PDF', vettoriale: 'Timbri e loghi in SVG e PNG trasparente',
   tavola: 'A0/A1 su fogli A4 o A3', officepdf: 'Word, Excel, PowerPoint e testi in PDF', filigrana: 'Scritta o logo su tutte le pagine', pdftesto: 'Testo e pagina web dal PDF', annota: 'Evidenzia, note e commenti', pdfppt: 'Una diapositiva per pagina',
@@ -1983,8 +1994,8 @@ const SHORT_DESC = {
   assistente: 'PEC, portali, stampa: i passaggi li faccio io',
   analisi: 'Indici, flussi, valore e diagnosi dal bilancio',
 };
-const FISCAL_GROUP = 'Fisco e firme digitali';
-const GROUPS = [
+export const FISCAL_GROUP = 'Fisco e firme digitali';
+export const GROUPS = [
   ['Prepara e invia', ['assistente', 'passa', 'dividizip']],
   ['Modifica e proteggi', ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'proteggi']],
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi', 'impagina']],
@@ -2030,30 +2041,30 @@ function famTabs(id) {
   return h('nav', { class: 'fam-tabs', 'aria-label': `${fam.name}: le funzioni` },
     fam.ids.filter(x => TOOLS[x]).map(x => h('button', { type: 'button', class: 'fam-tab' + (x === id ? ' on' : ''), 'aria-current': x === id ? 'page' : null, dataset: { id: x }, title: TOOLS[x].desc, onclick: () => famGo(x) }, ic(TOOLS[x].icon, 15), FAM_LABEL[x] || TOOLS[x].short)));
 }
-let pendingHandoff = null;
-let cleanups = [];
-function onLeave(fn) { cleanups.push(fn); }
-function runCleanups() {
+export let pendingHandoff = null;
+export let cleanups = [];
+export function onLeave(fn) { cleanups.push(fn); }
+export function runCleanups() {
   const c = cleanups; cleanups = [];
   // un lavoro di questo strumento è ancora in corso o in coda: le sue risorse restano finché non finisce
   if (typeof Jobs !== 'undefined' && Jobs.activeFor(Stato.gen)) { Jobs.defer(Stato.gen, c); return; }
   c.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 }
 
-function handoff(id, file) {
+export function handoff(id, file) {
   pendingHandoff = file;
   if (routeId() === id) route(); else nav(id);
 }
 
 /* ---------- indirizzi ----------
    file unico e pagina pubblicata: #strumento · sito: una pagina vera per strumento (/unire-pdf/), indicizzabile */
-const PATH_MODE = IS_SITE;
-const pagePath = id => id && TOOLS[id] ? SEO.slug(id) + '/' : '';
-function urlFor(id) { return PATH_MODE ? new URL(pagePath(id), SITE_BASE).pathname : '#' + (id || ''); }
+export const PATH_MODE = IS_SITE;
+export const pagePath = id => id && TOOLS[id] ? SEO.slug(id) + '/' : '';
+export function urlFor(id) { return PATH_MODE ? new URL(pagePath(id), SITE_BASE).pathname : '#' + (id || ''); }
 const canonicalFor = id => (window.OFFICINA_SITE || location.origin + '/') + pagePath(id);
 // i link di «Invia file» (QR del computer, abbinamento del telefono) portano i dati dopo «#»: si conservano qui prima che
 // l'indirizzo venga riscritto, e non arrivano mai al server
-function routeId() {
+export function routeId() {
   // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
   if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
   if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') { Stato.passaIngresso = location.hash; return 'passa'; }
@@ -2063,9 +2074,7 @@ function routeId() {
   const rel = decodeURIComponent(location.pathname).slice(new URL(SITE_BASE).pathname.length).replace(/(index\.html)?$/, '').replace(/\/+$/, '');
   return SEO.idFromSlug(rel);
 }
-/* pagine dell'area di lavoro (non sono strumenti): progetti, ricette, attività; sempre con l'indirizzo #pagina */
-const PAGES = {};
-function nav(id) {
+export function nav(id) {
   if (!PATH_MODE || PAGES[id]) { if (PATH_MODE && location.pathname !== new URL(SITE_BASE).pathname) { history.pushState(null, '', new URL(SITE_BASE).pathname + '#' + id); if (Stato.navHandler) Stato.navHandler(); return; } location.hash = id || ''; return; }
   const url = urlFor(id);
   if (url === location.pathname && !location.hash) return;
@@ -2129,7 +2138,7 @@ function seoHome() {
     h('div', { class: 'seo-faq' }, h('h2', {}, 'Domande frequenti'), faqList(SEO.HOME.faq.filter(q => q[2] !== 'site' || (IS_SITE && window.OFFICINA_COUNTER)))));
 }
 
-function buildRail() {
+export function buildRail() {
   const rail = $('#rail');
   const btn = (id, t) => {
     const fav = typeof Favs !== 'undefined' && Favs.has(id);
@@ -2173,7 +2182,7 @@ function buildTopWork() {
    Una colonna scura con il marchio grande e il motto, e quello che completa la home: dove andare, azioni rapide,
    i preferiti, un suggerimento alla volta (con il pulsante per provarlo) e cosa succede ai tuoi file.
    Si apre sopra la pagina, si chiude con Esc, con un clic fuori o scegliendo una voce. */
-const Drawer = (() => {
+export const Drawer = (() => {
   let el = null, scrim = null, back = null, tipI = Math.floor(Math.random() * 7);
   const btn = () => document.getElementById('menu-btn');
   const TIPS = [
@@ -2301,14 +2310,14 @@ const Drawer = (() => {
 })();
 // con la tastiera la barra è un solo punto di sosta (la voce attiva); dentro ci si muove con le frecce
 function railTab() { const bs = [...document.querySelectorAll('#rail .rail-btn')]; if (!bs.length) return; const on = bs.find(b => b.classList.contains('on')) || bs[0]; bs.forEach(b => b.tabIndex = b === on ? 0 : -1); }
-let RAIL_ON = '';
-function markRail(id) {
+export let RAIL_ON = '';
+export function markRail(id) {
   RAIL_ON = id || '';
   document.querySelectorAll('.rail-btn, .tw-btn').forEach(b => { const on = b.dataset.id === (id || ''); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (on && id && b.classList.contains('rail-btn')) b.scrollIntoView({ block: 'nearest' }); });
   railTab();
 }
 /* stellina dei preferiti nell'angolo di ogni scheda: un clic e lo strumento va in cima (home, barra, ricerca) */
-function favStar(id) {
+export function favStar(id) {
   const t = TOOLS[id], on = Favs.has(id);
   const tip = on ? `Togli «${t.short}» dai preferiti` : `Metti «${t.short}» tra i preferiti: lo trovi sempre in cima`;
   return h('button', { type: 'button', class: 'fav-star' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': tip, 'data-tip': on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
@@ -2352,7 +2361,7 @@ const Tip = (() => {
   addEventListener('scroll', hide, true);
   return { hide };
 })();
-function starWrap(card, id) { return h('div', { class: 'card-w', dataset: { id } }, card, favStar(id)); }
+export function starWrap(card, id) { return h('div', { class: 'card-w', dataset: { id } }, card, favStar(id)); }
 
 function toolCard(id) {
   const t = TOOLS[id];
@@ -2366,7 +2375,7 @@ function toolCard(id) {
   return card;
 }
 // un file trascinato sopra una scheda (o un compito): diventa il riquadro di caricamento di quello strumento
-function dropOpens(card, id) {
+export function dropOpens(card, id) {
   const t = TOOLS[id], hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   card.addEventListener('dragenter', e => { if (hasFiles(e)) { e.preventDefault(); card.classList.add('dropping'); } });
   card.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (_) { /* niente */ } card.classList.add('dropping'); });
@@ -2384,16 +2393,16 @@ function dropOpens(card, id) {
 /* «Cosa devi fare?»: tutti gli strumenti, in blocchi per categoria (un colore della palette per categoria).
    In cima l'aiuto per chi non sa quale strumento serve (apre «Prepara il file», che guarda il file e propone i passaggi).
    La ricerca qui sopra filtra l'elenco mentre si scrive; Invio apre la ricerca completa. */
-const INTENTS = [
+export const INTENTS = [
   ['comprimi', 'Ridurre il peso per PEC e portali'], ['unisci', 'Unire più file in uno'], ['firme', 'Aprire o verificare un .p7m'],
   ['word', 'Trasformare in Word'], ['ocr', 'Rendere ricercabile una scansione'], ['migliora', 'Raddrizzare la foto di un foglio'],
   ['oscura', 'Oscurare dati personali'], ['moduli', 'Compilare un modulo'], ['fatture', 'Leggere una fattura XML'],
   ['dividi', 'Dividere o estrarre pagine'], ['ruota', 'Ruotare le pagine'],
 ];
-const CAT_STYLE = { 'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'], 'Pagine': ['#E8246A', 'Pagine'], 'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
+export const CAT_STYLE = { 'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'], 'Pagine': ['#E8246A', 'Pagine'], 'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
   'Analizza e confronta': ['#00A08A', 'Analizza e confronta'], [FISCAL_GROUP]: ['#1F6FE0', 'Fisco e firme'] };
-const foldText = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function homeSearch() {
+export const foldText = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export function homeSearch() {
   const input = h('input', {
     class: 'home-search-input', type: 'search', name: 'q', autocomplete: 'off', spellcheck: 'false',
     placeholder: 'Es. riduci il peso, oscura un IBAN…',
@@ -2415,7 +2424,7 @@ function homeSearch() {
 /* ---------- professione e animazioni: chiesti solo al primo avvio, si cambiano dal menu ☰ ----------
    La professione mette in cima gli strumenti di quel lavoro e riordina le categorie; nessuno strumento sparisce. */
 const UNIVERSAL = ['comprimi', 'unisci', 'dividi', 'modifica', 'immagini', 'word', 'ocr', 'conta'];
-const PROFILES = [
+export const PROFILES = [
   ['pa', 'Pubblica amministrazione', 'building', ['firme', 'conforme', 'oscura', 'pdfa', 'numeri', 'unisci'], ['Per l’albo: «Oscura» toglie i dati personali, poi «PDF/A» prepara il file per la pubblicazione e la conservazione.', '«Copia conforme» aggiunge la dicitura con l’impronta del file; poi lo firmi con «Firma».']],
   ['contabile', 'Contabilità', 'table', ['estrattoconto', 'incassi', 'fatture', 'vendite', 'qrsepa', 'excel', 'f24'], ['«Estratto conto» porta i movimenti in Excel e verifica che i saldi tornino.', 'Dalla fattura (XML o PDF) creo il codice QR per pagarla con bonifico dall’app della banca.']],
   ['commercialista', 'Commercialista', 'receipt', ['f24', 'fatture', 'vendite', 'estrattoconto', 'visure', 'analisi', 'firme', 'xbrl'], ['«F24 e dichiarazioni» legge tanti F24 insieme e fa il riepilogo per codice tributo.', 'Dalle visure catastali calcolo anche il valore ai fini IMU di ogni immobile.']],
@@ -2431,7 +2440,7 @@ const PROFILES = [
   ['personale', 'Uso personale', 'user', ['migliora', 'moduli', 'comprimi', 'unisci', 'firme', 'vettoriale'], ['Moduli da compilare? «Compila» trova da solo gli spazi, anche nelle scansioni.', 'Una foto della carta d’identità diventa un PDF pulito con «Migliora».']],
   ['altro', 'Altro', 'spark', [], []],
 ];
-const Prefs = (() => {
+export const Prefs = (() => {
   const K = 'file360-prefs'; let p = {};
   try { p = JSON.parse(localStorage.getItem(K) || '{}'); } catch { }
   const apply = () => {
@@ -2536,7 +2545,7 @@ function workRow() {
 }
 
 /* sul telefono: invito (una volta, chiudibile) ad aggiungere file360 alla schermata Home, così si apre come un'app */
-const InstallTip = {
+export const InstallTip = {
   K: 'officina.installTip',
   standalone: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   el() {
@@ -2563,7 +2572,7 @@ function showPage(id) {
   main.scrollTop = 0;
   try { P.render(body); } catch (e) { Errors.show(e); }
 }
-function openTool(id, preload, { fresh = false } = {}) {
+export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete
@@ -2687,7 +2696,7 @@ function acceptLabel(accept) {
   const img = /image\//.test(accept);
   return (img ? 'immagini' + (ex.length ? ' (' + ex.filter(x => !/^(JPEG|JFIF|TIF|HEIF)$/.test(x)).slice(0, 8).join(', ') + ')' : '') : ex.length ? 'file ' + ex.join(', ') : 'altri tipi di file');
 }
-function acceptFiles(t, list) {
+export function acceptFiles(t, list) {
   const okImg = /image/.test(t.accept);
   const files = [...list].filter(f => t.anyFile || isPdf(f) || okImg && isImage(f));
   const skipped = list.length - files.length;
@@ -2711,7 +2720,7 @@ function prewarm(t) {
 addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { const t = TOOLS[Stato.strumento]; prewarm(t || null); } }, { once: false, passive: true });
 // sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
 /* —— file da una cartella trascinata (anche sottocartelle) —— */
-async function filesFromDrop(dt) {
+export async function filesFromDrop(dt) {
   const direct = dt.files ? [...dt.files] : [];
   const entries = [];
   if (dt.items && dt.items.length && dt.items[0].webkitGetAsEntry) for (const it of [...dt.items]) { if (it.kind && it.kind !== 'file') continue; const en = it.webkitGetAsEntry(); if (en) entries.push(en); }
@@ -2779,7 +2788,7 @@ function dropzone(t, onFiles) {
   return wrap;
 }
 
-function route() {
+export function route() {
   closeAllModals(); Jobs.onNavigate();
   const id = routeId();
   const pre = pendingHandoff; pendingHandoff = null;

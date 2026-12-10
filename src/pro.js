@@ -1,3 +1,13 @@
+import { Busy, Errors, FONT_CSS, Stato, Viewer, advanced, canvasToBytes, checkbox, closeAllModals, confirmDlg, copyText, correggiOcrCodici, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, openPdf, parallelSlots, parseRanges, pdfDocument, pdfSafe, plural, rangesText, renderPageCanvas, saveDoc, sec, seg, showResult, storiaModifiche, stripExt, testoDaByte, toast, withBusy, workspace } from './app/00-avvio.js';
+import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
+import { decodeImageFile, imagesToPdfFile } from './app/02-preferiti-recenti-e-command.js';
+import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
+import { DocFields, PiiKit, Report, batchOpenPdfs, batchRow, batchThumb } from './app/04-lavoro-anticipato.js';
+import { Impose, MMPT, askText } from './app/05-impaginazione-tutte-le-pagine.js';
+import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
+import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
+import { FT } from './app/14b-fatture-elettroniche-interfaccia.js';
+import { h, ic } from './app/fondamenta.js';
 /* =====================================================================
    Servizi per professione (src/pro.js): letture di documenti ricorrenti (estratto conto, F24 e dichiarazioni,
    visure, esami di laboratorio), QR di pagamento SEPA, copia conforme, misure in scala, conteggio delle parole,
@@ -6,7 +16,7 @@
    ===================================================================== */
 
 /* ---------- codice QR (ISO/IEC 18004), modo byte; algoritmo classico con correzione d'errore Reed-Solomon ---------- */
-const QR = (() => {
+export const QR = (() => {
   const ECL = { L: 0, M: 1, Q: 2, H: 3 }, FORMAT = [1, 0, 3, 2];
   const ECC_PER_BLOCK = [
     [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
@@ -139,7 +149,7 @@ const QR = (() => {
 })();
 
 /* ---------- bonifico SEPA in un QR (standard EPC069-12, «QR di pagamento» delle app bancarie) ---------- */
-const EpcQr = (() => {
+export const EpcQr = (() => {
   const clean = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const ibanOf = s => String(s || '').replace(/\s+/g, '').toUpperCase();
   function ibanValid(iban) {
@@ -211,7 +221,7 @@ const WordStats = (() => {
    e venga saltata dall'OCR: qui si guarda anche cosa resta fuori dal testo già leggibile. Se nell'immagine restano righe di
    lettere la pagina è mista: la scansione si legge con l'OCR e si tiene solo quello che il PDF non ha già (niente doppioni).
    Le coordinate sono quelle della pagina a scala 1, dall'alto (come la vista). */
-const PageText = (() => {
+export const PageText = (() => {
   const memo = new WeakMap();
   function boxes(tc, vp) {
     const M = vp.transform, out = [];
@@ -293,7 +303,7 @@ const PageText = (() => {
    - la cancellazione toglie solo i pixel delle lettere (pezzo per pezzo) e ricostruisce la carta dai pixel vicini:
      cornici, righe, timbri e le righe di testo accanto restano come sono. Il risultato è un ritaglio della pagina.
    Coordinate: punti della pagina a scala 1 dall'alto; img = { w, h, g (grigi), rgba } disegnata a scala S. */
-const ScanEdit = (() => {
+export const ScanEdit = (() => {
   const lumAt = (img, i) => img.g[i];
   function paper(img) {
     const hist = new Uint32Array(256), st = Math.max(1, (img.g.length / 200000) | 0);
@@ -1229,7 +1239,7 @@ const ScanEdit = (() => {
    Il testo arriva dal PDF (o dall'OCR, per le scansioni) con la posizione di ogni pezzo: le colonne si riconoscono
    dalla posizione, non solo dalle parole. Ogni dato tiene la pagina e il riquadro, per controllarlo sul documento.
    ===================================================================== */
-const DocRead = (() => {
+export const DocRead = (() => {
   // testo e righe di tutte le pagine; le pagine senza testo passano dall'OCR
   async function pages(doc, { getWorker = null, onPage = () => {}, alive = () => true, dpi = 300 } = {}) {
     const out = [];
@@ -1320,7 +1330,7 @@ const DocRead = (() => {
 })();
 
 /* ---------- estratto conto: movimenti con data, valuta, descrizione, entrate, uscite, saldo ---------- */
-const BankRead = (() => {
+export const BankRead = (() => {
   const { tokens, boxOf, amt, dateOf } = DocRead;
   const HEAD = [['data', /^data(\s*(contabile|cont\.?|operazione|oper\.?|op\.?|reg\.?|registrazione|mov\.?))?$|^contabile$/i], ['valuta', /^(data\s*)?valuta$|^val\.?$/i],
     ['desc', /descrizione|causale|operazion[ei]|dettagli|movimento|^motivazione/i], ['out', /^(dare|addebiti?|uscite|pagamenti|importi? (in )?uscita|importi? dare|debiti|prelievi)$/i],
@@ -1671,7 +1681,7 @@ const CameraleRead = (() => {
 })();
 
 /* ---------- visura catastale: immobili (fabbricati e terreni), intestati, valore ai fini IMU ---------- */
-const CatastoRead = (() => {
+export const CatastoRead = (() => {
   const { tokens, boxOf, amt } = DocRead;
   // coefficienti IMU per categoria (rendita rivalutata del 5%)
   const coefOf = cat => { if (!cat) return null; const [g, n] = cat.split('/'); const k = +n; if (g === 'A') return k === 10 ? 80 : 160; if (g === 'B') return 140; if (g === 'C') return k === 1 ? 55 : [3, 4, 5].includes(k) ? 140 : 160; if (g === 'D') return k === 5 ? 80 : 65; return null; };
@@ -1876,7 +1886,7 @@ function datiCols(kind) {
   return [];
 }
 
-async function startDati(stage, files, tool) {
+export async function startDati(stage, files, tool) {
   const toolId = Object.keys(DATI).find(k => TOOLS[k] === tool) || Stato.strumento, cfg = DATI[toolId];
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1, res = new Array(docs.length).fill(null);
@@ -2070,7 +2080,7 @@ async function startDati(stage, files, tool) {
 }
 
 /* ---------- Dividi per documento: dove comincia ogni fattura, cedolino o documento in un PDF unico ---------- */
-const SplitAuto = (() => {
+export const SplitAuto = (() => {
   const TIPO = [['Nota di credito', /nota (di )?credito/i], ['Fattura', /\bfattura\b|\binvoice\b/i], ['Cedolino', /cedolino|busta paga|prospetto paga|libro unico/i], ['Ricevuta', /\bricevuta\b/i], ['Parcella', /\bparcella\b|\bnotula\b/i],
     ['F24', /\bf24\b/i], ['Certificazione Unica', /certificazione unica/i], ['Documento di trasporto', /documento di trasporto|\bddt\b/i], ['Preventivo', /preventivo|offerta/i], ['Ordine', /\bordine\b/i]];
   const NUM = /\b(?:fattura|nota (?:di )?credito|ricevuta|documento|parcella|ddt|preventivo|ordine)\b[^\n]{0,24}?\b(?:n(?:\.|°|r\.?|umero)|num\.?)\s*:?\s*([A-Z0-9][\w\/\-.]{0,18}[A-Z0-9])/i;
@@ -2133,7 +2143,7 @@ const SplitAuto = (() => {
 })();
 
 /* ---------- QR di pagamento SEPA: dati dalla fattura (XML o PDF) o scritti a mano; PNG, SVG, o stampato sulla fattura ---------- */
-const QrPay = (() => {
+export const QrPay = (() => {
   const E = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   // dati di pagamento da una fattura elettronica letta da Fatture
   function fromInvoice(inv) {
@@ -2182,7 +2192,7 @@ const QrPay = (() => {
   return { fromInvoice, fromText, stamp, E };
 })();
 
-async function startQrSepa(stage, files) {
+export async function startQrSepa(stage, files) {
   const items = [];
   if (files.length) await withBusy('Lettura delle fatture…', async () => {
     for (const [i, f] of files.entries()) {
@@ -2298,7 +2308,7 @@ function wrapPdf(font, text, size, width) {
   }
   return out;
 }
-async function startConforme(stage, files) {
+export async function startConforme(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw new Error('Impossibile aprire il file');
   const N = doc.numPages, hash = await sha256Hex(doc.bytes);
@@ -2387,7 +2397,7 @@ async function startConforme(stage, files) {
 }
 
 /* ---------- misure in scala: distanze, percorsi, superfici e angoli sulle tavole ---------- */
-async function startMisure(stage, files) {
+export async function startMisure(stage, files) {
   const doc = await withBusy('Apertura della tavola…', () => openPdf(files[0]));
   if (!doc) throw new Error('Impossibile aprire il file');
   const N = doc.numPages, PT_MM = 25.4 / 72;
@@ -2584,7 +2594,7 @@ async function startMisure(stage, files) {
 }
 
 /* ---------- conta parole e caratteri: PDF (anche scansioni), Word, ODT, testo, foto; o un testo incollato ---------- */
-const TextOf = (() => {
+export const TextOf = (() => {
   const xmlText = (xml, para, run) => { const d = new DOMParser().parseFromString(xml, 'application/xml'); return [...d.getElementsByTagName(para)].map(p => [...p.getElementsByTagName(run)].map(t => t.textContent).join('')).join('\n'); };
   // intestazioni e piè di pagina ripetuti (stessa riga in cima o in fondo a metà delle pagine o più) e numeri di pagina
   function stripRepeated(pages) {
@@ -2621,7 +2631,7 @@ function statsCards(s, { pages = null } = {}) {
     c(WordStats.mins(s.readMin), 'lettura', 'a 200 parole al minuto'), c(WordStats.mins(s.speakMin), 'a voce', 'a 130 parole al minuto'));
 }
 // dalla barra del documento: le parole della versione attuale, in un attimo
-async function quickCount(bytes, name) {
+export async function quickCount(bytes, name) {
   const r = await withBusy('Conteggio delle parole…', () => TextOf.fromFile(new File([bytes], name, { type: 'application/pdf' })));
   if (!r) return;
   const pages = TextOf.stripRepeated(r.pages), s = WordStats.of(pages.map(p => p.body).join('\n\n'));
@@ -2632,7 +2642,7 @@ async function quickCount(bytes, name) {
       h('button', { class: 'btn', onclick: () => copyText(`${WordStats.n(s.words)} parole · ${WordStats.n(s.chars)} caratteri spazi inclusi · ${WordStats.n(s.noSpace)} senza spazi · ${s.cartelle.toLocaleString('it-IT', { maximumFractionDigits: 1 })} cartelle`) }, ic('copy', 16), 'Copia'),
       h('button', { class: 'btn primary', onclick: () => { closeAllModals(); handoff('conta', [new File([bytes], name, { type: 'application/pdf' })]); } }, ic('count', 16), 'Dettagli pagina per pagina'))], { width: 640 });
 }
-async function startConta(stage, files) {
+export async function startConta(stage, files) {
   const st = { strip: true, from: '', limit: '', unit: 'chars' };
   try { Object.assign(st, JSON.parse(localStorage.getItem('file360.conta') || '{}'), { from: '' }); } catch { }
   const save = () => { try { localStorage.setItem('file360.conta', JSON.stringify({ strip: st.strip, limit: st.limit, unit: st.unit })); } catch { } };
@@ -2839,7 +2849,7 @@ async function thesisCheck(doc, P, onProg = () => {}) {
   res.stats = s; res.text = texts;
   return res;
 }
-async function startTesi(stage, files) {
+export async function startTesi(stage, files) {
   let mem = {}; try { mem = JSON.parse(localStorage.getItem('file360.tesi') || '{}'); } catch { }
   const y = new Date().getFullYear(), mo = new Date().getMonth();
   const o = { uni: '', dip: '', corso: '', tipo: 'triennale', materia: '', titolo: '', candidato: '', matricola: '', relatore: '', correlatore: '', anno: mo >= 8 ? `${y}/${y + 1}` : `${y - 1}/${y}`, cit: 'note', indent: true, grazie: true, capitoli: 3, ...mem };
@@ -3041,7 +3051,7 @@ async function svgToPng(svgText, wPx, hPx) {
   const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
   try { const im = await loadImage(url); const c = h('canvas', { width: wPx, height: hPx }); c.getContext('2d').drawImage(im, 0, 0, wPx, hPx); const b = await canvasToBytes(c, 'image/png'); c.width = 0; return b; } finally { URL.revokeObjectURL(url); }
 }
-async function startVettoriale(stage, files) {
+export async function startVettoriale(stage, files) {
   const f = files[0];
   // l'immagine, ridotta a una misura comoda per il tracciamento (fino a 1400 px di lato)
   const img = await withBusy('Apertura dell’immagine…', async () => {

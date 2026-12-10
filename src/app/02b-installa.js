@@ -1,3 +1,6 @@
+import { download, modal, toast } from './00-avvio.js';
+import { Drawer } from './01-motore-testo-pdf.js';
+import { IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
 /* =====================================================================
    Installa file360 come app (computer e telefono).
    - In alto, un pulsante ben visibile «Installa l'app», solo dove si può davvero installare (Chrome, Edge, Android:
@@ -10,7 +13,7 @@
    - getInstalledRelatedApps (Chrome/Edge): vale anche nella scheda del browser;
    - se il browser propone di nuovo l'installazione, l'app è stata tolta: la data si cancella.
    ===================================================================== */
-const Installa = (() => {
+export const Installa = (() => {
   const K = 'file360-installata';
   const leggi = () => { try { const v = JSON.parse(localStorage.getItem(K) || 'null'); return v && v.t ? v : null; } catch { return null; } };
   const scrivi = v => { try { v ? localStorage.setItem(K, JSON.stringify(v)) : localStorage.removeItem(K); } catch { } };

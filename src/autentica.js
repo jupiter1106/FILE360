@@ -1,3 +1,8 @@
+import { Busy, download, pdfDocument, pdfSafe, plural, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { handoff, onLeave } from './app/01-motore-testo-pdf.js';
+import { PdfCrypt } from './app/05-impaginazione-tutte-le-pagine.js';
+import { DocDiff, annotateDiff } from './app/07-confronta-pdf-due-o.js';
+import { h, ic } from './app/fondamenta.js';
 /* =====================================================================
    Verifica di autenticità di un PDF: i segni che un documento è stato modificato dopo la creazione.
    Legge la struttura del file (salvataggi successivi, firme e ciò che è cambiato dopo), i metadati (date e
@@ -316,7 +321,7 @@ const Autentica = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startAutentica(stage, files = []) {
+export async function startAutentica(stage, files = []) {
   const elenco = [];   // { file, bytes, R, errore }
   let cur = 0, zoomSegno = null;
   const main = h('div', { class: 'ws-main au-main' }), side = h('div', { class: 'au-side' });

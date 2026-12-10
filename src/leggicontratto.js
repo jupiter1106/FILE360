@@ -1,3 +1,7 @@
+import { Busy, download, need, pdfSafe, plural, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { h, ic } from './app/fondamenta.js';
+import { TextOf } from './pro.js';
 /* =====================================================================
    Analisi di un contratto ricevuto: le clausole da guardare prima di firmare, confrontate con le regole di legge.
    Locazioni abitative (L. 431/1998, L. 392/1978, codice civile), uso diverso (artt. 27 e seguenti L. 392/1978),
@@ -221,7 +225,7 @@ const Clausole = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startLeggiContratto(stage, files = []) {
+export async function startLeggiContratto(stage, files = []) {
   let R = null, nome = '', testoOrig = '', chi = 'tutti', sel = null, info = '';
   const main = h('div', { class: 'ws-main lc-main' }), side = h('div', { class: 'lc-side' });
   const SEV = { forte: ['bad', 'da cambiare'], medio: ['warn', 'da guardare'], info: ['', 'da sapere'] };
