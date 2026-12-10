@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs');
 const { open, openTool } = require('./lib');
 const OUT = process.argv[2] || path.join(__dirname, '..', 'shots', 'revisione-2.4');
 const PORTA = 8700 + Math.floor(Math.random() * 90), BASE = `http://127.0.0.1:${PORTA}`;
-const AXE = fs.readFileSync(path.join(__dirname, '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const VISTE = { pc: { viewport: { width: 1440, height: 900 } }, iphone: { ...devices['iPhone 13'] } };
 let falliti = 0, controlli = 0;
 const segna = (vista, schermata, cancello, ok, dettaglio = '') => { controlli++; if (!ok) { falliti++; console.log(`  ✗ ${vista} · ${schermata} · ${cancello} ${dettaglio}`); } };

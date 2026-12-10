@@ -1,7 +1,7 @@
 # Mappa stradale (Analisi delle vendite)
 
-- `maplibre-gl.js`, `maplibre-gl.css`: MapLibre GL JS 5.24.1, BSD-3-Clause (`LICENSE-maplibre.txt`).
-- `pmtiles.js`: PMTiles 4.5.0 (Protomaps), BSD-3-Clause.
+- MapLibre GL JS e PMTiles sono dipendenze npm (`maplibre-gl`, `pmtiles` in `package.json`, licenza BSD-3-Clause):
+  `build.py` li prende da `node_modules`. Qui restano solo i dati della mappa.
 - `stile.json`: generato da `tools/mappa_stile.js` con @protomaps/basemaps 5.7.2 (BSD-3-Clause), nei colori del prodotto.
 - `glifi/`: Noto Sans regular/medium/italic, intervalli latini, da @inframaps/glyphs-core (SIL OFL 1.1, `glifi/LICENSE`).
 - `italia-insieme-z5.pmtiles` (nel file unico, 0,9 MB) e `italia-insieme-z7.pmtiles` (sul sito, 6,4 MB): l'Italia d'insieme,

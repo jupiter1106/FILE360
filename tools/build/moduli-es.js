@@ -14,7 +14,7 @@
 // - un nome di primo livello è definito da un solo file.
 'use strict';
 const fs = require('fs'), path = require('path');
-const NM = path.join(__dirname, '..', 'node', 'node_modules');
+const NM = path.join(__dirname, '..', '..', 'node_modules');
 const espree = require(path.join(NM, 'espree')), escope = require(path.join(NM, 'eslint-scope'));
 
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), MAIN = 'main.js';

@@ -1,6 +1,6 @@
 // Carica in Node un modulo del sorgente (src/) per gli strumenti di misura: esbuild lo impacchetta, e i moduli del sorgente
 // che importa (servono solo nella pagina) diventano segnaposto vuoti, tranne quelli indicati in `veri`.
-// Uso: const { RilevaAI } = require('./node/sorgente')('rilevaai.js', ['rilevaai-modello.js']);
+// Uso: const { RilevaAI } = require('./build/sorgente')('rilevaai.js', ['rilevaai-modello.js']);
 const fs = require('fs'), path = require('path');
 const esbuild = require('esbuild');
 const VUOTO = new Proxy({}, { get: (t, k) => k === '__esModule' ? false : function () { } });

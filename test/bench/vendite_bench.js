@@ -3,7 +3,7 @@
 // Uso: node test/bench/vendite_bench.js [--json=percorso]
 const { chromium, open } = require('../lib');
 const fs = require('fs'), path = require('path');
-const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const ZIP = path.join(__dirname, '..', 'fixtures', 'vendite.zip'), ATT = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'vendite-attese.json'), 'utf8'));
 const ARG = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const voto = (x, s) => { for (const [lim, v] of s) if (x >= lim) return v; return 0; };

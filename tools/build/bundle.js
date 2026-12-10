@@ -11,7 +11,7 @@
 // Uso: node tools/build/bundle.js   (lo chiama build.py; scrive dist/moduli/{sito,unico} e dist/moduli/manifesto.json)
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const NM = path.join(__dirname, '..', 'node', 'node_modules');
+const NM = path.join(__dirname, '..', '..', 'node_modules');
 const esbuild = require(path.join(NM, 'esbuild')), espree = require(path.join(NM, 'espree'));
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'dist', 'moduli');
 

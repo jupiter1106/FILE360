@@ -1,8 +1,37 @@
 {
-  "name": "file360-sito",
+  "name": "file360",
   "private": true,
-  "description": "Dipendenze del solo servizio di appuntamento della Rete dello studio (netlify/functions/rete.mjs). Il sito non ha altre dipendenze: è già compilato in sito/.",
+  "description": "file360: strumenti per PDF e documenti che lavorano sul dispositivo. Librerie del programma (dependencies), build e prove (devDependencies). npm ci, poi npm run build: il sito compilato va in dist/ (sito/ per la pubblicazione).",
+  "scripts": {
+    "build": "python3 build.py --netlify",
+    "misura": "node test/misure/misura.js",
+    "batteria": "bash tools/batteria.sh"
+  },
   "dependencies": {
-    "@netlify/blobs": "^10.7.13"
+    "@netlify/blobs": "^10.7.13",
+    "@pdf-lib/fontkit": "1.1.1",
+    "heic2any": "0.0.4",
+    "jsqr": "1.4.0",
+    "jszip": "3.10.1",
+    "maplibre-gl": "5.24.1",
+    "node-forge": "1.3.1",
+    "pako": "1.0.11",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174",
+    "pmtiles": "4.5.0",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1",
+    "utif": "3.1.0"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "@tesseract.js-data/ita": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "axe-core": "4.14.0",
+    "esbuild": "0.24.2",
+    "eslint-scope": "9.1.2",
+    "espree": "11.2.0"
   }
 }

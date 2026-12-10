@@ -2,7 +2,7 @@
 // Uso: node test/stress/a11y.js   → out/a11y.json
 const { chromium, open, FILE_FOR, fx } = require('../lib');
 const fs = require('fs'), path = require('path');
-const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const C = f => path.join(__dirname, 'corpus', f);
 const MORE = { estrattoconto: ['estratto-conto.pdf'], f24: ['f24.pdf'], visure: ['visura-camerale.pdf'], laboratorio: ['referto-1.pdf'], conforme: ['contratto.pdf'], misure: ['tavola-a1.pdf'], conta: ['tesi.pdf'], tesi: ['tesi.pdf'], vettoriale: ['timbro.png'], tavola: ['tavola-a1.pdf'], xbrl: null, analisi: null, qrsepa: ['IT01234567890_FPR01.xml'] };
 (async () => {

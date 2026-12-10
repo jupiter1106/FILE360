@@ -6,7 +6,7 @@
 const { chromium, open } = require('../lib');
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
-const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const FX = path.join(__dirname, '..', 'fixtures', 'ai');
 const ARG = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const voto = (x, s) => { for (const [lim, v] of s) if (x >= lim) return v; return 0; };

@@ -156,7 +156,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('contrasto (WCAG AA) e nomi dei controlli: finestra di chi guarda, barra, riquadro e conversazione, chiaro e scuro', async () => {
     await pa.locator('.ch-schermo').click(); await pb.waitForSelector('.ch-live-r button:has-text("Guarda")', { timeout: 20000 });
     for (const t of ['light', 'dark']) { await pb.evaluate(x => { document.documentElement.dataset.theme = x; }, t); }
-    const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+    const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
     const controlla = async (p, sel, t) => { await p.evaluate(x => { document.documentElement.dataset.theme = x; }, t); await p.waitForTimeout(450); if (!await p.evaluate(() => !!window.axe)) await p.addScriptTag({ content: AXE });
       return (await p.evaluate(async s => (await axe.run({ include: [[s]], exclude: [['video'], ['canvas']] }, { runOnly: ['color-contrast', 'button-name', 'aria-allowed-attr', 'label'] })).violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target.join(' ') + ' ' + JSON.stringify(n.any[0]?.data || {}).slice(0, 160))), sel)).map(x => `${sel} (${t}): ${x}`); };
     const errori = [];

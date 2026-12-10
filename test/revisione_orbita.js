@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs');
 const OUT = process.argv[2] || path.join(__dirname, '..', 'shots', 'revisione');
 const PORTA = 8800 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;
-const AXE = fs.readFileSync(path.join(__dirname, '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const VISTE = { pc: { viewport: { width: 1440, height: 900 } }, iphone: { ...devices['iPhone 13'] }, iphonese: { ...devices['iPhone SE'] } };
 const esiti = []; let falliti = 0;
 const segna = (vista, schermata, cancello, ok, dettaglio = '') => { esiti.push({ vista, schermata, cancello, ok, dettaglio }); if (!ok) { falliti++; console.log(`  ✗ ${vista} · ${schermata} · ${cancello} ${dettaglio}`); } };

@@ -4,8 +4,8 @@ import { IS_SITE, IS_TOUCH, SITE_BASE, h, ic } from './app/fondamenta.js';
 import { QR } from './pro.js';
 import { Rete, vistaRete } from './rete.js';
 import { Telefono } from './telefono.js';
-// jsQR 1.4.0 (Apache 2.0): lettore di codici QR, libreria esterna (diventa la dipendenza npm jsqr al passo 2.6)
-import jsQR from './vendor/jsqr-1.4.0.js';
+// jsQR (Apache 2.0, dipendenza npm jsqr): lettore di codici QR, dalla fotocamera e dalle immagini, sul dispositivo
+import jsQR from 'jsqr';
 /* =====================================================================
    Invia file: tra telefono e computer, direttamente, cifrato, senza cloud né account.
    Il computer mostra un QR (un indirizzo di file360 con i dati del collegamento dopo il «#», che non arriva mai al

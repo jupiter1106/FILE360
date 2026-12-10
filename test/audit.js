@@ -1,7 +1,7 @@
 // Misure oggettive: axe (WCAG 2.2 AA), aree di tocco, testo dei campi, scorrimento laterale, tastiera, avvio.
 const { chromium, open, openTool, idle, fx } = require('./lib');
 const fs = require('fs'), path = require('path');
-const AXE = fs.readFileSync(path.join(__dirname, '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const out = process.argv[2] || 'shots/prima';
 async function axe(page, label) {
   await page.waitForTimeout(900);   // a movimento finito: durante un'entrata i colori sono a metà

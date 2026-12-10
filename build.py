@@ -7,6 +7,49 @@ S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
 DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuori dai livelli, quindi vince sempre sullo storico
 LAZY_PDFJS = True
+# librerie esterne: dipendenze npm (package.json, versioni esatte in package-lock.json), lette da node_modules a ogni build.
+# Per aggiornarne una: npm install nome@versione, poi la batteria. Nessuna copia delle librerie nel repository.
+NM = ROOT / 'node_modules'
+LIBRERIE = {
+    'pdflib': 'pdf-lib/dist/pdf-lib.min.js',                    # scrivere i PDF
+    'pdfjs': 'pdfjs-dist/legacy/build/pdf.min.js',              # leggere e disegnare i PDF (build «legacy»: anche Safari meno recenti)
+    'pdfworker': 'pdfjs-dist/legacy/build/pdf.worker.min.js',   # il suo motore, in un worker
+    'jszip': 'jszip/dist/jszip.min.js',                         # ZIP, Word, Excel, PowerPoint
+    'tesseract': 'tesseract.js/dist/tesseract.min.js',          # OCR (motore e lingue: tools/sitegen.py e test/lib.js)
+    'pako': 'pako/dist/pako_inflate.min.js',                    # decompressione dove manca DecompressionStream
+    'heic': 'heic2any/dist/heic2any.min.js',                    # foto HEIC dell'iPhone
+    'forge': 'node-forge/dist/forge.min.js',                    # verifica delle firme digitali
+    'utif': 'utif/UTIF.js',                                     # immagini TIFF
+    'fontkit': '@pdf-lib/fontkit/dist/fontkit.umd.min.js',      # caratteri incorporati nei PDF
+}
+# correzioni alle librerie: ognuna deve trovare il suo punto una volta sola, altrimenti la build si ferma (una versione nuova
+# della libreria va riguardata a mano)
+CORREZIONI = {
+    # in una scheda nascosta requestAnimationFrame non scatta: senza questa condizione il disegno delle pagine si fermava
+    # finché la scheda non tornava visibile (lavori lunghi lasciati andare in un'altra scheda)
+    'pdfjs': [('this._useRequestAnimationFrame?window.requestAnimationFrame', 'this._useRequestAnimationFrame&&!document.hidden?window.requestAnimationFrame')],
+}
+def libreria(nome):
+    f = NM / LIBRERIE[nome]
+    if not f.exists(): sys.exit(f'ERRORE: manca {f.relative_to(ROOT)}: esegui npm ci')
+    code = f.read_text(encoding='utf-8')
+    for prima, dopo in CORREZIONI.get(nome, []):
+        if code.count(prima) != 1: sys.exit(f'ERRORE: la correzione a {nome} non trova il suo punto ({prima[:60]}…): riguardala per la versione installata')
+        code = code.replace(prima, dopo)
+    for bad in ('<!--', '</script'):
+        if bad in code: sys.exit(f'ERRORE: la sequenza {bad!r} compare nella libreria {nome}')
+    return code.strip()
+def libreria_gz(nome, code):
+    """libreria compressa dentro la pagina (gzip + base64), eseguita la prima volta che serve (need in src/app/00-avvio.js)"""
+    b = code.encode('utf-8')
+    return f'<script type="text/x-officina-gz" id="lazy-{nome}" data-size="{len(b)}">' + base64.b64encode(gzip.compress(b, 9, mtime=0)).decode() + '</script>'
+def librerie_html():
+    """le librerie nella testa della pagina (poi build() rimanda quelle che la home non usa) e quelle compresse nel corpo"""
+    testa = '\n'.join(f'<script>{libreria(n)}</script>' for n in ('pdflib', 'pdfjs', 'jszip', 'tesseract', 'pako'))
+    corpo = '\n'.join([libreria_gz(n, libreria(n)) for n in ('heic', 'forge', 'utif', 'fontkit')]
+                      + [libreria_gz('lexicon', rd('dati/lessico-it.js')), libreria_gz('pdfworker', libreria('pdfworker')),
+                         '<script>' + rd('dati/caratteri-marchio.js') + '</script>'])
+    return testa, corpo
 # «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.
 # Si aprono tutti nel visore: PDF e immagini come sono, XBRL, fatture, XML, Office e testo già convertiti in PDF.
 # Un gestore per formato, con la sua icona (un foglio con il formato scritto in viola, tools/icone_tipo.py): Esplora file
@@ -43,7 +86,7 @@ def cartella_zip(out):
     a = out / 'assets'
     style = next(x.name for x in a.glob('style.*.css'))
     # cartella.js importa le icone e il motore ZIP: esbuild ne fa un solo file (minificato come il resto del sito)
-    js = subprocess.run([str(ROOT / 'tools/node/node_modules/.bin/esbuild'), str(ROOT / 'src' / 'cartella' / 'cartella.js'), '--bundle', '--format=iife',
+    js = subprocess.run([str(ROOT / 'node_modules/.bin/esbuild'), str(ROOT / 'src' / 'cartella' / 'cartella.js'), '--bundle', '--format=iife',
                          '--minify', '--charset=utf8', '--log-level=warning'], check=True, capture_output=True, text=True).stdout
     assert '<!--' not in js and '</script' not in js.lower()
     def metti(nome, testo, est):
@@ -110,16 +153,16 @@ def solo_latin1(html):
 def mappa_lib():
     import json
     V = S / 'vendor' / 'mappa'
-    if not (V / 'maplibre-gl.js').exists(): return ''
+    if not (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.js').exists(): sys.exit('ERRORE: manca maplibre-gl in node_modules: esegui npm ci')
     # caratteri delle scritte: Noto Sans normale e medio (il corsivo diventa normale), lettere latine e punteggiatura;
     # un solo blocco binario compresso con l'indice dei pezzi (decompresso alla prima apertura della mappa)
     nomi = ['noto-sans-regular-0-255', 'noto-sans-regular-256-511', 'noto-sans-regular-8192-8447', 'noto-sans-medium-0-255', 'noto-sans-medium-256-511']
     bins = [(V / 'glifi' / f'{n}.pbf').read_bytes() for n in nomi]; idx, o = {}, 0
     for n, b in zip(nomi, bins): idx[n] = [o, len(b)]; o += len(b)
     stile = (V / 'stile.json').read_text(encoding='utf-8').replace('Noto Sans Italic', 'Noto Sans Regular')
-    ris = {'css': (V / 'maplibre-gl.css').read_text(encoding='utf-8'), 'stile': json.loads(stile), 'glifi': {'idx': idx, 'gz': base64.b64encode(gzip.compress(b''.join(bins), 9, mtime=0)).decode()}}
+    ris = {'css': (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.css').read_text(encoding='utf-8'), 'stile': json.loads(stile), 'glifi': {'idx': idx, 'gz': base64.b64encode(gzip.compress(b''.join(bins), 9, mtime=0)).decode()}}
     if (V / 'confini.json').exists(): ris['confini'] = json.loads((V / 'confini.json').read_text(encoding='utf-8'))   # province, 80 m (tools/mappa_dati.py confini)
-    code = (V / 'maplibre-gl.js').read_text(encoding='utf-8') + '\n;' + (V / 'pmtiles.js').read_text(encoding='utf-8') + '\n;window.pmtiles=pmtiles;window.MAPPA_RISORSE=' + json.dumps(ris, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') + ';\n'
+    code = (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.js').read_text(encoding='utf-8') + '\n;' + (NM / 'pmtiles' / 'dist' / 'pmtiles.js').read_text(encoding='utf-8') + '\n;window.pmtiles=pmtiles;window.MAPPA_RISORSE=' + json.dumps(ris, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') + ';\n'
     for bad in ('<!--', '</script'):
         if bad in code: sys.exit(f'ERRORE: la sequenza {bad!r} compare nella libreria della mappa')
     return a_pezzi('<script type="text/x-officina-later" data-lib="mappa" data-gz="1"', base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode(), 'lib-mappa')
@@ -139,7 +182,7 @@ def build():
                      for b in json.loads((M / 'blocchi.json').read_text(encoding='utf-8')))
     later = ''
     # pdf.js (370 KB) non si esegue all'apertura: blocco compresso, eseguito alla prima richiesta di pdfjsLib (vedi PdfJs in app.js)
-    vendor = rd('vendor.html')
+    vendor, lazy_html = librerie_html()
     if LAZY_PDFJS:
         a = vendor.index('<script>/**\n * @licstart'); z = vendor.index('</script>', a) + len('</script>')
         code = vendor[a + len('<script>'):z - len('</script>')]
@@ -147,7 +190,6 @@ def build():
         vendor = vendor[:a] + vendor[z:]
     # librerie che la home non usa (pdf-lib, JSZip, Tesseract) e i caratteri del marchio per i PDF: blocchi rimandati come
     # pdf.js, eseguiti la prima volta che il programma ne nomina una (LibPigre in src/app/00-avvio.js)
-    lazy_html = rd('lazy.html')
     def rimanda(testo, prova, nome):
         nonlocal later
         m = next((m for m in re.finditer(r'<script>(.*?)</script>\n?', testo, re.S) if prova(m.group(1))), None)

@@ -27,8 +27,8 @@ def mini(ROOT: pathlib.Path, code: str) -> str:
     """Il codice di file360 sul sito, compattato con esbuild (spazi, commenti, nomi locali): meno da scaricare e da
     leggere per il browser. I nomi globali restano (gli script si chiamano tra loro per nome) e le librerie già
     compattate (righe lunghissime: pdf-lib, pdf.js, mappa…) restano come sono: alcune contano sui nomi delle loro classi.
-    Senza esbuild (tools/node: npm install) il codice resta leggibile e tutto funziona uguale."""
-    exe = ROOT / 'tools' / 'node' / 'node_modules' / '.bin' / 'esbuild'
+    Senza esbuild (npm ci) il codice resta leggibile e tutto funziona uguale."""
+    exe = ROOT / 'node_modules' / '.bin' / 'esbuild'
     if not exe.exists() or len(code) / (code.count('\n') + 1) > 2000: return code
     r = subprocess.run([str(exe), '--minify', '--charset=utf8', '--legal-comments=eof', '--loader=js', '--target=esnext', '--log-level=error'],
                        input=code.encode('utf-8'), capture_output=True)
@@ -152,7 +152,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     html = html.replace('</head>', '<noscript><style>#intro{display:none!important}.app{opacity:1!important;visibility:visible!important}</style></noscript>\n</head>', 1)
 
     # 4. motore OCR e modelli di lingua, accanto alle pagine
-    nm = ROOT / 'tools' / 'node' / 'node_modules'
+    nm = ROOT / 'node_modules'
     tess = out / 'tess'; (tess / 'lang').mkdir(parents=True, exist_ok=True)
     shutil.copyfile(nm / 'tesseract.js' / 'dist' / 'worker.min.js', tess / 'worker.min.js')
     for f in (nm / 'tesseract.js-core').glob('tesseract-core*.wasm.js'): shutil.copyfile(f, tess / f.name)
