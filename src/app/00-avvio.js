@@ -46,7 +46,7 @@ export const Blocchi = {
   },
 };
 const LibPigre = {
-  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF' },
+  GLOBALI: { pdflib: 'PDFLib', jszip: 'JSZip', tesseract: 'Tesseract', brandttf: 'BRAND_TTF', pako: 'pako' },   // pako rimandata solo sul sito
   el(lib) { return Blocchi.el(lib); },
   esegui(lib) { Blocchi.esegui(this.el(lib)); },
   // scarica (sul sito) senza bloccare, poi esegue: da chiamare prima di un lavoro che userà la libreria
@@ -428,68 +428,10 @@ export const Privacy = (() => {
     setTimeout(() => { startup(); if (vaultOn() && personalKeys().length && typeof toastActions === 'function') toastActions('I tuoi dati personali salvati sono protetti dalla frase segreta', [['Sblocca', () => open()]], 9000); }, 1500);
     window.addEventListener('pagehide', () => { if (cfg().temp) { clearPersonal(); clearPrefs(); clearProjects(); clearLog(); } });
   }
-  // la finestra
-  async function sizes() {
-    const n = async s => { try { return (await Store.keys(s)).length; } catch { return 0; } };
-    let blobBytes = 0; try { for (const b of await Store.all('blobs')) blobBytes += b?.size || 0; } catch { }
-    let personal = 0, prefs = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !OURS(k) || KEEP(k)) continue; const len = (raw.get(k) || '').length * 2; if (PERSONAL(k)) personal += len; else prefs += len; } } catch { }
-    return { projects: await n('progetti'), blobBytes, log: await n('attivita'), personal, prefs, mem: (() => { try { return Moduli.SharedRead?.size() || 0; } catch { return 0; } })() };
-  }
-  async function askPass(title, { confirm = false } = {}) {
-    return new Promise(res => {
-      let done = false;
-      const p1 = h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Frase segreta' }), p2 = confirm ? h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Ripeti la frase', style: { marginTop: '8px' } }) : null;
-      const msg = h('div', { class: 'small', style: { color: 'var(--danger, #c00)', minHeight: '18px', marginTop: '6px' } });
-      const fin = v => { if (done) return; if (v != null && confirm) { if (v.length < 8) { msg.textContent = 'Almeno 8 caratteri.'; return; } if (v !== p2.value) { msg.textContent = 'Le due frasi non coincidono.'; return; } } done = true; m.close(); res(v); };
-      [p1, p2].filter(Boolean).forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') fin(p1.value); }));
-      const m = modal([h('h3', {}, title), p1, p2, msg, h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '8px' } }, h('button', { class: 'btn', onclick: () => fin(null) }, 'Annulla'), h('button', { class: 'btn primary', onclick: () => fin(p1.value) }, 'Conferma'))], { width: 420, onClose: () => { if (!done) { done = true; res(null); } } });
-      setTimeout(() => p1.focus(), 30);
-    });
-  }
-  async function open() {
-    // tre parti: in alto titolo e chiusura, al centro l'elenco che scorre, in basso le due azioni sempre visibili
-    const body = h('div', { class: 'pd-scroll' }), foot = h('div', { class: 'pd-foot' });
-    let m = null;
-    const head = h('div', { class: 'pd-head' },
-      h('span', { class: 'pd-mark', 'aria-hidden': 'true' }, ic('shield', 20)),
-      h('div', { class: 'pd-ht' }, h('h3', {}, 'Privacy e dati sul dispositivo'),
-        h('p', {}, 'I documenti non vengono mai caricati su internet. Qui sotto trovi quello che resta in questo browser: puoi cancellarlo quando vuoi.')),
-      h('button', { type: 'button', class: 'icon-btn pd-x', title: 'Chiudi', 'aria-label': 'Chiudi', onclick: () => m?.close() }, ic('x', 18)));
-    m = modal([head, body, foot], { width: 600, cls: 'pd-modal' });
-    const kb = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-    async function draw() {
-      const z = await sizes(), c = cfg(), locked = vaultOn() && !key;
-      const item = (icon, title, desc, info, label, fn, ok) => h('div', { class: 'pd-item' + (info ? '' : ' is-empty') },
-        h('span', { class: 'pd-ic', 'aria-hidden': 'true' }, ic(icon, 17)),
-        h('div', { class: 'pd-txt' }, h('b', {}, title), h('span', {}, desc)),
-        h('div', { class: 'pd-side' }, h('span', { class: 'pd-size' }, info || 'Vuoto'),
-          info ? h('button', { type: 'button', class: 'btn sm ghost pd-del', 'aria-label': `${label}: ${title}`, onclick: async () => { await fn(); toast(ok); draw(); } }, label) : null));
-      const sec = (title, ...kids) => h('section', { class: 'pd-sec' }, h('h4', {}, title), ...kids);
-      body.replaceChildren(
-        sec('Cosa resta su questo dispositivo',
-          h('div', { class: 'pd-list' },
-            item('project', 'Progetti e versioni', 'File aperti, versioni e risultati, per riprendere il lavoro.', z.projects ? `${z.projects} · ${kb(z.blobBytes)}` : '', 'Cancella', clearProjects, 'Progetti cancellati'),
-            item('activity', 'Registro delle attività', 'Le operazioni fatte, con l’impronta dei file (mai il contenuto).', z.log ? `${z.log} voci` : '', 'Cancella', clearLog, 'Registro cancellato'),
-            item('form', 'Dati personali per i moduli', 'Profilo, valori ricordati, firme e timbri, bozza del contratto.' + (vaultOn() ? (locked ? ' Protetti e bloccati.' : ' Protetti.') : ''), z.personal ? kb(z.personal) : '', 'Cancella', async () => clearPersonal(), 'Dati personali cancellati'),
-            item('star', 'Preferenze', 'Preferiti, ricette e scelte degli strumenti.', z.prefs ? kb(z.prefs) : '', 'Cancella', async () => clearPrefs(), 'Preferenze cancellate'),
-            item('ocr', 'Letture in memoria', 'Testo letto dalle scansioni in questa scheda: sparisce chiudendola.', z.mem ? `${z.mem} pagine` : '', 'Svuota', async () => memClear(), 'Memoria svuotata'))),
-        sec('Cancellazione automatica',
-          h('p', { class: 'pd-note' }, 'Progetti e registro più vecchi di così si cancellano da soli all’apertura.'),
-          seg([[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni'], [0, 'Mai']], c.days ?? 90, v => { setCfg({ ...cfg(), days: +v }); toast(+v ? `Cancellazione dopo ${v} giorni` : 'Cancellazione automatica spenta'); }),
-          h('div', { class: 'pd-check' }, checkbox('Nessuna traccia', !!c.temp, v => { setCfg({ ...cfg(), temp: !!v }); toast(v ? 'Nessuna traccia: tutto si cancella alla chiusura della scheda' : 'I progetti si conservano di nuovo'); }, 'Per i computer condivisi: tutto si cancella quando chiudi la scheda.'))),
-        typeof crypto !== 'undefined' && crypto.subtle ? sec('Frase segreta per i dati personali',
-          h('p', { class: 'pd-note' }, vaultOn() ? 'I dati personali sono cifrati (AES-GCM 256). Se dimentichi la frase, quei dati vanno persi; il resto no.' : 'Cifra i dati personali salvati (AES-GCM 256): senza la frase restano illeggibili.'),
-          h('div', { class: 'pd-acts' }, ...(vaultOn() ? [
-            locked ? h('button', { class: 'btn sm primary', onclick: async () => { const p = await askPass('Sblocca i dati personali'); if (p == null) return; if (await unlock(p)) { toast('Dati personali sbloccati'); draw(); } else toast('Frase non corretta', 'error'); } }, ic('key', 15), 'Sblocca') : h('button', { class: 'btn sm', onclick: () => { lock(); toast('Dati personali bloccati'); draw(); } }, ic('key', 15), 'Blocca'),
-            h('button', { class: 'btn sm ghost', onclick: async () => { const p = locked ? await askPass('Frase segreta attuale') : ''; if (p == null) return; if (await unprotect(p)) { toast('Protezione tolta'); draw(); } else toast('Frase non corretta', 'error'); } }, 'Togli la protezione')] : [
-            h('button', { class: 'btn sm', onclick: async () => { const p = await askPass('Scegli una frase segreta', { confirm: true }); if (p == null) return; await protect(p); toast('Dati personali protetti'); draw(); } }, ic('key', 15), 'Proteggi con una frase segreta')]))) : null);
-      foot.replaceChildren(
-        h('button', { class: 'btn ghost pd-all', onclick: async () => { if (!confirm('Cancellare tutto ciò che file360 tiene in questo browser? Progetti, registro, dati personali e preferenze non si potranno recuperare.')) return; await clearAll(); toast('Tutto cancellato'); draw(); } }, ic('trash', 16), 'Cancella tutto'),
-        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Fatto'));
-    }
-    draw();
-  }
-  return { open, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear, cfg, setCfg, startup, vaultOn, isLocked: () => vaultOn() && !key };
+  // la finestra (PrivacyFinestra, in privacy-finestra.js) arriva quando si apre
+  const open = () => carica('PrivacyFinestra').then(m => m.PrivacyFinestra.open(), e => Errors.show(e));
+  return { open, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear, cfg, setCfg, startup, vaultOn, isLocked: () => vaultOn() && !key,
+    chiavi: { raw, OURS, KEEP, PERSONAL } };
 })();
 export function codedError(msg, code) { const e = new Error(msg); e.code = code; return e; }
 
@@ -1099,90 +1041,6 @@ export async function renderPageCanvas(pdfjs, pageNo, dpi, { maxPixels = MAX_CAN
   return { canvas: c, scale: c.width / v1.width, w: v1.width, h: v1.height };
 }
 
-/* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
-export class Viewer {
-  constructor(doc, { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false } = {}) {
-    this.fitMode = fit; this.pageSource = pageSource; this.noForms = noForms;
-    this.doc = doc; this.page = 1; this.zoom = null; this.cur = 1; this.k = 1; this.rgen = 0;
-    Viewer.current = this;
-    { const wp = typeof Flow !== 'undefined' ? Flow.takeWantPage() : null; if (wp) this.page = clamp(wp, 1, doc.numPages); }
-    this.onOverlay = onOverlay; this.beforeChange = beforeChange; this.onChange = onChange;
-    this.canvas = h('canvas', { class: 'v-canvas' });
-    this.overlay = h('div', { class: 'v-overlay' });
-    this.pageEl = h('div', { class: 'v-page' }, this.canvas, this.overlay);
-    this.scroll = h('div', { class: 'v-scroll', tabindex: '0', role: 'region', 'aria-label': 'Pagina del documento' }, this.pageEl);
-    this.pageLabel = h('span', { class: 'v-pageno' });
-    this.zoomLabel = h('span', { class: 'v-zoom' });
-    this.prevBtn = iconBtn('left', 'Pagina precedente (PagSu)', () => this.go(this.page - 1));
-    this.nextBtn = iconBtn('right', 'Pagina successiva (PagGiù)', () => this.go(this.page + 1));
-    const nav = h('div', { class: 'v-nav' }, this.prevBtn, this.pageLabel, this.nextBtn);
-    const zoom = h('div', { class: 'v-zoomctl' },
-      iconBtn('zoomout', 'Riduci', () => this.setZoom(this.cur / 1.25)), this.zoomLabel,
-      iconBtn('zoomin', 'Ingrandisci', () => this.setZoom(this.cur * 1.25)),
-      iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)));
-    this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
-    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom);
-    this.thumbs = h('div', { class: 'v-thumbs' });
-    this.thumbBtns = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const c = h('canvas');
-      const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, c, String(i));
-      lazyThumb(doc.pdfjs, i, c, 96, 128);
-      this.thumbBtns.push(b); this.thumbs.append(b);
-    }
-    this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
-    let rt = 0;
-    this.ro = new ResizeObserver(() => { if (this.zoom == null) { clearTimeout(rt); rt = setTimeout(() => this.render(), 120); } });
-    this.ro.observe(this.scroll);
-  }
-  toPt(e) {
-    const r = this.overlay.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / this.cur, y: (e.clientY - r.top) / this.cur };
-  }
-  go(n) {
-    n = clamp(n, 1, this.doc.numPages);
-    if (n === this.page) return;
-    this.beforeChange?.();
-    this.page = n; this.render(); this.scroll.scrollTop = 0;
-    this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
-  }
-  setZoom(z) { this.beforeChange?.(); this.zoom = z == null ? null : clamp(z, 0.2, 6); this.render(); }
-  refresh() { this.onOverlay?.(this.page - 1, this.overlay, this.cur); }
-  async render() {
-    const gen = ++this.rgen;
-    const src = this.pageSource ? this.pageSource(this.page) : null;
-    let page;
-    try { page = src ? await src.doc.getPage(1) : await this.doc.pdfjs.getPage(this.page); }
-    catch (e) { page = await this.doc.pdfjs.getPage(this.page); }
-    const srcKey = src ? src.key : 'orig';
-    if (gen !== this.rgen) return;
-    const v1 = page.getViewport({ scale: 1 });
-    this.vw = v1.width; this.vh = v1.height;
-    const sw = this.scroll.clientWidth - 48, sh = this.scroll.clientHeight - 110;
-    const fit = this.fitMode === 'width' ? Math.max(0.15, Math.min(sw / v1.width, 1.6)) : Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
-    this.cur = this.zoom ?? fit;
-    const k = this.cur * DPR();
-    const vp = page.getViewport({ scale: k });
-    const c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    try { this.task?.cancel(); } catch { }
-    // set geometry immediately so the overlay is usable while rendering
-    this.pageEl.style.width = v1.width * this.cur + 'px'; this.pageEl.style.height = v1.height * this.cur + 'px';
-    this.pageLabel.textContent = `${this.page} / ${this.doc.numPages}`;
-    this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
-    this.prevBtn.disabled = this.page <= 1; this.nextBtn.disabled = this.page >= this.doc.numPages;
-    this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
-    this.refresh();
-    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
-    try { await this.task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
-    if (gen !== this.rgen) return;
-    this.canvas.width = c.width; this.canvas.height = c.height; this.k = c.width / v1.width;
-    this.canvas.getContext('2d').drawImage(c, 0, 0);
-    this.rendered = this.page; this.renderedKey = srcKey;
-    this.onChange?.(this.page);
-  }
-  destroy() { this.ro.disconnect(); }
-}
 export function iconBtn(icon, title, onclick, cls = 'icon-btn') {
   return h('button', { class: cls, title, 'aria-label': title, onclick }, ic(icon, 18));
 }

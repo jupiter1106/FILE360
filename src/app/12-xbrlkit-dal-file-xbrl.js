@@ -1,4 +1,4 @@
-import { Brand, Busy, Errors, Jobs, Viewer, checkbox, clamp, fmtSize, isImage, modal, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Brand, Busy, Errors, Jobs, checkbox, clamp, fmtSize, isImage, modal, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, pageMixed, uniqueNames } from './04-lavoro-anticipato.js';
@@ -7,6 +7,7 @@ import { FirmaKit, XbrlTax } from './11-campi-gia-presenti-nel.js';
 import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
+import { Viewer } from './visore.js';
 /* ============================================================
    XbrlKit — dal file XBRL del bilancio (Registro Imprese, tassonomia PCI) a un modello di documento:
    dati anagrafici, prospetti contabili su due esercizi, nota integrativa con testi, prospetti e tabelle

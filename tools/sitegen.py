@@ -108,6 +108,13 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
             return f'<script{a2} data-src="{url}"></script>'
         if typ and typ not in ('text/javascript', 'module'):
             return m.group(0)   # dati di altro tipo: restano dove sono
+        # pako (decompressione): nel file unico apre i blocchi compressi già all'avvio; sul sito nessun blocco è compresso e la
+        # usano solo alcuni strumenti e la mappa: diventa una libreria rimandata come le altre (window.pako, LibPigre)
+        if not typ and '.pako=e()' in body[:800]:
+            code = mini(ROOT, body)
+            url = asset('later-pako', code.encode('utf-8'), 'js')
+            hashes.append(sha256_b64(code))
+            return f'<script type="text/x-officina-later" data-lib="pako" data-src="{url}"></script>'
         if len(body) < 4000 and 'src=' not in attrs:
             hashes.append(sha256_b64(body))
             return m.group(0)

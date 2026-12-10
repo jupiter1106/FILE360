@@ -1,4 +1,4 @@
-import { Busy, Errors, Stato, Viewer, canvasToBytes, checkbox, closeAllModals, copyText, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
+import { Busy, Errors, Stato, canvasToBytes, checkbox, closeAllModals, copyText, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
 import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { DocFields, PiiKit, Report, batchOpenPdfs, batchRow, batchThumb } from './app/04-lavoro-anticipato.js';
@@ -9,6 +9,7 @@ import { FT } from './app/14b-fatture-elettroniche-interfaccia.js';
 import { FONT_CSS, advanced, confirmDlg, correggiOcrCodici, openPdf, parallelSlots, parseRanges, rangesText, sec, storiaModifiche, testoDaByte, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { decodeImageFile, imagesToPdfFile } from './app/immagini.js';
+import { Viewer } from './app/visore.js';
 /* =====================================================================
    Servizi per professione (src/pro.js): letture di documenti ricorrenti (estratto conto, F24 e dichiarazioni,
    visure, esami di laboratorio), QR di pagamento SEPA, copia conforme, misure in scala, conteggio delle parole,

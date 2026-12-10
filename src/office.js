@@ -1,9 +1,10 @@
-import { Busy, Errors, Viewer, checkbox, codedError, fmtSize, inlineText, lazyThumb, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
+import { Busy, Errors, checkbox, codedError, fmtSize, inlineText, lazyThumb, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { openPdf, parseRanges, sec, storiaModifiche, workspace } from './app/attrezzi-pdf.js';
 import { DocStruct } from './app/docstruct.js';
 import { h, ic, pigro } from './app/fondamenta.js';
 import { PT } from './app/testo-pdf.js';
+import { Viewer } from './app/visore.js';
 import { DocRead, PageText } from './pro.js';
 /* =====================================================================
    Word, Excel e testi in PDF, sul dispositivo (src/office.js, nei blocchi caricati quando servono).

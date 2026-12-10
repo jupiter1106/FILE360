@@ -1,4 +1,4 @@
-import { Brand, Busy, Privacy, Viewer, checkbox, clamp, fmtSize, inlineText, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Brand, Busy, Privacy, checkbox, clamp, fmtSize, inlineText, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
 import { batchMain, batchNote, batchPool, batchRow, batchSlots, itemCharBox, uniqueNames } from './04-lavoro-anticipato.js';
@@ -7,6 +7,7 @@ import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, baselineFor, fontCache, guessFont, openPdf, pageTransform, sec, storiaModifiche, tick, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { PT } from './testo-pdf.js';
+import { Viewer } from './visore.js';
 /* ---------- campi già presenti nel PDF ---------- */
 function displayRectFromPdf(page, r) {
   const cb = page.getCropBox(), rot = ((page.getRotation().angle % 360) + 360) % 360;

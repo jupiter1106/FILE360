@@ -1,4 +1,4 @@
-import { Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, Jobs, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
@@ -10,6 +10,7 @@ import { OCRPrep } from './ocr-preparazione.js';
 import { RicetteCorpo } from './ricette.js';
 import { AutoName } from './risultato.js';
 import { pageCard } from './strumenti-pagine.js';
+import { Viewer } from './visore.js';
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
    stampare fronte/retro, margini (per la rilegatura o rifilati), pagine doppie divise in due.

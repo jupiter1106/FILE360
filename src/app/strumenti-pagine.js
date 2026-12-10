@@ -1,6 +1,5 @@
-import { Busy, Errors, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, isImage, lazyThumb, loadLib, pdfSafe, plural, renderPageCanvas, saveDoc, seg, setText, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Busy, Errors, MAX_CANVAS_PX, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, isImage, lazyThumb, loadLib, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, setText, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, acceptFiles, handoff, onLeave } from './01-motore-testo-pdf.js';
-import { PageLook } from './02-preferiti-recenti-e-command.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { batchSlots } from './04-lavoro-anticipato.js';
 import { Pipeline } from './05-impaginazione-tutte-le-pagine.js';
@@ -9,6 +8,7 @@ import { BASELINE, FONT_CSS, FONT_LABEL, ensurePdf, fontCache, hexToRgb, inParal
 import { DocStruct } from './docstruct.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
+import { Viewer } from './visore.js';
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */
 export async function startImages(stage, files, tool) {
@@ -1009,3 +1009,69 @@ export async function startNumbers(stage, files) {
     }, { job: true });
   }
 }
+
+/* ---------- anteprima grande di una pagina ----------
+   frecce ← → (o i pulsanti) per passare alle altre, + e − per ingrandire, Esc per chiudere; al telefono si scorre col dito quando è ingrandita */
+export const PageLook = {
+  open(list, start = 0) {
+    if (!list.length) return;
+    let i = start, zoom = 1, gen = 0;
+    const view = h('div', { class: 'pl-view', tabindex: 0, 'aria-label': 'Pagina ingrandita' });
+    const title = h('h3', { class: 'pl-t' }), pos = h('span', { class: 'muted small pl-pos', 'aria-live': 'polite' });
+    const prev = iconBtn('left', 'Pagina precedente', () => go(-1)), next = iconBtn('right', 'Pagina successiva', () => go(1));
+    const zLbl = h('span', { class: 'pl-z small' });
+    const zout = iconBtn('zoomout', 'Riduci', () => setZoom(zoom / 1.5)), zin = iconBtn('zoomin', 'Ingrandisci', () => setZoom(zoom * 1.5)), zfit = iconBtn('fit', 'Adatta alla finestra', () => setZoom(1));
+    const close = iconBtn('x', 'Chiudi', () => m.close());
+    const m = modal([h('div', { class: 'pl-head' }, title, pos, h('span', { class: 'grow' }), zout, zLbl, zin, zfit, close),
+      h('div', { class: 'pl-body' }, prev, view, next)], { cls: 'pl-modal' });
+    m.box.addEventListener('keydown', e => {
+      if (e.target.closest('input, textarea')) return;
+      if (e.key === 'ArrowLeft' && zoom === 1) { e.preventDefault(); go(-1); }
+      else if (e.key === 'ArrowRight' && zoom === 1) { e.preventDefault(); go(1); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zoom * 1.5); }
+      else if (e.key === '-') { e.preventDefault(); setZoom(zoom / 1.5); }
+      else if (e.key === '0') { e.preventDefault(); setZoom(1); }
+    });
+    // al tocco: scorrimento orizzontale veloce a zoom 1 = pagina accanto
+    let sx = null;
+    view.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && zoom === 1) sx = [e.clientX, e.clientY]; });
+    view.addEventListener('pointerup', e => { if (!sx) return; const dx = e.clientX - sx[0], dy = e.clientY - sx[1]; sx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1); });
+    view.addEventListener('dblclick', () => setZoom(zoom === 1 ? 2.25 : 1));
+    function go(d) { const j = Math.max(0, Math.min(list.length - 1, i + d)); if (j === i) return; i = j; zoom = 1; draw(); }
+    function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); draw(); }
+    async function draw() {
+      const g = ++gen, e = list[i];
+      title.textContent = typeof e.label === 'function' ? e.label(e.p) : e.label;
+      pos.textContent = list.length > 1 ? `${i + 1} di ${list.length}` : '';
+      prev.disabled = i === 0; next.disabled = i === list.length - 1; prev.hidden = next.hidden = list.length < 2;
+      zLbl.textContent = Math.round(zoom * 100) + '%'; zout.disabled = zfit.disabled = zoom === 1; zin.disabled = zoom >= 6;
+      try {
+        const W = Math.max(200, view.clientWidth - 16), H = Math.max(200, view.clientHeight - 16);
+        const xrot = ((typeof e.rot === 'function' ? e.rot() : e.rot || 0) % 360 + 360) % 360;
+        if (e.urls) {   // immagini (Unisci, Immagini in PDF): si disegnano girate come nella miniatura
+          const im = new Image(); im.src = e.urls[e.p - 1]; await im.decode(); if (g !== gen) return;
+          const sw = xrot % 180 ? im.naturalHeight : im.naturalWidth, sh = xrot % 180 ? im.naturalWidth : im.naturalHeight;
+          const css = Math.min(W / sw, H / sh, 4) * zoom, k = Math.min(1, Math.sqrt(MAX_CANVAS_PX / (sw * sh)));
+          const c = h('canvas', { class: 'pl-cv', width: Math.round(sw * k), height: Math.round(sh * k), style: { width: Math.round(sw * css) + 'px', height: Math.round(sh * css) + 'px' }, role: 'img', 'aria-label': title.textContent });
+          const ctx = c.getContext('2d'); ctx.translate(c.width / 2, c.height / 2); ctx.rotate(xrot * Math.PI / 180); ctx.scale(k, k); ctx.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2);
+          view.replaceChildren(c); view.classList.toggle('zoomed', zoom > 1); return;
+        }
+        const page = await e.pdfjs.getPage(e.p); if (g !== gen) return;
+        const rot = (page.rotate + xrot) % 360;
+        const v1 = page.getViewport({ scale: 1, rotation: rot });
+        const fit = Math.min(W / v1.width, H / v1.height), css = fit * zoom, dpr = Math.min(2, devicePixelRatio || 1);
+        let sc = css * dpr; const px = v1.width * v1.height * sc * sc; if (px > MAX_CANVAS_PX) sc *= Math.sqrt(MAX_CANVAS_PX / px);
+        const vp = page.getViewport({ scale: sc, rotation: rot });
+        const c = h('canvas', { class: 'pl-cv', width: Math.round(vp.width), height: Math.round(vp.height), style: { width: Math.round(v1.width * css) + 'px', height: Math.round(v1.height * css) + 'px' }, role: 'img', 'aria-label': title.textContent });
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise; if (g !== gen) return;
+        // si tiene il centro della vista quando si ingrandisce
+        const cx = view.scrollWidth ? (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth : .5, cy = view.scrollHeight ? (view.scrollTop + view.clientHeight / 2) / view.scrollHeight : .5;
+        view.replaceChildren(c); view.classList.toggle('zoomed', zoom > 1);
+        view.scrollLeft = cx * view.scrollWidth - view.clientWidth / 2; view.scrollTop = cy * view.scrollHeight - view.clientHeight / 2;
+      } catch (err) { if (g === gen) view.replaceChildren(h('div', { class: 'muted pl-err' }, 'Anteprima non disponibile per questa pagina.')); }
+    }
+    requestAnimationFrame(() => { draw(); view.focus({ preventScroll: true }); });
+    return m;
+  },
+};
