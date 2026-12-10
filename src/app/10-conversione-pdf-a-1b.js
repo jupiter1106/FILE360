@@ -1,11 +1,11 @@
 import { Busy, DPR, Errors, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, inlineText, lazyThumb, loadImage, modal, pdfDocument, pdfSafe, plural, renderPageCanvas, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { handoff } from './01-motore-testo-pdf.js';
-import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
 import { ImgKit } from './03-analisi-della-pagina-per.js';
 import { Report, itemCharBox } from './04-lavoro-anticipato.js';
 import { PDFACheck } from './09-verifica-pdf-a-iso.js';
 import { STD, charOffsets, guessFont, openPdf, parallelSlots, prefetcher, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IMG_ACCEPT, IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { decodeImageFile } from './immagini.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { PT } from './testo-pdf.js';
 import { PageText } from '../pro.js';

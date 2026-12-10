@@ -1,10 +1,10 @@
 import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, osservaDoc, pdfDocument, plural, renderPageCanvas, stripExt, toast, withBusy } from './00-avvio.js';
 import { PATH_MODE, TOOLS, handoff, markRail, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
-import { decodeImageFile, imagesToPdfFile, sniffImage } from './02-preferiti-recenti-e-command.js';
 import { Counter, Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
 import { $, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
+import { decodeImageFile, imagesToPdfFile, sniffImage } from './immagini.js';
 /* file360 · Apri con file360: il visore (arriva quando si apre un file; nel nucleo resta solo la facciata Apri in 22-apri.js) */
 /* =====================================================================
    Apri con file360: il visore dei file aperti dal sistema (app installata sul computer)

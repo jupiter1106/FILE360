@@ -1,4 +1,4 @@
-import { Brand, Busy, Errors, Jobs, Moduli, OPEN_MODALS, PdfJs, Stato, cameraButton, carica, closeAllModals, codedError, iconBtn, isImage, isPdf, modal, plural, segnala, toast, toastActions, warmLibs } from './00-avvio.js';
+import { Brand, Busy, Errors, Jobs, Moduli, OPEN_MODALS, PdfJs, Stato, cameraButton, carica, closeAllModals, codedError, iconBtn, isImage, isPdf, plural, segnala, toast, toastActions, warmLibs } from './00-avvio.js';
 import { Cmd, Favs, Recents } from './02-preferiti-recenti-e-command.js';
 import { Installa } from './02b-installa.js';
 import { Ads, Counter, Flow, Projects, Resume } from './15-anteprima-documento-attivo-progetti.js';
@@ -585,24 +585,8 @@ export const Prefs = (() => {
     apply,
   };
 })();
-export const Onboard = (() => {
-  // la scelta del lavoro: facoltativa, solo dal menu ☰ (nessuna domanda all'avvio). Le animazioni si scelgono nel menu.
-  function show() {
-    let m = null;
-    const pick = id => { Prefs.set({ prof: id, asked: true }); m?.close(); if (!routeId()) showHome(); if (typeof Drawer !== 'undefined') Drawer.refresh?.(); };
-    const cur = Prefs.prof;
-    const box = h('div', { class: 'ob' },
-      h('div', { class: 'ob-head' }, h('h2', {}, 'Il tuo lavoro'),
-        h('p', { class: 'muted' }, 'Facoltativo: metto in cima gli strumenti che ti servono di più. Tutti gli altri restano a portata di mano.')),
-      h('div', { class: 'ob-grid', role: 'radiogroup', 'aria-label': 'Lavoro' }, PROFILES.map(([id, label, icn]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(cur === id), class: 'ob-p' + (cur === id ? ' on' : ''), onclick: () => pick(id) }, ic(icn, 22), h('span', {}, label)))),
-      h('div', { class: 'ob-foot' }, cur ? h('button', { class: 'btn ghost', onclick: () => pick(null) }, 'Nessuna preferenza') : null, h('button', { class: 'btn', onclick: () => m.close() }, 'Annulla')));
-    m = modal([box], { width: 760, cls: 'ob-modal', label: 'Il tuo lavoro' });
-    box.querySelector('.ob-p.on, .ob-p')?.focus();
-  }
-  return { show };
-})();
 // in home, sotto il riquadro del file: gli strumenti utili a tutti, e quelli del tuo lavoro
-function showHome() {
+export function showHome() {
   runCleanups(); Stato.gen++; Stato.strumento = null; Stato.soggetto = ''; Stato.input = []; markRail('');
   Flow.onOpen(null);
   setMeta('');

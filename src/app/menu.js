@@ -1,5 +1,5 @@
 import { Brand, fmtSize, segnala } from './00-avvio.js';
-import { Onboard, Prefs, TOOLS, nav, routeId, urlFor } from './01-motore-testo-pdf.js';
+import { Prefs, TOOLS, nav, routeId, urlFor } from './01-motore-testo-pdf.js';
 import { Cmd, Favs } from './02-preferiti-recenti-e-command.js';
 import { Installa } from './02b-installa.js';
 import { Flow, Projects } from './15-anteprima-documento-attivo-progetti.js';
@@ -7,6 +7,7 @@ import { Activity, Ricette } from './16-firma-digitale-pades-con.js';
 import { Novita } from './17-novita.js';
 import { Scoperta } from './17b-scoperta.js';
 import { IS_SITE, PAGES, h, ic } from './fondamenta.js';
+import { Onboard } from './professione.js';
 import { UX } from '../ux.js';
 /* file360 · il menu laterale (arriva quando lo si apre; nel nucleo resta la facciata Drawer) */
 /* ---------- il menu a comparsa (pulsante ☰ in alto a sinistra) ----------

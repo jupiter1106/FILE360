@@ -1,9 +1,9 @@
 import { Brand, Busy, Errors, Jobs, Moduli, Stato, canvasToBytes, carica, checkbox, clamp, closeAllModals, copyText, fmtSize, isImage, lazyThumb, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
-import { imagesToPdfFile } from './02-preferiti-recenti-e-command.js';
 import { OCRFix, OCRLayout, OCR_QUALITY, OCR_STATUS, PageOrient, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
 import { advanced, charOffsets, inParallel, openPdf, pageTransform, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { imagesToPdfFile } from './immagini.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { pageCard } from './strumenti-pagine.js';
 /* ---------- lavoro anticipato ----------

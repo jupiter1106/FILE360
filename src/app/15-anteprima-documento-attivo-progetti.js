@@ -4,7 +4,7 @@ import { Favs } from './02-preferiti-recenti-e-command.js';
 import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
-import { IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
+import { IS_SITE, IS_TOUCH, PAGES, h, ic } from './fondamenta.js';
 
 /* Anteprima di un risultato prima di scaricarlo — la facciata: «si può vedere?» si sa subito dall'estensione,
    il visore (PreviewCorpo, in anteprima.js) arriva al primo clic su «Anteprima» */
@@ -37,56 +37,20 @@ export const Ads = (() => {
   let preview = false; try { preview = /[?&]anteprima-pubblicita\b/.test(location.search) || sessionStorage.getItem('officina-ads-preview') === '1'; if (preview) sessionStorage.setItem('officina-ads-preview', '1'); } catch { }
   const mode = preview ? 'preview' : (C.mode || 'off');
   const FORMAT = { home: 'lb', 'tool-info': 'lb', 'tool-side': 'rect', result: 'native' };
-  const FISCAL = new Set(['fatture', 'xbrl', 'firme']);
   const on = where => IS_SITE && mode !== 'off' && FORMAT[where] && !(where === 'tool-side' && innerWidth < 1200);
-
-  // sponsor diretti: scelti per posizione e (se indicato) per strumento; i fiscali vanno sulle pagine fiscali
-  const sponsorFor = (where, tool) => {
-    const list = (C.sponsors || []).filter(s => (!s.where || s.where.includes(where)) && (!s.tools || (tool && s.tools.includes(tool)) || (s.tools.includes('fisco') && FISCAL.has(tool))));
-    return list.length ? list[Math.floor(Math.random() * list.length)] : null;
-  };
-  const label = (t, why = true) => h('div', { class: 'ad-l' }, h('span', {}, t), why ? h('a', { href: new URL('contatti/#pubblicita', SITE_BASE).pathname }, 'Perché vedo questo spazio?') : null);
-  function native(sp) {
-    return h('a', { class: 'ad-native', href: sp.url, target: '_blank', rel: 'sponsored noopener' },
-      h('span', { class: 'lg' }, sp.logo ? h('img', { src: sp.logo, alt: '', loading: 'lazy' }) : ic('seal', 20)),
-      h('span', { class: 'tx' }, h('b', {}, sp.title), h('span', {}, sp.text || '')),
-      h('span', { class: 'go' }, sp.cta || 'Scopri'));
-  }
-  let adsenseLoaded = false;
-  function adsense(box, where) {
-    const slotId = C.adsense && C.adsense.slots && C.adsense.slots[where];
-    if (!slotId || !C.adsense.client) return false;
-    if (!adsenseLoaded) {
-      adsenseLoaded = true;
-      const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
-      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(C.adsense.client);
-      document.head.append(s);
-    }
-    const ins = h('ins', { class: 'adsbygoogle', style: { display: 'block', width: '100%', height: '100%' }, 'data-ad-client': C.adsense.client, 'data-ad-slot': slotId, 'data-ad-format': FORMAT[where] === 'rect' ? 'rectangle' : 'horizontal', 'data-full-width-responsive': 'false' });
-    box.append(ins);
-    // caricato solo quando lo spazio sta per entrare nello schermo
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { console.warn(e); } } }, { rootMargin: '200px' });
-    io.observe(box);
-    return true;
-  }
+  // spenti (il caso normale) non costano nulla; accesi, il resto (AdsCorpo, in pubblicita.js) arriva subito in sottofondo
+  const corpo = () => carica('AdsCorpo').then(m => m.AdsCorpo);
+  if (IS_SITE && mode !== 'off') setTimeout(() => corpo().catch(() => {}), 0);
   function slot(where, tool = null) {
     if (!on(where)) return null;
-    const fmt = FORMAT[where];
-    if (fmt === 'native') {
-      const sp = mode === 'preview' ? { title: 'Spazio sponsor', text: 'Qui compare la scheda di uno sponsor: logo, una riga di testo e il collegamento.', url: '#', cta: 'Scopri' } : sponsorFor(where, tool);
-      if (!sp) return null;
-      return h('div', { class: 'ad res-ad' }, label('Sponsor'), native(sp));
-    }
-    const box = h('div', { class: 'ad-box' });
-    const wrap = h('aside', { class: `ad ${fmt}`, 'aria-label': 'Spazio pubblicitario' }, label(mode === 'sponsor' ? 'Sponsor' : 'Pubblicità'), box);
-    if (mode === 'preview') box.append(h('span', { class: 'ad-ph' }, fmt === 'rect' ? '300 × 250' : innerWidth < 760 ? '320 × 100' : '728 × 90'));
-    else if (mode === 'sponsor') { const sp = sponsorFor(where, tool); if (!sp) return null; box.classList.add('has-native'); box.append(native(sp)); }
-    else if (mode === 'adsense') { if (!adsense(box, where)) return null; }
-    return wrap;
+    const A = Moduli.AdsCorpo; if (A) return A.slot(where, tool);
+    // il corpo non è ancora arrivato: lo spazio si riserva e si riempie appena c'è
+    const posto = h('div', { class: 'ad-attesa' });
+    corpo().then(A => { const el = A.slot(where, tool); if (el) posto.replaceWith(el); else posto.remove(); }, () => posto.remove());
+    return posto;
   }
-  // preferenze sul consenso (il messaggio di consenso di Google, se attivo)
-  const consentLink = () => mode === 'adsense' ? h('a', { href: '#', onclick: e => { e.preventDefault(); try { (window.googlefc = window.googlefc || {}).callbackQueue = window.googlefc.callbackQueue || []; window.googlefc.callbackQueue.push(() => window.googlefc.showRevocationMessage()); } catch (er) { console.warn(er); } } }, 'Preferenze cookie') : null;
-  return { slot, consentLink, mode: () => mode };
+  const consentLink = () => mode === 'adsense' ? h('a', { href: '#', onclick: e => { e.preventDefault(); corpo().then(A => A.consenso()); } }, 'Preferenze cookie') : null;
+  return { slot, consentLink, mode: () => mode, C, FORMAT, on };
 })();
 
 /* ---------- contatore pubblico: quanti documenti sono stati elaborati dal lancio ----------
