@@ -38,7 +38,7 @@ const { chromium, open, fx, FIX } = require('../lib'); const fs = require('fs'),
     ok(sc.ms < 2000, `abbinamento di ${sc.f} fatture con ${sc.m} movimenti in ${Math.round(sc.ms)} ms (limite 2000)`);
   }
   // CSV della banca difficile (Windows-1252, «;» nella descrizione senza virgolette, data impossibile, importi in più formati)
-  const csvH = await page.evaluate(d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const R = file360.Incassi.leggiCsv(file360.testoDaByte(u, 'x.csv')); return { v: R.rows.map(r => r.v), scartate: R.scartate, euro: R.rows.some(r => /€/.test(r.desc) || /\ufffd/.test(r.desc)) }; },
+  const csvH = await page.evaluate(async d => { await file360.carica('testoDaByte'); const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const R = file360.Incassi.leggiCsv(file360.testoDaByte(u, 'x.csv')); return { v: R.rows.map(r => r.v), scartate: R.scartate, euro: R.rows.some(r => /€/.test(r.desc) || /\ufffd/.test(r.desc)) }; },
     require('fs').readFileSync(require('path').join(__dirname, '..', 'stress', 'corpus2', 'estratto-ostile.csv')).toString('base64'));
   ok(JSON.stringify(csvH.v) === JSON.stringify([150, -20, 1234.56, 99.99, 1234.56, 2000, -45]) && csvH.scartate === 1, `CSV ostile: importi ${csvH.v.join(' ')} (attesi 150 −20 1234,56 99,99 1234,56 2000 −45), ${csvH.scartate} riga con data impossibile scartata`);
   ok(page.errs.length === 0, 'nessun errore nella pagina' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));

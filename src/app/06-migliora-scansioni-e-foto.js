@@ -1,8 +1,9 @@
-import { Busy, checkbox, fmtSize, iconBtn, inParallel, loadLib, modal, openPdf, parallelSlots, pdfDocument, plural, renderPageCanvas, saveDoc, sec, seg, showResult, stripExt, withBusy, workspace } from './00-avvio.js';
+import { Busy, checkbox, fmtSize, iconBtn, loadLib, modal, pdfDocument, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { inParallel, openPdf, parallelSlots, sec, workspace } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
 import { h, ic } from './fondamenta.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';

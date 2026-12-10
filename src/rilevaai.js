@@ -1,5 +1,6 @@
-import { Busy, Errors, modal, need, pdfDocument, plural, sec, showResult, testoDaByte, toast, withBusy, workspace } from './app/00-avvio.js';
+import { Busy, Errors, modal, need, pdfDocument, plural, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
+import { sec, testoDaByte, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { FlowPdf } from './office.js';
 import { MODELLO_AI } from './rilevaai-modello.js';

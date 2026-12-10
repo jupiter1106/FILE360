@@ -1,5 +1,6 @@
-import { Busy, download, need, pdfSafe, plural, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { Busy, download, need, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { TextOf } from './pro.js';
 /* =====================================================================

@@ -1,9 +1,10 @@
-import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, guessFont, iconBtn, inParallel, keepMoveFocus, loadLib, makeSortable, modal, need, openPdf, parallelSlots, pdfCifrato, pdfDocument, pdfSafe, pdfWithPages, plural, renderPageCanvas, saveDoc, say, sec, seg, showResult, storiaModifiche, stripExt, tick, toHex, toast, toastActions, toolBtn, withBusy, workspace } from './00-avvio.js';
+import { AutoName, Busy, Errors, Jobs, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, loadLib, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, nav, onLeave } from './01-motore-testo-pdf.js';
 import { OCR_STATUS, PageOrient, TESS_OUT, canvasToTess, makeOcrWorker, ocrRecognizePage, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { DocInsight, PiiKit, batchRow, itemCharBox, ocrDocument, pageMixed } from './04-lavoro-anticipato.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Ricette } from './16-firma-digitale-pades-con.js';
+import { guessFont, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfCifrato, pdfWithPages, say, sec, storiaModifiche, tick, toHex, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { pageCard } from './strumenti-pagine.js';

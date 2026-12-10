@@ -1,10 +1,11 @@
-import { BASELINE, Busy, Errors, FONT_CSS, FONT_LABEL, Viewer, canvasToBytes, carica, checkbox, clamp, ensurePdf, fmtSize, fontCache, hexToRgb, iconBtn, inParallel, isImage, keepMoveFocus, lazyThumb, loadLib, makeSortable, measureBaselines, openPdf, pageTransform, parallelSlots, parseRanges, pdfSafe, plural, posMap, rangesText, renderPageCanvas, saveDoc, sec, seg, setText, showExtracted, showResult, storiaModifiche, stripExt, tick, toast, toastActions, withBusy, workspace } from './00-avvio.js';
+import { Busy, Errors, Viewer, canvasToBytes, carica, checkbox, clamp, fmtSize, iconBtn, isImage, lazyThumb, loadLib, pdfSafe, plural, renderPageCanvas, saveDoc, seg, setText, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, acceptFiles, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { PageLook, addFramePage, decodeImageFile, layoutImage } from './02-preferiti-recenti-e-command.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './03-analisi-della-pagina-per.js';
 import { batchSlots } from './04-lavoro-anticipato.js';
 import { Pipeline } from './05-impaginazione-tutte-le-pagine.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { BASELINE, FONT_CSS, FONT_LABEL, ensurePdf, fontCache, hexToRgb, inParallel, keepMoveFocus, makeSortable, measureBaselines, openPdf, pageTransform, parallelSlots, parseRanges, posMap, rangesText, sec, showExtracted, storiaModifiche, tick, workspace } from './attrezzi-pdf.js';
 import { DocStruct } from './docstruct.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */

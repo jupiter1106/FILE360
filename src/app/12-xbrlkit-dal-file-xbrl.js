@@ -1,10 +1,11 @@
-import { Brand, Busy, Errors, Jobs, Viewer, checkbox, clamp, fmtSize, isImage, modal, openPdf, parallelSlots, parseRanges, pdfSafe, plural, sec, seg, showResult, stripExt, tick, toast, withBusy, workspace } from './00-avvio.js';
+import { Brand, Busy, Errors, Jobs, Viewer, checkbox, clamp, fmtSize, isImage, modal, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { onLeave } from './01-motore-testo-pdf.js';
 import { imagesToPdfFile } from './02-preferiti-recenti-e-command.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, pageMixed, uniqueNames } from './04-lavoro-anticipato.js';
 import { DocxOut } from './07-confronta-pdf-due-o.js';
 import { FirmaKit, XbrlTax } from './11-campi-gia-presenti-nel.js';
+import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 /* ============================================================
    XbrlKit — dal file XBRL del bilancio (Registro Imprese, tassonomia PCI) a un modello di documento:

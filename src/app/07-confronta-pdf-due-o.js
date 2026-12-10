@@ -1,8 +1,9 @@
-import { Busy, Errors, canvasToBytes, charOffsets, checkbox, clamp, guessFont, iconBtn, parallelSlots, plural, renderPageCanvas, saveDoc, sec, seg, showResult, toast, withBusy, workspace } from './00-avvio.js';
+import { Busy, Errors, canvasToBytes, checkbox, clamp, iconBtn, plural, renderPageCanvas, saveDoc, seg, showResult, toast, withBusy } from './00-avvio.js';
 import { TOOLS, acceptFiles, onLeave } from './01-motore-testo-pdf.js';
 import { ImgKit, OCRFix, TextStyle, makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
 import { Report, batchOpenPdfs, batchRow, batchThumb } from './04-lavoro-anticipato.js';
 import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
+import { charOffsets, guessFont, parallelSlots, sec, workspace } from './attrezzi-pdf.js';
 import { h, ic } from './fondamenta.js';
 import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
