@@ -357,7 +357,8 @@ function prova(file, rev, info) {
   console.log(`prova superata: ${file} = ${rev} con il modulo ${T.nome} sciolto (${A.length} istruzioni identiche${indietro.size ? `, ${indietro.size} nomi cambiati` : ''}${lib ? `, ${chiavi.size} nomi di ${lib.nome} letti quando servono` : ''})`);
 }
 
-(async () => {
+module.exports = { parse, analizza, esci, figli, genitori, nomiDi, pulisci, SRC, ROOT };
+if (require.main === module) (async () => {
   const [cmd, file, ...resto] = process.argv.slice(2);
   if (cmd === 'sciogli' && file) {
     const r = sciogli(file, resto);
@@ -372,5 +373,5 @@ function prova(file, rev, info) {
   } else if (cmd === 'prova' && file) {
     const rin = resto.filter(x => x.includes('=')), rev = resto.find(x => !x.includes('=')) || 'HEAD';
     prova(file, rev, { mappa: new Map(rin.map(x => x.split('='))) });
-  } else { console.error('uso: node tools/build/dividi.js sciogli <file> [vecchio=nuovo …] | prova <file> [rev] [vecchio=nuovo …] | parti <file> <piano.json> | stato <file> <nome> variabile …'); process.exit(2); }
+  } else { console.error('uso: node tools/build/dividi.js sciogli <file> [vecchio=nuovo …] | prova <file> [rev] [vecchio=nuovo …] | parti <file> <piano.json> | stato <file> <nome> variabile …  (chiusure: tools/build/chiusura.js)'); process.exit(2); }
 })().catch(e => { console.error(e); process.exit(1); });
