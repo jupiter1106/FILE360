@@ -1,10 +1,16 @@
+import { Brand, Busy, Stato, checkbox, download, iconBtn, modal, pdfDocument, plural, sec, seg, showResult, tick, toast, withBusy, workspace } from './00-avvio.js';
+import { filesFromDrop } from './01-motore-testo-pdf.js';
+import { XlsxOut } from './12-xbrlkit-dal-file-xbrl.js';
+import { FattureKit } from './14-fatturekit-il-motore-di.js';
+import { h, ic } from './fondamenta.js';
+import { EpcQr, QrPay } from '../pro.js';
 /* =====================================================================
    Fatture elettroniche — l'interfaccia di «Fatture XML» dentro file360.
    Due modalità sullo stesso caricamento: Fatture (PDF singolo o ZIP) e
    Prestazioni (una riga per ogni linea di dettaglio, in Excel).
    Il registro resta in memoria anche quando passi a un altro strumento.
    ===================================================================== */
-const FT = {
+export const FT = {
   fatture: [], righe: [], selInv: new Set(), selRig: new Set(), scarti: [],
   q: '', dal: '', al: '', cliente: '', codiva: '', tipodoc: '', origine: '', pag: '',
   ordine: { fatture: 'data', prestazioni: 'data' }, verso: { fatture: 1, prestazioni: 1 },
@@ -14,7 +20,7 @@ try { Object.assign(FT.cfg, JSON.parse(localStorage.getItem('officina.fatture.cf
 const ftSaveCfg = () => { try { localStorage.setItem('officina.fatture.cfg', JSON.stringify(FT.cfg)); } catch (e) { /* niente */ } };
 const FT_EXT = /\.(xml|p7m|zip|pdf)$/i;
 
-async function startFatture(stage, files) {
+export async function startFatture(stage, files) {
   const K = FattureKit, { eur, qty, price, dt } = K.fmt;
   const c = FT.cfg;
   const inPrest = () => c.modo === 'prestazioni';

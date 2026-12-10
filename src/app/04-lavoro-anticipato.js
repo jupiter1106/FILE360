@@ -1,3 +1,9 @@
+import { Brand, Busy, Errors, Jobs, Moduli, Stato, advanced, canvasToBytes, carica, charOffsets, checkbox, clamp, closeAllModals, copyText, fmtSize, inParallel, isImage, lazyThumb, loadLib, modal, need, openPdf, pageTransform, parallelSlots, parseRanges, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, sec, seg, showResult, stripExt, tick, toast, withBusy, workspace } from './00-avvio.js';
+import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
+import { OcrCheck, imagesToPdfFile, pageCard } from './02-preferiti-recenti-e-command.js';
+import { OCRFix, OCRLayout, OCR_QUALITY, OCR_STATUS, PageOrient, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './03-analisi-della-pagina-per.js';
+import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
 /* ---------- lavoro anticipato ----------
    Appena il file è aperto, le pagine da leggere con l'OCR si cominciano a leggere con le impostazioni del momento,
    mentre si scelgono le opzioni: premendo «Avvia» le pagine già lette non si rileggono e quelle in lettura si aspettano.
@@ -247,7 +253,7 @@ async function openOcrReview({ doc, st, cache, items, onApply }) {
 
 // le pagine da leggere con l'OCR (quelle con testo si saltano; per il Word le scansioni con testo già riconosciuto si rileggono;
 // le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già)
-const pageMixed = async (doc, p) => { const { PageText } = await carica('PageText'); return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed'; };
+export const pageMixed = async (doc, p) => { const { PageText } = await carica('PageText'); return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed'; };
 async function ocrTodo(doc, st, pages, hasText, wordMode) {
   const todo = [], reread = new Set(), { FormDetect } = await carica('FormDetect');
   for (const p of pages) {
@@ -262,7 +268,7 @@ async function ocrTodo(doc, st, pages, hasText, wordMode) {
   }
   return { todo, reread };
 }
-async function ocrDocument(doc, st, opts) {
+export async function ocrDocument(doc, st, opts) {
   // la sorgente delle pagine: le foto di documenti e le scansioni di libri passano prima dal pre-trattamento (OcrCheck),
   // se il guadagno è chiaro; chi ha già controllato e scelto (startOcr) passa il documento giusto con «checked».
   // Il documento migliorato creato qui si libera alla fine (memoria)
@@ -471,7 +477,7 @@ async function ocrDocumentOn(doc, st, { wordMode = false, word = false, pages = 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const OCR_LANGS = [['ita', 'Italiano'], ['eng', 'Inglese'], ['fra', 'Francese'], ['deu', 'Tedesco'], ['spa', 'Spagnolo']];
 
-async function startOcr(stage, files, t, { wordMode = false } = {}) {
+export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   if (files.length > 1) return startOcrMany(stage, files, { wordMode });
   let file = files[0];
   if (isImage(file)) file = await withBusy('Preparazione dell’immagine…', () => imagesToPdfFile([file], stripExt(file.name) + '.pdf'));
@@ -674,14 +680,14 @@ async function startOcr(stage, files, t, { wordMode = false } = {}) {
 }
 
 /* più file insieme: ognuno resta un documento a sé (un PDF leggibile per file), elaborati in parallelo */
-function uniqueNames(list) {
+export function uniqueNames(list) {
   const seen = new Map();
   return list.map(n => { const k = n.toLowerCase(); const c = seen.get(k) || 0; seen.set(k, c + 1); return c ? n.replace(/(\.[^.]+)$/, ` (${c + 1})$1`) : n; });
 }
 
 /* ----------------------------- PIÙ FILE INSIEME: ognuno resta separato ------------------------------ */
 // una riga dell'elenco, con la sua barra di avanzamento e il suo stato
-function batchRow(name, sub, thumb) {
+export function batchRow(name, sub, thumb) {
   const stEl = h('span', { class: 'muted small fr-st' }, 'In attesa'), bar = h('i');
   const subEl = h('div', { class: 'muted small fr-sub' }, sub || '');
   const el = h('div', { class: 'filerow' },
@@ -696,11 +702,11 @@ function batchRow(name, sub, thumb) {
   };
   return r;
 }
-const batchThumb = d => lazyThumb(d.pdfjs, 1, h('canvas'), 40, 52);
+export const batchThumb = d => lazyThumb(d.pdfjs, 1, h('canvas'), 40, 52);
 // quanti file insieme: dipende dai processori (sul telefono uno alla volta, per la memoria)
-const batchSlots = (n, heavy = true) => { if (heavy) return parallelSlots(n); const cores = navigator.hardwareConcurrency || 4; return Math.max(1, Math.min(n, IS_TOUCH ? 1 : Math.min(4, Math.max(2, cores >> 1)))); };
+export const batchSlots = (n, heavy = true) => { if (heavy) return parallelSlots(n); const cores = navigator.hardwareConcurrency || 4; return Math.max(1, Math.min(n, IS_TOUCH ? 1 : Math.min(4, Math.max(2, cores >> 1)))); };
 // elabora i file in K gruppi paralleli; un errore su un file non ferma gli altri
-async function batchPool(rows, K, job) {
+export async function batchPool(rows, K, job) {
   const results = new Array(rows.length).fill(null), errors = [];
   const update = () => {
     const done = rows.filter(r => r.el.classList.contains('done') || r.el.classList.contains('err')).length;
@@ -730,13 +736,13 @@ async function batchPool(rows, K, job) {
   await Promise.all(Array.from({ length: K }, slot));
   return { results, errors };
 }
-function batchMain(rows, title) {
+export function batchMain(rows, title) {
   return h('div', { class: 'ws-main' },
     h('div', { class: 'toolbar', style: { maxWidth: '820px', margin: '0 auto 16px' } }, h('div', { class: 'tb-title' }, title)),
     h('div', { class: 'filelist' }, rows.map(r => r.el)));
 }
 // apre i PDF (e le foto, ognuna come PDF a sé); i file illeggibili vengono segnalati e saltati
-async function batchOpenPdfs(files) {
+export async function batchOpenPdfs(files) {
   const docs = [];
   await withBusy('Apertura dei file…', async () => {
     for (const [i, f0] of files.entries()) {
@@ -751,7 +757,7 @@ async function batchOpenPdfs(files) {
   if (!docs.length) throw new Error('Nessun file leggibile');
   return docs;
 }
-const batchNote = (n, errors, extra = []) => [`${plural(n, 'file pronto', 'file pronti')}, ognuno separato: scaricali uno per uno o tutti insieme.`, ...extra, errors.length ? `Non elaborati: ${errors.join('; ')}.` : ''].filter(Boolean).join(' ');
+export const batchNote = (n, errors, extra = []) => [`${plural(n, 'file pronto', 'file pronti')}, ognuno separato: scaricali uno per uno o tutti insieme.`, ...extra, errors.length ? `Non elaborati: ${errors.join('; ')}.` : ''].filter(Boolean).join(' ');
 
 async function startOcrMany(stage, files, { wordMode = false } = {}) {
   const docs = await batchOpenPdfs(files);
@@ -819,7 +825,7 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
 }
 
 /* ----------------------------- OSCURA (rettangoli dei caratteri, usati anche da Moduli) ------------------------------ */
-function itemCharBox(it, k0, k1, vp) {
+export function itemCharBox(it, k0, k1, vp) {
   const [a, b, c, d, e, f] = it.transform;
   const len = it.str.length || 1;
   const n = Math.hypot(a, b) || 1;
@@ -846,7 +852,7 @@ function itemCharBox(it, k0, k1, vp) {
    «Cognome:»…) e da un elenco di nomi propri italiani accanto a un cognome.
    Funzioni pure: detect(text, ctx) → [{ cat, start, end, text, sure }].
    ===================================================================== */
-const PiiKit = (() => {
+export const PiiKit = (() => {
   const CATS = {
     nome: 'Nomi e cognomi', cf: 'Codici fiscali', piva: 'Partite IVA', iban: 'IBAN', email: 'Email', tel: 'Telefoni',
     indirizzo: 'Indirizzi', nascita: 'Nascita (data e luogo)', doc: 'Documenti d’identità', targa: 'Targhe',
@@ -893,12 +899,13 @@ const PiiKit = (() => {
     return m === 1;
   }
 
-  /* —— comuni italiani (src/comuni-it.js, elenco ISTAT): insieme dei nomi in minuscolo, sigle, nomi ambigui —— */
+  /* —— comuni italiani (src/comuni-it.js, elenco ISTAT): insieme dei nomi in minuscolo, sigle, nomi ambigui ——
+     l'elenco è un modulo rimandato (240 KB): si usa se c'è (si prepara nei momenti liberi; Oscura lo chiede sempre prima di cercare) */
   let GAZ = null;
   function gaz() {
     if (GAZ) return GAZ;
-    const nomi = COMUNI_IT.nomi.split('|').map(x => x.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' '));
-    GAZ = { set: new Set(nomi), sig: new Set(COMUNI_IT.sigle.split(' ')), amb: new Set(COMUNI_IT.ambigui.split(' ')), max: Math.max(...nomi.map(x => x.split(/[\s'-]+/).length)) };
+    const C = Moduli.COMUNI_IT, nomi = C.nomi.split('|').map(x => x.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' '));
+    GAZ = { set: new Set(nomi), sig: new Set(C.sigle.split(' ')), amb: new Set(C.ambigui.split(' ')), max: Math.max(...nomi.map(x => x.split(/[\s'-]+/).length)) };
     return GAZ;
   }
   /* —— nomi propri italiani più comuni (per riconoscere «Mario Rossi», «ROSSI MARIO») —— */
@@ -1062,7 +1069,7 @@ const PiiKit = (() => {
     // CAP con la parola chiave
     each(/\bc\.?a\.?p\.?[ \t]*[:.]?[ \t]*\d{5}\b/giu, m => add('luogo', m.index, m.index + m[0].length, true));
     // —— comuni e province (elenco ISTAT): i nomi che sono anche parole comuni solo nel contesto ——
-    if (typeof COMUNI_IT !== 'undefined') {
+    if (Moduli.COMUNI_IT) {
       const G = gaz(), sig = G.sig;
       const tw = []; { const re = /[\p{L}'’]+/gu; let q; while ((q = re.exec(text))) tw.push({ t: q[0], s: q.index, e: q.index + q[0].length }); }
       for (let i = 0; i < tw.length; i++) {
@@ -1192,7 +1199,6 @@ const PiiKit = (() => {
   }
   return { detect, cfValid, pivaValid, ibanValid, codeSurname, codeName, cfsOf, surnamesOf, CATS, ORDER, SOFT };
 })();
-if (typeof module !== 'undefined') module.exports = PiiKit;
 
 /* =====================================================================
    Che documento è? Tipo, data, numero, controparte e oggetto, letti dal testo.
@@ -1200,7 +1206,7 @@ if (typeof module !== 'undefined') module.exports = PiiKit;
    Solo regole sul testo (nessun servizio esterno): ogni tipo ha indizi forti e deboli; vince il punteggio
    più alto, e sotto una soglia minima il tipo resta «documento» (meglio nessun nome che un nome sbagliato).
    ===================================================================== */
-const DocKind = (() => {
+export const DocKind = (() => {
   // [tipo, etichetta, articolo, indizi forti (3 punti), indizi deboli (1 punto)]
   const TYPES = [
     ['fattura', 'fattura', 'una', [/^\s*invoice\b|\binvoice\s+(?:no\.?|number|date)\b/im, /\bfattura\s*(?:n\.?|nr\.?|num(?:ero)?\.?)\s*[:°]?\s*\w/i, /\bimponibile\b/i, /\btotale\s+(?:documento|fattura)\b/i, /\bfattura\s+(?:elettronica|immediata|differita)\b/i, /\bcedente\s*\/?\s*prestatore\b/i], [/\bfattura\b/i, /\bi\.?v\.?a\.?\b/i, /\bpartita\s+iva\b|\bp\.?\s?iva\b/i, /\baliquota\b/i]],
@@ -1333,7 +1339,7 @@ const DocKind = (() => {
    presto sui documenti grandi (si guardano al massimo 60 pagine, scelte su tutto il documento).
    I fatti raccolti servono anche all'assistente (ricette intelligenti).
    ===================================================================== */
-const DocInsight = (() => {
+export const DocInsight = (() => {
   const cache = new WeakMap();   // bytes della versione → analisi (promessa)
   const SAMPLE = 60;
   const money = /(?:€\s?)?\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g;
@@ -1488,7 +1494,7 @@ const DocInsight = (() => {
 })();
 
 /* —— elenco dei file di uno ZIP senza aprirlo tutto (solo l'indice in fondo all'archivio) —— */
-async function zipNames(file) {
+export async function zipNames(file) {
   const tailLen = Math.min(file.size, 66000 + 22);
   const tail = new Uint8Array(await file.slice(file.size - tailLen).arrayBuffer());
   const dv = new DataView(tail.buffer);
@@ -1516,7 +1522,7 @@ async function zipNames(file) {
             { table: { head: [...], rows: [[...]], widths?: [frazioni], align?: ['l'|'r'|'c'], marks?: [riga → 'add'|'del'|'mod'] } }
             { box: 'testo', tone: 'ok'|'warn'|'bad' } · { br: true } (nuova pagina)
    ===================================================================== */
-const Report = (() => {
+export const Report = (() => {
   const toneC = { ok: [0.09, 0.55, 0.35], warn: [0.72, 0.45, 0.05], bad: [0.78, 0.16, 0.16], add: [0.09, 0.55, 0.35], del: [0.78, 0.16, 0.16], mod: [0.72, 0.45, 0.05] };
   async function pdf({ title, subtitle = '', blocks = [], landscape = false, label = '' }) {
     const doc = await PDFDocument.create();
@@ -1661,7 +1667,7 @@ const Report = (() => {
    nella cella sotto (intestazioni di colonna con i valori nella riga dopo, come nelle fatture elettroniche).
    Gli importi si scelgono insieme: imponibile + IVA = totale è la prova che sono quelli giusti.
    ===================================================================== */
-const DocFields = (() => {
+export const DocFields = (() => {
   /* ---------- righe e celle ---------- */
   // le parole di pdf.js nello spazio della pagina come si vede (pagine ruotate comprese): x verso destra, y verso il basso
   function itemsFromPdf(tc, vp) {
@@ -2179,7 +2185,7 @@ const KeyData = (() => {
 })();
 
 /* ----------------------------- strumento ------------------------------ */
-async function startEstrai(stage, files) {
+export async function startEstrai(stage, files) {
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1;
   const st = { groups: new Set(KeyData.GROUPS.map(g => g[0]).filter(g => g !== 'persone' && g !== 'altro')), xlsx: true, docx: false, pdf: false };
@@ -2478,7 +2484,7 @@ const PdfExtract = pigro(() => {
   return { images, imagesViaRender, text, attachments };
 });
 
-async function startToImages(stage, files) {
+export async function startToImages(stage, files) {
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1;
   const st = { mode: 'pages', fmt: 'jpg', dpi: 150, q: 0.9, gray: false, range: 'all', rangeText: '', small: false };

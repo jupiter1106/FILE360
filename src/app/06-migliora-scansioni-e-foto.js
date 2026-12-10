@@ -1,3 +1,10 @@
+import { Busy, checkbox, fmtSize, iconBtn, inParallel, loadLib, modal, openPdf, parallelSlots, pdfDocument, plural, renderPageCanvas, saveDoc, sec, seg, showResult, stripExt, withBusy, workspace } from './00-avvio.js';
+import { onLeave } from './01-motore-testo-pdf.js';
+import { DocStruct, decodeImageFile } from './02-preferiti-recenti-e-command.js';
+import { PageOrient, makeOcrWorker, pageHasImage } from './03-analisi-della-pagina-per.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { h, ic } from './fondamenta.js';
+import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Migliora scansioni e foto: ritaglio e prospettiva delle foto dei documenti, ombre e colore della
    carta tolti, testo raddrizzato, grigi o bianco e nero nitido, PDF leggero. Anteprima prima/dopo
@@ -814,11 +821,12 @@ function makeScanKit(OCRPrep) {
   }
   return { findQuad, quadSize, warp, enhance, process, pack1, encode, _t: { edgeMap, scoreQuad, houghLines, sideSupport, edgeRun } };
 }
-const ScanKit = makeScanKit(OCRPrep);
+export const ScanKit = makeScanKit(OCRPrep);
 
 /* le pagine in parallelo, nei worker (se il browser li ha); altrimenti nella pagina */
-const ScanWork = (() => {
-  function workerMain() {
+export const ScanWork = (() => {
+  // ScanKit arriva come parametro: il testo della funzione gira nel worker, dove i nomi del programma non esistono
+  function workerMain(ScanKit) {
     self.onmessage = async e => {
       const { id, a } = e.data;
       try {
@@ -837,7 +845,7 @@ const ScanWork = (() => {
     return ok ??= (async () => {
       try {
         if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return false;
-        url = URL.createObjectURL(new Blob([`const OCRPrep = (${makeOCRPrep.toString()})();\nconst ScanKit = (${makeScanKit.toString()})(OCRPrep);\n(${workerMain.toString()})();`], { type: 'text/javascript' }));
+        url = URL.createObjectURL(new Blob([`const OCRPrep = (${makeOCRPrep.toString()})();\nconst ScanKit = (${makeScanKit.toString()})(OCRPrep);\n(${workerMain.toString()})(ScanKit);`], { type: 'text/javascript' }));
         return true;
       } catch { return false; }
     })();
@@ -870,7 +878,7 @@ const ScanWork = (() => {
 })();
 
 /* ---------- prima/dopo con il cursore: si trascina la linea (o si usano le frecce) ---------- */
-function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start = 0.5 } = {}) {
+export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start = 0.5 } = {}) {
   const wrap = h('div', { class: 'ba', tabindex: 0, role: 'slider', 'aria-label': 'Confronto prima e dopo', 'aria-valuemin': 0, 'aria-valuemax': 100 });
   const bL = h('div', { class: 'ba-layer ba-before' }), aL = h('div', { class: 'ba-layer ba-after' });
   const line = h('div', { class: 'ba-line' }, h('div', { class: 'ba-knob' }, ic('left', 14), ic('right', 14)));
@@ -901,7 +909,7 @@ function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start = 0.5 } 
   return { el: wrap, set, follow, update(b, a) { put(bL, b); put(aL, a); }, get pos() { return pos; } };
 }
 // nel dettaglio ingrandito si parte dal testo, non dal margine bianco
-function scrollToInk(box, canvas, shownW) {
+export function scrollToInk(box, canvas, shownW) {
   try {
     const k = Math.max(1, Math.floor(canvas.width / 200)), w = canvas.width, hh = canvas.height, d = canvas.getContext('2d').getImageData(0, 0, w, hh).data;
     let x0 = w, y0 = hh;
@@ -913,7 +921,7 @@ function scrollToInk(box, canvas, shownW) {
 // un'immagine (ImageBitmap o canvas) su un canvas delle dimensioni giuste
 function bitmapCanvas(bmp) { const c = h('canvas', { width: bmp.width, height: bmp.height }); c.getContext('2d').drawImage(bmp, 0, 0); return c; }
 
-async function startMigliora(stage, files) {
+export async function startMigliora(stage, files) {
   /* le pagine: foto (una per file, o più per HEIC/TIFF) e pagine dei PDF */
   const pages = await withBusy('Lettura dei file…', async () => {
     const out = [];
@@ -1158,7 +1166,7 @@ async function startMigliora(stage, files) {
 }
 
 /* ---------- confronto di due PDF pagina per pagina, con il cursore (risultato contro originale) ---------- */
-async function compareModal(beforeBytes, afterBytes, { title = 'Confronto con l’originale', labels = ['Originale', 'Risultato'] } = {}) {
+export async function compareModal(beforeBytes, afterBytes, { title = 'Confronto con l’originale', labels = ['Originale', 'Risultato'] } = {}) {
   const [A, B] = await Promise.all([pdfDocument({ data: beforeBytes.slice(), isEvalSupported: false }).promise, pdfDocument({ data: afterBytes.slice(), isEvalSupported: false }).promise]);
   const N = Math.min(A.numPages, B.numPages);
   let p = 1, zoom = 'fit', gen = 0;

@@ -58,14 +58,14 @@ const FRESH = [
   if (Q.length !== 70) throw new Error('le domande devono essere 70: ' + Q.length);
   const b = await chromium.launch(); const p = await b.newPage();
   await p.goto(APP); await p.waitForSelector('.intent, .hm-tool, .tool-card');
-  const res = await p.evaluate(Q => Q.map(([q, want]) => { const r = Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), Q);
+  const res = await p.evaluate(Q => Q.map(([q, want]) => { const r = file360.Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), Q);
   const ok = res.filter(r => r.got === r.want).length, pct = Math.round(100 * ok / Q.length);
   res.filter(r => r.got !== r.want).forEach(r => console.log(`  ✗ «${r.q}» → ${r.got} (atteso ${r.want}, posizione ${r.pos || 'assente'})`));
   console.log(`\nal primo posto: ${ok}/${Q.length} (${pct}%) · nei primi tre: ${res.filter(r => r.pos && r.pos <= 3).length}/${Q.length}`);
-  const hold = await p.evaluate(Q => Q.map(([q, want]) => { const r = Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), HOLD);
+  const hold = await p.evaluate(Q => Q.map(([q, want]) => { const r = file360.Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), HOLD);
   hold.filter(r => r.got !== r.want).forEach(r => console.log(`  · controprova «${r.q}» → ${r.got} (atteso ${r.want}, posizione ${r.pos || 'assente'})`));
   console.log(`seconda serie: ${hold.filter(r => r.got === r.want).length}/${HOLD.length} al primo posto · ${hold.filter(r => r.pos && r.pos <= 3).length}/${HOLD.length} nei primi tre`);
-  const fresh = await p.evaluate(Q => Q.map(([q, want]) => { const r = Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), FRESH);
+  const fresh = await p.evaluate(Q => Q.map(([q, want]) => { const r = file360.Cmd.rank(q); return { q, want, got: r[0] || '-', pos: r.indexOf(want) + 1 }; }), FRESH);
   fresh.filter(r => r.got !== r.want).forEach(r => console.log(`  · controprova vera «${r.q}» → ${r.got} (atteso ${r.want}, posizione ${r.pos || 'assente'})`));
   console.log(`controprova vera (mai usata per correggere): ${fresh.filter(r => r.got === r.want).length}/${FRESH.length} al primo posto · ${fresh.filter(r => r.pos && r.pos <= 3).length}/${FRESH.length} nei primi tre`);
   await b.close(); console.log(pct >= 95 ? '\ntutti verdi' : '\nSOTTO SOGLIA (95%)'); process.exit(pct >= 95 ? 0 : 1);

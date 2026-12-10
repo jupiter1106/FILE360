@@ -1,0 +1,1 @@
+import{R as a,S as b,T as c,U as d}from"./m-parte.RBVR7X52.js";import"./m-parte.NQBXT5I3.js";import"./m-parte.NP7AY5OH.js";import"./m-parte.KGJ2FQHB.js";import"./m-parte.TJIUOKCO.js";export{a as DocDiff,d as DocxOut,b as annotateDiff,c as startConfronta};

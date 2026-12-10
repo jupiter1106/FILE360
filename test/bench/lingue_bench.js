@@ -12,9 +12,9 @@ function lev(a, b) { const m = a.length, n = b.length; let prev = Array.from({ l
     const t0 = Date.now();
     const text = await page.evaluate(async ([b64, code]) => {
       const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-      const doc = await openPdf(new File([u], `lingua-${code}.pdf`, { type: 'application/pdf' }));
-      const langs = new Set([code]); const w = makeOcrWorker(langs, OCR_QUALITY.acc.dpi);
-      const r = await ocrRecognizePage(w, doc.pdfjs, 1, { dpi: OCR_QUALITY.acc.dpi, auto: true, fix: true, langs, fixLog: [], shared: false });
+      const doc = await file360.openPdf(new File([u], `lingua-${code}.pdf`, { type: 'application/pdf' }));
+      const langs = new Set([code]); const w = file360.makeOcrWorker(langs, file360.OCR_QUALITY.acc.dpi);
+      const r = await file360.ocrRecognizePage(w, doc.pdfjs, 1, { dpi: file360.OCR_QUALITY.acc.dpi, auto: true, fix: true, langs, fixLog: [], shared: false });
       try { (await w).terminate(); } catch { }
       return r.data.text;
     }, [fs.readFileSync(T(`lingua-${code}.pdf`)).toString('base64'), code]);

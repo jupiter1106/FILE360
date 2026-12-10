@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('chi arriva per la prima volta non vede bollini né suggerimenti', async () => {
     const { page, ctx, errori } = await apri();
     ok(!(await page.locator('.nuovo-b').count()), 'bollini a un utente nuovo: ' + await bollini(page));
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForTimeout(400);
+    await page.evaluate(() => file360.Scoperta.forse(10)); await page.waitForTimeout(400);
     ok(!(await page.locator('.sc-pop').count()), '«Lo sapevi?» prima di aver usato qualcosa');
     ok(!errori.length, errori[0]); await ctx.close();
   });
@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx, errori } = await apri({ 'file360.versioneVista': '2.9', 'officina-recents': JSON.stringify(['modifica', 'comprimi', 'word']) });
     await page.locator('.nv-pop button', { hasText: 'Ho capito' }).click(); await page.waitForTimeout(400);
     const atteso = await page.evaluate(() => {
-      const i = VERSIONI.findIndex(x => x.v === '2.9'), dopo = VERSIONI.slice(0, i), uso = ['modifica', 'comprimi', 'word'];
+      const i = file360.VERSIONI.findIndex(x => x.v === '2.9'), dopo = file360.VERSIONI.slice(0, i), uso = ['modifica', 'comprimi', 'word'];
       const nuovi = new Set(dopo.flatMap(x => x.strumenti || [])), cambiati = new Set();
       for (const x of dopo) for (const p of x.punti) for (const id of [].concat(p[2] || [])) if (uso.includes(id) && !(x.strumenti || []).includes(id)) cambiati.add(id);
       return [...[...nuovi].map(id => id + ':Nuovo'), ...[...cambiati].map(id => id + ':Aggiornato')].sort().join(' ');
@@ -50,7 +50,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.locator('.nv-pop button', { hasText: 'Ho capito' }).click();
     await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool .toolhead');
     const riga = page.locator('.sc-agg'); ok(await riga.count() === 1, 'manca la riga');
-    const t = await riga.innerText(), cambi = await page.evaluate(() => Scoperta.cambi('modifica'));
+    const t = await riga.innerText(), cambi = await page.evaluate(() => file360.Scoperta.cambi('modifica'));
     ok(/Aggiornato il \d+ \w+: ecco cosa puoi fare ora/.test(t) && cambi.length && t.includes(cambi[0].testo.slice(0, 40)), 'testo: ' + t.slice(0, 120));
     ok(await page.locator('.sc-agg li').count() === Math.min(3, cambi.length), 'punti nella riga');
     ok(await page.evaluate(() => document.activeElement?.closest('.sc-agg') == null), 'la riga ruba il fuoco');
@@ -63,20 +63,20 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await torna(page); ok(!(await page.locator('.nuovo-b[data-id="dividizip"]').count()), '«Nuovo» resta dopo il primo uso'); await ctx.close();
   });
 
-  const ultimaV = async () => { const { page, ctx } = await apri(); const v = await page.evaluate(() => VERSIONI[0].v); await ctx.close(); return v; };
+  const ultimaV = async () => { const { page, ctx } = await apri(); const v = await page.evaluate(() => file360.VERSIONI[0].v); await ctx.close(); return v; };
   const ULTIMA = await ultimaV();
 
   await prova('«Lo sapevi?» torna a intervalli regolari (10 minuti), ogni volta su uno strumento diverso, e porta allo strumento', async () => {
     const { page, ctx, errori } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi', 'unisci']) }, 'desk1440', true);
-    await page.evaluate(() => Scoperta.fatto('unisci'));   // Unisci usato fino in fondo, Comprimi solo aperto
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForSelector('.sc-pop', { timeout: 3000 });
+    await page.evaluate(() => file360.Scoperta.fatto('unisci'));   // Unisci usato fino in fondo, Comprimi solo aperto
+    await page.evaluate(() => file360.Scoperta.forse(10)); await page.waitForSelector('.sc-pop', { timeout: 3000 });
     const t = (await page.locator('.sc-pop').innerText()).replace(/\s+/g, ' '), k1 = await page.locator('.sc-pop').getAttribute('data-id'), s1 = await page.locator('.sc-pop').getAttribute('data-stato');
     ok(/Lo sapevi\?/.test(t) && /Non mostrarli più/.test(t) && (s1 === 'mai' ? /Prova «/ : /Riprendi «/).test(t), 'contenuto: ' + t.replace(/\s+/g, ' ').slice(0, 300));
     ok(k1 && k1 !== 'unisci' && s1 !== 'usato', 'suggerisce uno strumento già usato: ' + k1);
     const box = await page.locator('.sc-pop').boundingBox(), vp = page.viewportSize();
     ok(box.x + box.width <= vp.width && box.y + box.height <= vp.height && box.width <= 420, 'fuori posto: ' + JSON.stringify(box));
     await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForTimeout(400);
+    await page.evaluate(() => file360.Scoperta.forse(10)); await page.waitForTimeout(400);
     ok(!(await page.locator('.sc-pop').count()), 'un altro suggerimento subito dopo');
     await page.clock.fastForward('09:00'); await page.waitForTimeout(300);
     ok(!(await page.locator('.sc-pop').count()), 'un altro suggerimento dopo 9 minuti');
@@ -91,51 +91,51 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('suggerisce solo strumenti mai usati o lasciati a metà, e lo dice: «Hai aperto…», «Hai provato…»', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) });
     // tutti usati fino in fondo, tranne Comprimi (solo aperto) e Word (file dato, mai arrivato al risultato)
-    await page.evaluate(() => { for (const id of Object.keys(TOOLS)) if (id !== 'comprimi' && id !== 'word') Scoperta.fatto(id); Scoperta.apri('word'); Scoperta.file('word'); });
-    ok(await page.evaluate(() => Scoperta.stato('comprimi') === 'aperto' && Scoperta.stato('word') === 'provato' && Scoperta.stato('unisci') === 'usato'), 'stati sbagliati');
+    await page.evaluate(() => { for (const id of Object.keys(file360.TOOLS)) if (id !== 'comprimi' && id !== 'word') file360.Scoperta.fatto(id); file360.Scoperta.apri('word'); file360.Scoperta.file('word'); });
+    ok(await page.evaluate(() => file360.Scoperta.stato('comprimi') === 'aperto' && file360.Scoperta.stato('word') === 'provato' && file360.Scoperta.stato('unisci') === 'usato'), 'stati sbagliati');
     const visti = {};
     for (let i = 0; i < 2; i++) {
-      await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop');
+      await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop');
       const k = await page.locator('.sc-pop').getAttribute('data-id'); visti[k] = (await page.locator('.sc-pop').innerText()).replace(/\s+/g, ' ');
       await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
     }
     ok(Object.keys(visti).sort().join() === 'comprimi,word', 'suggeriti: ' + Object.keys(visti));
     ok(/Hai aperto «Comprimi PDF» ma non ci hai ancora lavorato un file/.test(visti.comprimi) && /Riprendi «Comprimi PDF»/.test(visti.comprimi), visti.comprimi);
     ok(/Hai provato «[^»]+» ma non sei arrivato al risultato/.test(visti.word) && /Riprendi «/.test(visti.word), visti.word);
-    ok(await page.evaluate(() => Scoperta.mostra() === null), 'suggerisce uno strumento già usato o già suggerito oggi'); await ctx.close();
+    ok(await page.evaluate(() => file360.Scoperta.mostra() === null), 'suggerisce uno strumento già usato o già suggerito oggi'); await ctx.close();
   });
 
   await prova('«usato» vuol dire arrivato al risultato: Comprimi fino al file finale; i lettori (Firme) appena ricevono il file', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA });
     await L.openTool(page, 'comprimi'); await page.waitForSelector('.tool .btn-run'); await page.waitForTimeout(1800);
-    ok(await page.evaluate(() => Scoperta.stato('comprimi')) === 'provato', 'file dato a Comprimi: ' + await page.evaluate(() => Scoperta.stato('comprimi')));
+    ok(await page.evaluate(() => file360.Scoperta.stato('comprimi')) === 'provato', 'file dato a Comprimi: ' + await page.evaluate(() => file360.Scoperta.stato('comprimi')));
     await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(800);
-    ok(await page.evaluate(() => Scoperta.stato('comprimi')) === 'usato', 'risultato di Comprimi non contato');
+    ok(await page.evaluate(() => file360.Scoperta.stato('comprimi')) === 'usato', 'risultato di Comprimi non contato');
     await page.keyboard.press('Escape'); await torna(page);
     await L.openTool(page, 'firme'); await page.waitForTimeout(3000);
-    const r = await page.evaluate(() => [Scoperta.stato('firme'), !!document.querySelector('#main .tool .btn-run')]);
+    const r = await page.evaluate(() => [file360.Scoperta.stato('firme'), !!document.querySelector('#main .tool .btn-run')]);
     ok(r[1] ? r[0] === 'provato' : r[0] === 'usato', 'Firme: ' + r); await ctx.close();
   });
 
   await prova('«Lo sapevi?» mai durante il lavoro né insieme alle novità; «Non mostrarli più» lo spegne', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': '2.9', 'officina-recents': JSON.stringify(['comprimi']) });
     await page.waitForSelector('.nv-pop', { timeout: 8000 });
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForTimeout(400);
+    await page.evaluate(() => file360.Scoperta.forse(10)); await page.waitForTimeout(400);
     ok(!(await page.locator('.sc-pop').count()), 'suggerimento sopra le novità');
     await page.locator('.nv-pop button', { hasText: 'Ho capito' }).click(); await page.waitForTimeout(300);
-    await page.evaluate(() => Scoperta.forse(10)); await page.waitForTimeout(400);
+    await page.evaluate(() => file360.Scoperta.forse(10)); await page.waitForTimeout(400);
     ok(!(await page.locator('.sc-pop').count()), 'suggerimento subito dopo le novità');
     await ctx.close();
     const x = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'desk1440', true);
     await x.page.evaluate(() => { location.hash = 'comprimi'; }); await x.page.waitForSelector('.tool .toolhead');
-    await x.page.evaluate(() => Scoperta.forse(10)); await x.page.waitForTimeout(400);
+    await x.page.evaluate(() => file360.Scoperta.forse(10)); await x.page.waitForTimeout(400);
     ok(!(await x.page.locator('.sc-pop').count()), 'suggerimento con uno strumento aperto');
-    await torna(x.page); await x.page.evaluate(() => Scoperta.forse(10)); await x.page.waitForSelector('.sc-pop');
+    await torna(x.page); await x.page.evaluate(() => file360.Scoperta.forse(10)); await x.page.waitForSelector('.sc-pop');
     // cambiare pagina lo chiude
     await x.page.evaluate(() => { location.hash = 'unisci'; }); await x.page.waitForTimeout(400);
     ok(!(await x.page.locator('.sc-pop').count()), 'il suggerimento resta cambiando pagina');
     await torna(x.page);
-    await x.page.evaluate(() => Scoperta.mostra()); await x.page.waitForSelector('.sc-pop');
+    await x.page.evaluate(() => file360.Scoperta.mostra()); await x.page.waitForSelector('.sc-pop');
     await x.page.locator('.sc-pop button', { hasText: 'Non mostrarli più' }).click(); await x.page.waitForTimeout(300);
     const s = await x.page.evaluate(() => JSON.parse(localStorage.getItem('file360.scoperta')));
     ok(s.basta === true && !(await x.page.locator('.sc-pop').count()), 'non si spegne');
@@ -146,7 +146,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const gruppo = x.page.locator('.drawer [role=radiogroup][aria-label^="Suggerimenti"]');
     ok(await gruppo.locator('[aria-checked=true]').innerText() === 'No', 'il menu non dice che sono spenti');
     await gruppo.locator('button', { hasText: 'Sì' }).click();
-    ok(await x.page.evaluate(() => Scoperta.attivi() && !JSON.parse(localStorage.getItem('file360.scoperta')).basta), 'non si riattivano');
+    ok(await x.page.evaluate(() => file360.Scoperta.attivi() && !JSON.parse(localStorage.getItem('file360.scoperta')).basta), 'non si riattivano');
     await x.ctx.close();
   });
 
@@ -154,8 +154,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx } = await apri();
     const err = await page.evaluate(() => {
       const E = [];
-      for (const id of Object.keys(TOOLS)) { const t = Scoperta.SAPEVI[id]; if (!t) E.push('manca ' + id); else if (!/^Puoi /.test(t) || t.length > 150) E.push(id + ': ' + t.length); }
-      for (const id of Object.keys(Scoperta.SAPEVI)) if (!TOOLS[id]) E.push('strumento inesistente ' + id);
+      for (const id of Object.keys(file360.TOOLS)) { const t = file360.Scoperta.SAPEVI[id]; if (!t) E.push('manca ' + id); else if (!/^Puoi /.test(t) || t.length > 150) E.push(id + ': ' + t.length); }
+      for (const id of Object.keys(file360.Scoperta.SAPEVI)) if (!file360.TOOLS[id]) E.push('strumento inesistente ' + id);
       return E;
     });
     ok(!err.length, err.slice(0, 5).join(' · ')); await ctx.close();
@@ -164,7 +164,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('al telefono è una striscia sottile in alto, che non copre il riquadro del file e scorre via con la pagina', async () => {
     for (const dev of ['iphone13', 'iphoneSE']) {
       const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, dev);
-      await page.evaluate(() => Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
+      await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const p = document.querySelector('.sc-pop').getBoundingClientRect(), k = document.querySelector('.orb-pick').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
         return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-b').innerText };
@@ -185,7 +185,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
   await prova('in tutte le sezioni che non sono strumenti (home, Progetti, Attività, Compiti, Ricette), mai negli strumenti', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphone13', true);
-    const pagine = await page.evaluate(() => ['progetti', 'attivita', 'compiti', 'ricette'].filter(id => PAGES[id]));
+    const pagine = await page.evaluate(() => ['progetti', 'attivita', 'compiti', 'ricette'].filter(id => file360.PAGES[id]));
     ok(pagine.length >= 3, 'pagine: ' + pagine);
     // (chiuderli con × conta come ignorarli: dal terzo l'intervallo passa a 30 minuti)
     for (const id of pagine) {
@@ -206,15 +206,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   });
 
   await prova('al telefono la frase si legge tutta, per ognuno dei 50 strumenti, anche sullo schermo più stretto', async () => {
-    const corte = await (async () => { const { page, ctx } = await apri(); const r = await page.evaluate(() => Object.keys(TOOLS).map(id => [id, TOOLS[id].title, Scoperta.BREVE[id]])); await ctx.close(); return r; })();
+    const corte = await (async () => { const { page, ctx } = await apri(); const r = await page.evaluate(() => Object.keys(file360.TOOLS).map(id => [id, file360.TOOLS[id].title, file360.Scoperta.BREVE[id]])); await ctx.close(); return r; })();
     const err = corte.filter(([id, n, t]) => !t || (n + ' · ' + t).length > 85 || t.length < 20).map(([id]) => id);
     ok(!err.length, 'frasi brevi mancanti o troppo lunghe: ' + err);
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphoneSE');
     const r = await page.evaluate(ids => {
       const out = [];
       for (const id of ids) {
-        const el = Scoperta.mostra(id); const b = el.querySelector('.sc-pop-b'), q = el.getBoundingClientRect();
-        out.push({ id, h: Math.round(q.height), tagliato: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1, intera: b.innerText.replace(/\s+/g, ' ').includes(Scoperta.BREVE[id].replace(/\s+/g, ' ')), dentro: q.left >= 0 && q.right <= innerWidth });
+        const el = file360.Scoperta.mostra(id); const b = el.querySelector('.sc-pop-b'), q = el.getBoundingClientRect();
+        out.push({ id, h: Math.round(q.height), tagliato: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1, intera: b.innerText.replace(/\s+/g, ' ').includes(file360.Scoperta.BREVE[id].replace(/\s+/g, ' ')), dentro: q.left >= 0 && q.right <= innerWidth });
         el.remove();
       }
       return out;

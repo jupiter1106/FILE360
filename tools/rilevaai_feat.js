@@ -3,7 +3,7 @@
 // Uso: node tools/rilevaai_feat.js ingresso.jsonl uscita.bin   (RILEVA_BITS=20 per la dimensione dello spazio)
 //   ingresso: una riga JSON per testo {"text": "..."}; uscita: per ogni testo [n uint32][n indici uint32][n valori float32].
 'use strict';
-const R = require('../src/rilevaai.js');
+const { RilevaAI: R } = require('./node/sorgente')('rilevaai.js', ['rilevaai-modello.js']);
 const BITS = +process.env.RILEVA_BITS || 20;
 const feat = (t, nomi) => R.featStile(t, BITS, nomi);
 const finestre = t => R.finestreStile(t).map(f => f.t);

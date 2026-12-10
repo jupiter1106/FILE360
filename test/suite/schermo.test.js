@@ -29,7 +29,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const video = () => pb.waitForFunction(() => { const v = document.querySelector('.sc-video'); return v && v.videoWidth > 0 && !v.paused; }, null, { timeout: 25000 });
   // un punto del contenuto (0..1) in coordinate dello schermo di B, con lo zoom attuale
   const punto = (x, y) => pb.evaluate(([x, y]) => { const v = document.querySelector('.sc-video'), r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, k = Math.min(r.width / vw, r.height / vh), w = vw * k, h = vh * k; return { x: r.left + (r.width - w) / 2 + x * w, y: r.top + (r.height - h) / 2 + y * h }; }, [x, y]);
-  const ultimo = k => pa.waitForFunction(k => SchermoUI.barra?.ultimo?.k === k, k, { timeout: 10000 }).then(() => pa.evaluate(() => SchermoUI.barra.ultimo));
+  const ultimo = k => pa.waitForFunction(k => file360.SchermoUI.barra?.ultimo?.k === k, k, { timeout: 10000 }).then(() => pa.evaluate(() => file360.SchermoUI.barra.ultimo));
   const vicino = (a, b, m) => ok(Math.abs(a - b) < 0.02, `${m}: ${a} invece di ${b}`);
   await prova('due computer nella stessa rete, conversazione aperta su tutti e due', async () => {
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.rt-crea', { timeout: 30000 });
@@ -74,7 +74,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pb.locator('.sc-t[data-id=commento]').click(); p = await punto(0.8, 0.2); await pb.mouse.click(p.x, p.y);
     await pb.waitForSelector('.sc-nota-campo'); await pb.fill('.sc-nota-campo', 'Clicca qui, poi su Salva'); await pb.press('.sc-nota-campo', 'Enter');
     v = await ultimo('commento'); ok(v.testo === 'Clicca qui, poi su Salva', 'testo del commento diverso: ' + v.testo); vicino(v.x, 0.8, 'commento x');
-    const st = await pa.evaluate(() => { const s = SchermoUI.barra.st; return [s.frecce.length, s.cerchi.length, s.penne.length, s.commenti.length]; });
+    const st = await pa.evaluate(() => { const s = file360.SchermoUI.barra.st; return [s.frecce.length, s.cerchi.length, s.penne.length, s.commenti.length]; });
     ok(st.every(n => n >= 1), 'nel riquadro «Dove indica» manca un segno: ' + st);
   });
   await prova('commenti che restano: numerati sui due schermi, avviso del computer per chi condivide, si eliminano da tutte e due le parti', async () => {
@@ -83,7 +83,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pb.locator('.sc-t[data-id=commento]').click();
     const scrivi = async (x, y, t) => { const p = await punto(x, y); await pb.mouse.click(p.x, p.y); await pb.waitForSelector('.sc-nota-campo'); await pb.fill('.sc-nota-campo', t); await pb.press('.sc-nota-campo', 'Enter'); };
     await scrivi(0.3, 0.3, 'Apri il menu File'); await scrivi(0.5, 0.6, 'Poi Salva con nome');
-    await pa.waitForFunction(() => SchermoUI.barra.st.commenti.length >= 3 && (window.__avvisi || []).length >= 2, null, { timeout: 10000 });
+    await pa.waitForFunction(() => file360.SchermoUI.barra.st.commenti.length >= 3 && (window.__avvisi || []).length >= 2, null, { timeout: 10000 });
     const av = await pa.evaluate(() => window.__avvisi.map(n => [n.o.body, !!n.o.requireInteraction]));
     ok(av.some(a => a[0] === 'Poi Salva con nome' && a[1]), 'avviso del computer mancante o temporaneo: ' + JSON.stringify(av));
     await pb.waitForTimeout(3000);
@@ -94,7 +94,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await pa.evaluate(() => window.__avvisi.find(n => n.o.body === 'Apri il menu File')?.chiuso), 'l\'avviso del commento eliminato è rimasto');
     // chi guarda elimina «Poi Salva con nome»: sparisce anche da chi condivide
     await pb.locator('.sc-com-r', { hasText: 'Poi Salva con nome' }).locator('button').click();
-    await pa.waitForFunction(() => !SchermoUI.barra.st.commenti.some(k => k.testo === 'Poi Salva con nome'), null, { timeout: 8000 });
+    await pa.waitForFunction(() => !file360.SchermoUI.barra.st.commenti.some(k => k.testo === 'Poi Salva con nome'), null, { timeout: 8000 });
     // il riquadro «Dove indica» si ingrandisce quasi a tutto schermo
     await pa.locator('.sc-mini [aria-label="Ingrandisci"]').click(); const r = await pa.locator('.sc-mini').boundingBox();
     ok(r.width > 1200 && r.height > 700, 'riquadro non ingrandito: ' + JSON.stringify(r));
@@ -124,8 +124,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pb.waitForFunction(() => document.querySelector('.sc-velo').hidden && /In diretta/.test(document.querySelector('.sc-stato').textContent), null, { timeout: 8000 });
   });
   await prova('collegamento caduto: si rifà da solo, nella stessa finestra', async () => {
-    await pb.evaluate(() => { const x = Rete.schermi.find(x => x.dir === 'in'); x.pc.close(); Rete.guardaSchermo(x.tid); });
-    await pb.waitForFunction(() => { const x = Rete.schermi.find(x => x.dir === 'in'); return x && x.stato === 'in onda' && x.pc.connectionState === 'connected'; }, null, { timeout: 25000 });
+    await pb.evaluate(() => { const x = file360.Rete.schermi.find(x => x.dir === 'in'); x.pc.close(); file360.Rete.guardaSchermo(x.tid); });
+    await pb.waitForFunction(() => { const x = file360.Rete.schermi.find(x => x.dir === 'in'); return x && x.stato === 'in onda' && x.pc.connectionState === 'connected'; }, null, { timeout: 25000 });
     await video(); ok(await pb.locator('.sc[role=dialog]').count() === 1, 'si è aperta una seconda finestra');
   });
   await prova('B chiude e rientra da «Guarda» mentre A continua a mostrare lo schermo', async () => {

@@ -1,3 +1,11 @@
+import { Stato, codedError, download, iconBtn, toast } from './app/00-avvio.js';
+import { SEO, TOOLS, handoff, nav, onLeave, pagePath } from './app/01-motore-testo-pdf.js';
+import { IS_SITE, IS_TOUCH, SITE_BASE, h, ic } from './app/fondamenta.js';
+import { QR } from './pro.js';
+import { Rete, vistaRete } from './rete.js';
+import { Telefono } from './telefono.js';
+// jsQR 1.4.0 (Apache 2.0): lettore di codici QR, libreria esterna (diventa la dipendenza npm jsqr al passo 2.6)
+import jsQR from './vendor/jsqr-1.4.0.js';
 /* =====================================================================
    Invia file: tra telefono e computer, direttamente, cifrato, senza cloud né account.
    Il computer mostra un QR (un indirizzo di file360 con i dati del collegamento dopo il «#», che non arriva mai al
@@ -8,7 +16,7 @@
    verificata. I file non passano da nessun server: niente STUN, niente TURN. Solo per trovarsi senza link (primo
    abbinamento e chiamata dal computer, in telefono.js) si usano pochi messaggi cifrati su un servizio MQTT pubblico.
    ===================================================================== */
-const Passa = (() => {
+export const Passa = (() => {
   const enc = new TextEncoder();
   const b64u = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '==='.slice((s.length + 3) % 4); const b = atob(s); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -355,7 +363,7 @@ const Passa = (() => {
 })();
 
 /* ---------- la sessione resta viva anche fuori dalla pagina (per aprire un file ricevuto in un altro strumento) ---------- */
-const PassaSessione = (() => {
+export const PassaSessione = (() => {
   let can = null, pill = null; const ascolta = new Set();
   function imposta(c) {
     can = c; c.on((tipo) => { if (tipo === 'chiuso') { if (can === c) can = null; aggiornaPill(); } for (const f of ascolta) try { f(tipo); } catch { } aggiornaPill(); });
@@ -374,7 +382,7 @@ const PassaSessione = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startPassa(stage) {
+export async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
   const scheda = (r, t, i) => h('button', { type: 'button', role: 'tab', class: 'pa-tab', 'data-r': r, onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer')) }, ic(i, 16), t);
   const schede = h('div', { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' }, scheda('tel', 'Il mio telefono', 'phone'), scheda('studio', 'Chat dello studio', 'pcs'));

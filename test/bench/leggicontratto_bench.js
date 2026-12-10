@@ -4,21 +4,21 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
 (async () => {
   const b = await chromium.launch(); const { page } = await open(b, 'desk1440'); let fail = 0;
   const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fail++; };
-  await page.evaluate(() => { Later.all(); Later.lib('contratti'); Later.lib('leggicontratto'); });
+  await page.evaluate(async () => { await file360.carica.tutti(); await file360.carica('Contratti'); await file360.carica('startLeggiContratto'); });
   const ATTESE = {
     'contratto-ricevuto-rischioso.pdf': { tipo: 'libero', devono: ['deposito', 'durata', 'recessoEscluso', 'recessoLocatore', 'foro', 'registro', 'straordinaria', 'condominio', 'contanti', 'cedolareIstat', 'interessi', 'penale', 'risolutiva', 'ape', 'responsabilita', 'ospiti'], forti: 5 },
     'contratto-ricevuto-corretto.pdf': { tipo: 'libero', devono: [], forti: 0, medi: 0 },
     'condizioni-servizio.pdf': { tipo: 'consumo', devono: ['art1341', 'foro', 'modifiche', 'recessoUnilaterale', 'rinnovo', 'arbitrato', 'responsabilita', 'penale', 'decadenza'], forti: 1 },
   };
   for (const [f, a] of Object.entries(ATTESE)) {
-    const r = await page.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const t = await TextOf.fromFile(new File([u], 'x.pdf', { type: 'application/pdf' }));
-      const R = Clausole.analizza(TextOf.stripRepeated(t.pages).map(p => p.body).join('\n\n')); return { tipo: R.tipo.id, ids: R.risultati.map(x => x.id), forti: R.risultati.filter(x => x.sev === 'forte').length, medi: R.risultati.filter(x => x.sev === 'medio').length, dep: R.dati.depMesi, mese: R.dati.canoneMese, fine: R.dati.fine }; }, fs.readFileSync(fx(f)).toString('base64'));
+    const r = await page.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const t = await file360.TextOf.fromFile(new File([u], 'x.pdf', { type: 'application/pdf' }));
+      const R = file360.Clausole.analizza(file360.TextOf.stripRepeated(t.pages).map(p => p.body).join('\n\n')); return { tipo: R.tipo.id, ids: R.risultati.map(x => x.id), forti: R.risultati.filter(x => x.sev === 'forte').length, medi: R.risultati.filter(x => x.sev === 'medio').length, dep: R.dati.depMesi, mese: R.dati.canoneMese, fine: R.dati.fine }; }, fs.readFileSync(fx(f)).toString('base64'));
     const manca = a.devono.filter(x => !r.ids.includes(x));
     ok(r.tipo === a.tipo && !manca.length && r.forti === a.forti && (a.medi == null || r.medi === a.medi), `${f}: ${r.tipo}, ${r.forti} da cambiare, ${r.medi} da guardare${manca.length ? ' — mancano ' + manca.join(', ') : ''}`);
   }
   // contratti del generatore: nessuna clausola da cambiare
   const G = await page.evaluate(async () => {
-    const C = Contratti;
+    const C = file360.Contratti;
         const base = () => {
           const st = C.nuovo();
           Object.assign(st.A[0], { nome: 'Mario', cognome: 'Rossi', luogoN: 'Roma', provN: 'RM', cf: 'RSSMRA80A01H501U', comune: 'Roma', prov: 'RM', indirizzo: 'via Appia 10', cap: '00179', email: 'mario@example.com' });
@@ -45,7 +45,7 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
     for (const [tipo, f] of Object.entries(TIPI)) {
       const st = base(); st.tipo = tipo; f(st);
       const d = C.documento(st), T = [d.title, d.sub, ...d.intro, ...d.arts.flatMap((a, i) => [`Art. ${i + 1} – ${a.title}`, ...a.paras]), d.chiusa].filter(Boolean).join('\n');
-      const R = Clausole.analizza(T); out[tipo] = { tipo: R.tipo.id, forti: R.risultati.filter(x => x.sev === 'forte').map(x => x.titolo), medi: R.risultati.filter(x => x.sev === 'medio').map(x => x.titolo) };
+      const R = file360.Clausole.analizza(T); out[tipo] = { tipo: R.tipo.id, forti: R.risultati.filter(x => x.sev === 'forte').map(x => x.titolo), medi: R.risultati.filter(x => x.sev === 'medio').map(x => x.titolo) };
     }
     return out;
   });
@@ -61,7 +61,7 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
       'prestazione d’opera': 'CONTRATTO DI PRESTAZIONE D’OPERA PROFESSIONALE. Tra il sig. Mario Rossi, di seguito committente, e la dott.ssa Anna Bianchi, di seguito professionista, premesso che il committente intende affidare un incarico, si conviene e si stipula quanto segue. Art. 1 – Oggetto. La professionista si obbliga a redigere il progetto. Art. 2 – Compenso. Il corrispettivo è di 5.000 euro. Art. 3 – Durata. L’incarico ha durata di sei mesi. Art. 4 – Recesso. Le parti possono recedere con preavviso di trenta giorni. Letto, confermato e sottoscritto.',
       'cessione di quote': 'Atto di cessione di quote. Le parti: il venditore Luca Verdi e l’acquirente Sara Neri. Art. 1. Il venditore cede all’acquirente la quota pari al 30% del capitale sociale. Art. 2. Il prezzo pattuito è di 20.000 euro, pagato alla sottoscrizione. Art. 3. Per ogni controversia è competente il foro di Bologna. Art. 4. Per quanto non previsto si applica il codice civile. In fede.',
     };
-    const f = t => Clausole.analizza(t).contratto;
+    const f = t => file360.Clausole.analizza(t).contratto;
     return { nc: Object.entries(T).map(([k, t]) => [k, f(t)]), c: Object.entries(C).map(([k, t]) => [k, f(t)]) };
   });
   for (const [k, v] of NC.nc) ok(!v.si, `«${k}» (non è un contratto) riconosciuto come tale: ${v.segni} segni di contratto`);

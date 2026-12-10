@@ -1,3 +1,6 @@
+import { Brand, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, correggiOcrCodici, need, pdfSafe } from './00-avvio.js';
+import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
+import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    FattureKit — il motore di «Fatture XML» v2.5 integrato in file360.
    File generato da tools/make_fatture_engine.py: non modificarlo a mano.
@@ -7,7 +10,7 @@
    esplosione in righe di prestazione. Il layout Esteso esce con il marchio di
    Officina (Manrope, colori, intestazione) grazie a BrandPDF.
    ===================================================================== */
-const FattureKit = (() => {
+export const FattureKit = (() => {
   /* =========================================================================
      1. MOTORE PDF — scrittura nativa, font base14, codifica WinAnsi
      ========================================================================= */

@@ -49,7 +49,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     await pa.waitForSelector('.ch-c .ch-dot.acceso', { timeout: 15000 });
     ok(await pa.locator('.ch-c[data-g="*"]').count() === 1, 'manca il canale «Tutto lo studio»');
   });
-  const nomeB = (await pb.evaluate(async () => (await Passa.identita()).nome));
+  const nomeB = (await pb.evaluate(async () => (await file360.Passa.identita()).nome));
   const conB = () => pa.locator('.ch-c', { hasText: nomeB }).first();
   await prova('A scrive a B: il messaggio arriva, B lo vede da leggere, A vede «consegnato»', async () => {
     // da «Nuovo messaggio» scegliendo una persona sola si apre la sua conversazione
@@ -74,25 +74,25 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     ok(await st.locator('.ch-tk svg').count() === 1, 'mancano le due spunte');
   });
   await prova('compiti: A assegna a B; B lo riceve con l’avviso, propone un’altra scadenza, A accetta; B lo segna fatto, A lo verifica e lo approva', async () => {
-    const dB = await pb.evaluate(() => Rete.io), dA = await pa.evaluate(() => Rete.io);
-    const id = await pa.evaluate(async d => { Later.serve('Compiti'); Compiti.avvia(); const c = await Compiti.crea({ titolo: 'Preparare la visura per Rossi', scadenza: '2027-01-15', a: [d], priorita: 'alta' }); return c.id; }, dB);
-    const arrivato = await aspetta(pb, async id => typeof Compiti !== 'undefined' && (await Compiti.lista()).find(c => c.id === id), 30000, id);
+    const dB = await pb.evaluate(() => file360.Rete.io), dA = await pa.evaluate(() => file360.Rete.io);
+    const id = await pa.evaluate(async d => { await file360.carica('Compiti'); file360.Compiti.avvia(); const c = await file360.Compiti.crea({ titolo: 'Preparare la visura per Rossi', scadenza: '2027-01-15', a: [d], priorita: 'alta' }); return c.id; }, dB);
+    const arrivato = await aspetta(pb, async id => typeof file360.Compiti !== 'undefined' && (await file360.Compiti.lista()).find(c => c.id === id), 30000, id);
     ok(arrivato, 'il compito non è arrivato a B');
     await pb.waitForSelector('.toast', { hasText: 'ti ha assegnato un compito', timeout: 10000 }).catch(() => { });
     ok(/ti ha assegnato un compito/.test(await pb.locator('#toasts').innerText()), 'B non ha l’avviso del compito');
     ok(await aspetta(pb, () => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', 10000), 'B non vede il numero sul pulsante Compiti');
-    await pb.evaluate(async id => Compiti.rispondi(id, 'proposta', { scadenza: '2027-01-20', motivo: 'aspetto i documenti' }), id);
-    ok(await aspetta(pa, async ([id, d]) => (await Compiti.lista()).find(c => c.id === id)?.risposte?.[d]?.tipo === 'proposta', 30000, [id, dB]), 'A non vede la proposta');
-    await pa.evaluate(async ([id, d]) => Compiti.decidi(id, d, true), [id, dB]);
-    ok(await aspetta(pb, async id => { const c = (await Compiti.lista()).find(c => c.id === id); return c?.scadenza === '2027-01-20' && c.stato === 'in corso' && c.storia.some(v => v.cosa === 'rimodulato' && /aspetto i documenti/.test(v.motivo)); }, 30000, id), 'la nuova scadenza (con il motivo nella cronologia) non è arrivata a B');
-    await pb.evaluate(async id => Compiti.stato(id, 'completato'), id);
-    ok(await aspetta(pa, async id => (await Compiti.lista()).find(c => c.id === id)?.stato === 'da verificare', 30000, id), 'per A il compito non è «da verificare»');
-    await pa.evaluate(async id => Compiti.stato(id, 'completato'), id);
-    ok(await aspetta(pb, async id => (await Compiti.lista()).find(c => c.id === id)?.stato === 'completato', 30000, id), 'l’approvazione non è arrivata a B');
+    await pb.evaluate(async id => file360.Compiti.rispondi(id, 'proposta', { scadenza: '2027-01-20', motivo: 'aspetto i documenti' }), id);
+    ok(await aspetta(pa, async ([id, d]) => (await file360.Compiti.lista()).find(c => c.id === id)?.risposte?.[d]?.tipo === 'proposta', 30000, [id, dB]), 'A non vede la proposta');
+    await pa.evaluate(async ([id, d]) => file360.Compiti.decidi(id, d, true), [id, dB]);
+    ok(await aspetta(pb, async id => { const c = (await file360.Compiti.lista()).find(c => c.id === id); return c?.scadenza === '2027-01-20' && c.stato === 'in corso' && c.storia.some(v => v.cosa === 'rimodulato' && /aspetto i documenti/.test(v.motivo)); }, 30000, id), 'la nuova scadenza (con il motivo nella cronologia) non è arrivata a B');
+    await pb.evaluate(async id => file360.Compiti.stato(id, 'completato'), id);
+    ok(await aspetta(pa, async id => (await file360.Compiti.lista()).find(c => c.id === id)?.stato === 'da verificare', 30000, id), 'per A il compito non è «da verificare»');
+    await pa.evaluate(async id => file360.Compiti.stato(id, 'completato'), id);
+    ok(await aspetta(pb, async id => (await file360.Compiti.lista()).find(c => c.id === id)?.stato === 'completato', 30000, id), 'l’approvazione non è arrivata a B');
     // solo chi partecipa può cambiare un compito: un messaggio finto da un estraneo non tocca nulla
-    const prima = await pb.evaluate(async id => (await Compiti.lista()).find(c => c.id === id).titolo, id);
-    await pb.evaluate(async ([id, a]) => { const c = (await Compiti.lista()).find(c => c.id === id); await Compiti.ricevi({ cp: { compito: { ...c, titolo: 'manomesso', aggiornato: Date.now() + 1e6 } }, da: 'estraneo', nome: 'X' }); }, [id, dA]);
-    ok(await pb.evaluate(async id => (await Compiti.lista()).find(c => c.id === id).titolo, id) === prima, 'un estraneo ha cambiato il compito');
+    const prima = await pb.evaluate(async id => (await file360.Compiti.lista()).find(c => c.id === id).titolo, id);
+    await pb.evaluate(async ([id, a]) => { const c = (await file360.Compiti.lista()).find(c => c.id === id); await file360.Compiti.ricevi({ cp: { compito: { ...c, titolo: 'manomesso', aggiornato: Date.now() + 1e6 } }, da: 'estraneo', nome: 'X' }); }, [id, dA]);
+    ok(await pb.evaluate(async id => (await file360.Compiti.lista()).find(c => c.id === id).titolo, id) === prima, 'un estraneo ha cambiato il compito');
   });
   await prova('A allega 3 file (uno da 24 MB): arrivano nella chat di B ma non finiscono da soli sul computer; con «Scarica» sono identici', async () => {
     const dir = tmp('rete-'), files = [];
@@ -114,7 +114,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     pb.off('download', presa);
   });
   await prova('avviso in qualunque schermata: B lavora in un altro strumento, riceve il messaggio con il testo e risponde da lì', async () => {
-    await pb.goto(BASE + '/comprimere-pdf/'); await pb.waitForFunction(() => typeof Rete !== 'undefined' && Rete.attiva, null, { timeout: 30000 });
+    await pb.goto(BASE + '/comprimere-pdf/'); await pb.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva, null, { timeout: 30000 });
     await pa.fill('.ch-in', 'Mi mandi il contratto firmato?'); await pa.press('.ch-in', 'Enter');
     await pb.waitForSelector('.ch-av', { timeout: 30000 });
     ok(/Mi mandi il contratto firmato\?/.test(await pb.locator('.ch-av').innerText()), 'l\'avviso non mostra il testo');
@@ -127,7 +127,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     await pa.fill('.ch-in', 'Ti aspetto alle 16'); await pa.press('.ch-in', 'Enter');
     await pb.waitForFunction(() => (window.__notifiche || []).some(n => n[1] === 'Ti aspetto alle 16' && n[2]), null, { timeout: 30000 }).catch(() => { throw new Error('nessun avviso del computer (che resta finché non lo chiudi)'); });
     await pb.goto(BASE + '/passa-file/#rete'); await pb.waitForSelector('.ch-c', { timeout: 20000 });
-    await pb.locator('.ch-c', { hasText: await pa.evaluate(async () => (await Passa.identita()).nome) }).first().click(); await pb.waitForSelector('.ch-h h3');
+    await pb.locator('.ch-c', { hasText: await pa.evaluate(async () => (await file360.Passa.identita()).nome) }).first().click(); await pb.waitForSelector('.ch-h h3');
     void sist;
   });
   await prova('copia: il testo di un messaggio, di più messaggi scelti e di tutta la conversazione', async () => {
@@ -147,20 +147,20 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     ok(/Ciao, ti mando la relazione\./.test(t) && /📎 archivio\.zip/.test(t) && /Ti aspetto alle 16/.test(t), 'conversazione copiata incompleta');
   });
   await prova('il nome di B arriva ad A cifrato e A lo legge con la chiave dello studio', async () => {
-    if (PONTE) ok(await pa.evaluate(() => Rete.modo) === 'ponte', 'non usa il ponte');
+    if (PONTE) ok(await pa.evaluate(() => file360.Rete.modo) === 'ponte', 'non usa il ponte');
     else { const r = await pa.evaluate(async () => { const x = await fetch('/api/rete'); return x.status; }); ok(r === 200, 'servizio'); }
     const nome = nomeB; ok(nome && nome.length > 1, 'nome');
-    const vista = await pa.evaluate(() => JSON.stringify(Rete.membri)); ok(vista.includes(nome), 'A deve vedere il nome di B (decifrato)');
+    const vista = await pa.evaluate(() => JSON.stringify(file360.Rete.membri)); ok(vista.includes(nome), 'A deve vedere il nome di B (decifrato)');
   });
   await prova('un file per B mentre file360 è chiuso su B: va in coda e parte da solo quando B riapre', async () => {
-    const dB = await pb.evaluate(() => Rete.io); await pb.close();
-    await pa.evaluate(async d => { await Rete.inCoda(d, [new File(['contenuto in coda ' + 'x'.repeat(5000)], 'in-coda.txt', { type: 'text/plain' })]); }, dB);
+    const dB = await pb.evaluate(() => file360.Rete.io); await pb.close();
+    await pa.evaluate(async d => { await file360.Rete.inCoda(d, [new File(['contenuto in coda ' + 'x'.repeat(5000)], 'in-coda.txt', { type: 'text/plain' })]); }, dB);
     const pb2 = await ctxB.newPage(); const arrivi = []; pb2.on('download', d => arrivi.push(d)); pb2.on('pageerror', e => console.log('  errore pagina B2:', e.message));
     await pb2.goto(BASE + '/');   // una pagina qualsiasi di file360: la rete parte da sola
-    const testo = await aspetta(pb2, async () => { if (typeof Rete === 'undefined' || !Rete.storia) return null; const x = (await Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'in-coda.txt' && f.stato === 'arrivato')); if (!x) return null; const f = await Rete.fileDa(x.id, 'in-coda.txt'); return f ? await f.file.text() : null; });
+    const testo = await aspetta(pb2, async () => { if (typeof file360.Rete === 'undefined' || !file360.Rete.storia) return null; const x = (await file360.Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'in-coda.txt' && f.stato === 'arrivato')); if (!x) return null; const f = await file360.Rete.fileDa(x.id, 'in-coda.txt'); return f ? await f.file.text() : null; });
     ok(testo && testo.startsWith('contenuto in coda'), 'il file in coda non è arrivato nella chat');
     ok(arrivi.length === 0, 'il file in coda è finito da solo nel computer');
-    ok((await pa.evaluate(() => Rete.coda())).length === 0, 'la coda non si è svuotata');
+    ok((await pa.evaluate(() => file360.Rete.coda())).length === 0, 'la coda non si è svuotata');
   });
   await prova('un terzo computer entra; A scrive a tutto lo studio e poi a un gruppo (B e C): arriva a tutti e due', async () => {
     const C = await chromium.launch(); const ctxC = await C.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
@@ -171,13 +171,13 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
       await pc.fill('.rt-in-cod', codice); await pc.locator('.rt-card button', { hasText: 'Entra' }).click();
       await pc.waitForSelector('.ch-c', { timeout: 15000 });
       const pb2 = ctxB.pages().find(p => !p.isClosed()) || pb;
-      await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForFunction(() => typeof Rete !== 'undefined' && Rete.altri().filter(m => Rete.statoDi(m) === 'acceso').length >= 2, null, { timeout: 30000 });
+      await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.altri().filter(m => file360.Rete.statoDi(m) === 'acceso').length >= 2, null, { timeout: 30000 });
       await pa.locator('.ch-c[data-g="*"]').click();
       const dir = tmp('rete-'), p1 = path.join(dir, 'circolare.pdf'); fs.writeFileSync(p1, crypto.randomBytes(50e3));
       const dlC = [], dlB = []; pc.on('download', d => dlC.push(d)); pb2.on('download', d => dlB.push(d));
       await pa.locator('.ch-comp input[type=file]').setInputFiles([p1]); await pa.fill('.ch-in', 'Avviso per tutti: nuova circolare'); await pa.press('.ch-in', 'Enter');
       await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
-      const arrivata = async p => !!(await aspetta(p, async () => (await Rete.storia()).some(x => x.g === '*' && (x.files || []).some(f => f.nome === 'circolare.pdf' && f.stato === 'arrivato')), 30000));
+      const arrivata = async p => !!(await aspetta(p, async () => (await file360.Rete.storia()).some(x => x.g === '*' && (x.files || []).some(f => f.nome === 'circolare.pdf' && f.stato === 'arrivato')), 30000));
       ok(await arrivata(pb2) && await arrivata(pc), 'la circolare non è arrivata a tutti e due');
       ok(dlB.length === 0 && dlC.length === 0, 'la circolare è finita da sola nei computer');
       await pc.waitForSelector('.ch-c[data-g="*"] .ch-badge', { timeout: 10000 });
@@ -192,7 +192,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
       await pa.waitForFunction(() => /consegnato a tutti \(2\)/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 });
       // C è nella chat: la conversazione di gruppo compare tra i gruppi; B è sulla home: avviso con «Rispondi» e messaggio nella storia
       await pc.waitForFunction(() => [...document.querySelectorAll('.ch-c')].some(c => c.dataset.g.split(',').length === 3 && /Riunione alle 15/.test(c.innerText) && /Segreteria/.test(c.innerText)), null, { timeout: 15000 }).catch(() => { throw new Error('C non ha la conversazione di gruppo «Segreteria»'); });
-      await finche(pb2, async () => (await Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
+      await finche(pb2, async () => (await file360.Rete.storia()).some(x => x.g.split(',').length === 3 && x.testo === 'Riunione alle 15'), null, { timeout: 15000 }).catch(() => { throw new Error('B non ha il messaggio di gruppo'); });
       // l'avviso passa dopo qualche secondo; il pulsante dei messaggi da leggere resta finché non li leggi
       await pb2.waitForSelector('.ch-pill', { timeout: 8000 }).catch(() => { throw new Error('B (fuori dalla chat) non ha il pulsante dei messaggi nuovi'); });
       ok(/messagg/.test(await pb2.locator('.ch-pill').innerText()), 'pulsante dei messaggi senza testo');
@@ -206,36 +206,36 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     } finally { await C.close(); }
   });
   await prova('dal risultato di uno strumento: «Manda a …» il computer dello studio', async () => {
-    await pa.goto(BASE + '/passa-file/'); await pa.waitForFunction(() => typeof Rete !== 'undefined' && Rete.attiva && Rete.altri().length > 0, null, { timeout: 20000 });
-    const b = await pa.evaluate(() => { const el = reteBtn([{ bytes: new Uint8Array([37, 80, 68, 70]), name: 'risultato.pdf', type: 'application/pdf' }], 'big'); return el ? el.textContent : null; });
+    await pa.goto(BASE + '/passa-file/'); await pa.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva && file360.Rete.altri().length > 0, null, { timeout: 20000 });
+    const b = await pa.evaluate(() => { const el = file360.reteBtn([{ bytes: new Uint8Array([37, 80, 68, 70]), name: 'risultato.pdf', type: 'application/pdf' }], 'big'); return el ? el.textContent : null; });
     ok(b && /Manda a /.test(b), 'pulsante assente: ' + b);
   });
   await prova('cassetta dello studio: B ha file360 chiuso, A manda testo e file e spegne; B riapre e li riceve, A poi vede «consegnato»', async () => {
     if (process.env.SENZA_CASSETTA === '1') return;
     const pbx = ctxB.pages().find(p => !p.isClosed()) || await ctxB.newPage(); if (pbx.url() === 'about:blank') await pbx.goto(BASE + '/');
-    await pbx.waitForFunction(() => typeof Rete !== 'undefined' && Rete.io, null, { timeout: 20000 }); const dB = await pbx.evaluate(() => Rete.io);
+    await pbx.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.io, null, { timeout: 20000 }); const dB = await pbx.evaluate(() => file360.Rete.io);
     for (const p of ctxB.pages()) await p.close();
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.ch-c', { timeout: 20000 });
-    await pa.waitForFunction(d => Rete.statoDi(Rete.altri().find(m => m.d === d)) === 'spento', dB, { timeout: 60000 });
-    await pa.locator(`.ch-c[data-g="${await pa.evaluate(d => [Rete.io, d].sort().join(','), dB)}"]`).click(); await pa.waitForSelector('.ch-in');
+    await pa.waitForFunction(d => file360.Rete.statoDi(file360.Rete.altri().find(m => m.d === d)) === 'spento', dB, { timeout: 60000 });
+    await pa.locator(`.ch-c[data-g="${await pa.evaluate(d => [file360.Rete.io, d].sort().join(','), dB)}"]`).click(); await pa.waitForSelector('.ch-in');
     const dir = tmp('cas-'), pf = path.join(dir, 'per-quando-torna.pdf'), dati = crypto.randomBytes(5.2e6); fs.writeFileSync(pf, dati);
     await pa.locator('.ch-comp input[type=file]').setInputFiles([pf]); await pa.fill('.ch-in', 'Te lo lascio nella cassetta'); await pa.press('.ch-in', 'Enter');
-    await pa.waitForFunction(() => /cassetta/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('non è andato nella cassetta: ' + await pa.evaluate(async () => JSON.stringify((await Rete.storia()).slice(-2).map(x => ({ t: x.testo, s: x.stati, f: x.files?.length, g: x.g.length })))) + ' | ' + await pa.evaluate(() => document.querySelector('.ch-log')?.lastElementChild?.outerHTML.slice(0, 300))); });
+    await pa.waitForFunction(() => /cassetta/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('non è andato nella cassetta: ' + await pa.evaluate(async () => JSON.stringify((await file360.Rete.storia()).slice(-2).map(x => ({ t: x.testo, s: x.stati, f: x.files?.length, g: x.g.length })))) + ' | ' + await pa.evaluate(() => document.querySelector('.ch-log')?.lastElementChild?.outerHTML.slice(0, 300))); });
     for (const p of ctxA.pages()) await p.close();   // anche chi manda spegne
     const pb3 = await ctxB.newPage(), arrivi = []; pb3.on('download', d => arrivi.push(d)); pb3.on('pageerror', e => console.log('  errore pagina B3:', e.message));
     await pb3.goto(BASE + '/');
-    const impronta = await aspetta(pb3, async () => { if (typeof Rete === 'undefined' || !Rete.storia) return null; const x = (await Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'per-quando-torna.pdf' && f.stato === 'arrivato')); if (!x) return null; const f = await Rete.fileDa(x.id, 'per-quando-torna.pdf'); if (!f) return null; return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.file.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); }, 45000);
-    if (!impronta) console.log('  debug B:', await pb3.evaluate(async () => { const g = Rete._g?.(); const r = await fetch('/api/cassetta/?op=stato').then(r => r.json()); let el = null; try { el = await fetch('/api/cassetta/?op=elenco&g=' + g + '&a=' + Rete.io).then(r => r.text()); } catch (e) { el = e.message; } return JSON.stringify({ attiva: Rete.attiva, stato: r, g, io: Rete.io, membri: Rete.membri.map(m => ({ d: m.d, pk: !!m.pk })), el: String(el).slice(0, 300) }); }));
+    const impronta = await aspetta(pb3, async () => { if (typeof file360.Rete === 'undefined' || !file360.Rete.storia) return null; const x = (await file360.Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'per-quando-torna.pdf' && f.stato === 'arrivato')); if (!x) return null; const f = await file360.Rete.fileDa(x.id, 'per-quando-torna.pdf'); if (!f) return null; return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.file.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); }, 45000);
+    if (!impronta) console.log('  debug B:', await pb3.evaluate(async () => { const g = file360.Rete._g?.(); const r = await fetch('/api/cassetta/?op=stato').then(r => r.json()); let el = null; try { el = await fetch('/api/cassetta/?op=elenco&g=' + g + '&a=' + file360.Rete.io).then(r => r.text()); } catch (e) { el = e.message; } return JSON.stringify({ attiva: file360.Rete.attiva, stato: r, g, io: file360.Rete.io, membri: file360.Rete.membri.map(m => ({ d: m.d, pk: !!m.pk })), el: String(el).slice(0, 300) }); }));
     ok(impronta, 'il file della cassetta non è arrivato nella chat');
     ok(impronta === sha(dati), 'arrivato diverso');
     ok(arrivi.length === 0, 'il file della cassetta è finito da solo nel computer');
-    ok(await pb3.evaluate(async () => (await Rete.storia()).some(x => x.testo === 'Te lo lascio nella cassetta' && x.dir === 'in')), 'il testo non è nella conversazione di B');
+    ok(await pb3.evaluate(async () => (await file360.Rete.storia()).some(x => x.testo === 'Te lo lascio nella cassetta' && x.dir === 'in')), 'il testo non è nella conversazione di B');
     await pb3.waitForSelector('.ch-pill', { timeout: 8000 }).catch(() => { throw new Error('B non vede i messaggi nuovi'); });
     const L = await (await fetch(BASE + '/__test/blob')).json();
     ok(!L.some(x => x.p.startsWith('cassetta/') && x.p.includes('/' + dB + '/')), 'la cassetta di B non si è svuotata');
     const pa3 = await ctxA.newPage(); await pa3.goto(BASE + '/passa-file/#rete');
     // «consegnato» (due spunte) o, se B l'ha già aperto, «visualizzato» (che vuol dire anche consegnato)
-    await pa3.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify([(await Rete.storia()).slice(-1)[0]?.stati, (await Rete.storia()).slice(-1)[0]?.visti, document.querySelector('.ch-m.out:last-child .ch-st')?.innerText, document.querySelectorAll('.ch-m.out').length]))); });
+    await pa3.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify([(await file360.Rete.storia()).slice(-1)[0]?.stati, (await file360.Rete.storia()).slice(-1)[0]?.visti, document.querySelector('.ch-m.out:last-child .ch-st')?.innerText, document.querySelectorAll('.ch-m.out').length]))); });
   });
   await A.close(); await B.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

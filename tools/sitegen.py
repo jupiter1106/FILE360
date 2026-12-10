@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Il sito pubblicato (cartella per Netlify), ricavato dal file unico senza cambiarne il comportamento:
 
-- il codice e lo stile diventano file a parte con l'impronta nel nome (si tengono in memoria per un anno, si cambiano
-  solo quando cambia il contenuto); i blocchi dei moduli restano «da eseguire quando servono», come nel file unico;
+- il codice sono i moduli ES compattati (tools/build/bundle.js) e lo stile un file a parte, con l'impronta nel nome (si
+  tengono in memoria per un anno, si cambiano solo quando cambia il contenuto); i moduli rimandati si scaricano quando servono;
 - i dati pesanti (dizionario, caratteri, elenco AgID, lettore HEIC…) diventano file scaricati solo quando servono;
 - il motore OCR e i modelli di lingua sono pubblicati accanto alle pagine: nessuna richiesta ad altri domini;
 - la CSP non ammette script scritti nella pagina se non quelli elencati per impronta (niente 'unsafe-inline');
@@ -69,11 +69,21 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     html = re.sub(r'<style[^>]*>(.*?)</style>', take_style, html, flags=re.S)
 
     # 2. script
+    # il codice di file360: i moduli ES compattati da tools/build/bundle.js (dist/moduli/sito), già con l'impronta nel nome.
+    # Il nucleo parte con <script type="module"> (più i file che importa subito, chiesti insieme); i moduli rimandati li
+    # chiede carica() con import() quando servono, o in sottofondo (OFFICINA_MODULI)
+    man = json.loads((ROOT / 'dist' / 'moduli' / 'manifesto.json').read_text(encoding='utf-8'))['sito']
+    for n in man['file']:
+        cont = (ROOT / 'dist' / 'moduli' / 'sito' / n).read_bytes(); (assets / n).write_bytes(cont); written[n] = len(cont)
+    url_m = lambda n: '/assets/' + n
     js_n = [0]
     def take_script(m):
         nonlocal pdfworker
         attrs, body = m.group(1), m.group(2)
         typ = (re.search(r'type="([^"]+)"', attrs) or [None, ''])[1]
+        if typ == 'text/x-file360-mod': return ''   # moduli rimandati del file unico: sul sito sono file a parte
+        if 'id="file360-nucleo"' in attrs:
+            return ''.join(f'<link rel="modulepreload" href="{url_m(n)}">' for n in man['subito'] if n != man['ingresso']) + f'<script type="module" src="{url_m(man["ingresso"])}"></script>'
         if typ == 'text/x-officina-gz':
             name = re.search(r'id="lazy-([\w-]+)"', attrs).group(1)
             code = gzip.decompress(base64.b64decode(body.strip()))
@@ -123,6 +133,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     cfg = ("window.OFFICINA_ENV='site';window.OFFICINA_BASE=location.origin+'/';window.OFFICINA_PWA=1;"
            "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e});"
            f"window.OFFICINA_PDFWORKER={json.dumps(pdfworker)};window.OFFICINA_LIBS={json.dumps(libs)};window.OFFICINA_DATA={json.dumps(data)};"
+           f"window.OFFICINA_MODULI={json.dumps({'sottofondo': [url_m(n) for n in man['sottofondo']], 'strumenti': [url_m(n) for n in man['strumenti']]}, separators=(',', ':'))};"
            + (f"window.OFFICINA_SITE={json.dumps(site_url.rstrip('/') + '/')};" if site_url else '')
            + (f"window.OFFICINA_MAPPA={json.dumps(mappa)};" if mappa else ''))
     hashes.append(sha256_b64(cfg))
@@ -145,7 +156,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     # 5. CSP con le impronte (nessuno script scritto nella pagina senza impronta, nessun dominio esterno)
     csp = csp_parts(hashes)
     if _MINI['n']: print(f"  codice compattato: {_MINI['n']} blocchi, da {_MINI['prima'] // 1024} KB a {_MINI['dopo'] // 1024} KB")
-    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes)}
+    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes), 'subito': [url_m(n) for n in man['subito']]}
 
 
 def pages(out: pathlib.Path, base_html: str, site_url: str = '') -> dict:

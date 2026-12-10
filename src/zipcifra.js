@@ -7,7 +7,7 @@
    AES e SHA-1 sono scritti qui perché il WebCrypto del browser non ha il contatore little-endian né un HMAC a pezzi
    (i file possono essere di centinaia di MB e si cifrano mentre si leggono).
    ===================================================================== */
-const ZipCifra = (() => {
+export const ZipCifra = (() => {
   /* ---------- AES (solo cifratura: al CTR basta quella) ---------- */
   const SBOX = new Uint8Array(256), M0 = new Uint32Array(256), M1 = new Uint32Array(256), M2 = new Uint32Array(256), M3 = new Uint32Array(256);
   (() => {

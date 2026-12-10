@@ -7,7 +7,7 @@ const C = f => path.join(__dirname, 'corpus', f);
 const MORE = { estrattoconto: ['estratto-conto.pdf'], f24: ['f24.pdf'], visure: ['visura-camerale.pdf'], laboratorio: ['referto-1.pdf'], conforme: ['contratto.pdf'], misure: ['tavola-a1.pdf'], conta: ['tesi.pdf'], tesi: ['tesi.pdf'], vettoriale: ['timbro.png'], tavola: ['tavola-a1.pdf'], xbrl: null, analisi: null, qrsepa: ['IT01234567890_FPR01.xml'] };
 (async () => {
   const b = await chromium.launch(); const out = [];
-  const ids = await (async () => { const { ctx, page } = await open(b); const r = await page.evaluate(() => Object.keys(TOOLS)); await ctx.close(); return r; })();
+  const ids = await (async () => { const { ctx, page } = await open(b); const r = await page.evaluate(() => Object.keys(file360.TOOLS)); await ctx.close(); return r; })();
   for (const scheme of ['light', 'dark']) for (const id of (process.env.ONLY ? process.env.ONLY.split(',') : ['', ...ids])) {
     const { ctx, page } = await open(b, 'desk1440', scheme);
     try {

@@ -1,6 +1,6 @@
 # Invia file e Dal telefono
 
-Passaggio di file tra telefono e computer, diretto e cifrato: i file non passano da nessun server. Codice: `src/passa.js` (motore e interfaccia), `src/telefono.js` (scanner dal telefono, abbinamento e chiamata sul ponte) e `src/vendor/jsqr-1.4.0.txt` (lettore di QR jsQR 1.4.0, Apache 2.0), caricati solo quando servono.
+Passaggio di file tra telefono e computer, diretto e cifrato: i file non passano da nessun server. Codice: `src/passa.js` (motore e interfaccia), `src/telefono.js` (scanner dal telefono, abbinamento e chiamata sul ponte) e `src/vendor/jsqr-1.4.0.js` (lettore di QR jsQR 1.4.0, Apache 2.0), caricati solo quando servono.
 
 ## Come si collegano
 

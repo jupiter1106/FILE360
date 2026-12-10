@@ -1,7 +1,16 @@
+import { Busy, Errors, Jobs, OPEN_MODALS, Stato, Store, Viewer, cameraButton, carica, clamp, closeAllModals, download, fmtSize, iconBtn, inLegacy, isImage, isPdf, loadLib, modal, pdfDocument, plural, saveDoc, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { CAT_STYLE, FISCAL_GROUP, GROUPS, InstallTip, SEO, SHORT_DESC, TOOLS, dropOpens, handoff, nav, onLeave, pendingHandoff, starWrap, urlFor } from './01-motore-testo-pdf.js';
+import { Favs } from './02-preferiti-recenti-e-command.js';
+import { DocInsight, zipNames } from './04-lavoro-anticipato.js';
+import { askText } from './05-impaginazione-tutte-le-pagine.js';
+import { Cloud, Ricette } from './16-firma-digitale-pades-con.js';
+import { Orbita } from './18-orbita.js';
+import { Apri } from './22-apri.js';
+import { IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 /* =====================================================================
    Anteprima di un risultato prima di scaricarlo: PDF (pagine), immagini, Word, Excel, CSV, testo/XML, ZIP
    ===================================================================== */
-const Preview = (() => {
+export const Preview = (() => {
   const ext = n => (String(n).match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
   const KIND = { pdf: 'pdf', png: 'img', jpg: 'img', jpeg: 'img', webp: 'img', gif: 'img', bmp: 'img', svg: 'img', docx: 'docx', xlsx: 'xlsx', csv: 'csv',
     txt: 'text', xml: 'text', json: 'text', html: 'text', htm: 'text', md: 'text', zip: 'zip' };
@@ -263,7 +272,7 @@ const Preview = (() => {
      adsense: { client: 'ca-pub-…', slots: { home, 'tool-info', 'tool-side' } }
    Con ?anteprima-pubblicita nell'indirizzo gli spazi si vedono vuoti, con le misure, per provarli.
    ===================================================================== */
-const Ads = (() => {
+export const Ads = (() => {
   const C = window.OFFICINA_ADS || { mode: 'off' };
   let preview = false; try { preview = /[?&]anteprima-pubblicita\b/.test(location.search) || sessionStorage.getItem('officina-ads-preview') === '1'; if (preview) sessionStorage.setItem('officina-ads-preview', '1'); } catch { }
   const mode = preview ? 'preview' : (C.mode || 'off');
@@ -323,7 +332,7 @@ const Ads = (() => {
 /* ---------- contatore pubblico: quanti documenti sono stati elaborati dal lancio ----------
    Il sito invia solo un numero (quanti file sono stati aperti), mai nomi o contenuti.
    Configurazione: window.OFFICINA_COUNTER = { url: '/api/contatore', min: 500 } */
-const Counter = (() => {
+export const Counter = (() => {
   const C = window.OFFICINA_COUNTER || null;
   const enabled = () => IS_SITE && C && C.url;
   let pending = 0, timer = null, cache = null, shownAt = 0;
@@ -384,7 +393,7 @@ const Counter = (() => {
    Schema di ogni giro: prima l'azione (che cosa fai), poi la trasformazione
    e il risultato (che cosa ottieni); dissolvenza e si ricomincia.
    ===================================================================== */
-const Promo = (() => {
+export const Promo = (() => {
   const T = 7;                       // secondi per giro
   const EASE = 'cubic-bezier(.45,0,.25,1)', POP = 'cubic-bezier(.3,1.45,.5,1)', LIN = 'linear';
   const CSS = `
@@ -893,7 +902,7 @@ const Promo = (() => {
    gesti semplici). Solo trasformazioni e opacità: restano fluide anche quando il lavoro tiene
    impegnato il processore. Chi preferisce meno movimento vede un fotogramma fermo.
    ===================================================================== */
-const Loader = (() => {
+export const Loader = (() => {
   const D = 2.8; // secondi per giro
   // pagina: righe di testo (::before) e intestazione colorata (::after)
   const pg = (cls, st = '', inner = '') => `<i class="ld-pg ${cls}" style="${st}">${inner}</i>`;
@@ -1210,7 +1219,7 @@ const Loader = (() => {
    un dato, aggiungi una pagina bianca… Al cambio di strumento le modifiche fatte vengono
    applicate da sole e diventano una nuova versione (con cronologia per tornare indietro).
    ===================================================================== */
-const Flow = (() => {
+export const Flow = (() => {
   // strumenti che lavorano sul documento PDF attivo (nell'ordine della barra e della home)
   const BAR = [
     ['Modifica', ['modifica', 'moduli', 'oscura', 'numeri']],
@@ -1814,7 +1823,7 @@ const Flow = (() => {
    prodotti e il lavoro non ancora applicato nello strumento. Tutto si salva da solo in questo browser
    (IndexedDB): chiudi la scheda, torni domani e ritrovi tutto, come in un'app di grafica.
    ===================================================================== */
-const Projects = (() => {
+export const Projects = (() => {
   const ST = 'progetti', BL = 'blobs', MAX_RESULTS = 40, MAX_AGE_OPEN = 30 * 86400e3;
   let cur = null;                 // il progetto aperto in questa scheda (solo i dati, i file sono nell'archivio)
   const keyOf = new WeakMap();    // contenuto già salvato → chiave nell'archivio (le versioni non si salvano due volte)
@@ -2093,7 +2102,7 @@ const Projects = (() => {
   return { start, addFiles, addResults, list, openProject, remove, rename, forget, close, resumeCard, current: () => cur, gc, getBytes };
 })();
 // compatibilità: la home chiede la «ripresa»
-const Resume = { card: cb => Projects.resumeCard(cb), start: () => Projects.start() };
+export const Resume = { card: cb => Projects.resumeCard(cb), start: () => Projects.start() };
 setTimeout(() => { try { Projects.start(); } catch (e) { console.warn(e); } }, 0);
 
 /* =====================================================================

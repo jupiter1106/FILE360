@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 (async () => {
   const b = await chromium.launch(); const { page } = await open(b, 'desk1280');
   const xml = fs.readFileSync(path.join(__dirname, 'fixtures', 'IT01234567890_FPR01.xml'));
-  const b64 = await page.evaluate(async x => { Later.all(); const inv = FattureKit.leggiBytes(Uint8Array.from(atob(x), c => c.charCodeAt(0)), 'f.xml')[0]; const pdf = await FattureKit.creaPdf(inv, 'cmp'); let s = ''; for (const c of pdf) s += String.fromCharCode(c); return btoa(s); }, xml.toString('base64'));
+  const b64 = await page.evaluate(async x => { await file360.carica.tutti(); const inv = file360.FattureKit.leggiBytes(Uint8Array.from(atob(x), c => c.charCodeAt(0)), 'f.xml')[0]; const pdf = await file360.FattureKit.creaPdf(inv, 'cmp'); let s = ''; for (const c of pdf) s += String.fromCharCode(c); return btoa(s); }, xml.toString('base64'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fsc-')), src = path.join(dir, 'f.pdf'); fs.writeFileSync(src, Buffer.from(b64, 'base64'));
   execFileSync('pdftoppm', ['-r', '200', '-gray', '-png', src, path.join(dir, 'p')]);
   const pngs = fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort().map(f => path.join(dir, f));

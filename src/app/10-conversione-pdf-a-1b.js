@@ -1,9 +1,18 @@
+import { Busy, DPR, Errors, STD, canvasToBytes, carica, charOffsets, checkbox, clamp, fmtSize, guessFont, iconBtn, inlineText, lazyThumb, loadImage, modal, openPdf, parallelSlots, pdfDocument, pdfSafe, plural, prefetcher, renderPageCanvas, sec, seg, showResult, tick, toast, withBusy, workspace } from './00-avvio.js';
+import { PT, handoff } from './01-motore-testo-pdf.js';
+import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
+import { ImgKit } from './03-analisi-della-pagina-per.js';
+import { Report, itemCharBox } from './04-lavoro-anticipato.js';
+import { PDFACheck } from './09-verifica-pdf-a-iso.js';
+import { IMG_ACCEPT, IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
+import { PageText } from '../pro.js';
 /* =====================================================================
    Conversione PDF/A-1b / PDF/A-2b
    - pagine conformi: copiate e sanate (vettoriali, testo originale)
    - pagine non conformi: ricostruite (immagine + testo invisibile ricercabile)
    ===================================================================== */
-const PDFA = pigro(() => {
+export const PDFA = pigro(() => {
   const { PDFName, PDFDict, PDFArray, PDFRef, PDFNumber, PDFRawStream, PDFHexString, PDFString } = PDFLib;
   const N = s => PDFName.of(s);
   const ICC_B64 = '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';
@@ -913,7 +922,7 @@ const pdfaProfileLabel = r => `${r.profile} (ISO 19005-${r.part}, livello ${r.le
 
 /* conversione verificata: un file già conforme non si tocca; dopo la conversione il risultato si verifica con le regole
    della norma e le pagine ancora segnalate si ricostruiscono (poi, se serve, tutto il documento) */
-async function pdfaMake(bytes, pdfjs, opts = {}) {
+export async function pdfaMake(bytes, pdfjs, opts = {}) {
   const part = opts.part || 1;
   if (opts.keepValid !== false && opts.mode !== 'rebuild') {
     const pre = opts.pre || await PDFACheck.check(bytes, { part, level: 'B', yield: pdfaYield });
@@ -970,7 +979,7 @@ function pdfaReportBlocks(items) {
   return blocks;
 }
 
-async function startPdfa(stage, files, tool, { verify = false } = {}) {
+export async function startPdfa(stage, files, tool, { verify = false } = {}) {
   const docs = [];
   await withBusy('Apertura dei file…', async () => {
     for (const [i, f] of files.entries()) { Busy.set(i / files.length, f.name); try { docs.push(await openPdf(f)); } catch (e) { Errors.show(e, { file: f, skipped: files.length > 1 }); } }
@@ -1136,7 +1145,7 @@ async function startPdfa(stage, files, tool, { verify = false } = {}) {
    controlli italiani (codice fiscale, partita IVA, IBAN, CAP, e-mail/PEC, date),
    «I miei dati» per compilare in un clic, firme salvate sul dispositivo.
    ============================================================ */
-const FillKit = (() => {
+export const FillKit = (() => {
   /* ---------- metriche dei font standard (le stesse di pdf-lib) ---------- */
   const FAM_OF = name => {
     const s = String(name || '').toLowerCase();
@@ -1527,7 +1536,7 @@ const FillKit = (() => {
    modulo che ha la stessa voce. Tutto resta in questo browser; si può spegnere e cancellare.
    (In futuro, con il sito online: imparare anche dai moduli compilati da altri — vedi memoria del progetto.)
    ===================================================================== */
-const FormMemory = (() => {
+export const FormMemory = (() => {
   const KF = 'officina.moduli', KV = 'officina.moduli.valori', KON = 'officina.moduli.attiva';
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -1632,7 +1641,7 @@ const FormMemory = (() => {
 })();
 
 /* finestra «Memoria dei moduli»: cosa è ricordato, con la possibilità di cancellare */
-function formMemoryDialog(onChange) {
+export function formMemoryDialog(onChange) {
   const body = h('div', { class: 'fm-body' });
   const draw = () => {
     const L = FormMemory.list(), R = Object.entries(FormMemory.recurring());
@@ -1655,7 +1664,7 @@ function formMemoryDialog(onChange) {
    revisione, compilazione e salvataggio.
    Coordinate dei campi: "display" = pagina come mostrata, in punti, origine in alto a sinistra.
    ===================================================================== */
-const FormDetect = (() => {
+export const FormDetect = (() => {
   // caselle scritte come carattere: Unicode e le caselle di Wingdings di Word (codici privati)
   const BOX_CH = /[☐□▢❏❑❒◻☑☒⬜\uF06F\uF071\uF072\uF0A8\uF0FD\uF0FE]/, BOX_PUA = /[\uF06F\uF071\uF072\uF0A8\uF0FD\uF0FE]/;
   const DEFAULTS = { boxes: true, lines: true, checks: true, combs: true, dots: true, colon: true, tint: true };

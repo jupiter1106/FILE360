@@ -12,7 +12,7 @@ const D = path.join(__dirname, 'tabelle'), GT = JSON.parse(fs.readFileSync(path.
 const only = process.argv[2];
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
 const toks = s => norm(s).split(/[^a-z0-9,.'\/-]+/).filter(Boolean);
-const toolWith = async (page, id, files) => { await page.evaluate(i => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 40); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached', timeout: 30000 }); await page.locator('.tool .dz-input').first().setInputFiles(files); };
+const toolWith = async (page, id, files) => { await page.evaluate(i => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = i; }, 40); }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached', timeout: 30000 }); await page.locator('.tool .dz-input').first().setInputFiles(files); };
 const run = async (page, ms = 300000) => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: ms }); await page.waitForTimeout(300); };
 const scarica = async page => { const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .res-main, .modal.res .btn.primary').first().click()]); return fs.readFileSync(await dl.path()).toString('base64'); };
 

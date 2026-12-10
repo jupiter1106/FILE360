@@ -12,6 +12,10 @@
    non resta a metà. Nessun file lascia il computer.
    Usa il motore ZIP di file360 (zipdivisa.js, zipcifra.js), le icone (ICONS) e lo stile del sito.
    ===================================================================== */
+import { ICONS } from '../app/icone.js';
+import { ZipCifra } from '../zipcifra.js';
+import { ZipDivisa } from '../zipdivisa.js';
+
 const Cartella = (() => {
   const Z = ZipDivisa;
   const $ = s => document.querySelector(s);
@@ -762,4 +766,6 @@ const Consegne = (() => {
   };
 })();
 
+// superficie per le prove automatiche (come window.file360 nella pagina principale)
+window.file360 = { Cartella };
 Cartella.avvia();

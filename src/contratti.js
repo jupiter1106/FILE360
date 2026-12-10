@@ -1,3 +1,10 @@
+import { checkbox, download, modal, openPdf, plural, seg, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { FillKit } from './app/10-conversione-pdf-a-1b.js';
+import { h, ic } from './app/fondamenta.js';
+import { COMUNI_IT } from './comuni-it.js';
+import { FlowPdf } from './office.js';
+import { CatastoRead, DocRead } from './pro.js';
 /* =====================================================================
    Contratti di locazione e comodato (analisi e fonti in CONTRATTI.md)
    Compilazione guidata nella colonna laterale, anteprima del contratto dal vivo, clausole facoltative con i loro
@@ -7,7 +14,7 @@
    (deposito oltre tre mensilità, foro diverso da quello dell'immobile, registro tutto al conduttore, aggiornamento
    oltre il 75% nell'uso diverso, rinuncia all'avviamento). Tutto resta nel browser.
    ===================================================================== */
-const Contratti = (() => {
+export const Contratti = (() => {
   /* ---------- tipi di contratto ---------- */
   const TIPI = {
     libero: { label: 'Abitativo 4+4 (canone libero)', desc: 'Il più diffuso: canone libero, 4 anni rinnovabili di altri 4.', titolo: 'CONTRATTO DI LOCAZIONE AD USO ABITATIVO', sotto: 'ai sensi dell’art. 2, comma 1, della legge 9 dicembre 1998, n. 431', anni: [4, 30], abit: true },
@@ -858,7 +865,7 @@ const Contratti = (() => {
 })();
 
 /* ---------- lo strumento: colonna laterale con i dati, anteprima del contratto dal vivo ---------- */
-async function startContratto(stage, files = []) {
+export async function startContratto(stage, files = []) {
   const C = Contratti, KEY = 'officina-contratto', DAY = 864e5;
   const load = () => { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.st && Date.now() - x.t < 30 * DAY ? x : null; } catch { return null; } };
   const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), st })); } catch { } };

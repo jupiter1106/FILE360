@@ -135,12 +135,12 @@ const PHASES = {
   async ripetizione(b) {
     const { ctx, page } = await open(b, 'desk1440'); const out = [];
     for (let k = 0; k < 12; k++) {
-      await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'comprimi'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+      await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'comprimi'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
       await page.locator('.tool .dz-input').first().setInputFiles(FX('pesante.pdf')); await page.waitForSelector('.tool .btn-run:not([disabled])', { timeout: 60000 });
       await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.keyboard.press('Escape');
-      await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'modifica'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+      await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'modifica'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
       await page.locator('.tool .dz-input').first().setInputFiles(FX('contratto.pdf')); await page.waitForSelector('.v-overlay .ln', { timeout: 60000 });
-      await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(500);
+      await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; }); await page.waitForTimeout(500);
       const h = await page.evaluate(async () => { if (window.gc) window.gc(); await new Promise(r => setTimeout(r, 300)); return Math.round(performance.memory.usedJSHeapSize / 1048576); });
       out.push(h); console.log(`giro ${k + 1}: ${h} MB`);
     }
@@ -159,7 +159,7 @@ const PHASES = {
         r.freed = await page.waitForFunction(() => !document.querySelector('.scrim.busy'), null, { timeout: 30000 }).then(() => Date.now() - t0).catch(() => null);
         r.resultShown = !!(await page.locator('.modal.res').count());
         // si può subito rifare un lavoro piccolo
-        await page.evaluate(() => { try { Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'unisci'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+        await page.evaluate(() => { try { file360.Flow.close(); } catch { } location.hash = ''; setTimeout(() => { location.hash = 'unisci'; }, 40); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
         await page.locator('.tool .dz-input').first().setInputFiles([FX('contratto.pdf'), FX('appunti-2.pdf')]); await page.waitForSelector('.tool .btn-run:not([disabled])'); await page.locator('.tool .btn-run').last().click();
         r.after = await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }).then(() => 'ok').catch(() => 'NON RIPARTE');
       } catch (e) { r.err = e.message.split('\n')[0].slice(0, 120); }

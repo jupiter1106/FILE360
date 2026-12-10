@@ -210,7 +210,7 @@ if OUT:
                    umani=[round(float(x), 3) for x in hum[::max(1, len(hum) // 200)]])
     if OUT.endswith('.js'):
         open(OUT, 'w').write('/* Modello statistico del rilevatore AI: generato da tools/rilevaai_modello.py, non modificare a mano. */\n'
-                             'RilevaAI.usaModello(' + json.dumps(M, separators=(',', ':')) + ');\n')
+                             'export const MODELLO_AI = ' + json.dumps(M, separators=(',', ':')) + ';\n')
     else: json.dump(M, open(OUT, 'w'))
     print('scritto', OUT, os.path.getsize(OUT), 'byte; pesi', len(nz))
 if arg('dump', ''):

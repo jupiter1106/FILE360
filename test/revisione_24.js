@@ -130,7 +130,7 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
       await p.keyboard.press('Escape');
       // documento aperto: «Cosa ho notato» e ricerca dei servizi
       const pdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'contratto.pdf')).toString('base64');
-      await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
+      await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await file360.Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
       await p.waitForSelector('.wb-doc', { timeout: 20000 }); await p.waitForSelector('.wb-ins-t, .insight', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(1800);
       segna(vista, 'documento aperto', '«Cosa ho notato» presente', await p.locator('.wb-ins-t, .ins-box .insight, .insight').count() > 0);
       await cancelli(p, vista, 'documento aperto', '#main');

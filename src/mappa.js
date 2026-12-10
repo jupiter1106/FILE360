@@ -1,10 +1,12 @@
+import { Blocchi, testoAPezzi } from './app/00-avvio.js';
+import { GEO_IT } from './geo-it.js';
 /* ---------- Mappa stradale: dall'Italia intera fino al numero civico ----------
    La mappa si disegna nel browser (MapLibre GL) con lo stile del prodotto, dalle tessere vettoriali di OpenStreetMap
    (formato PMTiles, Protomaps). L'Italia d'insieme è dentro il programma; strade ed edifici vengono dalla «mappa
    dettagliata» (una cartella sul dispositivo o, sul sito, i file della mappa accanto alle pagine).
    Gli indirizzi dei clienti si cercano nell'indice dei civici di OpenStreetMap, una provincia per file, sempre sul
    dispositivo: nessun indirizzo viene mai inviato a un servizio. */
-const Mappa = (() => {
+export const Mappa = (() => {
   // ---- indirizzi: stesse regole di tools/indirizzi_it.py ----
   const ABBR = { v: 'via', vle: 'viale', pza: 'piazza', pzza: 'piazza', ple: 'piazzale', cso: 'corso', str: 'strada', loc: 'localita', fraz: 'frazione', vic: 'vicolo', lgo: 'largo', sp: 'strada provinciale', ss: 'strada statale' };
   const PUNT = { 'v.le': 'viale', 'p.zza': 'piazza', 'p.za': 'piazza', 'p.le': 'piazzale', 'c.so': 'corso', 'l.go': 'largo', 'p.tta': 'piazzetta' };
@@ -212,9 +214,9 @@ const Mappa = (() => {
   const incrocia = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
   async function libreria() {
     if (lib) return lib;
-    const el = Later.blocco('script[data-lib="mappa"]');
+    const el = Blocchi.el('mappa');
     if (el && el.dataset.src && !el.textContent) { const r = await fetch(el.dataset.src); if (!r.ok) throw new Error('Impossibile scaricare la mappa: controlla la connessione e riprova.'); el.textContent = await r.text(); }
-    if (el) Later._run(el, false);
+    Blocchi.esegui(el);
     if (!window.maplibregl || !window.MAPPA_RISORSE) throw new Error('Mappa non disponibile in questa versione.');
     const R = window.MAPPA_RISORSE;
     if (!document.getElementById('mappa-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'mappa-css', textContent: R.css }));

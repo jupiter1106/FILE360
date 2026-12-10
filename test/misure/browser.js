@@ -121,7 +121,7 @@ async function primoTocco(browser, base, id = 'word') {
   const { ctx, page } = await pagina(browser, 'telefono', { rete: true, sw: 'allow' });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   const c = page.locator(SCHEDA(id)).first(); await c.waitFor({ timeout: 120000 });
-  await page.waitForFunction(() => typeof initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
+  await page.waitForFunction(() => typeof file360.initApp === 'function' && document.querySelector('.app'), null, { timeout: 120000 }).catch(() => { });
   await page.waitForTimeout(500);
   // l'istante in cui lo strumento compare si prende nella pagina (un osservatore), non con le domande periodiche di Playwright
   const t0 = await page.evaluate(() => { window.__tool = 0; new MutationObserver((_, o) => { if (document.querySelector('.tool')) { window.__tool = performance.now(); o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); return performance.now(); });
@@ -139,9 +139,12 @@ async function copertura(browser, base) {
   await page.coverage.startJSCoverage({ resetOnNavigation: false }); await page.coverage.startCSSCoverage({ resetOnNavigation: false });
   await page.goto(base + '/', { waitUntil: 'load' }); await homePronta(page); await page.waitForTimeout(5000);
   const js = await page.coverage.stopJSCoverage(), css = await page.coverage.stopCSSCoverage();
+  // codice d'avvio: gli script che la pagina dichiara (modulo d'ingresso, modulepreload, classici), non le librerie pigre
+  // né i moduli che arrivano dopo in sottofondo
+  const avvio = new Set([...(await (await fetch(base + '/')).text()).matchAll(/<(?:script[^>]*\ssrc|link[^>]*rel="modulepreload"[^>]*\shref)="([^"]+\.js)"/g)].map(m => m[1]).filter(u => !/\/later-/.test(u)));
   let jt = 0, ju = 0, ct = 0, cu = 0;
   for (const e of js) {
-    if (!/\/assets\/app-\d+\./.test(e.url)) continue;
+    if (!avvio.has(new URL(e.url).pathname)) continue;
     const n = e.source.length, segni = new Uint8Array(n), rs = e.functions.flatMap(f => f.ranges).sort((a, b) => (a.startOffset - b.startOffset) || (b.endOffset - a.endOffset));
     for (const r of rs) segni.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(r.endOffset, n));
     jt += n; for (let i = 0; i < n; i++) ju += segni[i];

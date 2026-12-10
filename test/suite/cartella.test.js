@@ -67,7 +67,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('dest', { create: true });
     const fh = await d.getFileHandle(nome, { create: true }), w = await fh.createWritable();
     await w.write(await (await fetch('/__prova/' + nome)).blob()); await w.close();
-    await Cartella.apri(fh);
+    await file360.Cartella.apri(fh);
   }, nome);
   const elenca = cart => page.evaluate(async cart => {
     const r = await navigator.storage.getDirectory(); let d; try { d = await r.getDirectoryHandle(cart); } catch { return null; }
@@ -78,7 +78,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
   const testo = (cart, p) => page.evaluate(async ([cart, p]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(cart); const s = p.split('/'); for (const x of s.slice(0, -1)) d = await d.getDirectoryHandle(x); return (await (await d.getFileHandle(s.at(-1))).getFile()).text(); }, [cart, p]);
   const svuota = () => page.evaluate(async () => { const r = await navigator.storage.getDirectory(); for await (const [n] of r.entries()) await r.removeEntry(n, { recursive: true }); window.__scelte = []; });
   const nomi = () => page.$$eval('.cz-lista .cz-riga .cz-n', r => r.map(x => x.textContent));
-  const fine = async () => { await page.waitForFunction(() => !Cartella._stato().lavoro && document.querySelector('#cz-avvisi .cz-esito'), null, { timeout: 15000 }); const t = await page.locator('#cz-avvisi .cz-esito').last().innerText(); await page.evaluate(() => document.querySelectorAll('#cz-avvisi > *').forEach(e => e.remove())); return t; };
+  const fine = async () => { await page.waitForFunction(() => !file360.Cartella._stato().lavoro && document.querySelector('#cz-avvisi .cz-esito'), null, { timeout: 15000 }); const t = await page.locator('#cz-avvisi .cz-esito').last().innerText(); await page.evaluate(() => document.querySelectorAll('#cz-avvisi > *').forEach(e => e.remove())); return t; };
 
   await page.goto(BASE + '/cartella/');
   await page.waitForSelector('.cz-vuoto');
@@ -142,7 +142,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     await page.waitForSelector('.cz-lato', { state: 'detached' });
   });
   await prova('«Estrai qui»: tutto accanto allo ZIP, cartelle vuote comprese, niente file di sistema; la seconda volta senza chiedere', async () => {
-    await page.evaluate(() => { Cartella._stato().sel.clear(); });
+    await page.evaluate(() => { file360.Cartella._stato().sel.clear(); });
     await page.click('.cz-qui');
     const t = await fine();
     ok(/17 file estratti in «dest»/.test(t), 'esito: ' + t);
@@ -160,7 +160,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok(L2['leggimi (2).txt'] === 16 && L2['leggimi.txt'] === 16, 'i file già presenti non sono tenuti tutti e due');
   });
   await prova('«Estrai in “prova”»: cartella nuova accanto allo ZIP; la seconda volta «prova (2)»', async () => {
-    await svuota(); await page.evaluate(() => Cartella._Ricordo.svuota());
+    await svuota(); await page.evaluate(() => file360.Cartella._Ricordo.svuota());
     await apriDaCartella('prova.zip'); await page.waitForSelector('.cz-lista .cz-riga');
     await page.click('.cz-incart'); let t = await fine();
     ok(/in «prova»/.test(t), 'esito: ' + t);
@@ -214,7 +214,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('dest', { create: true }), sg = await r.getDirectoryHandle('segnali', { create: true });
     const z = await d.getFileHandle('prova.zip', { create: true }); if (!(await z.getFile()).size) { const w = await z.createWritable(); await w.write(await (await fetch('/__prova/prova.zip')).blob()); await w.close(); }
     const f = await sg.getFileHandle(azione + est, { create: true }), w = await f.createWritable(); await w.write(JSON.stringify({ azione })); await w.close();
-    window.__scelte = []; await Cartella._arrivo([z, f]);
+    window.__scelte = []; await file360.Cartella._arrivo([z, f]);
   }, [azione, est]);
   await prova('tasto destro › «Estrai qui» con la cartella già ricordata: estrae subito, senza chiedere', async () => {
     await dalTastoDestro('qui');
@@ -223,7 +223,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     ok((await page.evaluate(() => window.__scelte)).length === 0, 'ha chiesto la cartella');
   });
   await prova('tasto destro › «Estrai in una cartella» la prima volta: un pulsante chiaro, poi la cartella nuova', async () => {
-    await page.evaluate(() => Cartella._Ricordo.svuota());
+    await page.evaluate(() => file360.Cartella._Ricordo.svuota());
     await dalTastoDestro('cartella', '.f360op');
     await page.waitForSelector('#cz-proponi');
     const b = await page.locator('#cz-proponi').innerText();
@@ -240,7 +240,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     await page.waitForSelector('.cz-dlg', { state: 'detached' });
     await dalTastoDestro('vedi');
     await page.waitForSelector('.cz-lista .cz-riga');
-    ok(!(await page.locator('.cz-dlg, #cz-proponi').count()) && !(await page.evaluate(() => Cartella._stato().lavoro)), 'ha fatto qualcosa oltre a mostrare');
+    ok(!(await page.locator('.cz-dlg, #cz-proponi').count()) && !(await page.evaluate(() => file360.Cartella._stato().lavoro)), 'ha fatto qualcosa oltre a mostrare');
     ok((await page.evaluate(() => window.__scelte)).length === 0, 'ha chiesto una cartella');
   });
   await prova('tasto destro con il manifest di prima: lo ZIP e il segnale arrivano alla pagina principale, che li passa alla finestra ZIP', async () => {
@@ -298,7 +298,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     nuova.on('pageerror', e => errori.push('file360: ' + e.message));
     await nuova.waitForSelector('.av-gal .av-gc', { timeout: 20000 });
     ok(await nuova.locator('.av-gal .av-gc').count() === 5, 'anteprime: ' + await nuova.locator('.av-gal .av-gc').count());
-    await nuova.waitForFunction(() => document.querySelectorAll('.av-gt canvas').length === 3 && document.querySelectorAll('.av-gt img').length === 2, null, { timeout: 30000 }).catch(async () => { throw new Error('anteprime disegnate: ' + await nuova.evaluate(() => document.querySelectorAll('.av-gt canvas').length + ' pdf, ' + document.querySelectorAll('.av-gt img').length + ' foto · ' + JSON.stringify(Apri._stato().items.map(x => [x.nome, x.stato, x.tipo])))); });
+    await nuova.waitForFunction(() => document.querySelectorAll('.av-gt canvas').length === 3 && document.querySelectorAll('.av-gt img').length === 2, null, { timeout: 30000 }).catch(async () => { throw new Error('anteprime disegnate: ' + await nuova.evaluate(() => document.querySelectorAll('.av-gt canvas').length + ' pdf, ' + document.querySelectorAll('.av-gt img').length + ' foto · ' + JSON.stringify(file360.Apri._stato().items.map(x => [x.nome, x.stato, x.tipo])))); });
     ok(/5 file aperti/.test(await nuova.locator('.av-bar h1').innerText()), 'titolo: ' + await nuova.locator('.av-bar h1').innerText());
     ok(await nuova.locator('.av-tab-tutti.on').count() === 1, 'la scheda «Tutti» non è quella attiva');
     // un clic su un’anteprima apre il file; la scheda «Tutti» riporta alla galleria
@@ -313,7 +313,7 @@ execFileSync('7z', ['a', '-tzip', '-pSegreta123', '-mem=AES256', path.join(DIR, 
     await m.route('**/__prova/*', r => r.fulfill({ body: fs.readFileSync(path.join(DIR, 'prova.zip')), contentType: 'application/zip' }));
     const p = await m.newPage(); p.on('pageerror', e => errori.push('telefono: ' + e.message));
     await p.goto(BASE + '/cartella/'); await p.waitForSelector('.cz-vuoto');
-    await p.evaluate(async () => Cartella.apri(new File([await (await fetch('/__prova/prova.zip')).blob()], 'prova.zip')));
+    await p.evaluate(async () => file360.Cartella.apri(new File([await (await fetch('/__prova/prova.zip')).blob()], 'prova.zip')));
     await p.waitForSelector('.cz-lista .cz-riga');
     const largo = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     ok(largo <= 0, 'scorrimento orizzontale di ' + largo + ' px');

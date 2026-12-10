@@ -1,3 +1,8 @@
+import { Busy, download, pdfDocument, pdfSafe, plural, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { handoff, onLeave } from './app/01-motore-testo-pdf.js';
+import { PdfCrypt } from './app/05-impaginazione-tutte-le-pagine.js';
+import { DocDiff, annotateDiff } from './app/07-confronta-pdf-due-o.js';
+import { h, ic } from './app/fondamenta.js';
 /* =====================================================================
    Verifica di autenticità di un PDF: i segni che un documento è stato modificato dopo la creazione.
    Legge la struttura del file (salvataggi successivi, firme e ciò che è cambiato dopo), i metadati (date e
@@ -6,7 +11,7 @@
    quella finale. Tutto sul dispositivo, nessuna intelligenza artificiale: regole sui dati del file.
    Un PDF non si può dimostrare autentico: si possono trovare, o non trovare, i segni di una modifica.
    ===================================================================== */
-const Autentica = (() => {
+export const Autentica = (() => {
   const latin = b => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return s; };
   const r1 = v => Math.round(v * 10) / 10;
 
@@ -316,7 +321,7 @@ const Autentica = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startAutentica(stage, files = []) {
+export async function startAutentica(stage, files = []) {
   const elenco = [];   // { file, bytes, R, errore }
   let cur = 0, zoomSegno = null;
   const main = h('div', { class: 'ws-main au-main' }), side = h('div', { class: 'au-side' });

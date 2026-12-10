@@ -1,3 +1,4 @@
+import { ZipCifra } from './zipcifra.js';
 /* =====================================================================
    ZIP: crea, dividi, estrai. Il motore.
    - Crea: file sciolti o cartelle diventano uno ZIP (o più ZIP sotto un peso, o in N parti); si comprime qui
@@ -15,7 +16,7 @@
    Un file che da solo supera il peso massimo: se è salvato senza compressione si comprime; se è un PDF si divide
    in più PDF (pagine consecutive); altrimenti va da solo in una parte, e lo si dice.
    ===================================================================== */
-const ZipDivisa = (() => {
+export const ZipDivisa = (() => {
   const u16 = (d, o) => d[o] | d[o + 1] << 8;
   const u32 = (d, o) => (d[o] | d[o + 1] << 8 | d[o + 2] << 16 | d[o + 3] << 24) >>> 0;
   const u64 = (d, o) => u32(d, o) + u32(d, o + 4) * 4294967296;

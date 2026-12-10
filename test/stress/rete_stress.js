@@ -33,30 +33,30 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   }
   const { A, B, C, D } = P, ALL = [A, B, C, D];
   // lo studio: A crea, gli altri entrano
-  const codice = await A.evaluate(async () => { Later.serve('Rete'); await Rete.crea(); return Rete.codice; });
-  for (const p of [B, C, D]) await p.evaluate(async c => { Later.serve('Rete'); await Rete.entra(c); }, codice);
-  const visti = await aspetta(A, () => Rete.altri().length === 3 && Rete.altri().every(m => m.stato !== 'spento'), 60000);
-  const ID = {}; for (const [n, p] of Object.entries(P)) ID[n] = await p.evaluate(() => Rete.io);
+  const codice = await A.evaluate(async () => { await file360.carica('Rete'); await file360.Rete.crea(); return file360.Rete.codice; });
+  for (const p of [B, C, D]) await p.evaluate(async c => { await file360.carica('Rete'); await file360.Rete.entra(c); }, codice);
+  const visti = await aspetta(A, () => file360.Rete.altri().length === 3 && file360.Rete.altri().every(m => m.stato !== 'spento'), 60000);
+  const ID = {}; for (const [n, p] of Object.entries(P)) ID[n] = await p.evaluate(() => file360.Rete.io);
   ok(!!visti, 'quattro computer nello stesso studio, tutti si vedono');
-  for (const p of [B, C, D]) await aspetta(p, () => Rete.altri().length === 3, 30000);
+  for (const p of [B, C, D]) await aspetta(p, () => file360.Rete.altri().length === 3, 30000);
 
   // 1. raffica: 300 messaggi a tutto lo studio, 20 alla volta
   {
     const t0 = Date.now();
     await A.evaluate(async () => {
-      const d = Rete.altri().map(m => m.d);
-      for (let k = 0; k < 300; k += 20) await Promise.all(Array.from({ length: 20 }, (_, j) => Rete.scrivi(d, { testo: `raffica ${String(k + j).padStart(3, '0')}` }, true).catch(e => 'ERR ' + e.message)));
+      const d = file360.Rete.altri().map(m => m.d);
+      for (let k = 0; k < 300; k += 20) await Promise.all(Array.from({ length: 20 }, (_, j) => file360.Rete.scrivi(d, { testo: `raffica ${String(k + j).padStart(3, '0')}` }, true).catch(e => 'ERR ' + e.message)));
     });
     const tInvio = Date.now() - t0;
-    const ordineA = await A.evaluate(async () => (await Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')).map(x => x.testo));
+    const ordineA = await A.evaluate(async () => (await file360.Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')).map(x => x.testo));
     for (const [n, p] of [['B', B], ['C', C], ['D', D]]) {
-      const r = await aspetta(p, async () => { const L = (await Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')); return L.length >= 300 ? L.length : null; }, 180000);
-      const L = await p.evaluate(async () => (await Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')).map(x => x.testo));
+      const r = await aspetta(p, async () => { const L = (await file360.Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')); return L.length >= 300 ? L.length : null; }, 180000);
+      const L = await p.evaluate(async () => (await file360.Rete.storia()).filter(x => x.g === '*' && /^raffica /.test(x.testo || '')).map(x => x.testo));
       const uniq = new Set(L).size, ordine = L.join('|') === ordineA.join('|');   // lo stesso ordine della conversazione di chi scrive
       ok(L.length === 300 && uniq === 300, `${n} riceve i 300 messaggi della raffica una volta sola (${L.length} arrivati, ${uniq} diversi, ${((Date.now() - t0) / 1000).toFixed(1)} s)`, { n, arrivati: L.length, uniq, ms: Date.now() - t0 });
       ok(ordine, `${n}: i messaggi della raffica sono nello stesso ordine della conversazione di chi li ha scritti`);
     }
-    const stati = await A.evaluate(async () => { const L = (await Rete.storia()).filter(x => x.dir === 'out' && /^raffica /.test(x.testo || '')); return { n: L.length, consegnati: L.filter(x => Object.values(x.stati || {}).every(s => s === 'consegnato' || s === 'letto')).length }; });
+    const stati = await A.evaluate(async () => { const L = (await file360.Rete.storia()).filter(x => x.dir === 'out' && /^raffica /.test(x.testo || '')); return { n: L.length, consegnati: L.filter(x => Object.values(x.stati || {}).every(s => s === 'consegnato' || s === 'letto')).length }; });
     ok(stati.n === 300, `A ha 300 messaggi inviati nella conversazione (${stati.n}); consegnati a tutti: ${stati.consegnati} (invio in ${(tInvio / 1000).toFixed(1)} s)`, stati);
     // la chat con 300+ messaggi si apre e scorre senza blocchi lunghi
     await B.evaluate(() => { location.hash = 'rete'; }); await B.waitForTimeout(500);
@@ -70,7 +70,7 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   {
     const da = ID.B;
     const r = await A.evaluate(async da => {
-      const out = []; const prima = (await Rete.storia()).length;
+      const out = []; const prima = (await file360.Rete.storia()).length;
       const casi = [
         { k: 'testo', id: 'x1', testo: { a: 1 } }, { k: 'testo', id: 'x2', testo: ['a', 'b'] }, { k: 'testo', id: 'x3', testo: '<img src=x onerror=window.__xss=11>' },
         { k: 'testo', id: 'x4', testo: 'z'.repeat(5e6) }, { k: 'testo', id: 'x5', testo: '‮gnp.exe‬ ​​ ok' }, { k: 'testo', id: { toString: 1 }, testo: 'id oggetto' },
@@ -80,9 +80,9 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
         { k: 'compito', id: 'c1', cp: 'stringa' }, { k: 'compito', id: 'c2', cp: { compito: { id: { a: 1 } } } }, { k: 'compito', id: 'c3' },
         { k: 'schermo', s: { a: 1 } }, { k: 'schermo-segno', s: 'nessuna' }, { k: 'ok', id: 'nessuno' }, { k: 'sconosciuto' }, { k: null }, {},
       ];
-      for (const m of casi) { try { await Rete._test.posta(m, da, Date.now()); out.push('ok'); } catch (e) { out.push('ERR ' + String(e.message).slice(0, 80)); } }
+      for (const m of casi) { try { await file360.Rete._test.posta(m, da, Date.now()); out.push('ok'); } catch (e) { out.push('ERR ' + String(e.message).slice(0, 80)); } }
       await new Promise(r => setTimeout(r, 800));
-      const L = await Rete.storia();
+      const L = await file360.Rete.storia();
       return { out, nuovi: L.length - prima, enorme: Math.max(...L.map(x => String(x.testo || '').length)), tipi: [...new Set(L.map(x => typeof x.testo))], futuro: L.filter(x => x.t > Date.now() + 60e3).length, xss: window.__xss };
     }, da);
     const errs = r.out.filter(x => /^ERR/.test(x));
@@ -99,7 +99,7 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   // 3. compiti ostili ricevuti da un partecipante, e 3000 compiti
   {
     const r = await A.evaluate(async ({ io, b }) => {
-      Later.serve('Compiti'); const out = [];
+      await file360.carica('Compiti'); const out = [];
       const base = (x = {}) => ({ id: 'cpx' + Math.random().toString(36).slice(2), titolo: 'Ostile', da: b, a: [io], stato: 'da fare', creato: Date.now(), aggiornato: Date.now(), storia: [], commenti: [], allegati: [], passi: [], tag: [], ...x });
       const casi = [
         base({ titolo: { a: 1 } }), base({ titolo: '<img src=x onerror=window.__xss=21>' }), base({ titolo: 'x'.repeat(1e6), descr: 'y'.repeat(2e6) }),
@@ -110,14 +110,14 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
         base({ passi: [{ id: 'p', t: { x: 1 }, fatto: 'sì' }, null] }), base({ tag: [{ a: 1 }, '<script>', 'x'.repeat(5000)] }), base({ aggiornato: 'domani', creato: -5 }),
         base({ id: '__proto__' }), base({ id: 'x'.repeat(5000) }), base({ eliminato: true, id: 'nonce' }), base({ allegati: [{ nome: '../../x', size: -1 }, { nome: { a: 1 } }] }),
       ];
-      for (const n of casi) { try { await Compiti.ricevi({ cp: { compito: n }, da: b, nome: 'B' }); out.push('ok'); } catch (e) { out.push('ERR ' + String(e.message).slice(0, 80)); } }
+      for (const n of casi) { try { await file360.Compiti.ricevi({ cp: { compito: n }, da: b, nome: 'B' }); out.push('ok'); } catch (e) { out.push('ERR ' + String(e.message).slice(0, 80)); } }
       // aggiornamento ostile di un compito esistente
-      const vero = await Compiti.crea({ titolo: 'compito vero', a: [b] });
-      for (const cambio of [{ storia: 'x' }, { titolo: 5 }, { stato: { a: 1 } }, { commenti: null }]) { try { await Compiti.ricevi({ cp: { compito: { ...vero, ...cambio, aggiornato: Date.now() + 1000 } }, da: b, nome: 'B' }); out.push('ok'); } catch (e) { out.push('ERR agg ' + String(e.message).slice(0, 80)); } }
+      const vero = await file360.Compiti.crea({ titolo: 'compito vero', a: [b] });
+      for (const cambio of [{ storia: 'x' }, { titolo: 5 }, { stato: { a: 1 } }, { commenti: null }]) { try { await file360.Compiti.ricevi({ cp: { compito: { ...vero, ...cambio, aggiornato: Date.now() + 1000 } }, da: b, nome: 'B' }); out.push('ok'); } catch (e) { out.push('ERR agg ' + String(e.message).slice(0, 80)); } }
       await new Promise(r => setTimeout(r, 400));
-      const L = await Compiti.lista();
+      const L = await file360.Compiti.lista();
       const vista = document.createElement('div'); document.body.append(vista); let vErr = '';
-      try { await Compiti.vista(vista); } catch (e) { vErr = e.message; }
+      try { await file360.Compiti.vista(vista); } catch (e) { vErr = e.message; }
       await new Promise(r => setTimeout(r, 400));
       const tipiTit = [...new Set(L.map(c => typeof c.titolo))], lungo = Math.max(...L.map(c => String(c.titolo).length)), storiaMax = Math.max(...L.map(c => Array.isArray(c.storia) ? c.storia.length : -1));
       const nonArr = L.filter(c => !Array.isArray(c.storia) || !Array.isArray(c.commenti) || !Array.isArray(c.allegati) || !Array.isArray(c.passi) || !Array.isArray(c.tag) || !Array.isArray(c.a)).length;
@@ -136,9 +136,9 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   }
   {
     const r = await C.evaluate(async () => {
-      Later.serve('Compiti'); await Compiti.lista();
+      await file360.carica('Compiti'); await file360.Compiti.lista();
       const t0 = performance.now();
-      for (let k = 0; k < 3000; k++) await Compiti.crea({ titolo: `Compito di prova ${k} #tag${k % 7}`, scadenza: k % 3 ? null : `2026-${String(1 + k % 12).padStart(2, '0')}-${String(1 + k % 28).padStart(2, '0')}`, priorita: ['bassa', 'media', 'alta'][k % 3] });
+      for (let k = 0; k < 3000; k++) await file360.Compiti.crea({ titolo: `Compito di prova ${k} #tag${k % 7}`, scadenza: k % 3 ? null : `2026-${String(1 + k % 12).padStart(2, '0')}-${String(1 + k % 28).padStart(2, '0')}`, priorita: ['bassa', 'media', 'alta'][k % 3] });
       const tCrea = performance.now() - t0;
       location.hash = 'compiti'; await new Promise(r => setTimeout(r, 200));
       window.__lt = 0; const t1 = performance.now();
@@ -160,7 +160,7 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   // aggiunta rapida su frasi strane
   {
     const r = await D.evaluate(async () => {
-      Later.serve('Compiti'); const Q = Compiti._quando; if (!Q) return { manca: true };
+      await file360.carica('Compiti'); const Q = file360.Compiti._quando; if (!Q) return { manca: true };
       const pezzi = ['domani', 'dopodomani', 'oggi', 'lunedì', 'venerdì prossimo', 'il 31/02', 'il 29 febbraio', 'entro fine mese', 'alle 25:70', 'alle 9', 'alle 9.30', 'tra 3 giorni', 'tra 10000 giorni', 'il 1/1/1900', 'il 12 dicembre 2099', '!alta', '!!!', '#', '##x', '@', 'ogni lunedì', 'ogni 31', 'ogni giorno', '<img src=x onerror=window.__xss=31>', '😀', '‮', 'a'.repeat(3000), '', ' ', 'mezzogiorno', 'stasera', 'il 0/0', 'alle -1', '12/13/2026', '2026-13-40'];
       const R = (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(7);
       const out = { err: [], nan: 0, n: 0 };
@@ -176,15 +176,15 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
 
   // 4. file grandi: 150 MB da A a B, poi B, C e D mandano ciascuno 25 MB ad A nello stesso momento
   {
-    for (const p of ALL) await p.evaluate(() => Rete.imposta({ auto: true, salva: false }));
+    for (const p of ALL) await p.evaluate(() => file360.Rete.imposta({ auto: true, salva: false }));
     const t0 = Date.now();
     const atteso = await A.evaluate(async b => {
       const n = 150 * 1048576, u = new Uint8Array(n); for (let i = 0; i < n; i += 65536) crypto.getRandomValues(u.subarray(i, Math.min(n, i + 65536)));
       const f = new File([u], 'grande-150.bin'); const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join('');
-      Rete.scrivi([b], { testo: 'file grande', files: [f] }).catch(e => console.warn(e)); return h;
+      file360.Rete.scrivi([b], { testo: 'file grande', files: [f] }).catch(e => console.warn(e)); return h;
     }, ID.B);
-    const got = await aspetta(B, async () => { const L = (await Rete.storia()).filter(x => x.dir === 'in' && (x.files || []).some(f => f.nome === 'grande-150.bin')); const m = L[0]; if (!m) return null; const f = Rete.file(m.id, 'grande-150.bin'); return f && f.file ? m.id : null; }, 300000);
-    const h = got && await B.evaluate(async id => { const f = Rete.file(id, 'grande-150.bin').file; const u = new Uint8Array(await f.arrayBuffer()); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join(''); }, got);
+    const got = await aspetta(B, async () => { const L = (await file360.Rete.storia()).filter(x => x.dir === 'in' && (x.files || []).some(f => f.nome === 'grande-150.bin')); const m = L[0]; if (!m) return null; const f = file360.Rete.file(m.id, 'grande-150.bin'); return f && f.file ? m.id : null; }, 300000);
+    const h = got && await B.evaluate(async id => { const f = file360.Rete.file(id, 'grande-150.bin').file; const u = new Uint8Array(await f.arrayBuffer()); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join(''); }, got);
     const s = (Date.now() - t0) / 1000;
     ok(h === atteso, `150 MB da A a B: impronta identica (${got ? (150 / s).toFixed(1) + ' MB/s, ' + s.toFixed(0) + ' s' : 'NON ARRIVATO'})`, { s });
     const hs = {};
@@ -193,12 +193,12 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
       hs[n] = await p.evaluate(async ({ a, n }) => {
         const u = new Uint8Array(25 * 1048576); for (let i = 0; i < u.length; i += 65536) crypto.getRandomValues(u.subarray(i, Math.min(u.length, i + 65536)));
         const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join('');
-        Rete.scrivi([a], { files: [new File([u], 'insieme-' + n + '.bin')] }).catch(e => console.warn(e)); return h;
+        file360.Rete.scrivi([a], { files: [new File([u], 'insieme-' + n + '.bin')] }).catch(e => console.warn(e)); return h;
       }, { a: ID.A, n });
     }));
-    const arrivati = await aspetta(A, async () => { const L = (await Rete.storia()).filter(x => x.dir === 'in' && (x.files || []).some(f => /^insieme-/.test(f.nome))); const ok = L.filter(m => (m.files || []).every(f => Rete.file(m.id, f.nome)?.file)); return ok.length >= 3 ? ok.map(m => [m.id, m.files[0].nome]) : null; }, 240000);
+    const arrivati = await aspetta(A, async () => { const L = (await file360.Rete.storia()).filter(x => x.dir === 'in' && (x.files || []).some(f => /^insieme-/.test(f.nome))); const ok = L.filter(m => (m.files || []).every(f => file360.Rete.file(m.id, f.nome)?.file)); return ok.length >= 3 ? ok.map(m => [m.id, m.files[0].nome]) : null; }, 240000);
     let giusti = 0;
-    if (arrivati) for (const [id, nome] of arrivati) { const h = await A.evaluate(async ([id, nome]) => { const u = new Uint8Array(await Rete.file(id, nome).file.arrayBuffer()); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join(''); }, [id, nome]); if (h === hs[nome.slice(8, 9)]) giusti++; }
+    if (arrivati) for (const [id, nome] of arrivati) { const h = await A.evaluate(async ([id, nome]) => { const u = new Uint8Array(await file360.Rete.file(id, nome).file.arrayBuffer()); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join(''); }, [id, nome]); if (h === hs[nome.slice(8, 9)]) giusti++; }
     ok(giusti === 3, `tre file da 25 MB verso A nello stesso momento: ${giusti}/3 identici in ${((Date.now() - t1) / 1000).toFixed(0)} s`);
     const heap = await A.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
     fs.appendFileSync(LOG, JSON.stringify({ m: 'memoria di A dopo i file', heap }) + '\n'); console.log('    memoria di A:', heap, 'MB');
@@ -207,10 +207,10 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
   // 5. un computer perde la rete mentre gli scrivono
   {
     await D.ctx.setOffline(true); await D.waitForTimeout(1500);
-    await A.evaluate(async d => { for (let k = 0; k < 20; k++) await Rete.scrivi([d], { testo: `mentre eri via ${k}` }).catch(() => { }); }, ID.D);
+    await A.evaluate(async d => { for (let k = 0; k < 20; k++) await file360.Rete.scrivi([d], { testo: `mentre eri via ${k}` }).catch(() => { }); }, ID.D);
     await A.waitForTimeout(3000); await D.ctx.setOffline(false);
-    const n = await aspetta(D, async () => { const L = (await Rete.storia()).filter(x => /^mentre eri via /.test(x.testo || '')); return L.length >= 20 ? L.length : null; }, 120000);
-    const tot = await D.evaluate(async () => (await Rete.storia()).filter(x => /^mentre eri via /.test(x.testo || '')).length);
+    const n = await aspetta(D, async () => { const L = (await file360.Rete.storia()).filter(x => /^mentre eri via /.test(x.testo || '')); return L.length >= 20 ? L.length : null; }, 120000);
+    const tot = await D.evaluate(async () => (await file360.Rete.storia()).filter(x => /^mentre eri via /.test(x.testo || '')).length);
     ok(tot === 20, `D senza rete per qualche secondo: al ritorno ha i 20 messaggi (${tot}, una volta sola)`, { tot, n });
   }
 

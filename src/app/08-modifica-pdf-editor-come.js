@@ -1,3 +1,15 @@
+import { Busy, Errors, FONT_CSS, FONT_LABEL, READ_CACHE, Viewer, canvasToBytes, charOffsets, checkbox, clamp, cloneRead, embedImageFile, ensurePdf, fontCache, guessFont, hexToRgb, loadImage, loadLib, modal, need, openPdf, pageTransform, parseRanges, pdfDocument, pdfSafe, pdfWithPages, plural, rangesText, renderPageCanvas, saveDoc, sec, seg, showExtracted, showResult, storiaModifiche, stripExt, tick, toHex, toast, withBusy, workspace } from './00-avvio.js';
+import { PT, onLeave } from './01-motore-testo-pdf.js';
+import { decodeImageFile } from './02-preferiti-recenti-e-command.js';
+import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasImage } from './03-analisi-della-pagina-per.js';
+import { Impose } from './05-impaginazione-tutte-le-pagine.js';
+import { DocxOut } from './07-confronta-pdf-due-o.js';
+import { FillKit, FormDetect } from './10-conversione-pdf-a-1b.js';
+import { ExcelKit } from './12-xbrlkit-dal-file-xbrl.js';
+import { Flow } from './15-anteprima-documento-attivo-progetti.js';
+import { IMG_ACCEPT, IS_ARTIFACT, IS_TOUCH, h, ic } from './fondamenta.js';
+import { OCRPrep } from './ocr-preparazione.js';
+import { PageText, ScanEdit } from '../pro.js';
 /* =====================================================================
    Modifica PDF — editor come Word
    - il testo del PDF si riconosce a blocchi: paragrafi interi, celle di tabella, righe singole
@@ -7,7 +19,7 @@
    - al salvataggio le righe originali escono dal contenuto della pagina e il nuovo testo viene scritto
      nello stesso font del documento (o in uno standard per i caratteri che mancano)
    ===================================================================== */
-async function startEdit(stage, files) {
+export async function startEdit(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw (withBusy.last || new Error('Impossibile aprire il file'));
   const N = doc.numPages;

@@ -11,7 +11,7 @@ const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf
   await page.goto('file://' + app); await page.waitForSelector('.tool-card, .hm-tool, .intent');
   // i moduli degli strumenti si eseguono nei momenti liberi dopo l'avvio: prima di misurare devono esserci tutti
   // (senza questa attesa le prime immagini a volte trovavano «ScanKit is not defined» e il risultato cambiava da un giro all'altro)
-  await page.evaluate(() => Later.all()); await page.waitForFunction(() => typeof ScanKit !== 'undefined');
+  await page.evaluate(async () => await file360.carica.tutti()); await page.waitForFunction(() => typeof file360.ScanKit !== 'undefined');
   const rows = []; const thumbs = [];
   for (const [name, T] of Object.entries(truth)) {
     if (only && !only.includes(name)) continue;
@@ -20,10 +20,10 @@ const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf
       const img = new Image(); img.src = 'data:image/jpeg;base64,' + b64; await img.decode();
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
       const t0 = performance.now(); const dbg = {}; let q = null, err = null;
-      try { q = ScanKit.findQuad(c, null, dbg); } catch (e) { err = String(e); }
+      try { q = file360.ScanKit.findQuad(c, null, dbg); } catch (e) { err = String(e); }
       const ms = performance.now() - t0;
       let out = null;
-      if (q) { try { const p = ScanKit.process(c, { crop: q, mode: 'color' }); out = [p.canvas.width, p.canvas.height]; } catch (e) { err = String(e); } }
+      if (q) { try { const p = file360.ScanKit.process(c, { crop: q, mode: 'color' }); out = [p.canvas.width, p.canvas.height]; } catch (e) { err = String(e); } }
       let thumb = null;
       if (wantThumb) { const k = 300 / c.height, t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = 300; const x = t.getContext('2d'); x.drawImage(c, 0, 0, t.width, t.height);
         const poly = (qq, col, lw) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); qq.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] * t.width, p[1] * t.height)); x.closePath(); x.stroke(); };

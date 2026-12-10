@@ -1,10 +1,17 @@
+import { Busy, carica, download, isImage, need, openPdf, pdfSafe, plural, showResult, testoDaByte, tick, toast, withBusy, workspace } from './app/00-avvio.js';
+import { imagesToPdfFile } from './app/02-preferiti-recenti-e-command.js';
+import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
+import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
+import { h, ic } from './app/fondamenta.js';
+import { BankRead, DocRead } from './pro.js';
 /* =====================================================================
    Incassi e pagamenti veri: l'estratto conto abbinato alle fatture emesse e ricevute. Quali fatture sono state davvero
    incassate o pagate, quando, con quanto ritardo; quali sono scadute e non saldate (con il sollecito già scritto); quali
    movimenti della banca non hanno una fattura. Tutto sul dispositivo: estratti conto in PDF (anche scansionati, con l'OCR)
    o CSV dell'home banking, fatture XML, P7M, ZIP o PDF. Nessuna intelligenza artificiale: regole sui dati scritti.
    ===================================================================== */
-const Incassi = (() => {
+export const Incassi = (() => {
   const DAY = 864e5, r2 = v => Math.round(v * 100) / 100;
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   // parole che non distinguono una controparte (forma societaria, parole comuni nelle causali)
@@ -211,7 +218,7 @@ const Incassi = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startIncassi(stage, files = []) {
+export async function startIncassi(stage, files = []) {
   const { Vendite: V } = await carica('Vendite'), eur = V.eur, DAY = 864e5;
   const data = t => t ? new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
   const invs = [], movimenti = [], errori = [], estratti = [];

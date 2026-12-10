@@ -10,7 +10,7 @@ const names = process.argv[2].split(','), out = process.argv[3];
     const url = await page.evaluate(async ({ b64, T, name }) => {
       const img = new Image(); img.src = 'data:image/jpeg;base64,' + b64; await img.decode();
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-      const dbg = { full: true }; const q = ScanKit.findQuad(c, null, dbg);
+      const dbg = { full: true }; const q = file360.ScanKit.findQuad(c, null, dbg);
       const k = 900 / c.height, t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = 900; const x = t.getContext('2d'); x.drawImage(c, 0, 0, t.width, t.height);
       const poly = (qq, col, lw) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); qq.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] * t.width, p[1] * t.height)); x.closePath(); x.stroke(); };
       const cols = ['#ffea00', '#ff9100', '#e040fb', '#40c4ff', '#b2ff59', '#ff80ab'];

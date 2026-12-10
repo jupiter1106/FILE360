@@ -1,3 +1,7 @@
+import { Busy, download, need, pdfSafe, plural, showResult, toast, withBusy, workspace } from './app/00-avvio.js';
+import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
+import { h, ic } from './app/fondamenta.js';
+import { TextOf } from './pro.js';
 /* =====================================================================
    Analisi di un contratto ricevuto: le clausole da guardare prima di firmare, confrontate con le regole di legge.
    Locazioni abitative (L. 431/1998, L. 392/1978, codice civile), uso diverso (artt. 27 e seguenti L. 392/1978),
@@ -6,7 +10,7 @@
    segnare in calendario, la lettera con le richieste di modifica. Tutto sul dispositivo, nessuna intelligenza
    artificiale: regole scritte sul testo. Non sostituisce il parere di un professionista.
    ===================================================================== */
-const Clausole = (() => {
+export const Clausole = (() => {
   const PAROLE = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, undici: 11, dodici: 12, quindici: 15, diciotto: 18, venti: 20, ventiquattro: 24, trenta: 30, trentasei: 36, sessanta: 60, novanta: 90, centoventi: 120, centottanta: 180 };
   const numero = s => { s = String(s || '').toLowerCase().trim(); if (/^\d+([.,]\d+)?$/.test(s)) return parseFloat(s.replace(',', '.')); return PAROLE[s] ?? null; };
   const euro = s => { const m = /(?:€|euro|eur\b)\s*([\d.]+(?:,\d{1,2})?)|([\d.]+(?:,\d{1,2})?)\s*(?:€|euro\b|eur\b)/i.exec(s || ''); if (!m) return null; const v = parseFloat((m[1] || m[2]).replace(/\./g, '').replace(',', '.')); return isFinite(v) && v > 0 ? v : null; };
@@ -221,7 +225,7 @@ const Clausole = (() => {
 })();
 
 /* ---------- lo strumento ---------- */
-async function startLeggiContratto(stage, files = []) {
+export async function startLeggiContratto(stage, files = []) {
   let R = null, nome = '', testoOrig = '', chi = 'tutti', sel = null, info = '';
   const main = h('div', { class: 'ws-main lc-main' }), side = h('div', { class: 'lc-side' });
   const SEV = { forte: ['bad', 'da cambiare'], medio: ['warn', 'da guardare'], info: ['', 'da sapere'] };

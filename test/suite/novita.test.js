@@ -8,26 +8,26 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('chi arriva per la prima volta non vede finestre', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(2500);
     ok(!(await page.locator('.nv-pop').count()), 'novità a un utente nuovo');
-    ok(await page.evaluate(() => localStorage.getItem('file360.versioneVista') === VERSIONI[0].v), 'versione non segnata'); await ctx.close();
+    ok(await page.evaluate(() => localStorage.getItem('file360.versioneVista') === file360.VERSIONI[0].v), 'versione non segnata'); await ctx.close();
   });
   await prova('chi aveva già usato file360 vede le novità una volta sola, poi la cronologia completa', async () => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
     await page.addInitScript(() => { if (!localStorage.getItem('file360.versioneVista')) { localStorage.setItem('file360.ribbonTab', 'home'); localStorage.setItem('file360.versioneVista', '1.9'); } });
     await page.goto(L.APP); await page.waitForSelector('.nv-pop', { timeout: 8000 });
-    const t = await page.locator('.nv-pop').innerText(); const ult = await page.evaluate(() => VERSIONI[0]); ok(/Novità/.test(t) && t.includes(ult.nome) && t.includes(ult.punti[0][1].slice(0, 40)), 'contenuto: ' + t.slice(0, 80));
+    const t = await page.locator('.nv-pop').innerText(); const ult = await page.evaluate(() => file360.VERSIONI[0]); ok(/Novità/.test(t) && t.includes(ult.nome) && t.includes(ult.punti[0][1].slice(0, 40)), 'contenuto: ' + t.slice(0, 80));
     await page.locator('.nv-pop button', { hasText: 'Tutte le versioni' }).click(); await page.waitForSelector('.nv-lista');
     const n = await page.locator('.nv-v').count(); ok(n >= 8, 'versioni elencate: ' + n);
     const lista = await page.locator('.nv-lista').innerText(); ok(/Officina PDF/.test(lista) && /30 novembre 2026/.test(lista), 'manca l’inizio o la data');
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     // (con file:// il browser di prova non conserva localStorage tra un caricamento e l'altro: si ripete il controllo dell'avvio)
-    await page.evaluate(() => Novita.controlla()); await page.waitForTimeout(400);
+    await page.evaluate(() => file360.Novita.controlla()); await page.waitForTimeout(400);
     ok(!(await page.locator('.nv-pop').count()), 'le novità si ripresentano'); await ctx.close();
   });
   await prova('note di rilascio: ogni punto è [nuovo|meglio|corretto, frase ≤180 caratteri, strumento esistente]', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(800);
     const err = await page.evaluate(() => {
-      const E = [], TIPI = ['nuovo', 'meglio', 'corretto'], esiste = id => !!(TOOLS[id] || PAGES[id]);
-      for (const x of VERSIONI) {
+      const E = [], TIPI = ['nuovo', 'meglio', 'corretto'], esiste = id => !!(file360.TOOLS[id] || file360.PAGES[id]);
+      for (const x of file360.VERSIONI) {
         if (!x.v || !x.nome || !Array.isArray(x.punti) || !x.punti.length) E.push(x.v + ': versione incompleta');
         if (x.data && !/^\d{4}-\d{2}-\d{2}$/.test(x.data)) E.push(x.v + ': data');
         for (const id of [...(x.strumenti || []), ...(x.prova || [])]) if (!esiste(id)) E.push(x.v + ': strumento inesistente ' + id);
@@ -37,7 +37,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
           for (const id of p[2] == null ? [] : [].concat(p[2])) if (!esiste(id)) E.push(x.v + ': strumento inesistente ' + id);
         }
       }
-      for (const x of VERSIONI) for (const id of x.strumenti || []) if (!x.punti.some(p => [].concat(p[2] || []).includes(id))) E.push(x.v + ': nessun punto per lo strumento nuovo ' + id);
+      for (const x of file360.VERSIONI) for (const id of x.strumenti || []) if (!x.punti.some(p => [].concat(p[2] || []).includes(id))) E.push(x.v + ': nessun punto per lo strumento nuovo ' + id);
       return E;
     });
     ok(!err.length, err.slice(0, 5).join(' · ')); await ctx.close();
@@ -46,17 +46,17 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
     await page.addInitScript(() => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('file360.versioneVista', '2.6'); } });
     await page.goto(L.APP); await page.waitForSelector('.nv-pop', { timeout: 8000 });
-    const atteso = await page.evaluate(() => VERSIONI.findIndex(x => x.v === '2.6'));
+    const atteso = await page.evaluate(() => file360.VERSIONI.findIndex(x => x.v === '2.6'));
     const t = await page.locator('.nv-pop').innerText(), n = await page.locator('.nv-perse > li').count();
     ok(t.includes(atteso + ' aggiornamenti dalla tua ultima visita'), 'titolo: ' + t.slice(0, 80));
     ok(n === Math.min(6, atteso), 'versioni elencate ' + n + ' su ' + atteso);
     const apri = page.locator('.nv-pop .nv-vai', { hasText: 'Apri ZIP' }); ok(await apri.count(), 'manca «Apri ZIP»');
     await apri.click(); await page.waitForSelector('.tool .toolhead', { timeout: 8000 }); await page.waitForTimeout(600);
-    ok(await page.evaluate(() => routeId() === 'dividizip' && !document.querySelector('.nv-pop')), 'non apre lo strumento'); await ctx.close();
+    ok(await page.evaluate(() => file360.routeId() === 'dividizip' && !document.querySelector('.nv-pop')), 'non apre lo strumento'); await ctx.close();
   });
   await prova('la cronologia divide ogni versione in Nuovo, Migliorato e Corretto', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(800);
-    await page.evaluate(() => Novita.cronologia()); await page.waitForSelector('.nv-lista');
+    await page.evaluate(() => file360.Novita.cronologia()); await page.waitForSelector('.nv-lista');
     const tipi = await page.locator('.nv-lista .nv-tipo').allInnerTexts();
     ok(['Nuovo', 'Migliorato', 'Corretto'].every(x => tipi.includes(x)), 'tipi: ' + [...new Set(tipi)]);
     ok(!(await page.locator('.nv-lista .nv-g:not(.nv-nuovo):not(.nv-meglio):not(.nv-corretto)').count()), 'gruppo senza tipo'); await ctx.close();
@@ -70,7 +70,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(1200);
     await page.locator('#menu-btn, .topbar .icon-btn').first().click(); await page.waitForSelector('.drawer.open');
     const voce = page.locator('.drawer .dr-row', { hasText: 'Versioni e novità' });
-    const ult = await page.evaluate(() => VERSIONI[0].v + ' ' + VERSIONI[0].nome);
+    const ult = await page.evaluate(() => file360.VERSIONI[0].v + ' ' + file360.VERSIONI[0].nome);
     ok((await voce.innerText()).includes(ult), 'la voce non dice la versione attuale: ' + ult);
     await voce.click(); await page.waitForSelector('.nv-lista');
     ok((await page.locator('.nv-v').count()) >= 8 && !(await page.locator('.drawer.open').count()), 'cronologia o menu'); await ctx.close();

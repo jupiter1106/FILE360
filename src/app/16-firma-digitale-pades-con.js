@@ -1,3 +1,9 @@
+import { AutoName, Busy, Errors, Jobs, Sha256, Stato, Store, carica, codedError, copyText, download, embedImageFile, fmtDur, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { TOOLS, filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
+import { makeOcrWorker } from './03-analisi-della-pagina-per.js';
+import { PdfCrypt, Pipeline } from './05-impaginazione-tutte-le-pagine.js';
+import { Scoperta } from './17b-scoperta.js';
+import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
 const PadesSign = (() => {
   const toBin = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return s; };
@@ -64,7 +70,7 @@ const PadesSign = (() => {
   return { loadP12, sign };
 })();
 
-const Ricette = (() => {
+export const Ricette = (() => {
   const K = 'officina.ricette2', KOLD = 'officina.ricette';
   const load = () => { try { return JSON.parse(localStorage.getItem(K)) || null; } catch { return null; } };
   const store = a => { try { localStorage.setItem(K, JSON.stringify(a)); } catch (e) { Errors.show(e); } changed(); };
@@ -429,7 +435,7 @@ const Ricette = (() => {
   } catch { }
 })();
 
-const Cloud = (() => {
+export const Cloud = (() => {
   const P = {
     gdrive: { name: 'Google Drive', color: '#1A73E8', keys: [['clientId', 'ID client OAuth (Google Cloud)'], ['apiKey', 'Chiave API (Picker)'], ['appId', 'Numero del progetto (App ID)']],
       help: 'Google Cloud Console › API e servizi: abilita Google Drive API e Google Picker API, crea un «ID client OAuth» di tipo applicazione web con l’origine JavaScript qui sotto e una chiave API. Il numero del progetto serve perché file360 possa leggere i file che scegli.' },
@@ -656,14 +662,13 @@ const Cloud = (() => {
   }
   return { pick, saveOutputs, settings, usable, configured, secure, ready, refresh, init, providers: P, _api: { listFolder, download, upload, auth } };
 })();
-Cloud.init();
 
 /* =====================================================================
    Attività: il registro delle operazioni fatte (anche nei giorni precedenti), in questo browser.
    Per ognuna: quando, con quale strumento, su quali file (nome e peso), cosa è uscito (nome, peso e
    impronta SHA-256 che identifica il file prodotto), com'è andata e quanto è durata. Esportabile in CSV/JSON.
    ===================================================================== */
-const Activity = (() => {
+export const Activity = (() => {
   const MAX = 2000, ST = 'attivita';
   const open = new Map();   // lavoro → voce in corso
   const files = list => (list || []).filter(Boolean).map(f => ({ name: f.name || 'file', size: f.size ?? f.bytes?.length ?? 0 }));

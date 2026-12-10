@@ -1,4 +1,7 @@
-'use strict';
+import { download, iconBtn, modal, toast, toastActions } from './app/00-avvio.js';
+import { handoff, nav } from './app/01-motore-testo-pdf.js';
+import { h, ic } from './app/fondamenta.js';
+import { Rete } from './rete.js';
 /* =====================================================================
    Compiti: il lavoro da fare, tuo e dello studio.
    Un compito ha titolo, scadenza (con l'ora, se serve), descrizione, allegati, priorità, etichette, sotto-passi,
@@ -9,7 +12,7 @@
    Tutto resta su questo computer (IndexedDB); i compiti condivisi viaggiano cifrati nella rete dello studio, come i
    messaggi della chat (con la coda e la cassetta per chi ha file360 chiuso). Gli allegati passano come file della chat.
    ===================================================================== */
-const Compiti = (() => {
+export const Compiti = (() => {
   const STATI = {
     'da fare': { t: 'Da fare', c: 'todo' }, 'in corso': { t: 'In corso', c: 'doing' }, 'in attesa': { t: 'In attesa', c: 'wait' },
     sospeso: { t: 'Sospeso', c: 'paused' }, 'da verificare': { t: 'Da verificare', c: 'review' }, completato: { t: 'Completato', c: 'done' }, annullato: { t: 'Annullato', c: 'off' },

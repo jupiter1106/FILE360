@@ -288,8 +288,9 @@ dipendenze esplicite, raggruppati per dominio, compilati da esbuild con division
 
 Come si fa senza regressioni:
 
-1. **Mappa delle dipendenze.** Uno script (`tools/build/dipendenze.js`) elenca per ogni file i nomi che definisce e
-   quelli che usa (la stessa analisi del banco). Diventa la lista di `import`/`export` da scrivere.
+1. **Mappa delle dipendenze.** Uno script elenca per ogni file i nomi che definisce e quelli che usa (la stessa analisi
+   del banco). Diventa la lista di `import`/`export` da scrivere: oggi è `tools/build/moduli-es.js`, che li scrive e li
+   controlla.
 2. **Dalle foglie al centro.** Si convertono prima i file che non dipendono da nessuno (dati, ZIP, QR, XlsxOut, XBRL,
    FattureKit, BilancioKit, PdfCrypt, FirmaKit), poi i motori condivisi (testo PDF, immagini, OCR), poi gli strumenti,
    per ultimo il nucleo. Durante la transizione un modulo ponte (`src/ponte.js`) espone su `window` i nomi non ancora
@@ -324,9 +325,10 @@ file). Ogni passo si pubblica da solo, dopo la batteria:
 | 2.2 | Le sei variabili riassegnate da più file (`GEN`, `CURRENT_TOOL`, `CURRENT_SUBJECT`, `CURRENT_INPUT`, `PASSA_INGRESSO`, `navHandler`) diventano campi di un solo oggetto `Stato`, con un codemod sull'albero sintattico (173 riferimenti, mai stringhe o commenti) | fatto: assegnazioni tra file 23 → 0 |
 | 2.3 | Confini sui file: il codice rimandato cominciava a metà di `05-…` (solo il commento di `DocxOut`, spostato sopra `DocxOut`) e finiva a metà di `15-…`, ora diviso in `14b-fatture-elettroniche-interfaccia.js` e `15-anteprima-documento-attivo-progetti.js`. `confirmDlg` (finestra di conferma generica) passa al nucleo accanto a `modal`: il nucleo non esegue più tutto il codice rimandato solo per chiedere una conferma. Il registro esplicito degli strumenti va col passo 2.4, per toccarlo una volta sola | fatto |
 | 2.4 | Ingressi asincroni: un solo `carica(nome)` (prima sopra `Later`, poi `import()`) al posto dei 41 `Later.all`/`Later.serve` sincroni e dei getter su `window` delle librerie; nessuna XHR sincrona | fatto: `const { X } = await carica('X')` è l'unica porta verso il codice rimandato (moduli e librerie), `Moduli.X` per gli usi facoltativi («se è già caricato»); registro degli strumenti dichiarativo (`avvio: 'startX'`, `opz`) al posto di 50 funzioni `start` lette come testo; la build aggiunge a ogni blocco i nomi che il programma chiede e si ferma se ne manca uno. Nomi del codice rimandato usati direttamente dal nucleo 73 → 0, `Later.all`/`Later.serve` fuori dal caricatore 41 → 0. Corretti strada facendo: il motore PDF si preparava con una lettura sincrona all'avvio e a ogni apertura di PDF (370 KB: la pagina restava ferma quanto il download), i file firmati .p7m e le cartelle trascinate funzionavano solo se il codice rimandato era già stato eseguito. Resta una lettura sincrona di riserva solo per i getter delle librerie (`PDFLib`, `JSZip`…): sparisce al passo 2.6 |
-| 2.5 | Conversione automatica a moduli ES (`tools/build/moduli-es.js` scrive `export` e `import` dalla mappa) e build con esbuild: sul sito un pezzo per gruppo di strumenti caricato con `import()`, nel file unico gli stessi moduli in blocchi compressi registrati presso `carica`. Spariscono `Later`, `LibPigre`, `pigro`. I 14 usi di nomi altrui al caricamento diventano import da moduli già eseguiti (lo strumento lo verifica) | |
+| 2.5 | Conversione automatica a moduli ES (`tools/build/moduli-es.js` scrive `export` e `import` dalla mappa) e build con esbuild: sul sito un pezzo per gruppo di strumenti caricato con `import()`, nel file unico gli stessi moduli in blocchi compressi registrati presso `carica`. Sparisce `Later`. I 14 usi di nomi altrui al caricamento diventano import da moduli già eseguiti (lo strumento lo verifica) | fatto: 50 file sono moduli ES (prima 0), nomi globali dell'app 0; `src/main.js` dichiara il nucleo (20 file), gli altri 30 arrivano con `carica()`. `tools/build/moduli-es.js` riscrive import/export ed è anche il controllo: nucleo che importa codice rimandato, ordine di esecuzione (simula quello reale dei moduli ES), nomi chiesti a `carica()` che nessuno esporta. `tools/build/bundle.js` (esbuild) fa il sito in moduli ES nativi minificati con nomi a impronta e `modulepreload`, e il file unico con lo stesso grafo: nucleo in chiaro, moduli rimandati compressi, un caricatore di 40 righe; la build si ferma su ogni import non definito. Prove e strumenti leggono l'app da `window.file360` (386 riferimenti riscritti da un codemod sull'albero sintattico). Le funzioni dei worker ricevono ciò che usano come parametri; costanti d'ambiente, icone e preparazione OCR in moduli foglia; la finestra ZIP importa motore e icone e si costruisce con esbuild. `LibPigre` e `pigro` restano solo per le librerie: spariscono con loro al passo 2.6. Misura: nomi globali 514 → 0, dipendenze implicite 347 → 0, impronte CSP 43 → 8, JavaScript all'avvio sul telefono 552 → 277 ms. La batteria ha trovato e fatto correggere due effetti dell'ordine dei moduli (recenti letti prima di `TOOLS`; moduli importati da un rimandato assenti da `Moduli`): il controllo dell'ordine ora conta anche i callback sincroni (`filter`, `map`…) |
 | 2.6 | Librerie come dipendenze npm alle stesse versioni (pdf-lib, JSZip, pdf.js, Tesseract, heic2any, forge, UTIF, fontkit, MapLibre, PMTiles); `vendor.html` e `lazy.html` spariscono | |
-| 2.7 | Rifinitura: file ≤ 800 righe divisi per dominio, Prettier, `aggiungi()` al posto delle patch ai prototipi, aiuto unico per l'HTML (≤ 5 `innerHTML`), CSP ≤ 3 impronte, una superficie dichiarata (`window.file360`) per le prove della suite al posto dei nomi globali | |
+| 2.7 | Rifinitura: file ≤ 800 righe divisi per dominio, Prettier, `aggiungi()` al posto delle patch ai prototipi, aiuto unico per l'HTML (≤ 5 `innerHTML`), CSP ≤ 3 impronte, superficie `window.file360` dichiarata (oggi espone tutti i nomi esportati) | |
+| 2.8 | Nucleo leggero: la home esegue solo ciò che le serve. Oggi il nucleo è di 20 file (1.150 KB minificati, 30 % usato dalla home): motore di testo PDF, analisi della pagina, lavoro anticipato, impaginazione e anteprima diventano rimandati, caricati con lo strumento o in sottofondo; restano nel nucleo avvio, icone, home, ricerca, novità e scoperta | obiettivo: codice d'avvio ≤ 300 KB (≤ 95 KB compresso), usato dalla home ≥ 70 % |
 
 **Criterio d'uscita:** moduli ES 100 %, globali ≤ 10, accoppiamenti 0, nessun file oltre 800 righe, codice principale
 ≤ 300 KB (95 KB compressi), impronte CSP ≤ 3, copertura del JS all'avvio ≥ 70 %.
@@ -403,7 +405,7 @@ src/
 
 Regole controllate dal banco: nessun file oltre 800 righe, righe oltre 200 caratteri sotto quota 300 (un formattatore
 automatico, Prettier, sistema il codice scritto a mano; i dati passano in JSON), nessun nome globale, nessuna
-dipendenza circolare (`tools/build/dipendenze.js --controlla`).
+dipendenza che rompa l'ordine di caricamento (`node tools/build/moduli-es.js`, anche in CI).
 
 ### `src/app/` — il codice principale di oggi (25 file, 45.000 righe)
 
@@ -473,7 +475,7 @@ Questi file sono già separati per strumento: la conversione è più semplice (m
 | `vendor.html` (1,1 MB) | librerie principali in linea | dipendenze npm in `package.json` | 2 | stesse versioni, `peso.core_js_kb ≤ 300` |
 | `lazy.html` (3,8 MB) | librerie su richiesta come gzip+base64 (HEIC, forge, UTIF, fontkit, lessico, worker pdf.js) | dipendenze npm caricate con `import()`; il lessico in `dati/` | 2 | `peso.html_kb ≤ 100`, nessun base64 dentro l'HTML |
 | `vendor/mappa/` | MapLibre, PMTiles, glifi, stile, confini, tessere a bassa risoluzione | MapLibre e PMTiles da npm; glifi, stile e tessere z5/z7 restano come file statici | 2 | `vendite_bench.js` |
-| `vendor/jsqr-1.4.0.txt` | libreria QR | dipendenza npm `jsqr@1.4.0` | 2 | prove del telefono |
+| `vendor/jsqr-1.4.0.js` | libreria QR | dipendenza npm `jsqr@1.4.0` | 2 | prove del telefono |
 | `cartella/` | finestra «cartella» per gli ZIP aperti dal sistema | resta, diventa `strumenti/cartella/` con il suo HTML | 2 | `cartella.test.js` |
 | `icons/` | icone dell'app installabile | `src/icone-app/` | 4 | `pwa.test.js` |
 | `windows/file360-tasto-destro.cmd` | menu del tasto destro su Windows | resta | — | `test/windows/tasto_destro.ps1` |
@@ -490,7 +492,7 @@ CSP, service worker, sito, pagine, mappa. In fase 2 diventa un ingresso corto ch
 | `tools/sitegen.py` | il sito ricavato dal file unico con espressioni regolari | sostituito: il sito diventa il prodotto principale della build, il file unico è derivato | 2 | nessuna regex sull'HTML compilato |
 | `tools/prerender.js` | prerender delle 51 pagine | `tools/build/prerender.js` | 2 | stesse pagine |
 | `tools/vercel_json.py` | `vercel.json` da `_headers` e `_redirects` | `tools/build/vercel.py`; `_headers` e `_redirects` non servono più senza Netlify | 4 | `verifica_live.py` «sito allineato» |
-| `tools/moduli.py`, `tools/split.py` | servirono a dividere `app.js` una volta | tolti (il lavoro è fatto; restano nella storia) | 2 | — |
+| `tools/moduli.py`, `tools/split.py` | servirono a dividere `app.js` una volta | tolti (il lavoro è fatto; restano nella storia) | 2 | fatto |
 | `tools/batteria.py`, `batteria.sh` | batteria completa | `tools/prove/`; aggiunge il confronto a pixel automatico in fase 2 | 2 | stessa durata o meno |
 | `tools/banco_avvio.js` | banco dell'avvio (P0) | tolto: lo sostituisce `test/misure` | 1 | — |
 | `tools/verifica_live.py` | verifica del sito pubblicato | `tools/prove/` | 4 | — |

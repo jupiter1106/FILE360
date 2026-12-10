@@ -101,11 +101,11 @@ const illustrazioni = () => {
     // documento aperto: l'orbita si fa da parte
     await p.evaluate(async () => { const r = await fetch('/'); void r; });
     const pdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'contratto.pdf')).toString('base64');
-    await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
+    await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await file360.Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
     await p.waitForSelector('.wb-doc', { timeout: 20000 }); await p.evaluate(() => document.querySelector('#main').scrollTo(0, 0)); await p.waitForTimeout(1800); await foto('08-documento'); await axe('home con documento'); await controlla('home con documento');
     await foto('08b-funzioni', '.wb-fun');
     // novità e cronologia
-    await p.evaluate(() => { Novita.mostra(); }); await p.waitForSelector('.nv-pop'); await foto('09-novita'); await controlla('novità');
+    await p.evaluate(() => { file360.Novita.mostra(); }); await p.waitForSelector('.nv-pop'); await foto('09-novita'); await controlla('novità');
     await p.locator('.nv-pop button', { hasText: 'Tutte le versioni' }).click(); await p.waitForSelector('.nv-lista'); await foto('10-cronologia', '.nv-modal'); await controlla('cronologia');
     await p.keyboard.press('Escape');
     // passa file e rete dello studio
@@ -118,7 +118,7 @@ const illustrazioni = () => {
   for (const [vista, opt] of [['pc', VISTE.pc], ['iphone', VISTE.iphone], ['iphonese', VISTE.iphonese]]) {
     const ctx = await b.newContext(opt); const p = await ctx.newPage(); const errori = []; p.on('pageerror', e => errori.push(e.message));
     await p.goto(BASE + '/'); await p.waitForSelector('.orb-hero');
-    const ids = await p.evaluate(() => Object.keys(TOOLS));
+    const ids = await p.evaluate(() => Object.keys(file360.TOOLS));
     const male = [];
     for (const id of ids) { await p.evaluate(i => { location.hash = i; }, id); await p.waitForTimeout(700); const m = await p.evaluate(misure); if (m.larghezza || m.tagliati.length) male.push(id); }
     segna(vista, `${ids.length} strumenti`, 'G1/G2 strumenti', !male.length, male.join(','));
