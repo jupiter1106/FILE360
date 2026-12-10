@@ -1,7 +1,8 @@
-import { Busy, Errors, Stato, Store, carica, codedError, fmtSize, iconBtn, isImage, isPdf, modal, need, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, Stato, Store, carica, codedError, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast, withBusy } from './00-avvio.js';
 import { filesFromDrop, onLeave } from './01-motore-testo-pdf.js';
 import { Cloud } from './16-firma-digitale-pades-con.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
+import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } from './librerie.js';
 import { AutoName, embedImageFile } from './risultato.js';
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
@@ -9,7 +10,7 @@ const PadesSign = (() => {
   const toBin = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return s; };
   const SIG_LEN = 24576;   // spazio per la firma (byte): certificato, catena e attributi
   async function loadP12(bytes, password) {
-    await need('forge');
+    await librerie('forge');
     let p12 = null, err = null;
     const asn1 = forge.asn1.fromDer(toBin(bytes), { strict: false });
     for (const pw of [password, password === '' ? null : undefined].filter(x => x !== undefined)) { try { p12 = forge.pkcs12.pkcs12FromAsn1(asn1, false, pw); break; } catch (e) { err = e; } }
@@ -23,8 +24,8 @@ const PadesSign = (() => {
     const now = new Date();
     return { key, cert, chain: certs.filter(c => c !== cert), name: cn, expired: cert.validity.notAfter < now, notAfter: cert.validity.notAfter };
   }
-  async function sign(bytes, cred, { reason = 'Firma del documento', location = '', visible = false } = {}) {
-    await need('forge');
+  async function sign(bytes, cred, { reason = 'Firma del documento', location = '', visible = false } = {}) { await librerie('pdflib');
+    await librerie('forge');
     const { PDFName, PDFString, PDFHexString, PDFNumber, PDFArray } = PDFLib;
     const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
     const ctx = pdf.context, pages = pdf.getPages(), page = pages[pages.length - 1];
@@ -127,7 +128,7 @@ export const RicetteCorpo = (() => {
       .replace(/\{mese\}/g, `${mesi[pm.getMonth()]} ${pm.getFullYear()}`).replace(/\{anno\}/g, String(d.getFullYear())).replace(/\{n\}/g, String(n)).replace(/\{contenuto\}/g, contenuto || nome)
       .replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'documento';
   }
-  async function toPdf(f) {
+  async function toPdf(f) { await librerie('pdflib');
     const bytes = new Uint8Array(await f.arrayBuffer());
     if (isPdf(f) && !isImage(f)) {
       if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) { const { FirmaKit } = await carica('FirmaKit'), r = await FirmaKit.open(bytes, f.name); if (r.signed && r.type.ext === 'pdf') return { name: stripExt(r.name), bytes: r.content }; }
@@ -137,7 +138,7 @@ export const RicetteCorpo = (() => {
     const pg = pdf.addPage([img.width * 0.75, img.height * 0.75]); pg.drawImage(img, { x: 0, y: 0, width: pg.getWidth(), height: pg.getHeight() });
     return { name: stripExt(f.name), bytes: await pdf.save() };
   }
-  async function drawOnPages(bytes, which, fn) {
+  async function drawOnPages(bytes, which, fn) { await librerie('pdflib');
     const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
     const pages = pdf.getPages(), N = pages.length, font = await pdf.embedFont(StandardFonts.Helvetica);
     const idx = which === 'first' ? [0] : which === 'last' ? [N - 1] : pages.map((_, i) => i);
@@ -179,7 +180,7 @@ export const RicetteCorpo = (() => {
       ctx.pg.drawText(s, { x: px, y: py, size, font: ctx.font, rotate: degrees(ctx.rot + a * 180 / Math.PI), color: rgb(0.55, 0.1, 0.1), opacity: (+p.opacity || 15) / 100 });
     });
   }
-  async function merge(docs, p, r) {
+  async function merge(docs, p, r) { await librerie('pdflib');
     const list = p.order === 'nome' ? [...docs].sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true })) : docs;
     const out = await PDFDocument.create();
     for (const d of list) { Busy.check(); const src = await PDFDocument.load(d.bytes, { ignoreEncryption: true, updateMetadata: false }); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); }

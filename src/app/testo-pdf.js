@@ -1,9 +1,9 @@
-import { need } from './00-avvio.js';
 import { FAM_OF, FISCAL_GROUP, GROUPS, SHORT_DESC, TOOLS, dropOpens, starWrap, urlFor } from './01-motore-testo-pdf.js';
 import { Favs } from './02-preferiti-recenti-e-command.js';
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { STD, guessFont } from './attrezzi-pdf.js';
 import { h, ic, pigro } from './fondamenta.js';
+import { PDFLib, StandardFonts, fontkit, librerie } from './librerie.js';
 /* file360 · motore del testo PDF (PT) e schede degli strumenti fuori dalla home: arrivano con gli strumenti */
 /* =====================================================================
    Motore testo PDF
@@ -640,7 +640,7 @@ export const PT = pigro(() => {
       let f = null;
       try {
         const bytes = await localFont(F.name, F.fam, F.bold, F.italic);
-        if (bytes) { await need('fontkit'); if (window.fontkit && !pdfDoc.__fk) { pdfDoc.registerFontkit(window.fontkit); pdfDoc.__fk = true; } f = await pdfDoc.embedFont(bytes, { subset: true }); }
+        if (bytes) { await librerie('fontkit'); if (!pdfDoc.__fk) { pdfDoc.registerFontkit(fontkit); pdfDoc.__fk = true; } f = await pdfDoc.embedFont(bytes, { subset: true }); }
       } catch (err) { console.warn('font locale non utilizzabile', F.name, err); f = null; }
       locals.set(F, f); return f;
     };
@@ -861,7 +861,7 @@ export const PT = pigro(() => {
       if (!localFont || !F) return null;
       if (locals.has(F)) return locals.get(F);
       let f = null;
-      try { const lb = await localFont(F.name, F.fam, F.bold, F.italic); if (lb) { await need('fontkit'); if (window.fontkit && !pdfDoc.__fk) { pdfDoc.registerFontkit(window.fontkit); pdfDoc.__fk = true; } f = await pdfDoc.embedFont(lb, { subset: true }); } }
+      try { const lb = await localFont(F.name, F.fam, F.bold, F.italic); if (lb) { await librerie('fontkit'); if (!pdfDoc.__fk) { pdfDoc.registerFontkit(fontkit); pdfDoc.__fk = true; } f = await pdfDoc.embedFont(lb, { subset: true }); } }
       catch (err) { console.warn('font locale non utilizzabile', F.name, err); }
       locals.set(F, f); return f;
     };

@@ -1,10 +1,11 @@
-import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, osservaDoc, pdfDocument, plural, renderPageCanvas, stripExt, toast, withBusy } from './00-avvio.js';
+import { Busy, Errors, OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, osservaDoc, plural, renderPageCanvas, stripExt, toast, withBusy } from './00-avvio.js';
 import { PATH_MODE, TOOLS, handoff, markRail, nav, onLeave, route, routeId, runCleanups } from './01-motore-testo-pdf.js';
 import { Counter, Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
 import { $, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
 import { decodeImageFile, imagesToPdfFile, sniffImage } from './immagini.js';
+import { JSZip, librerie, pdfDocument, pdfjsLib } from './librerie.js';
 /* file360 · Apri con file360: il visore (arriva quando si apre un file; nel nucleo resta solo la facciata Apri in 22-apri.js) */
 /* =====================================================================
    Apri con file360: il visore dei file aperti dal sistema (app installata sul computer)
@@ -168,7 +169,7 @@ export const ApriVisore = (() => {
   async function zip(it, f) {
     stato(it, 'lavoro', 'Leggo l’archivio…');
     let voci = null;
-    if (f.size < 3e8 && typeof JSZip !== 'undefined') {
+    if (f.size < 3e8 && await librerie('jszip').then(() => true, () => false)) {
       try { const z = await JSZip.loadAsync(f); it.jz = z; voci = Object.values(z.files).filter(x => !x.dir).map(x => ({ nome: x.name, size: x._data?.uncompressedSize ?? null })); } catch (e) { console.warn(e); }
     }
     if (!voci) voci = ((await carica('zipNames').then(m => m.zipNames(f)).catch(() => null)) || []).filter(n => !n.endsWith('/')).map(nome => ({ nome, size: null }));
@@ -709,7 +710,7 @@ export const ApriVisore = (() => {
     if (P.st === 3 && V.vis.has(P)) metti(P);
     if (!P.txt) testo(P, page).catch(() => { });
   }
-  async function testo(P, page) {
+  async function testo(P, page) { await librerie('pdfjs');
     if (P.txt) return; P.txt = 1;
     const doc = V.doc; page ||= await doc.getPage(P.n);
     const tc = await page.getTextContent(); if (!V || V.doc !== doc) return;

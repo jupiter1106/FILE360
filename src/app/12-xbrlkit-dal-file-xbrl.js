@@ -7,6 +7,7 @@ import { FirmaKit, XbrlTax } from './11-campi-gia-presenti-nel.js';
 import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
+import { JSZip, PDFDocument, PDFLib, degrees, disponibile, librerie, pako, rgb } from './librerie.js';
 import { Viewer } from './visore.js';
 /* ============================================================
    XbrlKit — dal file XBRL del bilancio (Registro Imprese, tassonomia PCI) a un modello di documento:
@@ -1030,6 +1031,7 @@ const XbrlPdf = (() => {
    Strumento «XBRL in PDF»
    ============================================================ */
 export async function xbrlConvert(text, opts = {}) {
+  await librerie('pako');   // le tassonomie sono compresse
   const D = XbrlKit.build(text);
   const R = await XbrlPdf.render(D, opts);
   // verifica di completezza: ogni fatto del file deve comparire nella stampa
@@ -2147,7 +2149,7 @@ export async function startExcel(stage, files) {
   { const run0 = stage.querySelector('.side-foot .btn-run'); if (run0) run0.before(specEl); }
   let specAlive = true;
   onLeave(() => { specAlive = false; });
-  if (typeof Tesseract !== 'undefined' && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6)) setTimeout(async () => {
+  if (disponibile('tesseract') && (!IS_TOUCH || (navigator.deviceMemory || 0) >= 6)) setTimeout(async () => {
     const scans = [];
     for (let p = 1; p <= N && specAlive; p++) if (await isScan(p)) scans.push(p);
     if (!scans.length || !specAlive) return;

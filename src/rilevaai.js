@@ -1,7 +1,8 @@
-import { Busy, Errors, modal, need, pdfDocument, plural, showResult, toast, withBusy } from './app/00-avvio.js';
+import { Busy, Errors, modal, plural, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { sec, testoDaByte, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
+import { JSZip, librerie, pdfDocument } from './app/librerie.js';
 import { FlowPdf } from './office.js';
 import { MODELLO_AI } from './rilevaai-modello.js';
 /* =====================================================================
@@ -273,7 +274,7 @@ export const RilevaAI = (() => {
       if (R0.text.replace(/\s/g, '').length < 40 && doc.numPages && typeof makeOcrWorker === 'function') {
         let w = null;
         try {
-          if (typeof Tesseract === 'undefined') await need('tesseract');
+          await librerie('tesseract');
           w = await makeOcrWorker(new Set(['ita', 'eng']), 300); const t = [], M = Math.min(N, 40);
           for (let p = 1; p <= M; p++) { try { Busy.set?.((p - 1) / M, `Pagina ${p} di ${M}: lettura della scansione (OCR)…`); } catch { } const rec = await ocrRecognizePage(w, doc, p, { dpi: 300, langs: new Set(['ita', 'eng']) }); t.push((rec.data.lines || []).map(L => (L.words || []).filter(x => (x.confidence ?? 100) >= 30).map(x => x.text).join(' ')).join('\n')); }
           R0.text = t.join('\n\n'); R0.ocr = true;

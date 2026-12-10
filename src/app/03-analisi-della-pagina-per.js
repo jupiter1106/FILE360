@@ -1,6 +1,7 @@
-import { Busy, carica, clamp, need, renderPageCanvas } from './00-avvio.js';
+import { Busy, carica, clamp, renderPageCanvas } from './00-avvio.js';
 import { parallelSlots } from './attrezzi-pdf.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
+import { LEXICON_IT, Tesseract, disponibile, librerie, pako, pdfjsLib } from './librerie.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    Analisi della pagina per l'OCR: regioni speciali di una scansione
@@ -2270,7 +2271,7 @@ export const PageOrient = (() => {
     return { o, score, conf: data.confidence || 0 };
   }
   async function fromScan(pdfjs, p, getWorker) {
-    await need('lexicon');
+    await librerie('lexicon');
     const r = await renderPageCanvas(pdfjs, p, DPI, { maxPixels: 12e6 });
     try {
       const gray0 = OCRPrep.toGray(r.canvas);
@@ -2301,7 +2302,7 @@ export const PageOrient = (() => {
     const page = await pdfjs.getPage(p);
     const t = await fromText(page);
     if (t) return t;
-    if (typeof Tesseract === 'undefined') return { rot: 0, sure: false, how: 'nessuno' };
+    if (!disponibile('tesseract')) return { rot: 0, sure: false, how: 'nessuno' };
     return fromScan(pdfjs, p, getWorker);
   }
   return { detect, fromText, DPI };
@@ -2378,7 +2379,7 @@ export async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
   return rec;
 }
 async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, auto = true, fix = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {}, pw = null) {
-  await need('lexicon');
+  await librerie('lexicon');
   // in una rilettura restano solo le parole sulla stessa riga (via quelle della riga sopra o sotto entrate nella fascia)
   const coherent = ws => {
     const ok = ws.filter(w => (w.text || '').trim() && w.bbox);
@@ -2641,7 +2642,7 @@ async function ocrRecognizeCore(worker, pdfjs, p, { dpi = 300, twoPass = false, 
    prep: immagine preparata da OCRPrep (raddrizzata); scale = pixel per punto. Restituisce le tabelle in pixel di prep,
    con per ogni cella le righe di testo lette, gli stili dei bordi e l'allineamento del testo. */
 export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita']), fix = true, pageWords = [], onCell = null, only = null } = {}) {
-  await need('lexicon');
+  await librerie('lexicon');
   const { DocxOut } = await carica('DocxOut');
   const img = prep.img, W = img.w, H = img.h, g = img.g;
   const tables = DocxOut.detectTables(g, W, H, scale, 150);
@@ -2819,7 +2820,8 @@ export async function makeOcrWorker(langs, dpi) {
   return OcrPool.lease(await makeOcrWorkerNew(langs, dpi), pkey, dpi);
 }
 async function makeOcrWorkerNew(langs, dpi) {
-  if (typeof Tesseract === 'undefined') throw new Error('Motore OCR non disponibile in questo file.');
+  if (!disponibile('tesseract')) throw new Error('Motore OCR non disponibile in questo file.');
+  await librerie('tesseract');
   let w;
   try {
     const box = { log: null };

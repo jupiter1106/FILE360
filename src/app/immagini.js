@@ -1,5 +1,6 @@
-import { canvasToBytes, loadImage, need } from './00-avvio.js';
+import { canvasToBytes, loadImage } from './00-avvio.js';
 import { h } from './fondamenta.js';
+import { PDFDocument, UTIF, degrees, heic2any, librerie } from './librerie.js';
 /* Immagini: lettura (anche HEIC e TIFF), orientamento, impaginazione in PDF */
 export function sniffImage(b) {
   if (b[0] === 0xFF && b[1] === 0xD8) return 'jpg';
@@ -89,8 +90,7 @@ export async function decodeImageFile(file) {
   const fail = what => new Error(`«${file.name}»: ${what}`);
   if (kind === 'heic') {
     try { return [await frameFromBlob(new Blob([bytes], { type: 'image/heic' }), 'other')]; } catch { /* browser senza HEIC nativo */ }
-    try { await need('heic'); } catch (e) { throw fail(e.message); }
-    if (typeof heic2any !== 'function') throw fail('formato HEIC non supportato in questo browser.');
+    try { await librerie('heic'); } catch (e) { throw fail(e.message); }
     const conv = () => heic2any({ blob: new Blob([bytes], { type: 'image/heic' }), toType: 'image/jpeg', quality: 0.92, multiple: true });
     let out;
     try {
@@ -107,8 +107,7 @@ export async function decodeImageFile(file) {
     return frames;
   }
   if (kind === 'tiff') {
-    try { await need('utif'); } catch (e) { throw fail(e.message); }
-    if (typeof UTIF === 'undefined') throw fail('formato TIFF non supportato.');
+    try { await librerie('utif'); } catch (e) { throw fail(e.message); }
     let ifds;
     try { ifds = UTIF.decode(bytes.buffer); } catch (e) { console.error(e); throw fail('TIFF non leggibile.'); }
     const frames = [];

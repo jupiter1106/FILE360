@@ -55,9 +55,8 @@ bench('oscura · più file insieme (digitale, scansione, file senza dati)', 'osc
   const zip = fs.readFileSync(await dl.path()).toString('base64');
   const planted = Object.values(GT.pii.valori).flat();
   const r = await page.evaluate(async ([z, planted]) => {
-    if (typeof JSZip === 'undefined') await file360.carica.tutti();
     const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const zz = await JSZip.loadAsync(Uint8Array.from(atob(z), c => c.charCodeAt(0))), files = Object.keys(zz.files), left = [];
+    const zz = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(z), c => c.charCodeAt(0))), files = Object.keys(zz.files), left = [];
     for (const n of files.filter(n => /oscurato\.pdf$/.test(n))) {
       const d = await file360.pdfDocument({ data: await zz.file(n).async('uint8array') }).promise; let t = '';
       for (let p = 1; p <= d.numPages; p++) t += (await (await d.getPage(p)).getTextContent()).items.map(i => i.str).join('');
@@ -115,7 +114,7 @@ bench('confronta due versioni', 'confronta', 0.98, async page => {
 for (const f of ['tabella.pdf', 'tabella-scansione.pdf']) bench(`PDF in Excel · ${f.includes('scansione') ? 'scansione' : 'PDF digitale'}`, 'excel', f.includes('scansione') ? 0.95 : 0.99, async page => {
   await toolWith(page, 'excel', [T(f)]); await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await run(page, 300000);
   const x = await download(page);
-  const cells = await page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const ss = z.file('xl/sharedStrings.xml') ? [...(await z.file('xl/sharedStrings.xml').async('string')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => m[1].replace(/<[^>]+>/g, '')) : [];
+  const cells = await page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const ss = z.file('xl/sharedStrings.xml') ? [...(await z.file('xl/sharedStrings.xml').async('string')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => m[1].replace(/<[^>]+>/g, '')) : [];
     const s1 = await z.file('xl/worksheets/sheet1.xml').async('string'); const out = [];
     for (const m of s1.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*)>([\s\S]*?)<\/c>/g)) { const v = /<v>([\s\S]*?)<\/v>/.exec(m[4])?.[1] ?? /<t[^>]*>([\s\S]*?)<\/t>/.exec(m[4])?.[1]; if (v == null) continue; out.push(/t="s"/.test(m[3]) ? ss[+v] : v); }
     return out; }, x);
@@ -129,7 +128,7 @@ for (const f of ['tabella.pdf', 'tabella-scansione.pdf']) bench(`PDF in Excel ·
 bench('PDF in Excel · foglio «Tabelle»: tabella su due pagine unita, senza testo', 'excel', 1, async page => {
   await toolWith(page, 'excel', [path.join(__dirname, '..', 'stress', 'corpus', 'impaginato.pdf')]); await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await run(page, 300000);
   const x = await download(page);
-  const r = await page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0)));
+  const r = await page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0)));
     const wb = await z.file('xl/workbook.xml').async('string'), names = [...wb.matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(m => m[1]);
     const ss = z.file('xl/sharedStrings.xml') ? [...(await z.file('xl/sharedStrings.xml').async('string')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => m[1].replace(/<[^>]+>/g, '')) : [];
     const s1 = await z.file('xl/worksheets/sheet1.xml').async('string'), rows = new Map();
@@ -141,7 +140,7 @@ bench('PDF in Excel · foglio «Tabelle»: tabella su due pagine unita, senza te
 // ---------- PDF in Word: due colonne, titoli, intestazione e piè, collegamenti ----------
 bench('PDF in Word · due colonne, titoli, intestazione, collegamenti', 'word', 1, async page => {
   const S = f => path.join(__dirname, '..', 'stress', 'corpus', f), get = async f => { await toolWith(page, 'word', [S(f)]); await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await run(page, 300000); return download(page); };
-  const rd = a => page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string');
+  const rd = a => page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string');
     const paras = [...d.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map(m => ({ h: /w:pStyle w:val="Heading\d"/.test(m[0]), t: [...m[0].matchAll(/<w:t[^>]*>([^<]*)<\/w:t>|<w:tab\/>/g)].map(x => x[1] ?? '\t').join('') })).filter(p => p.t.trim());
     const hdr = z.file('word/header1.xml') ? await z.file('word/header1.xml').async('string') : '';
     return { paras, links: (d.match(/<w:hyperlink /g) || []).length, hdrPage: /instr=" PAGE "/.test(hdr), hdrText: hdr.replace(/<[^>]+>/g, '') }; }, a);
@@ -156,7 +155,7 @@ bench('PDF in Word · elenchi veri (puntati, numerati, annidati)', 'word', 1, as
   await toolWith(page, 'word', [T('elenchi.pdf')]); await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await run(page, 300000);
   const x = await download(page);
   const r = await page.evaluate(async a => {
-    const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string');
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string');
     const num = z.file('word/numbering.xml') ? await z.file('word/numbering.xml').async('string') : '';
     const abs = Object.fromEntries([...num.matchAll(/<w:abstractNum w:abstractNumId="(\d+)">[\s\S]*?<w:numFmt w:val="(\w+)"\/><w:lvlText w:val="([^"]*)"/g)].map(m => [m[1], { fmt: m[2], txt: m[3] }]));
     const nums = Object.fromEntries([...num.matchAll(/<w:num w:numId="(\d+)"><w:abstractNumId w:val="(\d+)"\/>(?:<w:lvlOverride w:ilvl="\d"><w:startOverride w:val="(\d+)")?/g)].map(m => [m[1], { ...abs[m[2]], start: +(m[3] || 1) }]));
@@ -178,7 +177,7 @@ bench('PDF in Word · elenchi veri (puntati, numerati, annidati)', 'word', 1, as
 for (const f of ['testo.pdf', 'testo-scansione.pdf']) bench(`PDF in Word · ${f.includes('scansione') ? 'scansione' : 'PDF digitale'}`, 'word', f.includes('scansione') ? 0.95 : 0.99, async page => {
   await toolWith(page, 'word', [T(f)]); await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await run(page, 300000);
   const x = await download(page);
-  const txt = await page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string'); return d.split(/<\/w:p>/).map(p => [...p.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join('')).join('\n'); }, x);
+  const txt = await page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const d = await z.file('word/document.xml').async('string'); return d.split(/<\/w:p>/).map(p => [...p.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join('')).join('\n'); }, x);
   const s = wordSim(txt, GT.testo.testo); return { score: s, det: `parole nell'ordine giusto: ${(s * 100).toFixed(1)}%` };
 });
 // ---------- Comprimi: peso e aspetto ----------
@@ -232,7 +231,7 @@ bench('PDF/A · livelli e JPEG 2000 restano testo vero (1b e 2b); il livello nas
     if (typeof file360.PDFA === 'undefined') await file360.carica.tutti();
     const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), d = await file360.pdfDocument({ data: u.slice(), isEvalSupported: false }).promise;
     const r = await file360.pdfaMake(u, d, { part }); const raw = new TextDecoder('latin1').decode(r.bytes);
-    let content = ''; try { const pg = (await PDFLib.PDFDocument.load(r.bytes)).getPages()[0]; content = new TextDecoder('latin1').decode(file360.PT.pageContent(pg)).toLowerCase(); } catch { }
+    let content = ''; try { const pg = (await (await file360.librerie('pdflib')).PDFDocument.load(r.bytes)).getPages()[0]; content = new TextDecoder('latin1').decode(file360.PT.pageContent(pg)).toLowerCase(); } catch { }
     return { valid: !!r.check.valid, rebuilt: r.report.rebuilt.length, ocp: /\/OCProperties/.test(raw), hidden: content.includes('4c6976656c6c6f206e6173636f73746f'), jpx: /JPXDecode/.test(raw) };
   }, [fs.readFileSync(file).toString('base64'), part]);
   const j1 = await conv(S('immagini-speciali.pdf'), 1), j2 = await conv(S('immagini-speciali.pdf'), 2), o1 = await conv(S('testo-nascosto.pdf'), 1), o2 = await conv(S('testo-nascosto.pdf'), 2);
@@ -250,7 +249,7 @@ bench('proteggi · cifrato e apribile con la password', 'proteggi', 1, async pag
 // ---------- controlli (operazioni deterministiche e servizi): punteggio = controlli superati / totali ----------
 const checks = list => { const okN = list.filter(c => c[1]).length; return { score: okN / list.length, det: list.map(([n, v]) => (v ? '✓ ' : '✗ ') + n).join(' · ') }; };
 const pdfInfo = (page, b64s) => page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise, out = { n: d.numPages, pages: [] }; for (let p = 1; p <= d.numPages; p++) { const pg = await d.getPage(p), v = pg.getViewport({ scale: 1 }); out.pages.push({ w: Math.round(v.width), h: Math.round(v.height), rot: pg.rotate, text: (await pg.getTextContent()).items.map(i => i.str).join(' ') }); } return out; }, b64s);
-const zipPdfs = (page, b64s) => page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const out = []; for (const f of Object.keys(z.files).filter(n => /\.(pdf|jpe?g|png)$/i.test(n)).sort()) { const u = await z.file(f).async('uint8array'); if (/\.pdf$/i.test(f)) { const d = await file360.pdfDocument({ data: u }).promise; out.push({ f, n: d.numPages }); } else { const im = await createImageBitmap(new Blob([u])); out.push({ f, w: im.width, h: im.height }); } } return out; }, b64s);
+const zipPdfs = (page, b64s) => page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const out = []; for (const f of Object.keys(z.files).filter(n => /\.(pdf|jpe?g|png)$/i.test(n)).sort()) { const u = await z.file(f).async('uint8array'); if (/\.pdf$/i.test(f)) { const d = await file360.pdfDocument({ data: u }).promise; out.push({ f, n: d.numPages }); } else { const im = await createImageBitmap(new Blob([u])); out.push({ f, w: im.width, h: im.height }); } } return out; }, b64s);
 const srcText = f => fs.readFileSync(fx(f));
 bench('dividi · pagine divise senza perderne', 'dividi', 1, async page => {
   await toolWith(page, 'dividi', [fx('contratto.pdf')]); await page.waitForSelector('.tool .btn-run'); await run(page);
@@ -293,7 +292,7 @@ bench('fatture elettroniche · dati dell’XML nel PDF', 'fatture', 1, async pag
 });
 bench('estrai i dati · foglio prodotto con riepilogo', 'estrai', 1, async page => {
   await toolWith(page, 'estrai', [fx('contratto.pdf')]); await page.waitForSelector('.tool .btn-run'); await run(page); const x = await download(page);
-  const r = await page.evaluate(async a => { const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const wb = await z.file('xl/workbook.xml').async('string'); return { sheets: [...wb.matchAll(/name="([^"]+)"/g)].map(m => m[1]), cells: ((await z.file('xl/worksheets/sheet1.xml').async('string')).match(/<c /g) || []).length }; }, x);
+  const r = await page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))); const wb = await z.file('xl/workbook.xml').async('string'); return { sheets: [...wb.matchAll(/name="([^"]+)"/g)].map(m => m[1]), cells: ((await z.file('xl/worksheets/sheet1.xml').async('string')).match(/<c /g) || []).length }; }, x);
   return checks([['riepilogo', r.sheets.some(s => /Riepilogo/i.test(s))], ['dati presenti', r.cells >= 4]]);
 });
 bench('compila · campi trovati (17 veri)', 'moduli', 0.95, async page => {

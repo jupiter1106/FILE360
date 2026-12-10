@@ -5,7 +5,7 @@
 const { chromium, open } = require('../lib');
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
-const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'node', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const ARG = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const KEY = 'officina-contratto';
 

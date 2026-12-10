@@ -1,4 +1,4 @@
-import { Brand, Busy, Errors, Jobs, Moduli, OPEN_MODALS, PdfJs, Stato, cameraButton, carica, closeAllModals, codedError, iconBtn, isImage, isPdf, plural, segnala, toast, toastActions, warmLibs } from './00-avvio.js';
+import { Brand, Busy, Errors, Jobs, Moduli, OPEN_MODALS, Stato, cameraButton, carica, closeAllModals, codedError, iconBtn, isImage, isPdf, plural, segnala, toast, toastActions } from './00-avvio.js';
 import { Cmd, Favs, Recents } from './02-preferiti-recenti-e-command.js';
 import { Installa } from './02b-installa.js';
 import { Ads, Counter, Flow, Projects, Resume } from './15-anteprima-documento-attivo-progetti.js';
@@ -8,6 +8,7 @@ import { Scoperta } from './17b-scoperta.js';
 import { Orbita } from './18-orbita.js';
 import { Apri } from './22-apri.js';
 import { $, CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
+import { LIBRERIE_DEGLI_STRUMENTI, PdfJs, librerie, pronte, warmLibs } from './librerie.js';
 import { BgFlow, UX } from '../ux.js';
 
 /* =====================================================================
@@ -668,7 +669,8 @@ const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
-  // il codice c'è; la pagina non si ferma mai ad aspettare la rete
+  // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
+  // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
   if (!carica.pronto(fn, ...CON_LO_STRUMENTO)) {
     const g = ++Stato.gen, t = TOOLS[id];
     runCleanups(); markRail(id); setMeta(id);
@@ -732,6 +734,15 @@ export function openTool(id, preload, { fresh = false } = {}) {
     if (files.length && typeof Scoperta !== 'undefined') Scoperta.file(id);
     if (seoBox) seoBox.remove();
     try {
+      // ogni strumento lavora con le librerie di base pronte (scrivere PDF, ZIP e Office, decomprimere): il suo codice può
+      // usarle anche in funzioni sincrone. Di solito sono già pronte (warmLibs le prepara appena lo strumento è a schermo)
+      if (!pronte(...LIBRERIE_DEGLI_STRUMENTI)) {
+        // l'attesa si vede (senza prendere il posto di un lavoro in secondo piano) solo se dura
+        let vista = false;
+        const vedi = setTimeout(() => { if (gen === Stato.gen && !Busy.job && !Busy.el) { Busy.show('Preparo lo strumento…'); vista = true; } }, 150);
+        try { await librerie(...LIBRERIE_DEGLI_STRUMENTI); } finally { clearTimeout(vedi); if (vista && !Busy.job) Busy.hide(); }
+        if (gen !== Stato.gen) return;
+      }
       const had = Flow.active();
       await Flow.loaded(id, files);
       if (!had || !files._fromSession) fillBar();

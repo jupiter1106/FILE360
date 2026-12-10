@@ -11,14 +11,15 @@
 // Uso: node tools/build/bundle.js   (lo chiama build.py; scrive dist/moduli/{sito,unico} e dist/moduli/manifesto.json)
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const NM = path.join(__dirname, '..', 'node', 'node_modules');
+const NM = path.join(__dirname, '..', '..', 'node_modules');
 const esbuild = require(path.join(NM, 'esbuild')), espree = require(path.join(NM, 'espree'));
 const ROOT = path.join(__dirname, '..', '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'dist', 'moduli');
 
 // i moduli rimandati che si preparano da soli nei momenti liberi dopo l'avvio (gli altri solo quando uno strumento li chiede):
 // gli strumenti PDF di src/app, i servizi per professione, Office e l'elenco dei Comuni
 const SOTTOFONDO = f => f.startsWith('app/') || ['pro.js', 'office.js', 'comuni-it.js'].includes(f);
-const LIBRERIE = new Set(['pdflib', 'jszip', 'tesseract', 'brandttf', 'pdfjs']);
+// le librerie esterne si chiedono con librerie('nome'): i nomi validi sono le chiavi di GLOBALE in app/librerie.js
+const LIBRERIE = new Set(Object.keys(Function('return ' + /const GLOBALE = (\{[^}]*\})/.exec(fs.readFileSync(path.join(SRC, 'app/librerie.js'), 'utf8'))[1])()));
 
 const rel = p => path.relative(SRC, p).split(path.sep).join('/');
 const parse = f => espree.parse(fs.readFileSync(path.join(SRC, f), 'utf8'), { ecmaVersion: 2024, sourceType: 'module' });
@@ -46,7 +47,7 @@ const delNucleo = new Set([...nucleo].flatMap(esporta));
 if (doppi.length) { console.error('ERRORE: nomi esportati da più moduli rimandati: ' + doppi.join(', ')); process.exit(1); }
 
 // i nomi chiesti per nome (carica('X'), «avvio» degli strumenti) devono esistere: altrimenti lo strumento non si aprirebbe
-const chiesti = new Set();
+const chiesti = new Set(), libChieste = new Set();
 (function leggi(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     if (e.isDirectory()) { if (e.name !== 'vendor') leggi(path.join(d, e.name)); continue; }
@@ -54,9 +55,12 @@ const chiesti = new Set();
     const t = fs.readFileSync(path.join(d, e.name), 'utf8');
     for (const m of t.matchAll(/\bavvio: '(\w+)'/g)) chiesti.add(m[1]);
     for (const m of t.matchAll(/\bcarica(?:\.pronto|\.subito)?\(([^()]*)\)/g)) for (const q of m[1].matchAll(/'(\w+)'/g)) chiesti.add(q[1]);
+    for (const m of t.matchAll(/\b(?:librerie|pronte|disponibile)\(([^()]*)\)/g)) for (const q of m[1].matchAll(/^\s*'(\w+)'|,\s*'(\w+)'/g)) libChieste.add(q[1] || q[2]);
   }
 })(SRC);
-const mancano = [...chiesti].filter(n => !LIBRERIE.has(n) && !(n in MODULI) && !delNucleo.has(n));
+const mancano = [...chiesti].filter(n => !(n in MODULI) && !delNucleo.has(n));
+const libSconosciute = [...libChieste].filter(n => !LIBRERIE.has(n));
+if (libSconosciute.length) { console.error('ERRORE: librerie() chiede nomi sconosciuti: ' + libSconosciute.join(', ')); process.exit(1); }
 if (mancano.length) { console.error('ERRORE: carica chiede nomi che nessun modulo esporta: ' + mancano.join(', ')); process.exit(1); }
 
 // in sottofondo prima ciò che serve a ogni strumento che si apre (openTool aspetta CON_LO_STRUMENTO): chi clicca subito

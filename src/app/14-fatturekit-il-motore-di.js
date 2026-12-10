@@ -1,6 +1,7 @@
-import { Brand, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, need, pdfSafe } from './00-avvio.js';
+import { Brand, pdfSafe } from './00-avvio.js';
 import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
 import { correggiOcrCodici } from './attrezzi-pdf.js';
+import { PDFLib, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, librerie, pdfjsLib } from './librerie.js';
 import { OCRPrep } from './ocr-preparazione.js';
 /* =====================================================================
    FattureKit — il motore di «Fatture XML» v2.5 integrato in file360.
@@ -2601,7 +2602,7 @@ export const FattureKit = (() => {
   }
   async function pagineDaScansione(bytes, pagine){
     if (typeof makeOcrWorker !== "function" || typeof ocrRecognizePage !== "function" || typeof OCRPrep === "undefined") return null;
-    if (typeof need === "function") await need("tesseract");
+    await librerie('tesseract', 'pdfjs');
     const doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
     let worker = null;
     try {

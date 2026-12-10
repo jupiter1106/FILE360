@@ -1,4 +1,4 @@
-import { Brand, Busy, Privacy, checkbox, clamp, fmtSize, inlineText, loadImage, loadLib, modal, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
+import { Brand, Busy, Privacy, checkbox, clamp, fmtSize, loadImage, loadLib, modal, pdfSafe, plural, seg, showResult, stripExt, toast, toastActions, withBusy } from './00-avvio.js';
 import { TOOLS, handoff, onLeave } from './01-motore-testo-pdf.js';
 import { makeOcrWorker, ocrRecognizePage } from './03-analisi-della-pagina-per.js';
 import { batchMain, batchNote, batchPool, batchRow, batchSlots, itemCharBox, uniqueNames } from './04-lavoro-anticipato.js';
@@ -6,6 +6,7 @@ import { FillKit, FormDetect, FormMemory, formMemoryDialog } from './10-conversi
 import { Flow } from './15-anteprima-documento-attivo-progetti.js';
 import { FONT_CSS, baselineFor, fontCache, guessFont, openPdf, pageTransform, sec, storiaModifiche, tick, toolBtn, workspace } from './attrezzi-pdf.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { PDFDocument, PDFLib, StandardFonts, degrees, inlineText, librerie, pdfDocument, rgb } from './librerie.js';
 import { PT } from './testo-pdf.js';
 import { Viewer } from './visore.js';
 /* ---------- campi già presenti nel PDF ---------- */
@@ -661,7 +662,7 @@ export async function startForms(stage, files) {
   function ocrItems(pageNo) {
     if (ocrCache.has(pageNo)) return ocrCache.get(pageNo);
     const job = (async () => {
-      if (typeof Tesseract === 'undefined' && typeof need === 'function') { try { await need('tesseract'); } catch { } }
+      try { await librerie('tesseract'); } catch { }
       ocrW ||= makeOcrWorker(new Set(['ita']), 300);
       const pg = await doc.pdfjs.getPage(pageNo), vp = pg.getViewport({ scale: 1 });
       const rec = await ocrRecognizePage(await ocrW, doc.pdfjs, pageNo, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) });

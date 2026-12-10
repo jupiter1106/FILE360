@@ -5,6 +5,7 @@ import { BASELINE, FONT_CSS, FONT_LABEL, ensurePdf, fontCache, hexToRgb, inParal
 import { DocStruct } from './docstruct.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
+import { PDFDocument, PDFLib, degrees } from './librerie.js';
 import { Viewer } from './visore.js';
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */

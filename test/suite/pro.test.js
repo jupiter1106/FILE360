@@ -8,7 +8,7 @@ const runTool = async page => { await page.locator('.tool .btn-run').last().clic
 const rowsOf = page => page.evaluate(() => [...document.querySelectorAll('.dr-detail .dr-t tbody tr')].map(tr => [...tr.cells].map(c => c.innerText.trim())));
 const checksOf = page => page.evaluate(() => [...document.querySelectorAll('.dr-detail .dr-check')].map(x => (x.classList.contains('ok') ? 'OK ' : x.classList.contains('bad') ? 'NO ' : '') + x.innerText));
 // contenuto di un xlsx: nomi dei fogli e testo del primo foglio (dal file vero, letto nella pagina con JSZip)
-const xlsxInfo = (page, bytes) => page.evaluate(async a => { const z = await JSZip.loadAsync(new Uint8Array(a)); const wb = await z.file('xl/workbook.xml').async('string'); const s1 = await z.file('xl/worksheets/sheet1.xml').async('string');
+const xlsxInfo = (page, bytes) => page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(new Uint8Array(a)); const wb = await z.file('xl/workbook.xml').async('string'); const s1 = await z.file('xl/worksheets/sheet1.xml').async('string');
   return { sheets: [...wb.matchAll(/name="([^"]+)"/g)].map(m => m[1]), formulas: (s1.match(/<f>/g) || []).length, cells: (s1.match(/<c /g) || []).length }; }, [...bytes]);
 
 test('estratto conto: 27 movimenti, i saldi tornano, Excel con movimenti, riepilogo e tipi', async b => {
@@ -147,7 +147,7 @@ test('tesi: modello Word (frontespizio, indice, stili) e controllo del PDF (A4, 
   await page.fill('.side .field input >> nth=0', 'Università degli Studi di Prova');
   ok(/Università degli Studi di Prova/i.test(await page.locator('.ts-page').innerText()), 'anteprima del frontespizio');
   await runTool(page); const docx = await download(page);
-  const z = await page.evaluate(async a => { const z = await JSZip.loadAsync(new Uint8Array(a)); const d = await z.file('word/document.xml').async('string'), s = await z.file('word/styles.xml').async('string'); return [/TOC \\o/.test(d), /Prova/.test(d), /w:styleId="Heading1"/.test(s), /w:line="360"/.test(s), !!z.file('word/footer1.xml')]; }, [...docx]);
+  const z = await page.evaluate(async a => { const z = await (await file360.librerie('jszip')).loadAsync(new Uint8Array(a)); const d = await z.file('word/document.xml').async('string'), s = await z.file('word/styles.xml').async('string'); return [/TOC \\o/.test(d), /Prova/.test(d), /w:styleId="Heading1"/.test(s), /w:line="360"/.test(s), !!z.file('word/footer1.xml')]; }, [...docx]);
   ok(z.every(Boolean), JSON.stringify(z));
   const { page: p2 } = await open(b, 'desk1440'); await openTool(p2, 'tesi', ['tesi.pdf']); await p2.waitForSelector('.ts-check .dr-check', { timeout: 30000 });
   const c = await p2.locator('.ts-check .dr-checks').innerText();

@@ -1,4 +1,4 @@
-import { Busy, Errors, Stato, canvasToBytes, checkbox, closeAllModals, copyText, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, need, pdfDocument, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
+import { Busy, Errors, Stato, canvasToBytes, checkbox, closeAllModals, copyText, fmtSize, iconBtn, isImage, isPdf, loadImage, modal, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
 import { TOOLS, handoff, onLeave } from './app/01-motore-testo-pdf.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { DocFields, PiiKit, Report, batchOpenPdfs, batchRow, batchThumb } from './app/04-lavoro-anticipato.js';
@@ -9,6 +9,7 @@ import { FT } from './app/14b-fatture-elettroniche-interfaccia.js';
 import { FONT_CSS, advanced, confirmDlg, correggiOcrCodici, openPdf, parallelSlots, parseRanges, rangesText, sec, storiaModifiche, testoDaByte, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { decodeImageFile, imagesToPdfFile } from './app/immagini.js';
+import { JSZip, PDFDocument, PDFLib, StandardFonts, disponibile, librerie, pdfDocument, pdfjsLib } from './app/librerie.js';
 import { Viewer } from './app/visore.js';
 /* =====================================================================
    Servizi per professione (src/pro.js): letture di documenti ricorrenti (estratto conto, F24 e dichiarazioni,
@@ -1251,7 +1252,7 @@ export const DocRead = (() => {
       let items = DocFields.itemsFromPdf(tc, vp), ocr = false;
       // pagina mista (scansione con testo aggiunto dopo): si legge anche la scansione, il testo del PDF resta com'è
       const few = items.map(i => i.str).join('').replace(/\s/g, '').length < 20, mixed = !few && getWorker && (await PageText.kind(doc.pdfjs, p)).kind === 'mixed';
-      if ((few || mixed) && getWorker && typeof Tesseract !== 'undefined') {
+      if ((few || mixed) && getWorker && disponibile('tesseract')) {
         onPage(p, true);
         try {
           const rec = await ocrRecognizePage(await getWorker(), doc.pdfjs, p, { dpi, auto: true, fix: true, langs: new Set(['ita']) });
@@ -2206,7 +2207,7 @@ export async function startQrSepa(stage, files) {
         else if (isPdf(f)) {
           let invs = []; try { invs = await FattureKit.leggiPdf(b, f.name); } catch { }
           if (invs.length === 1) items.push({ file: f.name, pdf: b, inv: invs[0], d: QrPay.fromInvoice(invs[0]) });
-          else { const doc = await openPdf(new File([b], f.name, { type: 'application/pdf' })); let wq = null; const pg = await DocRead.pages(doc, { getWorker: async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return wq ||= await makeOcrWorker(new Set(['ita']), 300); } }).finally(() => { try { wq?.terminate(); } catch { } }); items.push({ file: f.name, pdf: b, d: QrPay.fromText(pg.map(x => x.text).join('\n')) }); }
+          else { const doc = await openPdf(new File([b], f.name, { type: 'application/pdf' })); let wq = null; const pg = await DocRead.pages(doc, { getWorker: async () => { await librerie('tesseract'); return wq ||= await makeOcrWorker(new Set(['ita']), 300); } }).finally(() => { try { wq?.terminate(); } catch { } }); items.push({ file: f.name, pdf: b, d: QrPay.fromText(pg.map(x => x.text).join('\n')) }); }
         }
       } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
     }

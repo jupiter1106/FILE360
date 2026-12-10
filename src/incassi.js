@@ -1,10 +1,11 @@
-import { Busy, carica, download, isImage, need, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
+import { Busy, carica, download, isImage, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
 import { XlsxOut } from './app/12-xbrlkit-dal-file-xbrl.js';
 import { FattureKit } from './app/14-fatturekit-il-motore-di.js';
 import { openPdf, testoDaByte, tick, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
 import { imagesToPdfFile } from './app/immagini.js';
+import { PDFDocument, StandardFonts, librerie } from './app/librerie.js';
 import { BankRead, DocRead } from './pro.js';
 /* =====================================================================
    Incassi e pagamenti veri: l'estratto conto abbinato alle fatture emesse e ricevute. Quali fatture sono state davvero
@@ -223,7 +224,7 @@ export async function startIncassi(stage, files = []) {
   const { Vendite: V } = await carica('Vendite'), eur = V.eur, DAY = 864e5;
   const data = t => t ? new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
   const invs = [], movimenti = [], errori = [], estratti = [];
-  let worker = null; const getW = async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); };
+  let worker = null; const getW = async () => { await librerie('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); };
   async function leggi(name, bytes) {
     if (/\.zip$/i.test(name)) {
       // un archivio rotto non ferma gli altri file; uno vuoto o senza fatture lo si dice, come le voci saltate

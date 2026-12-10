@@ -6,7 +6,7 @@
 // (const a = 1, b = 2): lo spostamento non lascia mai metà di un'istruzione.
 'use strict';
 const fs = require('fs'), path = require('path');
-const espree = require('../node/node_modules/espree');
+const espree = require('../../node_modules/espree');
 const SRC = path.join(__dirname, '..', '..', 'src');
 
 const argv = process.argv.slice(2);

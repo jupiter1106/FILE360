@@ -1,7 +1,8 @@
-import { Busy, download, need, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
+import { Busy, download, pdfSafe, plural, showResult, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
 import { workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
+import { PDFDocument, PDFLib, StandardFonts, librerie } from './app/librerie.js';
 import { TextOf } from './pro.js';
 /* =====================================================================
    Analisi di un contratto ricevuto: le clausole da guardare prima di firmare, confrontate con le regole di legge.
@@ -235,7 +236,7 @@ export async function startLeggiContratto(stage, files = []) {
     let worker = null;
     await withBusy('Lettura del contratto…', async () => {
       try {
-        const r = await TextOf.fromFile(f, { getWorker: async () => { if (typeof Tesseract === 'undefined') await need('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); }, onProg: (x, m) => Busy.set?.(x, m) });
+        const r = await TextOf.fromFile(f, { getWorker: async () => { await librerie('tesseract'); return worker ||= await makeOcrWorker(new Set(['ita']), 300); }, onProg: (x, m) => Busy.set?.(x, m) });
         const pages = TextOf.stripRepeated(r.pages);
         testoOrig = pages.map(p => p.body).join('\n\n'); nome = f.name; info = `${r.kind}${pages.some(p => p.ocr) ? ', letto con l’OCR' : ''} · ${plural(pages.length, 'pagina', 'pagine')}`;
       } finally { try { worker?.terminate(); } catch { } }

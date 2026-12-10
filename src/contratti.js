@@ -3,6 +3,7 @@ import { makeOcrWorker } from './app/03-analisi-della-pagina-per.js';
 import { FillKit } from './app/10-conversione-pdf-a-1b.js';
 import { openPdf, workspace } from './app/attrezzi-pdf.js';
 import { h, ic } from './app/fondamenta.js';
+import { JSZip } from './app/librerie.js';
 import { COMUNI_IT } from './comuni-it.js';
 import { FlowPdf } from './office.js';
 import { CatastoRead, DocRead } from './pro.js';

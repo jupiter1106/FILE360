@@ -1,6 +1,7 @@
-import { download, fmtSize, iconBtn, modal, pdfDocument, plural } from './00-avvio.js';
+import { download, fmtSize, iconBtn, modal, plural } from './00-avvio.js';
 import { Preview } from './15-anteprima-documento-attivo-progetti.js';
 import { h, ic } from './fondamenta.js';
+import { JSZip, librerie, pdfDocument } from './librerie.js';
 /* file360 · Anteprima di un risultato prima di scaricarlo (arriva al primo «Anteprima»; nel nucleo resta la facciata Preview) */
 /* =====================================================================
    Anteprima di un risultato prima di scaricarlo: PDF (pagine), immagini, Word, Excel, CSV, testo/XML, ZIP
@@ -44,7 +45,7 @@ export const PreviewCorpo = (() => {
   }
 
   /* —— Word: paragrafi, titoli, grassetti, elenchi, tabelle, immagini —— */
-  async function docxView(o, body, status) {
+  async function docxView(o, body, status) { await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
     const docXml = await z.file('word/document.xml')?.async('string');
     if (!docXml) throw new Error('documento Word non leggibile');
@@ -121,7 +122,7 @@ export const PreviewCorpo = (() => {
   }
 
   /* —— Excel: un foglio per scheda, valori come appaiono —— */
-  async function xlsxView(o, body, status) {
+  async function xlsxView(o, body, status) { await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
     const wb = xmlDoc(await z.file('xl/workbook.xml').async('string'));
     const rels = {}; for (const r of all(xmlDoc(await z.file('xl/_rels/workbook.xml.rels').async('string')), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
@@ -200,7 +201,7 @@ export const PreviewCorpo = (() => {
     body.append(im);
     return () => URL.revokeObjectURL(u);
   }
-  async function zipView(o, body, status, openChild) {
+  async function zipView(o, body, status, openChild) { await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
     const files = Object.values(z.files).filter(f => !f.dir);
     status(plural(files.length, 'file', 'file') + ' nell’archivio');

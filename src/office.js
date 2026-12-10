@@ -1,8 +1,9 @@
-import { Busy, Errors, checkbox, codedError, fmtSize, inlineText, lazyThumb, need, pdfDocument, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
+import { Busy, Errors, checkbox, codedError, fmtSize, lazyThumb, pdfSafe, plural, seg, showResult, stripExt, toast, withBusy } from './app/00-avvio.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/03-analisi-della-pagina-per.js';
 import { openPdf, parseRanges, sec, storiaModifiche, workspace } from './app/attrezzi-pdf.js';
 import { DocStruct } from './app/docstruct.js';
 import { h, ic, pigro } from './app/fondamenta.js';
+import { JSZip, PDFLib, disponibile, fontkit, inlineText, librerie, pdfDocument, pdfjsLib } from './app/librerie.js';
 import { PT } from './app/testo-pdf.js';
 import { Viewer } from './app/visore.js';
 import { DocRead, PageText } from './pro.js';
@@ -92,7 +93,7 @@ export const FlowPdf = (() => {
 
   // caratteri: incorporati solo quelli usati, e di ognuno solo i glifi usati
   async function fonts(pdf) {
-    await need('fontkit'); pdf.registerFontkit(window.fontkit);
+    await librerie('fontkit'); pdf.registerFontkit(fontkit);
     const std = JSON.parse(await inlineText('stdfonts'));
     const cache = new Map(), sets = new Map();
     const get = async key => {
@@ -1632,7 +1633,7 @@ const PdfOut = (() => {
     // scansione (o testo stampato dentro un'immagine accanto al testo del PDF): righe dall'OCR
     let ocrUsed = false;
     const mixed = chars > 20 && getWorker && (await PageText.kind(doc.pdfjs, p).catch(() => ({}))).kind === 'mixed';
-    if ((chars <= 20 || mixed) && getWorker && typeof Tesseract !== 'undefined') {
+    if ((chars <= 20 || mixed) && getWorker && disponibile('tesseract')) {
       try {
         const rec = await ocrRecognizePage(await getWorker(), doc.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) });
         const bx2 = segs.map(sg => sg.box);

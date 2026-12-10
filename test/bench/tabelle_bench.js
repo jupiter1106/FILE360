@@ -18,7 +18,7 @@ const scarica = async page => { const [dl] = await Promise.all([page.waitForEven
 
 async function leggiDocx(page, b64) {
   return page.evaluate(async a => {
-    const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))), x = await z.file('word/document.xml').async('string');
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0))), x = await z.file('word/document.xml').async('string');
     const dom = new DOMParser().parseFromString(x, 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
     const q = (el, n) => [...el.getElementsByTagNameNS(W, n)], at = (el, n) => el?.getAttributeNS(W, n) ?? el?.getAttribute('w:' + n);
     const run = r => { const rp = q(r, 'rPr')[0]; const sz = rp && q(rp, 'sz')[0]; const f = rp && q(rp, 'rFonts')[0]; return { t: q(r, 't').map(t => t.textContent).join(''), sz: sz ? +at(sz, 'val') / 2 : null, f: f ? at(f, 'ascii') || at(f, 'hAnsi') : null, b: !!(rp && q(rp, 'b')[0] && at(q(rp, 'b')[0], 'val') !== '0') }; };
@@ -34,7 +34,7 @@ async function leggiDocx(page, b64) {
 }
 async function leggiXlsx(page, b64) {
   return page.evaluate(async a => {
-    const z = await JSZip.loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0)));
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(a), c => c.charCodeAt(0)));
     const ss = z.file('xl/sharedStrings.xml') ? [...new DOMParser().parseFromString(await z.file('xl/sharedStrings.xml').async('string'), 'application/xml').getElementsByTagName('si')].map(s => [...s.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
     const fogli = Object.keys(z.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((p, q) => +p.match(/\d+/)[0] - +q.match(/\d+/)[0]);
     const out = [];

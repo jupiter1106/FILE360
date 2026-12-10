@@ -8,6 +8,7 @@ const OUT = path.join(__dirname, 'fixtures');
   await page.goto('file://' + path.resolve(process.argv[2] || 'dist/file360.html'));
   await page.waitForSelector('.intent');
   const files = await page.evaluate(async () => {
+    const { PDFDocument, StandardFonts, rgb, degrees } = await file360.librerie('pdflib');
     const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
     const out = {};
     const LOREM = 'Il presente contratto disciplina i rapporti tra le parti in relazione alla fornitura dei servizi descritti. Le parti convengono quanto segue e si impegnano a rispettarne ogni clausola in buona fede.';
@@ -71,7 +72,7 @@ const OUT = path.join(__dirname, 'fixtures');
 <DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento><DataScadenzaPagamento>2026-04-11</DataScadenzaPagamento><ImportoPagamento>1525.00</ImportoPagamento></DettaglioPagamento></DatiPagamento></FatturaElettronicaBody></p:FatturaElettronica>`);
     // 9) P7M: il PDF firmato con un certificato di prova creato qui (autofirmato)
     try {
-      await need('forge');
+      const forge = await file360.librerie('forge');
       const keys = forge.pki.rsa.generateKeyPair(1024), cert = forge.pki.createCertificate();
       cert.publicKey = keys.publicKey; cert.serialNumber = '01'; cert.validity.notBefore = new Date(Date.now() - 864e5); cert.validity.notAfter = new Date(Date.now() + 365 * 864e5);
       const attrs = [{ name: 'commonName', value: 'ROSSI MARIO (PROVA)' }, { name: 'countryName', value: 'IT' }, { name: 'organizationName', value: 'Certificato di prova' }];

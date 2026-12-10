@@ -25,8 +25,8 @@ const FILE_FOR = {
 };
 const fx = n => path.join(FIX, n);
 // Il motore OCR (Tesseract) e i modelli di lingua l'app li prende dalla rete al primo uso: nei test arrivano dai
-// pacchetti npm installati in tools/node, così l'OCR gira anche senza rete e sempre con la stessa versione.
-const NM = path.join(__dirname, '..', 'tools', 'node', 'node_modules');
+// pacchetti npm del progetto (package.json), così l'OCR gira anche senza rete e sempre con la stessa versione.
+const NM = path.join(__dirname, '..', 'node_modules');
 async function routeOcr(ctx) {
   const fs = require('fs');
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/|tessdata\.projectnaptha\.com/, route => {

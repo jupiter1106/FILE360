@@ -4,6 +4,7 @@
 // Import ed export fra i file li scrive e li controlla tools/build/moduli-es.js.
 import * as icone from './app/icone.js';
 import * as fondamenta from './app/fondamenta.js';
+import * as librerie from './app/librerie.js';
 import * as avvio from './app/00-avvio.js';
 import * as motore from './app/01-motore-testo-pdf.js';
 import * as preferiti from './app/02-preferiti-recenti-e-command.js';
@@ -20,6 +21,6 @@ import * as ux from './ux.js';
 
 // la partenza, quando tutti i moduli del nucleo si sono eseguiti: i loro nomi entrano in Moduli (window.file360 per le prove),
 // il cloud legge la sua configurazione, l'interfaccia parte
-avvio.registraNucleo([icone, fondamenta, avvio, motore, preferiti, installa, anteprima, firme, novita, scoperta, orbita, segnalazioni, compiti, apri, ux]);
+avvio.registraNucleo([icone, fondamenta, librerie, avvio, motore, preferiti, installa, anteprima, firme, novita, scoperta, orbita, segnalazioni, compiti, apri, ux]);
 firme.Cloud.init();
 ux.parti();
