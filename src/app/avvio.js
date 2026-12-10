@@ -90,8 +90,10 @@ export function osservaDoc(bytes, paint) {
 }
 carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
-   scaricano subito tutti insieme (modulepreload, senza eseguirli); a pagina caricata e senza fretta anche le librerie e i
-   moduli degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina. */
+   scaricano qualche passo prima di eseguirli (modulepreload); a pagina caricata e senza fretta anche le librerie e i moduli
+   degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina.
+   I file si chiedono pochi alla volta: chiesti tutti insieme, alla visita di ritorno (già nella cache) il browser li
+   compilava in un solo blocco lungo (140 ms sul telefono, con 86 moduli). */
 function precarica(urls) {
   for (const u of urls || [])
     if (!document.querySelector(`link[rel="modulepreload"][href="${u}"]`))
@@ -100,15 +102,32 @@ function precarica(urls) {
 carica.inSottofondo = () => {
   const M = window.OFFICINA_MODULI,
     libero = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
-  if (M) precarica(M.sottofondo);
-  let k = 0;
+  // i file del sottofondo: sempre AVANTI passi davanti al modulo che si esegue; quelli degli strumenti a gruppi, nei momenti liberi
+  const AVANTI = 8,
+    L = M?.sottofondo || [];
+  let k = 0,
+    chiesti = 0;
+  const avanti = () => {
+    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length)) * L.length) + AVANTI);
+    if (fino > chiesti) precarica(L.slice(chiesti, (chiesti = fino)));
+  };
+  const aGruppi = urls => {
+    const resto = [...(urls || [])];
+    const giro = () => {
+      if (!resto.length) return;
+      precarica(resto.splice(0, AVANTI));
+      libero(giro);
+    };
+    giro();
+  };
+  avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
     const via = () =>
       (window.requestIdleCallback || (f => setTimeout(f, 1500)))(
         () => {
           Blocchi.prefetch();
-          precarica(M?.strumenti);
+          aGruppi(M?.strumenti);
         },
         { timeout: 5000 },
       );
@@ -116,6 +135,7 @@ carica.inSottofondo = () => {
   };
   const passo = () => {
     if (k >= SOTTOFONDO.length) return poi();
+    avanti();
     modulo(SOTTOFONDO[k]).then(
       () => {
         k++;
