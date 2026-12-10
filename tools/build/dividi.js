@@ -147,32 +147,43 @@ function parti(file, piano) {
   const p = path.join(SRC, file), testo = fs.readFileSync(p, 'utf8'), ast = parse(testo);
   const base = file.replace(/\.js$/, '') + '/';
   const pezzi = new Map(piano.map(x => [x, []]));
+  // fine della riga dopo la posizione i, compresi i commenti che cominciano su quella riga (anche se ne occupano altre)
+  const fineRiga = i => {
+    for (;;) {
+      const ac = testo.indexOf('\n', i); const f = ac < 0 ? testo.length : ac + 1;
+      const c = ast.comments.find(c => c.range[0] >= i && c.range[0] < f && c.range[1] > f - 1);
+      if (!c) return f; i = c.range[1];
+    }
+  };
   for (const n of ast.body) {
     if (n.type === 'ImportDeclaration') continue;
     const l = n.loc.start.line, x = piano.find(q => q.righe.some(([a, b]) => l >= a && l <= b)); if (!x) continue;
     const da = x.righe.find(([a, b]) => l >= a && l <= b)[0];
     if (!x.file.startsWith(base)) esci(`${x.file} non è nella cartella ${base}`);
     // i commenti fra l'istruzione precedente e questa vanno con lei (anche il titolo della sezione, righe vuote comprese),
-    // purché comincino dentro l'intervallo della parte
+    // purché comincino dentro l'intervallo della parte; quelli in coda alla precedente (sulla sua ultima riga) restano suoi
+    const k = ast.body.indexOf(n);
+    const prima = k > 0 ? fineRiga(ast.body[k - 1].range[1]) : 0;
     let inizio = n.range[0];
-    const prima = ast.body[ast.body.indexOf(n) - 1]?.range[1] ?? 0;
-    for (const c of ast.comments) if (c.range[0] >= prima && c.range[1] <= n.range[0] && c.loc.start.line >= da) { inizio = Math.min(inizio, c.range[0]); }
-    inizio = testo.lastIndexOf('\n', inizio - 1) + 1;
-    let fine = n.range[1]; const ac = testo.indexOf('\n', fine); fine = ac < 0 ? testo.length : ac + 1;
-    pezzi.get(x).push([inizio, fine]);
+    for (const c of ast.comments) if (c.range[0] >= prima && c.range[1] <= n.range[0] && c.loc.start.line >= da) inizio = Math.min(inizio, c.range[0]);
+    inizio = Math.max(prima, testo.lastIndexOf('\n', inizio - 1) + 1);
+    pezzi.get(x).push([inizio, fineRiga(n.range[1])]);
   }
   let resto = testo;
   const tutti = [...pezzi.values()].flat().sort((a, b) => b[0] - a[0]);
+  for (let i = 1; i < tutti.length; i++) if (tutti[i][1] > tutti[i - 1][0]) esci(`pezzi sovrapposti alla riga ${testo.slice(0, tutti[i - 1][0]).split('\n').length}`);
   for (const [i, f] of tutti) resto = resto.slice(0, i) + resto.slice(f);
+  const scrivere = [[p, resto.replace(/\n{3,}/g, '\n\n')]];
   for (const [x, L] of pezzi) {
     if (!L.length) esci(`${x.file}: nessuna istruzione nelle righe ${JSON.stringify(x.righe)}`);
     const dest = path.join(SRC, x.file);
     if (fs.existsSync(dest)) esci(`${x.file} esiste già`);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, `/* ${x.titolo} */\n` + L.map(([i, f]) => testo.slice(i, f)).join('\n'));
+    scrivere.push([dest, `/* ${x.titolo} */\n` + L.map(([i, f]) => testo.slice(i, f)).join('\n')]);
     console.log(`  ${x.file}: ${L.length} istruzioni, ${L.reduce((s, [i, f]) => s + testo.slice(i, f).split('\n').length - 1, 0)} righe`);
   }
-  fs.writeFileSync(p, resto.replace(/\n{3,}/g, '\n\n'));
+  // ogni file dev'essere leggibile prima di scrivere qualcosa
+  for (const [d, tt] of scrivere) try { parse(tt); } catch (e) { esci(`${path.relative(SRC, d)} non sarebbe leggibile (${e.message})`); }
+  for (const [d, tt] of scrivere) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, tt); }
 }
 
 // ---------- prova ----------

@@ -1,7 +1,52 @@
-import { Stato, carica, download, iconBtn, toast, toastActions } from './app/avvio.js';
-import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { Stato, download, toast, toastActions } from './app/avvio.js';
+import { IS_TOUCH } from './app/fondamenta.js';
 import { nav } from './app/navigazione.js';
 import { Passa } from './passa.js';
+import { avvisa, chiediAvvisi, coda, inCoda, muta } from './rete/avvisi.js';
+import { cassettaAttiva, deposita, ritira, ultimoRitiro } from './rete/cassetta.js';
+import {
+  MEM,
+  RICHIESTE,
+  STORIA,
+  TESTO_MAX,
+  accettaRichiesta,
+  chiave,
+  codaCompiti,
+  codaVisti,
+  compitiPronti,
+  giaVisto,
+  leggi,
+  mandaCompito,
+  nomeArrivato,
+  nomeGruppo,
+  pillola,
+  registra,
+  rifiutaRichiesta,
+  rinominaGruppo,
+  riprova,
+  scrivi,
+  segna,
+  segnaVisto,
+  storia,
+} from './rete/chat.js';
+import {
+  annulla,
+  chiediSchermo,
+  fineTrasmissione,
+  guardaSchermo,
+  inviti,
+  manda,
+  mostraSchermo,
+  pausaSchermo,
+  posteSchermo,
+  richiesteSchermo,
+  rifiutaSchermo,
+  rispostaRichiesta,
+  schermi,
+  segnoSchermo,
+  smettiDiGuardare,
+  trasmissioni,
+} from './rete/schermo.js';
 /* =====================================================================
    Rete dello studio: i computer dello stesso studio si mandano file come in una cartella condivisa.
    - Si entra una volta sola con il codice dello studio (16 caratteri); poi si sceglie il computer e si manda.
@@ -13,22 +58,22 @@ import { Passa } from './passa.js';
    - Se il computer di destinazione ha file360 chiuso, il servizio può svegliarlo con una notifica del browser
      (vuota: dice solo «controlla la posta»); se è spento, il file resta in coda e parte quando torna.
    ===================================================================== */
-const S = crypto.subtle,
+export const S = crypto.subtle,
   enc = new TextEncoder(),
   dec = new TextDecoder();
-const b64u = u8 => {
+export const b64u = u8 => {
   let s = '';
   for (const b of u8) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
-const unb64u = s => {
+export const unb64u = s => {
   s = String(s).replace(/-/g, '+').replace(/_/g, '/');
   s += '==='.slice((s.length + 3) % 4);
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 };
-const sha = async x => new Uint8Array(await S.digest('SHA-256', typeof x === 'string' ? enc.encode(x) : x));
-const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
-const DB = (() => {
+export const sha = async x => new Uint8Array(await S.digest('SHA-256', typeof x === 'string' ? enc.encode(x) : x));
+export const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+export const DB = (() => {
   let p = null;
   const db = () =>
     p ||
@@ -85,7 +130,7 @@ async function deriva(codice) {
   ]);
   return { g, key };
 }
-async function cifra(obj, aad) {
+export async function cifra(obj, aad) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(aad) }, ST.key, enc.encode(JSON.stringify(obj))));
   const u = new Uint8Array(12 + ct.length);
@@ -93,7 +138,7 @@ async function cifra(obj, aad) {
   u.set(ct, 12);
   return b64u(u);
 }
-async function decifra(t, aad) {
+export async function decifra(t, aad) {
   try {
     const u = unb64u(t);
     return JSON.parse(dec.decode(await S.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12), additionalData: enc.encode(aad) }, ST.key, u.subarray(12))));
@@ -101,7 +146,7 @@ async function decifra(t, aad) {
     return null;
   }
 }
-const aadMsg = (da, a) => `msg|${ST.g}|${da}|${a}`,
+export const aadMsg = (da, a) => `msg|${ST.g}|${da}|${a}`,
   aadCard = d => `card|${ST.g}|${d}`;
 
 /* ---------- identità del computer ---------- */
@@ -115,7 +160,7 @@ async function identita() {
   }
   return r;
 }
-const mioNome = async () => {
+export const mioNome = async () => {
   try {
     return (await Passa.identita()).nome;
   } catch {
@@ -125,7 +170,7 @@ const mioNome = async () => {
 const tipo = () => (typeof IS_TOUCH !== 'undefined' && IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
 
 /* ---------- stato ---------- */
-let ID = null,
+export let ID = null,
   ST = null,
   IMP = { auto: true, salva: false },
   offset = 0,
@@ -134,20 +179,20 @@ let ID = null,
   servizio = null,
   errore = null,
   motivo = '';
-let membri = [],
+export let membri = [],
   timer = 0,
   inCorso = false,
   attivo = false,
-  veloce = 0,
-  lento = 0,
-  rapido = 0,
   avviato = null,
   ultimoOk = 0;
-const ascolta = new Set(),
+// fino a quando (ms) controllare la posta più spesso: rapido 0,45 s (uno schermo che si collega), veloce 1,2 s (si aspetta
+// una risposta), lento al massimo 4 s (uno schermo condiviso). Le parti della chat e dello schermo li spostano avanti
+export const ritmo = { rapido: 0, veloce: 0, lento: 0 };
+export const ascolta = new Set(),
   attese = new Map(),
   sessioni = new Map(),
   arrivati = [];
-const evento = (t, x) => {
+export const evento = (t, x) => {
   for (const f of ascolta)
     try {
       f(t, x);
@@ -156,7 +201,7 @@ const evento = (t, x) => {
     }
 };
 const api = () => window.FILE360_RETE_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/rete/' : null); // con la barra finale: è l'indirizzo canonico su Vercel (trailingSlash)
-const adesso = () => Date.now() + offset;
+export const adesso = () => Date.now() + offset;
 
 /* ---------- Ponte: appuntamento gratuito su servizi MQTT pubblici, senza database ----------
      Se il sito non ha un servizio di appuntamento attivo (su Vercel senza database), i computer si incontrano su due
@@ -447,7 +492,7 @@ async function sonda() {
     return false;
   }
 }
-async function chiama(op, extra = {}, dati = '') {
+export async function chiama(op, extra = {}, dati = '') {
   const ts = Math.round(adesso());
   const testo = `file360-rete|${op}|${ST.g}|${ID.d}|${ts}|${extra.a || ''}|${hex(await sha(dati))}`;
   const sig = b64u(new Uint8Array(await S.sign({ name: 'ECDSA', hash: 'SHA-256' }, ID.kp.privateKey, enc.encode(testo))));
@@ -468,7 +513,7 @@ async function chiama(op, extra = {}, dati = '') {
 // con la chat aperta e visibile si guarda la posta più spesso: le risposte arrivano in un paio di secondi
 let chatAperta = false;
 const passo = (conPush, visibile) => (visibile && chatAperta ? 2500 : (conPush ? (visibile ? 30 : 90) : visibile ? 6 : 20) * 1000);
-const statoDi = m => (m.io ? 'acceso' : adesso() - m.seen < passo(m.push, m.vis) * 2.5 + 5000 ? 'acceso' : m.push ? 'avviso' : 'spento');
+export const statoDi = m => (m.io ? 'acceso' : adesso() - m.seen < passo(m.push, m.vis) * 2.5 + 5000 ? 'acceso' : m.push ? 'avviso' : 'spento');
 async function ciao() {
   if (!ST || inCorso) return;
   inCorso = true;
@@ -511,14 +556,14 @@ async function ciao() {
     inCorso = false;
   }
 }
-function prossimo() {
+export function prossimo() {
   clearTimeout(timer);
   if (!attivo) return;
   const now = Date.now();
   let ms = passo(!!push, document.visibilityState === 'visible');
-  if (rapido > now) ms = 450;
-  else if (veloce > now) ms = 1200;
-  else if (lento > now) ms = Math.min(ms, 4000); // rapido: uno schermo che si collega
+  if (ritmo.rapido > now) ms = 450;
+  else if (ritmo.veloce > now) ms = 1200;
+  else if (ritmo.lento > now) ms = Math.min(ms, 4000); // rapido: uno schermo che si collega
   if (errore) ms = Math.max(ms, 15000);
   timer = setTimeout(async () => {
     await ciao();
@@ -533,9 +578,9 @@ async function ciaoOra() {
 }
 
 /* ---------- WebRTC tra i due computer ---------- */
-const nuovoPc = () => new RTCPeerConnection({ iceServers: [] }); // solo la rete dello studio: nessun server esterno
-const canale = pc => pc.createDataChannel('file360', { negotiated: true, id: 0, ordered: true });
-const raccogli = pc =>
+export const nuovoPc = () => new RTCPeerConnection({ iceServers: [] }); // solo la rete dello studio: nessun server esterno
+export const canale = pc => pc.createDataChannel('file360', { negotiated: true, id: 0, ordered: true });
+export const raccogli = pc =>
   new Promise(r => {
     if (pc.iceGatheringState === 'complete') return r();
     const f = () => {
@@ -547,9 +592,9 @@ const raccogli = pc =>
     pc.addEventListener('icegatheringstatechange', f);
     setTimeout(r, 3000);
   });
-const impronta = sdp => ((String(sdp).match(/a=fingerprint:sha-256 ([0-9A-F:]+)/i) || [])[1] || '').toUpperCase();
-const idSess = () => b64u(crypto.getRandomValues(new Uint8Array(9)));
-const aperto = (can, ms) =>
+export const impronta = sdp => ((String(sdp).match(/a=fingerprint:sha-256 ([0-9A-F:]+)/i) || [])[1] || '').toUpperCase();
+export const idSess = () => b64u(crypto.getRandomValues(new Uint8Array(9)));
+export const aperto = (can, ms) =>
   new Promise(r => {
     if (can.aperto) return r(true);
     const off = can.on(t => {
@@ -576,7 +621,7 @@ const nomeF = n =>
     .replace(/[\\/]/g, '_')
     .replace(/^\.+/, '')
     .slice(0, 200) || 'file';
-function normale(m) {
+export function normale(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.k !== 'string') return null;
   const o = { ...m };
   if ('testo' in o) o.testo = typeof o.testo === 'string' ? o.testo.slice(0, TESTO_MAX) : '';
@@ -698,13 +743,13 @@ async function posta(m, da, t) {
     60000,
   );
 }
-async function rifiuta(m, da) {
+export async function rifiuta(m, da) {
   const r = STORIA?.find(x => x.s === m.s);
   if (r) registra({ id: r.id, stato: 'rifiutato' });
   const msg = await cifra({ k: 'no', s: m.s }, aadMsg(ID.d, da));
   await chiama('manda', { a: da, msg }, msg).catch(() => {});
 }
-async function accetta(m, da, nome) {
+export async function accetta(m, da, nome) {
   const sess = { s: m.s, d: da, nome, dir: 'in', stato: 'collego', files: (m.files || []).map(f => ({ nome: f.n, size: +f.size || 0 })), t0: Date.now() };
   sessioni.set(m.s, sess);
   evento('sessione', sess);
@@ -759,1286 +804,12 @@ async function accetta(m, da, nome) {
   }
 }
 
-/* ---------- «Mostra lo schermo»: assistenza tra colleghi, tutto nel browser ----------
-     Chi condivide sceglie cosa mostrare (una «trasmissione»); ogni collega che guarda ha il suo collegamento diretto (WebRTC,
-     solo la rete dello studio, cifrato): niente server in mezzo, niente registrazioni, niente audio. Gli inviti passano dalla posta cifrata
-     della rete e restano validi finché la trasmissione è attiva: chi arriva dopo, o perde il collegamento, chiede un
-     collegamento nuovo («schermo-chiedi») e lo riceve da solo. Un canale dati porta i segni di chi guarda (puntatore,
-     cerchio, freccia, penna, commento) e la pausa di chi condivide. */
-const schermi = new Map(); // s → collegamento { s, tid, dir: 'out'|'in', d, nome, pc, dc, stream, audio, stato }
-const trasmissioni = new Map(); // tid → { tid, stream, g, dests, pausa }   (chi condivide)
-const inviti = new Map(); // tid → { tid, da, nome, g, s, sdp, t, chiesto }  (chi guarda)
-const richiesteSchermo = new Map(); // da → { da, nome, g, t }  colleghi che chiedono di vedere il mio schermo
-const chiestoA = new Map(); // d → t: ho chiesto io di vedere lo schermo di d (la sua offerta si accetta da sola)
-const canaleSchermo = pc => pc.createDataChannel('schermo', { negotiated: true, id: 1, ordered: true });
-// durante il collegamento di uno schermo la posta si controlla spesso (mezzo secondo) per 30 secondi: risposta immediata
-const svelto = () => {
-  rapido = Date.now() + 30e3;
-  prossimo();
-};
-const mandaA = async (d, v) => {
-  const msg = await cifra(v, aadMsg(ID.d, d));
-  const r = await chiama('manda', { a: d, msg, sveglia: true }, msg);
-  if (/^schermo|^risposta/.test(v.k)) svelto();
-  return r;
-};
-const segnoA = (x, v) => {
-  try {
-    if (x?.dc?.readyState === 'open') x.dc.send(JSON.stringify(v));
-  } catch {}
-};
-function chiudiCollegamento(x, perche) {
-  if (!x || x.stato === 'finito') return;
-  x.stato = 'finito';
-  x.perche = perche;
-  segnoA(x, { k: 'fine' });
-  try {
-    x.pc?.close();
-  } catch {}
-  if (schermi.get(x.s) === x) schermi.delete(x.s);
-  evento('schermo', x);
-}
-// chi condivide
-function fineTrasmissione(tid, perche = 'fermato') {
-  const tx = trasmissioni.get(tid);
-  if (!tx) return;
-  trasmissioni.delete(tid);
-  for (const x of [...schermi.values()]) if (x.tid === tid) chiudiCollegamento(x, perche);
-  tx.stream.getTracks().forEach(t => t.stop());
-  for (const d of tx.dests) mandaA(d, { k: 'schermo-fine', tid }).catch(() => {}); // le schede «sta mostrando lo schermo» spariscono
-  evento('trasmissione', { ...tx, finita: true });
-}
-async function mostraSchermo(dests, stream, opz = {}) {
-  if (!stream?.getVideoTracks().length) throw new Error('Nessuno schermo scelto');
-  const tid = idSess(),
-    tx = { tid, stream, g: opz.g, dests: [...dests], pausa: false, t0: Date.now() };
-  trasmissioni.set(tid, tx);
-  const v = stream.getVideoTracks()[0];
-  try {
-    v.contentHint = 'detail';
-  } catch {} // uno schermo si legge: prima la nitidezza (il testo), poi la fluidità
-  v.addEventListener('ended', () => fineTrasmissione(tid, 'fermato')); // «Interrompi condivisione» del browser
-  evento('trasmissione', tx);
-  for (const d of dests) offri(tx, d).catch(() => {});
-  return tx;
-}
-async function offri(tx, d, auto = false) {
-  const m = membri.find(x => x.d === d);
-  if (!m || !trasmissioni.has(tx.tid)) return null;
-  for (const y of [...schermi.values()]) if (y.tid === tx.tid && y.d === d) chiudiCollegamento(y, 'sostituito');
-  const s = idSess(),
-    x = { s, tid: tx.tid, dir: 'out', d, nome: m.nome, stream: tx.stream, stato: 'invito', t0: Date.now() };
-  schermi.set(s, x);
-  evento('schermo', x);
-  try {
-    const pc = (x.pc = nuovoPc()),
-      dc = (x.dc = canaleSchermo(pc));
-    const invii = tx.stream.getVideoTracks().map(tr => pc.addTrack(tr, tx.stream));
-    dc.onopen = () => {
-      if (tx.pausa) segnoA(x, { k: 'pausa', v: true });
-    };
-    dc.onmessage = e => {
-      try {
-        const v = JSON.parse(e.data);
-        if (v.k === 'fine') return chiudiCollegamento(x, 'chiuso');
-        evento('schermo-segno', { s, d, nome: m.nome, ...v });
-      } catch {}
-    };
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected' && x.stato !== 'finito') {
-        x.stato = 'in onda';
-        evento('schermo', x);
-      }
-      if (pc.connectionState === 'failed' && x.stato !== 'finito') {
-        x.stato = 'perso';
-        evento('schermo', x);
-      } // chi guarda chiede da solo un collegamento nuovo
-    };
-    await pc.setLocalDescription(await pc.createOffer());
-    await raccogli(pc);
-    for (const snd of invii)
-      try {
-        const q = snd.getParameters();
-        q.degradationPreference = 'maintain-resolution';
-        if (q.encodings?.[0]) q.encodings[0].maxBitrate = 6e6;
-        await snd.setParameters(q);
-      } catch {}
-    const risposta = new Promise(r => attese.set(s, r));
-    await mandaA(d, {
-      k: 'schermo',
-      s,
-      tid: tx.tid,
-      sdp: pc.localDescription.sdp,
-      nome: await mioNome(),
-      g: gruppo(tx.g, d),
-      gn: nomeGruppo(chiave(tx.g, d)) || undefined,
-      auto: !!auto,
-    });
-    const r = await risposta;
-    attese.delete(s); // l'invito vale finché la trasmissione è attiva
-    if (x.stato === 'finito') return x;
-    if (r.k === 'no') {
-      chiudiCollegamento(x, 'rifiutato');
-      // se tutti hanno detto di no, lo schermo si spegne da solo (nessuno resta a guardare una condivisione inutile)
-      (tx.rifiuti ||= new Set()).add(d);
-      if (tx.dests.every(z => tx.rifiuti.has(z)) && ![...schermi.values()].some(y => y.tid === tx.tid && y.stato !== 'finito'))
-        fineTrasmissione(tx.tid, 'rifiutato');
-      return x;
-    }
-    await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
-    if (x.stato === 'invito') {
-      x.stato = 'collego';
-      evento('schermo', x);
-    }
-  } catch (e) {
-    x.errore = e.message;
-    chiudiCollegamento(x, 'errore');
-  }
-  return x;
-}
-function pausaSchermo(tid, v) {
-  const tx = trasmissioni.get(tid);
-  if (!tx) return;
-  tx.pausa = !!v;
-  for (const t of tx.stream.getVideoTracks()) t.enabled = !v;
-  for (const x of schermi.values()) if (x.tid === tid) segnoA(x, { k: 'pausa', v: !!v });
-  evento('trasmissione', tx);
-}
-// chi guarda
-function posteSchermo(m, da, nome, t) {
-  svelto();
-  if (m.k === 'schermo-fine' && m.tid === 'richiesta') {
-    chiestoA.delete(da);
-    evento('schermo-rifiuto', { da, nome });
-    return;
-  }
-  if (m.k === 'schermo-fine') {
-    const inv = inviti.get(m.tid);
-    if (inv) {
-      inviti.delete(m.tid);
-      evento('schermo-invito', { ...inv, scaduto: true });
-    }
-    for (const x of [...schermi.values()]) if (x.tid === m.tid && x.dir === 'in') chiudiCollegamento(x, 'fermato');
-    return;
-  }
-  if (m.k === 'schermo-chiedi') {
-    // un collega vuole (ri)collegarsi alla mia trasmissione
-    const tx = trasmissioni.get(m.tid);
-    if (!tx) return mandaA(da, { k: 'schermo-fine', tid: m.tid }).catch(() => {});
-    if (!tx.dests.includes(da)) {
-      if (!membri.some(x => x.d === da)) return;
-      tx.dests.push(da);
-    }
-    return offri(tx, da, true);
-  }
-  if (m.k === 'schermo-richiesta') {
-    // un collega chiede di vedere il mio schermo
-    richiesteSchermo.set(da, { da, nome, g: m.g, t: Date.now() });
-    evento('schermo-richiesta', { da, nome, g: m.g });
-    if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted')
-      try {
-        new Notification(nome, { body: 'Ti chiede di vedere il tuo schermo', tag: 'f360-schermo' });
-      } catch {}
-    return;
-  }
-  if (m.k !== 'schermo' || !m.tid) return;
-  const prima = inviti.get(m.tid);
-  const inv = { tid: m.tid, da, nome, g: m.g, s: m.s, sdp: m.sdp, t: Date.now() };
-  inviti.set(m.tid, inv);
-  const collegato = [...schermi.values()].find(x => x.tid === m.tid && x.dir === 'in' && x.stato !== 'finito');
-  // si accetta da solo: l'ho chiesto io (Guarda, «Chiedimi lo schermo»), oppure è il collegamento nuovo dopo una caduta
-  if (prima?.chiesto || collegato || (chiestoA.get(da) && Date.now() - chiestoA.get(da) < 180e3)) {
-    chiestoA.delete(da);
-    return guardaSchermo(m.tid).catch(() => {});
-  }
-  if (adesso() - t > 6 * 3600e3) return;
-  evento('schermo-invito', inv);
-  if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted')
-    try {
-      new Notification(nome, { body: 'Vuole mostrarti il suo schermo', tag: 'f360-schermo' });
-    } catch {}
-}
-async function rifiutaSchermo(tid) {
-  const inv = inviti.get(tid);
-  if (!inv) return;
-  inviti.delete(tid);
-  evento('schermo-invito', { ...inv, scaduto: true });
-  const msg = await cifra({ k: 'no', s: inv.s }, aadMsg(ID.d, inv.da));
-  chiama('manda', { a: inv.da, msg }, msg).catch(() => {});
-}
-async function guardaSchermo(tid) {
-  const inv = inviti.get(tid);
-  if (!inv) throw new Error('Non sta più mostrando lo schermo');
-  // l'offerta dell'invito vale una volta: già usata (o vecchia) → se ne chiede una nuova, che si accetterà da sola
-  if (!inv.sdp || inv.usato) {
-    inv.chiesto = Date.now();
-    evento('schermo-invito', { ...inv, silenzioso: true });
-    await mandaA(inv.da, { k: 'schermo-chiedi', tid });
-    setTimeout(() => {
-      if (inviti.get(tid) === inv && inv.chiesto) {
-        inviti.delete(tid);
-        evento('schermo-invito', { ...inv, scaduto: true, perso: true });
-      }
-    }, 20000);
-    return null;
-  }
-  inv.usato = true;
-  inv.chiesto = 0;
-  const vecchio = [...schermi.values()].find(x => x.tid === tid && x.dir === 'in' && x.stato !== 'finito');
-  const x = vecchio || { s: inv.s, tid, dir: 'in', d: inv.da, nome: inv.nome, stato: 'collego', t0: Date.now(), stream: null, tentativi: 0 };
-  if (vecchio) {
-    try {
-      vecchio.pc?.close();
-    } catch {}
-    schermi.delete(vecchio.s);
-    x.s = inv.s;
-    x.stato = 'riconnetto';
-  }
-  schermi.set(x.s, x);
-  evento('schermo', x);
-  try {
-    const pc = (x.pc = nuovoPc()),
-      dc = (x.dc = canaleSchermo(pc));
-    dc.onmessage = e => {
-      try {
-        const v = JSON.parse(e.data);
-        if (v.k === 'fine') {
-          inviti.delete(tid);
-          return chiudiCollegamento(x, 'fermato');
-        }
-        if (v.k === 'pausa') {
-          x.pausa = !!v.v;
-          evento('schermo', x);
-        }
-        if (v.k === 'togli-commento' || v.k === 'pulisci') evento('schermo-segno-in', { s: x.s, ...v });
-      } catch {}
-    };
-    pc.ontrack = e => {
-      if (e.track.kind === 'video') {
-        x.stream = e.streams[0] || new MediaStream([e.track]);
-        evento('schermo', x);
-      }
-    };
-    pc.onconnectionstatechange = () => {
-      const st = pc.connectionState;
-      if (st === 'connected') {
-        x.stato = 'in onda';
-        x.tentativi = 0;
-        evento('schermo', x);
-      }
-      if ((st === 'failed' || st === 'disconnected') && x.stato !== 'finito' && x.pc === pc) {
-        setTimeout(
-          () => {
-            if (x.pc !== pc || x.stato === 'finito' || !['failed', 'disconnected'].includes(pc.connectionState)) return;
-            // collegamento caduto: se ne chiede uno nuovo (fino a 4 volte), chi guarda resta nella stessa finestra
-            if (x.tentativi++ < 4 && inviti.has(tid)) {
-              x.stato = 'riconnetto';
-              evento('schermo', x);
-              const i = inviti.get(tid);
-              i.usato = true;
-              guardaSchermo(tid).catch(() => {});
-            } else chiudiCollegamento(x, 'perso');
-          },
-          st === 'disconnected' ? 3000 : 0,
-        );
-      }
-    };
-    await pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp });
-    await pc.setLocalDescription(await pc.createAnswer());
-    await raccogli(pc);
-    await mandaA(inv.da, { k: 'risposta', s: inv.s, sdp: pc.localDescription.sdp });
-  } catch (e) {
-    x.errore = e.message;
-    chiudiCollegamento(x, 'errore');
-    throw e;
-  }
-  return x;
-}
-// «Chiedimi lo schermo»: si chiede a un collega di mostrare il suo; la sua offerta, quando arriva, si accetta da sola
-async function chiediSchermo(d, opz = {}) {
-  chiestoA.set(d, Date.now());
-  await mandaA(d, { k: 'schermo-richiesta', g: gruppo(opz.g, d), nome: await mioNome() });
-}
-function rispostaRichiesta(da, si) {
-  const r = richiesteSchermo.get(da);
-  richiesteSchermo.delete(da);
-  evento('schermo-richiesta', { da, chiusa: true });
-  if (!si && r) mandaA(da, { k: 'schermo-fine', tid: 'richiesta' }).catch(() => {});
-  return r;
-}
-const segnoSchermo = (s, v) => segnoA(schermi.get(s), v);
-// chi guarda chiude la finestra: il collega può continuare a mostrare lo schermo, e da «Guarda» si rientra quando si vuole
-function smettiDiGuardare(s) {
-  const x = schermi.get(s);
-  if (!x) return;
-  const inv = inviti.get(x.tid);
-  if (inv) {
-    inv.usato = true;
-    inv.sdp = null;
-  }
-  chiudiCollegamento(x, 'chiuso');
-  evento('schermo-invito', inv ? { ...inv, silenzioso: true } : { tid: x.tid, scaduto: true });
-}
-
-async function manda(d, files, opz = {}) {
-  files = [...files].filter(f => f && f.size != null);
-  const m = membri.find(x => x.d === d);
-  if (!m || !files.length) throw new Error('Computer o file mancanti');
-  await storia();
-  // ogni invio è anche un messaggio della conversazione (da «Manda a…», dalla coda o dalla chat)
-  const mid = opz.id || idSess();
-  if (!STORIA.some(x => x.id === mid))
-    registra({
-      id: mid,
-      g: chiave(opz.g, d),
-      dir: 'out',
-      da: ID.d,
-      t: oraNuova(),
-      testo: opz.testo || '',
-      files: files.map(f => ({ nome: f.name, size: f.size })),
-      stati: { [d]: 'invio' },
-    });
-  const s = idSess(),
-    sess = { s, d, nome: m.nome, dir: 'out', stato: 'chiamo', files: files.map(f => ({ nome: f.name, size: f.size })), t0: Date.now(), mid };
-  sessioni.set(s, sess);
-  evento('sessione', sess);
-  const fine = (stato, msg) => {
-    sess.stato = stato;
-    if (msg) sess.errore = msg;
-    segna(mid, d, stato);
-    evento('sessione', sess);
-    return sess;
-  };
-  let pc = null;
-  try {
-    pc = nuovoPc();
-    const dc = canale(pc);
-    await pc.setLocalDescription(await pc.createOffer());
-    await raccogli(pc);
-    const risposta = new Promise(r => attese.set(s, r));
-    const msg = await cifra(
-      {
-        k: 'offerta',
-        s,
-        sdp: pc.localDescription.sdp,
-        files: files.map(f => ({ n: f.name, size: f.size })),
-        nome: await mioNome(),
-        id: mid,
-        g: gruppo(opz.g, d),
-        gn: nomeGruppo(chiave(opz.g, d)) || undefined,
-        testo: (opz.testo || '').slice(0, TESTO_MAX),
-      },
-      aadMsg(ID.d, d),
-    );
-    const r = await chiama('manda', { a: d, msg, sveglia: true }, msg);
-    sess.push = r.push;
-    fine('attesa');
-    veloce = Date.now() + 25e3;
-    lento = Date.now() + 130e3;
-    prossimo();
-    const ans = await Promise.race([
-      risposta,
-      new Promise(ok => {
-        sess._stop = () => ok({ k: 'stop' });
-        setTimeout(() => ok(null), 120e3);
-      }),
-    ]);
-    attese.delete(s);
-    veloce = lento = 0;
-    prossimo();
-    if (!ans || ans.k === 'stop') {
-      pc.close();
-      return fine(ans ? 'annullato' : 'nessuna risposta');
-    }
-    if (ans.k === 'no') {
-      pc.close();
-      return fine('rifiutato');
-    }
-    await pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
-    const can = new Passa.Canale(pc, dc, {
-      io: { nome: await mioNome() },
-      altro: m.nome,
-      fpMio: impronta(pc.localDescription.sdp),
-      fpAltro: impronta(ans.sdp),
-    });
-    sess.can = can;
-    fine('collego');
-    const out = new Set();
-    can.on((tp, x) => {
-      if (tp === 'file' && x.dir === 'out') {
-        out.add(x);
-        if ([...out].length === files.length && [...out].every(y => ['consegnato', 'diverso', 'annullato', 'errore', 'interrotto'].includes(y.stato))) {
-          fine([...out].every(y => y.stato === 'consegnato') ? 'consegnato' : 'errore', [...out].find(y => y.stato !== 'consegnato')?.stato);
-          setTimeout(() => can.chiudi(), 800);
-        }
-      }
-      if (tp === 'progresso' || tp === 'file') evento('progresso', sess);
-      if (tp === 'chiuso' && !['consegnato', 'errore'].includes(sess.stato)) fine('interrotto');
-    });
-    can.invia(files);
-    if (!(await aperto(can, 20000))) {
-      can.chiudi();
-      return fine('irraggiungibile', 'I due computer non si raggiungono');
-    }
-    fine('invio');
-    return sess;
-  } catch (e) {
-    try {
-      pc?.close();
-    } catch {}
-    return fine('errore', e.message);
-  }
-}
-function annulla(s) {
-  const x = sessioni.get(s);
-  if (!x) return;
-  if (x._stop) x._stop();
-  if (x.can) x.can.chiudi();
-}
-
-/* ---------- chat dello studio: conversazioni con una persona, con un gruppo, con tutto lo studio ----------
-     Ogni messaggio (testo, file o tutti e due) ha un id; la conversazione è l'insieme dei partecipanti («*» = tutto lo
-     studio). Il testo viaggia come la posta della rete: cifrato con la chiave dello studio e firmato; chi lo riceve
-     risponde «ok» (consegnato). Se l'altro computer è spento il messaggio aspetta nella coda, come i file. La storia
-     resta su questo computer (al massimo 3000 messaggi), i file arrivati sono in Download o nella cartella scelta. */
-const TESTO_MAX = 8000;
-let STORIA = null,
-  salvaT = 0;
-const MEM = new Map(),
-  RICHIESTE = new Map();
-let NOMI = null; // nomi dei gruppi (uguali per tutti: viaggiano con i messaggi)
-async function storia() {
-  if (!STORIA) STORIA = (await DB.get('chat')) || [];
-  if (!NOMI) NOMI = (await DB.get('gruppi')) || {};
-  return STORIA;
-}
-const nomeGruppo = g => (NOMI && NOMI[g]) || '';
-async function rinominaGruppo(g, nome) {
-  await storia();
-  nome = String(nome || '')
-    .trim()
-    .slice(0, 60);
-  if (nome) NOMI[g] = nome;
-  else delete NOMI[g];
-  await DB.set('gruppi', NOMI);
-  evento('chat', { g });
-}
-function nomeArrivato(g, gn) {
-  gn = String(gn || '')
-    .trim()
-    .slice(0, 60);
-  if (!gn || g === '*' || g.split(',').length < 3 || NOMI[g] === gn) return;
-  NOMI[g] = gn;
-  DB.set('gruppi', NOMI);
-}
-// la conversazione: «*» per tutto lo studio, altrimenti i partecipanti in ordine (sempre con me e con chi scrive)
-const gruppo = (g, altro) => (g === '*' ? '*' : [...new Set([...(Array.isArray(g) ? g : []), ID.d, altro].filter(Boolean))].sort());
-const chiave = (g, altro) => {
-  const x = gruppo(g, altro);
-  return x === '*' ? '*' : x.join(',');
-};
-function registra(x) {
-  if (!STORIA) return x;
-  let r = STORIA.find(y => y.id === x.id);
-  if (r) Object.assign(r, x);
-  else {
-    // messaggi dello stesso collega arrivati in ordine diverso da come li ha scritti (invii ravvicinati): al loro posto,
-    // secondo l'ora di chi scrive, ma mai prima di un messaggio di un altro nella stessa conversazione
-    r = x;
-    let at = STORIA.length;
-    if (x.dir === 'in' && x.t)
-      for (let i = STORIA.length - 1, n = 0; i >= 0 && n < 400; i--, n++) {
-        const y = STORIA[i];
-        if (y.g !== x.g) continue;
-        if (y.da === x.da && y.dir === 'in' && y.t > x.t) at = i;
-        else break;
-      }
-    STORIA.splice(at, 0, r);
-    if (STORIA.length > 3200) STORIA.splice(0, STORIA.length - 3000);
-  }
-  salvaPresto();
-  evento('chat', r);
-  return r;
-}
-function segna(id, d, stato) {
-  const r = STORIA?.find(y => y.id === id);
-  if (!r || r.dir !== 'out') return;
-  const v =
-    {
-      chiamo: 'invio',
-      attesa: 'invio',
-      collego: 'invio',
-      invio: 'invio',
-      consegnato: 'consegnato',
-      'in coda': 'in coda',
-      'in cassetta': 'in cassetta',
-      rifiutato: 'rifiutato',
-      annullato: 'annullato',
-    }[stato] || (['nessuna risposta', 'irraggiungibile', 'interrotto', 'errore', 'diverso'].includes(stato) ? 'errore' : stato);
-  r.stati = { ...(r.stati || {}), [d]: v };
-  registra({ id, stati: r.stati });
-}
-// un testo a un computer: se è acceso aspetta l'«ok» (30 secondi), altrimenti resta in coda
-async function testoA(d, id, g, testo) {
-  const m = membri.find(x => x.d === d);
-  if (!m) return 'errore';
-  const ok = new Promise(r => {
-    attese.set('ok:' + id + '|' + d, r);
-    setTimeout(() => r(null), 30e3);
-  });
-  const msg = await cifra(
-    {
-      k: 'testo',
-      id,
-      g: gruppo(g, d),
-      gn: nomeGruppo(chiave(g, d)) || undefined,
-      testo: String(testo).slice(0, TESTO_MAX),
-      t: STORIA?.find(x => x.id === id)?.t || Date.now(),
-      nome: await mioNome(),
-    },
-    aadMsg(ID.d, d),
-  );
-  try {
-    await chiama('manda', { a: d, msg, sveglia: true }, msg);
-  } catch {
-    attese.delete('ok:' + id + '|' + d);
-    return 'in coda';
-  }
-  veloce = Date.now() + 20e3;
-  prossimo();
-  const r = await ok;
-  attese.delete('ok:' + id + '|' + d);
-  if (![...attese.keys()].some(k => k.startsWith('ok:'))) veloce = 0;
-  prossimo(); // altre conferme attese: si continua a chiedere spesso
-  segna(id, d, r ? 'consegnato' : 'in coda');
-  return r ? 'consegnato' : 'in coda';
-}
-/* ---------- compiti: gli aggiornamenti viaggiano come i messaggi (cifrati, con conferma, in coda o nella cassetta) ---------- */
-async function giaVisto(id) {
-  const L = (await DB.get('cpVisti')) || [];
-  if (L.includes(id)) return true;
-  L.push(id);
-  await DB.set('cpVisti', L.slice(-800));
-  return false;
-}
-// un compito arrivato con la pagina Compiti mai aperta: il modulo si carica e si mette in ascolto prima dell'evento
-function compitiPronti() {
-  return carica('Compiti').then(
-    ({ Compiti }) => Compiti.avvia(),
-    e => console.warn('compiti', e),
-  );
-}
-async function mandaCompito(d, cp, id = idSess()) {
-  const m = membri.find(x => x.d === d);
-  if (!m) return 'errore';
-  if (statoDi(m) === 'acceso') {
-    const ok = new Promise(r => {
-      attese.set('ok:' + id + '|' + d, r);
-      setTimeout(() => r(null), 20e3);
-    });
-    const msg = await cifra({ k: 'compito', id, cp, t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, d));
-    try {
-      await chiama('manda', { a: d, msg, sveglia: true }, msg);
-      veloce = Date.now() + 20e3;
-      prossimo();
-      const r = await ok;
-      attese.delete('ok:' + id + '|' + d);
-      if (r) return 'consegnato';
-    } catch {
-      attese.delete('ok:' + id + '|' + d);
-    }
-  }
-  if (statoDi(m) === 'spento' && (await cassettaAttiva())) {
-    try {
-      await deposita(d, { id, cp });
-      return 'in cassetta';
-    } catch {}
-  }
-  await muta('codaCp', L => (L.some(x => x.id === id && x.d === d) ? L : [...L, { id, d, cp, t: Date.now() }]));
-  return 'in coda';
-}
-let codaCpOra = false;
-async function codaCompiti() {
-  if (codaCpOra) return;
-  codaCpOra = true;
-  try {
-    const L = (await muta('codaCp', L => L.filter(x => Date.now() - x.t < 14 * 864e5 && membri.some(m => m.d === x.d)))).slice();
-    for (const x of L) {
-      const m = membri.find(y => y.d === x.d);
-      if (!m || statoDi(m) === 'avviso') continue;
-      if (statoDi(m) === 'spento' && !(await cassettaAttiva())) continue;
-      await muta('codaCp', L => L.filter(y => !(y.id === x.id && y.d === x.d)));
-      await mandaCompito(x.d, x.cp, x.id); // se non arriva, torna in coda da sé
-    }
-  } finally {
-    codaCpOra = false;
-  }
-}
-// scrivi a una o più persone (o a tutto lo studio): testo, file o tutti e due, un solo messaggio nella conversazione
-async function scrivi(dests, { testo = '', files = [] } = {}, tutti = false) {
-  await storia();
-  testo = String(testo || '')
-    .trim()
-    .slice(0, TESTO_MAX);
-  files = [...(files || [])].filter(f => f && f.size != null);
-  dests = [...new Set(dests)].filter(d => membri.some(m => m.d === d && !m.io));
-  if (!dests.length || (!testo && !files.length)) throw new Error('Scrivi qualcosa o allega un file');
-  const id = idSess(),
-    g = tutti ? '*' : gruppo(dests);
-  registra({
-    id,
-    g: tutti ? '*' : g.join(','),
-    dir: 'out',
-    da: ID.d,
-    t: oraNuova(),
-    testo,
-    files: files.map(f => ({ nome: f.name, size: f.size })),
-    stati: Object.fromEntries(dests.map(d => [d, 'invio'])),
-  });
-  files.forEach(f => MEM.set(id + '|' + f.name, { file: f, nome: f.name, tipo: f.type }));
-  await Promise.all(
-    dests.map(async d => {
-      const m = membri.find(x => x.d === d);
-      if (statoDi(m) === 'spento') {
-        if (await cassettaAttiva())
-          try {
-            return await deposita(d, { id, g, testo, files });
-          } catch (e) {
-            console.warn('cassetta:', e.message);
-          }
-        return inCoda(d, files, { id, g, testo });
-      }
-      if (files.length) {
-        const r = await manda(d, files, { id, g, testo });
-        if (['nessuna risposta', 'irraggiungibile'].includes(r.stato)) await inCoda(d, files, { id, g, testo });
-        return;
-      }
-      const st = await testoA(d, id, g, testo);
-      if (st === 'in coda') await inCoda(d, [], { id, g, testo });
-    }),
-  );
-  return STORIA.find(x => x.id === id);
-}
-// l'ora di un messaggio scritto: sempre più avanti della precedente, così chi riceve due messaggi scritti nello stesso
-// millesimo di secondo li mette nello stesso ordine di chi li ha scritti
-let oraUltima = 0;
-const oraNuova = () => (oraUltima = Math.max(Date.now(), oraUltima + 1));
-const salvaPresto = () => {
-  clearTimeout(salvaT);
-  salvaT = setTimeout(
-    () =>
-      DB.set(
-        'chat',
-        STORIA.map(({ ...y }) => y),
-      ),
-    250,
-  );
-};
-async function leggi(g) {
-  togliAvviso(g);
-  await storia();
-  let n = 0;
-  const per = new Map();
-  for (const x of STORIA)
-    if (x.g === g && x.dir === 'in' && !x.letto) {
-      x.letto = true;
-      n++;
-      if (x.da && x.da !== ID?.d) {
-        if (!per.has(x.da)) per.set(x.da, []);
-        per.get(x.da).push(x.id);
-      }
-    }
-  if (n) {
-    salvaPresto();
-    evento('letto', g);
-  }
-  if (per.size && IMP.visti !== false) await accodaVisti(per);
-  pillola();
-  return n;
-}
-/* ---------- spunte: ✓ partito, ✓✓ consegnato, ✓✓ colorate visualizzato ----------
-     Chi apre la conversazione manda a chi ha scritto gli id dei messaggi letti (cifrati e firmati come la posta). Se chi ha
-     scritto è spento, le ricevute aspettano su questo computer e partono quando torna (al massimo 7 giorni). Chi spegne
-     «Conferme di lettura» non le manda e non vede quelle degli altri, come nelle chat più diffuse. */
-function segnaVisto(id, d, t) {
-  const r = STORIA?.find(y => y.id === id);
-  if (!r || r.dir !== 'out') return;
-  if (r.visti?.[d]) return;
-  r.visti = { ...(r.visti || {}), [d]: t };
-  if (r.stati && r.stati[d] !== 'consegnato') r.stati = { ...r.stati, [d]: 'consegnato' }; // visto vuol dire anche arrivato
-  registra({ id, visti: r.visti, stati: r.stati });
-}
-async function accodaVisti(per) {
-  await muta('visti', L => {
-    const M = new Map((L || []).map(x => [x.d, x]));
-    for (const [d, ids] of per) {
-      const x = M.get(d) || { d, ids: [], t: Date.now() };
-      x.ids = [...new Set([...x.ids, ...ids])].slice(-500);
-      x.t = Date.now();
-      M.set(d, x);
-    }
-    return [...M.values()];
-  });
-  codaVisti();
-}
-let vistiOra = false;
-async function codaVisti() {
-  if (vistiOra || !ID) return;
-  vistiOra = true;
-  try {
-    const L = await muta('visti', L => (L || []).filter(x => Date.now() - x.t < 7 * 864e5 && membri.some(m => m.d === x.d)));
-    for (const x of L) {
-      const m = membri.find(y => y.d === x.d);
-      if (!m || statoDi(m) !== 'acceso') continue;
-      try {
-        const msg = await cifra({ k: 'visto', ids: x.ids, t: Date.now() }, aadMsg(ID.d, x.d));
-        await chiama('manda', { a: x.d, msg }, msg);
-        await muta('visti', L => (L || []).map(y => (y.d === x.d ? { ...y, ids: y.ids.filter(i => !x.ids.includes(i)) } : y)).filter(y => y.ids.length));
-      } catch {}
-    }
-  } finally {
-    vistiOra = false;
-  }
-}
-// fuori dalla chat: un pulsante fisso con i messaggi da leggere (l'avviso passa, questo resta finché non li leggi)
-function pillola() {
-  if (typeof document === 'undefined' || !STORIA) return;
-  const nuovi = STORIA.filter(x => x.dir === 'in' && !x.letto),
-    inChat = Stato.strumento === 'passa' && document.querySelector('.ch');
-  let el = document.getElementById('ch-pill');
-  if (!nuovi.length || inChat) {
-    el?.remove();
-    return;
-  }
-  const ultimo = nuovi[nuovi.length - 1],
-    gs = new Set(nuovi.map(x => x.g));
-  const testo =
-    nuovi.length === 1
-      ? `1 messaggio nuovo da ${ultimo.nome || 'un collega'}`
-      : `${nuovi.length} messaggi nuovi` + (gs.size === 1 ? ` da ${ultimo.nome || 'un collega'}` : '');
-  if (!el) {
-    el = h('button', { type: 'button', id: 'ch-pill', class: 'ch-pill' });
-    document.body.append(el);
-  }
-  el.onclick = () => {
-    Rete.apriConv = gs.size === 1 ? ultimo.g : null;
-    el.remove();
-    if (typeof nav === 'function') nav('passa');
-  };
-  el.replaceChildren(h('span', { class: 'ch-pill-n' }, String(nuovi.length)), h('span', {}, testo), ic('arrow', 15));
-  el.setAttribute('aria-label', testo + ': apri la chat dello studio');
-}
-async function accettaRichiesta(id) {
-  const q = RICHIESTE.get(id);
-  if (!q) return;
-  RICHIESTE.delete(id);
-  registra({ id, stato: 'ricevo' });
-  await accetta(q.m, q.da, q.nome);
-}
-async function rifiutaRichiesta(id) {
-  const q = RICHIESTE.get(id);
-  if (!q) return;
-  RICHIESTE.delete(id);
-  await rifiuta(q.m, q.da);
-}
-async function riprova(id) {
-  const r = STORIA?.find(y => y.id === id);
-  if (!r || r.dir !== 'out') return;
-  const files = (r.files || []).map(f => MEM.get(id + '|' + f.nome)?.file).filter(Boolean);
-  if (r.files?.length && files.length !== r.files.length) throw new Error('I file non sono più in memoria: allegali di nuovo');
-  const g = r.g === '*' ? '*' : r.g.split(',');
-  for (const [d, st] of Object.entries(r.stati || {}))
-    if (st === 'errore' || st === 'in coda') {
-      await muta('coda', L => L.filter(x => !(x.mid === id && x.d === d)));
-      segna(id, d, 'invio');
-      if (files.length) manda(d, files, { id, g, testo: r.testo });
-      else testoA(d, id, g, r.testo).then(st => st === 'in coda' && inCoda(d, [], { id, g, testo: r.testo }));
-    }
-}
-
-/* ---------- cassetta dello studio: per chi ha file360 chiuso ----------
-     Se il sito ha lo spazio (Vercel Blob), un messaggio o un file per un computer spento non aspetta sul computer di
-     chi manda: va nella cassetta, cifrato con la chiave dello studio e firmato, e chi manda può spegnere. Il computer
-     che lo riceve, appena apre una qualsiasi pagina di file360, lo ritira da solo (file in Download o nella cartella
-     scelta), lo cancella dalla cassetta e manda la ricevuta («consegnato»). Dura al massimo 7 giorni; sopra i 40 MB
-     resta la coda sul computer di chi manda. */
-const apiC = () => window.FILE360_CASSETTA_API || (/^https?:$/.test(location.protocol) ? location.origin + '/api/cassetta/' : null);
-const MAX_C = 40e6,
-  PEZZO_C = 3.5 * 1024 * 1024;
-let cassettaSi = null,
-  cassettaT = 0,
-  ritiroOra = false,
-  ultimoRitiro = 0;
-async function cassettaAttiva() {
-  if (!apiC() || !ST) return false;
-  if (cassettaSi != null && Date.now() - cassettaT < 10 * 60e3) return cassettaSi;
-  try {
-    const r = await fetch(apiC() + '?op=stato', { cache: 'no-store' });
-    cassettaSi = r.ok && (await r.json()).attivo === true;
-  } catch {
-    cassettaSi = false;
-  }
-  cassettaT = Date.now();
-  return cassettaSi;
-}
-const unisciB = parti => {
-  const o = new Uint8Array(parti.reduce((n, x) => n + x.length, 0));
-  let i = 0;
-  for (const x of parti) {
-    o.set(x, i);
-    i += x.length;
-  }
-  return o;
-};
-async function cifraB(u8, aad) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  return unisciB([iv, new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(aad) }, ST.key, u8))]);
-}
-async function decifraB(u8, aad) {
-  return new Uint8Array(await S.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12), additionalData: enc.encode(aad) }, ST.key, u8.subarray(12)));
-}
-async function firmaCon(testo) {
-  return b64u(new Uint8Array(await S.sign({ name: 'ECDSA', hash: 'SHA-256' }, ID.kp.privateKey, enc.encode(testo))));
-}
-async function firmaOk(pk, testo, sig) {
-  try {
-    const k = await S.importKey('raw', unb64u(pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await S.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64u(sig), enc.encode(testo));
-  } catch {
-    return false;
-  }
-}
-const qC = o => new URLSearchParams({ g: ST.g, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) });
-async function postC(o, corpo) {
-  for (let tent = 0; ; tent++) {
-    try {
-      const r = await fetch(apiC() + '?' + qC(o), { method: 'POST', body: corpo, headers: { 'content-type': 'application/octet-stream' } });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error(j.errore || 'cassetta ' + r.status), { stato: r.status });
-      return j;
-    } catch (e) {
-      if (tent >= 2 || (e.stato && e.stato < 500)) throw e;
-      await new Promise(r => setTimeout(r, 700 * (tent + 1)));
-    }
-  }
-}
-async function deposita(d, { id, g = null, testo = '', files = [], ricevuta = null, cp = null }) {
-  files = [...files].filter(f => f && f.size != null);
-  const size = files.reduce((a, f) => a + f.size, 0);
-  if (size > MAX_C) throw Object.assign(new Error('troppo grande per la cassetta'), { stato: 413 });
-  const descr = [];
-  let n = 0;
-  for (const f of files) {
-    const b = new Uint8Array(await f.arrayBuffer()),
-      parti = [];
-    for (let i = 0; i < b.length || (i === 0 && !b.length); i += PEZZO_C) {
-      await postC({ op: 'parte', a: d, id, n }, await cifraB(b.subarray(i, i + PEZZO_C), `cassetta|${ST.g}|${d}|${id}|${n}`));
-      parti.push(n++);
-      if (!b.length) break;
-    }
-    descr.push({ n: f.name, size: f.size, tipo: f.type || '', parti });
-  }
-  const r = b64u(crypto.getRandomValues(new Uint8Array(24))),
-    h = hex(await sha(r));
-  const c = await cifra(
-    {
-      k: 'cassetta',
-      id,
-      g: ricevuta ? undefined : gruppo(g, d),
-      gn: ricevuta ? undefined : nomeGruppo(chiave(g, d)) || undefined,
-      testo: String(testo || '').slice(0, TESTO_MAX),
-      files: descr,
-      nome: await mioNome(),
-      t: Date.now(),
-      r,
-      ricevuta: ricevuta || undefined,
-      cp: cp || undefined,
-    },
-    `cassetta|${ST.g}|${ID.d}|${d}|${id}`,
-  );
-  const s = await firmaCon(`file360-cassetta|${ST.g}|${ID.d}|${d}|${id}|${hex(await sha(c))}`);
-  await postC({ op: 'chiudi', a: d, da: ID.d, id, parti: n, size, h }, enc.encode(JSON.stringify({ c, s, pk: ID.pk })));
-  if (!ricevuta && !cp) segna(id, d, 'in cassetta');
-}
-// ritiro: all'avvio, quando la pagina torna visibile dopo un po', e ogni ora (una sola lettura semplice ogni volta)
-async function ritira() {
-  if (ritiroOra || !ST || !attivo || !(await cassettaAttiva())) return;
-  ritiroOra = true;
-  ultimoRitiro = Date.now();
-  try {
-    await storia();
-    const r = await fetch(apiC() + '?' + qC({ op: 'elenco', a: ID.d }), { cache: 'no-store' });
-    if (!r.ok) return;
-    for (const v of (await r.json()).consegne || []) {
-      try {
-        await apriConsegna(v);
-      } catch (e) {
-        console.warn('cassetta:', e?.message);
-      }
-    }
-  } catch {
-  } finally {
-    ritiroOra = false;
-  }
-}
-async function apriConsegna(v) {
-  const mitt = membri.find(m => m.d === v.da);
-  if (!mitt?.pk || b64u(await sha(unb64u(mitt.pk))).slice(0, 22) !== v.da) return; // solo da computer dello studio
-  const busta = JSON.parse(dec.decode(unb64u(v.m)));
-  if (!(await firmaOk(mitt.pk, `file360-cassetta|${ST.g}|${v.da}|${ID.d}|${v.id}|${hex(await sha(busta.c))}`, busta.s))) return;
-  const m0 = await decifra(busta.c, `cassetta|${ST.g}|${v.da}|${ID.d}|${v.id}`);
-  if (!m0 || m0.k !== 'cassetta' || m0.id !== v.id) return;
-  const m = normale(m0);
-  const via = () => fetch(apiC() + '?' + qC({ op: 'ritira', a: ID.d, id: v.id, r: m.r }), { method: 'POST' });
-  if (m.ricevuta) {
-    segna(String(m.ricevuta).slice(0, 24), v.da, 'consegnato');
-    await via();
-    return;
-  }
-  if (m.cp) {
-    if (!(await giaVisto(m.id))) {
-      await compitiPronti();
-      evento('compito', { cp: m.cp, da: v.da, nome: mitt.nome || m.nome });
-    }
-    await via();
-    return;
-  }
-  const g = chiave(m.g, v.da);
-  nomeArrivato(g, m.gn);
-  if (!STORIA.some(x => x.id === m.id)) {
-    const files = [];
-    for (const f of m.files || []) {
-      const parti = [];
-      for (const n of f.parti) {
-        const b = await fetch(apiC() + '?' + qC({ op: 'pezzo', a: ID.d, id: v.id, n }), { cache: 'no-store' });
-        if (!b.ok) throw new Error('pezzo mancante');
-        parti.push(await decifraB(new Uint8Array(await b.arrayBuffer()), `cassetta|${ST.g}|${ID.d}|${v.id}|${n}`));
-      }
-      files.push(new File(parti, String(f.n).slice(0, 200), { type: f.tipo || '' }));
-    }
-    const nome = mitt.nome || m.nome || 'Un collega';
-    registra({
-      id: m.id,
-      g,
-      dir: 'in',
-      da: v.da,
-      nome,
-      t: Math.min(Date.now(), +m.t || Date.now()),
-      testo: String(m.testo || '').slice(0, TESTO_MAX),
-      files: files.map(f => ({ nome: f.name, size: f.size, stato: 'arrivato' })),
-      stato: files.length ? 'arrivato' : undefined,
-      letto: false,
-      cassetta: true,
-    });
-    for (const f of files) {
-      const x = { nome: f.name, size: f.size, tipo: f.type, file: f, stato: 'arrivato' };
-      MEM.set(m.id + '|' + f.name, x);
-      arrivati.unshift({ x, da: nome, t: Date.now() });
-      await tieni(m.id, x);
-      await salva(x, nome);
-      evento('arrivo', x);
-    }
-    evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
-    avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
-  }
-  await via();
-  // la ricevuta: subito se chi ha mandato è acceso, altrimenti nella sua cassetta
-  if (statoDi(mitt) !== 'spento') {
-    const ok = await cifra({ k: 'ok', id: m.id }, aadMsg(ID.d, v.da));
-    chiama('manda', { a: v.da, msg: ok }, ok).catch(() => {});
-  } else deposita(v.da, { id: idSess(), ricevuta: m.id }).catch(() => {});
-}
-/* ---------- avvisi dei messaggi, in qualunque schermata ----------
-     Un riquadro in alto a destra per ogni conversazione con messaggi nuovi: chi scrive, il testo, «Rispondi» (si scrive
-     lì, senza cambiare pagina) e «Apri la chat». Resta finché non lo chiudi o leggi i messaggi. Un suono breve (si spegne
-     nelle impostazioni) e, con file360 in un'altra scheda, l'avviso del computer. Nessun avviso solo se stai già guardando
-     quella conversazione. */
-let suonoCtx = null;
-function suono() {
-  if (IMP.suono === false) return;
-  try {
-    suonoCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-    const t = suonoCtx.currentTime,
-      g = suonoCtx.createGain();
-    g.connect(suonoCtx.destination);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    for (const [f, d] of [
-      [880, 0],
-      [1320, 0.11],
-    ]) {
-      const o = suonoCtx.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f;
-      o.connect(g);
-      o.start(t + d);
-      o.stop(t + d + 0.3);
-    }
-  } catch {}
-}
-async function avvisoSistema(nome, testo, g) {
-  const titolo = g === '*' ? `${nome} · Tutto lo studio` : nomeGruppo(g) ? `${nome} · ${nomeGruppo(g)}` : nome;
-  const opz = {
-    body: String(testo || '').slice(0, 180),
-    tag: 'f360-msg-' + g,
-    renotify: true,
-    requireInteraction: true,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    data: { g, url: '/passa-file/' },
-  };
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) {
-      await reg.showNotification(titolo, opz);
-      return;
-    }
-  } catch {}
-  try {
-    const n = new Notification(titolo, opz);
-    n.onclick = () => {
-      window.focus();
-      Rete.apriConv = g;
-      if (typeof nav === 'function') nav('passa');
-      n.close();
-    };
-  } catch {}
-}
-// letta la conversazione, il suo avviso del sistema sparisce (non resta lì inutilmente)
-async function togliAvvisoSistema(g) {
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    for (const n of (await reg?.getNotifications({ tag: 'f360-msg-' + g })) || []) n.close();
-  } catch {}
-}
-async function chiediAvvisi() {
-  if (!('Notification' in window)) return 'non disponibile';
-  if (Notification.permission === 'default')
-    try {
-      await Notification.requestPermission();
-    } catch {}
-  return Notification.permission;
-}
-const avvisiMsg = new Map(); // g → riquadro
-function avvisa(nome, testo, g) {
-  setTimeout(pillola, 300);
-  const guardo = Rete.convAperta === g && document.visibilityState === 'visible' && document.querySelector('.ch.aperta, .ch');
-  if (guardo) return;
-  suono();
-  // sul computer: basta una scheda di file360 aperta in Chrome, anche dietro altri siti o programmi. L'avviso del sistema
-  // resta finché non lo chiudi; cliccandolo si apre la conversazione.
-  if ((document.visibilityState !== 'visible' || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted')
-    avvisoSistema(nome, testo, g);
-  if (typeof document === 'undefined' || typeof h !== 'function') return;
-  let box = document.getElementById('ch-avvisi');
-  if (!box) {
-    box = h('div', { id: 'ch-avvisi', class: 'ch-avvisi', 'aria-live': 'polite' });
-    document.body.append(box);
-  }
-  let r = avvisiMsg.get(g);
-  const apri = () => {
-    chiudi();
-    Rete.apriConv = g;
-    if (typeof nav === 'function') nav('passa');
-  };
-  const chiudi = () => {
-    r?.el.remove();
-    avvisiMsg.delete(g);
-  };
-  if (!r) {
-    const corpo = h('div', { class: 'ch-av-c' }),
-      campo = h('input', { class: 'input', maxlength: TESTO_MAX, placeholder: 'Scrivi la risposta e premi Invio', 'aria-label': 'Risposta a ' + nome });
-    const risposta = h(
-      'div',
-      { class: 'ch-av-r', hidden: true },
-      campo,
-      h('button', { type: 'button', class: 'btn sm primary', 'aria-label': 'Invia la risposta', onclick: () => manda() }, ic('send', 14)),
-    );
-    const manda = async () => {
-      const t = campo.value.trim();
-      if (!t) return;
-      campo.disabled = true;
-      try {
-        await scrivi(g === '*' ? '*' : g.split(',').filter(d => d !== ID.d), { testo: t }, g === '*');
-        await leggi(g);
-        toast('Risposta mandata a ' + nome);
-        chiudi();
-      } catch (e) {
-        campo.disabled = false;
-        toast(e.message, 'error');
-      }
-    };
-    campo.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        manda();
-      }
-      if (e.key === 'Escape') {
-        risposta.hidden = true;
-      }
-    });
-    const el = h(
-      'div',
-      { class: 'ch-av', role: 'status' },
-      h(
-        'div',
-        { class: 'ch-av-h' },
-        h('b', {}),
-        iconBtn('x', "Chiudi l'avviso", () => chiudi()),
-      ),
-      corpo,
-      h(
-        'div',
-        { class: 'ch-av-az' },
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn sm primary',
-            onclick: () => {
-              risposta.hidden = false;
-              campo.focus();
-            },
-          },
-          ic('send', 14),
-          'Rispondi',
-        ),
-        h('button', { type: 'button', class: 'btn sm', onclick: apri }, 'Apri la chat'),
-      ),
-      risposta,
-      'Notification' in window && Notification.permission === 'default'
-        ? h(
-            'button',
-            {
-              type: 'button',
-              class: 'linkish small ch-av-perm',
-              onclick: async e => {
-                e.target.remove();
-                try {
-                  await Notification.requestPermission();
-                } catch {}
-              },
-            },
-            "Avvisami anche quando file360 è in un'altra scheda",
-          )
-        : null,
-    );
-    r = { el, corpo, testi: [] };
-    avvisiMsg.set(g, r);
-    box.prepend(el);
-    while (box.children.length > 3) {
-      const ult = box.lastElementChild;
-      for (const [k, v] of avvisiMsg) if (v.el === ult) avvisiMsg.delete(k);
-      ult.remove();
-    }
-  }
-  r.testi.push(
-    String(testo || '')
-      .replace(/\s+/g, ' ')
-      .slice(0, 140),
-  );
-  r.testi = r.testi.slice(-3);
-  r.el.querySelector('.ch-av-h b').textContent = g === '*' ? `${nome} · Tutto lo studio` : nomeGruppo(g) ? `${nome} · ${nomeGruppo(g)}` : nome;
-  r.corpo.replaceChildren(...r.testi.map(t => h('p', {}, t)));
-  r.el.classList.remove('nuovo');
-  void r.el.offsetWidth;
-  r.el.classList.add('nuovo');
-}
-// letti i messaggi di una conversazione (aprendola), il suo avviso sparisce
-const togliAvviso = g => {
-  avvisiMsg.get(g)?.el.remove();
-  avvisiMsg.delete(g);
-  togliAvvisoSistema(g);
-};
-
-/* ---------- coda: file per un computer spento, partono quando torna ---------- */
-// le code (messaggi e compiti per chi non risponde) si cambiano solo così: leggi, cambia, scrivi in un passo unico, uno
-// alla volta. Prima un messaggio messo in coda mentre la coda si svuotava poteva essere cancellato dalla copia vecchia.
-let codaP = Promise.resolve();
-const muta = (k, f) =>
-  (codaP = codaP
-    .catch(() => {})
-    .then(async () => {
-      const L = f((await DB.get(k)) || []);
-      await DB.set(k, L);
-      return L;
-    }));
-async function inCoda(d, files, opz = {}) {
-  const x = { id: idSess(), d, files: [...(files || [])], t: Date.now(), mid: opz.id || null, g: opz.g || null, testo: opz.testo || '' };
-  await muta('coda', L => (x.mid && L.some(y => y.mid === x.mid && y.d === d) ? L : [...L, x]));
-  if (opz.id) segna(opz.id, d, 'in coda');
-  evento('coda');
-}
-let inCodaOra = false;
-async function coda() {
-  if (inCodaOra) return;
-  inCodaOra = true;
-  try {
-    const vivo = x => Date.now() - x.t < 48 * 3600e3 && membri.some(m => m.d === x.d);
-    const L = (await muta('coda', L => L.filter(vivo))).slice();
-    const togli = x => muta('coda', L => L.filter(y => y.id !== x.id));
-    // i messaggi di solo testo per chi è di nuovo acceso partono a gruppi (l'ordine lo rimette chi riceve, con l'ora di
-    // chi ha scritto): 50 messaggi rimasti in coda arrivano in pochi secondi invece che uno ogni due
-    const acceso = x => {
-      const m = membri.find(y => y.d === x.d);
-      return m && statoDi(m) === 'acceso';
-    };
-    const testi = L.filter(x => !x.files?.length && x.mid && acceso(x));
-    for (let i = 0; i < testi.length; i += 8)
-      await Promise.all(
-        testi.slice(i, i + 8).map(async x => {
-          await togli(x);
-          const st = await testoA(x.d, x.mid, x.g, x.testo);
-          if (st !== 'consegnato') {
-            await muta('coda', L => (L.some(y => y.id === x.id) ? L : [...L, x]));
-            segna(x.mid, x.d, 'in coda');
-          }
-        }),
-      );
-    if (testi.length) evento('coda');
-    for (const x of L) {
-      if (testi.includes(x)) continue;
-      const m = membri.find(y => y.d === x.d);
-      if (
-        m &&
-        statoDi(m) === 'spento' &&
-        x.mid &&
-        Date.now() - x.t > 60e3 &&
-        (x.files || []).reduce((a, f) => a + f.size, 0) <= MAX_C &&
-        (await cassettaAttiva())
-      ) {
-        try {
-          await deposita(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
-          await togli(x);
-          evento('coda');
-          continue;
-        } catch {}
-      }
-      if (!m || statoDi(m) !== 'acceso' || [...sessioni.values()].some(z => z.d === x.d && ['chiamo', 'attesa', 'collego', 'invio'].includes(z.stato)))
-        continue;
-      await togli(x);
-      evento('coda');
-      const r = x.files?.length
-        ? await manda(x.d, x.files, { id: x.mid || undefined, g: x.g, testo: x.testo })
-        : { stato: await testoA(x.d, x.mid, x.g, x.testo) };
-      if (!['consegnato', 'invio', 'rifiutato'].includes(r.stato)) {
-        await muta('coda', L => (L.some(y => y.id === x.id) ? L : [...L, x]));
-        if (x.mid) segna(x.mid, x.d, 'in coda');
-      }
-    }
-    evento('coda');
-  } finally {
-    inCodaOra = false;
-  }
-}
-
 /* ---------- dove finiscono i file arrivati ----------
      Un file arrivato resta nella chat, conservato in file360 su questo computer (anche dopo aver chiuso il browser):
      si salva nella cartella Download solo con «Scarica». «Salva da solo i file arrivati» (impostazioni) torna al
      comportamento di una cartella condivisa. I file conservati occupano al massimo 2 GB: oltre, si tolgono i più vecchi. */
 const MAX_TENUTI = 2e9;
-async function tieni(id, x) {
+export async function tieni(id, x) {
   if (!x?.file) return;
   const k = 'f|' + id + '|' + x.nome;
   try {
@@ -2066,7 +837,7 @@ async function fileDa(id, nome) {
   MEM.set(id + '|' + nome, x);
   return x;
 }
-async function salva(x, da) {
+export async function salva(x, da) {
   if (!IMP.salva) return;
   const dir = await DB.get('cartella');
   if (dir)

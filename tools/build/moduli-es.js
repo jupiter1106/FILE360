@@ -176,7 +176,7 @@ const nucleo = new Set(), ordine = [], stato = new Map();
 const visita = f => { if (stato.has(f)) return; stato.set(f, 1); nucleo.add(f); for (const d of ordineImport(f)) visita(d); stato.set(f, 2); ordine.push(f); };
 for (const f of mainImport) visita(f);
 const dichiarato = new Set(mainImport);
-for (const f of nucleo) if (!dichiarato.has(f)) {
+for (const f of nucleo) if (!dichiarato.has(f) && !(parteDi(f) && dichiarato.has(parteDi(f) + '.js'))) {
   const chiPrende = [...nucleo].filter(g => imp.get(g).has(f)).map(g => `${g} (${imp.get(g).get(f).join(', ')})`);
   problemi.push(`${f} non è nel nucleo ma lo importa ${chiPrende.join('; ')}: usare carica() o Moduli`);
 }
@@ -187,7 +187,22 @@ for (const x of info.values()) for (const [n, u] of x.usati) {
   const da = chi(x.f, n); if (!da || da === x.f || !u.righe.length) continue;
   usiAlCaricamento.push(`${x.f}:${u.righe.slice(0, 4).join(',')} usa ${n} (di ${da})`);
   if (nucleo.has(x.f) && nucleo.has(da)) { if (ordine.indexOf(da) > ordine.indexOf(x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} si esegue dopo`); }
-  else if (!nucleo.has(da) && raggiunge(da, x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} dipende da ${x.f}`);
+  else if (!nucleo.has(da) && !nucleo.has(x.f)) {
+    // moduli rimandati: l'ordine reale dei moduli ES a partire da ogni ingresso possibile (un modulo che carica() chiede;
+    // le parti si entrano solo dal loro modulo). Chi definisce il nome deve eseguirsi prima di chi lo usa
+    for (const [e, pos] of ordiniRimandati()) if (pos.has(x.f) && pos.has(da) && pos.get(da) > pos.get(x.f)) { problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma entrando da ${e} ${da} si esegue dopo`); break; }
+  } else if (!nucleo.has(da) && raggiunge(da, x.f)) problemi.push(`ordine: ${x.f} usa ${n} mentre si carica, ma ${da} dipende da ${x.f}`);
+}
+function ordiniRimandati() {
+  if (ordiniRimandati.m) return ordiniRimandati.m;
+  const m = new Map();
+  for (const e of files) {
+    if (nucleo.has(e) || parteDi(e)) continue;
+    const pos = new Map(), visti = new Set();
+    const visita = f => { if (visti.has(f)) return; visti.add(f); for (const d of ordineImport(f)) if (!nucleo.has(d)) visita(d); pos.set(f, pos.size); };
+    visita(e); m.set(e, pos);
+  }
+  return (ordiniRimandati.m = m);
 }
 
 // scrittura (async: i file riscritti passano da Prettier, come tutto src; vedi tools/build/formatta.js)
