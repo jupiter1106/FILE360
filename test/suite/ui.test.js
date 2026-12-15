@@ -215,6 +215,32 @@ test('risultato: finestra vera (ruolo, titolo, fuoco dentro, Tab non esce, Esc c
   await page.keyboard.press('Escape'); await page.waitForTimeout(250);
   ok(await page.locator('.modal.res').count() === 0, 'Esc non chiude');
 });
+test('risultato: «Stampa» manda il file prodotto alla stampante senza scaricarlo (anche Ctrl+P, anche per pagine come immagini)', async b => {
+  const { page } = await open(b, 'desk1280');
+  const scaricati = []; page.on('download', d => { const n = d.suggestedFilename(); if (!/^[0-9a-f-]{36}(\.pdf)?$/i.test(n)) scaricati.push(n); });
+  await openTool(page, 'ruota', ['contratto.pdf']); await idle(page); await page.waitForSelector('.tool .ws');
+  await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
+  await runTo(page);
+  const bt = page.locator('.modal.res .res-more .res-print, .modal.res .res-print').first();
+  ok(await bt.isVisible() && /Stampa/.test(await bt.innerText()), 'manca «Stampa» nel risultato');
+  // sul computer il PDF va al visore del browser così com'è (stampa vettoriale)
+  await bt.click(); await page.waitForSelector('.av-print-fr', { state: 'attached', timeout: 10000 });
+  ok(/^blob:/.test(await page.getAttribute('.av-print-fr', 'src')), 'la stampa non usa il file del dispositivo');
+  // pagine come immagini (telefono o browser senza visore PDF): una per foglio, poi tutto torna com'era
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__f360StampaImmagini = true; window.print = () => { window.__fogli = document.querySelectorAll('body.av-stampando .av-stampa img').length; setTimeout(() => dispatchEvent(new Event('afterprint')), 50); }; });
+  await page.locator('.modal.res .res-main').focus(); await page.keyboard.press('Control+p');
+  await page.waitForFunction(() => window.__fogli !== undefined, null, { timeout: 30000 });
+  const aperta = await page.locator('.modal.res').count();
+  const fogli = await page.evaluate(() => window.__fogli);
+  const { PDFDocument } = require('pdf-lib'); const nPag = (await PDFDocument.load(require('fs').readFileSync(fx('contratto.pdf')))).getPageCount();
+  ok(fogli === nPag, `fogli stampati ${fogli} su ${nPag} pagine`);
+  await page.waitForTimeout(300);
+  ok(await page.locator('.av-stampa').count() === 0 && !(await page.evaluate(() => document.body.classList.contains('av-stampando'))), 'dopo la stampa la pagina non torna com’era');
+  ok(aperta === 1, 'la finestra del risultato si è chiusa');
+  ok(scaricati.length === 0, 'la stampa ha scaricato il file: ' + scaricati.join(', '));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('risultato: un solo pulsante principale, il risparmio di peso in grande, «cosa fare dopo» con pochi passi', async b => {
   const { page } = await open(b, 'desk1280');
   await openTool(page, 'comprimi', ['pesante.pdf']); await idle(page, 60000); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);

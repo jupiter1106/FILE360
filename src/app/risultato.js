@@ -162,6 +162,26 @@ export function reteBtn(outs, size) {
   );
 }
 
+/* «Stampa»: il file prodotto va alla stampante senza scaricarlo (PDF vettoriale sul computer, pagine come immagini
+   sul telefono; le immagini una per foglio). Word, Excel, ZIP… non hanno il pulsante. */
+const stampabile = o =>
+  !!o?.bytes?.length &&
+  (/\.(pdf|png|jpe?g|webp|gif|svg)$/i.test(o.name || '') || /^(application\/pdf|image\/(png|jpeg|webp|gif|svg\+xml))$/.test(o.type || ''));
+const stampa = o =>
+  carica('stampaFile').then(
+    ({ stampaFile }) => stampaFile(o),
+    e => Errors.show(e),
+  );
+function stampaBtn(o, size) {
+  if (!stampabile(o)) return null;
+  return h(
+    'button',
+    { class: size === 'sm' ? 'btn sm res-print' : 'btn res-print', title: 'Stampa (Ctrl+P)', 'aria-label': 'Stampa ' + o.name, onclick: () => stampa(o) },
+    ic('print', 16),
+    size === 'sm' ? null : 'Stampa',
+  );
+}
+
 export function showResultNow(
   outputs,
   { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {},
@@ -257,6 +277,7 @@ export function showResultNow(
               h('span', { class: 'res-pv-l' }, 'Anteprima'),
             )
           : null,
+        stampaBtn(o, 'sm'),
         h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'),
       ),
     ),
@@ -308,6 +329,7 @@ export function showResultNow(
     !multi && typeof Preview !== 'undefined' && Preview.can(o0)
       ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima')
       : null,
+    !multi ? stampaBtn(o0, '') : null,
     !multi ? cmpBtn(o0, true) : null,
     reteBtn(multi ? outputs : [o0], ''),
     wordOut
@@ -430,6 +452,14 @@ export function showResultNow(
     ],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() },
   ));
+  // Ctrl+P stampa il file prodotto, non la finestra di file360
+  if (!multi && stampabile(o0))
+    m.box.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        stampa(o0);
+      }
+    });
   if (stat && stat.celebrate) resConfetti(m.box);
   resFly(m.box);
 }

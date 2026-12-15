@@ -17,7 +17,12 @@ export const VERSIONI = [
     nome: 'Le vostre segnalazioni',
     data: '2026-12-15',
     punti: [
-      ['corretto', 'L’avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa'],
+      [
+        'corretto',
+        'L’avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».',
+        'passa',
+      ],
+      ['nuovo', 'Alla fine di ogni strumento c’è «Stampa»: il PDF o l’immagine appena preparati vanno alla stampante senza scaricarli. Funziona anche Ctrl+P.'],
     ],
   },
   {
