@@ -3924,3 +3924,13 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 .df-nota{margin:0;min-height:20px}
 .df-azioni{align-items:center;gap:var(--s-2)}
 @media (pointer:coarse){.df-h{width:24px;height:24px;margin:-13px}.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
+
+/* ---------- Invia file: la chat dello studio in primo piano, il collegamento diretto a un clic; il QR dello studio ---------- */
+.pa-torna{justify-content:flex-start}
+.pa-torna[hidden],.pa-diretto[hidden]{display:none}
+.pa-diretto{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--s-1);margin:var(--s-4) 0 0;text-align:center}
+.rt-qr{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3);border-radius:var(--r-sm);background:var(--surface-2)}
+.rt-qr-img{flex:none;width:132px;height:132px;padding:var(--s-1);border-radius:var(--r-xs);background:#fff}
+.rt-qr-img svg{display:block;width:100%;height:100%}
+.rt-qr p{margin:0}
+@media (max-width:480px){.rt-qr{flex-direction:column;text-align:center}}

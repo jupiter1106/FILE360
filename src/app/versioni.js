@@ -28,6 +28,16 @@ export const VERSIONI = [
         'In Modifica PDF › Inserisci › «Da un altro file» prendi una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo. Le immagini si ritagliano.',
         'modifica',
       ],
+      [
+        'meglio',
+        'Invia file si apre sulla chat dello studio: telefono e computer entrano con il codice o, dal telefono, inquadrando il QR dello studio. Il collegamento diretto resta a un clic.',
+        'passa',
+      ],
+      [
+        'corretto',
+        'I file mandati dal telefono in 4G, o da fuori ufficio, arrivano: se il collegamento diretto non si apre passano, cifrati, dalla cassetta dello studio.',
+        'passa',
+      ],
     ],
   },
   {
