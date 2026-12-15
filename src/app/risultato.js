@@ -111,10 +111,23 @@ export function reteBtn(outs, size) {
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
   const vai = async m => {
     toast(`Mando a ${m.nome}…`);
-    const s = await Rete.manda(m.d, files());
+    // come dalla chat: diretto se si raggiunge, altrimenti dalla cassetta dello studio (spento o su un'altra rete)
+    let st = '';
+    try {
+      st = (await Rete.scrivi([m.d], { files: files() }))?.stati?.[m.d] || '';
+    } catch (e) {
+      console.warn(e);
+    }
+    const bene = ['consegnato', 'invio', 'in cassetta', 'in coda'].includes(st);
     toast(
-      s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`,
-      s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error',
+      st === 'in cassetta'
+        ? `Mandato a ${m.nome}: lo riceve dalla cassetta dello studio`
+        : st === 'in coda'
+          ? `${m.nome} non si raggiunge ora: parte da solo appena possibile`
+          : bene
+            ? `Mandato a ${m.nome}`
+            : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`,
+      bene ? '' : 'error',
     );
   };
   const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';

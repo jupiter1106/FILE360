@@ -3,7 +3,7 @@ import { h, ic } from '../app/fondamenta.js';
 import { nav } from '../app/navigazione.js';
 import { DB, ID, IMP, Rete, aadMsg, accetta, attese, chiama, cifra, evento, idSess, membri, mioNome, prossimo, rifiuta, ritmo, statoDi } from '../rete.js';
 import { inCoda, muta, togliAvviso } from './avvisi.js';
-import { cassettaAttiva, deposita } from './cassetta.js';
+import { MAX_C, cassettaAttiva, deposita, lontano, segnaLontano, viaCassetta } from './cassetta.js';
 import { manda } from './schermo.js';
 /* Rete dello studio: la chat (conversazioni, invio a una o più persone, compiti, spunte, pulsante dei messaggi) */
 /* ---------- chat dello studio: conversazioni con una persona, con un gruppo, con tutto lo studio ----------
@@ -237,7 +237,24 @@ export async function scrivi(dests, { testo = '', files = [] } = {}, tutti = fal
         return inCoda(d, files, { id, g, testo });
       }
       if (files.length) {
+        // acceso ma su un'altra rete (telefono in 4G): il collegamento diretto non si apre, il file passa dalla cassetta
+        const piccolo = files.reduce((a, f) => a + f.size, 0) <= MAX_C;
+        const cassetta = async () => {
+          try {
+            await viaCassetta(d, { id, g, testo, files });
+            return true;
+          } catch (e) {
+            console.warn('cassetta:', e.message);
+            return false;
+          }
+        };
+        if (lontano(d) && piccolo && (await cassettaAttiva()) && (await cassetta())) return;
         const r = await manda(d, files, { id, g, testo });
+        if (r.stato === 'consegnato' || r.stato === 'invio') segnaLontano(d, false);
+        if (r.stato === 'irraggiungibile') {
+          segnaLontano(d);
+          if (piccolo && (await cassettaAttiva()) && (await cassetta())) return;
+        }
         if (['nessuna risposta', 'irraggiungibile'].includes(r.stato)) await inCoda(d, files, { id, g, testo });
         return;
       }

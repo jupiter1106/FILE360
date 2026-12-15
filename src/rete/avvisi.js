@@ -2,7 +2,7 @@ import { iconBtn, toast } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
 import { nav } from '../app/navigazione.js';
 import { DB, ID, IMP, Rete, evento, idSess, membri, sessioni, statoDi } from '../rete.js';
-import { MAX_C, cassettaAttiva, deposita } from './cassetta.js';
+import { MAX_C, cassettaAttiva, deposita, lontano, segnaLontano, viaCassetta } from './cassetta.js';
 import { TESTO_MAX, leggi, nomeGruppo, pillola, scrivi, segna, testoA } from './chat.js';
 import { manda } from './schermo.js';
 /* Rete dello studio: avvisi dei messaggi in qualunque schermata */
@@ -269,16 +269,17 @@ export async function coda() {
     for (const x of L) {
       if (testi.includes(x)) continue;
       const m = membri.find(y => y.d === x.d);
+      const via = m && x.mid && lontano(x.d) && x.files?.length;
       if (
         m &&
-        statoDi(m) === 'spento' &&
+        (via || (statoDi(m) === 'spento' && Date.now() - x.t > 60e3)) &&
         x.mid &&
-        Date.now() - x.t > 60e3 &&
         (x.files || []).reduce((a, f) => a + f.size, 0) <= MAX_C &&
         (await cassettaAttiva())
       ) {
         try {
-          await deposita(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
+          if (via) await viaCassetta(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
+          else await deposita(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
           await togli(x);
           evento('coda');
           continue;
@@ -291,6 +292,7 @@ export async function coda() {
       const r = x.files?.length
         ? await manda(x.d, x.files, { id: x.mid || undefined, g: x.g, testo: x.testo })
         : { stato: await testoA(x.d, x.mid, x.g, x.testo) };
+      if (r.stato === 'irraggiungibile') segnaLontano(x.d);
       if (!['consegnato', 'invio', 'rifiutato'].includes(r.stato)) {
         await muta('coda', L => (L.some(y => y.id === x.id) ? L : [...L, x]));
         if (x.mid) segna(x.mid, x.d, 'in coda');

@@ -666,6 +666,10 @@ async function posta(m, da, t) {
     }
     return;
   } // la conferma è di quel messaggio E di quel computer
+  if (m.k === 'ritira') {
+    if (membri.some(x => x.d === da)) ritira();
+    return;
+  }
   if (m.k === 'visto') {
     await storia();
     const t = Math.min(Date.now(), +m.t || Date.now());
