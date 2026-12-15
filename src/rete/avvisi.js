@@ -144,7 +144,7 @@ export function avvisa(nome, testo, g) {
     });
     const el = h(
       'div',
-      { class: 'ch-av', role: 'status' },
+      { class: 'ch-nota', role: 'status' },
       h(
         'div',
         { class: 'ch-av-h' },

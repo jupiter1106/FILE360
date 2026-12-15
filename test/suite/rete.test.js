@@ -116,11 +116,14 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   await prova('avviso in qualunque schermata: B lavora in un altro strumento, riceve il messaggio con il testo e risponde da lì', async () => {
     await pb.goto(BASE + '/comprimere-pdf/'); await pb.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva, null, { timeout: 30000 });
     await pa.fill('.ch-in', 'Mi mandi il contratto firmato?'); await pa.press('.ch-in', 'Enter');
-    await pb.waitForSelector('.ch-av', { timeout: 30000 });
-    ok(/Mi mandi il contratto firmato\?/.test(await pb.locator('.ch-av').innerText()), 'l\'avviso non mostra il testo');
-    await pb.waitForTimeout(9000); ok(await pb.locator('.ch-av').count() === 1, 'l\'avviso è sparito da solo');
-    await pb.locator('.ch-av button', { hasText: 'Rispondi' }).click(); await pb.fill('.ch-av-r input', 'Certo, arriva tra poco'); await pb.press('.ch-av-r input', 'Enter');
-    await pb.waitForFunction(() => !document.querySelector('.ch-av'), null, { timeout: 15000 });
+    await pb.waitForSelector('.ch-nota', { timeout: 30000 });
+    ok(/Mi mandi il contratto firmato\?/.test(await pb.locator('.ch-nota').innerText()), 'l\'avviso non mostra il testo');
+    // l'avviso non è schiacciato: la classe dell'avatar (.ch-av, 36×36) non deve toccarlo
+    const mis = await pb.evaluate(() => { const a = document.querySelector('.ch-nota'), b = a.querySelector('.ch-av-h b'); return { w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height, t: b.getBoundingClientRect().height }; });
+    ok(mis.w >= 240 && mis.h > 80 && mis.t <= 24, 'avviso schiacciato: ' + JSON.stringify(mis));
+    await pb.waitForTimeout(9000); ok(await pb.locator('.ch-nota').count() === 1, 'l\'avviso è sparito da solo');
+    await pb.locator('.ch-nota button', { hasText: 'Rispondi' }).click(); await pb.fill('.ch-av-r input', 'Certo, arriva tra poco'); await pb.press('.ch-av-r input', 'Enter');
+    await pb.waitForFunction(() => !document.querySelector('.ch-nota'), null, { timeout: 15000 });
     await pa.waitForFunction(() => [...document.querySelectorAll('.ch-m.in .ch-m-t')].some(e => e.textContent === 'Certo, arriva tra poco'), null, { timeout: 30000 });
     // con file360 nascosto dietro un altro programma: l'avviso del computer (servono i permessi, dati qui al browser di prova)
     const sist = await pb.evaluate(async () => { const fatti = []; window.Notification = class { constructor(t, o) { fatti.push([t, o.body, !!o.requireInteraction]); } static get permission() { return 'granted'; } }; Object.defineProperty(document, 'hasFocus', { value: () => false, configurable: true }); window.__notifiche = fatti; return true; });

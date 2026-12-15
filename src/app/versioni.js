@@ -13,6 +13,14 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.16',
+    nome: 'Le vostre segnalazioni',
+    data: '2026-12-15',
+    punti: [
+      ['corretto', 'L’avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».', 'passa'],
+    ],
+  },
+  {
     v: '2.15',
     nome: 'Più veloce e i tuoi file in primo piano',
     data: '2026-12-09',
