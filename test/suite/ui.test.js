@@ -126,6 +126,55 @@ test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più
   txt = await salva(page);
   ok(!/Revisione conti|Ricavi 2026|495,13|Pratica SUAP/.test(txt), 'il testo della tabella eliminata resta nel PDF: ' + txt.slice(0, 160));
 });
+test('Modifica › Da un altro file: una parte di un PDF come testo vero, un’immagine come immagine, una scansione letta con l’OCR; l’immagine si ritaglia e torna intera; tutto nel PDF salvato', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  await page.locator('.rbtab', { hasText: 'Inserisci' }).click();
+  ok(await page.locator('.rb[aria-label^="Da un altro file"]').isVisible(), 'manca «Da un altro file» in Inserisci');
+  const apriDa = async f => { await page.locator('.tool input.md-dafile').setInputFiles(fx(f)); await page.waitForSelector('.df-modal .df-tela', { timeout: 60000 }); await page.waitForTimeout(400); };
+  const trascina = async (fx0, fy0, fx1, fy1) => { const r = await page.locator('.df-modal .df-tela').boundingBox(); await page.mouse.move(r.x + r.width * fx0, r.y + r.height * fy0); await page.mouse.down(); await page.mouse.move(r.x + r.width * (fx0 + fx1) / 2, r.y + r.height * (fy0 + fy1) / 2, { steps: 4 }); await page.mouse.move(r.x + r.width * fx1, r.y + r.height * fy1, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300); };
+  // 1. testo vero da un altro PDF: la riga del titolo, correggibile prima di inserirla
+  await apriDa('appunti-2.pdf');
+  ok(await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).isDisabled(), '«Inserisci» attivo senza una parte scelta');
+  await page.locator('.df-modal .df-come [data-v="txt"]').click();
+  await trascina(0.02, 0.02, 0.98, 0.115);
+  await page.waitForFunction(() => /fornitura n\. 145\/2026/.test(document.querySelector('.df-modal .df-testo')?.value || ''), null, { timeout: 30000 });
+  const letto = await page.locator('.df-modal .df-testo').inputValue();
+  ok(!/Il presente contratto disciplina/.test(letto), 'preso anche il testo fuori dal riquadro: ' + letto.slice(0, 120));
+  await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).click(); await page.waitForTimeout(500);
+  ok(await page.locator('.df-modal').count() === 0, 'la finestra non si chiude');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.v-overlay .it-text')].some(e => /fornitura n\. 145\/2026/.test(e.innerText))), 'il testo non è sulla pagina');
+  // 2. un'immagine intera come immagine, poi ritagliata a metà e di nuovo intera
+  const nImg = await page.locator('.v-overlay .it-img').count();
+  await apriDa('timbro.png'); await page.locator('.df-modal .df-come [data-v="img"]').click(); await page.locator('.df-modal .btn', { hasText: 'Tutta la pagina' }).click();
+  await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).click();
+  await page.waitForFunction(n => document.querySelectorAll('.v-overlay .it-img').length === n + 1, nImg, { timeout: 15000 }); await page.waitForTimeout(400);
+  const larga = async () => (await page.locator('.v-overlay .it-img').last().boundingBox()).width;
+  const w0 = await larga();
+  await page.locator('.ed-crop').click(); await page.waitForSelector('.df-modal .df-tela'); await page.waitForTimeout(300);
+  await trascina(0.02, 0.02, 0.5, 0.5);
+  await page.locator('.df-modal .btn.primary', { hasText: 'Ritaglia' }).click(); await page.waitForTimeout(600);
+  const w1 = await larga();
+  ok(Math.abs(w1 / w0 - 0.48) < 0.06, `ritaglio: larga ${Math.round(w1)} su ${Math.round(w0)}`);
+  await page.locator('.ed-uncrop').click(); await page.waitForTimeout(600);
+  ok(Math.abs((await larga()) - w0) < 2, '«Immagine intera» non la riporta com’era');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
+  ok(Math.abs((await larga()) / w0 - 0.48) < 0.06, 'Ctrl+Z non torna al ritaglio');
+  // 3. una scansione: il testo letto con l'OCR
+  await apriDa('scansione.pdf'); await page.locator('.df-modal .df-come [data-v="txt"]').click();
+  await trascina(0.05, 0.05, 0.95, 0.5);
+  await page.waitForFunction(() => (document.querySelector('.df-modal .df-testo')?.value || '').split(/\s+/).filter(w => /\w{3,}/.test(w)).length >= 5, null, { timeout: 90000 });
+  await page.locator('.df-modal .btn', { hasText: 'Annulla' }).click(); await page.waitForTimeout(300);
+  // 4. il PDF salvato: il testo è vero (si cerca) e l'immagine c'è
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const bytes = require('fs').readFileSync(await dl.path());
+  const testo = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...bytes]);
+  ok(/fornitura n\. ?145\/2026/.test(testo), 'il testo preso non è nel PDF salvato');
+  const { PDFDocument, PDFName } = require('pdf-lib'); const d = await PDFDocument.load(bytes);
+  const xo = d.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'));
+  ok(xo && xo.keys().length >= 1, 'l’immagine non è nel PDF salvato');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica › Ritaglia pagina: riquadro con maniglie, annulla, margini in mm, uguale su tutte; nel PDF salvato la pagina è il riquadro e il testo fuori è eliminato davvero', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
   await page.locator('.rb[data-mode="crop"]').click();

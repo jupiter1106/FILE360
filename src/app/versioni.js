@@ -23,6 +23,11 @@ export const VERSIONI = [
         'passa',
       ],
       ['nuovo', 'Alla fine di ogni strumento c’è «Stampa»: il PDF o l’immagine appena preparati vanno alla stampante senza scaricarli. Funziona anche Ctrl+P.'],
+      [
+        'nuovo',
+        'In Modifica PDF › Inserisci › «Da un altro file» prendi una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo. Le immagini si ritagliano.',
+        'modifica',
+      ],
     ],
   },
   {

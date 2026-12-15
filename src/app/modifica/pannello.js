@@ -614,7 +614,15 @@ export function modificaPannello(md) {
             ),
           ),
         );
-      else if (it && it.type !== 'cover')
+      else if (it && it.type !== 'cover') {
+        // un'immagine si ritaglia (sempre dall'originale) e torna intera
+        if (it.type === 'img')
+          kids.push(
+            h('button', { class: 'btn sm ed-crop', onclick: () => md.ritagliaImmagine(it) }, ic('crop', 15), 'Ritaglia l’immagine'),
+            md.imgStore.get(it.img)?.crop
+              ? h('button', { class: 'btn sm ghost ed-uncrop', onclick: () => md.ritagliaImmagine(it, true) }, ic('expand', 15), 'Immagine intera')
+              : null,
+          );
         kids.push(
           h(
             'button',
@@ -633,6 +641,7 @@ export function modificaPannello(md) {
             'Elimina elemento',
           ),
         );
+      }
     }
     md.propsEl.replaceChildren(...kids);
   }

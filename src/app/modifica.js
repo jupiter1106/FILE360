@@ -4,6 +4,7 @@ import { Flow } from './documento-attivo.js';
 import { IMG_ACCEPT, IS_ARTIFACT, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { modificaBarra } from './modifica/barra.js';
+import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
 import { modificaDisegno } from './modifica/disegno.js';
 import { modificaLettura } from './modifica/lettura.js';
 import { modificaPannello } from './modifica/pannello.js';
@@ -29,6 +30,7 @@ export async function startEdit(stage, files) {
   modificaBarra(md);
   modificaDisegno(md);
   modificaSelezione(md);
+  modificaDaFile(md);
   modificaPannello(md);
 
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
@@ -456,6 +458,18 @@ export async function startEdit(stage, files) {
       }
     },
   });
+  // «Da un altro file»: una parte di un PDF, di un'immagine o di un documento di Office, come immagine o come testo
+  const daFileInput = h('input', {
+    type: 'file',
+    class: 'md-dafile',
+    accept: DA_FILE_ACCEPT,
+    hidden: true,
+    onchange: () => {
+      const f = daFileInput.files[0];
+      daFileInput.value = '';
+      if (f) md.prendiDaFile(f);
+    },
+  });
   const SYMBOLS = [
     '€',
     '£',
@@ -589,11 +603,15 @@ export async function startEdit(stage, files) {
           'div',
           { class: 'rg-row' },
           md.rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click()),
+          md.rbtn('extract', 'Da un altro file: una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo', () =>
+            daFileInput.click(),
+          ),
           md.rbtn('sign', 'Firma', md.signatureDialog),
           md.rbtn('table', 'Tabella', e => md.tableMenu(e.currentTarget)),
           md.rbtn('cal', 'Data di oggi', () => md.insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }))),
           md.rbtn('symbol', 'Simbolo', e => md.symbolMenu(e.currentTarget)),
           imgInput,
+          daFileInput,
         ),
         h(
           'div',

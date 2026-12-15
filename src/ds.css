@@ -3902,3 +3902,25 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 /* «Tutti i servizi»: una sezione lontana dallo schermo non si stila né si impagina finché non ci si avvicina (ricerca,
    scorrimento e apertura della home più leggeri); il margine di ritaglio lascia intere ombre e sollevamenti delle schede */
 .orb-tutti .orb-grp{content-visibility:auto;contain-intrinsic-size:auto 720px;overflow-clip-margin:40px}
+
+/* ---------- Modifica › «Da un altro file» e «Ritaglia l'immagine» ---------- */
+.df{display:flex;flex-direction:column;gap:var(--s-3)}
+.df h3{margin:0}
+.df-barra{flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.df-come button[aria-pressed=true]{font-weight:600}
+.df-vista{display:grid;place-items:center;padding:var(--s-2);border-radius:var(--r-sm);background:var(--surface-2);max-height:min(56vh,620px);overflow:auto}
+.df-fig{position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none;cursor:crosshair;line-height:0}
+.df-tela{display:block;max-width:100%;max-height:min(52vh,600px);width:auto;height:auto;box-shadow:var(--shadow-sm)}
+.df-sel{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.38);cursor:move}
+.df-sel[hidden]{display:none}
+.df-h{position:absolute;width:14px;height:14px;margin:-8px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.df-nw{left:0;top:0;cursor:nwse-resize}
+.df-ne{right:0;top:0;margin-right:-8px;cursor:nesw-resize}
+.df-sw{left:0;bottom:0;margin-bottom:-8px;cursor:nesw-resize}
+.df-se{right:0;bottom:0;margin:0 -8px -8px 0;cursor:nwse-resize}
+.df-pag{justify-content:center;align-items:center;gap:var(--s-2)}
+.df-pag[hidden],.df-testo[hidden]{display:none}
+.df-testo{width:100%;min-height:96px;resize:vertical;font:400 14px/20px var(--font)}
+.df-nota{margin:0;min-height:20px}
+.df-azioni{align-items:center;gap:var(--s-2)}
+@media (pointer:coarse){.df-h{width:24px;height:24px;margin:-13px}.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
