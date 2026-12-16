@@ -51,7 +51,7 @@ export const Ricette = (() => {
    non vede le credenziali e non conserva l'accesso oltre la scheda aperta.
    Servono le chiavi dell'applicazione registrate presso ogni servizio e un indirizzo https (o localhost): da un file
    aperto dal disco non si può. Le chiavi arrivano dal sito: dal file cloud.json accanto alla pagina (si legge all'avvio)
-   o scritte nella pagina da build.py (variabili FILE360_*, es. su Netlify). I pulsanti del cloud compaiono solo se
+   o scritte nella pagina da build.py (variabili FILE360_*, es. su Vercel). I pulsanti del cloud compaiono solo se
    almeno un servizio è pronto: altrimenti non si vedono da nessuna parte.
    ===================================================================== */
 

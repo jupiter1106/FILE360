@@ -46,7 +46,7 @@ run('PDF accessibili dall’OCR: PDF/UA-1 con veraPDF, testo intatto', ['node', 
 run('OCR in inglese, francese, tedesco e spagnolo: errore medio < 1,5%', ['node', 'test/bench/lingue_bench.js'], lambda o: 'tutti verdi' in o)
 run('servizi per professione (16 comportamenti)', ['node', 'test/suite/pro.test.js'], lambda o: 'tutti verdi' in o)
 run('prestazioni (telefono lento e computer)', ['node', 'test/suite/perf.test.js'], lambda o: 'tutti verdi' in o)
-run('sito: 48 pagine con il contenuto nell’HTML, CSP senza script non elencati, nessun dominio esterno', ['bash', '-c', 'python3 build.py --netlify >/dev/null && node test/suite/csp.test.js'], lambda o: 'tutti verdi' in o)
+run('sito: 48 pagine con il contenuto nell’HTML, CSP senza script non elencati, nessun dominio esterno', ['bash', '-c', 'python3 build.py --sito >/dev/null && node test/suite/csp.test.js'], lambda o: 'tutti verdi' in o)
 run('app installabile: service worker, pagine e OCR senza rete', ['node', 'test/suite/pwa.test.js'], lambda o: 'tutti verdi' in o)
 run('stress rapido: Oscura senza dati nascosti residui, firme false mai «valide»', ['python3', 'test/stress/quick.py'], lambda o: 'tutto a posto' in o)
 run('firme e p7m', ['node', 'test/suite/firme.test.js'], lambda o: 'tutti verdi' in o)

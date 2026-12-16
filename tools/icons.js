@@ -1,5 +1,5 @@
 // Icone dell'app installabile (192 e 512 px, normali e «maskable» con margine di sicurezza), dal logo del prodotto.
-// Uso: node tools/icons.js  → src/icons/*.png (le copia la build nella cartella per Netlify)
+// Uso: node tools/icons.js  → src/icons/*.png (le copia la build nella cartella del sito)
 const { chromium, open } = require('../test/lib'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const { page } = await open(b, 'desk1280');

@@ -1,5 +1,5 @@
-// App installabile (sito Netlify): manifest con icone e «Apri con» per i PDF, service worker; senza rete l'app si apre
-// lo stesso e gli strumenti lavorano. Serve dist/netlify (python3 build.py --netlify) con test/csp_server.py.
+// App installabile (sito pubblicato): manifest con icone e «Apri con» per i PDF, service worker; senza rete l'app si apre
+// lo stesso e gli strumenti lavorano. Serve dist/sito (python3 build.py --sito) con test/csp_server.py.
 const { chromium, fx, finche } = require('../lib'); const { spawn } = require('child_process'); const path = require('path');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {

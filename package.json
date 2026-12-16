@@ -3,13 +3,12 @@
   "private": true,
   "description": "file360: strumenti per PDF e documenti che lavorano sul dispositivo. Librerie del programma (dependencies), build e prove (devDependencies). npm ci, poi npm run build: il sito compilato va in dist/ (sito/ per la pubblicazione).",
   "scripts": {
-    "build": "python3 build.py --netlify",
+    "build": "python3 build.py --sito",
     "misura": "node test/misure/misura.js",
     "batteria": "bash tools/batteria.sh",
     "formatta": "node tools/build/formatta.js"
   },
   "dependencies": {
-    "@netlify/blobs": "^10.7.13",
     "@pdf-lib/fontkit": "1.1.1",
     "heic2any": "0.0.4",
     "jsqr": "1.4.0",

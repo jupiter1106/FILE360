@@ -139,7 +139,7 @@ Vercel aggiunge da solo le variabili del database. La funzione le riconosce con 
 Le variabili valgono solo per le pubblicazioni fatte dopo il collegamento: per questo serve **Redeploy**. Se manca
 qualcosa, la sezione «Computer dello studio» dice quali variabili vede (solo i nomi, mai i valori) e cosa fare. Il resto
 si crea da solo alla prima richiesta, compresa la chiave per le notifiche (VAPID).
-- La funzione è `api/rete.mjs`: usa lo stesso cuore del servizio (`netlify/rete-core.mjs`) e il magazzino Redis in
+- La funzione è `api/rete.mjs`: usa lo stesso cuore del servizio (`api/_rete-core.mjs`) e il magazzino Redis in
   `api/_redis.mjs`, che parla con Upstash via REST, senza dipendenze.
 - Finché il database non è collegato, la sezione «Computer dello studio» lo dice chiaramente. Il resto di file360
   funziona come prima.

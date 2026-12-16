@@ -1,7 +1,7 @@
 // Griglia di «Testo scritto con l'AI?» per i testi di Claude: accuratezza, falsi allarmi, prove certe, esperienza d'uso.
 // Le misure di accuratezza e di falsi allarmi sono quelle fuori campione calcolate dall'addestramento
 // (tools/rilevaai_modello.py: validazione incrociata, testi umani mai visti) e viaggiano con il modello nel programma;
-// le altre si misurano qui sul prodotto vero. Soglie fisse, in VALUTAZIONE-RILEVAAI.md.
+// le altre si misurano qui sul prodotto vero. Soglie fisse, in docs/valutazioni/VALUTAZIONE-RILEVAAI.md.
 // Uso: node test/bench/rilevaai_griglia.js [--json=percorso]
 const { chromium, open } = require('../lib');
 const { execFileSync } = require('child_process');

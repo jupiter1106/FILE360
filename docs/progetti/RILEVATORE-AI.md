@@ -149,4 +149,4 @@ Il programma stampa tutte le misure di questo documento e scrive il modello con 
 - passaggi isolati: in media 65% → 69%, con gli stessi 7 falsi allarmi su 88.697 passaggi umani;
 - testi «umanizzati»: 96,5% → 95,3%.
 
-**Griglia** (`test/bench/rilevaai_griglia.js`, nella suite; metodo in `VALUTAZIONE-RILEVAAI.md`): **4,55 → 4,62 su 5**.
+**Griglia** (`test/bench/rilevaai_griglia.js`, nella suite; metodo in `docs/valutazioni/VALUTAZIONE-RILEVAAI.md`): **4,55 → 4,62 su 5**.

@@ -105,7 +105,7 @@ def cartella_zip(out):
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
 def rd(n): return (S / n).read_text(encoding='utf-8')
-# chiavi dei servizi cloud dalle variabili d'ambiente (es. su Netlify: Site settings › Environment variables).
+# chiavi dei servizi cloud dalle variabili d'ambiente (es. su Vercel: Settings › Environment Variables).
 # Sono chiavi pubbliche per natura (ID client OAuth, chiave API limitata al sito): nessun segreto.
 CLOUD_ENV = {'gdrive': {'clientId': 'FILE360_GDRIVE_CLIENT_ID', 'apiKey': 'FILE360_GDRIVE_API_KEY', 'appId': 'FILE360_GDRIVE_APP_ID'},
              'dropbox': {'appKey': 'FILE360_DROPBOX_APP_KEY'}, 'onedrive': {'clientId': 'FILE360_ONEDRIVE_CLIENT_ID'}}
@@ -335,12 +335,12 @@ def mappa_sito(out):
                 shutil.copytree(ROOT / 'sito' / 'mappa' / 'province' / pr, out / 'mappa' / 'province' / pr, copy_function=link)
             cfg['base'] = old.get('base', '/mappa/province/'); cfg['province'] = old['province']
     return cfg
-def netlify():
-    """dist/netlify/: la cartella da pubblicare su Netlify (trascinarla in «Deploys»): pagine, codice, motore OCR,
+def sito():
+    """dist/sito/: la cartella da pubblicare (copiata in sito/ e pubblicata da Vercel): pagine, codice, motore OCR,
     intestazioni HTTP, app installabile. Si ricava dal file unico (tools/site.py)."""
     import shutil, json, hashlib
     sys.path.insert(0, str(ROOT / 'tools')); import sitegen as Site
-    out = ROOT / 'dist' / 'netlify'
+    out = ROOT / 'dist' / 'sito'
     if out.exists(): shutil.rmtree(out)   # (niente file rimasti da build precedenti)
     out.mkdir(parents=True, exist_ok=True)
     url = site_url()
@@ -396,4 +396,4 @@ def netlify():
     return out
 if __name__ == '__main__':
     n = build(); print(f'dist/file360.html  {n/1e6:.2f} MB')
-    if '--netlify' in sys.argv: print('pronta per Netlify:', netlify())
+    if '--sito' in sys.argv: print('sito pronto:', sito())

@@ -15,7 +15,7 @@
 //   non contiene nulla: dice solo «controlla la posta»;
 // - limiti di dimensione e di quantità su ogni cosa salvata; la posta non ritirata scade dopo 10 minuti.
 //
-// Il modulo non dipende da Netlify: riceve un «magazzino» con l'interfaccia di @netlify/blobs (get, setJSON,
+// Il modulo non dipende dalla piattaforma: riceve un «magazzino» a chiavi (get, setJSON,
 // delete, list) e una funzione fetch. Così si prova in locale con un magazzino in memoria.
 
 const subtle = globalThis.crypto.subtle;
@@ -159,7 +159,7 @@ export function crea({ store, invia = globalThis.fetch, ora = () => Date.now() }
   };
 }
 
-// magazzino in memoria con la stessa interfaccia di @netlify/blobs (per le prove e per un server locale)
+// magazzino in memoria con la stessa interfaccia di quello Redis (per le prove e per un server locale)
 export function magazzinoMemoria() {
   const M = new Map();
   return {

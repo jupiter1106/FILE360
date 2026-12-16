@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Serve dist/netlify come Netlify: intestazioni di _headers (anche le regole con *), richieste parziali, cartelle con index.html,
+"""Serve dist/sito come il sito pubblicato: intestazioni di _headers (anche le regole con *), richieste parziali, cartelle con index.html,
    pagina 404.html per gli indirizzi sconosciuti, tipi giusti per wasm e manifest.
    Uso: python3 test/csp_server.py PORTA [cartella]"""
 import http.server, os, sys, functools, fnmatch
-ROOT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'netlify')
+ROOT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'sito')
 rules, cur = [], None
 for line in open(os.path.join(ROOT, '_headers'), encoding='utf-8'):
     if not line.strip(): continue
@@ -27,7 +27,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             if self.command != 'HEAD': self.wfile.write(body)
             return
         super().send_error(code, message, explain)
-    # richieste parziali (Range), come Netlify: la mappa legge solo i byte che servono dei pezzi da 4 MB
+    # richieste parziali (Range), come Vercel: la mappa legge solo i byte che servono dei pezzi da 4 MB
     def do_GET(self):
         rng = self.headers.get('Range', '')
         f = self.translate_path(self.path)

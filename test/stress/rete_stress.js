@@ -7,7 +7,7 @@
 //  - aggiunta rapida su 400 frasi strane: mai un errore, mai una data impossibile;
 //  - file da 150 MB e tre file contemporanei verso lo stesso computer: impronte identiche;
 //  - un computer che perde la rete mentre gli scrivono: al ritorno riceve tutto.
-// Uso: node test/stress/rete_stress.js   (SITO=… per una build diversa da dist/netlify)
+// Uso: node test/stress/rete_stress.js   (SITO=… per una build diversa da dist/sito)
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path'), crypto = require('crypto'), fs = require('fs');

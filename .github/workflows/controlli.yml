@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           export NODE_PATH="$(npm root -g)"
-          python build.py --netlify
+          python build.py --sito
 
       - name: Banco di misura
         shell: bash

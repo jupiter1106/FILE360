@@ -19,16 +19,16 @@ esterno. Il sito è pubblicato su Vercel dalla cartella `sito/` del ramo `main`.
 | `src/` | il codice e lo stile dell'app (`src/app/` i moduli principali, gli altri file i moduli di un solo strumento) |
 | `src/vendor/`, `src/*.html` | librerie esterne (pdf.js, pdf-lib, JSZip, Tesseract, MapLibre…) e dati incorporati |
 | `build.py`, `tools/` | la build (`build.py`, `tools/sitegen.py`, `tools/prerender.js`) e gli strumenti di servizio |
-| `api/`, `netlify/` | le funzioni del server: segnalazioni, rete dello studio, cassetta (Vercel) |
+| `api/` | le funzioni del server su Vercel: segnalazioni, rete dello studio, cassetta (`api/_*.mjs` sono moduli, non funzioni) |
 | `test/` | suite, banchi, stress test, banco di misura (`test/misure/`) e file di prova |
 | `sito/` | il sito compilato, pubblicato da Vercel (non si modifica a mano) |
 | `dati/` | dati di partenza della mappa stradale |
-| `docs/` | roadmap e documenti di progetto |
+| `docs/` | [roadmap](docs/ROADMAP-STRUTTURA.md); `docs/progetti/` (Contratti, Invia file, Rete, Vendite, Rileva AI, Segnalazioni, Analisi dello studio), `docs/revisioni/`, `docs/valutazioni/`, esempio delle chiavi del cloud |
 
 ## Comandi
 
 ```bash
-python3 build.py --netlify                # compila: dist/file360.html e il sito in dist/netlify
+python3 build.py --sito                # compila: dist/file360.html e il sito in dist/sito
 ```
 
 ```bash
@@ -54,7 +54,7 @@ confermato, il riferimento si aggiorna con `--aggiorna --motivo "…"`.
 ## Pubblicazione
 
 1. Batteria completa verde.
-2. `rm -rf sito && cp -r dist/netlify sito && python3 tools/vercel_json.py`
+2. `rm -rf sito && cp -r dist/sito sito && python3 tools/vercel_json.py`
 3. Richiesta di unione verso `main`; all'unione Vercel pubblica `sito/`.
 4. `python3 tools/verifica_live.py` deve rispondere «sito allineato».
 

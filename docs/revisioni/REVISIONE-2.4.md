@@ -1,7 +1,7 @@
 # Revisione di file360 2.4 prima della pubblicazione
 
 Il sistema di voto è fissato **prima** di guardare le schermate e non cambia durante la revisione. È lo stesso usato
-per «Orbita» (REVISIONE-ORBITA.md), con in più due criteri sul funzionamento, perché questa versione aggiunge soprattutto
+per «Orbita» (docs/revisioni/REVISIONE-ORBITA.md), con in più due criteri sul funzionamento, perché questa versione aggiunge soprattutto
 funzioni nuove. Si pubblica solo se ogni voce supera i cancelli automatici e ottiene **almeno 4,5 su 5**, con **nessun
 criterio sotto 4**.
 

@@ -22,13 +22,13 @@ Il motore era già solido (testo di legge, PDF accessibile, Word uguale al PDF: 
 
 ## 1. Il metodo
 
-- **Scala 0–5 e regole di onestà:** le stesse di `VALUTAZIONE.md`. Ogni voto viene da una misura automatica sul prodotto vero (build in `dist/`), con soglie scritte nel banco prima degli interventi.
+- **Scala 0–5 e regole di onestà:** le stesse di `docs/valutazioni/VALUTAZIONE.md`. Ogni voto viene da una misura automatica sul prodotto vero (build in `dist/`), con soglie scritte nel banco prima degli interventi.
 - **Le stesse soglie** valgono per la versione prima e per quella dopo.
 - **Indice:** media dei criteri di ogni area, poi media pesata delle aree.
 - **Scenario tipico:** un 4+4 tra due persone, appartamento con dati catastali, canone con bonifico. Contiene **22 dati essenziali**, cioè quelli che solo chi compila conosce: nomi, codici fiscali, residenze, immobile, catasto, APE, data di inizio, canone, IBAN, acconto spese.
 - **Come compila il banco:** come una persona attenta. Non riscrive i campi che il programma ha già compilato giusti e apre una sezione solo se è chiusa.
 
-**Limite dichiarato.** Sono indicatori oggettivi, non prove con persone vere. Come previsto da `VALUTAZIONE.md` (5.3), una prova con 5 persone resta il passo successivo, per confermare che i numeri corrispondono all'esperienza.
+**Limite dichiarato.** Sono indicatori oggettivi, non prove con persone vere. Come previsto da `docs/valutazioni/VALUTAZIONE.md` (5.3), una prova con 5 persone resta il passo successivo, per confermare che i numeri corrispondono all'esperienza.
 
 ## 2. Criteri, soglie e misure
 

@@ -1,6 +1,6 @@
 // Banco dell'esperienza d'uso del «Contratto di affitto e comodato»: velocità, facilità, intuitività, aspetto, affidabilità.
 // Ogni criterio è una misura automatica sul prodotto vero (build in dist/) con soglie fisse, scritte qui sotto e in
-// VALUTAZIONE-CONTRATTI.md prima degli interventi. Il voto finale è la media pesata delle aree (scala 0–5).
+// docs/valutazioni/VALUTAZIONE-CONTRATTI.md prima degli interventi. Il voto finale è la media pesata delle aree (scala 0–5).
 // Uso: node test/bench/contratti_ux.js [--json=percorso] [--no-affidabilita]
 const { chromium, open } = require('../lib');
 const { execFileSync } = require('child_process');

@@ -1,7 +1,7 @@
 // Pagine per strumento del sito: ogni pagina si apre in un browser senza finestra (la stessa interfaccia di chi visita)
 // e il suo contenuto, titolo, descrizione e dati strutturati vengono scritti nell'HTML. Così si leggono anche senza
 // JavaScript (motori di ricerca, anteprime dei link) e la pagina appare subito, prima che il codice sia pronto.
-// Uso: node tools/prerender.js <cartella del sito> [indirizzo del sito, es. https://file360.netlify.app]
+// Uso: node tools/prerender.js <cartella del sito> [indirizzo del sito, es. https://file360.vercel.app]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = path.resolve(process.argv[2]), SITE = (process.argv[3] || '').replace(/\/$/, '');

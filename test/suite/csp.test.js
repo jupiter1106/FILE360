@@ -1,6 +1,6 @@
-// Il sito con le intestazioni di sicurezza di Netlify (Content-Security-Policy): i percorsi principali funzionano e il
+// Il sito con le sue intestazioni di sicurezza (Content-Security-Policy): i percorsi principali funzionano e il
 // browser non blocca nulla; l'OCR arriva dal sito stesso (nessuna richiesta ad altri domini); ogni pagina del sito ha il
-// suo contenuto già scritto nell'HTML. Serve dist/netlify (python3 build.py --netlify) con test/csp_server.py.
+// suo contenuto già scritto nell'HTML. Serve dist/sito (python3 build.py --sito) con test/csp_server.py.
 const { chromium, fx } = require('../lib'); const fs = require('fs'); const { spawn } = require('child_process'); const path = require('path');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
@@ -23,7 +23,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await step('Comprimi e Immagini in PDF', async () => { await tool('comprimi', ['pesante.pdf']); await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 180000 }); await page.keyboard.press('Escape');
     await tool('immagini', ['foto-documento.jpg']); await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 180000 }); await page.keyboard.press('Escape'); ok((await viol()).length === 0, (await viol()).join(' | ')); });
   await step('pagine del sito: contenuto, titolo e descrizione già nell’HTML (senza JavaScript)', async () => {
-    const dir = path.join(__dirname, '..', '..', 'dist', 'netlify'); const bad = [];
+    const dir = path.join(__dirname, '..', '..', 'dist', 'sito'); const bad = [];
     const slugs = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'index.html')));
     for (const sl of slugs) {
       const r = await fetch(`http://127.0.0.1:${PORT}/${sl}/`); const t = await r.text();
@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok((await viol()).length === 0, (await viol()).join(' | '));
   });
   await step('mappa dettagliata in pezzi da un sito statico (lettura parziale tra pezzi diversi)', async () => {
-    const src = path.join(__dirname, '..', 'fixtures', 'mappa', 'BO.pmtiles'), dst = path.join(__dirname, '..', '..', 'dist', 'netlify', 'mappa', 'prova-pezzi');
+    const src = path.join(__dirname, '..', 'fixtures', 'mappa', 'BO.pmtiles'), dst = path.join(__dirname, '..', '..', 'dist', 'sito', 'mappa', 'prova-pezzi');
     fs.mkdirSync(dst, { recursive: true }); const buf = fs.readFileSync(src), P = 1 << 20;
     for (let i = 0; i * P < buf.length; i++) fs.writeFileSync(path.join(dst, String(i).padStart(4, '0') + '.bin'), buf.subarray(i * P, (i + 1) * P));
     try {

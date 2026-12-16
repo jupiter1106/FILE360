@@ -50,7 +50,7 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
       - Se è rossa per colpa della correzione, sistemala e ripeti, al massimo due volte.
       - Se resta rossa, non pubblicare. Apri la PR senza unirla, scrivi nel registro l'esito `pr-in-attesa` e avvisa.
    2. Aggiungi un punto in `src/app/versioni.js` (in cima a VERSIONI), nella versione corrente o in una nuova versione di correzione (per esempio 2.7.1), con una frase semplice su cosa ora funziona.
-   3. Rifai la build del sito: `rm -rf sito && cp -r dist/netlify sito && python3 tools/vercel_json.py` (dopo `python3 build.py --netlify`).
+   3. Rifai la build del sito: `rm -rf sito && cp -r dist/sito sito && python3 tools/vercel_json.py` (dopo `python3 build.py --sito`).
       - Nel commit vanno sia `sito/` sia `vercel.json`: senza `vercel.json` Vercel serve le impronte CSP vecchie e blocca i moduli cambiati.
    4. Fai commit e push del ramo, apri la PR verso `main` e uniscila.
       - Alla fine del corpo della PR metti la riga «🤖 Generated with [Claude Code](https://claude.com/claude-code)».

@@ -2,8 +2,8 @@
 // Funziona con qualunque Redis collegato al progetto dal pannello di Vercel (Storage):
 // - Upstash (o «KV»): interfaccia REST, variabili …REST_API_URL / …REST_API_TOKEN (con qualunque prefisso);
 // - Redis classico: indirizzo redis:// o rediss:// (variabile …REDIS_URL o …KV_URL), con un piccolo client RESP.
-// Nessuna dipendenza da installare. Stessa forma del magazzino di Netlify Blobs che il cuore del servizio
-// (netlify/rete-core.mjs) si aspetta: get, setJSON (anche «solo se nuovo»), delete, list per prefisso, più letture
+// Nessuna dipendenza da installare. Stessa forma del magazzino a chiavi che il cuore del servizio
+// (api/_rete-core.mjs) si aspetta: get, setJSON (anche «solo se nuovo»), delete, list per prefisso, più letture
 // e cancellazioni a gruppi.
 import net from 'node:net';
 import tls from 'node:tls';

@@ -228,4 +228,4 @@ Provato anche sul sito Netlify, con il codice in file separati.
 
 ## 11. Esperienza d'uso (19 novembre 2026)
 
-Analisi da capo dello strumento, con un banco che misura velocità, facilità, intuitività, aspetto e affidabilità con soglie fisse: metodo, misure e confronto prima/dopo in `VALUTAZIONE-CONTRATTI.md` (banco `test/bench/contratti_ux.js`, nella suite).
+Analisi da capo dello strumento, con un banco che misura velocità, facilità, intuitività, aspetto e affidabilità con soglie fisse: metodo, misure e confronto prima/dopo in `docs/valutazioni/VALUTAZIONE-CONTRATTI.md` (banco `test/bench/contratti_ux.js`, nella suite).

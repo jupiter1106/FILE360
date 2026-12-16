@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Il sito pubblicato (cartella per Netlify), ricavato dal file unico senza cambiarne il comportamento:
+"""Il sito pubblicato (cartella sito/, pubblicata da Vercel), ricavato dal file unico senza cambiarne il comportamento:
 
 - il codice sono i moduli ES compattati (tools/build/bundle.js) e lo stile un file a parte, con l'impronta nel nome (si
   tengono in memoria per un anno, si cambiano solo quando cambia il contenuto); i moduli rimandati si scaricano quando servono;
@@ -10,7 +10,7 @@
   (si leggono anche senza JavaScript) e i dati strutturati; sitemap e robots; pagina 404;
 - app installabile e utilizzabile senza rete (manifest e service worker).
 
-Uso (da build.py --netlify): make_site(ROOT, html_del_file_unico, cartella)"""
+Uso (da build.py --sito): make_site(ROOT, html_del_file_unico, cartella)"""
 import base64, gzip, hashlib, json, os, re, shutil, subprocess, sys, pathlib
 
 LIBS = {'heic', 'forge', 'utif', 'fontkit', 'lexicon'}       # librerie eseguite quando servono (need → <script src>)

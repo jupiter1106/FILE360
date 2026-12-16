@@ -76,7 +76,7 @@ def esegui(nome, cmd, env, limite, cerca, out, suffisso=''):
 def sequenze_vietate():
     """Dentro i <script> eseguibili non devono comparire «<!--» né «</script» (solo la chiusura del tag stesso)."""
     cattivi = []
-    for f in [pathlib.Path('dist/file360.html'), *pathlib.Path('dist/netlify').rglob('*.js'), *pathlib.Path('src').rglob('*.js')]:
+    for f in [pathlib.Path('dist/file360.html'), *pathlib.Path('dist/sito').rglob('*.js'), *pathlib.Path('src').rglob('*.js')]:
         t = f.read_text('utf-8', 'replace')
         corpi = [m.group(1) for m in re.finditer(r'<script\b[^>]*>(.*?)</script>', t, re.S)] if f.suffix == '.html' else [t]
         if any('<!--' in c or re.search(r'</script', c, re.I) for c in corpi): cattivi.append(str(f))
@@ -107,8 +107,8 @@ def main():
     rosse, sole, tempi = [], [], {}
     t_inizio = time.time()
 
-    # 1. build (file unico e sito: «--netlify» rifà anche dist/file360.html) e controlli del codice, prima di tutto
-    v, s, rc = esegui('build', ['python3', 'build.py', '--netlify'], {}, 900, None, out)
+    # 1. build (file unico e sito: «--sito» rifà anche dist/file360.html) e controlli del codice, prima di tutto
+    v, s, rc = esegui('build', ['python3', 'build.py', '--sito'], {}, 900, None, out)
     riga(f"{'✓' if v else '✗'} build e sito  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/build.log)'))
     if not v:
         print('BATTERIA ROSSA: build'); return 1
