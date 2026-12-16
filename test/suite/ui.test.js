@@ -1208,6 +1208,61 @@ test('Modifica › le caselle restano libere sopra la pagina fino al salvataggio
   const c = await info('Seconda casella'); ok(Math.abs(c.size - a.size) < 0.5 && c.color === a.color, 'la seconda non eredita lo stile: ' + JSON.stringify([a, c]));
   ok((await page.evaluate(() => [...document.querySelectorAll('.v-overlay .it-text')].filter(x => /Prima casella/.test(x.textContent)).length)) === 1, 'doppione');
 });
+test('[dicembre] Compila › modelli dell’Agenzia delle Entrate (fondo colorato, celle bianche, quadretti a stanghette): celle, codice fiscale a 16, data a 8, casella; nell’informativa nessun campo', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const PDFLib = await file360.librerie('pdflib'), { rgb, StandardFonts } = PDFLib;
+    const doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
+    const ciano = rgb(0.25, 0.7, 0.85), fondo = rgb(0.86, 0.94, 0.97);
+    // pagina 1: informativa a due colonne, divisa da righe lunghe sotto l'ultima riga di ogni paragrafo
+    const p1 = doc.addPage([595, 842]);
+    const testo = 'Il trattamento dei dati personali avviene per le finalita indicate dalla legge e con strumenti adeguati alla protezione delle informazioni.';
+    for (let k = 0; k < 4; k++) {
+      const y0 = 760 - k * 150;
+      p1.drawText('Titolo della sezione', { x: 40, y: y0, size: 10, font });
+      p1.drawText('numero ' + (k + 1) + ' del 2003', { x: 40, y: y0 - 12, size: 10, font });
+      for (let r = 0; r < 6; r++) p1.drawText(r < 5 ? testo.slice(0, 78) : 'fine del paragrafo.', { x: 190, y: y0 - r * 12, size: 9, font });
+      p1.drawLine({ start: { x: 40, y: y0 - 66 }, end: { x: 555, y: y0 - 66 }, thickness: 0.8, color: ciano });
+    }
+    // pagina 2: pannello colorato con celle bianche, etichetta piccola in alto e stanghette in basso
+    const p2 = doc.addPage([595, 842]);
+    p2.drawRectangle({ x: 150, y: 400, width: 420, height: 380, color: fondo });
+    const cella = (x, y, w, h, et, n) => {
+      p2.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
+      p2.drawText(et, { x: x + 3, y: y + h - 7, size: 5.5, font });
+      p2.drawLine({ start: { x, y }, end: { x: x + w, y }, thickness: 0.6, color: ciano });
+      for (let i = 1; i < n; i++) p2.drawLine({ start: { x: x + (w * i) / n, y }, end: { x: x + (w * i) / n, y: y + (i % 3 ? 4 : 7) }, thickness: 0.5, color: ciano });
+    };
+    cella(165, 720, 230, 24, 'CODICE FISCALE', 16);
+    cella(410, 720, 115, 24, 'DATA DI NASCITA', 8);
+    cella(165, 660, 360, 24, 'COGNOME O DENOMINAZIONE', 0);
+    p2.drawRectangle({ x: 165, y: 610, width: 11, height: 9, color: rgb(1, 1, 1), borderColor: ciano, borderWidth: 0.6 });
+    p2.drawText('FUSIONE', { x: 182, y: 611, size: 7, font });
+    const pd = await file360.pdfDocument({ data: await doc.save() }).promise;
+    const { FormDetect } = await file360.carica('FormDetect');
+    const f = [];
+    for (const p of [1, 2]) for (const x of (await FormDetect.detectPage(pd, p, FormDetect.DEFAULTS)).fields || []) f.push({ p, type: x.type, n: x.maxLen || 0, label: x.label || '', x: Math.round(x.x), y: Math.round(x.y), w: Math.round(x.w) });
+    return f;
+  });
+  const p1 = r.filter(x => x.p === 1), p2 = r.filter(x => x.p === 2);
+  ok(!p1.length, 'nell’informativa ha trovato campi: ' + JSON.stringify(p1));
+  ok(p2.some(x => x.type === 'comb' && x.n === 16 && x.w > 200), 'manca il codice fiscale a 16 caselle: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'comb' && x.n === 8), 'manca la data a 8 caselle: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'text' && /COGNOME/.test(x.label)), 'manca la cella «Cognome»: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'check' && /FUSIONE/.test(x.label)), 'manca la casella «Fusione»: ' + JSON.stringify(p2));
+});
+test('[dicembre] Word da scansione: la parola andata a capo senza trattino in una cella stretta si riunisce («RESPONSABI» ↵ «LITÀ»), due parole vere no', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const { spezzata } = (await file360.carica('DocxOut')).DocxOut;
+    const { OCRFix } = await file360.carica('OCRFix');
+    await file360.librerie('lexicon');
+    return [spezzata('RESPONSABI', 'LITÀ'), spezzata('delle amministrazio', 'ni'), spezzata('ESCLUSO', 'SOCIALE'), spezzata('il contratto', 'firmato'), spezzata('fine.', 'Inizio'), spezzata('RESPON', 'sabilità'), OCRFix.isWord('responsabilità')];
+  });
+  ok(r[6], 'il lessico non è caricato');
+  ok(r[0] && r[1], 'non riunisce le parole spezzate: ' + JSON.stringify(r));
+  ok(!r[2] && !r[3] && !r[4] && !r[5], 'riunisce parole che non vanno unite: ' + JSON.stringify(r));
+});
 test('Compila › modulo scansionato: si compila subito; codice fiscale a 16 caselle; nessun campo nel riquadro di testo; nomi letti dall’immagine', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo-scansione.pdf']);
   await page.waitForSelector('.tool .stage[data-ready="1"]', { timeout: 180000 }); await idle(page, 60000); await page.waitForTimeout(600);
