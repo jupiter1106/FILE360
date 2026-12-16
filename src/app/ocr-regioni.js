@@ -968,6 +968,7 @@ export const OCRFix = (() => {
     correctLines,
     pageText,
     isWord: w => (init(), isWord(w.toLowerCase())),
+    costo: w => (init(), cb(String(w).toLowerCase())),
     fixWord: (t, c = 80, start = false) => (init(), fixWord(t, c, { start })),
   };
 })();

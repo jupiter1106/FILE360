@@ -1,5 +1,6 @@
 import { clamp } from '../avvio.js';
 import { BULLET, capOf, esc, median, pct, textW } from '../docx-out.js';
+import { OCRFix } from '../ocr-regioni.js';
 /* DocxOut: da righe a paragrafi, colori di Word, caselle di testo, dimensioni */
 /* ---------- da righe a paragrafi ---------- */
 // line: { x0, x1, top, bottom, base, size, words: [{ t, x0, x1, b, i, u, st, color, hl, font, size, glue }] }   (pt)
@@ -521,7 +522,9 @@ function runsXml(rows, size, ctx) {
       } else if (wi === 0 && ri > 0 && prevW) {
         // a capo dentro il paragrafo: unisci le parole spezzate col trattino
         if (/[\p{L}]-$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
-        else if (!prevW.glue) put(' ', between(styleOf(prevW), sw));
+        else if (spezzata(buf, t)) {
+          /* parola andata a capo senza trattino (celle strette lette dall'OCR: «RESPONSABI» ↵ «LITÀ»): si riunisce */
+        } else if (!prevW.glue) put(' ', between(styleOf(prevW), sw));
       }
       put(t, sw);
       prevW = w;
@@ -531,6 +534,25 @@ function runsXml(rows, size, ctx) {
   return out.join('');
 }
 
+// fine riga + inizio della riga dopo formano una parola comune del lessico, e uno dei due pezzi da solo non è una parola (o è rarissima)
+export const spezzata = (buf, t) => {
+  if (typeof OCRFix === 'undefined' || !OCRFix.costo) return false;
+  const a = (buf.match(/(\p{L}{2,})$/u) || [])[1],
+    b = (String(t).match(/^(\p{L}{1,})/u) || [])[1];
+  if (!a || !b || a.length + b.length < 6) return false;
+  // stessa scrittura: tutto maiuscolo o tutto minuscolo (non «fine.» ↵ «Inizio»)
+  const up = x => x === x.toUpperCase();
+  const low = x => x === x.toLowerCase();
+  if (up(b) ? !up(a) : !low(b) || !low(a.slice(1))) return false;
+  // costo nel lessico: più basso = parola più comune; ≥ 700 = forma rara (solo dalle regole del dizionario) o frammento
+  try {
+    const c = x => OCRFix.costo(x),
+      cw = c(a + b);
+    return cw != null && cw < 700 && [c(a), c(b)].some(v => v == null || v >= 700);
+  } catch {
+    return false; // lessico non caricato (PDF con il testo, senza OCR): le righe restano come sono
+  }
+};
 export function paraXml(p, ctx) {
   if (p.kind === 'table') return tableXml(p, ctx);
   const ppr = [];

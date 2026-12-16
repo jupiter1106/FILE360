@@ -1,7 +1,7 @@
 import { clamp } from './avvio.js';
 import { cropImages, fromOcr } from './docx-out/da-ocr.js';
 import { dedupe, fontInfo, fragmentBands, fromPdfPage } from './docx-out/da-pdf.js';
-import { layoutPage } from './docx-out/paragrafi.js';
+import { layoutPage, spezzata } from './docx-out/paragrafi.js';
 import { build } from './docx-out/scrittura.js';
 import { ImgKit } from './imgkit.js';
 import { OCRFix } from './ocr-regioni.js';
@@ -475,4 +475,17 @@ export function fillTables(tables, lines, s, img, rgba, { marks = false, cellTex
   return out;
 }
 
-export const DocxOut = { build, cellNeedsReread, fromOcr, fromPdfPage, cropImages, layoutPage, missedBands, fragmentBands, dedupe, detectTables, fontInfo };
+export const DocxOut = {
+  build,
+  cellNeedsReread,
+  fromOcr,
+  fromPdfPage,
+  cropImages,
+  layoutPage,
+  missedBands,
+  fragmentBands,
+  dedupe,
+  detectTables,
+  fontInfo,
+  spezzata,
+};
