@@ -13,6 +13,18 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.16.1',
+    nome: 'Moduli con pochi campi',
+    data: '2026-12-16',
+    punti: [
+      [
+        'meglio',
+        'Compila trova le caselle disegnate anche nei modelli che hanno solo uno o due campi veri (come «Pagina n.»): le altre si compilano come quelle.',
+        'moduli',
+      ],
+    ],
+  },
+  {
     v: '2.16',
     nome: 'Le vostre segnalazioni',
     data: '2026-12-15',

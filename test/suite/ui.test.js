@@ -1263,6 +1263,35 @@ test('[dicembre] Word da scansione: la parola andata a capo senza trattino in un
   ok(r[0] && r[1], 'non riunisce le parole spezzate: ' + JSON.stringify(r));
   ok(!r[2] && !r[3] && !r[4] && !r[5], 'riunisce parole che non vanno unite: ' + JSON.stringify(r));
 });
+test('[dicembre] Compila › modulo con pochi campi e caselle solo disegnate (riquadri bianchi su fondo tinto, trattini dal fondo): si trovano anche quelle', async b => {
+  const { page } = await open(b, 'desk1440');
+  // modulo sintetico nello stile dei modelli fiscali: un solo campo vero, il resto sono riquadri bianchi su fondo azzurro
+  const bytes = await page.evaluate(async () => {
+    const { PDFDocument, StandardFonts, rgb } = await file360.librerie('pdflib');
+    const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), pg = d.addPage([595.28, 841.89]);
+    d.getForm().createTextField('pagina').addToPage(pg, { x: 460, y: 780, width: 80, height: 18 });
+    pg.drawText('Pagina n.', { x: 410, y: 785, size: 9, font: f });
+    pg.drawRectangle({ x: 40, y: 420, width: 515, height: 320, color: rgb(0.85, 0.94, 0.97) });
+    const box = (x, y, w, label, ticks, step) => {
+      pg.drawRectangle({ x, y, width: w, height: 24, color: rgb(1, 1, 1) });
+      pg.drawText(label, { x: x + 3, y: y + 17, size: 5, font: f, color: rgb(0.2, 0.2, 0.2) });
+      for (let i = 1; i <= ticks; i++) pg.drawLine({ start: { x: x + i * step, y }, end: { x: x + i * step, y: y + (i % 4 ? 5 : 9) }, thickness: 0.6, color: rgb(0.3, 0.3, 0.3) });
+    };
+    box(60, 690, 240, 'CODICE FISCALE', 15, 15);
+    box(330, 690, 120, 'DATA DI NASCITA', 7, 15);
+    box(60, 640, 470, 'INDIRIZZO COMPLETO', 0, 0);
+    box(60, 590, 160, 'PARTITA IVA', 10, 16);
+    return [...(await d.save())];
+  });
+  await page.evaluate(() => { location.hash = 'moduli'; }); await page.waitForSelector('.tool .dropzone');
+  await page.locator('.tool .dz-input').first().setInputFiles({ name: 'modello.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await page.waitForSelector('.tool .stage[data-ready="1"]', { timeout: 60000 }); await idle(page, 60000); await page.waitForTimeout(600);
+  const toast = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' '));
+  const n = await page.locator('.v-overlay .fi').count();
+  ok(/1 campo, più [4-9] spazi trovati/.test(toast) && n >= 5, `caselle disegnate non trovate: ${n} campi, avviso «${toast}»`);
+  const names = await page.evaluate(() => document.querySelector('.tool .side').innerText);
+  ok(/CODICE FISCALE/i.test(names) && /PARTITA IVA/i.test(names) && /INDIRIZZO/i.test(names), 'nomi: ' + names.slice(0, 400));
+});
 test('Compila › modulo scansionato: si compila subito; codice fiscale a 16 caselle; nessun campo nel riquadro di testo; nomi letti dall’immagine', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo-scansione.pdf']);
   await page.waitForSelector('.tool .stage[data-ready="1"]', { timeout: 180000 }); await idle(page, 60000); await page.waitForTimeout(600);

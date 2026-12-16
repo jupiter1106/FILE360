@@ -1,0 +1,1 @@
+import{a}from"./m-parte.YSURFCA2.js";import"./m-parte.6FWJQ7KR.js";import"./m-parte.6FDELGCP.js";import"./m-parte.NSALUGNO.js";import"./m-parte.LUGGJLIP.js";import"./m-parte.M4PR36SZ.js";import"./m-parte.JFUA22EI.js";import"./m-parte.W63IUL6G.js";import"./m-parte.GQO2KNOT.js";import"./m-parte.TJIUOKCO.js";export{a as OcrCheck};
