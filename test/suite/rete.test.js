@@ -146,6 +146,18 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     t = await pa.evaluate(() => navigator.clipboard.readText());
     ok(/Ciao, ti mando la relazione\./.test(t) && /📎 archivio\.zip/.test(t) && /Ti aspetto alle 16/.test(t), 'conversazione copiata incompleta');
   });
+  await prova('un file che al primo tentativo non arriva (i due non si raggiungono): B lo vede «non arrivato», non «in arrivo» per sempre; quando A lo rimanda arriva al suo posto', async () => {
+    const dB = await pb.evaluate(() => file360.Rete.io);
+    // per due tentativi B non ha strade verso A (come un telefono in 4G e un computer in ufficio): il collegamento non si apre
+    await pb.evaluate(() => { const R = window.RTCPeerConnection; let n = 2; const F = function (c) { return new R(n-- > 0 ? { ...c, iceTransportPolicy: 'relay' } : c); }; F.prototype = R.prototype; window.RTCPeerConnection = F;
+      window.__stati = []; file360.Rete.on((t, x) => { if (t === 'chat' && (x?.files || []).some(f => f.nome === 'riprova.txt')) window.__stati.push(x.stato); }); });
+    await pa.evaluate(d => { file360.Rete.scrivi([d], { files: [new File(['riprova ' + 'y'.repeat(3000)], 'riprova.txt', { type: 'text/plain' })] }).catch(() => {}); }, dB);
+    ok(await aspetta(pb, () => window.__stati.includes('non arrivato'), 90000), 'dopo i tentativi non riusciti B vede ancora «in arrivo»: ' + await pb.evaluate(() => window.__stati.join(',')));
+    // A lo tiene in coda e lo rimanda da solo: lo stesso messaggio della chat di B diventa «arrivato»
+    const arrivato = await aspetta(pb, async () => { const x = (await file360.Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'riprova.txt')); return x && x.files[0].stato === 'arrivato' && (await file360.Rete.fileDa(x.id, 'riprova.txt')) ? true : null; }, 90000);
+    ok(arrivato, 'rimandato, il file è arrivato ma nella chat di B resta «in arrivo»');
+    ok((await pb.evaluate(async () => (await file360.Rete.storia()).filter(x => (x.files || []).some(f => f.nome === 'riprova.txt')).length)) === 1, 'il messaggio rimandato compare due volte');
+  });
   await prova('il nome di B arriva ad A cifrato e A lo legge con la chiave dello studio', async () => {
     if (PONTE) ok(await pa.evaluate(() => file360.Rete.modo) === 'ponte', 'non usa il ponte');
     else { const r = await pa.evaluate(async () => { const x = await fetch('/api/rete'); return x.status; }); ok(r === 200, 'servizio'); }

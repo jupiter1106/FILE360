@@ -714,7 +714,13 @@ async function posta(m, da, t) {
   await storia();
   const mid = String(m.id || m.s).slice(0, 24);
   nomeArrivato(chiave(m.g, da), m.gn);
-  if (!STORIA.some(x => x.id === mid))
+  const gia = STORIA.find(x => x.id === mid);
+  // lo stesso messaggio rimandato (era in coda da chi scrive perché il primo tentativo non è arrivato): è lo stesso
+  // messaggio nella chat, ma con il collegamento nuovo, così i file che arrivano adesso si segnano al suo posto
+  // («non arrivato» resta finché i file non arrivano davvero: chi scrive riprova da solo anche quando non si raggiunge)
+  if (gia && gia.dir === 'in' && !(gia.files || []).every(f => f.stato))
+    registra({ id: mid, s: m.s, stato: !IMP.auto ? 'da accettare' : gia.stato === 'non arrivato' ? 'non arrivato' : 'ricevo' });
+  if (!gia)
     registra({
       id: mid,
       g: chiave(m.g, da),
@@ -752,6 +758,15 @@ export async function rifiuta(m, da) {
 export async function accetta(m, da, nome) {
   const sess = { s: m.s, d: da, nome, dir: 'in', stato: 'collego', files: (m.files || []).map(f => ({ nome: f.n, size: +f.size || 0 })), t0: Date.now() };
   sessioni.set(m.s, sess);
+  // il messaggio nella chat: per identificativo (chi scrive, se non arriva, rimanda lo stesso messaggio con un
+  // collegamento nuovo, anche mentre questo è ancora aperto)
+  const mid = String(m.id || m.s).slice(0, 24),
+    messaggio = () => STORIA?.find(y => y.id === mid && y.dir === 'in') || STORIA?.find(y => y.s === m.s);
+  // collegamento non riuscito o caduto prima della fine: nella chat il messaggio non resta «in arrivo» per sempre
+  const nonArrivato = () => {
+    const r = messaggio();
+    if (r && !(r.files || []).every(y => y.stato)) registra({ id: r.id, stato: 'non arrivato' });
+  };
   evento('sessione', sess);
   try {
     const pc = nuovoPc(),
@@ -765,7 +780,7 @@ export async function accetta(m, da, nome) {
       if (tp === 'file' && x.dir === 'in' && (x.stato === 'arrivato' || x.stato === 'diverso')) {
         arrivati.unshift({ x, da: nome, t: Date.now(), s: m.s });
         evento('arrivo', x);
-        const r = STORIA?.find(y => y.s === m.s);
+        const r = messaggio();
         if (r) {
           const f = (r.files || []).find(y => y.nome === x.nome && !y.stato);
           if (f) {
@@ -782,6 +797,7 @@ export async function accetta(m, da, nome) {
       }
       if (tp === 'chiuso') {
         sess.stato = sess.stato === 'collego' ? 'irraggiungibile' : 'fatto';
+        nonArrivato();
         evento('sessione', sess);
         setTimeout(() => sessioni.delete(m.s), 60000);
       }
@@ -794,12 +810,14 @@ export async function accetta(m, da, nome) {
       evento('sessione', sess);
     } else {
       sess.stato = 'irraggiungibile';
+      nonArrivato();
       can.chiudi();
       evento('sessione', sess);
     }
   } catch (e) {
     sess.stato = 'errore';
     sess.errore = e.message;
+    nonArrivato();
     evento('sessione', sess);
   }
 }

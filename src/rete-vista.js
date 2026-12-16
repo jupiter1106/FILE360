@@ -960,7 +960,9 @@ export function vistaRete(main) {
                 ? 'rifiutato'
                 : corso
                   ? `ricevo ${pct}%`
-                  : 'in arrivo…'
+                  : x.stato === 'non arrivato'
+                    ? 'non arrivato: i due dispositivi non si raggiungono (devono essere sulla stessa rete)'
+                    : 'in arrivo…'
         : corso
           ? `invio ${pct}%`
           : '';
