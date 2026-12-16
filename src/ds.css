@@ -3194,6 +3194,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .ch-studio-b h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-studio-b:hover{background:var(--surface-2)}
 .ch-studio-b:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+@media (pointer:coarse){.ch-studio-b{min-height:44px;margin-block:-6px}}
 .ch-studi{display:grid;gap:var(--s-3)}
 .ch-studi-t{margin:0 0 -6px;color:var(--muted)}
 .ch-studi-nome{flex-wrap:nowrap}
