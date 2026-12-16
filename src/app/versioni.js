@@ -13,6 +13,23 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.15.1',
+    nome: 'Moduli fiscali e file nella chat',
+    data: '2026-12-16',
+    punti: [
+      [
+        'corretto',
+        'Compila PDF trova anche le caselle solo disegnate dei moduli fiscali (codice fiscale, date, partita IVA), pure quando il PDF ha già qualche campo.',
+        'moduli',
+      ],
+      [
+        'corretto',
+        'Chat dello studio: un file che non riesce ad arrivare ora dice «non arrivato» invece di restare «in arrivo», e quando viene rimandato arriva al suo posto.',
+        'passa',
+      ],
+    ],
+  },
+  {
     v: '2.15',
     nome: 'Più veloce e i tuoi file in primo piano',
     data: '2026-12-09',
