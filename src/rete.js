@@ -73,12 +73,87 @@ export const unb64u = s => {
 };
 export const sha = async x => new Uint8Array(await S.digest('SHA-256', typeof x === 'string' ? enc.encode(x) : x));
 export const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+/* ---------- più studi sullo stesso dispositivo: ognuno ha il suo archivio (codice, identità, chat, coda) ----------
+   il primo resta in «file360-rete» (chi aveva già uno studio non perde nulla), gli altri in «file360-rete@2», «@3»…;
+   si lavora in uno alla volta e si passa all'altro ricaricando la pagina */
+const LS_STUDI = 'file360-studi',
+  LS_ATTIVO = 'file360-studio-attivo';
+const lsGet = k => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const lsSet = (k, v) => {
+  try {
+    if (v == null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {}
+};
+const dbOk = d => typeof d === 'string' && /^file360-rete(@\d{1,3})?$/.test(d);
+export const Studi = {
+  elenco() {
+    try {
+      const l = JSON.parse(lsGet(LS_STUDI) || '[]');
+      return Array.isArray(l)
+        ? l.filter(x => x && dbOk(x.db)).map(x => ({ db: x.db, nome: String(x.nome || 'Studio').slice(0, 40), codice: x.codice || '' }))
+        : [];
+    } catch {
+      return [];
+    }
+  },
+  get attivo() {
+    const a = lsGet(LS_ATTIVO);
+    return dbOk(a) ? a : 'file360-rete';
+  },
+  salva(l) {
+    lsSet(LS_STUDI, JSON.stringify(l));
+  },
+  // lo studio aperto ora entra (o resta) nell'elenco, con il suo codice
+  segna(codice) {
+    const l = Studi.elenco(),
+      a = Studi.attivo,
+      x = l.find(o => o.db === a);
+    if (x) x.codice = codice;
+    else l.push({ db: a, codice, nome: l.length ? 'Studio ' + (l.length + 1) : 'Studio' });
+    Studi.salva(l);
+  },
+  rinomina(nome) {
+    const l = Studi.elenco(),
+      x = l.find(o => o.db === Studi.attivo);
+    const n = String(nome || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
+    if (!x || !n) return false;
+    x.nome = n;
+    Studi.salva(l);
+    evento('studi', l);
+    return true;
+  },
+  // un archivio nuovo e vuoto: alla ricarica si sceglie se creare lo studio o entrare con il codice
+  nuovo() {
+    const usati = new Set([...Studi.elenco().map(o => o.db), Studi.attivo]);
+    let n = 2;
+    while (usati.has('file360-rete@' + n)) n++;
+    lsSet(LS_ATTIVO, 'file360-rete@' + n);
+    lsSet('file360-rete', null);
+  },
+  passaA(db) {
+    const x = Studi.elenco().find(o => o.db === db);
+    if (!x) return false;
+    lsSet(LS_ATTIVO, db);
+    lsSet('file360-rete', x.codice ? '1' : null);
+    return true;
+  },
+};
 export const DB = (() => {
   let p = null;
   const db = () =>
     p ||
     (p = new Promise((ok, ko) => {
-      const r = indexedDB.open('file360-rete', 1);
+      const r = indexedDB.open(Studi.attivo, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ko(r.error);
@@ -950,6 +1025,7 @@ async function avvia() {
       const r = await DB.get('studio');
       if (!r || !r.codice) return false;
       ST = { codice: r.codice, ...(await deriva(r.codice)) };
+      if (!Studi.elenco().some(o => o.db === Studi.attivo && o.codice === r.codice)) Studi.segna(r.codice);
       {
         const imp = (await DB.get('impostazioni')) || {};
         IMP = { auto: true, ...imp, salva: imp.salvaScelto ? !!imp.salva : false };
@@ -1008,6 +1084,7 @@ async function entra(codice) {
   const c = await leggiCodice(codice);
   if (!c) throw new Error('Codice non valido: controlla i 16 caratteri');
   await DB.set('studio', { codice: c, t: Date.now() });
+  Studi.segna(c);
   try {
     localStorage.setItem('file360-rete', '1');
   } catch {}
@@ -1028,7 +1105,11 @@ async function esci() {
   try {
     localStorage.removeItem('file360-rete');
   } catch {}
+  // fuori da questo studio: resta nell'elenco solo se ce ne sono altri, e si torna al primo degli altri
+  const altri = Studi.elenco().filter(o => o.db !== Studi.attivo);
+  Studi.salva(altri);
   evento('membri', membri);
+  return altri.length ? (Studi.passaA(altri[0].db), altri[0]) : null;
 }
 async function togli(d) {
   await chiama('esci', { a: d });
@@ -1112,6 +1193,13 @@ export const Rete = {
   cartella,
   leggiCodice,
   nuovoCodice,
+  studi: () => Studi.elenco(),
+  get studio() {
+    return Studi.elenco().find(o => o.db === Studi.attivo) || null;
+  },
+  rinominaStudio: n => Studi.rinomina(n),
+  nuovoStudio: () => Studi.nuovo(),
+  passaAStudio: db => Studi.passaA(db),
   statoDi,
   peso,
   on: f => (ascolta.add(f), () => ascolta.delete(f)),

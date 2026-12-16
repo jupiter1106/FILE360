@@ -38,6 +38,16 @@ export const VERSIONI = [
         'I file mandati dal telefono in 4G, o da fuori ufficio, arrivano: se il collegamento diretto non si apre passano, cifrati, dalla cassetta dello studio.',
         'passa',
       ],
+      [
+        'nuovo',
+        'Più studi sullo stesso computer o telefono (lo studio, il coworking, un’altra sede): ognuno con il suo nome, e si passa dall’uno all’altro dal nome in cima alla chat.',
+        'passa',
+      ],
+      [
+        'meglio',
+        'Compila riconosce le celle dei modelli dell’Agenzia delle Entrate (fondo colorato, celle bianche con le stanghette): codice fiscale, partita IVA, date e CAP a caselle; nelle pagine d’informativa non propone più campi inesistenti.',
+        'moduli',
+      ],
     ],
   },
   {

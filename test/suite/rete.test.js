@@ -275,6 +275,33 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     // «consegnato» (due spunte) o, se B l'ha già aperto, «visualizzato» (che vuol dire anche consegnato)
     await pa3.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify([(await file360.Rete.storia()).slice(-1)[0]?.stati, (await file360.Rete.storia()).slice(-1)[0]?.visti, document.querySelector('.ch-m.out:last-child .ch-st')?.innerText, document.querySelectorAll('.ch-m.out').length]))); });
   });
+  await prova('più studi sullo stesso dispositivo: rinomina, aggiungi un altro studio con il codice, passa dall’uno all’altro, esci e torni al primo', async () => {
+    const ctx = await A.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage();
+    p.on('pageerror', e => console.log('  errore pagina:', e.message));
+    await p.goto(BASE + '/passa-file/#rete'); await p.waitForSelector('.rt-crea', { timeout: 30000 });
+    ok(await p.locator('.ch-studi-torna').count() === 0, 'senza altri studi non deve proporre di tornarci');
+    await p.click('.rt-crea'); await p.waitForSelector('.rt-codice .rt-cod');
+    const mio = (await p.locator('.rt-codice .rt-cod').innerText()).trim();
+    await p.locator('.rt-codice button', { hasText: 'Fatto' }).click();
+    await p.waitForSelector('.ch-studio-b'); ok((await p.locator('.ch-studio-b h2').innerText()).trim() === 'Studio', 'nome iniziale: ' + await p.locator('.ch-studio-b h2').innerText());
+    await p.click('.ch-studio-b'); await p.fill('.ch-studi-nome .input', 'Sede di Milano'); await p.locator('.ch-studi-nome button', { hasText: 'Rinomina' }).click();
+    await p.waitForFunction(() => document.querySelector('.ch-studio-b h2')?.innerText.trim() === 'Sede di Milano', null, { timeout: 5000 }).catch(() => { throw new Error('il nome nuovo non si vede'); });
+    await p.click('.ch-studio-b'); await p.click('.ch-studi-nuovo');
+    await p.waitForSelector('.rt-in-cod', { timeout: 30000 });
+    ok(/Sede di Milano/.test(await p.locator('.ch-studi-torna').innerText()), 'dal secondo studio manca «Torna a Sede di Milano»');
+    await p.fill('.rt-in-cod', codice); await p.locator('.rt-card button', { hasText: 'Entra' }).click();
+    await p.waitForSelector('.ch-studio-b', { timeout: 20000 });
+    ok(await p.evaluate(c => file360.Rete.codice === c && file360.Rete.studi().length === 2, codice), 'il secondo studio non è quello del codice: ' + await p.evaluate(() => JSON.stringify(file360.Rete.studi().map(o => o.nome))));
+    await p.click('.ch-studio-b'); await p.locator('.ch-studi-v', { hasText: 'Sede di Milano' }).click();
+    await p.waitForFunction(() => document.querySelector('.ch-studio-b h2')?.innerText.trim() === 'Sede di Milano', null, { timeout: 30000 }).catch(() => { throw new Error('non è tornato a «Sede di Milano»'); });
+    ok(await p.evaluate(c => file360.Rete.codice === c, mio), 'tornato al primo studio ma con il codice sbagliato');
+    await p.click('.ch-studio-b'); await p.locator('.ch-studi-v', { hasText: 'Studio 2' }).click();
+    await p.waitForFunction(c => file360.Rete?.codice === c, codice, { timeout: 30000 });
+    const altro = await p.evaluate(async () => (await file360.Rete.esci())?.nome);
+    ok(altro === 'Sede di Milano', 'uscendo dal secondo studio non torna al primo: ' + altro);
+    await p.reload(); await p.waitForFunction(c => file360.Rete?.codice === c && file360.Rete.studi().length === 1, mio, { timeout: 30000 }).catch(() => { throw new Error('dopo l’uscita non riapre il primo studio'); });
+    await ctx.close();
+  });
   await A.close(); await B.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

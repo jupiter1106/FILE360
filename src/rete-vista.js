@@ -152,6 +152,33 @@ export function vistaRete(main, opz = {}) {
           h('div', { class: 'row rt-row' }, campo, bEntra),
         ),
       ),
+      ...(() => {
+        // archivio nuovo per un altro studio: si torna agli studi che ci sono già
+        const altri = Rete.studi().filter(o => o.codice && o.db !== Rete.studio?.db);
+        return altri.length
+          ? [
+              h(
+                'div',
+                { class: 'row ch-studi-torna' },
+                h('span', { class: 'small muted' }, 'I tuoi studi:'),
+                ...altri.map(o =>
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn sm ghost',
+                      onclick: () => {
+                        if (Rete.passaAStudio(o.db)) setTimeout(() => location.reload(), 200);
+                      },
+                    },
+                    ic('back', 14),
+                    'Torna a «' + o.nome + '»',
+                  ),
+                ),
+              ),
+            ]
+          : [];
+      })(),
       garanzia,
     );
     if (codiceQR) {
@@ -510,7 +537,12 @@ export function vistaRete(main, opz = {}) {
         h(
           'div',
           {},
-          h('h2', {}, 'Studio'),
+          h(
+            'button',
+            { type: 'button', class: 'ch-studio-b', title: 'Cambia, rinomina o aggiungi uno studio', 'aria-haspopup': 'dialog', onclick: () => scegliStudio() },
+            h('h2', {}, Rete.studio?.nome || 'Studio'),
+            ic('chevron', 16),
+          ),
           h(
             'span',
             { class: 'small muted' },
@@ -640,6 +672,80 @@ export function vistaRete(main, opz = {}) {
         ),
       ),
       { width: 480, label: opz.gruppo ? 'Crea un gruppo' : 'Nuovo messaggio' },
+    );
+  }
+  // più studi sullo stesso dispositivo (lo studio e il coworking, due sedi…): uno aperto alla volta
+  const ricarica = () => setTimeout(() => location.reload(), 350);
+  function scegliStudio() {
+    let mref = null;
+    const att = Rete.studio,
+      nome = h('input', { class: 'input', maxlength: 40, value: att?.nome || 'Studio', 'aria-label': 'Nome di questo studio' });
+    const salvaNome = () => {
+      if (Rete.rinominaStudio(nome.value)) {
+        toast('Nome dello studio salvato');
+        mref.close();
+        disegnaLato();
+      }
+    };
+    nome.addEventListener('keydown', e => {
+      if (e.key === 'Enter') salvaNome();
+    });
+    const altri = Rete.studi().filter(o => o !== att && o.db !== att?.db);
+    mref = modal(
+      h(
+        'div',
+        { class: 'ch-grp ch-studi' },
+        h('h3', {}, 'I tuoi studi'),
+        h('p', { class: 'small muted' }, 'Questo dispositivo può far parte di più studi. Ne usi uno alla volta: gli altri ti aspettano con i loro messaggi.'),
+        h('b', { class: 'ch-studi-t small' }, 'Questo studio'),
+        h('div', { class: 'row ch-studi-nome' }, nome, h('button', { type: 'button', class: 'btn sm', onclick: salvaNome }, 'Rinomina')),
+        altri.length ? h('b', { class: 'ch-studi-t small' }, 'Gli altri tuoi studi') : null,
+        altri.length
+          ? h(
+              'div',
+              { class: 'ch-studi-l', role: 'list' },
+              ...altri.map(o =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'btn ghost ch-studi-v',
+                    role: 'listitem',
+                    onclick: () => {
+                      if (Rete.passaAStudio(o.db)) {
+                        toast('Apro «' + o.nome + '»…');
+                        mref.close();
+                        ricarica();
+                      }
+                    },
+                  },
+                  ic('pcs', 16),
+                  h('span', {}, o.nome),
+                  h('span', { class: 'small muted' }, 'Apri'),
+                ),
+              ),
+            )
+          : null,
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn primary ch-studi-nuovo',
+              onclick: () => {
+                Rete.nuovoStudio();
+                mref.close();
+                ricarica();
+              },
+            },
+            ic('plus', 16),
+            'Aggiungi un altro studio',
+          ),
+        ),
+      ),
+      { width: 440, label: 'I tuoi studi' },
     );
   }
   function rinomina(g) {
@@ -1346,8 +1452,11 @@ export function vistaRete(main, opz = {}) {
             class: 'btn sm ghost',
             onclick: async () => {
               if (!confirm('Uscire dalla rete dello studio su questo computer?')) return;
-              await Rete.esci();
-              disegna();
+              const altro = await Rete.esci();
+              if (altro) {
+                toast('Torno a «' + altro.nome + '»');
+                ricarica();
+              } else disegna();
             },
           },
           'Esci dalla rete',
