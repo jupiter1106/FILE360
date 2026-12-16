@@ -731,6 +731,96 @@ export const FormDetect = (() => {
         if (f && f.w >= 12 && f.h >= 6) add({ ...f, type: (c.x1 - c.x0) / s <= 16 && Math.abs(c.x1 - c.x0 - (c.y1 - c.y0)) < P(3) ? 'check' : 'text' }, 2);
       }
     }
+    /* 3a. riquadri bianchi su fondo tinto, senza bordi (i modelli dell'Agenzia delle entrate): l'etichetta in alto
+       e, per codici e date, i trattini verticali che salgono dal fondo e separano le caselle */
+    if (opt.tint && !scan && tintN >= N * 0.03) {
+      const isTint = i => !ink[i] && gray[i] < 246;
+      const white = new Uint8Array(N);
+      for (let i = 0; i < N; i++) white[i] = !ink[i] && gray[i] >= 246 ? 1 : 0;
+      const comps = components(white, W, H, false, c => {
+        const w = (c.x1 - c.x0 + 1) / s,
+          hh = (c.y1 - c.y0 + 1) / s;
+        return !c.border && hh >= 7 && hh <= 60 && w >= 12 && w * hh <= pageArea * 0.06;
+      });
+      for (const c of comps) {
+        const box = (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1),
+          inside = inkA(c.x0, c.y0, c.x1 + 1, c.y1 + 1);
+        if (c.area < box * 0.6 || (c.area + inside) / box < 0.9) continue;
+        // tutto intorno c'è il fondo tinto, al più qualche filo che separa i riquadri vicini; mai il bianco della pagina
+        const g = Math.max(2, Math.round(P(1.2)));
+        let tot = 0,
+          tinted = 0,
+          open = 0;
+        const probe = (x, y, dx, dy) => {
+          let k = 0;
+          for (let d = 1; d <= g; d++) {
+            const xx = x + dx * d,
+              yy = y + dy * d;
+            if (xx < 0 || yy < 0 || xx >= W || yy >= H) break;
+            const i = yy * W + xx;
+            if (isTint(i)) return 2;
+            if (ink[i]) k = 1;
+          }
+          return k;
+        };
+        for (let x = c.x0; x <= c.x1; x += 2)
+          for (const [y, dy] of [
+            [c.y0, -1],
+            [c.y1, 1],
+          ]) {
+            const r = probe(x, y, 0, dy);
+            tot++;
+            if (r === 2) tinted++;
+            else if (!r) open++;
+          }
+        for (let y = c.y0; y <= c.y1; y += 2)
+          for (const [x, dx] of [
+            [c.x0, -1],
+            [c.x1, 1],
+          ]) {
+            const r = probe(x, y, dx, 0);
+            tot++;
+            if (r === 2) tinted++;
+            else if (!r) open++;
+          }
+        if (!tot || tinted < tot * 0.3 || open > tot * 0.15) continue;
+        // trattini verticali appoggiati al fondo del riquadro (sottili: anche i grigi chiari dell'antialias contano)
+        const dark = (x, y) => gray[y * W + x] < 222;
+        const yb = c.y1 - Math.max(1, Math.round(P(0.5))),
+          ticks = [];
+        for (let x = c.x0; x <= c.x1; x++) {
+          if (!dark(x, yb)) continue;
+          let x1 = x;
+          while (x1 + 1 <= c.x1 && dark(x1 + 1, yb)) x1++;
+          let top = yb;
+          while (top - 1 > c.y0 && [x, (x + x1) >> 1, x1].some(xx => dark(xx, top - 1))) top--;
+          if (x1 - x + 1 <= P(2) && yb - top >= P(2.5) && yb - top <= (c.y1 - c.y0) * 0.8) ticks.push({ x: (x + x1) / 2, top });
+          x = x1;
+        }
+        let comb = null;
+        if (opt.combs && ticks.length >= 2) {
+          const gaps = ticks.slice(1).map((t, i) => t.x - ticks[i].x),
+            mg = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+          if (mg >= P(5) && gaps.every(v => Math.abs(v - mg) <= mg * 0.3)) {
+            const x0 = Math.max(c.x0, ticks[0].x - mg),
+              x1 = Math.min(c.x1 + 1, ticks[ticks.length - 1].x + mg),
+              tTop = Math.min(...ticks.map(t => t.top));
+            // l'etichetta sta sopra i trattini: il campo comincia sotto di essa
+            let y0 = tTop - 1;
+            while (y0 > c.y0 && !inkA(c.x0, y0 - 1, c.x1 + 1, y0)) y0--;
+            y0 = y0 <= c.y0 ? c.y0 + P(0.6) : y0 + P(1);
+            if (c.y1 - y0 >= P(6)) comb = { ...toPt(x0, y0, x1, c.y1 + 1 - P(0.6)), type: 'comb', maxLen: ticks.length + 1, kind: 'comb' };
+          }
+        }
+        if (comb) {
+          add(comb, 1);
+          continue;
+        }
+        if (ticks.length) continue; // trattini irregolari: meglio niente che un campo sbagliato
+        const f = cellField(c.x0, c.y0, c.x1 + 1, c.y1 + 1, 'tint');
+        if (f && f.w >= 12 && f.h >= 6) add({ ...f, type: (c.x1 - c.x0) / s <= 16 && Math.abs(c.x1 - c.x0 - (c.y1 - c.y0)) < P(3) ? 'check' : 'text' }, 2);
+      }
+    }
     // la linea intera a cui appartiene un pezzo (le scansioni spezzano i bordi in più tratti)
     const hsorted = [...hseg].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
     const fullLine = g => {

@@ -577,8 +577,20 @@ export async function startForms(stage, files) {
     toast(`Modulo già compilato il ${new Date(cm.mem.entry.at).toLocaleDateString('it-IT')}: i campi sono come li avevi sistemati.`);
   } else if (hasExisting) {
     cm.recalc();
-    toast(`Modulo compilabile: ${plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi')}. Puoi compilarlo subito.`);
     cm.labelExisting();
+    // i campi del PDF a volte coprono solo una parte del modulo (nei modelli dell'Agenzia delle entrate le caselle
+    // dei codici e delle date sono solo disegnate): si cercano anche gli spazi disegnati, tranne dove c'è già un campo
+    await tick();
+    const piu = await cm.detect(
+      Array.from({ length: N }, (_, i) => i),
+      false,
+    );
+    const nEx = plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi');
+    toast(
+      piu
+        ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
+        : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
+    );
   } else {
     await tick();
     const n = await cm.detect(
