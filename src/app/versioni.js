@@ -45,7 +45,7 @@ export const VERSIONI = [
       ],
       [
         'meglio',
-        'Compila riconosce le celle dei modelli dell’Agenzia delle Entrate (fondo colorato, celle bianche con le stanghette): codice fiscale, partita IVA, date e CAP a caselle; nelle pagine d’informativa non propone più campi inesistenti.',
+        'Compila riconosce le celle dei modelli dell’Agenzia delle Entrate: codice fiscale, partita IVA, date e CAP a caselle; nelle informative niente più campi inesistenti.',
         'moduli',
       ],
     ],

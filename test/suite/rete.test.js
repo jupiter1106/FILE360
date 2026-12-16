@@ -296,10 +296,10 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     await p.waitForFunction(() => document.querySelector('.ch-studio-b h2')?.innerText.trim() === 'Sede di Milano', null, { timeout: 30000 }).catch(() => { throw new Error('non è tornato a «Sede di Milano»'); });
     ok(await p.evaluate(c => file360.Rete.codice === c, mio), 'tornato al primo studio ma con il codice sbagliato');
     await p.click('.ch-studio-b'); await p.locator('.ch-studi-v', { hasText: 'Studio 2' }).click();
-    await p.waitForFunction(c => file360.Rete?.codice === c, codice, { timeout: 30000 });
+    await p.waitForFunction(c => window.file360?.Rete?.codice === c, codice, { timeout: 30000 });
     const altro = await p.evaluate(async () => (await file360.Rete.esci())?.nome);
     ok(altro === 'Sede di Milano', 'uscendo dal secondo studio non torna al primo: ' + altro);
-    await p.reload(); await p.waitForFunction(c => file360.Rete?.codice === c && file360.Rete.studi().length === 1, mio, { timeout: 30000 }).catch(() => { throw new Error('dopo l’uscita non riapre il primo studio'); });
+    await p.reload(); await p.waitForFunction(c => window.file360?.Rete?.codice === c && window.file360.Rete.studi().length === 1, mio, { timeout: 30000 }).catch(() => { throw new Error('dopo l’uscita non riapre il primo studio'); });
     await ctx.close();
   });
   await A.close(); await B.close(); srv.kill();
