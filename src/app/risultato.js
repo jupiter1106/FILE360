@@ -111,10 +111,23 @@ export function reteBtn(outs, size) {
   const files = () => outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' }));
   const vai = async m => {
     toast(`Mando a ${m.nome}…`);
-    const s = await Rete.manda(m.d, files());
+    // come dalla chat: diretto se si raggiunge, altrimenti dalla cassetta dello studio (spento o su un'altra rete)
+    let st = '';
+    try {
+      st = (await Rete.scrivi([m.d], { files: files() }))?.stati?.[m.d] || '';
+    } catch (e) {
+      console.warn(e);
+    }
+    const bene = ['consegnato', 'invio', 'in cassetta', 'in coda'].includes(st);
     toast(
-      s.stato === 'consegnato' || s.stato === 'invio' ? `Mandato a ${m.nome}` : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`,
-      s.stato === 'consegnato' || s.stato === 'invio' ? '' : 'error',
+      st === 'in cassetta'
+        ? `Mandato a ${m.nome}: lo riceve dalla cassetta dello studio`
+        : st === 'in coda'
+          ? `${m.nome} non si raggiunge ora: parte da solo appena possibile`
+          : bene
+            ? `Mandato a ${m.nome}`
+            : `${m.nome} non risponde: riprova da Invia file › Chat dello studio`,
+      bene ? '' : 'error',
     );
   };
   const label = altri.length === 1 ? 'Manda a ' + altri[0].nome : 'Manda a un computer';
@@ -159,6 +172,26 @@ export function reteBtn(outs, size) {
     },
     ic('pcs', size === 'big' ? 18 : 16),
     size === 'sm' ? null : label,
+  );
+}
+
+/* «Stampa»: il file prodotto va alla stampante senza scaricarlo (PDF vettoriale sul computer, pagine come immagini
+   sul telefono; le immagini una per foglio). Word, Excel, ZIP… non hanno il pulsante. */
+const stampabile = o =>
+  !!o?.bytes?.length &&
+  (/\.(pdf|png|jpe?g|webp|gif|svg)$/i.test(o.name || '') || /^(application\/pdf|image\/(png|jpeg|webp|gif|svg\+xml))$/.test(o.type || ''));
+const stampa = o =>
+  carica('stampaFile').then(
+    ({ stampaFile }) => stampaFile(o),
+    e => Errors.show(e),
+  );
+function stampaBtn(o, size) {
+  if (!stampabile(o)) return null;
+  return h(
+    'button',
+    { class: size === 'sm' ? 'btn sm res-print' : 'btn res-print', title: 'Stampa (Ctrl+P)', 'aria-label': 'Stampa ' + o.name, onclick: () => stampa(o) },
+    ic('print', 16),
+    size === 'sm' ? null : 'Stampa',
   );
 }
 
@@ -257,6 +290,7 @@ export function showResultNow(
               h('span', { class: 'res-pv-l' }, 'Anteprima'),
             )
           : null,
+        stampaBtn(o, 'sm'),
         h('button', { class: 'btn sm res-dl', onclick: () => download(o.bytes, o.name, o.type || 'application/pdf') }, ic('download', 16), 'Scarica'),
       ),
     ),
@@ -308,6 +342,7 @@ export function showResultNow(
     !multi && typeof Preview !== 'undefined' && Preview.can(o0)
       ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima')
       : null,
+    !multi ? stampaBtn(o0, '') : null,
     !multi ? cmpBtn(o0, true) : null,
     reteBtn(multi ? outputs : [o0], ''),
     wordOut
@@ -430,6 +465,14 @@ export function showResultNow(
     ],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() },
   ));
+  // Ctrl+P stampa il file prodotto, non la finestra di file360
+  if (!multi && stampabile(o0))
+    m.box.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        stampa(o0);
+      }
+    });
   if (stat && stat.celebrate) resConfetti(m.box);
   resFly(m.box);
 }

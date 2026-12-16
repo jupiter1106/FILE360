@@ -40,6 +40,7 @@ export const MAX_C = 40e6,
 export let cassettaSi = null,
   cassettaT = 0,
   ritiroOra = false,
+  ritiroAncora = false,
   ultimoRitiro = 0;
 
 export async function cassettaAttiva() {
@@ -103,6 +104,22 @@ async function postC(o, corpo) {
   }
 }
 
+/* ---------- computer «lontani»: acceso, ma su un'altra rete (telefono in 4G/5G, fuori ufficio) ----------
+     Il collegamento diretto non si apre: il file passa dalla cassetta (cifrato, come per chi è spento) e chi lo
+     riceve viene avvisato di ritirarlo subito. Per 10 minuti con quel computer si usa direttamente la cassetta. */
+const lontani = new Map();
+export const lontano = d => (lontani.get(d) || 0) > Date.now();
+export const segnaLontano = (d, si = true) => (si ? lontani.set(d, Date.now() + 10 * 60e3) : lontani.delete(d));
+
+export async function viaCassetta(d, opz) {
+  await deposita(d, opz);
+  // chi riceve è acceso: un messaggio breve (dal servizio di appuntamento, cifrato) gli dice di ritirare adesso
+  try {
+    const msg = await cifra({ k: 'ritira' }, aadMsg(ID.d, d));
+    await chiama('manda', { a: d, msg, sveglia: true }, msg);
+  } catch {}
+}
+
 export async function deposita(d, { id, g = null, testo = '', files = [], ricevuta = null, cp = null }) {
   files = [...files].filter(f => f && f.size != null);
   const size = files.reduce((a, f) => a + f.size, 0);
@@ -144,7 +161,11 @@ export async function deposita(d, { id, g = null, testo = '', files = [], ricevu
 
 // ritiro: all'avvio, quando la pagina torna visibile dopo un po', e ogni ora (una sola lettura semplice ogni volta)
 export async function ritira() {
-  if (ritiroOra || !ST || !attivo || !(await cassettaAttiva())) return;
+  if (ritiroOra) {
+    ritiroAncora = true;
+    return;
+  }
+  if (!ST || !attivo || !(await cassettaAttiva())) return;
   ritiroOra = true;
   ultimoRitiro = Date.now();
   try {
@@ -161,6 +182,10 @@ export async function ritira() {
   } catch {
   } finally {
     ritiroOra = false;
+    if (ritiroAncora) {
+      ritiroAncora = false;
+      setTimeout(ritira, 0);
+    }
   }
 }
 
@@ -188,7 +213,9 @@ async function apriConsegna(v) {
   }
   const g = chiave(m.g, v.da);
   nomeArrivato(g, m.gn);
-  if (!STORIA.some(x => x.id === m.id)) {
+  const prima = STORIA.find(x => x.id === m.id);
+  const mancano = prima && prima.dir === 'in' && (prima.files || []).some(f => f.stato !== 'arrivato');
+  if (!prima || mancano) {
     const files = [];
     for (const f of m.files || []) {
       const parti = [];
@@ -206,11 +233,11 @@ async function apriConsegna(v) {
       dir: 'in',
       da: v.da,
       nome,
-      t: Math.min(Date.now(), +m.t || Date.now()),
+      t: prima?.t || Math.min(Date.now(), +m.t || Date.now()),
       testo: String(m.testo || '').slice(0, TESTO_MAX),
       files: files.map(f => ({ nome: f.name, size: f.size, stato: 'arrivato' })),
       stato: files.length ? 'arrivato' : undefined,
-      letto: false,
+      letto: prima ? !!prima.letto : false,
       cassetta: true,
     });
     for (const f of files) {
@@ -221,8 +248,8 @@ async function apriConsegna(v) {
       await salva(x, nome);
       evento('arrivo', x);
     }
-    evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
-    avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
+    if (!prima) evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
+    if (!prima) avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
   }
   await via();
   // la ricevuta: subito se chi ha mandato è acceso, altrimenti nella sua cassetta

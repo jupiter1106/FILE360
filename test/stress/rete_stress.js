@@ -27,7 +27,7 @@ const ok = (c, m, extra) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fai
     const ctx = await br.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
     const p = await ctx.newPage(); p.errs = []; p.ctx = ctx;
     p.on('pageerror', e => p.errs.push(e.message)); p.on('dialog', d => { p.errs.push('finestra del browser: ' + d.message()); d.dismiss(); });
-    await p.goto(BASE + '/passa-file/#rete'); await p.waitForSelector('.pa-tab', { timeout: 30000 });
+    await p.goto(BASE + '/passa-file/#rete'); await p.waitForSelector('.pa-wrap', { timeout: 30000 });
     await p.evaluate(() => { window.__xss = 0; window.__lt = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > window.__lt) window.__lt = e.duration; })).observe({ entryTypes: ['longtask'] }); } catch { } });
     P[n] = p;
   }

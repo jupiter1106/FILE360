@@ -3190,6 +3190,19 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .ch-side-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);padding:var(--s-4) var(--s-3) var(--s-3) var(--s-4);border-bottom:1px solid var(--line)}
 .ch-side-h h2{margin:0;font:700 18px/24px var(--font-display);letter-spacing:-.02em}
 .ch-side-h .row{gap:2px;flex-wrap:nowrap}
+.ch-studio-b{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:32px;margin:0 0 0 -6px;padding:0 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;cursor:pointer;text-align:left}
+.ch-studio-b h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-studio-b:hover{background:var(--surface-2)}
+.ch-studio-b:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+@media (pointer:coarse){.ch-studio-b{min-height:44px;margin-block:-6px}}
+.ch-studi{display:grid;gap:var(--s-3)}
+.ch-studi-t{margin:0 0 -6px;color:var(--muted)}
+.ch-studi-nome{flex-wrap:nowrap}
+.ch-studi-nome .input{flex:1;min-width:0}
+.ch-studi-l{display:grid;gap:4px}
+.ch-studi-v{justify-content:flex-start;gap:var(--s-2);width:100%}
+.ch-studi-v span:nth-child(2){flex:1;text-align:left}
+.ch-studi-torna{flex-wrap:wrap;align-items:center;gap:var(--s-2);margin-top:var(--s-3)}
 .ch-list{flex:1;min-height:0;overflow:auto;padding:var(--s-2) var(--s-2) var(--s-3)}
 .ch-sez{margin:var(--s-3) var(--s-2) var(--s-1);font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .ch-c{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:var(--s-2);width:100%;min-height:52px;padding:6px var(--s-2);border:0;border-radius:var(--r);background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
@@ -3469,10 +3482,10 @@ body.sc-pip{margin:0;background:var(--surface)}
 
 /* ---------- chat: avvisi in ogni schermata, copia dei messaggi, file da scaricare ---------- */
 .ch-avvisi{position:fixed;top:76px;right:var(--s-4);z-index:280;display:flex;flex-direction:column;gap:var(--s-2);width:min(360px,calc(100vw - 2 * var(--s-4)))}
-.ch-av{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
-.ch-av.nuovo{animation:ch-av-in .35s ease-out}
+.ch-nota{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
+.ch-nota.nuovo{animation:ch-av-in .35s ease-out}
 @keyframes ch-av-in{from{transform:translateY(-8px);opacity:0}}
-html[data-anim=off] .ch-av.nuovo{animation:none}
+html[data-anim=off] .ch-nota.nuovo{animation:none}
 .ch-av-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
 .ch-av-h b{font:600 14px/18px var(--font);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-av-c p{margin:0;font:400 14px/20px var(--font);color:var(--ink);overflow-wrap:anywhere}
@@ -3902,3 +3915,35 @@ button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
 /* «Tutti i servizi»: una sezione lontana dallo schermo non si stila né si impagina finché non ci si avvicina (ricerca,
    scorrimento e apertura della home più leggeri); il margine di ritaglio lascia intere ombre e sollevamenti delle schede */
 .orb-tutti .orb-grp{content-visibility:auto;contain-intrinsic-size:auto 720px;overflow-clip-margin:40px}
+
+/* ---------- Modifica › «Da un altro file» e «Ritaglia l'immagine» ---------- */
+.df{display:flex;flex-direction:column;gap:var(--s-3)}
+.df h3{margin:0}
+.df-barra{flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.df-come button[aria-pressed=true]{font-weight:600}
+.df-vista{display:grid;place-items:center;padding:var(--s-2);border-radius:var(--r-sm);background:var(--surface-2);max-height:min(56vh,620px);overflow:auto}
+.df-fig{position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none;cursor:crosshair;line-height:0}
+.df-tela{display:block;max-width:100%;max-height:min(52vh,600px);width:auto;height:auto;box-shadow:var(--shadow-sm)}
+.df-sel{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.38);cursor:move}
+.df-sel[hidden]{display:none}
+.df-h{position:absolute;width:14px;height:14px;margin:-8px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.df-nw{left:0;top:0;cursor:nwse-resize}
+.df-ne{right:0;top:0;margin-right:-8px;cursor:nesw-resize}
+.df-sw{left:0;bottom:0;margin-bottom:-8px;cursor:nesw-resize}
+.df-se{right:0;bottom:0;margin:0 -8px -8px 0;cursor:nwse-resize}
+.df-pag{justify-content:center;align-items:center;gap:var(--s-2)}
+.df-pag[hidden],.df-testo[hidden]{display:none}
+.df-testo{width:100%;min-height:96px;resize:vertical;font:400 14px/20px var(--font)}
+.df-nota{margin:0;min-height:20px}
+.df-azioni{align-items:center;gap:var(--s-2)}
+@media (pointer:coarse){.df-h{width:24px;height:24px;margin:-13px}.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
+
+/* ---------- Invia file: la chat dello studio in primo piano, il collegamento diretto a un clic; il QR dello studio ---------- */
+.pa-torna{justify-content:flex-start}
+.pa-torna[hidden],.pa-diretto[hidden]{display:none}
+.pa-diretto{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--s-1);margin:var(--s-4) 0 0;text-align:center}
+.rt-qr{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3);border-radius:var(--r-sm);background:var(--surface-2)}
+.rt-qr-img{flex:none;width:132px;height:132px;padding:var(--s-1);border-radius:var(--r-xs);background:#fff}
+.rt-qr-img svg{display:block;width:100%;height:100%}
+.rt-qr p{margin:0}
+@media (max-width:480px){.rt-qr{flex-direction:column;text-align:center}}

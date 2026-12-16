@@ -1,14 +1,13 @@
 import { TIPI, ext, items, mostra, prepara, togli, visore } from '../apri-visore.js';
 import { passoZoom, setZoom } from './contenuti.js';
 import { apriLato, chiudiVista, compatibili, disegnaLato, disegnaVista, salvaPos, usa } from './lavora.js';
-import { OPEN_MODALS, Stato, download, fmtSize, iconBtn, plural, renderPageCanvas, stripExt } from '../avvio.js';
+import { OPEN_MODALS, Stato, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
-import { Errors } from '../errori.js';
-import { $, IS_TOUCH, h, ic } from '../fondamenta.js';
+import { $, h, ic } from '../fondamenta.js';
 import { markRail } from '../home.js';
-import { Busy, withBusy } from '../lavori.js';
 import { pdfDocument } from '../librerie.js';
 import { nav, onLeave, runCleanups } from '../navigazione.js';
+import { stampaSorgente } from '../stampa.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Apri con file360: la pagina del visore, la barra, la galleria e la stampa */
 /* ---------- la pagina del visore ---------- */
@@ -479,106 +478,12 @@ function galleria(box) {
   onLeave(() => G?.chiudi());
 }
 
-/* ---------- stampa ----------
-     Il PDF (originale o convertito) va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
-     Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione
-     (200 dpi), che funziona ovunque. Le foto si stampano una per foglio. Il file non esce dal dispositivo. */
+/* ---------- stampa (il codice è in ../stampa.js, condiviso con il risultato degli strumenti) ---------- */
 const stampabile = it => it.stato === 'pronto' && !!(it.pdf || it.foto?.length);
 
-let stampaInCorso = false;
-
-export async function stampa(it) {
-  if (stampaInCorso || !stampabile(it)) return;
-  stampaInCorso = true;
-  try {
-    if (it.pdf && !IS_TOUCH && !window.__f360StampaImmagini && (await stampaVettoriale(it.pdf))) return;
-    if (it.pdf) {
-      const urls = [];
-      await withBusy('Preparo la stampa…', async () => {
-        const pd = await pdfDocument({ data: it.pdf.slice(), isEvalSupported: false }).promise;
-        try {
-          for (let p = 1; p <= pd.numPages; p++) {
-            Busy.check();
-            if (pd.numPages > 3) Busy.set((p - 1) / pd.numPages, `Pagina ${p} di ${pd.numPages}`);
-            const r = await renderPageCanvas(pd, p, IS_TOUCH ? 150 : 200);
-            urls.push(URL.createObjectURL(await new Promise(ok => r.canvas.toBlob(ok, 'image/jpeg', 0.92))));
-            r.canvas.width = r.canvas.height = 0;
-          }
-        } finally {
-          pd.destroy();
-        }
-      });
-      if (urls.length) await stampaImmagini(urls, true);
-    } else
-      await stampaImmagini(
-        it.foto.map(x => x.url),
-        false,
-      );
-  } catch (e) {
-    if (!(e?.name === 'AbortError' || /annull/i.test(e?.message || ''))) Errors.show(e);
-  } finally {
-    stampaInCorso = false;
-  }
-}
-
-// il PDF in una cornice invisibile (della stessa origine: blob), stampato dal visore PDF del browser
-function stampaVettoriale(bytes) {
-  return new Promise(fatto => {
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    const fr = h('iframe', { class: 'av-print-fr', src: url, title: 'Stampa', 'aria-hidden': 'true', tabIndex: -1 });
-    let finito = false;
-    const via = () =>
-      setTimeout(() => {
-        fr.remove();
-        URL.revokeObjectURL(url);
-      }, 60000);
-    const t = setTimeout(() => {
-      if (finito) return;
-      finito = true;
-      fr.remove();
-      URL.revokeObjectURL(url);
-      fatto(false);
-    }, 8000);
-    fr.onload = () =>
-      setTimeout(() => {
-        if (finito) return;
-        finito = true;
-        clearTimeout(t);
-        try {
-          fr.contentWindow.focus();
-          fr.contentWindow.print();
-          via();
-          fatto(true);
-        } catch (e) {
-          console.warn('stampa del PDF', e);
-          fr.remove();
-          URL.revokeObjectURL(url);
-          fatto(false);
-        }
-      }, 250);
-    document.body.append(fr);
-  });
-}
-
-// immagini una per foglio, in un contenitore che in stampa è l'unica cosa visibile
-async function stampaImmagini(urls, proprie) {
-  document.querySelector('.av-stampa')?.remove();
-  const box = h(
-    'div',
-    { class: 'av-stampa', 'aria-hidden': 'true' },
-    urls.map(u => h('img', { src: u, alt: '' })),
-  );
-  document.body.append(box);
-  await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-  document.body.classList.add('av-stampando');
-  const fine = () => {
-    removeEventListener('afterprint', fine);
-    document.body.classList.remove('av-stampando');
-    box.remove();
-    if (proprie) urls.forEach(u => URL.revokeObjectURL(u));
-  };
-  addEventListener('afterprint', fine);
-  window.print();
+export function stampa(it) {
+  if (!stampabile(it)) return;
+  return it.pdf ? stampaSorgente({ pdf: it.pdf }) : stampaSorgente({ foto: it.foto.map(x => x.url) });
 }
 
 export const percento = () => (visore.V && visore.V.scala ? Math.round((visore.V.scala / (96 / 72)) * 100) + '%' : 'Adatta');

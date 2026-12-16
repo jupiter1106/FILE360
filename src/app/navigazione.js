@@ -89,12 +89,12 @@ export function handoff(id, file) {
   else nav(id);
 }
 
-// i link di «Invia file» (QR del computer, abbinamento del telefono) portano i dati dopo «#»: si conservano qui prima che
+// i link di «Invia file» (QR del computer, abbinamento del telefono, QR dello studio) portano i dati dopo «#»: si conservano qui prima che
 // l'indirizzo venga riscritto, e non arrivano mai al server
 export function routeId() {
   // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
   if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
-  if (/^#(c|abbina)=/.test(location.hash) || location.hash === '#rete') {
+  if (/^#(c|abbina|studio)=/.test(location.hash) || location.hash === '#rete') {
     Stato.passaIngresso = location.hash;
     return 'passa';
   }

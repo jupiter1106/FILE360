@@ -731,6 +731,168 @@ export const FormDetect = (() => {
         if (f && f.w >= 12 && f.h >= 6) add({ ...f, type: (c.x1 - c.x0) / s <= 16 && Math.abs(c.x1 - c.x0 - (c.y1 - c.y0)) < P(3) ? 'check' : 'text' }, 2);
       }
     }
+    /* 3b. celle bianche su fondo colorato, con l'etichetta piccola in alto e i quadretti segnati da stanghette in basso
+       (i modelli dell'Agenzia delle Entrate: AA5/6, AA7/10, AA9/12…), e quadretti a pettine su una riga di base */
+    // quadretti dalle stanghette (posizioni in px): i confini dei caratteri, con quelli ai bordi se c'è posto
+    const pettine = (xs, a, b, lim = 99, vicino = false) => {
+      if (xs.length < 2) return null;
+      const gaps = xs.slice(1).map((x, i) => x - xs[i]),
+        sp = [...gaps].sort((u, v) => u - v)[gaps.length >> 1];
+      if (sp < P(5) || sp > P(26)) return null;
+      // le stanghette più alte (separatori di gruppo) possono mancare: un salto di due o tre passi le rimette
+      const bd = [xs[0]];
+      for (const g of gaps) {
+        const k = Math.round(g / sp);
+        if (k < 1 || k > 3 || Math.abs(g - k * sp) > sp * 0.25) return null;
+        for (let j = 1; j <= k; j++) bd.push(bd[bd.length - 1] + g / k);
+      }
+      // fino ai bordi della cella (con «vicino», solo se il primo o l'ultimo quadretto arriva al bordo)
+      if (!vicino || bd[0] - a <= sp * 1.5) for (let j = 0; j < lim && bd[0] - a >= sp * 0.7; j++) bd.unshift(Math.max(a, bd[0] - sp));
+      if (!vicino || b - bd[bd.length - 1] <= sp * 1.5)
+        for (let j = 0; j < lim && b - bd[bd.length - 1] >= sp * 0.7; j++) bd.push(Math.min(b, bd[bd.length - 1] + sp));
+      return { x0: bd[0], x1: bd[bd.length - 1], n: bd.length - 1, sp };
+    };
+    if (opt.tint && !scan && tintN > N * 0.03) {
+      const bianco = new Uint8Array(N);
+      for (let i = 0; i < N; i++) bianco[i] = gray[i] >= 246 ? 1 : 0;
+      const celle = components(bianco, W, H, false, c => {
+        const w = (c.x1 - c.x0 + 1) / s,
+          hh = (c.y1 - c.y0 + 1) / s;
+        return !c.border && w >= 9 && hh >= 7 && hh <= 70 && w * hh <= pageArea * 0.12;
+      });
+      for (const c of celle) {
+        const x0 = c.x0,
+          y0 = c.y0,
+          x1 = c.x1 + 1,
+          y1 = c.y1 + 1,
+          box = (x1 - x0) * (y1 - y0);
+        // un rettangolo pieno (il bianco più le scritte e le stanghette che contiene)…
+        if ((c.area + inkA(x0, y0, x1, y1)) / box < 0.92) continue;
+        // …chiuso tutto intorno dal fondo colorato o dai filetti del modulo (non dalle lettere di un testo), e almeno
+        // da un lato dal fondo colorato
+        const d = Math.max(2, Math.round(P(1.2)));
+        let chiuso = 0,
+          tot = 0;
+        const lati = [0, 0, 0, 0],
+          nl = [0, 0, 0, 0];
+        const guarda = (x, y, dx, dy, l) => {
+          if (x < 0 || y < 0 || x >= W || y >= H) return;
+          tot++;
+          nl[l]++;
+          const i = y * W + x;
+          if (txt[i]) return;
+          chiuso++;
+          const xf = x + dx * d,
+            yf = y + dy * d;
+          if (xf >= 0 && yf >= 0 && xf < W && yf < H && !ink[yf * W + xf] && gray[yf * W + xf] < 246) lati[l]++;
+        };
+        for (let x = x0; x < x1; x += 2) {
+          guarda(x, y0 - 1, 0, -1, 0);
+          guarda(x, y1, 0, 1, 1);
+        }
+        for (let y = y0; y < y1; y += 2) {
+          guarda(x0 - 1, y, -1, 0, 2);
+          guarda(x1, y, 1, 0, 3);
+        }
+        if (!tot || chiuso < tot * 0.9) continue;
+        // una cella tra le altre celle (nessun lato sul fondo colorato) conta solo se ha l'etichetta, i quadretti o è una casella
+        const isolato = !lati.some((v, l) => nl[l] && v >= nl[l] * 0.6);
+        // l'etichetta stampata in alto nella cella («TAX CODE», «NOME»): il campo comincia sotto
+        let top = y0 + P(0.6);
+        const etich = [];
+        for (const t of items) {
+          const ty0 = t.b.y * s,
+            ty1 = (t.b.y + t.b.h) * s,
+            tx = (t.b.x + t.b.w / 2) * s;
+          if (tx > x0 && tx < x1 && ty0 >= y0 - P(1) && ty1 <= y0 + (y1 - y0) * 0.6) {
+            top = Math.max(top, ty1 + P(0.8));
+            etich.push({ t, tx });
+          }
+        }
+        // l'etichetta della cella vale per il campo che le sta sotto
+        const lab = (xa, xb) => {
+          const q = etich.filter(e => e.tx >= xa - P(4) && e.tx <= xb).sort((u, v) => u.t.b.x - v.t.b.x);
+          const str = q.length ? cleanLabel(q.map(e => e.t.str).join(' '), false) : '';
+          return str ? { inLabel: str } : {};
+        };
+        if (y1 - P(0.6) - top < P(5)) continue;
+        // sotto l'etichetta non c'è altro testo stampato (riquadri di istruzioni, numeri delle voci)
+        if (inkT(x0 + 1, top, x1 - 1, y1 - 1) > (x1 - x0) * (y1 - top) * 0.03) continue;
+        // stanghette che salgono dal fondo della cella: colonne d'inchiostro nella fascia bassa
+        const fb = y1 - Math.max(3, Math.round(Math.min(y1 - top, P(14)) * 0.3));
+        const xs = [];
+        let r0 = -1;
+        for (let x = x0 + 1; x <= x1 - 1; x++) {
+          // le stanghette sottili cadono a cavallo di due colonne di pixel e restano chiare: basta che siano più scure del bianco
+          let sc = 0;
+          if (x < x1 - 1) for (let y = fb; y < y1; y++) if (Math.min(gray[y * W + x], gray[y * W + x + 1]) < 236) sc++;
+          const on = sc >= (y1 - fb) * 0.75;
+          if (on && r0 < 0) r0 = x;
+          else if (!on && r0 >= 0) {
+            if (x - r0 <= P(3)) xs.push((r0 + x) / 2);
+            r0 = -1;
+          }
+        }
+        // più gruppi di quadretti nella stessa cella («codice fiscale» e «n. iscrizione CAF»): un campo per gruppo
+        const gg = xs.slice(1).map((x, i) => x - xs[i]),
+          mg = gg.length ? [...gg].sort((u, v) => u - v)[gg.length >> 1] : 0,
+          gruppi = [[]];
+        xs.forEach((x, i) => {
+          if (i && x - xs[i - 1] > mg * 3.5) gruppi.push([]);
+          gruppi[gruppi.length - 1].push(x);
+        });
+        const pettini = gruppi.length > 1 ? gruppi.map(g => pettine(g, x0, x1, 1, true)).filter(p => p && p.n >= 2) : [];
+        if (pettini.length > 1) {
+          for (const q of pettini)
+            add({ ...toPt(q.x0 + P(0.4), top, q.x1 - P(0.4), y1 - P(0.6)), type: 'comb', maxLen: q.n, kind: 'comb', ...lab(q.x0, q.x1) }, 1);
+          continue;
+        }
+        const pt = pettine(xs, x0, x1);
+        const w = (x1 - x0) / s,
+          hh = (y1 - top) / s;
+        const casella = w <= 16 && hh <= 16 && Math.abs(w - (y1 - y0) / s) < 3.5;
+        if (isolato && top <= y0 + P(0.6) + 0.5 && !pt && !casella) continue;
+        if (pt && pt.n >= 2) add({ ...toPt(pt.x0 + P(0.4), top, pt.x1 - P(0.4), y1 - P(0.6)), type: 'comb', maxLen: pt.n, kind: 'comb', ...lab(x0, x1) }, 1);
+        else if (casella) add({ ...toPt(x0 + P(0.8), y0 + P(0.8), x1 - P(0.8), y1 - P(0.8)), type: 'check', kind: 'tint' }, 1);
+        else if (w >= 12) add({ ...toPt(x0 + P(1), top, x1 - P(1), y1 - P(0.6)), type: 'text', kind: 'tint', ...lab(x0, x1) }, 1);
+      }
+    }
+    // quadretti a pettine: stanghette regolari in piedi su una riga di base, senza bordo in alto («CODICE FISCALE |_|_|_|»)
+    if (opt.combs)
+      for (const g of hseg) {
+        if (g.x1 - g.x0 < P(40) || g.y1 - g.y0 > P(2.6)) continue;
+        const piedi = vseg
+          .filter(
+            v =>
+              v.x0 >= g.x0 - P(1.5) &&
+              v.x1 <= g.x1 + P(1.5) &&
+              Math.abs(v.y1 - g.y0) <= P(2.2) &&
+              v.y1 - v.y0 >= P(4) &&
+              v.y1 - v.y0 <= P(22) &&
+              v.x1 - v.x0 <= P(2),
+          )
+          .sort((a, b) => a.x0 - b.x0);
+        if (piedi.length < 3) continue;
+        const alt = piedi.map(v => v.y1 - v.y0).sort((a, b) => a - b)[piedi.length >> 1];
+        const xs = piedi.map(v => (v.x0 + v.x1) / 2);
+        const pt = pettine(xs, g.x0, g.x1, 0);
+        if (!pt || pt.n < 2) continue;
+        // un quadretto in più a un estremo senza stanghetta, se la riga di base prosegue e lì non c'è testo
+        const altT = piedi.map(v => v.y1 - v.y0).sort((a, b) => a - b)[piedi.length >> 1];
+        if (pt.x0 - pt.sp >= g.x0 - P(1) && inkT(pt.x0 - pt.sp, g.y0 - altT, pt.x0 - 1, g.y0 - 1) <= pt.sp * altT * 0.02) {
+          pt.x0 -= pt.sp;
+          pt.n++;
+        }
+        if (pt.x1 + pt.sp <= g.x1 + P(1) && inkT(pt.x1 + 1, g.y0 - altT, pt.x1 + pt.sp, g.y0 - 1) <= pt.sp * altT * 0.02) {
+          pt.x1 += pt.sp;
+          pt.n++;
+        }
+        // non è il bordo inferiore di una tabella di celle chiuse (quelle le trovano già i riquadri)
+        const y0 = g.y0 - alt;
+        if (hseg.some(o => o !== g && Math.abs(o.y0 - y0) <= P(3) && cover(o.x0, o.x1, pt.x0, pt.x1) >= 0.5 * (pt.x1 - pt.x0))) continue;
+        if (inkT(pt.x0 + P(1), y0, pt.x1 - P(1), g.y0 - 1) > (pt.x1 - pt.x0) * (g.y0 - y0) * 0.02) continue; // già scritto o testo
+        add({ ...toPt(pt.x0 + P(0.4), y0, pt.x1 - P(0.4), g.y0 - P(0.4)), type: 'comb', maxLen: pt.n, kind: 'comb' }, 1);
+      }
     // la linea intera a cui appartiene un pezzo (le scansioni spezzano i bordi in più tratti)
     const hsorted = [...hseg].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
     const fullLine = g => {
@@ -836,8 +998,50 @@ export const FormDetect = (() => {
             }
           }
         }
+        // riga lunga che separa due parti di testo (fine di un paragrafo, sezioni di un'informativa): il testo stampato
+        // le sta sopra per buona parte della lunghezza, quindi non è una riga da compilare
+        const libero = runs.reduce((t, [a, b]) => t + b - a, 0);
+        if (g.x1 - g.x0 >= P(200) && libero < (g.x1 - g.x0) * 0.6) continue;
+        // bordo di un pannello colorato (moduli a fondo tinto): sopra la riga, in parte il fondo e in parte il bianco
+        if (opt.tint && !scan && g.x1 - g.x0 >= P(300)) {
+          let tinto = 0,
+            bianco = 0;
+          const yy = Math.max(0, yTop - Math.round(P(3)));
+          for (let x = g.x0; x < g.x1; x += 2) {
+            const i = yy * W + x;
+            if (ink[i]) continue;
+            if (gray[i] < 246) tinto += 2;
+            else bianco += 2;
+          }
+          if (tinto >= (g.x1 - g.x0) * 0.35 && bianco >= (g.x1 - g.x0) * 0.1) continue;
+        }
+        // riga lunga sotto l'ultima riga di un paragrafo (informative a due colonne): dove il testo poggia sulla linea,
+        // sopra c'è un'altra riga di testo
+        if (g.x1 - g.x0 >= P(150)) {
+          let x = g.x0,
+            para = false;
+          for (const [a, b] of [...runs.filter(([a, b]) => b - a >= P(25)), [g.x1, g.x1]]) {
+            const t = a - x >= P(15) ? [inkT(x, yTop - P(14), a, yTop - 1), inkT(x, yTop - P(30), a, yTop - P(16))].map(v => v / (a - x)) : [0, 0];
+            if (t[0] > P(0.8) && t[1] > P(0.8)) para = true;
+            x = b;
+          }
+          if (para) continue;
+        }
         for (const [a, b] of runs) {
           if (b - a < P(25)) continue;
+          // sopra il tratto libero il fondo cambia (dal bianco al colore del pannello): è il bordo del pannello, non una riga
+          if (opt.tint && !scan) {
+            let tinto = 0,
+              bianco = 0;
+            const yy = Math.max(0, yTop - Math.round(P(4)));
+            for (let x = a; x < b; x += 2) {
+              const i = yy * W + x;
+              if (ink[i]) continue;
+              if (gray[i] < 246) tinto += 2;
+              else bianco += 2;
+            }
+            if (tinto >= (b - a) * 0.15 && bianco >= (b - a) * 0.15) continue;
+          }
           // sotto una vera linea non c'è testo attaccato (esclude le "linee" formate da righe di testo)
           if (inkA(a, g.y1 + 1, b, g.y1 + 1 + Math.max(2, Math.round(P(1.5)))) > (b - a) * Math.max(2, Math.round(P(1.5))) * 0.15) continue;
           if (cells.reduce((t, c) => t + (Math.abs(c.y0 - g.y1) <= P(scan ? 4 : 2) ? cover(c.x0, c.x1, a, b) : 0), 0) >= 0.5 * (b - a)) continue;

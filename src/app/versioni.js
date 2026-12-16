@@ -13,6 +13,44 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.16',
+    nome: 'Le vostre segnalazioni',
+    data: '2026-12-15',
+    punti: [
+      [
+        'corretto',
+        'L’avviso di un messaggio nuovo della chat dello studio, in alto a destra, si legge di nuovo per intero, con «Rispondi» e «Apri la chat».',
+        'passa',
+      ],
+      ['nuovo', 'Alla fine di ogni strumento c’è «Stampa»: il PDF o l’immagine appena preparati vanno alla stampante senza scaricarli. Funziona anche Ctrl+P.'],
+      [
+        'nuovo',
+        'In Modifica PDF › Inserisci › «Da un altro file» prendi una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo. Le immagini si ritagliano.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Invia file si apre sulla chat dello studio: telefono e computer entrano con il codice o, dal telefono, inquadrando il QR dello studio. Il collegamento diretto resta a un clic.',
+        'passa',
+      ],
+      [
+        'corretto',
+        'I file mandati dal telefono in 4G, o da fuori ufficio, arrivano: se il collegamento diretto non si apre passano, cifrati, dalla cassetta dello studio.',
+        'passa',
+      ],
+      [
+        'nuovo',
+        'Più studi sullo stesso computer o telefono (lo studio, il coworking, un’altra sede): ognuno con il suo nome, e si passa dall’uno all’altro dal nome in cima alla chat.',
+        'passa',
+      ],
+      [
+        'meglio',
+        'Compila riconosce le celle dei modelli dell’Agenzia delle Entrate: codice fiscale, partita IVA, date e CAP a caselle; nelle informative niente più campi inesistenti.',
+        'moduli',
+      ],
+    ],
+  },
+  {
     v: '2.15',
     nome: 'Più veloce e i tuoi file in primo piano',
     data: '2026-12-09',

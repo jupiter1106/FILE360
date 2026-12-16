@@ -1106,7 +1106,7 @@ export const SEO_TESTI = {
     h2: 'Come passare un file dal telefono al computer senza cavo né cloud',
     rel: ['immagini', 'migliora', 'comprimi'],
     steps: [
-      'Sul computer apri «Invia file»: compare un QR.',
+      'Sul computer apri «Invia file» › «Collega il telefono direttamente con un QR»: compare un QR.',
       'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta si presenta da solo: confronta il codice di controllo sui due schermi.',
       'Scansiona i documenti (lo scatto parte da solo) o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.',
     ],

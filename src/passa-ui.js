@@ -11,43 +11,46 @@ import { Telefono } from './telefono.js';
 /* ---------- lo strumento ---------- */
 export async function startPassa(stage) {
   const main = h('div', { class: 'pa-main' });
-  const scheda = (r, t, i) =>
+  /* Invia file si apre sulla chat dello studio: telefoni e computer entrano una volta (col codice o inquadrando il QR dello
+     studio) e da lì si mandano i file a chiunque. Il collegamento diretto con un QR, senza studio, resta a un clic (e lo
+     usano «Dal telefono», scanner e firma); da lì si torna alla chat con «‹ Chat dello studio». */
+  const telefono = () => IS_TOUCH && Math.min(screen.width, screen.height) < 820;
+  const torna = h(
+    'div',
+    { class: 'pa-tabs pa-torna' },
+    h('button', { type: 'button', class: 'btn sm ghost pa-torna-b', onclick: () => cambiaRuolo('studio') }, ic('back', 15), 'Chat dello studio'),
+  );
+  const diretto = h(
+    'p',
+    { class: 'small muted pa-diretto' },
+    ic('phone', 14),
+    ' Senza studio? ',
     h(
       'button',
-      {
-        type: 'button',
-        role: 'tab',
-        class: 'pa-tab',
-        'data-r': r,
-        onclick: () => cambiaRuolo(r === 'studio' ? 'studio' : IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer'),
-      },
-      ic(i, 16),
-      t,
-    );
-  const schede = h(
-    'div',
-    { class: 'pa-tabs', role: 'tablist', 'aria-label': 'Con chi' },
-    scheda('tel', 'Il mio telefono', 'phone'),
-    scheda('studio', 'Chat dello studio', 'pcs'),
+      { type: 'button', class: 'linkish pa-diretto-b', onclick: () => cambiaRuolo(telefono() ? 'telefono' : 'computer') },
+      'Collega il telefono direttamente con un QR',
+    ),
   );
-  stage.replaceChildren(h('div', { class: 'pa-wrap' }, schede, main));
+  stage.replaceChildren(h('div', { class: 'pa-wrap' }, torna, main, diretto));
   const ingresso = Stato.passaIngresso || '';
   Stato.passaIngresso = '';
   const io = await Passa.identita();
-  let ruolo =
-    ingresso === '#rete' || (typeof Rete !== 'undefined' && Rete.apriConv)
-      ? 'studio'
-      : /[#&]c=/.test(ingresso)
-        ? 'telefono'
-        : /abbina=/.test(ingresso)
+  // il codice dello studio arrivato dal QR dello studio («#studio=…»): si propone, si entra con «Entra»
+  let codiceQR = (/^#studio=([A-Za-z0-9-]{8,40})$/.exec(ingresso) || [])[1] || '';
+  let ruolo = /[#&]c=/.test(ingresso)
+    ? 'telefono'
+    : /abbina=/.test(ingresso)
+      ? 'computer'
+      : PassaSessione.canale && !(ingresso === '#rete' || codiceQR || Rete.apriConv)
+        ? PassaSessione.canale.lato === 'pc'
           ? 'computer'
-          : (() => {
-              try {
-                return localStorage.getItem('passa-ruolo');
-              } catch {
-                return null;
-              }
-            })() || (IS_TOUCH && Math.min(screen.width, screen.height) < 820 ? 'telefono' : 'computer');
+          : 'telefono'
+        : // senza il sito (il file scaricato) la chat dello studio non c'è: si resta sul collegamento diretto
+          Rete.disponibile || ingresso === '#rete' || codiceQR || Rete.apriConv
+          ? 'studio'
+          : telefono()
+            ? 'telefono'
+            : 'computer';
   let sessione = null,
     fermaCam = null,
     vivo = true,
@@ -752,7 +755,7 @@ export async function startPassa(stage) {
         h(
           'p',
           { class: 'pa-intro' },
-          'Sul computer apri file360 › Invia file e inquadra il QR. Puoi anche usare la fotocamera del telefono: si apre file360 e si collega da solo.',
+          'Sul computer apri file360 › Invia file › «Collega il telefono direttamente con un QR» e inquadralo. Va bene anche la fotocamera del telefono.',
         ),
         avvisoRete,
         h('div', { class: 'pa-acts' }, inquadra, condividi),
@@ -837,11 +840,16 @@ export async function startPassa(stage) {
       document.body.append(box);
       try {
         fermaCam = await Passa.scansiona(video, {
-          filtro: t => !!Passa.leggiQR(t) || !!Passa.leggiAbbinamento(t),
+          filtro: t => !!Passa.leggiQR(t) || !!Passa.leggiAbbinamento(t) || /#studio=[A-Za-z0-9-]{8,40}$/.test(t),
           onTrovato: t => {
             box.remove();
             fermaCam = null;
-            if (Passa.leggiQR(t)) collega(t);
+            const st = /#studio=([A-Za-z0-9-]{8,40})$/.exec(t);
+            // il QR dello studio inquadrato da qui: si passa alla chat con il codice già scritto
+            if (st) {
+              codiceQR = st[1];
+              cambiaRuolo('studio');
+            } else if (Passa.leggiQR(t)) collega(t);
             else toast('Questo è il QR di abbinamento di un telefono: va aperto sul computer', 'error');
           },
         });
@@ -1092,13 +1100,10 @@ export async function startPassa(stage) {
   function disegna() {
     fermaCam?.();
     fermaCam = null;
-    schede.querySelectorAll('.pa-tab').forEach(b => {
-      const on = (b.dataset.r === 'studio') === (ruolo === 'studio');
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', on);
-    });
+    torna.hidden = ruolo === 'studio';
+    diretto.hidden = ruolo !== 'studio';
     main._vista = null;
-    if (ruolo === 'studio') return vistaRete(main);
+    if (ruolo === 'studio') return vistaRete(main, { codice: codiceQR });
     const c = PassaSessione.canale;
     if (c) return vistaCollegato(c);
     if (ruolo === 'computer') return vistaComputer();

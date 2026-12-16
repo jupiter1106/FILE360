@@ -30,14 +30,24 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   let codice = '';
   await prova('il primo computer crea la rete e ottiene il codice dello studio', async () => {
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.rt-crea', { timeout: 30000 });
-    ok(await pa.locator('.pa-tab.on', { hasText: 'Chat dello studio' }).count() === 1, 'scheda non attiva');
+    ok(await pa.locator('.pa-diretto-b').isVisible() && !(await pa.locator('.pa-torna-b').isVisible()), 'Invia file non si apre sulla chat dello studio');
     await pa.click('.rt-crea'); await pa.waitForSelector('.rt-codice .rt-cod');
     codice = (await pa.locator('.rt-codice .rt-cod').innerText()).trim();
+    ok(await pa.locator('.rt-codice .rt-qr-img svg').count() === 1, 'manca il QR dello studio per il telefono');
     ok(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/.test(codice), 'codice strano: ' + codice);
     await pa.locator('.rt-codice button', { hasText: 'Fatto' }).click();
   });
+  await prova('Invia file si apre sulla chat dello studio; il collegamento diretto è a un clic e si torna indietro; il QR dello studio scrive il codice', async () => {
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
+    ok(await pb.locator('.pa-diretto-b').isVisible() && !(await pb.locator('.pa-torna-b').isVisible()), 'non si apre sulla chat dello studio');
+    await pb.click('.pa-diretto-b'); await pb.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
+    ok(await pb.locator('.pa-torna-b').isVisible() && !(await pb.locator('.pa-diretto-b').isVisible()), 'dal collegamento diretto manca «‹ Chat dello studio»');
+    await pb.click('.pa-torna-b'); await pb.waitForSelector('.rt-in-cod', { timeout: 20000 });
+    await pb.goto(BASE + '/passa-file/#studio=' + codice); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
+    ok(await pb.locator('.rt-in-cod').inputValue() === codice, 'il QR dello studio non scrive il codice: ' + await pb.locator('.rt-in-cod').inputValue());
+    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
+  });
   await prova('un codice sbagliato di un carattere viene rifiutato (niente studio vuoto per errore)', async () => {
-    await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.pa-tab'); await pb.locator('.pa-tab', { hasText: 'Chat dello studio' }).click();
     await pb.waitForSelector('.rt-in-cod');
     const sbagliato = codice.slice(0, 5) + (codice[5] === 'A' ? 'B' : 'A') + codice.slice(6);
     await pb.fill('.rt-in-cod', sbagliato); await pb.locator('.rt-card button', { hasText: 'Entra' }).click();
@@ -116,11 +126,14 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   await prova('avviso in qualunque schermata: B lavora in un altro strumento, riceve il messaggio con il testo e risponde da lì', async () => {
     await pb.goto(BASE + '/comprimere-pdf/'); await pb.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva, null, { timeout: 30000 });
     await pa.fill('.ch-in', 'Mi mandi il contratto firmato?'); await pa.press('.ch-in', 'Enter');
-    await pb.waitForSelector('.ch-av', { timeout: 30000 });
-    ok(/Mi mandi il contratto firmato\?/.test(await pb.locator('.ch-av').innerText()), 'l\'avviso non mostra il testo');
-    await pb.waitForTimeout(9000); ok(await pb.locator('.ch-av').count() === 1, 'l\'avviso è sparito da solo');
-    await pb.locator('.ch-av button', { hasText: 'Rispondi' }).click(); await pb.fill('.ch-av-r input', 'Certo, arriva tra poco'); await pb.press('.ch-av-r input', 'Enter');
-    await pb.waitForFunction(() => !document.querySelector('.ch-av'), null, { timeout: 15000 });
+    await pb.waitForSelector('.ch-nota', { timeout: 30000 });
+    ok(/Mi mandi il contratto firmato\?/.test(await pb.locator('.ch-nota').innerText()), 'l\'avviso non mostra il testo');
+    // l'avviso non è schiacciato: la classe dell'avatar (.ch-av, 36×36) non deve toccarlo
+    const mis = await pb.evaluate(() => { const a = document.querySelector('.ch-nota'), b = a.querySelector('.ch-av-h b'); return { w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height, t: b.getBoundingClientRect().height }; });
+    ok(mis.w >= 240 && mis.h > 80 && mis.t <= 24, 'avviso schiacciato: ' + JSON.stringify(mis));
+    await pb.waitForTimeout(9000); ok(await pb.locator('.ch-nota').count() === 1, 'l\'avviso è sparito da solo');
+    await pb.locator('.ch-nota button', { hasText: 'Rispondi' }).click(); await pb.fill('.ch-av-r input', 'Certo, arriva tra poco'); await pb.press('.ch-av-r input', 'Enter');
+    await pb.waitForFunction(() => !document.querySelector('.ch-nota'), null, { timeout: 15000 });
     await pa.waitForFunction(() => [...document.querySelectorAll('.ch-m.in .ch-m-t')].some(e => e.textContent === 'Certo, arriva tra poco'), null, { timeout: 30000 });
     // con file360 nascosto dietro un altro programma: l'avviso del computer (servono i permessi, dati qui al browser di prova)
     const sist = await pb.evaluate(async () => { const fatti = []; window.Notification = class { constructor(t, o) { fatti.push([t, o.body, !!o.requireInteraction]); } static get permission() { return 'granted'; } }; Object.defineProperty(document, 'hasFocus', { value: () => false, configurable: true }); window.__notifiche = fatti; return true; });
@@ -210,6 +223,31 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     const b = await pa.evaluate(async () => { await file360.carica('reteBtn'); const el = file360.reteBtn([{ bytes: new Uint8Array([37, 80, 68, 70]), name: 'risultato.pdf', type: 'application/pdf' }], 'big'); return el ? el.textContent : null; });
     ok(b && /Manda a /.test(b), 'pulsante assente: ' + b);
   });
+  await prova('su un’altra rete (telefono in 4G): il collegamento diretto non si apre, il file arriva lo stesso dalla cassetta, identico, e A vede «consegnato»', async () => {
+    if (process.env.SENZA_CASSETTA === '1') return;
+    const pbx = ctxB.pages().find(p => !p.isClosed()) || await ctxB.newPage();
+    await pbx.goto(BASE + '/passa-file/#rete'); await pa.goto(BASE + '/passa-file/#rete');
+    for (const p of [pa, pbx]) await p.waitForFunction(() => typeof file360.Rete !== 'undefined' && file360.Rete.attiva && file360.Rete.altri().some(m => file360.Rete.statoDi(m) === 'acceso'), null, { timeout: 60000 });
+    // reti diverse: nessuno dei due conosce un indirizzo dell'altro raggiungibile direttamente
+    for (const p of [pa, pbx]) await p.evaluate(() => { const P = RTCPeerConnection.prototype, o = P.setRemoteDescription; P.setRemoteDescription = function (d) { return o.call(this, d && d.sdp ? { type: d.type, sdp: d.sdp.split('\r\n').filter(l => !/^a=candidate/.test(l)).join('\r\n') } : d); }; P.addIceCandidate = async () => {}; });
+    const dB = await pbx.evaluate(() => file360.Rete.io);
+    await pa.locator(`.ch-c[data-g="${await pa.evaluate(d => [file360.Rete.io, d].sort().join(','), dB)}"]`).click(); await pa.waitForSelector('.ch-in');
+    const dir = tmp('4g-'), pf = path.join(dir, 'dal-telefono-4g.pdf'), dati = crypto.randomBytes(1.3e6); fs.writeFileSync(pf, dati);
+    const t0 = Date.now();
+    await pa.locator('.ch-comp input[type=file]').setInputFiles([pf]); await pa.fill('.ch-in', 'Dal telefono, fuori ufficio'); await pa.press('.ch-in', 'Enter');
+    const impronta = await aspetta(pbx, async () => { const x = (await file360.Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'dal-telefono-4g.pdf' && f.stato === 'arrivato')); if (!x) return null; const f = await file360.Rete.fileDa(x.id, 'dal-telefono-4g.pdf'); if (!f) return null; return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.file.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); }, 90000);
+    ok(impronta, 'il file non è arrivato: ' + await pa.evaluate(async () => JSON.stringify((await file360.Rete.storia()).slice(-1).map(x => x.stati))));
+    ok(impronta === sha(dati), 'arrivato diverso');
+    ok(Date.now() - t0 < 75000, 'arrivato troppo tardi: ' + Math.round((Date.now() - t0) / 1000) + ' s');
+    ok((await pbx.evaluate(async () => (await file360.Rete.storia()).filter(x => x.testo === 'Dal telefono, fuori ufficio').length)) === 1, 'il messaggio è doppio nella conversazione di B');
+    await pa.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa.evaluate(() => document.querySelector('.ch-m.out:last-child .ch-st')?.innerText)); });
+    // il secondo file a quel computer va subito dalla cassetta, senza aspettare di nuovo il collegamento diretto
+    const pf2 = path.join(dir, 'secondo.pdf'), dati2 = crypto.randomBytes(2e5); fs.writeFileSync(pf2, dati2);
+    const t1 = Date.now();
+    await pa.locator('.ch-comp input[type=file]').setInputFiles([pf2]); await pa.press('.ch-in', 'Enter');
+    const ok2 = await aspetta(pbx, async () => (await file360.Rete.storia()).some(y => (y.files || []).some(f => f.nome === 'secondo.pdf' && f.stato === 'arrivato')), 45000);
+    ok(ok2 && Date.now() - t1 < 20000, 'il secondo file non va subito dalla cassetta: ' + Math.round((Date.now() - t1) / 1000) + ' s');
+  });
   await prova('cassetta dello studio: B ha file360 chiuso, A manda testo e file e spegne; B riapre e li riceve, A poi vede «consegnato»', async () => {
     if (process.env.SENZA_CASSETTA === '1') return;
     const pbx = ctxB.pages().find(p => !p.isClosed()) || await ctxB.newPage(); if (pbx.url() === 'about:blank') await pbx.goto(BASE + '/');
@@ -236,6 +274,33 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     const pa3 = await ctxA.newPage(); await pa3.goto(BASE + '/passa-file/#rete');
     // «consegnato» (due spunte) o, se B l'ha già aperto, «visualizzato» (che vuol dire anche consegnato)
     await pa3.waitForFunction(() => /consegnato|visualizzato/.test(document.querySelector('.ch-m.out:last-child .ch-st')?.innerText || ''), null, { timeout: 45000 }).catch(async () => { throw new Error('A non vede «consegnato»: ' + await pa3.evaluate(async () => JSON.stringify([(await file360.Rete.storia()).slice(-1)[0]?.stati, (await file360.Rete.storia()).slice(-1)[0]?.visti, document.querySelector('.ch-m.out:last-child .ch-st')?.innerText, document.querySelectorAll('.ch-m.out').length]))); });
+  });
+  await prova('più studi sullo stesso dispositivo: rinomina, aggiungi un altro studio con il codice, passa dall’uno all’altro, esci e torni al primo', async () => {
+    const ctx = await A.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage();
+    p.on('pageerror', e => console.log('  errore pagina:', e.message));
+    await p.goto(BASE + '/passa-file/#rete'); await p.waitForSelector('.rt-crea', { timeout: 30000 });
+    ok(await p.locator('.ch-studi-torna').count() === 0, 'senza altri studi non deve proporre di tornarci');
+    await p.click('.rt-crea'); await p.waitForSelector('.rt-codice .rt-cod');
+    const mio = (await p.locator('.rt-codice .rt-cod').innerText()).trim();
+    await p.locator('.rt-codice button', { hasText: 'Fatto' }).click();
+    await p.waitForSelector('.ch-studio-b'); ok((await p.locator('.ch-studio-b h2').innerText()).trim() === 'Studio', 'nome iniziale: ' + await p.locator('.ch-studio-b h2').innerText());
+    await p.click('.ch-studio-b'); await p.fill('.ch-studi-nome .input', 'Sede di Milano'); await p.locator('.ch-studi-nome button', { hasText: 'Rinomina' }).click();
+    await p.waitForFunction(() => document.querySelector('.ch-studio-b h2')?.innerText.trim() === 'Sede di Milano', null, { timeout: 5000 }).catch(() => { throw new Error('il nome nuovo non si vede'); });
+    await p.click('.ch-studio-b'); await p.click('.ch-studi-nuovo');
+    await p.waitForSelector('.rt-in-cod', { timeout: 30000 });
+    ok(/Sede di Milano/.test(await p.locator('.ch-studi-torna').innerText()), 'dal secondo studio manca «Torna a Sede di Milano»');
+    await p.fill('.rt-in-cod', codice); await p.locator('.rt-card button', { hasText: 'Entra' }).click();
+    await p.waitForSelector('.ch-studio-b', { timeout: 20000 });
+    ok(await p.evaluate(c => file360.Rete.codice === c && file360.Rete.studi().length === 2, codice), 'il secondo studio non è quello del codice: ' + await p.evaluate(() => JSON.stringify(file360.Rete.studi().map(o => o.nome))));
+    await p.click('.ch-studio-b'); await p.locator('.ch-studi-v', { hasText: 'Sede di Milano' }).click();
+    await p.waitForFunction(() => document.querySelector('.ch-studio-b h2')?.innerText.trim() === 'Sede di Milano', null, { timeout: 30000 }).catch(() => { throw new Error('non è tornato a «Sede di Milano»'); });
+    ok(await p.evaluate(c => file360.Rete.codice === c, mio), 'tornato al primo studio ma con il codice sbagliato');
+    await p.click('.ch-studio-b'); await p.locator('.ch-studi-v', { hasText: 'Studio 2' }).click();
+    await p.waitForFunction(c => window.file360?.Rete?.codice === c, codice, { timeout: 30000 });
+    const altro = await p.evaluate(async () => (await file360.Rete.esci())?.nome);
+    ok(altro === 'Sede di Milano', 'uscendo dal secondo studio non torna al primo: ' + altro);
+    await p.reload(); await p.waitForFunction(c => window.file360?.Rete?.codice === c && window.file360.Rete.studi().length === 1, mio, { timeout: 30000 }).catch(() => { throw new Error('dopo l’uscita non riapre il primo studio'); });
+    await ctx.close();
   });
   await A.close(); await B.close(); srv.kill();
   console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

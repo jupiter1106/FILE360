@@ -126,6 +126,55 @@ test('modifica › tabelle del PDF: barra della tabella, righe e colonne in più
   txt = await salva(page);
   ok(!/Revisione conti|Ricavi 2026|495,13|Pratica SUAP/.test(txt), 'il testo della tabella eliminata resta nel PDF: ' + txt.slice(0, 160));
 });
+test('Modifica › Da un altro file: una parte di un PDF come testo vero, un’immagine come immagine, una scansione letta con l’OCR; l’immagine si ritaglia e torna intera; tutto nel PDF salvato', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
+  await page.locator('.rbtab', { hasText: 'Inserisci' }).click();
+  ok(await page.locator('.rb[aria-label^="Da un altro file"]').isVisible(), 'manca «Da un altro file» in Inserisci');
+  const apriDa = async f => { await page.locator('.tool input.md-dafile').setInputFiles(fx(f)); await page.waitForSelector('.df-modal .df-tela', { timeout: 60000 }); await page.waitForTimeout(400); };
+  const trascina = async (fx0, fy0, fx1, fy1) => { const r = await page.locator('.df-modal .df-tela').boundingBox(); await page.mouse.move(r.x + r.width * fx0, r.y + r.height * fy0); await page.mouse.down(); await page.mouse.move(r.x + r.width * (fx0 + fx1) / 2, r.y + r.height * (fy0 + fy1) / 2, { steps: 4 }); await page.mouse.move(r.x + r.width * fx1, r.y + r.height * fy1, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300); };
+  // 1. testo vero da un altro PDF: la riga del titolo, correggibile prima di inserirla
+  await apriDa('appunti-2.pdf');
+  ok(await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).isDisabled(), '«Inserisci» attivo senza una parte scelta');
+  await page.locator('.df-modal .df-come [data-v="txt"]').click();
+  await trascina(0.02, 0.02, 0.98, 0.115);
+  await page.waitForFunction(() => /fornitura n\. 145\/2026/.test(document.querySelector('.df-modal .df-testo')?.value || ''), null, { timeout: 30000 });
+  const letto = await page.locator('.df-modal .df-testo').inputValue();
+  ok(!/Il presente contratto disciplina/.test(letto), 'preso anche il testo fuori dal riquadro: ' + letto.slice(0, 120));
+  await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).click(); await page.waitForTimeout(500);
+  ok(await page.locator('.df-modal').count() === 0, 'la finestra non si chiude');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.v-overlay .it-text')].some(e => /fornitura n\. 145\/2026/.test(e.innerText))), 'il testo non è sulla pagina');
+  // 2. un'immagine intera come immagine, poi ritagliata a metà e di nuovo intera
+  const nImg = await page.locator('.v-overlay .it-img').count();
+  await apriDa('timbro.png'); await page.locator('.df-modal .df-come [data-v="img"]').click(); await page.locator('.df-modal .btn', { hasText: 'Tutta la pagina' }).click();
+  await page.locator('.df-modal .btn.primary', { hasText: 'Inserisci' }).click();
+  await page.waitForFunction(n => document.querySelectorAll('.v-overlay .it-img').length === n + 1, nImg, { timeout: 15000 }); await page.waitForTimeout(400);
+  const larga = async () => (await page.locator('.v-overlay .it-img').last().boundingBox()).width;
+  const w0 = await larga();
+  await page.locator('.ed-crop').click(); await page.waitForSelector('.df-modal .df-tela'); await page.waitForTimeout(300);
+  await trascina(0.02, 0.02, 0.5, 0.5);
+  await page.locator('.df-modal .btn.primary', { hasText: 'Ritaglia' }).click(); await page.waitForTimeout(600);
+  const w1 = await larga();
+  ok(Math.abs(w1 / w0 - 0.48) < 0.06, `ritaglio: larga ${Math.round(w1)} su ${Math.round(w0)}`);
+  await page.locator('.ed-uncrop').click(); await page.waitForTimeout(600);
+  ok(Math.abs((await larga()) - w0) < 2, '«Immagine intera» non la riporta com’era');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
+  ok(Math.abs((await larga()) / w0 - 0.48) < 0.06, 'Ctrl+Z non torna al ritaglio');
+  // 3. una scansione: il testo letto con l'OCR
+  await apriDa('scansione.pdf'); await page.locator('.df-modal .df-come [data-v="txt"]').click();
+  await trascina(0.05, 0.05, 0.95, 0.5);
+  await page.waitForFunction(() => (document.querySelector('.df-modal .df-testo')?.value || '').split(/\s+/).filter(w => /\w{3,}/.test(w)).length >= 5, null, { timeout: 90000 });
+  await page.locator('.df-modal .btn', { hasText: 'Annulla' }).click(); await page.waitForTimeout(300);
+  // 4. il PDF salvato: il testo è vero (si cerca) e l'immagine c'è
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const bytes = require('fs').readFileSync(await dl.path());
+  const testo = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...bytes]);
+  ok(/fornitura n\. ?145\/2026/.test(testo), 'il testo preso non è nel PDF salvato');
+  const { PDFDocument, PDFName } = require('pdf-lib'); const d = await PDFDocument.load(bytes);
+  const xo = d.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'));
+  ok(xo && xo.keys().length >= 1, 'l’immagine non è nel PDF salvato');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica › Ritaglia pagina: riquadro con maniglie, annulla, margini in mm, uguale su tutte; nel PDF salvato la pagina è il riquadro e il testo fuori è eliminato davvero', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(1200);
   await page.locator('.rb[data-mode="crop"]').click();
@@ -214,6 +263,32 @@ test('risultato: finestra vera (ruolo, titolo, fuoco dentro, Tab non esce, Esc c
   for (let i = 0; i < 30; i++) { await page.keyboard.press('Tab'); ok(await page.evaluate(() => document.querySelector('.modal.res').contains(document.activeElement)), 'Tab è uscito dalla finestra'); }
   await page.keyboard.press('Escape'); await page.waitForTimeout(250);
   ok(await page.locator('.modal.res').count() === 0, 'Esc non chiude');
+});
+test('risultato: «Stampa» manda il file prodotto alla stampante senza scaricarlo (anche Ctrl+P, anche per pagine come immagini)', async b => {
+  const { page } = await open(b, 'desk1280');
+  const scaricati = []; page.on('download', d => { const n = d.suggestedFilename(); if (!/^[0-9a-f-]{36}(\.pdf)?$/i.test(n)) scaricati.push(n); });
+  await openTool(page, 'ruota', ['contratto.pdf']); await idle(page); await page.waitForSelector('.tool .ws');
+  await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
+  await runTo(page);
+  const bt = page.locator('.modal.res .res-more .res-print, .modal.res .res-print').first();
+  ok(await bt.isVisible() && /Stampa/.test(await bt.innerText()), 'manca «Stampa» nel risultato');
+  // sul computer il PDF va al visore del browser così com'è (stampa vettoriale)
+  await bt.click(); await page.waitForSelector('.av-print-fr', { state: 'attached', timeout: 10000 });
+  ok(/^blob:/.test(await page.getAttribute('.av-print-fr', 'src')), 'la stampa non usa il file del dispositivo');
+  // pagine come immagini (telefono o browser senza visore PDF): una per foglio, poi tutto torna com'era
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__f360StampaImmagini = true; window.print = () => { window.__fogli = document.querySelectorAll('body.av-stampando .av-stampa img').length; setTimeout(() => dispatchEvent(new Event('afterprint')), 50); }; });
+  await page.locator('.modal.res .res-main').focus(); await page.keyboard.press('Control+p');
+  await page.waitForFunction(() => window.__fogli !== undefined, null, { timeout: 30000 });
+  const aperta = await page.locator('.modal.res').count();
+  const fogli = await page.evaluate(() => window.__fogli);
+  const { PDFDocument } = require('pdf-lib'); const nPag = (await PDFDocument.load(require('fs').readFileSync(fx('contratto.pdf')))).getPageCount();
+  ok(fogli === nPag, `fogli stampati ${fogli} su ${nPag} pagine`);
+  await page.waitForTimeout(300);
+  ok(await page.locator('.av-stampa').count() === 0 && !(await page.evaluate(() => document.body.classList.contains('av-stampando'))), 'dopo la stampa la pagina non torna com’era');
+  ok(aperta === 1, 'la finestra del risultato si è chiusa');
+  ok(scaricati.length === 0, 'la stampa ha scaricato il file: ' + scaricati.join(', '));
+  ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('risultato: un solo pulsante principale, il risparmio di peso in grande, «cosa fare dopo» con pochi passi', async b => {
   const { page } = await open(b, 'desk1280');
@@ -1132,6 +1207,61 @@ test('Modifica › le caselle restano libere sopra la pagina fino al salvataggio
   await page.keyboard.press('t'); await page.mouse.click(ov.x + 150, ov.y + 200); await page.waitForTimeout(150); await page.keyboard.type('Seconda casella'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const c = await info('Seconda casella'); ok(Math.abs(c.size - a.size) < 0.5 && c.color === a.color, 'la seconda non eredita lo stile: ' + JSON.stringify([a, c]));
   ok((await page.evaluate(() => [...document.querySelectorAll('.v-overlay .it-text')].filter(x => /Prima casella/.test(x.textContent)).length)) === 1, 'doppione');
+});
+test('[dicembre] Compila › modelli dell’Agenzia delle Entrate (fondo colorato, celle bianche, quadretti a stanghette): celle, codice fiscale a 16, data a 8, casella; nell’informativa nessun campo', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const PDFLib = await file360.librerie('pdflib'), { rgb, StandardFonts } = PDFLib;
+    const doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
+    const ciano = rgb(0.25, 0.7, 0.85), fondo = rgb(0.86, 0.94, 0.97);
+    // pagina 1: informativa a due colonne, divisa da righe lunghe sotto l'ultima riga di ogni paragrafo
+    const p1 = doc.addPage([595, 842]);
+    const testo = 'Il trattamento dei dati personali avviene per le finalita indicate dalla legge e con strumenti adeguati alla protezione delle informazioni.';
+    for (let k = 0; k < 4; k++) {
+      const y0 = 760 - k * 150;
+      p1.drawText('Titolo della sezione', { x: 40, y: y0, size: 10, font });
+      p1.drawText('numero ' + (k + 1) + ' del 2003', { x: 40, y: y0 - 12, size: 10, font });
+      for (let r = 0; r < 6; r++) p1.drawText(r < 5 ? testo.slice(0, 78) : 'fine del paragrafo.', { x: 190, y: y0 - r * 12, size: 9, font });
+      p1.drawLine({ start: { x: 40, y: y0 - 66 }, end: { x: 555, y: y0 - 66 }, thickness: 0.8, color: ciano });
+    }
+    // pagina 2: pannello colorato con celle bianche, etichetta piccola in alto e stanghette in basso
+    const p2 = doc.addPage([595, 842]);
+    p2.drawRectangle({ x: 150, y: 400, width: 420, height: 380, color: fondo });
+    const cella = (x, y, w, h, et, n) => {
+      p2.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
+      p2.drawText(et, { x: x + 3, y: y + h - 7, size: 5.5, font });
+      p2.drawLine({ start: { x, y }, end: { x: x + w, y }, thickness: 0.6, color: ciano });
+      for (let i = 1; i < n; i++) p2.drawLine({ start: { x: x + (w * i) / n, y }, end: { x: x + (w * i) / n, y: y + (i % 3 ? 4 : 7) }, thickness: 0.5, color: ciano });
+    };
+    cella(165, 720, 230, 24, 'CODICE FISCALE', 16);
+    cella(410, 720, 115, 24, 'DATA DI NASCITA', 8);
+    cella(165, 660, 360, 24, 'COGNOME O DENOMINAZIONE', 0);
+    p2.drawRectangle({ x: 165, y: 610, width: 11, height: 9, color: rgb(1, 1, 1), borderColor: ciano, borderWidth: 0.6 });
+    p2.drawText('FUSIONE', { x: 182, y: 611, size: 7, font });
+    const pd = await file360.pdfDocument({ data: await doc.save() }).promise;
+    const { FormDetect } = await file360.carica('FormDetect');
+    const f = [];
+    for (const p of [1, 2]) for (const x of (await FormDetect.detectPage(pd, p, FormDetect.DEFAULTS)).fields || []) f.push({ p, type: x.type, n: x.maxLen || 0, label: x.label || '', x: Math.round(x.x), y: Math.round(x.y), w: Math.round(x.w) });
+    return f;
+  });
+  const p1 = r.filter(x => x.p === 1), p2 = r.filter(x => x.p === 2);
+  ok(!p1.length, 'nell’informativa ha trovato campi: ' + JSON.stringify(p1));
+  ok(p2.some(x => x.type === 'comb' && x.n === 16 && x.w > 200), 'manca il codice fiscale a 16 caselle: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'comb' && x.n === 8), 'manca la data a 8 caselle: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'text' && /COGNOME/.test(x.label)), 'manca la cella «Cognome»: ' + JSON.stringify(p2));
+  ok(p2.some(x => x.type === 'check' && /FUSIONE/.test(x.label)), 'manca la casella «Fusione»: ' + JSON.stringify(p2));
+});
+test('[dicembre] Word da scansione: la parola andata a capo senza trattino in una cella stretta si riunisce («RESPONSABI» ↵ «LITÀ»), due parole vere no', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const { spezzata } = (await file360.carica('DocxOut')).DocxOut;
+    const { OCRFix } = await file360.carica('OCRFix');
+    await file360.librerie('lexicon');
+    return [spezzata('RESPONSABI', 'LITÀ'), spezzata('delle amministrazio', 'ni'), spezzata('ESCLUSO', 'SOCIALE'), spezzata('il contratto', 'firmato'), spezzata('fine.', 'Inizio'), spezzata('RESPON', 'sabilità'), OCRFix.isWord('responsabilità')];
+  });
+  ok(r[6], 'il lessico non è caricato');
+  ok(r[0] && r[1], 'non riunisce le parole spezzate: ' + JSON.stringify(r));
+  ok(!r[2] && !r[3] && !r[4] && !r[5], 'riunisce parole che non vanno unite: ' + JSON.stringify(r));
 });
 test('Compila › modulo scansionato: si compila subito; codice fiscale a 16 caselle; nessun campo nel riquadro di testo; nomi letti dall’immagine', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo-scansione.pdf']);

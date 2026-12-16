@@ -16,7 +16,7 @@ const misure = () => {
   const larghezza = document.documentElement.scrollWidth > innerWidth + 1 || (main && main.scrollWidth > main.clientWidth + 1);
   const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const d = el.closest('details:not([open])'); if (d && !el.closest('summary')) return false; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .1) return false; } return true; };
   const dentroOrbita = el => !!el.closest('.orb-il, .orb-stage, .orb-blob');
-  const SEL = '.orb-bt,.orb-bd,.orb-tg,.orb-cat b,.orb-cat small,.orb-act,.orb-pick,.orb-guide span,.orb-mode button,.orb-net-t b,.orb-net-t span,.orb-net-h h2,.orb-net-h p,.orb-sec-h h2,.orb-sec-h p,.orb-sel-h h3,.orb-sel-h span,.nv-pop b,.nv-pop li,.nv-v li,.nv-testa b,.rt-card b,.rt-card p,.pa-tab,.hero.orb-hero h1,.orb-sub,.wb-f-t b,.wb-f-tab,.wb-fun-h h3,.wb-docinfo h2,.wb-ins-t';
+  const SEL = '.orb-bt,.orb-bd,.orb-tg,.orb-cat b,.orb-cat small,.orb-act,.orb-pick,.orb-guide span,.orb-mode button,.orb-net-t b,.orb-net-t span,.orb-net-h h2,.orb-net-h p,.orb-sec-h h2,.orb-sec-h p,.orb-sel-h h3,.orb-sel-h span,.nv-pop b,.nv-pop li,.nv-v li,.nv-testa b,.rt-card b,.rt-card p,.pa-diretto-b,.pa-torna-b,.hero.orb-hero h1,.orb-sub,.wb-f-t b,.wb-f-tab,.wb-fun-h h3,.wb-docinfo h2,.wb-ins-t';
   const tagliati = [...document.querySelectorAll(SEL)].filter(e => vis(e) && !dentroOrbita(e) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map(e => e.className + ': ' + e.textContent.slice(0, 30));
   // testi foglia dell'interfaccia (fuori da illustrazioni e orbita), visibili nello schermo
   const foglie = [...document.querySelectorAll('#main *')].filter(e => !dentroOrbita(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && vis(e)).map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.bottom > 0 && x.r.top < innerHeight);
@@ -28,7 +28,7 @@ const misure = () => {
   }
   return { larghezza, tagliati, sovr: sovr.slice(0, 6) };
 };
-const tocco = () => [...document.querySelectorAll('#main .orb-hero button, #main .orb-hero a.orb-guide, #main .orb-jump a, #main .orb-bx, #main .orb-cat, #main .orb-act, #main .orb-mode button, #main .orb-net-c, #main .pa-tab, #main .rt-card .btn, #main .wb-f, #main .wb-f-tab, #main .orb-hero .wb-docacts .btn')]
+const tocco = () => [...document.querySelectorAll('#main .orb-hero button, #main .orb-hero a.orb-guide, #main .orb-jump a, #main .orb-bx, #main .orb-cat, #main .orb-act, #main .orb-mode button, #main .orb-net-c, #main .pa-diretto-b, #main .pa-torna-b, #main .rt-card .btn, #main .wb-f, #main .wb-f-tab, #main .orb-hero .wb-docacts .btn')]
   .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).pointerEvents !== 'none'; })
   .map(e => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) }))
   .filter(x => x.w < 44 || x.h < 44);
@@ -109,8 +109,8 @@ const illustrazioni = () => {
     await p.locator('.nv-pop button', { hasText: 'Tutte le versioni' }).click(); await p.waitForSelector('.nv-lista'); await foto('10-cronologia', '.nv-modal'); await controlla('cronologia');
     await p.keyboard.press('Escape');
     // passa file e rete dello studio
-    await p.goto(BASE + '/passa-file/'); await p.waitForSelector('.pa-tab'); await p.waitForTimeout(1500); await foto('11-passa'); await controlla('passa: telefono e computer');
-    await p.locator('.pa-tab', { hasText: 'Chat dello studio' }).click(); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
+    await p.goto(BASE + '/passa-file/'); await p.waitForSelector('.pa-diretto-b'); await p.click('.pa-diretto-b'); await p.waitForSelector('.pa-torna-b'); await p.waitForTimeout(1500); await foto('11-passa'); await controlla('passa: telefono e computer');
+    await p.click('.pa-torna-b'); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
     segna(vista, 'tutte', 'G6 errori', !errori.length, errori.slice(0, 4).join(' | '));
     await ctx.close();
   }

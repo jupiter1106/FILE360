@@ -1,11 +1,15 @@
 import { download, iconBtn, modal, toast } from './app/avvio.js';
 import { IS_TOUCH, h, ic } from './app/fondamenta.js';
 import { handoff, onLeave } from './app/navigazione.js';
+import { pagePath } from './app/sito-pagine.js';
 import { Passa } from './passa.js';
+import { QR } from './pro/qr.js';
 import { SchermoUI } from './rete-schermo.js';
 import { Rete } from './rete.js';
 /* Rete dello studio: la vista (chat, persone, file) */
-export function vistaRete(main) {
+// opz.codice: il codice dello studio arrivato dal QR dello studio (si propone nel campo, si entra con «Entra»)
+export function vistaRete(main, opz = {}) {
+  let codiceQR = opz.codice || '';
   const tok = {};
   main._vista = tok;
   const vivo = { v: true };
@@ -76,6 +80,7 @@ export function vistaRete(main) {
       spellcheck: 'false',
       maxlength: 24,
     });
+    if (codiceQR) campo.value = codiceQR;
     const vai = async () => {
       try {
         busyBtn(bEntra, true);
@@ -122,7 +127,11 @@ export function vistaRete(main) {
           'div',
           {},
           h('h2', {}, 'Chat dello studio'),
-          h('p', { class: 'muted' }, 'Mandi un file a un collega come in una cartella condivisa: scegli il computer e trascini. Si prepara una volta sola.'),
+          h(
+            'p',
+            { class: 'muted' },
+            'Mandi un file a un collega o al tuo telefono come in una cartella condivisa: scegli a chi e trascini. Si prepara una volta sola.',
+          ),
         ),
       ),
       h(
@@ -139,12 +148,44 @@ export function vistaRete(main) {
           'div',
           { class: 'rt-card' },
           h('b', {}, 'Hai già il codice dello studio?'),
-          h('p', { class: 'small muted' }, 'Scrivilo qui: da ora questo computer vede gli altri e riceve i loro file.'),
+          h('p', { class: 'small muted' }, 'Scrivilo qui (dal telefono basta inquadrare il QR dello studio): da ora vedi gli altri e ricevi i loro file.'),
           h('div', { class: 'row rt-row' }, campo, bEntra),
         ),
       ),
+      ...(() => {
+        // archivio nuovo per un altro studio: si torna agli studi che ci sono già
+        const altri = Rete.studi().filter(o => o.codice && o.db !== Rete.studio?.db);
+        return altri.length
+          ? [
+              h(
+                'div',
+                { class: 'row ch-studi-torna' },
+                h('span', { class: 'small muted' }, 'I tuoi studi:'),
+                ...altri.map(o =>
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn sm ghost',
+                      onclick: () => {
+                        if (Rete.passaAStudio(o.db)) setTimeout(() => location.reload(), 200);
+                      },
+                    },
+                    ic('back', 14),
+                    'Torna a «' + o.nome + '»',
+                  ),
+                ),
+              ),
+            ]
+          : [];
+      })(),
       garanzia,
     );
+    if (codiceQR) {
+      codiceQR = '';
+      setTimeout(() => bEntra.focus(), 50);
+      toast('Codice dello studio letto dal QR: tocca «Entra»');
+    }
   }
   function mostraCodice(c, nuovo) {
     let mref = null;
@@ -170,12 +211,27 @@ export function vistaRete(main) {
         'div',
         { class: 'rt-codice' },
         h('h3', {}, nuovo ? 'Rete creata: ecco il codice dello studio' : 'Codice dello studio'),
-        h(
-          'p',
-          { class: 'muted small' },
-          'Su ogni altro computer dello studio: apri file360 › Invia file › Chat dello studio e scrivi questo codice. Una volta sola.',
-        ),
+        h('p', { class: 'muted small' }, 'Su ogni altro computer dello studio: apri file360 › Invia file e scrivi questo codice. Una volta sola.'),
         h('div', { class: 'rt-cod', 'aria-label': 'Codice ' + c.split('').join(' ') }, c),
+        // il telefono entra inquadrando il QR: si apre file360 con il codice già scritto (il codice resta dopo «#», non va al server)
+        /^https?:$/.test(location.protocol)
+          ? h(
+              'div',
+              { class: 'rt-qr' },
+              h('div', {
+                class: 'rt-qr-img',
+                role: 'img',
+                'aria-label': 'QR per far entrare un telefono nello studio',
+                html: QR.svg(QR.encode(new URL(pagePath('passa'), location.origin + '/').href + '#studio=' + c, { ecl: 'M' }), { border: 3 }),
+              }),
+              h(
+                'p',
+                { class: 'small muted' },
+                h('b', {}, 'Dal telefono: '),
+                'inquadra il QR con la fotocamera. Si apre file360 con il codice già scritto: tocca «Entra».',
+              ),
+            )
+          : null,
         h('p', { class: 'small muted' }, 'Tienilo per te: chi ha il codice entra nella rete. Se esce dallo studio, crea una rete nuova.'),
         h('div', { class: 'row' }, copia, h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Fatto')),
       ),
@@ -481,7 +537,12 @@ export function vistaRete(main) {
         h(
           'div',
           {},
-          h('h2', {}, 'Studio'),
+          h(
+            'button',
+            { type: 'button', class: 'ch-studio-b', title: 'Cambia, rinomina o aggiungi uno studio', 'aria-haspopup': 'dialog', onclick: () => scegliStudio() },
+            h('h2', {}, Rete.studio?.nome || 'Studio'),
+            ic('chevron', 16),
+          ),
           h(
             'span',
             { class: 'small muted' },
@@ -611,6 +672,80 @@ export function vistaRete(main) {
         ),
       ),
       { width: 480, label: opz.gruppo ? 'Crea un gruppo' : 'Nuovo messaggio' },
+    );
+  }
+  // più studi sullo stesso dispositivo (lo studio e il coworking, due sedi…): uno aperto alla volta
+  const ricarica = () => setTimeout(() => location.reload(), 350);
+  function scegliStudio() {
+    let mref = null;
+    const att = Rete.studio,
+      nome = h('input', { class: 'input', maxlength: 40, value: att?.nome || 'Studio', 'aria-label': 'Nome di questo studio' });
+    const salvaNome = () => {
+      if (Rete.rinominaStudio(nome.value)) {
+        toast('Nome dello studio salvato');
+        mref.close();
+        disegnaLato();
+      }
+    };
+    nome.addEventListener('keydown', e => {
+      if (e.key === 'Enter') salvaNome();
+    });
+    const altri = Rete.studi().filter(o => o !== att && o.db !== att?.db);
+    mref = modal(
+      h(
+        'div',
+        { class: 'ch-grp ch-studi' },
+        h('h3', {}, 'I tuoi studi'),
+        h('p', { class: 'small muted' }, 'Questo dispositivo può far parte di più studi. Ne usi uno alla volta: gli altri ti aspettano con i loro messaggi.'),
+        h('b', { class: 'ch-studi-t small' }, 'Questo studio'),
+        h('div', { class: 'row ch-studi-nome' }, nome, h('button', { type: 'button', class: 'btn sm', onclick: salvaNome }, 'Rinomina')),
+        altri.length ? h('b', { class: 'ch-studi-t small' }, 'Gli altri tuoi studi') : null,
+        altri.length
+          ? h(
+              'div',
+              { class: 'ch-studi-l', role: 'list' },
+              ...altri.map(o =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'btn ghost ch-studi-v',
+                    role: 'listitem',
+                    onclick: () => {
+                      if (Rete.passaAStudio(o.db)) {
+                        toast('Apro «' + o.nome + '»…');
+                        mref.close();
+                        ricarica();
+                      }
+                    },
+                  },
+                  ic('pcs', 16),
+                  h('span', {}, o.nome),
+                  h('span', { class: 'small muted' }, 'Apri'),
+                ),
+              ),
+            )
+          : null,
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn primary ch-studi-nuovo',
+              onclick: () => {
+                Rete.nuovoStudio();
+                mref.close();
+                ricarica();
+              },
+            },
+            ic('plus', 16),
+            'Aggiungi un altro studio',
+          ),
+        ),
+      ),
+      { width: 440, label: 'I tuoi studi' },
     );
   }
   function rinomina(g) {
@@ -1317,8 +1452,11 @@ export function vistaRete(main) {
             class: 'btn sm ghost',
             onclick: async () => {
               if (!confirm('Uscire dalla rete dello studio su questo computer?')) return;
-              await Rete.esci();
-              disegna();
+              const altro = await Rete.esci();
+              if (altro) {
+                toast('Torno a «' + altro.nome + '»');
+                ricarica();
+              } else disegna();
             },
           },
           'Esci dalla rete',
