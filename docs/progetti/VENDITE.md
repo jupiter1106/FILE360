@@ -142,7 +142,7 @@ Ogni fattura dichiara come si paga (ModalitaPagamento: MP01 contanti, MP05 bonif
 - **gli indirizzi**: 4,6 milioni di numeri civici e le vie di tutta Italia, un file per provincia (43 MB in tutto, `dati/mappa/civici`, da `tools/indirizzi_it.py` e `tools/mappa_dati.py`). Si leggono solo le province dove ci sono clienti.
 
 **Dove stanno:**
-- **sul sito**: gli indirizzi sono sempre pubblicati accanto alle pagine, quindi i clienti vanno al civico senza fare nulla. Strade ed edifici ci sono se la build trova `dati/mappa/province` (vedi `NETLIFY.md`): ogni provincia viene pubblicata in pezzi da 4 MB (485 file, nessuno oltre gli 8 MB), letti con richieste parziali;
+- **sul sito**: gli indirizzi sono sempre pubblicati accanto alle pagine, quindi i clienti vanno al civico senza fare nulla. Strade ed edifici ci sono se la build trova `dati/mappa/province` (`build.py`, funzione `mappa_sito()`): ogni provincia viene pubblicata in pezzi da 4 MB (485 file, nessuno oltre gli 8 MB), letti con richieste parziali;
 - **nel file unico, senza rete**: si sceglie una volta la cartella «mappa-italia» (`insieme.pmtiles`, `province/PR.pmtiles`, `civici/PR.json.gz`), preparata con `python3 tools/mappa_dati.py cartella …`. Chrome ed Edge se la ricordano e alla volta dopo chiedono solo il permesso. Va bene anche un unico `italia.pmtiles` con tutta l'Italia.
 
 **Senza la mappa dettagliata** la vista Strade mostra l'Italia d'insieme. I clienti sono comunque sul civico, se ci sono gli indirizzi. Sotto la mappa un avviso propone di scegliere la cartella.

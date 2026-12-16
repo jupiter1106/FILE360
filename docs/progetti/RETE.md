@@ -143,7 +143,7 @@ si crea da solo alla prima richiesta, compresa la chiave per le notifiche (VAPID
   `api/_redis.mjs`, che parla con Upstash via REST, senza dipendenze.
 - Finché il database non è collegato, la sezione «Computer dello studio» lo dice chiaramente. Il resto di file360
   funziona come prima.
-- Su Netlify resta la funzione `netlify/functions/rete.mjs` con Netlify Blobs: non c'è niente da configurare.
+- Le prove locali (`test/rete_server.mjs`) usano lo stesso cuore con un magazzino in memoria.
 
 **Consumi.** Ogni controllo («ciao») costa circa 4 operazioni sul database, qualunque sia il numero di computer.
 - Piano gratuito di Upstash: 500.000 operazioni al mese.

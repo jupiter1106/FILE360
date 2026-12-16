@@ -1,5 +1,5 @@
 // Banco di «Analisi delle vendite»: correttezza dei numeri e delle posizioni, scoperte dei fatti nascosti nelle fatture di
-// prova (test/bench/make_vendite.py), velocità, facilità d'uso, aspetto. Soglie fisse, in VALUTAZIONE-VENDITE.md.
+// prova (test/bench/make_vendite.py), velocità, facilità d'uso, aspetto. Soglie fisse, in docs/valutazioni/VALUTAZIONE-VENDITE.md.
 // Uso: node test/bench/vendite_bench.js [--json=percorso]
 const { chromium, open } = require('../lib');
 const fs = require('fs'), path = require('path');
