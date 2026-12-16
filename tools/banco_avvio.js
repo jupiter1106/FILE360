@@ -1,11 +1,11 @@
-// Banco dell'avvio del sito (dist/netlify, o SITO=cartella): un server locale che comprime come Vercel (brotli) e
+// Banco dell'avvio del sito (dist/sito, o SITO=cartella): un server locale che comprime come Vercel (brotli) e
 // rispetta _headers; telefono medio (processore 4× più lento, 4G lento come Lighthouse: 1,6 Mbit/s, 150 ms) e computer;
 // prima visita e ritorno (service worker). Misura: primo contenuto, pagina pronta (DOMContentLoaded), home utilizzabile
 // (.intent a schermo e codice dell'avvio finito), blocchi lunghi, tempo del processore per file, byte scaricati,
 // clic → strumento. Uso: node tools/banco_avvio.js [giri=3] [--profilo] [--json file]
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { chromium } = require('playwright');
-const SITO = process.env.SITO || path.join(__dirname, '..', 'dist', 'netlify');
+const SITO = process.env.SITO || path.join(__dirname, '..', 'dist', 'sito');
 const GIRI = +process.argv[2] || 3, PROFILO = process.argv.includes('--profilo');
 const JOUT = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;
 const tipi = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip' };

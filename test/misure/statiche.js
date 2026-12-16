@@ -123,4 +123,4 @@ function repository() {
 
 function tutte(sito) { return { ...peso(sito), ...codice(), ...stile(), ...repository() }; }
 module.exports = { tutte, peso, codice, stile, repository };
-if (require.main === module) console.log(JSON.stringify(tutte(path.resolve(process.argv[2] || path.join(ROOT, 'dist', 'netlify'))), null, 1));
+if (require.main === module) console.log(JSON.stringify(tutte(path.resolve(process.argv[2] || path.join(ROOT, 'dist', 'sito'))), null, 1));

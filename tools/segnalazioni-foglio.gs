@@ -1,7 +1,7 @@
 /**
  * file360 · Segnalazioni e idee → foglio Google (come un modulo compilato).
  *
- * Come si attiva (una volta sola, 5 minuti; istruzioni complete in SEGNALAZIONI.md):
+ * Come si attiva (una volta sola, 5 minuti; istruzioni complete in docs/progetti/SEGNALAZIONI.md):
  *  1. Crea un foglio Google vuoto (per esempio «Segnalazioni file360»).
  *  2. Menu Estensioni → Apps Script. Cancella il codice di esempio e incolla tutto questo file. Salva.
  *  3. In Apps Script: Impostazioni del progetto (ingranaggio) → Proprietà dello script → Aggiungi proprietà:

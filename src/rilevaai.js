@@ -4,7 +4,7 @@ import { JSZip, librerie, pdfDocument } from './app/librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from './app/ocr-motore.js';
 import { MODELLO_AI } from './rilevaai-modello.js';
 /* =====================================================================
-   Rilevatore di testo AI (analisi e misure in RILEVATORE-AI.md)
+   Rilevatore di testo AI (analisi e misure in docs/progetti/RILEVATORE-AI.md)
    1. prove certe: impronte dei programmi che gli assistenti AI usano per creare i file (python-docx, docx.js,
       python-pptx, PptxGenJS, openpyxl, ReportLab…), nomi di assistenti nei metadati, caratteri delle chat, testo nascosto;
    2. prove forti: residui di una chat (Markdown, «Spero ti sia utile», «Fammi sapere…»);

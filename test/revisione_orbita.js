@@ -1,4 +1,4 @@
-// Revisione di «Orbita» prima della pubblicazione (vedi REVISIONE-ORBITA.md): cancelli automatici G1–G8 e
+// Revisione di «Orbita» prima della pubblicazione (vedi docs/revisioni/REVISIONE-ORBITA.md): cancelli automatici G1–G8 e
 // schermate di ogni vista su PC, iPhone 13 e iPhone SE.   Uso: node test/revisione_orbita.js [cartella delle schermate]
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');

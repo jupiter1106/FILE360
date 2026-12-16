@@ -1,1 +1,0 @@
-import{a,b}from"./m-parte.XYP6JPLX.js";import"./m-parte.KOSJEOIG.js";import"./m-parte.QXF72PJX.js";import"./m-parte.TGKR5XCZ.js";import"./m-parte.WYUDPJPI.js";import"./m-parte.4IUQM5PD.js";import"./m-parte.M4PR36SZ.js";import"./m-parte.JFUA22EI.js";import"./m-parte.W63IUL6G.js";import"./m-parte.GQO2KNOT.js";import"./m-parte.TJIUOKCO.js";export{a as Stamps,b as startConforme};

@@ -51,7 +51,7 @@ import {
    Rete dello studio: i computer dello stesso studio si mandano file come in una cartella condivisa.
    - Si entra una volta sola con il codice dello studio (16 caratteri); poi si sceglie il computer e si manda.
    - I file viaggiano DIRETTI da computer a computer sulla rete dello studio (WebRTC), cifrati: non passano da
-     nessun server. Il piccolo servizio di appuntamento (/api/rete, netlify/rete-core.mjs) porta solo i messaggi
+     nessun server. Il piccolo servizio di appuntamento (/api/rete, api/_rete-core.mjs) porta solo i messaggi
      cifrati che servono ad aprire il collegamento; non conosce nomi, file, indirizzi né il codice dello studio.
    - Dal codice nascono, solo sul computer, l'identificativo del gruppo e la chiave AES-GCM dello studio.
    - Ogni computer ha una sua chiave ECDSA (privata, non esportabile, in IndexedDB) con cui firma le richieste.

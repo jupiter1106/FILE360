@@ -76,7 +76,7 @@ def esegui(nome, cmd, env, limite, cerca, out, suffisso=''):
 def sequenze_vietate():
     """Dentro i <script> eseguibili non devono comparire «<!--» né «</script» (solo la chiusura del tag stesso)."""
     cattivi = []
-    for f in [pathlib.Path('dist/file360.html'), *pathlib.Path('dist/netlify').rglob('*.js'), *pathlib.Path('src').rglob('*.js')]:
+    for f in [pathlib.Path('dist/file360.html'), *pathlib.Path('dist/sito').rglob('*.js'), *pathlib.Path('src').rglob('*.js')]:
         t = f.read_text('utf-8', 'replace')
         corpi = [m.group(1) for m in re.finditer(r'<script\b[^>]*>(.*?)</script>', t, re.S)] if f.suffix == '.html' else [t]
         if any('<!--' in c or re.search(r'</script', c, re.I) for c in corpi): cattivi.append(str(f))
@@ -107,8 +107,8 @@ def main():
     rosse, sole, tempi = [], [], {}
     t_inizio = time.time()
 
-    # 1. build (file unico e sito: «--netlify» rifà anche dist/file360.html) e controlli del codice, prima di tutto
-    v, s, rc = esegui('build', ['python3', 'build.py', '--netlify'], {}, 900, None, out)
+    # 1. build (file unico e sito: «--sito» rifà anche dist/file360.html) e controlli del codice, prima di tutto
+    v, s, rc = esegui('build', ['python3', 'build.py', '--sito'], {}, 900, None, out)
     riga(f"{'✓' if v else '✗'} build e sito  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/build.log)'))
     if not v:
         print('BATTERIA ROSSA: build'); return 1
@@ -122,6 +122,9 @@ def main():
     riga('✓ moduli-es' if v else f'✗ moduli-es: import/export da aggiornare (log in {out}/moduli-es.log)'); rosse += [] if v else ['moduli-es']
     v, s, rc = esegui('tokens', ['python3', 'tools/tokens.py'], {}, 300, None, out)
     riga('✓ tokens' if v else f'✗ tokens (log in {out}/tokens.log)'); rosse += [] if v else ['tokens']
+    # niente dichiarazioni CSS che la cascata batte sempre (fase 3.0): si tolgono con tools/build/css-ombre.py --scrivi
+    v, s, rc = esegui('css-ombre', ['python3', 'tools/build/css-ombre.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-ombre' if v else f'✗ css-ombre: dichiarazioni sempre battute (log in {out}/css-ombre.log)'); rosse += [] if v else ['css-ombre']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
     v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
     riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']

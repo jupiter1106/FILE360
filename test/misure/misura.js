@@ -3,7 +3,7 @@
 // obiettivi della roadmap (metriche.js, docs/ROADMAP-STRUTTURA.md).
 //
 // Uso:  node test/misure/misura.js [opzioni]
-//   --sito DIR        sito compilato da misurare (predefinito: dist/netlify, se manca sito/)
+//   --sito DIR        sito compilato da misurare (predefinito: dist/sito, se manca sito/)
 //   --giri N          ripetizioni delle misure nel browser; si tiene la mediana (predefinito 3)
 //   --solo statiche   solo le misure senza browser (pochi secondi)
 //   --gruppi a,b      solo questi scenari nel browser: avvio, reattivita, memoria, tocco, copertura, riposo
@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '..', '..'), RIF = path.join(__dirname, 'ri
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes(k);
-const SITO = path.resolve(arg('--sito', fs.existsSync(path.join(ROOT, 'dist', 'netlify', 'index.html')) ? path.join(ROOT, 'dist', 'netlify') : path.join(ROOT, 'sito')));
+const SITO = path.resolve(arg('--sito', fs.existsSync(path.join(ROOT, 'dist', 'sito', 'index.html')) ? path.join(ROOT, 'dist', 'sito') : path.join(ROOT, 'sito')));
 const GIRI = Math.max(1, +arg('--giri', 3)), SOLO = arg('--solo', ''), CI = !!process.env.CI;
 const GRUPPI = arg('--gruppi', '') ? arg('--gruppi', '').split(',') : null;   // solo alcuni scenari nel browser (durante il lavoro)
 const mediana = a => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
@@ -66,7 +66,7 @@ const fmt = (v, u) => v == null ? '—' : (typeof v === 'number' ? v.toLocaleStr
 const raggiunto = (d, v) => d.obiettivo == null || v == null ? null : d.obiettivo === 'tutti' ? false : d.meglio === 'piu' ? v >= d.obiettivo : v <= d.obiettivo;
 
 (async () => {
-  if (!fs.existsSync(path.join(SITO, 'index.html'))) { console.error(`manca il sito compilato in ${SITO} (python3 build.py --netlify)`); process.exit(2); }
+  if (!fs.existsSync(path.join(SITO, 'index.html'))) { console.error(`manca il sito compilato in ${SITO} (python3 build.py --sito)`); process.exit(2); }
   log(`banco di misura · sito ${path.relative(ROOT, SITO) || SITO} · ${SOLO === 'statiche' ? 'solo statiche' : GIRI + ' giri nel browser'}${CI ? ' · su GitHub' : ''}`);
   const t0 = Date.now();
   const valori = { ...statiche.tutte(SITO) };

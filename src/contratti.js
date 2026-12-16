@@ -19,7 +19,7 @@ import {
 } from './contratti/numeri-date.js';
 import { FlowPdf } from './office/tag-pdf.js';
 /* =====================================================================
-   Contratti di locazione e comodato (analisi e fonti in CONTRATTI.md)
+   Contratti di locazione e comodato (analisi e fonti in docs/progetti/CONTRATTI.md)
    Compilazione guidata nella colonna laterale, anteprima del contratto dal vivo, clausole facoltative con i loro
    parametri, testo di ogni articolo modificabile, clausole personalizzate. Uscite: PDF accessibile (PDF/UA), Word
    (.docx) con stili veri, promemoria degli adempimenti con date e importi, lettera per la cedolare secca.

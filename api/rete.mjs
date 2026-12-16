@@ -1,6 +1,6 @@
-// file360 · Rete dello studio su Vercel: /api/rete (vedi netlify/rete-core.mjs e RETE.md).
+// file360 · Rete dello studio su Vercel: /api/rete (vedi api/_rete-core.mjs e docs/progetti/RETE.md).
 // I file non passano di qui: solo i messaggi cifrati per aprire il collegamento diretto tra due computer.
-import { crea } from '../netlify/rete-core.mjs';
+import { crea } from './_rete-core.mjs';
 import { datiRedis, magazzinoRedis, magazzinoTcp, nomiRedis } from './_redis.mjs';
 
 const H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };

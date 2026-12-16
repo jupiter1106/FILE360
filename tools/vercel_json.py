@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vercel.json dalla cartella del sito: Vercel pubblica sito/ (già compilato, nessuna compilazione) con le stesse
-intestazioni di sicurezza e gli stessi rinvii che Netlify legge da sito/_headers e sito/_redirects.
+intestazioni di sicurezza e gli stessi rinvii scritti dalla build in sito/_headers e sito/_redirects.
 Uso: python3 tools/vercel_json.py [cartella del sito, predefinita: sito]"""
 import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent

@@ -14,7 +14,7 @@ shots/
 dati/mappa/italia.pmtiles
 dati/mappa/province/
 
-# dipendenza del servizio della rete dello studio (Netlify la installa da package.json)
+# dipendenze npm (librerie, build e prove)
 /node_modules
 
 # corpus grande del secondo stress test (si rifà con test/stress/make_corpus2.py)

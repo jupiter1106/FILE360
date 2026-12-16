@@ -1,4 +1,4 @@
-// file360 · Segnalazioni e idee su Vercel: /api/segnala (vedi SEGNALAZIONI.md).
+// file360 · Segnalazioni e idee su Vercel: /api/segnala (vedi docs/progetti/SEGNALAZIONI.md).
 // Due modi, a scelta di chi pubblica il sito:
 // - foglio Google (FILE360_SEGNALAZIONI_FOGLIO = indirizzo dell'Apps Script, FILE360_SEGNALAZIONI_SEGRETO): ogni
 //   segnalazione diventa una riga del foglio, gli allegati vanno in una cartella di Drive (api/_foglio.mjs);

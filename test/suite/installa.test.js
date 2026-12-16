@@ -2,7 +2,7 @@
 // su questo dispositivo; dopo l'installazione sparisce e nel menu laterale compaiono data e ora («Installata su questo
 // dispositivo il … alle …»). Se il browser propone di nuovo l'installazione (app tolta), il pulsante torna.
 // iPhone: le istruzioni in tre passaggi; con «L'ho aggiunta» il pulsante e l'invito in home non compaiono più.
-// Si prova sul sito compilato (dist/netlify), dove l'app è installabile.
+// Si prova sul sito compilato (dist/sito), dove l'app è installabile.
 const path = require('path');
 const { spawn } = require('child_process');
 const { chromium, devices } = require('../lib');

@@ -2,7 +2,7 @@
 // servizio, e la funzione /api/rete con e senza magazzino collegato.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crea, idDispositivo, daFirmare, b64u } from '../netlify/rete-core.mjs';
+import { crea, idDispositivo, daFirmare, b64u } from '../api/_rete-core.mjs';
 import net from 'node:net';
 import { magazzinoRedis, magazzinoTcp, datiRedis, nomiRedis } from '../api/_redis.mjs';
 

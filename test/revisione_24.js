@@ -1,7 +1,7 @@
-// Revisione della versione 2.4 prima della pubblicazione (vedi REVISIONE-2.4.md): cancelli automatici sulle schermate
+// Revisione della versione 2.4 prima della pubblicazione (vedi docs/revisioni/REVISIONE-2.4.md): cancelli automatici sulle schermate
 // nuove (chat dello studio, segnalazioni, documento aperto, «Continua con questo file», Modifica come Word e tabelle)
 // su PC 1440×900 e iPhone 13, in tema chiaro e scuro, più le schermate per il voto.
-// Uso: node test/revisione_24.js [cartella delle schermate]   (prima: python3 build.py && python3 build.py --netlify)
+// Uso: node test/revisione_24.js [cartella delle schermate]   (prima: python3 build.py && python3 build.py --sito)
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs');

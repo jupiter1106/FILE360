@@ -1,7 +1,7 @@
-// Prove del servizio di appuntamento della rete dello studio (netlify/rete-core.mjs), con un magazzino in memoria.
+// Prove del servizio di appuntamento della rete dello studio (api/_rete-core.mjs), con un magazzino in memoria.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crea, magazzinoMemoria, idDispositivo, daFirmare, b64u, unb64u, LIMITI } from '../netlify/rete-core.mjs';
+import { crea, magazzinoMemoria, idDispositivo, daFirmare, b64u, unb64u, LIMITI } from '../api/_rete-core.mjs';
 
 const subtle = globalThis.crypto.subtle, enc = new TextEncoder();
 async function dispositivo() {
@@ -15,7 +15,7 @@ async function firmata(dev, op, extra = {}, dati = '', ts = Date.now()) {
   const s = await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, dev.kp.privateKey, enc.encode(await daFirmare({ op, g: G, d: dev.d, ts, a: extra.a || '', dati })));
   return { ...c, sig: b64u(new Uint8Array(s)) };
 }
-const chiama = async (srv, c) => srv({ metodo: 'POST', corpo: JSON.stringify(c), host: 'esempio.netlify.app' });
+const chiama = async (srv, c) => srv({ metodo: 'POST', corpo: JSON.stringify(c), host: 'esempio.vercel.app' });
 const ciao = async (srv, dev, card = 'scheda-cifrata', push = null) => chiama(srv, await firmata(dev, 'ciao', { pk: dev.pk, card, push }, card + '|' + (push || '')));
 const manda = async (srv, dev, a, msg, sveglia = false) => chiama(srv, await firmata(dev, 'manda', { a, msg, sveglia }, msg));
 
