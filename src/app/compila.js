@@ -577,8 +577,20 @@ export async function startForms(stage, files) {
     toast(`Modulo già compilato il ${new Date(cm.mem.entry.at).toLocaleDateString('it-IT')}: i campi sono come li avevi sistemati.`);
   } else if (hasExisting) {
     cm.recalc();
-    toast(`Modulo compilabile: ${plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi')}. Puoi compilarlo subito.`);
     cm.labelExisting();
+    // alcuni modelli (dell'Agenzia delle Entrate, per esempio) hanno uno o due campi veri e il resto solo disegnato:
+    // se in tutto il modulo i campi sono pochi (al più 3 per pagina), sulle pagine con al più 2 campi si cercano anche
+    // gli spazi disegnati, fuori dai campi che ci sono; i moduli compilabili per intero restano come sono
+    const nWid = cm.fields.filter(f => f.ex).length;
+    const poche = nWid > 3 * N ? [] : Array.from({ length: N }, (_, i) => i).filter(i => cm.fields.filter(f => f.ex && f.page === i).length <= 2);
+    await tick();
+    const piu = poche.length ? await cm.detect(poche, false) : 0;
+    const nEx = plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi');
+    toast(
+      piu
+        ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
+        : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
+    );
   } else {
     await tick();
     const n = await cm.detect(
