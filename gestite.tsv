@@ -1,11 +1,11 @@
 codice	gestita_il	esito	riferimento
 8ZBP9K	2026-12-03	scartata	prova di collegamento del foglio, non un difetto
-IEHSBD	2026-12-09	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/35 (batteria rossa solo per tastodestro: pwsh assente nel controllo)
-DPNSBT	2026-12-09	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/35 (stesso difetto di IEHSBD)
-ITAOFK	2026-12-10	scartata	miglioria: proposta di togliere una funzione esistente, decisione del titolare, nessun difetto
-2WQC0B	2026-12-10	scartata	miglioria: richiesta di funzioni nuove nella modifica PDF, decisione del titolare, nessun difetto
-MJGNXQ	2026-12-16	scartata	richiesta di una funzione nuova (stampa del risultato), decisione del titolare, nessun difetto
-6CTGT0	2026-12-16	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/46 (batteria rossa solo per tastodestro: pwsh assente nel controllo; verdi solo da sole: ui-2di4, rete, scoperta, perf)
-2C9XES	2026-12-16	scartata	miglioria: funzioni nuove nella rete dello studio, decisione del titolare; la parte sul 4G è in LYLRJB
-WCZQB8	2026-12-16	non-riprodotta	segnalazione senza testo: il risultato è leggibile; visibile solo una tabella scansionata con alcune celle lette male dall'OCR, nessun errore preciso da correggere
-LYLRJB	2026-12-16	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/46 (stessa batteria; il 4G resta non supportato per scelta)
+IEHSBD	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16); sostituisce la PR 35
+DPNSBT	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16); sostituisce la PR 35
+ITAOFK	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16)
+2WQC0B	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16)
+MJGNXQ	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16)
+6CTGT0	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16); sostituisce la PR 46
+2C9XES	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16)
+WCZQB8	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16)
+LYLRJB	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16); sostituisce la PR 46
