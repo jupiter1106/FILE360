@@ -122,6 +122,9 @@ def main():
     riga('✓ moduli-es' if v else f'✗ moduli-es: import/export da aggiornare (log in {out}/moduli-es.log)'); rosse += [] if v else ['moduli-es']
     v, s, rc = esegui('tokens', ['python3', 'tools/tokens.py'], {}, 300, None, out)
     riga('✓ tokens' if v else f'✗ tokens (log in {out}/tokens.log)'); rosse += [] if v else ['tokens']
+    # niente dichiarazioni CSS che la cascata batte sempre (fase 3.0): si tolgono con tools/build/css-ombre.py --scrivi
+    v, s, rc = esegui('css-ombre', ['python3', 'tools/build/css-ombre.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-ombre' if v else f'✗ css-ombre: dichiarazioni sempre battute (log in {out}/css-ombre.log)'); rosse += [] if v else ['css-ombre']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
     v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
     riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']

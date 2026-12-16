@@ -363,6 +363,18 @@ reattività misurata.
 **Criterio d'uscita:** un solo sistema, ≤ 2.200 regole, ≤ 10 `:has`, ≤ 10 `!important`, 0 selettori ripetuti, stile
 dell'avvio ≤ 38 KB compressi, ricalcolo dello stile in ricerca ≤ 80 ms e al ritorno home ≤ 120 ms sul telefono.
 
+| Passo | Cosa | Stato |
+|---|---|---|
+| 3.0 | Pulizia senza effetti: via le dichiarazioni che la cascata batte sempre (`tools/build/css-ombre.py`: storico battuto dal design system sullo stesso selettore, ripetute nello stesso file); la batteria controlla che non tornino | fatto (16/12/2026): 613 dichiarazioni e 150 regole in meno, stile pubblicato 510 → 495 KB, selettori ripetuti tra i due sistemi 255 → 198; stile calcolato identico su 75 schermate (home e 24 strumenti, computer, telefono, tema scuro) |
+| — | Banco di confronto: `test/stile_uguale.js` (stile calcolato di ogni elemento, anche `::before`/`::after`, prima e dopo) | fatto: due giri della stessa build differiscono solo dove la pagina è ancora al lavoro (Compila che cerca campi, margini della pagina in Firme); il resto deve risultare identico |
+| 3.1 | Strati CSS espliciti | da fare |
+| 3.2 | Migrazione per componente (un componente alla volta, con `stile_uguale` e `pixdiff` prima e dopo) | da fare: è il passo grande (5.649 regole → ≤ 2.200), su più sessioni |
+| 3.3 | Stile per strumento caricato con lo strumento | da fare, dopo 3.2 |
+| 3.4 | `:has` sostituiti da stati espliciti (99 → ≤ 10) | da fare |
+| 3.5 | Icone in uno sprite | da fare |
+| 3.6 | Home più leggera (`content-visibility`) | da fare |
+| 3.7 | CSS fuori dal JS (6 KB) | da fare |
+
 ### Fase 4 — Un repository ordinato
 
 1. **Documenti in `docs/`**, divisi in `docs/progetti/` (CONTRATTI, PASSA, RETE, VENDITE, RILEVATORE-AI,
