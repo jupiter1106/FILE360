@@ -30,6 +30,15 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
     for (const [x, y] of g.punti) ok(await apre(page, x, y), `${dev}: il clic sulla sfera in (${Math.round(x)}, ${Math.round(y)}) non chiede la scelta del file`);
   }
 });
+test('home: niente più «Il tuo telefono nello studio»; «Passa i file» porta solo alla chat dello studio', async b => {
+  const { page } = await open(b, 'desk1440');
+  await page.waitForSelector('.orb-net');
+  const r = await page.evaluate(() => ({ t: document.querySelector('#main').innerText, schede: [...document.querySelectorAll('.orb-net-c')].map(a => a.getAttribute('href')) }));
+  ok(!/telefono nello studio|Aggiungi il telefono|TELEFONO ↔ COMPUTER/i.test(r.t), 'la home parla ancora del telefono collegato a parte');
+  ok(r.schede.length === 1 && /#rete$/.test(r.schede[0]), 'schede: ' + JSON.stringify(r.schede));
+  const c = await page.locator('.orb-net-c').boundingBox(), l = await page.locator('.orb-net-l').boundingBox();
+  ok(c.width > l.width - 2, 'la scheda rimasta non occupa tutta la riga');
+});
 test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
   const { page } = await open(b, 'desk1440');
   // il PDF si apre nello spazio di lavoro; dalla home con il documento aperto si sceglie lo strumento, si applica (nello

@@ -579,10 +579,57 @@ function barra(id) {
   return el;
 }
 
+/* ---------- passaggio da uno strumento all'altro senza «pagina bianca» ----------
+   Il nuovo strumento arriva in poche decine di millisecondi, ma nel frattempo la parte centrale restava vuota e il
+   documento si ridisegnava da capo: sembrava che la pagina si ricaricasse. Ora ciò che si vedeva resta al suo posto
+   (immobile, non cliccabile) finché il nuovo strumento non è a schermo, poi sfuma via. Menu e barra non si muovono. */
+const pronto = st => !!st.querySelector('.ws, .dropzone, .dz-err, .hint.warn');
+function fantasma(view) {
+  const prima = document.querySelector('#main > .tool[data-spazio]');
+  if (!prima || prima === view || view.querySelector(':scope > .sl-fantasma')) return;
+  const stage = view.querySelector(':scope > .stage');
+  if (!stage || pronto(stage)) return;
+  const vecchio = prima.querySelector(':scope > .stage');
+  let f = prima.querySelector(':scope > .sl-fantasma');
+  if (vecchio && pronto(vecchio)) {
+    // ciò che si vede ora è lo strumento di prima, già pronto: diventa il velo
+    f?.remove();
+    f = h('div', { class: 'sl-fantasma', 'aria-hidden': 'true', inert: '' });
+    f.style.setProperty('--fh', vecchio.offsetHeight + 'px');
+    f.append(...vecchio.childNodes);
+  } else if (!f) return; // se lo strumento di prima non era ancora arrivato si passa lo stesso velo
+  const mio = {};
+  f._di = mio;
+  view.append(f);
+  let fatto = false;
+  const via = () => {
+    if (fatto) return;
+    fatto = true;
+    mo.disconnect();
+    clearTimeout(limite);
+    // due fotogrammi: il nuovo strumento è disegnato (pagine comprese, di solito), poi il velo sfuma
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!f.isConnected || f._di !== mio) return;
+        f.setAttribute('data-via', '');
+        setTimeout(() => f.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
+      }),
+    );
+  };
+  const mo = new MutationObserver(() => {
+    if (pronto(stage)) via();
+  });
+  mo.observe(stage, { childList: true, subtree: true });
+  // in ogni caso non resta più di così (uno strumento che si apre senza «.ws»)
+  const limite = setTimeout(via, 1500);
+  onLeave(via);
+}
+
 /* ---------- una vista dello strumento diventa spazio di lavoro (anche dopo, quando il file è arrivato) ---------- */
 function monta(view, id, barSlot) {
   if (!docAttivo.S) return;
   view.setAttribute('data-spazio', '');
+  fantasma(view);
   const m = menu(id);
   if (m.parentNode !== view) {
     // spostato nella vista nuova il menu perderebbe lo scorrimento: si rimette com'era appena la vista è nella pagina,

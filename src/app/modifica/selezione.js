@@ -733,7 +733,7 @@ export function modificaSelezione(md) {
     el.contentEditable = 'true';
     el.spellcheck = true;
     el.classList.add('editing');
-    md.editing = { it, el, t0: el.innerText };
+    md.editing = { it, el, t0: el.innerText, h0: el.innerHTML };
     el.focus();
     const sel = getSelection();
     let placed = false;

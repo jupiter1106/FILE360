@@ -32,3 +32,7 @@ jobs:
         run: |
           head -n -1 tools/vercel-build.sh > tools/vb-ci.sh
           bash -x tools/vb-ci.sh
+      - name: Impronte dei file compilati (da confrontare con una build locale dello stesso commit)
+        run: |
+          cd dist/sito && find . -type f -not -path './mappa/*' | sort | xargs sha256sum > /tmp/impronte.txt
+          sha256sum /tmp/impronte.txt; cat /tmp/impronte.txt

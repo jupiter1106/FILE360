@@ -13,6 +13,42 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.18.1',
+    nome: 'Strumenti in fila',
+    data: '2026-12-17',
+    punti: [
+      [
+        'corretto',
+        'In Modifica, nello spazio di lavoro, il doppio clic su una cella di tabella resta in scrittura: prima si chiudeva da solo dopo un istante.',
+        'modifica',
+      ],
+      [
+        'corretto',
+        'Ogni strumento lavora su tutto il documento nuovo: il testo scritto con Compila ora si corregge in Modifica e lo vedono anche Oscura, Word, Excel e Conta parole.',
+        ['modifica', 'moduli'],
+      ],
+      ['meglio', 'Passando da uno strumento all’altro la pagina non sembra più ricaricarsi: resta a schermo finché il nuovo strumento è pronto, poi sfuma.'],
+      ['meglio', 'Nella home «Passa i file» porta solo alla chat dello studio: la scheda a parte per il telefono non c’è più.', 'passa'],
+    ],
+  },
+  {
+    v: '2.18',
+    nome: 'Spazio di lavoro',
+    data: '2026-12-17',
+    punti: [
+      [
+        'nuovo',
+        'Carichi un PDF al centro della home e si apre subito in visualizzazione, con a lato tutti gli strumenti che lavorano su quel file (sul telefono nel menu «Strumenti»).',
+      ],
+      [
+        'nuovo',
+        'Scegli uno strumento dal menu e cambia solo la parte centrale: passando a un altro, le modifiche fatte diventano una nuova versione e si continua da lì, senza fermarsi.',
+      ],
+      ['meglio', 'Dopo «Applica» niente finestra che blocca il lavoro: un avviso con Anteprima, Scarica e Annulla, e si prosegue dal menu laterale.'],
+      ['meglio', 'La home si apre più leggera: ogni strumento porta con sé il suo aspetto solo quando lo usi.'],
+    ],
+  },
+  {
     v: '2.17',
     nome: 'Invia file più semplice',
     data: '2026-12-17',

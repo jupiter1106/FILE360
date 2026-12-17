@@ -20,6 +20,17 @@ else "$PY" -m ensurepip --user >/dev/null 2>&1 || true
 fi
 "$PY" -m pip install --quiet --disable-pip-version-check -r tools/requisiti-build.txt
 "$PY" -V; node -v
+# le pagine per strumento si scrivono aprendole in un browser senza finestra (tools/prerender.js): Playwright alla
+# stessa versione dei controlli di GitHub, solo il Chromium senza finestra, e le sue librerie di sistema
+PW=1.63.0
+if ! node -e "process.exit(require('playwright/package.json').version === '$PW' ? 0 : 1)" 2>/dev/null; then
+  npm install --no-save --no-audit --no-fund "playwright@$PW"
+fi
+if command -v dnf >/dev/null; then
+  dnf install -y -q nss nspr atk at-spi2-atk cups-libs libdrm libxkbcommon libXcomposite libXdamage libXrandr \
+    libXfixes libXext libX11 libxcb mesa-libgbm pango cairo alsa-lib >/dev/null
+fi
+npx --no-install playwright install chromium --only-shell
 "$PY" build.py --sito
 "$PY" tools/vercel_json.py dist/sito --controlla
 node tools/mappa.mjs scarica dist/sito/mappa
