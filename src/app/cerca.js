@@ -1,6 +1,5 @@
-import { carica, showResult } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IS_TOUCH, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
+import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { RicetteCorpo } from './ricette.js';
@@ -43,7 +42,6 @@ export const CMD_SYNONYMS = {
     'inviare file iphone windows',
     'senza whatsapp',
     'trasferimento file wifi',
-    'scansionare con il telefono',
   ],
   leggicontratto: [
     'clausole vessatorie',
@@ -970,11 +968,7 @@ export const CmdPalette = (() => {
   };
 
   // oltre agli strumenti: le pagine del tuo lavoro (progetti, ricette, attività) e le ricette salvate
-  const extraIds = () => [
-    ...Object.keys(PAGES).map(k => 'page:' + k),
-    ...RicetteCorpo.list().map(r => 'recipe:' + r.id),
-    ...(IS_TOUCH ? [] : ['act:telefono']),
-  ];
+  const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...RicetteCorpo.list().map(r => 'recipe:' + r.id)];
   const info = id => {
     if (id.startsWith('page:')) {
       const P = PAGES[id.slice(5)];
@@ -993,14 +987,6 @@ export const CmdPalette = (() => {
         }
       );
     }
-    if (id === 'act:telefono')
-      return {
-        title: 'Scansiona col telefono',
-        desc: 'Il telefono fa da scanner: inquadri i fogli, arriva un PDF raddrizzato e pulito',
-        hue: '#0EA5E9',
-        icon: 'phone',
-        words: 'scansione scansiona scanner scannerizza telefono cellulare smartphone fotocamera foto documento fogli acquisisci digitalizza',
-      };
     if (id.startsWith('recipe:')) {
       const r = RicetteCorpo.get(id.slice(7));
       return r && { title: 'Ricetta «' + r.name + '»', desc: RicetteCorpo.stepsText(r), hue: '#7C3AED', icon: 'recipe', words: 'ricetta esegui ' + r.name };
@@ -1030,7 +1016,7 @@ export const CmdPalette = (() => {
     return n <= 1 ? 1 : n === 2 ? 0.85 : n <= 4 ? 0.65 : 0.45;
   };
   const score = (id, query) => {
-    if (id.startsWith('page:') || id.startsWith('recipe:') || id.startsWith('act:')) return scoreExtra(id, query);
+    if (id.startsWith('page:') || id.startsWith('recipe:')) return scoreExtra(id, query);
     const t = TOOLS[id];
     if (!t) return 0;
     const title = normalize(t.title || ''),
@@ -1092,17 +1078,6 @@ export const CmdPalette = (() => {
     close({ restoreFocus: false });
     if (id && id.startsWith('page:')) {
       nav(id.slice(5));
-      return;
-    }
-    if (id === 'act:telefono') {
-      carica('Telefono')
-        .then(({ Telefono }) => Telefono.chiedi('scan', { per: '' }))
-        .then(async f => {
-          if (f?.length)
-            showResult(await Promise.all(f.map(async x => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()), type: x.type }))), {
-              title: 'Scansione pronta',
-            });
-        });
       return;
     }
     if (id && id.startsWith('recipe:')) {

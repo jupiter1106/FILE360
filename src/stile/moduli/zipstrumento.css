@@ -10,7 +10,6 @@
 .zd-unit{font:600 13px/16px var(--font);color:var(--muted)}
 .zd-chips{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .zd-riass{margin-top:var(--s-2)}
-.zd-riass.warn{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line)}
 .zd-src,.zd-testa{display:flex;align-items:center;gap:var(--s-3);min-width:0}
 .zd-src > div,.zd-pt{display:flex;flex-direction:column;min-width:0}
 .zd-src b{overflow-wrap:anywhere}
@@ -31,7 +30,6 @@
 .zd-warn{display:flex;gap:var(--s-2);align-items:flex-start;margin:0 var(--s-4) var(--s-2);color:var(--warn)}
 .zd-elenco{margin:0;padding:0 var(--s-4) var(--s-3) calc(var(--s-4) + 40px);list-style:none;display:flex;flex-direction:column;gap:2px;color:var(--ink-2)}
 .zd-ver,.zd-pwres,.zd-esito{display:flex;gap:var(--s-2);align-items:flex-start}
-.zd-ver.err{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in oklch,var(--danger) 35%,transparent)}
 .zd-pwres{background:var(--surface);border:1px solid var(--line-2);color:var(--ink)}
 .zd-pwres > div{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
 .zd-pwriga{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1) var(--s-2)}
@@ -42,14 +40,11 @@
 .zd-pwact{gap:var(--s-2);flex-wrap:wrap}
 .zd-pwmsg{display:flex;align-items:center;gap:var(--s-1);color:var(--muted)}
 .zd-pwmsg:empty{display:none}
-.zd-pwmsg.err{color:var(--danger)}
-.zd-pwmsg.ok{color:var(--ok)}
 .zd-tb .zd-cerca{width:min(280px,100%)}
 .zd-bric{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-1);min-width:0;font:600 13px/16px var(--font)}
 .zd-b{padding:var(--s-1) var(--s-2);border-radius:var(--r-xs);color:var(--muted);overflow-wrap:anywhere;background:none;border:0;font:inherit}
 button.zd-b{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
 button.zd-b:hover{background:var(--surface-2);color:var(--ink)}
-.zd-b.on{color:var(--ink)}
 .zd-sep,.zd-piede{color:var(--muted)}
 .zd-riga{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line);min-height:52px}
 .zd-cb{display:grid;place-items:center;width:28px;height:28px;flex:none;cursor:pointer}

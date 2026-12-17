@@ -3,10 +3,10 @@
 @layer ds{
 .qr-main{display:flex;flex-direction:column;gap:14px;align-items:center}
 .qr-card{display:flex;gap:22px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;max-width:640px;width:100%;box-shadow:var(--shadow-lg)}
+.qr-img svg{width:100%;height:100%;display:block}
 .qr-info strong{font:700 22px/1.2 var(--font-display);font-variant-numeric:tabular-nums}
 .qr-err,.qr-list{display:flex;flex-direction:column;gap:6px;max-width:640px;width:100%}
 .qr-item{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);text-align:left;font:500 14px/1.3 var(--font);cursor:pointer}
-.qr-item .qi-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qr-item .qi-a{font-variant-numeric:tabular-nums;font-weight:600}
 .qr-pag{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 }

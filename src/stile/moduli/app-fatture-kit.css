@@ -2,5 +2,6 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer ds{
 .pag-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;line-height:1.2;padding:3px 9px 3px 7px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap;vertical-align:middle;cursor:default}
+.pag-chip svg{flex:none;width:14px;height:14px}
 .pag-chip.f-nd{background:none;color:var(--muted);font-weight:600;padding-left:2px}
 }

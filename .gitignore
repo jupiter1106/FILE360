@@ -13,6 +13,10 @@ shots/
 # mappa dettagliata dell’Italia (2,3 GB): si estrae con go-pmtiles, vedi tools/mappa_dati.py
 dati/mappa/italia.pmtiles
 dati/mappa/province/
+# dati della mappa stradale (1,8 GB): stanno in una release di GitHub elencata in dati/mappa/mappa.json (fase 4.3);
+# si scaricano con `node tools/mappa.mjs scarica` (in dati/mappa) e Vercel li scarica in sito/mappa a ogni pubblicazione
+dati/mappa/civici/
+/sito/mappa/
 
 # dipendenze npm (librerie, build e prove)
 /node_modules

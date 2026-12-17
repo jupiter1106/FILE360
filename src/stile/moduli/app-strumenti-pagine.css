@@ -32,8 +32,6 @@
 .card-look::after{content:"";position:absolute;inset:0}
 }
 .pl-head{display:flex;align-items:center;gap:var(--s-2);min-height:44px;padding:0 var(--s-1) 0 var(--s-2)}
-.pl-head .pl-t{margin:0;font-size:16px;line-height:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl-head .pl-z{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
 .pl-view.zoomed{place-items:start;cursor:grab}
 .pl-cv{display:block;margin:8px;background:#fff;box-shadow:var(--shadow)}
 .pl-err{padding:var(--s-6)}

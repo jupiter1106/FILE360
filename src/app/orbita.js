@@ -515,7 +515,7 @@ export const Orbita = (() => {
     );
   }
 
-  /* ---------- passa i file sulla tua rete: telefono ↔ computer, computer ↔ computer ---------- */
+  /* ---------- passa i file sulla tua rete: la chat dello studio, dal telefono e tra colleghi ---------- */
   function rete() {
     if (!TOOLS.passa) return null;
     const card = (k, tag, titolo, testo, azione, apri) => {
@@ -558,9 +558,9 @@ export const Orbita = (() => {
         card(
           'tel',
           'TELEFONO ↔ COMPUTER',
-          'Collega il telefono al computer',
-          'Inquadri il QR una volta: foto, scansioni e documenti passano dal telefono al computer e viceversa, di qualsiasi dimensione. Senza cavi né email.',
-          'Collega il telefono',
+          'Il tuo telefono nello studio',
+          'Dal telefono inquadri una volta il QR dello studio: foto e documenti passano dal telefono al computer e viceversa, di qualsiasi dimensione. Senza cavi né email.',
+          'Aggiungi il telefono',
           () => Flow.go('passa'),
         ),
         card(

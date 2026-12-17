@@ -27,25 +27,56 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   if (PONTE) for (const c of [ctxA, ctxB]) await c.addInitScript(p => { window.FILE360_RETE_PONTI = p; }, ponti);
   const pa = await ctxA.newPage(), pb = await ctxB.newPage();
   for (const p of [pa, pb]) p.on('pageerror', e => console.log('  errore pagina:', e.message));
-  let codice = '';
+  let codice = '',
+    qrStudio = '';
   await prova('il primo computer crea la rete e ottiene il codice dello studio', async () => {
     await pa.goto(BASE + '/passa-file/#rete'); await pa.waitForSelector('.rt-crea', { timeout: 30000 });
-    ok(await pa.locator('.pa-diretto-b').isVisible() && !(await pa.locator('.pa-torna-b').isVisible()), 'Invia file non si apre sulla chat dello studio');
+    ok(!(await pa.locator('.pa-diretto-b, .pa-torna-b, .pa-tabs').count()) && !/Collega il telefono/.test(await pa.locator('#main').innerText()), 'in Invia file resta il collegamento telefono-computer');
     await pa.click('.rt-crea'); await pa.waitForSelector('.rt-codice .rt-cod');
     codice = (await pa.locator('.rt-codice .rt-cod').innerText()).trim();
     ok(await pa.locator('.rt-codice .rt-qr-img svg').count() === 1, 'manca il QR dello studio per il telefono');
+    qrStudio = await pa.locator('.rt-codice .rt-qr-img').innerHTML();
     ok(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/.test(codice), 'codice strano: ' + codice);
     await pa.locator('.rt-codice button', { hasText: 'Fatto' }).click();
   });
-  await prova('Invia file si apre sulla chat dello studio; il collegamento diretto è a un clic e si torna indietro; il QR dello studio scrive il codice', async () => {
+  await prova('Invia file è solo la chat dello studio (anche dai vecchi link del collegamento diretto); il QR dello studio scrive il codice', async () => {
     await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
-    ok(await pb.locator('.pa-diretto-b').isVisible() && !(await pb.locator('.pa-torna-b').isVisible()), 'non si apre sulla chat dello studio');
-    await pb.click('.pa-diretto-b'); await pb.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
-    ok(await pb.locator('.pa-torna-b').isVisible() && !(await pb.locator('.pa-diretto-b').isVisible()), 'dal collegamento diretto manca «‹ Chat dello studio»');
-    await pb.click('.pa-torna-b'); await pb.waitForSelector('.rt-in-cod', { timeout: 20000 });
+    ok(!(await pb.locator('.pa-diretto-b, .pa-torna-b, .pa-qr-img').count()), 'resta il collegamento diretto');
+    ok(!(await pb.locator('.rt-inquadra').count()), 'sul computer compare «Inquadra il QR dello studio»');
+    for (const vecchio of ['#c=AQIDBAUG', '#abbina=' + 'A'.repeat(43) + '.Telefono']) {
+      await pb.goto(BASE + '/passa-file/' + vecchio); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
+      ok(!(await pb.locator('.pa-qr-img, .pa-diretto-b').count()), 'un vecchio link apre ancora il collegamento diretto: ' + vecchio);
+    }
     await pb.goto(BASE + '/passa-file/#studio=' + codice); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
     ok(await pb.locator('.rt-in-cod').inputValue() === codice, 'il QR dello studio non scrive il codice: ' + await pb.locator('.rt-in-cod').inputValue());
     await pb.goto(BASE + '/passa-file/'); await pb.waitForSelector('.rt-in-cod', { timeout: 30000 });
+  });
+  await prova('dal telefono «Inquadra il QR dello studio» legge con la fotocamera il QR mostrato dal computer e scrive il codice', async () => {
+    // la fotocamera del telefono riprende il QR dello studio così come il computer A lo mostra
+    const svg = qrStudio;
+    ok(/<svg/.test(svg), 'QR dello studio non letto dal computer');
+    const ctxT = await A.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    await ctxT.addInitScript(svg => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement('canvas');
+        c.width = 640; c.height = 480;
+        const g = c.getContext('2d'), im = new Image();
+        im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        await im.decode();
+        const disegna = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.drawImage(im, 170, 90, 300, 300); };
+        disegna(); setInterval(disegna, 100);
+        return c.captureStream(10);
+      };
+    }, svg);
+    const pt = await ctxT.newPage();
+    try {
+      await pt.goto(BASE + '/passa-file/'); await pt.waitForSelector('.rt-inquadra', { timeout: 30000 });
+      await pt.click('.rt-inquadra');
+      await pt.waitForFunction(c => document.querySelector('.rt-in-cod')?.value === c, codice, { timeout: 20000 });
+      ok(!(await pt.locator('.pa-cam').count()), 'la fotocamera resta aperta dopo aver letto il QR');
+    } finally {
+      await ctxT.close();
+    }
   });
   await prova('un codice sbagliato di un carattere viene rifiutato (niente studio vuoto per errore)', async () => {
     await pb.waitForSelector('.rt-in-cod');

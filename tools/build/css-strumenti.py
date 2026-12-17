@@ -22,7 +22,8 @@ def _mod(n, f):
     sp = importlib.util.spec_from_file_location(n, ROOT / 'tools' / 'build' / f); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
 ombre = _mod('ombre', 'css-ombre.py')
 has = _mod('has', 'css-has.py')
-LIVELLO = {'style.css': 'legacy', 'ds-hue.css': 'ds', 'ds.css': 'ds'}
+LIVELLO = {'style.css': 'legacy', 'ds-hue.css': 'ds', 'ds.css': 'ds', 'stile/spazio-lavoro.css': 'ds'}
+RESTANO = {'stile/spazio-lavoro.css'}   # fogli della pagina che non si dividono (lo spazio di lavoro ha il suo)
 FUORI = {'vendor', 'dati', 'cartella', 'windows'}
 
 
@@ -182,7 +183,7 @@ def analizza():
                 q = next(iter(ps))
                 if props is None: props = q
                 elif props != q: props = None; break
-            r['mod'] = props
+            r['mod'] = None if f in RESTANO else props
             regole.append(r)
     # sovrapposizioni: regole dello stesso livello, stessa specificità, proprietà sovrapposte, stesso elemento possibile
     def dentro_altro_modulo(s, mod):

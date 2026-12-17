@@ -96,6 +96,55 @@ export function vistaRete(main, opz = {}) {
       }
     };
     const bEntra = h('button', { type: 'button', class: 'btn primary', onclick: vai }, 'Entra');
+    // dal telefono: il QR dello studio inquadrato da qui scrive il codice nel campo
+    async function inquadra() {
+      let ferma = null;
+      const video = h('video', { class: 'pa-video', playsinline: '', muted: '' }),
+        box = h(
+          'div',
+          { class: 'pa-cam' },
+          video,
+          h('div', { class: 'pa-mirino' }),
+          h('p', { class: 'pa-cam-t' }, 'Inquadra il QR dello studio sullo schermo del computer'),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn',
+              onclick: () => {
+                ferma?.();
+                box.remove();
+              },
+            },
+            ic('x', 16),
+            'Chiudi',
+          ),
+        );
+      document.body.append(box);
+      onLeave(() => {
+        ferma?.();
+        box.remove();
+      });
+      try {
+        ferma = await Passa.scansiona(video, {
+          filtro: t => /#studio=[A-Za-z0-9-]{8,40}$/.test(t),
+          onTrovato: t => {
+            box.remove();
+            campo.value = /#studio=([A-Za-z0-9-]{8,40})$/.exec(t)[1];
+            bEntra.focus();
+            toast('Codice dello studio letto dal QR: tocca «Entra»');
+          },
+        });
+      } catch (e) {
+        box.remove();
+        toast(
+          e.name === 'NotAllowedError'
+            ? 'Permesso fotocamera negato: concedilo nelle impostazioni del browser, oppure inquadra il QR con la fotocamera del telefono'
+            : 'Fotocamera non disponibile: inquadra il QR con la fotocamera del telefono',
+          'error',
+        );
+      }
+    }
     campo.addEventListener('keydown', e => {
       if (e.key === 'Enter') vai();
     });
@@ -152,6 +201,9 @@ export function vistaRete(main, opz = {}) {
           h('b', {}, 'Hai già il codice dello studio?'),
           h('p', { class: 'small muted' }, 'Scrivilo qui (dal telefono basta inquadrare il QR dello studio): da ora vedi gli altri e ricevi i loro file.'),
           h('div', { class: 'row rt-row' }, campo, bEntra),
+          IS_TOUCH
+            ? h('button', { type: 'button', class: 'btn sm ghost rt-inquadra', onclick: inquadra }, ic('camera', 15), 'Inquadra il QR dello studio')
+            : null,
         ),
       ),
       ...(() => {

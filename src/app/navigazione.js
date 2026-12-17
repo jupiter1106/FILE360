@@ -2,7 +2,7 @@ import { Apri } from './apri.js';
 import { Moduli, OPEN_MODALS, Stato, cameraButton, carica, closeAllModals, iconBtn, isImage, isPdf, plural, segnala, toast, toastActions } from './avvio.js';
 import { Ads, Counter, Flow } from './documento-attivo.js';
 import { Errors, codedError } from './errori.js';
-import { $, CAN_PICK_DIR, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
+import { $, CAN_PICK_DIR, IS_SITE, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 import { markRail, showHome, showPage } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { LIBRERIE_DEGLI_STRUMENTI, PdfJs, librerie, pronte, warmLibs } from './librerie.js';
@@ -13,7 +13,7 @@ import { Resume } from './progetti.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { PATH_MODE, seoTool, setMeta, urlFor } from './sito-pagine.js';
-import { monta } from './stati.js';
+import { montaConStati } from './stati.js';
 import { FAM_LABEL, FAM_OF, SEO, TOOLS } from './strumenti-elenco.js';
 import { UX } from '../ux.js';
 
@@ -90,8 +90,8 @@ export function handoff(id, file) {
   else nav(id);
 }
 
-// i link di «Invia file» (QR del computer, abbinamento del telefono, QR dello studio) portano i dati dopo «#»: si conservano qui prima che
-// l'indirizzo venga riscritto, e non arrivano mai al server
+// il QR dello studio («Invia file») porta il codice dopo «#»: si conserva qui prima che l'indirizzo venga riscritto, e
+// non arriva mai al server. I link del vecchio collegamento diretto col telefono (#c=, #abbina=) aprono la chat dello studio
 export function routeId() {
   // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
   if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
@@ -117,7 +117,8 @@ export function routeId() {
   return SEO.idFromSlug(rel);
 }
 export function nav(id) {
-  if (!PATH_MODE || PAGES[id]) {
+  // «documento» (lo spazio di lavoro in visualizzazione) è una vista dell'app, come le pagine: indirizzo #documento sulla home
+  if (!PATH_MODE || PAGES[id] || id === 'documento') {
     if (PATH_MODE && location.pathname !== new URL(SITE_BASE).pathname) {
       history.pushState(null, '', new URL(SITE_BASE).pathname + '#' + id);
       if (Stato.navHandler) Stato.navHandler();
@@ -134,47 +135,54 @@ export function nav(id) {
 
 // arrivano con ogni strumento (fuori dall'avvio): l'animazione accanto al riquadro del file, quella dell'attesa, i testi della pagina
 const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
+// e, con il documento aperto dalla home, lo spazio di lavoro (menu degli strumenti e barra del documento)
+const conLoStrumento = () => (Flow.inSpazio() ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
   // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
-  if (!carica.pronto(fn, ...CON_LO_STRUMENTO)) {
+  if (!carica.pronto(fn, ...conLoStrumento())) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
     markRail(id);
     setMeta(id);
-    monta(
-      $('#main'),
+    const attesa = h(
+      'div',
+      { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
       h(
         'div',
-        { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
+        { class: 'toolhead' },
+        iconBtn('back', 'Home', () => nav('')),
+        h('div', { class: 't-ic' }, ic(t.icon, 22)),
+        h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc)),
+      ),
+      h(
+        'div',
+        { class: 'stage' },
         h(
           'div',
-          { class: 'toolhead' },
-          iconBtn('back', 'Home', () => nav('')),
-          h('div', { class: 't-ic' }, ic(t.icon, 22)),
-          h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc)),
-        ),
-        h(
-          'div',
-          { class: 'stage' },
-          h(
-            'div',
-            { class: 'tool-attesa', role: 'status', hidden: true },
-            h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }),
-            h('span', { class: 'muted' }, 'Preparo lo strumento…'),
-          ),
+          { class: 'tool-attesa', role: 'status', hidden: true },
+          h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }),
+          h('span', { class: 'muted' }, 'Preparo lo strumento…'),
         ),
       ),
     );
+    // con un documento aperto la cornice è già lo spazio di lavoro: menu e barra restano fermi mentre lo strumento arriva
+    const SL = Moduli.SpazioLavoro;
+    if (SL && SL.dentro(id)) {
+      const slot = h('div', { class: 'docbar-slot' });
+      attesa.firstChild.after(slot);
+      SL.monta(attesa, id, slot);
+    }
+    montaConStati($('#main'), attesa);
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...CON_LO_STRUMENTO).then(
+    carica(fn, ...conLoStrumento()).then(
       () => {
         if (Stato.gen === g) openTool(id, preload, { fresh });
       },
@@ -223,7 +231,13 @@ export function openTool(id, preload, { fresh = false } = {}) {
     h('span', { class: 'th-l' }, 'Altro file'),
   );
   const barSlot = h('div', { class: 'docbar-slot' });
-  const fillBar = () => barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+  // con un documento aperto lo strumento sta nello spazio di lavoro (src/app/spazio-lavoro.js): menu degli strumenti a lato
+  // e barra del documento con le azioni fisse; altrimenti la barra di sempre
+  const fillBar = () => {
+    const SL = Moduli.SpazioLavoro;
+    if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
+    else barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+  };
   const view = h(
     'div',
     { class: 'tool', style: { '--hue': t.hue } },
@@ -284,7 +298,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
     stage,
   );
   fillBar();
-  monta(main, view);
+  montaConStati(main, view);
   main.scrollTop = 0;
   // gli avvisi (in alto a destra sul computer) si mettono sotto intestazione e barra del documento
   if (typeof ResizeObserver !== 'undefined') {
@@ -533,7 +547,6 @@ addEventListener(
   },
   { once: false, passive: true },
 );
-// sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
 /* —— file da una cartella trascinata (anche sottocartelle) —— */
 export async function filesFromDrop(dt) {
   const direct = dt.files ? [...dt.files] : [];
@@ -577,32 +590,6 @@ export async function filesFromDrop(dt) {
   return out.length ? out : direct;
 }
 
-const NO_TELEFONO = new Set(['verificapdfa', 'autentica', 'immaginipdf']);
-function telefonoButton(t, onFiles) {
-  if (IS_TOUCH || t.anyFile || !/\.pdf|image/.test(t.accept || '')) return null;
-  const id = Object.keys(TOOLS).find(k => TOOLS[k] === t);
-  if (NO_TELEFONO.has(id)) return null;
-  const img = !/\.pdf/.test(t.accept || '');
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: 'btn sm ghost dz-tel',
-      title: 'Usa il telefono come scanner',
-      onclick: async e => {
-        e.stopPropagation();
-        const { Telefono } = await carica('Telefono');
-        const f = await Telefono.chiedi('scan', { per: t.short, uscita: img ? 'img' : 'pdf', multiplo: !!t.multiple });
-        if (f?.length) {
-          const ok = acceptFiles(t, f);
-          if (ok.length) onFiles(ok);
-        }
-      },
-    },
-    ic('phone', 15),
-    'Scansiona col telefono',
-  );
-}
 function dropzone(t, onFiles) {
   const input = h('input', {
     type: 'file',
@@ -756,7 +743,6 @@ function dropzone(t, onFiles) {
           { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' },
         )
       : null,
-    telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined'
       ? h(
           'button',
@@ -829,7 +815,20 @@ export function route() {
   pendingHandoff = null;
   const visore = id === 'apri' && typeof Apri !== 'undefined' && Apri.ha();
   const show = () => {
-    if (TOOLS[id]) openTool(id, pre);
+    if (id === 'documento') {
+      // lo spazio di lavoro in visualizzazione: solo con un documento aperto, altrimenti la home
+      if (!Flow.active()) {
+        try {
+          history.replaceState(null, '', PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname + location.search);
+        } catch {}
+        showHome();
+      } else if (Moduli.SpazioLavoro) Moduli.SpazioLavoro.vedi();
+      else
+        carica('SpazioLavoro').then(
+          m => routeId() === 'documento' && m.SpazioLavoro.vedi(),
+          e => Errors.show(e),
+        );
+    } else if (TOOLS[id]) openTool(id, pre);
     else if (PAGES[id]) showPage(id);
     else if (visore) Apri.pagina();
     else showHome();
@@ -856,7 +855,7 @@ export function route() {
     });
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
-  if (PATH_MODE && !PAGES[id] && !visore) {
+  if (PATH_MODE && !PAGES[id] && !visore && id !== 'documento') {
     const want = urlFor(TOOLS[id] ? id : '');
     if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search);
   }

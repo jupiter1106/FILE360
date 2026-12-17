@@ -8,14 +8,12 @@
 .av-tt h1{font:var(--t-label);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-meta{font:var(--t-caption);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-zoom{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;flex:none}
-.av-zoom .icon-btn{width:30px;height:30px}
 .av-zl{font:var(--t-caption);min-width:52px;height:30px;border-radius:var(--r-xs);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .av-zl:hover{background:var(--surface-3)}
 .av-sug{display:flex;gap:var(--s-2);flex:none}
 .av-sg svg{color:var(--hue-ink)}
 .av-tabs{display:flex;gap:var(--s-1);overflow-x:auto;padding-top:var(--s-2);scrollbar-width:thin}
 .av-tab{display:flex;align-items:center;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);flex:none;max-width:260px;min-width:0}
-.av-tab.on{border-color:var(--accent-line);background:var(--accent-soft)}
 .av-tb{display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-1) 0 var(--s-3);height:30px;font:var(--t-caption);color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .av-tx{width:26px;height:26px}
@@ -41,7 +39,6 @@
 .av-scheda p{font:var(--t-body);color:var(--ink-2);margin:0;overflow-wrap:anywhere}
 .av-si{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
 .av-az{justify-content:center;flex-wrap:wrap;gap:var(--s-2)}
-.av-az .input{min-width:220px}
 .av-foto{display:flex;flex-direction:column;align-items:center;gap:var(--s-4)}
 .av-foto img{display:block;max-width:none;height:auto;box-shadow:var(--shadow-sm)}
 .av-media{display:flex;justify-content:center;padding-top:6vh}

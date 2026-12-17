@@ -78,7 +78,7 @@ export function aggiornaStati() {
 // una schermata intera che entra (home, strumento, pagina): gli stati si mettono subito, nello stesso momento in cui entra il
 // suo contenuto. Il codice che la costruisce può chiedere misure prima che l'osservatore arrivi: lo stile calcolato in quel
 // momento deve già essere quello giusto (le animazioni partite su uno stato provvisorio restavano sul processore principale)
-export function monta(el, ...figli) {
+export function montaConStati(el, ...figli) {
   el.replaceChildren(...figli);
   aggiornaStati();
 }

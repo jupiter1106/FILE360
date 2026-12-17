@@ -32,14 +32,17 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
 });
 test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
   const { page } = await open(b, 'desk1440');
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
-  for (const id of ['numeri', 'pdfa']) {
+  // il PDF si apre nello spazio di lavoro; dalla home con il documento aperto si sceglie lo strumento, si applica (nello
+  // spazio di lavoro nessuna finestra: nuova versione) e tornando alla home «Cosa ho notato» c'è ancora
+  const home = async () => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 20000 });
+  await home(); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
+  for (const [k, id] of ['numeri', 'pdfa'].entries()) {
     await page.locator(`.wb-f[data-id="${id}"]`).click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
-    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res', { timeout: 60000 }); await page.waitForTimeout(500);
-    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
-    await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {});
-    // anche passando dall'indietro dello strumento (Ruota lavora senza finestra): il riquadro c'è
-    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await page.locator('.toolhead [aria-label="Home"]').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
+    await page.locator('.tool .btn-run').last().click(); await page.waitForFunction(n => file360.Flow.state().n === n, k + 2, { timeout: 60000 }); await page.waitForTimeout(800);
+    ok(!(await page.locator('.modal.res').count()), `«${id}» ha aperto la finestra del risultato nello spazio di lavoro`);
+    await home();
+    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await home(); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
     ok(await page.locator('.wb-ins-row').count() > 0, `dopo «${id}» il riquadro «Cosa ho notato» è vuoto`);
   }
   await page.fill('.wb-f-q', 'ridurre il peso'); await page.waitForTimeout(200);
@@ -51,9 +54,9 @@ test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricer
 test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutte le funzioni; «Torna al documento»', async b => {
   for (const dev of ['desk1280', 'iphone13']) {
     const { page } = await open(b, dev);
-    await page.locator('.orb-input').setInputFiles(fx('scansione.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 });
-    const tutte = await page.locator('.wb-f').count();
-    await page.locator('.wb-f[data-id="comprimi"]').click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    // dalla pagina dello strumento (dalla home il PDF va nello spazio di lavoro, dove non c'è finestra: spazio.test.js)
+    const tutte = await page.evaluate(() => file360.Flow.compatibili([{ name: 'scansione.pdf', type: 'application/pdf' }]).length);
+    await openTool(page, 'comprimi', ['scansione.pdf']); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
     await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res .cf', { timeout: 60000 });
     ok(!(await page.getByText('Continua a lavorare').count()), 'c’è ancora «Continua a lavorare»');
     ok(await page.locator('.res-done', { hasText: 'Resta in' }).count() === 1, 'manca «Resta in …»');
@@ -1079,7 +1082,9 @@ test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue
   for (const [w, hh] of [[1500, 940], [1280, 720], [1920, 1080]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: hh } }); const page = await ctx.newPage();
     await page.goto(require('../lib').APP); await page.waitForSelector('.intent'); await page.waitForTimeout(500);
-    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
+    // il PDF si apre nello spazio di lavoro; tornando alla home con il documento aperto c'è il riquadro del file
+    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
     const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home .orb-work') || document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-f')].filter(c => c.offsetParent); const hero = document.querySelector('.orb-hero'); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 240).length, n: cards.length, nelCielo: !!wb.closest('.orb-hero.orb-open'), orbita: getComputedStyle(hero.querySelector('.orb-persp')).display, primo: cards[0] ? cards[0].getBoundingClientRect().top < innerHeight : false }; });
     ok(r.wb >= r.home * .93 && r.n >= 30 && r.narrow === 0 && r.nelCielo && r.orbita === 'none' && r.primo, w + ' ' + JSON.stringify(r));
     await ctx.close();
@@ -1093,7 +1098,8 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   ok(per.img.includes('immagini') && per.img.includes('ocr') && !per.img.includes('modifica'), 'img ' + per.img);
   ok(per.doc.includes('officepdf') && !per.doc.includes('comprimi'), 'docx ' + per.doc);
   ok(per.p7m.join() === 'firme', 'p7m ' + per.p7m);
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  const allaHome = async () => { await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 }); await page.evaluate(() => { location.hash = ''; }); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   const n = await page.locator('.wb-f').count();
   ok(n === per.pdf.length, `${n} schede per ${per.pdf.length} funzioni`);
   await page.locator('.wb-f-tab', { hasText: 'Pagine' }).click(); await page.waitForTimeout(200);
@@ -1102,7 +1108,7 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   await page.locator('.wb-docacts button', { hasText: 'Chiudi' }).click(); await page.waitForTimeout(600);
   const via = await page.evaluate(() => ({ open: !!document.querySelector('.orb-open'), orbita: getComputedStyle(document.querySelector('.orb-persp')).display, tiles: document.querySelectorAll('.wb-f').length }));
   ok(!via.open && via.orbita !== 'none' && via.tiles === 0, 'chiudi ' + JSON.stringify(via));
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   await page.locator('.wb-f[data-id=ruota]').click(); await page.waitForSelector('.toolhead', { timeout: 15000 });
   ok(/ruota/.test(page.url()) || await page.isVisible('.toolhead'), 'apre lo strumento con il file');
   await ctx.close();
@@ -2044,108 +2050,6 @@ test('Analisi di un contratto ricevuto: il contratto corretto non ha segnalazion
   ok(/senza approvazione specifica/.test(s2) && /Modifiche unilaterali/.test(s2) && /Rinnovo automatico/.test(s2), 'condizioni del servizio: ' + s2.slice(0, 900));
   ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0 && p2.errs.length === 0, [...page.errs, ...p2.errs].join(' | '));
-});
-test('Passa file: il telefono inquadra il QR, si abbina con il link, i file passano identici nei due sensi; poi basta il QR; il risultato di uno strumento si manda al telefono; si apre in un altro strumento senza perdere il collegamento', async b => {
-  const { page: pc } = await open(b, 'desk1440'); const { page: tel } = await open(b, 'iphoneSE');
-  const APPURL = pc.url().split('#')[0];
-  await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
-  const url1 = await pc.getAttribute('.pa-qr-img', 'data-url');
-  ok(url1.length < 200 && /#c=/.test(url1), 'QR troppo lungo o senza dati: ' + url1.length);
-  await tel.goto(APPURL + '#' + url1.split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-  ok(/Primo collegamento/.test(await tel.locator('.pa-msg').innerText()), 'il telefono nuovo non chiede l’abbinamento');
-  const link = await tel.evaluate(() => file360.Passa.linkAbbinamento());
-  await pc.fill('.pa-in-abb', link); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
-  await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 }); await pc.waitForTimeout(400);
-  const sas = t => (/Controllo (\d\d-\d\d)/.exec(t) || [])[1];
-  const sPc = sas(await pc.locator('.pa-stato').innerText()), sTel = sas(await tel.locator('.pa-stato').innerText());
-  ok(sPc && sPc === sTel, `codici di controllo diversi: ${sPc} / ${sTel}`);
-  await pc.locator('.pa-conf button', { hasText: 'Sì, coincide' }).click();
-  // dal telefono al computer
-  await tel.locator('.pa-main input[type=file]:not([capture])').setInputFiles(fx('foto-documento.jpg'));
-  await pc.waitForSelector('.pa-it.in .au-chip.ok', { timeout: 30000 });
-  ok(/foto-documento\.jpg/.test(await pc.locator('.pa-it.in').first().innerText()) && /arrivato, identico/.test(await pc.locator('.pa-it.in').first().innerText()), 'file non arrivato identico');
-  // un risultato qualsiasi si manda al telefono
-  await pc.evaluate(() => file360.showResult([{ name: 'risultato.pdf', bytes: new Uint8Array(200000).fill(3), type: 'application/pdf' }], { title: 'Pronto' }));
-  await pc.waitForSelector('.res-passa'); await pc.locator('.res-passa').first().click(); await pc.keyboard.press('Escape');
-  await tel.waitForSelector('.pa-it.in .au-chip.ok', { timeout: 30000 });
-  ok(/risultato\.pdf/.test(await tel.locator('.pa-list').innerText()), 'il risultato non è arrivato al telefono');
-  // apri in un altro strumento: il collegamento resta (pastiglia), e si torna indietro
-  await pc.locator('.pa-it.in .pa-open button', { hasText: 'Immagini' }).first().click(); await pc.waitForSelector('.pa-pill', { timeout: 10000 });
-  await pc.locator('.pa-pill').click(); await pc.waitForSelector('.pa-stato', { timeout: 10000 });
-  // seconda volta: il QR basta
-  await pc.locator('.pa-stato button', { hasText: 'Scollega' }).click(); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
-  const url2 = await pc.getAttribute('.pa-qr-img', 'data-url'); const t0 = Date.now();
-  await tel.goto(APPURL + '#' + url2.split('#')[1]); await tel.waitForSelector('.pa-stato', { timeout: 15000 }); await pc.waitForSelector('.pa-stato', { timeout: 15000 });
-  ok(Date.now() - t0 < 5000, 'secondo collegamento lento: ' + (Date.now() - t0) + ' ms');
-  ok(!(await pc.locator('.pa-conf').count()), 'chiede di nuovo la conferma del telefono già confermato');
-  ok(await tel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'il telefono scorre in orizzontale');
-  ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
-});
-test('Passa file: il telefono legge il QR con la fotocamera (in un altro browser) e l’immagine di abbinamento si trascina sul computer', async b => {
-  const fs = require('fs'), os = require('os'), path = require('path'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'passa-'));
-  let b2 = null;
-  try {
-    const { page: pc } = await open(b, 'desk1440'); await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
-    await pc.locator('.pa-qr-img').screenshot({ path: path.join(dir, 'qr.png') });
-    require('child_process').execFileSync('python3', ['-c', `
-from PIL import Image
-q=Image.open('${dir}/qr.png').convert('L'); W,H=1280,720; s=560; q=q.resize((s,s)); bg=Image.new('L',(W,H),90); bg.paste(q,((W-s)//2,(H-s)//2))
-y=bg.tobytes(); u=bytes([128])*((W//2)*(H//2)); f=open('${dir}/qr.y4m','wb'); f.write(b'YUV4MPEG2 W%d H%d F10:1 Ip A1:1 C420jpeg\\n'%(W,H))
-for i in range(20): f.write(b'FRAME\\n'+y+u+u)
-f.close()`]);
-    b2 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'qr.y4m')] });
-    const { page: tel, ctx } = await open(b2, 'iphoneSE'); await ctx.grantPermissions(['camera']);
-    await tel.evaluate(() => { location.hash = 'passa'; }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
-    await tel.locator('.pa-big').click(); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-    // l'immagine di abbinamento del telefono, trascinata (qui: scelta) sul computer
-    const img = await tel.evaluate(async () => { const f = await file360.Passa.immagineAbbinamento(); const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
-    fs.writeFileSync(path.join(dir, 'abbina.png'), Buffer.from(img, 'base64'));
-    await pc.locator('.pa-abb input[type=file]').setInputFiles(path.join(dir, 'abbina.png'));
-    // collegamento vero tra due browser (WebRTC): con la batteria che occupa tutti i processori può superare i 30 s
-    await tel.waitForSelector('.pa-stato', { timeout: 60000 }); await pc.waitForSelector('.pa-stato', { timeout: 60000 });
-    ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
-  } finally { await b2?.close(); fs.rmSync(dir, { recursive: true, force: true }); }
-});
-test('Passa file: se il telefono non raggiunge il computer (firewall, nome .local non risolto) dice perché e mostra un codice di rete; scritto sul computer, è il computer a chiamare il telefono', async b => {
-  const b2 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  try {
-    const { page: pc } = await open(b, 'desk1440'); const { page: tel, ctx } = await open(b2, 'iphoneSE'); await ctx.grantPermissions(['camera']);
-    const APP = pc.url().split('#')[0];
-    await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
-    await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-    await pc.fill('.pa-in-abb', await tel.evaluate(() => file360.Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
-    await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 });
-    await pc.locator('.pa-stato button', { hasText: 'Scollega' }).click(); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
-    await tel.evaluate(() => { const o = file360.Passa.leggiQR; file360.Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(() => '10.255.255.1'); return q; }; });
-    await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]);
-    await tel.waitForSelector('.pa-netcode', { timeout: 40000 });
-    ok(/non risponde|non trova/.test(await tel.locator('.pa-diag').innerText()), 'la causa non è spiegata');
-    await pc.fill('.pa-in-rete', await tel.locator('.pa-netcode').innerText()); await pc.locator('.pa-abb-in button', { hasText: 'Collega' }).click();
-    await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 });
-    ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
-  } finally { await b2.close(); }
-});
-test('Passa file: con l’indirizzo IP del computer scritto una volta, il telefono si collega solo inquadrando anche se non risolve il nome .local', async b => {
-  const b2 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  try {
-    const { page: pc } = await open(b, 'desk1440'); const { page: tel, ctx } = await open(b2, 'iphoneSE'); await ctx.grantPermissions(['camera']);
-    const APP = pc.url().split('#')[0];
-    await pc.evaluate(() => { location.hash = 'passa'; }); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 });
-    await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]); await tel.waitForSelector('.pa-abb', { timeout: 20000 });
-    await pc.fill('.pa-in-abb', await tel.evaluate(() => file360.Passa.linkAbbinamento())); await pc.locator('.pa-abb-in button', { hasText: 'Abbina' }).click();
-    await pc.waitForSelector('.pa-stato', { timeout: 20000 }); await tel.waitForSelector('.pa-stato', { timeout: 20000 });
-    const ip = await tel.evaluate(async () => { const st = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null); const p = new RTCPeerConnection(); p.createDataChannel('x'); await p.setLocalDescription(await p.createOffer()); await new Promise(r => setTimeout(r, 1500)); st?.getTracks().forEach(t => t.stop()); return (/ (\d+\.\d+\.\d+\.\d+) \d+ typ host/.exec(p.localDescription.sdp) || [])[1]; });
-    ok(ip, 'indirizzo della macchina non trovato');
-    await pc.locator('.pa-stato button', { hasText: 'Scollega' }).click(); await pc.waitForSelector('.pa-qr-img svg', { timeout: 20000 }); await tel.waitForSelector('.pa-big', { timeout: 20000 });
-    const prima = await pc.getAttribute('.pa-qr-img', 'data-url');
-    await pc.locator('.pa-ip summary').click(); await pc.fill('.pa-in-ip', ip); await pc.locator('.pa-in-ip').press('Tab');
-    await pc.waitForFunction(u => document.querySelector('.pa-qr-img')?.dataset.url && document.querySelector('.pa-qr-img').dataset.url !== u, prima, { timeout: 20000 });
-    await tel.evaluate(() => { const o = file360.Passa.leggiQR; file360.Passa.leggiQR = t => { const q = o(t); if (q) q.addr = q.addr.map(a => /\.local$/.test(a) ? '10.255.255.1' : a); return q; }; });
-    await tel.goto(APP + '#' + (await pc.getAttribute('.pa-qr-img', 'data-url')).split('#')[1]);
-    await tel.waitForSelector('.pa-stato, .pa-netcode', { timeout: 30000 });
-    ok(await tel.locator('.pa-stato').count() === 1, 'con l’indirizzo del computer nel QR ha chiesto comunque il codice');
-    ok(pc.errs.length === 0 && tel.errs.length === 0, [...pc.errs, ...tel.errs].join(' | '));
-  } finally { await b2.close(); }
 });
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte

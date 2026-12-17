@@ -28,7 +28,7 @@ const misure = () => {
   }
   return { larghezza, tagliati, sovr: sovr.slice(0, 6) };
 };
-const tocco = () => [...document.querySelectorAll('#main .orb-hero button, #main .orb-hero a.orb-guide, #main .orb-jump a, #main .orb-bx, #main .orb-cat, #main .orb-act, #main .orb-mode button, #main .orb-net-c, #main .pa-diretto-b, #main .pa-torna-b, #main .rt-card .btn, #main .wb-f, #main .wb-f-tab, #main .orb-hero .wb-docacts .btn')]
+const tocco = () => [...document.querySelectorAll('#main .orb-hero button, #main .orb-hero a.orb-guide, #main .orb-jump a, #main .orb-bx, #main .orb-cat, #main .orb-act, #main .orb-mode button, #main .orb-net-c, #main .rt-card .btn, #main .wb-f, #main .wb-f-tab, #main .orb-hero .wb-docacts .btn')]
   .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).pointerEvents !== 'none'; })
   .map(e => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) }))
   .filter(x => x.w < 44 || x.h < 44);
@@ -102,6 +102,10 @@ const illustrazioni = () => {
     await p.evaluate(async () => { const r = await fetch('/'); void r; });
     const pdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'contratto.pdf')).toString('base64');
     await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await file360.Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
+    // il PDF si apre nello spazio di lavoro (menu degli strumenti, barra del documento); poi la home con il documento aperto
+    await p.waitForSelector('.tool[data-spazio].sl-vedi .v-canvas', { timeout: 20000 }); await p.waitForTimeout(1200);
+    await foto('08a-spazio-di-lavoro'); await axe('spazio di lavoro'); await controlla('spazio di lavoro');
+    await p.evaluate(() => { location.hash = ''; });
     await p.waitForSelector('.wb-doc', { timeout: 20000 }); await p.evaluate(() => document.querySelector('#main').scrollTo(0, 0)); await p.waitForTimeout(1800); await foto('08-documento'); await axe('home con documento'); await controlla('home con documento');
     await foto('08b-funzioni', '.wb-fun');
     // novità e cronologia
@@ -109,8 +113,7 @@ const illustrazioni = () => {
     await p.locator('.nv-pop button', { hasText: 'Tutte le versioni' }).click(); await p.waitForSelector('.nv-lista'); await foto('10-cronologia', '.nv-modal'); await controlla('cronologia');
     await p.keyboard.press('Escape');
     // passa file e rete dello studio
-    await p.goto(BASE + '/passa-file/'); await p.waitForSelector('.pa-diretto-b'); await p.click('.pa-diretto-b'); await p.waitForSelector('.pa-torna-b'); await p.waitForTimeout(1500); await foto('11-passa'); await controlla('passa: telefono e computer');
-    await p.click('.pa-torna-b'); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
+    await p.goto(BASE + '/passa-file/'); await p.waitForSelector('.rt-crea, .rt-grid, .rt-vuoto', { timeout: 15000 }); await foto('12-rete-prima-volta'); await controlla('rete: prima volta'); await axe('rete');
     segna(vista, 'tutte', 'G6 errori', !errori.length, errori.slice(0, 4).join(' | '));
     await ctx.close();
   }

@@ -94,6 +94,30 @@ async function scarica(cartella) {
       return true;
     }
   });
+  // in locale i file possono essere già in sito/mappa (pubblicazioni di prima della fase 4.3): si collegano, se identici
+  const altrove = path.join(ROOT, 'sito', 'mappa');
+  let collegati = 0;
+  if (path.resolve(cartella) !== altrove)
+    for (let i = manca.length - 1; i >= 0; i--) {
+      const [rel, f] = manca[i],
+        src = path.join(altrove, rel),
+        dst = path.join(cartella, rel);
+      try {
+        if (fs.statSync(src).size !== f.byte || (await impronta(src)) !== f.sha256) continue;
+      } catch {
+        continue;
+      }
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.rmSync(dst, { force: true });
+      try {
+        fs.linkSync(src, dst);
+      } catch {
+        fs.copyFileSync(src, dst);
+      }
+      manca.splice(i, 1);
+      collegati++;
+    }
+  if (collegati) console.log(`mappa: ${collegati} file presi da sito/mappa`);
   const tot = manca.reduce((a, [, f]) => a + f.byte, 0);
   console.log(`mappa: ${voci.length - manca.length} file già presenti, ne scarico ${manca.length} (${mb(tot)}) dalla release ${el.rilascio}`);
   const t0 = Date.now();

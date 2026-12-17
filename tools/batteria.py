@@ -29,7 +29,7 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
 CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'telefono', 'zip', 'apri', 'installa', 'cartella', 'tastodestro']
+SUITE = ['spazio', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench']
 
 
@@ -107,6 +107,11 @@ def main():
     rosse, sole, tempi = [], [], {}
     t_inizio = time.time()
 
+    # 0. dati della mappa stradale (fuori da git, fase 4.3): si scaricano solo la prima volta, poi solo se cambiano
+    v, s, rc = esegui('mappa', ['node', 'tools/mappa.mjs', 'scarica'], {}, 1800, None, out)
+    riga(f"{'✓' if v else '✗'} dati della mappa  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/mappa.log)'))
+    if not v:
+        print('BATTERIA ROSSA: mappa'); return 1
     # 1. build (file unico e sito: «--sito» rifà anche dist/file360.html) e controlli del codice, prima di tutto
     v, s, rc = esegui('build', ['python3', 'build.py', '--sito'], {}, 900, None, out)
     riga(f"{'✓' if v else '✗'} build e sito  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/build.log)'))

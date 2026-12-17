@@ -11,7 +11,7 @@ import { Projects } from './progetti.js';
 import { Activity, Ricette } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { seoHome, setMeta, siteFoot } from './sito-pagine.js';
-import { monta } from './stati.js';
+import { montaConStati } from './stati.js';
 import { FISCAL_GROUP, GROUPS, TOOLS } from './strumenti-elenco.js';
 import { BgFlow } from '../ux.js';
 /* La home e il menu: colonna laterale, preferiti, ricerca, profili, pagine */
@@ -550,7 +550,7 @@ export function showHome() {
     Favs.on(marks);
     onLeave(() => Favs.off(marks));
   }
-  monta(
+  montaConStati(
     main,
     h(
       'div',
@@ -723,7 +723,7 @@ export function showPage(id) {
   document.title = P.title + ' · file360';
   const main = $('#main');
   const body = h('div', { class: 'page-body' });
-  monta(
+  montaConStati(
     main,
     h(
       'div',

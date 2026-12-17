@@ -1,6 +1,11 @@
 /* Stile di rete-vista.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer ds{
+.pa-cam{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-4);padding:var(--s-4);background:#000;color:#fff}
+.pa-video{width:100%;max-width:640px;max-height:70vh;object-fit:cover;border-radius:var(--r-lg)}
+.pa-mirino{position:absolute;width:min(62vw,300px);aspect-ratio:1;border:3px solid rgb(255 255 255/.9);border-radius:var(--r-xl);box-shadow:0 0 0 100vmax rgb(0 0 0/.35);pointer-events:none}
+.pa-cam-t{margin:0;font:600 16px/22px var(--font);text-align:center;position:relative}
+.pa-cam .btn,.ch-m{position:relative}
 .rt-cod{font:700 22px/30px var(--mono);letter-spacing:.08em;padding:var(--s-3) var(--s-4);border-radius:var(--r-lg);background:var(--surface-2);text-align:center;user-select:all;overflow-wrap:anywhere}
 .rt-codice{display:flex;flex-direction:column;gap:var(--s-3)}
 .rt-imp{padding:var(--s-3) var(--s-4);border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
@@ -103,7 +108,6 @@
 .ch-back{min-width:44px;min-height:44px;place-items:center}
 .ch-piu{display:inline-grid;place-items:center;margin-left:auto;min-width:44px;min-height:44px}
 .ch-h-az{display:none;position:absolute;z-index:6;top:calc(100% - 4px);right:var(--s-3);flex-direction:column;align-items:stretch;gap:2px;min-width:220px;padding:var(--s-1);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow-lg)}
-.ch-h-az.open{display:flex}
 }
 .ch-schermo,.ch-chiedi{gap:6px}
 @media (max-width:1180px){
@@ -114,7 +118,6 @@
 .ch-live-r{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap;font:400 14px/20px var(--font)}
 .ch-live-r > span:not(.small){margin-right:auto}
 .ch-live-r .sc-rec{width:8px;height:8px}
-.ch-m{position:relative}
 .ch-m-az{position:absolute;top:2px;right:var(--s-2);display:flex;gap:2px;opacity:0;transition:opacity .15s}
 .ch-m:hover .ch-m-az,.ch-m:focus-within .ch-m-az{opacity:1}
 @media (pointer:coarse){

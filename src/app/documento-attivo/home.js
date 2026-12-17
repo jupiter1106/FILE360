@@ -1,3 +1,4 @@
+import { Apri } from '../apri.js';
 import { Moduli, cameraButton, carica, fmtSize, iconBtn, isImage, isPdf, osservaDoc, plural, toast } from '../avvio.js';
 import { Counter, KIND_COLOR, KIND_LABEL, attivo, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
@@ -5,7 +6,7 @@ import { closeDoc, confirmReplace, cur, end, go, start } from './versioni.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
 import { CAT_STYLE, InstallTip, dropOpens, starWrap } from '../home.js';
 import { pdfDocument } from '../librerie.js';
-import { handoff, onLeave } from '../navigazione.js';
+import { handoff, nav, onLeave } from '../navigazione.js';
 import { Orbita } from '../orbita.js';
 import { Favs } from '../preferiti-comandi.js';
 import { Projects, Resume } from '../progetti.js';
@@ -99,9 +100,21 @@ export function homePanel() {
     if (typeof Counter !== 'undefined') Counter.files(list);
     await Promise.all(list.map(sniff));
     if (list.length === 1 && kindOf(list[0]) === 'pdf') {
+      // un PDF si apre subito in visualizzazione, nello spazio di lavoro: gli strumenti a lato, il documento al centro
       attivo.WB = [];
       await start(list[0]);
-    } else {
+      attivo.spazio = true;
+      nav('documento');
+      return;
+    }
+    if (list.length === 1 && typeof Apri !== 'undefined') {
+      // un file di un altro tipo (foto, fattura, bilancio, Word, ZIP…): si apre nel visore, con «Lavora sul file» a lato
+      end();
+      attivo.WB = [];
+      Apri.mostra(list);
+      return;
+    }
+    {
       end();
       if (typeof Projects !== 'undefined') {
         if (!attivo.WB.length) await Projects.close();
@@ -213,6 +226,7 @@ export function homePanel() {
             h(
               'div',
               { class: 'row wb-docacts' },
+              h('button', { class: 'btn sm primary wb-riprendi', onclick: () => nav('documento') }, ic('eye', 15), 'Riprendi il lavoro'),
               h('button', { class: 'btn sm', onclick: downloadCurrent }, ic('download', 15), 'Scarica'),
               h('button', { class: 'btn sm ghost', onclick: () => input.click() }, ic('upload', 15), 'Apri un altro file'),
               h(

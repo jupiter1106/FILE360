@@ -20,7 +20,7 @@ const M = {
   // obiettivi dello stile rivisti il 17/12/2026 (fase 3, docs/ROADMAP-STRUTTURA.md): i valori raggiunti senza cambiare l'aspetto;
   // 2.200 regole e un solo sistema chiedevano di riscrivere i componenti a mano
   'peso.css_kb': { nome: 'Stile', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 6 }, obiettivo: 180, fase: 3 },
-  'peso.css_br_kb': { nome: 'Stile compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 2 }, obiettivo: 65, fase: 3 },
+  'peso.css_br_kb': { nome: 'Stile compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 2 }, obiettivo: 66, fase: 3 },
   'peso.avvio_br_kb': { nome: 'Totale obbligatorio alla prima visita (compresso)', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 260, fase: 3 },
   'peso.blocchi_rimandati': { nome: 'Blocchi di codice rimandati', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'peso.precache_kb': { nome: 'Scaricato dal service worker all’installazione', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 2 },

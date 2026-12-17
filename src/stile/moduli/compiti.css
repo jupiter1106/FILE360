@@ -74,7 +74,6 @@
 .cp-sb.done[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
 .cp-det-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--s-3) var(--s-4);padding:var(--s-4);border-radius:var(--r);background:var(--surface-2)}
 .cp-det-g .row{gap:var(--s-2);flex-wrap:wrap}
-.cp-det-g .input{min-width:0}
 .cp-pers{align-items:center}
 .cp-pchip{display:inline-flex;align-items:center;gap:6px;font:500 14px/20px var(--font)}
 .cp-descr{min-height:88px;resize:vertical}

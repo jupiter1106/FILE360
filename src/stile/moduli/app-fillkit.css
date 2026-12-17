@@ -13,6 +13,3 @@
 .fm-list{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto}
 .fm-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm)}
 }
-@layer ds{
-.sig-nota{margin:10px 0 0}
-}

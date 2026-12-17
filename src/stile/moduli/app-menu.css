@@ -2,6 +2,7 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer ds{
 .dr-top{position:relative;display:flex;align-items:flex-start;gap:12px}
+.dr-logo>svg,.dr-logo>.logo-live{width:64px;height:64px;filter:drop-shadow(0 10px 18px rgb(255 61 127/.35))}
 .dr-wm{font:700 32px/1 var(--font-display);letter-spacing:-.05em;color:#F4F2FF}
 .dr-motto{margin:7px 0 0;font:500 14px/1.35 var(--font);color:#CFC9F2}
 .dr-x:hover{background:#221D45}

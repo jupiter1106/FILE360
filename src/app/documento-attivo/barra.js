@@ -122,7 +122,7 @@ function moreMenu() {
   );
 }
 
-function pageMenu(anchor) {
+export function pageMenu(anchor) {
   const N = cur().pages || 1;
   const inp = h('input', { class: 'input', type: 'number', min: 1, max: N, value: Math.min(curPage(), N), style: { width: '76px' } });
   const go2 = k => {

@@ -35,7 +35,6 @@
 .group-t{font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);margin-bottom:var(--s-2)}
 .group-sub{font:500 13px/16px var(--font);text-transform:none;letter-spacing:0;opacity:1}
 .tool-group.fiscal .group-t{color:var(--muted)}
-.tool-card .t-text{display:flex;flex-direction:column;gap:1px;min-width:0}
 .tool-card .t-drop{border-radius:inherit}
 html[data-anim=off] .tool-card.dropping .t-drop svg{animation:none!important}
 }

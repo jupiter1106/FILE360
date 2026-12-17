@@ -22,7 +22,7 @@ import re, sys, pathlib, json
 
 ROOT = pathlib.Path(__file__).resolve().parents[2] / 'src'
 LEGACY = ['style.css']
-DS = ['ds-hue.css', 'ds.css']
+DS = ['ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css']
 NUOVI = re.compile(r'color-mix|oklch|oklab|\blch\(|\blab\(|light-dark|\b\d*\.?\d+(dvh|svh|lvh|dvw|svw|lvw|cqw|cqh|cqi|cqb)\b|anchor|round\(|rem\(|mod\(', re.I)
 
 
