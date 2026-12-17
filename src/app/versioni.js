@@ -13,6 +13,22 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.19',
+    nome: 'Strumenti a portata',
+    data: '2026-12-17',
+    punti: [
+      [
+        'meglio',
+        'Scegli uno strumento dalla home e carica il file: a lato compare il menu con tutti gli strumenti adatti a quel file e passi dall’uno all’altro senza ricaricarlo.',
+      ],
+      [
+        'nuovo',
+        'Il menu degli strumenti c’è anche per immagini, fatture elettroniche, archivi ZIP e documenti Office, o più file insieme: lo strumento scelto riceve gli stessi file.',
+      ],
+      ['meglio', 'Il primo risultato di uno strumento si vede nella finestra di sempre; dopo, ogni passaggio diventa una nuova versione senza fermarti.'],
+    ],
+  },
+  {
     v: '2.18.1',
     nome: 'Strumenti in fila',
     data: '2026-12-17',

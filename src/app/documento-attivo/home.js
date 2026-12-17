@@ -103,7 +103,6 @@ export function homePanel() {
       // un PDF si apre subito in visualizzazione, nello spazio di lavoro: gli strumenti a lato, il documento al centro
       attivo.WB = [];
       await start(list[0]);
-      attivo.spazio = true;
       nav('documento');
       return;
     }

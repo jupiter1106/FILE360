@@ -195,22 +195,21 @@ export function showResultNow(
       console.warn(e);
     }
   // spazio di lavoro: la nuova versione non ferma il lavoro con una finestra; un avviso (Anteprima, Scarica, Annulla) e si
-  // continua dal menu degli strumenti. Lo stesso se il documento era già a posto
+  // continua dal menu degli strumenti. Lo stesso se il documento era già a posto. Il primo risultato nella pagina di uno
+  // strumento resta nella finestra di sempre (Flow.primaFinestra)
   const SL = Moduli.SpazioLavoro;
-  if ((fr.pushed || fr.unchanged) && outputs.length === 1 && SL && SL.dentro(Stato.strumento) && document.querySelector('#main > .tool[data-spazio]')) {
+  if (
+    (fr.pushed || fr.unchanged) &&
+    outputs.length === 1 &&
+    !Flow.primaFinestra() &&
+    SL &&
+    SL.dentro(Stato.strumento) &&
+    document.querySelector('#main > .tool[data-spazio]')
+  ) {
     if (fr.pushed) SL.nuovaVersione();
     else toast('Il documento era già a posto: nessuna nuova versione');
     return;
   }
-  // primo risultato nella pagina di uno strumento: si vede qui sotto, nella finestra di sempre; da qui in poi il documento
-  // si lavora nello spazio di lavoro (il modulo arriva mentre si guarda il risultato)
-  if (
-    fr.pushed &&
-    outputs.length === 1 &&
-    Flow.compatibili([{ name: 'documento.pdf', type: 'application/pdf' }]).includes(Stato.strumento) &&
-    Flow.entraSpazio()
-  )
-    carica('SpazioLavoro').catch(() => {});
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
   const COMPARE = new Set(['comprimi', 'pdfa', 'oscura', 'numeri', 'ocr', 'modifica', 'moduli', 'ruota']);
   if (fr.pushed && COMPARE.has(Stato.strumento) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') {
