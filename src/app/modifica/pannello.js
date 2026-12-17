@@ -200,7 +200,7 @@ export function modificaPannello(md) {
       pd = md.pageData.get(pi);
     const help = {
       edittext:
-        'Clicca un paragrafo o una cella per riscriverlo: va a capo da solo. Seleziona alcune parole per cambiarne stile o colore. Per spostare più elementi, trascina un rettangolo su uno spazio vuoto o usa Ctrl+clic.',
+        'Clicca nel testo e scrivi, come in Word: il cursore va tra le lettere che clicchi, trascinando selezioni le parole, il tasto destro prende la parola intera (di nuovo: il paragrafo). Le frecce passano da un paragrafo all’altro. Per spostare un paragrafo usa la maniglia viola; per più elementi trascina un rettangolo su uno spazio vuoto o usa Ctrl+clic.',
       select: 'Clicca su un elemento per selezionarlo, trascinalo per spostarlo, usa il pallino per ridimensionarlo. Canc per eliminarlo.',
       text: 'Clicca dove vuoi scrivere, oppure trascina per creare una casella larga quanto vuoi (il testo va a capo da solo).',
       hl: 'Trascina sopra l’area da evidenziare.',

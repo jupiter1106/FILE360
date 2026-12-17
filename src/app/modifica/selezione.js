@@ -828,6 +828,8 @@ export function modificaSelezione(md) {
         md.findReplace();
         return;
       }
+      // dal bordo del paragrafo le frecce passano a quello sopra o sotto (come in Word)
+      if (md.frecciaAlBordo(ev, it, el)) return;
       // scrittura dal vivo su una scansione: frecce su/giù e Inizio/Fine seguono le righe che si vedono (non il testo nascosto);
       // con Maiusc si estende la selezione
       if (md.live && md.live.it === it && md.live.map && !mod && !ev.altKey && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(ev.key)) {
