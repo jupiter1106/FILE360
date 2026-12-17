@@ -762,9 +762,7 @@ export async function startOrder(stage, files) {
         h(
           'div',
           { class: 'muted small' },
-          IS_TOUCH
-            ? 'Le pagine nuove vanno dopo quelle selezionate, o in fondo.'
-            : 'Oppure trascinali sulle pagine, nel punto in cui li vuoi, o incollali con Ctrl+V.',
+          IS_TOUCH ? 'Le pagine nuove vanno dopo quelle selezionate, o in fondo.' : 'O trascinali sulle pagine, o incollali con Ctrl+V.',
         ),
       ),
       sec(
@@ -888,7 +886,7 @@ export async function startOrder(stage, files) {
       h(
         'div',
         { class: 'hint' },
-        'Usa le frecce sotto ogni miniatura per spostamenti di precisione, l’icona copia per duplicare, quella di estrazione per salvare la pagina in un PDF a sé e il cestino per eliminare.',
+        'Sotto ogni miniatura: frecce per spostarla, tasti per girarla, duplica, estrai, pagina bianca e cestino. Da tastiera: R gira, Ctrl+C e Ctrl+V copiano e incollano.',
       ),
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('check', 18), 'Applica le modifiche')],
