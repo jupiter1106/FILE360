@@ -91,8 +91,8 @@ if (mancano.length) { console.error('ERRORE: carica chiede nomi che nessun modul
 // in sottofondo prima ciò che serve a ogni strumento che si apre (openTool aspetta CON_LO_STRUMENTO): chi clicca subito
 // dopo l'avvio trova già pronta la parte comune e aspetta solo il modulo dello strumento; poi gli altri, in ordine
 const PRIMA = ['app/promo.js', 'app/loader.js', 'app/seo-testi.js', 'app/risultato.js',
-  // poi la base degli strumenti più usati (Unisci, Comprimi, Dividi, Ruota…), prima dei motori grandi (OCR, analisi)
-  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js', 'app/dividi-ruota.js', 'app/organizza-numera.js'];
+  // poi la base degli strumenti più usati (Pagine, Comprimi…), prima dei motori grandi (OCR, analisi)
+  'app/attrezzi-pdf.js', 'app/visore.js', 'app/docstruct.js', 'app/immagini.js', 'app/strumenti-pagine.js', 'app/pagine.js', 'app/organizza-numera.js'];
 const ordineSottofondo = () => {
   const L = rimandati.map((f, i) => SOTTOFONDO(f) ? i : -1).filter(i => i >= 0);
   const pos = i => { const k = PRIMA.indexOf(rimandati[i]); return k < 0 ? PRIMA.length : k; };

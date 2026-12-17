@@ -142,7 +142,8 @@ export const SEO = (() => {
    App shell: tool registry, routing, home, dropzone
    ===================================================================== */
 // registro degli strumenti: «avvio» è il nome della funzione che costruisce lo strumento (openTool la chiede a carica, che
-// scarica ed esegue il suo codice solo allora), chiamata con (stage, files, t, opz)
+// scarica ed esegue il suo codice solo allora), chiamata con (stage, files, t, opz). Organizza, Ruota, Unisci e Dividi
+// aprono la stessa vista Pagine (pagine.js): opz.fuoco dice quale parte del pannello va in cima
 // i file che i due strumenti dei contratti leggono (anche scansionati: OCR)
 const ACCETTA_CONTRATTO = '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*';
 
@@ -155,7 +156,8 @@ export const TOOLS = {
     accept: '.pdf,application/pdf,' + IMG_ACCEPT,
     multiple: true,
     desc: 'Combina più PDF (e immagini) in un unico documento, nell’ordine che preferisci.',
-    avvio: 'startMerge',
+    avvio: 'startPagine',
+    opz: { fuoco: 'unisci' },
   },
   immagini: {
     title: 'Immagini in PDF',
@@ -195,7 +197,8 @@ export const TOOLS = {
     accept: '.pdf,application/pdf',
     multiple: false,
     desc: 'Separa ogni pagina, dividi ogni N pagine, per intervalli o estrai solo quelle scelte.',
-    avvio: 'startSplit',
+    avvio: 'startPagine',
+    opz: { fuoco: 'dividi' },
   },
   assistente: {
     title: 'Prepara il file per un uso',
@@ -275,7 +278,8 @@ export const TOOLS = {
     accept: '.pdf,application/pdf',
     multiple: false,
     desc: 'Ruota singole pagine, quelle selezionate o l’intero documento.',
-    avvio: 'startRotate',
+    avvio: 'startPagine',
+    opz: { fuoco: 'ruota' },
   },
   ordina: {
     title: 'Organizza pagine',
@@ -285,7 +289,8 @@ export const TOOLS = {
     accept: '.pdf,application/pdf',
     multiple: false,
     desc: 'Riordina le pagine trascinandole, aggiungi pagine bianche, duplicale o eliminale.',
-    avvio: 'startOrder',
+    avvio: 'startPagine',
+    opz: { fuoco: 'ordina' },
   },
   numeri: {
     title: 'Numeri di pagina e intestazioni',

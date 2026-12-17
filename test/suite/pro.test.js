@@ -81,7 +81,7 @@ test('dividi per documento: un PDF con 3 fatture e uno con 3 cedolini diventano 
   }
   // un taglio tolto a mano: le prime due fatture diventano un file solo
   const { page } = await open(b, 'desk1440'); await openTool(page, 'dividi', ['fatture-multiple.pdf']); await page.locator('.seg button', { hasText: 'Per documento' }).click(); await page.waitForSelector('.split-name', { timeout: 40000 });
-  await page.locator('.cards .card').nth(2).click(); await page.waitForTimeout(300);
+  await page.locator('.cards .card').nth(2).locator('.pg-forbice').click(); await page.waitForTimeout(300);
   ok(await page.locator('.split-name').count() === 2, 'il taglio manuale non funziona');
 });
 test('QR di pagamento: IBAN sbagliato segnalato; dati scritti a mano → PNG; stampato sulla fattura PDF', async b => {

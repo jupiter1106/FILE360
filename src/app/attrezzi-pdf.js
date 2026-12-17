@@ -1,4 +1,5 @@
 import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
+import { docAttivo } from './documento-attivo.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
@@ -106,6 +107,25 @@ export function rangesText(list) {
   }
   return out.join(', ');
 }
+
+/* ---------- le pagine scelte in «Pagine», condivise con gli altri strumenti ----------
+   Le pagine selezionate nella vista Pagine valgono anche cambiando strumento (OCR, Excel, Numeri, Filigrana partono già
+   «su queste pagine»), per il documento aperto e finché ha lo stesso numero di pagine. Stanno nel documento attivo:
+   aprendo un altro documento non valgono più. */
+export const Scelte = {
+  metti(pagine, n) {
+    docAttivo.scelte = docAttivo.S && pagine?.length && pagine.length < n ? { S: docAttivo.S, pagine: [...pagine], n } : null;
+  },
+  prendi(n) {
+    const s = docAttivo.scelte;
+    return s && s.S === docAttivo.S && s.n === n ? s.pagine : null;
+  },
+  // «2-4, 7», o null se non c'è una selezione per questo documento
+  testo: n => {
+    const p = Scelte.prendi(n);
+    return p ? rangesText(p) : null;
+  },
+};
 
 /* ---------- estrai pagine (Organizza, Modifica) ----------
    Le pagine estratte diventano un PDF in più; il documento di partenza resta com'è, oppure (se si sceglie di toglierle)

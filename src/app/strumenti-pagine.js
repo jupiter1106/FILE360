@@ -1,4 +1,4 @@
-import { ensurePdf, inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
+import { ensurePdf, inParallel, makeSortable, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
 import {
   MAX_CANVAS_PX,
   canvasToBytes,
@@ -6,7 +6,6 @@ import {
   checkbox,
   fmtSize,
   iconBtn,
-  isImage,
   lazyThumb,
   loadLib,
   modal,
@@ -16,18 +15,17 @@ import {
   seg,
   showResult,
   stripExt,
-  toast,
 } from './avvio.js';
-import { DocStruct } from './docstruct.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
-import { PDFDocument, PDFLib } from './librerie.js';
+import { PDFDocument } from './librerie.js';
 import { acceptFiles, onLeave } from './navigazione.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-strumenti-pagine.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-strumenti-pagine');
-/* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
+/* file360 · strumenti sulle pagine: Comprimi, Immagini in PDF e la scheda di pagina comune (pageCard, anteprima grande).
+   Organizza, Ruota, Unisci e Dividi sono la vista Pagine (pagine.js). Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */
 export async function startImages(stage, files, tool) {
   const items = [];
@@ -312,270 +310,6 @@ export async function startImages(stage, files, tool) {
         showResult(outs, { zipName: 'immagini-pdf.zip' });
       },
       { cancellable: true },
-    );
-  }
-}
-
-/* ----------------------------- UNISCI ------------------------------ */
-export async function startMerge(stage, files, tool) {
-  const items = [];
-  let seq = 0;
-  const cardEls = new Map();
-  const grid = h('div', { class: 'cards' });
-  const picker = h('input', {
-    type: 'file',
-    accept: tool.accept,
-    multiple: true,
-    hidden: true,
-    onchange: async () => {
-      const f = acceptFiles(tool, picker.files);
-      picker.value = '';
-      if (f.length) await addFiles(f);
-    },
-  });
-  const addCard = h(
-    'button',
-    { class: 'card add-card', onclick: () => picker.click() },
-    ic('plus', 30),
-    'Aggiungi file',
-    h('span', { class: 'small muted' }, 'o trascinali qui'),
-  );
-  const nameIn = h('input', { class: 'input', value: 'documento-unito.pdf' });
-  const summary = h('div', { class: 'muted small' });
-  const runBtn = h('button', { class: 'btn primary big btn-run', onclick: run }, ic('merge', 18), 'Unisci PDF');
-
-  async function makeItem(f) {
-    if (isImage(f)) {
-      const frames = await decodeImageFile(f);
-      onLeave(() => frames.forEach(fr => URL.revokeObjectURL(fr.url)));
-      return { key: 'k' + ++seq, kind: 'img', file: f, name: f.name, size: f.size, pages: frames.length, frames, url: frames[0].url };
-    }
-    const d = await openPdf(f);
-    return { key: 'k' + ++seq, kind: 'pdf', file: f, name: f.name, size: f.size, pages: d.numPages, doc: d };
-  }
-  async function addFiles(list, first = false) {
-    Busy.show('Lettura dei file…');
-    const errs = [];
-    try {
-      for (const [i, f] of list.entries()) {
-        Busy.set(i / list.length, f.name);
-        try {
-          items.push(await makeItem(f));
-        } catch (e) {
-          errs.push([e, f]);
-        }
-      }
-    } finally {
-      Busy.hide();
-    }
-    if (first && !items.length && errs.length) {
-      const e = errs[0][0];
-      e.file = errs[0][1];
-      throw e;
-    }
-    errs.forEach(([e, f]) => Errors.show(e, { file: f, skipped: items.length > 0 }));
-    if (items.length && nameIn.value === 'documento-unito.pdf') nameIn.value = stripExt(items[0].name) + '-unito.pdf';
-    render();
-  }
-  function cardFor(it) {
-    if (cardEls.has(it.key)) return cardEls.get(it.key);
-    const thumb = h('div', { class: 'thumb' });
-    if (it.kind === 'pdf') thumb.append(lazyThumb(it.doc.pdfjs, 1, h('canvas'), 130, 170));
-    else thumb.append(h('img', { src: it.url, alt: '' }));
-    const el = h(
-      'div',
-      { class: 'card', draggable: true, dataset: { sort: it.key } },
-      h('span', { class: 'badge' }),
-      h(
-        'button',
-        {
-          class: 'icon-btn card-x',
-          title: 'Rimuovi',
-          onclick: e => {
-            e.stopPropagation();
-            const i = items.indexOf(it);
-            if (i >= 0) items.splice(i, 1);
-            cardEls.delete(it.key);
-            render();
-          },
-        },
-        ic('x', 14, 2.4),
-      ),
-      thumb,
-      h(
-        'div',
-        { class: 'card-meta' },
-        h('div', { class: 'card-name', title: it.name }, it.name),
-        h(
-          'div',
-          { class: 'muted small' },
-          (it.kind === 'img' ? (it.pages > 1 ? `Immagine · ${it.pages} pagine` : 'Immagine') : plural(it.pages, 'pagina', 'pagine')) + ' · ' + fmtSize(it.size),
-        ),
-      ),
-      h(
-        'div',
-        { class: 'card-acts' },
-        iconBtn('left', 'Sposta prima', () => moveIt(it, -1)),
-        iconBtn('right', 'Sposta dopo', () => moveIt(it, 1)),
-      ),
-    );
-    // anteprima grande: tutte le pagine del file, con il suo nome
-    el._look = {
-      ...(it.kind === 'pdf' ? { pdfjs: it.doc.pdfjs } : { urls: it.frames.map(f => f.url) }),
-      pages: Array.from({ length: it.pages }, (_, k) => k + 1),
-      label: p => (it.pages > 1 ? `${it.name} · pagina ${p} di ${it.pages}` : it.name),
-    };
-    thumb.append(lookBtn(el));
-    cardEls.set(it.key, el);
-    return el;
-  }
-  function moveIt(it, d) {
-    const i = items.indexOf(it),
-      j = i + d;
-    if (i < 0 || j < 0 || j >= items.length) return;
-    items.splice(i, 1);
-    items.splice(j, 0, it);
-    render();
-    keepMoveFocus(
-      cardFor(it),
-      d < 0 ? 'Sposta prima' : 'Sposta dopo',
-      d < 0 ? 'Sposta dopo' : 'Sposta prima',
-      `${it.name}: posizione ${j + 1} di ${items.length}`,
-    );
-  }
-  function render() {
-    grid.replaceChildren(...items.map(cardFor), addCard);
-    items.forEach((it, i) => {
-      const c = cardFor(it);
-      c.querySelector('.badge').textContent = i + 1;
-      const [l, r] = c.querySelectorAll('.card-acts .icon-btn');
-      if (l) l.disabled = i === 0;
-      if (r) r.disabled = i === items.length - 1;
-    });
-    const pages = items.reduce((s, it) => s + it.pages, 0);
-    summary.textContent = items.length ? `${plural(items.length, 'file', 'file')} · ${plural(pages, 'pagina', 'pagine')} in totale` : 'Nessun file';
-    runBtn.disabled = !items.length;
-  }
-  makeSortable(grid, keys => {
-    items.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
-    render();
-  });
-  const main = h(
-    'div',
-    {
-      class: 'ws-main',
-      ondragover: e => {
-        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
-      },
-      ondrop: e => {
-        if (e.dataTransfer.files.length) {
-          e.preventDefault();
-          const f = acceptFiles(tool, e.dataTransfer.files);
-          if (f.length) addFiles(f);
-        }
-      },
-    },
-    h(
-      'div',
-      { class: 'toolbar' },
-      h('div', { class: 'tb-title' }, IS_TOUCH ? 'Tieni premuta una scheda per spostarla' : 'Trascina le schede per cambiare l’ordine'),
-      h(
-        'button',
-        {
-          class: 'btn sm',
-          onclick: () => {
-            items.sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }));
-            render();
-          },
-        },
-        ic('az', 16),
-        'Ordina A→Z',
-      ),
-      h(
-        'button',
-        {
-          class: 'btn sm',
-          onclick: () => {
-            items.reverse();
-            render();
-          },
-        },
-        ic('swap', 16),
-        'Inverti',
-      ),
-    ),
-    grid,
-    picker,
-  );
-  workspace(
-    stage,
-    main,
-    [
-      sec('Riepilogo', summary),
-      sec('Nome del file finale', nameIn),
-      h(
-        'div',
-        { class: 'hint' },
-        'Le immagini vengono inserite come pagine A4 (verticali o orizzontali in base alla forma). Puoi mescolare PDF e immagini liberamente.',
-      ),
-    ],
-    [runBtn],
-  );
-  await addFiles(files, true);
-
-  async function run() {
-    if (!items.length) return;
-    if (items.length === 1 && items[0].kind === 'pdf') return toast('Aggiungi almeno un altro file da unire', 'error');
-    await withBusy(
-      'Unione in corso…',
-      async () => {
-        const out = await PDFDocument.create(),
-          parts = [];
-        for (const [i, it] of items.entries()) {
-          Busy.set(i / items.length, it.name);
-          const at = out.getPageCount();
-          if (it.kind === 'pdf') {
-            const src = await loadLib(it.doc.bytes);
-            const pages = await out.copyPages(src, src.getPageIndices());
-            pages.forEach(p => out.addPage(p));
-            parts.push({ src, map: k => at + k, title: stripExt(it.name), first: at });
-          } else {
-            for (const fr of it.frames) await addFramePage(out, fr, { size: 'a4', orient: 'auto', margin: 24 });
-            parts.push({ src: null, title: stripExt(it.name), first: at });
-          }
-          await tick();
-        }
-        // segnalibri: uno per file con il suo nome, e sotto i segnalibri che il file aveva; allegati di tutti i file
-        {
-          const items2 = parts.map(p => ({ title: p.title, page: p.first, top: null, kids: p.src ? DocStruct.remap(DocStruct.outline(p.src), p.map) : [] }));
-          try {
-            DocStruct.writeOutline(out, items2);
-          } catch (e) {
-            console.warn('segnalibri', e);
-          }
-          try {
-            DocStruct.copyAttachments(
-              out,
-              parts.filter(p => p.src).map(p => ({ src: p.src, items: DocStruct.attachments(p.src) })),
-            );
-          } catch (e) {
-            console.warn('allegati', e);
-          }
-          try {
-            DocStruct.tags(
-              out,
-              parts.filter(p => p.src),
-            );
-          } catch (e) {
-            console.warn('tag', e);
-            out.catalog.delete(PDFLib.PDFName.of('StructTreeRoot'));
-          }
-        }
-        Busy.set(1, 'Salvataggio…');
-        const bytes = await saveDoc(out);
-        showResult([{ name: ensurePdf(nameIn.value), bytes, info: plural(out.getPageCount(), 'pagina', 'pagine') }]);
-      },
-      { job: true },
     );
   }
 }

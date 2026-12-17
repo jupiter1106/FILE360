@@ -1,4 +1,4 @@
-import { advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
+import { Scelte, advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -35,8 +35,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   const st = {
     langs: new Set(['ita']),
     quality: 'acc',
-    range: 'all',
-    rangeText: `1-${N}`,
+    // le pagine selezionate in «Pagine», se ce ne sono per questo documento
+    range: Scelte.prendi(N) ? 'range' : 'all',
+    rangeText: Scelte.testo(N) || `1-${N}`,
     skipText: true,
     auto: true,
     clean: false,
@@ -199,7 +200,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       ),
     );
   drawChips();
-  const rangeIn = h('input', { class: 'input', value: st.rangeText, hidden: true, oninput: () => (st.rangeText = rangeIn.value) });
+  const rangeIn = h('input', { class: 'input', value: st.rangeText, hidden: st.range !== 'range', oninput: () => (st.rangeText = rangeIn.value) });
   const qHint = h('div', { class: 'muted small' });
   const drawQ = () =>
     (qHint.textContent = {
