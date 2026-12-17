@@ -40,8 +40,6 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';
       const main = document.querySelector('#main').cloneNode(true);
       main.querySelectorAll('canvas').forEach(c => c.remove());   // disegni e anteprime animate: li rifà il codice
-      // icone: nella pagina sono <use> verso lo sprite (fuori da #main): nell'HTML scritto tornano disegni completi, visibili prima del codice
-      main.querySelectorAll('use[href^="#f360-i-"]').forEach(u => { const s = document.getElementById(u.getAttribute('href').slice(1)); if (s) u.replaceWith(...[...s.childNodes].map(n => n.cloneNode(true))); });
       return { title: document.title, desc: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href || '',
         ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML };
     });

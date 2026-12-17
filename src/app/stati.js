@@ -83,9 +83,30 @@ export function monta(el, ...figli) {
   aggiornaStati();
 }
 
+// dopo un cambiamento si riguardano solo gli elementi toccati: gli antenati del punto cambiato (il loro :has può cambiare)
+// e i contenitori dentro ciò che è entrato; non tutto il documento a ogni cambiamento
+const CONTENITORI = [...new Set(VOCI.flatMap(v => v.dove.split(/\s*,\s*/)))].join(',');
+function valuta(el) {
+  for (const v of VOCI)
+    if (el.matches(v.dove)) metti(el, v.nome, !!el.querySelector(v.arg));
+    else metti(el, v.nome, false);
+}
+function cambiati(lista) {
+  const da = new Set(),
+    saliti = new Set();
+  for (const m of lista) {
+    for (let e = m.target.nodeType === 1 ? m.target : m.target.parentElement; e && !saliti.has(e); e = e.parentElement) {
+      saliti.add(e);
+      da.add(e);
+    }
+    for (const n of m.addedNodes) if (n.nodeType === 1) for (const c of [n, ...n.querySelectorAll(CONTENITORI)]) da.add(c);
+  }
+  for (const el of da) if (el.isConnected && (el.hasAttribute('data-ha') || el.matches(CONTENITORI))) valuta(el);
+}
+
 export function avviaStati() {
   aggiornaStati();
-  new MutationObserver(aggiornaStati).observe(document.documentElement, {
+  new MutationObserver(cambiati).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
