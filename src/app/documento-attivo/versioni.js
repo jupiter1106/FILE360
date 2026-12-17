@@ -56,7 +56,6 @@ export async function start(file, label = 'Originale') {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
   const v = { bytes, name: file.name || 'documento.pdf', label, tool: null, at: new Date(), pages: null };
   attivo.S = { versions: [v], cur: 0 };
-  attivo.spazio = false;
   // se non si riesce nemmeno a contarne le pagine non è un PDF leggibile: non resta come documento aperto
   v.letta = countPages(bytes, v).then(n => {
     v.pages = n;
@@ -95,7 +94,6 @@ export function push(bytes, name, tool, label) {
 
 export function end() {
   attivo.S = null;
-  attivo.spazio = false;
   attivo.track = null;
   changed();
 }
@@ -362,10 +360,15 @@ export function preloadFor(id) {
   return sessionFiles(id);
 }
 
-// file caricati in uno strumento: un solo PDF diventa il documento attivo
+// file caricati in uno strumento: un solo PDF diventa il documento attivo (e si lavora nello spazio di lavoro)
 export function loaded(id, files) {
   if (files._fromSession) {
     attivo.fromSession = true;
+    return;
+  }
+  // gli stessi file passati da uno strumento all'altro col menu dello spazio di lavoro: sono già nel progetto
+  if (files._aperti) {
+    attivo.fromSession = false;
     return;
   }
   if (files.length === 1 && kindOf(files[0]) === 'pdf' && takesPdf(id)) {

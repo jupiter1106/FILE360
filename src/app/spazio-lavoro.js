@@ -1,17 +1,19 @@
 import { Apri } from './apri.js';
 import { openPdf } from './attrezzi-pdf.js';
 import { Stato, download, fmtSize, modal, osservaDoc, plural, stripExt, toast, toastActions } from './avvio.js';
-import { Flow, Preview, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
+import { Flow, KIND_LABEL, Preview, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
 import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
-import { nav, onLeave, runCleanups } from './navigazione.js';
+import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
    Spazio di lavoro: il documento aperto resta a schermo e gli strumenti stanno a lato.
-   Carichi un PDF nella home e si apre in visualizzazione. A sinistra (sul telefono nel menu «Strumenti») ci sono tutti gli
+   Carichi un PDF nella home e si apre in visualizzazione; lo carichi nella pagina di uno strumento e resti lì, con il menu.
+   Gli altri file (immagini, fatture, ZIP, Office…, o più file insieme) caricati in uno strumento hanno lo stesso menu, con
+   gli strumenti adatti a loro: si passano così come sono allo strumento scelto (senza versioni, che sono dei PDF). A sinistra (sul telefono nel menu «Strumenti») ci sono tutti gli
    strumenti che lavorano su quel file, raggruppati; in alto la barra del documento con le azioni che restano sempre lì
    (Applica, Scarica, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
    barra restano dove sono. Passando a un altro strumento le modifiche in corso si applicano da sole e diventano una nuova
@@ -29,24 +31,29 @@ const showHistory = () => Flow.showHistory();
 const VEDI = 'documento';
 const CHIAVE_STRETTO = 'file360-sl-stretto';
 
-// gli strumenti del menu: quelli che accettano il documento aperto (un PDF), una volta per documento
+// i file caricati nello strumento che non sono il documento aperto (altri tipi, o più file insieme): stanno in Stato.input
+const aperti = () => (Stato.strumento && !docAttivo.fromSession && Stato.input?.length ? Stato.input : null);
+
+// gli strumenti del menu: quelli che accettano il file su cui si lavora, calcolati una volta per file
 let cacheIds = null,
   cacheNome = '';
 function idsMenu() {
-  const v = cur();
-  if (!v) return [];
-  if (!cacheIds || cacheNome !== v.name) {
-    cacheNome = v.name;
-    cacheIds = compatibili([{ name: v.name, type: 'application/pdf' }]);
+  const F = aperti(),
+    v = F ? null : cur();
+  if (!F && !v) return [];
+  const chiave = F ? F.map(f => `${f.name}:${f.size}`).join('|') + '>' + Stato.strumento : v.name;
+  if (!cacheIds || cacheNome !== chiave) {
+    cacheNome = chiave;
+    cacheIds = compatibili(F || [{ name: v.name, type: 'application/pdf' }]);
   }
   return cacheIds;
 }
 
-// lo strumento (o la visualizzazione) si apre nello spazio di lavoro?
+// lo strumento (o la visualizzazione) si apre nello spazio di lavoro? Sempre, quando c'è un file su cui lavorare
 function dentro(id) {
-  // solo per il documento aperto dalla home (o ripreso con «Riprendi il lavoro»): chi arriva alla pagina di uno strumento e
-  // ci carica un file resta nella pagina di sempre, con la barra del documento
-  if (!docAttivo.S || !docAttivo.spazio) return false;
+  // file di un altro tipo: solo se lo strumento in uso li accetta (un file sbagliato resta nella pagina di sempre, con l'avviso)
+  if (aperti()) return idsMenu().includes(Stato.strumento) && idsMenu().includes(id);
+  if (!docAttivo.S) return false;
   return id === VEDI || idsMenu().includes(id);
 }
 
@@ -79,6 +86,12 @@ function apriMenu(on) {
 async function scegli(id) {
   apriMenu(false);
   if (id === corrente()) return;
+  const F = aperti();
+  if (F) {
+    // gli stessi file allo strumento scelto (quelli che non accetta li scarta lui)
+    handoff(id, Object.assign([...F], { _aperti: true }));
+    return;
+  }
   if (id === VEDI) {
     // le modifiche in corso si applicano prima (come cambiando strumento), poi si guarda il documento
     if (Stato.strumento && dirty() && !(await applyPending(null))) return;
@@ -106,7 +119,7 @@ function voce(id) {
   );
 }
 
-function costruisciMenu(ids) {
+function costruisciMenu(ids, conVedi) {
   let stretto = false;
   try {
     stretto = localStorage.getItem(CHIAVE_STRETTO) === '1';
@@ -123,7 +136,7 @@ function costruisciMenu(ids) {
   const lista = h(
     'div',
     { class: 'sl-m-lista' },
-    h('div', { class: 'sl-gruppo sl-g-vedi' }, voce(VEDI)),
+    conVedi ? h('div', { class: 'sl-gruppo sl-g-vedi' }, voce(VEDI)) : null,
     gruppi.map(([label, list]) => h('div', { class: 'sl-gruppo', role: 'group', 'aria-label': label }, h('div', { class: 'sl-g-t' }, label), list.map(voce))),
   );
   const vuoto = h('p', { class: 'sl-m-vuoto muted small', hidden: true }, 'Nessuno strumento con questo nome.');
@@ -233,10 +246,11 @@ function stretto(id) {
 }
 
 function menu(id) {
-  const ids = idsMenu();
-  const chiave = ids.join(',') + '|' + (typeof Favs !== 'undefined' ? Favs.list().join(',') : '');
+  const ids = idsMenu(),
+    conVedi = !aperti();
+  const chiave = ids.join(',') + '|' + conVedi + '|' + (typeof Favs !== 'undefined' ? Favs.list().join(',') : '');
   if (!menuEl || chiave !== menuChiave) {
-    menuEl = costruisciMenu(ids);
+    menuEl = costruisciMenu(ids, conVedi);
     menuChiave = chiave;
   }
   menuEl.removeAttribute('data-aperto');
@@ -409,7 +423,68 @@ async function annulla() {
   if (corrente() === VEDI) vedi();
 }
 
+// i file caricati nello strumento (non il documento aperto): il pulsante del menu, il nome e la chiusura
+function barraFile(id, F) {
+  const tipi = [...new Set(F.map(f => KIND_LABEL[Flow.kindOf(f)] || (Flow.kindOf(f) === 'office' ? 'Documento' : 'File')))];
+  return h(
+    'div',
+    { class: 'docbar sl-barra sl-barra-file', role: 'region', 'aria-label': 'File aperti' },
+    Apri.ha()
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn sm db-vis',
+            title: 'Torna al file che stavi guardando',
+            'aria-label': 'Torna alla visualizzazione',
+            onclick: () => Apri.torna(),
+          },
+          ic('eye', 16),
+          h('span', {}, 'Torna'),
+        )
+      : null,
+    pulsanteMenu(id),
+    h(
+      'div',
+      { class: 'db-doc' },
+      h('span', { class: 'db-ic' }, ic('file', 16)),
+      h(
+        'div',
+        { class: 'db-name' },
+        h('b', { title: F.map(f => f.name).join(', ') }, F.length === 1 ? F[0].name : plural(F.length, 'file', 'file')),
+        h('span', {}, `${tipi.join(', ')} · ${fmtSize(F.reduce((a, f) => a + (f.size || 0), 0))}`),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'db-acts' },
+      h(
+        'button',
+        { type: 'button', class: 'icon-btn db-x', title: 'Chiudi: torna alla home', 'aria-label': 'Chiudi i file', onclick: () => nav('') },
+        ic('x', 16),
+      ),
+    ),
+  );
+}
+
+const pulsanteMenu = id =>
+  h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn sm sl-apri-menu',
+      'aria-controls': 'sl-menu',
+      'aria-expanded': 'false',
+      title: 'Scegli uno strumento',
+      onclick: () => apriMenu(!menuEl?.hasAttribute('data-aperto')),
+    },
+    ic('menu', 16),
+    h('span', { class: 'sl-am-l' }, titoloDi(id)),
+  );
+
 function barra(id) {
+  const F = aperti();
+  if (F) return barraFile(id, F);
   if (!docAttivo.S) return null;
   const el = h('div', { class: 'docbar sl-barra', role: 'region', 'aria-label': 'Documento aperto' });
   // un solo pulsante per applicare: quando lo strumento ha il suo (Comprimi PDF, Applica le modifiche…) quello in alto si
@@ -446,19 +521,7 @@ function barra(id) {
               h('span', {}, 'Torna'),
             )
           : null,
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn sm sl-apri-menu',
-            'aria-controls': 'sl-menu',
-            'aria-expanded': 'false',
-            title: 'Scegli uno strumento',
-            onclick: () => apriMenu(!menuEl?.hasAttribute('data-aperto')),
-          },
-          ic('menu', 16),
-          h('span', { class: 'sl-am-l' }, titoloDi(id)),
-        ),
+        pulsanteMenu(id),
         h(
           'div',
           { class: 'db-doc' },
@@ -627,7 +690,7 @@ function fantasma(view) {
 
 /* ---------- una vista dello strumento diventa spazio di lavoro (anche dopo, quando il file è arrivato) ---------- */
 function monta(view, id, barSlot) {
-  if (!docAttivo.S) return;
+  if (!docAttivo.S && !aperti()) return;
   view.setAttribute('data-spazio', '');
   fantasma(view);
   const m = menu(id);
@@ -651,7 +714,6 @@ function vedi() {
     nav('');
     return;
   }
-  docAttivo.spazio = true;
   runCleanups();
   Stato.gen++;
   const g = Stato.gen;

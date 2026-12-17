@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, openTool, fx, closeAll } = require('../lib');
+const { chromium, open, fx, closeAll } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -139,27 +139,57 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
-  await prova('dalla pagina di uno strumento: il primo risultato nella finestra di sempre, poi il documento passa nello spazio di lavoro', async () => {
+  await prova('dalla pagina di uno strumento: il PDF caricato porta subito nello spazio di lavoro, anche il primo risultato è senza finestra', async () => {
     const { page } = await open(b, 'desk1440');
-    await openTool(page, 'ruota', ['contratto.pdf']);
-    await page.getByRole('button', { name: 'Tutte a destra' }).click();
-    await page.click('.stage .btn-run');
-    await page.waitForSelector('.modal.res', { timeout: 30000 });
-    ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
-    ok(!(await page.locator('#main .tool[data-spazio]').count()), 'la pagina è cambiata sotto la finestra del risultato');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('.modal.res'), null, { timeout: 5000 });
-    // lo strumento si riapre per un altro ritocco: ora nello spazio di lavoro, sulla versione nuova
+    // prima del file la pagina dello strumento è quella di sempre (il menu dipende dal tipo di file)
+    await page.evaluate(() => { location.hash = 'ruota'; });
+    await page.waitForSelector('.tool .dropzone');
+    ok(!(await page.locator('#main .tool[data-spazio]').count()), 'menu prima del file');
+    await page.locator('.tool .dz-input').first().setInputFiles(fx('contratto.pdf'));
     await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
     ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
+    ok(await page.locator('.sl-voce[data-id="documento"]').count() === 1, 'manca Visualizza nel menu');
+    await page.getByRole('button', { name: 'Tutte a destra' }).click();
+    await page.click('.stage .btn-run');
+    await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 30000 });
+    await page.waitForTimeout(400);
+    ok(await senzaFinestra(page), 'il primo risultato ha aperto la finestra');
     ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
-    // il secondo strumento: nello spazio di lavoro, nessuna finestra
+    // il secondo strumento lavora sulla versione nuova
     await scegli(page, 'numeri');
     await page.waitForSelector('.stage .btn-run');
     await page.click('.stage .btn-run');
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'il secondo risultato ha aperto la finestra');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('file non PDF in uno strumento (immagini, fattura): menu con gli strumenti per quel tipo, si passa dall’uno all’altro con gli stessi file', async () => {
+    const { page } = await open(b, 'desk1440');
+    await page.evaluate(() => { location.hash = 'immagini'; });
+    await page.waitForSelector('.tool .dropzone');
+    await page.locator('.tool .dz-input').first().setInputFiles([fx('foto-documento.jpg'), fx('timbro.png')]);
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
+    let menu = await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].map(x => x.dataset.id));
+    ok(['immagini', 'ocr', 'word'].every(i => menu.includes(i)), 'menu delle immagini: ' + menu.join(','));
+    ok(!menu.includes('documento') && !menu.includes('modifica') && !menu.includes('fatture'), 'nel menu strumenti che non leggono immagini: ' + menu.join(','));
+    ok(/2 file/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
+    await page.evaluate(() => { document.querySelector('.sl-menu').__segno = 1; });
+    await scegli(page, 'ocr');
+    ok(await page.evaluate(() => document.querySelector('.sl-menu').__segno === 1), 'il menu è stato ridisegnato');
+    ok(await page.evaluate(() => file360.Stato.input.map(f => f.name).join()) === 'foto-documento.jpg,timbro.png', 'OCR non ha ricevuto le immagini: ' + await page.evaluate(() => file360.Stato.input.map(f => f.name).join()));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    // una fattura elettronica: gli strumenti delle fatture
+    await page.evaluate(() => { location.hash = ''; });
+    await page.waitForSelector('#main .home');
+    await page.evaluate(() => { location.hash = 'fatture'; });
+    await page.waitForSelector('.tool .dropzone');
+    ok(!(await page.locator('#main .tool[data-spazio]').count()), 'il menu delle immagini è rimasto dopo la home');
+    await page.locator('.tool .dz-input').first().setInputFiles(fx('IT01234567890_FPR01.xml'));
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
+    menu = await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].map(x => x.dataset.id));
+    ok(menu.includes('fatture') && menu.includes('vendite') && !menu.includes('ocr'), 'menu della fattura: ' + menu.join(','));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

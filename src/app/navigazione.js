@@ -140,14 +140,14 @@ export function nav(id) {
 
 // arrivano con ogni strumento (fuori dall'avvio): l'animazione accanto al riquadro del file, quella dell'attesa, i testi della pagina
 const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
-// e, con il documento aperto dalla home, lo spazio di lavoro (menu degli strumenti e barra del documento)
-const conLoStrumento = () => (Flow.inSpazio() ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
+// e, con un documento aperto o i file passati da un altro strumento, lo spazio di lavoro (menu degli strumenti e barra)
+const conLoStrumento = pre => (Flow.inSpazio() || pre?._aperti ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
   // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
-  if (!carica.pronto(fn, ...conLoStrumento())) {
+  if (!carica.pronto(fn, ...conLoStrumento(preload))) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
@@ -187,7 +187,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...conLoStrumento()).then(
+    carica(fn, ...conLoStrumento(preload)).then(
       () => {
         if (Stato.gen === g) openTool(id, preload, { fresh });
       },
@@ -212,7 +212,8 @@ export function openTool(id, preload, { fresh = false } = {}) {
   const t = TOOLS[id];
   Stato.strumento = id;
   Stato.soggetto = '';
-  Stato.input = [];
+  // i file passati dal menu dello spazio di lavoro: il menu resta al suo posto mentre lo strumento li apre
+  Stato.input = preload?._aperti ? preload : [];
   markRail(id);
   if (typeof Recents !== 'undefined') Recents.push(id);
   if (typeof Scoperta !== 'undefined') Scoperta.apri(id);
@@ -240,6 +241,15 @@ export function openTool(id, preload, { fresh = false } = {}) {
   // e barra del documento con le azioni fisse; altrimenti la barra di sempre
   const fillBar = () => {
     const SL = Moduli.SpazioLavoro;
+    // file caricati qui (un PDF diventa il documento aperto; altri tipi o più file restano dello strumento): il menu degli
+    // strumenti adatti arriva col suo modulo, se non c'è ancora
+    if (!SL && (Flow.inSpazio() || Stato.input.length)) {
+      const g = Stato.gen;
+      carica('SpazioLavoro').then(
+        () => g === Stato.gen && fillBar(),
+        () => {},
+      );
+    }
     if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
     else {
       // documento chiuso (o file che non si è potuto aprire): la pagina torna quella di sempre
@@ -352,7 +362,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
       }
       const had = Flow.active();
       await Flow.loaded(id, files);
-      if (!had || !files._fromSession) fillBar();
+      if ((!had || !files._fromSession) && !files._aperti) fillBar();
       // file del tipo sbagliato per questo strumento (un PDF in «Immagini in PDF», in «XBRL»…): lo si dice subito, con lo
       // strumento adatto, invece di un errore generico a metà lavoro. Anche negli strumenti che leggono file non PDF: un ZIP
       // in «Rileva AI» o un DOCX in «Contratto» si fermano qui; passa solo un file senza estensione (decide lo strumento)
@@ -417,6 +427,11 @@ export function openTool(id, preload, { fresh = false } = {}) {
         Flow.close();
         fillBar();
       }
+      // file di un altro tipo che non si sono potuti aprire: niente menu per loro, si torna al riquadro del file
+      if (!files._fromSession && info && info.kind !== 'abort' && !Flow.active() && Stato.input.length) {
+        Stato.input = [];
+        fillBar();
+      }
       stage.replaceChildren(...withDz());
       const dzEl = stage.querySelector('.dropzone');
       // gli avvisi d'errore usciti durante l'apertura (file per file) dicono la stessa cosa del riquadro: via
@@ -464,6 +479,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
   if (preload) {
     const list = Array.isArray(preload) ? acceptFiles(t, preload) : [preload];
     if (preload._fromSession) list._fromSession = true;
+    if (preload._aperti) list._aperti = true;
     if (list.length) begin(list);
     else stage.append(...withDz());
   } else if (!fresh && t.resume && t.resume())
