@@ -1100,32 +1100,28 @@ export const SEO_TESTI = {
     ],
   },
   passa: {
-    title: 'Invia file dal telefono al computer e viceversa: diretto, cifrato, senza cloud',
-    desc: 'Passa foto, documenti e file di ogni dimensione tra telefono e computer inquadrando un QR: collegamento diretto sulla tua rete, cifrato, senza app, account, cloud né cavi. Funziona tra iPhone, Android, Windows e Mac. Ogni file arriva con l’impronta verificata.',
-    h1: 'Invia file tra telefono, computer e colleghi',
-    h2: 'Come passare un file dal telefono al computer senza cavo né cloud',
+    title: 'Invia file tra colleghi, computer e telefono: la chat dello studio, cifrata',
+    desc: 'La chat dello studio: messaggi e file di ogni dimensione tra i computer e i telefoni dello studio, cifrati, senza app né account. Sulla stessa rete i file vanno diretti da un dispositivo all’altro; da fuori ufficio passano cifrati dalla cassetta dello studio. Ogni file arriva con l’impronta verificata.',
+    h1: 'Invia file tra colleghi, computer e telefono',
+    h2: 'Come mandare un file a un collega o al tuo telefono senza cloud',
     rel: ['immagini', 'migliora', 'comprimi'],
     steps: [
-      'Sul computer apri «Invia file» › «Collega il telefono direttamente con un QR»: compare un QR.',
-      'Inquadralo con la fotocamera del telefono: si apre file360 e i due dispositivi si collegano direttamente. La prima volta si presenta da solo: confronta il codice di controllo sui due schermi.',
-      'Scansiona i documenti (lo scatto parte da solo) o scegli i file: arrivano sull’altro dispositivo, identici, pronti da aprire in file360 o da salvare.',
+      'Sul primo computer apri «Invia file» e crea la rete dello studio: compare il codice dello studio, con il suo QR.',
+      'Sugli altri computer scrivi il codice una volta; dal telefono basta inquadrare il QR dello studio con la fotocamera.',
+      'Scegli a chi mandare e trascina i file: arrivano identici, pronti da aprire in file360 o da salvare.',
     ],
     faq: [
       [
         'I file passano da un server?',
-        'No: viaggiano direttamente tra i due dispositivi sulla tua rete, cifrati. Non c’è nessun server di mezzo, nemmeno per mettere in contatto i dispositivi: le informazioni per collegarsi stanno nel QR.',
+        'Sulla stessa rete no: vanno direttamente da un dispositivo all’altro, cifrati. Dal servizio che mette in contatto i dispositivi passano solo pochi messaggi cifrati. Se il destinatario è spento o fuori ufficio, il file aspetta cifrato nella cassetta dello studio, che non può leggerlo.',
       ],
       [
-        'Serve la stessa rete?',
-        'Sì: telefono e computer devono essere sulla stessa rete, per esempio la Wi-Fi di casa o dell’ufficio (il computer può essere collegato col cavo allo stesso router). Senza Wi-Fi puoi attivare l’hotspot del telefono e collegarci il computer. In 4G/5G il collegamento diretto non è possibile.',
-      ],
-      [
-        'Perché la prima volta serve un link?',
-        'Il computer deve conoscere il telefono per essere sicuro di parlare proprio con lui: la prima volta il telefono ti fa mandare a te stesso un link (o un’immagine) da aprire sul computer. Il link contiene solo l’identità pubblica del telefono, non apre niente da solo. Dalla volta dopo basta inquadrare il QR.',
+        'Come entra il telefono?',
+        'Sul computer apri il codice dello studio e inquadra il suo QR con la fotocamera del telefono: si apre file360 con il codice già scritto, tocchi «Entra». Una volta sola.',
       ],
       [
         'C’è un limite di dimensione?',
-        'No: i file si mandano a pezzi e si ricompongono, anche di molti gigabyte; ogni file arriva con la sua impronta SHA-256 controllata dalle due parti.',
+        'Sulla stessa rete no: i file si mandano a pezzi e si ricompongono, anche di molti gigabyte; ogni file arriva con la sua impronta SHA-256 controllata dalle due parti.',
       ],
     ],
   },

@@ -104,7 +104,7 @@ export const Scoperta = (() => {
     verificapdfa: 'Puoi verificare se un PDF/A è davvero valido per la conservazione.',
     misure: 'Puoi misurare distanze e superfici su una tavola in PDF, nella sua scala.',
     assistente: 'Puoi dire a cosa ti serve un file («per la PEC», «da archiviare») e file360 fa da solo i passaggi giusti.',
-    passa: 'Puoi mandare file dal telefono al computer, o a un collega dello studio, diretti e cifrati, senza cloud.',
+    passa: 'Puoi mandare file a un collega dello studio o al tuo telefono, cifrati, senza cloud.',
     dividizip: 'Puoi trasformare una cartella in uno o più ZIP sotto i 30 MB per la PEC, anche con una password.',
   };
   // al telefono, nella striscia in alto: dopo il nome dello strumento, una frase breve che sta tutta (niente puntini)

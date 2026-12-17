@@ -2,7 +2,7 @@ import { Apri } from './apri.js';
 import { Moduli, OPEN_MODALS, Stato, cameraButton, carica, closeAllModals, iconBtn, isImage, isPdf, plural, segnala, toast, toastActions } from './avvio.js';
 import { Ads, Counter, Flow } from './documento-attivo.js';
 import { Errors, codedError } from './errori.js';
-import { $, CAN_PICK_DIR, IS_SITE, IS_TOUCH, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
+import { $, CAN_PICK_DIR, IS_SITE, PAGES, SITE_BASE, h, ic } from './fondamenta.js';
 import { markRail, showHome, showPage } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { LIBRERIE_DEGLI_STRUMENTI, PdfJs, librerie, pronte, warmLibs } from './librerie.js';
@@ -89,8 +89,8 @@ export function handoff(id, file) {
   else nav(id);
 }
 
-// i link di «Invia file» (QR del computer, abbinamento del telefono, QR dello studio) portano i dati dopo «#»: si conservano qui prima che
-// l'indirizzo venga riscritto, e non arrivano mai al server
+// il QR dello studio («Invia file») porta il codice dopo «#»: si conserva qui prima che l'indirizzo venga riscritto, e
+// non arriva mai al server. I link del vecchio collegamento diretto col telefono (#c=, #abbina=) aprono la chat dello studio
 export function routeId() {
   // l'app installata aperta da un file («Apri con file360»): il visore, mentre il file arriva
   if (typeof Apri !== 'undefined' && Apri.inArrivo()) return 'apri';
@@ -531,7 +531,6 @@ addEventListener(
   },
   { once: false, passive: true },
 );
-// sul computer: «Scansiona col telefono» (lo scanner dal vivo del telefono, le pagine arrivano già raddrizzate)
 /* —— file da una cartella trascinata (anche sottocartelle) —— */
 export async function filesFromDrop(dt) {
   const direct = dt.files ? [...dt.files] : [];
@@ -575,32 +574,6 @@ export async function filesFromDrop(dt) {
   return out.length ? out : direct;
 }
 
-const NO_TELEFONO = new Set(['verificapdfa', 'autentica', 'immaginipdf']);
-function telefonoButton(t, onFiles) {
-  if (IS_TOUCH || t.anyFile || !/\.pdf|image/.test(t.accept || '')) return null;
-  const id = Object.keys(TOOLS).find(k => TOOLS[k] === t);
-  if (NO_TELEFONO.has(id)) return null;
-  const img = !/\.pdf/.test(t.accept || '');
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: 'btn sm ghost dz-tel',
-      title: 'Usa il telefono come scanner',
-      onclick: async e => {
-        e.stopPropagation();
-        const { Telefono } = await carica('Telefono');
-        const f = await Telefono.chiedi('scan', { per: t.short, uscita: img ? 'img' : 'pdf', multiplo: !!t.multiple });
-        if (f?.length) {
-          const ok = acceptFiles(t, f);
-          if (ok.length) onFiles(ok);
-        }
-      },
-    },
-    ic('phone', 15),
-    'Scansiona col telefono',
-  );
-}
 function dropzone(t, onFiles) {
   const input = h('input', {
     type: 'file',
@@ -754,7 +727,6 @@ function dropzone(t, onFiles) {
           { label: t.pdfIn === false ? 'Scatta una foto' : 'Fotografa il documento' },
         )
       : null,
-    telefonoButton(t, onFiles),
     typeof Cloud !== 'undefined'
       ? h(
           'button',

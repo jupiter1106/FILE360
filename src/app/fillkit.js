@@ -1,7 +1,6 @@
 import { STD } from './attrezzi-pdf.js';
-import { DPR, carica, checkbox, clamp, iconBtn, loadImage, modal, pdfSafe, plural, renderPageCanvas, toast } from './avvio.js';
-import { Errors } from './errori.js';
-import { IMG_ACCEPT, IS_TOUCH, h, ic } from './fondamenta.js';
+import { DPR, checkbox, clamp, iconBtn, loadImage, modal, pdfSafe, plural, renderPageCanvas, toast } from './avvio.js';
+import { IMG_ACCEPT, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { PDFLib } from './librerie.js';
 /* FillKit: compilazione dei moduli, con memoria dei valori */
@@ -589,19 +588,13 @@ export const FillKit = (() => {
         resolve(v);
       };
       const saved = sigs();
-      let tab = saved.length ? 'saved' : IS_TOUCH ? 'draw' : 'draw';
+      let tab = saved.length ? 'saved' : 'draw';
       const body = h('div', { class: 'sig-body' });
       const remember = h('input', { type: 'checkbox', checked: true });
       const tabs = h('div', { class: 'seg' });
-      // dal computer si può firmare sul telefono (sul telefono «Disegna» è già lì sotto il dito)
       const drawTabs = () =>
         tabs.replaceChildren(
-          ...[
-            ['draw', 'Disegna'],
-            ...(IS_TOUCH ? [] : [['phone', 'Col telefono']]),
-            ['upload', 'Da foto'],
-            ...(sigs().length ? [['saved', 'Salvate']] : []),
-          ].map(([v, l]) =>
+          ...[['draw', 'Disegna'], ['upload', 'Da foto'], ...(sigs().length ? [['saved', 'Salvate']] : [])].map(([v, l]) =>
             h(
               'button',
               {
@@ -616,13 +609,6 @@ export const FillKit = (() => {
             ),
           ),
         );
-      let tel = null,
-        inchiostro = '#0B1F66';
-      const INCHIOSTRI = [
-        ['#0B1F66', 'Blu scuro'],
-        ['#111111', 'Nero'],
-        ['#1D4ED8', 'Blu'],
-      ];
       const keep = url => {
         if (remember.checked) {
           const a = sigs().filter(s => s !== url);
@@ -632,56 +618,6 @@ export const FillKit = (() => {
         finish(url);
       };
       function show() {
-        tel?.ferma();
-        tel = null;
-        if (tab === 'phone') {
-          const box = h('div', { class: 'sig-tel' });
-          const colori = h(
-            'div',
-            { class: 'swatches grow', role: 'group', 'aria-label': 'Colore dell’inchiostro' },
-            ...INCHIOSTRI.map(([c, n]) =>
-              h('button', {
-                type: 'button',
-                class: 'sw' + (c === inchiostro ? ' on' : ''),
-                style: { background: c },
-                title: n,
-                'aria-label': n,
-                'aria-pressed': String(c === inchiostro),
-                onclick: e => {
-                  inchiostro = c;
-                  e.currentTarget.parentNode.querySelectorAll('.sw').forEach(s => {
-                    s.classList.toggle('on', s === e.currentTarget);
-                    s.setAttribute('aria-pressed', String(s === e.currentTarget));
-                  });
-                  tel?.ridisegna();
-                },
-              }),
-            ),
-          );
-          body.replaceChildren(
-            box,
-            h(
-              'p',
-              { class: 'muted small sig-nota' },
-              'Una firma disegnata è una firma elettronica semplice: vale come firma grafica sul documento, non come firma digitale o qualificata.',
-            ),
-          );
-          carica('Telefono').then(
-            ({ Telefono }) => {
-              if (box.isConnected)
-                tel = Telefono.firmaIn(box, {
-                  colore: () => inchiostro,
-                  strumenti: colori,
-                  quando: c => {
-                    const x = trimCanvas(c, 8);
-                    if (x) keep(x.toDataURL('image/png'));
-                  },
-                });
-            },
-            e => Errors.show(e),
-          );
-          return;
-        }
         if (tab === 'saved') {
           const list = sigs();
           body.replaceChildren(
@@ -870,8 +806,6 @@ export const FillKit = (() => {
         {
           width: 600,
           onClose: () => {
-            tel?.ferma();
-            tel = null;
             if (!done) {
               done = true;
               resolve(null);
