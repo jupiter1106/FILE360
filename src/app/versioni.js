@@ -28,6 +28,23 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.20',
+    nome: 'Una finestra per file',
+    data: '2026-12-17',
+    punti: [
+      [
+        'nuovo',
+        'Con l’app installata ogni documento che apri dal computer ha la sua finestra, anche se ne scegli più di uno insieme: i lavori restano distinti.',
+      ],
+      ['nuovo', 'Con più finestre aperte, in alto compare «Finestre»: vedi quale file c’è in ognuna e passi all’altra con un clic.'],
+      [
+        'meglio',
+        'Il titolo di ogni finestra dice il nome del file, anche dentro uno strumento: lo ritrovi subito con Alt+Tab o nella barra delle applicazioni.',
+      ],
+      ['nuovo', 'Con un documento già aperto, un file nuovo dalla home può aprirsi in una finestra sua invece di sostituire quello su cui lavori.'],
+    ],
+  },
+  {
     v: '2.19',
     nome: 'Strumenti a portata',
     data: '2026-12-17',
