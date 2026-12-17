@@ -24,6 +24,9 @@ import {
 } from '../librerie.js';
 import { embedImageFile } from '../risultato.js';
 import { PT } from '../testo-pdf.js';
+// l'elemento copiato con Ctrl+C in Modifica: resta anche aprendo un altro documento, fino alla prossima copia
+const APPUNTI_EL = { it: null, img: null },
+  SEGNO_EL = 'file360-elemento';
 /* Modifica PDF: trova e sostituisci, pannello laterale, tastiera, estrai pagine, scrittura nel PDF */
 export function modificaPannello(md) {
   /* ---------- trova e sostituisci ---------- */
@@ -663,6 +666,33 @@ export function modificaPannello(md) {
     md.render();
     drawProps();
   };
+  const copiabile = it => !!it && !['scanobj', 'crop', 'mask', 'cover'].includes(it.type) && !(it.type === 'text' && it.srcs?.length);
+  function incollaElemento(src, img) {
+    const pi = md.viewer.page - 1,
+      it = JSON.parse(JSON.stringify(src));
+    it.id = md.nid();
+    delete it.coverOf;
+    if (it.type === 'img' && img) {
+      const id = 'img' + ++md.uid;
+      md.imgStore.set(id, img);
+      it.img = id;
+    }
+    md.items[pi].push(it);
+    // un po' più in basso a destra, se sulla pagina c'è già l'originale: si vede che è una copia
+    if (md.items[pi].some(x => x !== it && x.type === it.type && Math.abs((x.x ?? 0) - (it.x ?? 0)) < 2 && Math.abs((x.y ?? 0) - (it.y ?? 0)) < 2))
+      md.moveBy(it, 14, 14);
+    md.setMode('select');
+    md.selId = it.id;
+    md.commit();
+    md.render();
+    drawProps();
+  }
+  // Ctrl+V con l'elemento copiato qui sopra (i file e le immagini dal computer li mette sulla pagina modifica.js, con Incolla)
+  md.incollaElemento = ev => {
+    if (!APPUNTI_EL.it || md.editing || ev.clipboardData?.getData('text/plain') !== SEGNO_EL) return;
+    ev.preventDefault();
+    incollaElemento(APPUNTI_EL.it, APPUNTI_EL.img);
+  };
   const keyh = e => {
     const k = e.key.toLowerCase(),
       z = (e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey;
@@ -713,6 +743,26 @@ export function modificaPannello(md) {
       md.mSet(md.multiEls().map(md.refOfEl));
       md.render();
       drawProps();
+      return;
+    }
+    // Ctrl+C / Ctrl+X / Ctrl+D sull'elemento selezionato (testo aggiunto, immagine, forma, disegno): Ctrl+V lo rimette
+    // sulla pagina che stai guardando, anche in un altro documento
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      !e.shiftKey &&
+      !e.altKey &&
+      ['c', 'x', 'd'].includes(k) &&
+      copiabile(selected()) &&
+      !String(getSelection?.() || '').trim()
+    ) {
+      e.preventDefault();
+      const it = selected();
+      if (k === 'd') return incollaElemento(it, it.type === 'img' ? md.imgStore.get(it.img) : null);
+      APPUNTI_EL.it = JSON.parse(JSON.stringify(it));
+      APPUNTI_EL.img = it.type === 'img' ? md.imgStore.get(it.img) : null;
+      navigator.clipboard?.writeText(SEGNO_EL).catch(() => {});
+      if (k === 'x') deleteSelected();
+      toast(k === 'x' ? 'Elemento tagliato: Ctrl+V per rimetterlo' : 'Elemento copiato: Ctrl+V per incollarlo, anche su un’altra pagina');
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -241,6 +241,7 @@ export const statoModifica = () => ({
   selected: undefined,
   drawProps: undefined,
   keyh: undefined,
+  incollaElemento: undefined,
   unload: undefined,
   nameIn: undefined,
   xsel: undefined,

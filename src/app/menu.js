@@ -52,7 +52,7 @@ export const DrawerCorpo = (() => {
   // i file scelti dal menu arrivano al riquadro della home come se li avessi trascinati lì
   function openFiles(files) {
     const deliver = () => {
-      const box = document.querySelector('.home > .wb');
+      const box = document.querySelector('.home .wb');
       if (!box) return false;
       const dt = new DataTransfer();
       files.forEach(f => dt.items.add(f));

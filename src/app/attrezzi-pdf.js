@@ -471,9 +471,57 @@ export function baselineFor(css, lh = 1.2) {
   return v;
 }
 
+/* Scorrimento automatico mentre si trascina qualcosa vicino al bordo alto o basso della zona che scorre (o della finestra):
+   più ci si avvicina al bordo, più scorre veloce; continua anche tenendo fermo il puntatore. muovi(e, el) a ogni movimento,
+   ferma() alla fine del trascinamento. */
+export function scorriAiBordi() {
+  let y = null,
+    sc = null,
+    raf = 0;
+  const zonaCheScorre = el => {
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowY;
+      if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n;
+    }
+    return document.scrollingElement || document.documentElement;
+  };
+  const passo = () => {
+    raf = 0;
+    if (y == null || !sc) return;
+    const radice = sc === document.scrollingElement || sc === document.documentElement;
+    const r = radice ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+    const alto = Math.max(r.top, 0),
+      basso = Math.min(r.bottom, innerHeight),
+      zona = Math.max(24, Math.min(90, (basso - alto) / 4));
+    let v = 0;
+    if (y < alto + zona) v = -Math.min(1.6, (alto + zona - y) / zona);
+    else if (y > basso - zona) v = Math.min(1.6, (y - (basso - zona)) / zona);
+    if (!v) return;
+    const prima = sc.scrollTop;
+    sc.scrollTop += Math.round(v * 24) || Math.sign(v);
+    if (sc.scrollTop !== prima) raf = requestAnimationFrame(passo);
+  };
+  return {
+    muovi(e, el) {
+      y = e.clientY;
+      sc ||= zonaCheScorre(el);
+      if (!raf) raf = requestAnimationFrame(passo);
+    },
+    ferma() {
+      y = null;
+      sc = null;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+  };
+}
+
 /* ---------- sortable grid (drag & drop) ---------- */
 export function makeSortable(container, onChange) {
   let dragEl = null;
+  // vicino al bordo alto o basso la pagina scorre da sola: si porta una scheda in fondo a un documento lungo senza lasciarla
+  const bordi = scorriAiBordi();
+  const sopra = e => dragEl && bordi.muovi(e, container);
   container.addEventListener('dragstart', e => {
     const c = e.target.closest?.('[data-sort]');
     if (!c) return;
@@ -481,6 +529,7 @@ export function makeSortable(container, onChange) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', c.dataset.sort);
     requestAnimationFrame(() => c.classList.add('dragging'));
+    document.addEventListener('dragover', sopra, true);
   });
   container.addEventListener('dragover', e => {
     if (!dragEl) return;
@@ -497,6 +546,8 @@ export function makeSortable(container, onChange) {
     if (dragEl) e.preventDefault();
   });
   container.addEventListener('dragend', () => {
+    document.removeEventListener('dragover', sopra, true);
+    bordi.ferma();
     if (!dragEl) return;
     dragEl.classList.remove('dragging');
     dragEl = null;
@@ -505,6 +556,7 @@ export function makeSortable(container, onChange) {
   // touch: press and hold a card, then move it (normal swipes keep scrolling the page)
   let touch = null;
   const endTouch = commit => {
+    bordi.ferma();
     if (!touch) return;
     clearTimeout(touch.timer);
     if (touch.active) {
@@ -555,6 +607,7 @@ export function makeSortable(container, onChange) {
       }
       e.preventDefault();
       touch.ghost.style.transform = `translate(${t.clientX - touch.dx}px,${t.clientY - touch.dy}px) scale(1.04)`;
+      bordi.muovi(t, container);
       const over = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-sort]');
       if (over && over !== touch.card && over.parentNode === container) {
         const r = over.getBoundingClientRect();

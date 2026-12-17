@@ -1040,7 +1040,9 @@ test('Oscura al telefono: «Vedi l’elenco» porta anche il fuoco sul titolo de
 });
 test('miniature: «Ingrandisci» apre la pagina grande, le frecce passano alle altre, Esc chiude e il fuoco torna', async b => {
   for (const [id, f] of [['ordina', ['contratto.pdf']], ['unisci', ['contratto.pdf', 'appunti-2.pdf']], ['dividi', ['contratto.pdf']]]) {
-    const { page } = await open(b, 'desk1440'); await openTool(page, id, f); await idle(page); await page.waitForTimeout(600);
+    const { page } = await open(b, 'desk1440'); await openTool(page, id, f); await idle(page);
+    // nello spazio di lavoro lo strumento arriva dopo il menu: si aspettano le schede, non un tempo fisso
+    await page.waitForFunction(() => document.querySelectorAll('.card-look').length >= 2, null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(300);
     ok(await page.locator('.card-look').count() >= 2, id + ': pulsanti mancanti');
     await page.locator('.card-look').first().focus(); await page.keyboard.press('Enter'); await page.waitForSelector('.pl-modal .pl-cv', { timeout: 10000 });
     const r = await page.evaluate(() => ({ role: document.querySelector('.pl-modal').getAttribute('role'), w: parseFloat(document.querySelector('.pl-cv').style.width), t: document.querySelector('.pl-t').textContent, sel: document.querySelectorAll('.card.sel').length }));

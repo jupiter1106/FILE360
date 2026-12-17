@@ -1,12 +1,12 @@
 {
  "data": "2026-12-17",
- "commit": "1927583",
- "motivo": "PR 54 unita a main dopo lo spazio di lavoro (PR 53) e la 2.17: stile della fase 3 rigenerato sui fogli di main",
+ "commit": "b54f29e+2.21",
+ "motivo": "2.21 «Tutto a portata di mano» dopo la 2.20 (finestre, main b54f29e): codice d'avvio 283 → 294 KB (obiettivo 300) per incollare e trascinare file ovunque; main era già a 291, al limite della tolleranza. Solo questo valore aggiornato",
  "macchina": "4 processori, linux",
  "giri": 0,
  "valori": {
   "peso.html_kb": 267,
-  "peso.core_js_kb": 283,
+  "peso.core_js_kb": 294,
   "peso.core_js_br_kb": 97,
   "peso.css_kb": 306,
   "peso.css_br_kb": 66,
@@ -144,6 +144,11 @@
    "data": "2026-12-17",
    "commit": "8730529",
    "motivo": "fase 3.2: il contatore delle regole non conta più i blocchi @media/@layer (5.259 alla partenza contate così); regole doppie unite, stile storico nel livello ds dove la cascata non cambia"
+  },
+  {
+   "data": "2026-12-17",
+   "commit": "1927583",
+   "motivo": "PR 54 unita a main dopo lo spazio di lavoro (PR 53) e la 2.17: stile della fase 3 rigenerato sui fogli di main"
   }
  ]
 }
