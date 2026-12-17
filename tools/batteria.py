@@ -107,6 +107,11 @@ def main():
     rosse, sole, tempi = [], [], {}
     t_inizio = time.time()
 
+    # 0. dati della mappa stradale (fuori da git, fase 4.3): si scaricano solo la prima volta, poi solo se cambiano
+    v, s, rc = esegui('mappa', ['node', 'tools/mappa.mjs', 'scarica'], {}, 1800, None, out)
+    riga(f"{'✓' if v else '✗'} dati della mappa  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/mappa.log)'))
+    if not v:
+        print('BATTERIA ROSSA: mappa'); return 1
     # 1. build (file unico e sito: «--sito» rifà anche dist/file360.html) e controlli del codice, prima di tutto
     v, s, rc = esegui('build', ['python3', 'build.py', '--sito'], {}, 900, None, out)
     riga(f"{'✓' if v else '✗'} build e sito  ({durata(s)})" + ('' if v else f'  (uscita {rc}, log in {out}/build.log)'))

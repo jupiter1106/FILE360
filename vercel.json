@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "echo 'file360: il sito è già compilato in sito/'",
+  "buildCommand": "node tools/mappa.mjs scarica sito/mappa",
   "outputDirectory": "sito",
   "trailingSlash": true,
   "headers": [
