@@ -431,7 +431,7 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 .wb-drop p{font:var(--t-small);font-size:14px;color:var(--muted);max-width:46ch;margin:0}
 .wb-drop .btn.primary{margin-top:var(--s-3);min-height:48px;padding:0 var(--s-6);font:700 16px/20px var(--font);border-radius:var(--r)}
 .wb-drop .dz-note{margin-top:var(--s-3);font:600 13px/16px var(--font);color:var(--ok);display:inline-flex;gap:6px;align-items:center}
-.wb-drop .dz-kbd,.home-search-label,.home-search-examples,.home-search-submit,.tool-card .t-go,.tool-card .led,.wb-tool .led,.res-cloud-x,.pii-jump[hidden],.home[data-ha~="figlio-wb-figlio-wb-doc"]:not(.f360-nessuno)>.intents,.home[data-ha~="home-left-wb-doc"]:not(.f360-nessuno)>.intents,.wb .wb-tool .wb-go,.rbtabs,.db-more,.sec .help-t,.tool[data-ha~="ws-ct-ws"]:not(.f360-nessuno)>.toolhead p,.sc-pop-b,.orb-work .wb-start,.orb-bento .orb-w[hidden],.home[data-ha~="orb-open"] #orb-top,.cf-noto:empty,.inst-btn[hidden],.docbar .db-vis{display:none}
+.wb-drop .dz-kbd,.home-search-label,.home-search-examples,.home-search-submit,.tool-card .t-go,.tool-card .led,.wb-tool .led,.res-cloud-x,.pii-jump[hidden],.home[data-ha~="figlio-wb-figlio-wb-doc"]:not(.f360-nessuno)>.intents,.home[data-ha~="home-left-wb-doc"]:not(.f360-nessuno)>.intents,.wb .wb-tool .wb-go,.rbtabs,.db-more,.sec .help-t,.tool[data-ha~="ws-ct-ws"]:not(.f360-nessuno)>.toolhead p,.sc-pop-b,.orb-work .wb-start,.orb-bento .orb-w[hidden],.home[data-ha~="orb-open"] #orb-top,.cf-noto:empty,.inst-btn[hidden],.docbar .db-vis,.home.orb-home .orb-tutti .tcat[hidden],.home.orb-home .orb-tutti .orb-grp[hidden]{display:none}
 .wb-start .pv{align-self:stretch}
 
 /* «Cosa devi fare?» — i compiti più comuni con le parole di chi li fa, più la ricerca */
@@ -1864,7 +1864,6 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .home.orb-home > .orb-work:not(:has(.wb > :not(.wb-start))){display:none}
 .home.orb-home > .intents{margin-top:0}
 .home.orb-home .orb-tutti .tcat{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-.home.orb-home .orb-tutti .tcat[hidden],.home.orb-home .orb-tutti .orb-grp[hidden]{display:none}
 .orb-bento .orb-w{display:flex;height:auto}
 .orb-bento .orb-bx{display:flex;align-items:stretch;justify-content:flex-start;min-height:0;height:auto;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--surface);font:inherit;flex-direction:column}
 .orb-bento .orb-bx.w2:not(.h2){flex-direction:row;}
