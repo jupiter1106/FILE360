@@ -5,21 +5,25 @@
 # mappa stradale (tools/mappa.mjs). Se un passo fallisce, la build fallisce e resta pubblicata la versione precedente.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Python 3.10 o più recente (le versioni fissate di Pillow lo chiedono): il python3 di Amazon Linux 2023 è il 3.9
+# Python con lo zlib classico: la build comprime con gzip e i file devono venire identici a quelli compilati in locale
+# e nei controlli di GitHub (impronte, CSP, verifica_live). Il Python di Amazon Linux 2023 (base di Vercel) è il 3.9
+# e usa zlib-ng, che comprime in modo diverso: si usa allora il Python 3.13 di uv, che ha il suo zlib.
+zlib_ok() { "$1" -c 'import sys, zlib; sys.exit(sys.version_info < (3, 10) or "ng" in zlib.ZLIB_RUNTIME_VERSION)' 2>/dev/null; }
 PY=""
-for v in 3.15 3.14 3.13 3.12 3.11 3.10 3; do
-  if command -v "python$v" >/dev/null && "python$v" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY="python$v"; break; fi
-done
+for v in 3.13 3.12 3; do if command -v "python$v" >/dev/null && zlib_ok "python$v"; then PY="python$v"; break; fi; done
 if [ -z "$PY" ]; then
-  echo "nessun Python ≥ 3.10: lo installo con dnf"
-  dnf install -y -q python3.12 python3.12-pip >/dev/null && PY=python3.12
+  export PATH="$HOME/.local/bin:$PATH"
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null
+  uv venv -q --python 3.13 /tmp/py-build
+  PY=/tmp/py-build/bin/python
+  zlib_ok "$PY" || { echo "ERRORE: nessun Python con lo zlib classico"; exit 1; }
+  uv pip install -q --python "$PY" -r tools/requisiti-build.txt
+else
+  "$PY" -m venv /tmp/py-build && PY=/tmp/py-build/bin/python
+  "$PY" -m pip install --quiet --disable-pip-version-check -r tools/requisiti-build.txt
 fi
-echo "Python della build: $PY ($("$PY" -V 2>&1))"
-if "$PY" -m venv /tmp/py-build >/dev/null 2>&1; then PY=/tmp/py-build/bin/python
-else "$PY" -m ensurepip --user >/dev/null 2>&1 || true
-fi
-"$PY" -m pip install --quiet --disable-pip-version-check -r tools/requisiti-build.txt
-"$PY" -V; node -v
+echo "Python della build: $("$PY" -V 2>&1), zlib $("$PY" -c 'import zlib; print(zlib.ZLIB_RUNTIME_VERSION)')"
+node -v
 # le pagine per strumento si scrivono aprendole in un browser senza finestra (tools/prerender.js): Playwright alla
 # stessa versione dei controlli di GitHub, solo il Chromium senza finestra, e le sue librerie di sistema
 PW=1.63.0
