@@ -116,7 +116,8 @@ export function routeId() {
   return SEO.idFromSlug(rel);
 }
 export function nav(id) {
-  if (!PATH_MODE || PAGES[id]) {
+  // «documento» (lo spazio di lavoro in visualizzazione) è una vista dell'app, come le pagine: indirizzo #documento sulla home
+  if (!PATH_MODE || PAGES[id] || id === 'documento') {
     if (PATH_MODE && location.pathname !== new URL(SITE_BASE).pathname) {
       history.pushState(null, '', new URL(SITE_BASE).pathname + '#' + id);
       if (Stato.navHandler) Stato.navHandler();
@@ -133,46 +134,54 @@ export function nav(id) {
 
 // arrivano con ogni strumento (fuori dall'avvio): l'animazione accanto al riquadro del file, quella dell'attesa, i testi della pagina
 const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
+// e, con il documento aperto dalla home, lo spazio di lavoro (menu degli strumenti e barra del documento)
+const conLoStrumento = () => (Flow.inSpazio() ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
   // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
-  if (!carica.pronto(fn, ...CON_LO_STRUMENTO)) {
+  if (!carica.pronto(fn, ...conLoStrumento())) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
     markRail(id);
     setMeta(id);
-    $('#main').replaceChildren(
+    const attesa = h(
+      'div',
+      { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
       h(
         'div',
-        { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
+        { class: 'toolhead' },
+        iconBtn('back', 'Home', () => nav('')),
+        h('div', { class: 't-ic' }, ic(t.icon, 22)),
+        h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc)),
+      ),
+      h(
+        'div',
+        { class: 'stage' },
         h(
           'div',
-          { class: 'toolhead' },
-          iconBtn('back', 'Home', () => nav('')),
-          h('div', { class: 't-ic' }, ic(t.icon, 22)),
-          h('div', { class: 'th-text' }, h('h1', {}, t.title), h('p', { title: t.desc }, t.desc)),
-        ),
-        h(
-          'div',
-          { class: 'stage' },
-          h(
-            'div',
-            { class: 'tool-attesa', role: 'status', hidden: true },
-            h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }),
-            h('span', { class: 'muted' }, 'Preparo lo strumento…'),
-          ),
+          { class: 'tool-attesa', role: 'status', hidden: true },
+          h('div', { class: 'spinner-brand', html: Brand.spinnerSvg(40) }),
+          h('span', { class: 'muted' }, 'Preparo lo strumento…'),
         ),
       ),
     );
+    // con un documento aperto la cornice è già lo spazio di lavoro: menu e barra restano fermi mentre lo strumento arriva
+    const SL = Moduli.SpazioLavoro;
+    if (SL && SL.dentro(id)) {
+      const slot = h('div', { class: 'docbar-slot' });
+      attesa.firstChild.after(slot);
+      SL.monta(attesa, id, slot);
+    }
+    $('#main').replaceChildren(attesa);
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...CON_LO_STRUMENTO).then(
+    carica(fn, ...conLoStrumento()).then(
       () => {
         if (Stato.gen === g) openTool(id, preload, { fresh });
       },
@@ -221,7 +230,13 @@ export function openTool(id, preload, { fresh = false } = {}) {
     h('span', { class: 'th-l' }, 'Altro file'),
   );
   const barSlot = h('div', { class: 'docbar-slot' });
-  const fillBar = () => barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+  // con un documento aperto lo strumento sta nello spazio di lavoro (src/app/spazio-lavoro.js): menu degli strumenti a lato
+  // e barra del documento con le azioni fisse; altrimenti la barra di sempre
+  const fillBar = () => {
+    const SL = Moduli.SpazioLavoro;
+    if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
+    else barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+  };
   const view = h(
     'div',
     { class: 'tool', style: { '--hue': t.hue } },
@@ -799,7 +814,20 @@ export function route() {
   pendingHandoff = null;
   const visore = id === 'apri' && typeof Apri !== 'undefined' && Apri.ha();
   const show = () => {
-    if (TOOLS[id]) openTool(id, pre);
+    if (id === 'documento') {
+      // lo spazio di lavoro in visualizzazione: solo con un documento aperto, altrimenti la home
+      if (!Flow.active()) {
+        try {
+          history.replaceState(null, '', PATH_MODE ? new URL(SITE_BASE).pathname : location.pathname + location.search);
+        } catch {}
+        showHome();
+      } else if (Moduli.SpazioLavoro) Moduli.SpazioLavoro.vedi();
+      else
+        carica('SpazioLavoro').then(
+          m => routeId() === 'documento' && m.SpazioLavoro.vedi(),
+          e => Errors.show(e),
+        );
+    } else if (TOOLS[id]) openTool(id, pre);
     else if (PAGES[id]) showPage(id);
     else if (visore) Apri.pagina();
     else showHome();
@@ -826,7 +854,7 @@ export function route() {
     });
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
-  if (PATH_MODE && !PAGES[id] && !visore) {
+  if (PATH_MODE && !PAGES[id] && !visore && id !== 'documento') {
     const want = urlFor(TOOLS[id] ? id : '');
     if (location.pathname !== want || location.hash) history.replaceState(null, '', want + location.search);
   }

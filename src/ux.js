@@ -207,7 +207,10 @@ export const UX = (() => {
         } catch {}
       }
     }
-    const body = document.querySelector('#main > .tool > :not(.toolhead), #main > .home, #main > .tool.page .page-body');
+    // nello spazio di lavoro si muove solo la parte centrale: menu degli strumenti e barra del documento restano fermi
+    const body =
+      document.querySelector('#main > .tool[data-spazio] > .stage') ||
+      document.querySelector('#main > .tool > :not(.toolhead), #main > .home, #main > .tool.page .page-body');
     if (body)
       try {
         body.animate(

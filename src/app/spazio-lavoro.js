@@ -1,0 +1,722 @@
+import { Apri } from './apri.js';
+import { openPdf } from './attrezzi-pdf.js';
+import { Stato, download, fmtSize, modal, osservaDoc, plural, stripExt, toast, toastActions } from './avvio.js';
+import { Flow, Preview, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
+import { $, h, ic } from './fondamenta.js';
+import { markRail } from './home.js';
+import { nav, onLeave, runCleanups } from './navigazione.js';
+import { Favs } from './preferiti-comandi.js';
+import { canShareFiles } from './risultato.js';
+import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
+import { Viewer } from './visore.js';
+/* =====================================================================
+   Spazio di lavoro: il documento aperto resta a schermo e gli strumenti stanno a lato.
+   Carichi un PDF nella home e si apre in visualizzazione. A sinistra (sul telefono nel menu «Strumenti») ci sono tutti gli
+   strumenti che lavorano su quel file, raggruppati; in alto la barra del documento con le azioni che restano sempre lì
+   (Applica, Scarica, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
+   barra restano dove sono. Passando a un altro strumento le modifiche in corso si applicano da sole e diventano una nuova
+   versione, quindi ogni strumento lavora su ciò che ha fatto il precedente. Dopo «Applica» niente finestra che ferma il
+   lavoro: un avviso con Anteprima, Scarica e Annulla, e si continua dal menu.
+   Il nucleo (navigazione.js) chiede a questo modulo solo dentro(id), menu(id), barra(id), monta(…) e vedi().
+   ===================================================================== */
+// dal documento attivo (la facciata Flow): versioni, applicazione delle modifiche, passaggio a un altro strumento
+const cur = () => Flow.current();
+const many = () => !!docAttivo.S && docAttivo.S.versions.length > 1;
+const { applyPending, closeDoc, dirty, go, reloader, pageMenu } = Flow;
+const compatibili = files => Flow.compatibili(files);
+const resume = i => Flow.resumeVersion(i);
+const showHistory = () => Flow.showHistory();
+const VEDI = 'documento';
+const CHIAVE_STRETTO = 'file360-sl-stretto';
+
+// gli strumenti del menu: quelli che accettano il documento aperto (un PDF), una volta per documento
+let cacheIds = null,
+  cacheNome = '';
+function idsMenu() {
+  const v = cur();
+  if (!v) return [];
+  if (!cacheIds || cacheNome !== v.name) {
+    cacheNome = v.name;
+    cacheIds = compatibili([{ name: v.name, type: 'application/pdf' }]);
+  }
+  return cacheIds;
+}
+
+// lo strumento (o la visualizzazione) si apre nello spazio di lavoro?
+function dentro(id) {
+  // solo per il documento aperto dalla home (o ripreso con «Riprendi il lavoro»): chi arriva alla pagina di uno strumento e
+  // ci carica un file resta nella pagina di sempre, con la barra del documento
+  if (!docAttivo.S || !docAttivo.spazio) return false;
+  return id === VEDI || idsMenu().includes(id);
+}
+
+const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
+const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
+const titoloDi = id => (id === VEDI ? 'Visualizza' : TOOLS[id]?.short || '');
+const norm = s =>
+  String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+/* ---------- il menu laterale degli strumenti ----------
+   Un solo elemento per documento: passa da una vista all'altra così com'è (posizione dello scorrimento e ricerca comprese). */
+let menuEl = null,
+  menuChiave = '';
+
+function apriMenu(on) {
+  if (!menuEl) return;
+  const view = menuEl.closest('.tool');
+  menuEl.toggleAttribute('data-aperto', on);
+  document.querySelectorAll('.sl-apri-menu').forEach(b => b.setAttribute('aria-expanded', String(on)));
+  view?.querySelector('.sl-velo')?.remove();
+  if (on && view) {
+    view.append(h('div', { class: 'sl-velo', 'aria-hidden': 'true', onclick: () => apriMenu(false) }));
+    requestAnimationFrame(() => (menuEl.querySelector('.sl-voce[aria-current]') || menuEl.querySelector('.sl-voce'))?.focus({ preventScroll: false }));
+  }
+}
+
+async function scegli(id) {
+  apriMenu(false);
+  if (id === corrente()) return;
+  if (id === VEDI) {
+    // le modifiche in corso si applicano prima (come cambiando strumento), poi si guarda il documento
+    if (Stato.strumento && dirty() && !(await applyPending(null))) return;
+    docAttivo.skipGuard = true;
+    nav(VEDI);
+    return;
+  }
+  go(id);
+}
+
+function voce(id) {
+  const t = id === VEDI ? { icon: 'eye', short: 'Visualizza', title: 'Visualizza il documento', hue: 'var(--accent)' } : TOOLS[id];
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'sl-voce',
+      dataset: { id },
+      style: { '--hue': t.hue },
+      title: id === VEDI ? 'Sfoglia il documento così com’è ora' : t.title + ' · ' + (SHORT_DESC[id] || t.desc || ''),
+      onclick: () => scegli(id),
+    },
+    h('span', { class: 'sl-v-ic', 'aria-hidden': 'true' }, ic(t.icon, 17)),
+    h('span', { class: 'sl-v-n' }, t.short),
+  );
+}
+
+function costruisciMenu(ids) {
+  let stretto = false;
+  try {
+    stretto = localStorage.getItem(CHIAVE_STRETTO) === '1';
+  } catch {}
+  const favs = typeof Favs !== 'undefined' ? Favs.list().filter(id => ids.includes(id)) : [];
+  const gruppi = [
+    favs.length ? ['Preferiti', favs] : null,
+    ...GROUPS.map(([label, list]) => [label, list.filter(id => ids.includes(id) && !favs.includes(id))]),
+  ].filter(g => g && g[1].length);
+  // strumenti compatibili che non stanno in nessun gruppo (nuovi o di una famiglia): in fondo, per non perderli
+  const messi = new Set(gruppi.flatMap(g => g[1]));
+  const altri = ids.filter(id => !messi.has(id));
+  if (altri.length) gruppi.push(['Altro', altri]);
+  const lista = h(
+    'div',
+    { class: 'sl-m-lista' },
+    h('div', { class: 'sl-gruppo sl-g-vedi' }, voce(VEDI)),
+    gruppi.map(([label, list]) => h('div', { class: 'sl-gruppo', role: 'group', 'aria-label': label }, h('div', { class: 'sl-g-t' }, label), list.map(voce))),
+  );
+  const vuoto = h('p', { class: 'sl-m-vuoto muted small', hidden: true }, 'Nessuno strumento con questo nome.');
+  const cerca = h('input', {
+    type: 'search',
+    class: 'input sl-m-input',
+    placeholder: 'Cerca uno strumento',
+    'aria-label': 'Cerca uno strumento',
+    oninput: () => {
+      const q = norm(cerca.value.trim());
+      let n = 0;
+      lista.querySelectorAll('.sl-voce').forEach(b => {
+        const id = b.dataset.id,
+          t = TOOLS[id];
+        const ok = !q || norm(id === VEDI ? 'visualizza vedi guarda' : `${t.title} ${t.short} ${t.desc} ${SHORT_DESC[id] || ''}`).includes(q);
+        b.hidden = !ok;
+        if (ok) n++;
+      });
+      lista.querySelectorAll('.sl-gruppo').forEach(g => (g.hidden = ![...g.querySelectorAll('.sl-voce')].some(b => !b.hidden)));
+      vuoto.hidden = n > 0;
+    },
+    onkeydown: e => {
+      if (e.key === 'Enter') lista.querySelector('.sl-voce:not([hidden])')?.click();
+    },
+  });
+  const riduci = h(
+    'button',
+    {
+      type: 'button',
+      class: 'icon-btn sl-m-riduci',
+      title: stretto ? 'Allarga il menu degli strumenti' : 'Riduci il menu alle sole icone',
+      'aria-label': stretto ? 'Allarga il menu degli strumenti' : 'Riduci il menu alle sole icone',
+      'aria-pressed': String(stretto),
+      onclick: () => {
+        const on = !nav0.hasAttribute('data-stretto');
+        nav0.toggleAttribute('data-stretto', on);
+        riduci.setAttribute('aria-pressed', String(on));
+        riduci.title = on ? 'Allarga il menu degli strumenti' : 'Riduci il menu alle sole icone';
+        riduci.setAttribute('aria-label', riduci.title);
+        riduci.replaceChildren(ic(on ? 'right' : 'left', 16));
+        try {
+          localStorage.setItem(CHIAVE_STRETTO, on ? '1' : '0');
+        } catch {}
+      },
+    },
+    ic(stretto ? 'right' : 'left', 16),
+  );
+  const nav0 = h(
+    'nav',
+    {
+      class: 'sl-menu',
+      id: 'sl-menu',
+      'aria-label': 'Strumenti per questo documento',
+      onkeydown: e => {
+        if (e.key === 'Escape' && nav0.hasAttribute('data-aperto')) {
+          apriMenu(false);
+          document.querySelector('.sl-apri-menu')?.focus();
+        }
+      },
+    },
+    h(
+      'div',
+      { class: 'sl-m-testa' },
+      h('b', {}, 'Strumenti'),
+      h('span', { class: 'sl-m-n muted small' }, String(ids.length)),
+      riduci,
+      h(
+        'button',
+        { type: 'button', class: 'icon-btn sl-m-chiudi', title: 'Chiudi il menu', 'aria-label': 'Chiudi il menu', onclick: () => apriMenu(false) },
+        ic('x', 18),
+      ),
+    ),
+    h('div', { class: 'sl-m-cerca' }, cerca),
+    vuoto,
+    lista,
+  );
+  if (stretto) nav0.setAttribute('data-stretto', '');
+  return nav0;
+}
+
+function segna(id) {
+  if (!menuEl) return;
+  menuEl.querySelectorAll('.sl-voce').forEach(b => {
+    const on = b.dataset.id === id;
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  const on = menuEl.querySelector('.sl-voce[aria-current]');
+  // lo strumento scelto resta visibile nel menu, senza far saltare la pagina
+  if (on)
+    requestAnimationFrame(() => {
+      const l = on.closest('.sl-m-lista');
+      if (!l) return;
+      const r = on.getBoundingClientRect(),
+        lr = l.getBoundingClientRect();
+      if (r.top < lr.top || r.bottom > lr.bottom) l.scrollTop += r.top - lr.top - lr.height / 2 + r.height / 2;
+    });
+}
+
+function menu(id) {
+  const ids = idsMenu();
+  const chiave = ids.join(',') + '|' + (typeof Favs !== 'undefined' ? Favs.list().join(',') : '');
+  if (!menuEl || chiave !== menuChiave) {
+    menuEl = costruisciMenu(ids);
+    menuChiave = chiave;
+  }
+  menuEl.removeAttribute('data-aperto');
+  segna(id);
+  return menuEl;
+}
+
+/* ---------- la barra del documento: sempre in alto, con le azioni fisse ---------- */
+async function primaApplica() {
+  if (Stato.strumento && dirty()) return applyPending(null);
+  return true;
+}
+
+export async function condividi() {
+  if (!(await primaApplica())) return;
+  const v = cur();
+  if (!v) return;
+  const name = nomeVersione(v);
+  if (canShareFiles()) {
+    try {
+      await navigator.share({ files: [new File([v.bytes], name, { type: 'application/pdf' })], title: name });
+    } catch (e) {
+      if (e && e.name !== 'AbortError') toast('Condivisione non riuscita', 'error');
+    }
+    return;
+  }
+  toastActions(
+    'Questo browser non sa passare un file alle altre app: scaricalo e allegalo dove ti serve (mail, PEC, chat).',
+    [['Scarica', () => download(v.bytes, name, 'application/pdf')]],
+    9000,
+    'share',
+  );
+}
+
+export function rinomina() {
+  const v = cur();
+  if (!v) return;
+  const inp = h('input', { class: 'input', value: stripExt(docAttivo.S.versions[0].name), 'aria-label': 'Nuovo nome del documento', spellcheck: 'false' });
+  const salva = () => {
+    const base = inp.value
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\.pdf$/i, '');
+    if (!base) {
+      inp.focus();
+      return;
+    }
+    const nome = base + '.pdf';
+    if (docAttivo.S) {
+      docAttivo.S.versions.forEach(x => (x.name = nome));
+      cacheNome = nome;
+      changed();
+    }
+    m.close();
+    toast(`Il documento ora si chiama «${nome}»`);
+  };
+  const m = modal(
+    [
+      h('h3', {}, 'Rinomina il documento'),
+      h('p', { class: 'muted small', style: { margin: '4px 0 12px' } }, 'Il nome vale per tutte le versioni e per i file che scarichi.'),
+      h('div', { class: 'row sl-rn' }, inp, h('span', { class: 'muted' }, '.pdf')),
+      h(
+        'div',
+        { class: 'row', style: { justifyContent: 'flex-end', marginTop: '16px' } },
+        h('button', { class: 'btn', onclick: () => m.close() }, 'Annulla'),
+        h('button', { class: 'btn primary', onclick: salva }, ic('check', 15), 'Rinomina'),
+      ),
+    ],
+    { width: 440, label: 'Rinomina il documento' },
+  );
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') salva();
+  });
+  setTimeout(() => inp.select(), 40);
+}
+
+async function scarica() {
+  if (!(await primaApplica())) return;
+  const v = cur();
+  if (v) download(v.bytes, nomeVersione(v), 'application/pdf');
+}
+
+async function chiudi() {
+  if (await closeDoc()) {
+    docAttivo.skipGuard = true;
+    nav('');
+  }
+}
+
+// «Applica»: lo stesso pulsante principale dello strumento (Applica le modifiche, Comprimi, Converti…), da qui sempre a portata
+function pulsanteStrumento() {
+  const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')].filter(x => x.offsetParent || x.getClientRects().length).pop();
+  return b || null;
+}
+async function applica() {
+  if (Stato.strumento && dirty()) {
+    await applyPending(null);
+    return;
+  }
+  const b = pulsanteStrumento();
+  if (b && !b.disabled) b.click();
+  else toast(Stato.strumento ? 'Non ci sono modifiche da applicare' : 'Scegli uno strumento a sinistra: qui stai solo guardando il documento');
+}
+
+function menuAltro() {
+  let m;
+  const item = (icn, t, fn, cls = '') =>
+    h(
+      'button',
+      {
+        class: 'pm-a ' + cls,
+        onclick: () => {
+          m.close();
+          fn();
+        },
+      },
+      ic(icn, 17),
+      t,
+    );
+  const v = cur();
+  m = modal(
+    [
+      h('h3', { class: 'db-m-name' }, v.name),
+      h(
+        'p',
+        { class: 'muted small', style: { margin: '2px 0 12px' } },
+        `${many() ? `Versione ${docAttivo.S.cur + 1} di ${docAttivo.S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
+      ),
+      h(
+        'div',
+        { class: 'pm-list' },
+        docAttivo.S.cur > 0 ? item('undo', `Annulla: torna a «${docAttivo.S.versions[docAttivo.S.cur - 1].label}»`, annulla) : null,
+        many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
+        item('share', 'Condividi', condividi),
+        item('edit', 'Rinomina', rinomina),
+        item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
+        item('count', 'Conta parole e caratteri', () => contaParole(cur())),
+        item('x', 'Chiudi il documento', chiudi, 'danger'),
+      ),
+    ],
+    { width: 440 },
+  );
+}
+
+async function annulla() {
+  if (!docAttivo.S || docAttivo.S.cur < 1) return;
+  if (!(await primaApplica())) return;
+  const i = docAttivo.S.cur - 1;
+  await resume(i);
+  toast(`Tornato alla versione ${i + 1} · ${docAttivo.S.versions[i].label}`);
+  if (corrente() === VEDI) vedi();
+}
+
+function barra(id) {
+  if (!docAttivo.S) return null;
+  const el = h('div', { class: 'docbar sl-barra', role: 'region', 'aria-label': 'Documento aperto' });
+  const applicaBtn = h(
+    'button',
+    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica },
+    ic('check', 15, 2.4),
+    h('span', { class: 'db-l' }, 'Applica'),
+  );
+  const draw = () => {
+    if (!docAttivo.S) {
+      el.remove();
+      return;
+    }
+    const v = cur(),
+      n = docAttivo.S.versions.length,
+      c = docAttivo.S.cur;
+    el.replaceChildren(
+      ...[
+        // arrivati dal visore dei file (Apri con file360, o un file non PDF della home): si torna lì con un clic
+        Apri.ha()
+          ? h(
+              'button',
+              {
+                type: 'button',
+                class: 'btn sm db-vis',
+                title: 'Torna al file che stavi guardando',
+                'aria-label': 'Torna alla visualizzazione',
+                onclick: () => Apri.torna(),
+              },
+              ic('eye', 16),
+              h('span', {}, 'Torna'),
+            )
+          : null,
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn sm sl-apri-menu',
+            'aria-controls': 'sl-menu',
+            'aria-expanded': 'false',
+            title: 'Scegli uno strumento',
+            onclick: () => apriMenu(!menuEl?.hasAttribute('data-aperto')),
+          },
+          ic('menu', 16),
+          h('span', { class: 'sl-am-l' }, titoloDi(id)),
+        ),
+        h(
+          'div',
+          { class: 'db-doc' },
+          h('span', { class: 'db-ic' }, ic('file', 16)),
+          h(
+            'div',
+            { class: 'db-name' },
+            h('button', { type: 'button', class: 'sl-nome', title: `${v.name} · clic per rinominare`, onclick: rinomina }, v.name),
+            h('span', {}, `${n > 1 ? `v${c + 1} di ${n} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'sl-storia' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn sm ghost sl-annulla',
+              disabled: c < 1,
+              title: c > 0 ? `Annulla l’ultimo passaggio: torna a «${docAttivo.S.versions[c - 1].label}»` : 'Nessun passaggio da annullare',
+              onclick: annulla,
+            },
+            ic('undo', 15),
+            h('span', { class: 'db-l' }, 'Annulla'),
+          ),
+          n > 1
+            ? h(
+                'button',
+                { type: 'button', class: 'btn sm ghost sl-versioni', title: 'Tutte le versioni: riprendine una o scaricala', onclick: () => showHistory() },
+                ic('clock', 15),
+                h('span', { class: 'db-l' }, `Versioni (${n})`),
+              )
+            : null,
+        ),
+        h(
+          'div',
+          { class: 'db-acts' },
+          applicaBtn,
+          h(
+            'button',
+            { type: 'button', class: 'btn sm db-dl', title: 'Scarica la versione attuale', 'aria-label': 'Scarica', onclick: scarica },
+            ic('download', 15),
+            h('span', { class: 'db-l' }, 'Scarica'),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'btn sm ghost sl-condividi', title: 'Condividi la versione attuale', 'aria-label': 'Condividi', onclick: condividi },
+            ic('share', 15),
+            h('span', { class: 'db-l' }, 'Condividi'),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'btn sm ghost sl-rinomina', title: 'Rinomina il documento', 'aria-label': 'Rinomina', onclick: rinomina },
+            ic('edit', 15),
+            h('span', { class: 'db-l' }, 'Rinomina'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'icon-btn db-more',
+              title: 'Altre azioni: pagina, parole, versioni, chiudi',
+              'aria-label': 'Altre azioni sul documento',
+              'aria-haspopup': 'dialog',
+              onclick: menuAltro,
+            },
+            ic('more', 18),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'icon-btn db-x', title: 'Chiudi il documento', 'aria-label': 'Chiudi il documento', onclick: chiudi },
+            ic('x', 16),
+          ),
+        ),
+      ].filter(Boolean),
+    );
+    statoApplica();
+  };
+  // «Applica» si accende quando nello strumento c'è qualcosa da applicare (controllato a riposo, mai durante il clic)
+  let t = 0;
+  const statoApplica = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (!el.isConnected) return;
+      const b = pulsanteStrumento(),
+        d = !!Stato.strumento && dirty();
+      applicaBtn.disabled = !d && !(b && !b.disabled);
+      applicaBtn.toggleAttribute('data-pronto', d);
+      const testo = b ? b.textContent.trim() : '';
+      applicaBtn.title = d
+        ? 'Applica le modifiche: diventano una nuova versione'
+        : b
+          ? `Applica: ${testo || 'esegui lo strumento'}`
+          : Stato.strumento
+            ? 'Niente da applicare'
+            : 'Scegli uno strumento a sinistra';
+    }, 180);
+  };
+  draw();
+  listeners.add(draw);
+  const ev = () => statoApplica();
+  const main = $('#main');
+  ['pointerup', 'keyup', 'change', 'input'].forEach(k => main.addEventListener(k, ev, { passive: true }));
+  // e ogni secondo a riposo: lo strumento può comparire o cambiare stato da solo (file letto, analisi finita)
+  const prime = [setTimeout(ev, 400), setTimeout(ev, 1500)],
+    giro = setInterval(() => {
+      if (!document.hidden) ev();
+    }, 1000);
+  onLeave(() => {
+    listeners.delete(draw);
+    ['pointerup', 'keyup', 'change', 'input'].forEach(k => main.removeEventListener(k, ev));
+    prime.forEach(clearTimeout);
+    clearInterval(giro);
+    clearTimeout(t);
+  });
+  return el;
+}
+
+/* ---------- una vista dello strumento diventa spazio di lavoro (anche dopo, quando il file è arrivato) ---------- */
+function monta(view, id, barSlot) {
+  if (!docAttivo.S) return;
+  view.setAttribute('data-spazio', '');
+  const m = menu(id);
+  if (m.parentNode !== view) {
+    // spostato nella vista nuova il menu perderebbe lo scorrimento: si rimette com'era appena la vista è nella pagina,
+    // prima che il browser la disegni (il menu sembra non essersi mai mosso)
+    const lista = m.querySelector('.sl-m-lista'),
+      st = lista ? lista.scrollTop : 0;
+    view.prepend(m);
+    if (st && lista)
+      queueMicrotask(() => {
+        if (lista.isConnected) lista.scrollTop = st;
+      });
+  }
+  if (barSlot) barSlot.replaceChildren(...[barra(id)].filter(Boolean));
+}
+
+/* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
+function vedi() {
+  if (!docAttivo.S) {
+    nav('');
+    return;
+  }
+  docAttivo.spazio = true;
+  runCleanups();
+  Stato.gen++;
+  const g = Stato.gen;
+  Stato.strumento = null;
+  Stato.soggetto = '';
+  Stato.input = [];
+  Flow.onOpen(null);
+  markRail('');
+  const v = cur();
+  document.title = `${v.name} · file360`;
+  const stage = h('div', { class: 'stage' });
+  const barSlot = h('div', { class: 'docbar-slot' });
+  const view = h(
+    'div',
+    { class: 'tool sl-vedi', style: { '--hue': 'var(--accent)' } },
+    h(
+      'div',
+      { class: 'toolhead' },
+      h('button', { type: 'button', class: 'icon-btn', title: 'Home', 'aria-label': 'Home', onclick: () => nav('') }, ic('back', 20)),
+      h('div', { class: 't-ic' }, ic('eye', 22)),
+      h(
+        'div',
+        { class: 'th-text' },
+        h('h1', {}, 'Il tuo documento'),
+        h('p', {}, 'Sfoglia le pagine, poi scegli a lato cosa farci: ogni strumento parte dall’ultima versione.'),
+      ),
+    ),
+    barSlot,
+    stage,
+  );
+  monta(view, VEDI, barSlot);
+  $('#main').replaceChildren(view);
+  $('#main').scrollTop = 0;
+  // il visore delle pagine e, accanto, cosa ho notato nel documento
+  const corpo = h(
+    'div',
+    { class: 'ws-main sl-pagine', 'aria-busy': 'true' },
+    h('div', { class: 'sl-attesa muted' }, h('span', { class: 'jp-spin' }), 'Apro il documento…'),
+  );
+  const noto = h('div', { class: 'sl-noto', 'aria-live': 'polite' });
+  const riga = pagine =>
+    [pagine ? plural(pagine, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), many() ? `versione ${docAttivo.S.cur + 1} · ${v.label}` : 'originale']
+      .filter(Boolean)
+      .join(' · ');
+  const infoP = h('p', { class: 'small sl-info' }, riga(v.pages));
+  const info = h('div', { class: 'sec' }, h('div', { class: 'sec-t' }, 'Documento'), infoP);
+  const side = h(
+    'aside',
+    { class: 'side sl-lato' },
+    h(
+      'div',
+      { class: 'side-scroll' },
+      info,
+      h('div', { class: 'sec' }, h('div', { class: 'sec-t' }, 'Cosa ho notato'), noto),
+      h(
+        'p',
+        { class: 'muted small sl-consiglio' },
+        'Passando da uno strumento all’altro le modifiche si applicano da sole e si sommano. «Annulla» in alto torna al passaggio precedente.',
+      ),
+    ),
+  );
+  stage.replaceChildren(h('div', { class: 'ws' }, corpo, side));
+  let viewer = null,
+    doc = null;
+  openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
+    .then(d => {
+      if (g !== Stato.gen) {
+        d.pdfjs.destroy?.();
+        return;
+      }
+      doc = d;
+      infoP.textContent = riga(d.numPages);
+      viewer = new Viewer(d, { fit: innerWidth <= 980 ? 'width' : 'page' });
+      corpo.removeAttribute('aria-busy');
+      corpo.replaceChildren(viewer.el);
+      viewer.render();
+    })
+    .catch(e => {
+      if (g !== Stato.gen) return;
+      corpo.removeAttribute('aria-busy');
+      corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.'));
+    });
+  const sub = osservaDoc(v.bytes, (f, DocInsight) => {
+    if (!noto.isConnected) return;
+    const adv = f.done ? DocInsight.advise(f).filter(a => TOOLS[a.tool] && dentro(a.tool)) : [];
+    noto.replaceChildren(
+      ...(!f.done
+        ? [h('div', { class: 'muted small' }, h('span', { class: 'jp-spin' }), ' Analisi del documento…')]
+        : adv.length
+          ? adv
+              .slice(0, 5)
+              .map(a =>
+                h(
+                  'div',
+                  { class: 'sl-noto-r', style: { '--hue': TOOLS[a.tool].hue } },
+                  h('span', { class: 'small' }, a.text),
+                  h('button', { type: 'button', class: 'btn sm', onclick: () => scegli(a.tool) }, a.cta, ic('arrow', 14)),
+                ),
+              )
+          : [h('p', { class: 'muted small' }, 'Nessun intervento necessario: scegli tu cosa fare.')]),
+    );
+  });
+  onLeave(() => {
+    sub.off();
+    try {
+      viewer?.destroy();
+    } catch {}
+    try {
+      doc?.pdfjs?.destroy?.();
+    } catch {}
+  });
+}
+
+/* ---------- dopo «Applica»: nessuna finestra, si resta nello spazio di lavoro ---------- */
+function nuovaVersione() {
+  if (!docAttivo.S) return;
+  const tool = Stato.strumento,
+    v = cur(),
+    n = docAttivo.S.versions.length,
+    prima = n > 1 ? docAttivo.S.versions[n - 2].bytes.length : 0;
+  const meno = prima && v.bytes.length < prima * 0.95 ? ` · −${Math.round((1 - v.bytes.length / prima) * 100)}%` : '';
+  // i ritocchi ripartono nello stesso strumento sulla nuova versione; le trasformazioni mostrano il risultato
+  if (QUICK.has(tool)) reloader(true)?.();
+  else
+    setTimeout(() => {
+      if (Stato.strumento === tool && docAttivo.S) {
+        docAttivo.skipGuard = true;
+        nav(VEDI);
+      }
+    }, 0);
+  setTimeout(
+    () =>
+      toastActions(
+        `v${n} · ${v.label}${meno}`,
+        [
+          ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeVersione(v) })],
+          ['Scarica', () => download(v.bytes, nomeVersione(v), 'application/pdf')],
+          n > 1 ? ['Annulla', () => annulla()] : null,
+        ].filter(Boolean),
+        8000,
+      ),
+    60,
+  );
+}
+
+export const SpazioLavoro = { dentro, menu, barra, monta, vedi, nuovaVersione, apriMenu, VEDI, _ids: idsMenu };

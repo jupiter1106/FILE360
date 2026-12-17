@@ -5,7 +5,7 @@ import pathlib, sys, re, gzip, base64, subprocess
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
-DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuori dai livelli, quindi vince sempre sullo storico
+DS_FILES = ['ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css']                   # il design system: fuori dai livelli, quindi vince sempre sullo storico
 LAZY_PDFJS = True
 # librerie esterne: dipendenze npm (package.json, versioni esatte in package-lock.json), lette da node_modules a ogni build.
 # Per aggiornarne una: npm install nome@versione, poi la batteria. Nessuna copia delle librerie nel repository.

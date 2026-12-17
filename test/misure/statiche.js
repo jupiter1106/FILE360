@@ -78,7 +78,7 @@ function codice() {
 
 /* ---------- stile (src/*.css) ---------- */
 function stile() {
-  const S = path.join(ROOT, 'src'), file = ['style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f));
+  const S = path.join(ROOT, 'src'), file = ['style.css', 'ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f));
   const senza = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\(data:[^)]*\)/g, 'url()');
   const testi = file.map(f => senza(leggi(f)));
   const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));

@@ -102,6 +102,10 @@ const illustrazioni = () => {
     await p.evaluate(async () => { const r = await fetch('/'); void r; });
     const pdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'contratto.pdf')).toString('base64');
     await p.evaluate(async d => { const u = Uint8Array.from(atob(d), c => c.charCodeAt(0)); await file360.Flow.homeAdd([new File([u], 'contratto.pdf', { type: 'application/pdf' })]); }, pdf);
+    // il PDF si apre nello spazio di lavoro (menu degli strumenti, barra del documento); poi la home con il documento aperto
+    await p.waitForSelector('.tool[data-spazio].sl-vedi .v-canvas', { timeout: 20000 }); await p.waitForTimeout(1200);
+    await foto('08a-spazio-di-lavoro'); await axe('spazio di lavoro'); await controlla('spazio di lavoro');
+    await p.evaluate(() => { location.hash = ''; });
     await p.waitForSelector('.wb-doc', { timeout: 20000 }); await p.evaluate(() => document.querySelector('#main').scrollTo(0, 0)); await p.waitForTimeout(1800); await foto('08-documento'); await axe('home con documento'); await controlla('home con documento');
     await foto('08b-funzioni', '.wb-fun');
     // novità e cronologia

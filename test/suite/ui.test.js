@@ -32,14 +32,17 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
 });
 test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
   const { page } = await open(b, 'desk1440');
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
-  for (const id of ['numeri', 'pdfa']) {
+  // il PDF si apre nello spazio di lavoro; dalla home con il documento aperto si sceglie lo strumento, si applica (nello
+  // spazio di lavoro nessuna finestra: nuova versione) e tornando alla home «Cosa ho notato» c'è ancora
+  const home = async () => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 20000 });
+  await home(); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
+  for (const [k, id] of ['numeri', 'pdfa'].entries()) {
     await page.locator(`.wb-f[data-id="${id}"]`).click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
-    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res', { timeout: 60000 }); await page.waitForTimeout(500);
-    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
-    await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {});
-    // anche passando dall'indietro dello strumento (Ruota lavora senza finestra): il riquadro c'è
-    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await page.locator('.toolhead [aria-label="Home"]').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
+    await page.locator('.tool .btn-run').last().click(); await page.waitForFunction(n => file360.Flow.state().n === n, k + 2, { timeout: 60000 }); await page.waitForTimeout(800);
+    ok(!(await page.locator('.modal.res').count()), `«${id}» ha aperto la finestra del risultato nello spazio di lavoro`);
+    await home();
+    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await home(); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
     ok(await page.locator('.wb-ins-row').count() > 0, `dopo «${id}» il riquadro «Cosa ho notato» è vuoto`);
   }
   await page.fill('.wb-f-q', 'ridurre il peso'); await page.waitForTimeout(200);
@@ -51,9 +54,9 @@ test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricer
 test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutte le funzioni; «Torna al documento»', async b => {
   for (const dev of ['desk1280', 'iphone13']) {
     const { page } = await open(b, dev);
-    await page.locator('.orb-input').setInputFiles(fx('scansione.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 });
-    const tutte = await page.locator('.wb-f').count();
-    await page.locator('.wb-f[data-id="comprimi"]').click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    // dalla pagina dello strumento (dalla home il PDF va nello spazio di lavoro, dove non c'è finestra: spazio.test.js)
+    const tutte = await page.evaluate(() => file360.Flow.compatibili([{ name: 'scansione.pdf', type: 'application/pdf' }]).length);
+    await openTool(page, 'comprimi', ['scansione.pdf']); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
     await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res .cf', { timeout: 60000 });
     ok(!(await page.getByText('Continua a lavorare').count()), 'c’è ancora «Continua a lavorare»');
     ok(await page.locator('.res-done', { hasText: 'Resta in' }).count() === 1, 'manca «Resta in …»');
@@ -1079,7 +1082,9 @@ test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue
   for (const [w, hh] of [[1500, 940], [1280, 720], [1920, 1080]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: hh } }); const page = await ctx.newPage();
     await page.goto(require('../lib').APP); await page.waitForSelector('.intent'); await page.waitForTimeout(500);
-    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
+    // il PDF si apre nello spazio di lavoro; tornando alla home con il documento aperto c'è il riquadro del file
+    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
     const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home .orb-work') || document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-f')].filter(c => c.offsetParent); const hero = document.querySelector('.orb-hero'); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 240).length, n: cards.length, nelCielo: !!wb.closest('.orb-hero.orb-open'), orbita: getComputedStyle(hero.querySelector('.orb-persp')).display, primo: cards[0] ? cards[0].getBoundingClientRect().top < innerHeight : false }; });
     ok(r.wb >= r.home * .93 && r.n >= 30 && r.narrow === 0 && r.nelCielo && r.orbita === 'none' && r.primo, w + ' ' + JSON.stringify(r));
     await ctx.close();
@@ -1093,7 +1098,8 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   ok(per.img.includes('immagini') && per.img.includes('ocr') && !per.img.includes('modifica'), 'img ' + per.img);
   ok(per.doc.includes('officepdf') && !per.doc.includes('comprimi'), 'docx ' + per.doc);
   ok(per.p7m.join() === 'firme', 'p7m ' + per.p7m);
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  const allaHome = async () => { await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 }); await page.evaluate(() => { location.hash = ''; }); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   const n = await page.locator('.wb-f').count();
   ok(n === per.pdf.length, `${n} schede per ${per.pdf.length} funzioni`);
   await page.locator('.wb-f-tab', { hasText: 'Pagine' }).click(); await page.waitForTimeout(200);
@@ -1102,7 +1108,7 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   await page.locator('.wb-docacts button', { hasText: 'Chiudi' }).click(); await page.waitForTimeout(600);
   const via = await page.evaluate(() => ({ open: !!document.querySelector('.orb-open'), orbita: getComputedStyle(document.querySelector('.orb-persp')).display, tiles: document.querySelectorAll('.wb-f').length }));
   ok(!via.open && via.orbita !== 'none' && via.tiles === 0, 'chiudi ' + JSON.stringify(via));
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   await page.locator('.wb-f[data-id=ruota]').click(); await page.waitForSelector('.toolhead', { timeout: 15000 });
   ok(/ruota/.test(page.url()) || await page.isVisible('.toolhead'), 'apre lo strumento con il file');
   await ctx.close();
