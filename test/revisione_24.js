@@ -142,7 +142,7 @@ const traccia = p => { const e = []; p.on('pageerror', x => e.push(x.message)); 
       // fine strumento: Ruota, poi «Continua con questo file»
       await p.goto(BASE + '/ruotare-pdf/'); await p.waitForSelector('input[type=file]', { state: 'attached', timeout: 30000 });
       await p.locator('input[type=file]').first().setInputFiles(path.join(__dirname, 'fixtures', 'contratto.pdf'));
-      await p.waitForSelector('.tool .btn-run', { timeout: 30000 }); await p.waitForTimeout(800); await p.locator('.tool button', { hasText: 'Tutte a destra' }).first().click(); await p.locator('.tool .btn-run').last().click();
+      await p.waitForSelector('.tool .btn-run', { timeout: 30000 }); await p.waitForTimeout(800); await p.locator('.tool button', { hasText: /^\s*A destra\s*$/ }).first().click(); await p.locator('.tool .btn-run').last().click();
       await p.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await p.waitForTimeout(2500);
       await cancelli(p, vista, 'fine strumento e continua', '.modal.res');
       await p.keyboard.press('Escape');

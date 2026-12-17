@@ -13,6 +13,26 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.24',
+    nome: 'Le pagine in un posto solo',
+    data: '2026-12-17',
+    punti: [
+      [
+        'nuovo',
+        'Organizza, Ruota, Unisci, Dividi ed Estrai sono una sola vista, «Pagine»: riordini, giri, aggiungi file, dividi ed estrai senza cambiare schermata.',
+        ['ordina', 'ruota', 'unisci', 'dividi'],
+      ],
+      ['nuovo', 'Per dividere un PDF clicca le forbici fra due pagine: da lì comincia un file nuovo, e ogni file ha il suo colore.', ['dividi', 'ordina']],
+      ['meglio', 'Unisci mostra tutte le pagine dei file, con un colore per file: le riordini una per una, o sposti un file intero in su o in giù.', 'unisci'],
+      [
+        'nuovo',
+        'Le pagine selezionate in «Pagine» restano scelte in OCR, Excel, Numeri di pagina e Filigrana: lavorano solo su quelle.',
+        ['ocr', 'excel', 'numeri', 'filigrana'],
+      ],
+      ['meglio', 'In «Pagine», «Controlla il verso» trova le pagine capovolte o di lato, anche quelle dei file aggiunti, e le raddrizza con un clic.', 'ruota'],
+    ],
+  },
+  {
     v: '2.23',
     nome: 'Tutto a portata di mano',
     data: '2026-12-17',

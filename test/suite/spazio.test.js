@@ -30,7 +30,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await carica(page);
     ok(await page.evaluate(() => location.hash) === '#documento', 'indirizzo ' + await page.evaluate(() => location.hash));
     const menu = await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].map(x => x.dataset.id));
-    ok(menu[0] === 'documento' && ['modifica', 'ruota', 'numeri', 'comprimi', 'ocr', 'word'].every(i => menu.includes(i)), 'menu: ' + menu.join(','));
+    ok(menu[0] === 'documento' && ['modifica', 'ordina', 'numeri', 'comprimi', 'ocr', 'word'].every(i => menu.includes(i)), 'menu: ' + menu.join(','));
+    // Organizza, Ruota, Unisci e Dividi sono una voce sola, «Pagine»; cercando «ruota» si trova lei
+    ok(!['ruota', 'unisci', 'dividi'].some(i => menu.includes(i)) && /Pagine/.test(await page.locator('.sl-voce[data-id="ordina"]').innerText()), 'Pagine non è una voce sola: ' + menu.join(','));
     ok(!menu.includes('fatture') && !menu.includes('xbrl'), 'nel menu strumenti che non leggono un PDF: ' + menu.join(','));
     ok(await page.locator('.sl-voce[data-id="documento"][aria-current="page"]').count() === 1, 'Visualizza non è segnata');
     for (const s of ['.sl-applica', '.db-dl', '.sl-condividi', '.sl-rinomina', '.sl-annulla']) ok(await page.locator('.sl-barra ' + s).isVisible(), 'manca ' + s);
@@ -40,6 +42,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // il menu si filtra scrivendo
     await page.fill('.sl-m-input', 'comprim');
     ok(await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].filter(x => !x.hidden).map(x => x.dataset.id).join()) === 'comprimi', 'ricerca nel menu');
+    await page.fill('.sl-m-input', 'ruota');
+    ok((await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].filter(x => !x.hidden).map(x => x.dataset.id))).includes('ordina'), 'cercando «ruota» non si trova Pagine');
     await page.fill('.sl-m-input', '');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
@@ -48,18 +52,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page);
     await page.evaluate(() => { const m = document.querySelector('.sl-menu'); m.__segno = 1; document.querySelector('.sl-m-lista').scrollTop = 120; });
-    await scegli(page, 'ruota');
+    await scegli(page, 'ordina');
     ok(await page.evaluate(() => document.querySelector('.sl-menu').__segno === 1), 'il menu è stato ridisegnato');
     ok(await page.evaluate(() => Math.abs(document.querySelector('.sl-m-lista').scrollTop - 120) < 60), 'il menu ha perso la posizione: ' + await page.evaluate(() => document.querySelector('.sl-m-lista').scrollTop));
-    ok(await page.evaluate(() => /eliminare-pagine|ruotare|#ruota/.test(location.href)), 'indirizzo: ' + await page.evaluate(() => location.href));
+    ok(await page.evaluate(() => /eliminare-pagine|#ordina/.test(location.href)), 'indirizzo: ' + await page.evaluate(() => location.href));
     // ruota e passa ai numeri di pagina: la rotazione diventa la versione 2 da sola, i numeri lavorano su quella
-    await page.getByRole('button', { name: 'Tutte a destra' }).click();
+    await page.getByRole('button', { name: 'A destra', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('.sl-applica').hasAttribute('data-pronto'), null, { timeout: 5000 });
     // un solo pulsante per applicare: lo strumento ha il suo, quello della barra non si vede
     ok(await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length) === 1, 'più di un pulsante primario: ' + await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | ')));
     await scegli(page, 'numeri');
     let s = await stato(page);
-    ok(s.n === 2 && s.cur === 1 && s.tools[1] === 'ruota', 'versioni dopo il cambio: ' + JSON.stringify(s));
+    ok(s.n === 2 && s.cur === 1 && s.tools[1] === 'ordina', 'versioni dopo il cambio: ' + JSON.stringify(s));
     ok(await senzaFinestra(page), 'finestra del risultato aperta');
     ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
     // «Applica» dello strumento: nuova versione, nessuna finestra, si resta nello strumento sulla nuova versione
@@ -77,7 +81,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => file360.Flow.state().cur === 1, null, { timeout: 10000 });
     // indietro del browser: lo strumento di prima, sempre nello spazio di lavoro
     await page.goBack();
-    await page.waitForFunction(() => document.querySelector('.sl-voce[data-id="ruota"]')?.getAttribute('aria-current') === 'page', null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('.sl-voce[data-id="ordina"]')?.getAttribute('aria-current') === 'page', null, { timeout: 20000 });
     ok(await page.locator('#main .tool[data-spazio]').count() === 1, 'indietro è uscito dallo spazio di lavoro');
     // «Visualizza» dal menu: il documento com'è ora
     await page.click('.sl-voce[data-id="documento"]');
@@ -147,9 +151,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!(await page.locator('#main .tool[data-spazio]').count()), 'menu prima del file');
     await page.locator('.tool .dz-input').first().setInputFiles(fx('contratto.pdf'));
     await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
-    ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
+    ok(await page.locator('.sl-voce[data-id="ordina"][aria-current="page"]').count() === 1, 'Pagine non è segnata nel menu (aperto da Ruota)');
     ok(await page.locator('.sl-voce[data-id="documento"]').count() === 1, 'manca Visualizza nel menu');
-    await page.getByRole('button', { name: 'Tutte a destra' }).click();
+    await page.getByRole('button', { name: 'A destra', exact: true }).click();
     await page.click('.stage .btn-run');
     await page.waitForSelector('.modal.res', { timeout: 30000 });
     ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
@@ -287,7 +291,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await scegli(page, 'moduli');
     await page.waitForSelector('.v-overlay .fi', { timeout: 30000 }); await page.waitForTimeout(1000);
     await page.locator('.v-overlay .fi').first().click(); await page.keyboard.type('Zorro Prova'); await page.waitForTimeout(400);
-    for (const id of ['oscura', 'word', 'excel', 'conta', 'pdftesto', 'ruota']) {
+    for (const id of ['oscura', 'word', 'excel', 'conta', 'pdftesto', 'ordina']) {
       await scegli(page, id);
       ok(/Zorro Prova/.test(await ricevuto()), id + ': lo strumento non vede il testo scritto con Compila');
     }
@@ -313,7 +317,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('passaggio tra strumenti: la parte centrale non resta mai vuota (niente effetto «ricarica»)', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page);
-    for (const id of ['ruota', 'modifica', 'numeri', 'documento', 'ordina']) {
+    for (const id of ['ordina', 'modifica', 'numeri', 'documento', 'ordina']) {
       await page.waitForTimeout(500);
       const vuoti = await page.evaluate(async i => {
         let n = 0, visti = 0; const t0 = performance.now();
@@ -334,10 +338,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });
     await carica(page);
     // ogni strumento una volta (il codice arriva), poi i tempi veri
-    for (const id of ['ruota', 'numeri', 'ordina']) await scegli(page, id);
+    for (const id of ['ordina', 'numeri']) await scegli(page, id);
     await scegli(page, 'documento');
     const tempi = [];
-    for (const id of ['ruota', 'numeri', 'ordina', 'ruota']) {
+    for (const id of ['ordina', 'numeri', 'ordina', 'numeri']) {
       // a pagina ferma, come chi guarda lo strumento prima di sceglierne un altro
       await page.waitForTimeout(1200);
       const t = await page.evaluate(async i => {

@@ -1,4 +1,4 @@
-import { openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
+import { Scelte, openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
 import { pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
@@ -101,6 +101,8 @@ export async function startFiligrana(stage, files) {
     ...saved,
     image: null,
   };
+  // le pagine selezionate in «Pagine», se ce ne sono per questo documento
+  if (Scelte.prendi(N)) Object.assign(o, { pages: 'range', range: Scelte.testo(N) });
   const save = () => {
     try {
       const { image, ...rest } = o;

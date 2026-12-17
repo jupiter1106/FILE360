@@ -650,6 +650,8 @@ async function pumpThumbs() {
 }
 export const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
 async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot = 0) {
+  // documento già chiuso (si è passati a un altro strumento senza cambiare pagina): la miniatura non serve più
+  if (pdfjs._transport?.destroyed) return;
   const page = await pdfjs.getPage(pageNo);
   const rot = (page.rotate + extraRot + 360) % 360;
   const v1 = page.getViewport({ scale: 1, rotation: rot });

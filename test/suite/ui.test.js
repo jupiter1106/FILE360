@@ -980,19 +980,20 @@ test('Compila al telefono: il campo del foglio ha un nome accessibile (il nome d
   const r = await page.evaluate(() => { const i = [...document.querySelectorAll('.fsheet .fs-in')].find(x => x.isConnected); const id = i.getAttribute('aria-labelledby'); return { id, txt: id && document.getElementById(id)?.textContent.trim() }; });
   ok(r.id && r.txt && r.txt.length > 1, JSON.stringify(r));
 });
-test('Unisci: «Sposta dopo» lascia il fuoco sulla stessa scheda e annuncia la nuova posizione', async b => {
-  const { page } = await open(b, 'desk1440'); await openTool(page, 'unisci'); await idle(page); await page.waitForTimeout(500);
-  const name = await page.locator('.cards .card .card-name').first().textContent();
-  await page.locator('.card [aria-label="Sposta dopo"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-  const r = await page.evaluate(() => ({ tag: document.activeElement.tagName, lab: document.activeElement.getAttribute('aria-label'), card: document.activeElement.closest('.card')?.querySelector('.card-name')?.textContent, say: document.getElementById('sr-say')?.textContent }));
-  ok(r.tag === 'BUTTON' && /Sposta/.test(r.lab) && r.card === name, JSON.stringify(r));
+test('Unisci: «Sposta il file dopo» lascia il fuoco sullo stesso file e annuncia la nuova posizione', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'unisci'); await idle(page); await page.waitForSelector('.pg-f'); await page.waitForTimeout(500);
+  const name = await page.locator('.pg-f .pg-f-n').first().textContent();
+  await page.locator('.pg-f [aria-label="Sposta il file dopo"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ tag: document.activeElement.tagName, lab: document.activeElement.getAttribute('aria-label'), file: document.activeElement.closest('.pg-f')?.querySelector('.pg-f-n')?.textContent, say: document.getElementById('sr-say')?.textContent }));
+  ok(r.tag === 'BUTTON' && /Sposta il file/.test(r.lab) && r.file === name, JSON.stringify(r));
   ok(r.say && r.say.includes(name) && /posizione 2 di 2/.test(r.say), 'annuncio: ' + r.say);
 });
 test('Unisci con un file rotto fra quelli buoni: l’avviso dice quale file è stato escluso', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'unisci', ['contratto.pdf', 'rotto.pdf', 'appunti-2.pdf']); await idle(page); await page.waitForTimeout(600);
   const t = await page.locator('#toasts .toast.error').first().textContent().catch(() => '');
   ok(/rotto\.pdf/.test(t) && /non è stato aggiunto/.test(t), 'avviso: ' + t);
-  ok(await page.locator('.cards .card:not(.add-card)').count() === 2, 'schede buone non tutte presenti');
+  // nella vista Pagine: i due file buoni nell'elenco dei file, con tutte le loro pagine (contratto 3 + appunti 2)
+  ok(await page.locator('.pg-f').count() === 2 && await page.locator('.pg-cards .card').count() === 5, 'file buoni non tutti presenti');
 });
 test('telefono: le barre di comandi di Oscura e Compila hanno una parola sotto ogni icona', async b => {
   for (const [id, f] of [['oscura', 'contratto.pdf'], ['moduli', 'modulo.pdf']]) {
@@ -1188,8 +1189,10 @@ test('famiglie: Organizza porta con sé Ruota, Dividi e Impagina; si passa dall�
   await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForSelector('.cards .card'); await page.waitForSelector('.tool[data-spazio] .sl-menu');
   await page.locator('.sl-voce[data-id="impagina"]').click(); await page.waitForSelector('.imp-pages .card', { timeout: 30000 });
   ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Impagina il documento non è stato ripreso');
-  await page.locator('.sl-voce[data-id="dividi"]').click(); await page.waitForSelector('.sl-voce[data-id="dividi"][aria-current="page"]'); await idle(page); await page.waitForTimeout(600);
-  ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Dividi il documento non è stato ripreso');
+  // Organizza, Ruota e Dividi sono una voce sola nel menu, «Pagine»
+  ok(await page.locator('.sl-voce[data-id="dividi"], .sl-voce[data-id="ruota"]').count() === 0, 'Ruota o Dividi hanno ancora una voce a sé');
+  await page.locator('.sl-voce[data-id="ordina"]').click(); await page.waitForSelector('.sl-voce[data-id="ordina"][aria-current="page"]'); await idle(page); await page.waitForTimeout(600);
+  ok(await page.locator('.tool .dropzone').count() === 0 && await page.locator('.pg-cards .card').count() > 0, 'tornando a Pagine il documento non è stato ripreso');
 });
 test('menu: nessun testo «null»; le schede Progetti, Ricette, Attività si leggono (testo chiaro su fondo scuro)', async b => {
   for (const scheme of ['light', 'dark']) { const { page } = await open(b, 'iphone13', scheme); await page.click('#menu-btn'); await page.waitForSelector('.drawer.open'); await page.waitForTimeout(400);
@@ -1881,24 +1884,27 @@ test('Unisci e Organizza › i tag di accessibilità restano: pagine rimappate, 
   ok(o.elems < u.elems, 'Organizza: gli elementi della pagina tolta non sono stati potati');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('Dividi › «In N file»: numero di file e pagine di ciascuno (120 + 180), l’ultimo prende il resto, totale sbagliato segnalato', async b => {
+test('Dividi › «In N file» e forbici: parti uguali (150 + 150), un file in più (100 × 3), le forbici spostano dove finisce un file (120 + 180)', async b => {
   const { page } = await open(b, 'desk1440');
   await page.evaluate(() => { location.hash = 'dividi'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
-  await page.locator('.tool .dz-input').first().setInputFiles(require('../lib').fx('lungo-300.pdf')); await page.waitForSelector('.tool .seg button', { timeout: 60000 });
-  await page.locator('.seg button', { hasText: 'In N file' }).click(); await page.waitForSelector('.split-count');
-  ok(await page.locator('.split-count').count() === 2, 'due file di base');
-  ok(JSON.stringify(await page.locator('.split-count').evaluateAll(xs => xs.map(x => +x.value))) === '[150,150]', 'parti uguali');
-  await page.locator('.split-count').first().fill('120'); await page.locator('.split-count').first().dispatchEvent('change');
-  ok(JSON.stringify(await page.locator('.split-count').evaluateAll(xs => xs.map(x => +x.value))) === '[120,180]', 'l’ultimo prende il resto');
-  ok(/p\. 121–300/.test(await page.locator('.split-files').innerText()), 'intervallo del secondo file');
-  // tre file, poi un totale sbagliato: messaggio e niente divisione
-  await page.locator('[aria-label="Un file in più"]').click(); ok(await page.locator('.split-count').count() === 3, 'tre file');
-  await page.locator('.split-count').last().fill('50'); await page.locator('.split-count').last().dispatchEvent('change');
-  ok(/mancano/.test(await page.locator('.split-tot').innerText()), 'totale sbagliato non segnalato');
-  await page.locator('.btn', { hasText: 'Parti uguali' }).click();
-  ok(JSON.stringify(await page.locator('.split-count').evaluateAll(xs => xs.map(x => +x.value))) === '[100,100,100]', 'parti uguali su tre');
-  await page.locator('[aria-label="Un file in meno"]').click(); await page.locator('.split-count').first().fill('120'); await page.locator('.split-count').first().dispatchEvent('change');
-  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+  await page.locator('.tool .dz-input').first().setInputFiles(require('../lib').fx('lungo-300.pdf')); await page.waitForSelector('.split-nfiles', { timeout: 60000 });
+  const parti = () => page.locator('.split-name .sn-p').allInnerTexts();
+  // Dividi si apre già in due metà, con le forbici in mezzo
+  ok(JSON.stringify(await parti()) === '["p. 1–150","p. 151–300"]', 'parti uguali: ' + await parti());
+  await page.locator('[aria-label="Un file in più"]').click();
+  ok(JSON.stringify(await parti()) === '["p. 1–100","p. 101–200","p. 201–300"]', 'tre file: ' + await parti());
+  await page.locator('[aria-label="Un file in meno"]').click();
+  // le forbici prima della pagina 121 aggiungono un taglio; quelle prima della 151 (premute) lo tolgono
+  await page.locator('.pg-cards .card').nth(120).locator('.pg-forbice').click();
+  ok(JSON.stringify(await parti()) === '["p. 1–120","p. 121–150","p. 151–300"]', 'taglio aggiunto: ' + await parti());
+  ok(await page.locator('.pg-cards .card').nth(150).locator('.pg-forbice').getAttribute('aria-pressed') === 'true', 'le forbici del taglio non sono premute');
+  await page.locator('.pg-cards .card').nth(150).locator('.pg-forbice').click();
+  ok(JSON.stringify(await parti()) === '["p. 1–120","p. 121–300"]', 'taglio tolto: ' + await parti());
+  // Ctrl+Z rimette il taglio tolto
+  await page.locator('.toolhead h1').click(); await page.keyboard.press('Control+z'); await page.waitForTimeout(200);
+  ok((await parti()).length === 3, 'Ctrl+Z non rimette il taglio: ' + await parti());
+  await page.keyboard.press('Control+y'); await page.waitForTimeout(200);
+  await page.locator('.tool .pg-dividi').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
   const info = await page.locator('.modal.res').innerText();
   ok(/120 pagine/.test(info) && /180 pagine/.test(info), 'file prodotti: ' + info.slice(0, 200));
   ok(page.errs.length === 0, page.errs.join(' | '));

@@ -29,6 +29,11 @@ const compatibili = files => Flow.compatibili(files);
 const resume = i => Flow.resumeVersion(i);
 const showHistory = () => Flow.showHistory();
 const VEDI = 'documento';
+// Organizza, Ruota, Unisci e Dividi sono una sola vista, «Pagine» (pagine.js): nel menu una voce sola, che si trova anche
+// cercando gli altri nomi. Gli indirizzi restano: aprono la stessa vista con la loro parte del pannello in cima
+const PAGINE = 'ordina',
+  FUSI = new Set(['ruota', 'unisci', 'dividi']);
+const voceDi = id => (FUSI.has(id) ? PAGINE : id);
 const CHIAVE_STRETTO = 'file360-sl-stretto';
 
 // i file caricati nello strumento che non sono il documento aperto (altri tipi, o più file insieme): stanno in Stato.input
@@ -85,7 +90,7 @@ function apriMenu(on) {
 
 async function scegli(id) {
   apriMenu(false);
-  if (id === corrente()) return;
+  if (id === corrente() || (id === PAGINE && FUSI.has(corrente()))) return;
   const F = aperti();
   if (F) {
     // gli stessi file allo strumento scelto (quelli che non accetta li scarta lui)
@@ -103,7 +108,12 @@ async function scegli(id) {
 }
 
 function voce(id) {
-  const t = id === VEDI ? { icon: 'eye', short: 'Visualizza', title: 'Visualizza il documento', hue: 'var(--accent)' } : TOOLS[id];
+  const t =
+    id === VEDI
+      ? { icon: 'eye', short: 'Visualizza', title: 'Visualizza il documento', hue: 'var(--accent)' }
+      : id === PAGINE
+        ? { ...TOOLS[id], short: 'Pagine', title: 'Pagine: organizza, ruota, unisci, dividi ed estrai' }
+        : TOOLS[id];
   return h(
     'button',
     {
@@ -124,6 +134,9 @@ function costruisciMenu(ids, conVedi) {
   try {
     stretto = localStorage.getItem(CHIAVE_STRETTO) === '1';
   } catch {}
+  // le voci di Ruota, Unisci e Dividi stanno dentro «Pagine» (solo se c'è: con le immagini, per esempio, resta Unisci)
+  const nascosti = ids.includes(PAGINE) ? FUSI : new Set(),
+    quanti = ids.filter(id => !nascosti.has(id)).length;
   const favs = typeof Favs !== 'undefined' ? Favs.list().filter(id => ids.includes(id)) : [];
   const gruppi = [
     favs.length ? ['Preferiti', favs] : null,
@@ -137,7 +150,14 @@ function costruisciMenu(ids, conVedi) {
     'div',
     { class: 'sl-m-lista' },
     conVedi ? h('div', { class: 'sl-gruppo sl-g-vedi' }, voce(VEDI)) : null,
-    gruppi.map(([label, list]) => h('div', { class: 'sl-gruppo', role: 'group', 'aria-label': label }, h('div', { class: 'sl-g-t' }, label), list.map(voce))),
+    gruppi.map(([label, list]) =>
+      h(
+        'div',
+        { class: 'sl-gruppo', role: 'group', 'aria-label': label },
+        h('div', { class: 'sl-g-t' }, label),
+        list.filter(id => !nascosti.has(id)).map(voce),
+      ),
+    ),
   );
   const vuoto = h('p', { class: 'sl-m-vuoto muted small', hidden: true }, 'Nessuno strumento con questo nome.');
   const cerca = h('input', {
@@ -149,9 +169,13 @@ function costruisciMenu(ids, conVedi) {
       const q = norm(cerca.value.trim());
       let n = 0;
       lista.querySelectorAll('.sl-voce').forEach(b => {
-        const id = b.dataset.id,
-          t = TOOLS[id];
-        const ok = !q || norm(id === VEDI ? 'visualizza vedi guarda' : `${t.title} ${t.short} ${t.desc} ${SHORT_DESC[id] || ''}`).includes(q);
+        const id = b.dataset.id;
+        const testo = x => `${TOOLS[x].title} ${TOOLS[x].short} ${TOOLS[x].desc} ${SHORT_DESC[x] || ''}`;
+        const ok =
+          !q ||
+          norm(
+            id === VEDI ? 'visualizza vedi guarda' : id === PAGINE ? ['pagine', id, ...FUSI].map(x => (x === 'pagine' ? x : testo(x))).join(' ') : testo(id),
+          ).includes(q);
         b.hidden = !ok;
         if (ok) n++;
       });
@@ -199,7 +223,7 @@ function costruisciMenu(ids, conVedi) {
       'div',
       { class: 'sl-m-testa' },
       h('b', {}, 'Strumenti'),
-      h('span', { class: 'sl-m-n muted small', title: `${ids.length} strumenti adatti a questo file` }, `${ids.length} adatti`),
+      h('span', { class: 'sl-m-n muted small', title: `${quanti} strumenti adatti a questo file` }, `${quanti} adatti`),
       riduci,
       h(
         'button',
@@ -217,8 +241,9 @@ function costruisciMenu(ids, conVedi) {
 
 function segna(id) {
   if (!menuEl) return;
+  const vid = menuEl.querySelector(`.sl-voce[data-id="${voceDi(id)}"]`) ? voceDi(id) : id;
   menuEl.querySelectorAll('.sl-voce').forEach(b => {
-    const on = b.dataset.id === id;
+    const on = b.dataset.id === vid;
     if (on) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });

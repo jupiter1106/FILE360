@@ -1,11 +1,13 @@
-// Strumenti fusi nello spazio di lavoro, fase 1 (src/app/incolla.js, Organizza in src/app/organizza-numera.js, Modifica):
+// Strumenti fusi nello spazio di lavoro, fase 1 (src/app/incolla.js, Organizza ora in src/app/pagine.js, Modifica):
 // in Organizza si aggiungono PDF e immagini trascinandoli sulle pagine (dove li lasci), incollandoli (Ctrl+V) o scegliendoli;
 // ogni pagina si gira con i tasti sotto la miniatura, «Ruota» gira tutte (o le selezionate); le pagine si copiano e si
 // incollano (Ctrl+C/X/V); trascinando una pagina vicino al bordo la zona scorre da sola. Un file incollato va dove ha senso:
 // nel riquadro di caricamento, nella home, in Modifica come immagine sulla pagina, altrimenti «Aggiungi al documento».
 // In Modifica Ctrl+C/V e Ctrl+D copiano gli elementi. Il PDF che esce ha le pagine aggiunte e girate. Nessun errore in console.
+// Fase 2 (src/app/pagine.js): Organizza, Ruota, Unisci, Dividi ed Estrai sono una sola vista «Pagine»; le pagine selezionate
+// valgono anche negli altri strumenti; le forbici fra due pagine dividono in più file; Unisci mostra un colore per file.
 const fs = require('fs');
-const { chromium, open, fx, closeAll, idle } = require('../lib');
+const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -147,6 +149,57 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => document.querySelectorAll('.v-overlay .it-img').length === 3, null, { timeout: 5000 });
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => document.querySelectorAll('.v-overlay .it-img').length === 2, null, { timeout: 5000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  /* Fase 2: Organizza, Ruota, Unisci, Dividi ed Estrai sono una sola vista «Pagine» (src/app/pagine.js) */
+  await prova('Pagine: le pagine selezionate valgono anche in OCR e Numeri di pagina (selezione condivisa)', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'ordina');
+    await page.waitForSelector('.pg-cards .card');
+    await page.locator('.pg-cards .card').nth(1).click(); await page.locator('.pg-cards .card').nth(2).click({ modifiers: ['Shift'] });
+    ok(/2 di 3/.test(await page.locator('.ord-count').innerText()), 'selezione: ' + await page.locator('.ord-count').innerText());
+    const campo = () => page.waitForFunction(() => [...document.querySelectorAll('.tool .side input')].filter(x => x.offsetParent && x.value === '2-3').length === 1, null, { timeout: 15000 }).then(() => true, () => false);
+    await scegli(page, 'ocr');
+    ok(await campo(), 'OCR non parte dalle pagine 2-3');
+    await scegli(page, 'numeri');
+    ok(await campo(), 'Numeri di pagina non parte dalle pagine 2-3');
+    // tornando a Pagine le stesse pagine sono ancora selezionate
+    await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
+    ok(await page.locator('.pg-cards .card.sel').count() === 2, 'Pagine ha perso la selezione');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Pagine da Unisci: le pagine di tutti i file, un colore per file, i file si riordinano a blocchi; il PDF esce con tutte', async () => {
+    const { page } = await open(b, 'desk1440');
+    await openTool(page, 'unisci', ['contratto.pdf', 'foto-documento.jpg', 'appunti-2.pdf']); await idle(page);
+    await page.waitForFunction(() => document.querySelectorAll('.pg-f').length === 3, null, { timeout: 30000 });
+    const e0 = await page.evaluate(() => [...document.querySelectorAll('.pg-cards .card .page-label')].map(x => x.textContent));
+    ok(e0.length === 6 && /^contratto/.test(e0[0]) && /^foto-documento/.test(e0[3]) && /^appunti-2/.test(e0[4]), 'pagine: ' + e0.join(' | '));
+    ok(await page.evaluate(() => new Set([...document.querySelectorAll('.pg-cards .card')].map(c => c.style.getPropertyValue('--pg-f'))).size) === 3, 'un colore per file');
+    await page.locator('.pg-f').first().getByRole('button', { name: 'Sposta il file dopo' }).click();
+    const e1 = await page.evaluate(() => [...document.querySelectorAll('.pg-cards .card .page-label')].map(x => x.textContent));
+    ok(/^foto-documento/.test(e1[0]) && /^contratto/.test(e1[1]), 'riordino dei file: ' + e1.join(' | '));
+    await page.click('.stage .btn-run'); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+    ok((await uscito(page)).length === 6, 'pagine nel PDF unito');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Pagine: le forbici fra due pagine dividono in più file; «Applica» e il cambio di strumento non dividono', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'ordina');
+    await page.waitForSelector('.pg-cards .card');
+    ok(await page.locator('.pg-dividi').isHidden(), 'Dividi visibile senza tagli');
+    await page.locator('.pg-cards .card').nth(1).hover(); await page.locator('.pg-cards .card').nth(1).locator('.pg-forbice').click();
+    ok(/Dividi in 2 file/.test(await page.locator('.pg-dividi').innerText()), 'pulsante: ' + await page.locator('.pg-dividi').innerText());
+    ok(await page.evaluate(() => [...document.querySelectorAll('.pg-cards .pg-gruppo')].map(g => g.style.background).filter(Boolean).length) === 3, 'colori dei file mancanti');
+    await page.click('.pg-dividi'); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+    ok(/2 file|\.zip/i.test(await page.locator('.modal.res').innerText()), 'risultato: ' + (await page.locator('.modal.res').innerText()).slice(0, 160));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    // i tagli non sono modifiche al documento: cambiando strumento non nasce una versione nuova
+    await scegli(page, 'numeri');
+    const st = await page.evaluate(() => file360.Flow.state());
+    ok(st.n === 1, 'versioni: ' + JSON.stringify(st));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

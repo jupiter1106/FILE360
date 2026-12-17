@@ -1,4 +1,4 @@
-import { openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
+import { Scelte, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, fmtSize, isImage, plural, seg, showResult, stripExt } from './avvio.js';
 import { BilancioKit } from './bilancio-kit.js';
 import { DocxOut } from './docx-out.js';
@@ -263,7 +263,17 @@ export async function startExcel(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(file));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
-  const st = { sheets: 'page', content: 'all', merge: true, types: true, geo: true, oneLine: false, bilancio: true, range: 'all', rangeText: `1-${N}` };
+  const st = {
+    sheets: 'page',
+    content: 'all',
+    merge: true,
+    types: true,
+    geo: true,
+    oneLine: false,
+    bilancio: true,
+    range: Scelte.prendi(N) ? 'some' : 'all',
+    rangeText: Scelte.testo(N) || `1-${N}`,
+  };
   let locale = null;
   // un motore OCR per gruppo di pagine (creati solo se servono, chiusi uscendo)
   const workers = [];
@@ -587,7 +597,7 @@ export async function startExcel(stage, files) {
       st.rangeText = rangeIn.value;
     },
   });
-  const rangeBox = h('div', { style: { display: 'none', marginTop: '8px' } }, rangeIn);
+  const rangeBox = h('div', { style: { display: st.range === 'some' ? '' : 'none', marginTop: '8px' } }, rangeIn);
   const main = h('div', { class: 'ws-main xl-split' }, h('div', { class: 'xl-left' }, viewer.el), h('div', { class: 'xl-right' }, prevHead, prev));
   workspace(
     stage,
