@@ -13,7 +13,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.20',
+    v: '2.21',
     nome: 'Tutto a portata di mano',
     data: '2026-12-17',
     punti: [
@@ -32,6 +32,23 @@ export const VERSIONI = [
       ['nuovo', 'In Modifica incolli un’immagine o un logo con Ctrl+V, e copi o duplichi le caselle e le immagini con Ctrl+C, Ctrl+V e Ctrl+D.', 'modifica'],
       ['nuovo', 'Incolla un file o una foto con Ctrl+V nella home o nella pagina di uno strumento: si apre come se lo avessi trascinato.'],
       ['corretto', '«Apri un file» dal menu principale carica di nuovo il file: prima non succedeva nulla.'],
+    ],
+  },
+  {
+    v: '2.20',
+    nome: 'Una finestra per file',
+    data: '2026-12-17',
+    punti: [
+      [
+        'nuovo',
+        'Con l’app installata ogni documento che apri dal computer ha la sua finestra, anche se ne scegli più di uno insieme: i lavori restano distinti.',
+      ],
+      ['nuovo', 'Con più finestre aperte, in alto compare «Finestre»: vedi quale file c’è in ognuna e passi all’altra con un clic.'],
+      [
+        'meglio',
+        'Il titolo di ogni finestra dice il nome del file, anche dentro uno strumento: lo ritrovi subito con Alt+Tab o nella barra delle applicazioni.',
+      ],
+      ['nuovo', 'Con un documento già aperto, un file nuovo dalla home può aprirsi in una finestra sua invece di sostituire quello su cui lavori.'],
     ],
   },
   {

@@ -1,0 +1,26 @@
+/* Stile di app/finestre-menu.js: il pulsante «Finestre» in alto (compare con due finestre dell'app o più) e il suo elenco.
+   Arriva con il modulo, che si carica solo quando le finestre sono almeno due. */
+@layer ds{
+.fn-btn{position:relative}
+.fn-btn[hidden]{display:none}
+.fn-btn .fn-n{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--accent);color:#fff;font:600 11px/17px var(--font);text-align:center;box-shadow:0 0 0 2px var(--surface)}
+.fn-pop{position:fixed;z-index:60;width:min(340px,calc(100vw - 16px));max-height:min(480px,calc(100vh - 90px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg),var(--edge);padding:var(--s-2);animation:ds-pop var(--d-2) var(--e-out) both}
+.fn-testa{display:flex;align-items:center;justify-content:space-between;padding:var(--s-1) var(--s-2) var(--s-2);font-size:13px;color:var(--muted)}
+.fn-testa b{font-weight:600;color:var(--ink)}
+.fn-lista{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
+.fn-v{display:flex;align-items:center;gap:var(--s-3);width:100%;padding:var(--s-2);border:0;border-radius:var(--r-sm);background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.fn-v:hover,.fn-v:focus-visible{background:var(--surface-2)}
+.fn-v:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.fn-v[disabled]{cursor:default;background:var(--accent-soft)}
+.fn-v>.ic{flex:none;color:var(--muted)}
+.fn-io>.ic{color:var(--accent)}
+.fn-sig{flex:none;display:grid;place-items:center;width:38px;height:30px;border-radius:var(--r-xs);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font:700 11px/1 var(--font);letter-spacing:.02em}
+.fn-casa{--c:var(--accent)}
+.fn-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.fn-t b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-t small{font-size:12px;color:var(--muted)}
+.fn-nota{margin:var(--s-2) var(--s-2) 0;padding:var(--s-2) var(--s-3);border-radius:var(--r-sm);background:var(--surface-2);font-size:13px;color:var(--ink-2)}
+.fn-nuova{display:flex;align-items:center;gap:var(--s-2);margin-top:var(--s-2);padding:var(--s-2) var(--s-3);border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r-sm) var(--r-sm);background:none;color:var(--accent);font:600 14px var(--font);cursor:pointer;text-align:left}
+.fn-nuova:hover,.fn-nuova:focus-visible{background:var(--accent-soft)}
+@media (prefers-reduced-motion:reduce){.fn-pop{animation:none}}
+}

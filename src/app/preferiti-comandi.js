@@ -2,6 +2,7 @@ import { Apri } from './apri.js';
 import { Moduli, Stato, carica, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
+import { Finestre } from './finestre.js';
 import { $, IS_ARTIFACT, IS_SITE, IS_TOUCH, SITE_BASE, h, ic } from './fondamenta.js';
 import { Drawer, Prefs, RAIL_ON, buildRail, markRail } from './home.js';
 import { Installa } from './installa.js';
@@ -302,6 +303,8 @@ export function initApp() {
     if (document.readyState === 'complete') reg();
     else addEventListener('load', reg);
   }
+  // app installata: le finestre aperte si conoscono (elenco dei file aperti, passaggio dall'una all'altra, titolo col file)
+  Finestre.avvia();
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window)
     launchQueue.setConsumer(async p => {
