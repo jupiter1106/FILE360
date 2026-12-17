@@ -1,0 +1,60 @@
+# Dati della mappa stradale in una release di GitHub (roadmap, fase 4.3): le tessere e gli indirizzi per provincia
+# (1,8 GB) non stanno più in git; Vercel li scarica a ogni pubblicazione con `node tools/mappa.mjs scarica sito/mappa`.
+# Questo controllo crea la release scritta in dati/mappa/mappa.json e vi carica i file che mancano, presi dal commit
+# indicato (in partenza: l'ultimo main che li aveva ancora in sito/mappa). Prima di caricare controlla che ogni file
+# abbia l'impronta dell'elenco; alla fine riscarica tutto dalla release pubblica e lo ricontrolla.
+# Si avvia da solo quando l'elenco cambia su main, oppure a mano da Actions → mappa → Run workflow.
+name: mappa
+
+on:
+  push:
+    branches: [main]
+    paths: [dati/mappa/mappa.json]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: commit che contiene i file in sito/mappa
+        default: bf5608c5a429afad36d1f7ace80e350658b4be02
+
+concurrency:
+  group: mappa
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Elenco e strumento
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/mappa.mjs
+            dati/mappa/mappa.json
+          sparse-checkout-cone-mode: false
+
+      - name: File della mappa dal commit di partenza
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || 'bf5608c5a429afad36d1f7ace80e350658b4be02' }}
+          path: sorgente
+          filter: blob:none
+          sparse-checkout: sito/mappa/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Release e caricamento
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/mappa.mjs carica sorgente/sito/mappa
+
+      - name: Prova dalla release pubblica
+        run: |
+          node tools/mappa.mjs scarica "$RUNNER_TEMP/prova"
+          node tools/mappa.mjs controlla "$RUNNER_TEMP/prova"
