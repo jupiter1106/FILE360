@@ -238,7 +238,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(/Zorro Prova/.test(await page.evaluate(() => document.querySelector('.v-overlay .editing')?.textContent || '')), 'il testo compilato non si apre in scrittura');
     await page.keyboard.press('End'); await page.keyboard.type(' bis');
     // salvato: il testo corretto è nel PDF, il campo compilato non c'è più (gli altri campi, vuoti, restano)
-    await page.click('.sl-applica');
+    await page.click('.stage .btn-run');   // un solo pulsante per applicare: quello dello strumento
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 60000 });
     const r = await page.evaluate(async () => { const v = file360.Flow.current(); const d = await file360.pdfDocument({ data: v.bytes.slice() }).promise; const p = await d.getPage(1);
       const t = (await p.getTextContent()).items.map(i => i.str).join(' '); const campi = await d.getFieldObjects(); return { t, campi: Object.values(campi || {}).flat().filter(f => f.type === 'text').map(f => f.value) }; });
