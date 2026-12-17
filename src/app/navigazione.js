@@ -13,6 +13,7 @@ import { Resume } from './progetti.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { PATH_MODE, seoTool, setMeta, urlFor } from './sito-pagine.js';
+import { monta } from './stati.js';
 import { FAM_LABEL, FAM_OF, SEO, TOOLS } from './strumenti-elenco.js';
 import { UX } from '../ux.js';
 
@@ -144,7 +145,8 @@ export function openTool(id, preload, { fresh = false } = {}) {
     runCleanups();
     markRail(id);
     setMeta(id);
-    $('#main').replaceChildren(
+    monta(
+      $('#main'),
       h(
         'div',
         { class: 'tool', style: { '--hue': t.hue }, 'aria-busy': 'true' },
@@ -282,7 +284,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
     stage,
   );
   fillBar();
-  main.replaceChildren(view);
+  monta(main, view);
   main.scrollTop = 0;
   // gli avvisi (in alto a destra sul computer) si mettono sotto intestazione e barra del documento
   if (typeof ResizeObserver !== 'undefined') {

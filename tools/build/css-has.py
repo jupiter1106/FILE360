@@ -15,6 +15,10 @@ import re, sys, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 S = ROOT / 'src'
 TAB = S / 'app' / 'stati.js'   # la tabella sta tra i segni «// tabella:inizio» e «// tabella:fine»
+# :has() che restano tali: la home a orbita (.home e body con .orb-hero, .orb-work vuota). Scritti come stati, in Chrome
+# le animazioni dell'orbita passavano al processore principale (250 ricalcoli dello stile in 5 s a home ferma, banco
+# «riposo»), anche con gli stati messi nello stesso momento in cui la home entra; con :has restano sulla scheda grafica.
+RESTANO = {'.orb-hero', '.wb > :not(.wb-start)'}
 UTENTE = re.compile(r':(hover|focus|focus-visible|focus-within|checked|active|placeholder-shown|valid|invalid|target)\b')
 
 
@@ -105,7 +109,7 @@ def riscrivi(testo, tab):
         arg = testo[a0:j - 1]
         neg = bool(m.group(1))
         fine = j + 1 if neg else j  # la ) di :not
-        if UTENTE.search(arg) or (neg and testo[j:j + 1] != ')'):
+        if UTENTE.search(arg) or (neg and testo[j:j + 1] != ')') or re.sub(r'\*(?=[:.\[#])', '', re.sub(r'\s+', ' ', arg).strip()) in RESTANO:
             out += testo[i:m.end()]; i = m.end(); continue
         cont = contenitore(testo, m.start())
         if not cont or '{' in cont:

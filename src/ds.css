@@ -1733,8 +1733,8 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 /* =========================================================================
    Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi
    ========================================================================= */
-.home[data-ha~="orb-hero"]{max-width:none;padding:0 0 var(--s-16)}
-.home[data-ha~="orb-hero"] > :not(.orb-hero){max-width:1280px;margin-left:auto;margin-right:auto;padding-left:var(--s-8);padding-right:var(--s-8);box-sizing:border-box}
+.home:has(.orb-hero){max-width:none;padding:0 0 var(--s-16)}
+.home:has(.orb-hero) > :not(.orb-hero){max-width:1280px;margin-left:auto;margin-right:auto;padding-left:var(--s-8);padding-right:var(--s-8);box-sizing:border-box}
 .hero.orb-hero{position:relative;overflow:hidden;isolation:isolate;margin:0 0 var(--s-8);padding:clamp(28px,5vw,56px) var(--s-6) var(--s-8);text-align:center;color:#fff;}
 .orb-hero::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.06),transparent 40%),radial-gradient(circle at 80% 70%,rgba(255,255,255,.05),transparent 40%)}
 .orb-blob{position:absolute;z-index:-1;border-radius:50%;filter:blur(90px);opacity:.55;pointer-events:none;animation:orb-drift 18s ease-in-out infinite alternate}
@@ -1790,7 +1790,7 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 .home[data-ha~="orb-work-wb-doc-orb-work-wb-head"]:not(.f360-nessuno) .hero.orb-hero h1{font-size:clamp(28px,4vw,44px)}
 /* il riquadro del file: senza file il disco dell'orbita fa da riquadro (qui restano preferiti e lavori da riprendere) */
 .orb-work .wb-start{display:none}
-.orb-work:not([data-ha~="wb-figlio-non-wb-start"]:not(.f360-nessuno)){display:none}
+.orb-work:not(:has(.wb > :not(.wb-start))){display:none}
 .orb-work{margin-bottom:var(--s-6)}
 /* sezioni */
 .orb-sec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-6);flex-wrap:wrap;}
@@ -1843,7 +1843,7 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 /* telefono e finestre strette */
 @media (max-width:1100px){.orb-bento{grid-template-columns:repeat(2,minmax(0,1fr))}.orb-cats{grid-template-columns:repeat(4,minmax(0,1fr))}.orb-persp{--r1:270px;--r2:400px}}
 @media (max-width:720px){
-  .home[data-ha~="orb-hero"] > :not(.orb-hero){padding-left:var(--s-4);padding-right:var(--s-4)}
+  .home:has(.orb-hero) > :not(.orb-hero){padding-left:var(--s-4);padding-right:var(--s-4)}
   .hero.orb-hero{padding:var(--s-6) var(--s-4) var(--s-6)}
   .orb-hero .orb-sub{font-size:16px}
   .orb-find .home-search{height:50px;min-height:50px}
@@ -1931,12 +1931,12 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 @keyframes o-blink{50%{opacity:0}}
 @keyframes o-tw{0%,10%{width:0}42%,86%{width:var(--w)}100%{width:0}}
 /* Orbita: la vecchia griglia a due colonne della home e gli stili delle schede compatte non valgono qui */
-.home[data-ha~="orb-hero"],.home.back[data-ha~="orb-hero"]{display:block}
-.home[data-ha~="orb-hero"] > .orb-work{display:block;margin-top:0}
-.home[data-ha~="orb-hero"] > .orb-work:not([data-ha~="wb-figlio-non-wb-start"]:not(.f360-nessuno)){display:none}
-.home[data-ha~="orb-hero"] > .intents{margin-top:0}
-.home[data-ha~="orb-hero"] .orb-tutti .tcat{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-.home[data-ha~="orb-hero"] .orb-tutti .tcat[hidden],.home[data-ha~="orb-hero"] .orb-tutti .orb-grp[hidden]{display:none}
+.home:has(.orb-hero),.home.back:has(.orb-hero){display:block}
+.home:has(.orb-hero) > .orb-work{display:block;margin-top:0}
+.home:has(.orb-hero) > .orb-work:not(:has(.wb > :not(.wb-start))){display:none}
+.home:has(.orb-hero) > .intents{margin-top:0}
+.home:has(.orb-hero) .orb-tutti .tcat{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.home:has(.orb-hero) .orb-tutti .tcat[hidden],.home:has(.orb-hero) .orb-tutti .orb-grp[hidden]{display:none}
 .orb-bento .orb-w{display:flex;height:auto}
 .orb-bento .orb-w[hidden]{display:none}
 .orb-bento .orb-bx{display:flex;align-items:stretch;justify-content:flex-start;min-height:0;height:auto;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--surface);font:inherit;flex-direction:column}
@@ -1944,12 +1944,12 @@ html[data-anim=off] .tf-mini.arriva{animation:none}
 .orb-bento .orb-bx:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg);border-color:color-mix(in srgb,var(--c) 40%,var(--line))}
 .orb-bento .orb-bx .t-ic,.orb-bento .orb-bx:hover .t-ic{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;transform:none}
 .orb-bento .orb-w .fav-star{top:20px;margin-top:0;right:60px}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide{display:inline-flex;align-items:center;width:auto;border-style:solid;border-radius:var(--r-full);box-shadow:none;}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide:hover{border-color:rgba(255,255,255,.4);transform:none}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide .t-ic{border-radius:50%;}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide{display:inline-flex;align-items:center;width:auto;border-style:solid;border-radius:var(--r-full);box-shadow:none;}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide:hover{border-color:rgba(255,255,255,.4);transform:none}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide .t-ic{border-radius:50%;}
 .orb-find{flex-wrap:wrap;justify-content:center;max-width:860px}
 .orb-persp{margin-top:0}
-@media (max-width:720px){.orb-find{flex-direction:column}.orb-find .home-search-wrap{flex:none;width:100%}.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide{align-self:center}}
+@media (max-width:720px){.orb-find{flex-direction:column}.orb-find .home-search-wrap{flex:none;width:100%}.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide{align-self:center}}
 @media (max-width:720px){.orb-disc-t{display:none}.orb-disc-in{gap:6px}.orb-sel-h{flex-wrap:wrap}.orb-sel-h h3{font-size:22px;line-height:28px}}
 /* Orbita, secondo giro: barra in alto nel colore dell'orbita, disco al centro dello schermo, guida discreta */
 body.orb-dark .topbar{color:#fff;transition:background .3s}
@@ -1964,9 +1964,9 @@ body.orb-dark .topbar .top-work a,body.orb-dark .topbar .top-work button{color:r
 .orb-hero .orb-sub{margin-top:var(--s-2);font-size:16px}
 .orb-find{margin-top:var(--s-2);flex-direction:column;gap:var(--s-2)}
 .orb-find .home-search-wrap{flex:none;width:100%}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide{min-height:44px;padding:0 var(--s-2);border:0;background:none;color:rgba(255,255,255,.78);font:500 14px/18px var(--font);gap:6px}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide:hover{background:none;color:#fff;text-decoration:underline;text-underline-offset:3px}
-.home[data-ha~="orb-hero"] .hero.orb-hero .orb-find a.intent.guide.orb-guide .t-ic{width:auto;height:auto;background:none;color:color-mix(in srgb,var(--sun) 80%,#fff)}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide{min-height:44px;padding:0 var(--s-2);border:0;background:none;color:rgba(255,255,255,.78);font:500 14px/18px var(--font);gap:6px}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide:hover{background:none;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.home:has(.orb-hero) .hero.orb-hero .orb-find a.intent.guide.orb-guide .t-ic{width:auto;height:auto;background:none;color:color-mix(in srgb,var(--sun) 80%,#fff)}
 .orb-guide .led{display:none}
 /* telefono: un solo anello, solo icone, lento e calmo; le funzioni in orbita non si toccano */
 @media (max-width:720px){
@@ -2169,7 +2169,7 @@ html[data-anim=off] .wb-f{animation:none}
   body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 }
 @media (max-width:720px) and (display-mode:standalone){.home .hero.orb-hero{margin-top:calc(-56px - env(safe-area-inset-top,0px));padding-top:calc(76px + env(safe-area-inset-top,0px))}}
-@media (max-width:720px){body[data-ha~="orb-hero"] .main{overflow-x:clip;overflow-y:visible}body[data-ha~="orb-hero"] .topbar{z-index:7}}
+@media (max-width:720px){body:has(.orb-hero) .main{overflow-x:clip;overflow-y:visible}body:has(.orb-hero) .topbar{z-index:7}}
 @media (max-width:360px){.orb-persp{--r1:128px}}
 @media (max-width:720px),(pointer:coarse){.orb-hero .wb .btn{min-height:44px}}
 /* il cielo dell'orbita ha gli stessi colori in tema chiaro e scuro: il viola del marchio, non l'accento del tema */
@@ -2231,12 +2231,12 @@ html[data-anim=off] .orb-bento > *{animation:none}
 @media (max-width:720px){.hero.orb-hero{padding-bottom:calc(var(--s-6) + 120px)}.hero.orb-hero::before{height:180px}.hero.orb-hero.orb-open{padding-bottom:calc(var(--s-8) + 120px)}}
 
 /* la barra in alto, su ogni schermo: trasparente sul cielo, di vetro quando si scorre */
-body[data-ha~="orb-hero"] .topbar{position:absolute;top:0;left:0;right:0;z-index:7}
-body[data-ha~="orb-hero"] .app > .body{grid-row:1 / -1}
+body:has(.orb-hero) .topbar{position:absolute;top:0;left:0;right:0;z-index:7}
+body:has(.orb-hero) .app > .body{grid-row:1 / -1}
 .home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(66px + clamp(16px,2.4vw,32px))}
 @media (max-width:720px){.home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(56px + env(safe-area-inset-top,0px) + 18px)}}
 body.orb-dark .topbar{background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 70%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
-body[data-ha~="orb-hero"] .topbar{transition:none}
+body:has(.orb-hero) .topbar{transition:none}
 body.orb-viva .topbar{transition:background .35s,backdrop-filter .35s,border-color .35s}
 body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 body.orb-dark .topbar .privacy{background:rgba(255,255,255,.08)}

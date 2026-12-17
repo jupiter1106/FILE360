@@ -28,7 +28,6 @@ const TABELLA = [
   ['main-tool-ws-v-float', 'body', '#main .tool .ws .v-float'],
   ['main-toolhead', 'body', '#main .toolhead'],
   ['mode-seg', '.v-bar, .v-tools', '.mode-seg'],
-  ['orb-hero', '.home, .home.back, body', '.orb-hero'],
   ['orb-open', '.home', '.orb-open'],
   ['orb-work-wb-doc-orb-work-wb-head', '.home', '.orb-work .wb-doc,.orb-work .wb-head'],
   ['res-cmp', '.res-main-row', '.res-cmp'],
@@ -38,7 +37,6 @@ const TABELLA = [
   ['tool-v-float', 'body', '.tool .v-float'],
   ['v-tools-in', '.v-tools', '.v-tools-in'],
   ['wb-doc', '.wb', '.wb-doc'],
-  ['wb-figlio-non-wb-start', '.orb-work', '.wb > :not(.wb-start)'],
   ['wb-head', '.wb', '.wb-head'],
   ['ws-ct-ws', '.tool', '.ws.ct-ws'],
 ];
@@ -75,6 +73,14 @@ export function aggiornaStati() {
     // chi porta lo stato ma non è più un contenitore (classe tolta): lo stato si toglie
     for (const el of document.querySelectorAll(`[data-ha~="${v.nome}"]`)) if (!el.matches(v.dove)) metti(el, v.nome, false);
   }
+}
+
+// una schermata intera che entra (home, strumento, pagina): gli stati si mettono subito, nello stesso momento in cui entra il
+// suo contenuto. Il codice che la costruisce può chiedere misure prima che l'osservatore arrivi: lo stile calcolato in quel
+// momento deve già essere quello giusto (le animazioni partite su uno stato provvisorio restavano sul processore principale)
+export function monta(el, ...figli) {
+  el.replaceChildren(...figli);
+  aggiornaStati();
 }
 
 export function avviaStati() {
