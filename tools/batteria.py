@@ -138,6 +138,9 @@ def main():
     # regole doppie (stesso selettore o stesse dichiarazioni, unibili senza cambiare la cascata): fase 3.2
     v, s, rc = esegui('css-unisci', ['python3', 'tools/build/css-unisci.py', '--controlla'], {}, 300, None, out)
     riga('✓ css-unisci' if v else f'✗ css-unisci: python3 tools/build/css-unisci.py --scrivi (log in {out}/css-unisci.log)'); rosse += [] if v else ['css-unisci']
+    # vercel.json (in git, letto da Vercel prima della build) con la CSP di questa build: se è vecchio Vercel non pubblica
+    v, s, rc = esegui('vercel-json', ['python3', 'tools/vercel_json.py', 'dist/sito', '--controlla'], {}, 60, None, out)
+    riga('✓ vercel.json' if v else f'✗ vercel.json: python3 tools/vercel_json.py (log in {out}/vercel-json.log)'); rosse += [] if v else ['vercel.json']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
     v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
     riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']

@@ -41,7 +41,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
       const main = document.querySelector('#main').cloneNode(true);
       main.querySelectorAll('canvas').forEach(c => c.remove());   // disegni e anteprime animate: li rifà il codice
       return { title: document.title, desc: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href || '',
-        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML };
+        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('orb-home') };
     });
     await ctx.close();
     if (errs.length) throw new Error(`errori in ${rel || '/'}: ${errs.join(' | ')}`);
@@ -53,6 +53,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) });
     const headAdd = `<link rel="canonical" href="${esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(r.ogt || r.title)}"><meta property="og:description" content="${esc(r.ogd || r.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:locale" content="it_IT"><meta name="twitter:card" content="summary">`
       + ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('');
+    if (r.corpo) html = html.replace('<body>', '<body class="orb-home">');   // la home con l'orbita (vedi showHome)
     html = html.replace('</head>', headAdd + '\n</head>').replace('<main class="main" id="main" tabindex="-1"></main>', `<main class="main" id="main" tabindex="-1">${fix(r.main)}</main>`);
     const dir = path.join(OUT, rel); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), html);
     return html;

@@ -1,0 +1,38 @@
+# La build di Vercel (tools/vercel-build.sh) rifatta su Amazon Linux 2023, la base dell'immagine di build di Vercel,
+# per vederne il registro completo: quello di Vercel si legge solo dal suo pannello. Senza la mappa (1,8 GB).
+name: build-come-vercel
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/vercel-build.sh', 'tools/requisiti-build.txt', 'vercel.json', '.github/workflows/build-vercel.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: amazonlinux:2023
+    steps:
+      - name: Strumenti di base
+        run: dnf install -y -q git tar gzip xz findutils nodejs22 nodejs22-npm && ln -sf "$(command -v node-22 || command -v node)" /usr/local/bin/node || true
+      - uses: actions/checkout@v4
+      - name: Versioni
+        run: |
+          node -v || ls /usr/bin | grep -i node
+          python3 -V; ls /usr/bin | grep -E '^python3' || true
+      - name: Installazione (come installCommand)
+        run: |
+          command -v npm || ln -sf "$(command -v npm-22)" /usr/local/bin/npm
+          npm ci --include=dev --no-audit --no-fund
+      - name: Build (come buildCommand, senza la mappa)
+        run: |
+          head -n -1 tools/vercel-build.sh > tools/vb-ci.sh
+          bash -x tools/vb-ci.sh
+      - name: Impronte dei file compilati (da confrontare con una build locale dello stesso commit)
+        run: |
+          cd dist/sito && find . -type f -not -path './mappa/*' | sort | xargs sha256sum > /tmp/impronte.txt
+          sha256sum /tmp/impronte.txt; cat /tmp/impronte.txt

@@ -202,6 +202,15 @@ export function showResultNow(
     else toast('Il documento era già a posto: nessuna nuova versione');
     return;
   }
+  // primo risultato nella pagina di uno strumento: si vede qui sotto, nella finestra di sempre; da qui in poi il documento
+  // si lavora nello spazio di lavoro (il modulo arriva mentre si guarda il risultato)
+  if (
+    fr.pushed &&
+    outputs.length === 1 &&
+    Flow.compatibili([{ name: 'documento.pdf', type: 'application/pdf' }]).includes(Stato.strumento) &&
+    Flow.entraSpazio()
+  )
+    carica('SpazioLavoro').catch(() => {});
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
   const COMPARE = new Set(['comprimi', 'pdfa', 'oscura', 'numeri', 'ocr', 'modifica', 'moduli', 'ruota']);
   if (fr.pushed && COMPARE.has(Stato.strumento) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') {

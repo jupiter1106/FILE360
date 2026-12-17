@@ -68,6 +68,11 @@ export function onLeave(fn) {
   cleanups.push(fn);
 }
 export function runCleanups() {
+  // si lascia la home con l'orbita: la classe su body la toglie montaConStati quando la pagina cambia; per le viste che
+  // riempiono #main da sé, al fotogramma dopo (mai prima del cambio: si ricalcolerebbe la home che sta per andare via)
+  requestAnimationFrame(() => {
+    if (!document.querySelector('#main > .home.orb-home')) document.body.classList.remove('orb-home');
+  });
   const c = cleanups;
   cleanups = [];
   // un lavoro di questo strumento è ancora in corso o in coda: le sue risorse restano finché non finisce
@@ -236,7 +241,14 @@ export function openTool(id, preload, { fresh = false } = {}) {
   const fillBar = () => {
     const SL = Moduli.SpazioLavoro;
     if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
-    else barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+    else {
+      // documento chiuso (o file che non si è potuto aprire): la pagina torna quella di sempre
+      if (view.hasAttribute('data-spazio')) {
+        view.removeAttribute('data-spazio');
+        view.querySelector(':scope > .sl-menu, :scope > .sl-velo')?.remove();
+      }
+      barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+    }
   };
   const view = h(
     'div',

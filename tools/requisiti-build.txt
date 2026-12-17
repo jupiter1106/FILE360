@@ -1,0 +1,5 @@
+# pacchetti Python della build (font, icone, compressione): stesse versioni in locale, nei controlli di GitHub e su
+# Vercel, perché la build dia gli stessi file (e la CSP in vercel.json le stesse impronte)
+pillow==13.0.0
+fonttools==4.69.1
+brotli==1.2.1

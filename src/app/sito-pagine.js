@@ -157,7 +157,7 @@ export function siteFoot() {
   const work = Object.keys(PAGES).length
     ? h(
         'nav',
-        { class: 'work-links', 'aria-label': 'Il tuo lavoro' },
+        { class: 'work-links', 'aria-label': 'Il tuo lavoro, a piè di pagina' },
         Object.entries(PAGES).map(([id, P]) =>
           h(
             'a',

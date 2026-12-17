@@ -159,14 +159,12 @@ function costruisciMenu(ids) {
       'aria-pressed': String(stretto),
       onclick: () => {
         const on = !nav0.hasAttribute('data-stretto');
-        nav0.toggleAttribute('data-stretto', on);
-        riduci.setAttribute('aria-pressed', String(on));
-        riduci.title = on ? 'Allarga il menu degli strumenti' : 'Riduci il menu alle sole icone';
-        riduci.setAttribute('aria-label', riduci.title);
-        riduci.replaceChildren(ic(on ? 'right' : 'left', 16));
-        try {
-          localStorage.setItem(CHIAVE_STRETTO, on ? '1' : '0');
-        } catch {}
+        statoRiduci(on);
+        // allargato a mano in uno strumento largo vale per quella volta; ridotto a mano si ricorda
+        if (on || !LARGHI.has(corrente()))
+          try {
+            localStorage.setItem(CHIAVE_STRETTO, on ? '1' : '0');
+          } catch {}
       },
     },
     ic(stretto ? 'right' : 'left', 16),
@@ -188,7 +186,7 @@ function costruisciMenu(ids) {
       'div',
       { class: 'sl-m-testa' },
       h('b', {}, 'Strumenti'),
-      h('span', { class: 'sl-m-n muted small' }, String(ids.length)),
+      h('span', { class: 'sl-m-n muted small', title: `${ids.length} strumenti adatti a questo file` }, `${ids.length} adatti`),
       riduci,
       h(
         'button',
@@ -223,6 +221,17 @@ function segna(id) {
     });
 }
 
+// gli strumenti che lavorano sulla pagina intera (miniature, documento e pannello): sul computer il menu si riduce alle
+// icone finché si sta lì, così il documento ha più spazio. Non cambia la scelta salvata con «Riduci»
+const LARGHI = new Set(['modifica', 'annota', 'moduli', 'oscura']);
+function stretto(id) {
+  let salvato = false;
+  try {
+    salvato = localStorage.getItem(CHIAVE_STRETTO) === '1';
+  } catch {}
+  return salvato || LARGHI.has(id);
+}
+
 function menu(id) {
   const ids = idsMenu();
   const chiave = ids.join(',') + '|' + (typeof Favs !== 'undefined' ? Favs.list().join(',') : '');
@@ -231,8 +240,26 @@ function menu(id) {
     menuChiave = chiave;
   }
   menuEl.removeAttribute('data-aperto');
+  // cambiando strumento la larghezza scatta senza animazione: lo strumento nuovo misura subito lo spazio vero
+  if (menuEl.hasAttribute('data-stretto') !== stretto(id)) {
+    const m = menuEl;
+    m.style.transition = 'none';
+    statoRiduci(stretto(id));
+    requestAnimationFrame(() => requestAnimationFrame(() => (m.style.transition = '')));
+  }
   segna(id);
   return menuEl;
+}
+
+function statoRiduci(on) {
+  if (!menuEl || menuEl.hasAttribute('data-stretto') === on) return;
+  menuEl.toggleAttribute('data-stretto', on);
+  const r = menuEl.querySelector('.sl-m-riduci');
+  if (!r) return;
+  r.setAttribute('aria-pressed', String(on));
+  r.title = on ? 'Allarga il menu degli strumenti' : 'Riduci il menu alle sole icone';
+  r.setAttribute('aria-label', r.title);
+  r.replaceChildren(ic(on ? 'right' : 'left', 16));
 }
 
 /* ---------- la barra del documento: sempre in alto, con le azioni fisse ---------- */
@@ -385,9 +412,12 @@ async function annulla() {
 function barra(id) {
   if (!docAttivo.S) return null;
   const el = h('div', { class: 'docbar sl-barra', role: 'region', 'aria-label': 'Documento aperto' });
+  // un solo pulsante per applicare: quando lo strumento ha il suo (Comprimi PDF, Applica le modifiche…) quello in alto si
+  // nasconde; resta per Visualizza e per gli strumenti che non ne hanno uno. Nasce nascosto negli strumenti, così non
+  // compare per un attimo prima del primo controllo
   const applicaBtn = h(
     'button',
-    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica },
+    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica, hidden: id !== VEDI },
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
   );
@@ -516,6 +546,7 @@ function barra(id) {
       if (!el.isConnected) return;
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
+      applicaBtn.hidden = !!b;
       applicaBtn.disabled = !d && !(b && !b.disabled);
       applicaBtn.toggleAttribute('data-pronto', d);
       const testo = b ? b.textContent.trim() : '';

@@ -38,7 +38,7 @@ jobs:
 
       - name: Dipendenze della build
         run: |
-          python -m pip install --quiet pillow fonttools brotli
+          python -m pip install --quiet -r tools/requisiti-build.txt
           npm ci --no-audit --no-fund
           npm install --global --no-audit --no-fund playwright@1.63.0
           npx --yes playwright@1.63.0 install --with-deps chromium
@@ -53,6 +53,8 @@ jobs:
         run: |
           export NODE_PATH="$(npm root -g)"
           python build.py --sito
+          # Vercel legge vercel.json prima di compilare: deve avere la CSP di questa build (tools/vercel-build.sh)
+          python tools/vercel_json.py dist/sito --controlla
 
       - name: Banco di misura
         shell: bash

@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, openTool, fx, closeAll } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -54,15 +54,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await page.evaluate(() => /eliminare-pagine|ruotare|#ruota/.test(location.href)), 'indirizzo: ' + await page.evaluate(() => location.href));
     // ruota e passa ai numeri di pagina: la rotazione diventa la versione 2 da sola, i numeri lavorano su quella
     await page.getByRole('button', { name: 'Tutte a destra' }).click();
-    await page.waitForFunction(() => !document.querySelector('.sl-applica').disabled && document.querySelector('.sl-applica').hasAttribute('data-pronto'), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hasAttribute('data-pronto'), null, { timeout: 5000 });
+    // un solo pulsante per applicare: lo strumento ha il suo, quello della barra non si vede
+    ok(await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length) === 1, 'più di un pulsante primario: ' + await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | ')));
     await scegli(page, 'numeri');
     let s = await stato(page);
     ok(s.n === 2 && s.cur === 1 && s.tools[1] === 'ruota', 'versioni dopo il cambio: ' + JSON.stringify(s));
     ok(await senzaFinestra(page), 'finestra del risultato aperta');
     ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
-    // «Applica» della barra: nuova versione, nessuna finestra, si resta nello strumento sulla nuova versione
+    // «Applica» dello strumento: nuova versione, nessuna finestra, si resta nello strumento sulla nuova versione
     await page.waitForSelector('.stage .btn-run');
-    await page.click('.sl-applica');
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hidden, null, { timeout: 5000 });
+    await page.click('.stage .btn-run');
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'Applica ha aperto la finestra del risultato');
@@ -82,13 +85,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
-  await prova('computer: una trasformazione (Comprimi) applicata dalla barra mostra il documento aggiornato, senza finestra', async () => {
+  await prova('computer: una trasformazione (Comprimi) applicata mostra il documento aggiornato, senza finestra né file ripetuto', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'pesante.pdf');
     await scegli(page, 'comprimi');
     await page.waitForSelector('.stage .btn-run');
-    await page.waitForFunction(() => !document.querySelector('.sl-applica').disabled, null, { timeout: 5000 });
-    await page.click('.sl-applica');
+    ok(!(await page.locator('.stage .filelist').isVisible()), 'il file è ripetuto sotto la barra');
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hidden, null, { timeout: 5000 });
+    await page.click('.stage .btn-run');
     await page.waitForFunction(() => file360.Flow.state().n === 2 && location.hash === '#documento', null, { timeout: 90000 });
     await page.waitForSelector('.sl-vedi .viewer .v-canvas', { timeout: 20000 });
     ok(await senzaFinestra(page), 'finestra del risultato aperta');
@@ -135,6 +139,70 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('dalla pagina di uno strumento: il primo risultato nella finestra di sempre, poi il documento passa nello spazio di lavoro', async () => {
+    const { page } = await open(b, 'desk1440');
+    await openTool(page, 'ruota', ['contratto.pdf']);
+    await page.getByRole('button', { name: 'Tutte a destra' }).click();
+    await page.click('.stage .btn-run');
+    await page.waitForSelector('.modal.res', { timeout: 30000 });
+    ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
+    ok(!(await page.locator('#main .tool[data-spazio]').count()), 'la pagina è cambiata sotto la finestra del risultato');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.modal.res'), null, { timeout: 5000 });
+    // lo strumento si riapre per un altro ritocco: ora nello spazio di lavoro, sulla versione nuova
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
+    ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
+    ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
+    // il secondo strumento: nello spazio di lavoro, nessuna finestra
+    await scegli(page, 'numeri');
+    await page.waitForSelector('.stage .btn-run');
+    await page.click('.stage .btn-run');
+    await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
+    await page.waitForTimeout(400);
+    ok(await senzaFinestra(page), 'il secondo risultato ha aperto la finestra');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('computer: in Modifica il menu si riduce alle icone e il documento si allarga; tornando a Visualizza si riapre', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const prima = await page.locator('.sl-menu').boundingBox();
+    await scegli(page, 'modifica');
+    await page.waitForTimeout(500);
+    const ora = await page.locator('.sl-menu').boundingBox(), doc = await page.locator('#main .stage .ws-main').boundingBox();
+    ok(prima.width > 200 && ora.width < 80, `menu ${prima.width} → ${ora.width}`);
+    ok(doc.width >= 0.6 * 1440, 'documento largo ' + doc.width);
+    await scegli(page, 'documento');
+    await page.waitForTimeout(300);
+    ok((await page.locator('.sl-menu').boundingBox()).width > 200, 'il menu resta ridotto');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: in Modifica nessun testo resta tagliato dietro il pulsante fisso in basso; un solo pulsante per applicare', async () => {
+    for (const v of ['iphone13', 'iphoneSE']) {
+      const { page } = await open(b, v);
+      await carica(page);
+      await scegli(page, 'modifica');
+      await page.waitForSelector('.stage .side-foot .btn-run');
+      await page.waitForTimeout(600);
+      const g = await page.evaluate(() => {
+        const piede = document.querySelector('.stage .side-foot').getBoundingClientRect().top;
+        // ciò che sta nello schermo sopra il pulsante: nessun testo del pannello deve cominciare sopra e finire sotto
+        const tagliati = [...document.querySelectorAll('.stage .side .hint, .stage .side .sec-t, .stage .side p, .stage .side label')]
+          .map(e => e.getBoundingClientRect())
+          .filter(r => r.height && r.top < piede && r.bottom > piede + 1);
+        const doc = document.querySelector('.stage .ws-main').getBoundingClientRect();
+        const primari = [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length;
+        return { piede, tagliati: tagliati.length, fineDoc: doc.bottom, primari };
+      });
+      ok(!g.tagliati, `${v}: ${g.tagliati} testi tagliati dal pulsante in basso`);
+      ok(Math.abs(g.fineDoc - g.piede) <= 12, `${v}: il documento finisce a ${g.fineDoc}, il pulsante comincia a ${g.piede}`);
+      ok(g.primari === 1, `${v}: ${g.primari} pulsanti primari`);
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await closeAll();
+    }
+  });
+
   await prova('Modifica nello spazio di lavoro: il doppio clic in una cella di tabella resta in scrittura (non si chiude da solo)', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, '../bench/tabelle/intestazione-unita.pdf');
@@ -170,7 +238,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(/Zorro Prova/.test(await page.evaluate(() => document.querySelector('.v-overlay .editing')?.textContent || '')), 'il testo compilato non si apre in scrittura');
     await page.keyboard.press('End'); await page.keyboard.type(' bis');
     // salvato: il testo corretto è nel PDF, il campo compilato non c'è più (gli altri campi, vuoti, restano)
-    await page.click('.sl-applica');
+    await page.click('.stage .btn-run');   // un solo pulsante per applicare: quello dello strumento
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 60000 });
     const r = await page.evaluate(async () => { const v = file360.Flow.current(); const d = await file360.pdfDocument({ data: v.bytes.slice() }).promise; const p = await d.getPage(1);
       const t = (await p.getTextContent()).items.map(i => i.str).join(' '); const campi = await d.getFieldObjects(); return { t, campi: Object.values(campi || {}).flat().filter(f => f.type === 'text').map(f => f.value) }; });

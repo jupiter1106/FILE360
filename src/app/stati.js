@@ -80,6 +80,8 @@ export function aggiornaStati() {
 // momento deve già essere quello giusto (le animazioni partite su uno stato provvisorio restavano sul processore principale)
 export function montaConStati(el, ...figli) {
   el.replaceChildren(...figli);
+  // la home con l'orbita: classe su body al posto di «body:has(.orb-hero)» (valutazione del 17/12/2026, gruppo 3)
+  if (el.id === 'main') document.body.classList.toggle('orb-home', !!el.querySelector(':scope > .home.orb-home'));
   aggiornaStati();
 }
 

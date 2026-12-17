@@ -653,7 +653,7 @@ export async function startCompress(stage, files) {
   const st = { level: 'balanced', gray: false };
   const list = h(
     'div',
-    { class: 'filelist' },
+    { class: 'filelist' + (docs.length === 1 ? ' sl-ripete' : '') },
     docs.map(d =>
       h(
         'div',
@@ -809,7 +809,8 @@ export async function startCompress(stage, files) {
       { class: 'ws-main' },
       h(
         'div',
-        { class: 'toolbar', style: { maxWidth: '820px', margin: '0 auto 16px' } },
+        // nello spazio di lavoro il file è già nella barra in alto: con un solo file titolo e scheda non si ripetono
+        { class: 'toolbar' + (docs.length === 1 ? ' sl-ripete' : ''), style: { maxWidth: '820px', margin: '0 auto 16px' } },
         h('div', { class: 'tb-title' }, `${plural(docs.length, 'file', 'file')} · ${fmtSize(total)} in totale`),
       ),
       list,
