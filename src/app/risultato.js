@@ -81,28 +81,6 @@ export async function zipOutputs(outputs) {
   return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
 }
 
-// con un telefono (o un computer) collegato in «Invia file», il risultato si manda all'altro dispositivo con un tocco
-function passaBtn(outs, size) {
-  const can = Moduli.PassaSessione?.canale;
-  if (!can) return null;
-  const altro = can.nomeAltro || 'telefono';
-  return h(
-    'button',
-    {
-      class: 'btn ' + size + ' res-passa',
-      title: 'Manda a ' + altro,
-      'aria-label': 'Manda a ' + altro,
-      onclick: e => {
-        can.invia(outs.map(o => new File([o.bytes], o.name, { type: o.type || 'application/pdf' })));
-        toast(`Mandato a ${altro}: arriva identico`);
-        e.currentTarget.disabled = true;
-      },
-    },
-    ic('phone', size === 'big' ? 18 : 16),
-    size === 'big' ? 'Manda a ' + altro : null,
-  );
-}
-
 export function reteBtn(outs, size) {
   const Rete = Moduli.Rete;
   if (!Rete?.attiva) return null; // rete dello studio non attiva (o mai aperta): niente pulsante
@@ -279,7 +257,6 @@ export function showResultNow(
               ic('share', 16),
             )
           : null,
-        passaBtn([o], 'sm'),
         reteBtn([o], 'sm'),
         multi ? cmpBtn(o, false) : null,
         typeof Preview !== 'undefined' && Preview.can(o)
@@ -336,7 +313,7 @@ export function showResultNow(
   const share =
     !multi && canShareFiles()
       ? h('button', { class: 'btn big res-share', onclick: () => shareFile(o0.bytes, o0.name, o0.type || 'application/pdf') }, ic('share', 18), 'Condividi')
-      : passaBtn(outputs, 'big');
+      : null;
   // azioni secondarie, tutte sulla stessa riga: guardare, confrontare, altri formati, cloud
   const more = [
     !multi && typeof Preview !== 'undefined' && Preview.can(o0)

@@ -521,7 +521,7 @@ export const TOOLS = {
     anyFile: true,
     pdfIn: false,
     resume: () => true,
-    desc: 'Inquadra il QR con il telefono: foto, documenti e file di ogni dimensione passano diretti tra telefono e computer, cifrati, senza cloud né account.',
+    desc: 'La chat dello studio: messaggi e file di ogni dimensione tra colleghi, computer e telefoni, cifrati, senza cloud né account. Il telefono entra inquadrando il QR dello studio.',
     avvio: 'startPassa',
   },
   leggicontratto: {
@@ -735,7 +735,7 @@ export const SHORT_DESC = {
   incassi: 'Quali fatture sono state davvero pagate',
   autentica: 'Il PDF è stato modificato?',
   dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file',
-  passa: 'Dal telefono al computer, diretto e cifrato',
+  passa: 'Chat e file con lo studio, anche dal telefono',
   leggicontratto: 'Clausole a rischio prima di firmare',
   vendite: 'Mappa dei clienti e statistiche dalle fatture',
   contratto: 'Locazione e comodato guidati',

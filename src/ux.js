@@ -582,17 +582,5 @@ export function parti() {
         console.warn(e);
       }
     }, 2500);
-    // telefono abbinato a un computer: finché file360 è aperto e visibile, sente quando il computer gli chiede una scansione
-    setTimeout(() => {
-      try {
-        if (localStorage.getItem('file360-tel') === '1')
-          carica('Telefono').then(
-            ({ Telefono }) => Telefono.ascolta(),
-            e => console.warn(e),
-          );
-      } catch (e) {
-        console.warn(e);
-      }
-    }, 3000);
   }, 0);
 }
