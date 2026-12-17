@@ -1,4 +1,4 @@
-import { PiiKit } from '../app/pii.js';
+import { PiiKit } from './app/pii.js';
 /* =====================================================================
    Dati del contratto: legge il testo di un contratto di qualsiasi tipo e ne ricava tutti i dati fondamentali (tipo, parti
    con codici e sedi, oggetto, durata, rinnovo, disdetta e recesso, importi, pagamenti, garanzie, penali, vincoli, foro,

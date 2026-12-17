@@ -13,7 +13,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.20',
+    v: '2.22',
     nome: 'Dati del contratto',
     data: '2026-12-17',
     strumenti: ['daticontratto'],

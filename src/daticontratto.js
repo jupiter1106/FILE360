@@ -5,11 +5,10 @@ import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie } from './app/librerie.js';
 import { handoff } from './app/navigazione.js';
 import { makeOcrWorker } from './app/ocr-motore.js';
+import { DatiContratto } from './daticontratto-kit.js';
 import { TextOf } from './pro/conta-parole.js';
-import { DatiContratto } from './daticontratto/estrai.js';
 import STILE_DEL_MODULO from './stile/moduli/daticontratto.css';
 aggiungiStile(STILE_DEL_MODULO, 'daticontratto');
-export { DatiContratto };
 /* =====================================================================
    Dati del contratto: si apre un contratto (PDF anche scansionato, Word, foto, testo incollato) e si leggono tutti i suoi
    dati fondamentali, raggruppati, ognuno con la frase da cui viene: un clic e la frase si illumina nel testo. Sopra il
