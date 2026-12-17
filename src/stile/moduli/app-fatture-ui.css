@@ -35,7 +35,6 @@
 .ft-table tfoot td{background:var(--surface-2);font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 .ft-table tfoot tr.second td{background:color-mix(in srgb,var(--hue) 8%,var(--surface-2));font-weight:700;border-top:1px solid var(--line)}
 .ft-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:56px 20px;border:1.5px dashed var(--line-2);border-radius:var(--r);background:var(--surface);color:var(--muted)}
-.ft-err{border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line));background:color-mix(in srgb,var(--danger) 5%,var(--surface));border-radius:var(--r);padding:12px 14px}
 .ft-err-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ft-err ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;font-size:13px}
 .ft-err li b{font-weight:700;word-break:break-all}
@@ -45,7 +44,6 @@
 .ft-note{margin:8px 0 0}
 .ft-spec{margin-top:10px;padding:9px 11px;border-radius:var(--r-sm);background:var(--surface-2);display:flex;flex-direction:column;gap:3px}
 .ft-name{font:600 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow-wrap:anywhere}
-.ft-act{text-align:center}
 .ft-prev-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .ft-att{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0 12px}
 .ft-att .sec-t{margin-right:4px}
@@ -60,12 +58,14 @@
 @media (max-width:640px){
 .ft-table .hide-s{display:none}
 .ft-search,.ft-tools{width:100%}
-.ft-tw{max-height:62vh}
 .ft-table .cp{min-width:120px}
 .ft-table .de{min-width:160px}
 }
 }
 @layer ds{
+.ft-err{border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line));background:color-mix(in srgb,var(--danger) 5%,var(--surface));border-radius:var(--r);padding:12px 14px}
+.ft-act{text-align:center}
+@media (max-width:640px){.ft-tw{max-height:62vh}}
 .ft-table th.ord:hover,.ft-table th.ord:focus-visible{color:var(--hue-ink)}
 .ft-table tbody tr.sel td{background:var(--hue-soft)}
 .ft-orig{background:var(--hue-soft);color:var(--hue-ink)}

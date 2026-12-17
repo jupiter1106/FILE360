@@ -5,7 +5,6 @@
 .ff-h,.fo-h{position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;box-sizing:border-box;background:#fff;border:2px solid var(--sel);border-radius:var(--r-xs);cursor:nwse-resize;display:none}
 .ff.sel .ff-h,.fo.sel .fo-h{display:block}
 .comb-cur{position:absolute;top:12%;bottom:12%;background:color-mix(in srgb,var(--sel) 18%,transparent);border-bottom:2px solid var(--sel);pointer-events:none;animation:combblink 1s steps(1) infinite}
-.fo-text:empty::before{content:'Scrivi…';color:rgba(17,17,17,.35)}
 .fo-bar{position:absolute;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;border-radius:var(--r-sm);background:var(--surface,#fff);box-shadow:0 0 0 1px var(--line,rgba(0,0,0,.08)),var(--shadow);white-space:nowrap}
 .fo-bar .icon-btn{font-size:13px}
 .fo-move{display:grid;place-items:center;width:28px;height:30px;cursor:grab;touch-action:none;color:var(--ink-2)}
@@ -17,11 +16,7 @@
 .fdot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line-2,var(--line-3));box-sizing:border-box}
 .s-ok .fdot,.s-calc .fdot{background:var(--ok,var(--ok));border-color:var(--ok,var(--ok))}
 .s-err .fdot{background:var(--danger,var(--danger));border-color:var(--danger,var(--danger))}
-.s-req .fdot{border-color:var(--danger)}
 .prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;max-height:min(58vh,520px);overflow:auto;padding:2px}
-@media (max-width:560px){
-.prof-grid{grid-template-columns:1fr}
-}
 .fsheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface,#fff);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .fs-lab{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .fs-in{font-size:18px!important;width:100%;box-sizing:border-box}
@@ -34,7 +29,6 @@
 .mode-seg .step-b{display:inline-flex;align-items:center;gap:7px;font-weight:700;white-space:nowrap;padding:7px 14px}
 .mode-seg .step-n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--surface-3);color:var(--ink-2)}
 .mode-seg .step-b.on .step-n{background:var(--hue,var(--accent));color:#fff}
-.review-t{font-size:14px;line-height:1.45;margin-bottom:4px}
 .review-how{margin:10px 0 2px;padding-left:18px;display:grid;gap:6px;color:var(--ink-2);line-height:1.45}
 .save-ch{display:grid;gap:8px}
 .save-o{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--surface)}
@@ -56,6 +50,10 @@
 .fm-note{line-height:1.5}
 }
 @layer ds{
+.fo-text:empty::before{content:'Scrivi…';color:rgba(17,17,17,.35)}
+.s-req .fdot{border-color:var(--danger)}
+@media (max-width:560px){.prof-grid{grid-template-columns:1fr}}
+.review-t{font-size:14px;line-height:1.45;margin-bottom:4px}
 @media (pointer:coarse){
 .frow{min-height:44px}
 }

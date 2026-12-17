@@ -3,8 +3,6 @@
 @layer legacy{
 .rbox.final .rx,.rbox.final .rcol{display:none!important}
 .rcand{position:absolute;border:1.5px dashed var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:var(--r-xs);pointer-events:none;animation:rcand 1.4s ease-in-out infinite}
-.pii-head{margin-bottom:2px}
-.pii-cat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .pii-ch{display:flex;align-items:center;gap:8px;padding:6px 8px}
 .pii-ch input{accent-color:var(--accent);width:16px;height:16px;flex:none}
 .pii-ct{flex:1;display:flex;align-items:center;gap:8px;border:0;background:none;padding:2px 0;text-align:left;color:var(--ink);font-size:13px;cursor:pointer;min-width:0}
@@ -19,5 +17,7 @@
 .rd-out-pii{color:var(--warn-ink,var(--warn));font-weight:600}
 }
 @layer ds{
+.pii-head{margin-bottom:2px}
+.pii-cat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .pii-jump .pj-go{color:var(--hue-ink);font-weight:700}
 }

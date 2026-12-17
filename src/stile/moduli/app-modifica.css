@@ -2,8 +2,6 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer legacy{
 .it-cover{pointer-events:none}
-.it-hl{mix-blend-mode:multiply;opacity:.45}
-.it-white{background:#fff}
 .crop-velo{position:absolute;background:rgba(0,0,0,.55);pointer-events:none}
 .crop-mis{position:absolute;left:0;bottom:100%;margin-bottom:6px;padding:2px 8px;border-radius:var(--r-xs);background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .crop-mg{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:6px 0}
@@ -12,7 +10,6 @@
 .it.it-sotto{background:transparent!important;border-color:transparent!important}
 .ribbon{display:flex;align-items:stretch;gap:4px;flex-wrap:wrap;width:100%}
 .rg-row{display:flex;align-items:center;gap:2px;flex-wrap:nowrap}
-.rg-l{font-size:12px;color:var(--muted);text-align:center;font-weight:600;letter-spacing:.02em;margin-top:1px}
 .cbar{position:absolute;left:7px;right:7px;bottom:4px;height:3px;border-radius:var(--r-xs)}
 .rsel{height:28px;border:1px solid var(--line-2);border-radius:var(--r-xs);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:0 6px}
 .rpop{position:fixed;z-index:200;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:10px}
@@ -21,7 +18,6 @@
 .rsym{display:grid;grid-template-columns:repeat(10,30px);gap:3px}
 .rtab{display:grid;grid-template-columns:repeat(8,18px);gap:3px;margin-bottom:6px}
 @media (max-width:980px){
-.ribbon{flex-wrap:nowrap}
 .rg-l{display:none}
 }
 .fr-rows{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;padding:2px}
@@ -30,6 +26,10 @@
 .fr-inp{width:100%;font-size:16px}
 }
 @layer ds{
+.it-hl{mix-blend-mode:multiply;opacity:.45}
+.it-white{background:#fff}
+.rg-l{font-size:12px;color:var(--muted);text-align:center;font-weight:600;letter-spacing:.02em;margin-top:1px}
+@media (max-width:980px){.ribbon{flex-wrap:nowrap}}
 @media (min-width:981px){
 .ribbon.tabbed{align-items:center;row-gap:6px;column-gap:4px}
 .ribbon.tabbed .rg-l{display:none}

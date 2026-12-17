@@ -348,14 +348,29 @@ export function homePanel() {
           if (box.isConnected && !box.querySelector('.wb-start.with-pv')) draw();
         })
         .catch(() => {});
-    const pv = Moduli.Promo?.card('flow', { hue: 'var(--accent)', title: 'file360' }) || null;
+    // l'anteprima «Come funziona» (56 nodi e le sue animazioni) si costruisce la prima volta che il riquadro si vede: nella
+    // home a orbita resta nascosto finché non si apre. Il ResizeObserver risponde dopo l'impaginazione e prima del disegno,
+    // quindi il riquadro non compare mai senza (fase 3.6)
+    const conPv = !!Moduli.Promo;
     const rs = typeof Resume !== 'undefined' ? Resume.card(() => draw()) : null;
     const quick = quickChips();
-    box.replaceChildren(
-      ...[typeof InstallTip !== 'undefined' ? InstallTip.el() : null, rs, quick, h('div', { class: 'wb-start' + (pv ? ' with-pv' : '') }, dz, pv)].filter(
-        Boolean,
-      ),
-    );
+    const start = h('div', { class: 'wb-start' + (conPv ? ' with-pv' : '') }, dz);
+    box.replaceChildren(...[typeof InstallTip !== 'undefined' ? InstallTip.el() : null, rs, quick, start].filter(Boolean));
+    if (conPv) {
+      const metti = () => {
+        const pv = Moduli.Promo.card('flow', { hue: 'var(--accent)', title: 'file360' });
+        if (pv) start.append(pv);
+      };
+      if (typeof ResizeObserver === 'undefined') metti();
+      else {
+        const ro = new ResizeObserver(es => {
+          if (!es.some(e => e.contentRect.width > 0)) return;
+          ro.disconnect();
+          if (start.isConnected) metti();
+        });
+        ro.observe(start);
+      }
+    }
   }
   // i preferiti sopra il riquadro: la sezione c'è solo quando hai messo almeno una stellina
   function quickChips() {

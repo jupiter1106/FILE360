@@ -83,7 +83,8 @@ function stile() {
   const file = [...['style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f)), ...giu(path.join(S, 'stile')).sort()];
   const senza = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\(data:[^)]*\)/g, 'url()');
   const testi = file.map(f => senza(leggi(f)));
-  const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));
+  // le regole di stile, non i blocchi @media/@supports/@layer (prima si contavano anche quelli: «media (…)» dopo la @)
+  const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].filter(m => t[m.index - 1] !== '@').map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));
   const insiemi = testi.map(t => new Set(selettori(t)));
   let doppi = 0; if (insiemi.length >= 2) for (const s of insiemi[0]) if (insiemi.slice(1).some(x => x.has(s))) doppi++;
   const tutto = testi.join('\n');

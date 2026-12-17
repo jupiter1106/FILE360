@@ -130,6 +130,9 @@ def main():
     riga('✓ css-morte' if v else f'✗ css-morte: selettori con nomi che il codice non usa (log in {out}/css-morte.log)'); rosse += [] if v else ['css-morte']
     v, s, rc = esegui('css-has', ['python3', 'tools/build/css-has.py', '--controlla'], {}, 300, None, out)
     riga('✓ css-has' if v else f'✗ css-has: :has() da scrivere come stato (log in {out}/css-has.log)'); rosse += [] if v else ['css-has']
+    # regole doppie (stesso selettore o stesse dichiarazioni, unibili senza cambiare la cascata): fase 3.2
+    v, s, rc = esegui('css-unisci', ['python3', 'tools/build/css-unisci.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-unisci' if v else f'✗ css-unisci: python3 tools/build/css-unisci.py --scrivi (log in {out}/css-unisci.log)'); rosse += [] if v else ['css-unisci']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
     v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
     riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']

@@ -363,22 +363,26 @@ reattività misurata.
 **Criterio d'uscita:** un solo sistema, ≤ 2.200 regole, ≤ 10 `:has`, ≤ 10 `!important`, 0 selettori ripetuti, stile
 dell'avvio ≤ 38 KB compressi, ricalcolo dello stile in ricerca ≤ 80 ms e al ritorno home ≤ 120 ms sul telefono.
 
-**Esito al 17/12/2026:** non ancora raggiunto. Fatti 3.1, 3.3, 3.4, 3.7; 3.5 provato e tolto perché peggiorava il tempo
-di stile; 3.2 e 3.6 in parte. Numeri: 5.615 regole, 34 `:has`, 100 `!important` (96 più i 4 dello stile della
-promozione, ora contato), 168 selettori ripetuti, stile dell'avvio 65 KB compressi. Sul banco, a parità di macchina e
-alternando le due versioni, stile e JavaScript all'avvio e in ricerca sono pari o migliori di prima. Il resto
-dell'obiettivo (un solo sistema, ≤ 2.200 regole, ≤ 10 `:has` e `!important`) chiede la migrazione a mano della 3.2.
+**Esito al 17/12/2026:** non ancora raggiunto. Fatti 3.1, 3.3, 3.4, 3.6, 3.7; 3.5 provato e tolto perché peggiorava il
+tempo di stile; 3.2 in parte. Numeri: 4.716 regole (5.259 alla partenza, contate allo stesso modo), 30 `:has`, 97
+`!important`, 133 selettori ripetuti, stile dell'avvio 65 KB compressi. Sul banco, a parità di macchina e alternando le
+due versioni, stile e JavaScript all'avvio e in ricerca sono pari o migliori di prima.
+Perché il resto non si fa senza cambiare il prodotto: registrando quali regole usa l'intera batteria di test, anche
+togliendo tutte quelle mai usate si resterebbe sopra le 3.000, e fra quelle mai usate ci sono stati veri (pulsante «in
+caricamento», campo con errore). Lo stile storico che passa nel sistema nuovo senza cambiare la cascata è solo il 10%
+(il resto si sovrappone a regole del sistema nuovo). Un solo sistema e ≤ 2.200 regole chiedono di riscrivere a mano i
+componenti, con differenze visibili da approvare.
 
 | Passo | Cosa | Stato |
 |---|---|---|
 | 3.0 | Pulizia senza effetti: via le dichiarazioni che la cascata batte sempre (`tools/build/css-ombre.py`: storico battuto dal design system sullo stesso selettore, ripetute nello stesso file); la batteria controlla che non tornino | fatto (16/12/2026): 613 dichiarazioni e 150 regole in meno, stile pubblicato 510 → 495 KB, selettori ripetuti tra i due sistemi 255 → 198; stile calcolato identico su 75 schermate (home e 24 strumenti, computer, telefono, tema scuro) |
 | — | Banco di confronto: `test/stile_uguale.js` (stile calcolato di ogni elemento, anche `::before`/`::after`, prima e dopo) | fatto: due giri della stessa build differiscono solo dove la pagina è ancora al lavoro (Compila che cerca campi, margini della pagina in Firme); il resto deve risultare identico |
 | 3.1 | Strati CSS espliciti | fatto (17/12/2026): `@layer legacy, ds;` in testa al foglio; storico, design system, pagine informative, mappa e stili scritti dal codice (`nelLivello()`) stanno ciascuno nel suo strato, e l'ordine delle precedenze è scritto. Restano due strati e non sei: gli altri nomi arrivano con la 3.2. Costo misurato: ~30 ms di stile all'avvio sul computer, recuperati dalla 3.3 |
-| 3.2 | Migrazione per componente (un componente alla volta, con `stile_uguale` e `pixdiff` prima e dopo) | in parte (17/12/2026): via le regole che non si applicano a nulla (`tools/build/css-morte.py`, la batteria controlla che non tornino) e un secondo giro di `css-ombre` (anche le dichiarazioni battute da un selettore del design system più generale): 5.649 → 5.615 regole, selettori ripetuti 198 → 168. La fusione dei due sistemi in uno resta da fare a mano, componente per componente: non si fa in automatico senza cambiare l'aspetto |
+| 3.2 | Migrazione per componente (un componente alla volta, con `stile_uguale` e `pixdiff` prima e dopo) | in parte (17/12/2026): via le regole che non si applicano a nulla (`tools/build/css-morte.py`), secondo giro di `css-ombre`, regole doppie unite (`tools/build/css-unisci.py`: stesso selettore o stesse dichiarazioni, 394 regole), 166 regole storiche passate nel livello «ds» dove la cascata non cambia (`tools/build/css-storico.py`); la batteria controlla morte, ombre e doppie. 5.259 → 4.716 regole. Il contatore delle misure contava anche i blocchi `@media`/`@layer` come regole: corretto. La fusione in un solo sistema resta da fare a mano |
 | 3.3 | Stile per strumento caricato con lo strumento | fatto (17/12/2026): `tools/build/css-strumenti.py` sposta in `src/stile/moduli/` le 2.008 regole usate da un solo modulo rimandato (68 file); il modulo le consegna e la pagina le mette tutte insieme in un solo foglio, quando un modulo si usa, al primo tocco o alla fine del sottofondo (un foglio per modulo costava ~100 ms di stile all'avvio sul computer). Stile dell'avvio 495 → 307 KB (96 → 65 KB compressi) |
 | 3.4 | `:has` sostituiti da stati espliciti (99 → ≤ 10) | fatto (17/12/2026): 99 → 34. `tools/build/css-has.py` riscrive il CSS e la tabella di `src/app/stati.js` (attributo `data-ha`, aggiornato da un osservatore che guarda solo ciò che cambia); la batteria controlla che non tornino. Restano i `:has` sugli stati dell'utente (`:hover`, `:focus`…) e quelli della home a orbita: con gli stati le animazioni dell'orbita uscivano dal compositore (~250 ricalcoli in 5 s a riposo invece di 0) |
 | 3.5 | Icone in uno sprite | provato e tolto (17/12/2026): con `<symbol>` + `<use>` la home ha 300 nodi in meno, ma il browser calcola lo stile anche delle copie dentro ogni `<use>`, e il tempo di stile all'avvio è salito di ~50 ms sul computer. Le icone restano disegni in linea |
-| 3.6 | Home più leggera (`content-visibility`) | già presente in gran parte: i gruppi dell'orbita e le schede hanno `content-visibility: auto` con dimensione intrinseca. Le anteprime «Come funziona» costruite vicino allo schermo restano da fare |
+| 3.6 | Home più leggera (`content-visibility`) | fatto (17/12/2026): gruppi dell'orbita e schede avevano già `content-visibility: auto`; l'anteprima «Come funziona» del riquadro di lavoro (56 nodi) si costruisce la prima volta che il riquadro si vede (ResizeObserver: prima del disegno), non all'avvio |
 | 3.7 | CSS fuori dal JS (6 KB) | fatto (17/12/2026): lo stile della promozione e dell'attesa è in `src/stile/promo.css` e `attesa.css`, importato come testo (esbuild); CSS nelle stringhe JS 6 → 0 KB |
 
 ### Fase 4 — Un repository ordinato

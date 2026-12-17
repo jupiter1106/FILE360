@@ -2,7 +2,6 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer legacy{
 .card-meta{min-width:0}
-.card-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-sm);border:1px solid var(--line);opacity:0;transition:opacity .15s;z-index:2}
 .card:hover .card-x{opacity:1}
 .card-x:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
@@ -11,9 +10,6 @@
 @media (pointer:coarse){
 .card-x{opacity:1;width:32px;height:32px}
 }
-@media (max-width:640px){
-.add-card{min-height:96px}
-}
 @media (hover:none){
 .add-card .small.muted{display:none}
 }
@@ -21,10 +17,12 @@
 .qp-box{max-height:520px;overflow:auto;border-radius:var(--r-sm);background:var(--surface-2,var(--surface-2));display:flex;justify-content:center;align-items:flex-start}
 .qp-inner{width:min(100%,420px);flex:none}
 .qp-box.zoom .qp-inner{width:1500px;max-width:none}
-.qp-est{margin-top:10px;font-size:14px;font-weight:600}
 .qp-box.zoom{justify-content:flex-start}
 }
 @layer ds{
+.card-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){.add-card{min-height:96px}}
+.qp-est{margin-top:10px;font-size:14px;font-weight:600}
 .add-card:hover{color:var(--hue-ink)}
 .qp-cap{display:flex;justify-content:space-between;gap:var(--s-3);margin-top:var(--s-2);font:600 13px/16px var(--font);color:var(--muted)}
 .card-look{position:absolute;right:6px;bottom:6px;z-index:2;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-full);border:1px solid var(--line);background:color-mix(in oklch,var(--surface) 92%,transparent);color:var(--ink);box-shadow:var(--shadow-sm);opacity:0;transition:opacity var(--d-1),transform var(--d-1) var(--e-out),background var(--d-1);cursor:zoom-in}
@@ -44,8 +42,6 @@
 }
 .scrim .pl-view{touch-action:pan-y pinch-zoom}
 .scrim .pl-view.zoomed{touch-action:pan-x pan-y pinch-zoom}
-@media (pointer:coarse),(hover:none){
-}
 @media (max-width:640px){
 .pl-body{position:relative}
 .pl-body > .icon-btn:first-child{left:6px}
