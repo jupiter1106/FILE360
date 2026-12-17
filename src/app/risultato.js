@@ -195,9 +195,17 @@ export function showResultNow(
       console.warn(e);
     }
   // spazio di lavoro: la nuova versione non ferma il lavoro con una finestra; un avviso (Anteprima, Scarica, Annulla) e si
-  // continua dal menu degli strumenti. Lo stesso se il documento era già a posto
+  // continua dal menu degli strumenti. Lo stesso se il documento era già a posto. Il primo risultato nella pagina di uno
+  // strumento resta nella finestra di sempre (Flow.primaFinestra)
   const SL = Moduli.SpazioLavoro;
-  if ((fr.pushed || fr.unchanged) && outputs.length === 1 && SL && SL.dentro(Stato.strumento) && document.querySelector('#main > .tool[data-spazio]')) {
+  if (
+    (fr.pushed || fr.unchanged) &&
+    outputs.length === 1 &&
+    !Flow.primaFinestra() &&
+    SL &&
+    SL.dentro(Stato.strumento) &&
+    document.querySelector('#main > .tool[data-spazio]')
+  ) {
     if (fr.pushed) SL.nuovaVersione();
     else toast('Il documento era già a posto: nessuna nuova versione');
     return;

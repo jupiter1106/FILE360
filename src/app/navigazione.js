@@ -241,15 +241,6 @@ export function openTool(id, preload, { fresh = false } = {}) {
   // e barra del documento con le azioni fisse; altrimenti la barra di sempre
   const fillBar = () => {
     const SL = Moduli.SpazioLavoro;
-    // file caricati qui (un PDF diventa il documento aperto; altri tipi o più file restano dello strumento): il menu degli
-    // strumenti adatti arriva col suo modulo, se non c'è ancora
-    if (!SL && (Flow.inSpazio() || Stato.input.length)) {
-      const g = Stato.gen;
-      carica('SpazioLavoro').then(
-        () => g === Stato.gen && fillBar(),
-        () => {},
-      );
-    }
     if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
     else {
       // documento chiuso (o file che non si è potuto aprire): la pagina torna quella di sempre
@@ -362,6 +353,12 @@ export function openTool(id, preload, { fresh = false } = {}) {
       }
       const had = Flow.active();
       await Flow.loaded(id, files);
+      // file caricati qui (un PDF diventa il documento aperto; altri tipi o più file restano dello strumento): il menu degli
+      // strumenti adatti e la barra si mettono prima che lo strumento disegni, così nulla si sposta sotto le mani
+      if (!Moduli.SpazioLavoro && (Flow.inSpazio() || Stato.input.length)) {
+        await carica('SpazioLavoro').catch(() => {});
+        if (gen !== Stato.gen) return;
+      }
       if ((!had || !files._fromSession) && !files._aperti) fillBar();
       // file del tipo sbagliato per questo strumento (un PDF in «Immagini in PDF», in «XBRL»…): lo si dice subito, con lo
       // strumento adatto, invece di un errore generico a metà lavoro. Anche negli strumenti che leggono file non PDF: un ZIP

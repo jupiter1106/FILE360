@@ -1,5 +1,5 @@
 import { OPEN_MODALS, Stato, carica, modal, plural, toast } from '../avvio.js';
-import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners, takesPdf } from '../documento-attivo.js';
+import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
 import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
@@ -56,6 +56,7 @@ export async function start(file, label = 'Originale') {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
   const v = { bytes, name: file.name || 'documento.pdf', label, tool: null, at: new Date(), pages: null };
   attivo.S = { versions: [v], cur: 0 };
+  attivo.finestra = false;
   // se non si riesce nemmeno a contarne le pagine non è un PDF leggibile: non resta come documento aperto
   v.letta = countPages(bytes, v).then(n => {
     v.pages = n;
@@ -303,6 +304,7 @@ export function onResult(outputs, opts) {
     else {
       start(Object.assign(new Uint8Array(one.bytes), { name: one.name }), VLABEL[Stato.strumento] || 'Documento');
       attivo.fromSession = true;
+      attivo.finestra = true;
     }
     markClean();
     pushed = true;
@@ -324,6 +326,7 @@ export async function go(id) {
   }
   if (id === Stato.strumento || attivo.going) return;
   attivo.going = true;
+  attivo.finestra = false;
   try {
     if (Stato.strumento) {
       const ok = await applyPending(id);
@@ -361,7 +364,7 @@ export function preloadFor(id) {
 }
 
 // file caricati in uno strumento: un solo PDF diventa il documento attivo (e si lavora nello spazio di lavoro)
-export function loaded(id, files) {
+export async function loaded(id, files) {
   if (files._fromSession) {
     attivo.fromSession = true;
     return;
@@ -373,9 +376,13 @@ export function loaded(id, files) {
   }
   if (files.length === 1 && kindOf(files[0]) === 'pdf' && takesPdf(id)) {
     attivo.fromSession = true;
-    return start(files[0]);
+    await start(files[0]);
+    attivo.finestra = true;
+    return;
   }
   attivo.fromSession = false;
+  // fatture elettroniche in XML, P7M o ZIP si riconoscono dal contenuto (come nella home): il menu offre i loro strumenti
+  await Promise.all(files.map(sniff));
   // più file (o file non PDF) in uno strumento: entrano nel progetto
   if (typeof Projects !== 'undefined' && files.length && !files._fromProject) Projects.addFiles(files);
 }

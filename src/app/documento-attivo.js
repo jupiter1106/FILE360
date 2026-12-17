@@ -270,6 +270,9 @@ export const attivo = {
   going: false,
   wantPage: null, // pagina da mostrare alla riapertura (dopo un'azione rapida)
   skipGuard: false,
+  // il primo risultato nella pagina di uno strumento si vede nella finestra di sempre (stampa, confronto, passi dopo);
+  // i successivi, come dalla home, diventano versioni senza finestra
+  finestra: false,
 };
 
 // lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
@@ -399,6 +402,11 @@ export const Flow = {
   active: () => !!attivo.S,
   // il documento aperto si lavora sempre nello spazio di lavoro (menu degli strumenti a lato, spazio-lavoro.js)
   inSpazio: () => !!attivo.S,
+  primaFinestra: () => {
+    const f = attivo.finestra;
+    attivo.finestra = false;
+    return f;
+  },
   state: () =>
     attivo.S && {
       n: attivo.S.versions.length,

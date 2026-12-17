@@ -1180,10 +1180,11 @@ test('famiglie: Organizza porta con sé Ruota, Dividi e Impagina; si passa dall�
   await page.fill('.home-search-input', 'ruota'); await page.waitForTimeout(200);
   ok(await page.locator('.tl-w[data-id="ruota"]:not([hidden])').count() === 1, 'la ricerca «ruota» non trova Ruota');
   await page.locator('.intent.tl[data-id="ruota"]').click(); await page.waitForSelector('.tool .fam-tab.on[data-id="ruota"]');
-  await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForSelector('.cards .card');
-  await page.locator('.fam-tab[data-id="impagina"]').click(); await page.waitForSelector('.imp-pages .card', { timeout: 30000 });
+  // con il file caricato le schede della famiglia lasciano il posto al menu degli strumenti a lato (spazio di lavoro)
+  await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForSelector('.cards .card'); await page.waitForSelector('.tool[data-spazio] .sl-menu');
+  await page.locator('.sl-voce[data-id="impagina"]').click(); await page.waitForSelector('.imp-pages .card', { timeout: 30000 });
   ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Impagina il documento non è stato ripreso');
-  await page.locator('.fam-tab[data-id="dividi"]').click(); await page.waitForSelector('.fam-tab.on[data-id="dividi"]'); await idle(page); await page.waitForTimeout(600);
+  await page.locator('.sl-voce[data-id="dividi"]').click(); await page.waitForSelector('.sl-voce[data-id="dividi"][aria-current="page"]'); await idle(page); await page.waitForTimeout(600);
   ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Dividi il documento non è stato ripreso');
 });
 test('menu: nessun testo «null»; le schede Progetti, Ricette, Attività si leggono (testo chiaro su fondo scuro)', async b => {
@@ -1373,15 +1374,17 @@ test('Modifica › livelli nell’ordine delle azioni: testo scritto dopo il bia
   const lines = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .ln')].map(e => [e.dataset.key, e.getBoundingClientRect().toJSON()]).filter(([, r]) => r.width > 300 && r.height < 120 && r.y < innerHeight - 150));
   // (la prima riga di due paragrafi non vicini)
   const [k1, R1] = lines[0], [k2, R2] = lines[2], top = R => ({ x: R.x, y: R.y, width: R.width, height: R.height / 3 }), r1 = top(R1), r2 = top(R2);
-  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); await page.keyboard.press('Escape'); };
-  const edit = async R => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type('ZZ '); await page.keyboard.press('Escape'); await page.waitForTimeout(400); };
+  // la barra della scheda scelta può avere un'altra altezza (spazio stretto): le righe si ritrovano rispetto alla pagina
+  const c0 = await page.locator('.v-canvas').boundingBox(), qui = async r => { const c = await page.locator('.v-canvas').boundingBox(); return { ...r, x: r.x - c0.x + c.x, y: r.y - c0.y + c.y }; };
+  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); r = await qui(r); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); await page.keyboard.press('Escape'); };
+  const edit = async R => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); R = await qui(R); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type('ZZ '); await page.keyboard.press('Escape'); await page.waitForTimeout(400); };
   await white(r1); await edit(R1);
   await edit(R2); await white(r2);
   await page.waitForTimeout(800);
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.waitForTimeout(300);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())]; if (process.env.DBG_PDF) { require('fs').copyFileSync(await dl.path(), process.env.DBG_PDF); console.log(JSON.stringify(await page.evaluate(() => window.__ed.items[0].map(i => [i.type, i.id, !!i.srcs?.length, Math.round(i.x), Math.round(i.y), Math.round(i.w || 0), Math.round(i.h || 0)])))); }
-  const c = await page.locator('.v-canvas').boundingBox();
+  const c = c0;
   const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
   const ink = await page.evaluate(async ([a, A, B]) => {
     const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
@@ -1395,8 +1398,9 @@ test('Modifica › livelli per TUTTO: conta l’ultima azione, anche uno spostam
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln'); await page.waitForTimeout(1200);
   const lines = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .ln')].map(e => [e.dataset.key, e.getBoundingClientRect().toJSON()]).filter(([, r]) => r.width > 300 && r.height < 120 && r.y < innerHeight - 150));
   const [, R1] = lines[0], [, R2] = lines[2], top = R => ({ x: R.x, y: R.y, width: R.width, height: R.height / 3 }), r1 = top(R1), r2 = top(R2);
-  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); };
-  const edit = async (R, s) => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type(s); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+  const c0 = await page.locator('.v-canvas').boundingBox(), qui = async r => { const c = await page.locator('.v-canvas').boundingBox(); return { ...r, x: r.x - c0.x + c.x, y: r.y - c0.y + c.y }; };
+  const white = async r => { await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('e'); r = await qui(r); await page.mouse.move(r.x - 4, r.y - 3); await page.mouse.down(); await page.mouse.move(r.x + r.width * 0.6, r.y + r.height + 3, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300); };
+  const edit = async (R, s) => { await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.keyboard.press('m'); await page.waitForTimeout(150); R = await qui(R); await page.mouse.click(R.x + R.width - 4, R.y + R.height - 4); await page.waitForSelector('.it-text.editing', { timeout: 5000 }); await page.keyboard.press('Control+Home'); await page.keyboard.type(s); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
   // riga 1: testo modificato, poi bianchetto sopra, poi il testo ritoccato → il testo torna sopra
   await edit(R1, 'ZZ '); await white(r1); await page.keyboard.press('Escape'); await edit(R1, 'Y');
   // riga 2: bianchetto, testo modificato (sopra), poi il bianchetto spostato di un passo con le frecce → ora copre
@@ -1409,7 +1413,7 @@ test('Modifica › livelli per TUTTO: conta l’ultima azione, anche uno spostam
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.waitForTimeout(300);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())];
-  const c = await page.locator('.v-canvas').boundingBox();
+  const c = c0;
   const rel = r => ({ x0: (r.x - c.x) / c.width, x1: (r.x + r.width * 0.55 - c.x) / c.width, y0: (r.y - c.y) / c.height, y1: (r.y + r.height - c.y) / c.height });
   const ink = await page.evaluate(async ([a, A, B]) => {
     const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v }).promise;
@@ -1788,12 +1792,15 @@ test('Organizza › selezione veloce su 300 pagine: «Seleziona tutto», Maiusc+
   const t0 = Date.now(); await cards.nth(2).click(); await cards.nth(9).click({ modifiers: ['Shift'] }); ok(await nSel() === 8, 'Maiusc+clic: ' + await nSel());
   ok(Date.now() - t0 < 1500, 'clic lenti: ' + (Date.now() - t0) + ' ms');
   await page.keyboard.press('Escape');
-  await cards.nth(0).scrollIntoViewIfNeeded(); const a = await cards.nth(0).locator('.ord-chk').boundingBox(), c = await cards.nth(3).boundingBox();
+  // si trascina lungo la prima riga di miniature (quante sono dipende dalla larghezza: c'è anche il menu degli strumenti)
+  const riga = await page.evaluate(() => { const c = [...document.querySelectorAll('.cards .card')], y = c[0].getBoundingClientRect().top; return c.filter(x => Math.abs(x.getBoundingClientRect().top - y) < 4).length; });
+  ok(riga >= 3, 'miniature per riga: ' + riga);
+  await cards.nth(0).scrollIntoViewIfNeeded(); const a = await cards.nth(0).locator('.ord-chk').boundingBox(), c = await cards.nth(riga - 1).boundingBox();
   await page.mouse.move(a.x + 10, a.y + 10); await page.mouse.down(); await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 10 }); await page.mouse.up();
-  ok(await nSel() === 4, 'trascinando dal cerchietto: ' + await nSel());
+  ok(await nSel() === riga, 'trascinando dal cerchietto: ' + await nSel() + ' su ' + riga);
   // spostamento di gruppo: le 4 selezionate dopo la pagina 8
   const order0 = await page.evaluate(() => [...document.querySelectorAll('.cards .card .page-label')].slice(0, 10).map(x => x.textContent));
-  await page.keyboard.press('Delete'); ok(await cards.count() === 296, 'Canc sulle selezionate');
+  await page.keyboard.press('Delete'); ok(await cards.count() === 300 - riga, 'Canc sulle selezionate');
   await page.locator('#toasts .toast-b', { hasText: 'Annulla' }).click(); ok(await cards.count() === 300, 'Annulla');
   ok(page.errs.length === 0, page.errs.join(' | ') + JSON.stringify(order0).slice(0, 0));
 });

@@ -139,7 +139,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
-  await prova('dalla pagina di uno strumento: il PDF caricato porta subito nello spazio di lavoro, anche il primo risultato è senza finestra', async () => {
+  await prova('dalla pagina di uno strumento: il menu c’è appena caricato il PDF; il primo risultato nella finestra di sempre, poi senza finestra', async () => {
     const { page } = await open(b, 'desk1440');
     // prima del file la pagina dello strumento è quella di sempre (il menu dipende dal tipo di file)
     await page.evaluate(() => { location.hash = 'ruota'; });
@@ -151,11 +151,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await page.locator('.sl-voce[data-id="documento"]').count() === 1, 'manca Visualizza nel menu');
     await page.getByRole('button', { name: 'Tutte a destra' }).click();
     await page.click('.stage .btn-run');
-    await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 30000 });
-    await page.waitForTimeout(400);
-    ok(await senzaFinestra(page), 'il primo risultato ha aperto la finestra');
+    await page.waitForSelector('.modal.res', { timeout: 30000 });
+    ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.modal.res'), null, { timeout: 5000 });
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
     ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
-    // il secondo strumento lavora sulla versione nuova
+    // il secondo strumento lavora sulla versione nuova, senza finestra
     await scegli(page, 'numeri');
     await page.waitForSelector('.stage .btn-run');
     await page.click('.stage .btn-run');
