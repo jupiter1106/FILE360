@@ -214,6 +214,14 @@ export function showResultNow(
     } catch (e) {
       console.warn(e);
     }
+  // spazio di lavoro: la nuova versione non ferma il lavoro con una finestra; un avviso (Anteprima, Scarica, Annulla) e si
+  // continua dal menu degli strumenti. Lo stesso se il documento era già a posto
+  const SL = Moduli.SpazioLavoro;
+  if ((fr.pushed || fr.unchanged) && outputs.length === 1 && SL && SL.dentro(Stato.strumento) && document.querySelector('#main > .tool[data-spazio]')) {
+    if (fr.pushed) SL.nuovaVersione();
+    else toast('Il documento era già a posto: nessuna nuova versione');
+    return;
+  }
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
   const COMPARE = new Set(['comprimi', 'pdfa', 'oscura', 'numeri', 'ocr', 'modifica', 'moduli', 'ruota']);
   if (fr.pushed && COMPARE.has(Stato.strumento) && outputs.length === 1 && !outputs[0].from && typeof Flow.prevBytes === 'function') {

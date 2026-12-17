@@ -1079,7 +1079,9 @@ test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue
   for (const [w, hh] of [[1500, 940], [1280, 720], [1920, 1080]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: hh } }); const page = await ctx.newPage();
     await page.goto(require('../lib').APP); await page.waitForSelector('.intent'); await page.waitForTimeout(500);
-    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
+    // il PDF si apre nello spazio di lavoro; tornando alla home con il documento aperto c'è il riquadro del file
+    await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
     const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home .orb-work') || document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-f')].filter(c => c.offsetParent); const hero = document.querySelector('.orb-hero'); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 240).length, n: cards.length, nelCielo: !!wb.closest('.orb-hero.orb-open'), orbita: getComputedStyle(hero.querySelector('.orb-persp')).display, primo: cards[0] ? cards[0].getBoundingClientRect().top < innerHeight : false }; });
     ok(r.wb >= r.home * .93 && r.n >= 30 && r.narrow === 0 && r.nelCielo && r.orbita === 'none' && r.primo, w + ' ' + JSON.stringify(r));
     await ctx.close();
@@ -1093,7 +1095,8 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   ok(per.img.includes('immagini') && per.img.includes('ocr') && !per.img.includes('modifica'), 'img ' + per.img);
   ok(per.doc.includes('officepdf') && !per.doc.includes('comprimi'), 'docx ' + per.doc);
   ok(per.p7m.join() === 'firme', 'p7m ' + per.p7m);
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  const allaHome = async () => { await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 }); await page.evaluate(() => { location.hash = ''; }); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   const n = await page.locator('.wb-f').count();
   ok(n === per.pdf.length, `${n} schede per ${per.pdf.length} funzioni`);
   await page.locator('.wb-f-tab', { hasText: 'Pagine' }).click(); await page.waitForTimeout(200);
@@ -1102,7 +1105,7 @@ test('file sul disco: compaiono solo le funzioni che lo accettano, per categoria
   await page.locator('.wb-docacts button', { hasText: 'Chiudi' }).click(); await page.waitForTimeout(600);
   const via = await page.evaluate(() => ({ open: !!document.querySelector('.orb-open'), orbita: getComputedStyle(document.querySelector('.orb-persp')).display, tiles: document.querySelectorAll('.wb-f').length }));
   ok(!via.open && via.orbita !== 'none' && via.tiles === 0, 'chiudi ' + JSON.stringify(via));
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await allaHome(); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 }); await page.waitForTimeout(900);
   await page.locator('.wb-f[data-id=ruota]').click(); await page.waitForSelector('.toolhead', { timeout: 15000 });
   ok(/ruota/.test(page.url()) || await page.isVisible('.toolhead'), 'apre lo strumento con il file');
   await ctx.close();

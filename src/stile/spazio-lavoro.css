@@ -1,0 +1,102 @@
+/* ===================================================================
+   Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
+   Computer: menu degli strumenti a sinistra (largo o solo icone), barra del documento in alto, strumento al centro.
+   Tablet e telefono (≤ 980 px): il menu si apre da sinistra con «Strumenti» nella barra.
+   File a sé (concordato con la fase 3): niente :has, gli stati sono attributi messi dal codice (data-spazio, data-aperto,
+   data-stretto, data-pronto).
+   =================================================================== */
+.tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);height:100%;min-height:0}
+.tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
+.tool[data-spazio] > .docbar-slot{grid-row:1}
+.tool[data-spazio] > .toolhead{grid-row:2}
+.tool[data-spazio] > .stage{grid-row:4;min-height:0}
+.tool[data-spazio] > .sl-menu{grid-column:1;grid-row:1 / -1}
+.tool[data-spazio] > .sl-velo{grid-column:1 / -1;grid-row:1 / -1}
+
+/* lo strumento dentro lo spazio: titolo compatto, le linguette della famiglia e «Altro file» stanno già nel menu e nella barra */
+.tool[data-spazio] > .toolhead{min-height:0;padding:8px var(--s-6) 8px var(--s-4);gap:var(--s-3);border-bottom:1px solid var(--line)}
+.tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
+.tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
+.tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}
+.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child{display:none}
+
+/* —— il menu degli strumenti —— */
+.sl-menu{display:flex;flex-direction:column;width:236px;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-2) var(--e-out)}
+.sl-m-testa{display:flex;align-items:center;gap:var(--s-2);padding:10px 8px 6px var(--s-4);min-height:48px}
+.sl-m-testa b{font:700 14px/20px var(--font);color:var(--ink)}
+.sl-m-n{flex:1;font-variant-numeric:tabular-nums}
+.sl-m-chiudi{display:none}
+.sl-m-cerca{padding:0 var(--s-3) var(--s-2)}
+.sl-m-cerca .input{width:100%;min-height:36px;padding:0 10px;font:500 13px/18px var(--font)}
+.sl-m-vuoto{padding:4px var(--s-4)}
+.sl-m-lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px var(--s-2) var(--s-6);scrollbar-width:thin}
+.sl-gruppo{display:flex;flex-direction:column;gap:1px}
+.sl-g-vedi{padding-bottom:4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.sl-g-t{padding:12px 10px 4px;font:600 12px/16px var(--font);letter-spacing:var(--tr-caps);text-transform:uppercase;color:var(--muted)}
+.sl-voce{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink-2);font:500 14px/18px var(--font);text-align:left;cursor:pointer;transition:background var(--d-1),color var(--d-1)}
+.sl-voce:hover{background:var(--surface-2);color:var(--ink)}
+.sl-voce:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.sl-voce[aria-current]{background:color-mix(in oklch,var(--hue) 13%,var(--surface));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--hue)}
+.sl-v-ic{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-xs);background:color-mix(in oklch,var(--hue) 13%,transparent);color:var(--hue)}
+.sl-v-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-voce[hidden],.sl-gruppo[hidden]{display:none}
+
+/* solo icone (computer, a scelta): il nome resta nel suggerimento */
+.sl-menu[data-stretto]{width:64px}
+.sl-menu[data-stretto] .sl-m-testa{justify-content:center;padding-inline:0}
+.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n{display:none}
+.sl-menu[data-stretto] .sl-m-lista{padding-inline:6px}
+.sl-menu[data-stretto] .sl-voce{justify-content:center;padding:4px}
+.sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+
+/* —— la barra del documento: le azioni che restano sempre —— */
+.docbar.sl-barra{display:flex;align-items:center;gap:var(--s-2);padding:6px var(--s-4);min-height:56px;flex-wrap:nowrap}
+.sl-barra .db-doc{flex:0 1 auto;min-width:0}
+.sl-barra .db-name{min-width:0}
+.sl-nome{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--ink);font:700 14px/20px var(--font);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text;border-radius:var(--r-xs)}
+.sl-nome:hover{text-decoration:underline;text-decoration-color:var(--line-3);text-underline-offset:3px}
+.sl-storia{display:flex;align-items:center;gap:2px;flex:none}
+.sl-barra .db-acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
+.sl-apri-menu{display:none;flex:none;max-width:44vw}
+.sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-velo{display:none}
+@media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
+
+/* —— Visualizza —— */
+.sl-pagine{display:flex;flex-direction:column;min-height:0;padding:0}
+.sl-pagine > .viewer{flex:1;min-height:0}
+.sl-attesa{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-6)}
+.sl-noto{display:flex;flex-direction:column;gap:var(--s-2)}
+.sl-noto-r{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;border-radius:var(--r-sm);background:color-mix(in oklch,var(--hue) 9%,var(--surface));border:1px solid color-mix(in oklch,var(--hue) 22%,var(--line))}
+.sl-consiglio{padding:0 var(--s-5) var(--s-5)}
+.sl-rn .input{flex:1}
+
+/* —— tablet e telefono: il menu si apre da sinistra —— */
+@media (max-width:980px){
+  .tool[data-spazio]{grid-template-columns:minmax(0,1fr)}
+  .tool[data-spazio] > *{grid-column:1}
+  .tool[data-spazio] > .sl-menu{position:fixed;z-index:90;top:0;bottom:0;left:0;width:min(320px,86vw);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);border-right:1px solid var(--line);box-shadow:var(--shadow-lg);transform:translateX(-104%);visibility:hidden;transition:transform var(--d-3) var(--e-out),visibility 0s linear var(--d-3)}
+  .tool[data-spazio] > .sl-menu[data-aperto]{transform:none;visibility:visible;transition:transform var(--d-3) var(--e-out),visibility 0s}
+  .sl-menu[data-stretto]{width:min(320px,86vw)}
+  .sl-menu[data-stretto] .sl-m-testa{justify-content:flex-start;padding:10px 8px 6px var(--s-4)}
+  .sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n{display:revert}
+  .sl-menu[data-stretto] .sl-m-n{display:block}
+  .sl-menu[data-stretto] .sl-voce{justify-content:flex-start;padding:4px 8px}
+  .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:0;padding-top:0;border-top:0}
+  .sl-m-riduci{display:none}
+  .sl-m-chiudi{display:inline-grid;place-items:center}
+  .sl-voce{min-height:44px}
+  .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:color-mix(in oklch,var(--n-900) 45%,transparent);animation:ds-fade var(--d-2) var(--e-out) both}
+  .sl-apri-menu{display:inline-flex}
+  .sl-barra .db-doc{flex:1 1 auto}
+}
+@media (max-width:640px){
+  .docbar.sl-barra{padding:4px var(--s-2);min-height:52px;gap:6px}
+  .docbar.sl-barra .db-acts > .sl-applica{display:inline-flex}
+  .docbar.sl-barra .db-acts .db-l{display:none}
+  .sl-storia{display:none}
+  .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
+  .tool[data-spazio] .sl-pagine{min-height:62vh}
+}
+@media (prefers-reduced-motion:reduce){.sl-menu,.tool[data-spazio] > .sl-menu,.tool[data-spazio] > .sl-menu[data-aperto]{transition:none}}

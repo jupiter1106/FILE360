@@ -1,5 +1,5 @@
 import { Moduli, Stato, carica, isImage } from './avvio.js';
-import { bar, downloadCurrent, pageAction, quickToast, reloader, resume, showHistory, takeWantPage } from './documento-attivo/barra.js';
+import { bar, downloadCurrent, pageAction, pageMenu, quickToast, reloader, resume, showHistory, takeWantPage } from './documento-attivo/barra.js';
 import { continua, nextChips, resultNote } from './documento-attivo/continua.js';
 import { compatibili, homeAddFn, homePanel, suggest } from './documento-attivo/home.js';
 import {
@@ -270,8 +270,11 @@ export const attivo = {
   going: false,
   wantPage: null, // pagina da mostrare alla riapertura (dopo un'azione rapida)
   skipGuard: false,
+  spazio: false, // il documento si lavora nello spazio di lavoro (aperto dalla home: menu degli strumenti a lato, spazio-lavoro.js)
 };
 
+// lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
+export const docAttivo = attivo;
 export const listeners = new Set();
 export const changed = () =>
   listeners.forEach(f => {
@@ -386,6 +389,8 @@ export const Flow = {
   confirmReplace,
   closeDoc,
   pageAction,
+  pageMenu,
+  current: () => cur(),
   takeWantPage,
   applyPending,
   close: () => {
