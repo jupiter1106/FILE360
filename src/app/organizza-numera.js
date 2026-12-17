@@ -12,15 +12,34 @@ import {
   parseRanges,
   posMap,
   rangesText,
+  scorriAiBordi,
   sec,
   showExtracted,
   storiaModifiche,
   workspace,
 } from './attrezzi-pdf.js';
-import { checkbox, clamp, iconBtn, loadLib, pdfSafe, plural, saveDoc, seg, showResult, toast, toastActions } from './avvio.js';
+import {
+  checkbox,
+  clamp,
+  iconBtn,
+  isImage,
+  isPdf,
+  loadLib,
+  pdfSafe,
+  plural,
+  renderPageCanvas,
+  saveDoc,
+  seg,
+  showResult,
+  stripExt,
+  toast,
+  toastActions,
+} from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
+import { imagesToPdfFile } from './immagini.js';
+import { Incolla } from './incolla.js';
 import { withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
@@ -29,6 +48,8 @@ import { pageCard } from './strumenti-pagine.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-organizza-numera.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-organizza-numera');
+// le pagine copiate con Ctrl+C in Organizza: restano qui anche cambiando documento, fino alla prossima copia
+const APPUNTI = { pagine: null };
 /* Strumenti di pagina: Organizza e Numerazione */
 /* ----------------------------- ORDINA ------------------------------ */
 export async function startOrder(stage, files) {
@@ -36,7 +57,11 @@ export async function startOrder(stage, files) {
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
   let seq = 0;
-  const initial = () => Array.from({ length: N }, (_, i) => ({ key: 'p' + ++seq, src: i }));
+  // docs: il documento e i file aggiunti mentre si lavora (trascinati, incollati o scelti); ogni pagina sa da quale viene (d),
+  // quale pagina è (src, o 'blank') e di quanto è girata in più (rot, in gradi)
+  const docs = [doc],
+    sizes = [];
+  const initial = () => Array.from({ length: N }, (_, i) => ({ key: 'p' + ++seq, d: 0, src: i, rot: 0 }));
   let entries = initial();
   // annulla, ripeti, ripristina tutto: ogni spostamento, copia, pagina bianca o eliminazione
   const storia = storiaModifiche({
@@ -54,11 +79,35 @@ export async function startOrder(stage, files) {
   const grid = h('div', { class: 'cards' });
   const info = h('div', { class: 'muted small' }),
     selInfo = h('div', { class: 'muted small' });
-  const sizes = [];
-  for (let i = 1; i <= N; i++) {
-    const p = await doc.pdfjs.getPage(i);
-    const v = p.getViewport({ scale: 1 });
-    sizes.push([v.width, v.height]);
+  const misure = async dc => {
+    const out = [];
+    for (let i = 1; i <= dc.numPages; i++) {
+      const v = (await dc.pdfjs.getPage(i)).getViewport({ scale: 1 });
+      out.push([v.width, v.height]);
+    }
+    return out;
+  };
+  sizes.push(await misure(doc));
+  const sizeOf = e => (e.src === 'blank' ? e.size || [595.28, 841.89] : sizes[e.d || 0][e.src]);
+  const nomeDi = e =>
+    e.src === 'blank' ? 'Pagina bianca' : !e.d ? `Originale ${e.src + 1}` : docs[e.d].numPages > 1 ? `${docs[e.d].base} · ${e.src + 1}` : docs[e.d].base;
+  // la miniatura girata come uscirà, rimpicciolita quanto serve per stare nel riquadro
+  function girata(el, e) {
+    const c = el.querySelector('.thumb > canvas, .thumb > .blank-page');
+    if (!c) return;
+    const d = (((e.rot || 0) % 360) + 360) % 360;
+    let k = 1;
+    if (d % 180) {
+      const [pw, ph] = sizeOf(e),
+        th = el.querySelector('.thumb'),
+        bw = (th.clientWidth || 146) - 16,
+        bh = (th.clientHeight || 186) - 16,
+        s0 = Math.min(bw / pw, bh / ph);
+      k = Math.min(1, bw / (ph * s0), bh / (pw * s0));
+    }
+    c.style.transform = d ? `rotate(${d}deg) scale(${k})` : '';
+    el._rotFlag.hidden = !d;
+    el._rotFlag.lastChild.textContent = d + '°';
   }
   function cardFor(e) {
     if (elFor.has(e.key)) return elFor.get(e.key);
@@ -72,7 +121,11 @@ export async function startOrder(stage, files) {
           h('div', { class: 'page-label' }, 'Pagina bianca'),
         ),
       };
-    } else c = pageCard(doc, e.src + 1, { sortKey: e.key, label: `Originale ${e.src + 1}` });
+    } else c = pageCard(docs[e.d || 0], e.src + 1, { sortKey: e.key, label: nomeDi(e) });
+    if (e.d) c.el.classList.add('ord-agg');
+    Object.defineProperty(c.el, '_rot', { get: () => e.rot || 0 }); // l'anteprima grande la mostra girata come la miniatura
+    c.el._rotFlag = h('span', { class: 'rot-flag', hidden: true }, ic('rotate', 12), '');
+    c.el.querySelector('.thumb').append(c.el._rotFlag);
     c.badge = h('span', { class: 'badge' });
     c.el.prepend(c.badge);
     // cerchietto di selezione: un tocco seleziona; tenendolo premuto e passando sulle altre pagine le seleziona tutte
@@ -109,10 +162,13 @@ export async function startOrder(stage, files) {
         'div',
         { class: 'card-acts' },
         iconBtn('left', 'Sposta indietro', () => move(e, -1)),
+        iconBtn('rotl', 'Ruota a sinistra', () => ruota([e], -90)),
+        iconBtn('rotate', 'Ruota a destra', () => ruota([e], 90)),
+        iconBtn('right', 'Sposta avanti', () => move(e, 1)),
         iconBtn('copy', 'Duplica', () => {
           storia.prima();
           const i = entries.indexOf(e);
-          entries.splice(i + 1, 0, { key: 'p' + ++seq, src: e.src, size: e.size });
+          entries.splice(i + 1, 0, copia(e));
           render();
         }),
         iconBtn('extract', 'Estrai questa pagina in un PDF a sé', () => extract([e])),
@@ -120,7 +176,7 @@ export async function startOrder(stage, files) {
         iconBtn('blank', 'Aggiungi una pagina bianca dopo questa', () => {
           storia.prima();
           const i = entries.indexOf(e),
-            nb = { key: 'p' + ++seq, src: 'blank', size: e.src === 'blank' ? e.size : sizes[e.src] };
+            nb = { key: 'p' + ++seq, d: 0, src: 'blank', rot: 0, size: sizeOf(e) };
           entries.splice(i + 1, 0, nb);
           render();
           const el = elFor.get(nb.key);
@@ -134,7 +190,6 @@ export async function startOrder(stage, files) {
           sel.delete(e.key);
           render();
         }),
-        iconBtn('right', 'Sposta avanti', () => move(e, 1)),
       ),
     );
     elFor.set(e.key, c.el);
@@ -153,9 +208,22 @@ export async function startOrder(stage, files) {
       elFor.get(e.key),
       d < 0 ? 'Sposta indietro' : 'Sposta avanti',
       d < 0 ? 'Sposta avanti' : 'Sposta indietro',
-      `${e.src === 'blank' ? 'Pagina bianca' : 'Originale ' + (e.src + 1)}: posizione ${j + 1} di ${entries.length}`,
+      `${nomeDi(e)}: posizione ${j + 1} di ${entries.length}`,
     );
   }
+  const copia = e => ({ key: 'p' + ++seq, d: e.d || 0, src: e.src, rot: e.rot || 0, ...(e.size ? { size: e.size } : {}) });
+  // gira le pagine indicate (tutte, se nessuna è indicata) di 90° alla volta
+  function ruota(list, delta) {
+    if (!list.length) return;
+    storia.prima();
+    for (const e of list) {
+      e.rot = ((((e.rot || 0) + delta) % 360) + 360) % 360;
+      const el = elFor.get(e.key);
+      if (el) girata(el, e);
+    }
+    render();
+  }
+  const scelte = () => (sel.size ? entries.filter(e => sel.has(e.key)) : entries);
   let anchor = null,
     paintEnd = 0;
   function toggle(k, on = !sel.has(k)) {
@@ -199,6 +267,7 @@ export async function startOrder(stage, files) {
       removeEventListener('pointermove', mv);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
+      bordi.ferma();
       paintEnd = Date.now();
       painting = false;
     };
@@ -206,12 +275,8 @@ export async function startOrder(stage, files) {
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   }
-  const autoScroll = e => {
-    const sc = grid.closest('.ws-main') || document.scrollingElement;
-    const r = sc.getBoundingClientRect ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
-    if (e.clientY > Math.min(r.bottom, innerHeight) - 40) sc.scrollBy(0, 18);
-    else if (e.clientY < Math.max(r.top, 0) + 40) sc.scrollBy(0, -18);
-  };
+  const bordi = scorriAiBordi(),
+    autoScroll = e => bordi.muovi(e, grid);
   grid.addEventListener('pointerdown', ev => {
     if (ev.button !== 0 || ev.target !== grid || ev.pointerType === 'touch') return; // solo dallo spazio vuoto fra le pagine
     ev.preventDefault();
@@ -241,6 +306,7 @@ export async function startOrder(stage, files) {
       box.remove();
       removeEventListener('pointermove', mv);
       removeEventListener('pointerup', up);
+      bordi.ferma();
       paintEnd = Date.now();
     };
     addEventListener('pointermove', mv);
@@ -270,9 +336,10 @@ export async function startOrder(stage, files) {
     );
     allBtn.hidden = picked.length === entries.length;
     noneBtn.hidden = !picked.length;
-    [delSel, dupSel, exSel].forEach(b => {
+    [delSel, dupSel, exSel, cutSel].forEach(b => {
       b.hidden = !picked.length;
     });
+    rotTit.textContent = picked.length ? `Ruota le ${plural(picked.length, 'pagina selezionata', 'pagine selezionate')}` : 'Ruota tutte le pagine';
   }
   // barra di selezione sopra le pagine: sempre a portata, anche con tante pagine
   const selCount = h('span', { class: 'ord-count', 'aria-live': 'polite' });
@@ -322,7 +389,7 @@ export async function startOrder(stage, files) {
         const out = [];
         for (const e of entries) {
           out.push(e);
-          if (sel.has(e.key)) out.push({ key: 'p' + ++seq, src: e.src, size: e.size });
+          if (sel.has(e.key)) out.push(copia(e));
         }
         entries = out;
         render();
@@ -348,7 +415,16 @@ export async function startOrder(stage, files) {
     ic('trash', 15),
     'Elimina',
   );
-  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, invBtn, h('span', { class: 'grow' }), exSel, dupSel, delSel);
+  const rotTit = h('div', { class: 'muted small' }, 'Ruota tutte le pagine');
+  // copia negli appunti (come Ctrl+C): poi Ctrl+V le incolla dopo le selezionate, anche in un altro documento
+  const cutSel = iconBtn('clip', 'Copia negli appunti (Ctrl+C), poi Ctrl+V per incollarle', () => copiaDalPulsante());
+  cutSel.classList.add('l-d');
+  // ruota: le selezionate, o tutte se non ne hai scelta nessuna
+  const rotL = iconBtn('rotl', 'Ruota a sinistra (le selezionate, o tutte)', () => ruota(scelte(), -90)),
+    rotR = iconBtn('rotate', 'Ruota a destra (le selezionate, o tutte)', () => ruota(scelte(), 90));
+  rotL.classList.add('ord-rot');
+  rotR.classList.add('ord-rot');
+  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, invBtn, h('span', { class: 'grow' }), rotL, rotR, cutSel, exSel, dupSel, delSel);
   // tastiera: Ctrl+A tutte, Esc nessuna, Canc elimina le selezionate
   const onKey = ev => {
     if (!grid.isConnected || ev.target.closest?.('input,textarea,select,[contenteditable="true"]') || document.querySelector('.scrim')) return;
@@ -362,22 +438,245 @@ export async function startOrder(stage, files) {
     } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && sel.size) {
       ev.preventDefault();
       delSel.click();
+    } else if (ev.key.toLowerCase() === 'r' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      // R gira a destra, Maiusc+R a sinistra: le selezionate, o tutte
+      ev.preventDefault();
+      ruota(scelte(), ev.shiftKey ? -90 : 90);
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'd' && sel.size) {
+      ev.preventDefault();
+      dupSel.click();
     }
   };
   document.addEventListener('keydown', onKey);
   onLeave(() => document.removeEventListener('keydown', onKey));
+
+  /* Copia, taglia e incolla (Ctrl+C, Ctrl+X, Ctrl+V): le pagine selezionate restano negli appunti di file360 anche passando a
+     un altro documento; si incollano dopo l'ultima pagina selezionata (o in fondo). Negli appunti del sistema va un segno
+     (per riconoscerle al momento di incollare) e, se è una pagina sola, anche la sua immagine: si incolla in Word o in una chat.
+     Un PDF o un'immagine copiati dal computer o da una pagina web si incollano come pagine nuove. */
+  const fuoriCampo = ev =>
+    grid.isConnected &&
+    !ev.defaultPrevented &&
+    !Incolla.scrivendo(ev.target) &&
+    !Incolla.scrivendo(document.activeElement) &&
+    !document.querySelector('.scrim');
+  function copiaPagine(taglia) {
+    const list = entries.filter(e => sel.has(e.key));
+    if (!list.length) return false;
+    if (taglia && list.length >= entries.length) {
+      toast('Il documento non può restare senza pagine', 'error');
+      return false;
+    }
+    const segno = 'file360-pagine:' + Date.now().toString(36);
+    APPUNTI.pagine = { segno, list: list.map(e => ({ doc: docs[e.d || 0], src: e.src, rot: e.rot || 0, size: sizeOf(e) })) };
+    if (taglia) {
+      storia.prima();
+      entries = entries.filter(e => !sel.has(e.key));
+      sel.clear();
+      render();
+    }
+    toast(`${plural(list.length, 'pagina copiata', 'pagine copiate')}${taglia ? ' e tolte dal documento' : ''}: Ctrl+V per incollarle`);
+    return segno;
+  }
+  const copiaDalPulsante = () => {
+    const segno = copiaPagine(false);
+    if (!segno) return;
+    navigator.clipboard?.writeText(segno).catch(() => {});
+    ancheImmagine(segno);
+  };
+  // la pagina come immagine negli appunti del sistema (insieme al segno): solo dove il browser lo permette
+  function ancheImmagine(segno) {
+    const p = APPUNTI.pagine?.list;
+    if (!p || p.length !== 1 || p[0].src === 'blank' || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return;
+    const png = renderPageCanvas(p[0].doc.pdfjs, p[0].src + 1, 150).then(
+      ({ canvas: c }) =>
+        new Promise(ok => {
+          if (p[0].rot) {
+            const r = p[0].rot % 180,
+              g = h('canvas', { width: r ? c.height : c.width, height: r ? c.width : c.height }),
+              x = g.getContext('2d');
+            x.translate(g.width / 2, g.height / 2);
+            x.rotate((p[0].rot * Math.PI) / 180);
+            x.drawImage(c, -c.width / 2, -c.height / 2);
+            c = g;
+          }
+          c.toBlob(ok, 'image/png');
+        }),
+    );
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([segno], { type: 'text/plain' }), 'image/png': png })]).catch(() => {});
+  }
+  const onCopia = ev => {
+    if (!fuoriCampo(ev) || !sel.size || String(getSelection?.() || '').trim()) return;
+    ev.preventDefault();
+    const segno = copiaPagine(ev.type === 'cut');
+    if (!segno) return;
+    // subito, mentre l'evento è valido, il segno negli appunti; l'immagine (una pagina sola) arriva un attimo dopo, col segno
+    ev.clipboardData?.setData('text/plain', segno);
+    ancheImmagine(segno);
+  };
+  const riaperti = new Map(); // pagine copiate da un altro documento: si riapre una volta sola dai suoi byte
+  async function incollaPagine() {
+    const A = APPUNTI.pagine;
+    if (!A?.list.length) return false;
+    const nuove = [];
+    for (const p of A.list) {
+      let d = 0;
+      if (p.src !== 'blank') {
+        d = docs.indexOf(p.doc);
+        if (d < 0) d = docs.indexOf(riaperti.get(p.doc));
+        if (d < 0) {
+          const dc = await withBusy('Preparazione delle pagine…', () => openPdf(new File([p.doc.bytes], p.doc.base + '.pdf', { type: 'application/pdf' })));
+          if (!dc) return false;
+          riaperti.set(p.doc, dc);
+          docs.push(dc);
+          sizes.push(await misure(dc));
+          d = docs.length - 1;
+        }
+      }
+      nuove.push({ key: 'p' + ++seq, d, src: p.src, rot: p.rot, ...(p.src === 'blank' ? { size: p.size } : {}) });
+    }
+    storia.prima();
+    inserisci(nuove);
+    toast(`${plural(nuove.length, 'pagina incollata', 'pagine incollate')}`);
+    return true;
+  }
+  const onIncolla = ev => {
+    if (!fuoriCampo(ev)) return;
+    const t = ev.clipboardData?.getData('text/plain') || '';
+    // file dal computer: li aggiunge aggiungiFile, tramite Incolla (l'immagine messa negli appunti da qui no: è una pagina copiata)
+    if (/^file360-pagine:/.test(t) || (!t && APPUNTI.pagine && ![...(ev.clipboardData?.files || [])].length)) {
+      ev.preventDefault();
+      incollaPagine();
+    }
+  };
+  document.addEventListener('copy', onCopia);
+  document.addEventListener('cut', onCopia);
+  document.addEventListener('paste', onIncolla);
+  onLeave(() => {
+    document.removeEventListener('copy', onCopia);
+    document.removeEventListener('cut', onCopia);
+    document.removeEventListener('paste', onIncolla);
+  });
+
+  // le pagine nuove dopo l'ultima selezionata (o dove sono state lasciate, o in fondo); restano selezionate, si vedono
+  function inserisci(nuove, dopo = null) {
+    let i = dopo != null ? dopo : sel.size ? Math.max(...entries.map((e, j) => (sel.has(e.key) ? j : -1))) + 1 : entries.length;
+    entries.splice(i, 0, ...nuove);
+    sel.clear();
+    nuove.forEach(e => sel.add(e.key));
+    render();
+    const el = elFor.get(nuove[0].key);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    for (const e of nuove) {
+      const x = elFor.get(e.key);
+      x?.classList.add('just-added');
+      setTimeout(() => x?.classList.remove('just-added'), 1400);
+    }
+  }
+
+  /* Altri PDF e immagini dentro il documento: trascinati sulle pagine (vanno dove li lasci), incollati o scelti con
+     «Aggiungi file». Ogni file aperto resta a disposizione finché lo strumento è aperto. */
+  async function aggiungiFile(list, dopo = null) {
+    const buoni = list.filter(f => isPdf(f) || isImage(f));
+    if (!buoni.length) {
+      toast('Qui si aggiungono PDF e immagini', 'error');
+      return true;
+    }
+    const nuove = [];
+    await withBusy(buoni.length > 1 ? 'Aggiunta dei file…' : 'Aggiunta del file…', async () => {
+      const imgs = buoni.filter(f => !isPdf(f));
+      for (const f of buoni) {
+        if (!isPdf(f) && f !== imgs[0]) continue; // le immagini insieme, in un solo passaggio
+        const pdf = isPdf(f) ? f : await imagesToPdfFile(imgs, stripExt(imgs[0].name) + '.pdf');
+        const dc = await openPdf(pdf);
+        if (!isPdf(f) && imgs.length > 1) dc.base = plural(imgs.length, 'immagine', 'immagini');
+        docs.push(dc);
+        sizes.push(await misure(dc));
+        const d = docs.length - 1;
+        for (let i = 0; i < dc.numPages; i++) nuove.push({ key: 'p' + ++seq, d, src: i, rot: 0 });
+      }
+    });
+    if (!nuove.length) return true;
+    storia.prima();
+    inserisci(nuove, dopo);
+    toastActions(
+      `Aggiunte ${plural(nuove.length, 'pagina', 'pagine')} da ${buoni.length === 1 ? '«' + buoni[0].name + '»' : plural(buoni.length, 'file', 'file')}`,
+      [['Annulla', () => storia.undo()]],
+    );
+    return true;
+  }
+  onLeave(Incolla.gestisci(files => aggiungiFile(files)));
+  // trascinando file dal computer sopra le pagine: una linea mostra dove entreranno
+  const segnaPosto = h('div', { class: 'ord-posto', hidden: true });
+  const haFile = ev => [...(ev.dataTransfer?.types || [])].includes('Files');
+  const posto = ev => {
+    const c = ev.target.closest?.('.card[data-key]');
+    if (!c || c.parentNode !== grid) return null;
+    const r = c.getBoundingClientRect(),
+      dopo = ev.clientX > r.left + r.width / 2;
+    return { c, dopo, i: entries.findIndex(e => e.key === c.dataset.key) + (dopo ? 1 : 0) };
+  };
+  const zonaFile = h('div', { class: 'ord-drop', hidden: true }, ic('plus', 22), h('span', {}, 'Rilascia per aggiungere le pagine al documento'));
+  let fileSopra = 0;
+  const viaFile = () => {
+    fileSopra = 0;
+    zonaFile.hidden = true;
+    segnaPosto.hidden = true;
+    bordi.ferma();
+  };
+  grid.addEventListener('dragover', ev => {
+    if (!haFile(ev)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'copy';
+    zonaFile.hidden = false;
+    bordi.muovi(ev, grid);
+    const p = posto(ev);
+    if (!p) {
+      segnaPosto.hidden = true;
+      return;
+    }
+    const r = p.c.getBoundingClientRect(),
+      g = grid.parentNode.getBoundingClientRect();
+    Object.assign(segnaPosto.style, { left: (p.dopo ? r.right + 3 : r.left - 5) - g.left + 'px', top: r.top - g.top + 'px', height: r.height + 'px' });
+    segnaPosto.hidden = false;
+  });
+  grid.addEventListener('dragenter', ev => {
+    if (haFile(ev)) fileSopra++;
+  });
+  grid.addEventListener('dragleave', ev => {
+    if (haFile(ev) && --fileSopra <= 0) viaFile();
+  });
+  grid.addEventListener('drop', ev => {
+    if (!haFile(ev)) return;
+    ev.preventDefault();
+    const p = posto(ev);
+    viaFile();
+    aggiungiFile([...ev.dataTransfer.files], p ? p.i : null);
+  });
+  const fileIn = h('input', {
+    type: 'file',
+    multiple: true,
+    hidden: true,
+    accept: 'application/pdf,.pdf,image/*,.heic,.heif,.tif,.tiff',
+    onchange: () => {
+      const f = [...fileIn.files];
+      fileIn.value = '';
+      if (f.length) aggiungiFile(f);
+    },
+  });
   function render() {
     grid.replaceChildren(...entries.map(cardFor));
     entries.forEach((e, i) => {
       const el = elFor.get(e.key);
       el._badge.textContent = i + 1;
+      if (el._rotFlag && (e.rot || !el._rotFlag.hidden)) girata(el, e);
       el.classList.toggle('sel', sel.has(e.key));
       const l = el.querySelector('[aria-label="Sposta indietro"]'),
         r = el.querySelector('[aria-label="Sposta avanti"]');
       if (l) l.disabled = i === 0;
       if (r) r.disabled = i === entries.length - 1;
     });
-    const moved = entries.length !== N || entries.some((e, i) => e.src !== i);
+    const moved = entries.length !== N || entries.some((e, i) => e.src !== i || e.d || e.rot);
     info.textContent = `${plural(entries.length, 'pagina', 'pagine')} nel documento finale${moved ? '' : ' · ordine originale'}.`;
     updSel();
   }
@@ -394,19 +693,7 @@ export async function startOrder(stage, files) {
       return toast('Non puoi togliere tutte le pagine: il documento resterebbe vuoto. Scegli «Tienile anche nel documento».', 'error');
     const positions = list.map(e => entries.indexOf(e) + 1).sort((a, b) => a - b);
     const ordered = entries.filter(e => list.includes(e));
-    const build = async arr => {
-      const src = await loadLib(doc.bytes),
-        out = await PDFDocument.create();
-      const real = arr.filter(e => e.src !== 'blank').map(e => e.src),
-        cp = await out.copyPages(src, real);
-      let k = 0;
-      for (const e of arr) {
-        if (e.src === 'blank') out.addPage(e.size || [595.28, 841.89]);
-        else out.addPage(cp[k++]);
-      }
-      DocStruct.carry(out, [{ src, map: posMap(arr) }]);
-      return saveDoc(out);
-    };
+    const build = async arr => saveDoc(await costruisci(arr));
     let res = null;
     await withBusy(list.length === 1 ? 'Estrazione della pagina…' : 'Estrazione delle pagine…', async () => {
       const extracted = await build(ordered);
@@ -460,14 +747,36 @@ export async function startOrder(stage, files) {
           { class: 'tb-title' },
           IS_TOUCH
             ? 'Tieni premuta una pagina per spostarla, o usa le frecce'
-            : 'Trascina le pagine nella posizione desiderata (anche più pagine selezionate insieme)',
+            : 'Trascina le pagine dove vuoi; trascina qui anche altri PDF o immagini, o incollali con Ctrl+V',
         ),
       ),
       selBar,
-      grid,
+      h('div', { class: 'ord-zona' }, grid, segnaPosto, zonaFile),
     ),
     [
       sec('Documento', info),
+      sec(
+        'Aggiungi',
+        h('button', { class: 'btn', onclick: () => fileIn.click() }, ic('plus', 18), 'Aggiungi PDF o immagini'),
+        fileIn,
+        h(
+          'div',
+          { class: 'muted small' },
+          IS_TOUCH
+            ? 'Le pagine nuove vanno dopo quelle selezionate, o in fondo.'
+            : 'Oppure trascinali sulle pagine, nel punto in cui li vuoi, o incollali con Ctrl+V.',
+        ),
+      ),
+      sec(
+        'Ruota',
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'btn', onclick: () => ruota(scelte(), -90) }, ic('rotl', 18), 'A sinistra'),
+          h('button', { class: 'btn', onclick: () => ruota(scelte(), 90) }, ic('rotate', 18), 'A destra'),
+        ),
+        rotTit,
+      ),
       sec(
         'Azioni rapide',
         h(
@@ -475,6 +784,7 @@ export async function startOrder(stage, files) {
           {
             class: 'btn',
             onclick: () => {
+              storia.prima();
               entries.reverse();
               render();
             },
@@ -489,7 +799,7 @@ export async function startOrder(stage, files) {
             onclick: () => {
               storia.prima();
               const last = entries[entries.length - 1];
-              entries.push({ key: 'p' + ++seq, src: 'blank', size: last && last.src !== 'blank' ? sizes[last.src] : last?.size || [595.28, 841.89] });
+              entries.push({ key: 'p' + ++seq, d: 0, src: 'blank', rot: 0, size: last ? sizeOf(last) : [595.28, 841.89] });
               render();
               grid.lastChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             },
@@ -563,19 +873,10 @@ export async function startOrder(stage, files) {
               {
                 class: 'btn',
                 onclick: async () => {
-                  const f = await withBusy('Preparazione delle pagine…', async () => {
-                    const src = await loadLib(doc.bytes),
-                      out = await PDFDocument.create();
-                    const real = entries.filter(e => e.src !== 'blank').map(e => e.src),
-                      cp = await out.copyPages(src, real);
-                    let k = 0;
-                    for (const e of entries) {
-                      if (e.src === 'blank') out.addPage(e.size || [595.28, 841.89]);
-                      else out.addPage(cp[k++]);
-                    }
-                    DocStruct.carry(out, [{ src, map: posMap(entries) }]);
-                    return new File([await saveDoc(out)], doc.base + '.pdf', { type: 'application/pdf' });
-                  });
+                  const f = await withBusy(
+                    'Preparazione delle pagine…',
+                    async () => new File([await saveDoc(await costruisci(entries))], doc.base + '.pdf', { type: 'application/pdf' }),
+                  );
                   if (f) handoff('impagina', f);
                 },
               },
@@ -593,33 +894,64 @@ export async function startOrder(stage, files) {
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('check', 18), 'Applica le modifiche')],
   );
   render();
-  Flow.trackTool(() => entries.map(e => (e.src === 'blank' ? 'b' : e.src)).join(','), {
-    save: () => JSON.stringify(entries.map(e => [e.src, e.size || null])),
+  Flow.trackTool(() => entries.map(e => (e.src === 'blank' ? 'b' : `${e.d || 0}.${e.src}.${e.rot || 0}`)).join(','), {
+    // il lavoro da riprendere dopo una chiusura: solo le pagine del documento (i file aggiunti non restano)
+    save: () => JSON.stringify(entries.filter(e => !e.d).map(e => [e.src, e.size || null, e.rot || 0])),
     restore: s => {
       entries = JSON.parse(s)
         .filter(([src]) => src === 'blank' || src < N)
-        .map(([src, size]) => ({ key: 'p' + ++seq, src, ...(size ? { size } : {}) }));
+        .map(([src, size, rot]) => ({ key: 'p' + ++seq, d: 0, src, rot: rot || 0, ...(size ? { size } : {}) }));
       elFor.clear();
       render();
     },
   });
+  // file arrivati con «Aggiungi al documento» (incollati o trascinati mentre eri in un altro strumento): in fondo
+  const daAggiungere = Incolla.prendi();
+  if (daAggiungere) aggiungiFile(daAggiungere);
+
+  /* il PDF con le pagine nell'ordine dato: pagine copiate da ogni file d'origine, girate di quanto scelto, pagine bianche;
+     segnalibri e allegati di ogni file seguono le sue pagine nella nuova posizione */
+  async function costruisci(arr) {
+    const out = await PDFDocument.create(),
+      parti = [],
+      copiate = new Map();
+    for (let d = 0; d < docs.length; d++) {
+      const usate = arr.filter(e => (e.d || 0) === d && e.src !== 'blank');
+      if (!usate.length) continue;
+      const src = await loadLib(docs[d].bytes);
+      copiate.set(
+        d,
+        await out.copyPages(
+          src,
+          usate.map(e => e.src),
+        ),
+      );
+      parti.push({ src, map: posMap(arr.map(e => ((e.d || 0) === d ? e : { src: 'blank' }))) });
+    }
+    const k = new Map();
+    for (const e of arr) {
+      let pg;
+      if (e.src === 'blank') pg = out.addPage(e.size || [595.28, 841.89]);
+      else {
+        const d = e.d || 0,
+          i = k.get(d) || 0;
+        k.set(d, i + 1);
+        pg = out.addPage(copiate.get(d)[i]);
+      }
+      if (e.rot) pg.setRotation(degrees((pg.getRotation().angle + e.rot) % 360));
+    }
+    DocStruct.carry(out, parti);
+    return out;
+  }
 
   async function run() {
     if (!entries.length) return toast('Il documento non può restare senza pagine', 'error');
     await withBusy(
       'Riordino in corso…',
       async () => {
-        const src = await loadLib(doc.bytes);
-        const out = await PDFDocument.create();
-        const idx = entries.filter(e => e.src !== 'blank').map(e => e.src);
-        const copied = await out.copyPages(src, idx);
-        let k = 0;
-        for (const e of entries) {
-          if (e.src === 'blank') out.addPage(e.size || [595.28, 841.89]);
-          else out.addPage(copied[k++]);
-        }
-        DocStruct.carry(out, [{ src, map: posMap(entries) }]); // segnalibri sulle pagine nella nuova posizione, allegati
-        showResult([{ name: `${doc.base}-riordinato.pdf`, bytes: await saveDoc(out), info: plural(entries.length, 'pagina', 'pagine') }]);
+        const out = await costruisci(entries);
+        const nome = entries.some(e => e.d) ? `${doc.base}-con-aggiunte.pdf` : `${doc.base}-riordinato.pdf`;
+        showResult([{ name: nome, bytes: await saveDoc(out), info: plural(entries.length, 'pagina', 'pagine') }]);
       },
       { job: true },
     );

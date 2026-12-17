@@ -13,6 +13,28 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.20',
+    nome: 'Tutto a portata di mano',
+    data: '2026-12-17',
+    punti: [
+      [
+        'nuovo',
+        'In Organizza trascina altri PDF o foto sulle pagine: entrano nel punto in cui li lasci. Puoi anche incollarli con Ctrl+V o sceglierli con «Aggiungi».',
+        'ordina',
+      ],
+      ['nuovo', 'In Organizza ogni pagina ha i tasti per girarla, e «Ruota» gira tutte le pagine o solo quelle selezionate (anche col tasto R).', 'ordina'],
+      ['nuovo', 'In Organizza copi, tagli e incolli le pagine con Ctrl+C, Ctrl+X e Ctrl+V, anche da un documento all’altro.', 'ordina'],
+      [
+        'meglio',
+        'Trascinando una pagina verso il bordo alto o basso, l’elenco scorre da solo: la porti dove vuoi anche in un documento lungo.',
+        ['ordina', 'unisci'],
+      ],
+      ['nuovo', 'In Modifica incolli un’immagine o un logo con Ctrl+V, e copi o duplichi le caselle e le immagini con Ctrl+C, Ctrl+V e Ctrl+D.', 'modifica'],
+      ['nuovo', 'Incolla un file o una foto con Ctrl+V nella home o nella pagina di uno strumento: si apre come se lo avessi trascinato.'],
+      ['corretto', '«Apri un file» dal menu principale carica di nuovo il file: prima non succedeva nulla.'],
+    ],
+  },
+  {
     v: '2.19',
     nome: 'Strumenti a portata',
     data: '2026-12-17',

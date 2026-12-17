@@ -1,8 +1,9 @@
 import { FONT_LABEL, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
-import { checkbox, clamp, seg, toast } from './avvio.js';
+import { checkbox, clamp, isImage, seg, toast } from './avvio.js';
 import { campiInTesto, campiPieni } from './campi-compilati.js';
 import { Flow } from './documento-attivo.js';
 import { IMG_ACCEPT, IS_ARTIFACT, aggiungiStile, h, ic } from './fondamenta.js';
+import { Incolla } from './incolla.js';
 import { Busy, withBusy } from './lavori.js';
 import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
@@ -1293,6 +1294,23 @@ export async function startEdit(stage, files) {
 
   document.addEventListener('keydown', md.keyh);
   window.addEventListener('beforeunload', md.unload);
+  // Ctrl+V: un elemento copiato qui; un'immagine copiata o trascinata dal computer va sulla pagina che stai guardando
+  const suIncolla = ev => !ev.defaultPrevented && !Incolla.scrivendo(ev.target) && md.incollaElemento(ev);
+  document.addEventListener('paste', suIncolla);
+  onLeave(() => document.removeEventListener('paste', suIncolla));
+  onLeave(
+    Incolla.gestisci(async files => {
+      const img = files.find(isImage);
+      if (!img) return false;
+      try {
+        await md.addImage(img);
+      } catch (e) {
+        Busy.hide();
+        toast(e.message || 'Immagine non leggibile', 'error');
+      }
+      return true;
+    }),
+  );
   onLeave(() => {
     document.removeEventListener('keydown', md.keyh);
     window.removeEventListener('beforeunload', md.unload);
