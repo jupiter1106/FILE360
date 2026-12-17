@@ -130,7 +130,7 @@ test('tavola grande: un A1 in scala reale diventa 15 fogli A4 (5 × 3) con i cro
   const n = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; const t = (await (await d.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); return [d.numPages, /Foglio A1/.test(t)]; }, [...pdf]);
   ok(n[0] === 15 && n[1], JSON.stringify(n));
 });
-test('conta parole: PDF e testo incollato; limite di battute; nella barra del documento «Parole»', async b => {
+test('conta parole: PDF e testo incollato; limite di battute; dalla barra del documento (Altre azioni)', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'conta', ['tesi.pdf']); await page.waitForSelector('.wc-cards'); await page.waitForTimeout(800);
   ok(/2\.038\s*parole/.test(await page.locator('.wc-box .wc-cards').innerText()), await page.locator('.wc-box .wc-cards').innerText());
   const { page: p1 } = await open(b, 'desk1440'); await p1.evaluate(() => { location.hash = 'conta'; }); await p1.waitForSelector('.dz-nofile'); await p1.click('.dz-nofile');
@@ -138,7 +138,8 @@ test('conta parole: PDF e testo incollato; limite di battute; nella barra del do
   const t = await p1.locator('.wc-main').innerText();
   ok(/\b5\s*parole/.test(t) && /oltre il limite di 10/.test(t), t.slice(0, 300));
   const { page: p2 } = await open(b, 'desk1440'); await openTool(p2, 'comprimi', ['contratto.pdf']); await p2.waitForSelector('.docbar');
-  await p2.locator('.docbar button[aria-label="Conta parole e caratteri"]').click(); await p2.waitForSelector('.modal .wc-cards', { timeout: 20000 });
+  // nello spazio di lavoro il conteggio sta tra le «Altre azioni» della barra del documento
+  await p2.locator('.docbar .db-more').click(); await p2.locator('.modal .pm-a', { hasText: 'Conta parole e caratteri' }).click(); await p2.waitForSelector('.modal .wc-cards', { timeout: 20000 });
   ok(/parole/.test(await p2.locator('.modal .wc-cards').innerText()), 'conteggio dalla barra');
 });
 test('tesi: modello Word (frontespizio, indice, stili) e controllo del PDF (A4, carattere, margini, numeri)', async b => {

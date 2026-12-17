@@ -236,10 +236,11 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     await pm.locator('.av-lav').click(); await pm.waitForSelector('.av-lato:not([hidden])');
     const lb = await pm.locator('.av-lato').boundingBox();
     ok(lb.y + lb.height >= pm.viewportSize().height - 2 && lb.y > 100, 'il pannello non è un foglio dal basso: ' + JSON.stringify(lb));
-    // da Modifica (barra del documento, fascia dello strumento nascosta) si torna al visore con «Torna», in alto a sinistra
+    // da Modifica (nello spazio di lavoro: barra del documento, fascia dello strumento nascosta) si torna al visore con
+    // «Torna», in alto a sinistra, prima del pulsante del menu degli strumenti
     await pm.evaluate(() => [...document.querySelectorAll('.av-sg')].find(x => /Riscrivi/.test(x.title)).click());
     await pm.waitForSelector('#main .tool .docbar .db-vis', { timeout: 20000 });
-    const vb = await pm.locator('.db-vis').boundingBox(), on = await pm.locator('.db-t.on').boundingBox();
+    const vb = await pm.locator('.db-vis').boundingBox(), on = await pm.locator('.docbar .sl-apri-menu').boundingBox();
     ok(vb && vb.x < 40 && vb.height >= 43.5 && on.x >= vb.x + vb.width - 1, '«Torna» non è in vista: ' + JSON.stringify([vb, on]));
     await pm.locator('.db-vis').click();
     await pm.waitForSelector('.av-pg .av-cv', { timeout: 20000 });

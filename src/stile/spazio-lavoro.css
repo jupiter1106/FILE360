@@ -54,6 +54,8 @@
 .sl-nome:hover{text-decoration:underline;text-decoration-color:var(--line-3);text-underline-offset:3px}
 .sl-storia{display:flex;align-items:center;gap:2px;flex:none}
 .sl-barra .db-acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+/* «Altre azioni» (azioni sulla pagina, conta parole, versioni, chiudi) anche sul computer: nella barra di sempre c'erano */
+.sl-barra .db-more{display:inline-grid;place-items:center}
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
 .sl-apri-menu{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

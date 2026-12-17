@@ -1017,7 +1017,9 @@ test('Compila sul computer: l’aiuto lungo è chiuso e si apre a richiesta', as
 });
 test('computer: l’avviso d’errore non copre barre, pannello né pulsante principale', async b => {
   const { page } = await open(b, 'desk1280'); await openTool(page, 'unisci', ['contratto.pdf', 'rotto.pdf', 'appunti-2.pdf']); await idle(page); await page.waitForTimeout(700);
-  const hits = await page.evaluate(() => { const t = document.querySelector('#toasts .toast'); const r = t.getBoundingClientRect(); return [...document.querySelectorAll('.tool button, .tool input, .side-scroll, .toolbar, .toolhead')].filter(el => !t.contains(el)).filter(el => { const q = el.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(el => el.className); });
+  // barre (intestazione, barra del documento, barra degli strumenti), menu degli strumenti, pannello e pulsante principale;
+  // il contenuto che scorre nella colonna del documento (le schede dei file) può passare sotto l'avviso
+  const hits = await page.evaluate(() => { const t = document.querySelector('#toasts .toast'); const r = t.getBoundingClientRect(); return [...document.querySelectorAll('.tool button, .tool input, .side-scroll, .toolbar, .toolhead')].filter(el => !t.contains(el) && !el.closest('.ws-main')).filter(el => { const q = el.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(el => el.className); });
   ok(!hits.length, 'coperti: ' + hits.join(', '));
 });
 test('Organizza: i pulsanti di bordo sono disabilitati e il fuoco passa all’altro', async b => {
