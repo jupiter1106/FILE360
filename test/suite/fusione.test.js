@@ -159,11 +159,11 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('.pg-cards .card');
     await page.locator('.pg-cards .card').nth(1).click(); await page.locator('.pg-cards .card').nth(2).click({ modifiers: ['Shift'] });
     ok(/2 di 3/.test(await page.locator('.ord-count').innerText()), 'selezione: ' + await page.locator('.ord-count').innerText());
-    const campo = () => page.evaluate(() => [...document.querySelectorAll('.tool .side input')].filter(x => x.offsetParent && x.value === '2-3').length);
-    await scegli(page, 'ocr'); await page.waitForTimeout(300);
-    ok(await campo() === 1, 'OCR non parte dalle pagine 2-3');
-    await scegli(page, 'numeri'); await page.waitForTimeout(300);
-    ok(await campo() === 1, 'Numeri di pagina non parte dalle pagine 2-3');
+    const campo = () => page.waitForFunction(() => [...document.querySelectorAll('.tool .side input')].filter(x => x.offsetParent && x.value === '2-3').length === 1, null, { timeout: 15000 }).then(() => true, () => false);
+    await scegli(page, 'ocr');
+    ok(await campo(), 'OCR non parte dalle pagine 2-3');
+    await scegli(page, 'numeri');
+    ok(await campo(), 'Numeri di pagina non parte dalle pagine 2-3');
     // tornando a Pagine le stesse pagine sono ancora selezionate
     await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
     ok(await page.locator('.pg-cards .card.sel').count() === 2, 'Pagine ha perso la selezione');
