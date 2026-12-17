@@ -40,6 +40,7 @@ run('Testo scritto con l’AI?: impronte dei programmi AI, carattere della chat,
 run('Testo scritto con l’AI?, griglia per Claude: accuratezza, falsi allarmi, prove certe, esperienza d’uso; indice ≥ 4,5', ['node', 'test/bench/rilevaai_griglia.js'], lambda o: (lambda m: bool(m) and float(m.group(1)) >= 4.5)(__import__('re').search(r'INDICE: ([\d.]+)', o)))
 run('Incassi e pagamenti: ogni fattura con la sorte giusta (≥ 99%); Verifica di autenticità: PDF modificati riconosciuti, nessun falso allarme sugli altri', ['node', 'test/bench/incassi_autentica_bench.js'], lambda o: 'tutti verdi' in o)
 run('Analisi di un contratto ricevuto: clausole illegittime trovate tutte, nessuna segnalazione sui contratti conformi (nove tipi del generatore)', ['node', 'test/bench/leggicontratto_bench.js'], lambda o: 'tutti verdi' in o)
+run('Dati del contratto: tutti i dati attesi dai contratti di prova, con la frase giusta; parti, durata e canone dai nove tipi del generatore', ['node', 'test/bench/daticontratto_bench.js'], lambda o: 'tutti verdi' in o)
 run('PDF accessibili dall’OCR: PDF/UA-1 con veraPDF, testo intatto', ['node', 'test/bench/ua_bench.js'], lambda o: 'tutti verdi' in o)
 run('OCR in inglese, francese, tedesco e spagnolo: errore medio < 1,5%', ['node', 'test/bench/lingue_bench.js'], lambda o: 'tutti verdi' in o)
 run('servizi per professione (16 comportamenti)', ['node', 'test/suite/pro.test.js'], lambda o: 'tutti verdi' in o)

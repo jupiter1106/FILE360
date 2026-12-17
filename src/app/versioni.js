@@ -13,7 +13,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.22',
+    v: '2.23',
     nome: 'Tutto a portata di mano',
     data: '2026-12-17',
     punti: [
@@ -33,6 +33,13 @@ export const VERSIONI = [
       ['nuovo', 'Incolla un file o una foto con Ctrl+V nella home o nella pagina di uno strumento: si apre come se lo avessi trascinato.'],
       ['corretto', '«Apri un file» dal menu principale carica di nuovo il file: prima non succedeva nulla.'],
     ],
+  },
+  {
+    v: '2.22',
+    nome: 'Dati del contratto',
+    data: '2026-12-17',
+    strumenti: ['daticontratto'],
+    punti: [['nuovo', 'Nuovo: Dati del contratto. Parti, date, importi, scadenze e foro, anche in Excel e nel calendario.', 'daticontratto']],
   },
   {
     v: '2.21',
