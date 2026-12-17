@@ -6,7 +6,7 @@
 // Nel repository resta solo l'elenco, dati/mappa/mappa.json: per ogni file il nome nella release, i byte e l'impronta
 // SHA-256, e la configurazione delle province che la build scrive nel sito (window.OFFICINA_MAPPA).
 //
-//   node tools/mappa.mjs scarica [cartella]    scarica ciò che manca (predefinita: dati/mappa; Vercel: sito/mappa)
+//   node tools/mappa.mjs scarica [cartella]    scarica ciò che manca (predefinita: dati/mappa; Vercel: dist/sito/mappa)
 //                                              e controlla l'impronta di ogni file scaricato. FILE360_MAPPA=no salta.
 //   node tools/mappa.mjs controlla [cartella]  tutti i file ci sono e hanno l'impronta dell'elenco?
 //   node tools/mappa.mjs elenco TAG [cartella]  dopo aver rifatto le tessere (tools/mappa_dati.py, build.py): scrive
@@ -16,7 +16,7 @@
 //                                              controllato che siano quelli dell'elenco. Serve GITHUB_TOKEN con il
 //                                              permesso di scrivere i contenuti; lo usa .github/workflows/mappa.yml.
 //
-// Vercel esegue `scarica sito/mappa` come comando di build (tools/vercel_json.py): se un file non arriva o non ha
+// Vercel esegue `scarica dist/sito/mappa` alla fine della build (tools/vercel-build.sh): se un file non arriva o non ha
 // l'impronta giusta la build fallisce e resta pubblicata la versione precedente, mai un sito senza mappa.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -223,7 +223,7 @@ async function carica(cartella) {
     rel = await gh('POST', `/repos/${REPO}/releases`, {
       tag_name: tag,
       name: `Dati della mappa stradale (${tag})`,
-      body: 'Tessere di strade ed edifici per provincia e indirizzi per provincia, scaricati da Vercel a ogni pubblicazione (`node tools/mappa.mjs scarica sito/mappa`). Elenco con le impronte: `dati/mappa/mappa.json`. Dati © OpenStreetMap contributors, ODbL 1.0.',
+      body: 'Tessere di strade ed edifici per provincia e indirizzi per provincia, scaricati da Vercel a ogni pubblicazione (`node tools/mappa.mjs scarica dist/sito/mappa`). Elenco con le impronte: `dati/mappa/mappa.json`. Dati © OpenStreetMap contributors, ODbL 1.0.',
       make_latest: 'false',
     });
   const presenti = new Map();

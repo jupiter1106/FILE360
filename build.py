@@ -313,7 +313,7 @@ def mappa_sito(out):
     provincia in pezzi da 4 MB. Il browser scarica solo le province dove ci sono clienti e, di quelle, solo i byte delle
     zone guardate. I file (1,8 GB) non stanno in git ma in una release di GitHub (fase 4.3): dati/mappa/mappa.json li
     elenca con le impronte e dà la configurazione della pagina, quindi la pagina è la stessa con o senza i file sul
-    disco. Vercel li scarica a ogni pubblicazione (tools/mappa.mjs scarica sito/mappa); in locale si scaricano una volta
+    disco. Vercel li scarica a ogni pubblicazione (tools/mappa.mjs scarica dist/sito/mappa); in locale si scaricano una volta
     in dati/mappa con `node tools/mappa.mjs scarica` e la build li copia nel sito. Chi rifà le tessere dai file di
     partenza (dati/mappa/province/PR.pmtiles, tools/mappa_dati.py) le ottiene tagliate qui e le pubblica con
     `node tools/mappa.mjs elenco` e `carica`. Restituisce la configurazione per la pagina."""
@@ -351,7 +351,7 @@ def mappa_sito(out):
     cfg['_presenti'] = (presenti, len(elenco['file']))
     return cfg
 def sito():
-    """dist/sito/: la cartella da pubblicare (copiata in sito/ e pubblicata da Vercel): pagine, codice, motore OCR,
+    """dist/sito/: la cartella da pubblicare (Vercel la compila da sé con tools/vercel-build.sh e la pubblica): pagine, codice, motore OCR,
     intestazioni HTTP, app installabile. Si ricava dal file unico (tools/site.py)."""
     import shutil, json, hashlib
     sys.path.insert(0, str(ROOT / 'tools')); import sitegen as Site

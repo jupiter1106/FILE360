@@ -14,9 +14,10 @@ shots/
 dati/mappa/italia.pmtiles
 dati/mappa/province/
 # dati della mappa stradale (1,8 GB): stanno in una release di GitHub elencata in dati/mappa/mappa.json (fase 4.3);
-# si scaricano con `node tools/mappa.mjs scarica` (in dati/mappa) e Vercel li scarica in sito/mappa a ogni pubblicazione
+# si scaricano con `node tools/mappa.mjs scarica` (in dati/mappa) e Vercel li scarica in dist/sito/mappa a ogni pubblicazione
 dati/mappa/civici/
-/sito/mappa/
+# sito compilato: lo fa Vercel a ogni pubblicazione (tools/vercel-build.sh), in locale `python3 build.py --sito` → dist/sito
+/sito/
 
 # dipendenze npm (librerie, build e prove)
 /node_modules

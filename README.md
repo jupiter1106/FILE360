@@ -54,12 +54,19 @@ confermato, il riferimento si aggiorna con `--aggiorna --motivo "…"`.
 
 ## Pubblicazione
 
+Il sito compilato non sta in git: lo compila Vercel a ogni pubblicazione (`tools/vercel-build.sh`: pacchetti Python di
+`tools/requisiti-build.txt`, `python3 build.py --sito`, controllo di `vercel.json`, mappa scaricata in `dist/sito/mappa`)
+e pubblica `dist/sito`. La build è riproducibile: lo stesso commit dà gli stessi file qui e su Vercel.
+
 1. Batteria completa verde.
-2. `rm -rf sito && cp -r dist/sito sito && python3 tools/vercel_json.py`
-3. Richiesta di unione verso `main`; all'unione Vercel scarica la mappa in `sito/mappa` (`node tools/mappa.mjs scarica
-   sito/mappa`, controllando l'impronta di ogni file) e pubblica `sito/`. Se la mappa non arriva intera la build
-   fallisce e resta online la versione precedente.
-4. `python3 tools/verifica_live.py` deve rispondere «sito allineato» (pagina, codice, CSP e 30 file della mappa a caso).
+2. `python3 tools/vercel_json.py` e `vercel.json` nel commit: Vercel lo legge prima di compilare e la CSP porta le
+   impronte degli script in linea, che cambiano con i nomi dei moduli. Se è vecchio, la build di Vercel e il controllo
+   su GitHub falliscono (`--controlla`) e resta online la versione precedente.
+3. Richiesta di unione verso `main`. Ogni ramo ha già un'anteprima di Vercel compilata nello stesso modo (stato del
+   commit su GitHub): se l'anteprima è verde, anche la pubblicazione lo sarà. Se la build o la mappa non arrivano
+   intere, la build fallisce e resta online la versione precedente.
+4. `python3 tools/verifica_live.py` deve rispondere «sito allineato» (pagina, codice, CSP identici a `dist/sito` dello
+   stesso commit e 30 file della mappa a caso).
 
 ### Mappa stradale fuori da git
 
