@@ -747,7 +747,14 @@ export function modificaPannello(md) {
     }
     // Ctrl+C / Ctrl+X / Ctrl+D sull'elemento selezionato (testo aggiunto, immagine, forma, disegno): Ctrl+V lo rimette
     // sulla pagina che stai guardando, anche in un altro documento
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && ['c', 'x', 'd'].includes(k) && copiabile(selected()) && !String(getSelection?.() || '').trim()) {
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      !e.shiftKey &&
+      !e.altKey &&
+      ['c', 'x', 'd'].includes(k) &&
+      copiabile(selected()) &&
+      !String(getSelection?.() || '').trim()
+    ) {
       e.preventDefault();
       const it = selected();
       if (k === 'd') return incollaElemento(it, it.type === 'img' ? md.imgStore.get(it.img) : null);
