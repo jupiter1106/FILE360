@@ -980,12 +980,12 @@ test('Compila al telefono: il campo del foglio ha un nome accessibile (il nome d
   const r = await page.evaluate(() => { const i = [...document.querySelectorAll('.fsheet .fs-in')].find(x => x.isConnected); const id = i.getAttribute('aria-labelledby'); return { id, txt: id && document.getElementById(id)?.textContent.trim() }; });
   ok(r.id && r.txt && r.txt.length > 1, JSON.stringify(r));
 });
-test('Unisci: «Sposta dopo» lascia il fuoco sulla stessa scheda e annuncia la nuova posizione', async b => {
-  const { page } = await open(b, 'desk1440'); await openTool(page, 'unisci'); await idle(page); await page.waitForTimeout(500);
-  const name = await page.locator('.cards .card .card-name').first().textContent();
-  await page.locator('.card [aria-label="Sposta dopo"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-  const r = await page.evaluate(() => ({ tag: document.activeElement.tagName, lab: document.activeElement.getAttribute('aria-label'), card: document.activeElement.closest('.card')?.querySelector('.card-name')?.textContent, say: document.getElementById('sr-say')?.textContent }));
-  ok(r.tag === 'BUTTON' && /Sposta/.test(r.lab) && r.card === name, JSON.stringify(r));
+test('Unisci: «Sposta il file dopo» lascia il fuoco sullo stesso file e annuncia la nuova posizione', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'unisci'); await idle(page); await page.waitForSelector('.pg-f'); await page.waitForTimeout(500);
+  const name = await page.locator('.pg-f .pg-f-n').first().textContent();
+  await page.locator('.pg-f [aria-label="Sposta il file dopo"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ tag: document.activeElement.tagName, lab: document.activeElement.getAttribute('aria-label'), file: document.activeElement.closest('.pg-f')?.querySelector('.pg-f-n')?.textContent, say: document.getElementById('sr-say')?.textContent }));
+  ok(r.tag === 'BUTTON' && /Sposta il file/.test(r.lab) && r.file === name, JSON.stringify(r));
   ok(r.say && r.say.includes(name) && /posizione 2 di 2/.test(r.say), 'annuncio: ' + r.say);
 });
 test('Unisci con un file rotto fra quelli buoni: l’avviso dice quale file è stato escluso', async b => {
@@ -1189,8 +1189,10 @@ test('famiglie: Organizza porta con sé Ruota, Dividi e Impagina; si passa dall�
   await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForSelector('.cards .card'); await page.waitForSelector('.tool[data-spazio] .sl-menu');
   await page.locator('.sl-voce[data-id="impagina"]').click(); await page.waitForSelector('.imp-pages .card', { timeout: 30000 });
   ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Impagina il documento non è stato ripreso');
-  await page.locator('.sl-voce[data-id="dividi"]').click(); await page.waitForSelector('.sl-voce[data-id="dividi"][aria-current="page"]'); await idle(page); await page.waitForTimeout(600);
-  ok(await page.locator('.tool .dropzone').count() === 0, 'passando a Dividi il documento non è stato ripreso');
+  // Organizza, Ruota e Dividi sono una voce sola nel menu, «Pagine»
+  ok(await page.locator('.sl-voce[data-id="dividi"], .sl-voce[data-id="ruota"]').count() === 0, 'Ruota o Dividi hanno ancora una voce a sé');
+  await page.locator('.sl-voce[data-id="ordina"]').click(); await page.waitForSelector('.sl-voce[data-id="ordina"][aria-current="page"]'); await idle(page); await page.waitForTimeout(600);
+  ok(await page.locator('.tool .dropzone').count() === 0 && await page.locator('.pg-cards .card').count() > 0, 'tornando a Pagine il documento non è stato ripreso');
 });
 test('menu: nessun testo «null»; le schede Progetti, Ricette, Attività si leggono (testo chiaro su fondo scuro)', async b => {
   for (const scheme of ['light', 'dark']) { const { page } = await open(b, 'iphone13', scheme); await page.click('#menu-btn'); await page.waitForSelector('.drawer.open'); await page.waitForTimeout(400);

@@ -16,10 +16,7 @@
 .cards .card .ord-chk{position:absolute;top:6px;right:6px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);color:transparent;cursor:pointer;touch-action:none;opacity:.75;transition:opacity .12s,background .12s}
 .cards .card:hover .ord-chk,.cards .card.sel .ord-chk{opacity:1}
 .cards .card.sel .ord-chk{background:var(--hue);border-color:var(--hue);color:#fff}
-.auto-rot b{font-weight:700}
-.split-nfiles{width:84px;text-align:center}
 .seg.seg-wrap{display:grid;grid-template-columns:repeat(3,1fr)}
-.seg.seg-wrap button{white-space:nowrap}
 @media (max-width:760px){
 .ord-selbar.on{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));top:auto;z-index:40;margin:0;box-shadow:var(--shadow)}
 .ord-selbar .btn.sm{font-size:14px}
@@ -30,35 +27,25 @@
 }
 @layer ds{
 @media (pointer:coarse) and (max-width:760px){.ord-zona .card-acts{grid-template-columns:repeat(4,minmax(36px,44px));gap:2px 4px}}
-.split-names{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.pg-file,.pg-dv-opz,.split-names{display:flex;flex-direction:column;gap:6px}
 .split-name{display:grid;grid-template-columns:10px auto 1fr;align-items:center;gap:8px}
-.split-name .sn-tag{width:10px;height:10px;border-radius:var(--r-xs)}
+.split-name .sn-tag,.pg-f-dot{width:10px;height:10px;border-radius:50%}
 .split-name .sn-p{white-space:nowrap}
 /* forbici fra due pagine: una linguetta sul bordo sinistro della pagina (le schede contengono il loro disegno: niente fuori
    dal bordo). Compaiono passando sulla pagina, sempre in Dividi o quando ci sono tagli; premute = da qui un file nuovo */
-.pg-cards .card .pg-forbice{position:absolute;left:0;top:calc(50% - 40px);z-index:4;width:24px;height:40px;padding:0 0 0 2px;border-radius:0 20px 20px 0;display:grid;place-items:center;border:1px solid var(--line-2);border-left:0;background:var(--surface,#fff);color:var(--ink-2,var(--ink));box-shadow:var(--sh-1,0 1px 2px rgba(0,0,0,.08));cursor:pointer;opacity:0;transition:opacity .12s,background .12s,width .12s}
-.pg-cards .card:hover .pg-forbice,.pg-cards .pg-forbice:focus-visible,.pg-cards.pg-taglia .pg-forbice,.pg-cards.pg-divisa .pg-forbice{opacity:1}
-.pg-cards.pg-taglia .pg-forbice[aria-pressed="false"],.pg-cards.pg-divisa .pg-forbice[aria-pressed="false"]{opacity:.6}
-.pg-cards .card:hover .pg-forbice[aria-pressed="false"],.pg-cards .pg-forbice:hover{opacity:1;width:28px}
+.pg-cards .card .pg-forbice{position:absolute;left:0;top:calc(50% - 40px);z-index:4;width:24px;height:40px;padding:0 0 0 2px;border-radius:0 20px 20px 0;display:grid;place-items:center;border:1px solid var(--line-2);border-left:0;background:var(--surface,#fff);color:var(--ink-2,var(--ink));box-shadow:var(--sh-1,0 1px 2px rgba(0,0,0,.08));cursor:pointer;opacity:0;transition:opacity .12s,background .12s}
+.pg-cards.pg-taglia .pg-forbice,.pg-cards.pg-divisa .pg-forbice{opacity:.6}
+.pg-cards .card:hover .pg-forbice,.pg-cards .pg-forbice:focus-visible{opacity:1}
 .pg-cards .pg-forbice[aria-pressed="true"]{opacity:1;background:var(--accent-fill,var(--accent));border-color:transparent;color:#fff}
-.pg-cards .pg-forbice[hidden]{display:none}
+.pg-cards .card:first-child .pg-forbice{display:none}
 .pg-cards .card.pg-taglio{box-shadow:inset 4px 0 0 var(--accent-fill,var(--accent)),var(--sh-1,0 1px 2px rgba(0,0,0,.06))}
 /* il file in cui finisce la pagina (Dividi) e il file da cui viene (più file) */
 .pg-gruppo{position:absolute;left:8px;right:8px;bottom:4px;height:4px;border-radius:var(--r-xs);pointer-events:none}
 .pg-cards .card[style*="--pg-f"] .page-label::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--pg-f);vertical-align:1px}
 .pg-verso{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:var(--r-full);background:var(--warn);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
-.pg-verso.done{background:var(--ok)}
 .auto-rot .btn{width:100%;margin-top:10px}
-.pg-bar{margin-top:8px;height:6px}
-.pg-dubbie{margin-top:6px}
-.pg-dv-opz{display:flex;flex-direction:column;gap:8px}
-.pg-dv-somma{margin-top:8px}
-.pg-passo{gap:6px;align-items:center}
 .pg-sez>summary{cursor:pointer;list-style-position:inside}
-.pg-file{display:flex;flex-direction:column;gap:4px}
 .pg-f{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto auto auto;align-items:center;gap:6px}
-.pg-f-dot{width:10px;height:10px;border-radius:50%;background:var(--pg-f)}
 .pg-f-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
-.pg-f .icon-btn{width:30px;height:30px}
 @media (pointer:coarse){.pg-cards .card .pg-forbice{opacity:.6;width:30px;height:44px;top:calc(50% - 44px)}}
 }

@@ -1122,4 +1122,3 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 /* Organizza: selezione veloce */
 .ord-marq{position:fixed;z-index:50;border:1.5px solid var(--hue,#4b6bfb);background:color-mix(in srgb,var(--hue,#4b6bfb) 14%,transparent);border-radius:var(--r-xs);pointer-events:none}
 /* Dividi: in N file */
-.split-file .input{padding:6px 8px}
