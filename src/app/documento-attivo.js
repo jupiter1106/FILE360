@@ -398,6 +398,7 @@ export const Flow = {
     attivo.WB = [];
   },
   active: () => !!attivo.S,
+  inSpazio: () => !!attivo.S && attivo.spazio,
   state: () =>
     attivo.S && {
       n: attivo.S.versions.length,

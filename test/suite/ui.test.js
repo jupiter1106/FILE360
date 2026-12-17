@@ -32,14 +32,17 @@ test('home: tutta la sfera centrale sceglie il file, pulsante compreso (computer
 });
 test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricerca trova il servizio per quel documento', async b => {
   const { page } = await open(b, 'desk1440');
-  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
-  for (const id of ['numeri', 'pdfa']) {
+  // il PDF si apre nello spazio di lavoro; dalla home con il documento aperto si sceglie lo strumento, si applica (nello
+  // spazio di lavoro nessuna finestra: nuova versione) e tornando alla home «Cosa ho notato» c'è ancora
+  const home = async () => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); };
+  await page.locator('.orb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 20000 });
+  await home(); await page.waitForSelector('.orb-open .wb-ins-row', { timeout: 20000 });
+  for (const [k, id] of ['numeri', 'pdfa'].entries()) {
     await page.locator(`.wb-f[data-id="${id}"]`).click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
-    await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res', { timeout: 60000 }); await page.waitForTimeout(500);
-    await page.locator('.res-doc').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 });
-    await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {});
-    // anche passando dall'indietro dello strumento (Ruota lavora senza finestra): il riquadro c'è
-    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await page.locator('.toolhead [aria-label="Home"]').click(); await page.waitForSelector('.wb-doc', { timeout: 10000 }); await page.waitForSelector('.wb-ins-row', { timeout: 15000 }).catch(() => {}); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
+    await page.locator('.tool .btn-run').last().click(); await page.waitForFunction(n => file360.Flow.state().n === n, k + 2, { timeout: 60000 }); await page.waitForTimeout(800);
+    ok(!(await page.locator('.modal.res').count()), `«${id}» ha aperto la finestra del risultato nello spazio di lavoro`);
+    await home();
+    if (id === 'numeri') { await page.locator('.wb-f[data-id="ruota"]').click(); await page.waitForSelector('.tool', { timeout: 15000 }); await page.waitForTimeout(800); await home(); ok(await page.locator('.wb-ins-row').count() > 0, 'tornando da Ruota il riquadro «Cosa ho notato» è vuoto'); }
     ok(await page.locator('.wb-ins-row').count() > 0, `dopo «${id}» il riquadro «Cosa ho notato» è vuoto`);
   }
   await page.fill('.wb-f-q', 'ridurre il peso'); await page.waitForTimeout(200);
@@ -51,9 +54,9 @@ test('documento aperto: «Cosa ho notato» resta dopo ogni strumento, e la ricer
 test('fine strumento: «Continua con questo file» con cosa noto, i passi e tutte le funzioni; «Torna al documento»', async b => {
   for (const dev of ['desk1280', 'iphone13']) {
     const { page } = await open(b, dev);
-    await page.locator('.orb-input').setInputFiles(fx('scansione.pdf')); await page.waitForSelector('.orb-open .wb-f', { timeout: 15000 });
-    const tutte = await page.locator('.wb-f').count();
-    await page.locator('.wb-f[data-id="comprimi"]').click(); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
+    // dalla pagina dello strumento (dalla home il PDF va nello spazio di lavoro, dove non c'è finestra: spazio.test.js)
+    const tutte = await page.evaluate(() => file360.Flow.compatibili([{ name: 'scansione.pdf', type: 'application/pdf' }]).length);
+    await openTool(page, 'comprimi', ['scansione.pdf']); await page.waitForSelector('.tool .btn-run', { timeout: 15000 }); await page.waitForTimeout(800);
     await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.modal.res .cf', { timeout: 60000 });
     ok(!(await page.getByText('Continua a lavorare').count()), 'c’è ancora «Continua a lavorare»');
     ok(await page.locator('.res-done', { hasText: 'Resta in' }).count() === 1, 'manca «Resta in …»');

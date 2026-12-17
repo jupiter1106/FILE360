@@ -133,14 +133,15 @@ export function nav(id) {
 }
 
 // arrivano con ogni strumento (fuori dall'avvio): l'animazione accanto al riquadro del file, quella dell'attesa, i testi della pagina
-// e lo spazio di lavoro (menu degli strumenti e barra del documento, quando c'è un documento aperto)
-const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow', 'SpazioLavoro'];
+const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
+// e, con il documento aperto dalla home, lo spazio di lavoro (menu degli strumenti e barra del documento)
+const conLoStrumento = () => (Flow.inSpazio() ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
 export function openTool(id, preload, { fresh = false } = {}) {
   const fn = TOOLS[id]?.avvio;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
   // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
   // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
-  if (!carica.pronto(fn, ...CON_LO_STRUMENTO)) {
+  if (!carica.pronto(fn, ...conLoStrumento())) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
@@ -180,7 +181,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...CON_LO_STRUMENTO).then(
+    carica(fn, ...conLoStrumento()).then(
       () => {
         if (Stato.gen === g) openTool(id, preload, { fresh });
       },
