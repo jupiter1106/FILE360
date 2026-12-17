@@ -1,0 +1,37 @@
+/* Stile di app/privacy-finestra.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.pd-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s-3);align-items:start;padding:var(--s-5) var(--s-5) var(--s-4);border-bottom:1px solid var(--line);flex:none}
+.pd-mark{width:40px;height:40px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--accent);background:color-mix(in oklch,var(--accent) 12%,var(--surface))}
+.pd-x{margin:-4px -6px 0 0}
+.pd-scroll{overflow:auto;overscroll-behavior:contain;padding:var(--s-4) var(--s-5);display:flex;flex-direction:column;gap:var(--s-5);flex:1 1 auto;min-height:0}
+.pd-sec{display:flex;flex-direction:column;gap:var(--s-2)}
+.pd-note{font:var(--t-small);color:var(--ink-2);margin:0}
+.pd-list{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.pd-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s-3);align-items:center;padding:10px var(--s-3)}
+.pd-ic{width:32px;height:32px;border-radius:var(--r-xs);display:grid;place-items:center;color:var(--ink-2);background:var(--surface-2)}
+.pd-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pd-side{display:flex;align-items:center;gap:var(--s-2);justify-content:flex-end}
+.pd-size{font:600 12px/16px var(--font);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;min-width:52px;text-align:right}
+.pd-item.is-empty .pd-size{color:var(--muted);font-weight:500}
+.pd-del{color:var(--danger)}
+.pd-sec .seg{display:flex}
+.pd-sec .seg button{flex:1 1 0}
+.pd-check{margin-top:var(--s-1)}
+.pd-acts{display:flex;gap:var(--s-2);flex-wrap:wrap}
+.pd-foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);padding:var(--s-3) var(--s-5);border-top:1px solid var(--line);background:var(--surface);flex:none}
+.pd-all{color:var(--danger)}
+.pd-all:hover{background:var(--danger-soft)}
+@media (max-width:640px){
+.scrim:not(.busy) > .modal.pd-modal{padding-bottom:0}
+.scrim:not(.busy) > .modal.pd-modal::before{margin:10px auto 0;flex:none}
+.pd-head{padding:var(--s-3) var(--s-4) var(--s-3)}
+.pd-mark{display:none}
+.pd-head{grid-template-columns:minmax(0,1fr) auto}
+.pd-scroll{padding:var(--s-3) var(--s-4)}
+.pd-item{gap:var(--s-2) var(--s-3);padding:10px var(--s-3)}
+.pd-side{flex-direction:column;align-items:flex-end;gap:2px}
+.pd-size{min-width:0}
+.pd-foot{padding:var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom,0px))}
+}
+}

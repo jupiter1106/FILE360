@@ -1,6 +1,6 @@
 import { fmtSize, segnala } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IS_SITE, PAGES, h, ic } from './fondamenta.js';
+import { IS_SITE, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { Prefs } from './home.js';
 import { Installa } from './installa.js';
 import { Brand } from './marchio.js';
@@ -14,6 +14,8 @@ import { Scoperta } from './scoperta.js';
 import { urlFor } from './sito-pagine.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { UX } from '../ux.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-menu.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-menu');
 /* file360 · il menu laterale (arriva quando lo si apre; nel nucleo resta la facciata Drawer) */
 /* ---------- il menu a comparsa (pulsante ☰ in alto a sinistra) ----------
    Una colonna scura con il marchio grande e il motto, e quello che completa la home: dove andare, azioni rapide,

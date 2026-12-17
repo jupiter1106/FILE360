@@ -2,12 +2,14 @@ import { askText } from '../app/assistente.js';
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, iconBtn, pdfSafe, plural, saveDoc, seg, showResult, toast } from '../app/avvio.js';
 import { XlsxOut } from '../app/excel.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, pdfjsLib } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
 import { XC } from './dati.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-misure.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-misure');
 /* Misure in scala e tavole su più fogli */
 /* ---------- misure in scala: distanze, percorsi, superfici e angoli sulle tavole ---------- */
 export async function startMisure(stage, files) {

@@ -1,0 +1,56 @@
+/* Stile di app/strumenti-pagine.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.card-meta{min-width:0}
+.card-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-sm);border:1px solid var(--line);opacity:0;transition:opacity .15s;z-index:2}
+.card:hover .card-x{opacity:1}
+.card-x:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.add-card{border-style:dashed;border-width:2px;background:transparent;min-height:245px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);font-weight:700}
+.add-card:hover{border-color:var(--hue);background:color-mix(in srgb,var(--hue) 5%,transparent)}
+@media (pointer:coarse){
+.card-x{opacity:1;width:32px;height:32px}
+}
+@media (max-width:640px){
+.add-card{min-height:96px}
+}
+@media (hover:none){
+.add-card .small.muted{display:none}
+}
+.qp-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.qp-box{max-height:520px;overflow:auto;border-radius:var(--r-sm);background:var(--surface-2,var(--surface-2));display:flex;justify-content:center;align-items:flex-start}
+.qp-inner{width:min(100%,420px);flex:none}
+.qp-box.zoom .qp-inner{width:1500px;max-width:none}
+.qp-est{margin-top:10px;font-size:14px;font-weight:600}
+.qp-box.zoom{justify-content:flex-start}
+}
+@layer ds{
+.add-card:hover{color:var(--hue-ink)}
+.qp-cap{display:flex;justify-content:space-between;gap:var(--s-3);margin-top:var(--s-2);font:600 13px/16px var(--font);color:var(--muted)}
+.card-look{position:absolute;right:6px;bottom:6px;z-index:2;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-full);border:1px solid var(--line);background:color-mix(in oklch,var(--surface) 92%,transparent);color:var(--ink);box-shadow:var(--shadow-sm);opacity:0;transition:opacity var(--d-1),transform var(--d-1) var(--e-out),background var(--d-1);cursor:zoom-in}
+.card-look:hover{transform:scale(1.08);background:var(--surface)}
+@media (pointer:coarse),(hover:none){
+.card-look{opacity:1;}
+.card-look::after{content:"";position:absolute;}
+}
+.pl-head{display:flex;align-items:center;gap:var(--s-2);min-height:44px;padding:0 var(--s-1) 0 var(--s-2)}
+.pl-head .pl-t{margin:0;font-size:16px;line-height:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-head .pl-z{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
+.pl-view.zoomed{place-items:start;cursor:grab}
+.pl-cv{display:block;margin:8px;background:#fff;box-shadow:var(--shadow)}
+.pl-err{padding:var(--s-6)}
+@media (max-width:640px){
+.pl-head .pl-z{display:none}
+}
+.scrim .pl-view{touch-action:pan-y pinch-zoom}
+.scrim .pl-view.zoomed{touch-action:pan-x pan-y pinch-zoom}
+@media (pointer:coarse),(hover:none){
+.card-look{width:44px;height:44px}
+.card-look::after{inset:0}
+}
+@media (max-width:640px){
+.pl-body{position:relative}
+.pl-body > .icon-btn:first-child{left:6px}
+.pl-body > .icon-btn:last-child{right:6px}
+}
+}

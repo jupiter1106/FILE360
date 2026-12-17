@@ -1,7 +1,7 @@
 import { tick, workspace } from './app/attrezzi-pdf.js';
 import { toast } from './app/avvio.js';
 import { FattureKit } from './app/fatture-kit.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { GEO_IT } from './geo-it.js';
 import { Mappa } from './mappa.js';
@@ -10,6 +10,8 @@ import { venditeMappa } from './vendite-ui/mappa.js';
 import { venditeSchede } from './vendite-ui/schede.js';
 import { statoVendite } from './vendite-ui/stato.js';
 import { Vendite } from './vendite.js';
+import STILE_DEL_MODULO from './stile/moduli/vendite-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'vendite-ui');
 /* Analisi delle vendite: interfaccia dello strumento */
 /* ---------- lo strumento: filtri in alto, schede, mappa, dettagli nel pannello laterale ---------- */
 export async function startVendite(stage, files = []) {

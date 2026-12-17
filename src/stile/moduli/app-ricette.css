@@ -1,0 +1,46 @@
+/* Stile di app/ricette.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.rc-list{display:flex;flex-direction:column;gap:12px}
+.rc-ch{display:flex;gap:12px;align-items:center}
+.rc-ic{width:38px;height:38px;border-radius:var(--r-sm);display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);flex:none}
+.rc-ct{display:flex;flex-direction:column;min-width:0}
+.rc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rc-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rc-tpl{margin-top:18px}
+.rc-tpl .chip .muted{font-weight:500}
+.rc-steps{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.rc-step{border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--surface-2)}
+.rc-sh{display:flex;align-items:center;gap:8px}
+.rc-sa{display:flex;gap:2px}
+.rc-params{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:6px}
+.rc-params:empty{display:none}
+.rc-f{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted);min-width:140px}
+.rc-f .input{min-width:0}
+.rc-f.wide{flex-basis:100%}
+.rc-f.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);min-width:0}
+.rc-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}
+.rc-help{flex-basis:100%}
+.rc-add{display:flex;flex-direction:column;gap:8px}
+.rc-ag{display:flex;flex-direction:column;gap:4px}
+.rc-warn:empty{display:none}
+.rc-empty{padding:8px 2px}
+@media (max-width:640px){
+.rc-tpl .chips{flex-direction:column;align-items:stretch}
+.rc-tpl .chip.rc-t{justify-content:flex-start;text-align:left;flex-wrap:wrap;}
+}
+.rc-tpl .sec-t{margin-bottom:8px}
+.rc-tpl .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.chip.rc-t{display:flex;flex-direction:column;gap:5px;white-space:normal;text-align:left;font-size:14px;}
+.rc-t-h{display:flex;align-items:center;gap:7px}
+.rc-t-h b{flex:1}
+.rc-t-use{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700}
+.rc-t-s{font-weight:500;line-height:1.4}
+}
+@layer ds{
+.rc-t-use{color:var(--sel)}
+.rc-drop{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-2);border-radius:inherit;border:2px dashed var(--hue-ink,var(--accent));background:color-mix(in oklch,var(--surface) 88%,transparent);color:var(--ink);font-size:16px;pointer-events:none}
+.rc-card.dropping .rc-drop{display:flex}
+.rc-dragging .rc-card{border-color:var(--accent-line);box-shadow:0 0 0 3px color-mix(in oklch,var(--accent) 14%,transparent)}
+.rc-drop-hint{margin-left:var(--s-1)}
+}

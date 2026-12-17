@@ -1,12 +1,14 @@
 import { correggiOcrCodici } from '../app/attrezzi-pdf.js';
 import { modal, plural, renderPageCanvas } from '../app/avvio.js';
 import { DocFields } from '../app/docfields.js';
-import { h } from '../app/fondamenta.js';
+import { aggiungiStile, h } from '../app/fondamenta.js';
 import { disponibile } from '../app/librerie.js';
 import { ocrRecognizePage } from '../app/ocr-motore.js';
 import { PiiKit } from '../app/pii.js';
 import { EpcQr } from './qr.js';
 import { PageText } from './testo-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-letture.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-letture');
 /* Letture dei documenti: estratto conto, F24, dichiarazioni, visure camerali e catastali, esami */
 /* =====================================================================
    Lettura di documenti ricorrenti in tabelle: estratto conto, F24 e dichiarazioni, visure, esami di laboratorio.

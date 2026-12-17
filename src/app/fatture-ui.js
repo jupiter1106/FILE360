@@ -2,12 +2,14 @@ import { sec, tick, workspace } from './attrezzi-pdf.js';
 import { Stato, checkbox, download, iconBtn, modal, plural, seg, showResult, toast } from './avvio.js';
 import { XlsxOut } from './excel.js';
 import { FattureKit } from './fatture-kit.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
 import { Brand } from './marchio.js';
 import { filesFromDrop } from './navigazione.js';
 import { EpcQr, QrPay } from '../pro/qr.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-fatture-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-fatture-ui');
 /* =====================================================================
    Fatture elettroniche — l'interfaccia di «Fatture XML» dentro file360.
    Due modalità sullo stesso caricamento: Fatture (PDF singolo o ZIP) e

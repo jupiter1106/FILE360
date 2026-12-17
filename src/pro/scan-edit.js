@@ -1,8 +1,11 @@
 import { FONT_CSS } from '../app/attrezzi-pdf.js';
+import { aggiungiStile } from '../app/fondamenta.js';
 import { pdfjsLib } from '../app/librerie.js';
 import { library, wkey } from './scan-edit/lettere.js';
 import { encode, erase, patch } from './scan-edit/pulizia.js';
 import { rewrite } from './scan-edit/riscrivi.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-scan-edit.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-scan-edit');
 /* ScanEdit: modifica del testo sulle scansioni */
 /* ---------- testo di una scansione da modificare: com'è scritto e come toglierlo senza lasciare tracce ----------
    - colore dell'inchiostro e carattere (Helvetica, Times, Courier; grassetto, corsivo; dimensione) misurati sulla scansione:

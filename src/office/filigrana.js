@@ -1,9 +1,11 @@
 import { openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
 import { pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfDocument } from '../app/librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/office-filigrana.css';
+aggiungiStile(STILE_DEL_MODULO, 'office-filigrana');
 /* Filigrana */
 /* ---------- Filigrana: testo o immagine su tutte le pagine (o solo alcune) ---------- */
 export const Filigrana = (() => {

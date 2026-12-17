@@ -1,12 +1,14 @@
 import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
 import { codedError } from './errori.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
 import { PDFDocument, pdfDocument, rgb } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { showResultNow } from './risultato.js';
 import { SEO, TOOLS } from './strumenti-elenco.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-attrezzi-pdf.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-attrezzi-pdf');
 /* file360 · attrezzi comuni degli strumenti PDF (apertura, intervalli di pagine, caratteri, linee di base, lavori in parallelo): arrivano con gli strumenti */
 // PDF cifrato? Lo dice il dizionario /Encrypt nelle ultime o nelle prime 128 KB (controllo veloce, a ogni apertura)
 export function pdfCifrato(bytes) {
@@ -66,7 +68,9 @@ export const toHex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 
 
 /* gli stili aggiunti a pagina aperta (animazioni degli strumenti) stanno nello stesso livello del CSS storico:
    così tra loro valgono le regole di sempre e il design system, fuori dai livelli, ha l'ultima parola */
-export const inLegacy = css => (document.documentElement.dataset.ds ? '@layer legacy{' + css + '}' : css);
+// lo stile scritto dal codice dichiara il suo livello (fase 3.1): le scene dell'attesa e le anteprime animate stanno nello
+// storico («legacy»), i fotogrammi generati delle anteprime accanto al design system («ds»)
+export const nelLivello = (livello, css) => '@layer ' + livello + '{' + css + '}';
 
 /* ---------- page ranges ---------- */
 export function parseRanges(str, max) {

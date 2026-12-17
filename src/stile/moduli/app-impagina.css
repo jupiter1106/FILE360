@@ -1,0 +1,25 @@
+/* Stile di app/impagina.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.legal{max-width:760px;margin:0 auto;padding:40px 22px 30px;line-height:1.65;font-size:16px;color:var(--ink-2)}
+.legal h1{font-size:32px;letter-spacing:-.03em;color:var(--ink);margin:0 0 14px}
+.legal .lead{font-size:18px;color:var(--ink)}
+.legal mark.todo{background:var(--warn-soft);color:var(--gold-ink);padding:0 4px;border-radius:var(--r-xs)}
+.imp-grid{display:flex;flex-wrap:wrap;gap:22px 18px;align-items:flex-end;padding:4px 2px 24px}
+.imp-sheet{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.imp-paper{background:#fff;box-shadow:var(--shadow);border-radius:var(--r-xs);line-height:0}
+.imp-sheet.same .imp-paper{opacity:.55}
+.imp-sheet figcaption{display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.35;max-width:220px;text-align:center}
+.imp-sheet figcaption span{color:var(--muted);font-size:12px}
+.imp-more{align-self:center;padding:20px}
+}
+@layer ds{
+.imp-pbox{margin:0 0 var(--s-4);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:var(--s-3)}
+.imp-pbox > summary{cursor:pointer;display:flex;align-items:center;gap:6px;min-height:36px;font:600 14px/20px var(--font);list-style:none}
+.imp-pbox > summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 6px 2px 2px;transition:transform var(--d-1)}
+.imp-pbox[open] > summary::before{transform:rotate(45deg)}
+.imp-pinfo{font-weight:500}
+.imp-pbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:var(--s-2) 0 var(--s-3)}
+.imp-pages{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))!important}
+.imp-more{margin-top:var(--s-3)}
+}

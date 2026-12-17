@@ -1,10 +1,12 @@
 import { Store } from './archivio.js';
 import { copyText, download, fmtSize, modal, plural } from './avvio.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { fmtDur } from './lavori.js';
 import { onLeave } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-attivita.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-attivita');
 /* file360 · Attività: la pagina del registro e l'esportazione CSV/JSON (la registrazione resta nel nucleo, facciata Activity in 16-firma) */
 export const AttivitaPagina = (() => {
   const { ST, list } = Activity;

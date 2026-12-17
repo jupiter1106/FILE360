@@ -1,0 +1,8 @@
+/* Stile di passa.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.pa-pill{position:fixed;right:var(--s-4);bottom:var(--s-4);z-index:200;display:flex;align-items:center;gap:var(--s-2);padding:10px 16px;border:0;border-radius:var(--r-full);background:var(--pa-ink);color:#fff;font:600 14px/18px var(--font);box-shadow:var(--shadow-lg);cursor:pointer}
+.topbar .pa-pill{position:static;flex:none;max-width:min(260px,34vw);margin-right:var(--s-2);padding:6px 12px 6px 10px;border:1px solid color-mix(in srgb,var(--ok) 35%,var(--line));background:var(--ok-soft);color:var(--ink);font:600 13px/18px var(--font);box-shadow:none}
+.topbar .pa-pill span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-pill-dot{width:8px;height:8px;flex:none;border-radius:var(--r-full);background:var(--ok)}
+}

@@ -1,0 +1,36 @@
+/* Stile di app/menu.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.dr-top{position:relative;display:flex;align-items:flex-start;gap:12px}
+.dr-wm{font:700 32px/1 var(--font-display);letter-spacing:-.05em;color:#F4F2FF}
+.dr-motto{margin:7px 0 0;font:500 14px/1.35 var(--font);color:#CFC9F2}
+.dr-x:hover{background:#221D45}
+.dr-sec{display:flex;flex-direction:column;gap:4px}
+.dr-work{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dr-page{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:92px;padding:12px;border-radius:var(--r);background:#1D1940;border:1px solid #2E2860;color:#F4F2FF;text-decoration:none;transition:background var(--d-1),border-color var(--d-1)}
+.dr-page:hover{background:#252050;border-color:#40388A}
+.dr-count{font:600 12px/1 var(--mono);color:#FFD66E;min-height:12px}
+.dr-favs{display:flex;flex-wrap:wrap;gap:6px}
+.dr-fav{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:var(--r-full);background:#1D1940;border:1px solid #2E2860;color:#F4F2FF;font:600 14px/1 var(--font);text-decoration:none}
+.dr-fav:hover{border-color:#40388A;background:#252050}
+.dr-tip{padding:14px;border-radius:var(--r-lg);background:linear-gradient(140deg,#2C2170 0%,#3E1C55 100%);border:1px solid #4A3A8A}
+.dr-tip-h{display:flex;align-items:center;gap:8px;font:600 12px/16px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#FFD66E}
+.dr-mini{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-full);border:1px solid #4A3A8A;background:transparent;color:#F4F2FF;cursor:pointer}
+.dr-mini:hover{background:rgb(255 255 255/.08)}
+.dr-tip-n{font:500 12px/1 var(--mono);color:#CFC9F2;letter-spacing:0}
+.dr-tip-go{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 15px;border-radius:var(--r-full);border:0;background:#FFC234;color:#15122E;font:700 14px/1 var(--font);cursor:pointer}
+.dr-tip-go:hover{background:#FFD066}
+.dr-foot{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid #2E2860}
+.dr-chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:var(--r-full);border:1px solid #3A3466;background:transparent;color:#F4F2FF;font:600 13px/1 var(--font);cursor:pointer}
+.dr-ver{margin-left:auto;font:600 12px/1 var(--mono);color:#8D86B8}
+@media (pointer:coarse){
+.dr-x,.dr-mini{width:44px;height:44px}
+.dr-chip,.dr-fav,.dr-tip-go{min-height:44px}
+}
+.dr-theme{display:inline-flex;gap:4px;padding:3px;border-radius:var(--r-full);border:1px solid #3A3466}
+@media (pointer:coarse){
+.dr-theme .dr-chip{min-height:44px}
+}
+.dr-set .dr-anim,.dr-set .dr-sugg{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dr-lab{font:600 13px/1 var(--font);color:var(--muted);margin-right:4px}
+}

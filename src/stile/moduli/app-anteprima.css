@@ -1,0 +1,28 @@
+/* Stile di app/anteprima.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.pvw-head{display:flex;align-items:center;gap:12px;padding:16px 18px 14px 22px;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+.pvw-t{flex:1;min-width:0}
+.pvw-info{min-height:16px}
+.pvw-body{flex:1;overflow:auto;padding:18px;background:var(--surface-2);overscroll-behavior:contain}
+.pvw-page{position:relative;background:#fff;box-shadow:var(--shadow);border-radius:var(--r-xs);overflow:hidden;flex:none;max-width:100%}
+.pvw-page canvas{display:block;width:100%;height:100%}
+.pvw-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pvw-sheet{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);max-height:100%}
+.pvw-grid{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.pvw-grid th,.pvw-grid td{border:1px solid var(--line);padding:4px 8px;white-space:nowrap;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.pvw-grid th{background:var(--surface-2);color:var(--muted);font-weight:700;position:sticky;top:0}
+.pvw-grid tr > th:first-child{position:sticky;left:0;text-align:right}
+.pvw-grid td.num{text-align:right}
+.pvw-text{margin:0;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.pvw-img{display:block;max-width:100%;margin:0 auto;box-shadow:var(--shadow-sm)}
+.pvw-zip{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px 12px}
+.pvw-none{display:grid;place-items:center;gap:10px;padding:60px 20px;color:var(--muted);text-align:center}
+@media (max-width:640px){
+.modal.pvw{height:calc(100vh - 24px);width:calc(100vw - 16px) !important;}
+.pvw-head{padding:12px 12px 10px 16px}
+.pvw-dl{display:none}
+.pvw-body{padding:10px}
+}
+.pvw-body.pages .pvw-page{max-width:min(100%,680px)}
+}

@@ -1,0 +1,5 @@
+/* Stile di pro/scan-edit.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.an-chart .hb{opacity:.75}
+}

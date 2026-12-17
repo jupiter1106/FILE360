@@ -1,7 +1,9 @@
 import { download, fmtSize, iconBtn, modal, plural } from './avvio.js';
 import { Preview } from './documento-attivo.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-anteprima.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-anteprima');
 /* file360 · Anteprima di un risultato prima di scaricarlo (arriva al primo «Anteprima»; nel nucleo resta la facciata Preview) */
 /* =====================================================================
    Anteprima di un risultato prima di scaricarlo: PDF (pagine), immagini, Word, Excel, CSV, testo/XML, ZIP

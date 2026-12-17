@@ -1,5 +1,5 @@
 import { Stato, download, iconBtn, toast } from './app/avvio.js';
-import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './app/fondamenta.js';
 import { handoff, onLeave } from './app/navigazione.js';
 import { TOOLS } from './app/strumenti-elenco.js';
 import { Passa, PassaSessione } from './passa.js';
@@ -7,6 +7,8 @@ import { QR } from './pro/qr.js';
 import { vistaRete } from './rete-vista.js';
 import { Rete } from './rete.js';
 import { Telefono } from './telefono.js';
+import STILE_DEL_MODULO from './stile/moduli/passa-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'passa-ui');
 /* Passa file: interfaccia (computer e telefono) */
 /* ---------- lo strumento ---------- */
 export async function startPassa(stage) {

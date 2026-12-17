@@ -1,0 +1,9 @@
+/* Stile di mappa.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.vd-pop .maplibregl-popup-content{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow);padding:var(--s-2) var(--s-3);font:inherit;font-size:.85rem}
+.vd-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--surface)}
+.vd-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--surface)}
+.vd-pop.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--surface)}
+.vd-pop.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--surface)}
+}

@@ -1,3 +1,4 @@
+import { aggiungiStile } from './app/fondamenta.js';
 import { librerie, pako } from './app/librerie.js';
 import {
   APezzi,
@@ -17,6 +18,8 @@ import {
   stile,
   zoneFC,
 } from './mappa/fonti-stile.js';
+import STILE_DEL_MODULO from './stile/moduli/mappa.css';
+aggiungiStile(STILE_DEL_MODULO, 'mappa');
 /* ---------- Mappa stradale: dall'Italia intera fino al numero civico ----------
    La mappa si disegna nel browser (MapLibre GL) con lo stile del prodotto, dalle tessere vettoriali di OpenStreetMap
    (formato PMTiles, Protomaps). L'Italia d'insieme è dentro il programma; strade ed edifici vengono dalla «mappa

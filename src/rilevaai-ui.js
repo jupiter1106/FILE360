@@ -1,10 +1,12 @@
 import { sec, workspace } from './app/attrezzi-pdf.js';
 import { modal, plural, showResult, toast } from './app/avvio.js';
 import { Errors } from './app/errori.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { FlowPdf } from './office/tag-pdf.js';
 import { RilevaAI } from './rilevaai.js';
+import STILE_DEL_MODULO from './stile/moduli/rilevaai-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'rilevaai-ui');
 /* Rileva AI: interfaccia dello strumento */
 /* ---------- lo strumento ---------- */
 export async function startRilevaAI(stage, files = []) {

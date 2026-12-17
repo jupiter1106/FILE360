@@ -1,0 +1,12 @@
+/* Stile di app/stampa.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.av-print-fr{position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none}
+.av-stampa{display:none}
+@media print{
+body.av-stampando > *:not(.av-stampa){display:none!important}
+body.av-stampando .av-stampa{display:block}
+.av-stampa img{display:block;max-width:100%;max-height:100vh;margin:0 auto;break-after:page}
+.av-stampa img:last-child{break-after:auto}
+}
+}

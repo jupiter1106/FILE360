@@ -2,7 +2,7 @@ import { parallelSlots, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, iconBtn, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { XlsxOut } from './excel.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, disponibile } from './librerie.js';
 import { acceptFiles, onLeave } from './navigazione.js';
@@ -11,6 +11,8 @@ import { OCRPrep } from './ocr-preparazione.js';
 import { batchOpenPdfs, batchRow, batchThumb } from './ocr-strumento.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { Report } from './tipo-documento.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-confronta.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-confronta');
 /* =====================================================================
    Confronta PDF: due o più versioni dello stesso documento. Le parole (anche dalle scansioni, con l'OCR)
    si allineano e restano le differenze vere: aggiunte, eliminazioni, modifiche, in evidenza gli importi

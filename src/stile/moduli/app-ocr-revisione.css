@@ -1,0 +1,19 @@
+/* Stile di app/ocr-revisione.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.rv-head{display:flex;align-items:flex-end;gap:16px;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.rv-head h3{margin:0 0 4px}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;max-height:min(62vh,640px);overflow:auto;padding:2px}
+.rv-card{border:1px solid var(--line);border-radius:var(--r);padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.rv-card.changed{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.rv-img{height:54px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:var(--r-sm);overflow:hidden}
+.rv-crop{max-height:54px;max-width:100%;width:auto;height:auto;image-rendering:auto}
+.rv-row{display:flex;gap:8px;align-items:center}
+.rv-in{flex:1;height:36px;font-size:16px;font-weight:600}
+.rv-meta{flex:none;white-space:nowrap}
+.rv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.rv-card.removed{opacity:.55;border-style:dashed}
+.rv-card.removed .rv-in{text-decoration:line-through}
+.rv-row .rv-del{flex:none;white-space:nowrap}
+.rv-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+}

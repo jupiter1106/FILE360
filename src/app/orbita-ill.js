@@ -1,3 +1,6 @@
+import { aggiungiStile } from './fondamenta.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-orbita-ill.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-orbita-ill');
 /* ---------- Home «Orbita»: le 49 illustrazioni dei servizi ----------
    Ognuna è disegnata per il suo servizio, con contenuti veri (dati di esempio inventati). Classi con il prefisso «o-»
    (stili in ds.css, sotto «.orb-il»). Entrano nella pagina solo quando il riquadro si avvicina allo schermo. */

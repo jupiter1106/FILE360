@@ -2,7 +2,7 @@ import { inParallel, openPdf, parallelSlots, sec, workspace } from './attrezzi-p
 import { checkbox, fmtSize, iconBtn, loadLib, modal, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt } from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Flow } from './documento-attivo.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
@@ -10,6 +10,8 @@ import { onLeave } from './navigazione.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './ocr-motore.js';
 import { makeOCRPrep } from './ocr-preparazione.js';
 import { ScanKit, sorgenteScanKit } from './scan-kit.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-migliora.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-migliora');
 /* Migliora scansioni e foto: lo strumento, prima/dopo, confronto pagina per pagina */
 /* le pagine in parallelo, nei worker (se il browser li ha); altrimenti nella pagina */
 export const ScanWork = (() => {

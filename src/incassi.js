@@ -2,12 +2,14 @@ import { openPdf, testoDaByte, tick, workspace } from './app/attrezzi-pdf.js';
 import { carica, download, isImage, pdfSafe, plural, showResult, toast } from './app/avvio.js';
 import { XlsxOut } from './app/excel.js';
 import { FattureKit } from './app/fatture-kit.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { imagesToPdfFile } from './app/immagini.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, StandardFonts, librerie } from './app/librerie.js';
 import { makeOcrWorker } from './app/ocr-motore.js';
 import { BankRead, DocRead } from './pro/letture.js';
+import STILE_DEL_MODULO from './stile/moduli/incassi.css';
+aggiungiStile(STILE_DEL_MODULO, 'incassi');
 /* =====================================================================
    Incassi e pagamenti veri: l'estratto conto abbinato alle fatture emesse e ricevute. Quali fatture sono state davvero
    incassate o pagate, quando, con quanto ritardo; quali sono scadute e non saldate (con il sollecito già scritto); quali

@@ -1,8 +1,11 @@
 import { toastActions } from './app/avvio.js';
+import { aggiungiStile } from './app/fondamenta.js';
 import { nav } from './app/navigazione.js';
 import { dettaglio, on } from './compiti/modulo-dettaglio.js';
 import { V, disegna, vista } from './compiti/pagina.js';
 import { Rete } from './rete.js';
+import STILE_DEL_MODULO from './stile/moduli/compiti.css';
+aggiungiStile(STILE_DEL_MODULO, 'compiti');
 /* =====================================================================
    Compiti: il lavoro da fare, tuo e dello studio.
    Un compito ha titolo, scadenza (con l'ora, se serve), descrizione, allegati, priorità, etichette, sotto-passi,

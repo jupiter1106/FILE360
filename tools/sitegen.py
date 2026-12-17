@@ -148,7 +148,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     html = re.sub(r'(<meta charset="utf-8"\s*/?>)', lambda m: m.group(1) + '\n' + head_extra, html, count=1)
     html = html.replace('<link rel="icon" href="data:,">', '')
     # senza JavaScript (motori di ricerca, browser con gli script spenti): niente animazione d'apertura, il contenuto si vede
-    html = html.replace('</head>', '<noscript><style>#intro{display:none!important}.app{opacity:1!important;visibility:visible!important}</style></noscript>\n</head>', 1)
+    html = html.replace('</head>', '<noscript><style>@layer ds{#intro{display:none!important}.app{opacity:1!important;visibility:visible!important}}</style></noscript>\n</head>', 1)
 
     # 4. motore OCR e modelli di lingua, accanto alle pagine
     nm = ROOT / 'node_modules'
@@ -218,7 +218,7 @@ def info_pages(out: pathlib.Path, base_html: str, cfg: dict, cloud: bool, versio
     mail = (cfg.get('contatto') or '').strip()
     owner = (cfg.get('titolare') or '').strip()
     today = datetime.date.today()
-    style = """<style>
+    style = """<style>@layer ds{
 .ip{max-width:760px;margin:0 auto;padding:28px 20px 64px;font:16px/1.65 var(--font);color:var(--ink)}
 .ip-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
 .ip-brand{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:600 20px/1 var(--font-display)}
@@ -237,7 +237,7 @@ def info_pages(out: pathlib.Path, base_html: str, cfg: dict, cloud: bool, versio
 .ip-foot{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;color:var(--muted)}
 .ip-foot a{color:var(--ink)}
 @media (max-width:560px){.ip table,.ip thead,.ip tbody,.ip tr,.ip td{display:block}.ip thead{display:none}.ip tr{border-bottom:1px solid var(--line);padding:8px 0}.ip td{border:0;padding:2px 0}}
-</style>"""
+}</style>"""
     foot = ('<nav class="ip-foot" aria-label="Informazioni"><a href="/">Tutti gli strumenti</a><a href="/informazioni/">Informazioni</a>'
             '<a href="/privacy/">Privacy</a><a href="/termini/">Condizioni d’uso</a><a href="/informazioni/#contatti">Contatti e segnalazioni</a></nav>')
 

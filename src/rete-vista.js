@@ -1,11 +1,13 @@
 import { download, iconBtn, modal, toast } from './app/avvio.js';
-import { IS_TOUCH, h, ic } from './app/fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './app/fondamenta.js';
 import { handoff, onLeave } from './app/navigazione.js';
 import { pagePath } from './app/sito-pagine.js';
 import { Passa } from './passa.js';
 import { QR } from './pro/qr.js';
 import { SchermoUI } from './rete-schermo.js';
 import { Rete } from './rete.js';
+import STILE_DEL_MODULO from './stile/moduli/rete-vista.css';
+aggiungiStile(STILE_DEL_MODULO, 'rete-vista');
 /* Rete dello studio: la vista (chat, persone, file) */
 // opz.codice: il codice dello studio arrivato dal QR dello studio (si propone nel campo, si entra con «Entra»)
 export function vistaRete(main, opz = {}) {

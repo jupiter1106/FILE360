@@ -1,5 +1,7 @@
 import { Ads } from './documento-attivo.js';
-import { SITE_BASE, h, ic } from './fondamenta.js';
+import { SITE_BASE, aggiungiStile, h, ic } from './fondamenta.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-pubblicita.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-pubblicita');
 /* file360 · Spazi pubblicitari: sponsor, AdSense e anteprima (nel nucleo resta la facciata Ads, che li accende solo se configurati) */
 export const AdsCorpo = (() => {
   const { C, FORMAT } = Ads,

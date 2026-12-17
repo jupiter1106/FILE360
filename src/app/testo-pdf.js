@@ -1,5 +1,5 @@
 import { Flow } from './documento-attivo.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { dropOpens, starWrap } from './home.js';
 import { PDFLib } from './librerie.js';
 import { Favs } from './preferiti-comandi.js';
@@ -9,6 +9,8 @@ import { applyBlocks } from './testo-pdf/blocchi.js';
 import { MAC, STDENC, WIN, glyphUni, makeFont, parseContent, parseTT } from './testo-pdf/contenuto.js';
 import { applyEdits, collectUsage, interpret, matchLine, pageContent, pageFonts } from './testo-pdf/righe.js';
 import { cropPage, removeLines } from './testo-pdf/tabelle-ritaglio.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-testo-pdf.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-testo-pdf');
 /* file360 · motore del testo PDF (PT) e schede degli strumenti fuori dalla home: arrivano con gli strumenti */
 /* =====================================================================
    Motore testo PDF

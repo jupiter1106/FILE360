@@ -1,0 +1,13 @@
+/* Stile di pro/conta-parole.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.wc-main{display:flex;flex-direction:column;gap:14px;max-width:1000px;margin:0 auto;width:100%}
+.wc-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,16px);padding:var(--s-4);display:flex;flex-direction:column;gap:14px}
+.wc-ta{min-height:220px;font:400 16px/1.6 var(--font);resize:vertical}
+.wc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wc-card{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface)}
+.wc-limit{display:flex;flex-direction:column;gap:6px;font:600 13px/1.3 var(--font)}
+.wc-bar{height:10px;border-radius:var(--r-full);background:var(--surface-2,var(--line));overflow:hidden}
+.wc-bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:18px}
+.wc-lim{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+}

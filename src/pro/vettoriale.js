@@ -1,9 +1,11 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageCanvas, seg, showResult, stripExt, toast } from '../app/avvio.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { decodeImageFile } from '../app/immagini.js';
 import { withBusy } from '../app/lavori.js';
 import { Stamps } from './conforme.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-vettoriale.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-vettoriale');
 /* Immagine in SVG */
 /* ---------- immagine in SVG: sfondo tolto, colori ridotti, contorni tracciati in curve (timbri, loghi, firme) ---------- */
 const Tracer = (() => {

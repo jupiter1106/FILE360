@@ -1,0 +1,23 @@
+/* Stile di app/attrezzi-pdf.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+@media (max-width:980px){
+.side-scroll{overflow:visible}
+}
+@media (max-width:640px){
+.side-scroll{padding:18px max(16px,env(safe-area-inset-right,0px)) 18px max(16px,env(safe-area-inset-left,0px))}
+}
+}
+@layer ds{
+.sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details.adv > summary .adv-sum{font:var(--t-caption);color:var(--muted);flex-basis:100%;padding-left:17px}
+details.adv[open] > summary .adv-sum{display:none}
+.tbtn .lbl-s{display:none}
+@media (max-width:980px){
+.tbtn .lbl-s{display:block;font-size:12px;font-weight:600;line-height:1.15;letter-spacing:.01em}
+}
+.cf-msg{font:500 16px/1.5 var(--font);margin:0}
+@media (max-width:900px){
+.ws.ct-ws[data-vista="anteprima"] > .side > .side-scroll{display:none}
+}
+}

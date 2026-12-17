@@ -1,12 +1,14 @@
 import { inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfWithPages, say, sec, tick, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, iconBtn, pdfSafe, plural, renderPageCanvas, saveDoc, seg, showResult, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IS_TOUCH, h, ic, pigro } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, degrees, rgb } from './librerie.js';
 import { handoff } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-impagina.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-impagina');
 /* =====================================================================
    Impaginazione: tutte le pagine nello stesso formato (A4…), più pagine per foglio, libretto da
    stampare fronte/retro, margini (per la rilegatura o rifilati), pagine doppie divise in due.

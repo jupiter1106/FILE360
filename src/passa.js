@@ -1,6 +1,6 @@
 import { Stato } from './app/avvio.js';
 import { codedError } from './app/errori.js';
-import { IS_SITE, SITE_BASE, h, ic } from './app/fondamenta.js';
+import { IS_SITE, SITE_BASE, aggiungiStile, h, ic } from './app/fondamenta.js';
 import { nav } from './app/navigazione.js';
 import { pagePath } from './app/sito-pagine.js';
 import { SEO } from './app/strumenti-elenco.js';
@@ -8,6 +8,8 @@ import { QR } from './pro/qr.js';
 import { Telefono } from './telefono.js';
 // jsQR (Apache 2.0, dipendenza npm jsqr): lettore di codici QR, dalla fotocamera e dalle immagini, sul dispositivo
 import jsQR from 'jsqr';
+import STILE_DEL_MODULO from './stile/moduli/passa.css';
+aggiungiStile(STILE_DEL_MODULO, 'passa');
 /* =====================================================================
    Invia file: tra telefono e computer, direttamente, cifrato, senza cloud né account.
    Il computer mostra un QR (un indirizzo di file360 con i dati del collegamento dopo il «#», che non arriva mai al

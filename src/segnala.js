@@ -1,10 +1,12 @@
 import { Stato, download, fmtSize, modal, toast } from './app/avvio.js';
 import { Flow } from './app/documento-attivo.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { handoff, nav } from './app/navigazione.js';
 import { Novita } from './app/novita.js';
 import { zipOutputs } from './app/risultato.js';
 import { TOOLS } from './app/strumenti-elenco.js';
+import STILE_DEL_MODULO from './stile/moduli/segnala.css';
+aggiungiStile(STILE_DEL_MODULO, 'segnala');
 /* ---------- Segnalazioni e idee ----------
    Chi usa file360 manda un problema, un'idea o una miglioria, anche con il file che non viene elaborato bene: diventa
    un caso di prova per migliorare. Tutto viene cifrato qui, nel browser, con la chiave pubblica di chi sviluppa file360

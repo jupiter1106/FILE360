@@ -1,7 +1,7 @@
 import { openPdf, parallelSlots, sec, storiaModifiche, toolBtn, workspace } from './attrezzi-pdf.js';
 import { carica, checkbox, loadLib, plural, seg, toastActions } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Jobs, withBusy } from './lavori.js';
 import { disponibile, pdfDocument } from './librerie.js';
 import { onLeave } from './navigazione.js';
@@ -12,6 +12,8 @@ import { oscuraRicerca } from './oscura/ricerca.js';
 import { statoOscura } from './oscura/stato.js';
 import { PiiKit } from './pii.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-oscura.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-oscura');
 /* Oscura: lo strumento */
 export async function startRedact(stage, files, _tool, auto = null) {
   // lo stato di questa apertura, condiviso con le parti della cartella oscura/ (stato.js e le fabbriche)

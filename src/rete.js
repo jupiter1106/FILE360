@@ -1,5 +1,5 @@
 import { Stato, download, toast, toastActions } from './app/avvio.js';
-import { IS_TOUCH } from './app/fondamenta.js';
+import { IS_TOUCH, aggiungiStile } from './app/fondamenta.js';
 import { nav } from './app/navigazione.js';
 import { Passa } from './passa.js';
 import { avvisa, chiediAvvisi, coda, inCoda, muta } from './rete/avvisi.js';
@@ -47,6 +47,8 @@ import {
   smettiDiGuardare,
   trasmissioni,
 } from './rete/schermo.js';
+import STILE_DEL_MODULO from './stile/moduli/rete.css';
+aggiungiStile(STILE_DEL_MODULO, 'rete');
 /* =====================================================================
    Rete dello studio: i computer dello stesso studio si mandano file come in una cartella condivisa.
    - Si entra una volta sola con il codice dello studio (16 caratteri); poi si sceglie il computer e si manda.

@@ -1,12 +1,14 @@
 import { Moduli, Stato, canvasToBytes, carica, closeAllModals, download, fmtSize, loadImage, modal, plural, seg, segnala, stripExt, toast } from './avvio.js';
 import { Ads, Flow, Preview } from './documento-attivo.js';
 import { Errors } from './errori.js';
-import { IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_ARTIFACT, IS_SITE, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
 import { nav } from './navigazione.js';
 import { Projects } from './progetti.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-risultato.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-risultato');
 
 /* «Segnala questo risultato»: il file di partenza e quello prodotto sono già allegati (si possono togliere) con i dati che
    servono a rifare la prova; nulla parte senza il consenso esplicito nella finestra */

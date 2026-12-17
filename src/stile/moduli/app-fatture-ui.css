@@ -1,0 +1,79 @@
+/* Stile di app/fatture-ui.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.ft-main{display:flex;flex-direction:column;gap:14px;position:relative}
+.ft-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ft-ht{display:flex;align-items:baseline;gap:10px;min-width:0}
+.ft-title{margin:0;font-size:18px;letter-spacing:-.02em}
+.ft-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ft-search{width:260px;max-width:100%;height:34px}
+.ft-tw{border:1px solid var(--line);border-radius:var(--r);overflow:auto;box-shadow:var(--shadow-sm);max-height:calc(100vh - 250px)}
+.ft-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+.ft-table thead th{position:sticky;top:0;z-index:2;background:var(--ink);color:#fff;text-align:left;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:9px 10px;white-space:nowrap}
+:root[data-theme="dark"] .ft-table thead th{background:#2A2C33}
+@media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]) .ft-table thead th{background:#2A2C33}
+}
+.ft-table thead th:first-child{border-top-left-radius:var(--r)}
+.ft-table thead th:last-child{border-top-right-radius:var(--r)}
+.ft-table th.ord{cursor:pointer;user-select:none}
+.ft-table th.ord:hover,.ft-table th.ord:focus-visible{outline:0}
+.ft-table tbody tr{cursor:pointer;transition:background .12s}
+.ft-table tbody tr:hover td{background:var(--surface-2)}
+.ft-table tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--hue)}
+.ft-table .num{text-align:right;white-space:nowrap}
+.ft-table th.num{text-align:right}
+.ft-table .docnum{font-weight:700;white-space:nowrap}
+.ft-table .de{min-width:220px}
+.ft-table .iva{color:var(--muted);font-size:12px}
+.ft-table mark{background:color-mix(in srgb,var(--hue) 22%,transparent);color:inherit;border-radius:var(--r-xs);padding:0 1px}
+.ft-tipo{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:var(--r-xs);background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.ft-orig{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;padding:2px 5px;border-radius:var(--r-xs);vertical-align:1px}
+.ft-warn{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--warn);color:#fff;font-size:12px;font-weight:700;vertical-align:1px;cursor:help}
+.ft-deriv{color:var(--muted);font-weight:600;cursor:help}
+.ft-table tfoot{position:sticky;bottom:0;z-index:2}
+.ft-table tfoot td{background:var(--surface-2);font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
+.ft-table tfoot tr.second td{background:color-mix(in srgb,var(--hue) 8%,var(--surface-2));font-weight:700;border-top:1px solid var(--line)}
+.ft-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:56px 20px;border:1.5px dashed var(--line-2);border-radius:var(--r);background:var(--surface);color:var(--muted)}
+.ft-err{border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line));background:color-mix(in srgb,var(--danger) 5%,var(--surface));border-radius:var(--r);padding:12px 14px}
+.ft-err-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ft-err ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;font-size:13px}
+.ft-err li b{font-weight:700;word-break:break-all}
+.ft-err li span{color:var(--muted)}
+.ft-modo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ft-mode{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);border:1.5px solid var(--line);background:var(--surface);color:var(--ink-2);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.ft-note{margin:8px 0 0}
+.ft-spec{margin-top:10px;padding:9px 11px;border-radius:var(--r-sm);background:var(--surface-2);display:flex;flex-direction:column;gap:3px}
+.ft-name{font:600 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow-wrap:anywhere}
+.ft-f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ft-act{text-align:center}
+.ft-prev-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ft-att{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0 12px}
+.ft-att .sec-t{margin-right:4px}
+.ft-pages{display:flex;flex-direction:column;align-items:center;gap:12px;max-height:72vh;overflow:auto;background:var(--page-bg);border-radius:var(--r);padding:14px}
+.ft-page{background:#fff;box-shadow:var(--shadow);border-radius:var(--r-xs);max-width:100%;height:auto}
+@media (max-width:1180px){
+.ft-table .hide-m{display:none}
+}
+@media (max-width:980px){
+.ft-act{display:none}
+}
+@media (max-width:640px){
+.ft-table .hide-s{display:none}
+.ft-search{width:100%}
+.ft-tools{width:100%}
+.ft-tw{max-height:62vh}
+.ft-table .cp{min-width:120px}
+.ft-table .de{min-width:160px}
+}
+}
+@layer ds{
+.ft-table th.ord:hover,.ft-table th.ord:focus-visible{color:var(--hue-ink)}
+.ft-table tbody tr.sel td{background:var(--hue-soft)}
+.ft-orig{background:var(--hue-soft);color:var(--hue-ink)}
+.ft-tw{overflow-x:auto;}
+.ft-tw{background:var(--surface)}
+.ft-sh{position:sticky;left:0;top:0;width:100%;height:0;z-index:5;pointer-events:none;display:block}
+.pag-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.pag-bar button em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+}

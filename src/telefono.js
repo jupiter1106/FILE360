@@ -1,11 +1,13 @@
 import { iconBtn, modal, seg, toast } from './app/avvio.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Passa, PassaSessione } from './passa.js';
 import { QR } from './pro/qr.js';
 import { aggancia, annuncia, ascolta, ascoltaAbbinamenti, chiama } from './telefono/abbinamento.js';
 import { RICHIESTE, Raccolta, elabora, inImmagini, inPdf } from './telefono/computer.js';
 import { FIRMA_AR, Firma, disegnaTratti } from './telefono/firma.js';
 import { Scanner, nitidezza, rileva } from './telefono/scanner.js';
+import STILE_DEL_MODULO from './stile/moduli/telefono.css';
+aggiungiStile(STILE_DEL_MODULO, 'telefono');
 /* =====================================================================
    Dal telefono: il telefono come scanner, fotocamera e (F2) penna del computer.
    - Il computer chiede («Scansiona col telefono» in ogni riquadro dei file): mostra il QR di Invia file e avvisa i

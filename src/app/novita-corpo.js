@@ -1,9 +1,11 @@
 import { iconBtn, modal, plural } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { PAGES, h, ic } from './fondamenta.js';
+import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { VERSIONI } from './versioni.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-novita-corpo.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-novita-corpo');
 /* file360 · Novità: la scheda delle novità e la cronologia delle versioni (nel nucleo restano VERSIONI e la facciata Novita) */
 export const NovitaCorpo = (() => {
   const quando = x => (x.data ? new Date(x.data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : x.quando);

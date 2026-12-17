@@ -1,0 +1,24 @@
+/* Stile di app/visore.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.v-thumbs{overflow-y:auto;border-right:1px solid var(--line);background:var(--surface);padding:12px 10px;display:flex;flex-direction:column;gap:12px}
+.v-nav,.v-zoomctl{display:flex;align-items:center;gap:2px}
+.v-pageno,.v-zoom{font-size:13px;font-weight:700;min-width:62px;text-align:center;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.v-scroll{flex:1;overflow:auto;display:flex;padding:24px 24px 86px;background:var(--page-bg);min-height:0}
+.v-canvas{position:absolute;inset:0;width:100%;height:100%}
+@media (max-width:980px){
+.v-thumbs{display:none}
+}
+@media (max-width:640px){
+.v-scroll{padding:12px 12px 74px}
+.v-pageno,.v-zoom{min-width:48px}
+}
+}
+@layer ds{
+@media (min-width:900px) and (pointer:fine){
+.app .v-scroll{zoom:calc(1 / 1.1)}
+}
+@media (max-width:640px){
+.tool[data-ha~="docbar"] .v-scroll{padding-top:8px}
+}
+}

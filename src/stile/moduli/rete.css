@@ -1,0 +1,21 @@
+/* Stile di rete.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.ch-pill{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:40;display:inline-flex;align-items:center;gap:var(--s-2);max-width:calc(100vw - 32px);min-height:48px;padding:0 var(--s-4) 0 var(--s-2);border:0;border-radius:var(--r-full);background:var(--ink);color:var(--surface);box-shadow:var(--shadow-lg);font:600 14px/18px var(--font);cursor:pointer;animation:wbf-in .4s var(--e-out) both}
+.ch-pill span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-pill-n{display:grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border-radius:var(--r-full);background:var(--danger-fill);color:#fff;font:700 14px/1 var(--font)}
+.ch-pill:hover{transform:translateY(-1px)}
+html[data-anim=off] .ch-pill{animation:none}
+.ch-avvisi{position:fixed;top:76px;right:var(--s-4);z-index:280;display:flex;flex-direction:column;gap:var(--s-2);width:min(360px,calc(100vw - 2 * var(--s-4)))}
+.ch-nota{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
+.ch-nota.nuovo{animation:ch-av-in .35s ease-out}
+html[data-anim=off] .ch-nota.nuovo{animation:none}
+.ch-av-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
+.ch-av-h b{font:600 14px/18px var(--font);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-av-c p{margin:0;font:400 14px/20px var(--font);color:var(--ink);overflow-wrap:anywhere}
+.ch-av-c p + p{margin-top:2px}
+.ch-av-az{display:flex;gap:var(--s-2)}
+.ch-av-r{display:flex;gap:var(--s-2)}
+.ch-av-r[hidden]{display:none}
+.ch-av-perm{align-self:flex-start}
+}

@@ -1,0 +1,11 @@
+/* Stile di office/commenti.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.an-modes{flex-wrap:wrap}
+.an-box{position:absolute;padding:2px 4px;border:1px solid;background:#fff;color:#7a1d16;line-height:1.2;overflow:hidden;cursor:pointer;white-space:pre-wrap}
+.an-drag{position:absolute;border:1px dashed var(--focus);background:color-mix(in srgb,var(--focus) 10%,transparent);pointer-events:none}
+.an-list{display:flex;flex-direction:column;gap:var(--s-2)}
+.an-row{display:flex;flex-direction:column;gap:6px;padding:var(--s-2) var(--s-3);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.an-quote{color:var(--ink-2);font-style:italic}
+.an-old summary{cursor:pointer;color:var(--muted)}
+}

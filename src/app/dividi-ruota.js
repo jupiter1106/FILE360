@@ -3,11 +3,13 @@ import { carica, checkbox, clamp, iconBtn, loadLib, plural, saveDoc, seg, setTex
 import { DocStruct } from './docstruct.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { onLeave } from './navigazione.js';
 import { pageCard } from './strumenti-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-dividi-ruota.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-dividi-ruota');
 /* Strumenti di pagina: Dividi e Ruota */
 /* ----------------------------- DIVIDI ------------------------------ */
 export async function startSplit(stage, files, tool, opt = {}) {

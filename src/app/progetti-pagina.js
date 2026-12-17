@@ -1,11 +1,13 @@
 import { Store } from './archivio.js';
 import { carica, download, fmtSize, iconBtn, isPdf, modal, plural, stripExt, toast } from './avvio.js';
 import { Preview } from './documento-attivo.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { handoff, nav, onLeave } from './navigazione.js';
 import { Projects } from './progetti.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-progetti-pagina.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-progetti-pagina');
 /* file360 · Progetti: la pagina (nel nucleo restano il salvataggio, «Riprendi» e la facciata Projects) */
 export const ProgettiPagina = (() => {
   const { getBytes, openProject, remove, rename, list, gc, ST, ago, counts } = Projects;

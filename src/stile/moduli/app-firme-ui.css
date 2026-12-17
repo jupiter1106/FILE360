@@ -1,0 +1,9 @@
+/* Stile di app/firme-ui.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.sig-ck{padding:2px 12px 8px;display:flex;flex-direction:column;gap:4px}
+.fx-box{padding:20px;overflow:auto;height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.fx-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fx-pre{margin:0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:none}
+.fx-img{max-width:100%;border-radius:var(--r-sm);box-shadow:var(--shadow)}
+}

@@ -1,0 +1,26 @@
+/* Stile di app/assistente.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.as-wrap{max-width:960px;margin:0 auto;padding:8px 4px 110px}
+.as-files{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.as-file{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.as-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+.as-q{margin:6px 0 12px;font-size:22px}
+.as-goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.as-goal{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 10px;text-align:left;padding:12px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--surface);align-items:center}
+.as-gi{grid-row:1/3;width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--surface-2,var(--surface-2));color:var(--accent)}
+.as-askrow{margin-top:12px;gap:8px}
+.as-ask{flex:1}
+.as-recipes{margin-top:18px}
+.as-rc{display:inline-flex;gap:6px;align-items:center}
+.as-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}
+.as-sug{margin-top:10px}
+.as-plan{margin-top:22px}
+.as-steps{display:flex;flex-direction:column;gap:6px}
+.as-step{display:grid;grid-template-columns:auto auto auto 1fr;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);opacity:.6}
+.as-st{display:flex;flex-direction:column}
+.as-par{margin-top:12px;max-width:420px}
+.as-foot{position:sticky;bottom:0;padding:14px 0;background:linear-gradient(transparent,var(--bg) 30%);display:flex;justify-content:flex-end}
+.as-foot .btn-run{min-width:300px}
+.as-save{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0;padding:10px 12px;border:1px dashed var(--line-2);border-radius:var(--r)}
+}

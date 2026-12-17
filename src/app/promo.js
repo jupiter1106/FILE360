@@ -1,5 +1,6 @@
-import { inLegacy } from './attrezzi-pdf.js';
+import { nelLivello } from './attrezzi-pdf.js';
 import { h } from './fondamenta.js';
+import CSS from '../stile/promo.css';
 /* file360 · Promo: il brevissimo «video» accanto al caricamento del file (arriva con lo strumento) */
 /* =====================================================================
    Promo — accanto al caricamento del file, un brevissimo «video» animato in loop
@@ -19,52 +20,12 @@ export const Promo = (() => {
   const EASE = 'cubic-bezier(.45,0,.25,1)',
     POP = 'cubic-bezier(.3,1.45,.5,1)',
     LIN = 'linear';
-  const CSS = `
-.pv{position:relative;width:100%;max-width:340px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px 10px 12px;animation:pvEnter .7s cubic-bezier(.2,.8,.2,1) both .15s}
-.pv-stage{position:relative;height:178px;border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--hue) 20%,var(--surface)) 0%,color-mix(in srgb,var(--hue) 6%,var(--surface)) 60%,var(--surface-2) 100%)}
-.pv-stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--hue) 22%,transparent) 1px,transparent 1.2px);background-size:14px 14px;opacity:.35}
-.pv-scene{position:absolute;left:50%;top:0;width:320px;height:178px;margin-left:-160px}
-.pv-scene *{box-sizing:border-box}
-.pv-scene [data-a],.pv-scene .ab{position:absolute}
-.pv-doc{background:#fff;border-radius:6px;box-shadow:0 6px 16px rgba(20,20,30,.14),0 0 0 1px rgba(20,20,30,.06);padding:9px 7px 0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
-.pv-doc .hd{height:6px;border-radius:3px;width:58%;margin-bottom:2px;background:var(--hue);flex:none}
-.pv-doc b{display:block;height:3px;border-radius:2px;background:#D5D7DE;flex:none}
-.pv-doc b.k{background:#3A3D46}
-.pv-pile{box-shadow:4px 4px 0 -1px #fff,4px 4px 0 0 rgba(20,20,30,.12),8px 8px 0 -1px #fff,8px 8px 0 0 rgba(20,20,30,.09),0 10px 22px rgba(20,20,30,.16)!important;overflow:visible!important}
-.pv-tag{position:absolute;right:-3px;bottom:7px;font:800 8px/1 var(--font);letter-spacing:.04em;color:#fff;padding:3px 5px;border-radius:4px;font-style:normal;white-space:nowrap}
-.pv-chip{display:flex;align-items:center;gap:6px;background:#fff;color:#1d1f25;border-radius:9px;padding:6px 9px;font:700 10.5px/1 var(--font);box-shadow:0 6px 14px rgba(20,20,30,.13);white-space:nowrap}
-.pv-chip>i{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;color:#fff;font:800 7px/1 var(--font);font-style:normal;flex:none}
-.pv-chip .g{color:#15803D;font-weight:800}
-.pv-ok{width:22px;height:22px;border-radius:50%;background:#16A34A;color:#fff;display:grid;place-items:center;box-shadow:0 4px 10px rgba(22,163,74,.4)}
-.pv-dl{display:flex;align-items:center;gap:5px;background:var(--hue);color:#fff;border-radius:99px;padding:6px 11px;font:750 10px/1 var(--font);box-shadow:0 6px 14px color-mix(in srgb,var(--hue) 40%,transparent);white-space:nowrap}
-.pv-cur{width:18px;height:18px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));z-index:9;left:0;top:0}
-.pv-scene .pv-row{display:grid;font:600 7px/1 var(--font);color:#333;background:#fff}
-.pv-scene .pv-row span{border-right:1px solid #E3E6EA;border-bottom:1px solid #E3E6EA;padding:3.5px 4px;white-space:nowrap;overflow:hidden}
-.pv-scene .pv-row span.n{text-align:right;font-variant-numeric:tabular-nums}
-.pv-scene .pv-row.h span{background:#17181C;color:#fff;font-weight:800;border-color:#2c2e35}
-.pv-sheet{border-radius:6px;overflow:hidden;box-shadow:0 6px 16px rgba(20,20,30,.16)}
-.pv-spin{display:block;width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--hue) 25%,#fff);border-top-color:var(--hue);animation:pvSpin .7s linear infinite}
-.pv-cap{position:relative;height:40px;margin:10px 4px 0}
-.pv-cap span{position:absolute;inset:0;font-weight:750;font-size:14.5px;line-height:1.25;letter-spacing:-.01em;color:var(--ink)}
-.pv-cap span em{font-style:normal;color:color-mix(in oklab,var(--hue) 72%,var(--ink))}
-.pv-foot{display:flex;align-items:center;gap:8px;margin:2px 4px 0;font-size:11.5px;color:var(--ink-2);font-weight:650}
-.pv-bar{position:relative;flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
-.pv-bar i{position:absolute;inset:0;background:var(--hue);transform-origin:left}
-.pv-dot{width:7px;height:7px;border-radius:50%;background:#E5484D;animation:pvRec 1.2s ease-in-out infinite}
-@keyframes pvEnter{from{clip-path:inset(0 0 0 100% round 20px);transform:translateX(40px) scale(.97)}to{clip-path:inset(0 0 0 0 round 20px);transform:none}}
-@keyframes pvEnterUp{from{clip-path:inset(0 0 100% 0 round 20px);transform:translateY(18px) scale(.97)}to{clip-path:inset(0 0 0 0 round 20px);transform:none}}
-@media (max-width:980px){.pv{animation-name:pvEnterUp}}
-.pv-ferma [data-a]{animation-play-state:paused}
-@keyframes pvRec{0%,100%{opacity:1}50%{opacity:.25}}
-@keyframes pvSpin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.pv{animation:none}.pv-dot,.pv-spin{animation:none}}
-`;
   let injected = false;
   const inject = () => {
     if (injected) return;
     injected = true;
     if (document.getElementById('promo-css')) return;
-    document.head.append(h('style', { id: 'promo-css' }, inLegacy(CSS)));
+    document.head.append(h('style', { id: 'promo-css' }, nelLivello('legacy', CSS)));
   };
 
   /* —— tracce: uno stato che si porta avanti, un fotogramma per ogni .at() —— */
@@ -789,7 +750,7 @@ export const Promo = (() => {
           .join('') +
         '}\n';
     }
-    document.head.append(h('style', { dataset: { pv: id } }, css));
+    document.head.append(h('style', { dataset: { pv: id } }, nelLivello('ds', css)));
   }
 
   function card(id, t) {

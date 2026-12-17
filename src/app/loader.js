@@ -1,6 +1,7 @@
-import { inLegacy } from './attrezzi-pdf.js';
+import { nelLivello } from './attrezzi-pdf.js';
 import { PAGES, h } from './fondamenta.js';
 import { TOOLS } from './strumenti-elenco.js';
+import BASE from '../stile/attesa.css';
 /* file360 · Loader: le animazioni d'attesa di ogni strumento (arrivano con lo strumento) */
 /* =====================================================================
    Loader — durante l'attesa, una piccola animazione in loop dedicata allo strumento
@@ -24,22 +25,6 @@ export const Loader = (() => {
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 1.5c.6 5.3 3.2 8 10.5 10.5-7.3 2.5-9.9 5.2-10.5 10.5C11.4 17.2 8.8 14.5 1.5 12 8.8 9.5 11.4 6.8 12 1.5z" fill="var(--hue)"/></svg>`;
   const SWAP =
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
-  const BASE = `
-.ld{position:relative;width:224px;height:126px;margin:0 auto 12px;border-radius:16px;overflow:hidden;background:radial-gradient(120% 100% at 0% 0%,color-mix(in srgb,var(--hue) 18%,var(--surface)) 0%,color-mix(in srgb,var(--hue) 5%,var(--surface)) 62%);border:1px solid color-mix(in srgb,var(--hue) 16%,var(--line))}
-.ld::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--hue) 24%,transparent) 1px,transparent 1.2px);background-size:13px 13px;opacity:.35}
-.ld svg *{position:static}
-.ld *{position:absolute;box-sizing:border-box;font-style:normal;animation-duration:${D}s;animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.45,0,.25,1)}
-.ld-pg{width:46px;height:60px;background:#fff;border-radius:5px;box-shadow:0 5px 14px rgba(20,20,30,.15),0 0 0 1px rgba(20,20,30,.06)}
-.ld-pg::before{content:"";position:absolute;left:7px;right:9px;top:17px;bottom:8px;background:repeating-linear-gradient(#D7D9DF 0 2.5px,transparent 2.5px 7px);-webkit-mask:linear-gradient(90deg,#000 0 82%,transparent 82%) 0 0/100% 14px,linear-gradient(#000,#000);mask:linear-gradient(#000,#000)}
-.ld-pg::after{content:"";position:absolute;left:7px;top:8px;width:55%;height:5px;border-radius:3px;background:var(--hue)}
-.ld-pg.np::after{display:none}.ld-pg.np::before{top:9px}
-.ld-tag{font:800 7.5px/1 var(--font,system-ui);color:#fff;padding:3px 4.5px;border-radius:4px;letter-spacing:.04em;white-space:nowrap}
-.ld-ok{width:22px;height:22px;border-radius:50%;background:#16A34A;display:grid;place-items:center;box-shadow:0 4px 10px rgba(22,163,74,.4)}
-.ld-ok svg{position:static;width:13px;height:13px}
-.ld-chip{background:#fff;border-radius:7px;padding:4px 6px;font:750 8px/1 var(--font,system-ui);color:#1d1f25;box-shadow:0 4px 10px rgba(20,20,30,.13);white-space:nowrap}
-.ld-hue{background:var(--hue)}
-@media (prefers-reduced-motion:reduce){.ld *{animation-play-state:paused!important;animation-delay:-1.4s!important}}
-`;
   // ogni scena: html (in coordinate di un palcoscenico 224×126) e css con le sue animazioni
   const S = {
     comprimi: {
@@ -359,11 +344,11 @@ export const Loader = (() => {
   }
   let injected = new Set();
   function inject(id) {
-    if (!injected.size) document.head.append(h('style', { id: 'ld-css' }, inLegacy(BASE)));
+    if (!injected.size) document.head.append(h('style', { id: 'ld-css' }, nelLivello('legacy', BASE)));
     if (injected.has(id)) return;
     injected.add(id);
     // ogni scena con le classi dentro .ld-<id> per non pestarsi i piedi
-    document.head.append(h('style', { 'data-ld': id }, inLegacy(scope(S[id].css, id))));
+    document.head.append(h('style', { 'data-ld': id }, nelLivello('legacy', scope(S[id].css, id))));
   }
   function el(id) {
     id = ALIAS[id] || id;

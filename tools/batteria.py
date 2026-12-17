@@ -125,6 +125,11 @@ def main():
     # niente dichiarazioni CSS che la cascata batte sempre (fase 3.0): si tolgono con tools/build/css-ombre.py --scrivi
     v, s, rc = esegui('css-ombre', ['python3', 'tools/build/css-ombre.py', '--controlla'], {}, 300, None, out)
     riga('✓ css-ombre' if v else f'✗ css-ombre: dichiarazioni sempre battute (log in {out}/css-ombre.log)'); rosse += [] if v else ['css-ombre']
+    # niente selettori che non trovano nessun elemento (fase 3.2) né :has() che si possono scrivere come stati (fase 3.4)
+    v, s, rc = esegui('css-morte', ['python3', 'tools/build/css-morte.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-morte' if v else f'✗ css-morte: selettori con nomi che il codice non usa (log in {out}/css-morte.log)'); rosse += [] if v else ['css-morte']
+    v, s, rc = esegui('css-has', ['python3', 'tools/build/css-has.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-has' if v else f'✗ css-has: :has() da scrivere come stato (log in {out}/css-has.log)'); rosse += [] if v else ['css-has']
     # misure deterministiche (peso, codice, stile, repository) contro il riferimento: pochi secondi, sempre
     v, s, rc = esegui('misure-statiche', ['node', 'test/misure/misura.js', '--solo', 'statiche', '--controlla'], {}, 300, None, out)
     riga('✓ misure statiche' if v else f'✗ misure statiche: peggiorate oltre la tolleranza (log in {out}/misure-statiche.log)'); rosse += [] if v else ['misure-statiche']

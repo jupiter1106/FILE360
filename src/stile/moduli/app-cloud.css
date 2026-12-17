@@ -1,0 +1,20 @@
+/* Stile di app/cloud.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.cl-prov{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.cl-p{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);cursor:pointer;font:inherit;color:var(--ink);text-align:center}
+.cl-p:hover{border-color:var(--c)}
+.cl-pi{width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.cl-crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:13px}
+.cl-list{border:1px solid var(--line);border-radius:var(--r);max-height:min(52vh,420px);overflow:auto}
+.cl-item{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.cl-item.dir .ic:first-child{color:var(--gold)}
+.cl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.cl-wait{display:flex;gap:8px;align-items:center;padding:16px}
+.cl-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.cl-set{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.cl-uri{font-size:12px;background:var(--surface-2);padding:1px 6px;border-radius:var(--r-xs);word-break:break-all}
+@media (max-width:640px){
+.cl-prov{grid-template-columns:1fr}
+}
+}

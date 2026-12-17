@@ -1,7 +1,7 @@
 import { FONT_LABEL, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, seg, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IMG_ACCEPT, IS_ARTIFACT, h, ic } from './fondamenta.js';
+import { IMG_ACCEPT, IS_ARTIFACT, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
@@ -13,6 +13,8 @@ import { modificaSelezione } from './modifica/selezione.js';
 import { statoModifica } from './modifica/stato.js';
 import { onLeave } from './navigazione.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-modifica.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-modifica');
 /* =====================================================================
    Modifica PDF — editor come Word
    - il testo del PDF si riconosce a blocchi: paragrafi interi, celle di tabella, righe singole

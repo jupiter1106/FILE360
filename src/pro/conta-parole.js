@@ -2,7 +2,7 @@ import { openPdf, parseRanges, sec, testoDaByte, workspace } from '../app/attrez
 import { checkbox, closeAllModals, copyText, isImage, modal, plural, seg, showResult, stripExt, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
 import { XlsxOut } from '../app/excel.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { imagesToPdfFile } from '../app/immagini.js';
 import { withBusy } from '../app/lavori.js';
 import { JSZip } from '../app/librerie.js';
@@ -11,6 +11,8 @@ import { makeOcrWorker } from '../app/ocr-motore.js';
 import { batchRow } from '../app/ocr-strumento.js';
 import { XC } from './dati.js';
 import { DocRead } from './letture.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-conta-parole.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-conta-parole');
 /* Conteggio parole e caratteri */
 /* ---------- parole e caratteri (anche per le altre funzioni: Modifica, Word, Tesi) ---------- */
 export const WordStats = (() => {

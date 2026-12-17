@@ -5,7 +5,12 @@ import pathlib, sys, re, gzip, base64, subprocess
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
-DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: fuori dai livelli, quindi vince sempre sullo storico
+DS_FILES = ['ds-hue.css', 'ds.css']                     # il design system: livello «ds», dopo «legacy», quindi vince sempre sullo storico
+# Strati CSS (fase 3.1): l'ordine delle precedenze è scritto in testa al foglio, non conquistato con !important o con
+# selettori più lunghi. Ogni foglio dice il suo livello: lo stile dei moduli (src/stile/moduli), quello dei moduli che lo
+# portano con sé (src/stile/*.css), la mappa, la cartella ZIP e le pagine informative stanno in «ds» (prima stavano fuori
+# dai livelli accanto al design system: stessa cascata) o in «legacy».
+STRATI = '@layer legacy, ds;'
 LAZY_PDFJS = True
 # librerie esterne: dipendenze npm (package.json, versioni esatte in package-lock.json), lette da node_modules a ogni build.
 # Per aggiornarne una: npm install nome@versione, poi la batteria. Nessuna copia delle librerie nel repository.
@@ -91,7 +96,7 @@ def cartella_zip(out):
     assert '<!--' not in js and '</script' not in js.lower()
     def metti(nome, testo, est):
         b = testo.encode('utf-8'); f = f'{nome}.{hashlib.sha256(b).hexdigest()[:10]}.{est}'; (a / f).write_bytes(b); return '/assets/' + f
-    tema, css, jsu = metti('cartella-tema', TEMA_JS, 'js'), metti('cartella', rd('cartella/cartella.css'), 'css'), metti('cartella', js, 'js')
+    tema, css, jsu = metti('cartella-tema', TEMA_JS, 'js'), metti('cartella', '@layer ds{\n' + rd('cartella/cartella.css') + '\n}\n', 'css'), metti('cartella', js, 'js')
     html = rd('cartella/index.html').replace('__TEMA__', tema).replace('__STYLE__', '/assets/' + style).replace('__CSS__', css).replace('__JS__', jsu)
     (out / 'cartella').mkdir(exist_ok=True); (out / 'cartella' / 'index.html').write_text(html, encoding='utf-8')
     # lo script per il tasto destro di Windows: righe con a capo di Windows (cmd lo richiede), solo caratteri ASCII
@@ -160,7 +165,8 @@ def mappa_lib():
     bins = [(V / 'glifi' / f'{n}.pbf').read_bytes() for n in nomi]; idx, o = {}, 0
     for n, b in zip(nomi, bins): idx[n] = [o, len(b)]; o += len(b)
     stile = (V / 'stile.json').read_text(encoding='utf-8').replace('Noto Sans Italic', 'Noto Sans Regular')
-    ris = {'css': (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.css').read_text(encoding='utf-8'), 'stile': json.loads(stile), 'glifi': {'idx': idx, 'gz': base64.b64encode(gzip.compress(b''.join(bins), 9, mtime=0)).decode()}}
+    ris = {'css': '@layer ds{\n' + (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.css').read_text(encoding='utf-8') + '\n}',   # nel livello «ds», come il design system (fase 3.1)
+           'stile': json.loads(stile), 'glifi': {'idx': idx, 'gz': base64.b64encode(gzip.compress(b''.join(bins), 9, mtime=0)).decode()}}
     if (V / 'confini.json').exists(): ris['confini'] = json.loads((V / 'confini.json').read_text(encoding='utf-8'))   # province, 80 m (tools/mappa_dati.py confini)
     code = (NM / 'maplibre-gl' / 'dist' / 'maplibre-gl.js').read_text(encoding='utf-8') + '\n;' + (NM / 'pmtiles' / 'dist' / 'pmtiles.js').read_text(encoding='utf-8') + '\n;window.pmtiles=pmtiles;window.MAPPA_RISORSE=' + json.dumps(ris, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') + ';\n'
     for bad in ('<!--', '</script'):
@@ -169,7 +175,7 @@ def mappa_lib():
 def build():
     css = '\n'.join(rd(f) for f in CSS_FILES)
     if DS_FILES:
-        css = '@layer legacy{\n' + css + '\n}\n' + '\n'.join(rd(f) for f in DS_FILES)
+        css = STRATI + '\n@layer legacy{\n' + css + '\n}\n@layer ds{\n' + '\n'.join(rd(f) for f in DS_FILES) + '\n}\n'
     # il codice: i moduli ES di src/ uniti da esbuild (tools/build/bundle.js). Nel file unico il nucleo è scritto nella pagina
     # e i moduli rimandati sono blocchi compressi (gzip + base64), decompressi ed eseguiti la prima volta che servono
     import subprocess, json

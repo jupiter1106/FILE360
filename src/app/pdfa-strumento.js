@@ -1,13 +1,15 @@
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './avvio.js';
 import { Errors } from './errori.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
 import { handoff } from './navigazione.js';
 import { PDFA, pdfaYield } from './pdfa-conversione.js';
 import { PDFACheck } from './pdfa-verifica.js';
 import { Report } from './tipo-documento.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-pdfa-strumento.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-pdfa-strumento');
 /* PDF/A: profili, esito e strumento di conversione */
 const PDFA_PROFILES = [
   ['1b', 'PDF/A-1b'],

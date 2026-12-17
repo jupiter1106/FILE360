@@ -1,6 +1,8 @@
 import { download, modal, toast } from './avvio.js';
-import { IS_IOS, h, ic } from './fondamenta.js';
+import { IS_IOS, aggiungiStile, h, ic } from './fondamenta.js';
 import { Installa } from './installa.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-installa-guida.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-installa-guida');
 /* file360 · Installa: le istruzioni passo passo e lo script del tasto destro sugli ZIP (nel nucleo resta la facciata Installa) */
 export const InstallaGuida = (() => {
   // istruzioni dove il browser non ha un pulsante da chiamare (iPhone, iPad, Safari su Mac)

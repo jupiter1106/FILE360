@@ -1,7 +1,9 @@
 import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { h } from './fondamenta.js';
+import { aggiungiStile, h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-visore');
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {

@@ -1,0 +1,43 @@
+/* Stile di passa-ui.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.pa-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s-6);align-items:start}
+@media (max-width:760px){
+.pa-grid{grid-template-columns:1fr}
+}
+.pa-qr-cap{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;text-align:center}
+.pa-side{display:flex;flex-direction:column;gap:var(--s-4)}
+.pa-tel,.pa-abb{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-4);border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
+.pa-abb ol{margin:0;padding-left:var(--s-5);display:flex;flex-direction:column;gap:4px}
+.pa-abb-in{flex-wrap:wrap;gap:var(--s-2)}
+.pa-tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pa-switch{text-align:center}
+.pa-acts{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:center}
+.pa-drop{flex:1 1 320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:var(--s-4);border:2px dashed color-mix(in srgb,var(--pa) 50%,var(--line));border-radius:var(--r-xl);background:color-mix(in srgb,var(--pa) 5%,var(--surface));cursor:pointer;text-align:center;transition:background var(--d-2),border-color var(--d-2)}
+.pa-testobox{display:flex;flex-direction:column;gap:var(--s-2)}
+.pa-testobox[hidden]{display:none}
+.pa-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-2)}
+.pa-it{display:flex;align-items:flex-start;gap:var(--s-3);padding:var(--s-3);border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
+.pa-ic{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:var(--r);background:var(--surface-2);color:var(--ink-2)}
+.pa-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.pa-testo{overflow-wrap:anywhere;white-space:pre-wrap}
+.pa-open{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pa-vuoto{padding:var(--s-4);text-align:center;border:1px dashed var(--line);border-radius:var(--r-lg)}
+.pa-msg:empty{display:none}
+.pa-wait{display:flex;align-items:center;gap:var(--s-2);justify-content:center;padding:var(--s-2)}
+.pa-nome{display:flex;flex-direction:column;gap:4px}
+.pa-link{overflow-wrap:anywhere}
+.pa-code{display:block;padding:var(--s-2);border-radius:var(--r-sm);background:var(--surface-2);font:500 14px/22px var(--mono);overflow-wrap:anywhere}
+.pa-cam{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-4);padding:var(--s-4);background:#000;color:#fff}
+.pa-video{width:100%;max-width:640px;max-height:70vh;object-fit:cover;border-radius:var(--r-lg)}
+.pa-mirino{position:absolute;width:min(62vw,300px);aspect-ratio:1;border:3px solid rgb(255 255 255/.9);border-radius:var(--r-xl);box-shadow:0 0 0 100vmax rgb(0 0 0/.35);pointer-events:none}
+.pa-cam-t{margin:0;font:600 16px/22px var(--font);text-align:center;position:relative}
+.pa-cam .btn{position:relative}
+.pa-intro{margin:0;color:var(--ink-2)}
+.pa-diag{flex-direction:row}
+.pa-codebox{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-2)}
+.pa-netcode{display:block;padding:var(--s-3);border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line);font:700 22px/28px var(--mono);letter-spacing:.06em;text-align:center;user-select:all}
+.pa-codebox details ul{margin:6px 0;padding-left:var(--s-5)}
+.pa-ip{display:flex;flex-direction:column;gap:6px}
+.pa-ip summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+}

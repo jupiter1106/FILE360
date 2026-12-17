@@ -4,6 +4,7 @@
 // Import ed export fra i file li scrive e li controlla tools/build/moduli-es.js.
 import * as icone from './app/icone.js';
 import * as fondamenta from './app/fondamenta.js';
+import * as stati from './app/stati.js';
 import * as librerie from './app/librerie.js';
 import * as avvio from './app/avvio.js';
 import * as privacy from './app/privacy.js';
@@ -34,6 +35,7 @@ import * as ux from './ux.js';
 avvio.registraNucleo([
   icone,
   fondamenta,
+  stati,
   librerie,
   avvio,
   privacy,

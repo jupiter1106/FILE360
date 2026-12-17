@@ -1,0 +1,91 @@
+/* Stati espliciti al posto di :has() (fase 3.4 della roadmap).
+   Un selettore come `.tool:has(.docbar)` obbliga il browser a riguardare gli antenati a ogni cambiamento della pagina.
+   Qui lo stesso fatto diventa un attributo: ogni elemento `.tool` che contiene `.docbar` porta `data-ha~="docbar"`, e il CSS
+   scrive `.tool[data-ha~="docbar"]` (tools/build/css-has.py riscrive il CSS e questa tabella).
+   Gli attributi si aggiornano in un MutationObserver: gira prima che la pagina si ridisegni, quindi nessun fotogramma
+   mostra lo stato vecchio. Si guardano solo gli elementi aggiunti o tolti e le classi e `hidden` (i soli attributi da cui
+   dipendono gli argomenti della tabella). */
+// [nome dello stato, contenitori (selettore), argomento del :has]
+// tabella:inizio
+const TABELLA = [
+  ['ad-rect', '.dz-wrap.with-pv', '.ad.rect'],
+  ['ch', '.pa-wrap, .stage', '.ch'],
+  ['cp-fatto-on', '.cp-card', '.cp-fatto.on'],
+  ['docbar', '.tool', '.docbar'],
+  ['ff-v', '.ff', '.ff-v'],
+  ['figlio-ch', '.pa-main', '> .ch'],
+  ['figlio-foot-mark-solo', '.site-foot', '> .foot-mark:only-child'],
+  ['figlio-non-todo', '.ct-status', '> :not(.todo)'],
+  ['figlio-pii-jump-non-hidden', '.ws-main.vw', '> .pii-jump:not([hidden])'],
+  ['figlio-res-row-solo', '.res-list', '> .res-row:only-child'],
+  ['figlio-seo', '.stage', '> .seo'],
+  ['figlio-v-tools-in', '.v-tools-in', '> .v-tools-in'],
+  ['figlio-wb-figlio-wb-doc', '.home', '> .wb > .wb-doc'],
+  ['help-btn', '.sec-t', '.help-btn'],
+  ['home-left-wb-doc', '.home', '.home-left .wb-doc'],
+  ['main-figlio-av', 'body', '#main > .av'],
+  ['main-tool-ws', 'body', '#main .tool .ws'],
+  ['main-tool-ws-v-float', 'body', '#main .tool .ws .v-float'],
+  ['main-toolhead', 'body', '#main .toolhead'],
+  ['mode-seg', '.v-bar, .v-tools', '.mode-seg'],
+  ['orb-hero', '.home, .home.back, body', '.orb-hero'],
+  ['orb-open', '.home', '.orb-open'],
+  ['orb-work-wb-doc-orb-work-wb-head', '.home', '.orb-work .wb-doc,.orb-work .wb-head'],
+  ['res-cmp', '.res-main-row', '.res-cmp'],
+  ['side-foot', 'body', '.side-foot'],
+  ['sigc', '.ws', '.sigc'],
+  ['tool-docbar', 'body', '.tool .docbar'],
+  ['tool-v-float', 'body', '.tool .v-float'],
+  ['v-tools-in', '.v-tools', '.v-tools-in'],
+  ['wb-doc', '.wb', '.wb-doc'],
+  ['wb-figlio-non-wb-start', '.orb-work', '.wb > :not(.wb-start)'],
+  ['wb-head', '.wb', '.wb-head'],
+  ['ws-ct-ws', '.tool', '.ws.ct-ws'],
+];
+// tabella:fine
+
+// l'argomento di :has è relativo all'elemento (`> .seo`, `.orb-work .wb-doc` tutto dentro l'elemento): per querySelector
+// si scrive da :scope, altrimenti `.orb-work` potrebbe stare anche fuori
+const relativo = arg =>
+  arg
+    .split(/,(?![^()]*\))/)
+    .map(p => ':scope ' + p.trim())
+    .join(',');
+const VOCI = TABELLA.map(([nome, dove, arg]) => ({ nome, dove, arg: relativo(arg) }));
+
+function metti(el, nome, si) {
+  const v = el.getAttribute('data-ha') || '',
+    ha = (' ' + v + ' ').includes(' ' + nome + ' ');
+  if (ha === si) return;
+  const nuovo = si
+    ? v
+      ? v + ' ' + nome
+      : nome
+    : v
+        .split(' ')
+        .filter(x => x && x !== nome)
+        .join(' ');
+  if (nuovo) el.setAttribute('data-ha', nuovo);
+  else el.removeAttribute('data-ha');
+}
+
+export function aggiornaStati() {
+  for (const v of VOCI) {
+    for (const el of document.querySelectorAll(v.dove)) metti(el, v.nome, !!el.querySelector(v.arg));
+    // chi porta lo stato ma non è più un contenitore (classe tolta): lo stato si toglie
+    for (const el of document.querySelectorAll(`[data-ha~="${v.nome}"]`)) if (!el.matches(v.dove)) metti(el, v.nome, false);
+  }
+}
+
+export function avviaStati() {
+  aggiornaStati();
+  new MutationObserver(aggiornaStati).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'hidden'],
+  });
+}
+
+// parte subito, quando il nucleo si carica: prima che la home e gli strumenti si disegnino
+avviaStati();
