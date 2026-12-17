@@ -21,11 +21,11 @@ import { Incolla } from './incolla.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
-import { TOOLS } from './strumenti-elenco.js';
-import { pageCard } from './strumenti-pagine.js';
 import { COLORI } from './pagine/colori.js';
 import { dividiPagine } from './pagine/dividi.js';
 import { versoPagine } from './pagine/verso.js';
+import { TOOLS } from './strumenti-elenco.js';
+import { pageCard } from './strumenti-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pagine.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-pagine');
 /* =====================================================================
