@@ -13,6 +13,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.18.1',
+    nome: 'Strumenti in fila',
+    data: '2026-12-17',
+    punti: [
+      [
+        'corretto',
+        'In Modifica, nello spazio di lavoro, il doppio clic su una cella di tabella resta in scrittura: prima si chiudeva da solo dopo un istante.',
+        'modifica',
+      ],
+      [
+        'corretto',
+        'Ogni strumento lavora su tutto il documento nuovo: il testo scritto con Compila ora si corregge in Modifica e lo vedono anche Oscura, Word, Excel e Conta parole.',
+        ['modifica', 'moduli'],
+      ],
+      ['meglio', 'Passando da uno strumento all’altro la pagina non sembra più ricaricarsi: resta a schermo finché il nuovo strumento è pronto, poi sfuma.'],
+      ['meglio', 'Nella home «Passa i file» porta solo alla chat dello studio: la scheda a parte per il telefono non c’è più.', 'passa'],
+    ],
+  },
+  {
     v: '2.18',
     nome: 'Spazio di lavoro',
     data: '2026-12-17',
