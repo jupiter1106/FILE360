@@ -104,6 +104,7 @@ export const SEO = (() => {
     contratto: 'contratto-affitto-comodato',
     passa: 'passa-file',
     leggicontratto: 'analisi-contratto-clausole',
+    daticontratto: 'leggere-contratto-dati',
     dividizip: 'dividere-file-zip',
     autentica: 'verifica-autenticita-pdf',
     incassi: 'incassi-estratto-conto-fatture',
@@ -142,6 +143,9 @@ export const SEO = (() => {
    ===================================================================== */
 // registro degli strumenti: «avvio» è il nome della funzione che costruisce lo strumento (openTool la chiede a carica, che
 // scarica ed esegue il suo codice solo allora), chiamata con (stage, files, t, opz)
+// i file che i due strumenti dei contratti leggono (anche scansionati: OCR)
+const ACCETTA_CONTRATTO = '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*';
+
 export const TOOLS = {
   unisci: {
     title: 'Unisci PDF',
@@ -529,7 +533,7 @@ export const TOOLS = {
     short: 'Controlla contratto',
     icon: 'contractcheck',
     hue: '#7C3AED',
-    accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*',
+    accept: ACCETTA_CONTRATTO,
     multiple: false,
     anyFile: true,
     noFile: 'Incolla il testo',
@@ -539,6 +543,20 @@ export const TOOLS = {
       'PDF (anche scansionato), Word o foto delle pagine: le clausole a rischio con la norma e la modifica da chiedere. Il file resta sul tuo dispositivo.',
     desc: 'Il contratto che ti hanno mandato da firmare: clausole nulle, contestabili o onerose (deposito, durata, foro, recesso, spese, rinnovo tacito, penali, modifiche unilaterali, doppia firma), con la frase esatta, la norma e la richiesta di modifica già scritta.',
     avvio: 'startLeggiContratto',
+  },
+  daticontratto: {
+    title: 'Leggi un contratto: tutti i dati',
+    short: 'Dati del contratto',
+    icon: 'contractdata',
+    hue: '#0F766E',
+    accept: ACCETTA_CONTRATTO,
+    multiple: true,
+    anyFile: true,
+    noFile: 'Incolla il testo',
+    noFileIcon: 'textedit',
+    dzText: 'PDF, Word o foto. Il file resta sul tuo dispositivo.',
+    desc: 'Parti, durata, scadenze, rinnovo, recesso, importi, penali e foro di un contratto, ognuno con la sua frase.',
+    avvio: 'startDatiContratto',
   },
   autentica: {
     title: 'Il PDF è stato modificato?',
@@ -737,6 +755,7 @@ export const SHORT_DESC = {
   dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file',
   passa: 'Chat e file con lo studio, anche dal telefono',
   leggicontratto: 'Clausole a rischio prima di firmare',
+  daticontratto: 'Parti, date, importi, scadenze, foro: tutti i dati',
   vendite: 'Mappa dei clienti e statistiche dalle fatture',
   contratto: 'Locazione e comodato guidati',
   rilevaai: 'Prove di testo AI e passaggi copiati',
@@ -790,8 +809,8 @@ export const GROUPS = [
   ['Analizza e confronta', ['analisi', 'estrai', 'confronta', 'autentica', 'rilevaai', 'misure', 'conta']],
   [
     FISCAL_GROUP,
-    ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto'],
-    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto e controllo dei contratti',
+    ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto', 'daticontratto'],
+    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto, controllo e dati dei contratti',
   ],
 ];
 

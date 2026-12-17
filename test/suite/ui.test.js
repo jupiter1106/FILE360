@@ -462,11 +462,11 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home Orbita: tutti i servizi (50, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
+test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
     return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
-  ok(r.n === 50 && r.uniq === 50 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+  ok(r.n === 51 && r.uniq === 51 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
   await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
@@ -2108,6 +2108,35 @@ test('Analisi di un contratto ricevuto: il contratto corretto non ha segnalazion
   ok(/senza approvazione specifica/.test(s2) && /Modifiche unilaterali/.test(s2) && /Rinnovo automatico/.test(s2), 'condizioni del servizio: ' + s2.slice(0, 900));
   ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0 && p2.errs.length === 0, [...page.errs, ...p2.errs].join(' | '));
+});
+test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase; ricerca, calendario, Excel e scheda', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'daticontratto', ['contratto-servizi.pdf', 'contratto-lavoro.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
+  ok(await page.locator('.sl-voce[data-id="daticontratto"]').count() === 1, 'lo strumento non è nel menu laterale dello spazio di lavoro');
+  const t = await page.locator('.vd-body').innerText();
+  ok(/Contratto di servizi/.test(t) && /Alfa Sistemi S\.r\.l\./.test(t) && /01234567897/.test(t) && /Carlo Bianchi/.test(t) && /Tacito, di anno in anno/.test(t), 'dati mancanti: ' + t.slice(0, 400));
+  const k = await page.locator('.dc-kpis').innerText(); ok(/24\.000,00/.test(k) && /31 dicembre 2028/.test(k) && /Torino/.test(k), 'riepilogo: ' + k);
+  await page.locator('.dc-vb', { hasText: 'Recesso' }).first().click(); await page.waitForTimeout(300);
+  ok(/potrà recedere/.test(await page.locator('.dc-m.on').innerText()) && /potrà recedere/.test(await page.locator('.dc-side .dc-q').innerText()), 'il dato non porta alla sua frase');
+  await page.fill('.dc-cerca', 'iban'); await page.waitForTimeout(150);
+  ok(await page.locator('.dc-dati .dc-voce').count() === 1 && /IT60 X054/.test(await page.locator('.dc-dati').innerText()), 'la ricerca fra i dati non filtra');
+  await page.fill('.dc-cerca', '');
+  const [ics] = await Promise.all([page.waitForEvent('download'), page.locator('.dc-side button', { hasText: 'Aggiungi al calendario' }).click()]);
+  const cal = require('fs').readFileSync(await ics.path(), 'utf8'); ok(/DTSTART;VALUE=DATE:20281002/.test(cal) && /disdetta/.test(cal), 'calendario: ' + cal.slice(0, 200));
+  const [xl] = await Promise.all([page.waitForEvent('download'), page.locator('.dc-side button', { hasText: 'Excel di 2 contratti' }).click()]);
+  ok(xl.suggestedFilename() === 'Dati di 2 contratti.xlsx', 'Excel: ' + xl.suggestedFilename());
+  await page.locator('.dc-doc', { hasText: 'contratto-lavoro.pdf' }).click();
+  const t2 = await page.locator('.vd-body').innerText(); ok(/Contratto di lavoro subordinato/.test(t2) && /Commercio Terziario Distribuzione e Servizi/.test(t2) && /60 giorni di lavoro effettivo/.test(t2), 'secondo contratto: ' + t2.slice(0, 300));
+  await runTo(page); ok(/Dati del contratto - contratto-lavoro\.pdf/.test(await page.locator('.modal.res').innerText()), 'nessuna scheda');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Dati del contratto: al telefono il testo incollato di un contratto di servizi dà parti e scadenze, senza scorrere in orizzontale', async b => {
+  const { page } = await open(b, 'iphoneSE'); await openTool(page, 'daticontratto', []); await page.locator('.dz-nofile').click(); await page.waitForSelector('.dc-paste');
+  const Q = '"'.repeat(3), txt = require('fs').readFileSync(require('path').join(__dirname, '..', 'make_contratti_ricevuti.py'), 'utf8').split('SERVIZI = ' + Q)[1].split(Q)[0];
+  await page.locator('.dc-paste').fill(txt); await page.locator('button', { hasText: 'Leggi i dati' }).click(); await page.waitForSelector('.dc-voci');
+  const t = await page.locator('.vd-body').innerText();
+  ok(/Beta Logistica S\.p\.A\./.test(t) && /Foro competente/.test(t) && /Allegato B/.test(t), 'testo incollato: ' + t.slice(0, 300));
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
+  ok(page.errs.length === 0, page.errs.join(' | '));
 });
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte

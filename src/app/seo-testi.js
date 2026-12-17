@@ -1148,6 +1148,36 @@ export const SEO_TESTI = {
       ['Il contratto viene caricato su un server?', 'No: tutto avviene nel browser. Il testo non lascia il dispositivo.'],
     ],
   },
+  daticontratto: {
+    title: 'Leggere un contratto ed estrarre tutti i dati: parti, scadenze, importi, foro',
+    desc: 'Carica un contratto (PDF anche scansionato, Word, foto o testo): parti con codice fiscale e partita IVA, oggetto, decorrenza, durata, scadenza, rinnovo, disdetta, recesso, canone o prezzo, pagamenti, IBAN, penali, garanzie, foro, firme e allegati, ognuno con la sua frase. Date in calendario, Excel e scheda PDF. Senza upload.',
+    h1: 'Leggi un contratto: tutti i dati',
+    h2: 'Come ricavare i dati fondamentali di un contratto',
+    rel: ['leggicontratto', 'estrai', 'confronta'],
+    steps: [
+      'Carica il contratto (PDF, anche scansionato, Word, foto), anche più contratti insieme, oppure incolla il testo.',
+      'Leggi il riepilogo e i dati raggruppati: tocca un dato per vedere la frase del contratto da cui viene; in fondo, ciò che il contratto non indica.',
+      'Aggiungi le scadenze al calendario, copia i dati, scarica l’Excel (un contratto per riga) o la scheda in PDF.',
+    ],
+    faq: [
+      [
+        'Quali contratti legge?',
+        'Contratti di ogni tipo: servizi, forniture, appalti, incarichi professionali, lavoro, locazioni, comodati, compravendite, licenze, agenzia, finanziamenti, condizioni generali. Il tipo viene riconosciuto dal titolo e dal testo; i dati comuni (parti, durata, importi, foro…) si cercano in tutti.',
+      ],
+      [
+        'Come faccio a sapere che un dato è giusto?',
+        'Ogni dato porta con sé la frase da cui viene, con l’articolo e la pagina: un tocco e la frase si illumina nel testo. Codici fiscali, partite IVA e IBAN sono controllati con la cifra di controllo. I dati calcolati (per esempio la scadenza ricavata da inizio e durata) sono segnati come tali.',
+      ],
+      [
+        'E se il contratto è una scansione?',
+        'Il testo viene riconosciuto con l’OCR, sul dispositivo. Con una scansione di buona qualità i dati sono gli stessi di un PDF nativo.',
+      ],
+      [
+        'Il contratto viene caricato su un server?',
+        'No: tutto avviene nel browser, senza intelligenza artificiale esterna. Il testo non lascia il dispositivo.',
+      ],
+    ],
+  },
   dividizip: {
     title: 'Creare, dividere ed estrarre file ZIP, anche con password',
     desc: 'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',

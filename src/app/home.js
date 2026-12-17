@@ -381,7 +381,7 @@ export const PROFILES = [
     'lavoro',
     'Consulente del lavoro',
     'user',
-    ['f24', 'proteggi', 'oscura', 'firme', 'moduli'],
+    ['f24', 'daticontratto', 'proteggi', 'oscura', 'firme', 'moduli'],
     [
       '«Oscura» toglie IBAN, codici fiscali e altri dati personali prima di inoltrare un documento.',
       '«Proteggi» mette una password diversa a ogni cedolino prima dell’invio.',
@@ -401,7 +401,7 @@ export const PROFILES = [
     'avvocato',
     'Avvocato',
     'sign',
-    ['conforme', 'leggicontratto', 'firme', 'autentica', 'unisci', 'numeri', 'confronta', 'oscura', 'pdfa'],
+    ['conforme', 'leggicontratto', 'daticontratto', 'firme', 'autentica', 'unisci', 'numeri', 'confronta', 'oscura', 'pdfa'],
     [
       'Attestazione di conformità per il deposito: «Copia conforme»; «Firme» verifica le firme dei .p7m ricevuti.',
       'Allegati numerati con «Numeri di pagina», atti uniti con «Unisci».',
