@@ -303,37 +303,46 @@ def site_url():
     if not u and (ROOT / 'site.json').exists(): u = json.loads((ROOT / 'site.json').read_text(encoding='utf-8')).get('url', '').strip()
     return u.rstrip('/')
 def mappa_sito(out):
-    """dati della mappa stradale accanto alle pagine: gli indirizzi per provincia (dati/mappa/civici, nel repository) e,
-    se ci sono, strade ed edifici per provincia (dati/mappa/province/PR.pmtiles, 1,8 GB, fuori dal repository: si
-    preparano con tools/mappa_dati.py), ogni provincia in pezzi da 4 MB. Il browser scarica solo le province dove ci
-    sono clienti e, di quelle, solo i byte delle zone guardate. Restituisce la configurazione per la pagina."""
-    import shutil
-    sys.path.insert(0, str(ROOT / 'tools')); import mappa_dati
-    cfg, civ = {}, ROOT / 'dati' / 'mappa' / 'civici'
-    if civ.is_dir() and any(civ.glob('*.json.gz')):
-        shutil.copytree(civ, out / 'mappa' / 'civici'); cfg['civici'] = '/mappa/civici/'
+    """dati della mappa stradale accanto alle pagine: indirizzi per provincia e strade ed edifici per provincia, ogni
+    provincia in pezzi da 4 MB. Il browser scarica solo le province dove ci sono clienti e, di quelle, solo i byte delle
+    zone guardate. I file (1,8 GB) non stanno in git ma in una release di GitHub (fase 4.3): dati/mappa/mappa.json li
+    elenca con le impronte e dà la configurazione della pagina, quindi la pagina è la stessa con o senza i file sul
+    disco. Vercel li scarica a ogni pubblicazione (tools/mappa.mjs scarica sito/mappa); in locale si scaricano una volta
+    in dati/mappa con `node tools/mappa.mjs scarica` e la build li copia nel sito. Chi rifà le tessere dai file di
+    partenza (dati/mappa/province/PR.pmtiles, tools/mappa_dati.py) le ottiene tagliate qui e le pubblica con
+    `node tools/mappa.mjs elenco` e `carica`. Restituisce la configurazione per la pagina."""
+    import shutil, json
+    elenco = json.loads((ROOT / 'dati' / 'mappa' / 'mappa.json').read_text(encoding='utf-8'))
+    cfg = {'civici': '/mappa/civici/', 'base': '/mappa/province/', 'province': elenco['province']}
     prov = pathlib.Path(os.environ.get('FILE360_MAPPA_PROVINCE', '').strip() or ROOT / 'dati' / 'mappa' / 'province')
     pezzo = int(float(os.environ.get('FILE360_MAPPA_PEZZO_MB', '4')) * 1048576)
     files = sorted(prov.glob('*.pmtiles')) if prov.is_dir() else []
     if files:
-        cfg['base'] = '/mappa/province/'; cfg['province'] = {}
-        import contextlib, io
+        # tessere rifatte dai file di partenza: se non sono quelle della release vanno pubblicate, o il sito
+        # pubblicato avrebbe una configurazione diversa dai pezzi che Vercel scarica
+        sys.path.insert(0, str(ROOT / 'tools')); import mappa_dati, contextlib, io
+        nuove = {}
         for f in files:
             with contextlib.redirect_stdout(io.StringIO()): m = mappa_dati.tessere(str(f), out / 'mappa' / 'province' / f.stem, pezzo)
-            cfg['province'][f.stem.upper()] = {'n': m['n'], 'pezzo': m['pezzo']}
-    elif (ROOT / 'sito' / 'mappa' / 'province').is_dir() and (ROOT / 'sito' / 'index.html').exists():
-        # senza i 1,8 GB di partenza si riusano le province già tagliate del sito pubblicato (stessi pezzi, stessa
-        # configurazione): così una modifica all'app non toglie strade ed edifici dalla mappa
-        import json, re
-        m = re.search(r'window\.OFFICINA_MAPPA=(\{.*?\});', (ROOT / 'sito' / 'index.html').read_text(encoding='utf-8'))
-        old = json.loads(m.group(1)) if m else {}
-        if old.get('province'):
-            def link(a, b):
-                try: __import__('os').link(a, b)
-                except OSError: shutil.copy2(a, b)
-            for pr in old['province']:
-                shutil.copytree(ROOT / 'sito' / 'mappa' / 'province' / pr, out / 'mappa' / 'province' / pr, copy_function=link)
-            cfg['base'] = old.get('base', '/mappa/province/'); cfg['province'] = old['province']
+            nuove[f.stem.upper()] = {'n': m['n'], 'pezzo': m['pezzo']}
+        if nuove != elenco['province']:
+            print('  ATTENZIONE: tessere della mappa diverse da dati/mappa/mappa.json: pubblicale con '
+                  '`node tools/mappa.mjs elenco NUOVA-RELEASE` e `node tools/mappa.mjs carica` prima di pubblicare il sito')
+            cfg['province'] = nuove
+    # i file già scaricati (o rimasti in sito/mappa da una pubblicazione precedente): collegati, non copiati
+    def link(a, b):
+        b.parent.mkdir(parents=True, exist_ok=True)
+        try: os.link(a, b)
+        except OSError: shutil.copy2(a, b)
+    presenti = 0
+    for rel, f in elenco['file'].items():
+        dst = out / 'mappa' / rel
+        if dst.exists(): presenti += 1; continue
+        for base in (ROOT / 'dati' / 'mappa', ROOT / 'sito' / 'mappa'):
+            src = base / rel
+            if src.is_file() and src.stat().st_size == f['byte']:
+                link(src, dst); presenti += 1; break
+    cfg['_presenti'] = (presenti, len(elenco['file']))
     return cfg
 def sito():
     """dist/sito/: la cartella da pubblicare (copiata in sito/ e pubblicata da Vercel): pagine, codice, motore OCR,
@@ -344,7 +353,7 @@ def sito():
     if out.exists(): shutil.rmtree(out)   # (niente file rimasti da build precedenti)
     out.mkdir(parents=True, exist_ok=True)
     url = site_url()
-    mappa = mappa_sito(out)
+    mappa = mappa_sito(out); presenti, attesi = mappa.pop('_presenti')
     r = Site.make_site(ROOT, (ROOT / 'dist' / 'file360.html').read_text(encoding='utf-8'), out, site_csp, url, mappa)
     (out / 'icons').mkdir(exist_ok=True)
     for f in (S / 'icons').glob('*.png'): shutil.copyfile(f, out / 'icons' / f.name)
@@ -391,7 +400,8 @@ def sito():
                                   f'  Content-Security-Policy: {r["csp"]}\n'
                                   '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/tess/*\n  Cache-Control: public, max-age=2592000\n'
                                   '/mappa/*\n  Cache-Control: public, max-age=2592000\n/sw.js\n  Cache-Control: no-cache\n/cloud.json\n  Cache-Control: no-cache\n  Content-Type: application/json; charset=utf-8\n', encoding='utf-8')
-    print('  mappa stradale: ' + ('indirizzi per provincia' if mappa.get('civici') else 'senza indirizzi') + (f", strade ed edifici di {len(mappa['province'])} province in {sum(p['n'] for p in mappa['province'].values())} pezzi" if mappa.get('province') else ', solo l’Italia d’insieme (manca dati/mappa/province)'))
+    print(f"  mappa stradale: indirizzi e strade ed edifici di {len(mappa['province'])} province, " + (f'tutti i {attesi} file nel sito' if presenti == attesi else
+          f'{presenti} file su {attesi} nel sito (gli altri li scarica Vercel; in locale: node tools/mappa.mjs scarica)'))
     print(f"  sito: {pg.get('pages', 0)} pagine, {len(r['assets'])} file di codice e dati, {r['hashes']} script con impronta" + ('' if url else ' (indirizzo del sito non indicato: niente sitemap, indirizzi relativi)'))
     return out
 if __name__ == '__main__':

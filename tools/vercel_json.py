@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""vercel.json dalla cartella del sito: Vercel pubblica sito/ (già compilato, nessuna compilazione) con le stesse
-intestazioni di sicurezza e gli stessi rinvii scritti dalla build in sito/_headers e sito/_redirects.
+"""vercel.json dalla cartella del sito: Vercel pubblica sito/ (già compilato) con le stesse intestazioni di sicurezza e
+gli stessi rinvii scritti dalla build in sito/_headers e sito/_redirects. L'unico comando di Vercel scarica in
+sito/mappa i dati della mappa stradale, che non stanno in git (tools/mappa.mjs, fase 4.3): se non arrivano tutti e
+identici all'elenco la build fallisce e resta pubblicata la versione precedente.
 Uso: python3 tools/vercel_json.py [cartella del sito, predefinita: sito]"""
 import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -18,7 +20,7 @@ rinvii = []
 for riga in (sito / '_redirects').read_text(encoding='utf-8').splitlines():
     p = riga.split()
     if len(p) >= 2: rinvii.append({'source': p[0], 'destination': p[1], 'permanent': (p[2] if len(p) > 2 else '301') in ('301', '308')})
-cfg = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'framework': None, 'installCommand': '', 'buildCommand': "echo 'file360: il sito è già compilato in sito/'",
+cfg = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'framework': None, 'installCommand': '', 'buildCommand': f'node tools/mappa.mjs scarica {sito.name}/mappa',
        'outputDirectory': sito.name, 'trailingSlash': True, 'headers': regole, 'redirects': rinvii}
 (ROOT / 'vercel.json').write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 print('vercel.json:', len(regole), 'regole di intestazioni,', len(rinvii), 'rinvii, pubblica', sito.name + '/')
