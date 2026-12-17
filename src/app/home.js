@@ -550,11 +550,13 @@ export function showHome() {
     Favs.on(marks);
     onLeave(() => Favs.off(marks));
   }
+  // la home con l'orbita: una classe sulla pagina (e su body, in montaConStati) al posto di «:has(.orb-hero)», che a ogni
+  // nodo inserito nella pagina faceva ricalcolare lo stile di tutta la home (valutazione del 17/12/2026, gruppo 3)
   montaConStati(
     main,
     h(
       'div',
-      { class: 'home' + (back ? ' back' : '') + (showHome.seen ? '' : ' enter') },
+      { class: 'home orb-home' + (back ? ' back' : '') + (showHome.seen ? '' : ' enter') },
       // Orbita: in alto il file e gli strumenti che gli girano intorno; il riquadro del file (documento aperto, preferiti,
       // lavori da riprendere) subito sotto; poi i più usati e tutti i servizi, per categoria o per attività
       ...(() => {
