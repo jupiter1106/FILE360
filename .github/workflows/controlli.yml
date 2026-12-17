@@ -2,7 +2,8 @@
 # Blocca se una misura deterministica (peso, codice, stile, repository, memoria, DOM) peggiora oltre la tolleranza
 # di test/misure/metriche.js. Le misure di tempo nel browser qui sono solo informative: le macchine di GitHub non sono
 # quella del riferimento (le fa bloccare la batteria, tools/batteria.py, sempre sulla stessa macchina).
-# La mappa stradale (1,8 GB) non si scarica: la build pubblica allora solo l'Italia d'insieme, come previsto.
+# La mappa stradale (1,8 GB, in una release di GitHub: tools/mappa.mjs) non si scarica: la pagina è la stessa, mancano
+# solo i file della mappa, che qui nessuna prova legge.
 name: controlli
 
 on:
@@ -22,15 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Codice (senza la mappa stradale)
+      - name: Codice
         uses: actions/checkout@v4
-        with:
-          filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/sito/mappa/
-            !/dati/mappa/
 
       - uses: actions/setup-node@v4
         with:

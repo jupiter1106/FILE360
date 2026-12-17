@@ -399,13 +399,13 @@ resti di Netlify 0.
 |---|---|---|
 | 4.1 | Documenti in `docs/progetti/`, `docs/revisioni/`, `docs/valutazioni/`; riferimenti nel codice, nelle prove e negli strumenti aggiornati | fatto (16/12/2026): documenti alla radice 16 → 1 |
 | 4.2 | Netlify tolto: `netlify.toml`, `NETLIFY.md`, `netlify/functions/`, `@netlify/blobs`; il cuore del servizio è `api/_rete-core.mjs`; il server delle prove usa il magazzino in memoria; la build si chiama `python3 build.py --sito` e scrive `dist/sito/` | fatto (16/12/2026): resti di Netlify 4 → 0 |
-| 4.3 | Tessere della mappa fuori da git | **in attesa della decisione A** |
-| 4.4 | Build pubblicata in `sito/` | resta così (decisione B1 consigliata), in attesa della tua conferma |
+| 4.3 | Tessere della mappa fuori da git | fatto (17/12/2026), decisione A4: i 715 file della mappa (tessere e indirizzi per provincia, 1.787 MB) sono i file della release di GitHub `mappa-2026-12`, gratuita e senza limiti di spazio o di traffico. In git resta l'elenco `dati/mappa/mappa.json` (nome, byte e SHA-256 di ogni file, configurazione delle province), da cui la build scrive la pagina: la pagina è la stessa con o senza i file sul disco (verificato: `OFFICINA_MAPPA` identica a quella pubblicata). `tools/mappa.mjs` scarica, controlla, elenca e carica; Vercel esegue `node tools/mappa.mjs scarica sito/mappa` come comando di build e, se un file non arriva o ha un'impronta diversa, la build fallisce e resta online la versione precedente. La release l'ha creata il controllo `.github/workflows/mappa.yml` dai file del commit bf5608c. La batteria scarica la mappa come primo passo (in locale la prende da `sito/mappa` se c'è già), `verifica_live.py` controlla 30 file della mappa a caso. Mappa in git 1.827 → 0 MB, repository tracciato 1.949 → 122 MB |
+| 4.4 | Build pubblicata in `sito/` | fatto (17/12/2026), decisione B1: `sito/` resta la cartella pubblicata da `main`, ora senza la mappa (~46 MB). Si può guardare ogni pubblicazione come un commit e `verifica_live.py` la confronta byte per byte; B2 toglierebbe 46 MB in cambio di un token di Vercel nei segreti di GitHub e di una pubblicazione non più visibile in git |
 | 4.5 | Radice ordinata: `docs/cloud.example.json`, `orig/` fuori dal repository (resta nella storia), `.editorconfig` | fatto (16/12/2026): file alla radice 23 → 7 |
-| 4.6 | Pulizia della storia | **solo con il tuo via libera esplicito (decisione C), dopo A** |
+| 4.6 | Pulizia della storia | non fatta, per scelta (decisione C, 17/12/2026): la storia serve ancora. È l'unica copia di `orig/Officina-PDF.html` (uscito dal repository in 4.5 proprio perché «resta nella storia») e la copia di riserva dei dati della release; i commit sono citati in questo documento, nelle PR e nel ramo `registro-segnalazioni` (mai unito a `main`); riscriverla obbliga a rifare ogni clone, compresi quelli dei lavori in corso in parallelo. Il guadagno sarebbe solo il peso del primo clone (1,9 GB): la CI scarica solo l'ultimo commit (oggi 122 MB) e in locale `git clone --filter=blob:none` scarica solo i file dei commit che si aprono |
 
-Dopo 4.1, 4.2 e 4.5 il repository tracciato resta di circa 1,9 GB: quasi tutto è la mappa (4.3) e la sua copia
-pubblicata in `sito/mappa`. Senza la decisione A la fase 4 non si chiude.
+**Fase 4 chiusa (17/12/2026)**: repository tracciato 122 MB (obiettivo ≤ 130), mappa in git 0, file alla radice 7,
+documenti alla radice 1, resti di Netlify 0.
 
 ## Strategia elemento per elemento
 
@@ -565,9 +565,9 @@ CSP, service worker, sito, pagine, mappa. In fase 2 diventa un ingresso corto ch
 
 | Elemento | Oggi | Dove va | Fase | Prova |
 |---|---|---|---|---|
-| `sito/` (46 MB senza la mappa) | build pubblicata, tracciata | resta tracciata finché pubblichi da `main` (decisione B in fondo); 26 MB sono i modelli dell'OCR (`sito/tess`), che cambiano raramente | 4 | `repo.build_in_git_mb ≤ 45` |
-| `sito/mappa/` (715 file, 1,8 GB) | tessere della mappa d'Italia e indici dei civici | fuori da git (decisione A in fondo) | 4 | `repo.mappa_in_git_mb = 0` |
-| `dati/mappa/civici/` (110 file, 41 MB) | indici dei civici per regione | insieme alle tessere | 4 | `repo.tracciato_mb ≤ 130` |
+| `sito/` (46 MB senza la mappa) | build pubblicata, tracciata | resta tracciata, pubblicata da `main` (decisione B1); 26 MB sono i modelli dell'OCR (`sito/tess`), che cambiano raramente | 4 | `repo.build_in_git_mb ≤ 45` |
+| `sito/mappa/` (715 file, 1,8 GB) | tessere della mappa d'Italia e indici dei civici | fatto: release di GitHub `mappa-2026-12`, scaricata da Vercel a ogni pubblicazione (decisione A4) | 4 | `repo.mappa_in_git_mb = 0` |
+| `dati/mappa/civici/` (110 file, 41 MB) | indici dei civici per regione | fatto: nella stessa release; in git l'elenco `dati/mappa/mappa.json` | 4 | `repo.tracciato_mb ≤ 130` |
 | `vercel.json` | intestazioni e rinvii | resta, generato | — | `verifica_live.py` |
 | `docs/cloud.example.json` | esempio delle chiavi cloud | `docs/` | 4 | — |
 
@@ -598,8 +598,14 @@ Servono solo per la fase 4; le fasi 1, 2 e 3 non ne dipendono.
   quell'indirizzo. Gratuito, ma la CSP si allarga a un secondo dominio e ci sono due pubblicazioni da tenere allineate.
 - **A3 — Vercel Blob.** Le tessere caricate una volta nello spazio di Vercel. Costo a consumo, poco adatto a 1,8 GB
   letti a pezzi.
+- **A4 — Release di GitHub, scaricata da Vercel a ogni pubblicazione** (scelta il 17/12/2026: gratuita davvero). I
+  file di una release non hanno limiti di spazio né di traffico (ciascuno sotto i 2 GiB, al massimo 1.000 per
+  release: qui 715 da ≤ 4 MB). Il browser non li legge da GitHub (niente CORS né letture parziali): li scarica la build
+  di Vercel, che non ha limiti sulla dimensione dei file prodotti (64 GB di disco, 45 minuti). Stesso dominio, stessa
+  CSP, stessi indirizzi `/mappa/...`: nulla cambia per chi usa il sito. Unico costo: ogni pubblicazione scarica
+  1,8 GB da GitHub prima di andare online.
 
-**B. La build pubblicata dentro git.** Oggi la regola è «pubblico da main, cartella `sito/`».
+**B. La build pubblicata dentro git.** Oggi la regola è «pubblico da main, cartella `sito/`». Scelta: B1.
 
 - **B1 — Resta così** (consigliata per ora): `sito/` tracciato, 45 MB senza la mappa. Semplice e verificabile (la
   verifica dal vivo confronta byte per byte).
@@ -609,7 +615,7 @@ Servono solo per la fase 4; le fasi 1, 2 e 3 non ne dipendono.
 
 **C. Pulizia della storia di git.** Anche con A e B la storia conserva le vecchie tessere e le vecchie build (il clone
 resta grande). `git filter-repo` le toglie, ma riscrive tutti i commit: ogni copia del repository va rifatta e i
-collegamenti ai vecchi commit non funzionano più. Da fare solo con un tuo via libera esplicito, dopo A.
+collegamenti ai vecchi commit non funzionano più. Da fare solo con un tuo via libera esplicito, dopo A. Scelta: non farla, la storia serve ancora (vedi 4.6).
 
 ## Come si tiene il risultato
 
