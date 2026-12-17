@@ -236,7 +236,14 @@ export function openTool(id, preload, { fresh = false } = {}) {
   const fillBar = () => {
     const SL = Moduli.SpazioLavoro;
     if (SL && SL.dentro(id)) SL.monta(view, id, barSlot);
-    else barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+    else {
+      // documento chiuso (o file che non si è potuto aprire): la pagina torna quella di sempre
+      if (view.hasAttribute('data-spazio')) {
+        view.removeAttribute('data-spazio');
+        view.querySelector(':scope > .sl-menu, :scope > .sl-velo')?.remove();
+      }
+      barSlot.replaceChildren(...[Flow.bar(id)].filter(Boolean));
+    }
   };
   const view = h(
     'div',
@@ -391,6 +398,14 @@ export function openTool(id, preload, { fresh = false } = {}) {
       }
       await avvia(stage, files, t, t.opz);
       if (gen === Stato.gen && stage.querySelector('.ws') && !t.resume) changeBtn.hidden = false; // chi riprende il lavoro (Fatture) ha già «Aggiungi» e «Svuota»
+      // un PDF caricato qui, in uno strumento che lavora sui PDF: la pagina diventa lo spazio di lavoro (menu degli
+      // strumenti a lato, barra del documento), come quando il file arriva dalla home. Si entra a strumento pronto, così un
+      // file che non si apre non lascia nulla a metà; senza rete il modulo non arriva e la pagina resta quella di sempre
+      if (gen === Stato.gen && !had && files.length === 1 && !files._fromSession && Flow.compatibili(files).includes(id) && Flow.entraSpazio(id))
+        carica('SpazioLavoro').then(
+          () => gen === Stato.gen && fillBar(),
+          () => {},
+        );
     } catch (e) {
       Busy.hide();
       if (gen !== Stato.gen) return;

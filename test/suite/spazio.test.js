@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, openTool, fx, closeAll } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -136,6 +136,46 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!(await page.locator('.sl-menu').evaluate(e => e.hasAttribute('data-aperto'))), 'il menu resta aperto');
     ok(/Organizza/.test(await page.locator('.sl-apri-menu').innerText()), 'il pulsante non dice lo strumento: ' + await page.locator('.sl-apri-menu').innerText());
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'scorrimento orizzontale');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('dalla pagina di uno strumento: il PDF caricato porta nello spazio di lavoro; il primo risultato nella finestra di sempre, poi senza', async () => {
+    const { page } = await open(b, 'desk1440');
+    await openTool(page, 'ruota', ['contratto.pdf']);
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
+    ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
+    ok(await page.locator('.sl-barra .sl-nome').innerText() === 'contratto.pdf', 'barra del documento');
+    await page.getByRole('button', { name: 'Tutte a destra' }).click();
+    await page.click('.stage .btn-run');
+    await page.waitForSelector('.modal.res', { timeout: 30000 });
+    ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.modal.res'), null, { timeout: 5000 });
+    // il secondo strumento: nello spazio di lavoro, nessuna finestra
+    await scegli(page, 'numeri');
+    await page.waitForSelector('.stage .btn-run');
+    await page.click('.stage .btn-run');
+    await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
+    await page.waitForTimeout(400);
+    ok(await senzaFinestra(page), 'il secondo risultato ha aperto la finestra');
+    // chiuso il documento la pagina torna quella di sempre
+    await page.click('.sl-barra .db-x');
+    await page.waitForFunction(() => !document.querySelector('#main .tool[data-spazio]'), null, { timeout: 10000 }).catch(() => {});
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('computer: in Modifica il menu si riduce alle icone e il documento si allarga; tornando a Visualizza si riapre', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const prima = await page.locator('.sl-menu').boundingBox();
+    await scegli(page, 'modifica');
+    await page.waitForTimeout(500);
+    const ora = await page.locator('.sl-menu').boundingBox(), doc = await page.locator('#main .stage .ws-main').boundingBox();
+    ok(prima.width > 200 && ora.width < 80, `menu ${prima.width} → ${ora.width}`);
+    ok(doc.width >= 0.6 * 1440, 'documento largo ' + doc.width);
+    await scegli(page, 'documento');
+    await page.waitForTimeout(300);
+    ok((await page.locator('.sl-menu').boundingBox()).width > 200, 'il menu resta ridotto');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

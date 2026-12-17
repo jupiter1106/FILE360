@@ -197,7 +197,14 @@ export function showResultNow(
   // spazio di lavoro: la nuova versione non ferma il lavoro con una finestra; un avviso (Anteprima, Scarica, Annulla) e si
   // continua dal menu degli strumenti. Lo stesso se il documento era già a posto
   const SL = Moduli.SpazioLavoro;
-  if ((fr.pushed || fr.unchanged) && outputs.length === 1 && SL && SL.dentro(Stato.strumento) && document.querySelector('#main > .tool[data-spazio]')) {
+  if (
+    (fr.pushed || fr.unchanged) &&
+    outputs.length === 1 &&
+    SL &&
+    SL.dentro(Stato.strumento) &&
+    document.querySelector('#main > .tool[data-spazio]') &&
+    !Flow.primoRisultato(Stato.strumento)
+  ) {
     if (fr.pushed) SL.nuovaVersione();
     else toast('Il documento era già a posto: nessuna nuova versione');
     return;

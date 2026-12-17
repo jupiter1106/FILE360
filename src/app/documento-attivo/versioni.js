@@ -39,6 +39,7 @@ export async function start(file, label = 'Originale') {
   const v = { bytes, name: file.name || 'documento.pdf', label, tool: null, at: new Date(), pages: null };
   attivo.S = { versions: [v], cur: 0 };
   attivo.spazio = false;
+  attivo.primoRisultato = null;
   // se non si riesce nemmeno a contarne le pagine non è un PDF leggibile: non resta come documento aperto
   countPages(bytes).then(n => {
     v.pages = n;
@@ -78,6 +79,7 @@ export function push(bytes, name, tool, label) {
 export function end() {
   attivo.S = null;
   attivo.spazio = false;
+  attivo.primoRisultato = null;
   attivo.track = null;
   changed();
 }

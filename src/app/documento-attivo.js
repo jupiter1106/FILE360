@@ -270,7 +270,8 @@ export const attivo = {
   going: false,
   wantPage: null, // pagina da mostrare alla riapertura (dopo un'azione rapida)
   skipGuard: false,
-  spazio: false, // il documento si lavora nello spazio di lavoro (aperto dalla home: menu degli strumenti a lato, spazio-lavoro.js)
+  spazio: false, // il documento si lavora nello spazio di lavoro (menu degli strumenti a lato, spazio-lavoro.js)
+  primoRisultato: null, // documento entrato nello spazio di lavoro dalla pagina di uno strumento: il suo primo risultato si mostra nella finestra di sempre
 };
 
 // lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
@@ -399,6 +400,20 @@ export const Flow = {
   },
   active: () => !!attivo.S,
   inSpazio: () => !!attivo.S && attivo.spazio,
+  // un PDF caricato nella pagina di uno strumento (arrivati da un motore di ricerca, da un link): appena lo strumento è
+  // pronto la pagina diventa lo spazio di lavoro, come dalla home; il primo risultato resta nella finestra di sempre
+  entraSpazio: id => {
+    if (!attivo.S || attivo.spazio) return false;
+    attivo.spazio = true;
+    attivo.primoRisultato = id;
+    return true;
+  },
+  // il primo risultato dello strumento da cui si è entrati: true una volta sola
+  primoRisultato: id => {
+    if (!attivo.primoRisultato || attivo.primoRisultato !== id) return false;
+    attivo.primoRisultato = null;
+    return true;
+  },
   state: () =>
     attivo.S && {
       n: attivo.S.versions.length,
