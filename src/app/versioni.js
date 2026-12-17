@@ -13,7 +13,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.21',
+    v: '2.22',
     nome: 'Tutto a portata di mano',
     data: '2026-12-17',
     punti: [
@@ -32,6 +32,21 @@ export const VERSIONI = [
       ['nuovo', 'In Modifica incolli un’immagine o un logo con Ctrl+V, e copi o duplichi le caselle e le immagini con Ctrl+C, Ctrl+V e Ctrl+D.', 'modifica'],
       ['nuovo', 'Incolla un file o una foto con Ctrl+V nella home o nella pagina di uno strumento: si apre come se lo avessi trascinato.'],
       ['corretto', '«Apri un file» dal menu principale carica di nuovo il file: prima non succedeva nulla.'],
+    ],
+  },
+  {
+    v: '2.21',
+    nome: 'Scrivi come in Word',
+    data: '2026-12-17',
+    punti: [
+      ['meglio', 'In Modifica PDF clicchi su una parola e il cursore va proprio tra le lettere che hai cliccato: scrivi subito, come in Word.', 'modifica'],
+      ['meglio', 'Trascinando sul testo selezioni le parole invece di spostare il paragrafo; per spostarlo c’è la maniglia viola.', 'modifica'],
+      [
+        'nuovo',
+        'Tasto destro su una parola: la prende intera, un secondo tasto destro prende tutto il paragrafo, con un menu per tagliare, copiare, incollare e il grassetto.',
+        'modifica',
+      ],
+      ['nuovo', 'Con le frecce passi da un paragrafo all’altro del PDF senza cliccare di nuovo.', 'modifica'],
     ],
   },
   {

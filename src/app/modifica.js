@@ -11,6 +11,7 @@ import { modificaDisegno } from './modifica/disegno.js';
 import { modificaLettura } from './modifica/lettura.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaScansioni } from './modifica/scansioni.js';
+import { modificaScrittura } from './modifica/scrittura.js';
 import { modificaSelezione } from './modifica/selezione.js';
 import { statoModifica } from './modifica/stato.js';
 import { onLeave } from './navigazione.js';
@@ -34,6 +35,7 @@ export async function startEdit(stage, files) {
   modificaBarra(md);
   modificaDisegno(md);
   modificaSelezione(md);
+  modificaScrittura(md);
   modificaDaFile(md);
   modificaPannello(md);
 
@@ -943,6 +945,14 @@ export async function startEdit(stage, files) {
       md.startResize(it, p, e);
       return;
     }
+    // testo già modificato, col mouse: come in Word il clic mette il cursore fra le lettere e trascinando si seleziona
+    // (si sposta dalla maniglia viola)
+    if (it && it.type === 'text' && md.mode === 'edittext' && e.pointerType === 'mouse') {
+      e.preventDefault();
+      md.selId = it.id;
+      md.scriviQui(it, e);
+      return;
+    }
     if (it && it.type === 'text' && !['select', 'pen', 'rect', 'ellipse', 'line', 'arrow', 'hl', 'white'].includes(md.mode)) {
       e.preventDefault();
       md.selId = it.id;
@@ -1003,6 +1013,17 @@ export async function startEdit(stage, files) {
         const key = lnEl.dataset.key,
           p0 = p,
           fromGrip = lnEl.classList.contains('ln-grip');
+        // col mouse, come in Word: il clic mette subito il cursore fra le lettere cliccate e trascinando si selezionano
+        // le parole; il paragrafo si sposta dalla maniglia viola (col dito resta: tocco = scrivi, trascina = sposta)
+        if (!fromGrip && e.pointerType === 'mouse') {
+          const t2 = md.convertBlock(pi, key);
+          if (t2) {
+            t2._fresh = true;
+            md.selId = t2.id;
+            md.scriviQui(t2, e);
+          }
+          return;
+        }
         let moved = false,
           t = null,
           orig = null,
@@ -1059,7 +1080,7 @@ export async function startEdit(stage, files) {
               md.drawProps();
               md.endLive();
               md.addGrip();
-            } else if (!moved && ev.type !== 'pointercancel' && !fromGrip) {
+            } else if (!moved && ev.type !== 'pointercancel' && !fromGrip && !md.editing) {
               const t2 = md.convertBlock(pi, key);
               if (t2) {
                 md.selId = t2.id;
@@ -1253,6 +1274,8 @@ export async function startEdit(stage, files) {
       }, 260);
     }
   });
+  // tasto destro (o pressione lunga) su una parola: la prende intera, un secondo tasto destro prende il paragrafo; menu
+  ov.addEventListener('contextmenu', e => md.tastoDestro(e));
   ov.addEventListener('dblclick', e => {
     // doppio clic nel testo dal vivo: seleziona la parola
     if (md.editing && md.live) {

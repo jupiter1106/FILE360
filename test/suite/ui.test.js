@@ -1704,6 +1704,46 @@ test('Modifica › scrittura dal vivo: frecce su/giù e Inizio/Fine seguono le r
   ok(await page.locator('.sc-sel i').count() >= 1, 'Maiusc+freccia giù non seleziona');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (il paragrafo non si sposta), tasto destro = parola poi paragrafo con menu, frecce da un paragrafo all’altro', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  const st = () => page.evaluate(() => { const e = document.querySelector('.it-text.editing'), s = getSelection(); if (!e || !s.rangeCount || document.activeElement !== e) return null;
+    const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(e); pre.setEnd(r.startContainer, r.startOffset);
+    return { k: window.__ed.items[0].find(i => i.id === e.dataset.id)?.blockKey, a: pre.toString().length, sel: s.toString(), t: e.textContent }; });
+  const keys = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.lines.length >= 2).map(b => b.key)); ok(keys.length >= 4, 'paragrafi: ' + keys.length);
+  const box = async k => { const l = page.locator(`.v-overlay .ln[data-key="${k}"]`).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(250); return l.boundingBox(); };
+  // clic: un solo clic, il cursore cade fra le lettere sotto il puntatore (si scrive subito lì)
+  let r = await box(keys[0]); const x = r.x + r.width * 0.37, y = r.y + 8;
+  await page.mouse.click(x, y); await page.waitForTimeout(250); let s = await st();
+  ok(s && s.k === keys[0] && s.sel === '' && s.a > 5, 'il clic non mette il cursore nel testo: ' + JSON.stringify(s));
+  const cx = await page.evaluate(() => getSelection().getRangeAt(0).getClientRects()[0]?.x); ok(Math.abs(cx - x) < 6, `cursore a ${cx}, clic a ${x}`);
+  await page.keyboard.type('XY'); s = await st(); ok(s.t.slice(s.a - 2, s.a) === 'XY', 'il testo non si scrive dove si è cliccato');
+  // un altro paragrafo: basta un clic
+  r = await box(keys[1]); await page.mouse.click(r.x + r.width * 0.5, r.y + 8); await page.waitForTimeout(250); s = await st();
+  ok(s && s.k === keys[1], 'il clic su un altro paragrafo non ci entra: ' + JSON.stringify(s));
+  // trascinare sul testo seleziona le parole e il paragrafo resta fermo
+  r = await box(keys[2]); const y0 = await page.evaluate(k => window.__ed.pageData.get(0).blocks.find(b => b.key === k).y, keys[2]);
+  await page.mouse.move(r.x + 40, r.y + 8); await page.mouse.down(); await page.mouse.move(r.x + 160, r.y + 8, { steps: 6 }); await page.mouse.move(r.x + 220, r.y + 30, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(250);
+  s = await st(); ok(s && s.k === keys[2] && s.sel.length > 30, 'trascinando non si seleziona: ' + JSON.stringify(s));
+  const it2 = await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.y, keys[2]); ok(Math.abs(it2 - y0) < 3, 'trascinando il paragrafo si è spostato: ' + it2 + ' / ' + y0);
+  // tasto destro: la parola intera e il menu; di nuovo sulla stessa parola: tutto il paragrafo
+  r = await box(keys[3]); const px = r.x + r.width * 0.45, py = r.y + 8;
+  await page.mouse.click(px, py, { button: 'right' }); await page.waitForTimeout(300); s = await st();
+  ok(s && s.k === keys[3] && /^[\p{L}\d]{2,}$/u.test(s.sel), 'il tasto destro non prende la parola: ' + JSON.stringify(s && s.sel));
+  ok(await page.locator('.ed-cm .ed-cm-i').count() >= 7, 'manca il menu del tasto destro');
+  await page.mouse.click(px, py, { button: 'right' }); await page.waitForTimeout(300); s = await st();
+  ok(s.sel === s.t && s.t.length > 100, 'il secondo tasto destro non prende il paragrafo: ' + s.sel.slice(0, 40));
+  await page.locator('.ed-cm-i', { hasText: 'Grassetto' }).click(); await page.waitForTimeout(250);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.it-text.editing .rn')].every(x => JSON.parse(x.dataset.p || '{}').b)), 'Grassetto dal menu non applicato a tutto il paragrafo');
+  ok(await page.locator('.ed-cm').count() === 0, 'il menu resta aperto');
+  // frecce: dalla fine del paragrafo, giù entra in quello sotto; su torna; ← dall'inizio va alla fine di quello sopra
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250); s = await st();
+  ok(s && s.k === keys[4], 'freccia giù non passa al paragrafo sotto: ' + JSON.stringify(s && s.k));
+  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); s = await st(); ok(s && s.k === keys[3], 'freccia su non torna al paragrafo sopra');
+  await page.keyboard.press('Control+Home'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250); s = await st();
+  ok(s && s.k === keys[2] && s.a === s.t.length, '← dall’inizio non va alla fine del paragrafo sopra: ' + JSON.stringify(s && [s.k, s.a, s.t.length]));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']);
   await page.waitForSelector('.ed-read.done', { timeout: 180000 }); await page.waitForTimeout(1500);
