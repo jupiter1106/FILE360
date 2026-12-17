@@ -80,7 +80,11 @@ TIPI_FILE = [
     # .f360op: il file-segnale della prima versione dello script del tasto destro di Windows (src/windows)
     ('ZIP', '/cartella/?apri', {'application/zip': ['.zip'], 'application/x-zip-compressed': ['.zip'], 'application/x-file360-azione': ['.f360op']}),
 ]
-FILE_HANDLERS = [{'action': act, 'accept': acc, 'icons': [{'src': f'/icons/tipo-{lab.lower()}.png', 'sizes': '256x256', 'type': 'image/png'}]}
+# più file scelti insieme: ogni documento in una finestra sua (launch_type multiple-clients); immagini, audio e video
+# restano insieme in una finestra (la galleria, come un visore di foto), gli ZIP con il loro file-segnale nella finestra ZIP
+INSIEME = {'IMG', 'AUDIO', 'VIDEO', 'ZIP'}
+FILE_HANDLERS = [{'action': act, 'accept': acc, 'launch_type': 'single-client' if lab in INSIEME else 'multiple-clients',
+                  'icons': [{'src': f'/icons/tipo-{lab.lower()}.png', 'sizes': '256x256', 'type': 'image/png'}]}
                  for lab, act, acc in TIPI_FILE]
 TEMA_JS = ("(function(){try{var v=localStorage.getItem('file360-theme');var d=v==='dark'||(v!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);"
            "document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();\n")
@@ -369,7 +373,8 @@ def sito():
                 'background_color': '#ffffff', 'theme_color': '#5B2EFF', 'description': 'Strumenti PDF che lavorano nel tuo browser: nessun file viene caricato su un server.',
                 'icons': [{'src': '/icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': '/icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
                           {'src': '/icons/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
-                # «Apri con file360»: ogni file si apre nel visore (?apri), in una finestra sua (il lavoro aperto in un'altra non si perde)
+                # «Apri con file360»: ogni file si apre nel visore (?apri), in una finestra sua (il lavoro aperto in un'altra non si
+                # perde); le finestre si conoscono fra loro e si passa dall'una all'altra con «Finestre» (src/app/finestre.js)
                 'file_handlers': FILE_HANDLERS, 'launch_handler': {'client_mode': 'navigate-new'}}
     # così la pagina nel browser sa se l'app è già installata su questo dispositivo (navigator.getInstalledRelatedApps)
     manifest['related_applications'] = [{'platform': 'webapp', 'url': (url or '') + '/manifest.webmanifest'}]
