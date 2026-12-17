@@ -2069,6 +2069,35 @@ test('Analisi di un contratto ricevuto: il contratto corretto non ha segnalazion
   ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0 && p2.errs.length === 0, [...page.errs, ...p2.errs].join(' | '));
 });
+test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase; ricerca, calendario, Excel e scheda', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'daticontratto', ['contratto-servizi.pdf', 'contratto-lavoro.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
+  ok(await page.locator('.sl-voce[data-id="daticontratto"]').count() === 1, 'lo strumento non è nel menu laterale dello spazio di lavoro');
+  const t = await page.locator('.vd-body').innerText();
+  ok(/Contratto di servizi/.test(t) && /Alfa Sistemi S\.r\.l\./.test(t) && /01234567897/.test(t) && /Carlo Bianchi/.test(t) && /Tacito, di anno in anno/.test(t), 'dati mancanti: ' + t.slice(0, 400));
+  const k = await page.locator('.dc-kpis').innerText(); ok(/24\.000,00/.test(k) && /31 dicembre 2028/.test(k) && /Torino/.test(k), 'riepilogo: ' + k);
+  await page.locator('.dc-vb', { hasText: 'Recesso' }).first().click(); await page.waitForTimeout(300);
+  ok(/potrà recedere/.test(await page.locator('.dc-m.on').innerText()) && /potrà recedere/.test(await page.locator('.dc-side .dc-q').innerText()), 'il dato non porta alla sua frase');
+  await page.fill('.dc-cerca', 'iban'); await page.waitForTimeout(150);
+  ok(await page.locator('.dc-dati .dc-voce').count() === 1 && /IT60 X054/.test(await page.locator('.dc-dati').innerText()), 'la ricerca fra i dati non filtra');
+  await page.fill('.dc-cerca', '');
+  const [ics] = await Promise.all([page.waitForEvent('download'), page.locator('.dc-side button', { hasText: 'Aggiungi al calendario' }).click()]);
+  const cal = require('fs').readFileSync(await ics.path(), 'utf8'); ok(/DTSTART;VALUE=DATE:20281002/.test(cal) && /disdetta/.test(cal), 'calendario: ' + cal.slice(0, 200));
+  const [xl] = await Promise.all([page.waitForEvent('download'), page.locator('.dc-side button', { hasText: 'Excel di 2 contratti' }).click()]);
+  ok(xl.suggestedFilename() === 'Dati di 2 contratti.xlsx', 'Excel: ' + xl.suggestedFilename());
+  await page.locator('.dc-doc', { hasText: 'contratto-lavoro.pdf' }).click();
+  const t2 = await page.locator('.vd-body').innerText(); ok(/Contratto di lavoro subordinato/.test(t2) && /Commercio Terziario Distribuzione e Servizi/.test(t2) && /60 giorni di lavoro effettivo/.test(t2), 'secondo contratto: ' + t2.slice(0, 300));
+  await runTo(page); ok(/Dati del contratto - contratto-lavoro\.pdf/.test(await page.locator('.modal.res').innerText()), 'nessuna scheda');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Dati del contratto: al telefono il testo incollato di un contratto di servizi dà parti e scadenze, senza scorrere in orizzontale', async b => {
+  const { page } = await open(b, 'iphoneSE'); await openTool(page, 'daticontratto', []); await page.locator('.dz-nofile').click(); await page.waitForSelector('.dc-paste');
+  const Q = '"'.repeat(3), txt = require('fs').readFileSync(require('path').join(__dirname, '..', 'make_contratti_ricevuti.py'), 'utf8').split('SERVIZI = ' + Q)[1].split(Q)[0];
+  await page.locator('.dc-paste').fill(txt); await page.locator('button', { hasText: 'Leggi i dati' }).click(); await page.waitForSelector('.dc-voci');
+  const t = await page.locator('.vd-body').innerText();
+  ok(/Beta Logistica S\.p\.A\./.test(t) && /Foro competente/.test(t) && /Allegato B/.test(t), 'testo incollato: ' + t.slice(0, 300));
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

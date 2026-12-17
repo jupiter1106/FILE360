@@ -2,6 +2,9 @@
 #   contratto-ricevuto-rischioso.pdf  locazione abitativa 4+4 con clausole nulle o contestabili
 #   contratto-ricevuto-corretto.pdf   la stessa locazione scritta secondo la legge
 #   condizioni-servizio.pdf           condizioni generali di un abbonamento con clausole vessatorie, senza doppia firma
+# e per «Dati del contratto» (tutti i dati fondamentali):
+#   contratto-servizi.pdf             contratto di servizi tra due società: parti, durata, rinnovo, prezzi, penali, foro…
+#   contratto-lavoro.pdf              lettera di assunzione: CCNL, livello, mansione, retribuzione, prova, orario
 import os
 OUT = os.path.join(os.path.dirname(__file__), 'fixtures')
 
@@ -68,6 +71,74 @@ Eventuali contestazioni sulle fatture devono essere inviate entro e non oltre 8 
 Ogni controversia sara devoluta a un collegio arbitrale. Per quanto non devoluto agli arbitri e competente in via esclusiva il foro di Milano.
 """
 
+SERVIZI = """CONTRATTO DI SERVIZI DI ASSISTENZA E MANUTENZIONE INFORMATICA
+Contratto n. 2026/045 - CIG Z1A2B3C4D5
+Tra
+Alfa Sistemi S.r.l., con sede legale in Torino, corso Vittorio Emanuele II n. 12, codice fiscale e partita IVA 01234567897, iscritta al Registro delle Imprese di Torino al n. REA TO-123456, PEC alfasistemi@pec.it, in persona del legale rappresentante pro tempore Dott. Carlo Bianchi, di seguito il «Fornitore»,
+e
+Beta Logistica S.p.A., con sede legale in Novara, via Roma n. 45, partita IVA 09876543217, PEC amministrazione@pec.betalogistica.it, in persona dell'amministratore delegato Ing. Paola Verdi, di seguito il «Cliente»,
+di seguito congiuntamente le «Parti».
+Premesso che il Cliente intende affidare a un operatore qualificato l'assistenza dei propri sistemi informatici, le Parti convengono e stipulano quanto segue.
+Art. 1 - Oggetto
+Il Fornitore si impegna a prestare al Cliente i servizi di assistenza tecnica, manutenzione ordinaria e straordinaria e monitoraggio dei server e delle postazioni di lavoro indicati nell'Allegato A, presso la sede del Cliente in Novara, via Roma n. 45.
+Art. 2 - Durata
+Il presente contratto ha la durata di due anni, dal 1° gennaio 2027 al 31 dicembre 2028. Alla scadenza il contratto si rinnova tacitamente di anno in anno, salvo disdetta da comunicare a mezzo PEC almeno 90 giorni prima della scadenza.
+Art. 3 - Recesso
+Il Cliente potrà recedere dal contratto in qualsiasi momento, con preavviso di almeno 60 (sessanta) giorni da comunicare a mezzo PEC, corrispondendo al Fornitore i corrispettivi maturati fino alla data di efficacia del recesso.
+Art. 4 - Corrispettivo
+Per i servizi oggetto del contratto il Cliente corrisponderà al Fornitore un canone annuo di euro 24.000,00 (ventiquattromila/00) oltre IVA, fatturato in rate trimestrali anticipate di euro 6.000,00. Gli interventi non compresi nel canone saranno remunerati a una tariffa oraria di euro 65,00 oltre IVA.
+Art. 5 - Fatturazione e pagamenti
+Le fatture elettroniche saranno inviate al codice destinatario M5UXCR1. I pagamenti avverranno mediante bonifico bancario entro 30 giorni data fattura fine mese sul conto corrente intestato al Fornitore, IBAN IT60X0542811101000000123456. In caso di ritardato pagamento decorreranno gli interessi di mora ai sensi del D.Lgs. 9 ottobre 2002, n. 231.
+Art. 6 - Revisione dei prezzi
+Dal secondo anno il canone sarà aggiornato annualmente nella misura del 100% della variazione dell'indice ISTAT dei prezzi al consumo per le famiglie di operai e impiegati (FOI).
+Art. 7 - Livelli di servizio e penali
+Il Fornitore interverrà entro 4 ore lavorative dalla segnalazione. Per ogni ora di ritardo rispetto al tempo di intervento il Cliente potrà applicare una penale di euro 150,00, nel limite massimo del 10% del canone annuo.
+Art. 8 - Garanzia e responsabilità
+Il Fornitore garantisce i lavori eseguiti per 12 mesi dalla data di ciascun intervento. La responsabilità complessiva del Fornitore non potrà in nessun caso superare l'importo del canone annuo. Il Fornitore dichiara di aver stipulato una polizza di responsabilità civile con un massimale di euro 1.000.000,00.
+Art. 9 - Riservatezza
+Le Parti si impegnano a mantenere riservate tutte le informazioni ricevute in esecuzione del contratto, per tutta la durata del rapporto e per 3 (tre) anni dalla sua cessazione.
+Art. 10 - Divieto di storno
+Per tutta la durata del contratto e per i 12 mesi successivi alla sua cessazione, il Cliente si impegna a non assumere i dipendenti del Fornitore impiegati nei servizi.
+Art. 11 - Cessione del contratto e subappalto
+È vietata la cessione del contratto a terzi senza il previo consenso scritto dell'altra Parte. Il Fornitore non potrà subappaltare i servizi senza l'autorizzazione scritta del Cliente.
+Art. 12 - Trattamento dei dati personali
+Ai sensi dell'art. 28 del Regolamento (UE) 2016/679, il Cliente nomina il Fornitore responsabile del trattamento dei dati personali necessari all'esecuzione dei servizi.
+Art. 13 - Clausola risolutiva espressa
+Ai sensi dell'art. 1456 c.c. il contratto si risolverà di diritto in caso di violazione degli obblighi di cui agli artt. 9 e 11, mediante comunicazione a mezzo PEC.
+Art. 14 - Forza maggiore
+Nessuna delle Parti sarà responsabile per ritardi o inadempimenti dovuti a cause di forza maggiore.
+Art. 15 - Comunicazioni
+Tutte le comunicazioni relative al contratto dovranno essere inviate per iscritto agli indirizzi PEC indicati in epigrafe. Ogni modifica al contratto dovrà essere approvata per iscritto da entrambe le Parti.
+Art. 16 - Legge applicabile e foro competente
+Il contratto è regolato dalla legge italiana. Per ogni controversia, previo tentativo di mediazione, sarà competente in via esclusiva il Foro di Torino.
+Art. 17 - Spese e registrazione
+Il presente contratto è soggetto a registrazione solo in caso d'uso, a cura e spese della Parte che vi avrà interesse. L'imposta di bollo è a carico del Cliente.
+Art. 18 - Allegati
+Formano parte integrante del contratto l'Allegato A - Elenco delle apparecchiature e l'Allegato B - Livelli di servizio.
+Torino, 15 dicembre 2026
+Il Fornitore Alfa Sistemi S.r.l. Il Cliente Beta Logistica S.p.A.
+Ai sensi e per gli effetti degli artt. 1341 e 1342 c.c. il Cliente approva specificamente le clausole di cui agli artt. 3 (Recesso), 7 (Penali), 8 (Limitazione di responsabilità) e 16 (Foro competente).
+"""
+
+LAVORO = """CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO
+Tra Gamma Studio S.r.l., con sede in Bologna, via Indipendenza n. 8, partita IVA 02468135799, in persona del legale rappresentante Sig. Luca Neri, di seguito «Datore di lavoro», e la Sig.ra Sara Gialli, nata a Modena il 12/03/1995, codice fiscale GLLSRA95C52F257Z, residente in Bologna, via Mazzini n. 3, di seguito «Lavoratrice», si conviene quanto segue.
+1. Assunzione e mansioni
+La Lavoratrice è assunta a tempo indeterminato a decorrere dal 01/02/2027, con la qualifica di impiegata e la mansione di addetta alla contabilità, inquadrata nel 3° livello del CCNL Commercio Terziario Distribuzione e Servizi.
+2. Periodo di prova
+L'assunzione è subordinata al superamento di un periodo di prova di 60 giorni di effettivo lavoro.
+3. Orario di lavoro
+L'orario di lavoro è a tempo pieno, pari a 40 ore settimanali, distribuite dal lunedì al venerdì.
+4. Sede di lavoro
+La prestazione sarà svolta presso la sede di Bologna, via Indipendenza n. 8.
+5. Retribuzione
+Alla Lavoratrice spetta una retribuzione lorda mensile di euro 1.950,00 per 14 mensilità, oltre al trattamento di fine rapporto previsto dalla legge.
+6. Ferie e preavviso
+Le ferie, i permessi e i termini di preavviso in caso di dimissioni o licenziamento sono regolati dal CCNL applicato.
+7. Rinvio
+Per quanto non previsto si rinvia al CCNL applicato e alle norme di legge.
+Bologna, 20/01/2027
+"""
+
 
 def pdf(text, path):
     def esc(s): return s.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
@@ -113,4 +184,6 @@ if __name__ == '__main__':
     pdf(RISCHIOSO, os.path.join(OUT, 'contratto-ricevuto-rischioso.pdf'))
     pdf(CORRETTO, os.path.join(OUT, 'contratto-ricevuto-corretto.pdf'))
     pdf(SERVIZIO, os.path.join(OUT, 'condizioni-servizio.pdf'))
-    print('3 contratti di prova')
+    pdf(SERVIZI, os.path.join(OUT, 'contratto-servizi.pdf'))
+    pdf(LAVORO, os.path.join(OUT, 'contratto-lavoro.pdf'))
+    print('5 contratti di prova')

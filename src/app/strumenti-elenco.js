@@ -104,6 +104,7 @@ export const SEO = (() => {
     contratto: 'contratto-affitto-comodato',
     passa: 'passa-file',
     leggicontratto: 'analisi-contratto-clausole',
+    daticontratto: 'leggere-contratto-dati',
     dividizip: 'dividere-file-zip',
     autentica: 'verifica-autenticita-pdf',
     incassi: 'incassi-estratto-conto-fatture',
@@ -540,6 +541,22 @@ export const TOOLS = {
     desc: 'Il contratto che ti hanno mandato da firmare: clausole nulle, contestabili o onerose (deposito, durata, foro, recesso, spese, rinnovo tacito, penali, modifiche unilaterali, doppia firma), con la frase esatta, la norma e la richiesta di modifica già scritta.',
     avvio: 'startLeggiContratto',
   },
+  daticontratto: {
+    title: 'Leggi un contratto: tutti i dati',
+    short: 'Dati del contratto',
+    icon: 'contractdata',
+    hue: '#0F766E',
+    accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*',
+    multiple: true,
+    anyFile: true,
+    noFile: 'Incolla il testo',
+    noFileIcon: 'textedit',
+    dzTitle: 'Trascina qui il contratto',
+    dzText:
+      'PDF (anche scansionato), Word o foto delle pagine, anche più contratti insieme: parti, date, durata, importi, scadenze, rinnovo, recesso, penali, foro e il resto, ognuno con la sua frase. Il file resta sul tuo dispositivo.',
+    desc: 'Tutti i dati fondamentali di un contratto di qualsiasi tipo: parti con codice fiscale, partita IVA e sede, oggetto, decorrenza, durata, scadenza, rinnovo, disdetta, recesso, corrispettivo, pagamenti e IBAN, garanzie e penali, riservatezza, foro, firme, registrazione e allegati. Ogni dato con la frase da cui viene; date in calendario, Excel e scheda in PDF.',
+    avvio: 'startDatiContratto',
+  },
   autentica: {
     title: 'Il PDF è stato modificato?',
     short: 'PDF modificato?',
@@ -737,6 +754,7 @@ export const SHORT_DESC = {
   dividizip: 'Crea ZIP da file e cartelle, dividili sotto un peso, estrai i file',
   passa: 'Chat e file con lo studio, anche dal telefono',
   leggicontratto: 'Clausole a rischio prima di firmare',
+  daticontratto: 'Parti, date, importi, scadenze, foro: tutti i dati',
   vendite: 'Mappa dei clienti e statistiche dalle fatture',
   contratto: 'Locazione e comodato guidati',
   rilevaai: 'Prove di testo AI e passaggi copiati',
@@ -790,8 +808,8 @@ export const GROUPS = [
   ['Analizza e confronta', ['analisi', 'estrai', 'confronta', 'autentica', 'rilevaai', 'misure', 'conta']],
   [
     FISCAL_GROUP,
-    ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto'],
-    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto e controllo dei contratti',
+    ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto', 'daticontratto'],
+    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto, controllo e lettura dei contratti',
   ],
 ];
 

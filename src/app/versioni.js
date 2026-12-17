@@ -13,6 +13,21 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.20',
+    nome: 'Dati del contratto',
+    data: '2026-12-17',
+    strumenti: ['daticontratto'],
+    punti: [
+      [
+        'nuovo',
+        'Nuovo: Dati del contratto. Apri un contratto di qualsiasi tipo e leggi tutti i suoi dati: parti, date, durata, importi, scadenze, rinnovo, recesso, penali, foro.',
+        'daticontratto',
+      ],
+      ['nuovo', 'Ogni dato porta con sé la frase del contratto da cui viene: un tocco e la vedi evidenziata nel testo.', 'daticontratto'],
+      ['nuovo', 'Più contratti insieme: le scadenze vanno nel calendario e l’Excel li mette in fila, un contratto per riga.', 'daticontratto'],
+    ],
+  },
+  {
     v: '2.19',
     nome: 'Strumenti a portata',
     data: '2026-12-17',
