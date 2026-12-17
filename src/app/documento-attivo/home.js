@@ -2,7 +2,8 @@ import { Apri } from '../apri.js';
 import { Moduli, cameraButton, carica, fmtSize, iconBtn, isImage, isPdf, osservaDoc, plural, toast } from '../avvio.js';
 import { Counter, KIND_COLOR, KIND_LABEL, attivo, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
-import { closeDoc, confirmReplace, cur, end, go, start } from './versioni.js';
+import { closeDoc, confirmReplace, cur, dirty, end, go, start } from './versioni.js';
+import { Finestre } from '../finestre.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
 import { CAT_STYLE, InstallTip, dropOpens, starWrap } from '../home.js';
 import { pdfDocument } from '../librerie.js';
@@ -96,7 +97,17 @@ export function homePanel() {
   async function addFiles(list) {
     if (!list.length) return;
     // un solo PDF: diventa il documento attivo; altrimenti restano sul banco finché non scegli lo strumento
-    if (attivo.S && !(await confirmReplace())) return;
+    // app installata con un documento già aperto: il file nuovo può aprirsi in una finestra sua (i due lavori restano distinti)
+    if (attivo.S && Finestre.puoAprire()) {
+      const nuovo = list.length === 1 ? list[0].name : plural(list.length, 'file', 'file');
+      const dove = await carica('FinestreMenu').then(m => m.FinestreMenu.dove(nuovo, cur().name, attivo.S.versions.length));
+      if (!dove) return;
+      if (dove === 'finestra') {
+        if (await Finestre.nuova(list)) return;
+        toast('Il browser non ha aperto la finestra nuova: il file si apre qui.', 'warn');
+      }
+      if (dirty() && !(await confirmReplace())) return;
+    } else if (attivo.S && !(await confirmReplace())) return;
     if (typeof Counter !== 'undefined') Counter.files(list);
     await Promise.all(list.map(sniff));
     if (list.length === 1 && kindOf(list[0]) === 'pdf') {

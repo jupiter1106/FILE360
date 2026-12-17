@@ -28,6 +28,7 @@ import * as orbita from './app/orbita.js';
 import * as segnalazioni from './app/segnalazioni-pagina.js';
 import * as compiti from './app/compiti-pagina.js';
 import * as apri from './app/apri.js';
+import * as finestre from './app/finestre.js';
 import * as ux from './ux.js';
 
 // la partenza, quando tutti i moduli del nucleo si sono eseguiti: i loro nomi entrano in Moduli (window.file360 per le prove),
@@ -59,6 +60,7 @@ avvio.registraNucleo([
   segnalazioni,
   compiti,
   apri,
+  finestre,
   ux,
 ]);
 firme.Cloud.init();
