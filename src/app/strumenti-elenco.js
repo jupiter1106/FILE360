@@ -143,6 +143,9 @@ export const SEO = (() => {
    ===================================================================== */
 // registro degli strumenti: «avvio» è il nome della funzione che costruisce lo strumento (openTool la chiede a carica, che
 // scarica ed esegue il suo codice solo allora), chiamata con (stage, files, t, opz)
+// i file che i due strumenti dei contratti leggono (anche scansionati: OCR)
+const ACCETTA_CONTRATTO = '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*';
+
 export const TOOLS = {
   unisci: {
     title: 'Unisci PDF',
@@ -530,7 +533,7 @@ export const TOOLS = {
     short: 'Controlla contratto',
     icon: 'contractcheck',
     hue: '#7C3AED',
-    accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*',
+    accept: ACCETTA_CONTRATTO,
     multiple: false,
     anyFile: true,
     noFile: 'Incolla il testo',
@@ -546,14 +549,13 @@ export const TOOLS = {
     short: 'Dati del contratto',
     icon: 'contractdata',
     hue: '#0F766E',
-    accept: '.pdf,.docx,.odt,.txt,application/pdf,text/plain,image/*',
+    accept: ACCETTA_CONTRATTO,
     multiple: true,
     anyFile: true,
     noFile: 'Incolla il testo',
     noFileIcon: 'textedit',
-    dzTitle: 'Trascina qui il contratto',
-    dzText: 'PDF (anche scansionato), Word o foto, anche più contratti insieme. Il file resta sul tuo dispositivo.',
-    desc: 'Tutti i dati di un contratto di qualsiasi tipo: parti, codici, oggetto, durata, scadenze, rinnovo, recesso, importi, pagamenti, penali, foro, firme. Ogni dato con la sua frase.',
+    dzText: 'PDF, Word o foto. Il file resta sul tuo dispositivo.',
+    desc: 'Parti, durata, scadenze, rinnovo, recesso, importi, penali e foro di un contratto, ognuno con la sua frase.',
     avvio: 'startDatiContratto',
   },
   autentica: {
@@ -808,7 +810,7 @@ export const GROUPS = [
   [
     FISCAL_GROUP,
     ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto', 'daticontratto'],
-    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto, controllo e lettura dei contratti',
+    'Fatture elettroniche, incassi, file firmati .p7m, bilanci XBRL, contratti di affitto, controllo e dati dei contratti',
   ],
 ];
 

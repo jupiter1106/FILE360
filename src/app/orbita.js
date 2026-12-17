@@ -73,7 +73,7 @@ export const Orbita = (() => {
     qrsepa: ['QR di pagamento', 'Il QR per il bonifico, letto dall’app della banca.'],
     contratto: ['Contratto di affitto e comodato', 'Locazioni e comodati guidati, nei limiti di legge.'],
     leggicontratto: ['Controlla un contratto', 'Le clausole nulle o a rischio, con la norma.'],
-    daticontratto: ['Dati del contratto', 'Parti, date, importi, scadenze e foro, con la frase.'],
+    daticontratto: ['Dati del contratto', 'Parti, date, importi, scadenze.'],
     confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'],
     autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
     dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche sotto i 30 MB e con password; estrai i file.'],

@@ -17,10 +17,7 @@ export const VERSIONI = [
     nome: 'Dati del contratto',
     data: '2026-12-17',
     strumenti: ['daticontratto'],
-    punti: [
-      ['nuovo', 'Nuovo: Dati del contratto. Tutti i dati di un contratto (parti, date, importi, scadenze, foro), ognuno con la sua frase.', 'daticontratto'],
-      ['nuovo', 'Più contratti insieme: scadenze nel calendario ed Excel con un contratto per riga.', 'daticontratto'],
-    ],
+    punti: [['nuovo', 'Nuovo: Dati del contratto. Parti, date, importi, scadenze e foro, anche in Excel e nel calendario.', 'daticontratto']],
   },
   {
     v: '2.21',
