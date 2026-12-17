@@ -90,6 +90,9 @@ export const FinestreMenu = (() => {
     const lista = h('div', { class: 'fn-lista' }, ...l.map(voce));
     pop.replaceChildren(
       h('div', { class: 'fn-testa' }, h('b', {}, 'Finestre aperte'), h('span', {}, String(l.length))),
+      l.some(w => !w.io && w.vicina)
+        ? h('p', { class: 'fn-tasti' }, h('kbd', {}, 'Ctrl'), '+', h('kbd', {}, 'Alt'), '+', h('kbd', {}, '→'), ' passa alla finestra successiva')
+        : '',
       lista,
       nota ? h('p', { class: 'fn-nota', role: 'status' }, nota) : '',
       h(

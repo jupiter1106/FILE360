@@ -12,7 +12,8 @@ import { TOOLS } from './strumenti-elenco.js';
    - «Nuova finestra» e «Apri in una nuova finestra» (home con un documento già aperto) creano finestre della stessa
      famiglia: fra queste il passaggio porta davvero davanti l'altra finestra (window.open sul nome della finestra).
      Le finestre aperte direttamente da Esplora file sono indipendenti: il browser non lascia portarle davanti da qui,
-     quindi il loro titolo lampeggia (●) e l'elenco dice di usare Alt+Tab.
+     quindi il loro titolo lampeggia (●) e l'elenco dice di usare Alt+Tab. Ctrl+Alt+→ / ← passa alla finestra successiva
+     o precedente della famiglia. Nel visore, ogni file della galleria si può spostare in una finestra sua.
    Il menu e il suo stile arrivano con finestre-menu.js solo quando le finestre sono almeno due.
    ===================================================================== */
 const CANALE = 'file360-finestre';
@@ -157,7 +158,7 @@ export const Finestre = (() => {
         type: 'button',
         class: 'icon-btn fn-btn',
         id: 'finestre-btn',
-        title: 'Finestre aperte: passa a un altro file',
+        title: 'Finestre aperte: passa a un altro file (Ctrl+Alt+→)',
         'aria-haspopup': 'menu',
         'aria-expanded': 'false',
         onclick: () => Moduli.FinestreMenu?.apri(btn),
@@ -207,6 +208,16 @@ export const Finestre = (() => {
     x.focus();
     return true;
   }
+  // Ctrl+Alt+→ / ← : la finestra successiva o precedente della famiglia (nell'ordine in cui si sono aperte); se non ce
+  // n'è una da portare davanti, l'elenco delle finestre
+  function passa(d) {
+    const fam = [scheda(), ...[...altre.values()].filter(w => w.fam === io.fam)].sort((a, b) => a.t0 - b.t0);
+    if (fam.length > 1) {
+      const i = fam.findIndex(w => w.id === io.id);
+      if (vai(fam[(i + d + fam.length) % fam.length]) === true) return;
+    }
+    if (btn && !btn.hidden && !Moduli.FinestreMenu?._aperto()) Moduli.FinestreMenu?.apri(btn);
+  }
   const radice = () => (IS_SITE ? new URL('/', SITE_BASE).href : new URL('./', location.href).href.split('#')[0]);
   // una finestra nuova della stessa famiglia (vuota, o con dei file passati come dalla finestra ZIP: ?consegna=)
   function nuova(files) {
@@ -242,6 +253,11 @@ export const Finestre = (() => {
     nasci(false);
     bc = new BroadcastChannel(CANALE);
     bc.onmessage = ricevi;
+    addEventListener('keydown', e => {
+      if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || !altre.size) return;
+      e.preventDefault();
+      passa(e.key === 'ArrowRight' ? 1 : -1);
+    });
     listeners.add(aggiorna);
     new MutationObserver(aggiorna).observe(document.querySelector('title') || document.head, { childList: true, subtree: true, characterData: true });
     addEventListener('focus', () => {
