@@ -18,13 +18,8 @@ export const VERSIONI = [
     data: '2026-12-17',
     strumenti: ['daticontratto'],
     punti: [
-      [
-        'nuovo',
-        'Nuovo: Dati del contratto. Apri un contratto di qualsiasi tipo e leggi tutti i suoi dati: parti, date, durata, importi, scadenze, rinnovo, recesso, penali, foro.',
-        'daticontratto',
-      ],
-      ['nuovo', 'Ogni dato porta con sé la frase del contratto da cui viene: un tocco e la vedi evidenziata nel testo.', 'daticontratto'],
-      ['nuovo', 'Più contratti insieme: le scadenze vanno nel calendario e l’Excel li mette in fila, un contratto per riga.', 'daticontratto'],
+      ['nuovo', 'Nuovo: Dati del contratto. Tutti i dati di un contratto (parti, date, importi, scadenze, foro), ognuno con la sua frase.', 'daticontratto'],
+      ['nuovo', 'Più contratti insieme: scadenze nel calendario ed Excel con un contratto per riga.', 'daticontratto'],
     ],
   },
   {

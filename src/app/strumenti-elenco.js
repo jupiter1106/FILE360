@@ -552,9 +552,8 @@ export const TOOLS = {
     noFile: 'Incolla il testo',
     noFileIcon: 'textedit',
     dzTitle: 'Trascina qui il contratto',
-    dzText:
-      'PDF (anche scansionato), Word o foto delle pagine, anche più contratti insieme: parti, date, durata, importi, scadenze, rinnovo, recesso, penali, foro e il resto, ognuno con la sua frase. Il file resta sul tuo dispositivo.',
-    desc: 'Tutti i dati fondamentali di un contratto di qualsiasi tipo: parti con codice fiscale, partita IVA e sede, oggetto, decorrenza, durata, scadenza, rinnovo, disdetta, recesso, corrispettivo, pagamenti e IBAN, garanzie e penali, riservatezza, foro, firme, registrazione e allegati. Ogni dato con la frase da cui viene; date in calendario, Excel e scheda in PDF.',
+    dzText: 'PDF (anche scansionato), Word o foto, anche più contratti insieme. Il file resta sul tuo dispositivo.',
+    desc: 'Tutti i dati di un contratto di qualsiasi tipo: parti, codici, oggetto, durata, scadenze, rinnovo, recesso, importi, pagamenti, penali, foro, firme. Ogni dato con la sua frase.',
     avvio: 'startDatiContratto',
   },
   autentica: {
