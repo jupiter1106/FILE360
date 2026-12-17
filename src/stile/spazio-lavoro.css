@@ -18,7 +18,7 @@
 .tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
 .tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
 .tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}
-.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo{display:none}
+.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo,.tool[data-spazio] .sl-ripete{display:none}
 
 /* —— il menu degli strumenti —— */
 .sl-menu{display:flex;flex-direction:column;width:236px;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-2) var(--e-out)}
@@ -55,7 +55,6 @@
 .sl-storia{display:flex;align-items:center;gap:2px;flex:none}
 .sl-barra .db-acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
-.tool[data-spazio] .sl-ripete{display:none}
 .sl-apri-menu{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
@@ -84,6 +83,7 @@
   .sl-m-riduci{display:none}
   .sl-m-chiudi{display:inline-grid;place-items:center}
   .sl-voce{min-height:44px}
+  .sl-m-cerca .input{min-height:44px;font-size:16px}
   .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:color-mix(in oklch,var(--n-900) 45%,transparent);animation:ds-fade var(--d-2) var(--e-out) both}
   .sl-apri-menu{display:inline-flex}
   .sl-barra .db-doc{flex:1 1 auto}

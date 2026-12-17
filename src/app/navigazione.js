@@ -398,14 +398,6 @@ export function openTool(id, preload, { fresh = false } = {}) {
       }
       await avvia(stage, files, t, t.opz);
       if (gen === Stato.gen && stage.querySelector('.ws') && !t.resume) changeBtn.hidden = false; // chi riprende il lavoro (Fatture) ha già «Aggiungi» e «Svuota»
-      // un PDF caricato qui, in uno strumento che lavora sui PDF: la pagina diventa lo spazio di lavoro (menu degli
-      // strumenti a lato, barra del documento), come quando il file arriva dalla home. Si entra a strumento pronto, così un
-      // file che non si apre non lascia nulla a metà; senza rete il modulo non arriva e la pagina resta quella di sempre
-      if (gen === Stato.gen && !had && files.length === 1 && !files._fromSession && Flow.compatibili(files).includes(id) && Flow.entraSpazio(id))
-        carica('SpazioLavoro').then(
-          () => gen === Stato.gen && fillBar(),
-          () => {},
-        );
     } catch (e) {
       Busy.hide();
       if (gen !== Stato.gen) return;

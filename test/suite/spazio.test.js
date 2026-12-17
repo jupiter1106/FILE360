@@ -139,18 +139,20 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
-  await prova('dalla pagina di uno strumento: il PDF caricato porta nello spazio di lavoro; il primo risultato nella finestra di sempre, poi senza', async () => {
+  await prova('dalla pagina di uno strumento: il primo risultato nella finestra di sempre, poi il documento passa nello spazio di lavoro', async () => {
     const { page } = await open(b, 'desk1440');
     await openTool(page, 'ruota', ['contratto.pdf']);
-    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
-    ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
-    ok(await page.locator('.sl-barra .sl-nome').innerText() === 'contratto.pdf', 'barra del documento');
     await page.getByRole('button', { name: 'Tutte a destra' }).click();
     await page.click('.stage .btn-run');
     await page.waitForSelector('.modal.res', { timeout: 30000 });
     ok((await stato(page)).n === 2, 'versione: ' + JSON.stringify(await stato(page)));
+    ok(!(await page.locator('#main .tool[data-spazio]').count()), 'la pagina è cambiata sotto la finestra del risultato');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.modal.res'), null, { timeout: 5000 });
+    // lo strumento si riapre per un altro ritocco: ora nello spazio di lavoro, sulla versione nuova
+    await page.waitForSelector('#main .tool[data-spazio] .sl-menu', { timeout: 20000 });
+    ok(await page.locator('.sl-voce[data-id="ruota"][aria-current="page"]').count() === 1, 'Ruota non è segnata nel menu');
+    ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
     // il secondo strumento: nello spazio di lavoro, nessuna finestra
     await scegli(page, 'numeri');
     await page.waitForSelector('.stage .btn-run');
@@ -158,9 +160,6 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'il secondo risultato ha aperto la finestra');
-    // chiuso il documento la pagina torna quella di sempre
-    await page.click('.sl-barra .db-x');
-    await page.waitForFunction(() => !document.querySelector('#main .tool[data-spazio]'), null, { timeout: 10000 }).catch(() => {});
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
