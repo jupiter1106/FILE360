@@ -1,1 +1,0 @@
-import{a,b,c}from"./m-parte.WBRY255G.js";import"./m-parte.Y7S67VA7.js";import"./m-parte.TGKR5XCZ.js";import"./m-parte.FEV7GIPF.js";import"./m-parte.QGKLHXAV.js";import"./m-parte.4HHHGRTS.js";import"./m-parte.5NJAUOKW.js";import"./m-parte.GQO2KNOT.js";import"./m-parte.TJIUOKCO.js";export{b as Impose,a as MMPT,c as startImpagina};
