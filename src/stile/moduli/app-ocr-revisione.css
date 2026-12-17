@@ -10,10 +10,9 @@
 .rv-crop{max-height:54px;max-width:100%;width:auto;height:auto;image-rendering:auto}
 .rv-row{display:flex;gap:8px;align-items:center}
 .rv-in{flex:1;height:36px;font-size:16px;font-weight:600}
-.rv-meta{flex:none;white-space:nowrap}
+.rv-meta,.rv-row .rv-del{flex:none;white-space:nowrap}
 .rv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 .rv-card.removed{opacity:.55;border-style:dashed}
 .rv-card.removed .rv-in{text-decoration:line-through}
-.rv-row .rv-del{flex:none;white-space:nowrap}
 .rv-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 }

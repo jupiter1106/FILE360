@@ -15,7 +15,7 @@
 .pa-acts{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:center}
 .pa-drop{flex:1 1 320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:var(--s-4);border:2px dashed color-mix(in srgb,var(--pa) 50%,var(--line));border-radius:var(--r-xl);background:color-mix(in srgb,var(--pa) 5%,var(--surface));cursor:pointer;text-align:center;transition:background var(--d-2),border-color var(--d-2)}
 .pa-testobox{display:flex;flex-direction:column;gap:var(--s-2)}
-.pa-testobox[hidden]{display:none}
+.pa-testobox[hidden],.pa-msg:empty{display:none}
 .pa-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-2)}
 .pa-it{display:flex;align-items:flex-start;gap:var(--s-3);padding:var(--s-3);border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
 .pa-ic{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:var(--r);background:var(--surface-2);color:var(--ink-2)}
@@ -23,7 +23,6 @@
 .pa-testo{overflow-wrap:anywhere;white-space:pre-wrap}
 .pa-open{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .pa-vuoto{padding:var(--s-4);text-align:center;border:1px dashed var(--line);border-radius:var(--r-lg)}
-.pa-msg:empty{display:none}
 .pa-wait{display:flex;align-items:center;gap:var(--s-2);justify-content:center;padding:var(--s-2)}
 .pa-nome{display:flex;flex-direction:column;gap:4px}
 .pa-link{overflow-wrap:anywhere}

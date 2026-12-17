@@ -30,8 +30,8 @@
 .card-look{position:absolute;right:6px;bottom:6px;z-index:2;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-full);border:1px solid var(--line);background:color-mix(in oklch,var(--surface) 92%,transparent);color:var(--ink);box-shadow:var(--shadow-sm);opacity:0;transition:opacity var(--d-1),transform var(--d-1) var(--e-out),background var(--d-1);cursor:zoom-in}
 .card-look:hover{transform:scale(1.08);background:var(--surface)}
 @media (pointer:coarse),(hover:none){
-.card-look{opacity:1;}
-.card-look::after{content:"";position:absolute;}
+.card-look{opacity:1;width:44px;height:44px}
+.card-look::after{content:"";position:absolute;inset:0}
 }
 .pl-head{display:flex;align-items:center;gap:var(--s-2);min-height:44px;padding:0 var(--s-1) 0 var(--s-2)}
 .pl-head .pl-t{margin:0;font-size:16px;line-height:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -45,8 +45,6 @@
 .scrim .pl-view{touch-action:pan-y pinch-zoom}
 .scrim .pl-view.zoomed{touch-action:pan-x pan-y pinch-zoom}
 @media (pointer:coarse),(hover:none){
-.card-look{width:44px;height:44px}
-.card-look::after{inset:0}
 }
 @media (max-width:640px){
 .pl-body{position:relative}

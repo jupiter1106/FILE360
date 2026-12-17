@@ -3,7 +3,7 @@
 @layer ds{
 .av-bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--line);padding:var(--s-2) var(--s-4)}
 .av-r1{display:flex;align-items:center;gap:var(--s-3);min-height:44px}
-.av-r1 > .wb-ext{flex:none}
+.av-r1 > .wb-ext,.av-lav,.av-dl{flex:none}
 .av-tt{min-width:0;flex:1;display:flex;flex-direction:column}
 .av-tt h1{font:var(--t-label);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-meta{font:var(--t-caption);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -13,7 +13,6 @@
 .av-zl:hover{background:var(--surface-3)}
 .av-sug{display:flex;gap:var(--s-2);flex:none}
 .av-sg svg{color:var(--hue-ink)}
-.av-lav,.av-dl{flex:none}
 .av-tabs{display:flex;gap:var(--s-1);overflow-x:auto;padding-top:var(--s-2);scrollbar-width:thin}
 .av-tab{display:flex;align-items:center;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);flex:none;max-width:260px;min-width:0}
 .av-tab.on{border-color:var(--accent-line);background:var(--accent-soft)}
@@ -29,18 +28,16 @@
 .av-lato{position:sticky;top:var(--av-bar,64px);max-height:calc(100dvh - 60px - var(--av-bar,64px));overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--line);background:var(--surface);padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-4)}
 .av-lato[hidden]{display:none}
 .av-lh{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
-.av-lh h2{font:var(--t-title);margin:0}
+.av-lh h2,.av-scheda h2{font:var(--t-title);margin:0}
 .av-chips{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .av-firma{border:1px solid var(--ok-line);background:var(--ok-soft);border-radius:var(--r);padding:var(--s-3);display:flex;flex-direction:column;gap:var(--s-2);align-items:flex-start}
-.av-firma p{margin:0}
+.av-firma p,.av-stato p{margin:0}
 .av-fh{display:flex;align-items:center;gap:var(--s-2);color:var(--ok)}
 .av-lato .wb-ins{padding:var(--s-3)}
 .av-lf{display:flex;flex-wrap:wrap;gap:var(--s-2);border-top:1px solid var(--line);padding-top:var(--s-3)}
 .av-stato{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-3);min-height:50vh;color:var(--muted);font:var(--t-body)}
-.av-stato p{margin:0}
 .av-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--surface-3);border-top-color:var(--accent);animation:ds-spin .8s linear infinite}
 .av-scheda{max-width:560px;margin:8vh auto 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s-8);text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--s-3);box-shadow:var(--shadow-sm)}
-.av-scheda h2{font:var(--t-title);margin:0}
 .av-scheda p{font:var(--t-body);color:var(--ink-2);margin:0;overflow-wrap:anywhere}
 .av-si{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
 .av-az{justify-content:center;flex-wrap:wrap;gap:var(--s-2)}
@@ -58,7 +55,7 @@
 .av-zv{display:flex;align-items:center;gap:var(--s-3);width:100%;padding:var(--s-2) var(--s-4);text-align:left;color:var(--ink)}
 .av-zv:hover{background:var(--surface-2)}
 .av-zn{flex:1;min-width:0;display:flex;flex-direction:column}
-.av-zn b{font:var(--t-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-zn b,.av-gn{font:var(--t-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-pg .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:1}
 .av-pg .textLayer span.markedContent{top:0;height:0}
 .av-pg .textLayer br::selection{background:transparent}
@@ -74,7 +71,6 @@
 .av-gc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .av-gt{display:flex;align-items:center;justify-content:center;aspect-ratio:3/4;border-radius:var(--r-sm);background:var(--surface-3);overflow:hidden;box-shadow:var(--shadow-sm)}
 .av-gt canvas,.av-gt img{display:block;width:100%;height:100%;object-fit:contain;background:#fff}
-.av-gn{font:var(--t-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-gm{font:var(--t-caption);color:var(--muted)}
 @media (max-width:640px){
 .av-gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-3)}

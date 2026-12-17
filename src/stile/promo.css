@@ -36,4 +36,4 @@
 .pv-ferma [data-a]{animation-play-state:paused}
 @keyframes pvRec{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes pvSpin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.pv{animation:none}.pv-dot,.pv-spin{animation:none}}
+@media (prefers-reduced-motion:reduce){.pv,.pv-dot,.pv-spin{animation:none}}

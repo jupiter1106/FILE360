@@ -1,9 +1,8 @@
 /* Stile di app/oscura.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer legacy{
-.rbox.final .rx{display:none!important}
+.rbox.final .rx,.rbox.final .rcol{display:none!important}
 .rcand{position:absolute;border:1.5px dashed var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:var(--r-xs);pointer-events:none;animation:rcand 1.4s ease-in-out infinite}
-.rbox.final .rcol{display:none!important}
 .pii-head{margin-bottom:2px}
 .pii-cat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .pii-ch{display:flex;align-items:center;gap:8px;padding:6px 8px}

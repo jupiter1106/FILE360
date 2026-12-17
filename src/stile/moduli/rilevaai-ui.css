@@ -1,7 +1,7 @@
 /* Stile di rilevaai-ui.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer ds{
-.ra-main{display:flex;flex-direction:column;gap:var(--s-3)}
+.ra-main,.ra-dlg{display:flex;flex-direction:column;gap:var(--s-3)}
 .ra-side{display:flex;flex-direction:column;gap:var(--s-4)}
 .ra-ta{width:100%;min-height:220px;font:400 15px/1.6 var(--font)}
 .ra-sec{display:flex;flex-direction:column;gap:var(--s-2)}
@@ -25,7 +25,6 @@
 .ra-tab{width:100%;border-collapse:collapse;font:400 14px/20px var(--font);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm)}
 .ra-tab tbody tr{cursor:pointer}
 .ra-tab tbody tr.on,.ra-tab tbody tr:hover{background:var(--accent-soft)}
-.ra-dlg{display:flex;flex-direction:column;gap:var(--s-3)}
 .ra-dacts{display:flex;gap:var(--s-2);justify-content:flex-end}
 .ra-foot{text-align:center}
 .ra-pass{background:color-mix(in srgb,var(--warn) 14%,transparent);border-radius:var(--r-xs)}

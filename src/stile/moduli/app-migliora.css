@@ -28,7 +28,7 @@
 .cmp-inner .ba{border-radius:0}
 }
 @layer ds{
-.qp .ba-tag{display:none}
+.qp .ba-tag,.mg-loupe[hidden]{display:none}
 .mg-h{z-index:2}
 .mg-h::after,.mg-s::after{content:"";position:absolute;inset:-12px}
 .mg-h.drag{transform:scale(1.15)}
@@ -39,5 +39,4 @@
 .mg-s{width:44px;height:14px}
 }
 .mg-loupe{position:absolute;top:8px;left:8px;width:110px;height:110px;border-radius:50%;border:3px solid #fff;box-shadow:var(--shadow);pointer-events:none;z-index:3;background:#fff}
-.mg-loupe[hidden]{display:none}
 }

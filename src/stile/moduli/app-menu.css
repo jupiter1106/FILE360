@@ -25,11 +25,10 @@
 .dr-ver{margin-left:auto;font:600 12px/1 var(--mono);color:#8D86B8}
 @media (pointer:coarse){
 .dr-x,.dr-mini{width:44px;height:44px}
-.dr-chip,.dr-fav,.dr-tip-go{min-height:44px}
+.dr-chip,.dr-fav,.dr-tip-go,.dr-theme .dr-chip{min-height:44px}
 }
 .dr-theme{display:inline-flex;gap:4px;padding:3px;border-radius:var(--r-full);border:1px solid #3A3466}
 @media (pointer:coarse){
-.dr-theme .dr-chip{min-height:44px}
 }
 .dr-set .dr-anim,.dr-set .dr-sugg{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .dr-lab{font:600 13px/1 var(--font);color:var(--muted);margin-right:4px}

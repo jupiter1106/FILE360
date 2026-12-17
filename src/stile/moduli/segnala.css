@@ -2,11 +2,10 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer ds{
 .sg-sub{margin:-6px 0 0}
-.sg-tipi{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.sg-tipi,.sg-sugg,.sg-files{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .sg-tipo{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s-4);border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface);color:var(--ink);font:600 14px/18px var(--font);cursor:pointer}
 .sg-t{min-height:120px;resize:vertical;font:400 16px/24px var(--font)}
-.sg-sugg:empty,.sg-files:empty{display:none}
-.sg-sugg,.sg-files{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.sg-sugg:empty,.sg-files:empty,.sg-conf[hidden]{display:none}
 .sg-s{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--s-3);border:1px dashed var(--accent);border-radius:var(--r-full);background:color-mix(in srgb,var(--accent) 6%,transparent);color:var(--ink);font:500 13px/18px var(--font);cursor:pointer;max-width:100%}
 .sg-s b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
 .sg-warn{display:flex;gap:6px;align-items:center;color:var(--warn);margin:0}
@@ -17,19 +16,16 @@
 .sg-tech dt{color:var(--muted)}
 .sg-tech dd{margin:0;overflow-wrap:anywhere}
 .sg-priv{display:flex;gap:var(--s-2);align-items:flex-start;margin:0;padding:var(--s-3);border-radius:var(--r);background:var(--ok-soft);color:var(--ink)}
-.sg-bar{margin:0}
+.sg-bar,.sg-ok p,.sg-ch h2{margin:0}
 .sg-conf{display:flex;gap:var(--s-3);align-items:flex-start;padding:var(--s-3);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font:400 14px/20px var(--font)}
-.sg-conf[hidden]{display:none}
 .sg-conf input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--accent)}
 .sg-ruolo{font:600 11px/16px var(--font);text-transform:uppercase;letter-spacing:.04em;color:var(--accent)}
 .sg-stato{margin:0;min-height:18px}
 .sg-azioni{justify-content:flex-end;gap:var(--s-2);flex-wrap:wrap}
 .sg-ok{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--s-3);padding:var(--s-5) 0}
 .sg-ok-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok)}
-.sg-ok p{margin:0}
 .sg-casella{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s-4)}
 .sg-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-3);flex-wrap:wrap}
-.sg-ch h2{margin:0}
 .sg-ch p{margin:4px 0 0}
 .sg-lista{display:flex;flex-direction:column;gap:var(--s-3)}
 .sg-top{justify-content:space-between;align-items:center;gap:var(--s-3);flex-wrap:wrap}

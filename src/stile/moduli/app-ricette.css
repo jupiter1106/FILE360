@@ -14,16 +14,14 @@
 .rc-sh{display:flex;align-items:center;gap:8px}
 .rc-sa{display:flex;gap:2px}
 .rc-params{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:6px}
-.rc-params:empty{display:none}
+.rc-params:empty,.rc-warn:empty{display:none}
 .rc-f{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted);min-width:140px}
 .rc-f .input{min-width:0}
-.rc-f.wide{flex-basis:100%}
+.rc-f.wide,.rc-help{flex-basis:100%}
 .rc-f.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);min-width:0}
 .rc-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}
-.rc-help{flex-basis:100%}
 .rc-add{display:flex;flex-direction:column;gap:8px}
 .rc-ag{display:flex;flex-direction:column;gap:4px}
-.rc-warn:empty{display:none}
 .rc-empty{padding:8px 2px}
 @media (max-width:640px){
 .rc-tpl .chips{flex-direction:column;align-items:stretch}

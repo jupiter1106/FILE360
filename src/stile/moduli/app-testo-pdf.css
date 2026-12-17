@@ -1,14 +1,13 @@
 /* Stile di app/testo-pdf.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer legacy{
-.group-t{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);}
+.group-t{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tool-card:hover .t-go{transform:translateX(3px)}
 @media (max-width:640px){
 .tool-card .t-text{flex:1}
 }
 .home-sub{display:flex;align-items:center;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase}
 .home-sub::before,.home-sub::after{content:"";flex:1;height:1px;background:var(--line)}
-.group-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .group-sub{font-size:13px;font-weight:600;color:var(--muted);}
 @media (max-width:640px){
 .group-sub{flex-basis:100%}
