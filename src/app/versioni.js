@@ -23,6 +23,21 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.21',
+    nome: 'Scrivi come in Word',
+    data: '2026-12-17',
+    punti: [
+      ['meglio', 'In Modifica PDF clicchi su una parola e il cursore va proprio tra le lettere che hai cliccato: scrivi subito, come in Word.', 'modifica'],
+      ['meglio', 'Trascinando sul testo selezioni le parole invece di spostare il paragrafo; per spostarlo c’è la maniglia viola.', 'modifica'],
+      [
+        'nuovo',
+        'Tasto destro su una parola: la prende intera, un secondo tasto destro prende tutto il paragrafo, con un menu per tagliare, copiare, incollare e il grassetto.',
+        'modifica',
+      ],
+      ['nuovo', 'Con le frecce passi da un paragrafo all’altro del PDF senza cliccare di nuovo.', 'modifica'],
+    ],
+  },
+  {
     v: '2.20',
     nome: 'Una finestra per file',
     data: '2026-12-17',
