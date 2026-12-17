@@ -1,0 +1,62 @@
+/* Stile di app/orbita-ill.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.orb-bx.h2 .orb-il .o-ic{--k:1.85;bottom:26px}
+.orb-bx.w2:not(.h2) .orb-il .o-ic{bottom:50%;}
+@media (max-width:720px){
+.orb-bx.h2 .orb-il .o-ic,.orb-bx.w2:not(.h2) .orb-il .o-ic{--k:1.12;bottom:12px;transform:translateX(-50%) scale(1.12)}
+.orb-il .o-ic{--k:1.12;bottom:12px}
+}
+.orb-il .o-ln.o-d{background:oklch(.78 .02 290)}
+.orb-il .o-fb.o-pdf{background:oklch(.55 .2 25)}
+.orb-il .o-fb.o-w{background:oklch(.5 .17 258)}
+.orb-il .o-fb.o-x{background:oklch(.5 .13 155)}
+.orb-il .o-fb.o-p{background:oklch(.56 .16 42)}
+.orb-il .o-fb.o-xml{background:oklch(.45 .05 288)}
+.orb-il .o-ch.o-ok{color:oklch(.45 .14 155);border-color:oklch(.85 .08 155);background:oklch(.97 .03 155)}
+.orb-il .o-ch.o-ko{color:oklch(.5 .2 25);border-color:oklch(.85 .08 25);background:oklch(.97 .025 25)}
+.orb-il .o-ch.o-wa{color:oklch(.5 .14 60);border-color:oklch(.86 .08 75);background:oklch(.97 .03 80)}
+.orb-il .o-ch.o-vi{color:#fff;border-color:transparent;background:var(--c)}
+.orb-il .o-cellg{display:grid;gap:3px}
+.orb-il .o-lens{width:30px;height:30px;border-radius:50%;border:3px solid var(--c);background:rgb(255 255 255/.35)}
+.orb-il .o-lens::after{content:'';position:absolute;right:-9px;bottom:-6px;width:12px;height:4px;border-radius:2px;background:var(--c);transform:rotate(45deg)}
+.orb-il .o-okd{width:18px;height:18px;border-radius:50%;background:oklch(.62 .15 155)}
+.orb-il .o-okd::after{content:'';position:absolute;left:6px;top:3px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.orb-il .o-lockb{width:28px;height:22px;border-radius:6px;background:var(--c);box-shadow:0 8px 14px -6px var(--c)}
+.orb-il .o-lockb::after{content:'';position:absolute;left:12px;top:7px;width:4px;height:8px;border-radius:2px;background:#fff}
+.orb-il .o-shk{width:18px;height:16px;border:3.5px solid var(--c);border-bottom:0;border-radius:10px 10px 0 0}
+.orb-il .o-qr{width:50px;height:50px;border-radius:4px;background:repeating-conic-gradient(oklch(.22 .03 288) 0 25%,#fff 0 50%) 0 0/10px 10px;border:3px solid #fff;outline:1px solid oklch(.88 .02 290)}
+.orb-il .o-phn{width:30px;height:54px;border-radius:8px;border:2.5px solid var(--txt);background:#fff}
+.orb-il .o-pcd{width:76px;height:50px;border-radius:7px;border:2.5px solid var(--txt);background:#fff}
+.orb-il .o-pcd::after{content:'';position:absolute;left:27px;bottom:-12px;width:18px;height:8px;border-radius:0 0 4px 4px;background:var(--txt)}
+.orb-il .o-dial{width:96px;height:48px;border-radius:96px 96px 0 0;background:conic-gradient(from 270deg at 50% 100%,oklch(.66 .18 25) 0 60deg,oklch(.82 .14 85) 60deg 120deg,oklch(.62 .15 155) 120deg 180deg,transparent 180deg);-webkit-mask:radial-gradient(circle at 50% 100%,transparent 30px,#000 31px);mask:radial-gradient(circle at 50% 100%,transparent 30px,#000 31px)}
+.orb-il .o-ndl{width:3px;height:40px;border-radius:2px;background:var(--txt);transform-origin:50% 100%}
+.orb-il .o-pin{width:16px;height:16px;border-radius:50% 50% 50% 0;rotate:-45deg;background:var(--c);box-shadow:0 6px 10px -4px rgb(0 0 0/.4)}
+.orb-il .o-pin::after{content:'';position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#fff}
+.orb-il .o-code{border-radius:9px;background:oklch(.22 .04 288);padding:9px 10px;color:oklch(.82 .1 160);font:600 9px/13px 'IBM Plex Mono',monospace;white-space:pre;box-shadow:0 14px 26px -16px rgb(0 0 0/.6)}
+.orb-il .o-photo{border-radius:6px;background:linear-gradient(transparent 62%,oklch(.55 .1 160) 62%),radial-gradient(circle at 70% 30%,oklch(.92 .1 85) 0 13%,transparent 14%),linear-gradient(170deg,oklch(.78 .09 230),oklch(.7 .1 250));box-shadow:0 12px 20px -12px rgb(0 0 0/.5);border:2px solid #fff}
+.orb-il .o-plan{border:3px solid var(--txt);border-radius:2px;background:repeating-linear-gradient(45deg,transparent 0 7px,oklch(.93 .01 290) 7px 8px)}
+.orb-il .o-dim{height:12px;border-left:2px solid var(--c);border-right:2px solid var(--c);background:linear-gradient(var(--c),var(--c)) 0 5px/100% 2px no-repeat}
+.orb-il .o-trk{height:6px;border-radius:3px;background:linear-gradient(90deg,oklch(.92 .03 25),oklch(.9 .06 155) 30% 70%,oklch(.92 .03 25))}
+.orb-il .o-fo{animation-name:o-fo}
+.orb-il .o-gone{animation-name:o-gone}
+.orb-il .o-fly{animation-name:o-fly}
+.orb-il .o-go{animation-name:o-go}
+.orb-il .o-nm{animation-name:o-nm}
+.orb-il .o-st{animation-name:o-st}
+.orb-il .o-nd{animation-name:o-nd;animation-timing-function:cubic-bezier(.3,1.4,.5,1)}
+.orb-il .o-scan{animation-name:o-scan;animation-timing-function:linear}
+.orb-il .o-scanx{animation-name:o-scanx}
+.orb-il .o-stp{animation-name:o-stp;animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+.orb-il .o-ping{animation-name:o-ping;animation-timing-function:ease-out}
+.orb-il .o-cnt::before{content:counter(k)}
+.orb-bx.w2:not(.h2) .orb-il .o-ic{transform:translate(-50%,50%) scale(var(--k,1.08))}
+@media (max-width:720px){
+.orb-bx.h2 .orb-il .o-ic,.orb-bx.w2:not(.h2) .orb-il .o-ic,.orb-il .o-ic{bottom:12px;transform:translateX(-50%) scale(var(--k,1.12))}
+}
+.orb-il .o-ic,.orb-bx.h2 .orb-il .o-ic,.orb-bx.w2:not(.h2) .orb-il .o-ic{left:50%;top:50%;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--s,.8))!important;transform-origin:50% 50%!important}
+html[data-anim=off] .orb-il[data-id=officepdf] .o-go{animation:none!important;opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+.orb-il[data-id=officepdf] .o-go{animation:none!important;opacity:1;transform:none}
+}
+}

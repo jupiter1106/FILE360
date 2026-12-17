@@ -2,13 +2,15 @@ import { workspace } from './app/attrezzi-pdf.js';
 import { checkbox, download, fmtSize, modal, plural, toast } from './app/avvio.js';
 import { Flow, Preview } from './app/documento-attivo.js';
 import { codedError } from './app/errori.js';
-import { IS_ARTIFACT, h, ic } from './app/fondamenta.js';
+import { IS_ARTIFACT, aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { handoff } from './app/navigazione.js';
 import { TOOLS } from './app/strumenti-elenco.js';
 import { ZipDivisa } from './zipdivisa.js';
 import { zipCreaDividi } from './zipstrumento/crea-dividi.js';
 import { statoZip } from './zipstrumento/stato.js';
+import STILE_DEL_MODULO from './stile/moduli/zipstrumento.css';
+aggiungiStile(STILE_DEL_MODULO, 'zipstrumento');
 /* =====================================================================
    Lo strumento «ZIP: crea, dividi, estrai»
    - file sciolti o una cartella → un solo ZIP, o più ZIP sotto un peso, o in N parti («Crea ZIP»);

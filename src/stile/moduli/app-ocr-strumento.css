@@ -1,0 +1,27 @@
+/* Stile di app/ocr-strumento.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+textarea.ocr-text{min-height:200px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;resize:vertical}
+.fixlog[open] summary::before{transform:rotate(90deg)}
+.fixlist{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;margin:6px 0 12px;font-size:13px}
+.fixrow{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.fixrow s{color:var(--muted)}
+.fixrow .muted{min-width:34px}
+.filerow .fr-prog{height:4px;border-radius:var(--r-xs);background:var(--surface-3);margin-top:7px;overflow:hidden;max-width:320px;display:none}
+.filerow.busy .fr-prog,.filerow.done .fr-prog{display:block}
+.filerow.done .fr-prog i{background:var(--ok)}
+.filerow.done .fr-st{color:var(--ok)}
+.filerow.err .fr-st{color:var(--danger)}
+.filerow.sv-warn .fr-st{color:var(--warn)}
+.filerow.sv-bad .fr-st{color:var(--danger)}
+.filerow.sv-none .fr-st{color:var(--ink-2)}
+@media (max-width:640px){
+.filerow .fr-st{max-width:110px;font-size:12px}
+}
+.card.pre-read .thumb::after{content:'✓ letta';position:absolute;top:8px;right:8px;padding:2px 8px;border-radius:var(--r-full);background:var(--ok);color:#fff;font-size:11px;font-weight:700}
+.rv-cta{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:var(--r);background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
+.rv-cta > svg{color:var(--accent);flex:none}
+}
+@layer ds{
+.fixrow:last-child{border-bottom:0}
+}

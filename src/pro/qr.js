@@ -2,12 +2,14 @@ import { advanced, confirmDlg, openPdf, sec, workspace } from '../app/attrezzi-p
 import { canvasToBytes, checkbox, isPdf, pdfSafe, plural, saveDoc, seg, showResult, stripExt, toast } from '../app/avvio.js';
 import { FattureKit } from '../app/fatture-kit.js';
 import { FT } from '../app/fatture-ui.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Impose, MMPT } from '../app/impagina.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie, pdfDocument } from '../app/librerie.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { DocRead } from './letture.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-qr.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-qr');
 /* QR e QR di pagamento SEPA */
 /* ---------- codice QR (ISO/IEC 18004), modo byte; algoritmo classico con correzione d'errore Reed-Solomon ---------- */
 export const QR = (() => {

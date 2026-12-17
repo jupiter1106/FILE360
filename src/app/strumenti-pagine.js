@@ -20,11 +20,13 @@ import {
 } from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Errors } from './errori.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
 import { acceptFiles, onLeave } from './navigazione.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-strumenti-pagine.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-strumenti-pagine');
 /* file360 · strumenti sulle pagine: Unisci, Dividi, Comprimi, Ruota, Numeri di pagina, Immagini in PDF, Ordina. Caricati con lo strumento (carica). */
 /* ----------------------------- IMMAGINI IN PDF ---------------------- */
 export async function startImages(stage, files, tool) {

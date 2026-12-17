@@ -1,0 +1,52 @@
+/* Stile di app/risultato.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.res-ok,.res-names .seg{flex:none}
+@media (max-width:640px){
+.res-row .res-pv-l{display:none}
+}
+.res-list[data-ha~="figlio-res-row-solo"]:not(.f360-nessuno) .res-row .res-pv,.rn-was:empty{display:none}
+.res-names{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 12px}
+.res-names-l{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.res-names .muted.small{flex:1;min-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rn .rn-in{height:30px;font-size:14px;padding:0 8px;width:100%}
+.rn-was{display:block;font-size:12px}
+.res-single-name{flex-wrap:wrap;margin:0 0 14px;font-size:14px;color:var(--ink-2)}
+.res-single-name b{max-width:100%}
+.res-single-name .rn-was{flex-basis:100%;margin-left:24px}
+.res-names .seg button{white-space:nowrap}
+.res-row .rn b.rn-edit{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;line-height:1.3}
+}
+@layer ds{
+.rn .rn-edit,.res-single-name .rn-edit{cursor:text;border-radius:var(--r-xs)}
+.rn .rn-edit:hover,.res-single-name .rn-edit:hover{background:var(--surface-2);text-decoration:underline dotted;text-underline-offset:3px}
+.res-scroll{overflow:auto;padding:var(--s-6);display:flex;flex-direction:column;gap:var(--s-4);overscroll-behavior:contain;position:relative;z-index:1}
+.res-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-4);align-items:center;margin:0}
+.res-thumb canvas,.res-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.res-thumb .ext{font:700 12px/16px var(--font);letter-spacing:.04em}
+.res-ok svg{width:18px;height:18px}
+.res-stat{display:flex;align-items:baseline;gap:var(--s-2);flex-wrap:wrap;margin-top:2px}
+.res-sub{font:var(--t-caption);color:var(--muted);margin-top:var(--s-1);display:flex;align-items:center;gap:5px}
+.res-meter{height:6px;border-radius:var(--r-full);background:var(--surface-3);overflow:hidden;margin-top:var(--s-2);max-width:260px}
+.res-note{margin:0}
+.res-more{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.res-foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-6);border-top:1px solid var(--line);background:var(--surface-2)}
+.confetti{position:absolute;left:50%;top:0;width:0;height:0;pointer-events:none;z-index:0}
+@media (max-width:640px){
+.res-scroll{padding:var(--s-4) var(--s-4) var(--s-5);gap:var(--s-3)}
+.res-art{width:64px;height:84px}
+.res-foot{padding:var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom,0px));gap:var(--s-2);flex-wrap:wrap;row-gap:var(--s-2)}
+}
+@media (prefers-reduced-motion:reduce){
+.confetti{display:none}
+}
+.res-ver{display:inline-flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.rt-scegli{display:flex;flex-direction:column;gap:var(--s-2)}
+.rt-scegli-b{justify-content:flex-start;gap:var(--s-3);min-height:52px}
+.rt-scegli-b span:nth-child(2){flex:1;text-align:left;font-weight:600}
+.res-fa{display:flex;gap:var(--s-2);flex:none}
+@media (max-width:640px){
+.res-foot .res-fa,.res-foot .res-ver{flex:1 1 100%}
+}
+.res-sg{margin:0;text-align:center}
+}

@@ -1,7 +1,7 @@
 import { advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
 import { Errors } from './errori.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { OcrCheck } from './lavoro-anticipato.js';
@@ -10,6 +10,8 @@ import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
 import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
 import { pageCard } from './strumenti-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-ocr-strumento');
 /* Strumento OCR: un file e più file insieme */
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 

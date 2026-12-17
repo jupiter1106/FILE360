@@ -1,0 +1,30 @@
+/* Stile di app/progetti-pagina.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.pj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pj-card{border:1px solid var(--line);background:var(--surface);overflow:hidden;display:flex;flex-direction:column}
+.pj-thumb{height:150px;border:0;border-bottom:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;color:var(--muted);cursor:pointer;padding:0;overflow:hidden}
+.pj-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;background:#fff}
+.pj-info{padding:10px 12px 4px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pj-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.pj-pend{color:var(--accent);font-weight:600}
+.pj-acts{display:flex;gap:6px;align-items:center;padding:8px 10px 10px;flex-wrap:wrap}
+.pj-detail{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px}
+.pj-detail:empty{display:none}
+.pj-dh{font-size:16px;margin-bottom:6px}
+.pj-rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pj-row{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pj-rt{flex:1;min-width:0;display:flex;flex-direction:column}
+.pj-ra{display:flex;gap:4px;align-items:center;flex:none}
+.pj-space{white-space:nowrap}
+@media (max-width:640px){
+.pj-ra{width:100%;justify-content:flex-end}
+.pj-acts .btn{flex:1 1 auto}
+}
+.pj-grid > .act-empty{grid-column:1/-1}
+}
+@layer ds{
+.pj-sec{margin-top:10px}
+.pj-row:last-child{border-bottom:0}
+@media (max-width:640px){.pj-row{flex-wrap:wrap}}
+}

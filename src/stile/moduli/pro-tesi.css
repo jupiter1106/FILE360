@@ -1,0 +1,16 @@
+/* Stile di pro/tesi.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.ts-main{display:flex;flex-direction:column;align-items:center;gap:14px}
+.ts-prev{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.ts-in{position:absolute;top:var(--top);bottom:var(--bottom);left:var(--inner);right:var(--outer);outline:1px dashed color-mix(in srgb,var(--accent) 35%,transparent);display:flex;flex-direction:column;align-items:center;text-align:center;font-size:clamp(7px,1.6vw,11px);padding:4% 0}
+.ts-uni{font-weight:700;text-transform:uppercase;font-size:1.25em}
+.ts-c{margin-top:.4em}
+.ts-t{margin:auto 0;font-weight:700;font-size:1.7em;line-height:1.2}
+.ts-names{display:flex;justify-content:space-between;width:100%;text-align:left;gap:1em}
+.ts-names div{display:flex;flex-direction:column}
+.ts-names div:last-child{text-align:right}
+.ts-a{margin-top:2.5em}
+.ts-spec{font:500 13px/1.4 var(--font);color:var(--muted);text-align:center;max-width:520px}
+.ts-check{width:100%;max-width:900px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,16px);padding:var(--s-4);display:flex;flex-direction:column;gap:12px}
+}

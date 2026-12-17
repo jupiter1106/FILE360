@@ -1,7 +1,7 @@
 import { parallelSlots, sec, workspace } from '../app/attrezzi-pdf.js';
 import { Stato, checkbox, fmtSize, plural, showResult, toast } from '../app/avvio.js';
 import { XlsxOut } from '../app/excel.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Impose } from '../app/impagina.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { handoff, onLeave } from '../app/navigazione.js';
@@ -11,6 +11,8 @@ import { PiiKit } from '../app/pii.js';
 import { TOOLS } from '../app/strumenti-elenco.js';
 import { BankRead, CameraleRead, CatastoRead, DichRead, DocRead, F24Read, LabRead } from './letture.js';
 import { EpcQr } from './qr.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-dati.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-dati');
 
 /* ---------- interfaccia comune: elenco dei file, tabella dei dati, controlli, Excel e CSV ---------- */
 const DATI = {

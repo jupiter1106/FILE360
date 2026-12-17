@@ -22,7 +22,7 @@ import re, sys, pathlib, json
 
 ROOT = pathlib.Path(__file__).resolve().parents[2] / 'src'
 LEGACY = ['style.css']
-DS = ['ds-hue.css', 'ds.css']
+DS = ['ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css']
 NUOVI = re.compile(r'color-mix|oklch|oklab|\blch\(|\blab\(|light-dark|\b\d*\.?\d+(dvh|svh|lvh|dvw|svw|lvw|cqw|cqh|cqi|cqb)\b|anchor|round\(|rem\(|mod\(', re.I)
 
 
@@ -66,6 +66,7 @@ def regole(css):
             # inizio del selettore: dopo l'ultima } o ; prima della graffa
             s0 = max(m_.rfind('}', pos, o), m_.rfind(';', pos, o)) + 1
             if s0 <= 0 or s0 < pos: s0 = pos
+            while s0 < o and m_[s0].isspace(): s0 += 1  # i commenti prima del selettore (spazi nella maschera) non ne fanno parte
             sel = css[s0:o].strip()  # dal testo vero: nella maschera le stringhe dei selettori ([data-s="0"]) sono tutte uguali
             depth, j = 1, o + 1
             while j < b and depth:
@@ -97,6 +98,55 @@ def regole(css):
     return out
 
 
+def composti(sel):
+    """selettore → [(combinatore, insieme dei selettori semplici)] ; None se non si sa leggere con certezza"""
+    out, cur, comb, i, n = [], [], '', 0, len(sel)
+    tok = ''
+    def chiudi():
+        nonlocal tok
+        if tok: cur.append(tok); tok = ''
+    while i < n:
+        c = sel[i]
+        if c in '([':
+            chiudi(); fine = ')' if c == '(' else ']'
+            d, j = 1, i + 1
+            while j < n and d:
+                if sel[j] == c: d += 1
+                elif sel[j] == fine: d -= 1
+                j += 1
+            if c == '(':
+                if not cur and not tok: return None
+                prev = (cur.pop() if not tok else tok); tok = ''
+                cur.append(prev + sel[i:j])
+            else: cur.append(sel[i:j])
+            i = j; continue
+        if c in ' >+~':
+            chiudi()
+            k = i
+            while k < n and sel[k] in ' >+~': k += 1
+            cm = sel[i:k].strip() or ' '
+            if cur: out.append((comb, frozenset(cur))); cur = []; comb = cm
+            i = k; continue
+        if c in '.#:' and tok and not (c == ':' and tok == ':'):
+            chiudi()
+        tok += c; i += 1
+    chiudi()
+    if cur: out.append((comb, frozenset(cur)))
+    return out or None
+
+
+def piu_generale(d, l):
+    """vero se il selettore d trova di sicuro tutti gli elementi che trova l (stessa catena con condizioni più deboli,
+    oppure d è un composto solo, contenuto nell'ultimo composto di l). Gli pseudo-elementi devono coincidere."""
+    if d == l: return True
+    D, L = composti(d), composti(l)
+    if not D or not L: return False
+    pe = lambda s: frozenset(x for x in s if x.startswith('::'))
+    if pe(D[-1][1]) != pe(L[-1][1]): return False
+    if len(D) == 1: return D[0][1] <= L[-1][1]
+    return len(D) == len(L) and all(a[0] == b[0] and a[1] <= b[1] for a, b in zip(D, L))
+
+
 SH = {'margin': ('margin-',), 'padding': ('padding-',), 'background': ('background-',), 'inset': ('top', 'right', 'bottom', 'left')}
 
 
@@ -119,11 +169,25 @@ def analizza(testi):
             if re.search(r'::?-(webkit|moz|ms)-', r['sel']): continue
             for s in r['sels']:
                 idx.setdefault(s, []).append((r['ctx'], [d for d in r['decls'] if not d['imp'] and sicura(d)]))
+    # 1b. anche da un selettore del design system più generale (trova di sicuro gli stessi elementi, vedi piu_generale);
+    # indice per l'ultimo composto (le sue classi), per non confrontare tutto con tutto
+    per_ultimo = {}
+    for s, voci in idx.items():
+        c = composti(s)
+        if not c: continue
+        chiavi = [x for x in c[-1][1] if x[0] in '.#'] or ['*']
+        for k in chiavi: per_ultimo.setdefault(k, []).append((s, voci))
+    def battuta(s, p, ctx_r):
+        if any((ctx == () or ctx == ctx_r) and any(copre(x['p'], p) for x in dd) for ctx, dd in idx.get(s, [])): return True
+        c = composti(s)
+        if not c: return False
+        cand = [v for k in c[-1][1] if k[0] in '.#' for v in per_ultimo.get(k, [])] + per_ultimo.get('*', [])
+        return any(piu_generale(sd, s) and any((ctx == () or ctx == ctx_r) and any(copre(x['p'], p) for x in dd) for ctx, dd in voci) for sd, voci in cand)
     for f in LEGACY:
         for r in leg[f]:
             for d in r['decls']:
                 if d['imp'] or d['p'].startswith('--'): continue
-                if all(any((ctx == () or ctx == r['ctx']) and any(copre(x['p'], d['p']) for x in dd) for ctx, dd in idx.get(s, [])) for s in r['sels']):
+                if all(battuta(s, d['p'], r['ctx']) for s in r['sels']):
                     via[f].add(d['a'])
     # 2. ripetute nello stesso file (stessa lista di selettori, stesso contesto)
     for f, R in list(leg.items()) + list(ds.items()):

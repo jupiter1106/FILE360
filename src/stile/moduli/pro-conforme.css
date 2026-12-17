@@ -1,0 +1,10 @@
+/* Stile di pro/conforme.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.conf-box{position:absolute;background:rgba(255,255,255,.95);border:1px solid #555;border-radius:var(--r-xs);padding:.6em .8em;color:#111;font-family:Helvetica,Arial,sans-serif;line-height:1.35;box-shadow:0 0 0 3px color-mix(in oklch,var(--accent) 30%,transparent)}
+.conf-box .conf-f{font-weight:700;margin-top:.4em}
+.conf-box .conf-s{margin:.9em 0 0 auto;width:12em;border-top:1px solid #444;font-size:.75em;color:#555;padding-top:.15em}
+.conf-mini{position:absolute;color:#333;font-family:Helvetica,Arial,sans-serif;background:color-mix(in oklch,var(--accent) 14%,transparent);padding:0 .3em;border-radius:var(--r-xs)}
+.conf-note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--accent);color:#fff;padding:.6em 1em;border-radius:var(--r-full);font-family:var(--font);font-weight:600;white-space:nowrap}
+.conf-text{min-height:140px;font:500 13px/1.45 var(--font);resize:vertical}
+}

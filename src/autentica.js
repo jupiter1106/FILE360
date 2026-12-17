@@ -1,11 +1,13 @@
 import { workspace } from './app/attrezzi-pdf.js';
 import { download, pdfSafe, plural, showResult, toast } from './app/avvio.js';
 import { DocDiff, annotateDiff } from './app/confronta.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, pdfDocument, pdfjsLib } from './app/librerie.js';
 import { handoff, onLeave } from './app/navigazione.js';
 import { PdfCrypt } from './app/pdfcrypt.js';
+import STILE_DEL_MODULO from './stile/moduli/autentica.css';
+aggiungiStile(STILE_DEL_MODULO, 'autentica');
 /* =====================================================================
    Verifica di autenticità di un PDF: i segni che un documento è stato modificato dopo la creazione.
    Legge la struttura del file (salvataggi successivi, firme e ciò che è cambiato dopo), i metadati (date e

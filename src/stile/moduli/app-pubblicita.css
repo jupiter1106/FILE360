@@ -1,0 +1,11 @@
+/* Stile di app/pubblicita.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.ad-l{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 4px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ad-box{min-height:calc(var(--ad-h) + 26px);display:grid;place-items:center;padding:12px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.ad-ph{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;border:1.5px dashed var(--line-2);border-radius:var(--r-sm);width:min(100%,var(--ad-w));height:var(--ad-h);display:grid;place-items:center}
+.ad-native{display:flex;gap:12px;align-items:center;padding:12px 12px 12px 14px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line);color:inherit;text-decoration:none}
+.ad-native .lg img{width:100%;height:100%;object-fit:contain}
+.ad-native .tx b{font-size:14px}
+.res-ad{width:auto;margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+}

@@ -7,7 +7,7 @@ import { AnInfo } from './bil-valuta.js';
 import { BilancioKit } from './bilancio-kit.js';
 import { Errors, codedError } from './errori.js';
 import { ExcelKit, XlsxOut } from './excel.js';
-import { IMG_ACCEPT, h, ic } from './fondamenta.js';
+import { IMG_ACCEPT, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { librerie } from './librerie.js';
@@ -17,6 +17,8 @@ import { excelEngine } from './pdf-in-excel.js';
 import { Report } from './tipo-documento.js';
 import { xbrlAskTaxonomy, xbrlPrepare } from './xbrl-pdf.js';
 import { XbrlKit } from './xbrl.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-analisi-bilancio-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-analisi-bilancio-ui');
 /* Analisi di bilancio: interfaccia dello strumento */
 /* =====================================================================
    «Analisi di bilancio»: uno o più bilanci (XBRL, PDF, anche scansionati) → riclassificazioni, indici,

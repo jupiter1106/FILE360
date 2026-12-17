@@ -1,13 +1,15 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, lazyThumb, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { JSZip, PDFLib, disponibile, pdfDocument, pdfjsLib } from '../app/librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from '../app/ocr-motore.js';
 import { PT } from '../app/testo-pdf.js';
 import { DocRead } from '../pro/letture.js';
 import { PageText } from '../pro/testo-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/office-pdf-out.css';
+aggiungiStile(STILE_DEL_MODULO, 'office-pdf-out');
 /* PDF in testo e PowerPoint */
 /* ---------- PDF in testo e HTML · PDF in PowerPoint ----------
    Testo: le righe nell'ordine di lettura (anche dalle scansioni, con l'OCR), paragrafi dagli spazi verticali, titoli

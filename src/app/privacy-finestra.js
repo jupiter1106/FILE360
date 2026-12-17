@@ -1,7 +1,9 @@
 import { Store } from './archivio.js';
 import { Moduli, checkbox, modal, seg, toast } from './avvio.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Privacy } from './privacy.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-privacy-finestra.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-privacy-finestra');
 /* file360 · Privacy: la finestra «Privacy e dati sul dispositivo» (nel nucleo restano la cassaforte dei dati personali, le cancellazioni e la scadenza) */
 export const PrivacyFinestra = (() => {
   const { cfg, setCfg, vaultOn, isLocked, protect, unlock, lock, unprotect, clearAll, clearProjects, clearLog, clearPersonal, clearPrefs, memClear } = Privacy;

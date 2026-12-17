@@ -2,7 +2,7 @@ import { openPdf, tick } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
-import { h, ic, pigro } from './fondamenta.js';
+import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Impose } from './impagina.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
@@ -14,6 +14,8 @@ import { Ricette } from './ricette-cloud-attivita.js';
 import { RicetteCorpo } from './ricette.js';
 import { AutoName } from './risultato.js';
 import { DocInsight } from './tipo-documento.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-assistente.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-assistente');
 /* Prepara il file: l'assistente che sceglie i passaggi, e le ricette */
 /* =====================================================================
    «Prepara il file»: dici a cosa ti serve il file (PEC, portale con limite di peso, stampa, archivio,

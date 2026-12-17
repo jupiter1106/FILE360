@@ -1,0 +1,6 @@
+/* Stile di incassi.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.in-st{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font:600 12px/18px var(--font);white-space:nowrap}
+.in-tw .vd-t th.num,.in-tw .vd-t td.num{padding-right:var(--s-4)}
+}

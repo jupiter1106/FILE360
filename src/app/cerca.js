@@ -1,9 +1,11 @@
 import { Flow } from './documento-attivo.js';
-import { PAGES, h, ic } from './fondamenta.js';
+import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { RicetteCorpo } from './ricette.js';
 import { SHORT_DESC, TOOLS } from './strumenti-elenco.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-cerca.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-cerca');
 /* file360 · la ricerca (Ctrl K): finestra, classifica e sinonimi. Arriva alla prima ricerca; nel nucleo restano la facciata Cmd e le scorciatoie */
 /* sinonimi e parole che un utente italiano digita davvero */
 export const CMD_SYNONYMS = {

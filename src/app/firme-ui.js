@@ -1,7 +1,7 @@
 import { openPdf, pageTransform, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, loadLib, pdfSafe, plural, showResult, stripExt } from './avvio.js';
 import { FirmaKit } from './firme.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, StandardFonts, degrees, pdfDocument, rgb } from './librerie.js';
 import { Brand } from './marchio.js';
@@ -9,6 +9,8 @@ import { handoff, onLeave } from './navigazione.js';
 import { batchMain, batchNote, batchPool, batchRow, batchSlots, uniqueNames } from './ocr-strumento.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-firme-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-firme-ui');
 /* Firme: interfaccia dello strumento */
 /* ============================================================
    Firme digitali e P7M: estrazione del documento, verifica, rapporto

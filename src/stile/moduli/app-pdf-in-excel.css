@@ -1,0 +1,19 @@
+/* Stile di app/pdf-in-excel.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.xl-left{display:flex;min-width:0;min-height:0;border-right:1px solid var(--line)}
+.xl-left .viewer{grid-template-columns:1fr}
+.xl-right{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+.xl-sheet{flex:1;overflow:auto;min-height:0}
+.xl-empty{padding:28px 20px;text-align:center;font-size:14px}
+.xl-shape{position:absolute;border:2px solid #1D6F42;border-radius:var(--r-xs);background:rgba(29,111,66,.06);pointer-events:none}
+.xl-colline{position:absolute;top:0;bottom:0;border-left:1.5px dashed rgba(29,111,66,.75)}
+@media (max-width: 900px){
+.ws-main.xl-split{grid-template-columns:1fr;grid-template-rows:minmax(300px,55dvh) minmax(260px,auto);overflow:visible}
+}
+}
+@layer ds{
+.xl-head{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+@media (max-width: 900px){.xl-left{border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-width: 900px){.xl-sheet{max-height:60dvh}}
+}

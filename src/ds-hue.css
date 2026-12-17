@@ -6,10 +6,8 @@
 .toolhead .t-ic{background:var(--hue-soft);color:var(--hue-ink)}
 .dropzone.over{background:var(--hue-soft)}
 .dz-ic{background:var(--hue-soft);color:var(--hue-ink)}
-.add-card:hover{color:var(--hue-ink)}
 .v-th.on{background:var(--hue-soft);color:var(--hue-ink)}
 .rbox .rx{background:var(--accent-fill)}
-.pos-grid button.on i{background:var(--accent-fill)}
 .tool-card:hover .t-ic,.wb-tool:hover .t-ic{background:var(--hue-fill)}
 .wb-tool .t-ic{background:var(--hue-soft);color:var(--hue-ink)}
 .wb-tool:hover .wb-go{color:var(--hue-ink)}
@@ -18,10 +16,7 @@
 .ver.on .ver-n{background:var(--accent-fill)}
 .wb-tool .t-ic,.toolhead .t-ic,.rail-btn.on{background:var(--hue-soft)}
 .ver-cur::before{background:var(--accent-fill)}
-.ft-table th.ord:hover,.ft-table th.ord:focus-visible{color:var(--hue-ink)}
 .ft-table th .fr{color:var(--hue-ink)}
-.ft-table tbody tr.sel td{background:var(--hue-soft)}
-.ft-orig{background:var(--hue-soft);color:var(--hue-ink)}
 .ft-mode.on{background:var(--hue-soft)}
 .ft-mode.on svg{color:var(--hue-ink)}
 .tool-card .t-drop{background:var(--hue-soft);color:var(--hue-ink)}

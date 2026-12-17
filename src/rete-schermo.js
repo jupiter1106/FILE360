@@ -1,6 +1,8 @@
 import { download, iconBtn, toast, toastActions } from './app/avvio.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Rete } from './rete.js';
+import STILE_DEL_MODULO from './stile/moduli/rete-schermo.css';
+aggiungiStile(STILE_DEL_MODULO, 'rete-schermo');
 /* Rete dello studio: Mostra lo schermo */
 /* ---------- la vista «Chat dello studio» (dentro Invia file) ---------- */
 /* ---------- «Mostra lo schermo»: le due facce, da qualunque pagina di file360 ----------

@@ -1,11 +1,13 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, pdfSafe, saveDoc, seg, showResult, toast } from '../app/avvio.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Impose, MMPT } from '../app/impagina.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-conforme.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-conforme');
 /* Copia conforme e timbri */
 /* ---------- i miei timbri: immagini PNG trasparenti salvate in questo browser (da «Immagine in SVG»), per Copia conforme e Modifica ---------- */
 export const Stamps = (() => {

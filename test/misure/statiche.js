@@ -78,10 +78,13 @@ function codice() {
 
 /* ---------- stile (src/*.css) ---------- */
 function stile() {
-  const S = path.join(ROOT, 'src'), file = ['style.css', 'ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f));
+  // tutto lo stile scritto a mano: i fogli della pagina e quelli che arrivano con i moduli (src/stile, fasi 3.3 e 3.7)
+  const S = path.join(ROOT, 'src'), giu = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? giu(path.join(d, e.name)) : e.name.endsWith('.css') ? [path.join(d, e.name)] : []) : [];
+  const file = [...['style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f)), ...giu(path.join(S, 'stile')).sort()];
   const senza = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\(data:[^)]*\)/g, 'url()');
   const testi = file.map(f => senza(leggi(f)));
-  const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));
+  // le regole di stile, non i blocchi @media/@supports/@layer (prima si contavano anche quelli: «media (…)» dopo la @)
+  const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].filter(m => t[m.index - 1] !== '@').map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));
   const insiemi = testi.map(t => new Set(selettori(t)));
   let doppi = 0; if (insiemi.length >= 2) for (const s of insiemi[0]) if (insiemi.slice(1).some(x => x.has(s))) doppi++;
   const tutto = testi.join('\n');

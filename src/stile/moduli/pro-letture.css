@@ -1,0 +1,6 @@
+/* Stile di pro/letture.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.dr-pv{max-height:72vh;overflow:auto;border-radius:var(--r);border:1px solid var(--line);background:#fff}
+.dr-pv canvas{display:block;width:100%;height:auto}
+}

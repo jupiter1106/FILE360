@@ -1,10 +1,12 @@
 import { workspace } from './app/attrezzi-pdf.js';
 import { download, pdfSafe, plural, showResult, toast } from './app/avvio.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie } from './app/librerie.js';
 import { makeOcrWorker } from './app/ocr-motore.js';
 import { TextOf } from './pro/conta-parole.js';
+import STILE_DEL_MODULO from './stile/moduli/leggicontratto.css';
+aggiungiStile(STILE_DEL_MODULO, 'leggicontratto');
 /* =====================================================================
    Analisi di un contratto ricevuto: le clausole da guardare prima di firmare, confrontate con le regole di legge.
    Locazioni abitative (L. 431/1998, L. 392/1978, codice civile), uso diverso (artt. 27 e seguenti L. 392/1978),

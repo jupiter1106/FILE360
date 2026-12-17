@@ -1,6 +1,6 @@
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
-import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
+import { $, IMG_EXT_RE, IS_ARTIFACT, IS_SITE, IS_TOUCH, h, ic, mettiStili } from './fondamenta.js';
 import { Jobs } from './lavori.js';
 import { Blocchi, LIBRERIE_DEGLI_STRUMENTI, PDFDocument, librerie } from './librerie.js';
 import { Activity } from './ricette-cloud-attivita.js';
@@ -33,7 +33,15 @@ export const Moduli = {};
 // le esportazioni di un modulo eseguito entrano in Moduli (lette dal modulo a ogni accesso: sempre aggiornate)
 function registra(ns) {
   for (const k of Object.keys(ns))
-    if (k !== 'default' && !Object.prototype.hasOwnProperty.call(Moduli, k)) Object.defineProperty(Moduli, k, { enumerable: true, get: () => ns[k] });
+    // chi usa un nome di un modulo trova già nella pagina il suo stile (mettiStili: niente se non c'è nulla in attesa)
+    if (k !== 'default' && !Object.prototype.hasOwnProperty.call(Moduli, k))
+      Object.defineProperty(Moduli, k, {
+        enumerable: true,
+        get: () => {
+          mettiStili();
+          return ns[k];
+        },
+      });
 }
 const _moduli = new Map(),
   _pronti = new Set();
@@ -61,7 +69,10 @@ function modulo(i) {
 export function carica(...nomi) {
   return Promise.all(
     nomi.map(n => (n in Moduli ? null : n in MODULI ? modulo(MODULI[n]) : Promise.reject(new Error(`carica: nessun modulo definisce «${n}»`)))),
-  ).then(() => Moduli);
+  ).then(() => {
+    mettiStili();
+    return Moduli;
+  });
 }
 carica.pronto = (...nomi) => nomi.every(n => n in Moduli);
 carica.subito = (...nomi) => {
@@ -70,7 +81,11 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 // (con le librerie di base che quasi ogni lavoro usa, le stesse che openTool aspetta)
-carica.tutti = () => Promise.all([...SOTTOFONDO.map(modulo), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => Moduli);
+carica.tutti = () =>
+  Promise.all([...SOTTOFONDO.map(modulo), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => {
+    mettiStili();
+    return Moduli;
+  });
 // «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
 // c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
 export function osservaDoc(bytes, paint) {
@@ -134,7 +149,10 @@ carica.inSottofondo = () => {
     document.readyState === 'complete' ? via() : addEventListener('load', via, { once: true });
   };
   const passo = () => {
-    if (k >= SOTTOFONDO.length) return poi();
+    if (k >= SOTTOFONDO.length) {
+      mettiStili();
+      return poi();
+    }
     avanti();
     modulo(SOTTOFONDO[k]).then(
       () => {

@@ -1,0 +1,25 @@
+/* Stile di app/organizza-numera.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.num-prev{position:absolute;white-space:pre;line-height:1;pointer-events:none}
+.pos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface-2);padding:8px;border-radius:var(--r)}
+.pos-grid button i{width:16px;height:3px;border-radius:var(--r-xs);background:var(--line-2)}
+.card.just-added{outline:2px solid var(--accent);outline-offset:2px;transition:outline-color .6s}
+.ord-selbar .l-m{display:none}
+.ord-selbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface,#fff);box-shadow:var(--shadow)}
+.ord-selbar.on{border-color:color-mix(in srgb,var(--hue) 45%,var(--line));background:color-mix(in srgb,var(--hue) 7%,var(--surface,#fff))}
+.ord-count{font-weight:600;font-size:14px;margin-right:4px}
+.cards .card .ord-chk{position:absolute;top:6px;right:6px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);color:transparent;cursor:pointer;touch-action:none;opacity:.75;transition:opacity .12s,background .12s}
+.cards .card:hover .ord-chk,.cards .card.sel .ord-chk{opacity:1}
+.cards .card.sel .ord-chk{background:var(--hue);border-color:var(--hue);color:#fff}
+@media (max-width:760px){
+.ord-selbar.on{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));top:auto;z-index:40;margin:0;box-shadow:var(--shadow)}
+.ord-selbar .btn.sm{font-size:14px}
+.ord-selbar{gap:4px;padding:6px 8px}
+.ord-selbar .l-d,.ord-selbar .grow{display:none}
+.ord-selbar .l-m{display:inline}
+}
+}
+@layer ds{
+.pos-grid button.on i{background:var(--accent-fill)}
+}

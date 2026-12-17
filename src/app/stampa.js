@@ -1,8 +1,10 @@
 import { renderPageCanvas } from './avvio.js';
 import { Errors } from './errori.js';
-import { IS_TOUCH, h } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-stampa.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-stampa');
 /* ---------- Stampa: il visore e il risultato di ogni strumento ----------
      Il PDF va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
      Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione

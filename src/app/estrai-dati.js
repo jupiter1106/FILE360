@@ -1,7 +1,7 @@
 import { inParallel, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, checkbox, copyText, fmtSize, plural, renderPageCanvas, seg, showResult, toast } from './avvio.js';
 import { DocFields, KeyData } from './docfields.js';
-import { h, ic, pigro } from './fondamenta.js';
+import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, UTIF, disponibile, librerie, pdfjsLib } from './librerie.js';
 import { onLeave } from './navigazione.js';
@@ -9,6 +9,8 @@ import { makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { pageCard } from './strumenti-pagine.js';
 import { Report } from './tipo-documento.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-estrai-dati.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-estrai-dati');
 /* Estrai i dati e PDF in immagini */
 /* ----------------------------- strumento ------------------------------ */
 export async function startEstrai(stage, files) {

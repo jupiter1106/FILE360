@@ -1,7 +1,9 @@
 import { modal } from './avvio.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Drawer, PROFILES, Prefs, showHome } from './home.js';
 import { routeId } from './navigazione.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-professione.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-professione');
 /* Il tuo lavoro: scelta della professione (dal menu laterale) */
 export const Onboard = (() => {
   // la scelta del lavoro: facoltativa, solo dal menu ☰ (nessuna domanda all'avvio). Le animazioni si scelgono nel menu.

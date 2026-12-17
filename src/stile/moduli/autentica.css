@@ -1,0 +1,23 @@
+/* Stile di autentica.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.au-vita{position:relative;padding-left:var(--s-4)}
+.au-vita::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.au-vita li{position:relative}
+.au-vita li::before{content:"";position:absolute;left:calc(-1 * var(--s-4) + 1px);top:5px;width:10px;height:10px;border-radius:999px;background:var(--surface);border:2px solid var(--accent)}
+.au-vita li.bad::before{border-color:var(--danger);background:var(--danger-soft)}
+.au-vt{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:baseline}
+.au-prog{padding:0 6px;border-radius:var(--r-sm);background:var(--surface-2)}
+.au-vacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.au-pp{color:var(--muted);font-size:12px;min-width:34px}
+.au-add{padding:0 4px;border-radius:var(--r-xs);background:var(--ok-soft);color:var(--ok)}
+.au-del{padding:0 4px;border-radius:var(--r-xs);background:var(--danger-soft);color:var(--danger);text-decoration:line-through}
+.au-pages{display:flex;flex-direction:column;gap:var(--s-4);align-items:center}
+.au-pg{display:flex;flex-direction:column;gap:var(--s-2);max-width:100%}
+.au-pgh{display:flex;gap:var(--s-2);align-items:center}
+.au-pgw{position:relative;box-shadow:var(--shadow-sm);border-radius:var(--r-sm);overflow:hidden;max-width:100%}
+.au-pgw canvas{display:block;max-width:100%;height:auto}
+.au-mark{position:absolute;padding:0;border:2px solid var(--warn);border-radius:var(--r-xs);background:color-mix(in srgb,var(--warn) 14%,transparent);cursor:pointer}
+.au-zt{margin-top:6px;padding:6px 8px;border-radius:var(--r-sm);background:var(--surface-2);font:500 15px/20px var(--mono);overflow-wrap:anywhere}
+.au-fb{display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:400 13px/18px var(--font);text-align:left;cursor:pointer}
+}

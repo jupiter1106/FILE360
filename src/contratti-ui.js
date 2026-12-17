@@ -1,10 +1,12 @@
 import { workspace } from './app/attrezzi-pdf.js';
 import { checkbox, seg, toast } from './app/avvio.js';
-import { h, ic } from './app/fondamenta.js';
+import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { contrattoAnteprima } from './contratti-ui/anteprima.js';
 import { contrattoColonna } from './contratti-ui/colonna.js';
 import { statoContratto } from './contratti-ui/stato.js';
 import { Contratti } from './contratti.js';
+import STILE_DEL_MODULO from './stile/moduli/contratti-ui.css';
+aggiungiStile(STILE_DEL_MODULO, 'contratti-ui');
 /* Contratti: interfaccia dello strumento */
 /* ---------- lo strumento: colonna laterale con i dati, anteprima del contratto dal vivo ---------- */
 export async function startContratto(stage, files = []) {

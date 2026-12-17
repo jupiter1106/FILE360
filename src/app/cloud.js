@@ -1,8 +1,10 @@
 import { fmtSize, modal, plural, toast } from './avvio.js';
 import { Errors, codedError } from './errori.js';
-import { h, ic } from './fondamenta.js';
+import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { Cloud } from './ricette-cloud-attivita.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-cloud.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-cloud');
 /* file360 · Cloud: accesso, cartelle, caricamenti e finestre (arriva quando un servizio è pronto; nel nucleo resta la facciata Cloud in 16-firma) */
 export const CloudCorpo = (() => {
   const { providers: P, config, secure, configured, usable, ready, refresh, redirectUri } = Cloud;

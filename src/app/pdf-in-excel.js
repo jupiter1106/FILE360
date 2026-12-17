@@ -4,7 +4,7 @@ import { BilancioKit } from './bilancio-kit.js';
 import { DocxOut } from './docx-out.js';
 import { Errors } from './errori.js';
 import { ExcelKit, XlsxOut } from './excel.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
 import { disponibile } from './librerie.js';
@@ -14,6 +14,8 @@ import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells,
 import { pageMixed } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-pdf-in-excel.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-pdf-in-excel');
 /* Strumento PDF in Excel */
 /* ----------------------------- interfaccia ------------------------------ */
 // motore: legge le pagine (testo o OCR) e prepara i fogli; usato sia per un file sia per tanti

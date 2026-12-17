@@ -6,13 +6,15 @@ import { compilaPannello } from './compila/pannello.js';
 import { statoCompila } from './compila/stato.js';
 import { Flow } from './documento-attivo.js';
 import { FillKit, FormMemory } from './fillkit.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { FormDetect } from './form-detect.js';
 import { withBusy } from './lavori.js';
 import { PDFLib, degrees } from './librerie.js';
 import { onLeave } from './navigazione.js';
 import { Privacy } from './privacy.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-compila.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-compila');
 /* ---------- campi già presenti nel PDF ---------- */
 function displayRectFromPdf(page, r) {
   const cb = page.getCropBox(),

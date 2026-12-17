@@ -3,11 +3,13 @@ import { G, aggiornaBarra, pagina, stampa } from './apri-visore/pagina.js';
 import { Apri } from './apri.js';
 import { Stato, carica, plural, stripExt } from './avvio.js';
 import { Counter } from './documento-attivo.js';
-import { SITE_BASE } from './fondamenta.js';
+import { SITE_BASE, aggiungiStile } from './fondamenta.js';
 import { decodeImageFile, sniffImage } from './immagini.js';
 import { JSZip, librerie } from './librerie.js';
 import { nav, route, routeId } from './navigazione.js';
 import { PATH_MODE } from './sito-pagine.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-apri-visore.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-apri-visore');
 /* file360 · Apri con file360: il visore (arriva quando si apre un file; nel nucleo resta solo la facciata Apri in apri.js) */
 /* =====================================================================
    Apri con file360: il visore dei file aperti dal sistema (app installata sul computer)

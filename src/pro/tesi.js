@@ -1,12 +1,14 @@
 import { openPdf, rangesText, sec, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, plural, seg, showResult } from '../app/avvio.js';
 import { DocFields } from '../app/docfields.js';
-import { h, ic } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { JSZip } from '../app/librerie.js';
 import { handoff } from '../app/navigazione.js';
 import { Report } from '../app/tipo-documento.js';
 import { TextOf, WordStats, statsCards } from './conta-parole.js';
+import STILE_DEL_MODULO from '../stile/moduli/pro-tesi.css';
+aggiungiStile(STILE_DEL_MODULO, 'pro-tesi');
 /* Tesi: impaginazione e controlli */
 /* ---------- tesi: il modello Word pronto per scrivere e il controllo del PDF finale ---------- */
 const TESI_PRESETS = {

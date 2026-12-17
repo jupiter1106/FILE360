@@ -1,8 +1,10 @@
 import { STD } from './attrezzi-pdf.js';
 import { DPR, checkbox, clamp, iconBtn, loadImage, modal, pdfSafe, plural, renderPageCanvas, toast } from './avvio.js';
-import { IMG_ACCEPT, h, ic } from './fondamenta.js';
+import { IMG_ACCEPT, aggiungiStile, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { PDFLib } from './librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-fillkit.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-fillkit');
 /* FillKit: compilazione dei moduli, con memoria dei valori */
 /* ============================================================
    FillKit — tutto ciò che serve per compilare un modulo come si deve:

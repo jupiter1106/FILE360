@@ -7,10 +7,13 @@ import { renderStandard } from './fatture-kit/layout-standard.js';
 import { finalize, metodoBreve, metodoPagamento, metodoTitolo, pagChip, parseFatture } from './fatture-kit/parser.js';
 import { estraiDocumento, leggiPdfLayout, pdfGruppi, pdfRighe, pdfVerifica } from './fatture-kit/pdf-lettura.js';
 import { carveXml, estraiCms, zipCreate, zipRead } from './fatture-kit/zip-file.js';
+import { aggiungiStile } from './fondamenta.js';
 import { PDFLib, PDF_PORT_READY, PDF_SHARED_WORKER, PdfJs, librerie, pdfjsLib } from './librerie.js';
 import { Brand } from './marchio.js';
 import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-fatture-kit.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-fatture-kit');
 /* =====================================================================
    FattureKit — il motore di «Fatture XML» v2.5 integrato in file360.
    File generato da tools/make_fatture_engine.py: non modificarlo a mano.

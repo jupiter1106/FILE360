@@ -20,13 +20,15 @@ import {
 import { checkbox, clamp, iconBtn, loadLib, pdfSafe, plural, saveDoc, seg, showResult, toast, toastActions } from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Flow } from './documento-attivo.js';
-import { IS_TOUCH, h, ic } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
 import { Viewer } from './visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-organizza-numera.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-organizza-numera');
 /* Strumenti di pagina: Organizza e Numerazione */
 /* ----------------------------- ORDINA ------------------------------ */
 export async function startOrder(stage, files) {

@@ -1,0 +1,7 @@
+/* Stile di office/pdf-out.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.pt-prev{max-width:760px;margin:0 auto;padding:var(--s-6);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font:400 16px/1.6 var(--font);color:var(--ink);overflow-wrap:anywhere}
+.pt-prev .pt-pg{margin:var(--s-6) 0 var(--s-2);padding-top:var(--s-3);border-top:1px solid var(--line)}
+.pt-prev .pt-pg:first-child{margin-top:0;padding-top:0;border-top:0}
+}

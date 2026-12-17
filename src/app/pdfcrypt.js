@@ -1,9 +1,11 @@
 import { pdfCifrato, sec, tick, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, modal, plural, seg, showResult, stripExt, toast } from './avvio.js';
-import { h, ic, pigro } from './fondamenta.js';
+import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
 import { batchRow } from './ocr-strumento.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-pdfcrypt.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-pdfcrypt');
 /* PdfCrypt: proteggere e sbloccare i PDF con password */
 /* =====================================================================
    Proteggi e sblocca. PdfCrypt legge e scrive la cifratura standard dei PDF:

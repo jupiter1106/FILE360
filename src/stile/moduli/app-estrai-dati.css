@@ -1,0 +1,18 @@
+/* Stile di app/estrai-dati.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.kd-wrap{max-width:980px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kd-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+.kd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--surface)}
+.kd-cat{background:var(--surface);padding:12px 14px;min-width:0;box-shadow:0 0 0 .5px var(--line)}
+.kd-it{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);min-width:0}
+.kd-v{flex:1;min-width:0;font-size:14px;font-weight:600;word-break:break-word}
+.kd-p{flex:none;white-space:nowrap}
+.kd-cp{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:3px;border-radius:var(--r-xs);opacity:.6}
+.kd-it:hover .kd-cp{opacity:1}
+}
+@layer ds{
+.kd-ct{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.kd-it:last-child{border-bottom:0}
+.kd-cp:hover{background:var(--surface-2);color:var(--ink)}
+}

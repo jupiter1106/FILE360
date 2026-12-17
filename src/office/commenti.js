@@ -1,9 +1,11 @@
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
 import { pdfSafe, plural, showResult } from '../app/avvio.js';
-import { h, ic, pigro } from '../app/fondamenta.js';
+import { aggiungiStile, h, ic, pigro } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfjsLib } from '../app/librerie.js';
 import { Viewer } from '../app/visore.js';
+import STILE_DEL_MODULO from '../stile/moduli/office-commenti.css';
+aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
 /* Commenti sul PDF */
 /* ---------- Commenti e note: annotazioni PDF vere (le leggono Acrobat, Anteprima, i browser) ----------
    Nota (icona con il commento), Evidenzia / Sottolinea / Barra (sul testo vero: il segno segue le righe del testo;

@@ -1,0 +1,36 @@
+/* Stile di app/confronta.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.cf-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.cf-files{margin-bottom:14px}
+.cf-move{display:flex;gap:2px;margin-left:auto}
+.cf-add{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:2px dashed var(--line-2);border-radius:var(--r);background:transparent;color:var(--muted);text-align:left;cursor:pointer}
+.cf-add-t{display:flex;flex-direction:column;gap:2px}
+.cf-add-t b{color:var(--ink)}
+.cf-need{display:flex;gap:10px;align-items:flex-start}
+.cf-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.cf-stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column}
+.cf-stat.add b{color:var(--ok)}
+.cf-stat.del b{color:var(--danger)}
+.cf-stat.mod b{color:var(--warn)}
+.cf-filters{margin:10px 0}
+.cf-body{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,700px);gap:14px;align-items:start}
+.cf-list{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto;padding-right:4px}
+.cf-item{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line-2);border-radius:var(--r-sm);padding:8px 10px;font-size:13px;line-height:1.4}
+.cf-tag{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.cf-txt{grid-column:1/-1;word-break:break-word}
+.cf-txt del{background:var(--danger-soft);color:var(--danger);text-decoration:line-through;border-radius:var(--r-xs);padding:0 2px}
+.cf-txt ins{background:var(--ok-soft);color:var(--ok);text-decoration:none;border-radius:var(--r-xs);padding:0 2px}
+.cf-pages{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:sticky;top:0}
+.cf-col{min-width:0}
+.cf-colh{margin-bottom:6px;font-size:13px}
+.cf-scroll{max-height:66vh;overflow:auto;border-radius:var(--r-xs);box-shadow:var(--shadow-sm);background:#fff}
+.cf-scroll canvas{display:block;max-width:100%;height:auto}
+@media (max-width:1100px){
+.cf-body{grid-template-columns:1fr}
+}
+}
+@layer ds{
+.cf-pg{text-align:right}
+@media (max-width:1100px){.cf-sum{grid-template-columns:repeat(3,1fr)}}
+}

@@ -114,6 +114,17 @@ const virtuale = {
     }));
   },
 };
+// lo stile dei moduli rimandati (src/stile/*.css importati da un modulo, fasi 3.3 e 3.7): arriva con il modulo come testo,
+// senza commenti né spazi (esbuild solo per gli spazi: nessuna regola cambia, si unisce o si riscrive)
+const stileComeTesto = {
+  name: 'file360-stile',
+  setup(b) {
+    b.onLoad({ filter: /\.css$/ }, async a => {
+      const css = (await esbuild.transform(fs.readFileSync(a.path, 'utf8'), { loader: 'css', minifyWhitespace: true, target: 'esnext', charset: 'utf8', logLevel: 'error' })).code;
+      return { contents: 'export default ' + JSON.stringify(css.trim()) + ';', loader: 'js' };
+    });
+  },
+};
 // mai «<!--» né «</script» nel codice (si scrive anche dentro la pagina): stesse stringhe e regex, scritte con un escape
 const pulisci = t => t.replace(/<!--/g, '<!\\x2d-').replace(/<\/script/gi, '<\\/script');
 
@@ -121,7 +132,7 @@ async function costruisci(dir, opz) {
   fs.rmSync(dir, { recursive: true, force: true });
   const r = await esbuild.build({
     entryPoints: [path.join(SRC, 'main.js')], bundle: true, splitting: true, format: 'esm', outdir: dir, metafile: true, write: false,
-    target: 'esnext', charset: 'utf8', legalComments: 'eof', logLevel: 'silent', plugins: [virtuale], ...opz,
+    target: 'esnext', charset: 'utf8', legalComments: 'eof', logLevel: 'silent', plugins: [virtuale, stileComeTesto], ...opz,
   });
   // un import che non esiste diventerebbe «undefined» senza errori: si ferma la build
   const male = r.warnings.filter(w => /import-is-undefined|commonjs-variable-in-esm|empty-import-meta/.test(w.id || '') || /will always be undefined|is not exported/.test(w.text));

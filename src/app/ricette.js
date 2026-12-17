@@ -1,12 +1,14 @@
 import { Store } from './archivio.js';
 import { Stato, carica, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast } from './avvio.js';
 import { Errors, codedError } from './errori.js';
-import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, h, ic } from './fondamenta.js';
+import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } from './librerie.js';
 import { filesFromDrop, onLeave } from './navigazione.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { AutoName, embedImageFile } from './risultato.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-ricette.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-ricette');
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 /* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
 const PadesSign = (() => {

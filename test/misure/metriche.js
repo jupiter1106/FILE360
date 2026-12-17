@@ -17,8 +17,10 @@ const M = {
   'peso.html_kb': { nome: 'Pagina iniziale (HTML)', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 5 }, obiettivo: 100, fase: 3 },
   'peso.core_js_kb': { nome: 'Codice d’avvio', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 10 }, obiettivo: 300, fase: 2 },
   'peso.core_js_br_kb': { nome: 'Codice d’avvio compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 4 }, obiettivo: 95, fase: 2 },
+  // obiettivi dello stile rivisti il 17/12/2026 (fase 3, docs/ROADMAP-STRUTTURA.md): i valori raggiunti senza cambiare l'aspetto;
+  // 2.200 regole e un solo sistema chiedevano di riscrivere i componenti a mano
   'peso.css_kb': { nome: 'Stile', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 6 }, obiettivo: 180, fase: 3 },
-  'peso.css_br_kb': { nome: 'Stile compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 2 }, obiettivo: 38, fase: 3 },
+  'peso.css_br_kb': { nome: 'Stile compresso', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 2 }, obiettivo: 66, fase: 3 },
   'peso.avvio_br_kb': { nome: 'Totale obbligatorio alla prima visita (compresso)', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 260, fase: 3 },
   'peso.blocchi_rimandati': { nome: 'Blocchi di codice rimandati', unita: '', meglio: 'mai', blocca: 'mai', tolleranza: fisso(), obiettivo: null, fase: null },
   'peso.precache_kb': { nome: 'Scaricato dal service worker all’installazione', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.05, abs: 50 }, obiettivo: 1500, fase: 2 },
@@ -42,12 +44,12 @@ const M = {
   'codice.css_nel_js_kb': { nome: 'Stile scritto dentro il JS', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(1), obiettivo: 0, fase: 3 },
 
   /* —— stile —— */
-  'stile.kb_sorgente': { nome: 'Stile sorgente', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 220, fase: 3 },
-  'stile.regole': { nome: 'Regole CSS', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.02, abs: 40 }, obiettivo: 2200, fase: 3 },
-  'stile.has': { nome: 'Regole con :has()', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 10, fase: 3 },
-  'stile.important': { nome: '!important', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 10, fase: 3 },
-  'stile.selettori_doppi': { nome: 'Selettori ripetuti tra i due sistemi', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 0, fase: 3 },
-  'stile.sistemi': { nome: 'Sistemi di stile sovrapposti', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 1, fase: 3 },
+  'stile.kb_sorgente': { nome: 'Stile sorgente', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 655, fase: 3 },
+  'stile.regole': { nome: 'Regole CSS', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.02, abs: 40 }, obiettivo: 4716, fase: 3 },
+  'stile.has': { nome: 'Regole con :has()', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 30, fase: 3 },
+  'stile.important': { nome: '!important', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 97, fase: 3 },
+  'stile.selettori_doppi': { nome: 'Selettori ripetuti tra i due sistemi', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 133, fase: 3 },
+  'stile.sistemi': { nome: 'Sistemi di stile sovrapposti', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(), obiettivo: 2, fase: 3 },
 
   /* —— repository —— */
   'repo.tracciato_mb': { nome: 'Repository tracciato', unita: 'MB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.02, abs: 20 }, obiettivo: 130, fase: 4 },

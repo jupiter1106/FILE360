@@ -13,6 +13,7 @@ import { Resume } from './progetti.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { PATH_MODE, seoTool, setMeta, urlFor } from './sito-pagine.js';
+import { montaConStati } from './stati.js';
 import { FAM_LABEL, FAM_OF, SEO, TOOLS } from './strumenti-elenco.js';
 import { UX } from '../ux.js';
 
@@ -175,7 +176,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
       attesa.firstChild.after(slot);
       SL.monta(attesa, id, slot);
     }
-    $('#main').replaceChildren(attesa);
+    montaConStati($('#main'), attesa);
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
@@ -297,7 +298,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
     stage,
   );
   fillBar();
-  main.replaceChildren(view);
+  montaConStati(main, view);
   main.scrollTop = 0;
   // gli avvisi (in alto a destra sul computer) si mettono sotto intestazione e barra del documento
   if (typeof ResizeObserver !== 'undefined') {

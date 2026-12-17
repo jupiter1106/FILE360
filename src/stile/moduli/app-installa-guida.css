@@ -1,0 +1,8 @@
+/* Stile di app/installa-guida.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer ds{
+.inst-passi{list-style:none;margin:var(--s-4) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--s-3)}
+.inst-passi li{display:flex;align-items:flex-start;gap:var(--s-3)}
+.inst-passi li>span:last-child{display:flex;flex-direction:column;gap:2px;padding-top:var(--s-1)}
+.inst-pi{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent)}
+}
