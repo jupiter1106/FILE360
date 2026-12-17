@@ -70,7 +70,7 @@ export async function pageAction(kind, n) {
   toast(`v${attivo.S.versions.length} · ${res.label}`);
   attivo.wantPage = res.show;
   wantGen = Stato.gen + 1;
-  if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles());
+  if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
 }
 
 function moreMenu() {
@@ -312,7 +312,7 @@ export async function resume(i) {
   attivo.S.cur = i;
   markClean();
   changed();
-  if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles());
+  if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
 }
 
 // i passaggi fatti sul documento che una ricetta sa ripetere
@@ -440,7 +440,7 @@ export function reloader(force = false) {
         attivo.wantPage = page;
         wantGen = Stato.gen + 1;
       }
-      handoff(tool, sessionFiles());
+      handoff(tool, sessionFiles(tool));
     }, 0);
 }
 
@@ -453,7 +453,7 @@ export function quickToast() {
       attivo.wantPage = V.page;
       wantGen = Stato.gen + 1;
     }
-    setTimeout(() => handoff(Stato.strumento, sessionFiles()), 0);
+    setTimeout(() => handoff(Stato.strumento, sessionFiles(Stato.strumento)), 0);
   }
   setTimeout(
     () =>

@@ -1,4 +1,4 @@
-import { OPEN_MODALS, Stato, modal, plural, toast } from '../avvio.js';
+import { OPEN_MODALS, Stato, carica, modal, plural, toast } from '../avvio.js';
 import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
 import { h, ic } from '../fondamenta.js';
@@ -11,23 +11,41 @@ import { TOOLS } from '../strumenti-elenco.js';
 /* —— documento attivo e versioni —— */
 export const cur = () => (attivo.S ? attivo.S.versions[attivo.S.cur] : null);
 
-const fileOf = () => {
+// Ogni strumento lavora su tutto il documento com'è ora, compreso ciò che è scritto nei campi del modulo (Compila). Quel
+// testo sta nei campi, sopra la pagina, e gli strumenti che leggono il testo della pagina (Modifica, Oscura, Word, Excel,
+// Conta parole…) non lo vedevano: per loro la versione ha una copia con i campi compilati scritti nella pagina (v.testo).
+// Compila riceve la versione vera, con i campi, per continuare a compilarli. Scaricare e Visualizza non cambiano.
+const CON_I_CAMPI = new Set(['moduli']);
+const fileOf = id => {
   const v = cur();
   if (!v) return null;
-  return new File([v.bytes], v.name, { type: 'application/pdf' });
+  return new File([v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes], v.name, { type: 'application/pdf' });
 };
 
-export const sessionFiles = () => {
-  const arr = [fileOf()];
+export const sessionFiles = id => {
+  const arr = [fileOf(id)];
   arr._fromSession = true;
   return arr;
 };
 
-async function countPages(bytes) {
+// pagine della versione e, se ha campi di testo compilati, la sua copia con quel testo nella pagina
+async function countPages(bytes, v) {
   try {
     const d = await pdfDocument({ data: bytes.slice() }).promise;
     const n = d.numPages;
+    let pieni = false;
+    try {
+      pieni = Object.values((await d.getFieldObjects()) || {}).some(L => (L || []).some(f => f.type === 'text' && String(f.value ?? '').trim() !== ''));
+    } catch {}
     d.destroy();
+    if (pieni && v)
+      v.conv = carica('campiInTesto')
+        .then(M => M.campiInTesto(bytes))
+        .then(r => {
+          if (r) v.testo = r.bytes;
+        })
+        .catch(e => console.warn('campi compilati', e));
+    await v?.conv;
     return n;
   } catch {
     return null;
@@ -40,7 +58,7 @@ export async function start(file, label = 'Originale') {
   attivo.S = { versions: [v], cur: 0 };
   attivo.spazio = false;
   // se non si riesce nemmeno a contarne le pagine non è un PDF leggibile: non resta come documento aperto
-  countPages(bytes).then(n => {
+  v.letta = countPages(bytes, v).then(n => {
     v.pages = n;
     if (n == null && attivo.S && attivo.S.versions.length === 1 && attivo.S.versions[0] === v) {
       end();
@@ -68,7 +86,7 @@ export function push(bytes, name, tool, label) {
   // cronologia limitata: si tengono l'originale e le ultime versioni
   while (attivo.S.versions.length > MAX_VERSIONS) attivo.S.versions.splice(1, 1);
   attivo.S.cur = attivo.S.versions.length - 1;
-  countPages(bytes).then(n => {
+  v.letta = countPages(bytes, v).then(n => {
     v.pages = n;
     changed();
   });
@@ -313,8 +331,12 @@ export async function go(id) {
       const ok = await applyPending(id);
       if (!ok) return;
     }
-    if (attivo.S && takesPdf(id)) handoff(id, sessionFiles());
-    else {
+    if (attivo.S && takesPdf(id)) {
+      // la copia con i campi compilati nella pagina, se c'è e non è ancora pronta (di solito lo è da un pezzo)
+      const v = cur();
+      if (!CON_I_CAMPI.has(id) && v?.letta) await v.letta;
+      handoff(id, sessionFiles(id));
+    } else {
       attivo.skipGuard = true;
       nav(id);
     }
@@ -337,7 +359,7 @@ export async function beforeRoute() {
 // quando uno strumento si apre senza file e c'è un documento attivo, lo usa
 export function preloadFor(id) {
   if (!attivo.S || !takesPdf(id)) return null;
-  return sessionFiles();
+  return sessionFiles(id);
 }
 
 // file caricati in uno strumento: un solo PDF diventa il documento attivo

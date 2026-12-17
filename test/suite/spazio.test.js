@@ -135,6 +135,100 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('Modifica nello spazio di lavoro: il doppio clic in una cella di tabella resta in scrittura (non si chiude da solo)', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, '../bench/tabelle/intestazione-unita.pdf');
+    await scegli(page, 'modifica');
+    await page.waitForSelector('.v-overlay .ln-cell', { timeout: 20000 }); await page.waitForTimeout(800);
+    await page.locator('.v-overlay .ln-cell').nth(6).dblclick();
+    // la barra dello spazio di lavoro controlla «c'è qualcosa da applicare?» dopo ogni clic e ogni secondo: non deve chiudere la scrittura
+    await page.waitForTimeout(2500);
+    ok(await page.evaluate(() => !!document.activeElement?.closest('.v-overlay .editing')), 'la scrittura nella cella si è chiusa da sola');
+    await page.keyboard.press('End'); await page.keyboard.type(' bis'); await page.waitForTimeout(1300);
+    ok(/ bis$/.test(await page.evaluate(() => document.querySelector('.v-overlay .editing')?.textContent || '')), 'il testo scritto non è nella cella');
+    // passando a un altro strumento quello che si stava scrivendo si applica (nuova versione)
+    await scegli(page, 'numeri');
+    const s = await stato(page);
+    ok(s.n === 2 && s.tools[1] === 'modifica', 'la scrittura in corso non è diventata una versione: ' + JSON.stringify(s));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Compila e poi Modifica: il testo scritto nei campi del modulo si modifica come il resto', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'modulo.pdf');
+    await scegli(page, 'moduli');
+    await page.waitForSelector('.v-overlay .fi', { timeout: 30000 }); await page.waitForTimeout(1200);
+    const x0 = (await page.locator('.v-overlay .fi').first().boundingBox()).x - (await page.locator('.v-overlay').boundingBox()).x;
+    await page.locator('.v-overlay .fi').first().click(); await page.keyboard.type('Zorro Prova'); await page.waitForTimeout(400);
+    await scegli(page, 'modifica');
+    await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(1500);
+    // il valore del campo ora è una riga di testo della pagina, dove era il campo
+    const ov = await page.locator('.v-overlay').boundingBox();
+    const riga = await page.evaluate(([x, ox]) => { const l = [...document.querySelectorAll('.v-overlay .ln')].find(e => Math.abs(e.getBoundingClientRect().x - ox - x) < 8); if (!l) return null; const r = l.getBoundingClientRect(); return [r.x + 4, r.y + r.height / 2]; }, [x0, ov.x]);
+    ok(riga, 'nessun testo modificabile al posto del campo compilato');
+    await page.mouse.click(riga[0], riga[1]); await page.waitForTimeout(500);
+    ok(/Zorro Prova/.test(await page.evaluate(() => document.querySelector('.v-overlay .editing')?.textContent || '')), 'il testo compilato non si apre in scrittura');
+    await page.keyboard.press('End'); await page.keyboard.type(' bis');
+    // salvato: il testo corretto è nel PDF, il campo compilato non c'è più (gli altri campi, vuoti, restano)
+    await page.click('.sl-applica');
+    await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => { const v = file360.Flow.current(); const d = await file360.pdfDocument({ data: v.bytes.slice() }).promise; const p = await d.getPage(1);
+      const t = (await p.getTextContent()).items.map(i => i.str).join(' '); const campi = await d.getFieldObjects(); return { t, campi: Object.values(campi || {}).flat().filter(f => f.type === 'text').map(f => f.value) }; });
+    ok(/Zorro Prova bis/.test(r.t), 'testo nel PDF: ' + r.t.slice(0, 200));
+    ok(r.campi.length >= 1 && r.campi.every(v => !v), 'campi rimasti: ' + JSON.stringify(r.campi));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('ogni strumento lavora sul documento nuovo: dopo Compila anche Oscura, Word, Excel, Conta parole… vedono il testo compilato; Compila ritrova i suoi campi; dopo Modifica Compila vede il testo nuovo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'modulo.pdf');
+    // il testo del PDF che lo strumento ha ricevuto (prima pagina)
+    const ricevuto = () => page.evaluate(async () => { const f = file360.Stato.input[0]; const d = await file360.pdfDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); });
+    await scegli(page, 'moduli');
+    await page.waitForSelector('.v-overlay .fi', { timeout: 30000 }); await page.waitForTimeout(1000);
+    await page.locator('.v-overlay .fi').first().click(); await page.keyboard.type('Zorro Prova'); await page.waitForTimeout(400);
+    for (const id of ['oscura', 'word', 'excel', 'conta', 'pdftesto', 'ruota']) {
+      await scegli(page, id);
+      ok(/Zorro Prova/.test(await ricevuto()), id + ': lo strumento non vede il testo scritto con Compila');
+    }
+    ok((await stato(page)).n === 2, 'versioni: ' + JSON.stringify(await stato(page)));
+    // Compila riceve la versione con i campi: il campo è ancora compilato e si può correggere
+    await scegli(page, 'moduli');
+    await page.waitForSelector('.v-overlay .fi', { timeout: 30000 }); await page.waitForTimeout(800);
+    ok(await page.evaluate(() => [...document.querySelectorAll('.v-overlay .fi')].some(e => /Zorro Prova/.test(e.value || e.textContent))), 'Compila non ritrova il campo compilato');
+    // al contrario: il testo scritto in Modifica arriva a Compila e agli altri
+    await scegli(page, 'modifica');
+    await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+    await page.locator('.rbtab', { hasText: 'Inserisci' }).click(); await page.keyboard.press('t');
+    const ov = await page.locator('.v-overlay').boundingBox(); await page.mouse.click(ov.x + 140, ov.y + 60); await page.waitForTimeout(150);
+    await page.keyboard.type('Pippo Nuovo'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    for (const id of ['moduli', 'oscura']) {
+      await scegli(page, id);
+      const t = await ricevuto();
+      ok(/Pippo Nuovo/.test(t) && /Zorro Prova/.test(t), id + ': non vede il documento uscito da Modifica: ' + t.slice(0, 160));
+    }
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('passaggio tra strumenti: la parte centrale non resta mai vuota (niente effetto «ricarica»)', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    for (const id of ['ruota', 'modifica', 'numeri', 'documento', 'ordina']) {
+      await page.waitForTimeout(500);
+      const vuoti = await page.evaluate(async i => {
+        let n = 0, visti = 0; const t0 = performance.now();
+        document.querySelector(`.sl-voce[data-id="${i}"]`).click();
+        await new Promise(r => { const k = () => { visti++; const st = document.querySelector('#main > .tool > .stage'), velo = document.querySelector('#main > .tool > .sl-fantasma');
+          if (!velo && !(st && st.querySelector('.ws'))) n++;
+          if (performance.now() - t0 < 900) requestAnimationFrame(k); else r(); }; requestAnimationFrame(k); });
+        return [n, visti];
+      }, id);
+      ok(vuoti[0] === 0, `${id}: parte centrale vuota in ${vuoti[0]} fotogrammi su ${vuoti[1]}`);
+      await page.waitForFunction(i => document.querySelector(`.sl-voce[data-id="${i}"]`)?.getAttribute('aria-current') === 'page' && !document.querySelector('.sl-fantasma'), id, { timeout: 5000 });
+    }
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('prestazioni: clic nel menu → strumento a schermo entro 100 ms (computer), nessuna interazione oltre 200 ms', async () => {
     const { page } = await open(b, 'desk1280');
     await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });

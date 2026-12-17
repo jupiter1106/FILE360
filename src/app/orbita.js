@@ -80,7 +80,7 @@ export const Orbita = (() => {
     verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'],
     misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],
     assistente: ['Prepara il file', 'Dici a cosa serve il file, file360 fa i passaggi giusti.'],
-    passa: ['Invia file', 'Al tuo telefono o a un collega: diretto e cifrato.'],
+    passa: ['Invia file', 'La chat dello studio: file ai colleghi, cifrati.'],
   };
   const TOP = [
     ['modifica', 'w2 h2'],
@@ -515,7 +515,7 @@ export const Orbita = (() => {
     );
   }
 
-  /* ---------- passa i file sulla tua rete: la chat dello studio, dal telefono e tra colleghi ---------- */
+  /* ---------- passa i file sulla tua rete: la chat dello studio (il telefono entra dalla chat, col QR dello studio) ---------- */
   function rete() {
     if (!TOOLS.passa) return null;
     const card = (k, tag, titolo, testo, azione, apri) => {
@@ -523,7 +523,7 @@ export const Orbita = (() => {
         'a',
         {
           class: 'orb-net-c',
-          href: urlFor('passa') + (k === 'pc' ? '#rete' : ''),
+          href: urlFor('passa') + '#rete',
           draggable: 'false',
           onclick: e => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -555,14 +555,6 @@ export const Orbita = (() => {
       h(
         'div',
         { class: 'orb-net-l' },
-        card(
-          'tel',
-          'TELEFONO ↔ COMPUTER',
-          'Il tuo telefono nello studio',
-          'Dal telefono inquadri una volta il QR dello studio: foto e documenti passano dal telefono al computer e viceversa, di qualsiasi dimensione. Senza cavi né email.',
-          'Aggiungi il telefono',
-          () => Flow.go('passa'),
-        ),
         card(
           'pc',
           'TRA COLLEGHI',
