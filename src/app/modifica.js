@@ -1,5 +1,6 @@
 import { FONT_LABEL, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, seg, toast } from './avvio.js';
+import { campiInTesto, campiPieni } from './campi-compilati.js';
 import { Flow } from './documento-attivo.js';
 import { IMG_ACCEPT, IS_ARTIFACT, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -35,9 +36,28 @@ export async function startEdit(stage, files) {
   modificaDaFile(md);
   modificaPannello(md);
 
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
-  md.doc = doc;
+  let doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
+  // campi del modulo compilati (per esempio con Compila): il loro testo diventa testo della pagina, così si modifica
+  if (await campiPieni(doc.pdfjs)) {
+    let r = null;
+    try {
+      r = await campiInTesto(doc.bytes);
+    } catch (e) {
+      console.warn('campi del modulo', e);
+    }
+    if (r) {
+      doc.pdfjs.destroy?.();
+      doc = await withBusy('Apertura del documento…', () => openPdf(new File([r.bytes], doc.name, { type: 'application/pdf' })));
+      if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
+      toast(
+        r.n === 1
+          ? 'Il testo scritto nel campo del modulo ora è testo della pagina: si modifica come il resto.'
+          : `Il testo scritto nei ${r.n} campi del modulo ora è testo della pagina: si modifica come il resto.`,
+      );
+    }
+  }
+  md.doc = doc;
   const N = doc.numPages;
   md.N = N;
   const items = Array.from({ length: N }, () => []);
@@ -1376,11 +1396,13 @@ export async function startEdit(stage, files) {
   setTimeout(() => md.ocrAll(), 250);
   setTimeout(() => md.getUsage(), 800);
   Flow.trackTool(
+    // senza effetti: la barra dello spazio di lavoro lo chiede a ogni clic e ogni secondo, e chiudere qui la scrittura
+    // in corso la interrompeva subito dopo il doppio clic. Il testo che si sta scrivendo conta finché non è chiuso
+    // (Applica chiude la scrittura da sé, in run)
     () => {
-      try {
-        if (md.editing) md.finishEdit();
-      } catch {}
-      return md.snap();
+      const e = md.editing,
+        s = md.snap();
+      return e && e.el.innerHTML !== e.h0 ? s + '\u0001' + e.el.innerHTML : s;
     },
     {
       save: () => md.snap(),
