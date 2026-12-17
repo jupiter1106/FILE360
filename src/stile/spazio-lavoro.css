@@ -24,7 +24,7 @@
 .sl-menu{display:flex;flex-direction:column;width:236px;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-2) var(--e-out)}
 .sl-m-testa{display:flex;align-items:center;gap:var(--s-2);padding:10px 8px 6px var(--s-4);min-height:48px}
 .sl-m-testa b{font:700 14px/20px var(--font);color:var(--ink)}
-.sl-m-n{flex:1;font-variant-numeric:tabular-nums}
+.sl-m-n{flex:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sl-m-cerca{padding:0 var(--s-3) var(--s-2)}
 .sl-m-cerca .input{width:100%;min-height:36px;padding:0 10px;font:500 13px/18px var(--font)}
 .sl-m-vuoto{padding:4px var(--s-4)}
@@ -55,6 +55,7 @@
 .sl-storia{display:flex;align-items:center;gap:2px;flex:none}
 .sl-barra .db-acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
+.tool[data-spazio] .sl-ripete{display:none}
 .sl-apri-menu{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
@@ -93,5 +94,10 @@
   .docbar.sl-barra .db-acts .db-l,.sl-storia{display:none}
   .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
   .tool[data-spazio] .sl-pagine{min-height:62vh}
+  /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
+     spuntano tagliate dietro il pulsante (app 48 + barra 52 + pulsante 66) */
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - env(safe-area-inset-bottom,0px))}
+  /* e il pulsante è pieno: sotto non si intravedono le opzioni */
+  .tool[data-spazio] .side-foot{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media (prefers-reduced-motion:reduce){.sl-menu,.tool[data-spazio] > .sl-menu,.tool[data-spazio] > .sl-menu[data-aperto]{transition:none}}

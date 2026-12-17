@@ -54,15 +54,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await page.evaluate(() => /eliminare-pagine|ruotare|#ruota/.test(location.href)), 'indirizzo: ' + await page.evaluate(() => location.href));
     // ruota e passa ai numeri di pagina: la rotazione diventa la versione 2 da sola, i numeri lavorano su quella
     await page.getByRole('button', { name: 'Tutte a destra' }).click();
-    await page.waitForFunction(() => !document.querySelector('.sl-applica').disabled && document.querySelector('.sl-applica').hasAttribute('data-pronto'), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hasAttribute('data-pronto'), null, { timeout: 5000 });
+    // un solo pulsante per applicare: lo strumento ha il suo, quello della barra non si vede
+    ok(await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length) === 1, 'più di un pulsante primario: ' + await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | ')));
     await scegli(page, 'numeri');
     let s = await stato(page);
     ok(s.n === 2 && s.cur === 1 && s.tools[1] === 'ruota', 'versioni dopo il cambio: ' + JSON.stringify(s));
     ok(await senzaFinestra(page), 'finestra del risultato aperta');
     ok(/v2 di 2/.test(await page.locator('.sl-barra .db-name').innerText()), 'barra: ' + await page.locator('.sl-barra .db-name').innerText());
-    // «Applica» della barra: nuova versione, nessuna finestra, si resta nello strumento sulla nuova versione
+    // «Applica» dello strumento: nuova versione, nessuna finestra, si resta nello strumento sulla nuova versione
     await page.waitForSelector('.stage .btn-run');
-    await page.click('.sl-applica');
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hidden, null, { timeout: 5000 });
+    await page.click('.stage .btn-run');
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'Applica ha aperto la finestra del risultato');
@@ -82,13 +85,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
-  await prova('computer: una trasformazione (Comprimi) applicata dalla barra mostra il documento aggiornato, senza finestra', async () => {
+  await prova('computer: una trasformazione (Comprimi) applicata mostra il documento aggiornato, senza finestra né file ripetuto', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'pesante.pdf');
     await scegli(page, 'comprimi');
     await page.waitForSelector('.stage .btn-run');
-    await page.waitForFunction(() => !document.querySelector('.sl-applica').disabled, null, { timeout: 5000 });
-    await page.click('.sl-applica');
+    ok(!(await page.locator('.stage .filelist').isVisible()), 'il file è ripetuto sotto la barra');
+    await page.waitForFunction(() => document.querySelector('.sl-applica').hidden, null, { timeout: 5000 });
+    await page.click('.stage .btn-run');
     await page.waitForFunction(() => file360.Flow.state().n === 2 && location.hash === '#documento', null, { timeout: 90000 });
     await page.waitForSelector('.sl-vedi .viewer .v-canvas', { timeout: 20000 });
     ok(await senzaFinestra(page), 'finestra del risultato aperta');
@@ -133,6 +137,31 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(/Organizza/.test(await page.locator('.sl-apri-menu').innerText()), 'il pulsante non dice lo strumento: ' + await page.locator('.sl-apri-menu').innerText());
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'scorrimento orizzontale');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: in Modifica nessun testo resta tagliato dietro il pulsante fisso in basso; un solo pulsante per applicare', async () => {
+    for (const v of ['iphone13', 'iphoneSE']) {
+      const { page } = await open(b, v);
+      await carica(page);
+      await scegli(page, 'modifica');
+      await page.waitForSelector('.stage .side-foot .btn-run');
+      await page.waitForTimeout(600);
+      const g = await page.evaluate(() => {
+        const piede = document.querySelector('.stage .side-foot').getBoundingClientRect().top;
+        // ciò che sta nello schermo sopra il pulsante: nessun testo del pannello deve cominciare sopra e finire sotto
+        const tagliati = [...document.querySelectorAll('.stage .side .hint, .stage .side .sec-t, .stage .side p, .stage .side label')]
+          .map(e => e.getBoundingClientRect())
+          .filter(r => r.height && r.top < piede && r.bottom > piede + 1);
+        const doc = document.querySelector('.stage .ws-main').getBoundingClientRect();
+        const primari = [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length;
+        return { piede, tagliati: tagliati.length, fineDoc: doc.bottom, primari };
+      });
+      ok(!g.tagliati, `${v}: ${g.tagliati} testi tagliati dal pulsante in basso`);
+      ok(Math.abs(g.fineDoc - g.piede) <= 12, `${v}: il documento finisce a ${g.fineDoc}, il pulsante comincia a ${g.piede}`);
+      ok(g.primari === 1, `${v}: ${g.primari} pulsanti primari`);
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await closeAll();
+    }
   });
 
   await prova('prestazioni: clic nel menu → strumento a schermo entro 100 ms (computer), nessuna interazione oltre 200 ms', async () => {

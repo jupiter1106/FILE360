@@ -188,7 +188,7 @@ function costruisciMenu(ids) {
       'div',
       { class: 'sl-m-testa' },
       h('b', {}, 'Strumenti'),
-      h('span', { class: 'sl-m-n muted small' }, String(ids.length)),
+      h('span', { class: 'sl-m-n muted small', title: `${ids.length} strumenti adatti a questo file` }, `${ids.length} adatti`),
       riduci,
       h(
         'button',
@@ -385,9 +385,12 @@ async function annulla() {
 function barra(id) {
   if (!docAttivo.S) return null;
   const el = h('div', { class: 'docbar sl-barra', role: 'region', 'aria-label': 'Documento aperto' });
+  // un solo pulsante per applicare: quando lo strumento ha il suo (Comprimi PDF, Applica le modifiche…) quello in alto si
+  // nasconde; resta per Visualizza e per gli strumenti che non ne hanno uno. Nasce nascosto negli strumenti, così non
+  // compare per un attimo prima del primo controllo
   const applicaBtn = h(
     'button',
-    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica },
+    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica, hidden: id !== VEDI },
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
   );
@@ -516,6 +519,7 @@ function barra(id) {
       if (!el.isConnected) return;
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
+      applicaBtn.hidden = !!b;
       applicaBtn.disabled = !d && !(b && !b.disabled);
       applicaBtn.toggleAttribute('data-pronto', d);
       const testo = b ? b.textContent.trim() : '';

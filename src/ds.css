@@ -2406,3 +2406,6 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 @media (pointer:coarse){.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
 
 /* ---------- Invia file: il QR dello studio ---------- */
+/* barra degli strumenti del visore che scorre di lato (telefono e tablet): l'ultimo comando visibile sfuma, così si capisce
+   che ce ne sono altri; lo spazio a destra lascia arrivare l'ultimo comando fuori dalla sfumatura */
+@media (max-width:980px){.v-bar:not([data-ha~="mode-seg"]),.v-bar[data-ha~="mode-seg"] .v-tools{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:28px}}
