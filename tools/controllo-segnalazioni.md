@@ -1,7 +1,7 @@
 # Controllo programmato delle segnalazioni
 
 Questa è la procedura che il controllo programmato segue due volte al giorno (17:26 per le segnalazioni della mattina, 1:26 per quelle del pomeriggio). La segue chi esegue il controllo (Claude in una sessione nuova).
-L'ha chiesta il titolare: «ogni volta che arriva una segnalazione (o file che creano problemi) peschi la segnalazione e i doc, valuti cosa viene segnalato, verifichi ed eventualmente procedi automaticamente con il fix». Le idee restano a lui.
+L'ha chiesta il titolare: «ogni volta che arriva una segnalazione (o file che creano problemi) peschi la segnalazione e i doc, valuti cosa viene segnalato, verifichi ed eventualmente procedi automaticamente con il fix». Le idee restano a lui, salvo quelle firmate da lui (vedi «Segnalazioni del titolare»).
 Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, si pubblica.
 
 ## Regole che non si toccano
@@ -13,7 +13,7 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
 - **Privacy del prodotto.** Nessun file esce dal dispositivo dell'utente. Una correzione non deve mai aggiungere invii a server, servizi esterni o AI: tutto resta HTML/JS eseguito nel browser.
 - **Nessuna regressione.** Si pubblica solo con `bash tools/batteria.sh` che finisce con «BATTERIA VERDE». Un test che fallisce non si «aggiusta» indebolendolo.
 - **Nel JS non devono mai comparire le sequenze `<!--` e `</script`.** La batteria lo controlla.
-- **Correzioni vere.** Ogni correzione deve risolvere davvero il caso segnalato e restare dentro quello che il prodotto fa già. Niente funzioni nuove: quelle le decide il titolare.
+- **Correzioni vere.** Ogni correzione deve risolvere davvero il caso segnalato e restare dentro quello che il prodotto fa già. Niente funzioni nuove: quelle le decide il titolare (le segnalazioni firmate «Giulio» sono sue: lì si realizzano anche migliorie e idee).
 - Lingua: italiano, semplice e pratico.
 
 ## Passi
@@ -30,8 +30,9 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
    - Colonne: Data, Codice, Tipo, Testo, Contatto, Allegati, Cartella degli allegati, Pagina, Strumento, Versione, Browser, Schermo, Lingua, Stato, Dettagli.
 4. **Scelta.**
    - Esamina le righe il cui **Codice** non è nel registro.
-   - **Tipo «Un'idea»:** non la tocchi. Scrivi nel registro l'esito `idea`, poi nel riepilogo finale indica solo quante idee nuove ci sono.
-   - **Tipi «Un problema», «Un risultato venuto male», «Una miglioria», «Altro»:** valutali tutti.
+   - **Segnalazioni del titolare (firmate «Giulio»).** Se la colonna Contatto o il Testo contengono il nome «Giulio» (maiuscole o minuscole non contano), la segnalazione è del titolare: si valuta e si sviluppa **di qualunque tipo**, migliorie e idee nuove comprese, con gli stessi passi (riproduzione o prova, correzione o realizzazione, test, batteria, pubblicazione). Regola chiesta dal titolare il 17/12/2026. Le regole sui dati personali restano.
+   - **Tipo «Un'idea» (non del titolare):** non la tocchi. Scrivi nel registro l'esito `idea`, poi nel riepilogo finale indica solo quante idee nuove ci sono.
+   - **Tipi «Un problema», «Un risultato venuto male», «Una miglioria», «Altro»:** valutali tutti. Una miglioria o un'idea del titolare si realizza anche se aggiunge una funzione (la regola «niente funzioni nuove» qui non vale: le ha chieste lui).
    - Se una riga ha Stato «Scartata» o «Risolta» (messo a mano dal titolare), registrala con quell'esito e non la toccare.
 5. **Per ogni segnalazione da valutare:**
    1. Leggi testo, strumento, versione, browser e dettagli. I dettagli contengono il file di partenza, il risultato e la nota.
