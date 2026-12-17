@@ -13,6 +13,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.17',
+    nome: 'Invia file più semplice',
+    data: '2026-12-17',
+    punti: [
+      [
+        'meglio',
+        'Invia file è solo la chat dello studio: il collegamento a parte tra telefono e computer non c’è più. Il telefono entra nello studio inquadrando il QR dello studio.',
+        'passa',
+      ],
+      ['meglio', 'Dal telefono, in Invia file, «Inquadra il QR dello studio» legge il codice con la fotocamera: poi tocchi «Entra».', 'passa'],
+      ['meglio', 'Scansione e firma si fanno sul dispositivo che stai usando: dal telefono fotografi il documento o firmi col dito direttamente lì.'],
+    ],
+  },
+  {
     v: '2.16.1',
     nome: 'Moduli con pochi campi',
     data: '2026-12-16',

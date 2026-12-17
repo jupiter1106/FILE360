@@ -522,7 +522,7 @@ export async function copyText(text, fallbackEl) {
 // lo stato del programma condiviso tra i file (un solo oggetto: ogni file legge e cambia gli stessi campi)
 //   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
-//   passaIngresso: l'indirizzo con cui si è arrivati a «Passa file» (QR del telefono, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
+//   passaIngresso: l'indirizzo con cui si è arrivati a «Invia file» (QR dello studio, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
 export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
 export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined')
