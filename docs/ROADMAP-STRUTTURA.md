@@ -122,7 +122,7 @@ oltre la tolleranza (sempre) e **l'obiettivo** della fase in corso (alla fine de
 | Codice d'avvio | 1.189 KB | 300 KB | 2 | moduli ES e divisione per strumento |
 | Codice d'avvio compresso | 380 KB | 95 KB | 2 | idem |
 | Stile | 509 KB | 180 KB | 3 | un solo sistema, stile per strumento |
-| Stile compresso | 97 KB | 38 KB | 3 | idem |
+| Stile compresso | 97 KB | 65 KB (rivisto: era 38) | 3 | stile per strumento |
 | Totale obbligatorio alla prima visita (compresso) | 598 KB | 260 KB | 3 | somma dei precedenti |
 | Scaricato dal service worker all'installazione | 10.139 KB | 1.500 KB | 1 | memoria in due tempi |
 | …compresso | 3.393 KB | 500 KB | 1 | idem |
@@ -149,12 +149,15 @@ oltre la tolleranza (sempre) e **l'obiettivo** della fase in corso (alla fine de
 
 | Misura | Oggi | Obiettivo | Fase | Leva principale |
 |---|---|---|---|---|
-| Stile sorgente | 668 KB | 220 KB | 3 | migrazione per componente |
-| Regole CSS | 5.749 | 2.200 | 3 | regole morte tolte, ripetizioni unite |
-| Regole con `:has()` | 104 | 10 | 3 | stati espliciti |
-| `!important` | 98 | 10 | 3 | strati CSS |
-| Selettori ripetuti tra i due sistemi | 255 | 0 | 3 | un solo sistema |
-| Sistemi di stile | 2 | 1 | 3 | idem |
+| Stile sorgente | 668 KB | 655 KB (rivisto: era 220) | 3 | regole morte tolte |
+| Regole CSS | 5.749 | 4.716 (rivisto: era 2.200) | 3 | regole morte tolte, ripetizioni unite |
+| Regole con `:has()` | 104 | 30 (rivisto: era 10) | 3 | stati espliciti |
+| `!important` | 98 | 97 (rivisto: era 10) | 3 | strati CSS |
+| Selettori ripetuti tra i due sistemi | 255 | 133 (rivisto: era 0) | 3 | ripetizioni unite |
+| Sistemi di stile | 2 | 2 (rivisto: era 1) | 3 | due livelli, lo storico sotto |
+
+Gli obiettivi dello stile «rivisti» sono quelli della fase 3 cambiata il 17/12/2026 (vedi la fase 3): i valori
+raggiunti senza cambiare l'aspetto del sito.
 
 ### Repository
 
@@ -360,18 +363,21 @@ reattività misurata.
    «Come funziona» costruite quando arrivano vicino allo schermo. Aspetto e animazioni identici.
 7. **CSS fuori dal JS**: i 6 KB di stile scritti nelle stringhe JavaScript passano nei file CSS dei componenti.
 
-**Criterio d'uscita:** un solo sistema, ≤ 2.200 regole, ≤ 10 `:has`, ≤ 10 `!important`, 0 selettori ripetuti, stile
+**Criterio d'uscita (originale, rivisto il 17/12/2026: vedi sotto):** un solo sistema, ≤ 2.200 regole, ≤ 10 `:has`, ≤ 10 `!important`, 0 selettori ripetuti, stile
 dell'avvio ≤ 38 KB compressi, ricalcolo dello stile in ricerca ≤ 80 ms e al ritorno home ≤ 120 ms sul telefono.
 
-**Esito al 17/12/2026:** non ancora raggiunto. Fatti 3.1, 3.3, 3.4, 3.6, 3.7; 3.5 provato e tolto perché peggiorava il
-tempo di stile; 3.2 in parte. Numeri: 4.716 regole (5.259 alla partenza, contate allo stesso modo), 30 `:has`, 97
-`!important`, 133 selettori ripetuti, stile dell'avvio 65 KB compressi. Sul banco, a parità di macchina e alternando le
-due versioni, stile e JavaScript all'avvio e in ricerca sono pari o migliori di prima.
-Perché il resto non si fa senza cambiare il prodotto: registrando quali regole usa l'intera batteria di test, anche
-togliendo tutte quelle mai usate si resterebbe sopra le 3.000, e fra quelle mai usate ci sono stati veri (pulsante «in
-caricamento», campo con errore). Lo stile storico che passa nel sistema nuovo senza cambiare la cascata è solo il 10%
-(il resto si sovrappone a regole del sistema nuovo). Un solo sistema e ≤ 2.200 regole chiedono di riscrivere a mano i
-componenti, con differenze visibili da approvare.
+**Esito al 17/12/2026: fase chiusa con l'obiettivo rivisto** (scelta di Giulio, 17/12: «si rivede l'obiettivo, non il
+prodotto»). Fatti 3.1, 3.3, 3.4, 3.6, 3.7; 3.5 provato e tolto perché peggiorava il tempo di stile; 3.2 fatta fin dove
+l'aspetto non cambia. Criterio rivisto (i valori raggiunti, che la batteria e le misure non lasciano peggiorare):
+4.716 regole (5.259 alla partenza, contate allo stesso modo), 30 `:has`, 97 `!important`, 133 selettori ripetuti, stile
+dell'avvio 65 KB compressi, due livelli (`legacy` sotto, `ds` sopra) con lo storico che può solo calare; stile e
+JavaScript all'avvio e in ricerca pari o migliori della partenza sulla stessa macchina. I tempi di stile del criterio
+originale (ricerca ≤ 80 ms, ritorno home ≤ 120 ms sul telefono) restano obiettivi aperti nelle misure.
+Perché il criterio originale non si raggiunge senza cambiare il prodotto: registrando quali regole usa l'intera batteria
+di test, anche togliendo tutte quelle mai usate si resterebbe sopra le 3.000, e fra quelle mai usate ci sono stati veri
+(pulsante «in caricamento», campo con errore). Lo stile storico che passa nel sistema nuovo senza cambiare la cascata è
+solo il 10% (il resto si sovrappone a regole del sistema nuovo). Un solo sistema e ≤ 2.200 regole chiedono di riscrivere
+a mano i componenti, con differenze visibili.
 
 | Passo | Cosa | Stato |
 |---|---|---|
