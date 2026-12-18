@@ -7,7 +7,6 @@
 .cp-ant{display:flex;flex-wrap:wrap;gap:6px;min-height:0}
 .cp-ant:empty,.cp-card-m:empty{display:none}
 .cp-nf,.cp-mod,.cp-com{display:flex;flex-direction:column;gap:var(--s-3)}
-.cp-nf-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s-3)}
 .cp-nf-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--s-3);align-items:start}
 .cp-nf-descr{resize:vertical;min-height:44px}
 .cp-nf-az{align-items:center;gap:var(--s-2);flex-wrap:wrap}
@@ -31,7 +30,6 @@
 .cp-card.trascino{opacity:.5}
 .cp-card-t{display:flex;align-items:flex-start;gap:var(--s-3)}
 .cp-card-t b{font:600 16px/22px var(--font);color:var(--ink);overflow-wrap:anywhere;padding-right:var(--s-4)}
-.cp-card[data-ha~="cp-fatto-on"]:not(.f360-nessuno) .cp-card-t b{text-decoration:line-through;color:var(--muted)}
 .cp-card-m{display:flex;align-items:center;flex-wrap:wrap;gap:6px var(--s-2);padding-left:34px;font:500 13px/18px var(--font);color:var(--muted)}
 .cp-q,.cp-i{display:inline-flex;align-items:center;gap:4px}
 .cp-q.ritardo{color:var(--danger);font-weight:700}
@@ -54,7 +52,7 @@
 .cp-col .cp-card-m{padding-left:0}
 .cp-f{display:flex;flex-direction:column;gap:6px;min-width:0}
 .cp-f>span:first-child{font:600 13px/18px var(--font);color:var(--muted)}
-.cp-f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s-3)}
+.cp-f2,.cp-nf-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s-3)}
 .cp-chi-l{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .cp-chk{display:inline-flex;align-items:center;gap:var(--s-2);min-height:40px;padding:0 var(--s-3) 0 var(--s-2);border:1px solid var(--line);border-radius:var(--r-full);cursor:pointer;font:500 14px/20px var(--font)}
 .cp-chk:has(input:checked){border-color:var(--accent);background:color-mix(in oklch,var(--accent) 8%,transparent)}
@@ -82,7 +80,7 @@
 .cp-passo:hover{background:var(--surface-2)}
 .cp-passo label{display:flex;align-items:center;gap:var(--s-2);cursor:pointer;font:400 14px/22px var(--font)}
 .cp-passo input{width:18px;height:18px;margin:0;accent-color:var(--ok)}
-.cp-passo.fatto span{text-decoration:line-through;color:var(--muted)}
+.cp-passo.fatto span,.cp-card[data-ha~="cp-fatto-on"]:not(.f360-nessuno) .cp-card-t b{text-decoration:line-through;color:var(--muted)}
 .cp-all{display:flex;flex-direction:column;gap:var(--s-1)}
 .cp-alleg{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-1) var(--s-1) var(--s-1) var(--s-3);border:1px solid var(--line);border-radius:var(--r-sm)}
 .cp-alleg-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 14px/20px var(--font)}
