@@ -15,6 +15,21 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.29',
+    nome: 'Paragrafi come in Word',
+    data: '2026-12-18',
+    punti: [
+      [
+        'meglio',
+        'In Modifica PDF Invio divide il paragrafo in due, con lo spazio tra i paragrafi del documento; Maiusc+Invio va a capo nello stesso.',
+        'modifica',
+      ],
+      ['meglio', 'Backspace e Canc uniscono i paragrafi anche nelle scansioni: il testo unito resta scritto con le lettere della pagina.', 'modifica'],
+      ['meglio', 'Sul telefono la pagina da modificare non ha più un contorno intorno a ogni paragrafo.', 'modifica'],
+      ['meglio', 'Sul telefono, dopo aver spostato le maniglie della selezione, la barra con taglia, copia e stili torna da sola.', 'modifica'],
+    ],
+  },
+  {
     v: '2.28',
     nome: 'Contratti più completi',
     data: '2026-12-18',

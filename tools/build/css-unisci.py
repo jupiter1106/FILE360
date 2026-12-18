@@ -4,7 +4,8 @@
 Nello stesso file, nello stesso livello (@layer) e nello stesso contesto (@media/@supports):
 - due regole con lo stesso selettore diventano una (le dichiarazioni della seconda si aggiungono in fondo alla prima);
 - due regole con le stesse dichiarazioni diventano una lista di selettori (`a,b{…}`).
-La seconda regola sale al posto della prima: si fa solo se nessuna regola in mezzo (in qualunque contesto) ha, per uno dei
+La seconda regola sale al posto della prima, oppure (se non può) la prima scende al posto della seconda: si fa solo se
+nessuna regola in mezzo (in qualunque contesto) ha, per uno dei
 selettori che salgono, la stessa specificità, una proprietà che si sovrappone e la possibilità di trovare lo stesso
 elemento (tipi diversi o classi che non compaiono mai insieme nel codice lo escludono). Con specificità diverse l'ordine
 non conta. Una lista non accoglie selettori che un browser potrebbe non capire (prefissi, :has): uno solo sbagliato
@@ -124,6 +125,19 @@ def puo_salire(R, i, j, toccate):
     return True
 
 
+def puo_scendere(R, i, j, toccate):
+    """la regola i scende al posto della j (i < j): nessuna regola in mezzo la contrasta"""
+    a = R[i]
+    for k in range(i + 1, j):
+        r = R[k]
+        if k in toccate: return False
+        if r['liv'] != a['liv'] or not sovrapposte(r, a): continue
+        for s, sp in zip(a['sels'], a['spec']):
+            for s2, sp2 in zip(r['sels'], r['spec']):
+                if sp == sp2 and stesso_elemento(s, s2): return False
+    return True
+
+
 def giro(t):
     R = leggi(t)
     toccate, modifiche = set(), []   # modifiche: (inizio, fine, testo nuovo)
@@ -137,14 +151,21 @@ def giro(t):
         i = ii[0]
         if i in toccate: continue
         for j in ii[1:]:
-            if j in toccate or not puo_salire(R, i, j, toccate): continue
+            if j in toccate: continue
             a, b = R[i], R[j]
-            dec = t[b['o'] + 1:b['b'] - 1].strip().rstrip(';')
-            if not dec: continue
-            corpo = t[a['o'] + 1:a['b'] - 1].rstrip()
-            sep = '' if corpo.endswith(';') or not corpo.strip() else ';'
-            modifiche.append((a['b'] - 1, a['b'] - 1, sep + dec))
-            modifiche.append((b['a'], b['b'], ''))
+            if puo_salire(R, i, j, toccate):
+                dec = t[b['o'] + 1:b['b'] - 1].strip().rstrip(';')
+                if not dec: continue
+                corpo = t[a['o'] + 1:a['b'] - 1].rstrip()
+                sep = '' if corpo.endswith(';') or not corpo.strip() else ';'
+                modifiche.append((a['b'] - 1, a['b'] - 1, sep + dec))
+                modifiche.append((b['a'], b['b'], ''))
+            elif not rischio(a['sel']) and puo_scendere(R, i, j, toccate):
+                dec = t[a['o'] + 1:a['b'] - 1].strip().rstrip(';')
+                if not dec: continue
+                modifiche.append((b['o'] + 1, b['o'] + 1, dec + ';'))
+                modifiche.append((a['a'], a['b'], ''))
+            else: continue
             toccate |= set(range(i, j + 1))
             break
     # 2) stesse dichiarazioni
@@ -156,11 +177,16 @@ def giro(t):
         i = ii[0]
         if i in toccate or any(rischio(s) for s in R[i]['sels']): continue
         for j in ii[1:]:
-            if j in toccate or any(rischio(s) for s in R[j]['sels']) or not puo_salire(R, i, j, toccate): continue
+            if j in toccate or any(rischio(s) for s in R[j]['sels']): continue
             a, b = R[i], R[j]
-            modifiche.append((a['o'], a['o'], ',' + ','.join(b['sels'])))
-            # il selettore di a finisce prima della graffa (spazi compresi)
-            modifiche.append((b['a'], b['b'], ''))
+            if puo_salire(R, i, j, toccate):
+                modifiche.append((a['o'], a['o'], ',' + ','.join(b['sels'])))
+                # il selettore di a finisce prima della graffa (spazi compresi)
+                modifiche.append((b['a'], b['b'], ''))
+            elif puo_scendere(R, i, j, toccate):
+                modifiche.append((b['o'], b['o'], ',' + ','.join(a['sels'])))
+                modifiche.append((a['a'], a['b'], ''))
+            else: continue
             toccate |= set(range(i, j + 1))
             break
     if not modifiche: return t, 0
