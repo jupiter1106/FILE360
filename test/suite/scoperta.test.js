@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const visti = await bollini(page);
     ok(visti === atteso && /dividizip:Nuovo/.test(visti) && /modifica:Aggiornato/.test(visti), `bollini «${visti}», attesi «${atteso}»`);
     // la barra laterale degli strumenti porta lo stesso bollino
-    await page.evaluate(() => { location.hash = 'comprimi'; }); await page.waitForSelector('.tool .toolhead');
+    await page.evaluate(() => { location.hash = 'comprimi'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
     ok(await page.locator('.rail-btn .nuovo-b[data-id="dividizip"]').count() || !(await page.locator('.rail-btn').count()), 'manca il bollino nella barra');
     ok(!(await page.locator('.sc-agg').count()), 'riga «Aggiornato» su uno strumento non cambiato');
     ok(!errori.length, errori[0]); await ctx.close();
@@ -48,7 +48,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('aprendo uno strumento aggiornato una riga spiega cosa è cambiato, una volta sola; poi il bollino sparisce', async () => {
     const { page, ctx } = await apri({ 'file360.versioneVista': '2.9', 'officina-recents': JSON.stringify(['modifica']) });
     await page.locator('.nv-pop button', { hasText: 'Ho capito' }).click();
-    await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool .toolhead');
+    await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
     // la riga arriva con lo strumento: sotto carico può metterci un attimo più del titolo
     await page.waitForSelector('.sc-agg', { timeout: 5000 }).catch(() => {});
     const riga = page.locator('.sc-agg'); ok(await riga.count() === 1, 'manca la riga');
@@ -60,9 +60,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await page.evaluate(() => document.activeElement?.closest('.sc-agg') == null), 'la riga ruba il fuoco');
     await torna(page);
     ok(!(await page.locator('.nuovo-b[data-id="modifica"]').count()), 'il bollino «Aggiornato» resta dopo la lettura');
-    await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool .toolhead'); await page.waitForTimeout(300);
+    await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead'); await page.waitForTimeout(300);
     ok(!(await page.locator('.sc-agg').count()), 'la riga si ripresenta');
-    await torna(page); await page.evaluate(() => { location.hash = 'dividizip'; }); await page.waitForSelector('.tool .toolhead');
+    await torna(page); await page.evaluate(() => { location.hash = 'dividizip'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
     ok(!(await page.locator('.sc-agg').count()), 'riga «Aggiornato» alla prima apertura di uno strumento nuovo');
     await torna(page); ok(!(await page.locator('.nuovo-b[data-id="dividizip"]').count()), '«Nuovo» resta dopo il primo uso'); await ctx.close();
   });
@@ -131,7 +131,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!(await page.locator('.sc-pop').count()), 'suggerimento subito dopo le novità');
     await ctx.close();
     const x = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'desk1440', true);
-    await x.page.evaluate(() => { location.hash = 'comprimi'; }); await x.page.waitForSelector('.tool .toolhead');
+    await x.page.evaluate(() => { location.hash = 'comprimi'; }); await x.page.waitForSelector('.tool:not([aria-busy]) .toolhead');
     await x.page.evaluate(() => file360.Scoperta.forse(10)); await x.page.waitForTimeout(400);
     ok(!(await x.page.locator('.sc-pop').count()), 'suggerimento con uno strumento aperto');
     await torna(x.page); await x.page.evaluate(() => file360.Scoperta.forse(10)); await x.page.waitForSelector('.sc-pop');
@@ -202,7 +202,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     }
     // negli strumenti no: entrandoci si chiude, e passato l'intervallo non torna
     await torna(page); await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 });
-    await page.evaluate(() => { location.hash = 'unisci'; }); await page.waitForSelector('.tool .toolhead'); await page.waitForTimeout(500);
+    await page.evaluate(() => { location.hash = 'unisci'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead'); await page.waitForTimeout(500);
     ok(!(await page.locator('.sc-pop').count()), 'resta aperto entrando in uno strumento');
     await page.clock.fastForward('31:00'); await page.waitForTimeout(500);
     ok(!(await page.locator('.sc-pop').count()), 'compare dentro uno strumento dopo l’intervallo');
