@@ -987,6 +987,12 @@ export function modificaSelezione(md) {
       hh = (w * img.naturalHeight) / img.naturalWidth;
     const it = { id: md.nid(), type: 'img', img: id, x: (W - w) / 2, y: opts.y ?? (H - hh) / 2, w, h: hh };
     if (opts.y != null) it.x = W - w - 60;
+    // trascinata dal computer sulla pagina: centrata dove la lasci (dentro la pagina)
+    const r = opts.punto && md.ov.getBoundingClientRect();
+    if (r && opts.punto.clientX >= r.left && opts.punto.clientX <= r.right && opts.punto.clientY >= r.top && opts.punto.clientY <= r.bottom) {
+      it.x = Math.max(0, Math.min(W - w, (opts.punto.clientX - r.left) / md.viewer.cur - w / 2));
+      it.y = Math.max(0, Math.min(H - hh, (opts.punto.clientY - r.top) / md.viewer.cur - hh / 2));
+    }
     md.items[pi].push(it);
     md.selId = it.id;
     md.commit();

@@ -1,0 +1,15 @@
+/* Stile del menu delle azioni sulla pagina (app/menu-pagina.js), che usa anche il menu del tasto destro sul testo di
+   Modifica: arriva con il visore delle pagine, prima degli strumenti. */
+.ed-cm-pop{position:fixed;z-index:200;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:4px;min-width:236px}
+.ed-cm{display:flex;flex-direction:column}
+.ed-cm hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.ed-cm-i{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-xs);background:transparent;color:var(--ink);font:500 13px/16px var(--font);text-align:left;cursor:pointer}
+.ed-cm-i:hover:not(:disabled),.ed-cm-i:focus-visible{background:var(--accent-soft,rgba(90,43,255,.08))}
+.ed-cm-i:disabled{opacity:.45;cursor:default}
+.ed-cm-t{flex:1;text-align:left}
+.ed-cm-i kbd{font:500 11px/1 var(--font);color:var(--muted);background:none;border:0;padding:0}
+.ed-cm-v{display:inline-block;width:16px}
+.ed-cm-h{padding:6px 10px 4px;color:var(--muted);font:600 12px/16px var(--font)}
+.ed-cm-i.ed-cm-x{color:var(--danger)}
+@media (pointer:coarse){.ed-cm-i{min-height:44px}}
+.ed-cm-pop:focus{outline:0}

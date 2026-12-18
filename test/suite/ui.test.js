@@ -579,7 +579,7 @@ test('Annulla e Ripristina: in Modifica Ctrl+Z funziona anche dalla barra e da u
   // Organizza: elimina una pagina, Ctrl+Z la rimette; «Ripristina ordine originale» si annulla
   const p3 = (await open(b, 'desk1440')).page; await openTool(p3, 'ordina', ['contratto.pdf']); await p3.waitForSelector('.cards .card'); await p3.waitForTimeout(400);
   const cards = () => p3.locator('.cards .card').count(), n0 = await cards();
-  await p3.locator('.cards .card').first().locator('button[aria-label="Elimina"], button[title="Elimina"]').first().click(); await p3.waitForTimeout(200);
+  await p3.locator('.cards .card .thumb').first().click({ button: 'right' }); await p3.getByRole('menuitem', { name: /^Elimina/ }).click(); await p3.waitForTimeout(200);
   ok(await cards() === n0 - 1, 'la pagina non si elimina'); await p3.keyboard.press('Control+z'); await p3.waitForTimeout(300);
   ok(await cards() === n0, 'Ctrl+Z non rimette la pagina eliminata');
   ok(p3.errs.length === 0, p3.errs.join(' | '));
@@ -1023,11 +1023,12 @@ test('computer: l’avviso d’errore non copre barre, pannello né pulsante pri
   const hits = await page.evaluate(() => { const t = document.querySelector('#toasts .toast'); const r = t.getBoundingClientRect(); return [...document.querySelectorAll('.tool button, .tool input, .side-scroll, .toolbar, .toolhead')].filter(el => !t.contains(el) && !el.closest('.ws-main')).filter(el => { const q = el.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(el => el.className); });
   ok(!hits.length, 'coperti: ' + hits.join(', '));
 });
-test('Organizza: i pulsanti di bordo sono disabilitati e il fuoco passa all’altro', async b => {
+test('Organizza: Alt+freccia sposta la pagina col fuoco fino in fondo; il fuoco resta e la posizione si annuncia', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
-  await page.locator('.card [aria-label="Sposta avanti"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(250); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
-  const r = await page.evaluate(() => ({ f: document.activeElement.getAttribute('aria-label'), say: document.getElementById('sr-say').textContent, map: [...document.querySelectorAll('.card')].map(c => [...c.querySelectorAll('[aria-label^="Sposta"]')].map(x => x.disabled ? 'd' : 'a').join('')).join(' ') }));
-  ok(r.f === 'Sposta indietro' && /posizione 3 di 3/.test(r.say) && r.map === 'da aa ad', JSON.stringify(r));
+  await page.locator('.card [aria-label="Ruota a sinistra"]').first().focus();
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(250); }
+  const r = await page.evaluate(() => ({ f: document.activeElement.getAttribute('aria-label'), say: document.getElementById('sr-say').textContent, ord: [...document.querySelectorAll('.card .page-label')].map(x => x.textContent).join() }));
+  ok(r.f === 'Ruota a sinistra' && /posizione 3 di 3/.test(r.say) && r.ord === 'Originale 2,Originale 3,Originale 1', JSON.stringify(r));
 });
 test('Compila al telefono: tutti i comandi della barra dentro lo schermo (anche a 320 px)', async b => {
   for (const v of ['iphone13', 'iphoneSE', 'w320']) { const { page } = await open(b, v); await openTool(page, 'moduli', ['modulo.pdf']); await idle(page); await page.waitForTimeout(600);
@@ -1925,11 +1926,11 @@ test('OCR › revisione: una parola incerta si elimina e sparisce dal testo estr
   ok(n(after) === n(before) - 1, `«${word}»: prima ${n(before)}, dopo ${n(after)}`);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('Organizza: ogni pagina ha «Aggiungi una pagina bianca dopo questa»; il PDF esce con la pagina bianca al suo posto (anche al telefono i comandi stanno nella scheda)', async b => {
+test('Organizza: «Pagina bianca dopo» dal tasto destro su ogni pagina; il PDF esce con la pagina bianca al suo posto (al telefono i tasti stanno nella scheda)', async b => {
   for (const dev of ['desk1440', 'iphone13']) {
     const { page } = await open(b, dev); await openTool(page, 'ordina', ['contratto.pdf']); await page.waitForSelector('.card-acts'); await page.waitForTimeout(600);
-    ok(await page.locator('.card [aria-label="Aggiungi una pagina bianca dopo questa"], .card [title="Aggiungi una pagina bianca dopo questa"]').count() === 3, dev + ': manca il comando su ogni pagina');
-    await page.locator('.card').first().locator('[aria-label="Aggiungi una pagina bianca dopo questa"], [title="Aggiungi una pagina bianca dopo questa"]').click(); await page.waitForTimeout(400);
+    await page.locator('.card .thumb').first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Pagina bianca dopo' }).click(); await page.waitForTimeout(400);
     const labels = await page.evaluate(() => [...document.querySelectorAll('.card .page-label')].map(x => x.textContent));
     ok(labels.join() === 'Originale 1,Pagina bianca,Originale 2,Originale 3', dev + ': ' + labels.join());
     ok(!(await page.evaluate(() => [...document.querySelectorAll('.card')].some(c => { const a = c.querySelector('.card-acts'); return a && a.scrollWidth > c.clientWidth + 2; }))), dev + ': comandi fuori dalla scheda');
