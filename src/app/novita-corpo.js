@@ -88,7 +88,10 @@ export const NovitaCorpo = (() => {
   };
   // la scheda delle novità: in un angolo, non blocca nulla; si chiude da sola quando si apre uno strumento.
   // Recupera tutti gli aggiornamenti persi dall'ultima visita, non solo l'ultimo
+  // dal nucleo arrivano le voci dell'indice (senza testi, «file360:versioni»): qui si prendono quelle complete
+  const piena = x => VERSIONI.find(y => y.v === x.v) || x;
   function mostra(lista = [VERSIONI[0]]) {
+    lista = lista.map(piena);
     const x = lista[0] || VERSIONI[0];
     document.querySelector('.nv-pop')?.remove();
     const chiudi = () => {
@@ -144,5 +147,8 @@ export const NovitaCorpo = (() => {
       if (el.isConnected && !el.classList.contains('via')) chiudi();
     });
   }
-  return { mostra, cronologia };
+  // il testo di un punto (versione, posizione): per la riga «Aggiornato» sotto il titolo di uno strumento
+  const testo = (v, i) => VERSIONI.find(y => y.v === v)?.punti[i]?.[1] || '';
+  // le note complete (le prove le controllano; il nucleo ha solo l'indice)
+  return { mostra, cronologia, testo, versioni: VERSIONI };
 })();

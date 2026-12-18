@@ -1,4 +1,6 @@
 /* ---------- Novità e cronologia delle versioni ----------
+   (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni» che
+   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [...]».)
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.
@@ -14,11 +16,26 @@
 export const VERSIONI = [
   {
     v: '2.27',
-    nome: 'Azioni sulle pagine',
+    nome: 'Le azioni nelle pagine',
     data: '2026-12-18',
     punti: [
-      ['nuovo', 'Tasto destro su una pagina (al telefono tienila premuta): la giri, duplichi, estrai, firmi o oscuri da lì.', ['ordina', 'modifica', 'oscura']],
-      ['nuovo', 'Un file trascinato su una pagina entra subito dopo: anche Word, Excel, fatture elettroniche e .p7m.', 'ordina'],
+      [
+        'nuovo',
+        'Tasto destro su una pagina (al telefono tienila premuta) in ogni strumento: la ruoti, duplichi, elimini, estrai o copi come immagine.',
+        ['ordina', 'modifica'],
+      ],
+      [
+        'nuovo',
+        'Dal tasto destro su una pagina, «Firma qui», «Oscura dati qui» e «Rendi ricercabile» aprono lo strumento già su quella pagina.',
+        ['oscura', 'ocr'],
+      ],
+      [
+        'nuovo',
+        'Trascina un file su una pagina del documento aperto: entra subito dopo. Vale anche per Word, Excel, fatture elettroniche e file .p7m.',
+        'unisci',
+      ],
+      ['meglio', 'In Modifica un’immagine trascinata dal computer va proprio dove la lasci, non più al centro della pagina.', 'modifica'],
+      ['meglio', 'In «Pagine» le schede sono più pulite: sotto ogni pagina solo i tasti per girarla, il resto col tasto destro o selezionandola.', 'ordina'],
     ],
   },
   {
