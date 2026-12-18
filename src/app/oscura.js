@@ -1,4 +1,4 @@
-import { openPdf, parallelSlots, sec, storiaModifiche, toolBtn, workspace } from './attrezzi-pdf.js';
+import { Scelte, openPdf, parallelSlots, sec, storiaModifiche, toolBtn, workspace } from './attrezzi-pdf.js';
 import { carica, checkbox, loadLib, plural, seg, toastActions } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -572,6 +572,9 @@ export async function startRedact(stage, files, _tool, auto = null) {
       os.changed();
     },
   });
+  // le pagine scelte in un altro strumento (Pagine, OCR…): si comincia dalla prima
+  const p0 = Scelte.prendi(doc.numPages)?.[0];
+  if (p0 > 1 && viewer.page === 1) viewer.page = p0;
   requestAnimationFrame(() => viewer.render());
   // lettura anticipata delle pagine scansionate: «Trova i dati sensibili» e la ricerca le trovano già lette
   // (motori a parte, indici 100+, un processore lasciato libero, pausa durante gli altri lavori)

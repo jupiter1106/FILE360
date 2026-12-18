@@ -64,7 +64,7 @@ function dentro(id) {
 
 const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
 const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
-const titoloDi = id => (id === VEDI ? 'Visualizza' : TOOLS[id]?.short || '');
+const titoloDi = id => (id === VEDI ? 'Visualizza' : voceDi(id) === PAGINE ? 'Pagine' : TOOLS[id]?.short || '');
 const norm = s =>
   String(s || '')
     .toLowerCase()

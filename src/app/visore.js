@@ -86,6 +86,8 @@ export class Viewer {
   }
   async render() {
     await librerie('pdfjs');
+    // visore già chiuso (si è passati a un altro strumento): un ridisegno rimasto in coda non deve toccare il documento
+    if (this.chiuso || this.doc.pdfjs?._transport?.destroyed) return;
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;
@@ -139,6 +141,7 @@ export class Viewer {
     this.onChange?.(this.page);
   }
   destroy() {
+    this.chiuso = true;
     this.ro.disconnect();
   }
 }

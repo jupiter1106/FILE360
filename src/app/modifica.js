@@ -1,4 +1,4 @@
-import { FONT_LABEL, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
+import { FONT_LABEL, Scelte, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, isImage, seg, toast } from './avvio.js';
 import { campiInTesto, campiPieni } from './campi-compilati.js';
 import { Flow } from './documento-attivo.js';
@@ -1433,6 +1433,9 @@ export async function startEdit(stage, files) {
   );
   md.setMode('edittext');
   md.syncX();
+  // le pagine scelte in un altro strumento (Pagine, OCR…): si comincia dalla prima
+  const p0 = Scelte.prendi(doc.numPages)?.[0];
+  if (p0 > 1 && viewer.page === 1) viewer.page = p0;
   requestAnimationFrame(() => viewer.render());
   setTimeout(() => md.ocrAll(), 250);
   setTimeout(() => md.getUsage(), 800);
