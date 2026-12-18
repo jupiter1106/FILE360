@@ -1,7 +1,7 @@
 import { Apri } from './apri.js';
 import { Moduli, Stato, carica } from './avvio.js';
 import { docAttivo, listeners } from './documento-attivo.js';
-import { $, IS_SITE, SITE_BASE, h, ic } from './fondamenta.js';
+import { $, h, ic } from './fondamenta.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* =====================================================================
    Finestre: con l'app installata ogni file aperto ha la sua finestra (manifest: launch_handler navigate-new, e
@@ -185,69 +185,6 @@ export const Finestre = (() => {
     ...[...altre.values()].sort((a, b) => b.ts - a.ts).map(w => ({ ...w, vicina: w.fam === io.fam })),
   ];
 
-  // porta davanti un'altra finestra: possibile solo fra finestre della stessa famiglia (aperte da file360 stessa)
-  function vai(w) {
-    if (w.fam !== io.fam) {
-      manda({ t: 'guarda', id: w.id });
-      return 'altrove';
-    }
-    let x = null;
-    try {
-      x = window.open('', nomeFinestra(w.fam, w.id));
-    } catch {}
-    if (!x) return false;
-    try {
-      // la finestra non c'era più: il browser ne ha aperta una vuota, si chiude subito
-      if (x.location.href === 'about:blank') {
-        x.close();
-        altre.delete(w.id);
-        mostra();
-        return false;
-      }
-    } catch {}
-    x.focus();
-    return true;
-  }
-  // Ctrl+Alt+→ / ← : la finestra successiva o precedente della famiglia (nell'ordine in cui si sono aperte); se non ce
-  // n'è una da portare davanti, l'elenco delle finestre
-  function passa(d) {
-    const fam = [scheda(), ...[...altre.values()].filter(w => w.fam === io.fam)].sort((a, b) => a.t0 - b.t0);
-    if (fam.length > 1) {
-      const i = fam.findIndex(w => w.id === io.id);
-      if (vai(fam[(i + d + fam.length) % fam.length]) === true) return;
-    }
-    if (btn && !btn.hidden && !Moduli.FinestreMenu?._aperto()) Moduli.FinestreMenu?.apri(btn);
-  }
-  const radice = () => (IS_SITE ? new URL('/', SITE_BASE).href : new URL('./', location.href).href.split('#')[0]);
-  // una finestra nuova della stessa famiglia (vuota, o con dei file passati come dalla finestra ZIP: ?consegna=)
-  function nuova(files) {
-    const id = rnd();
-    const apri = url => {
-      const x = window.open(url, nomeFinestra(io.fam, id));
-      if (x) x.focus();
-      return !!x;
-    };
-    if (!files || !files.length) return Promise.resolve(apri(radice()));
-    return consegna(files).then(cid => apri(radice() + '?apri&consegna=' + cid));
-  }
-  async function consegna(files) {
-    const d = await new Promise((ok, ko) => {
-      const r = indexedDB.open('file360-consegne', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => ko(r.error);
-    });
-    const cid = rnd() + rnd();
-    await new Promise((ok, ko) => {
-      const t = d.transaction('kv', 'readwrite');
-      t.objectStore('kv').put({ files: [...files] }, cid);
-      t.oncomplete = ok;
-      t.onerror = () => ko(t.error);
-    });
-    d.close();
-    return cid;
-  }
-
   function avvia() {
     if (bc || !comeApp() || typeof BroadcastChannel === 'undefined') return;
     nasci(false);
@@ -256,7 +193,7 @@ export const Finestre = (() => {
     addEventListener('keydown', e => {
       if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || !altre.size) return;
       e.preventDefault();
-      passa(e.key === 'ArrowRight' ? 1 : -1);
+      Moduli.FinestreMenu?.passa(e.key === 'ArrowRight' ? 1 : -1);
     });
     listeners.add(aggiorna);
     new MutationObserver(aggiorna).observe(document.querySelector('title') || document.head, { childList: true, subtree: true, characterData: true });
@@ -278,12 +215,11 @@ export const Finestre = (() => {
     attive: () => !!bc,
     // per la home: con un documento già aperto, il file nuovo può andare in una finestra a sé
     puoAprire: () => !!bc,
-    nuova,
-    vai,
     rileggi,
     elenco,
     aggiorna,
-    // per le prove
+    // per finestre-menu.js (passaggio e finestre nuove) e le prove
     _io: () => io && { ...io },
+    _int: { altre, manda: m => manda(m), scheda: () => scheda(), mostra: () => mostra(), btn: () => btn, nome: nomeFinestra, rnd },
   };
 })();

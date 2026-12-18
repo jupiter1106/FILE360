@@ -1,7 +1,7 @@
 import { TIPI, ext, items, mostra, prepara, togli, visore } from '../apri-visore.js';
 import { passoZoom, setZoom } from './contenuti.js';
 import { apriLato, chiudiVista, compatibili, disegnaLato, disegnaVista, salvaPos, usa } from './lavora.js';
-import { OPEN_MODALS, Stato, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
+import { OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
 import { Finestre } from '../finestre.js';
 import { $, h, ic } from '../fondamenta.js';
@@ -355,7 +355,8 @@ export function aggiornaBarra() {
 async function inFinestra(i) {
   const it = items[i];
   if (!it) return;
-  if (await Finestre.nuova([it.file])) togli(items.indexOf(it));
+  const { FinestreMenu } = await carica('FinestreMenu');
+  if (await FinestreMenu.nuova([it.file])) togli(items.indexOf(it));
 }
 
 /* ---------- galleria: le anteprime di tutti i file aperti ----------
