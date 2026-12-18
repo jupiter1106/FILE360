@@ -10,6 +10,8 @@ Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata pro
   «--mirata misure» rifà il banco di misura nel browser (test/misure): tempi, memoria, primo tocco.
 - Il banco di misura: le misure deterministiche (peso, codice, stile, repository) subito dopo la build, quelle nel
   browser alla fine, da sole a macchina ferma; peggioramenti oltre la tolleranza di test/misure/metriche.js = rossa.
+- Tempi confrontati con main: PERF_BASE=$(bash tools/base-main.sh) bash tools/batteria.sh … → la prova «perf» misura
+  ramo e main alternati sulla stessa macchina e passa se il ramo non è più lento di main (oltre il 15%).
 
 Come resta affidabile pur andando in parallelo:
 - ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che

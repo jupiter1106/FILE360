@@ -193,7 +193,15 @@ export async function startDatiContratto(stage, files = []) {
     }
     return out;
   }
-  // l'aspetto della figura sta qui (con i colori del sistema visivo), così il foglio di stile non cresce
+  // l'aspetto della figura e dell'evidenziazione sta qui (con i colori del sistema visivo), così il foglio di stile non cresce
+  const EVIDENZA = {
+    position: 'absolute',
+    background: 'var(--warn-soft)',
+    outline: '2px solid var(--warn)',
+    mixBlendMode: 'multiply',
+    borderRadius: '2px',
+    pointerEvents: 'none',
+  };
   const PICCOLA = 'margin:10px 0 0;cursor:zoom-in',
     GRANDE =
       'position:fixed;inset:var(--s-4);z-index:60;margin:0;padding:var(--s-3);overflow:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);cursor:zoom-out',
@@ -235,7 +243,7 @@ export async function startDatiContratto(stage, files = []) {
       tela.replaceChildren(
         canvas,
         ...R.map(([x, y, w, hh]) =>
-          h('span', { class: 'dc-hl', style: { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` } }),
+          h('span', { class: 'dc-hl', style: { ...EVIDENZA, left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` } }),
         ),
       );
       if (R.length) tela.querySelector('.dc-hl').scrollIntoView?.({ block: 'nearest' });

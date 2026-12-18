@@ -33,6 +33,5 @@
 .dc-doc b{overflow-wrap:anywhere}
 .dc-doc.on{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
 .dc-paste{width:100%;font:400 14px/21px var(--font);resize:vertical}
-.dc-hl{position:absolute;background:var(--warn-soft);outline:2px solid var(--warn);mix-blend-mode:multiply;border-radius:2px;pointer-events:none}
 @media (max-width:640px){.dc-vb,.dc-parte .dc-vb{grid-template-columns:1fr}.dc-src{white-space:normal}}
 }
