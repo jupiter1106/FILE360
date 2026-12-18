@@ -9,8 +9,18 @@ export function versoPagine(C) {
   const autoMsg = h('div', {}, 'Trova le pagine capovolte o di lato.');
   const autoBar = h('i'),
     autoProg = h('div', { class: 'bar', hidden: true, style: { marginTop: '8px', height: '6px' } }, autoBar);
-  const cercaVerso = h('button', { class: 'btn', onclick: () => controllaVerso() }, ic('wand', 18), 'Controlla il verso');
-  const fixBtn = h('button', { class: 'btn primary pg-fix', hidden: true, onclick: () => raddrizza() }, ic('rotate', 18), h('span', {}, ''));
+  const cercaVerso = h(
+    'button',
+    { class: 'btn', style: { width: '100%', marginTop: '10px' }, onclick: () => controllaVerso() },
+    ic('wand', 18),
+    'Controlla il verso',
+  );
+  const fixBtn = h(
+    'button',
+    { class: 'btn primary pg-fix', style: { width: '100%', marginTop: '10px' }, hidden: true, onclick: () => raddrizza() },
+    ic('rotate', 18),
+    h('span', {}, ''),
+  );
   const autoBox = h('div', { class: 'hint auto-rot' }, autoMsg, autoProg, cercaVerso, fixBtn);
   const trovate = () => C.entries.filter(e => det.get(e.key)?.sure && det.get(e.key).rot && det.get(e.key).rot !== (e.rot || 0));
   const segnaVerso = e => {

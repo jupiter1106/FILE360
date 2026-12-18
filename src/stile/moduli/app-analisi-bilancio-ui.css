@@ -16,10 +16,7 @@
 }
 .an-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .an-kpi{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line-2);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.an-kpi.warn{border-left-color:var(--warn)}
-.an-kpi.bad{border-left-color:var(--danger)}
 .an-delta{font-size:12px;font-weight:600}
-.an-delta.dn,.an-t .neg{color:var(--danger)}
 .an-score{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}
 .an-dims{display:flex;flex-direction:column;gap:5px}
 .an-dim{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(50px,1fr) 30px;gap:8px;align-items:center;font-size:13px}
@@ -32,7 +29,7 @@
 .an-fx-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .an-fx-t{font-size:12px;font-weight:600;color:var(--muted)}
 .an-fx li.pos .an-fx-t{color:var(--ok)}
-.an-fx li.neg .an-fx-t{color:var(--danger)}
+.an-fx li.neg .an-fx-t,.an-delta.dn,.an-t .neg{color:var(--danger)}
 .an-fx-bar{position:relative;height:8px;border-radius:var(--r-full);background:var(--surface-3)}
 .an-fx-bar > span{position:absolute;top:0;bottom:0;border-radius:var(--r-full)}
 .an-fx li.pos .an-fx-bar > span{left:50%;background:var(--ok)}
@@ -45,8 +42,8 @@
 .an-obs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
 .an-obs li{border-left:3px solid var(--line-2);padding:4px 0 4px 10px}
 .an-obs li.ok{border-left-color:var(--ok)}
-.an-obs li.warn{border-left-color:var(--warn)}
-.an-obs li.bad{border-left-color:var(--danger)}
+.an-obs li.warn,.an-kpi.warn{border-left-color:var(--warn)}
+.an-obs li.bad,.an-kpi.bad{border-left-color:var(--danger)}
 .an-obs li.info{border-left-color:var(--sel)}
 .an-chip{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:var(--r-full);background:var(--surface-3);color:var(--ink-2);vertical-align:1px}
 .an-tw{overflow-x:auto;margin:4px 0;-webkit-overflow-scrolling:touch}

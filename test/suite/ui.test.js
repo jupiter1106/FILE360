@@ -461,6 +461,8 @@ test('fuoco: dopo la ricerca e dopo la chiusura del risultato non si perde (mai 
   await openTool(page, 'ruota', ['contratto.pdf']); await idle(page); await page.waitForSelector('.tool .ws');
   await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
   await page.locator('.tool .btn-run').last().focus(); await page.keyboard.press('Enter'); await page.waitForSelector('.modal.res'); await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  // il fuoco torna dopo l'animazione di chiusura: sotto carico può metterci di più
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 }).catch(() => {});
   ok(await page.evaluate(() => document.activeElement !== document.body), 'dopo Esc sul risultato il fuoco è su BODY');
 });
 test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito viene prima dell’anteprima', async b => {
@@ -1755,7 +1757,7 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); s = await st(); ok(s && s.k === keys[3], 'freccia su non torna al paragrafo sopra');
   await page.keyboard.press('Control+Home'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250); s = await st();
   ok(s && s.k === keys[2] && s.a === s.t.length, '← dall’inizio non va alla fine del paragrafo sopra: ' + JSON.stringify(s && [s.k, s.a, s.t.length]));
-  // Invio va a capo (nuovo paragrafo) e non chiude la scrittura; Backspace all'inizio unisce al paragrafo sopra, Canc alla fine a quello sotto
+  // Backspace all'inizio unisce al paragrafo sopra, Canc alla fine a quello sotto
   const lunghezza = k => page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k && i.type === 'text')?.runs.map(r => r.t).join('').length ?? -1, k);
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await st(); ok(s && s.k === keys[3] && s.a === 0, '→ dalla fine non va all’inizio del paragrafo sotto: ' + JSON.stringify(s && [s.k, s.a]));
   const n3 = s.t.length; await page.keyboard.press('Control+Home'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300); s = await st();
@@ -1763,8 +1765,14 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   ok(s.t.slice(s.a).startsWith('Il presente'), 'il cursore non sta dove si uniscono: ' + s.t.slice(s.a, s.a + 15));
   await page.keyboard.press('Control+End'); await page.keyboard.press('Delete'); await page.waitForTimeout(300); s = await st();
   ok(s && s.k === keys[2] && (await lunghezza(keys[4])) === 0, 'Canc alla fine non unisce il paragrafo sotto');
-  await page.keyboard.press('Enter'); await page.keyboard.type('NUOVA RIGA'); await page.waitForTimeout(200);
-  ok(/\nNUOVA RIGA/.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'Invio non va a capo (o chiude la scrittura)');
+  // Maiusc+Invio va a capo nello stesso paragrafo; Invio lo divide in due (il secondo sotto, con lo spazio tra i paragrafi)
+  await page.keyboard.press('Shift+Enter'); await page.keyboard.type('RIGA DUE'); await page.waitForTimeout(200);
+  const tm = await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || ''); ok(/\nRIGA DUE/.test(tm), 'Maiusc+Invio non va a capo nello stesso paragrafo: ' + JSON.stringify(tm.slice(-30)));
+  await page.keyboard.press('Control+Home'); for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
+  const t0 = (await st()).t; await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  const div = await page.evaluate(k => { const its = window.__ed.items[0].filter(i => i.type === 'text'), a = its.find(i => i.blockKey === k), ed = document.querySelector('.it-text.editing'), b = its.find(i => i.id === ed?.dataset.id); return a && b && { a: a.runs.map(r => r.t).join(''), b: b.runs.map(r => r.t).join('') || ed.innerText, sotto: b.y - (a.y + a.h), nuovo: !b.blockKey }; }, keys[2]);
+  ok(div && div.nuovo && div.a === t0.slice(0, 12) && t0.slice(12).startsWith(div.b.slice(0, 20)) && div.sotto > 0, 'Invio non divide il paragrafo: ' + JSON.stringify(div));
+  await page.keyboard.type('NUOVO '); await page.waitForTimeout(150); ok(/^NUOVO /.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'dopo Invio non si scrive all’inizio del nuovo paragrafo');
   await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   // la cornice mentre si scrive è un filo leggero
   r = await box(keys[6]); await page.mouse.click(r.x + 30, r.y + 8); await page.waitForTimeout(200);
@@ -1790,8 +1798,35 @@ test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola 
   for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: m.x + 20 + i * 10, y: m.y + 20 }] }); await page.waitForTimeout(30); }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
   s = await page.evaluate(() => getSelection().toString()); ok(s.length > n0 + 3, 'la maniglia non allarga la selezione: ' + s);
+  ok(await page.locator('.ed-cm.orizz').count() === 1, 'la barra non torna dopo aver mosso la maniglia');
+  // al telefono i paragrafi non hanno un contorno ciascuno (la pagina resta pulita)
+  ok(await page.evaluate(() => [...document.querySelectorAll('.v-overlay .ln')].slice(0, 5).every(e => getComputedStyle(e).boxShadow === 'none')), 'i paragrafi hanno ancora il contorno');
   // il paragrafo non si è spostato né raddoppiato
   ok(await page.evaluate(k => window.__ed.items[0].filter(i => i.blockKey === k && i.type === 'text').length, k) === 1, 'paragrafo raddoppiato');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › scansione: Backspace all’inizio unisce due paragrafi riconosciuti e il PDF salvato li ha tutti e due', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']);
+  await page.waitForSelector('.ed-read.done', { timeout: 180000 }); await page.waitForTimeout(1500);
+  // due blocchi della scansione uno sotto l'altro, nella stessa colonna
+  const c = await page.evaluate(() => { const B = window.__ed.pageData.get(0).blocks.filter(b => b.scan && b.kind !== 'cell' && b.text.trim().length > 8).sort((a, b) => a.y - b.y);
+    for (let i = 0; i < B.length - 1; i++) { const a = B[i], n = B.slice(i + 1).find(x => x.box.x < a.box.x + a.box.w && x.box.x + x.box.w > a.box.x); if (n && n.y - a.y < 60) return { a: a.key, b: n.key, ta: a.text, tb: n.text }; } return null; });
+  ok(c, 'nessuna coppia di paragrafi nella scansione');
+  const r = await page.locator(`.v-overlay .ln[data-key="${c.b}"]`).boundingBox(); await page.mouse.click(r.x + 4, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.waitForTimeout(800);
+  await page.keyboard.press('Control+Home'); await page.waitForTimeout(300); await page.keyboard.press('Backspace'); await page.waitForTimeout(800);
+  const st = await page.evaluate(c => { const its = window.__ed.items[0].filter(i => i.type === 'text'), t = k => its.find(i => i.scan?.bk === k), e = its.find(i => i.id === document.querySelector('.it-text.editing')?.dataset.id); return { a: e && e.scan && e.scan.bk !== c.b && e.runs.map(r => r.t).join(''), ta: e && window.__ed.pageData.get(0).blocks.find(b => b.key === e.scan.bk)?.text, b: t(c.b) ? t(c.b).runs.map(r => r.t).join('') : null, ed: !!e }; }, c);
+  if (st.ta) c.ta = st.ta;
+  const sp = t => t.replace(/\s+/g, ' ').trim();
+  ok(st.a && sp(st.a).includes(sp(c.tb).slice(0, 12)) && st.b === '' && st.ed, 'Backspace non unisce i paragrafi della scansione: ' + JSON.stringify(st).slice(0, 300));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(3500);
+  // la riscrittura con le lettere della scansione segue il riquadro del testo unito
+  ok(await page.evaluate(() => window.__ed.items[0].some(i => i.type === 'text' && i.scan?.reflow && Math.abs(i.scan.box.x + i.scan.box.w - (i.scan.x0 + i.w)) < 1)), 'la riscrittura non segue il riquadro del testo unito');
+  await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const a = require('fs').readFileSync(await dl.path()).toString('base64');
+  const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a);
+  const parola = x => sp(x).split(' ').find(w => w.length > 4);
+  ok(sp(t).includes(parola(c.ta)) && sp(t).includes(parola(c.tb)), 'nel PDF salvato manca il testo unito');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {
@@ -2164,7 +2199,7 @@ test('Analisi di un contratto ricevuto: il contratto corretto non ha segnalazion
   ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0 && p2.errs.length === 0, [...page.errs, ...p2.errs].join(' | '));
 });
-test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase; ricerca, calendario, Excel e scheda', async b => {
+test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase e alla pagina; ricerca, calendario, Excel e scheda', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'daticontratto', ['contratto-servizi.pdf', 'contratto-lavoro.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
   ok(await page.locator('.sl-voce[data-id="daticontratto"]').count() === 1, 'lo strumento non è nel menu laterale dello spazio di lavoro');
   const t = await page.locator('.vd-body').innerText();
@@ -2172,6 +2207,14 @@ test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, 
   const k = await page.locator('.dc-kpis').innerText(); ok(/24\.000,00/.test(k) && /31 dicembre 2028/.test(k) && /Torino/.test(k), 'riepilogo: ' + k);
   await page.locator('.dc-vb', { hasText: 'Recesso' }).first().click(); await page.waitForTimeout(300);
   ok(/potrà recedere/.test(await page.locator('.dc-m.on').innerText()) && /potrà recedere/.test(await page.locator('.dc-side .dc-q').innerText()), 'il dato non porta alla sua frase');
+  // e alla pagina del PDF, con la frase evidenziata sopra il testo vero (a metà pagina, non in un angolo)
+  await page.waitForSelector('.dc-side .dc-pag .dc-hl', { timeout: 15000 });
+  const hl = await page.evaluate(() => [...document.querySelectorAll('.dc-side .dc-hl')].map(e => [parseFloat(e.style.left), parseFloat(e.style.top), parseFloat(e.style.width)]));
+  ok(hl.length >= 1 && hl.length <= 4 && hl.every(([x, y, w]) => x >= 5 && x < 60 && y > 10 && y < 95 && w > 5), 'evidenziazione nella pagina: ' + JSON.stringify(hl));
+  ok(/Pagina 1, con la frase evidenziata/.test(await page.locator('.dc-side .dc-pag figcaption').innerText()), 'didascalia della pagina');
+  await page.locator('.dc-side .dc-pag').click(); ok(await page.locator('.dc-pag.big').count() === 1, 'la pagina non si ingrandisce');
+  await page.keyboard.press('Escape'); ok(await page.locator('.dc-pag.big').count() === 0, 'Esc non chiude la pagina ingrandita');
+  await page.locator('.dc-side .dc-pag').click(); await page.locator('.dc-side .dc-pag').click(); ok(await page.locator('.dc-pag.big').count() === 0, 'un secondo tocco non chiude la pagina ingrandita');
   await page.fill('.dc-cerca', 'iban'); await page.waitForTimeout(150);
   ok(await page.locator('.dc-dati .dc-voce').count() === 1 && /IT60 X054/.test(await page.locator('.dc-dati').innerText()), 'la ricerca fra i dati non filtra');
   await page.fill('.dc-cerca', '');

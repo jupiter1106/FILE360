@@ -415,9 +415,10 @@ export async function startPagine(stage, files, tool, opt = {}) {
     );
     allBtn.hidden = picked.length === entries.length;
     noneBtn.hidden = !picked.length;
-    [delSel, dupSel, exSel, cutSel].forEach(b => {
+    [delSel, cutSel, altro].forEach(b => {
       b.hidden = !picked.length;
     });
+    if (!picked.length) apriAltro(false);
     // «Dividi qui»: un file nuovo comincia con la prima pagina di ogni blocco di pagine selezionate
     tagliaSel.hidden = !picked.length || picked.length === entries.length;
     rotTit.textContent = picked.length ? `Ruota le ${plural(picked.length, 'pagina selezionata', 'pagine selezionate')}` : 'Ruota tutte le pagine';
@@ -452,7 +453,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
   const invBtn = h(
     'button',
     {
-      class: 'btn sm ghost l-d',
+      class: 'btn sm',
       onclick: () => {
         entries.forEach(e => (sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key)));
         updSel();
@@ -489,7 +490,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
     disegnaDividi();
     render();
   });
-  tagliaSel.classList.add('l-d');
+  tagliaSel.className = 'btn sm';
+  tagliaSel.removeAttribute('aria-label');
   const rotTit = h('div', { class: 'muted small' }, 'Ruota tutte le pagine');
   // copia negli appunti (come Ctrl+C): poi Ctrl+V le incolla dopo le selezionate, anche in un altro documento
   const cutSel = iconBtn('clip', 'Copia negli appunti (Ctrl+C), poi Ctrl+V per incollarle', () => copiaDalPulsante());
@@ -499,22 +501,43 @@ export async function startPagine(stage, files, tool, opt = {}) {
     rotR = iconBtn('rotate', 'Ruota a destra (le selezionate, o tutte)', () => ruota(scelte(), 90));
   rotL.classList.add('ord-rot');
   rotR.classList.add('ord-rot');
-  const selBar = h(
+  // su una riga sola: in vista ruota, copia ed elimina; le azioni meno usate in «Altro»
+  tagliaSel.append(h('span', {}, 'Dividi qui'));
+  invBtn.prepend(ic('swap', 15));
+  [exSel, dupSel, tagliaSel, invBtn].forEach(b => b.classList.add('ghost'));
+  const altroM = h(
     'div',
-    { class: 'ord-selbar' },
-    selCount,
-    allBtn,
-    noneBtn,
-    invBtn,
-    h('span', { class: 'grow' }),
-    rotL,
-    rotR,
-    cutSel,
-    tagliaSel,
+    { class: 'pg-altro-m', role: 'group', 'aria-label': 'Altre azioni', hidden: true, onclick: ev => ev.target.closest('button') && apriAltro(false) },
     exSel,
     dupSel,
-    delSel,
+    tagliaSel,
+    invBtn,
   );
+  const altroB = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn sm ghost',
+      'aria-expanded': 'false',
+      title: 'Altre azioni sulle pagine selezionate',
+      onclick: () => apriAltro(altroM.hidden),
+    },
+    ic('more', 15),
+    h('span', { class: 'l-d' }, 'Altro'),
+  );
+  const altro = h('div', { class: 'pg-altro' }, altroB, altroM);
+  const apriAltro = on => {
+    altroM.hidden = !on;
+    altroB.setAttribute('aria-expanded', String(on));
+  };
+  const chiudiAltro = ev => !altroM.hidden && (ev.type === 'keydown' ? ev.key === 'Escape' : !altro.contains(ev.target)) && apriAltro(false);
+  document.addEventListener('pointerdown', chiudiAltro);
+  document.addEventListener('keydown', chiudiAltro);
+  onLeave(() => {
+    document.removeEventListener('pointerdown', chiudiAltro);
+    document.removeEventListener('keydown', chiudiAltro);
+  });
+  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, h('span', { class: 'grow' }), rotL, rotR, cutSel, delSel, altro);
   // tastiera: Ctrl+A tutte, Esc nessuna, Canc elimina le selezionate, R gira, Ctrl+D duplica
   const onKey = ev => {
     if (!grid.isConnected || ev.target.closest?.('input,textarea,select,[contenteditable="true"]') || document.querySelector('.scrim')) return;
@@ -1000,7 +1023,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     dividi: h(
       'details',
       { class: 'sec pg-sez', open: fuoco === 'dividi' || null, ontoggle: ev => ev.target.open && grid.classList.add('pg-taglia') },
-      h('summary', { class: 'sec-t' }, 'Dividi in più file'),
+      h('summary', { class: 'sec-t', style: { cursor: 'pointer', listStylePosition: 'inside' } }, 'Dividi in più file'),
       ...D.parti,
     ),
     estrai: sec(
@@ -1148,6 +1171,11 @@ export async function startPagine(stage, files, tool, opt = {}) {
     ],
     [dividiBtn, runBtn],
   );
+  // con il file aperto lo strumento è la vista Pagine: il titolo lo dice (prima del file resta quello della pagina)
+  const titolo = stage.closest('.tool')?.querySelector('.toolhead h1');
+  if (titolo) titolo.textContent = fuoco === 'ordina' ? 'Pagine' : `Pagine · ${TOOLS[fuoco]?.short || ''}`;
+  // sul telefono i pulsanti finali stanno affiancati: più spazio per le pagine
+  stage.querySelector('.side-foot')?.classList.add('pg-piede');
   if (fuoco === 'dividi') {
     grid.classList.add('pg-taglia');
     // come sempre: si comincia da due metà (le forbici in mezzo), oppure «Per documento» se richiesto

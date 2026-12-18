@@ -138,7 +138,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.click('.sl-voce[data-id="ordina"]');
     await page.waitForFunction(() => document.querySelector('.sl-voce[data-id="ordina"]')?.getAttribute('aria-current') === 'page' && document.querySelector('#main .stage .ws'), null, { timeout: 30000 });
     ok(!(await page.locator('.sl-menu').evaluate(e => e.hasAttribute('data-aperto'))), 'il menu resta aperto');
-    ok(/Organizza/.test(await page.locator('.sl-apri-menu').innerText()), 'il pulsante non dice lo strumento: ' + await page.locator('.sl-apri-menu').innerText());
+    ok(/Pagine/.test(await page.locator('.sl-apri-menu').innerText()), 'il pulsante non dice lo strumento: ' + await page.locator('.sl-apri-menu').innerText());
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'scorrimento orizzontale');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
@@ -238,6 +238,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await scegli(page, 'modifica');
       await page.waitForSelector('.stage .side-foot .btn-run');
       await page.waitForTimeout(600);
+      // il velo del cambio di strumento (il vecchio contenuto, con il suo pulsante) sfuma: sotto carico ci mette di più
+      await page.waitForFunction(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length === 1, null, { timeout: 3000 }).catch(() => {});
       const g = await page.evaluate(() => {
         const piede = document.querySelector('.stage .side-foot').getBoundingClientRect().top;
         // ciò che sta nello schermo sopra il pulsante: nessun testo del pannello deve cominciare sopra e finire sotto
