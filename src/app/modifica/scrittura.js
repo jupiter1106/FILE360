@@ -503,13 +503,21 @@ export function modificaScrittura(md) {
         x0 = Math.min(P.box.x, S.box.x),
         x1 = Math.max(P.box.x + P.box.w, S.box.x + S.box.w),
         unione = (a, b) => [...new Set([...(a || []), ...(b || [])])];
-      primo.scan = { ...P, lines: [...P.lines, ...S.lines], box: { x: x0, w: x1 - x0 }, fs: unione(P.fs, S.fs), szs: unione(P.szs, S.szs), styles: unione(P.styles, S.styles) };
+      primo.scan = {
+        ...P,
+        lines: [...P.lines, ...S.lines],
+        box: { x: x0, w: x1 - x0 },
+        fs: unione(P.fs, S.fs),
+        szs: unione(P.szs, S.szs),
+        styles: unione(P.styles, S.styles),
+      };
     }
     delete primo._fresh;
     delete secondo._fresh;
     md.relayout(primo);
     // la riscrittura con le lettere della scansione segue il riquadro del testo unito (come quando lo si allarga)
-    if (scan) Object.assign(primo.scan, { box: { x: primo.scan.box.x, w: Math.max(6, primo.scan.x0 + primo.w - primo.scan.box.x) }, wrap: primo.wrap, reflow: true });
+    if (scan)
+      Object.assign(primo.scan, { box: { x: primo.scan.box.x, w: Math.max(6, primo.scan.x0 + primo.w - primo.scan.box.x) }, wrap: primo.wrap, reflow: true });
     if (secondo.srcs?.length) md.relayout(secondo);
     else md.removeItem(secondo.id);
     md.commit();
@@ -522,7 +530,9 @@ export function modificaScrittura(md) {
   // lo spazio tra due paragrafi: quello che c'è di solito nella pagina tra un blocco di testo e quello sotto
   function spazioTraParagrafi(pi, lh) {
     const B = (md.pageData.get(pi)?.blocks || []).filter(b => b.kind !== 'cell' && b.srcs?.length),
-      giu = B.map(b => ({ x0: b.box.x, x1: b.box.x + b.box.w, top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })).sort((a, b) => a.top - b.top),
+      giu = B.map(b => ({ x0: b.box.x, x1: b.box.x + b.box.w, top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })).sort(
+        (a, b) => a.top - b.top,
+      ),
       gap = [];
     giu.forEach((a, i) => {
       const b = giu.slice(i + 1).find(x => x.x0 < a.x1 && x.x1 > a.x0);
@@ -587,7 +597,7 @@ export function modificaScrittura(md) {
     md.items[loc.pi].push(nuovo);
     md.relayout(nuovo);
     // il primo pezzo vuoto di un blocco nuovo (Invio all'inizio di un testo aggiunto) resta come riga vuota
-    if (!prima.length && !it.srcs?.length) it.runs = [{ ...md.propsOf(ultimo || {}), t: ' ' }], md.relayout(it);
+    if (!prima.length && !it.srcs?.length) ((it.runs = [{ ...md.propsOf(ultimo || {}), t: ' ' }]), md.relayout(it));
     md.commit();
     md.selId = nuovo.id;
     md.startTextEdit(nuovo);
