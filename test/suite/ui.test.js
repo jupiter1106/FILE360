@@ -356,6 +356,15 @@ test('telefono: nessuno scorrimento laterale a 320 px e comandi principali di al
     ok(r.over <= 0, `«${id || 'home'}» scorre di lato di ${r.over} px`); ok(r.bad.length === 0, `«${id || 'home'}» comandi piccoli: ${r.bad.slice(0, 4).join(', ')}`);
   }
 });
+test('telefono: la home sta in 6 schermate (schede che scorrono di lato), senza scorrimento laterale della pagina', async b => {
+  const { page } = await open(b, 'iphone13'); await page.waitForTimeout(1500);
+  // si scorre fino in fondo: le sezioni lontane si disegnano solo quando arrivano (content-visibility)
+  for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 700); await page.waitForTimeout(120); }
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => ({ schermate: document.querySelector('#main').scrollHeight / innerHeight, lato: document.documentElement.scrollWidth > innerWidth + 1,
+    scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
+  ok(r.schermate <= 6.2 && !r.lato && r.scorrono.every(Boolean), JSON.stringify(r));
+});
 test('telefono: i campi hanno testo di almeno 16 px (nessuno zoom involontario)', async b => {
   const { page } = await open(b, 'iphone13');
   for (const id of ['numeri', 'oscura', 'proteggi']) { await openTool(page, id, ['contratto.pdf']); await idle(page); await page.waitForTimeout(700);
@@ -452,6 +461,8 @@ test('fuoco: dopo la ricerca e dopo la chiusura del risultato non si perde (mai 
   await openTool(page, 'ruota', ['contratto.pdf']); await idle(page); await page.waitForSelector('.tool .ws');
   await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
   await page.locator('.tool .btn-run').last().focus(); await page.keyboard.press('Enter'); await page.waitForSelector('.modal.res'); await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  // il fuoco torna dopo l'animazione di chiusura: sotto carico può metterci di più
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 }).catch(() => {});
   ok(await page.evaluate(() => document.activeElement !== document.body), 'dopo Esc sul risultato il fuoco è su BODY');
 });
 test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito viene prima dell’anteprima', async b => {
@@ -2188,7 +2199,7 @@ test('Analisi di un contratto ricevuto: il contratto corretto non ha segnalazion
   ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0 && p2.errs.length === 0, [...page.errs, ...p2.errs].join(' | '));
 });
-test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase; ricerca, calendario, Excel e scheda', async b => {
+test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, durata, importi, foro; il dato porta alla sua frase e alla pagina; ricerca, calendario, Excel e scheda', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'daticontratto', ['contratto-servizi.pdf', 'contratto-lavoro.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
   ok(await page.locator('.sl-voce[data-id="daticontratto"]').count() === 1, 'lo strumento non è nel menu laterale dello spazio di lavoro');
   const t = await page.locator('.vd-body').innerText();
@@ -2196,6 +2207,14 @@ test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, 
   const k = await page.locator('.dc-kpis').innerText(); ok(/24\.000,00/.test(k) && /31 dicembre 2028/.test(k) && /Torino/.test(k), 'riepilogo: ' + k);
   await page.locator('.dc-vb', { hasText: 'Recesso' }).first().click(); await page.waitForTimeout(300);
   ok(/potrà recedere/.test(await page.locator('.dc-m.on').innerText()) && /potrà recedere/.test(await page.locator('.dc-side .dc-q').innerText()), 'il dato non porta alla sua frase');
+  // e alla pagina del PDF, con la frase evidenziata sopra il testo vero (a metà pagina, non in un angolo)
+  await page.waitForSelector('.dc-side .dc-pag .dc-hl', { timeout: 15000 });
+  const hl = await page.evaluate(() => [...document.querySelectorAll('.dc-side .dc-hl')].map(e => [parseFloat(e.style.left), parseFloat(e.style.top), parseFloat(e.style.width)]));
+  ok(hl.length >= 1 && hl.length <= 4 && hl.every(([x, y, w]) => x >= 5 && x < 60 && y > 10 && y < 95 && w > 5), 'evidenziazione nella pagina: ' + JSON.stringify(hl));
+  ok(/Pagina 1, con la frase evidenziata/.test(await page.locator('.dc-side .dc-pag figcaption').innerText()), 'didascalia della pagina');
+  await page.locator('.dc-side .dc-pag').click(); ok(await page.locator('.dc-pag.big').count() === 1, 'la pagina non si ingrandisce');
+  await page.keyboard.press('Escape'); ok(await page.locator('.dc-pag.big').count() === 0, 'Esc non chiude la pagina ingrandita');
+  await page.locator('.dc-side .dc-pag').click(); await page.locator('.dc-side .dc-pag').click(); ok(await page.locator('.dc-pag.big').count() === 0, 'un secondo tocco non chiude la pagina ingrandita');
   await page.fill('.dc-cerca', 'iban'); await page.waitForTimeout(150);
   ok(await page.locator('.dc-dati .dc-voce').count() === 1 && /IT60 X054/.test(await page.locator('.dc-dati').innerText()), 'la ricerca fra i dati non filtra');
   await page.fill('.dc-cerca', '');

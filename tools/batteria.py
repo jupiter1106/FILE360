@@ -10,12 +10,15 @@ Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata pro
   «--mirata misure» rifà il banco di misura nel browser (test/misure): tempi, memoria, primo tocco.
 - Il banco di misura: le misure deterministiche (peso, codice, stile, repository) subito dopo la build, quelle nel
   browser alla fine, da sole a macchina ferma; peggioramenti oltre la tolleranza di test/misure/metriche.js = rossa.
+- Tempi confrontati con main: PERF_BASE=$(bash tools/base-main.sh) bash tools/batteria.sh … → la prova «perf» misura
+  ramo e main alternati sulla stessa macchina e passa se il ramo non è più lento di main (oltre il 15%).
 
 Come resta affidabile pur andando in parallelo:
 - ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che
   insieme fanno tutte le sue prove; le prove con un server locale usano porte in intervalli separati;
 - una prova che fallisce mentre le altre girano viene rifatta da sola, alla fine. Se da sola è verde lo si scrive
   («verde solo da sola»: lentezza dovuta al carico, non un errore del prodotto); se fallisce ancora la batteria è rossa.
+- le prove di tempi (DA_SOLE: perf, rete_stress) girano sempre da sole, dopo le altre: in parallelo cadevano per il carico.
 Ultima riga: «BATTERIA VERDE…» oppure «BATTERIA ROSSA: <prove fallite>». Esce con 0 solo se è tutto verde.
 """
 import json, os, re, signal, subprocess, sys, time, pathlib, threading
@@ -28,6 +31,9 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 # prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
 CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
+# prove di tempi (soglie in millisecondi): con le altre in corso misurano il carico della macchina, non il prodotto, e
+# cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
+DA_SOLE = {'perf', 'rete_stress'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
 SUITE = ['spazio', 'fusione', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench']
@@ -153,7 +159,8 @@ def main():
     except Exception: prima = {}
     stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 1300 / PARTI_SPORCO if p[0].startswith('testo_sporco-') else 60)
     catene = {}
-    for p in elenco: catene.setdefault(CATENA.get(p[0], p[0]), []).append(p)   # le prove di una catena vanno una dopo l'altra
+    for p in elenco:
+        if p[0] not in DA_SOLE: catene.setdefault(CATENA.get(p[0], p[0]), []).append(p)   # le prove di una catena vanno una dopo l'altra
     cadute = []
     def catena(ps):
         for p in ps:
@@ -162,6 +169,12 @@ def main():
             else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append(p)
     with ThreadPoolExecutor(paralleli) as pool:
         for f in as_completed([pool.submit(catena, ps) for ps in sorted(catene.values(), key=lambda ps: -sum(map(stima, ps)))]): f.result()
+
+    # 2b. le prove di tempi, da sole (se cadono si rifanno una volta, come le altre)
+    for p in [p for p in elenco if p[0] in DA_SOLE]:
+        v, s, rc = esegui(*p, out); tempi[p[0]] = s
+        if v: riga(f'✓ {p[0]}  ({durata(s)}, da sola: prova di tempi)')
+        else: riga(f'… {p[0]} non è passata da sola ({durata(s)}, uscita {rc}): la rifaccio alla fine'); cadute.append(p)
 
     # 3. ciò che è caduto si rifà da solo, senza altre prove in corso
     for p in cadute:

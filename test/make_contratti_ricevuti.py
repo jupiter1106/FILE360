@@ -5,6 +5,11 @@
 # e per «Dati del contratto» (tutti i dati fondamentali):
 #   contratto-servizi.pdf             contratto di servizi tra due società: parti, durata, rinnovo, prezzi, penali, foro…
 #   contratto-lavoro.pdf              lettera di assunzione: CCNL, livello, mansione, retribuzione, prova, orario
+#   contratto-appalto.pdf             appalto con il prezzo in una tabella, acconto, SAL, ritenuta, penale
+#   contratto-agenzia.pdf             agenzia: provvigione in percentuale, zona in esclusiva, non concorrenza
+#   accordo-riservatezza.pdf          accordo di riservatezza (NDA): durata degli obblighi, penale
+#   preliminare-compravendita.pdf     preliminare: prezzo, caparra confirmatoria, catasto, termine per il rogito
+#   condizioni-vendita.pdf            condizioni generali senza preambolo: parti nelle definizioni, spese in tabella
 import os
 OUT = os.path.join(os.path.dirname(__file__), 'fixtures')
 
@@ -140,10 +145,107 @@ Bologna, 20/01/2027
 """
 
 
+APPALTO = """CONTRATTO DI APPALTO PER LAVORI DI RISTRUTTURAZIONE
+Tra il Sig. Paolo Ferri, nato a Parma il 05/06/1970, codice fiscale FRRPLA70H05G337H, residente in Parma, via Garibaldi n. 20, di seguito il «Committente», e Edil Rossi S.r.l., con sede legale in Reggio Emilia, via Emilia n. 100, partita IVA 03456789019, in persona del legale rappresentante Sig. Giorgio Rossi, di seguito l'«Appaltatore», si conviene e si stipula quanto segue.
+Art. 1 - Oggetto
+Il Committente affida all'Appaltatore, che accetta, i lavori di ristrutturazione dell'appartamento sito in Parma, via Garibaldi n. 20, secondo il computo metrico allegato.
+Art. 2 - Prezzo
+Il prezzo dei lavori è fissato a corpo come indicato nella tabella seguente, oltre IVA al 10%:
+| Voce | Importo |
+| Demolizioni e rimozioni | euro 4.500,00 |
+| Impianto elettrico | euro 7.800,00 |
+| Impianto idraulico | euro 6.200,00 |
+| Pavimenti e rivestimenti | euro 9.500,00 |
+| Totale lavori | euro 28.000,00 |
+Art. 3 - Pagamenti
+Il prezzo sarà pagato con bonifico bancario: un acconto di euro 5.000,00 alla firma e il resto a stati di avanzamento lavori, entro 15 giorni dalla presentazione di ciascuno. Su ogni pagamento sarà operata una ritenuta di garanzia del 5%, svincolata al collaudo.
+Art. 4 - Tempi di esecuzione
+I lavori avranno inizio il 01/03/2027 e dovranno essere ultimati entro 120 giorni dalla consegna del cantiere.
+Art. 5 - Penali
+Per ogni giorno di ritardo nell'ultimazione dei lavori l'Appaltatore pagherà una penale di euro 100,00, fino a un massimo del 10% del prezzo.
+Art. 6 - Garanzie
+L'Appaltatore garantisce le opere per 2 anni dalla consegna ai sensi dell'art. 1667 c.c. e dichiara di essere in regola con il DURC.
+Art. 7 - Foro competente
+Per ogni controversia è competente il Foro di Parma.
+Parma, 10/02/2027
+Il Committente Paolo Ferri L'Appaltatore Edil Rossi S.r.l.
+"""
+
+AGENZIA = """CONTRATTO DI AGENZIA SENZA RAPPRESENTANZA
+Tra Omega Arredi S.p.A., con sede in Udine, viale Venezia n. 7, codice fiscale e partita IVA 04567890126, in persona dell'amministratore delegato Dott.ssa Anna Conti, di seguito la «Preponente», e il Sig. Marco Sala, nato a Verona il 14/09/1982, codice fiscale SLAMRC82P14L781M, partita IVA 05678901231, di seguito l'«Agente», si conviene quanto segue.
+Art. 1 - Incarico e zona
+La Preponente conferisce all'Agente l'incarico di promuovere la vendita dei propri mobili nella zona delle province di Verona e Vicenza, in esclusiva.
+Art. 2 - Durata e recesso
+Il contratto è a tempo indeterminato con decorrenza dal 01/04/2027. Ciascuna parte potrà recedere con il preavviso previsto dall'art. 1750 c.c., da comunicare con raccomandata A/R.
+Art. 3 - Provvigioni
+All'Agente spetta una provvigione del 8% sul valore netto degli affari conclusi e regolarmente pagati, liquidata trimestralmente entro il mese successivo alla fine di ogni trimestre.
+Art. 4 - Non concorrenza
+Per i 2 anni successivi alla cessazione del contratto l'Agente non potrà svolgere attività in concorrenza con la Preponente nella stessa zona.
+Art. 5 - Foro competente
+Per ogni controversia è competente in via esclusiva il Foro di Udine.
+Udine, 15/03/2027
+"""
+
+NDA = """ACCORDO DI RISERVATEZZA
+Tra Sigma Ricerca S.r.l., con sede in Pisa, via Santa Maria n. 3, partita IVA 06789012348, di seguito la «Parte Divulgante», e Tau Engineering S.r.l., con sede in Livorno, via Grande n. 50, partita IVA 07890123453, di seguito la «Parte Ricevente», si conviene quanto segue.
+Art. 1 - Oggetto
+La Parte Ricevente si impegna a mantenere riservate le informazioni tecniche e commerciali relative al progetto «Turbina 2030» comunicate dalla Parte Divulgante.
+Art. 2 - Durata
+Gli obblighi di riservatezza hanno la durata di 5 anni dalla data di sottoscrizione del presente accordo.
+Art. 3 - Penale
+In caso di violazione degli obblighi di riservatezza la Parte Ricevente pagherà una penale di euro 50.000,00, salvo il risarcimento del maggior danno.
+Art. 4 - Legge e foro
+L'accordo è regolato dalla legge italiana. Per ogni controversia è competente il Foro di Pisa.
+Pisa, 05/05/2027
+"""
+
+PRELIMINARE = """CONTRATTO PRELIMINARE DI COMPRAVENDITA IMMOBILIARE
+Tra la Sig.ra Elena Marchi, nata a Ancona il 22/11/1965, codice fiscale MRCLNE65S62A271A, di seguito la «Promittente venditrice», e il Sig. Davide Greco, nato a Pesaro il 03/07/1988, codice fiscale GRCDVD88L03G479E, di seguito il «Promissario acquirente», si conviene quanto segue.
+Art. 1 - Oggetto
+La Promittente venditrice promette di vendere al Promissario acquirente, che promette di acquistare, l'appartamento sito in Ancona, via Marconi n. 15, piano terzo, censito al Catasto Fabbricati del Comune di Ancona al foglio 45, particella 210, subalterno 8, categoria A/2.
+Art. 2 - Prezzo e caparra
+Il prezzo è convenuto in euro 250.000,00. Alla firma del presente contratto il Promissario acquirente versa a titolo di caparra confirmatoria la somma di euro 25.000,00; il saldo sarà pagato alla stipula dell'atto definitivo.
+Art. 3 - Atto definitivo
+L'atto definitivo di compravendita sarà stipulato entro il 30/09/2027 davanti al notaio scelto dal Promissario acquirente.
+Art. 4 - Consegna
+L'immobile sarà consegnato libero da persone e cose alla data del rogito.
+Art. 5 - Foro competente
+Per ogni controversia è competente il Foro di Ancona.
+Ancona, 12/06/2027
+"""
+
+CONDIZIONI_VENDITA = """CONDIZIONI GENERALI DI VENDITA
+Art. 1 - Definizioni
+«Venditore»: Delta Shop S.r.l., con sede in Firenze, via dei Neri n. 9, partita IVA 08901234560, PEC deltashop@pec.it.
+«Cliente»: il consumatore che acquista i prodotti sul sito www.deltashop.it.
+Art. 2 - Prezzi e spese di consegna
+I prezzi dei prodotti sono indicati sul sito e comprendono l'IVA. Le spese di consegna sono le seguenti:
+| Consegna | Costo |
+| Standard (3-5 giorni) | euro 6,90 |
+| Espresso (24 ore) | euro 12,90 |
+| Ritiro in negozio | gratuito |
+Art. 3 - Pagamento
+Il pagamento avviene con carta di credito o PayPal al momento dell'ordine.
+Art. 4 - Diritto di recesso
+Il Cliente può recedere dal contratto entro 14 giorni dalla consegna dei prodotti, senza indicarne il motivo.
+Art. 5 - Garanzia
+I prodotti sono coperti dalla garanzia legale di conformità di 24 mesi.
+Art. 6 - Foro competente
+Per ogni controversia è competente il foro del luogo di residenza del Cliente.
+"""
+
+
 def pdf(text, path):
     def esc(s): return s.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
     pages, cur, y = [], [], 790
     for par in text.strip().split('\n'):
+        if par.startswith('|'):
+            celle = [c.strip() for c in par.strip('|').split('|')]
+            if y < 60: pages.append(cur); cur, y = [], 790
+            for c, x in zip(celle, (70, 330)):
+                cur.append(f'BT /F1 10.5 Tf {x} {y} Td ({esc(c)}) Tj ET')
+            y -= 16
+            continue
         bold = par.isupper() or par.startswith('Art.') or (par[:2].strip().rstrip('.').isdigit() and len(par) < 40)
         size = 13 if par.isupper() else 10.5
         words, line = par.split(' '), ''
@@ -186,4 +288,9 @@ if __name__ == '__main__':
     pdf(SERVIZIO, os.path.join(OUT, 'condizioni-servizio.pdf'))
     pdf(SERVIZI, os.path.join(OUT, 'contratto-servizi.pdf'))
     pdf(LAVORO, os.path.join(OUT, 'contratto-lavoro.pdf'))
-    print('5 contratti di prova')
+    pdf(APPALTO, os.path.join(OUT, 'contratto-appalto.pdf'))
+    pdf(AGENZIA, os.path.join(OUT, 'contratto-agenzia.pdf'))
+    pdf(NDA, os.path.join(OUT, 'accordo-riservatezza.pdf'))
+    pdf(PRELIMINARE, os.path.join(OUT, 'preliminare-compravendita.pdf'))
+    pdf(CONDIZIONI_VENDITA, os.path.join(OUT, 'condizioni-vendita.pdf'))
+    print('10 contratti di prova')
