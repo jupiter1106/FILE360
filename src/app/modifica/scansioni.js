@@ -15,6 +15,9 @@ export function modificaScansioni(md) {
       width: it.wrap ? it.w * z + 'px' : '',
       whiteSpace: it.wrap ? 'pre-wrap' : 'pre',
       lineHeight: it.lh * z + 'px',
+      // la riga «vuota» del riquadro con la misura del testo: con quella della pagina (15 px) le righe si allargavano
+      // quando il documento è rimpicciolito (telefono) mentre si scrive
+      fontSize: (it.runs.find(r => r.sz)?.sz ?? it.def?.sz ?? 11) * z + 'px',
       textAlign: it.align || 'left',
       textIndent: (it.indent || 0) * z + 'px',
       overflowWrap: it.wrap ? 'break-word' : 'normal',

@@ -7,6 +7,8 @@
 .fn-pop{position:fixed;z-index:60;width:min(340px,calc(100vw - 16px));max-height:min(480px,calc(100vh - 90px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg),var(--edge);padding:var(--s-2);animation:ds-pop var(--d-2) var(--e-out) both}
 .fn-testa{display:flex;align-items:center;justify-content:space-between;padding:var(--s-1) var(--s-2) var(--s-2);font-size:13px;color:var(--muted)}
 .fn-testa b{font-weight:600;color:var(--ink)}
+.fn-tasti{margin:0 var(--s-2) var(--s-2);font-size:12px;color:var(--muted)}
+.fn-tasti kbd{font:600 11px/1 var(--font);padding:2px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);background:var(--surface-2);color:var(--ink-2)}
 .fn-lista{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
 .fn-v{display:flex;align-items:center;gap:var(--s-3);width:100%;padding:var(--s-2);border:0;border-radius:var(--r-sm);background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .fn-v:hover,.fn-v:focus-visible{background:var(--surface-2)}

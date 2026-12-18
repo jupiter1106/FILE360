@@ -1,4 +1,6 @@
 /* ---------- Novità e cronologia delle versioni ----------
+   (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni» che
+   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [...]».)
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.
@@ -12,6 +14,55 @@
    visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
+  {
+    v: '2.27',
+    nome: 'Le azioni nelle pagine',
+    data: '2026-12-18',
+    punti: [
+      [
+        'nuovo',
+        'Tasto destro su una pagina (al telefono tienila premuta) in ogni strumento: la ruoti, duplichi, elimini, estrai o copi come immagine.',
+        ['ordina', 'modifica'],
+      ],
+      [
+        'nuovo',
+        'Dal tasto destro su una pagina, «Firma qui», «Oscura dati qui» e «Rendi ricercabile» aprono lo strumento già su quella pagina.',
+        ['oscura', 'ocr'],
+      ],
+      [
+        'nuovo',
+        'Trascina un file su una pagina del documento aperto: entra subito dopo. Vale anche per Word, Excel, fatture elettroniche e file .p7m.',
+        'unisci',
+      ],
+      ['meglio', 'In Modifica un’immagine trascinata dal computer va proprio dove la lasci, non più al centro della pagina.', 'modifica'],
+      ['meglio', 'In «Pagine» le schede sono più pulite: sotto ogni pagina solo i tasti per girarla, il resto col tasto destro o selezionandola.', 'ordina'],
+    ],
+  },
+  {
+    v: '2.26',
+    nome: 'Ancora più Word',
+    data: '2026-12-18',
+    punti: [
+      ['meglio', 'In Modifica PDF Invio va a capo con un nuovo paragrafo, come in Word; per confermare premi Esc o clicca fuori dal testo.', 'modifica'],
+      ['nuovo', 'Backspace all’inizio di un paragrafo lo unisce a quello sopra, Canc alla fine porta su quello sotto.', 'modifica'],
+      ['meglio', 'Mentre scrivi il paragrafo ha solo un filo leggero intorno: la pagina resta pulita come un foglio.', 'modifica'],
+      [
+        'nuovo',
+        'Sul telefono tieni il dito su una parola: si seleziona, compaiono le maniglie per allargare la scelta e una barra con taglia, copia, incolla e stili.',
+        'modifica',
+      ],
+      ['corretto', 'Sul telefono le righe del paragrafo che stai scrivendo non si allargano più.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.25',
+    nome: 'Finestre a portata di tasto',
+    data: '2026-12-18',
+    punti: [
+      ['nuovo', 'Con Ctrl+Alt+→ (o ←) passi alla finestra successiva di file360 aperta da file360 stessa, senza toccare il mouse.'],
+      ['nuovo', 'Con più file aperti insieme nel visore, ognuno ha accanto al nome il pulsante per spostarlo in una finestra sua.'],
+    ],
+  },
   {
     v: '2.24',
     nome: 'Le pagine in un posto solo',

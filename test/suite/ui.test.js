@@ -588,7 +588,7 @@ test('Annulla e Ripristina: in Modifica Ctrl+Z funziona anche dalla barra e da u
   // Organizza: elimina una pagina, Ctrl+Z la rimette; «Ripristina ordine originale» si annulla
   const p3 = (await open(b, 'desk1440')).page; await openTool(p3, 'ordina', ['contratto.pdf']); await p3.waitForSelector('.cards .card'); await p3.waitForTimeout(400);
   const cards = () => p3.locator('.cards .card').count(), n0 = await cards();
-  await p3.locator('.cards .card').first().locator('button[aria-label="Elimina"], button[title="Elimina"]').first().click(); await p3.waitForTimeout(200);
+  await p3.locator('.cards .card .thumb').first().click({ button: 'right' }); await p3.getByRole('menuitem', { name: /^Elimina/ }).click(); await p3.waitForTimeout(200);
   ok(await cards() === n0 - 1, 'la pagina non si elimina'); await p3.keyboard.press('Control+z'); await p3.waitForTimeout(300);
   ok(await cards() === n0, 'Ctrl+Z non rimette la pagina eliminata');
   ok(p3.errs.length === 0, p3.errs.join(' | '));
@@ -1032,11 +1032,12 @@ test('computer: l’avviso d’errore non copre barre, pannello né pulsante pri
   const hits = await page.evaluate(() => { const t = document.querySelector('#toasts .toast'); const r = t.getBoundingClientRect(); return [...document.querySelectorAll('.tool button, .tool input, .side-scroll, .toolbar, .toolhead')].filter(el => !t.contains(el) && !el.closest('.ws-main')).filter(el => { const q = el.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(el => el.className); });
   ok(!hits.length, 'coperti: ' + hits.join(', '));
 });
-test('Organizza: i pulsanti di bordo sono disabilitati e il fuoco passa all’altro', async b => {
+test('Organizza: Alt+freccia sposta la pagina col fuoco fino in fondo; il fuoco resta e la posizione si annuncia', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'ordina', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
-  await page.locator('.card [aria-label="Sposta avanti"]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(250); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
-  const r = await page.evaluate(() => ({ f: document.activeElement.getAttribute('aria-label'), say: document.getElementById('sr-say').textContent, map: [...document.querySelectorAll('.card')].map(c => [...c.querySelectorAll('[aria-label^="Sposta"]')].map(x => x.disabled ? 'd' : 'a').join('')).join(' ') }));
-  ok(r.f === 'Sposta indietro' && /posizione 3 di 3/.test(r.say) && r.map === 'da aa ad', JSON.stringify(r));
+  await page.locator('.card [aria-label="Ruota a sinistra"]').first().focus();
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(250); }
+  const r = await page.evaluate(() => ({ f: document.activeElement.getAttribute('aria-label'), say: document.getElementById('sr-say').textContent, ord: [...document.querySelectorAll('.card .page-label')].map(x => x.textContent).join() }));
+  ok(r.f === 'Ruota a sinistra' && /posizione 3 di 3/.test(r.say) && r.ord === 'Originale 2,Originale 3,Originale 1', JSON.stringify(r));
 });
 test('Compila al telefono: tutti i comandi della barra dentro lo schermo (anche a 320 px)', async b => {
   for (const v of ['iphone13', 'iphoneSE', 'w320']) { const { page } = await open(b, v); await openTool(page, 'moduli', ['modulo.pdf']); await idle(page); await page.waitForTimeout(600);
@@ -1512,7 +1513,7 @@ test('Cloud › senza un servizio pronto (file aperto dal disco, nessuna chiave)
   const v = await page.evaluate(() => ({ attr: document.documentElement.dataset.cloud, vis: [...document.querySelectorAll('.cloud-btn, .dz-cloud, .res-cloud')].filter(e => e.offsetParent).length }));
   ok(v.attr === 'off' && v.vis === 0, JSON.stringify(v));
 });
-test('Modifica › scansione dal vivo: mentre scrivi si vede già il risultato con le lettere vere, il cursore sta sulle lettere, Invio conferma', async b => {
+test('Modifica › scansione dal vivo: mentre scrivi si vede già il risultato con le lettere vere, il cursore sta sulle lettere, Esc conferma', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']); await page.waitForSelector('.v-overlay');
   await page.waitForFunction(() => document.querySelectorAll('.v-overlay .ln').length >= 15, null, { timeout: 180000 }); await page.waitForTimeout(2500);
   const ov = await page.locator('.v-overlay').boundingBox();
@@ -1523,8 +1524,8 @@ test('Modifica › scansione dal vivo: mentre scrivi si vede già il risultato c
   const st = await page.evaluate(() => { const cv = document.querySelector('.sc-live-cv'), c = document.querySelector('.sc-caret'), e = document.querySelector('.it-text.editing'); return { cv: !!cv && cv.style.display !== 'none' && cv.width > 10, caret: !!c && c.style.display !== 'none', txt: e?.textContent, color: e && getComputedStyle(e.querySelector('span') || e).color }; });
   ok(st.cv && st.caret, 'risultato dal vivo o cursore mancanti: ' + JSON.stringify(st));
   ok(/2025/.test(st.txt), 'testo: ' + st.txt);
-  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-  ok(!(await page.locator('.it-text.editing').count()), 'Invio non ha confermato');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  ok(!(await page.locator('.it-text.editing').count()), 'Esc non ha confermato');
   await page.waitForSelector('.it-text.scan-comp .sc-img, .it-text.ghost', { timeout: 15000 });
 });
 test('Modifica › scansione: all’apertura si legge tutta da sola con un avviso ben visibile; timbro spostato e firma tolta senza lasciare tracce; grassetto sulle lettere vere', async b => {
@@ -1552,7 +1553,7 @@ test('Modifica › scansione: all’apertura si legge tutta da sola con un avvis
   await page.mouse.dblclick(lr.x + 30, lr.y + lr.height / 2); await page.keyboard.press('Control+b'); await page.waitForTimeout(900);
   ok(await page.locator('.it-text.editing.scan-live').count() === 1, 'il grassetto ha fatto passare al carattere normale');
   ok(/lettere vere/.test(await page.locator('.sc-stat').innerText()), 'avviso: ' + await page.locator('.sc-stat').innerText());
-  await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.waitForTimeout(300);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const out = [...require('fs').readFileSync(await dl.path())]; if (process.env.DBG) { require('fs').copyFileSync(await dl.path(), process.env.DBG); console.log(JSON.stringify(await page.evaluate(() => window.__ed.items[0].map(i => [i.type, i.key, i.del, Math.round(i.x), Math.round(i.y)])))); }
@@ -1754,13 +1755,50 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); s = await st(); ok(s && s.k === keys[3], 'freccia su non torna al paragrafo sopra');
   await page.keyboard.press('Control+Home'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250); s = await st();
   ok(s && s.k === keys[2] && s.a === s.t.length, '← dall’inizio non va alla fine del paragrafo sopra: ' + JSON.stringify(s && [s.k, s.a, s.t.length]));
+  // Invio va a capo (nuovo paragrafo) e non chiude la scrittura; Backspace all'inizio unisce al paragrafo sopra, Canc alla fine a quello sotto
+  const lunghezza = k => page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k && i.type === 'text')?.runs.map(r => r.t).join('').length ?? -1, k);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await st(); ok(s && s.k === keys[3] && s.a === 0, '→ dalla fine non va all’inizio del paragrafo sotto: ' + JSON.stringify(s && [s.k, s.a]));
+  const n3 = s.t.length; await page.keyboard.press('Control+Home'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300); s = await st();
+  ok(s && s.k === keys[2] && (await lunghezza(keys[3])) === 0 && s.t.length > n3, 'Backspace all’inizio non unisce i paragrafi: ' + JSON.stringify(s && [s.k, s.t.length, n3]));
+  ok(s.t.slice(s.a).startsWith('Il presente'), 'il cursore non sta dove si uniscono: ' + s.t.slice(s.a, s.a + 15));
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Delete'); await page.waitForTimeout(300); s = await st();
+  ok(s && s.k === keys[2] && (await lunghezza(keys[4])) === 0, 'Canc alla fine non unisce il paragrafo sotto');
+  await page.keyboard.press('Enter'); await page.keyboard.type('NUOVA RIGA'); await page.waitForTimeout(200);
+  ok(/\nNUOVA RIGA/.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'Invio non va a capo (o chiude la scrittura)');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
+  // la cornice mentre si scrive è un filo leggero
+  r = await box(keys[6]); await page.mouse.click(r.x + 30, r.y + 8); await page.waitForTimeout(200);
+  const cornice = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.it-text.editing')); return [c.outlineWidth, c.outlineStyle, c.boxShadow]; });
+  ok(cornice[0] === '1px' && cornice[1] === 'dashed' && cornice[2] === 'none', 'cornice: ' + cornice);
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {
+  const { page } = await open(b, 'iphone13'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(1000);
+  const k = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.lines.length >= 2)[1].key);
+  const l = page.locator(`.v-overlay .ln[data-key="${k}"]`).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); const r = await l.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const tocca = async (x, y, ms) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await page.waitForTimeout(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(500); };
+  await tocca(r.x + r.width * 0.4, r.y + 5, 600);
+  let s = await page.evaluate(() => ({ sel: getSelection().toString(), man: document.querySelectorAll('.ed-man').length, barra: !!document.querySelector('.ed-cm.orizz') }));
+  ok(/^[\p{L}]{3,}$/u.test(s.sel) && s.man === 2 && s.barra, 'pressione lunga: ' + JSON.stringify(s));
+  // altezza delle righe mentre si scrive uguale a quella del documento (prima al telefono si allargavano)
+  const alte = await page.evaluate(k => { const e = document.querySelector('.it-text.editing'), b = window.__ed.pageData.get(0).blocks.find(x => x.key === k); return [e.getBoundingClientRect().height, b.lines.length]; }, k);
+  ok(alte[0] < r.height * 1.25, 'righe allargate mentre si scrive: ' + alte[0] + ' contro ' + r.height);
+  const m = await page.locator('.ed-man i').nth(1).boundingBox(), n0 = s.sel.length;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: m.x + 20, y: m.y + 20 }] });
+  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: m.x + 20 + i * 10, y: m.y + 20 }] }); await page.waitForTimeout(30); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
+  s = await page.evaluate(() => getSelection().toString()); ok(s.length > n0 + 3, 'la maniglia non allarga la selezione: ' + s);
+  // il paragrafo non si è spostato né raddoppiato
+  ok(await page.evaluate(k => window.__ed.items[0].filter(i => i.blockKey === k && i.type === 'text').length, k) === 1, 'paragrafo raddoppiato');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']);
   await page.waitForSelector('.ed-read.done', { timeout: 180000 }); await page.waitForTimeout(1500);
   const k = await page.evaluate(() => window.__ed.pageData.get(0).blocks.find(b => b.scan && /OGGETTO/.test(b.text))?.key || window.__ed.pageData.get(0).blocks[0].key);
-  const r = await page.locator(`.v-overlay .ln[data-key="${k}"]`).boundingBox(); await page.mouse.click(r.x + r.width - 3, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.keyboard.press('End'); await page.keyboard.type('X'); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
+  const r = await page.locator(`.v-overlay .ln[data-key="${k}"]`).boundingBox(); await page.mouse.click(r.x + r.width - 3, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.keyboard.press('End'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(2000);
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const a = require('fs').readFileSync(await dl.path()).toString('base64');
@@ -1811,7 +1849,7 @@ test('Modifica › scansione: una lettera che manca nella pagina si prende vera 
   const k = await page.evaluate(() => window.__ed.pageData.get(0).blocks.find(b => /Roma/.test(b.text)).key);
   const r = await page.locator(`.v-overlay .ln[data-key="${k}"]`).boundingBox(); await page.mouse.click(r.x + r.width - 3, r.y + r.height - 3); await page.waitForSelector('.it-text.editing'); await page.waitForTimeout(400);
   const before = await page.evaluate(() => document.querySelector('.it-text.editing').textContent);
-  await page.keyboard.press('Control+A'); await page.keyboard.insertText(before.replace('Roma', 'Zagarolo')); await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+A'); await page.keyboard.insertText(before.replace('Roma', 'Zagarolo')); await page.keyboard.press('Escape');
   await page.waitForFunction(() => { const E = window.__ed, it = E.items[0].find(i => i.scan); return it && E.comps.get(it.id)?.P?.stats; }, null, { timeout: 60000 });
   const res = await page.evaluate(() => { const E = window.__ed, it = E.items[0].find(i => i.scan), X = E.cross.get(0); return { fb: E.comps.get(it.id).P.stats.fallback, got: X ? [...X.got.keys()] : [] }; });
   ok(res.got.includes('Z') && !res.fb.includes('Z'), 'la Z non viene dalla seconda pagina: ' + JSON.stringify(res));
@@ -1934,11 +1972,11 @@ test('OCR › revisione: una parola incerta si elimina e sparisce dal testo estr
   ok(n(after) === n(before) - 1, `«${word}»: prima ${n(before)}, dopo ${n(after)}`);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('Organizza: ogni pagina ha «Aggiungi una pagina bianca dopo questa»; il PDF esce con la pagina bianca al suo posto (anche al telefono i comandi stanno nella scheda)', async b => {
+test('Organizza: «Pagina bianca dopo» dal tasto destro su ogni pagina; il PDF esce con la pagina bianca al suo posto (al telefono i tasti stanno nella scheda)', async b => {
   for (const dev of ['desk1440', 'iphone13']) {
     const { page } = await open(b, dev); await openTool(page, 'ordina', ['contratto.pdf']); await page.waitForSelector('.card-acts'); await page.waitForTimeout(600);
-    ok(await page.locator('.card [aria-label="Aggiungi una pagina bianca dopo questa"], .card [title="Aggiungi una pagina bianca dopo questa"]').count() === 3, dev + ': manca il comando su ogni pagina');
-    await page.locator('.card').first().locator('[aria-label="Aggiungi una pagina bianca dopo questa"], [title="Aggiungi una pagina bianca dopo questa"]').click(); await page.waitForTimeout(400);
+    await page.locator('.card .thumb').first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Pagina bianca dopo' }).click(); await page.waitForTimeout(400);
     const labels = await page.evaluate(() => [...document.querySelectorAll('.card .page-label')].map(x => x.textContent));
     ok(labels.join() === 'Originale 1,Pagina bianca,Originale 2,Originale 3', dev + ': ' + labels.join());
     ok(!(await page.evaluate(() => [...document.querySelectorAll('.card')].some(c => { const a = c.querySelector('.card-acts'); return a && a.scrollWidth > c.clientWidth + 2; }))), dev + ': comandi fuori dalla scheda');

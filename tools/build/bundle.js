@@ -100,11 +100,31 @@ const ordineSottofondo = () => {
   return L.sort((a, b) => pos(a) - pos(b) || a - b);
 };
 
+// l'indice delle versioni per il nucleo («file360:versioni»): di ogni versione di src/app/versioni.js solo numero, nome,
+// data, strumenti nuovi e, dei punti che citano uno strumento, posizione, tipo e strumenti (bollini «Nuovo»/«Aggiornato»,
+// avviso delle novità). I testi restano in versioni.js, modulo rimandato che arriva con la scheda delle novità
+// (NovitaCorpo): così le note di ogni rilascio non pesano sull'avvio
+function indiceVersioni() {
+  const t = fs.readFileSync(path.join(SRC, 'app/versioni.js'), 'utf8');
+  if (!/^export const VERSIONI = \[/m.test(t) || /^(import|export(?! const VERSIONI ))/m.test(t)) { console.error('ERRORE: app/versioni.js deve contenere solo «export const VERSIONI = [...]»'); process.exit(1); }
+  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))();
+  return V.map(x => {
+    const y = { v: x.v, nome: x.nome, data: x.data };
+    if (x.strumenti) y.strumenti = x.strumenti;
+    y.cita = x.punti.map((p, i) => (p[2] ? [i, p[0], [].concat(p[2])] : null)).filter(Boolean);
+    return y;
+  });
+}
 const virtuale = {
   name: 'file360-moduli',
   setup(b) {
-    b.onResolve({ filter: /^file360:moduli$/ }, a => ({ path: a.path, namespace: 'file360' }));
-    b.onLoad({ filter: /.*/, namespace: 'file360' }, () => ({
+    b.onResolve({ filter: /^file360:(moduli|versioni)$/ }, a => ({ path: a.path, namespace: 'file360' }));
+    b.onLoad({ filter: /^file360:versioni$/, namespace: 'file360' }, () => ({
+      resolveDir: SRC, loader: 'js',
+      contents: '// generato da tools/build/bundle.js da app/versioni.js: l\'indice delle versioni, senza i testi\n' +
+        `export const VERSIONI = ${JSON.stringify(indiceVersioni())};\n`,
+    }));
+    b.onLoad({ filter: /^file360:moduli$/, namespace: 'file360' }, () => ({
       resolveDir: SRC, loader: 'js',
       contents: '// generato da tools/build/bundle.js: nome → modulo rimandato\n' +
         `export const MODULI = ${JSON.stringify(MODULI)};\n` +

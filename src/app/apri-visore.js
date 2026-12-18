@@ -507,6 +507,18 @@ export function togli(i) {
   pagina();
 }
 
+/* un file qualsiasi come PDF da aggiungere alle pagine di un documento (trascinato o incollato in uno strumento): la
+   stessa conversione del visore (Word, Excel, testi, fatture elettroniche, XBRL, XML, file firmati). null se il file non
+   diventa pagine (ZIP, audio, video, formati vecchi); le immagini restano immagini (le impagina chi le riceve) */
+export async function comePdf(file) {
+  const it = { file, stato: 'attesa' };
+  await prepara(it);
+  if (it.err) throw it.err;
+  if (it.pdf) return fileDi(it.pdf, it.pdfNome || stripExt((it.dentro || file).name) + '.pdf');
+  (it.foto || []).forEach(x => x.propria && URL.revokeObjectURL(x.url));
+  return it.foto ? it.dentro || file : null;
+}
+
 export const ApriVisore = {
   _stampa: stampa,
   mostra,

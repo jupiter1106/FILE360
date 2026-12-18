@@ -6,6 +6,10 @@
 // In Modifica Ctrl+C/V e Ctrl+D copiano gli elementi. Il PDF che esce ha le pagine aggiunte e girate. Nessun errore in console.
 // Fase 2 (src/app/pagine.js): Organizza, Ruota, Unisci, Dividi ed Estrai sono una sola vista «Pagine»; le pagine selezionate
 // valgono anche negli altri strumenti; le forbici fra due pagine dividono in più file; Unisci mostra un colore per file.
+// Fase 3 (src/app/menu-pagina.js): tasto destro (o pressione lunga) su una pagina in ogni visore e in Pagine: ruota, duplica,
+// elimina, estrai, copia come immagine; «Firma qui», «Oscura dati qui», «Rendi ricercabile» aprono lo strumento su quella
+// pagina. Un file lasciato su una pagina entra lì, di qualunque tipo (PDF, foto, fattura XML, .p7m, CSV); incollato, si
+// sceglie dove. In Modifica l'immagine lasciata va nel punto esatto. Schede di Pagine leggere: solo i tasti per girarle.
 const fs = require('fs');
 const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -17,16 +21,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const b64 = n => fs.readFileSync(fx(n)).toString('base64');
   // file nella pagina, dai byte delle prove
   const FILE = `(l) => l.map(([n, t, d]) => new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n, { type: t }))`;
-  const dati = (...n) => n.map(x => [x, /\.pdf$/.test(x) ? 'application/pdf' : 'image/jpeg', b64(x)]);
+  const dati = (...n) => n.map(x => [x, /\.pdf$/.test(x) ? 'application/pdf' : /\.xml$/.test(x) ? 'text/xml' : /\.csv$/.test(x) ? 'text/csv' : /\.p7m$/.test(x) ? '' : 'image/jpeg', b64(x)]);
   const incolla = (p, files, testo = null) => p.evaluate(([F, l, t]) => {
     const dt = new DataTransfer(); eval(F)(l).forEach(f => dt.items.add(f)); if (t != null) dt.setData('text/plain', t);
     document.activeElement?.blur?.(); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }, [FILE, files, testo]);
-  const lascia = (p, sel, files) => p.evaluate(([F, l, s]) => {
+  // il punto: a destra a metà (Pagine: dopo la scheda), o la frazione [x, y] del riquadro
+  const lascia = (p, sel, files, k = null) => p.evaluate(([F, l, s, k]) => {
     const dt = new DataTransfer(); eval(F)(l).forEach(f => dt.items.add(f));
-    const el = document.querySelector(s), r = el.getBoundingClientRect(), o = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.right - 4, clientY: r.top + r.height / 2 };
+    const el = document.querySelector(s), r = el.getBoundingClientRect(), o = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: k ? r.left + r.width * k[0] : r.right - 4, clientY: k ? r.top + r.height * k[1] : r.top + r.height / 2 };
     el.dispatchEvent(new DragEvent('dragenter', o)); el.dispatchEvent(new DragEvent('dragover', o)); el.dispatchEvent(new DragEvent('drop', o));
-  }, [FILE, files, sel]);
+    return [o.clientX, o.clientY];
+  }, [FILE, files, sel, k]);
   const carica = async (p, f = 'contratto.pdf') => {
     await p.locator('.wb-input').setInputFiles(fx(f));
     await p.waitForSelector('#main .tool[data-spazio].sl-vedi .viewer .v-canvas', { timeout: 30000 });
@@ -119,15 +125,16 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     return `(${Math.round(y1 - y0)} px in 0,7 s)`;
   });
 
-  await prova('un file incollato va dove ha senso: riquadro di uno strumento, home, documento aperto («Aggiungi al documento»)', async () => {
+  await prova('un file incollato va dove ha senso: riquadro di uno strumento, home, documento aperto (si sceglie dove: «In fondo»)', async () => {
     const { page } = await open(b, 'desk1440');
     // home: il PDF incollato si apre come documento
     await incolla(page, dati('contratto.pdf'));
-    await page.waitForSelector('#main .tool[data-spazio].sl-vedi .viewer .v-canvas', { timeout: 30000 });
-    // documento aperto, in Visualizza: un altro PDF incollato chiede cosa fare; «Aggiungi al documento» porta in Organizza con le pagine in fondo
+    await page.waitForSelector('#main .tool[data-spazio].sl-vedi .viewer .v-canvas', { timeout: 30000 }); await idle(page);
+    // documento aperto, in Visualizza: un altro PDF incollato chiede dove; «In fondo» lo aggiunge in una versione nuova, restando qui
     await incolla(page, dati('appunti-2.pdf'));
-    await page.getByRole('button', { name: 'Aggiungi al documento' }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll('.ord-zona .cards .card .page-label')].some(x => /^appunti-2/.test(x.textContent)), null, { timeout: 30000 });
+    await page.locator('.toast.act', { hasText: 'dove lo metto' }).getByRole('button', { name: 'In fondo' }).click();
+    await page.waitForFunction(() => file360.Flow.state().n === 2 && file360.Flow.current().pages > 3, null, { timeout: 30000 });
+    ok(await page.evaluate(() => !!document.querySelector('.sl-vedi') && /^Aggiunto appunti-2/.test(file360.Flow.state().labels[1])), 'non è rimasto in Visualizza con la versione nuova');
     // pagina di uno strumento senza file: come se lo avessi trascinato nel riquadro
     const p2 = (await open(b, 'desk1440')).page;
     await p2.evaluate(() => { location.hash = 'comprimi'; }); await p2.waitForSelector('.tool .dropzone');
@@ -200,6 +207,75 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await scegli(page, 'numeri');
     const st = await page.evaluate(() => file360.Flow.state());
     ok(st.n === 1, 'versioni: ' + JSON.stringify(st));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  /* Fase 3: le azioni vengono dalle pagine; ogni file trascinato diventa pagine (src/app/menu-pagina.js) */
+  const voci = p => p.evaluate(() => [...document.querySelectorAll('.ed-cm-pop .ed-cm-i')].map(x => x.textContent.replace(/(R|Maiusc\+R|Canc)$/, '')));
+  await prova('tasto destro su una pagina: in Visualizza ruota la pagina della miniatura; «Oscura dati qui» apre Oscura su quella pagina; «Firma qui» apre Modifica con la firma', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    await idle(page);
+    await page.locator('.v-th').nth(1).click({ button: 'right' });
+    const v = await voci(page);
+    ok(['Ruota a destra', 'Duplica', 'Elimina', 'Estrai in un PDF a sé', 'Copia come immagine', 'Firma qui', 'Oscura dati qui', 'Rendi ricercabile (OCR)'].every(x => v.includes(x)), 'voci: ' + v.join(' | '));
+    await page.getByRole('menuitem', { name: 'Ruota a destra' }).click();
+    await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 20000 });
+    ok((await uscito(page)).join() === '0,90,0', 'rotazioni: ' + (await uscito(page)).join());
+    await page.waitForFunction(() => !document.querySelector('.sl-fantasma') && document.querySelector('.sl-vedi .v-pageno')?.textContent === '2 / 3', null, { timeout: 20000 });
+    await page.locator('.v-th').nth(2).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Oscura dati qui' }).click();
+    await page.waitForFunction(() => document.querySelector('.sl-voce[data-id="oscura"]')?.getAttribute('aria-current') === 'page' && document.querySelector('.v-pageno')?.textContent === '3 / 3', null, { timeout: 30000 });
+    await idle(page);
+    await page.locator('.v-th').first().click({ button: 'right' });
+    ok(!(await voci(page)).includes('Oscura dati qui'), 'nel menu di Oscura c’è «Oscura dati qui»');
+    await page.getByRole('menuitem', { name: 'Firma qui' }).click();
+    await page.waitForFunction(() => document.querySelector('.sl-voce[data-id="modifica"]')?.getAttribute('aria-current') === 'page' && document.querySelector('.v-pageno')?.textContent === '1 / 3', null, { timeout: 30000 });
+    await page.waitForSelector('.scrim .modal canvas', { timeout: 30000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Pagine: schede leggere (solo ruota); tasto destro sulle pagine selezionate agisce su tutte, su un’altra solo su lei; Alt+frecce spostano', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'ordina');
+    await page.waitForSelector('.pg-cards .card');
+    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 2, 'la scheda ha più dei due tasti per girarla');
+    await page.locator('.pg-cards .card').nth(0).click(); await page.locator('.pg-cards .card').nth(1).click({ modifiers: ['Shift'] });
+    await page.locator('.pg-cards .card').nth(1).click({ button: 'right' });
+    ok(/2 pagine selezionate/.test(await page.locator('.ed-cm-pop').innerText()), 'il menu non parla delle selezionate');
+    await page.getByRole('menuitem', { name: 'Duplica le pagine' }).click();
+    ok((await etichette(page)).join() === 'Originale 1,Originale 1,Originale 2,Originale 2,Originale 3', 'dopo «Duplica le pagine»: ' + (await etichette(page)).join());
+    await page.locator('.pg-cards .card').nth(4).click({ button: 'right' });
+    ok(/Pagina 5 di 5/.test(await page.locator('.ed-cm-pop').innerText()), 'menu della pagina non selezionata');
+    await page.getByRole('menuitem', { name: 'Sposta all’inizio' }).click();
+    await page.locator('.pg-cards .card').nth(4).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Pagina bianca dopo' }).click();
+    await page.locator('.pg-cards .card').nth(0).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /^Elimina/ }).click();
+    ok((await etichette(page)).join() === 'Originale 1,Originale 1,Originale 2,Originale 2,Pagina bianca', 'dopo sposta, bianca, elimina: ' + (await etichette(page)).join());
+    // tastiera: Alt+freccia sposta la pagina col fuoco e lo annuncia
+    await page.locator('.pg-cards .card').nth(4).getByRole('button', { name: 'Ruota a destra' }).focus();
+    await page.keyboard.press('Alt+ArrowLeft');
+    await page.waitForFunction(() => /posizione 4 di 5/.test(document.getElementById('sr-say')?.textContent) && document.activeElement?.getAttribute('aria-label') === 'Ruota a destra', null, { timeout: 5000 });
+    ok((await etichette(page))[3] === 'Pagina bianca', 'Alt+← non ha spostato la pagina');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('un file lasciato su una pagina entra subito dopo, di qualunque tipo: fattura XML, .p7m in Pagine; in Modifica l’immagine va dove la lasci', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await idle(page);
+    await lascia(page, '.v-th', dati('IT01234567890_FPR01.xml'), [0.5, 0.5]);
+    await page.waitForFunction(() => file360.Flow.state().n === 2 && file360.Flow.current().pages > 3, null, { timeout: 30000 });
+    ok(await page.evaluate(() => /^Aggiunto IT01234567890_FPR01/.test(file360.Flow.state().labels[1])), 'etichetta: ' + (await page.evaluate(() => file360.Flow.state().labels.join())));
+    await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
+    const n0 = (await etichette(page)).length;
+    await lascia(page, '.pg-cards .card', dati('delibera.pdf.p7m'));
+    await page.waitForFunction(n => document.querySelectorAll('.pg-cards .card').length > n, n0, { timeout: 30000 });
+    await scegli(page, 'modifica'); await page.waitForSelector('.v-overlay', { timeout: 30000 }); await idle(page);
+    const [x, y] = await lascia(page, '.v-overlay', dati('foto-documento.jpg'), [0.3, 0.6]);
+    await page.waitForFunction(() => document.querySelectorAll('.v-overlay .it-img').length === 1, null, { timeout: 20000 });
+    const c = await page.evaluate(() => { const r = document.querySelector('.v-overlay .it-img').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    ok(Math.abs(c[0] - x) < 3 && Math.abs(c[1] - y) < 3, `immagine centrata in ${c.map(Math.round)}, lasciata in ${[x, y].map(Math.round)}`);
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

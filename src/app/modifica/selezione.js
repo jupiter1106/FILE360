@@ -828,8 +828,9 @@ export function modificaSelezione(md) {
         md.findReplace();
         return;
       }
-      // dal bordo del paragrafo le frecce passano a quello sopra o sotto (come in Word)
-      if (md.frecciaAlBordo(ev, it, el)) return;
+      // dal bordo del paragrafo le frecce passano a quello sopra o sotto; Backspace all'inizio e Canc alla fine uniscono
+      // due paragrafi (come in Word)
+      if (md.frecciaAlBordo(ev, it, el) || md.uniscoParagrafi(ev, it, el)) return;
       // scrittura dal vivo su una scansione: frecce su/giù e Inizio/Fine seguono le righe che si vedono (non il testo nascosto);
       // con Maiusc si estende la selezione
       if (md.live && md.live.it === it && md.live.map && !mod && !ev.altKey && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(ev.key)) {
@@ -869,10 +870,10 @@ export function modificaSelezione(md) {
           }
         }
       }
-      // Invio conferma la modifica; Maiusc+Invio va a capo
+      // Invio va a capo con un nuovo paragrafo, come in Word; Ctrl/⌘+Invio (o Esc, o un clic fuori) conferma
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        if (!ev.shiftKey) {
+        if (mod) {
           el.blur();
           finishEdit();
           return;
@@ -987,6 +988,12 @@ export function modificaSelezione(md) {
       hh = (w * img.naturalHeight) / img.naturalWidth;
     const it = { id: md.nid(), type: 'img', img: id, x: (W - w) / 2, y: opts.y ?? (H - hh) / 2, w, h: hh };
     if (opts.y != null) it.x = W - w - 60;
+    // trascinata dal computer sulla pagina: centrata dove la lasci (dentro la pagina)
+    const r = opts.punto && md.ov.getBoundingClientRect();
+    if (r && opts.punto.clientX >= r.left && opts.punto.clientX <= r.right && opts.punto.clientY >= r.top && opts.punto.clientY <= r.bottom) {
+      it.x = Math.max(0, Math.min(W - w, (opts.punto.clientX - r.left) / md.viewer.cur - w / 2));
+      it.y = Math.max(0, Math.min(H - hh, (opts.punto.clientY - r.top) / md.viewer.cur - hh / 2));
+    }
     md.items[pi].push(it);
     md.selId = it.id;
     md.commit();
