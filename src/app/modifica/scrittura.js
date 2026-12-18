@@ -105,10 +105,21 @@ export function modificaScrittura(md) {
       giro();
     });
 
+  let ultimoTocco = 0;
   async function tastoDestro(e) {
     if (md.mode !== 'edittext') return;
     const t = e.target;
-    if (t.closest('.handle, .mv-grip, .ln-grip, .grp-grip')) return;
+    if (t.closest('.handle, .mv-grip, .ln-grip, .grp-grip, .ed-man')) return;
+    // pressione lunga: il nostro tempo (iPhone non manda il tasto destro) e il tasto destro di Android valgono una volta sola
+    const daTocco = e.pointerType === 'touch';
+    if (daTocco) {
+      const ora = performance.now();
+      if (ora - ultimoTocco < 900) {
+        e.preventDefault();
+        return;
+      }
+      ultimoTocco = ora;
+    }
     const inScrittura = md.editing?.el.contains(t);
     const lnEl = !inScrittura && t.closest('.ln'),
       itEl = !inScrittura && t.closest('.it-text');
@@ -147,10 +158,145 @@ export function modificaScrittura(md) {
       } else if (w) seleziona(ed.el, w[0], w[1]);
       else seleziona(ed.el, k, k);
     }
-    menu(e.clientX, e.clientY);
+    if (daTocco || matchMedia('(pointer: coarse)').matches) {
+      // al tocco: maniglie per allargare la selezione e il menu sotto la parola (il dito non lo copre)
+      mostraManiglie();
+      const o = md.selOffsets(ed.el),
+        r = o && rettangoloA(ed.el, Math.min(o[0], o[1]));
+      menu(Math.max(8, e.clientX - 150), r ? r.top - 64 : e.clientY - 64, true);
+    } else menu(e.clientX, e.clientY);
   }
 
-  function menu(x, y) {
+  /* ---------- telefono: pressione lunga e maniglie della selezione ---------- */
+  // tenere il dito fermo su una parola mezzo secondo vale il tasto destro (anche dove il telefono non lo manda)
+  function pressioneLunga(e) {
+    if (md.mode !== 'edittext' || e.pointerType !== 'touch') return;
+    const x0 = e.clientX,
+      y0 = e.clientY,
+      target = e.target;
+    const via = () => {
+      clearTimeout(tm);
+      md.ov.removeEventListener('pointermove', mv);
+      md.ov.removeEventListener('pointerup', via);
+      md.ov.removeEventListener('pointercancel', via);
+    };
+    const mv = ev => {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) via();
+    };
+    const tm = setTimeout(() => {
+      via();
+      tastoDestro({ type: 'pressione', pointerType: 'touch', clientX: x0, clientY: y0, target, preventDefault() {} });
+    }, 520);
+    md.ov.addEventListener('pointermove', mv);
+    md.ov.addEventListener('pointerup', via);
+    md.ov.addEventListener('pointercancel', via);
+  }
+  // il punto dello schermo di un carattere del blocco in scrittura, senza toccare la selezione
+  function rettangoloA(el, k) {
+    if (md.live?.el === el && md.live.map) {
+      const m = md.live.map,
+        c = m[k] || m[k - 1];
+      if (!c) return null;
+      const o = md.ov.getBoundingClientRect(),
+        z = md.viewer.cur,
+        x = (m[k] ? c.x0 : c.x1) * z + o.left;
+      return { left: x, right: x, top: c.top * z + o.top, bottom: c.bot * z + o.top };
+    }
+    const ts = md.textNodes(el);
+    let n = 0;
+    for (const t of ts) {
+      const L = t.nodeValue.length;
+      if (k <= n + L) {
+        const r = document.createRange(),
+          i = k - n;
+        // il rettangolo della lettera accanto: a sinistra di quella che segue, o a destra di quella prima
+        if (i < L) {
+          r.setStart(t, i);
+          r.setEnd(t, i + 1);
+          const q = r.getClientRects()[0];
+          if (q) return { left: q.left, right: q.left, top: q.top, bottom: q.bottom };
+        }
+        if (i > 0) {
+          r.setStart(t, i - 1);
+          r.setEnd(t, i);
+          const q = r.getClientRects()[0];
+          if (q) return { left: q.right, right: q.right, top: q.top, bottom: q.bottom };
+        }
+      }
+      n += L;
+    }
+    return null;
+  }
+  let maniglie = null;
+  function togliManiglie() {
+    maniglie?.forEach(m => m.remove());
+    maniglie = null;
+  }
+  function mostraManiglie() {
+    const ed = md.editing,
+      o = ed && md.selOffsets(ed.el);
+    if (!ed || !o || o[0] === o[1]) return togliManiglie();
+    const ov = md.ov,
+      or = ov.getBoundingClientRect(),
+      z = or.width / (ov.offsetWidth || or.width) || 1;
+    if (!maniglie || !maniglie[0].isConnected) {
+      togliManiglie();
+      maniglie = [0, 1].map(lato => {
+        // il pallino sopra l'inizio e sotto la fine; il cerchio trasparente intorno è largo quanto un dito
+        const m = h('div', { class: 'ed-man', role: 'presentation' }, h('i', { style: lato ? { bottom: '-25px' } : { top: '-25px' } }));
+        m.addEventListener('pointerdown', ev => trascinaManiglia(ev, lato));
+        ov.append(m);
+        return m;
+      });
+    }
+    const lo = Math.min(o[0], o[1]),
+      hi = Math.max(o[0], o[1]);
+    [lo, hi].forEach((k, lato) => {
+      const r = rettangoloA(ed.el, k),
+        m = maniglie[lato];
+      if (!r) return (m.style.display = 'none');
+      m.style.display = '';
+      m.style.left = (r.left - or.left) / z + 'px';
+      m.style.top = (r.top - or.top) / z + 'px';
+      m.style.height = (r.bottom - r.top) / z + 'px';
+    });
+  }
+  function trascinaManiglia(ev, lato) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const ed = md.editing;
+    if (!ed) return;
+    md.closePop();
+    const m = ev.currentTarget;
+    m.setPointerCapture(ev.pointerId);
+    const o = md.selOffsets(ed.el) || md.savedSel;
+    const fermo = lato ? Math.min(o[0], o[1]) : Math.max(o[0], o[1]);
+    // il dito sta sotto la maniglia: si guarda la riga un po' più su
+    const dy = ev.clientY - m.getBoundingClientRect().top;
+    const mv = e => {
+      if (md.editing !== ed) return;
+      const k = offsetAtPoint(ed.el, e.clientX, e.clientY - dy + 4);
+      if (k == null) return;
+      seleziona(ed.el, Math.min(fermo, k), Math.max(fermo, k));
+      mostraManiglie();
+    };
+    const su = () => {
+      m.removeEventListener('pointermove', mv);
+      m.removeEventListener('pointerup', su);
+      m.removeEventListener('pointercancel', su);
+      if (md.editing === ed) ed.el.focus();
+    };
+    m.addEventListener('pointermove', mv);
+    m.addEventListener('pointerup', su);
+    m.addEventListener('pointercancel', su);
+  }
+  // le maniglie seguono la selezione (tastiera, menu) e spariscono quando non c'è più
+  document.addEventListener('selectionchange', () => {
+    if (maniglie) requestAnimationFrame(mostraManiglie);
+  });
+
+  // al tocco il menu è una barra di icone sopra la parola (come sui telefoni), sul computer l'elenco col mouse
+  function menu(x, y, orizz = false) {
     const ed = md.editing;
     if (!ed) return;
     const el = ed.el;
@@ -170,11 +316,15 @@ export function modificaScrittura(md) {
     const voce = (icn, label, tasti, f, on = true) =>
       h(
         'button',
-        { type: 'button', role: 'menuitem', class: 'ed-cm-i', disabled: !on, onclick: esegui(f) },
-        icn ? ic(icn, 16) : h('i', { class: 'ed-cm-v' }),
-        h('span', { class: 'ed-cm-t' }, label),
-        tasti ? h('kbd', {}, tasti) : null,
+        { type: 'button', role: 'menuitem', class: 'ed-cm-i', title: label, 'aria-label': label, disabled: !on, onclick: esegui(f) },
+        // in barra (telefono) solo l'icona, nell'elenco icona (o spazio), nome e tasti
+        icn ? ic(icn, 16) : orizz ? null : h('i', { style: { display: 'inline-block', width: '16px' } }),
+        orizz && icn ? null : h('span', { class: 'ed-cm-t', style: { flex: '1', textAlign: 'left' } }, label),
+        tasti && !orizz
+          ? h('kbd', { style: { font: '500 11px/1 var(--font)', color: 'var(--muted)', background: 'none', border: '0', padding: '0' } }, tasti)
+          : null,
       );
+    const sep = () => (orizz ? h('i', { style: { width: '1px', height: '22px', margin: '0 2px', background: 'var(--line)' } }) : h('hr'));
     const Ctrl = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     const appunti = cmd => {
       try {
@@ -183,8 +333,8 @@ export function modificaScrittura(md) {
       toast(`Usa ${Ctrl}${cmd === 'cut' ? 'X' : 'C'} da tastiera`);
     };
     const voci = [
-      voce(null, 'Seleziona tutto il paragrafo', null, () => seleziona(el, p[0], p[1]), !tuttoPar),
-      h('hr'),
+      voce(null, orizz ? 'Paragrafo' : 'Seleziona tutto il paragrafo', null, () => seleziona(el, p[0], p[1]), !tuttoPar),
+      sep(),
       voce('cut', 'Taglia', Ctrl + 'X', () => appunti('cut'), !vuota),
       voce('copy', 'Copia', Ctrl + 'C', () => appunti('copy'), !vuota),
       voce('paste', 'Incolla', Ctrl + 'V', async () => {
@@ -197,21 +347,23 @@ export function modificaScrittura(md) {
         el.focus();
         document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n'));
       }),
-      h('hr'),
+      sep(),
       voce('bold', 'Grassetto', Ctrl + 'B', () => md.withSel(() => md.toggleProp('b')), !vuota),
       voce('italic', 'Corsivo', Ctrl + 'I', () => md.withSel(() => md.toggleProp('i')), !vuota),
       voce('underline', 'Sottolineato', Ctrl + 'U', () => md.withSel(() => md.toggleProp('u')), !vuota),
-      h('hr'),
+      sep(),
       voce('trash', 'Cancella', 'Canc', () => document.execCommand('delete'), !vuota),
     ];
-    md.openPop(el, h('div', { class: 'ed-cm', role: 'menu', 'aria-label': 'Testo' }, voci));
+    md.openPop(el, h('div', { class: 'ed-cm' + (orizz ? ' orizz' : ''), role: 'menu', 'aria-label': 'Testo' }, voci));
     const m = md.pop;
-    m.classList.add('ed-cm-pop');
+    Object.assign(m.style, orizz ? { padding: '3px', maxWidth: 'calc(100vw - 16px)', overflowX: 'auto' } : { padding: '4px', minWidth: '236px' });
     // sul computer i menu sono ingranditi (zoom 1.1): la posizione si divide per lo zoom, così l'angolo resta sul puntatore
     const r = m.getBoundingClientRect(),
       z = parseFloat(getComputedStyle(m).zoom) || 1;
     m.style.left = Math.max(8, Math.min(x + 2, innerWidth - r.width - 8)) / z + 'px';
-    m.style.top = Math.max(8, y + 2 + r.height > innerHeight - 8 ? y - r.height - 2 : y + 2) / z + 'px';
+    // sopra la parola se c'è spazio (al tocco y è già sopra), altrimenti sotto
+    const sotto = orizz ? (y < 8 ? y + 64 + 40 : y) : y + 2 + r.height > innerHeight - 8 ? y - r.height - 2 : y + 2;
+    m.style.top = Math.max(8, sotto) / z + 'px';
   }
 
   /* ---------- frecce: da un paragrafo a quello vicino ---------- */
@@ -266,11 +418,17 @@ export function modificaScrittura(md) {
     if (ev.key === 'ArrowUp' && c.top - er.top > hRiga * 0.6) return false; // non è sulla prima riga
     if (ev.key === 'ArrowDown' && er.bottom - c.bottom > hRiga * 0.6) return false; // non è sull'ultima riga
     const su = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft';
-    const altri = blocchiVisibili(el),
-      x = c.left;
+    const meglio = vicino(el, su, c.left, c, hRiga);
+    if (!meglio) return false;
+    ev.preventDefault();
+    vaiA(meglio, ev.key, c.left);
+    return true;
+  }
+  // il blocco più vicino sopra (su) o sotto il punto c, alla colonna x
+  function vicino(el, su, x, c, hRiga) {
     let meglio = null,
       md2 = Infinity;
-    for (const b of altri) {
+    for (const b of blocchiVisibili(el)) {
       const r = b.r;
       const dy = su ? c.top - r.bottom : r.top - c.bottom;
       if (dy < -hRiga * 0.4) continue; // dall'altra parte (o sulla stessa riga)
@@ -281,21 +439,63 @@ export function modificaScrittura(md) {
         meglio = b;
       }
     }
-    if (!meglio) return false;
+    return meglio;
+  }
+  // l'elemento di testo di un blocco a schermo (il testo del documento si converte, senza aprirlo)
+  function bloccoDi(dest) {
+    if (dest.classList.contains('it-text')) return md.find(dest.dataset.id)?.it || null;
+    const it = md.convertBlock(md.viewer.page - 1, dest.dataset.key);
+    if (it) it._fresh = true;
+    return it;
+  }
+
+  /* ---------- Backspace all'inizio e Canc alla fine: due paragrafi diventano uno (come in Word) ----------
+     Il testo del secondo passa in fondo al primo; il secondo resta vuoto (così il suo testo originale esce dal PDF) o
+     sparisce se era una casella aggiunta. Non sulle scansioni (le lettere vere stanno nel loro riquadro) né nelle celle. */
+  const unibile = it => it && it.type === 'text' && !it.scan && it.kind !== 'cell' && !it.inGrid;
+  function uniscoParagrafi(ev, it, el) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return false;
+    if (ev.key !== 'Backspace' && ev.key !== 'Delete') return false;
+    if (!unibile(it) || md.live) return false;
+    const o = md.selOffsets(el);
+    if (!o || o[0] !== o[1]) return false;
+    const indietro = ev.key === 'Backspace',
+      n = testo(el).length;
+    if (indietro ? o[0] !== 0 : o[0] !== n) return false;
+    const er = el.getBoundingClientRect(),
+      c = indietro ? { top: er.top, bottom: er.top + 4 } : { top: er.bottom - 4, bottom: er.bottom };
+    const b = vicino(el, indietro, er.left + 2, c, 12);
+    if (!b) return false;
+    // l'altro deve poter ricevere il testo: niente scansioni né celle (si guarda prima di convertirlo)
+    if (b.x.classList.contains('it-text')) {
+      if (!unibile(md.find(b.x.dataset.id)?.it)) return false;
+    } else {
+      const bl = (md.pageData.get(md.viewer.page - 1)?.blocks || []).find(x => x.key === b.x.dataset.key);
+      if (!bl || bl.scan || bl.kind === 'cell') return false;
+    }
     ev.preventDefault();
-    vaiA(meglio, ev.key, x);
+    md.finishEdit({ keep: true });
+    const altro = bloccoDi(b.x);
+    if (!unibile(altro)) return true;
+    const [primo, secondo] = indietro ? [altro, it] : [it, altro];
+    const k = md.textOf(primo.runs).length;
+    primo.runs = [...primo.runs, ...secondo.runs.map(r => ({ ...r }))];
+    secondo.runs = [];
+    delete primo._fresh;
+    delete secondo._fresh;
+    md.relayout(primo);
+    if (secondo.srcs?.length) md.relayout(secondo);
+    else md.removeItem(secondo.id);
+    md.commit();
+    md.selId = primo.id;
+    md.startTextEdit(primo);
+    if (md.editing?.it === primo) seleziona(md.editing.el, k, k);
     return true;
   }
   function vaiA(b, tasto, x) {
-    const pi = md.viewer.page - 1,
-      dest = b.x;
+    const dest = b.x;
     md.finishEdit();
-    let it = null;
-    if (dest.classList.contains('it-text')) it = md.find(dest.dataset.id)?.it;
-    else {
-      it = md.convertBlock(pi, dest.dataset.key);
-      if (it) it._fresh = true;
-    }
+    const it = bloccoDi(dest);
     if (!it) return;
     md.selId = it.id;
     const r = b.r,
@@ -316,5 +516,5 @@ export function modificaScrittura(md) {
     else fine();
   }
 
-  Object.assign(md, { scriviQui, tastoDestro, frecciaAlBordo, offsetAtPoint });
+  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, offsetAtPoint });
 }

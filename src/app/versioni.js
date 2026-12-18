@@ -15,6 +15,22 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.26',
+    nome: 'Ancora più Word',
+    data: '2026-12-18',
+    punti: [
+      ['meglio', 'In Modifica PDF Invio va a capo con un nuovo paragrafo, come in Word; per confermare premi Esc o clicca fuori dal testo.', 'modifica'],
+      ['nuovo', 'Backspace all’inizio di un paragrafo lo unisce a quello sopra, Canc alla fine porta su quello sotto.', 'modifica'],
+      ['meglio', 'Mentre scrivi il paragrafo ha solo un filo leggero intorno: la pagina resta pulita come un foglio.', 'modifica'],
+      [
+        'nuovo',
+        'Sul telefono tieni il dito su una parola: si seleziona, compaiono le maniglie per allargare la scelta e una barra con taglia, copia, incolla e stili.',
+        'modifica',
+      ],
+      ['corretto', 'Sul telefono le righe del paragrafo che stai scrivendo non si allargano più.', 'modifica'],
+    ],
+  },
+  {
     v: '2.25',
     nome: 'Finestre a portata di tasto',
     data: '2026-12-18',

@@ -828,8 +828,9 @@ export function modificaSelezione(md) {
         md.findReplace();
         return;
       }
-      // dal bordo del paragrafo le frecce passano a quello sopra o sotto (come in Word)
-      if (md.frecciaAlBordo(ev, it, el)) return;
+      // dal bordo del paragrafo le frecce passano a quello sopra o sotto; Backspace all'inizio e Canc alla fine uniscono
+      // due paragrafi (come in Word)
+      if (md.frecciaAlBordo(ev, it, el) || md.uniscoParagrafi(ev, it, el)) return;
       // scrittura dal vivo su una scansione: frecce su/giù e Inizio/Fine seguono le righe che si vedono (non il testo nascosto);
       // con Maiusc si estende la selezione
       if (md.live && md.live.it === it && md.live.map && !mod && !ev.altKey && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(ev.key)) {
@@ -869,10 +870,10 @@ export function modificaSelezione(md) {
           }
         }
       }
-      // Invio conferma la modifica; Maiusc+Invio va a capo
+      // Invio va a capo con un nuovo paragrafo, come in Word; Ctrl/⌘+Invio (o Esc, o un clic fuori) conferma
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        if (!ev.shiftKey) {
+        if (mod) {
           el.blur();
           finishEdit();
           return;

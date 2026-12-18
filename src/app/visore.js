@@ -54,11 +54,11 @@ export class Viewer {
       this.thumbs.append(b);
     }
     this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
-    let rt = 0;
+    this.rt = 0;
     this.ro = new ResizeObserver(() => {
       if (this.zoom == null) {
-        clearTimeout(rt);
-        rt = setTimeout(() => this.render(), 120);
+        clearTimeout(this.rt);
+        this.rt = setTimeout(() => this.render(), 120);
       }
     });
     this.ro.observe(this.scroll);
@@ -85,7 +85,10 @@ export class Viewer {
     this.onOverlay?.(this.page - 1, this.overlay, this.cur);
   }
   async render() {
+    // un visore chiuso non disegna più: il documento può essere già stato distrutto (cambio di strumento)
+    if (this.morto) return;
     await librerie('pdfjs');
+    if (this.morto) return;
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;
@@ -139,6 +142,8 @@ export class Viewer {
     this.onChange?.(this.page);
   }
   destroy() {
+    this.morto = true;
+    clearTimeout(this.rt);
     this.ro.disconnect();
   }
 }
