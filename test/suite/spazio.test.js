@@ -143,6 +143,23 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('un solo pulsante principale in ogni strumento dello spazio di lavoro, anche quando il file non è adatto', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const ids = await page.$$eval('.sl-voce[data-id]', v => v.map(x => x.dataset.id));
+    const piu = [];
+    for (const id of ids) {
+      await page.locator(`.sl-voce[data-id="${id}"]`).first().click();
+      await page.waitForTimeout(1200);
+      const n = await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(x => x.getClientRects().length).map(x => x.textContent.trim().slice(0, 20)));
+      if (n.length > 1) piu.push(id + ': ' + n.join(' / '));
+    }
+    ok(ids.length >= 30 && !piu.length, `${ids.length} strumenti; con più pulsanti principali: ${piu.join(' | ')}`);
+    // il contratto non è un bilancio: l'errore spiegato all'utente in Analisi si registra anche in console, ed è giusto così
+    const errs = page.errs.filter(e => !/«contratto\.pdf»|Non trovo un bilancio/.test(e));
+    ok(!errs.length, 'errori: ' + errs.join('\n'));
+  });
+
   await prova('dalla pagina di uno strumento: il menu c’è appena caricato il PDF; il primo risultato nella finestra di sempre, poi senza finestra', async () => {
     const { page } = await open(b, 'desk1440');
     // prima del file la pagina dello strumento è quella di sempre (il menu dipende dal tipo di file)

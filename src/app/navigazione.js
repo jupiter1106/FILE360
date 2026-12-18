@@ -438,6 +438,8 @@ export function openTool(id, preload, { fresh = false } = {}) {
         const fname = files.length === 1 || e?.file ? (e?.file || files[0])?.name : '';
         const text = fname && !info.text.includes(fname) ? `«${fname}»: ${info.text}` : info.text;
         const acts = info.actions.slice(0, 2);
+        // un solo pulsante principale: con un'azione proposta dall'errore, «Scegli i file» diventa secondario
+        if (acts.length) dzEl.querySelectorAll('.dz-pick.primary').forEach(b => b.classList.remove('primary'));
         dzEl.prepend(
           h(
             'div',
