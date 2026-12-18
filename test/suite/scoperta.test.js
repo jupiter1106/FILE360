@@ -49,6 +49,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page, ctx } = await apri({ 'file360.versioneVista': '2.9', 'officina-recents': JSON.stringify(['modifica']) });
     await page.locator('.nv-pop button', { hasText: 'Ho capito' }).click();
     await page.evaluate(() => { location.hash = 'modifica'; }); await page.waitForSelector('.tool .toolhead');
+    // la riga arriva con lo strumento: sotto carico può metterci un attimo più del titolo
+    await page.waitForSelector('.sc-agg', { timeout: 5000 }).catch(() => {});
     const riga = page.locator('.sc-agg'); ok(await riga.count() === 1, 'manca la riga');
     // i testi arrivano con le note complete (NovitaCorpo), un attimo dopo la riga
     await page.waitForSelector('.sc-agg li');

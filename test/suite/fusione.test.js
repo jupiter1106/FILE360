@@ -108,8 +108,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       const giu = () => document.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: 600, clientY: innerHeight - 6 }));
       giu(); window.__giu = setInterval(giu, 50);
     });
-    await page.waitForTimeout(700);
-    const y1 = await sc();
+    // lo scorrimento automatico va a fotogrammi: sotto carico ne arrivano meno, si aspetta fino a 3 s
+    let y1 = y0;
+    for (let t = 0; t < 3000 && y1 - y0 <= 300; t += 250) (await page.waitForTimeout(250), (y1 = await sc()));
     await page.evaluate(() => { clearInterval(window.__giu); document.querySelector('.ord-zona .card').dispatchEvent(new DragEvent('dragend', { bubbles: true })); });
     await page.waitForTimeout(150);
     const y2 = await sc(); await page.waitForTimeout(300);

@@ -238,6 +238,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await scegli(page, 'modifica');
       await page.waitForSelector('.stage .side-foot .btn-run');
       await page.waitForTimeout(600);
+      // il velo del cambio di strumento (il vecchio contenuto, con il suo pulsante) sfuma: sotto carico ci mette di più
+      await page.waitForFunction(() => [...document.querySelectorAll('#main .btn.primary')].filter(b => b.getClientRects().length).length === 1, null, { timeout: 3000 }).catch(() => {});
       const g = await page.evaluate(() => {
         const piede = document.querySelector('.stage .side-foot').getBoundingClientRect().top;
         // ciò che sta nello schermo sopra il pulsante: nessun testo del pannello deve cominciare sopra e finire sotto

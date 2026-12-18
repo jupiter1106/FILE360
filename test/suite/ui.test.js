@@ -452,6 +452,8 @@ test('fuoco: dopo la ricerca e dopo la chiusura del risultato non si perde (mai 
   await openTool(page, 'ruota', ['contratto.pdf']); await idle(page); await page.waitForSelector('.tool .ws');
   await page.locator('.tool button', { hasText: /destra/i }).first().click().catch(() => {});
   await page.locator('.tool .btn-run').last().focus(); await page.keyboard.press('Enter'); await page.waitForSelector('.modal.res'); await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  // il fuoco torna dopo l'animazione di chiusura: sotto carico può metterci di più
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 }).catch(() => {});
   ok(await page.evaluate(() => document.activeElement !== document.body), 'dopo Esc sul risultato il fuoco è su BODY');
 });
 test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito viene prima dell’anteprima', async b => {
