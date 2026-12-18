@@ -1775,9 +1775,9 @@ test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola 
   // altezza delle righe mentre si scrive uguale a quella del documento (prima al telefono si allargavano)
   const alte = await page.evaluate(k => { const e = document.querySelector('.it-text.editing'), b = window.__ed.pageData.get(0).blocks.find(x => x.key === k); return [e.getBoundingClientRect().height, b.lines.length]; }, k);
   ok(alte[0] < r.height * 1.25, 'righe allargate mentre si scrive: ' + alte[0] + ' contro ' + r.height);
-  const m = await page.locator('.ed-man.fine i').boundingBox(), n0 = s.sel.length;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: m.x + 6, y: m.y + 6 }] });
-  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: m.x + 6 + i * 10, y: m.y + 6 }] }); await page.waitForTimeout(30); }
+  const m = await page.locator('.ed-man i').nth(1).boundingBox(), n0 = s.sel.length;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: m.x + 20, y: m.y + 20 }] });
+  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: m.x + 20 + i * 10, y: m.y + 20 }] }); await page.waitForTimeout(30); }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
   s = await page.evaluate(() => getSelection().toString()); ok(s.length > n0 + 3, 'la maniglia non allarga la selezione: ' + s);
   // il paragrafo non si è spostato né raddoppiato

@@ -242,7 +242,8 @@ export function modificaScrittura(md) {
     if (!maniglie || !maniglie[0].isConnected) {
       togliManiglie();
       maniglie = [0, 1].map(lato => {
-        const m = h('div', { class: 'ed-man ' + (lato ? 'fine' : 'inizio'), role: 'presentation' }, h('i'));
+        // il pallino sopra l'inizio e sotto la fine; il cerchio trasparente intorno è largo quanto un dito
+        const m = h('div', { class: 'ed-man', role: 'presentation' }, h('i', { style: lato ? { bottom: '-25px' } : { top: '-25px' } }));
         m.addEventListener('pointerdown', ev => trascinaManiglia(ev, lato));
         ov.append(m);
         return m;
@@ -315,11 +316,13 @@ export function modificaScrittura(md) {
     const voce = (icn, label, tasti, f, on = true) =>
       h(
         'button',
-        { type: 'button', role: 'menuitem', class: 'ed-cm-i' + (icn ? '' : ' par'), title: label, 'aria-label': label, disabled: !on, onclick: esegui(f) },
-        icn ? ic(icn, 16) : h('i', { class: 'ed-cm-v' }),
-        h('span', { class: 'ed-cm-t' }, label),
-        tasti ? h('kbd', {}, tasti) : null,
+        { type: 'button', role: 'menuitem', class: 'ed-cm-i', title: label, 'aria-label': label, disabled: !on, onclick: esegui(f) },
+        // in barra (telefono) solo l'icona, nell'elenco icona (o spazio), nome e tasti
+        icn ? ic(icn, 16) : orizz ? null : h('i', { style: { display: 'inline-block', width: '16px' } }),
+        orizz && icn ? null : h('span', { class: 'ed-cm-t' }, label),
+        tasti && !orizz ? h('kbd', {}, tasti) : null,
       );
+    const sep = () => (orizz ? h('i', { style: { width: '1px', height: '22px', margin: '0 2px', background: 'var(--line)' } }) : h('hr'));
     const Ctrl = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     const appunti = cmd => {
       try {
@@ -329,7 +332,7 @@ export function modificaScrittura(md) {
     };
     const voci = [
       voce(null, orizz ? 'Paragrafo' : 'Seleziona tutto il paragrafo', null, () => seleziona(el, p[0], p[1]), !tuttoPar),
-      h('hr'),
+      sep(),
       voce('cut', 'Taglia', Ctrl + 'X', () => appunti('cut'), !vuota),
       voce('copy', 'Copia', Ctrl + 'C', () => appunti('copy'), !vuota),
       voce('paste', 'Incolla', Ctrl + 'V', async () => {
@@ -342,17 +345,16 @@ export function modificaScrittura(md) {
         el.focus();
         document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n'));
       }),
-      h('hr'),
+      sep(),
       voce('bold', 'Grassetto', Ctrl + 'B', () => md.withSel(() => md.toggleProp('b')), !vuota),
       voce('italic', 'Corsivo', Ctrl + 'I', () => md.withSel(() => md.toggleProp('i')), !vuota),
       voce('underline', 'Sottolineato', Ctrl + 'U', () => md.withSel(() => md.toggleProp('u')), !vuota),
-      h('hr'),
+      sep(),
       voce('trash', 'Cancella', 'Canc', () => document.execCommand('delete'), !vuota),
     ];
     md.openPop(el, h('div', { class: 'ed-cm' + (orizz ? ' orizz' : ''), role: 'menu', 'aria-label': 'Testo' }, voci));
     const m = md.pop;
-    m.classList.add('ed-cm-pop');
-    if (orizz) m.classList.add('orizz');
+    Object.assign(m.style, orizz ? { padding: '3px', maxWidth: 'calc(100vw - 16px)', overflowX: 'auto' } : { padding: '4px', minWidth: '236px' });
     // sul computer i menu sono ingranditi (zoom 1.1): la posizione si divide per lo zoom, così l'angolo resta sul puntatore
     const r = m.getBoundingClientRect(),
       z = parseFloat(getComputedStyle(m).zoom) || 1;
