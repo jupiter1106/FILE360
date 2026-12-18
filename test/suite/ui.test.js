@@ -356,6 +356,15 @@ test('telefono: nessuno scorrimento laterale a 320 px e comandi principali di al
     ok(r.over <= 0, `«${id || 'home'}» scorre di lato di ${r.over} px`); ok(r.bad.length === 0, `«${id || 'home'}» comandi piccoli: ${r.bad.slice(0, 4).join(', ')}`);
   }
 });
+test('telefono: la home sta in 6 schermate (schede che scorrono di lato), senza scorrimento laterale della pagina', async b => {
+  const { page } = await open(b, 'iphone13'); await page.waitForTimeout(1500);
+  // si scorre fino in fondo: le sezioni lontane si disegnano solo quando arrivano (content-visibility)
+  for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 700); await page.waitForTimeout(120); }
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => ({ schermate: document.querySelector('#main').scrollHeight / innerHeight, lato: document.documentElement.scrollWidth > innerWidth + 1,
+    scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
+  ok(r.schermate <= 6.2 && !r.lato && r.scorrono.every(Boolean), JSON.stringify(r));
+});
 test('telefono: i campi hanno testo di almeno 16 px (nessuno zoom involontario)', async b => {
   const { page } = await open(b, 'iphone13');
   for (const id of ['numeri', 'oscura', 'proteggi']) { await openTool(page, id, ['contratto.pdf']); await idle(page); await page.waitForTimeout(700);

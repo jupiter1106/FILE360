@@ -199,10 +199,11 @@ export function seoHome() {
   return h(
     'section',
     { class: 'seo seo-home' },
-    h('h2', { class: 'seo-why-t' }, 'Perché usare file360'),
+    h('h2', { class: 'seo-why-t', id: 'seo-why-t' }, 'Perché usare file360'),
     h(
       'div',
-      { class: 'seo-why' },
+      // sul telefono scorre di lato: si raggiunge anche con la tastiera
+      { class: 'seo-why', role: 'region', tabindex: '0', 'aria-labelledby': 'seo-why-t' },
       SEO.HOME.why.map(([icon, t, d]) => h('div', { class: 'why' }, h('span', { class: 'why-ic' }, ic(icon, 20)), h('h3', {}, t), h('p', {}, d))),
     ),
     h(
