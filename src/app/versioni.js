@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.28',
+    v: '2.30',
     nome: 'Le pagine più ordinate',
     data: '2026-12-18',
     punti: [
@@ -35,6 +35,35 @@ export const VERSIONI = [
         'Le pagine scelte in «Pagine» valgono anche qui: Modifica e Oscura si aprono sulla prima, PDF in immagini parte solo da quelle.',
         ['modifica', 'oscura', 'immaginipdf'],
       ],
+    ],
+  },
+  {
+    v: '2.29',
+    nome: 'Paragrafi come in Word',
+    data: '2026-12-18',
+    punti: [
+      [
+        'meglio',
+        'In Modifica PDF Invio divide il paragrafo in due, con lo spazio tra i paragrafi del documento; Maiusc+Invio va a capo nello stesso.',
+        'modifica',
+      ],
+      ['meglio', 'Backspace e Canc uniscono i paragrafi anche nelle scansioni: il testo unito resta scritto con le lettere della pagina.', 'modifica'],
+      ['meglio', 'Sul telefono la pagina da modificare non ha più un contorno intorno a ogni paragrafo.', 'modifica'],
+      ['meglio', 'Sul telefono, dopo aver spostato le maniglie della selezione, la barra con taglia, copia e stili torna da sola.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.28',
+    nome: 'Contratti più completi',
+    data: '2026-12-18',
+    punti: [
+      ['meglio', 'Dati del contratto legge anche le tabelle: ogni riga con il suo nome e importo, e il totale come prezzo.', 'daticontratto'],
+      [
+        'meglio',
+        'Più dati: provvigioni, caparra, tempi dei lavori, durata della riservatezza, recesso del consumatore e parti scritte nelle definizioni.',
+        'daticontratto',
+      ],
+      ['nuovo', 'Tocchi un dato e vedi la pagina del PDF da cui viene, con la frase evidenziata; un altro tocco la ingrandisce.', 'daticontratto'],
     ],
   },
   {

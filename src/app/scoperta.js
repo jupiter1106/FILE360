@@ -262,11 +262,21 @@ export const Scoperta = (() => {
     memoria();
     st.f[id] = 1;
     salva();
-    setTimeout(() => {
+    // lo strumento può metterci un po' a comparire (file grande, dispositivo lento): si guarda più volte, aspettando
+    // finché c'è un lavoro in corso, e solo alla fine si conclude che il pulsante non c'è
+    let n = 0,
+      m = 0;
+    const guarda = () => {
       if (Stato.strumento !== id) return;
-      st.r[id] = document.querySelector('#main .tool .btn-run') ? 1 : 0;
+      if (document.querySelector('#main .tool .btn-run')) {
+        st.r[id] = 1;
+        return salva();
+      }
+      if (document.querySelector('.scrim.busy') ? ++m < 60 : ++n < 4) return void setTimeout(guarda, 500);
+      st.r[id] = 0;
       salva();
-    }, 1500);
+    };
+    setTimeout(guarda, 1000);
   }
   // sei arrivato a un risultato (dal registro delle attività o da un file salvato)
   function fatto(id) {

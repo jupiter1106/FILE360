@@ -1,4 +1,5 @@
-// Dati del contratto: dai contratti di prova (PDF con testo vero) escono i dati attesi, con la frase giusta; dai contratti
+// Dati del contratto: dai contratti di prova (PDF con testo vero: servizi, lavoro, locazione, condizioni generali,
+// appalto con tabella, agenzia, riservatezza, preliminare) escono i dati attesi, con la frase giusta; dai contratti
 // scritti dal generatore di file360 (nove tipi) escono parti, decorrenza, durata, canone e firma; un testo che non è un
 // contratto è riconosciuto come tale.
 const { chromium, open, fx } = require('../lib'); const fs = require('fs');
@@ -42,6 +43,32 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
       ['Modalità di pagamento', /Contanti/], ['Interessi di ritardo', /12%/], ['Foro competente', /Milano/], ['Data e luogo di firma', /Bologna, 15 aprile 2025/] ] },
     'condizioni-servizio.pdf': { tipo: 'consumo', voci: [['Durata', /24 mesi/], ['Rinnovo', /^Tacito/], ['Canone', /29,90\s€ al mese/], ['Penale', /250,00\s€/],
       ['Modifiche unilaterali', /modificare unilateralmente/], ['Foro competente', /Milano/], ['Prima del giudice', /Arbitrato/]] },
+    // prezzo in una tabella: ogni riga con il suo nome, il totale è il corrispettivo
+    'contratto-appalto.pdf': { tipo: 'appalto', date: ['2027-03-01', '2027-06-28'], voci: [
+      ['Committente', /^Paolo Ferri$/], ['Committente · codice fiscale', /FRRPLA70H05G337H/], ['Appaltatore', /^Edil Rossi S\.r\.l\.$/],
+      ['Appaltatore · rappresentato da', /Giorgio Rossi/], ['Immobile', /^Parma, via Garibaldi n\. 20$/], ['Decorrenza', /1 marzo 2027/],
+      ['Durata', /^120 giorni dalla consegna del cantiere$/], ['Prezzo · Demolizioni e rimozioni', /^4\.500,00\s€ oltre IVA$/], ['Prezzo · Impianto elettrico', /^7\.800,00\s€/],
+      ['Prezzo · Totale lavori', /^28\.000,00\s€ oltre IVA$/, 'Totale'], ['Acconto', /^5\.000,00\s€$/], ['Ritenuta di garanzia', /5%/],
+      ['Termini di pagamento', /presentazione di ciascuno/], ['Penale', /^100,00\s€ per ogni giorno di ritardo nell'ultimazione \(massimo 10%\)$/],
+      ['Garanzia', /^2 anni dalla consegna$/], ['Foro competente', /^Parma$/] ], mancano: ['Recesso'] },
+    // condizioni generali senza preambolo: le parti nelle definizioni, le spese in tabella
+    'condizioni-vendita.pdf': { tipo: 'consumo', voci: [
+      ['Venditore', /^Delta Shop S\.r\.l\.$/], ['Venditore · partita IVA', /^08901234560$/], ['Venditore · PEC', /deltashop@pec\.it/],
+      ['Cliente', /^Il consumatore che acquista/], ['Spese · Standard (3-5 giorni)', /^6,90\s€$/], ['Spese · Ritiro in negozio', /^Gratuito$/],
+      ['Prezzo', /indicato sul sito, IVA inclusa/], ['Recesso', /^Cliente: entro 14 giorni dalla consegna dei prodotti, senza motivo$/],
+      ['Garanzia', /^24 mesi$/], ['Foro competente', /residenza del Cliente/] ] },
+    'contratto-agenzia.pdf': { tipo: 'agenzia', date: ['2027-04-01'], voci: [
+      ['Preponente', /^Omega Arredi S\.p\.A\.$/], ['Preponente · rappresentato da', /Anna Conti \(amministratore delegato\)/], ['Agente', /^Marco Sala$/],
+      ['Agente · partita IVA', /^05678901231$/], ['Durata', /indeterminato/], ['Provvigione', /^8% sul valore netto degli affari conclusi/],
+      ['Termini di pagamento', /trimestralmente/], ['Recesso', /^Ciascuna parte con il preavviso di legge \(art\. 1750 c\.c\.\)/],
+      ['Esclusiva', /^Sì, zona: province di Verona e Vicenza$/], ['Non concorrenza', /2 anni/], ['Foro competente', /^Udine \(esclusivo\)$/] ] },
+    // «Sigma» non è «Sig. ma»
+    'accordo-riservatezza.pdf': { tipo: 'nda', voci: [
+      ['Parte divulgante', /^Sigma Ricerca S\.r\.l\.$/], ['Parte ricevente', /^Tau Engineering S\.r\.l\.$/], ['Durata', /^5 anni$/],
+      ['Riservatezza', /5 anni/], ['Penale', /^50\.000,00\s€$/], ['Foro competente', /^Pisa$/] ], mancano: [] },
+    'preliminare-compravendita.pdf': { tipo: 'preliminare', date: ['2027-09-30'], voci: [
+      ['Promittente venditrice', /^Elena Marchi$/], ['Promissario acquirente', /^Davide Greco$/], ['Dati catastali', /foglio 45, particella 210, sub\. 8, categoria A\/2/],
+      ['Prezzo', /^250\.000,00\s€$/], ['Caparra confirmatoria', /^25\.000,00\s€$/], ['Atto definitivo (rogito)', /30 settembre 2027/] ], mancano: [] },
   };
   for (const [f, a] of Object.entries(ATTESE)) {
     const r = await leggi(f), E = [];

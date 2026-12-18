@@ -1,4 +1,5 @@
 import { PiiKit } from './app/pii.js';
+import { TestoContratto } from './daticontratto-testo.js';
 /* =====================================================================
    Dati del contratto: legge il testo di un contratto di qualsiasi tipo e ne ricava tutti i dati fondamentali (tipo, parti
    con codici e sedi, oggetto, durata, rinnovo, disdetta e recesso, importi, pagamenti, garanzie, penali, vincoli, foro,
@@ -7,200 +8,33 @@ import { PiiKit } from './app/pii.js';
    Un dato che il contratto non contiene non si inventa: va fra quelli «non indicati».
    ===================================================================== */
 export const DatiContratto = (() => {
-  /* ---------- numeri, importi, durate, date ---------- */
-  const PAROLE = {
-    un: 1,
-    uno: 1,
-    una: 1,
-    due: 2,
-    tre: 3,
-    quattro: 4,
-    cinque: 5,
-    sei: 6,
-    sette: 7,
-    otto: 8,
-    nove: 9,
-    dieci: 10,
-    undici: 11,
-    dodici: 12,
-    quindici: 15,
-    diciotto: 18,
-    venti: 20,
-    ventiquattro: 24,
-    trenta: 30,
-    trentasei: 36,
-    quarantacinque: 45,
-    sessanta: 60,
-    novanta: 90,
-    centoventi: 120,
-    centottanta: 180,
-  };
-  const NUM = `(\\d{1,3}|${Object.keys(PAROLE).join('|')})`;
-  const TRA = '\\s*(?:\\(\\s*[a-zà-ù]+\\s*\\)\\s*)?'; // «60 (sessanta) giorni»
-  const numero = s => {
-    s = String(s || '')
-      .toLowerCase()
-      .trim();
-    return /^\d+$/.test(s) ? +s : (PAROLE[s] ?? null);
-  };
-  const UNITA = '(anni|anno|mesi|mese|settimane|settimana|giorni|giorno|ore|ora)';
-  const QTA = new RegExp(`${NUM}${TRA}${UNITA}\\b`, 'i');
-  const unita = u => (/^ann/.test(u) ? 'anni' : /^mes/.test(u) ? 'mesi' : /^settim/.test(u) ? 'settimane' : /^or/.test(u) ? 'ore' : 'giorni');
-  const qta = (s, re = QTA) => {
-    const m = re.exec(s || '');
-    if (!m) return null;
-    const n = numero(m[1]);
-    if (n == null) return null;
-    const u = unita(m[2].toLowerCase());
-    return { n, u, mesi: u === 'anni' ? n * 12 : u === 'mesi' ? n : u === 'settimane' ? n / 4.35 : u === 'giorni' ? n / 30.44 : 0 };
-  };
-  const SING = { anni: 'anno', mesi: 'mese', settimane: 'settimana', giorni: 'giorno', ore: 'ora' };
-  const durataTesto = q => (q ? `${q.n} ${q.n === 1 ? SING[q.u] : q.u}` : '');
-  const durataMesi = m => (m % 12 === 0 ? (m === 12 ? '1 anno' : `${m / 12} anni`) : m === 1 ? '1 mese' : `${m} mesi`);
-
-  // importi: «euro 1.500,00», «€ 65», «24.000,00 euro», «EUR 10»; il valore e dove sta nella frase
-  const IMP = /(?:€|\beuro\b|\beur\b)\s*([\d.]+(?:,\d{1,2})?)|([\d.]+(?:,\d{1,2})?)\s*(?:€|\beuro\b|\beur\b)/gi;
-  const importi = s => {
-    const out = [];
-    IMP.lastIndex = 0;
-    let m;
-    while ((m = IMP.exec(s))) {
-      const raw = m[1] || m[2];
-      if (!/\d/.test(raw)) continue;
-      const v = parseFloat(raw.replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
-      if (isFinite(v) && v > 0) out.push({ v, at: m.index, fine: m.index + m[0].length });
-    }
-    return out;
-  };
-  // sempre con il separatore delle migliaia (Intl non lo mette nei numeri di quattro cifre: «6000,00 €»)
-  const eur = v => (v == null ? '' : new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(v));
-  const perc = s => {
-    const m = /(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:%|per\s?cento)/i.exec(s || '');
-    return m ? m[1].replace('.', ',') + '%' : null;
-  };
-
-  const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-  const DATA = new RegExp(`(\\d{1,2})\\s*[/.-]\\s*(\\d{1,2})\\s*[/.-]\\s*(\\d{4}|\\d{2})\\b|(\\d{1,2})\\s*[°º]?\\s+(${MESI.join('|')})\\s+(\\d{4})`, 'gi');
-  const utc = (y, m, d) => {
-    const t = Date.UTC(y, m - 1, d);
-    const x = new Date(t);
-    return x.getUTCDate() === d && x.getUTCMonth() === m - 1 && y > 1900 && y < 2200 ? t : null;
-  };
-  // tutte le date di una frase, con la posizione
-  const date = s => {
-    const out = [];
-    DATA.lastIndex = 0;
-    let m;
-    while ((m = DATA.exec(s || ''))) {
-      const t = m[1] ? utc(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]) : utc(+m[6], MESI.indexOf(m[5].toLowerCase()) + 1, +m[4]);
-      if (t != null) out.push({ t, at: m.index, fine: m.index + m[0].length });
-    }
-    return out;
-  };
-  const gg = t => (t == null ? '' : new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }));
-  const iso = t => (t == null ? '' : new Date(t).toISOString().slice(0, 10));
-  const piuMesi = (t, n) => {
-    const d = new Date(t);
-    const g = d.getUTCDate();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() + Math.trunc(n));
-    const fine = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    d.setUTCDate(Math.min(g, fine));
-    return d.getTime();
-  };
-  const piu = (t, q) => (q.u === 'giorni' ? t + q.n * 864e5 : q.u === 'settimane' ? t + q.n * 7 * 864e5 : piuMesi(t, q.mesi));
-  const meno = (t, q) => (q.u === 'giorni' ? t - q.n * 864e5 : q.u === 'settimane' ? t - q.n * 7 * 864e5 : piuMesi(t, -q.mesi));
-
-  const low = s =>
-    String(s || '')
-      .toLowerCase()
-      .replace(/[’`‘]/g, "'")
-      .replace(/\s+/g, ' ');
-  const pulito = s =>
-    String(s || '')
-      .replace(/\*\*/g, '')
-      .replace(/\s+/g, ' ')
-      .replace(/\s+([,.;:])/g, '$1')
-      .trim();
-  // una frase lunga si accorcia alla parola
-  const corto = (s, n = 220) => {
-    s = pulito(s);
-    if (s.length <= n) return s;
-    const c = s.slice(0, n);
-    return c.slice(0, Math.max(c.lastIndexOf(' '), n - 30)).replace(/[,;:\s]+$/, '') + '…';
-  };
-  const maiuscola = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
-
-  /* ---------- il testo: articoli e frasi, con la pagina ---------- */
-  // un'intestazione d'articolo: «Art. 3», «Articolo 3 -», «3) Durata», «3. DURATA», «ARTICOLO 3»
-  const TESTA =
-    /^\s*(?:(?:[Aa]rt(?:icolo)?\.?\s*\d+[a-z°]*(?:\s*(?:bis|ter))?)|(?:ARTICOLO\s+\d+)|(?:\d{1,2}\s*[.)]\s+[A-ZÀ-Ú][A-ZÀ-Úa-zà-ù'’ ,]{2,70}(?:[.:–-]|$))|(?:PREMESS[OAE]\b.*))/;
-  function segmenta(pagine) {
-    const righe = [];
-    for (const pg of pagine) {
-      const t = String(pg.testo ?? pg.body ?? pg.text ?? '')
-        .replace(/\r/g, '')
-        .replace(/\*\*/g, '')
-        .replace(/([a-zà-ù])-\n([a-zà-ù])/g, '$1$2')
-        .replace(/[ \t\u00a0]+/g, ' ');
-      // la fine della pagina non chiude il paragrafo: una frase può continuare nella pagina dopo
-      for (const r of t.split('\n')) if (r.trim()) righe.push({ t: r, p: pg.p ?? pg.n ?? 1 });
-    }
-    const art = [];
-    let cur = { titolo: 'Premesse', righe: [], p: righe[0]?.p ?? 1 };
-    for (const r of righe) {
-      const x = r.t.trim();
-      if (TESTA.test(x) && x.length < 160 && !/^\d{1,2}\s*[.)]\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+/.test(x)) {
-        if (cur.righe.some(y => y.t.trim()) || art.length) art.push(cur);
-        cur = { titolo: x.replace(/\s+/g, ' ').slice(0, 90), righe: [], p: r.p };
-      } else cur.righe.push(r);
-    }
-    art.push(cur);
-    const frasi = [];
-    const articoli = art.map((a, k) => {
-      // paragrafi: righe unite, una riga vuota li separa; ogni pezzo ricorda la pagina da cui viene
-      let corpo = '';
-      const pezzi = [];
-      for (const r of a.righe) {
-        const x = r.t.trim();
-        if (!x) {
-          if (corpo && !corpo.endsWith('\n')) corpo += '\n';
-          continue;
-        }
-        pezzi.push([corpo.length + (corpo && !corpo.endsWith('\n') ? 1 : 0), r.p]);
-        corpo += (corpo && !corpo.endsWith('\n') ? ' ' : '') + x;
-      }
-      const paginaA = i => {
-        let p = a.p;
-        for (const [o, q] of pezzi) if (o <= i) p = q;
-        return p;
-      };
-      let da = 0;
-      const fr = corpo
-        // non dopo un titolo o un'abbreviazione («Sig. Mario», «art. 3»)
-        .split(
-          /(?<=[.;:])(?<!\b(?:[Ss]ig|[Ss]igg|[Ss]ig\.ra|[Dd]ott|[Dd]ott\.ssa|[Aa]vv|[Ii]ng|[Aa]rch|[Gg]eom|[Rr]ag|[Pp]rof|[Ss]pett|[Ee]gr|[Gg]ent|n|nr|[Aa]rt|[Aa]rtt|pag|cfr)\.)\s+(?=[A-ZÀ-Ú«"(])|\n+/,
-        )
-        .map(x => x.trim())
-        .filter(Boolean)
-        .map(x => {
-          const at = corpo.indexOf(x, da);
-          if (at >= 0) da = at + x.length;
-          return { t: x, l: low(x), art: k, i: frasi.length + 0, p: paginaA(Math.max(at, 0)) };
-        });
-      fr.forEach(f => {
-        f.i = frasi.length;
-        frasi.push(f);
-      });
-      const nome = low(a.titolo)
-        .replace(/^(?:art(?:icolo)?\.?\s*\d+[a-z°]*(?:\s*(?:bis|ter))?|articolo\s+\d+|\d{1,2}\s*[.)])\s*[-–—:.)]?\s*/, '')
-        .trim();
-      const num = (/(\d+)/.exec(a.titolo) || [])[1] || '';
-      return { titolo: a.titolo, nome, num: k === 0 && a.titolo === 'Premesse' ? '' : num, frasi: fr, p: a.p };
-    });
-    return { articoli, frasi, testo: righe.map(r => r.t).join('\n') };
-  }
-
+  const {
+    DATA,
+    NUM,
+    RIGA0,
+    TESTA,
+    TRA,
+    coda,
+    corto,
+    date,
+    durataMesi,
+    durataTesto,
+    eur,
+    gg,
+    importi,
+    iso,
+    low,
+    maiuscola,
+    meno,
+    numero,
+    perc,
+    piu,
+    piuMesi,
+    pulito,
+    qta,
+    segmenta,
+    unita,
+  } = TestoContratto;
   /* ---------- che contratto è ---------- */
   // prima il titolo (le prime righe), poi il testo intero: il titolo dice il tipo meglio di tutto il resto
   const TIPI = [
@@ -271,7 +105,7 @@ export const DatiContratto = (() => {
   const SOCIETA =
     /\b(?:s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc(?:ietà|\.)\s|società\b|coop(?:erativa)?\b|onlus\b|associazione\b|fondazione\b|consorzio\b|ente\b|comune di\b|ltd\b|gmbh\b|inc\.?\b|ditta\b|studio\b|azienda\b|istituto\b|universit|banca\b|s\.?\s?s\.?\b)/i;
   const TITOLI =
-    /^(?:(?:il|la|lo|l['’]|e|tra|fra|ed)\s+)*(?:(?:sig(?:\.|nor[ae]?)?(?:\s*ra|\.ra)?|sig\.ra|dott(?:\.|ore|oressa)?(?:\s*ssa|\.ssa)?|avv(?:\.|ocato)?|ing(?:\.|egner)?|arch\.?|geom\.?|rag\.?|prof(?:\.|essor)?(?:\.ssa|essa)?|notaio|on\.)\s*)+/i;
+    /^(?:(?:il|la|lo|l['’]|e|tra|fra|ed)\s+)*(?:(?:sig(?:\.|nor[ae]?)?(?:\s*ra|\.ra)?|sig\.ra|dott(?:\.|ore|oressa)?(?:\s*ssa|\.ssa)?|avv(?:\.|ocato)?|ing(?:\.|egner)?|arch\.?|geom\.?|rag\.?|prof(?:\.|essor)?(?:\.ssa|essa)?|notaio|on\.)(?![a-zà-ù])\s*)+/i;
   const datiParte = (chunk, ruolo) => {
     const c = pulito(chunk)
       .replace(/^[,;:\s]+|[,;:\s]+$/g, '')
@@ -357,6 +191,20 @@ export const DatiContratto = (() => {
         if (p && (p.cf || p.piva || p.sede || p.nascita || pezzi.length > 1)) out.push(p);
       });
     }
+    // condizioni generali senza preambolo: le parti stanno nelle definizioni («Venditore»: Delta Shop S.r.l., con sede…;
+    // per «Cliente» si intende il consumatore che…)
+    if (!out.length) {
+      const F = S.frasi.slice(0, 40);
+      for (let j = 0; j < F.length && out.length < 4; j++) {
+        const m =
+          /^[«"“]\s*([A-ZÀ-Ú][\wÀ-ú'’ ]{1,30}?)\s*[»"”]\s*[:–-]\s*(.*)$/.exec(F[j].t) ||
+          /^per\s+[«"“]\s*([A-ZÀ-Ú][\wÀ-ú'’ ]{1,30}?)\s*[»"”]\s+si intende\s+(.+)$/i.exec(F[j].t);
+        if (!m || !RUOLI_NOTI.test(m[1])) continue;
+        const resto = (m[2].trim() || F[j + 1]?.t || '').replace(/\.$/, '');
+        const p = datiParte(resto, maiuscola(m[1].toLowerCase()));
+        if (p) out.push({ ...p, nome: maiuscola(p.nome) });
+      }
+    }
     return out.slice(0, 6);
   }
 
@@ -393,6 +241,21 @@ export const DatiContratto = (() => {
       ['mansione', 'Mansione'],
       ['corrispettivo', 'Retribuzione'],
       ['orario', 'Orario'],
+      ['firma', 'Data e luogo di firma'],
+    ],
+    // riservatezza: non ha prezzo né pagamenti; preliminare: il prezzo e il termine per l'atto definitivo
+    nda: [
+      ['parti', 'Le parti'],
+      ['oggetto', 'Oggetto'],
+      ['durata', 'Durata'],
+      ['foro', 'Foro competente'],
+      ['firma', 'Data e luogo di firma'],
+    ],
+    preliminare: [
+      ['parti', 'Le parti'],
+      ['oggetto', 'Oggetto'],
+      ['corrispettivo', 'Prezzo'],
+      ['consegna', 'Termine per l’atto definitivo'],
       ['firma', 'Data e luogo di firma'],
     ],
     consumo: [
@@ -494,7 +357,7 @@ export const DatiContratto = (() => {
     const fimm = una(/\b(?:sit[oa]|ubicat[oa]|situat[oa])\s+(?:in|a|nel comune di)\b|unità immobiliare|immobile sito/);
     if (fimm) {
       const m =
-        /(?:sit[oa]|ubicat[oa]|situat[oa])\s+(?:in|a|nel comune di)\s+(.+?)(?=,\s*(?:compost|della superficie|di (?:mq|circa)|identificat|censit|da destinare|al piano|piano)|\.\s|;|$)/i.exec(
+        /(?:sit[oa]|ubicat[oa]|situat[oa])\s+(?:in|a|nel comune di)\s+(.+?)(?=,\s*(?:compost|della superficie|di (?:mq|circa)|identificat|censit|da destinare|al piano|piano|secondo|come|per|con)\b|(?<!\bn)\.\s|;|\.?$)/i.exec(
           fimm.t,
         );
       if (m) add('oggetto', 'immobile', 'Immobile', pulito(m[1]).replace(/[,.]$/, ''), fimm);
@@ -528,13 +391,13 @@ export const DatiContratto = (() => {
       const m = /(?:destin(?:at\w*|are)|adibit\w*)\s+((?:esclusivamente\s+)?(?:a|ad)\s+[^,.;]+)|locat\w* per (l['’]esercizio[^.;]+)/.exec(fuso.t);
       add('oggetto', 'uso', 'Uso consentito', m ? maiuscola(pulito(m[1] || m[2])) : corto(fuso.t, 200), fuso);
     }
-    const fluogo = una(/(?:presso la sede|luogo di (?:esecuzione|consegna|lavoro)|sede di lavoro|consegna\w* (?:presso|a|in))/, {
+    const fluogo = una(/(?:presso la sede|luogo di (?:esecuzione|consegna|lavoro)|sede di lavoro|consegna\w* (?:presso|a|in)\b)/, {
       tit: /luogo|sede|consegna/,
       not: /foro|tribunale|domicilio/,
     });
     if (fluogo && !/^(?:il|la)\s+(?:locatore|conduttore)/.test(fluogo.l) && T.id !== 'lavoro') {
       const m =
-        /(?:presso|sede di lavoro\s*(?:è|:)?|luogo di (?:esecuzione|consegna|lavoro)\s*(?:è|:)?|consegnat\w* (?:presso|a|in))\s+(.+?)(?=\.\s+[A-ZÀ-Ú]|\.$|;|$)/i.exec(
+        /(?:presso|sede di lavoro\s*(?:è|:)?|luogo di (?:esecuzione|consegna|lavoro)\s*(?:è|:)?|consegnat\w* (?:presso|a|in)\b)\s+(.+?)(?=\.\s+[A-ZÀ-Ú]|\.$|;|$)/i.exec(
           fluogo.t,
         );
       add('oggetto', 'luogo', 'Luogo di esecuzione', m ? corto(m[1], 140) : corto(fluogo.t, 160), fluogo);
@@ -542,10 +405,10 @@ export const DatiContratto = (() => {
 
     /* durata */
     const fdurata = una(
-      /\bdurata\b|stipulat\w* per|per (?:la durata|il periodo|un periodo) di|valid\w* (?:per|fino)|tempo (?:in)?determinato|ha effetto dal|decorr|a decorrere|con effetto|scad(?:e|rà|enza)/,
+      /\bdurata\b|stipulat\w* per|per (?:la durata|il periodo|un periodo) di|valid\w* (?:per|fino)|tempo (?:in)?determinato|ha effetto dal|decorr|a decorrere|con effetto|scad(?:e|rà|enza)|ultimat\w* entro|da ultimare entro|termine (?:per l['’]ultimazione|di esecuzione)/,
       {
-        tit: /durata|decorrenza|termine|validit|assunzione/,
-        not: /periodo di prova|garanzi|riservatezz/,
+        tit: /durata|decorrenza|termine|validit|assunzione|tempi|esecuzione/,
+        not: T.id === 'nda' ? /periodo di prova/ : /periodo di prova|garanzi|riservatezz/,
       },
     );
     let inizio = null,
@@ -576,8 +439,14 @@ export const DatiContratto = (() => {
       }
     } else add('durata', 'inizio', 'Decorrenza', gg(inizio), fdurata, { iso: iso(inizio) });
     if (indeterminato) add('durata', 'durata', 'Durata', 'A tempo indeterminato', fdurata);
-    else if (qd) add('durata', 'durata', 'Durata', durataTesto(qd), fdurata, { mesi: qd.mesi });
-    else if (inizio != null && fine != null) {
+    else if (qd) {
+      // «ultimati entro 120 giorni dalla consegna del cantiere»: da quando si contano
+      const da =
+        /(?:ultimat|ultimare|esecuzione)[^.]*?entro[^.]*?giorni\s+(dall?['’a]\s?(?:data (?:di|della) )?(?:consegna|inizio|firma|sottoscrizione)[^,.;]{0,30})/.exec(
+          fdurata.l,
+        );
+      add('durata', 'durata', 'Durata', durataTesto(qd) + (da ? ' ' + coda(da[1]) : ''), fdurata, { mesi: qd.mesi });
+    } else if (inizio != null && fine != null) {
       const m = Math.round((fine + 864e5 - inizio) / (30.44 * 864e5));
       add('durata', 'durata', 'Durata', durataMesi(m), fdurata, { mesi: m });
     }
@@ -664,19 +533,34 @@ export const DatiContratto = (() => {
             const r = primoRuolo(testa) || primoRuolo(f.l);
             return r ? maiuscola(r) : '';
           })();
+      // «può recedere entro 14 giorni dalla consegna»: un termine per recedere, non un preavviso
+      const entro = !/preavvis/.test(f.l) && /entro (\d+|quattordici|trenta|sessanta) giorni\s+(dall?['’a]\s?[^,.;]{3,40})/.exec(f.l);
+      if (entro && !esclusa) {
+        const v = `${chi ? chi + ': ' : ''}entro ${numero(entro[1])} giorni ${coda(entro[2])}${/senza (?:indicarne|specificarne|dover indicare|alcuna)[^.]{0,12}motiv|senza motivazion/.test(f.l) ? ', senza motivo' : ''}`;
+        recessi.push({ f, v });
+        add('durata', 'recesso', recessi.length > 1 ? `Recesso (${recessi.length})` : 'Recesso', v, f);
+        continue;
+      }
       const q = preavviso(f);
       const fo = forma(f.l);
       const gravi = /gravi motivi|giusta causa/.test(f.l);
       const pen = importi(f.t)[0];
       const solo = /\bsolo\b|\bsoltanto\b|esclusivamente/.test(f.l);
-      if (!q && !esclusa && !gravi && !/in qualsiasi momento|ad nutum|liberamente/.test(f.l)) continue;
+      const legge = !q && /preavviso (?:previsto|stabilito|indicato|di legge)[^.]{0,30}?(?:(art\.\s?\d+\w*(?:\s?c\.c\.)?)|$|[,.;])/.exec(f.l);
+      if (!q && !esclusa && !gravi && !legge && !/in qualsiasi momento|ad nutum|liberamente/.test(f.l)) continue;
       const v = esclusa
         ? `${chi ? chi + ': ' : ''}escluso`
         : [
             chi || 'Recesso',
             solo ? '(solo questa parte)' : '',
             gravi ? 'per gravi motivi' : /in qualsiasi momento|ad nutum|liberamente/.test(f.l) ? 'in qualsiasi momento' : '',
-            q ? `con ${durataTesto(q)} di preavviso` : /senza preavviso/.test(f.l) ? 'senza preavviso' : '',
+            q
+              ? `con ${durataTesto(q)} di preavviso`
+              : legge
+                ? `con il preavviso di legge${legge[1] ? ` (${legge[1]})` : ''}`
+                : /senza preavviso/.test(f.l)
+                  ? 'senza preavviso'
+                  : '',
             fo ? `(${fo})` : '',
             pen ? `· pagando ${eur(pen.v)}` : '',
           ]
@@ -738,7 +622,39 @@ export const DatiContratto = (() => {
     ];
     const visti = new Set();
     let corrispettivo = null;
+    // il nome più vicino in un testo (l'ultimo che compare)
+    const nomeIn = t => {
+      let best = null,
+        bestAt = -1;
+      for (const n of NOMI) {
+        const re = new RegExp(n[0].source, 'g');
+        let m;
+        while ((m = re.exec(t))) if (m.index >= bestAt) ((best = n), (bestAt = m.index));
+      }
+      return best;
+    };
     for (const f of F) {
+      // una riga di tabella: il nome della colonna viene dalla frase che la introduce («il prezzo … nella tabella
+      // seguente»), la voce dalla riga stessa; il totale è il corrispettivo
+      if (f.riga) {
+        const intro = F.slice(0, f.i)
+          .reverse()
+          .find(g => g.art === f.art && !g.riga);
+        const n = (intro && nomeIn(intro.l)) || NOMI.find(n => n[0].test(A[f.art]?.nome || '')) || [null, 'Importo', 'soldi', null];
+        if (!n[1]) continue;
+        const x = importi(f.t)[0];
+        const tot = /\btotal|complessiv/i.test(f.riga);
+        const iva =
+          intro && /oltre (?:l['’])?i\.?v\.?a|pi[uù] i\.?v\.?a|i\.?v\.?a esclusa/.test(intro.l)
+            ? 'oltre IVA'
+            : intro && /i\.?v\.?a (?:inclusa|compresa)|comprendono l['’]i\.?v\.?a/.test(intro.l)
+              ? 'IVA inclusa'
+              : '';
+        const v = x ? [eur(x.v), iva].filter(Boolean).join(' ') : maiuscola(low(RIGA0.exec(f.t)?.[0].slice(f.riga.length).trim() || ''));
+        const it = add(n[2], 'importo', `${n[1]} · ${f.riga}`, v, f, x ? { n: x.v, ruolo: tot ? n[3] : null } : {});
+        if (tot && n[3] === 'corrispettivo' && it) corrispettivo = it;
+        continue;
+      }
       for (const x of importi(f.t)) {
         const prima = low(f.t.slice(Math.max(0, x.at - 90), x.at));
         // il nome più vicino prima dell'importo (o, se non c'è, quello della frase)
@@ -778,14 +694,44 @@ export const DatiContratto = (() => {
             : '';
         const lordo = best[1] === 'Retribuzione' ? (/lord/.test(ctx) ? 'lordi' : /nett/.test(ctx) ? 'netti' : '') : '';
         const v = [eur(x.v), per, lordo, iva].filter(Boolean).join(' ');
-        const it = add(best[2], 'importo', best[1], v, f, { n: x.v, ruolo: best[3] });
+        const nome =
+          best[1] === 'Caparra' && /confirmatori/.test(ctx)
+            ? 'Caparra confirmatoria'
+            : best[1] === 'Caparra' && /penitenzial/.test(ctx)
+              ? 'Caparra penitenziale'
+              : best[1];
+        const it = add(best[2], 'importo', nome, v, f, { n: x.v, ruolo: best[3] });
         if (best[3] === 'corrispettivo' && !corrispettivo) corrispettivo = it;
       }
     }
+    // agenzia, mediazione: la provvigione in percentuale
+    const fprov = !corrispettivo && una(/provvigion/, { not: /non (?:spetta|è dovuta)/ });
+    const pprov = fprov && /(\d{1,2}(?:[.,]\d{1,2})?\s*(?:%|per\s?cento))\s*(su[il]?\w*\s[^,.;]{3,70})?/i.exec(fprov.t);
+    if (pprov)
+      corrispettivo = add(
+        'soldi',
+        'importo',
+        'Provvigione',
+        [pprov[1].replace(/\s|per\s?cento/gi, '').replace(/%?$/, '%'), pprov[2] ? coda(pprov[2]) : ''].filter(Boolean).join(' '),
+        fprov,
+        { ruolo: 'corrispettivo' },
+      );
     if (corrispettivo) fatti.add('corrispettivo');
     else {
       const fg = una(/a titolo gratuito|gratuitamente|senza (?:alcun )?corrispettivo|non è dovuto (?:alcun )?corrispettivo|essenzialmente gratuito/);
+      // condizioni generali: «i prezzi sono quelli indicati sul sito»
+      const fsito =
+        !fg && una(/prezz\w*[^.]{0,40}?(?:indicat|pubblicat|riportat)\w* (?:sul sito|nel(?:l['’]|la |lo )?(?:sito|listino|catalogo|ordine|offerta|scheda))/);
       if (fg) add('soldi', 'corrispettivo', 'Corrispettivo', 'Nessuno: a titolo gratuito', fg);
+      else if (fsito) {
+        const dove = /(sul sito|nel(?:l['’]|la |lo )?(?:sito|listino|catalogo|ordine|offerta|scheda)\w*)/.exec(fsito.l)[1];
+        const iva = /comprend\w* (?:l['’])?i\.?v\.?a|i\.?v\.?a (?:inclusa|compresa)/.test(fsito.l)
+          ? ', IVA inclusa'
+          : /oltre (?:l['’])?i\.?v\.?a|i\.?v\.?a esclusa/.test(fsito.l)
+            ? ', oltre IVA'
+            : '';
+        add('soldi', 'corrispettivo', 'Prezzo', `Quello indicato ${dove}${iva}`, fsito);
+      }
     }
     const fmens = una(/\b(\d{2}|tredici|quattordici|dodici)\s+mensilit/, { tit: /retribuz|compens/ });
     if (fmens && T.id === 'lavoro')
@@ -807,7 +753,7 @@ export const DatiContratto = (() => {
       [/pagopa/, 'pagoPA'],
       [/in contanti|denaro contante|\bcontanti\b/, 'contanti'],
     ];
-    const fpag = tutte(/pagament|pagar|corrispost|versat|versament|bonifico|saldat|fattur|rate\b|rata\b/, {
+    const fpag = tutte(/pagament|pagar|pagat|corrispost|versat|versament|bonifico|saldat|saldo\b|fattur|liquidat|rate\b|rata\b/, {
       tit: /pagament|corrispettiv|canone|prezzo|fattur|compens|retribuz|modalit/,
       not: /contestaz|reclam|decadenza|penal|interess/,
     });
@@ -816,11 +762,12 @@ export const DatiContratto = (() => {
     if (modi.length) add('soldi', 'pagamento', 'Modalità di pagamento', maiuscola(modi.join(', ')), fmodo);
     const QUANDO = [
       /entro (?:e non oltre )?(?:il giorno )?(?:\d{1,2}|primo|cinque|dieci|quindici)(?: del mese| di ogni mese| di ciascun mese)/,
-      /entro (?:e non oltre )?\d{1,3}(?:\s*\(\w+\))?\s+giorni(?: dalla)?(?: data)?(?: (?:di )?(?:ricevimento (?:della )?)?fattura)?(?: fine mese)?/,
+      /entro (?:e non oltre )?\d{1,3}(?:\s*\(\w+\))?\s+giorni(?: dalla)?(?: data)?(?: (?:di )?(?:ricevimento (?:della )?)?fattura)?(?: fine mese)?(?: (?:presentazione|ricezione|emissione|consegna|richiesta)(?: (?:della|del|dello|di) \w+)?(?: di \w+)?)?/,
       /a \d{1,3} giorni (?:data fattura|d\.?f\.?)(?: fine mese)?/,
       /\b(?:in )?rate (?:mensili|trimestrali|semestrali|annuali|bimestrali)(?: anticipate| posticipate)?/,
       /(?:fatturazione|fatturat\w*|pagamento|pagabil\w*) (?:in via )?(?:mensile|trimestrale|semestrale|annuale|anticipat\w*|posticipat\w*)(?: anticipat\w*| posticipat\w*)?/,
       /alla (?:firma|sottoscrizione|consegna|stipula|fine dei lavori)/,
+      /(?:liquidat\w*|pagat\w*|corrispost\w*|fatturat\w*) (?:mensilmente|trimestralmente|semestralmente|annualmente)/,
       /a stato di avanzamento(?: lavori)?|\bsal\b/,
     ];
     const quando = [];
@@ -912,7 +859,7 @@ export const DatiContratto = (() => {
         add('garanzie', 'penale', 'Penale', corto(f.t, 200), f);
         continue;
       }
-      const v = [imp ? eur(imp.v) : p ? p : '', ogni ? `per ogni ${ogni[1].trim()}` : '', cap ? `(massimo ${cap[1].replace(/\s/g, '')})` : '']
+      const v = [imp ? eur(imp.v) : p ? p : '', ogni ? `per ogni ${coda(ogni[1])}` : '', cap ? `(massimo ${cap[1].replace(/\s/g, '')})` : '']
         .filter(Boolean)
         .join(' ');
       if (!voci.some(x => x.k === 'importo' && x.l === 'Penale' && x.f?.i === f.i)) add('garanzie', 'penale', 'Penale', v, f);
@@ -922,7 +869,7 @@ export const DatiContratto = (() => {
       }
       fatti.add('penale');
     }
-    const fgar = una(/garantisc\w*|garanzia (?:per|di|della durata)|in garanzia/, {
+    const fgar = una(/garantisc\w*|garanzia (?:per|di|della durata|legale|convenzional)|in garanzia/, {
       tit: /garanzi/,
       not: /a garanzia (?:delle|degli|dell['’]|del)|deposito|cauzion|fideiuss|garanzie? (?:bancari|assicurativ)/,
     });
@@ -1026,10 +973,11 @@ export const DatiContratto = (() => {
     }
 
     /* obblighi e vincoli */
-    const fris = una(/riservat|confidenzial|segreto|non divulg/, {
-      tit: /riservatezz|confidenzial|segreto/,
-      not: /riservato il diritto|si riserva|riservata la facoltà/,
-    });
+    const RIS = [
+      /riservat|confidenzial|segreto|non divulg/,
+      { tit: /riservatezz|confidenzial|segreto/, not: /riservato il diritto|si riserva|riservata la facoltà/ },
+    ];
+    const fris = tutte(...RIS).find(f => /durata|per (?:un periodo di )?\d|anni|mesi/.test(f.l) && qta(f.l)) || una(...RIS);
     if (fris) {
       const q = qta(fris.l.replace(/^.*?(?:per|durante)/, ''));
       add(
@@ -1040,14 +988,14 @@ export const DatiContratto = (() => {
         fris,
       );
     }
-    const fnc = una(/non concorrenza|attività (?:in )?concorrent|concorrenza sleale|astenersi dal(?:lo)? svolgere|patto di non/);
+    const fnc = una(/non concorrenza|attività (?:in )?concorrent|in concorrenza con|concorrenza sleale|astenersi dal(?:lo)? svolgere|patto di non/);
     if (fnc) {
       const q = qta(fnc.l);
       add(
         'obblighi',
         'concorrenza',
         'Non concorrenza',
-        `Sì${q && q.u !== 'ore' ? `, per ${durataTesto(q)}` : ''}${/territorio|provincia|regione|italia|comune/.test(fnc.l) ? ' (con limiti di territorio)' : ''}`,
+        `Sì${q && q.u !== 'ore' ? `, per ${durataTesto(q)}` : ''}${/territorio|provinc|regione|italia|comune|zona/.test(fnc.l) ? ' (con limiti di territorio)' : ''}`,
         fnc,
         { avviso: true },
       );
@@ -1060,7 +1008,10 @@ export const DatiContratto = (() => {
     const fesc = una(/in esclusiva|diritto di esclusiva|patto di esclusiva|esclusiva (?:di|per|territoriale|di zona)|in via esclusiva (?:per|nel|nella|la)/, {
       not: /foro|competente|tribunale|giurisdizion/,
     });
-    if (fesc) add('obblighi', 'esclusiva', 'Esclusiva', corto(fesc.t, 200), fesc);
+    if (fesc) {
+      const zona = /nella zona (?:delle |della |del |dei |di )?([^,.;]+)/.exec(fesc.t);
+      add('obblighi', 'esclusiva', 'Esclusiva', zona ? `Sì, zona: ${coda(zona[1])}` : corto(fesc.t, 200), fesc);
+    }
     const vieta = (re, k, l) => {
       const f = una(re);
       if (!f) return;
@@ -1130,11 +1081,15 @@ export const DatiContratto = (() => {
       tit: /foro|controversi|competenz|giurisdizion|legge/,
     });
     if (ffor) {
-      const m =
+      let m =
         /(?:foro|tribunale)\s+(?:(?:competente|esclusivo|esclusivamente competente)\s+)?(?:è\s+|sarà\s+)?(?:quello\s+)?(?:di|del)\s+([A-ZÀ-Ú][a-zà-ù'’]+(?:\s+(?:di|del|sul|in|nell['’]|d['’])?\s*[A-ZÀ-Ú][a-zà-ù'’]+)?)/.exec(
           ffor.t,
         ) || /\b(?:di|del)\s+([A-ZÀ-Ú][a-zà-ù'’]+)\b/.exec(ffor.t.slice(ffor.l.indexOf('foro')));
-      const consumatore = /(?:foro|residenza|domicilio) del consumatore/.test(ffor.l);
+      const res = /(?:foro|giudice)[^.]{0,30}?(?:residenza|domicilio)[^.]{0,25}?(?:del|dell['’])\s*(consumatore|cliente|utente|acquirente|committente)/.exec(
+        ffor.l,
+      );
+      if (res) m = null;
+      const consumatore = res || /(?:foro|residenza|domicilio) del consumatore/.test(ffor.l);
       const giudice = !m && /giudice (del luogo[^,.(]*)/.exec(ffor.l);
       add(
         'fine',
@@ -1143,7 +1098,9 @@ export const DatiContratto = (() => {
         m
           ? `${m[1]}${/esclusiv/.test(ffor.l) ? ' (esclusivo)' : ''}`
           : consumatore
-            ? 'Quello del consumatore'
+            ? res
+              ? `Quello della residenza del ${maiuscola(res[1])}`
+              : 'Quello del consumatore'
             : giudice
               ? maiuscola('giudice ' + giudice[1].trim())
               : corto(ffor.t, 160),

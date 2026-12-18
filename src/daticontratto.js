@@ -1,8 +1,8 @@
 import { workspace } from './app/attrezzi-pdf.js';
-import { carica, copyText, download, pdfSafe, plural, showResult, toast } from './app/avvio.js';
+import { carica, copyText, download, pdfSafe, plural, renderPageCanvas, showResult, toast } from './app/avvio.js';
 import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
-import { PDFDocument, PDFLib, StandardFonts, librerie } from './app/librerie.js';
+import { PDFDocument, PDFLib, StandardFonts, librerie, pdfDocument, pdfjsLib } from './app/librerie.js';
 import { handoff } from './app/navigazione.js';
 import { makeOcrWorker } from './app/ocr-motore.js';
 import { DatiContratto } from './daticontratto-kit.js';
@@ -47,6 +47,9 @@ export async function startDatiContratto(stage, files = []) {
           docs.push({
             nome: f.name,
             file: f,
+            // le pagine si mostrano solo per i PDF; quelle lette con l'OCR non hanno il testo per evidenziare la frase
+            pdf: /\.pdf$/i.test(f.name) || f.type === 'application/pdf',
+            ocr: new Set(pagine.filter(p => p.ocr).map(p => p.p)),
             testo,
             info: `${r.kind}${pagine.some(p => p.ocr) ? ', letto con l’OCR' : ''} · ${plural(pagine.length, 'pagina', 'pagine')}`,
             R: testo.trim().split(/\s+/).length >= 30 ? DatiContratto.estrai(pagine.map(p => ({ p: p.p, testo: p.body }))) : null,
@@ -149,6 +152,104 @@ export async function startDatiContratto(stage, files = []) {
       }
     }
     disegnaSide();
+  }
+  /* la pagina del PDF da cui viene il dato, con la frase evidenziata: il PDF si apre una volta per contratto */
+  const pdfDi = d => (d._pdf ||= d.file.arrayBuffer().then(b => pdfDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise));
+  const norm = s =>
+    String(s)
+      .toLowerCase()
+      .replace(/[\s\u00ad\-‐–]+/g, '');
+  // i rettangoli della frase nella pagina, in frazioni della pagina (la figura si può ridimensionare)
+  async function rettangoli(page, frase) {
+    const vp = page.getViewport({ scale: 1 }),
+      tc = await page.getTextContent();
+    let tutto = '';
+    const di = [],
+      da = [];
+    tc.items.forEach((it, k) => {
+      const n = norm(it.str || '');
+      da[k] = tutto.length;
+      for (let i = 0; i < n.length; i++) di.push(k);
+      tutto += n;
+    });
+    const q = norm(frase);
+    if (q.length < 6) return [];
+    const a = tutto.indexOf(q.slice(0, 40));
+    if (a < 0) return [];
+    const e = tutto.indexOf(q.slice(-30), a),
+      b = e >= 0 ? e + Math.min(30, q.length) - 1 : Math.min(tutto.length - 1, a + q.length - 1);
+    const out = [];
+    for (const k of [...new Set(di.slice(a, b + 1))]) {
+      const it = tc.items[k],
+        n = norm(it.str).length || 1;
+      const t = pdfjsLib.Util.transform(vp.transform, it.transform),
+        alto = Math.hypot(t[2], t[3]) || 10;
+      // la prima e l'ultima riga solo dalla frase in poi (o fino alla sua fine)
+      const i0 = Math.max(0, a - da[k]) / n,
+        i1 = Math.min(n, b + 1 - da[k]) / n;
+      const x = t[4] + it.width * i0,
+        w = it.width * (i1 - i0);
+      if (w > 0) out.push([x / vp.width, (t[5] - alto) / vp.height, w / vp.width, (alto * 1.25) / vp.height]);
+    }
+    return out;
+  }
+  // l'aspetto della figura e dell'evidenziazione sta qui (con i colori del sistema visivo), così il foglio di stile non cresce
+  const EVIDENZA = {
+    position: 'absolute',
+    background: 'var(--warn-soft)',
+    outline: '2px solid var(--warn)',
+    mixBlendMode: 'multiply',
+    borderRadius: '2px',
+    pointerEvents: 'none',
+  };
+  const PICCOLA = 'margin:10px 0 0;cursor:zoom-in',
+    GRANDE =
+      'position:fixed;inset:var(--s-4);z-index:60;margin:0;padding:var(--s-3);overflow:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);cursor:zoom-out',
+    TELA = 'position:relative;min-height:120px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);overflow:hidden';
+  function figuraPagina(d, f) {
+    const tela = h('div', { class: 'dc-pag-c' }),
+      nota = h('figcaption', { class: 'small muted' }, `Pagina ${f.p}`);
+    const fig = h(
+      'figure',
+      {
+        class: 'dc-pag',
+        title: 'Ingrandisci la pagina',
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `Pagina ${f.p} del contratto, con la frase evidenziata: ingrandisci`,
+      },
+      tela,
+      nota,
+    );
+    const grande = on => {
+      fig.classList.toggle('big', on);
+      fig.style.cssText = on ? GRANDE : PICCOLA;
+      tela.style.cssText = TELA + (on ? ';max-width:900px;margin:0 auto' : '');
+    };
+    grande(false);
+    fig.onclick = () => grande(!fig.classList.contains('big'));
+    fig.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), grande(!fig.classList.contains('big')));
+      if (e.key === 'Escape') grande(false);
+    };
+    (async () => {
+      const doc = await pdfDi(d);
+      if (f.p > doc.numPages) return fig.remove();
+      const page = await doc.getPage(f.p);
+      const [{ canvas }, R] = await Promise.all([renderPageCanvas(doc, f.p, 144), d.ocr.has(f.p) ? [] : rettangoli(page, f.t)]);
+      if (!fig.isConnected && !document.contains(side)) return;
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'display:block;width:100%;height:auto';
+      tela.replaceChildren(
+        canvas,
+        ...R.map(([x, y, w, hh]) =>
+          h('span', { class: 'dc-hl', style: { ...EVIDENZA, left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` } }),
+        ),
+      );
+      if (R.length) tela.querySelector('.dc-hl').scrollIntoView?.({ block: 'nearest' });
+      nota.textContent = `Pagina ${f.p}${R.length ? ', con la frase evidenziata' : d.ocr.has(f.p) ? ' (pagina scansionata: la frase è nel riquadro sopra)' : ''} · tocca per ingrandire`;
+    })().catch(() => fig.remove());
+    return fig;
   }
   const corrisponde = v => !filtro || (v.l + ' ' + v.v).toLowerCase().includes(filtro);
   function lista(vv, etichetta = v => v.l) {
@@ -390,6 +491,7 @@ export async function startDatiContratto(stage, files = []) {
                     h('b', {}, `${sel.l}: ${sel.v}`),
                     sel.f ? h('blockquote', { class: 'dc-q' }, sel.f.t) : h('p', { class: 'small muted' }, 'Ricavato dall’insieme del testo.'),
                     fonte(R, sel) ? h('p', { class: 'small muted' }, fonte(R, sel)) : null,
+                    sel.f && d.pdf && d.file && sel.f.p ? figuraPagina(d, sel.f) : null,
                   ),
                 ]
               : []),

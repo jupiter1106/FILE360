@@ -162,10 +162,16 @@ export function modificaScrittura(md) {
     if (daTocco || matchMedia('(pointer: coarse)').matches) {
       // al tocco: maniglie per allargare la selezione e il menu sotto la parola (il dito non lo copre)
       mostraManiglie();
-      const o = md.selOffsets(ed.el),
-        r = o && rettangoloA(ed.el, Math.min(o[0], o[1]));
-      menu(Math.max(8, e.clientX - 150), r ? r.top - 64 : e.clientY - 64, true);
+      barra(e.clientX, e.clientY);
     } else menu(e.clientX, e.clientY);
+  }
+  // la barra del tocco sopra l'inizio della selezione (anche dopo aver mosso le maniglie, come sui telefoni)
+  function barra(x, y) {
+    const ed = md.editing,
+      o = ed && md.selOffsets(ed.el),
+      r = o && rettangoloA(ed.el, Math.min(o[0], o[1]));
+    if (r) x = r.left;
+    menu(Math.max(8, x - 150), r ? r.top - 64 : y - 64, true);
   }
 
   /* ---------- telefono: pressione lunga e maniglie della selezione ---------- */
@@ -244,7 +250,7 @@ export function modificaScrittura(md) {
       togliManiglie();
       maniglie = [0, 1].map(lato => {
         // il pallino sopra l'inizio e sotto la fine; il cerchio trasparente intorno è largo quanto un dito
-        const m = h('div', { class: 'ed-man', role: 'presentation' }, h('i', { style: lato ? { bottom: '-25px' } : { top: '-25px' } }));
+        const m = h('div', { class: 'ed-man', role: 'presentation' }, h('i', { style: lato ? { bottom: '-24px' } : { top: '-24px' } }));
         m.addEventListener('pointerdown', ev => trascinaManiglia(ev, lato));
         ov.append(m);
         return m;
@@ -274,8 +280,10 @@ export function modificaScrittura(md) {
     const fermo = lato ? Math.min(o[0], o[1]) : Math.max(o[0], o[1]);
     // il dito sta sotto la maniglia: si guarda la riga un po' più su
     const dy = ev.clientY - m.getBoundingClientRect().top;
+    let e0 = ev;
     const mv = e => {
       if (md.editing !== ed) return;
+      e0 = e;
       const k = offsetAtPoint(ed.el, e.clientX, e.clientY - dy + 4);
       if (k == null) return;
       seleziona(ed.el, Math.min(fermo, k), Math.max(fermo, k));
@@ -285,7 +293,9 @@ export function modificaScrittura(md) {
       m.removeEventListener('pointermove', mv);
       m.removeEventListener('pointerup', su);
       m.removeEventListener('pointercancel', su);
-      if (md.editing === ed) ed.el.focus();
+      if (md.editing !== ed) return;
+      ed.el.focus();
+      if (maniglie) barra(e0.clientX, e0.clientY);
     };
     m.addEventListener('pointermove', mv);
     m.addEventListener('pointerup', su);
@@ -454,10 +464,13 @@ export function modificaScrittura(md) {
      Il testo del secondo passa in fondo al primo; il secondo resta vuoto (così il suo testo originale esce dal PDF) o
      sparisce se era una casella aggiunta. Non sulle scansioni (le lettere vere stanno nel loro riquadro) né nelle celle. */
   const unibile = it => it && it.type === 'text' && !it.scan && it.kind !== 'cell' && !it.inGrid;
+  const scansioneUnibile = it => it && it.type === 'text' && !!it.scan && it.kind !== 'cell' && !it.inGrid;
   function uniscoParagrafi(ev, it, el) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return false;
     if (ev.key !== 'Backspace' && ev.key !== 'Delete') return false;
-    if (!unibile(it) || md.live) return false;
+    // anche il testo delle scansioni (riscritto con le sue lettere), ma solo con un altro testo di scansione
+    const scan = !!it?.scan;
+    if (scan ? !scansioneUnibile(it) : !unibile(it) || md.live) return false;
     const o = md.selOffsets(el);
     if (!o || o[0] !== o[1]) return false;
     const indietro = ev.key === 'Backspace',
@@ -468,29 +481,127 @@ export function modificaScrittura(md) {
     const b = vicino(el, indietro, er.left + 2, c, 12);
     if (!b) return false;
     // l'altro deve poter ricevere il testo: niente scansioni né celle (si guarda prima di convertirlo)
+    const adatto = x => (scan ? scansioneUnibile(x) : unibile(x));
     if (b.x.classList.contains('it-text')) {
-      if (!unibile(md.find(b.x.dataset.id)?.it)) return false;
+      if (!adatto(md.find(b.x.dataset.id)?.it)) return false;
     } else {
       const bl = (md.pageData.get(md.viewer.page - 1)?.blocks || []).find(x => x.key === b.x.dataset.key);
-      if (!bl || bl.scan || bl.kind === 'cell') return false;
+      if (!bl || !!bl.scan !== scan || bl.kind === 'cell') return false;
     }
     ev.preventDefault();
     md.finishEdit({ keep: true });
     const altro = bloccoDi(b.x);
-    if (!unibile(altro)) return true;
+    if (!adatto(altro)) return true;
     const [primo, secondo] = indietro ? [altro, it] : [it, altro];
     const k = md.textOf(primo.runs).length;
     primo.runs = [...primo.runs, ...secondo.runs.map(r => ({ ...r }))];
     secondo.runs = [];
+    if (scan) {
+      // le parole vere di tutti e due i paragrafi restano a disposizione per riscrivere il testo con le lettere della pagina
+      const P = primo.scan,
+        S = secondo.scan,
+        x0 = Math.min(P.box.x, S.box.x),
+        x1 = Math.max(P.box.x + P.box.w, S.box.x + S.box.w),
+        unione = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+      primo.scan = {
+        ...P,
+        lines: [...P.lines, ...S.lines],
+        box: { x: x0, w: x1 - x0 },
+        fs: unione(P.fs, S.fs),
+        szs: unione(P.szs, S.szs),
+        styles: unione(P.styles, S.styles),
+      };
+    }
     delete primo._fresh;
     delete secondo._fresh;
     md.relayout(primo);
+    // la riscrittura con le lettere della scansione segue il riquadro del testo unito (come quando lo si allarga)
+    if (scan)
+      Object.assign(primo.scan, { box: { x: primo.scan.box.x, w: Math.max(6, primo.scan.x0 + primo.w - primo.scan.box.x) }, wrap: primo.wrap, reflow: true });
     if (secondo.srcs?.length) md.relayout(secondo);
     else md.removeItem(secondo.id);
     md.commit();
     md.selId = primo.id;
     md.startTextEdit(primo);
     if (md.editing?.it === primo) seleziona(md.editing.el, k, k);
+    return true;
+  }
+  /* ---------- Invio divide il paragrafo in due (come in Word); Maiusc+Invio va a capo nello stesso ---------- */
+  // lo spazio tra due paragrafi: quello che c'è di solito nella pagina tra un blocco di testo e quello sotto
+  function spazioTraParagrafi(pi, lh) {
+    const B = (md.pageData.get(pi)?.blocks || []).filter(b => b.kind !== 'cell' && b.srcs?.length),
+      giu = B.map(b => ({ x0: b.box.x, x1: b.box.x + b.box.w, top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })).sort(
+        (a, b) => a.top - b.top,
+      ),
+      gap = [];
+    giu.forEach((a, i) => {
+      const b = giu.slice(i + 1).find(x => x.x0 < a.x1 && x.x1 > a.x0);
+      if (b && b.top > a.bot && b.top - a.bot < lh * 3) gap.push(b.top - a.bot);
+    });
+    gap.sort((a, b) => a - b);
+    const g = gap.length ? gap[gap.length >> 1] : lh * 0.5;
+    return Math.min(lh * 1.5, Math.max(lh * 0.25, g));
+  }
+  function taglia(runs, k) {
+    const a = [],
+      b = [];
+    let n = 0;
+    for (const r of runs) {
+      const L = r.t.length;
+      if (n + L <= k) a.push({ ...r });
+      else if (n >= k) b.push({ ...r });
+      else {
+        a.push({ ...r, t: r.t.slice(0, k - n) });
+        b.push({ ...r, t: r.t.slice(k - n) });
+      }
+      n += L;
+    }
+    return [a.filter(r => r.t), b.filter(r => r.t)];
+  }
+  function dividoParagrafo(ev, it, el) {
+    if (ev.key !== 'Enter' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing) return false;
+    if (!unibile(it) || md.live) return false;
+    ev.preventDefault();
+    let o = md.selOffsets(el);
+    if (!o) return true;
+    if (o[0] !== o[1]) {
+      document.execCommand('delete');
+      o = md.selOffsets(el);
+      if (!o) return true;
+    }
+    const k = Math.min(o[0], o[1]);
+    md.finishEdit({ keep: true });
+    const loc = md.find(it.id);
+    if (!loc) return true;
+    const [prima, dopo] = taglia(it.runs, k),
+      ultimo = prima[prima.length - 1] || it.runs[0] || it.def;
+    it.runs = prima;
+    delete it._fresh;
+    md.relayout(it);
+    const lh = it.lh || (ultimo?.sz || 11) * 1.2,
+      nuovo = {
+        id: md.nid(),
+        type: 'text',
+        kind: 'box',
+        x: it.x,
+        y: it.y + it.h + spazioTraParagrafi(loc.pi, lh),
+        w: it.w,
+        wrap: it.wrap,
+        lh: it.lh,
+        align: it.align,
+        indent: 0,
+        runs: dopo,
+        def: md.propsOf(dopo[0] || ultimo || {}),
+        _fresh: true,
+      };
+    md.items[loc.pi].push(nuovo);
+    md.relayout(nuovo);
+    // il primo pezzo vuoto di un blocco nuovo (Invio all'inizio di un testo aggiunto) resta come riga vuota
+    if (!prima.length && !it.srcs?.length) ((it.runs = [{ ...md.propsOf(ultimo || {}), t: ' ' }]), md.relayout(it));
+    md.commit();
+    md.selId = nuovo.id;
+    md.startTextEdit(nuovo);
+    if (md.editing?.it === nuovo) seleziona(md.editing.el, 0, 0);
     return true;
   }
   function vaiA(b, tasto, x) {
@@ -517,5 +628,5 @@ export function modificaScrittura(md) {
     else fine();
   }
 
-  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, offsetAtPoint });
+  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, dividoParagrafo, offsetAtPoint });
 }
