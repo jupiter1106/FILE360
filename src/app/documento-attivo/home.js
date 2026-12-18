@@ -100,10 +100,11 @@ export function homePanel() {
     // app installata con un documento già aperto: il file nuovo può aprirsi in una finestra sua (i due lavori restano distinti)
     if (attivo.S && Finestre.puoAprire()) {
       const nuovo = list.length === 1 ? list[0].name : plural(list.length, 'file', 'file');
-      const dove = await carica('FinestreMenu').then(m => m.FinestreMenu.dove(nuovo, cur().name, attivo.S.versions.length));
+      const { FinestreMenu } = await carica('FinestreMenu');
+      const dove = await FinestreMenu.dove(nuovo, cur().name, attivo.S.versions.length);
       if (!dove) return;
       if (dove === 'finestra') {
-        if (await Finestre.nuova(list)) return;
+        if (await FinestreMenu.nuova(list)) return;
         toast('Il browser non ha aperto la finestra nuova: il file si apre qui.', 'warn');
       }
       if (dirty() && !(await confirmReplace())) return;

@@ -33,6 +33,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     }
     ok(slugs.length >= 40 && !bad.length, `${slugs.length} pagine; senza contenuto: ${bad.join(', ')}`);
   });
+  await step('sitemap per i motori di ricerca: ogni pagina del sito con il suo indirizzo, e robots.txt la indica', async () => {
+    const dir = path.join(__dirname, '..', '..', 'dist', 'sito');
+    const sm = await (await fetch(`http://127.0.0.1:${PORT}/sitemap.xml`)).text(), rb = await (await fetch(`http://127.0.0.1:${PORT}/robots.txt`)).text();
+    const loc = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    const pagine = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'index.html')) && !/<meta name="robots" content="noindex"/.test(fs.readFileSync(path.join(dir, d, 'index.html'), 'utf8')));
+    const manca = pagine.filter(d => !loc.some(u => u.endsWith('/' + d + '/')));
+    ok(loc.length >= 40 && loc.every(u => /^https:\/\//.test(u)) && !manca.length && !/lastmod/.test(sm), `${loc.length} indirizzi; mancano: ${manca.join(', ')}`);
+    ok(/^Sitemap: https:\/\/\S+\/sitemap\.xml$/m.test(rb), 'robots.txt: ' + rb);
+  });
   await step('una pagina di strumento si apre direttamente, senza contenuto doppio', async () => {
     await page.goto(`http://127.0.0.1:${PORT}/oscurare-pdf/`); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
     const r = await page.evaluate(() => ({ main: document.querySelectorAll('main').length, h1: [...document.querySelectorAll('h1')].map(x => x.textContent), path: location.pathname }));

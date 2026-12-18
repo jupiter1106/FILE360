@@ -62,9 +62,9 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
   fs.writeFileSync(path.join(OUT, '404.html'), homeHtml);
   for (const t of tools) await write(t.slug + '/', t.id);
   await b.close(); srv.close();
-  const today = new Date().toISOString().slice(0, 10);
+  // niente data di modifica: sarebbe sempre «oggi» (Google la ignora se non è vera) e la build non darebbe gli stessi file
   if (SITE) fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + ['', ...tools.map(t => t.slug + '/')].map(r => `  <url><loc>${SITE}/${r}</loc><lastmod>${today}</lastmod></url>`).join('\n') + '\n</urlset>\n');
+    + ['', ...tools.map(t => t.slug + '/')].map(r => `  <url><loc>${SITE}/${r}</loc></url>`).join('\n') + '\n</urlset>\n');
   fs.writeFileSync(path.join(OUT, 'robots.txt'), 'User-agent: *\nAllow: /\n' + (SITE ? `Sitemap: ${SITE}/sitemap.xml\n` : ''));
   console.log(JSON.stringify({ pages: tools.length + 1, slugs: tools.map(t => t.slug) }));
 })().catch(e => { console.error(e); process.exit(1); });

@@ -82,6 +82,31 @@ const FX = n => path.join(__dirname, '..', 'fixtures', n);
     ok(await C.evaluate(() => window.__url) === A.url(), 'la finestra raggiunta non è la prima: ' + await C.evaluate(() => window.__url));
   });
 
+  await prova('Ctrl+Alt+→ passa alla finestra successiva della famiglia (senza aprirne di vuote); l’elenco lo ricorda', async () => {
+    await C.locator('#finestre-btn').click();
+    await C.waitForSelector('.fn-pop .fn-tasti');
+    ok(/Ctrl.*Alt.*→/.test(await C.locator('.fn-tasti').innerText()), 'manca il promemoria della scorciatoia');
+    await C.keyboard.press('Escape');
+    const prima = ctx.pages().length;
+    await C.evaluate(() => { window.__url = null; });
+    await C.keyboard.press('Control+Alt+ArrowRight');
+    await C.waitForFunction(() => window.__url, null, { timeout: 3000 });
+    ok(await C.evaluate(() => window.__url) === A.url(), 'la scorciatoia non porta alla prima finestra: ' + await C.evaluate(() => window.__url));
+    ok(ctx.pages().length === prima, 'la scorciatoia ha aperto una finestra');
+  });
+
+  await prova('galleria del visore: un file passa in una finestra sua e lascia questa; gli altri restano', async () => {
+    await C.evaluate(([b]) => { const f = n => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, { type: 'application/pdf' }); file360.Apri.mostra([f('uno.pdf'), f('due.pdf')]); }, [pdf]);
+    await C.waitForSelector('.av-tab .av-tw', { timeout: 20000 });
+    ok(await C.locator('.av-tab .av-tw').count() === 2, 'pulsanti «finestra a sé»: ' + await C.locator('.av-tab .av-tw').count());
+    const [E] = await Promise.all([ctx.waitForEvent('page'), C.locator('.av-tab').filter({ hasText: 'due.pdf' }).locator('.av-tw').click()]);
+    await E.waitForFunction(() => /due\.pdf/.test(document.title), null, { timeout: 20000 });
+    await C.waitForFunction(() => file360.Apri._stato().items.length === 1);
+    ok((await C.evaluate(() => file360.Apri._stato().items.map(x => x.nome))).join() === 'uno.pdf', 'in questa finestra: ' + await C.evaluate(() => file360.Apri._stato().items.map(x => x.nome).join()));
+    await E.close();
+    await A.waitForFunction(() => document.querySelector('#finestre-btn .fn-n')?.textContent === '3', null, { timeout: 5000 });
+  });
+
   await prova('home con un documento aperto e un file nuovo: «Dove apro il file?» → nuova finestra con il file; la prima tiene il suo', async () => {
     await A.evaluate(([b]) => file360.Flow.homeAdd([new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'primo.pdf', { type: 'application/pdf' })]), [pdf]);
     await A.waitForFunction(() => file360.Flow.state()?.name === 'primo.pdf', null, { timeout: 20000 });
