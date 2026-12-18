@@ -15,6 +15,29 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.30',
+    nome: 'Le pagine più ordinate',
+    data: '2026-12-18',
+    punti: [
+      [
+        'meglio',
+        'La barra delle pagine selezionate sta su una riga: in vista ruota, copia ed elimina; estrai, duplica, dividi e inverti sono in «Altro».',
+        'ordina',
+      ],
+      [
+        'meglio',
+        'Con il file aperto il titolo dice dove sei: «Pagine», «Pagine · Unisci», «Pagine · Ruota» o «Pagine · Dividi».',
+        ['unisci', 'ruota', 'dividi'],
+      ],
+      ['meglio', 'Sul telefono i pulsanti in fondo a «Pagine» stanno affiancati: resta più spazio per vedere le pagine.', 'ordina'],
+      [
+        'meglio',
+        'Le pagine scelte in «Pagine» valgono anche qui: Modifica e Oscura si aprono sulla prima, PDF in immagini parte solo da quelle.',
+        ['modifica', 'oscura', 'immaginipdf'],
+      ],
+    ],
+  },
+  {
     v: '2.29',
     nome: 'Paragrafi come in Word',
     data: '2026-12-18',

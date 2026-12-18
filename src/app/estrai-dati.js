@@ -1,4 +1,4 @@
-import { inParallel, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
+import { Scelte, inParallel, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, checkbox, copyText, fmtSize, plural, renderPageCanvas, seg, showResult, toast } from './avvio.js';
 import { DocFields, KeyData } from './docfields.js';
 import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
@@ -675,6 +675,9 @@ export async function startToImages(stage, files) {
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1;
   const st = { mode: 'pages', fmt: 'jpg', dpi: 150, q: 0.9, gray: false, range: 'all', rangeText: '', small: false };
+  // le pagine scelte in un altro strumento (Pagine, OCR…) per questo documento
+  const scelte = !many && Scelte.testo(docs[0].numPages);
+  if (scelte) Object.assign(st, { range: 'some', rangeText: scelte });
   const FMT = { jpg: ['JPG', 'image/jpeg'], png: ['PNG', 'image/png'], webp: ['WebP', 'image/webp'], tif: ['TIFF', 'image/tiff'] };
   const counts = { img: null, att: null, txt: null };
   // cosa contiene (conta immagini e allegati senza estrarli)

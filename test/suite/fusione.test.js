@@ -172,9 +172,25 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await campo(), 'OCR non parte dalle pagine 2-3');
     await scegli(page, 'numeri');
     ok(await campo(), 'Numeri di pagina non parte dalle pagine 2-3');
+    await scegli(page, 'immaginipdf');
+    ok(await campo(), 'PDF in immagini non parte dalle pagine 2-3');
+    // Modifica e Oscura si aprono sulla prima pagina scelta
+    for (const id of ['modifica', 'oscura']) {
+      await scegli(page, id);
+      ok(await page.waitForFunction(() => document.querySelector('.tool .v-pageno')?.textContent.trim() === '2 / 3', null, { timeout: 15000 }).then(() => true, () => false), id + ' non parte dalla pagina 2: ' + await page.locator('.tool .v-pageno').first().textContent().catch(() => '?'));
+    }
     // tornando a Pagine le stesse pagine sono ancora selezionate
     await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
     ok(await page.locator('.pg-cards .card.sel').count() === 2, 'Pagine ha perso la selezione');
+    // titolo della vista e barra della selezione su una riga, con le azioni meno usate in «Altro»
+    ok((await page.locator('.toolhead h1').first().textContent()).trim() === 'Pagine', 'titolo: ' + await page.locator('.toolhead h1').first().textContent());
+    const barra = await page.locator('.ord-selbar').boundingBox();
+    ok(barra.height < 64, 'barra della selezione su più righe: ' + barra.height);
+    await page.locator('.pg-altro > button').click();
+    const voci = (await page.locator('.pg-altro-m button:visible').allInnerTexts()).map(t => t.trim());
+    ok(['Estrai', 'Duplica', 'Dividi qui', 'Inverti'].every(v => voci.includes(v)), 'voci di «Altro»: ' + voci.join(', '));
+    await page.locator('.pg-altro-m button', { hasText: 'Inverti' }).click();
+    ok(await page.locator('.pg-cards .card.sel').count() === 1 && await page.locator('.pg-altro-m').isHidden(), 'Inverti dal menu «Altro»');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
@@ -182,6 +198,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await openTool(page, 'unisci', ['contratto.pdf', 'foto-documento.jpg', 'appunti-2.pdf']); await idle(page);
     await page.waitForFunction(() => document.querySelectorAll('.pg-f').length === 3, null, { timeout: 30000 });
+    ok((await page.locator('.toolhead h1').first().textContent()).trim() === 'Pagine · Unisci', 'titolo: ' + await page.locator('.toolhead h1').first().textContent());
     const e0 = await page.evaluate(() => [...document.querySelectorAll('.pg-cards .card .page-label')].map(x => x.textContent));
     ok(e0.length === 6 && /^contratto/.test(e0[0]) && /^foto-documento/.test(e0[3]) && /^appunti-2/.test(e0[4]), 'pagine: ' + e0.join(' | '));
     ok(await page.evaluate(() => new Set([...document.querySelectorAll('.pg-cards .card')].map(c => c.style.getPropertyValue('--pg-f'))).size) === 3, 'un colore per file');

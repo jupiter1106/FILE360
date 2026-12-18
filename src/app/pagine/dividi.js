@@ -338,7 +338,7 @@ export function dividiPagine(C) {
           'label',
           { class: 'split-name' },
           h('span', { class: 'sn-tag', style: { background: COLORI[k % COLORI.length] } }),
-          h('span', { class: 'muted small sn-p' }, pos.length === 1 ? `p. ${pos[0]}` : `p. ${pos[0]}–${pos[pos.length - 1]}`),
+          h('span', { class: 'muted small sn-p', style: { whiteSpace: 'nowrap' } }, pos.length === 1 ? `p. ${pos[0]}` : `p. ${pos[0]}–${pos[pos.length - 1]}`),
           h('input', {
             class: 'input',
             value: nomeFile(grp, k),
