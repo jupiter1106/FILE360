@@ -20,6 +20,7 @@ import { imagesToPdfFile } from './immagini.js';
 import { Incolla } from './incolla.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
+import { comePagine, copiaImmagine, menuPagina, suPagine } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { COLORI } from './pagine/colori.js';
 import { dividiPagine } from './pagine/dividi.js';
@@ -207,7 +208,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     c.el._chk = chk;
     c.el.dataset.key = e.key;
     c.el.classList.add('selectable');
-    c.el.title = 'Clic per selezionare · Maiusc+clic: tutte fino a questa';
+    c.el.title = 'Clic per selezionare · Maiusc+clic: tutte fino a questa · tasto destro: altre azioni';
     c.el.addEventListener('click', ev => {
       if (ev.target.closest('button') || ev.target.closest('.ord-chk') || Date.now() - paintEnd < 250) return;
       if (ev.shiftKey && anchor && entries.some(x => x.key === anchor)) {
@@ -222,35 +223,19 @@ export async function startPagine(stage, files, tool, opt = {}) {
       h(
         'div',
         { class: 'card-acts' },
-        iconBtn('left', 'Sposta indietro', () => move(e, -1)),
         iconBtn('rotl', 'Ruota a sinistra', () => ruota([e], -90)),
         iconBtn('rotate', 'Ruota a destra', () => ruota([e], 90)),
-        iconBtn('right', 'Sposta avanti', () => move(e, 1)),
-        iconBtn('copy', 'Duplica', () => {
-          storia.prima();
-          const i = entries.indexOf(e);
-          entries.splice(i + 1, 0, copia(e));
-          render();
-        }),
-        iconBtn('extract', 'Estrai questa pagina in un PDF a sé', () => extract([e])),
-        // una pagina bianca subito dopo questa, dello stesso formato
-        iconBtn('blank', 'Aggiungi una pagina bianca dopo questa', () => {
-          storia.prima();
-          const i = entries.indexOf(e),
-            nb = { key: 'p' + ++seq, d: 0, src: 'blank', rot: 0, size: sizeOf(e) };
-          entries.splice(i + 1, 0, nb);
-          render();
-          evidenzia([nb]);
-        }),
-        iconBtn('trash', 'Elimina', () => {
-          if (entries.length <= 1) return toast('Il documento non può restare senza pagine', 'error');
-          storia.prima();
-          entries.splice(entries.indexOf(e), 1);
-          sel.delete(e.key);
-          render();
-        }),
       ),
     );
+    // scheda leggera: sotto la pagina solo i due tasti per girarla (e la lente sulla miniatura); il resto nel tasto destro
+    // (al tocco: tenerla premuta e lasciarla ferma) e nella barra della selezione. Da tastiera: Alt+frecce la spostano,
+    // il tasto Menu (o Maiusc+F10) apre le sue azioni
+    c.el.addEventListener('keydown', ev => {
+      const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[ev.key];
+      if (!ev.altKey || !d || ev.ctrlKey || ev.metaKey) return;
+      ev.preventDefault();
+      move(e, d, document.activeElement?.getAttribute('aria-label'));
+    });
     elFor.set(e.key, c.el);
     c.el._badge = c.badge;
     return c.el;
@@ -263,7 +248,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       setTimeout(() => x?.classList.remove('just-added'), 1400);
     }
   };
-  function move(e, d) {
+  function move(e, d, fuoco = 'Ruota a destra') {
     const i = entries.indexOf(e),
       j = clamp(i + d, 0, entries.length - 1);
     if (i === j) return;
@@ -271,12 +256,36 @@ export async function startPagine(stage, files, tool, opt = {}) {
     entries.splice(i, 1);
     entries.splice(j, 0, e);
     render();
-    keepMoveFocus(
-      elFor.get(e.key),
-      d < 0 ? 'Sposta indietro' : 'Sposta avanti',
-      d < 0 ? 'Sposta avanti' : 'Sposta indietro',
-      `${nomeDi(e)}: posizione ${j + 1} di ${entries.length}`,
-    );
+    keepMoveFocus(elFor.get(e.key), fuoco, 'Ruota a destra', `${nomeDi(e)}: posizione ${j + 1} di ${entries.length}`);
+  }
+  // all'inizio o in fondo al documento, nell'ordine in cui sono (tasto destro)
+  function sposta(list, d) {
+    storia.prima();
+    const resto = entries.filter(e => !list.includes(e));
+    entries = d < 0 ? [...list, ...resto] : [...resto, ...list];
+    render();
+    evidenzia(list);
+  }
+  // duplica, pagina bianca dopo (dello stesso formato), elimina: dai tasti della pagina, dalla barra e dal tasto destro
+  function duplica(list) {
+    storia.prima();
+    entries = entries.flatMap(e => (list.includes(e) ? [e, copia(e)] : [e]));
+    render();
+  }
+  function bianca(e) {
+    storia.prima();
+    const nb = { key: 'p' + ++seq, d: 0, src: 'blank', rot: 0, size: sizeOf(e) };
+    entries.splice(entries.indexOf(e) + 1, 0, nb);
+    render();
+    evidenzia([nb]);
+  }
+  function elimina(list) {
+    if (list.length >= entries.length) return toast('Il documento non può restare senza pagine', 'error');
+    storia.prima();
+    entries = entries.filter(e => !list.includes(e));
+    list.forEach(e => sel.delete(e.key));
+    render();
+    if (list.length > 1) toastActions(`${plural(list.length, 'pagina eliminata', 'pagine eliminate')}`, [['Annulla', () => storia.undo()]]);
   }
   const copia = e => ({ key: 'p' + ++seq, d: e.d || 0, src: e.src, rot: e.rot || 0, ...(e.size ? { size: e.size } : {}) });
   // gira le pagine indicate di 90° alla volta (o le mette al verso dato: Raddrizza)
@@ -457,16 +466,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'button',
     {
       class: 'btn sm',
-      onclick: () => {
-        storia.prima();
-        const out = [];
-        for (const e of entries) {
-          out.push(e);
-          if (sel.has(e.key)) out.push(copia(e));
-        }
-        entries = out;
-        render();
-      },
+      onclick: () => duplica(entries.filter(e => sel.has(e.key))),
     },
     ic('copy', 15),
     'Duplica',
@@ -475,15 +475,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'button',
     {
       class: 'btn sm danger',
-      onclick: () => {
-        const n = entries.filter(e => sel.has(e.key)).length;
-        if (n >= entries.length) return toast('Il documento non può restare senza pagine', 'error');
-        storia.prima();
-        entries = entries.filter(e => !sel.has(e.key));
-        sel.clear();
-        render();
-        toastActions(`${plural(n, 'pagina eliminata', 'pagine eliminate')}`, [['Annulla', () => storia.undo()]]);
-      },
+      onclick: () => elimina(entries.filter(e => sel.has(e.key))),
     },
     ic('trash', 15),
     'Elimina',
@@ -692,11 +684,13 @@ export async function startPagine(stage, files, tool, opt = {}) {
   /* Altri PDF e immagini dentro il documento (è Unisci): trascinati sulle pagine (vanno dove li lasci), incollati o scelti
      con «Aggiungi file», nell'ordine in cui arrivano. Ogni file aperto resta a disposizione finché la vista è aperta. */
   async function aggiungiFile(list, dopo = null) {
-    const buoni = list.filter(f => isPdf(f) || isImage(f));
-    if (!buoni.length) {
-      toast('Qui si aggiungono PDF e immagini', 'error');
-      return true;
-    }
+    // anche Word, Excel, testi, fatture elettroniche, file firmati…: diventano PDF prima di entrare
+    const altri = list.filter(f => !isPdf(f) && !isImage(f));
+    const conv = altri.length ? await withBusy('Conversione in PDF…', () => comePagine(altri)) : { pagine: [], fuori: [] };
+    if (!conv) return true;
+    const buoni = list.filter(f => isPdf(f) || isImage(f)).concat(conv.pagine);
+    if (conv.fuori.length) toast(`${conv.fuori.map(f => '«' + f.name + '»').join(', ')}: non diventa pagine, resta fuori`, buoni.length ? '' : 'error');
+    if (!buoni.length) return true;
     const nuove = [],
       errs = [];
     await withBusy(buoni.length > 1 ? 'Aggiunta dei file…' : 'Aggiunta del file…', async () => {
@@ -948,19 +942,50 @@ export async function startPagine(stage, files, tool, opt = {}) {
     },
     true,
   );
-  makeSortable(grid, keys => {
-    storia.prima();
-    if (dragKey && sel.has(dragKey) && sel.size > 1) {
-      const group = entries.filter(e => sel.has(e.key)).map(e => e.key),
-        rest = keys.filter(k => !sel.has(k) || k === dragKey);
-      const at = rest.indexOf(dragKey);
-      rest.splice(at, 1, ...group);
-      keys = rest;
-    }
-    entries.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
-    dragKey = null;
-    render();
-  });
+  makeSortable(
+    grid,
+    keys => {
+      storia.prima();
+      if (dragKey && sel.has(dragKey) && sel.size > 1) {
+        const group = entries.filter(e => sel.has(e.key)).map(e => e.key),
+          rest = keys.filter(k => !sel.has(k) || k === dragKey);
+        const at = rest.indexOf(dragKey);
+        rest.splice(at, 1, ...group);
+        keys = rest;
+      }
+      entries.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
+      dragKey = null;
+      render();
+    },
+    {
+      tenuta: (card, x, y) => {
+        const p = menuDi(card);
+        if (p) menuPagina(p, x, y);
+      },
+    },
+  );
+  // tasto destro su una pagina (al tocco: tenerla premuta e lasciarla ferma): le sue azioni, o quelle delle selezionate
+  // se è fra loro; gli strumenti che lavorano su una pagina si aprono su di lei (menu-pagina.js)
+  function menuDi(card) {
+    const e = entries.find(x => x.key === card?.dataset.key);
+    if (!e) return null;
+    const list = sel.has(e.key) && sel.size > 1 ? entries.filter(x => sel.has(x.key)) : [e];
+    return {
+      n: entries.indexOf(e) + 1,
+      N: entries.length,
+      quante: list.length,
+      azioni: {
+        ruota: d => ruota(list, d),
+        sposta: d => sposta(list, d),
+        duplica: () => duplica(list),
+        bianca: () => bianca(e),
+        elimina: () => elimina(list),
+        estrai: () => extract(list),
+        immagine: e.src === 'blank' ? null : () => copiaImmagine(() => docs[e.d || 0].pdfjs, e.src + 1, e.rot || 0),
+      },
+    };
+  }
+  suPagine(grid, ev => menuDi(ev.target.closest?.('.card[data-key]')), { tocco: false });
 
   /* ---------- il pannello: le parti dello strumento da cui si è entrati vengono prima ---------- */
   const unisciTesto = fuoco === 'unisci' && unione;
@@ -998,7 +1023,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     dividi: h(
       'details',
       { class: 'sec pg-sez', open: fuoco === 'dividi' || null, ontoggle: ev => ev.target.open && grid.classList.add('pg-taglia') },
-      h('summary', { class: 'sec-t' }, 'Dividi in più file'),
+      h('summary', { class: 'sec-t', style: { cursor: 'pointer', listStylePosition: 'inside' } }, 'Dividi in più file'),
       ...D.parti,
     ),
     estrai: sec(
@@ -1118,7 +1143,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     dividi: ['dividi', 'documento', 'ruota', 'aggiungi', 'estrai', 'file', 'rapide', 'impagina'],
   };
   const TITOLO = {
-    ordina: 'Trascina le pagine dove vuoi; trascina qui anche altri PDF o immagini, o incollali con Ctrl+V',
+    ordina: 'Trascina le pagine dove vuoi, tasto destro per le altre azioni; trascina qui anche altri file, o incollali con Ctrl+V',
     ruota: 'Gira le pagine con i tasti sotto ciascuna, o tutte (o le selezionate) dal pannello',
     unisci: 'Le pagine di tutti i file, nell’ordine in cui le vuoi: trascinale, o aggiungi altri file',
     dividi: 'Le forbici fra due pagine dividono il documento: ogni colore è un file',
@@ -1131,7 +1156,11 @@ export async function startPagine(stage, files, tool, opt = {}) {
       h(
         'div',
         { class: 'toolbar' },
-        h('div', { class: 'tb-title' }, IS_TOUCH ? 'Tieni premuta una pagina per spostarla, o usa le frecce sotto ciascuna' : TITOLO[fuoco] || TITOLO.ordina),
+        h(
+          'div',
+          { class: 'tb-title' },
+          IS_TOUCH ? 'Tieni premuta una pagina per spostarla; lasciala ferma per le altre azioni' : TITOLO[fuoco] || TITOLO.ordina,
+        ),
       ),
       selBar,
       h('div', { class: 'ord-zona' }, grid, segnaPosto, zonaFile),
@@ -1177,9 +1206,6 @@ export async function startPagine(stage, files, tool, opt = {}) {
       render();
     },
   });
-  // file arrivati con «Aggiungi al documento» (incollati o trascinati mentre eri in un altro strumento): in fondo
-  const daAggiungere = Incolla.prendi();
-  if (daAggiungere) aggiungiFile(daAggiungere);
 
   /* il PDF con le pagine nell'ordine dato: pagine copiate da ogni file d'origine, girate di quanto scelto, pagine bianche;
      segnalibri e allegati di ogni file seguono le sue pagine nella nuova posizione */

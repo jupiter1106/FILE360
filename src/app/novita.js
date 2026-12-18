@@ -1,7 +1,7 @@
 import { carica } from './avvio.js';
 import { Errors } from './errori.js';
 import { Scoperta } from './scoperta.js';
-import { VERSIONI } from './versioni.js';
+import { VERSIONI } from 'file360:versioni';
 export const Novita = (() => {
   const KEY = 'file360.versioneVista';
   // si guarda all'avvio, prima che l'app salvi le sue preferenze: c'era già qualcosa di file360 su questo dispositivo?

@@ -389,6 +389,9 @@ function pulsanteStrumento() {
   const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')].filter(x => x.offsetParent || x.getClientRects().length).pop();
   return b || null;
 }
+function altroPrimario() {
+  return [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn.primary')].some(x => x.getClientRects().length);
+}
 async function applica() {
   if (Stato.strumento && dirty()) {
     await applyPending(null);
@@ -634,7 +637,8 @@ function barra(id) {
       if (!el.isConnected) return;
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
-      applicaBtn.hidden = !!b;
+      // un solo pulsante principale: «Applica» si nasconde anche quando lo strumento ne mostra già uno (errore, scelta del file)
+      applicaBtn.hidden = !!b || altroPrimario();
       applicaBtn.disabled = !d && !(b && !b.disabled);
       applicaBtn.toggleAttribute('data-pronto', d);
       const testo = b ? b.textContent.trim() : '';

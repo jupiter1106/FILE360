@@ -1259,7 +1259,8 @@ html[data-anim=off] .intent.dropping,html[data-anim=off] .hf-t.dropping{animatio
 .ed-tg .btn.sm.on{background:color-mix(in oklch,var(--accent) 16%,var(--surface));border-color:color-mix(in oklch,var(--accent) 45%,var(--line));color:var(--accent)}
 .ed-col{width:44px;height:36px;border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;background:var(--surface);cursor:pointer}
 /* Modifica: mentre scrivi il testo è nitido e leggibile anche sopra altro contenuto */
-.v-overlay .it-text.editing{background:rgba(255,255,255,.72)!important;outline:2px solid var(--sel,#5A2BFF)!important;outline-offset:2px;caret-color:#111;box-shadow:0 0 0 4px rgba(90,43,255,.12)}
+/* mentre si scrive il paragrafo si vede come su un foglio di Word: solo un filo tratteggiato leggero intorno */
+.v-overlay .it-text.editing{background:rgba(255,255,255,.72)!important;outline:1px dashed color-mix(in srgb,var(--sel,#5A2BFF) 45%,transparent)!important;outline-offset:3px;caret-color:#111;box-shadow:none}
 .v-overlay .it-text.editing *{opacity:1!important}
 
 /* Modifica: riconoscimento della scansione in corso (senza finestra che blocca) */

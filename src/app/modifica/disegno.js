@@ -998,6 +998,7 @@ export function modificaDisegno(md) {
         const dx = p.x - p0.x,
           dy = p.y - p0.y;
         if (!moved && Math.hypot(dx, dy) * md.viewer.cur < 4) return;
+        if (!moved && thenEdit && md.editing?.it === it) return; // aperto dalla pressione lunga: non si sposta
         if (!moved) {
           moved = true;
           goLive();
@@ -1028,7 +1029,7 @@ export function modificaDisegno(md) {
           moveBy(it, d[0], d[1], orig);
           if (it.type === 'text' && it.scan) md.ensureComp(md.viewer.page - 1, it);
           md.commit();
-        } else if (thenEdit) md.startTextEdit(it, e);
+        } else if (thenEdit && md.editing?.it !== it) md.startTextEdit(it, e);
         if (!md.editing) {
           render();
           endLive();
