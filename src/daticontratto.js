@@ -193,6 +193,11 @@ export async function startDatiContratto(stage, files = []) {
     }
     return out;
   }
+  // l'aspetto della figura sta qui (con i colori del sistema visivo), così il foglio di stile non cresce
+  const PICCOLA = 'margin:10px 0 0;cursor:zoom-in',
+    GRANDE =
+      'position:fixed;inset:var(--s-4);z-index:60;margin:0;padding:var(--s-3);overflow:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);cursor:zoom-out',
+    TELA = 'position:relative;min-height:120px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);overflow:hidden';
   function figuraPagina(d, f) {
     const tela = h('div', { class: 'dc-pag-c' }),
       nota = h('figcaption', { class: 'small muted' }, `Pagina ${f.p}`);
@@ -208,11 +213,16 @@ export async function startDatiContratto(stage, files = []) {
       tela,
       nota,
     );
-    const apri = () => fig.classList.toggle('big');
-    fig.onclick = apri;
+    const grande = on => {
+      fig.classList.toggle('big', on);
+      fig.style.cssText = on ? GRANDE : PICCOLA;
+      tela.style.cssText = TELA + (on ? ';max-width:900px;margin:0 auto' : '');
+    };
+    grande(false);
+    fig.onclick = () => grande(!fig.classList.contains('big'));
     fig.onkeydown = e => {
-      if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), apri());
-      if (e.key === 'Escape') fig.classList.remove('big');
+      if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), grande(!fig.classList.contains('big')));
+      if (e.key === 'Escape') grande(false);
     };
     (async () => {
       const doc = await pdfDi(d);
@@ -221,9 +231,12 @@ export async function startDatiContratto(stage, files = []) {
       const [{ canvas }, R] = await Promise.all([renderPageCanvas(doc, f.p, 144), d.ocr.has(f.p) ? [] : rettangoli(page, f.t)]);
       if (!fig.isConnected && !document.contains(side)) return;
       canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'display:block;width:100%;height:auto';
       tela.replaceChildren(
         canvas,
-        ...R.map(([x, y, w, hh]) => h('span', { class: 'dc-hl', style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${hh * 100}%` })),
+        ...R.map(([x, y, w, hh]) =>
+          h('span', { class: 'dc-hl', style: { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` } }),
+        ),
       );
       if (R.length) tela.querySelector('.dc-hl').scrollIntoView?.({ block: 'nearest' });
       nota.textContent = `Pagina ${f.p}${R.length ? ', con la frase evidenziata' : d.ocr.has(f.p) ? ' (pagina scansionata: la frase è nel riquadro sopra)' : ''} · tocca per ingrandire`;
