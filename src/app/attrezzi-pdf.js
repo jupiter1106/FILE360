@@ -537,7 +537,8 @@ export function scorriAiBordi() {
 }
 
 /* ---------- sortable grid (drag & drop) ---------- */
-export function makeSortable(container, onChange) {
+// tenuta(scheda, x, y): al tocco, una scheda tenuta premuta e lasciata senza spostarla (Pagine: il menu della pagina)
+export function makeSortable(container, onChange, { tenuta = null } = {}) {
   let dragEl = null;
   // vicino al bordo alto o basso la pagina scorre da sola: si porta una scheda in fondo a un documento lungo senza lasciarla
   const bordi = scorriAiBordi();
@@ -582,7 +583,8 @@ export function makeSortable(container, onChange) {
     if (touch.active) {
       touch.card.classList.remove('dragging');
       touch.ghost.remove();
-      if (commit) onChange([...container.querySelectorAll('[data-sort]')].map(el => el.dataset.sort));
+      if (commit && !touch.mosso && tenuta) tenuta(touch.card, touch.x, touch.y);
+      else if (commit) onChange([...container.querySelectorAll('[data-sort]')].map(el => el.dataset.sort));
     }
     touch = null;
   };
@@ -626,6 +628,7 @@ export function makeSortable(container, onChange) {
         return;
       }
       e.preventDefault();
+      if (Math.hypot(t.clientX - touch.x, t.clientY - touch.y) > 10) touch.mosso = true;
       touch.ghost.style.transform = `translate(${t.clientX - touch.dx}px,${t.clientY - touch.dy}px) scale(1.04)`;
       bordi.muovi(t, container);
       const over = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-sort]');

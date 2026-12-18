@@ -1,6 +1,6 @@
-import { isImage, isPdf, toastActions } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Incolla } from './incolla.js';
+import { accogli } from './menu-pagina.js';
 import { nav } from './navigazione.js';
 /* Dove va un file incollato o lasciato fuori da un riquadro (la facciata e l'ordine delle scelte sono in incolla.js) */
 const visibile = el => !!el && el.getClientRects().length > 0;
@@ -49,18 +49,8 @@ async function consegna(files, ev = null) {
     return true;
   }
   if (!Flow.active()) return false;
-  const pagine = files.filter(f => isPdf(f) || isImage(f));
-  const azioni = [['Apri come nuovo', () => apriNuovo(files)]];
-  if (pagine.length)
-    azioni.unshift([
-      'Aggiungi al documento',
-      () => {
-        Incolla.stato.inAttesa = pagine;
-        Flow.go('ordina');
-      },
-    ]);
-  toastActions(`${files.length === 1 ? `«${files[0].name}»` : `${files.length} file`}: cosa ne faccio?`, azioni, 10000, 'plus');
-  return true;
+  // documento aperto: i file diventano pagine dove li lasci (o si sceglie dove), qualunque sia il tipo (menu-pagina.js)
+  return accogli(files, ev, apriNuovo);
 }
 
 export const IncollaCorpo = { consegna };

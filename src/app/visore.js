@@ -2,12 +2,16 @@ import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { aggiungiStile, h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
+import { suPagine } from './menu-pagina.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-visore');
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {
-  constructor(doc, { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false } = {}) {
+  constructor(
+    doc,
+    { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false, menu = true } = {},
+  ) {
     this.fitMode = fit;
     this.pageSource = pageSource;
     this.noForms = noForms;
@@ -54,6 +58,13 @@ export class Viewer {
       this.thumbs.append(b);
     }
     this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
+    // tasto destro (o pressione lunga) sulla pagina o su una miniatura: le azioni sulla pagina (menu-pagina.js)
+    if (menu)
+      suPagine(this.el, ev => {
+        const th = ev.target.closest?.('.v-th'),
+          n = th ? this.thumbBtns.indexOf(th) + 1 : ev.target.closest?.('.v-page, .v-scroll') ? this.page : 0;
+        return n ? { n, N: this.doc.numPages, doc: this.doc } : null;
+      });
     this.rt = 0;
     this.ro = new ResizeObserver(() => {
       if (this.zoom == null) {
@@ -88,7 +99,7 @@ export class Viewer {
     // un visore chiuso non disegna più: il documento può essere già stato distrutto (cambio di strumento)
     if (this.morto) return;
     await librerie('pdfjs');
-    if (this.morto) return;
+    if (this.morto || this.doc.pdfjs?._transport?.destroyed) return;
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;

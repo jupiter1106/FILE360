@@ -68,9 +68,10 @@ export async function pageAction(kind, n) {
   if (!res) return;
   push(res.bytes, cur().name, 'ordina', res.label);
   toast(`v${attivo.S.versions.length} · ${res.label}`);
-  attivo.wantPage = res.show;
-  wantGen = Stato.gen + 1;
+  vediPagina(res.show);
   if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
+  // in Visualizza: si ridisegna sulla versione nuova
+  else if (!Stato.strumento && document.querySelector('.sl-vedi')) Moduli.SpazioLavoro?.vedi();
 }
 
 function moreMenu() {
@@ -162,6 +163,11 @@ export function pageMenu(anchor) {
 }
 
 let wantGen = -1;
+// la pagina da mostrare nello strumento che si apre adesso (dopo un'azione rapida, o «Oscura qui» dal tasto destro)
+export const vediPagina = n => {
+  attivo.wantPage = n;
+  wantGen = Stato.gen + 1;
+};
 
 export const takeWantPage = () => {
   if (Stato.gen !== wantGen) return null;
