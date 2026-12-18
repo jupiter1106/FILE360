@@ -21,7 +21,7 @@ import * as installa from './app/installa.js';
 import * as anteprima from './app/documento-attivo.js';
 import * as progetti from './app/progetti.js';
 import * as firme from './app/ricette-cloud-attivita.js';
-import * as versioni from './app/versioni.js';
+import * as versioni from 'file360:versioni';
 import * as novita from './app/novita.js';
 import * as scoperta from './app/scoperta.js';
 import * as orbita from './app/orbita.js';
