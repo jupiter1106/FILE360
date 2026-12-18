@@ -33,5 +33,12 @@
 .dc-doc b{overflow-wrap:anywhere}
 .dc-doc.on{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
 .dc-paste{width:100%;font:400 14px/21px var(--font);resize:vertical}
+.dc-pag{margin:10px 0 0;cursor:zoom-in}
+.dc-pag-c{position:relative;min-height:120px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);overflow:hidden}
+.dc-pag-c canvas{display:block;width:100%;height:auto}
+.dc-hl{position:absolute;background:var(--warn-soft);outline:2px solid var(--warn);mix-blend-mode:multiply;border-radius:2px;pointer-events:none}
+.dc-pag figcaption{margin-top:4px}
+.dc-pag.big{position:fixed;inset:var(--s-4);z-index:60;margin:0;padding:var(--s-3);overflow:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);cursor:zoom-out}
+.dc-pag.big .dc-pag-c{max-width:900px;margin:0 auto}
 @media (max-width:640px){.dc-vb,.dc-parte .dc-vb{grid-template-columns:1fr}.dc-src{white-space:normal}}
 }
