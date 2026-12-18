@@ -280,7 +280,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
   .tbtn.only{width:40px}
   .seg button{padding:10px 6px}
   .sw{width:32px;height:32px}
-  .ln{box-shadow:0 0 0 1px rgba(37,99,235,.3)}
+  .ln:active{background:rgba(37,99,235,.08)}
   .rbox .rx{display:grid;width:28px;height:28px;top:-14px;right:-14px}
   .handle{width:22px;height:22px;right:-11px;bottom:-11px}
 }

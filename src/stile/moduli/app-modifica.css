@@ -113,4 +113,4 @@
 .ed-cm.orizz{flex-direction:row;align-items:center;gap:2px}
 .ed-cm.orizz .ed-cm-i{width:auto;min-height:40px;min-width:38px;padding:0 8px;justify-content:center}
 .ed-man{position:absolute;width:2px;margin-left:-1px;background:var(--sel,#5A2BFF);z-index:7;touch-action:none}
-.ed-man i{position:absolute;left:50%;width:40px;height:40px;margin-left:-20px;background:radial-gradient(circle,var(--sel,#5A2BFF) 5.5px,transparent 6.5px)}
+.ed-man i{position:absolute;left:50%;width:40px;height:40px;margin-left:-20px;background:radial-gradient(circle,var(--sel,#5A2BFF) 4px,transparent 5px)}

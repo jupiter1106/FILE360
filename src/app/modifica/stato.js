@@ -231,6 +231,7 @@ export const statoModifica = () => ({
   pressioneLunga: undefined,
   frecciaAlBordo: undefined,
   uniscoParagrafi: undefined,
+  dividoParagrafo: undefined,
   offsetAtPoint: undefined,
   addTable: undefined,
   addImage: undefined,
