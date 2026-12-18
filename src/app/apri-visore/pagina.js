@@ -1,8 +1,9 @@
 import { TIPI, ext, items, mostra, prepara, togli, visore } from '../apri-visore.js';
 import { passoZoom, setZoom } from './contenuti.js';
 import { apriLato, chiudiVista, compatibili, disegnaLato, disegnaVista, salvaPos, usa } from './lavora.js';
-import { OPEN_MODALS, Stato, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
+import { OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
+import { Finestre } from '../finestre.js';
 import { $, h, ic } from '../fondamenta.js';
 import { markRail } from '../home.js';
 import { pdfDocument } from '../librerie.js';
@@ -195,6 +196,8 @@ export function aggiornaBarra() {
                 h('i', { class: 'av-dot', style: { background: (TIPI[x.tipo || 'altro'] || TIPI.altro)[1] }, 'aria-hidden': 'true' }),
                 x.file.name,
               ),
+              // app installata: il file passa in una finestra sua (la galleria resta con gli altri)
+              Finestre.attive() ? iconBtn('finestre', 'Apri ' + x.file.name + ' in una finestra a sé', () => inFinestra(i), 'icon-btn av-tx av-tw') : null,
               iconBtn('x', 'Chiudi ' + x.file.name, () => togli(i), 'icon-btn av-tx'),
             ),
           ),
@@ -346,6 +349,14 @@ export function aggiornaBarra() {
   requestAnimationFrame(() => {
     if (b.isConnected) b.parentElement.style.setProperty('--av-bar', b.offsetHeight + 'px');
   });
+}
+
+/* ---------- un file della galleria in una finestra sua: si apre là e lascia questa (i lavori restano distinti) ---------- */
+async function inFinestra(i) {
+  const it = items[i];
+  if (!it) return;
+  const { FinestreMenu } = await carica('FinestreMenu');
+  if (await FinestreMenu.nuova([it.file])) togli(items.indexOf(it));
 }
 
 /* ---------- galleria: le anteprime di tutti i file aperti ----------

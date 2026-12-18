@@ -13,7 +13,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.25',
+    v: '2.26',
     nome: 'Ancora più Word',
     data: '2026-12-18',
     punti: [
@@ -26,6 +26,15 @@ export const VERSIONI = [
         'modifica',
       ],
       ['corretto', 'Sul telefono le righe del paragrafo che stai scrivendo non si allargano più.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.25',
+    nome: 'Finestre a portata di tasto',
+    data: '2026-12-18',
+    punti: [
+      ['nuovo', 'Con Ctrl+Alt+→ (o ←) passi alla finestra successiva di file360 aperta da file360 stessa, senza toccare il mouse.'],
+      ['nuovo', 'Con più file aperti insieme nel visore, ognuno ha accanto al nome il pulsante per spostarlo in una finestra sua.'],
     ],
   },
   {
