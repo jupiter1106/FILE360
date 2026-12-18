@@ -133,13 +133,14 @@ export function menuPagina(p, x, y) {
   const A = p.azioni || (doc ? azioniDocumento(p.n, p.doc) : { immagine: () => copiaImmagine(() => p.doc.pdfjs, p.n) });
   const tante = (p.quante || 1) > 1,
     k = t => (p.azioni && !IS_TOUCH ? t : null); // le scorciatoie da tastiera valgono fra le pagine (Pagine)
-  const voce = (icn, label, tasti, f, { on = true, cls = '' } = {}) =>
+  const voce = (icn, label, tasti, f, { on = true, danger = false } = {}) =>
     h(
       'button',
       {
         type: 'button',
         role: 'menuitem',
-        class: 'ed-cm-i ' + cls,
+        class: 'ed-cm-i',
+        style: danger ? { color: 'var(--danger)' } : null,
         disabled: !on,
         onclick: () => {
           chiudi();
@@ -153,14 +154,18 @@ export function menuPagina(p, x, y) {
   const qui = (id, label, icn, cosa = null) =>
     id === Stato.strumento && !cosa ? null : voce(icn || TOOLS[id].icon, label, null, () => apriSu(id, p.n, p.N, cosa));
   const voci = [
-    h('div', { class: 'ed-cm-h' }, tante ? `${plural(p.quante, 'pagina selezionata', 'pagine selezionate')}` : p.N > 1 ? `Pagina ${p.n} di ${p.N}` : 'Pagina'),
+    h(
+      'div',
+      { style: { padding: '6px 10px 4px', color: 'var(--muted)', font: '600 12px/16px var(--font)' } },
+      tante ? `${plural(p.quante, 'pagina selezionata', 'pagine selezionate')}` : p.N > 1 ? `Pagina ${p.n} di ${p.N}` : 'Pagina',
+    ),
     A.ruota ? voce('rotate', 'Ruota a destra', k('R'), () => A.ruota(90)) : null,
     A.ruota ? voce('rotl', 'Ruota a sinistra', k('Maiusc+R'), () => A.ruota(-90)) : null,
     A.sposta && p.n > 1 ? voce('left', 'Sposta all’inizio', null, () => A.sposta(-1)) : null,
     A.sposta && p.n < p.N ? voce('right', 'Sposta in fondo', null, () => A.sposta(1)) : null,
     A.duplica ? voce('copy', tante ? 'Duplica le pagine' : 'Duplica', null, A.duplica) : null,
     A.bianca && !tante ? voce('blank', 'Pagina bianca dopo', null, A.bianca) : null,
-    A.elimina ? voce('trash', tante ? 'Elimina le pagine' : 'Elimina', k('Canc'), A.elimina, { on: p.N > (p.quante || 1), cls: 'ed-cm-x' }) : null,
+    A.elimina ? voce('trash', tante ? 'Elimina le pagine' : 'Elimina', k('Canc'), A.elimina, { on: p.N > (p.quante || 1), danger: true }) : null,
     h('hr'),
     A.estrai ? voce('extract', 'Estrai in un PDF a sé', null, A.estrai) : null,
     A.immagine && !tante ? voce('image', 'Copia come immagine', null, A.immagine) : null,
@@ -177,7 +182,11 @@ export function menuPagina(p, x, y) {
   ].filter(Boolean);
   // niente separatori in cima, in fondo o doppi
   const pulite = voci.filter((v, i) => v.tagName !== 'HR' || (i > 1 && voci[i - 1].tagName !== 'HR' && i < voci.length - 1));
-  const m = h('div', { class: 'rpop ed-cm-pop', role: 'menu', tabindex: '-1', 'aria-label': 'Azioni sulla pagina' }, h('div', { class: 'ed-cm' }, pulite));
+  const m = h(
+    'div',
+    { class: 'rpop ed-cm-pop', role: 'menu', tabindex: '-1', style: { outline: '0' }, 'aria-label': 'Azioni sulla pagina' },
+    h('div', { class: 'ed-cm' }, pulite),
+  );
   document.body.append(m);
   // sul computer i menu sono ingranditi (zoom 1.1): la posizione si divide per lo zoom, così l'angolo resta sul puntatore
   const r = m.getBoundingClientRect(),
@@ -263,7 +272,9 @@ export function suPagine(el, trova, { tocco = true } = {}) {
         try {
           navigator.vibrate?.(10);
         } catch {}
-        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        // come il tasto destro di Android: un evento «al tocco», così chi tiene già la pressione lunga (Modifica sul testo) lo
+        // riconosce e non la conta due volte
+        target.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'touch' }));
       }, 520),
     };
   });

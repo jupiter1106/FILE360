@@ -65,6 +65,7 @@ export class Viewer {
           n = th ? this.thumbBtns.indexOf(th) + 1 : ev.target.closest?.('.v-page, .v-scroll') ? this.page : 0;
         return n ? { n, N: this.doc.numPages, doc: this.doc } : null;
       });
+    this.rt = 0;
     this.ro = new ResizeObserver(() => {
       if (this.zoom == null) {
         clearTimeout(this.rt);
@@ -95,8 +96,9 @@ export class Viewer {
     this.onOverlay?.(this.page - 1, this.overlay, this.cur);
   }
   async render() {
+    // un visore chiuso non disegna più: il documento può essere già stato distrutto (cambio di strumento)
+    if (this.morto) return;
     await librerie('pdfjs');
-    // lo strumento è già stato lasciato e il suo documento chiuso (un ridisegno chiesto un attimo prima di cambiare strumento)
     if (this.morto || this.doc.pdfjs?._transport?.destroyed) return;
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
