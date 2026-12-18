@@ -5,6 +5,7 @@ import { Flow } from './documento-attivo.js';
 import { IMG_ACCEPT, IS_ARTIFACT, aggiungiStile, h, ic } from './fondamenta.js';
 import { Incolla } from './incolla.js';
 import { Busy, withBusy } from './lavori.js';
+import { prendiIntento, sapFare } from './menu-pagina.js';
 import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
 import { modificaDisegno } from './modifica/disegno.js';
@@ -894,11 +895,11 @@ export async function startEdit(stage, files) {
   document.addEventListener('paste', suIncolla);
   onLeave(() => document.removeEventListener('paste', suIncolla));
   onLeave(
-    Incolla.gestisci(async files => {
+    Incolla.gestisci(async (files, ev) => {
       const img = files.find(isImage);
       if (!img) return false;
       try {
-        await md.addImage(img);
+        await md.addImage(img, { punto: ev });
       } catch (e) {
         Busy.hide();
         toast(e.message || 'Immagine non leggibile', 'error');
@@ -1005,7 +1006,10 @@ export async function startEdit(stage, files) {
   );
   md.setMode('edittext');
   md.syncX();
-  requestAnimationFrame(() => viewer.render());
+  // «Firma qui» dal tasto destro su una pagina: la finestra della firma appena la pagina è pronta (menu-pagina.js)
+  const firma = prendiIntento('modifica') === 'firma';
+  onLeave(sapFare('firma', () => md.signatureDialog()));
+  requestAnimationFrame(() => viewer.render().then(() => firma && md.signatureDialog()));
   setTimeout(() => md.ocrAll(), 250);
   setTimeout(() => md.getUsage(), 800);
   Flow.trackTool(

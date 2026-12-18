@@ -1,11 +1,11 @@
-import { Stato, iconBtn, toast } from './avvio.js';
+import { Stato, carica, iconBtn, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Prefs } from './home.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
-import { VERSIONI } from './versioni.js';
+import { VERSIONI } from 'file360:versioni';
 /* ---------- Scoperta: far trovare tutto ciò che file360 sa fare ----------
    Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
    - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al
@@ -181,7 +181,7 @@ export const Scoperta = (() => {
   // conta solo ciò che è arrivato dopo la versione da cui parti: chi torna dopo una settimana non vede
   // bollini su cose che conosceva già, chi arriva ora non vede tutto «Nuovo»
   const dopoBase = x => {
-    const b = carica().base,
+    const b = memoria().base,
       i = b ? V.findIndex(y => y.v === b) : -1;
     return i < 0 || V.indexOf(x) < i;
   };
@@ -192,10 +192,8 @@ export const Scoperta = (() => {
       if (!dopoBase(x)) break;
       if (!recente(quando(x))) continue;
       if ((x.strumenti || []).includes(id)) break;
-      for (const p of x.punti) {
-        const ids = Array.isArray(p[2]) ? p[2] : p[2] ? [p[2]] : [];
-        if (ids.includes(id)) L.push({ v: x.v, data: x.data, tipo: p[0], testo: p[1] });
-      }
+      // l'indice delle versioni ha solo i punti che citano uno strumento: [posizione, tipo, strumenti]
+      for (const [i, tipo, ids] of x.cita) if (ids.includes(id)) L.push({ v: x.v, data: x.data, tipo, i });
     }
     return L;
   }
@@ -206,7 +204,7 @@ export const Scoperta = (() => {
      t = ultimo suggerimento, ig = suggerimenti ignorati di fila, basta = suggerimenti spenti, base = versione di partenza */
   let st = null,
     primaVolta = false;
-  const carica = () => {
+  const memoria = () => {
     if (st) return st;
     st = { u: {}, f: {}, c: {}, r: {}, a: {}, s: {}, t: 0, ig: 0, basta: false, base: null };
     try {
@@ -246,7 +244,7 @@ export const Scoperta = (() => {
 
   function apri(id) {
     if (!TOOLS[id]) return;
-    carica();
+    memoria();
     primaVolta = !st.u[id];
     st.u[id] = Math.min(1e6, (st.u[id] || 0) + 1);
     // la prima volta lo strumento si vede com'è oggi: i cambiamenti già usciti non sono «Aggiornato» per te
@@ -257,11 +255,11 @@ export const Scoperta = (() => {
     salva();
     if (primaVolta) document.querySelectorAll(`.nuovo-b[data-id="${id}"]:not(.agg)`).forEach(b => b.remove());
   }
-  const aperto = id => !!carica().u[id];
+  const aperto = id => !!memoria().u[id];
   // hai dato un file allo strumento: se non ha un pulsante per avviare il lavoro (lettori, verifiche, analisi), è già usarlo
   function file(id) {
     if (!TOOLS[id]) return;
-    carica();
+    memoria();
     st.f[id] = 1;
     salva();
     setTimeout(() => {
@@ -273,7 +271,7 @@ export const Scoperta = (() => {
   // sei arrivato a un risultato (dal registro delle attività o da un file salvato)
   function fatto(id) {
     if (!TOOLS[id]) return;
-    carica();
+    memoria();
     if (st.c[id] && st.f[id]) return;
     st.c[id] = 1;
     st.f[id] = 1;
@@ -282,14 +280,14 @@ export const Scoperta = (() => {
   }
   // 'mai' (mai aperto), 'aperto' (aperto senza dargli un file), 'provato' (file dato, mai arrivato al risultato), 'usato'
   const stato = id => {
-    carica();
+    memoria();
     return !st.u[id] ? 'mai' : st.c[id] || (st.f[id] && st.r[id] === 0) ? 'usato' : st.f[id] ? 'provato' : 'aperto';
   };
   const nuovo = id => !!ARRIVO[id] && recente(quando(ARRIVO[id])) && dopoBase(ARRIVO[id]) && !aperto(id);
   const aggiornato = id => {
     if (!aperto(id)) return false;
     const c = cambi(id);
-    return !!c.length && carica().a[id] !== c[0].v;
+    return !!c.length && memoria().a[id] !== c[0].v;
   };
   // il bollino (testo vero, letto anche dai lettori di schermo)
   function bollino(id, cls = '') {
@@ -304,26 +302,27 @@ export const Scoperta = (() => {
     if (primaVolta || !aggiornato(id)) return null;
     const c = cambi(id),
       d = new Date(c[0].data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
-    carica().a[id] = c[0].v;
+    memoria().a[id] = c[0].v;
     salva();
     document.querySelectorAll(`.nuovo-b.agg[data-id="${id}"]`).forEach(b => b.remove());
     const TIPO = { nuovo: 'Nuovo', meglio: 'Migliorato', corretto: 'Corretto' };
+    let lista;
     const el = h(
       'div',
       { class: 'sc-agg', role: 'note', 'aria-label': `${TOOLS[id].title} è stato aggiornato` },
       h('span', { class: 'sc-agg-ic', 'aria-hidden': 'true' }, ic('spark', 16)),
-      h(
-        'div',
-        { class: 'sc-agg-t' },
-        h('b', {}, `Aggiornato il ${d}: ecco cosa puoi fare ora`),
-        h(
-          'ul',
-          {},
-          c.slice(0, 3).map(p => h('li', {}, h('span', { class: 'sc-agg-k ' + p.tipo }, TIPO[p.tipo]), p.testo)),
-        ),
-      ),
+      h('div', { class: 'sc-agg-t' }, h('b', {}, `Aggiornato il ${d}: ecco cosa puoi fare ora`), (lista = h('ul', {}))),
       iconBtn('x', 'Ho letto, chiudi', () => el.remove()),
     );
+    // i testi dei punti arrivano con le note complete (NovitaCorpo, fuori dal nucleo): un attimo dopo il titolo
+    carica('NovitaCorpo')
+      .then(M => {
+        for (const p of c.slice(0, 3)) {
+          const t = M.NovitaCorpo.testo(p.v, p.i);
+          if (t) lista.append(h('li', {}, h('span', { class: 'sc-agg-k ' + p.tipo }, TIPO[p.tipo]), t));
+        }
+      })
+      .catch(() => {});
     return el;
   }
 
@@ -344,7 +343,7 @@ export const Scoperta = (() => {
   // il prossimo strumento da suggerire: mai usato o usato a metà, non suggerito negli ultimi due giorni; prima quelli
   // mai suggeriti, poi i più utili per come lavori (vicini a ciò che usi, del tuo lavoro, nuovi, già cominciati)
   function scegli() {
-    carica();
+    memoria();
     const usati = Object.entries(st.u)
       .filter(([id]) => TOOLS[id])
       .sort((a, b) => b[1] - a[1]);
@@ -369,7 +368,7 @@ export const Scoperta = (() => {
   // si mostra? Fuori dagli strumenti, a mani libere (nessun file aperto, nessuna finestra, non mentre scrivi), passato
   // l'intervallo dall'ultimo, e solo a chi ha già aperto almeno uno strumento
   function puo() {
-    carica();
+    memoria();
     if (st.basta || !Object.keys(st.u).length || document.visibilityState === 'hidden') return false;
     if (Date.now() - (st.t || 0) < (st.ig >= 3 ? INTERVALLO_LENTO : INTERVALLO)) return false;
     // le sezioni (Progetti, Attività…) usano lo stesso contenitore degli strumenti: conta quale strumento è aperto
@@ -381,7 +380,7 @@ export const Scoperta = (() => {
     if (!k || !SAPEVI[k] || !TOOLS[k]) return null;
     const s0 = stato(k),
       nome = TOOLS[k].title;
-    carica();
+    memoria();
     st.s[k] = Date.now();
     st.t = Date.now();
     st.ig = (st.ig || 0) + 1;
@@ -494,14 +493,14 @@ export const Scoperta = (() => {
   }
   // le novità contano come un suggerimento: il prossimo «Lo sapevi?» arriva un intervallo dopo
   const segnaNovita = () => {
-    carica();
+    memoria();
     st.t = Date.now();
     salva();
   };
 
-  const attivi = () => !carica().basta,
+  const attivi = () => !memoria().basta,
     attiva = v => {
-      carica().basta = !v;
+      memoria().basta = !v;
       if (v) st.ig = 0;
       salva();
     };

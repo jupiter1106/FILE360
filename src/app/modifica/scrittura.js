@@ -118,12 +118,13 @@ export function modificaScrittura(md) {
         e.preventDefault();
         return;
       }
-      ultimoTocco = ora;
     }
     const inScrittura = md.editing?.el.contains(t);
     const lnEl = !inScrittura && t.closest('.ln'),
       itEl = !inScrittura && t.closest('.it-text');
+    // fuori dal testo il tasto destro (o la pressione lunga) è quello della pagina (menu-pagina.js)
     if (!inScrittura && !lnEl && !itEl) return;
+    if (daTocco) ultimoTocco = performance.now();
     e.preventDefault();
     md.closePop();
     if (!inScrittura) {

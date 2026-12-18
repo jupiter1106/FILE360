@@ -8,10 +8,11 @@ import { Flow } from './documento-attivo.js';
       con Incolla.gestisci(fn) e smette con la funzione che riceve (da passare a onLeave); fn(files) che risponde false
       lascia passare i file ai punti seguenti;
    2. c'è un riquadro di caricamento a schermo (pagina di uno strumento, riquadro della home): come se li avessi trascinati lì;
-   3. c'è un documento aperto: «Aggiungi al documento» (le pagine vanno in Organizza, in fondo) o «Apri come nuovo».
+   3. c'è un documento aperto: i file diventano pagine (PDF, foto, Word, fatture…) dopo la pagina su cui li lasci, oppure
+      si sceglie dove (dopo la pagina che stai guardando, in fondo) o si aprono a parte (menu-pagina.js).
    Il testo incollato resta com'è: qui si guardano solo i file, e mai dentro un campo in cui si sta scrivendo.
    ===================================================================== */
-const stato = { gestore: null, inAttesa: null };
+const stato = { gestore: null };
 const scrivendo = t => !!t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
 const haFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
 const accoglie = () => !!(stato.gestore || Flow.active());
@@ -48,11 +49,5 @@ export const Incolla = {
     return () => {
       if (stato.gestore === fn) stato.gestore = null;
     };
-  },
-  // i file da aggiungere arrivati con «Aggiungi al documento»: li prende Organizza appena si apre
-  prendi() {
-    const f = stato.inAttesa;
-    stato.inAttesa = null;
-    return f;
   },
 };
