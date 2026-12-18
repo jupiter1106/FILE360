@@ -140,7 +140,8 @@ export function menuPagina(p, x, y) {
         type: 'button',
         role: 'menuitem',
         class: 'ed-cm-i',
-        style: danger ? { color: 'var(--danger)' } : null,
+        // al tocco voci alte un dito (44 px)
+        style: { color: danger ? 'var(--danger)' : null, minHeight: IS_TOUCH ? '44px' : null },
         disabled: !on,
         onclick: () => {
           chiudi();
@@ -148,8 +149,8 @@ export function menuPagina(p, x, y) {
         },
       },
       ic(icn, 16),
-      h('span', { class: 'ed-cm-t' }, label),
-      tasti ? h('kbd', {}, tasti) : null,
+      h('span', { style: { flex: '1', textAlign: 'left' } }, label),
+      tasti ? h('kbd', { style: { font: '500 11px/1 var(--font)', color: 'var(--muted)', background: 'none', border: '0', padding: '0' } }, tasti) : null,
     );
   const qui = (id, label, icn, cosa = null) =>
     id === Stato.strumento && !cosa ? null : voce(icn || TOOLS[id].icon, label, null, () => apriSu(id, p.n, p.N, cosa));
