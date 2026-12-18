@@ -319,8 +319,10 @@ export function modificaScrittura(md) {
         { type: 'button', role: 'menuitem', class: 'ed-cm-i', title: label, 'aria-label': label, disabled: !on, onclick: esegui(f) },
         // in barra (telefono) solo l'icona, nell'elenco icona (o spazio), nome e tasti
         icn ? ic(icn, 16) : orizz ? null : h('i', { style: { display: 'inline-block', width: '16px' } }),
-        orizz && icn ? null : h('span', { class: 'ed-cm-t' }, label),
-        tasti && !orizz ? h('kbd', {}, tasti) : null,
+        orizz && icn ? null : h('span', { class: 'ed-cm-t', style: { flex: '1', textAlign: 'left' } }, label),
+        tasti && !orizz
+          ? h('kbd', { style: { font: '500 11px/1 var(--font)', color: 'var(--muted)', background: 'none', border: '0', padding: '0' } }, tasti)
+          : null,
       );
     const sep = () => (orizz ? h('i', { style: { width: '1px', height: '22px', margin: '0 2px', background: 'var(--line)' } }) : h('hr'));
     const Ctrl = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
