@@ -15,6 +15,24 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.32',
+    nome: 'Le azioni a portata di dito',
+    data: '2026-12-22',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono il tasto «⋯» sotto ogni pagina (e nella barra in basso) apre le sue azioni in un pannello che sale dal basso, con voci grandi.',
+        'ordina',
+      ],
+      [
+        'meglio',
+        'Tasto destro (o «⋯» sul telefono) anche sulle pagine di OCR ed Estrai i dati: ruota, duplica, elimina, firma o modifica quella pagina.',
+        ['ocr', 'estrai'],
+      ],
+      ['meglio', 'Incollando un file nel documento, file360 ricorda dove l’hai messo l’ultima volta e non lo chiede di nuovo.'],
+    ],
+  },
+  {
     v: '2.31',
     nome: 'Contratti comodi al telefono',
     data: '2026-12-22',
