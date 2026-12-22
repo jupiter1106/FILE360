@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.32',
+    v: '2.33',
     nome: 'Il testo che fa spazio',
     data: '2026-12-22',
     punti: [
@@ -26,6 +26,24 @@ export const VERSIONI = [
         'Nelle scansioni Invio divide il paragrafo in due: tutti e due restano scritti con le lettere della pagina, anche nel PDF salvato.',
         'modifica',
       ],
+    ],
+  },
+  {
+    v: '2.32',
+    nome: 'Le azioni a portata di dito',
+    data: '2026-12-22',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono il tasto «⋯» sotto ogni pagina (e nella barra in basso) apre le sue azioni in un pannello che sale dal basso, con voci grandi.',
+        'ordina',
+      ],
+      [
+        'meglio',
+        'Tasto destro (o «⋯» sul telefono) anche sulle pagine di OCR ed Estrai i dati: ruota, duplica, elimina, firma o modifica quella pagina.',
+        ['ocr', 'estrai'],
+      ],
+      ['meglio', 'Incollando un file nel documento, file360 ricorda dove l’hai messo l’ultima volta e non lo chiede di nuovo.'],
     ],
   },
   {

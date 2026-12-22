@@ -6,3 +6,10 @@
 .ed-cm-i{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-xs);background:transparent;color:var(--ink);font:500 13px/16px var(--font);text-align:left;cursor:pointer}
 .ed-cm-i:hover:not(:disabled),.ed-cm-i:focus-visible{background:var(--accent-soft,rgba(90,43,255,.08))}
 .ed-cm-i:disabled{opacity:.45;cursor:default}
+/* al telefono: pannello dal basso sopra un velo (la maniglia in cima dice che è un pannello) */
+.ed-cm-velo{position:fixed;inset:0;z-index:199;background:rgb(15 23 42/.32)}
+.ed-cm-pop.foglio{left:0;right:0;bottom:0;max-height:78vh;overflow:auto;overscroll-behavior:contain;border-radius:16px 16px 0 0;padding:4px 8px calc(10px + env(safe-area-inset-bottom));animation:ed-cm-su .18s ease-out}
+.ed-cm-pop.foglio::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 8px}
+.ed-cm-pop.foglio .ed-cm-i{font-size:15px}
+@keyframes ed-cm-su{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.ed-cm-pop.foglio{animation:none}}

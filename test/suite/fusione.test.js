@@ -9,7 +9,8 @@
 // Fase 3 (src/app/menu-pagina.js): tasto destro (o pressione lunga) su una pagina in ogni visore e in Pagine: ruota, duplica,
 // elimina, estrai, copia come immagine; «Firma qui», «Oscura dati qui», «Rendi ricercabile» aprono lo strumento su quella
 // pagina. Un file lasciato su una pagina entra lì, di qualunque tipo (PDF, foto, fattura XML, .p7m, CSV); incollato, si
-// sceglie dove. In Modifica l'immagine lasciata va nel punto esatto. Schede di Pagine leggere: solo i tasti per girarle.
+// sceglie dove (e la scelta poi vale da sola). In Modifica l'immagine lasciata va nel punto esatto. Schede di Pagine
+// leggere: solo i tasti per girarle. Al telefono il menu sale dal basso e si apre anche dal tasto «⋯»; c'è anche in OCR.
 const fs = require('fs');
 const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -136,6 +137,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.locator('.toast.act', { hasText: 'dove lo metto' }).getByRole('button', { name: 'In fondo' }).click();
     await page.waitForFunction(() => file360.Flow.state().n === 2 && file360.Flow.current().pages > 3, null, { timeout: 30000 });
     ok(await page.evaluate(() => !!document.querySelector('.sl-vedi') && /^Aggiunto appunti-2/.test(file360.Flow.state().labels[1])), 'non è rimasto in Visualizza con la versione nuova');
+    // la volta dopo non lo chiede più (vale l'ultima scelta), finché non si sceglie «Chiedimelo di nuovo»
+    await page.waitForFunction(() => !document.querySelector('.sl-fantasma'), null, { timeout: 20000 }); await idle(page);
+    await incolla(page, dati('appunti-2.pdf'));
+    await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
+    ok(!(await page.locator('.toast.act', { hasText: 'dove lo metto' }).count()), 'ha chiesto di nuovo dove metterlo');
+    await page.locator('.toast.act').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
+    await page.waitForFunction(() => !document.querySelector('.sl-fantasma'), null, { timeout: 20000 }); await idle(page);
+    await incolla(page, dati('appunti-2.pdf'));
+    await page.locator('.toast.act', { hasText: 'dove lo metto' }).waitFor({ timeout: 20000 });
     // pagina di uno strumento senza file: come se lo avessi trascinato nel riquadro
     const p2 = (await open(b, 'desk1440')).page;
     await p2.evaluate(() => { location.hash = 'comprimi'; }); await p2.waitForSelector('.tool .dropzone');
@@ -294,6 +304,46 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => document.querySelectorAll('.v-overlay .it-img').length === 1, null, { timeout: 20000 });
     const c = await page.evaluate(() => { const r = document.querySelector('.v-overlay .it-img').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     ok(Math.abs(c[0] - x) < 3 && Math.abs(c[1] - y) < 3, `immagine centrata in ${c.map(Math.round)}, lasciata in ${[x, y].map(Math.round)}`);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('al telefono il menu della pagina sale dal basso, e si apre anche dal tasto «⋯» (visore, Pagine, OCR)', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page); await idle(page);
+    await page.locator('.sl-vedi .v-float').getByRole('button', { name: 'Azioni sulla pagina' }).click();
+    await page.waitForTimeout(300); // il pannello sale in 0,18 s
+    const r = await page.evaluate(() => { const m = document.querySelector('.ed-cm-pop.foglio'); const q = m?.getBoundingClientRect(); return q && [Math.round(q.left), Math.round(q.right), Math.round(q.bottom), innerWidth, innerHeight]; });
+    ok(r && r[0] === 0 && r[1] === r[3] && Math.abs(r[2] - r[4]) <= 1, 'il menu non è un pannello in basso: ' + r);
+    ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'intestazione: ' + await page.locator('.ed-cm-pop').innerText());
+    await page.locator('.ed-cm-velo').click({ position: { x: 20, y: 20 } });
+    ok(!(await page.locator('.ed-cm-pop').count()), 'il velo non chiude il menu');
+    const f = await page.evaluate(() => { const q = document.querySelector('.sl-vedi .v-float').getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth; });
+    ok(f, 'la barra della pagina esce dallo schermo');
+    await page.evaluate(() => file360.Flow.go('ordina'));
+    await page.waitForSelector('.pg-cards .card .card-acts');
+    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 3, 'la scheda non ha il tasto «⋯»');
+    await page.locator('.pg-cards .card').nth(1).getByRole('button', { name: 'Altre azioni sulla pagina' }).click();
+    ok(/Pagina 2 di 3/.test(await page.locator('.ed-cm-pop.foglio').innerText()), 'menu della scheda');
+    await page.getByRole('menuitem', { name: 'Duplica' }).click();
+    ok((await etichette(page)).length === 4, 'dopo «Duplica»: ' + (await etichette(page)).join());
+    await page.evaluate(() => file360.Flow.go('ocr'));
+    await page.waitForSelector('.ws .cards .card .card-acts', { timeout: 30000 });
+    await page.locator('.ws .cards .card').nth(2).getByRole('button', { name: 'Azioni sulla pagina' }).click();
+    const v = await voci(page);
+    ok(/Pagina 3 di/.test(await page.locator('.ed-cm-pop.foglio').innerText()) && v.includes('Ruota a destra') && !v.includes('Rendi ricercabile (OCR)'), 'menu in OCR: ' + v.join(' | '));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('tasto destro nella griglia di OCR: ruota la pagina e OCR riparte sul documento nuovo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'ocr');
+    await page.waitForSelector('.ws .cards .card');
+    await page.locator('.ws .cards .card').nth(1).click({ button: 'right' });
+    ok((await voci(page)).includes('Modifica il testo qui'), 'voci: ' + (await voci(page)).join(' | '));
+    await page.getByRole('menuitem', { name: 'Ruota a destra' }).click();
+    await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 20000 });
+    ok((await uscito(page)).join() === '0,90,0', 'rotazioni: ' + (await uscito(page)).join());
+    await page.waitForSelector('.ws .cards .card', { timeout: 30000 });
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

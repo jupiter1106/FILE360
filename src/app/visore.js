@@ -1,8 +1,8 @@
 import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { aggiungiStile, h } from './fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
-import { suPagine } from './menu-pagina.js';
+import { menuPagina, suPagine } from './menu-pagina.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-visore');
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
@@ -47,7 +47,18 @@ export class Viewer {
       iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)),
     );
     this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
-    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom);
+    // al tocco anche un tasto per le azioni sulla pagina: la pressione lunga non si scopre da soli
+    const altro =
+      menu && IS_TOUCH
+        ? [
+            h('span', { class: 'vsep' }),
+            iconBtn('more', 'Azioni sulla pagina', ev => {
+              const r = ev.currentTarget.getBoundingClientRect();
+              menuPagina({ n: this.page, N: this.doc.numPages, doc: this.doc }, r.left, r.top);
+            }),
+          ]
+        : [];
+    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, ...altro);
     this.thumbs = h('div', { class: 'v-thumbs' });
     this.thumbBtns = [];
     for (let i = 1; i <= doc.numPages; i++) {

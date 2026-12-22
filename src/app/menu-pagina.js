@@ -1,5 +1,5 @@
 import { Scelte, openPdf, pdfWithPages, showExtracted } from './attrezzi-pdf.js';
-import { Moduli, Stato, carica, clamp, isImage, loadLib, plural, renderPageCanvas, saveDoc, stripExt, toast, toastActions } from './avvio.js';
+import { Moduli, Stato, carica, clamp, iconBtn, isImage, loadLib, plural, renderPageCanvas, saveDoc, stripExt, toast, toastActions } from './avvio.js';
 import { Flow, docAttivo, takesPdf } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -121,6 +121,7 @@ function azioniDocumento(n, doc) {
 }
 
 /* ---------- il menu ---------- */
+const TELEFONO = matchMedia('(pointer: coarse) and (max-width: 760px)');
 let aperto = null;
 function chiudi() {
   aperto?.();
@@ -188,15 +189,29 @@ export function menuPagina(p, x, y) {
     { class: 'rpop ed-cm-pop', role: 'menu', tabindex: '-1', style: { outline: '0' }, 'aria-label': 'Azioni sulla pagina' },
     h('div', { class: 'ed-cm' }, pulite),
   );
+  // al telefono il menu sale dal basso, a tutta larghezza, sopra un velo: voci grandi, raggiungibili col pollice
+  const foglio = TELEFONO.matches,
+    velo = foglio ? h('div', { class: 'ed-cm-velo', onclick: () => chiudi() }) : null;
+  if (foglio) {
+    m.classList.add('foglio');
+    document.body.append(velo);
+  }
   document.body.append(m);
-  // sul computer i menu sono ingranditi (zoom 1.1): la posizione si divide per lo zoom, così l'angolo resta sul puntatore
-  const r = m.getBoundingClientRect(),
-    z = parseFloat(getComputedStyle(m).zoom) || 1;
-  m.style.left = Math.max(8, Math.min(x + 2, innerWidth - r.width - 8)) / z + 'px';
-  m.style.top = Math.max(8, y + 2 + r.height > innerHeight - 8 ? y - r.height - 2 : y + 2) / z + 'px';
+  if (!foglio) {
+    // sul computer i menu sono ingranditi (zoom 1.1): la posizione si divide per lo zoom, così l'angolo resta sul puntatore
+    const r = m.getBoundingClientRect(),
+      z = parseFloat(getComputedStyle(m).zoom) || 1;
+    m.style.left = Math.max(8, Math.min(x + 2, innerWidth - r.width - 8)) / z + 'px';
+    m.style.top = Math.max(8, y + 2 + r.height > innerHeight - 8 ? y - r.height - 2 : y + 2) / z + 'px';
+  }
   // il fuoco sul menu (le frecce scorrono le voci, Esc chiude), non su una voce: niente voce evidenziata col mouse
   m.focus({ preventScroll: true });
+  // (il velo chiude al clic, non alla pressione: il tocco non deve arrivare a ciò che c'è sotto)
   const fuori = e => {
+    if (!m.contains(e.target) && e.target !== velo) chiudi();
+  };
+  // scorrere la pagina chiude il menu; scorrere le voci del menu (al telefono, se non ci stanno) no
+  const scorre = e => {
     if (!m.contains(e.target)) chiudi();
   };
   const tasti = e => {
@@ -214,14 +229,15 @@ export function menuPagina(p, x, y) {
   setTimeout(() => {
     if (!m.isConnected) return;
     addEventListener('pointerdown', fuori, true);
-    addEventListener('scroll', chiudi, { capture: true, passive: true, once: true });
+    addEventListener('scroll', scorre, { capture: true, passive: true });
     addEventListener('resize', chiudi, { once: true });
   }, 0);
   m.addEventListener('keydown', tasti);
   aperto = () => {
     m.remove();
+    velo?.remove();
     removeEventListener('pointerdown', fuori, true);
-    removeEventListener('scroll', chiudi, true);
+    removeEventListener('scroll', scorre, true);
     removeEventListener('resize', chiudi);
   };
 }
@@ -289,6 +305,29 @@ export function suPagine(el, trova, { tocco = true } = {}) {
   for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, ferma, { passive: true });
 }
 
+/* le griglie di schede pagina degli strumenti (OCR, Estrai…): la scheda k-esima è la pagina k del documento doc */
+export function suSchede(grid, doc) {
+  const pagina = c => (c && c.parentNode === grid ? [...grid.children].indexOf(c) + 1 : 0);
+  suPagine(grid, ev => {
+    const n = pagina(ev.target.closest?.('.card'));
+    return n ? { n, N: doc.numPages, doc } : null;
+  });
+  // al tocco, come nelle schede di Pagine, un tasto per le azioni sotto ogni pagina
+  if (IS_TOUCH)
+    for (const c of grid.children)
+      c.append(
+        h(
+          'div',
+          { class: 'card-acts' },
+          iconBtn('more', 'Azioni sulla pagina', ev => {
+            ev.stopPropagation();
+            const r = ev.currentTarget.getBoundingClientRect();
+            menuPagina({ n: pagina(c), N: doc.numPages, doc }, r.left, r.bottom);
+          }),
+        ),
+      );
+}
+
 /* ---------- file dentro il documento aperto ----------
    Ogni file che può diventare pagine ci diventa: PDF (anche protetti o firmati), immagini, e con il visore universale
    (apri-visore.js) Word, Excel, PowerPoint, testi, fatture elettroniche, bilanci XBRL, XML. Gli altri restano fuori. */
@@ -312,7 +351,7 @@ export async function comePagine(files) {
 }
 
 // le pagine dei file dopo la pagina «dopo» (0: in cima) del documento aperto: una versione nuova, che si annulla
-export async function inserisci(files, dopo) {
+export async function inserisci(files, dopo, altre = []) {
   if (!docAttivo.S || !(await applicaPrima())) return false;
   const prima = docAttivo.S.cur;
   const res = await withBusy(files.length > 1 ? 'Aggiunta dei file…' : 'Aggiunta del file…', async () => {
@@ -336,7 +375,8 @@ export async function inserisci(files, dopo) {
   vediPagina(res.da + 1);
   riparti();
   setTimeout(
-    () => toastActions(`${plural(res.n, 'pagina aggiunta', 'pagine aggiunte')} ${dove} da ${nome}`, [['Annulla', () => annullaA(prima)]], 9000, 'plus'),
+    () =>
+      toastActions(`${plural(res.n, 'pagina aggiunta', 'pagine aggiunte')} ${dove} da ${nome}`, [['Annulla', () => annullaA(prima)], ...altre], 9000, 'plus'),
     60,
   );
   return true;
@@ -362,16 +402,40 @@ export async function accogli(files, ev, apriNuovo) {
   }
   if (fuori.length) toast(`${fuori.map(f => '«' + f.name + '»').join(', ')}: non diventa pagine, resta fuori`);
   if (su) return inserisci(pagine, su);
-  const N = cur().pages || V?.doc.numPages || 0;
-  toastActions(
-    `${pagine.length === 1 ? `«${pagine[0].name}»` : `${pagine.length} file`}: dove lo metto?`,
-    [V && V.page < N ? [`Dopo la pagina ${V.page}`, () => inserisci(pagine, V.page)] : null, ['In fondo', () => inserisci(pagine, null)], aParte].filter(
-      Boolean,
-    ),
-    12000,
-    'plus',
-  );
+  const N = cur().pages || V?.doc.numPages || 0,
+    dopo = V && V.page < N ? V.page : null;
+  const scelte = {
+    dopo: dopo ? [`Dopo la pagina ${dopo}`, x => inserisci(pagine, dopo, x)] : null,
+    fondo: ['In fondo', x => inserisci(pagine, null, x)],
+    parte: aParte,
+  };
+  // la scelta dell'ultima volta vale ancora (per questa sessione): si fa subito, e l'avviso permette di tornare a chiedere
+  const g = scelte[ricordo()] || (ricordo() === 'dopo' && scelte.fondo);
+  if (g) {
+    const ancora = ['Chiedimelo di nuovo', () => ricordo(null)];
+    g[1]([ancora]);
+    if (g === aParte) setTimeout(() => toastActions('Aperto a parte, come l’ultima volta', [ancora], 7000, 'plus'), 120);
+    return true;
+  }
+  const voci = Object.entries(scelte)
+    .filter(([, v]) => v)
+    .map(([k, [l, f]]) => [
+      l,
+      () => {
+        ricordo(k);
+        f();
+      },
+    ]);
+  toastActions(`${pagine.length === 1 ? `«${pagine[0].name}»` : `${pagine.length} file`}: dove lo metto?`, voci, 12000, 'plus');
   return true;
 }
+// dove vanno i file incollati fuori da una pagina: l'ultima scelta, finché la scheda del browser resta aperta
+function ricordo(v) {
+  try {
+    if (v === undefined) return sessionStorage.getItem('f360-incolla-dove');
+    v ? sessionStorage.setItem('f360-incolla-dove', v) : sessionStorage.removeItem('f360-incolla-dove');
+  } catch {}
+  return null;
+}
 
-export const MenuPagina = { menuPagina, suPagine, apriSu, copiaImmagine, comePagine, inserisci, accogli, prendiIntento, sapFare };
+export const MenuPagina = { menuPagina, suPagine, suSchede, apriSu, copiaImmagine, comePagine, inserisci, accogli, prendiIntento, sapFare };
