@@ -1776,11 +1776,10 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   const giu = await page.evaluate(k => { const its = window.__ed.items[0], ed = its.find(i => i.id === document.querySelector('.it-text.editing')?.dataset.id), sotto = its.find(i => i.blockKey === k && i.type === 'text'); return ed && sotto ? [sotto.y, ed.y + ed.h] : null; }, keys[5]);
   ok(giu && giu[0] >= giu[1] - 0.5, 'il testo sotto non è sceso: ' + JSON.stringify(giu));
   await page.keyboard.type('NUOVO '); await page.waitForTimeout(150); ok(/^NUOVO /.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'dopo Invio non si scrive all’inizio del nuovo paragrafo');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   // la cornice mentre si scrive è un filo leggero
-  r = await box(keys[6]); await page.mouse.click(r.x + 30, r.y + 8); await page.waitForTimeout(200);
   const cornice = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.it-text.editing')); return [c.outlineWidth, c.outlineStyle, c.boxShadow]; });
   ok(cornice[0] === '1px' && cornice[1] === 'dashed' && cornice[2] === 'none', 'cornice: ' + cornice);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {
@@ -1840,18 +1839,26 @@ test('Modifica › scansione: Invio divide un paragrafo riconosciuto, tutti e du
   const r = await page.locator(`.v-overlay .ln[data-key="${c.k}"]`).boundingBox(); await page.mouse.click(r.x + 4, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.waitForTimeout(800);
   const primo = c.t.trim().split(/\s+/)[0];
   await page.keyboard.press('Control+Home'); for (let i = 0; i < primo.length; i++) await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
-  const st = await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).map(i => ({ t: i.runs.map(r => r.t).join(''), y: i.y, h: i.h, n: i.scan.lines.flat().length })), c.k);
+  await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+  const avviso = await page.locator('.toast', { hasText: 'non c’è spazio' }).count();
+  const st = await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).map(i => ({ t: i.runs.map(r => r.t).join(''), y: i.y, h: i.h, n: i.scan.lines.flat().length })).sort((a, b) => a.y - b.y), c.k);
   ok(st.length === 2 && st[0].t.trim() === primo && st[1].t.trim().length > 3 && st[1].y >= st[0].y + st[0].h && st[0].n >= 1 && st[1].n >= 2, 'Invio non divide il paragrafo della scansione: ' + JSON.stringify(st));
   await page.keyboard.press('Escape'); await page.waitForTimeout(3500);
-  ok(await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).every(i => { const C = window.__ed.comps.get(i.id); return C && C.P && !C.P.none; }), c.k), 'i due pezzi non sono riscritti con le lettere della pagina');
+  // il primo pezzo resta com'era (le sue parole non cambiano), il secondo è riscritto con le lettere della pagina più in basso
+  ok(await page.evaluate(k => { const its = window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).sort((a, b) => a.y - b.y), C = window.__ed.comps.get(its[1]?.id); return its.length === 2 && C && C.P && !C.P.none; }, c.k), 'il secondo pezzo non è riscritto con le lettere della pagina');
+  // e il paragrafo sotto è sceso
+  const sotto = await page.evaluate(k => { const E = window.__ed, its = E.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).sort((a, b) => a.y - b.y), fondo = its[1].y + its[1].h, B = E.pageData.get(0).blocks.filter(b => b.key !== k && b.y > its[0].y + 2 && b.box.x < its[1].x + its[1].w && b.box.x + b.box.w > its[1].x).sort((a, b) => a.y - b.y)[0], it = B && E.items[0].find(i => i.blockKey === B.key && i.type === 'text'); return B ? [it ? it.y : B.y, fondo] : null; }, c.k);
+  // (in questo modulo sotto c'è una tabella: o il paragrafo sotto scende, o non si muove nulla e un avviso lo dice)
+  ok(!sotto || sotto[0] >= sotto[1] - 1 || avviso === 1, 'il paragrafo sotto non è sceso e nessun avviso: ' + JSON.stringify(sotto));
   await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const a = require('fs').readFileSync(await dl.path());
   const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a.toString('base64'));
   const ultima = c.t.trim().split(/\s+/).filter(w => w.length > 3).pop();
   ok(t.includes(primo) && t.includes(ultima), 'nel PDF salvato manca un pezzo: ' + primo + ' / ' + ultima);
-  ok((a.toString('latin1').match(/OfPatch/g) || []).length >= 2, 'nel PDF salvato manca il ritaglio di un pezzo');
+  // sopra la scansione c'è almeno un'immagine in più: il ritaglio del pezzo nuovo (85 = paintImageXObject di pdf.js)
+  const imm = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getOperatorList()).fnArray.filter(f => f === 85).length; }, a.toString('base64'));
+  ok(imm >= 2, 'nel PDF salvato manca il ritaglio del pezzo nuovo: immagini ' + imm);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {

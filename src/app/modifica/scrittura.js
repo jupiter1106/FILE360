@@ -618,6 +618,8 @@ export function modificaScrittura(md) {
         wrap: it.wrap,
         lh: it.lh,
         align: it.align,
+        // un pezzo di paragrafo del documento: crescendo fa scendere il testo sotto, come il suo primo pezzo
+        flusso: !!(it.srcs?.length || it.flusso || scan),
         indent: 0,
         runs: dopo,
         def: md.propsOf(dopo[0] || ultimo || {}),
@@ -626,7 +628,9 @@ export function modificaScrittura(md) {
     if (scan) dividiScansione(it, nuovo, prima);
     md.items[loc.pi].push(nuovo);
     md.relayout(nuovo);
-    if (scan) for (const x of [it, nuovo]) Object.assign(x.scan, { box: { x: x.scan.box.x, w: Math.max(6, x.scan.x0 + x.w - x.scan.box.x) }, wrap: x.wrap, reflow: true });
+    if (scan)
+      for (const x of [it, nuovo])
+        Object.assign(x.scan, { box: { x: x.scan.box.x, w: Math.max(6, x.scan.x0 + x.w - x.scan.box.x) }, wrap: x.wrap, reflow: true });
     md.faiScendere(it, fondo, [nuovo]);
     md.commit();
     md.selId = nuovo.id;
