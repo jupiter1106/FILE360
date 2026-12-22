@@ -49,7 +49,7 @@ const { chromium, open, fx } = require('../lib'); const fs = require('fs');
       ['Appaltatore · rappresentato da', /Giorgio Rossi/], ['Immobile', /^Parma, via Garibaldi n\. 20$/], ['Decorrenza', /1 marzo 2027/],
       ['Durata', /^120 giorni dalla consegna del cantiere$/], ['Prezzo · Demolizioni e rimozioni', /^4\.500,00\s€ oltre IVA$/], ['Prezzo · Impianto elettrico', /^7\.800,00\s€/],
       ['Prezzo · Totale lavori', /^28\.000,00\s€ oltre IVA$/, 'Totale'], ['Acconto', /^5\.000,00\s€$/], ['Ritenuta di garanzia', /5%/],
-      ['Termini di pagamento', /presentazione di ciascuno/], ['Penale', /^100,00\s€ per ogni giorno di ritardo nell'ultimazione \(massimo 10%\)$/],
+      ['Termini di pagamento', /^Entro 15 giorni dalla presentazione di ciascuno stato di avanzamento lavori; alla firma$/], ['Penale', /^100,00\s€ per ogni giorno di ritardo nell'ultimazione \(massimo 10%\)$/],
       ['Garanzia', /^2 anni dalla consegna$/], ['Foro competente', /^Parma$/] ], mancano: ['Recesso'] },
     // condizioni generali senza preambolo: le parti nelle definizioni, le spese in tabella
     'condizioni-vendita.pdf': { tipo: 'consumo', voci: [
