@@ -313,10 +313,12 @@ export function openTool(id, preload, { fresh = false } = {}) {
   fillBar();
   montaConStati(main, view);
   main.scrollTop = 0;
-  // gli avvisi (in alto a destra sul computer) si mettono sotto intestazione e barra del documento
+  // gli avvisi (in alto a destra sul computer) si mettono sotto intestazione e barra del documento. La misura va sulla
+  // loro casella, non sulla radice: una variabile sulla radice fa ricalcolare lo stile di tutta la pagina (75 ms
+  // all'apertura di ogni strumento su un telefono medio)
   if (typeof ResizeObserver !== 'undefined') {
     const th = view.firstChild,
-      setH = () => document.documentElement.style.setProperty('--toolhead-h', th.offsetHeight + barSlot.offsetHeight + 'px');
+      setH = () => document.getElementById('toasts')?.style.setProperty('--toolhead-h', th.offsetHeight + barSlot.offsetHeight + 'px');
     const ro = new ResizeObserver(setH);
     ro.observe(th);
     ro.observe(barSlot);
