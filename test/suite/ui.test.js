@@ -2236,6 +2236,30 @@ test('Dati del contratto: al telefono il testo incollato di un contratto di serv
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('Dati del contratto: al telefono il dato si apre in un riquadro dal basso con la pagina centrata sulla frase, senza spostare l’elenco; codici mai spezzati', async b => {
+  const { page } = await open(b, 'iphoneSE'); await openTool(page, 'daticontratto', ['contratto-appalto.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
+  // i numeri chiave in due colonne: i primi quattro si vedono sopra il pulsante fisso
+  const kp = await page.evaluate(() => [...document.querySelectorAll('.dc-kpis .vd-kpi')].slice(0, 4).map(e => Math.round(e.getBoundingClientRect().left)));
+  ok(new Set(kp).size === 2, 'numeri chiave non in due colonne: ' + kp);
+  const cod = await page.evaluate(() => [...document.querySelectorAll('.dc-parte .dc-v.cod')].map(e => [e.textContent, e.getClientRects().length, Math.round(e.getBoundingClientRect().height)]));
+  ok(cod.length >= 2 && cod.every(([, n, hh]) => n === 1 && hh <= 24), 'codice fiscale o partita IVA spezzati: ' + JSON.stringify(cod));
+  const riga = page.locator('.dc-dati .dc-voce', { hasText: 'Penale' }).first(); await riga.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
+  await riga.locator('.dc-vb').tap(); await page.waitForSelector('.modal.dc-foglio .dc-pag .dc-hl', { timeout: 15000 }); await page.waitForTimeout(400);
+  ok(Math.abs(await page.evaluate(() => scrollY) - y0) < 5, 'l’elenco si è spostato');
+  ok(/Penale: 100,00/.test(await page.locator('.dc-foglio h3').innerText()) && /penale di euro 100,00/.test(await page.locator('.dc-foglio .dc-q').innerText()), 'riquadro senza dato o frase');
+  const vis = await page.evaluate(() => { const t = document.querySelector('.dc-foglio .dc-pag-c').getBoundingClientRect(), s = document.querySelector('.dc-foglio .dc-hl').getBoundingClientRect(); return s.top >= t.top - 1 && s.bottom <= t.bottom + 1 && s.top >= 0 && s.bottom <= innerHeight; });
+  ok(vis, 'la frase evidenziata non si vede nella pagina del riquadro');
+  ok(!(await page.locator('.dc-side .dc-pag').count()), 'la pagina è anche nella colonna sotto il testo');
+  await page.locator('.dc-foglio .dc-pag').tap(); ok(await page.locator('.dc-foglio .dc-pag.big').count() === 1, 'la pagina non si ingrandisce');
+  const w = await page.evaluate(() => { const t = document.querySelector('.dc-foglio .dc-pag-c'), s = t.querySelector('.dc-hl').getBoundingClientRect(), r = t.getBoundingClientRect(); return [t.scrollWidth > t.clientWidth * 2, s.top < r.bottom && s.bottom > r.top]; });
+  ok(w[0] && w[1], 'pagina ingrandita: ' + w);
+  await page.keyboard.press('Escape'); ok(await page.locator('.dc-foglio').count() === 1 && !(await page.locator('.dc-pag.big').count()), 'il primo Esc deve solo rimpicciolire la pagina');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200); ok(!(await page.locator('.dc-foglio').count()), 'Esc non chiude il riquadro');
+  ok(Math.abs(await page.evaluate(() => scrollY) - y0) < 5 && await page.evaluate(() => document.activeElement?.classList.contains('dc-vb')), 'chiuso il riquadro non si torna al dato');
+  await riga.locator('.dc-vb').tap(); await page.waitForSelector('.modal.dc-foglio');
+  await page.locator('.dc-foglio button', { hasText: 'Chiudi' }).tap(); await page.waitForTimeout(200); ok(!(await page.locator('.dc-foglio').count()), '«Chiudi» non chiude');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;
