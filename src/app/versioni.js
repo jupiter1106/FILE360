@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.33',
+    nome: 'Il testo che fa spazio',
+    data: '2026-12-22',
+    punti: [
+      ['meglio', 'In Modifica, quando un paragrafo si allunga o lo dividi con Invio, i paragrafi sotto scendono per fargli posto, come in Word.', 'modifica'],
+      ['meglio', 'Se sotto non c’è posto (fondo della pagina o una tabella), in Modifica non si sposta nulla e un avviso te lo dice.', 'modifica'],
+      [
+        'nuovo',
+        'Nelle scansioni Invio divide il paragrafo in due: tutti e due restano scritti con le lettere della pagina, anche nel PDF salvato.',
+        'modifica',
+      ],
+    ],
+  },
+  {
     v: '2.32',
     nome: 'Le azioni a portata di dito',
     data: '2026-12-22',
