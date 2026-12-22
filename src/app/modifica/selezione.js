@@ -733,7 +733,9 @@ export function modificaSelezione(md) {
     el.contentEditable = 'true';
     el.spellcheck = true;
     el.classList.add('editing');
-    md.editing = { it, el, t0: el.innerText, h0: el.innerHTML };
+    if (!it.layout) md.relayout(it);
+    // dove finiva il paragrafo prima di scrivere: se poi è più alto, il testo sotto scende (md.faiScendere)
+    md.editing = { it, el, t0: el.innerText, h0: el.innerHTML, fondo0: it.y + (it.h || 0) };
     el.focus();
     const sel = getSelection();
     let placed = false;
@@ -908,7 +910,7 @@ export function modificaSelezione(md) {
   function finishEdit({ keep = false } = {}) {
     if (!md.editing) return;
     liveStop();
-    const { it, el } = md.editing;
+    const { it, el, fondo0 } = md.editing;
     md.editing = null;
     md.activeId = null;
     md.savedSel = null;
@@ -916,6 +918,7 @@ export function modificaSelezione(md) {
     const loc = md.find(it.id);
     if (loc) {
       md.relayout(it);
+      if (md.textOf(it.runs).trim()) md.faiScendere(it, fondo0);
       if (it.srcs?.length && md.untouched(it) && !keep) {
         md.removeItem(it.id);
         md.selId = null;

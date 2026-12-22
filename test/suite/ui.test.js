@@ -1772,6 +1772,9 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   const t0 = (await st()).t; await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   const div = await page.evaluate(k => { const its = window.__ed.items[0].filter(i => i.type === 'text'), a = its.find(i => i.blockKey === k), ed = document.querySelector('.it-text.editing'), b = its.find(i => i.id === ed?.dataset.id); return a && b && { a: a.runs.map(r => r.t).join(''), b: b.runs.map(r => r.t).join('') || ed.innerText, sotto: b.y - (a.y + a.h), nuovo: !b.blockKey }; }, keys[2]);
   ok(div && div.nuovo && div.a === t0.slice(0, 12) && t0.slice(12).startsWith(div.b.slice(0, 20)) && div.sotto > 0, 'Invio non divide il paragrafo: ' + JSON.stringify(div));
+  // il paragrafo sotto è sceso: non si sovrappone a quello nuovo
+  const giu = await page.evaluate(k => { const its = window.__ed.items[0], ed = its.find(i => i.id === document.querySelector('.it-text.editing')?.dataset.id), sotto = its.find(i => i.blockKey === k && i.type === 'text'); return ed && sotto ? [sotto.y, ed.y + ed.h] : null; }, keys[5]);
+  ok(giu && giu[0] >= giu[1] - 0.5, 'il testo sotto non è sceso: ' + JSON.stringify(giu));
   await page.keyboard.type('NUOVO '); await page.waitForTimeout(150); ok(/^NUOVO /.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'dopo Invio non si scrive all’inizio del nuovo paragrafo');
   await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   // la cornice mentre si scrive è un filo leggero
@@ -1827,6 +1830,28 @@ test('Modifica › scansione: Backspace all’inizio unisce due paragrafi ricono
   const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a);
   const parola = x => sp(x).split(' ').find(w => w.length > 4);
   ok(sp(t).includes(parola(c.ta)) && sp(t).includes(parola(c.tb)), 'nel PDF salvato manca il testo unito');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › scansione: Invio divide un paragrafo riconosciuto, tutti e due scritti con le lettere della pagina e nel PDF salvato', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']);
+  await page.waitForSelector('.ed-read.done', { timeout: 180000 }); await page.waitForTimeout(1500);
+  const c = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => b.scan && b.kind !== 'cell' && b.text.trim().split(/\s+/).length >= 4).sort((a, b) => b.text.length - a.text.length).map(b => ({ k: b.key, t: b.text }))[0]);
+  ok(c, 'nessun paragrafo lungo nella scansione');
+  const r = await page.locator(`.v-overlay .ln[data-key="${c.k}"]`).boundingBox(); await page.mouse.click(r.x + 4, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.waitForTimeout(800);
+  const primo = c.t.trim().split(/\s+/)[0];
+  await page.keyboard.press('Control+Home'); for (let i = 0; i < primo.length; i++) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
+  const st = await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).map(i => ({ t: i.runs.map(r => r.t).join(''), y: i.y, h: i.h, n: i.scan.lines.flat().length })), c.k);
+  ok(st.length === 2 && st[0].t.trim() === primo && st[1].t.trim().length > 3 && st[1].y >= st[0].y + st[0].h && st[0].n >= 1 && st[1].n >= 2, 'Invio non divide il paragrafo della scansione: ' + JSON.stringify(st));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(3500);
+  ok(await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).every(i => { const C = window.__ed.comps.get(i.id); return C && C.P && !C.P.none; }), c.k), 'i due pezzi non sono riscritti con le lettere della pagina');
+  await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const a = require('fs').readFileSync(await dl.path());
+  const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a.toString('base64'));
+  const ultima = c.t.trim().split(/\s+/).filter(w => w.length > 3).pop();
+  ok(t.includes(primo) && t.includes(ultima), 'nel PDF salvato manca un pezzo: ' + primo + ' / ' + ultima);
+  ok((a.toString('latin1').match(/OfPatch/g) || []).length >= 2, 'nel PDF salvato manca il ritaglio di un pezzo');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {

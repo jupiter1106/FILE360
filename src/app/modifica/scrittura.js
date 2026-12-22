@@ -493,7 +493,8 @@ export function modificaScrittura(md) {
     const altro = bloccoDi(b.x);
     if (!adatto(altro)) return true;
     const [primo, secondo] = indietro ? [altro, it] : [it, altro];
-    const k = md.textOf(primo.runs).length;
+    const k = md.textOf(primo.runs).length,
+      fondoPrimo = primo.y + (primo.h || 0);
     primo.runs = [...primo.runs, ...secondo.runs.map(r => ({ ...r }))];
     secondo.runs = [];
     if (scan) {
@@ -520,6 +521,7 @@ export function modificaScrittura(md) {
       Object.assign(primo.scan, { box: { x: primo.scan.box.x, w: Math.max(6, primo.scan.x0 + primo.w - primo.scan.box.x) }, wrap: primo.wrap, reflow: true });
     if (secondo.srcs?.length) md.relayout(secondo);
     else md.removeItem(secondo.id);
+    md.faiScendere(primo, fondoPrimo);
     md.commit();
     md.selId = primo.id;
     md.startTextEdit(primo);
@@ -558,9 +560,33 @@ export function modificaScrittura(md) {
     }
     return [a.filter(r => r.t), b.filter(r => r.t)];
   }
+  // scansione: le parole vere si spartiscono tra i due paragrafi (il primo tiene le sue, il secondo le altre), così tutti e
+  // due restano scritti con le lettere della pagina
+  function dividiScansione(it, nuovo, prima) {
+    const P = it.scan,
+      parole = [];
+    P.lines.forEach((ln, li) => [...ln].sort((a, b) => a.x0 - b.x0).forEach(w => parole.push({ w, li })));
+    const n = (md.textOf(prima).match(/[^\s]+/g) || []).length,
+      righe = lista => {
+        const per = new Map();
+        lista.forEach(({ w, li }) => (per.get(li) || per.set(li, []).get(li)).push(w));
+        return [...per.values()];
+      };
+    const a = righe(parole.slice(0, n)),
+      b = righe(parole.slice(n));
+    it.scan = { ...P, lines: a.length ? a : P.lines.slice(0, 1) };
+    const w0 = b[0]?.[0];
+    nuovo.scan = {
+      ...P,
+      lines: b.length ? b : P.lines.slice(-1),
+      // l'origine del pezzo nuovo è la sua prima riga nella scansione: lo spostamento è quanto è sceso
+      y0: w0 ? w0.base - w0.size * 0.95 : P.y0,
+    };
+  }
   function dividoParagrafo(ev, it, el) {
     if (ev.key !== 'Enter' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing) return false;
-    if (!unibile(it) || md.live) return false;
+    const scan = !!it?.scan;
+    if (scan ? !scansioneUnibile(it) : !unibile(it) || md.live) return false;
     ev.preventDefault();
     let o = md.selOffsets(el);
     if (!o) return true;
@@ -573,11 +599,14 @@ export function modificaScrittura(md) {
     md.finishEdit({ keep: true });
     const loc = md.find(it.id);
     if (!loc) return true;
+    const fondo = it.y + it.h;
     const [prima, dopo] = taglia(it.runs, k),
       ultimo = prima[prima.length - 1] || it.runs[0] || it.def;
     it.runs = prima;
     delete it._fresh;
     md.relayout(it);
+    // il primo pezzo vuoto di un blocco nuovo (Invio all'inizio di un testo aggiunto) resta come riga vuota
+    if (!prima.length && !it.srcs?.length) ((it.runs = [{ ...md.propsOf(ultimo || {}), t: ' ' }]), md.relayout(it));
     const lh = it.lh || (ultimo?.sz || 11) * 1.2,
       nuovo = {
         id: md.nid(),
@@ -594,10 +623,11 @@ export function modificaScrittura(md) {
         def: md.propsOf(dopo[0] || ultimo || {}),
         _fresh: true,
       };
+    if (scan) dividiScansione(it, nuovo, prima);
     md.items[loc.pi].push(nuovo);
     md.relayout(nuovo);
-    // il primo pezzo vuoto di un blocco nuovo (Invio all'inizio di un testo aggiunto) resta come riga vuota
-    if (!prima.length && !it.srcs?.length) ((it.runs = [{ ...md.propsOf(ultimo || {}), t: ' ' }]), md.relayout(it));
+    if (scan) for (const x of [it, nuovo]) Object.assign(x.scan, { box: { x: x.scan.box.x, w: Math.max(6, x.scan.x0 + x.w - x.scan.box.x) }, wrap: x.wrap, reflow: true });
+    md.faiScendere(it, fondo, [nuovo]);
     md.commit();
     md.selId = nuovo.id;
     md.startTextEdit(nuovo);

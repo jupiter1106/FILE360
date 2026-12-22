@@ -891,7 +891,8 @@ export function modificaPannello(md) {
       if (C)
         return {
           id: it.id,
-          srcs: (it.srcs || []).map((q, k) => ({ ...q, cover: k || C.none ? null : { x: C.x, y: C.y, w: C.w, h: C.h, color: q.cover?.color, img: C.bytes } })),
+          // un paragrafo nato da Invio in una scansione non ha righe sue nel PDF: una riga finta fuori dalla pagina porta il ritaglio
+          srcs: (it.srcs?.length ? it.srcs : [{ x: 0, w: 0, base: -1e4, size: 1, text: '' }]).map((q, k) => ({ ...q, cover: k || C.none ? null : { x: C.x, y: C.y, w: C.w, h: C.h, color: q.cover?.color, img: C.bytes } })),
           pieces: piecesOf(it).map(p => ({ ...p, inv: true })),
         };
       const P = it.blockKey && md.patches.get(it.blockKey),

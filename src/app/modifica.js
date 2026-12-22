@@ -10,6 +10,7 @@ import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
 import { modificaDisegno } from './modifica/disegno.js';
 import { modificaGesti } from './modifica/gesti.js';
+import { modificaFlusso } from './modifica/flusso.js';
 import { modificaLettura } from './modifica/lettura.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaScansioni } from './modifica/scansioni.js';
@@ -39,6 +40,7 @@ export async function startEdit(stage, files) {
   modificaSelezione(md);
   modificaScrittura(md);
   modificaGesti(md);
+  modificaFlusso(md);
   modificaDaFile(md);
   modificaPannello(md);
 

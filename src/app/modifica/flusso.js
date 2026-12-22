@@ -1,0 +1,62 @@
+/* ---------- Modifica PDF: il testo sotto scende (come in Word) ----------
+   Quando un paragrafo diventa più alto (si scrive, si divide con Invio, si uniscono due paragrafi) i paragrafi della stessa
+   colonna sotto di lui scendono quanto serve perché non si sovrappongano, tenendo gli spazi che c'erano tra loro. Ci si
+   ferma al primo che ha già posto (gli altri sotto non si toccano). I blocchi del PDF ancora intatti diventano elementi
+   modificabili solo se devono muoversi; celle di tabella, testi vuoti e coperture non si spostano mai. */
+import { toast } from '../avvio.js';
+
+export function modificaFlusso(md) {
+  // tutti i testi della pagina che possono scendere: [{ top, bot, x0, x1, it | key }]
+  function testiDellaPagina(pi, escludi) {
+    const items = md.items[pi] || [],
+      convertiti = new Set(items.filter(i => i.type === 'text' && i.blockKey).map(i => i.blockKey)),
+      out = [];
+    for (const i of items) {
+      if (i.type !== 'text' || escludi.has(i.id) || i.kind === 'cell' || i.inGrid) continue;
+      if (!md.textOf(i.runs).trim()) continue;
+      if (!i.layout) md.relayout(i);
+      out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
+    }
+    for (const b of md.pageData.get(pi)?.blocks || []) {
+      if (convertiti.has(b.key) || b.kind === 'cell' || !b.srcs?.length) continue;
+      out.push({ top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)), x0: b.box.x, x1: b.box.x + b.box.w, key: b.key });
+    }
+    return out;
+  }
+
+  /* l'elemento `it` (con gli eventuali `insieme`, es. il pezzo nuovo dopo Invio) finiva a `fondoPrima`: ora finisce più giù */
+  function faiScendere(it, fondoPrima, insieme = []) {
+    const loc = md.find(it.id);
+    if (!loc || it.kind === 'cell' || it.inGrid) return 0;
+    const pi = loc.pi,
+      gruppo = [it, ...insieme],
+      x0 = Math.min(...gruppo.map(g => g.x)),
+      x1 = Math.max(...gruppo.map(g => g.x + g.w)),
+      fondoOra = Math.max(...gruppo.map(g => g.y + g.h)),
+      cima = Math.min(...gruppo.map(g => g.y));
+    if (!(fondoOra > fondoPrima + 0.5)) return 0;
+    const colonna = testiDellaPagina(pi, new Set(gruppo.map(g => g.id)))
+      .filter(t => t.x0 < x1 - 1 && t.x1 > x0 + 1 && t.top >= cima + 1 && t.top > fondoPrima - 2)
+      .sort((a, b) => a.top - b.top);
+    let primaVecchio = fondoPrima,
+      primaNuovo = fondoOra,
+      mossi = 0,
+      fondo = 0;
+    for (const t of colonna) {
+      const spazio = Math.max(0, t.top - primaVecchio),
+        serve = primaNuovo + spazio - t.top;
+      if (serve <= 0.5) break;
+      const x = t.it || md.convertBlock(pi, t.key);
+      if (!x) break;
+      x.y += serve;
+      primaVecchio = t.bot;
+      primaNuovo = t.bot + serve;
+      fondo = Math.max(fondo, primaNuovo);
+      mossi++;
+    }
+    if (mossi && fondo > (md.viewer.vh || Infinity) - 4) toast('Il testo spinto in basso esce dal fondo della pagina: accorcialo o spostane una parte nella pagina dopo.');
+    return mossi;
+  }
+
+  Object.assign(md, { faiScendere });
+}
