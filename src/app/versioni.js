@@ -15,6 +15,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.31',
+    nome: 'Contratti comodi al telefono',
+    data: '2026-12-22',
+    punti: [
+      [
+        'meglio',
+        'Al telefono, in Dati del contratto, un dato si apre in un riquadro dal basso con la frase e la pagina già sulla frase; chiuso, sei di nuovo al tuo posto.',
+        'daticontratto',
+      ],
+      ['meglio', 'Al telefono i numeri chiave del contratto stanno in due colonne: li vedi quasi tutti senza scorrere.', 'daticontratto'],
+      ['corretto', 'Codici fiscali e partite IVA non vanno più a capo a metà nelle schede delle parti.', 'daticontratto'],
+      [
+        'corretto',
+        'Nei termini di pagamento «entro 15 giorni dalla presentazione di ciascuno» dice anche di cosa: ogni stato di avanzamento lavori.',
+        'daticontratto',
+      ],
+    ],
+  },
+  {
     v: '2.30',
     nome: 'Le pagine più ordinate',
     data: '2026-12-18',
