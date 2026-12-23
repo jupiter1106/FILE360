@@ -320,20 +320,22 @@ export function suSchede(grid, doc) {
     const n = pagina(ev.target.closest?.('.card'));
     return n ? { n, N: doc.numPages, doc } : null;
   });
-  // al tocco, come nelle schede di Pagine, un tasto per le azioni sotto ogni pagina
-  if (IS_TOUCH)
-    for (const c of grid.children)
-      c.append(
-        h(
-          'div',
-          { class: 'card-acts' },
-          iconBtn('more', 'Azioni sulla pagina', ev => {
-            ev.stopPropagation();
-            const r = ev.currentTarget.getBoundingClientRect();
-            menuPagina({ n: pagina(c), N: doc.numPages, doc }, r.left, r.bottom);
-          }),
-        ),
-      );
+  // un tasto per le azioni di ogni pagina: al tocco sotto la pagina, come nelle schede di Pagine; col mouse nell'angolo
+  // della miniatura, quando ci si passa sopra (menu-pagina.css)
+  for (const c of grid.children) {
+    const b = iconBtn(
+      'more',
+      'Azioni sulla pagina',
+      ev => {
+        ev.stopPropagation();
+        const r = ev.currentTarget.getBoundingClientRect();
+        menuPagina({ n: pagina(c), N: doc.numPages, doc }, r.left, r.bottom);
+      },
+      IS_TOUCH ? 'icon-btn' : 'icon-btn card-altro card-altro-t',
+    );
+    if (IS_TOUCH) c.append(h('div', { class: 'card-acts' }, b));
+    else (c.querySelector('.thumb') || c).append(b);
+  }
 }
 
 /* ---------- file dentro il documento aperto ----------
