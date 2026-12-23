@@ -1028,7 +1028,9 @@ export async function startEdit(stage, files) {
     },
     {
       save: () => md.snap(),
-      restore: s => {
+      vivo: () => (imgStore.size ? new Map(imgStore) : null),
+      restore: (s, vivo) => {
+        vivo?.forEach((x, id) => imgStore.set(id, x));
         md.applica(JSON.parse(s));
         storia.registra();
       },

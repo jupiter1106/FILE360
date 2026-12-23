@@ -1,0 +1,349 @@
+import { parseRanges } from './attrezzi-pdf.js';
+import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast, toastActions } from './avvio.js';
+import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
+import { h, ic } from './fondamenta.js';
+import { Busy, withBusy } from './lavori.js';
+import { handoff } from './navigazione.js';
+import { mappaPagine, unisci } from './passaggi/unione.js';
+import { Ricette } from './ricette-cloud-attivita.js';
+/* =====================================================================
+   I passaggi del documento (fase 5 della fusione degli strumenti).
+   Ogni modifica applicata è un gradino: ci si torna, se ne toglie uno in mezzo o lo si cambia, e quelli dopo restano.
+   Togliere un gradino in mezzo vuol dire rifare quelli dopo su una base diversa. Numeri, filigrana, compressione e PDF/A si
+   rifanno da capo con le stesse scelte (v.passo); per gli altri si riportano i cambiamenti nel lavoro già fatto
+   (passaggi/unione.js). Dove due passaggi hanno toccato la stessa cosa lo si dice e si sceglie.
+   I gradini di prima non si perdono: restano fra le versioni, e «Annulla» li rimette.
+   ===================================================================== */
+const S = () => docAttivo.S;
+const spazio = () => carica('SpazioLavoro').then(m => m.SpazioLavoro);
+const quali = l => (l.length > 6 ? plural(l.length, 'pagina', 'pagine') : (l.length === 1 ? 'pagina ' : 'pagine ') + l.join(', '));
+
+// per ogni pagina di «prima», dov'è finita (la prima volta) in «dopo»
+async function finita(prima, dopo, tool) {
+  const m = await mappaPagine(prima, dopo, tool);
+  return b => {
+    const i = m.indexOf(b);
+    return i < 0 ? null : i;
+  };
+}
+
+// numeri e filigrana su pagine scelte: le stesse pagine, dove sono adesso. null: non ce n'è più nessuna
+function scelteOra(passo, corr) {
+  const o = passo.opz,
+    campo = o && ('rangeText' in o ? o.range === 'range' && 'rangeText' : o.pages === 'range' && 'range');
+  if (!campo) return passo;
+  const l = parseRanges(o[campo], Math.max(...corr.map(b => (b ?? -1) + 1)))
+    .flat()
+    .map(n => corr.indexOf(n - 1) + 1)
+    .filter(Boolean);
+  return l.length ? { ...passo, opz: { ...o, [campo]: [...new Set(l)].sort((a, b) => a - b).join(',') } } : null;
+}
+
+/* rifà la pila saltando i passaggi in «via», oppure con «nuovo» al posto di «vecchio».
+   → { base, fatte: [{ di, bytes, passo, stato }], conflitti: [{ di, pagine, tutto }] } */
+async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
+  const { Comandi } = await carica('Comandi');
+  const k = vecchio ? l.indexOf(vecchio) : l.findIndex(v => via.has(v)),
+    base = nuovo || l[k - 1],
+    fatte = [],
+    conflitti = [];
+  let nostro = base.bytes,
+    prima = l[vecchio ? k : k - 1].bytes,
+    corr;
+  if (vecchio) {
+    const dov = await finita(l[k - 1].bytes, prima, vecchio.tool),
+      stesse = await mappaPagine(prima, nostro, 'ordina');
+    corr = (await mappaPagine(l[k - 1].bytes, nostro, nuovo.tool)).map((b, i) => (b == null ? stesse[i] : dov(b)));
+  } else corr = await mappaPagine(prima, nostro, '');
+  for (let j = vecchio ? k + 1 : k; j < l.length; j++) {
+    const v = l[j];
+    Busy.set((j - k) / (l.length - k), v.label);
+    if (via.has(v)) {
+      const dov = await finita(prima, v.bytes, v.tool);
+      corr = corr.map(b => (b == null ? null : dov(b)));
+    } else if (v.passo) {
+      const passo = scelteOra(v.passo, corr),
+        r = passo && (await Comandi.rifai(nostro, passo));
+      if (r?.bytes) fatte.push({ di: v, bytes: (nostro = r.bytes), passo });
+    } else {
+      const r = await unisci({ prima, nostro, loro: v.bytes, corr, tool: v.tool });
+      if (r.conflitti.length) conflitti.push({ di: v, pagine: r.conflitti, tutto: r.tutto });
+      if (r.tutto) return { base, fatte, conflitti };
+      // le aree da oscurare valgono ancora se le pagine sono le stesse; gli altri stati parlano del testo di prima
+      const uguali = r.corr.every((x, i) => x === i);
+      fatte.push({ di: v, bytes: (nostro = r.bytes), passo: null, stato: v.tool === 'oscura' && uguali ? v.stato : null });
+      corr = r.corr;
+    }
+    prima = v.bytes;
+  }
+  return { base, fatte, conflitti };
+}
+
+// due passaggi hanno toccato la stessa cosa: 'tutti' toglie anche quello dopo, 'dove' solo dove si può, null lascia com'è
+function chiedi(nome, c, cambiato) {
+  return new Promise(res => {
+    const riga = (icona, t, d, r) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'pm-a',
+          style: { height: 'auto', padding: '10px 12px', textAlign: 'left' },
+          onclick: () => (res(r), m.close()),
+        },
+        ic(icona, 18),
+        h('span', { style: { display: 'grid', whiteSpace: 'normal' } }, h('b', {}, t), h('span', { class: 'muted small' }, d)),
+      );
+    const dove = c.tutto ? 'le stesse pagine' : `lo stesso punto (${quali(c.pagine)})`;
+    const m = modal(
+      [
+        h('h3', {}, 'Due passaggi sullo stesso punto'),
+        h('p', { class: 'muted small', style: { margin: '4px 0 14px' } }, `«${c.di.label}», fatto dopo, ha cambiato ${dove} di «${nome}».`),
+        h(
+          'div',
+          { class: 'pm-list' },
+          c.tutto
+            ? null
+            : riga(
+                'check',
+                cambiato ? 'Cambialo dove si può' : 'Toglilo dove si può',
+                `${quali(c.pagine).replace(/^p/, 'P')}: ${c.pagine.length === 1 ? 'resta' : 'restano'} come ora; le altre si aggiornano.`,
+                'dove',
+              ),
+          riga('trash', cambiato ? `Cambia questo e togli «${c.di.label}»` : 'Togli tutti e due', `Se ne va anche «${c.di.label}».`, 'tutti'),
+          riga('undo', 'Lascia com’è', 'Il documento non cambia.', null),
+        ),
+      ],
+      { width: 460, onClose: () => res(null) },
+    );
+  });
+}
+
+// rifà e mette nella pila; true se è andata, false se si è scelto di lasciare com'era
+async function applica(l, nome, opz) {
+  const via = new Set(opz.via),
+    accettati = new Set();
+  let r;
+  for (;;) {
+    r = await withBusy(opz.nuovo ? 'Rifaccio i passaggi dopo…' : 'Tolgo il passaggio…', () => rifai(l, { ...opz, via }));
+    if (!r) return null;
+    const c = r.conflitti.find(x => !accettati.has(x.di));
+    if (!c) break;
+    const s = await chiedi(nome, c, !!opz.nuovo);
+    if (!s) return null;
+    if (s === 'tutti') via.add(c.di);
+    else accettati.add(c.di);
+  }
+  const s = S(),
+    qui = Flow.current(),
+    nuove = new Map();
+  s.cur = s.versions.indexOf(r.base);
+  s.cima = r.base;
+  for (const x of r.fatte) {
+    Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato });
+    nuove.set(x.di, Flow.current());
+  }
+  // chi stava guardando un passaggio in mezzo ci resta
+  const i = l.indexOf(qui),
+    dove = i < 0 ? null : l.slice(0, i + 1).findLast(v => nuove.has(v) || (v !== qui && s.versions.includes(v) && l.indexOf(v) < l.indexOf(r.fatte[0]?.di)));
+  if (dove && !opz.nuovo) s.cur = s.versions.indexOf(nuove.get(dove) || dove);
+  changed();
+  const persi = l.filter(v => l.indexOf(v) > l.indexOf(opz.vecchio || opz.via[0]) && !nuove.has(v) && !via.has(v));
+  return { via, persi, tolti: [...via].filter(v => !opz.via?.includes(v)) };
+}
+function avvisa(testo, r, cima, cur) {
+  const extra = [
+    r.tolti.length ? `Tolto anche ${r.tolti.map(v => `«${v.label}»`).join(', ')}` : '',
+    r.persi.length ? `${r.persi.map(v => `«${v.label}»`).join(', ')} non serviva più` : '',
+  ].filter(Boolean);
+  setTimeout(
+    () =>
+      toastActions(
+        [testo, ...extra].join('. '),
+        [
+          [
+            'Annulla',
+            async () => {
+              if (!S()?.versions.includes(cima)) return;
+              Flow.mettiSu(cima);
+              S().cur = S().versions.indexOf(S().versions.includes(cur) ? cur : cima);
+              changed();
+              (await spazio()).ridisegna();
+            },
+          ],
+        ],
+        9000,
+      ),
+    60,
+  );
+}
+const prontoAFare = async () => !!S() && (!(Stato.strumento && Flow.dirty()) || (await Flow.applyPending(null)));
+
+/* toglie un passaggio, anche in mezzo: quelli dopo restano */
+async function togli(v) {
+  if (!(await prontoAFare())) return;
+  const l = Flow.pila(),
+    cima = S().cima,
+    cur = Flow.current();
+  if (l.indexOf(v) < 1) return;
+  const dopo = l.slice(l.indexOf(v) + 1),
+    r = await applica(l, v.label, { via: [v] });
+  if (!r) return;
+  (await spazio()).ridisegna();
+  const oscurato = dopo.some(x => x.tool === 'oscura' && !r.tolti.includes(x)) && ['ordina', 'unisci', 'dividi'].includes(v.tool);
+  avvisa(`Tolto «${v.label}»` + (oscurato ? '. Se sono tornate delle pagine, controllale: non sono oscurate' : ''), r, cima, cur);
+}
+
+/* riapre lo strumento com'era quando il passaggio è stato fatto: applicando si rifanno anche quelli dopo */
+const siCambia = v => !!(v.passo || v.stato);
+async function cambia(v) {
+  if (!(await prontoAFare())) return;
+  const l = Flow.pila(),
+    k = l.indexOf(v);
+  if (k < 1 || !siCambia(v)) return;
+  const dopo = l.slice(k + 1);
+  Flow.riapri(v, dopo);
+  handoff(v.tool, Flow.sessionFiles(v.tool));
+  setTimeout(
+    () =>
+      toastActions(
+        `Cambi «${v.label}»: ritocca e applica${dopo.length ? `, rifaccio io ${dopo.length === 1 ? 'il passaggio dopo' : `i ${dopo.length} passaggi dopo`}` : ''}`,
+        [['Lascia com’era', lascia]],
+        9000,
+        'edit',
+      ),
+    350,
+  );
+}
+async function lascia() {
+  if (!S()?.rifare) return;
+  Flow.mettiSu(S().cima);
+  Flow.markClean();
+  changed();
+  (await spazio()).ridisegna();
+}
+// dopo «Applica» su un passaggio che si stava cambiando (chiamata da chi usa la versione nuova)
+async function riporta() {
+  const { di, dopo, nuovo } = S().riportare,
+    l = [];
+  S().riportare = null;
+  for (let v = dopo.at(-1) || di; v; v = v.padre) l.unshift(v);
+  const cima = l.at(-1);
+  if (dopo.length) {
+    const r = await applica(l, di.label, { vecchio: di, nuovo });
+    if (!r) {
+      Flow.mettiSu(cima);
+      changed();
+      toast('Lasciato com’era');
+      return true;
+    }
+    avvisa(`Cambiato «${di.label}»`, r, cima, cima);
+  } else avvisa(`Cambiato «${di.label}»`, { tolti: [], persi: [] }, cima, cima);
+  return true;
+}
+
+/* ---------- l'elenco, con quello che si può fare su ognuno ---------- */
+// i passaggi che una ricetta sa ripetere
+const RICETTA = {
+  comprimi: ['compress', { mode: 'media' }],
+  ocr: ['ocr', {}],
+  pdfa: ['pdfa', { part: 1 }],
+  numeri: ['numbers', {}],
+  impagina: ['a4', {}],
+};
+const nomeDi = v => (S().versions[0] === v ? v.name : `${stripExt(v.name)}-v${Flow.numero(v)}.pdf`);
+async function elenco() {
+  await Ricette.corpo().catch(() => {});
+  if (!S()) return;
+  const R = Moduli.RicetteCorpo,
+    l = Flow.pila(),
+    qui = Flow.current(),
+    altre = S().versions.filter(v => !l.includes(v));
+  let m;
+  const bt = (icona, t, f) =>
+    h('button', { type: 'button', class: 'icon-btn', title: t, 'aria-label': t, style: { width: '40px', minWidth: 0 }, onclick: f }, ic(icona, 16));
+  const poi = f => () => (m.close(), f());
+  const riga = (v, n) =>
+    h(
+      'div',
+      { class: 'ver' + (v === qui ? ' on' : ''), style: n != null && n > l.indexOf(qui) && l.includes(qui) ? { opacity: 0.72 } : {} },
+      h('span', { class: 'ver-n' }, n == null ? '·' : String(n + 1)),
+      h(
+        'div',
+        { class: 'ver-t' },
+        h('b', {}, v.label),
+        h(
+          'span',
+          { class: 'small muted' },
+          `${v.at.toLocaleTimeString('it-IT', { timeStyle: 'short' })}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
+        ),
+      ),
+      h(
+        'div',
+        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', marginLeft: 'auto' } },
+        v === qui
+          ? h('span', { class: 'ver-cur' }, 'In uso')
+          : h('button', { type: 'button', class: 'btn sm', onclick: poi(() => Flow.resumeVersion(S().versions.indexOf(v))) }, 'Riprendi'),
+        h(
+          'div',
+          { style: { display: 'flex' } },
+          n && siCambia(v)
+            ? bt(
+                'edit',
+                'Cambia questo passaggio',
+                poi(() => cambia(v)),
+              )
+            : null,
+          n
+            ? bt(
+                'trash',
+                'Togli questo passaggio',
+                poi(() => togli(v)),
+              )
+            : null,
+          bt('eye', 'Anteprima di questa versione', () => Preview.open({ bytes: v.bytes, name: nomeDi(v) })),
+          bt('download', 'Scarica questa versione', () => download(v.bytes, nomeDi(v), 'application/pdf')),
+          bt('print', 'Stampa questa versione', () => stampa({ bytes: v.bytes, name: nomeDi(v) })),
+        ),
+      ),
+    );
+  const passi = l
+    .map(v => RICETTA[v.tool])
+    .filter(x => x && R)
+    .map(([id, p]) => ({ id, p: { ...R.STEPS[id]?.def, ...p } }));
+  m = modal(
+    [
+      h('h3', {}, 'Passaggi del documento'),
+      h(
+        'p',
+        { class: 'muted small', style: { marginTop: '4px' } },
+        'Torna a un passaggio, cambialo o toglilo anche se è in mezzo: quelli dopo restano. Ognuno si può anche scaricare o stampare.',
+      ),
+      h('div', { class: 'ver-list' }, l.map(riga).reverse()),
+      altre.length
+        ? h(
+            'details',
+            { style: { marginTop: '12px' } },
+            h('summary', { class: 'small muted', style: { cursor: 'pointer' } }, `Versioni lasciate da parte (${altre.length})`),
+            h('div', { class: 'ver-list' }, altre.map(v => riga(v)).reverse()),
+          )
+        : null,
+      passi.length
+        ? h(
+            'div',
+            { class: 'ver-rec' },
+            h('span', { class: 'muted small' }, `Rifai spesso questi passaggi (${passi.map(x => R.STEPS[x.id].label.toLowerCase()).join(', ')})?`),
+            h(
+              'button',
+              { class: 'btn sm', onclick: poi(() => Ricette.editor({ name: '', steps: passi }, () => toast('La trovi in «Ricette»'))) },
+              ic('recipe', 15),
+              'Salvali come ricetta',
+            ),
+          )
+        : null,
+    ],
+    { width: 600 },
+  );
+}
+
+export const Passaggi = { togli, cambia, siCambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };

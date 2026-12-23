@@ -104,24 +104,20 @@ export const UX = (() => {
     helpOpen = m;
   }
   /* ---------- annullamento universale: ogni modifica applicata è una versione, Ctrl+Z torna a quella prima ---------- */
-  let redoTo = null;
   function undo() {
     const st = Flow.state();
-    if (!st || st.cur < 1) return false;
-    redoTo = st.cur;
+    if (!st || st.prima < 0) return false;
     const lab = st.labels[st.cur];
-    Flow.resumeVersion(st.cur - 1);
+    Flow.resumeVersion(st.prima);
     // lo strumento si riapre sulla versione ripresa (e toglie gli avvisi vecchi): l'avviso arriva subito dopo
-    setTimeout(() => toastActions(`Annullato: «${lab}». Sei alla versione ${st.cur}.`, [['Ripristina', redo]], 8000), 350);
+    setTimeout(() => toastActions(`Annullato: «${lab}». Sei a «${st.labels[st.prima]}».`, [['Ripristina', redo]], 8000), 350);
     return true;
   }
   function redo() {
     const st = Flow.state();
-    if (!st || redoTo == null || redoTo >= st.n || redoTo <= st.cur) return false;
-    const to = redoTo;
-    redoTo = null;
-    Flow.resumeVersion(to);
-    toast(`Ripristinata la versione ${to + 1}`);
+    if (!st || st.dopo < 0) return false;
+    Flow.resumeVersion(st.dopo);
+    toast(`Ripristinato: «${st.labels[st.dopo]}»`);
     return true;
   }
   let gAt = 0;

@@ -421,7 +421,7 @@ export function showResultNow(
         { class: 'res-foot' },
         (() => {
           const st = fr.pushed && Flow.state ? Flow.state() : null;
-          if (!st || st.n < 2)
+          if (!st || st.prima < 0)
             return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
           return h(
             'span',
@@ -432,12 +432,12 @@ export function showResultNow(
                 class: 'btn sm ghost flow-undo',
                 onclick: () => {
                   closeAllModals();
-                  Flow.resumeVersion(st.n - 2);
-                  toast(`Tornato alla versione ${st.n - 1}`);
+                  Flow.resumeVersion(st.prima);
+                  toast(`Tornato a «${st.labels[st.prima]}»`);
                 },
               },
               ic('undo', 15),
-              `Torna alla v${st.n - 1}`,
+              `Torna a «${st.labels[st.prima]}»`,
             ),
           );
         })(),

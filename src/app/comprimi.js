@@ -1,5 +1,6 @@
 import { inParallel, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, checkbox, fmtSize, lazyThumb, loadLib, plural, renderPageCanvas, seg, showResult } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
@@ -254,7 +255,8 @@ export async function startCompress(stage, files) {
     }
   });
   if (!docs.length) throw new Error('Nessun PDF valido');
-  const st = { level: 'balanced', gray: false, limite: 0 };
+  const cambio = Flow.daCambiare('comprimi');
+  const st = { level: LIVELLI[cambio?.da ?? 1].id, gray: !!cambio?.gray, limite: 0 };
   const total = docs.reduce((s, d) => s + d.size, 0);
   const livello = () => LIVELLI.find(l => l.id === st.level);
   const list = h(
@@ -609,7 +611,9 @@ export async function startCompress(stage, files) {
       async () => {
         // con un limite, se il peso vero supera la stima si passa da solo al livello dopo
         const r = await comprimiSotto(docs, st.limite, { da: LIVELLI.indexOf(livello()), gray: st.gray, avanza: (f, m) => Busy.set(f, m) });
-        showResult(risultati(r), { zipName: 'pdf-compressi.zip', note: notaPeso(r, st.limite) });
+        const outs = risultati(r);
+        outs[0].passo = { fai: 'comprimi', da: LIVELLI.indexOf(livello()), gray: st.gray, limite: st.limite };
+        showResult(outs, { zipName: 'pdf-compressi.zip', note: notaPeso(r, st.limite) });
       },
       { cancellable: true },
     );

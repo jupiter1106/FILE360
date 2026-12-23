@@ -2,7 +2,7 @@ import { Apri } from '../apri.js';
 import { Moduli, cameraButton, carica, fmtSize, iconBtn, isImage, isPdf, osservaDoc, plural, toast } from '../avvio.js';
 import { Counter, KIND_COLOR, KIND_LABEL, attivo, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent, printCurrent } from './barra.js';
-import { closeDoc, confirmReplace, cur, dirty, end, go, start } from './versioni.js';
+import { closeDoc, confirmReplace, cur, dirty, end, go, numero, start } from './versioni.js';
 import { Finestre } from '../finestre.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
 import { CAT_STYLE, InstallTip, dropOpens, starWrap } from '../home.js';
@@ -228,7 +228,7 @@ export function homePanel() {
               [
                 v.pages ? plural(v.pages, 'pagina', 'pagine') : null,
                 fmtSize(v.bytes.length),
-                attivo.S.versions.length > 1 ? `versione ${attivo.S.cur + 1} (${v.label})` : null,
+                attivo.S.versions.length > 1 ? `versione ${numero(v)} (${v.label})` : null,
               ]
                 .filter(Boolean)
                 .join(' · '),

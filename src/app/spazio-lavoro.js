@@ -8,7 +8,8 @@ import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
-import { avvisaVersione, lavoroPronto, prontoPer, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { passaggi, pila } from './spazio-lavoro/pila.js';
+import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
@@ -64,7 +65,7 @@ function dentro(id) {
   return id === VEDI || idsMenu().includes(id);
 }
 
-export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
+export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${Flow.numero(v)}.pdf`);
 export const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
 const titoloDi = id => (id === VEDI ? 'Visualizza' : voceDi(id) === PAGINE ? 'Pagine' : TOOLS[id]?.short || '');
 const norm = s =>
@@ -424,20 +425,23 @@ function menuAltro() {
       ic(icn, 17),
       t,
     );
-  const v = cur();
+  const v = cur(),
+    prima = Flow.vicino(-1),
+    dopo = Flow.vicino(1);
   m = modal(
     [
       h('h3', { class: 'db-m-name' }, v.name),
       h(
         'p',
         { class: 'muted small', style: { margin: '2px 0 12px' } },
-        `${many() ? `Versione ${docAttivo.S.cur + 1} di ${docAttivo.S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
+        `${many() ? `Versione ${Flow.numero(v)} di ${Flow.pila().length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
       ),
       h(
         'div',
         { class: 'pm-list' },
-        docAttivo.S.cur > 0 ? item('undo', `Annulla: torna a «${docAttivo.S.versions[docAttivo.S.cur - 1].label}»`, annulla) : null,
-        many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
+        prima ? item('undo', `Annulla: torna a «${prima.label}»`, annulla) : null,
+        dopo ? item('redo', `Ripeti: «${dopo.label}»`, ripeti) : null,
+        many() ? item('layers', 'Passaggi del documento: cambia, togli, riprendi', () => showHistory()) : null,
         item('print', 'Stampa', Flow.printCurrent),
         item('share', 'Condividi', condividi),
         item('edit', 'Rinomina', rinomina),
@@ -451,12 +455,12 @@ function menuAltro() {
 }
 
 async function annulla() {
-  if (!docAttivo.S || docAttivo.S.cur < 1) return;
-  if (!(await primaApplica())) return;
-  const i = docAttivo.S.cur - 1;
-  await resume(i);
-  toast(`Tornato alla versione ${i + 1} · ${docAttivo.S.versions[i].label}`);
-  if (corrente() === VEDI) vedi();
+  if (!Flow.vicino(-1) || !(await primaApplica())) return;
+  await tornaA(Flow.vicino(-1));
+}
+async function ripeti() {
+  const v = Flow.vicino(1);
+  if (v) await tornaA(v, 'Ripetuto');
 }
 
 // i file caricati nello strumento (non il documento aperto): il pulsante del menu, il nome e la chiusura
@@ -545,7 +549,9 @@ function barra(id) {
     }
     const v = cur(),
       n = docAttivo.S.versions.length,
-      c = docAttivo.S.cur;
+      prima = Flow.vicino(-1),
+      dopo = Flow.vicino(1),
+      passi = Flow.pila().length - 1;
     el.replaceChildren(
       ...[
         // arrivati dal visore dei file (Apri con file360, o un file non PDF della home): si torna lì con un clic
@@ -572,30 +578,48 @@ function barra(id) {
             'div',
             { class: 'db-name' },
             h('button', { type: 'button', class: 'sl-nome', title: `${v.name} · clic per rinominare`, onclick: rinomina }, v.name),
-            h('span', {}, `${n > 1 ? `v${c + 1} di ${n} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`),
+            h(
+              'span',
+              {},
+              `${n > 1 ? `v${Flow.numero(v)} di ${passi + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`,
+            ),
           ),
         ),
         h(
           'div',
-          { class: 'sl-storia' },
+          { class: 'sl-storia', dataset: prima ? { si: '' } : {} },
           h(
             'button',
             {
               type: 'button',
               class: 'btn sm ghost sl-annulla',
-              disabled: c < 1,
-              title: c > 0 ? `Annulla l’ultimo passaggio: torna a «${docAttivo.S.versions[c - 1].label}»` : 'Nessun passaggio da annullare',
+              disabled: !prima,
+              title: prima ? `Annulla l’ultimo passaggio: torna a «${prima.label}»` : 'Nessun passaggio da annullare',
               onclick: annulla,
             },
             ic('undo', 15),
             h('span', { class: 'db-l' }, 'Annulla'),
           ),
+          dopo
+            ? h(
+                'button',
+                { type: 'button', class: 'btn sm ghost sl-ripeti', title: `Ripeti: «${dopo.label}» (Ctrl+Maiusc+Z)`, 'aria-label': 'Ripeti', onclick: ripeti },
+                ic('redo', 15),
+                h('span', { class: 'db-l' }, 'Ripeti'),
+              )
+            : null,
           n > 1
             ? h(
                 'button',
-                { type: 'button', class: 'btn sm ghost sl-versioni', title: 'Tutte le versioni: riprendine una o scaricala', onclick: () => showHistory() },
-                ic('clock', 15),
-                h('span', { class: 'db-l' }, `Versioni (${n})`),
+                {
+                  type: 'button',
+                  class: 'btn sm ghost sl-versioni',
+                  title: 'I passaggi del documento: riprendine uno, cambialo, toglilo o scaricalo',
+                  'aria-label': 'Passaggi del documento',
+                  onclick: () => showHistory(),
+                },
+                ic('layers', 15),
+                h('span', { class: 'db-l' }, `Passaggi (${passi})`),
               )
             : null,
         ),
@@ -768,6 +792,8 @@ function monta(view, id, barSlot) {
       });
   }
   if (barSlot) barSlot.replaceChildren(...[barra(id)].filter(Boolean));
+  view.querySelector(':scope > .sl-pila')?.remove();
+  if (!aperti()) view.append(pila(tornaA));
 }
 
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
@@ -817,7 +843,7 @@ export function vedi() {
   );
   const noto = h('div', { class: 'sl-noto', 'aria-live': 'polite' });
   const riga = pagine =>
-    [pagine ? plural(pagine, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), many() ? `versione ${docAttivo.S.cur + 1} · ${v.label}` : 'originale']
+    [pagine ? plural(pagine, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), many() ? `versione ${Flow.numero(v)} · ${v.label}` : 'originale']
       .filter(Boolean)
       .join(' · ');
   const infoP = h('p', { class: 'small sl-info' }, riga(v.pages));
@@ -892,9 +918,10 @@ export function vedi() {
 /* ---------- dopo «Applica»: nessuna finestra, si resta nello spazio di lavoro ---------- */
 function nuovaVersione() {
   if (!docAttivo.S) return;
+  // era un passaggio in mezzo da cambiare: si rifanno quelli dopo, poi si guarda il risultato
+  if (docAttivo.S.riportare) return passaggi().then(async P => (await P.riporta(), ridisegna()));
   const tool = Stato.strumento,
-    n = docAttivo.S.versions.length,
-    prima = n > 1 ? docAttivo.S.versions[n - 2] : null;
+    prima = cur().padre;
   // i ritocchi ripartono nello stesso strumento sulla nuova versione; le trasformazioni mostrano il risultato
   if (QUICK.has(tool)) reloader(true)?.();
   else
@@ -920,6 +947,7 @@ export const SpazioLavoro = {
   // lavori in sottofondo e comandi (spazio-lavoro/sottofondo.js)
   condividi,
   usa,
+  ridisegna,
   tornaA,
   lavoroPronto,
   usaLavoro,

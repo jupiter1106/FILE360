@@ -1,5 +1,5 @@
 import { Scelte, openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
-import { DPR, pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
+import { DPR, carica, pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Flow, docAttivo } from '../app/documento-attivo.js';
 import { h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
@@ -146,8 +146,10 @@ export async function startFiligrana(stage, files) {
     ...saved,
     image: null,
   };
+  const cambio = Flow.daCambiare('filigrana');
+  if (cambio) Object.assign(o, cambio.opz);
   // le pagine selezionate in «Pagine», se ce ne sono per questo documento
-  if (Scelte.prendi(N)) Object.assign(o, { pages: 'range', range: Scelte.testo(N) });
+  else if (Scelte.prendi(N)) Object.assign(o, { pages: 'range', range: Scelte.testo(N) });
   const save = () => {
     try {
       const { image, ...rest } = o;
@@ -155,11 +157,11 @@ export async function startFiligrana(stage, files) {
     } catch {}
   };
   // appena messa: dal menu si può togliere e rifare, senza sommarne due
-  const gia = docAttivo.fromSession && Flow.current()?.tool === 'filigrana';
+  const gia = !cambio && docAttivo.fromSession && Flow.fatto('filigrana');
   const info = h('div', { class: 'muted small', 'aria-live': 'polite', style: { marginTop: '8px' } });
   // l'anteprima è la filigrana vera disegnata sopra le pagine (quella grande e le miniature), a ogni tasto
   const font = await (await PDFLib.PDFDocument.create()).embedFont(PDFLib.StandardFonts.HelveticaBold);
-  let img = null,
+  let img = o.image ? await createImageBitmap(new Blob([o.image.bytes])).catch(() => null) : null,
     scelte = new Set(),
     viva = !gia; // già messa: la pagina la mostra com'è, l'anteprima torna al primo ritocco
   const v = new Viewer(doc, {
@@ -239,7 +241,7 @@ export async function startFiligrana(stage, files) {
       later();
     },
   });
-  const imgName = h('span', { class: 'muted small' }, 'nessuna immagine');
+  const imgName = h('span', { class: 'muted small' }, o.image?.name || 'nessuna immagine');
   const textBox = h(
     'div',
     {},
@@ -282,7 +284,7 @@ export async function startFiligrana(stage, files) {
             'div',
             { class: 'hint' },
             'La filigrana è già nel documento. ',
-            h('button', { type: 'button', class: 'linkish', onclick: () => Flow.resumeVersion(docAttivo.S.cur - 1) }, 'Toglila e rifalla'),
+            h('button', { type: 'button', class: 'linkish', onclick: () => carica('Passaggi').then(m => m.Passaggi.cambia(gia)) }, 'Cambiala'),
           )
         : null,
       sec(
@@ -352,10 +354,20 @@ export async function startFiligrana(stage, files) {
     if (o.kind === 'text' && !o.text.trim()) return toast('Scrivi il testo della filigrana', 'error');
     await withBusy('Filigrana…', async () => {
       const r = await Filigrana.apply(doc.bytes, o);
-      showResult([{ name: doc.base + ' - filigrana.pdf', bytes: r.bytes, info: `filigrana su ${plural(r.pages, 'pagina', 'pagine')}` }], {
-        title: 'Filigrana applicata',
-        note: `${o.kind === 'text' ? `«${o.text}»` : 'Immagine'} al ${o.opacity}% su ${plural(r.pages, 'pagina', 'pagine')} di ${r.total}. Il testo del documento resta selezionabile.`,
-      });
+      showResult(
+        [
+          {
+            name: doc.base + ' - filigrana.pdf',
+            bytes: r.bytes,
+            info: `filigrana su ${plural(r.pages, 'pagina', 'pagine')}`,
+            passo: { fai: 'filigrana', opz: { ...o } },
+          },
+        ],
+        {
+          title: 'Filigrana applicata',
+          note: `${o.kind === 'text' ? `«${o.text}»` : 'Immagine'} al ${o.opacity}% su ${plural(r.pages, 'pagina', 'pagine')} di ${r.total}. Il testo del documento resta selezionabile.`,
+        },
+      );
     });
   }
 }

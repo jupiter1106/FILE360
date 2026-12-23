@@ -1,55 +1,11 @@
 import { loadLib } from '../../app/avvio.js';
 import { PDFLib } from '../../app/librerie.js';
+import { parole } from '../../app/pdf-parole.js';
 /* Togliere la filigrana da un PDF, anche dopo altri passaggi e anche se l'ha messa Acrobat.
    Chi mette una filigrana la racchiude fra «/Artifact << /Subtype /Watermark >> BDC» e «EMC» (la norma dei PDF accessibili):
    si toglie esattamente quel pezzo di disegno, il resto della pagina resta byte per byte. Una filigrana senza quel segno,
    o dentro una scansione, non si distingue dal documento e non si tocca. */
 
-const BIANCO = /[\0\t\n\f\r ]/,
-  FINE = /[\0\t\n\f\r ()<>[\]{}/%]/;
-// le parole di un flusso di disegno, con la posizione: { t, da, a }. Stringhe, commenti e immagini in linea non ingannano
-function* parole(s) {
-  let i = 0;
-  const n = s.length;
-  while (i < n) {
-    const c = s[i];
-    if (BIANCO.test(c)) {
-      i++;
-      continue;
-    }
-    const da = i;
-    if (c === '%') {
-      while (i < n && s[i] !== '\n' && s[i] !== '\r') i++;
-      continue;
-    }
-    if (c === '(') {
-      let liv = 0;
-      do {
-        if (s[i] === '\\') i++;
-        else if (s[i] === '(') liv++;
-        else if (s[i] === ')') liv--;
-        i++;
-      } while (i < n && liv);
-    } else if (s.startsWith('<<', i) || s.startsWith('>>', i)) i += 2;
-    else if (c === '<') {
-      while (i < n && s[i] !== '>') i++;
-      i++;
-    } else if ('[]{}>)'.includes(c)) i++;
-    else {
-      i++;
-      while (i < n && !FINE.test(s[i])) i++;
-    }
-    const t = s.slice(da, i);
-    if (t === 'ID') {
-      // immagine in linea: i suoi byte arrivano fino a «EI» fra due spazi
-      const m = /[\0\t\n\f\r ]EI(?=[\0\t\n\f\r ]|$)/g;
-      m.lastIndex = i;
-      const x = m.exec(s);
-      i = x ? x.index + 3 : n;
-    }
-    yield { t, da, a: i };
-  }
-}
 /* il flusso senza i pezzi segnati come filigrana, o null se non ce ne sono (o se non si chiudono dove devono).
    nominati: i nomi delle proprietà della pagina (/MC0) che indicano una filigrana */
 export function senzaFiligrana(s, nominati = new Set()) {

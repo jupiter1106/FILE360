@@ -18,24 +18,34 @@ import {
   applyPending,
   beforeRoute,
   closeDoc,
+  concludi,
   confirmReplace,
   cur,
+  daCambiare,
   dirty,
   draft,
   end,
   exportSession,
+  fatto,
   firma,
   go,
   importSession,
   loaded,
   markClean,
+  mettiSu,
+  numero,
   onChange,
   onOpen,
   onResult,
+  pila,
   preloadFor,
   push,
+  riapri,
   sessionFiles,
+  sessione,
+  suAltro,
   trackTool,
+  vicino,
 } from './documento-attivo/versioni.js';
 import { Errors } from './errori.js';
 import { IS_SITE, h } from './fondamenta.js';
@@ -277,6 +287,7 @@ export const VLABEL = {
 };
 export const MAX_VERSIONS = 30;
 export const attivo = {
+  affianco: null, // il documento affiancato in Pagine (come S)
   S: null, // { versions: [{ bytes, name, label, tool, at, pages }], cur }
   WB: [], // file caricati in home e non ancora aperti (più file, o file non PDF)
   track: null, // { sig, base } dello strumento aperto
@@ -367,7 +378,7 @@ export const KIND_COLOR = {
 export const takesPdf = id => TOOLS[id] && TOOLS[id].pdfIn !== false && !['xbrl', 'ricevute', 'fatture'].includes(id);
 
 // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
-const prevBytes = () => (attivo.S && attivo.S.cur > 0 ? attivo.S.versions[attivo.S.cur - 1].bytes : null);
+const prevBytes = () => cur()?.padre?.bytes || null;
 function setWorkbench(files) {
   attivo.WB = [...files];
   changed();
@@ -378,6 +389,13 @@ export const Flow = {
   setWorkbench,
   showHistory: () => attivo.S && showHistory(),
   resumeVersion: i => attivo.S && resume(i),
+  pila,
+  vicino,
+  mettiSu,
+  numero,
+  riapri,
+  daCambiare,
+  fatto,
   exportSession,
   importSession,
   draft,
@@ -409,6 +427,9 @@ export const Flow = {
   suggest,
   confirmReplace,
   closeDoc,
+  concludi,
+  sessione,
+  suAltro,
   pageAction,
   pageMenu,
   vediPagina,
@@ -433,6 +454,9 @@ export const Flow = {
     attivo.S && {
       n: attivo.S.versions.length,
       cur: attivo.S.cur,
+      // dove portano «Annulla» e «Ripeti» (-1: da nessuna parte)
+      prima: attivo.S.versions.indexOf(vicino(-1)),
+      dopo: attivo.S.versions.indexOf(vicino(1)),
       labels: attivo.S.versions.map(v => v.label),
       tools: attivo.S.versions.map(v => v.tool),
       name: cur()?.name,

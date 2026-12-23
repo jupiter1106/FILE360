@@ -11,6 +11,36 @@ import { TOOLS } from '../strumenti-elenco.js';
 /* —— documento attivo e versioni —— */
 export const cur = () => (attivo.S ? attivo.S.versions[attivo.S.cur] : null);
 
+/* La pila dei passaggi: dall'originale all'ultimo passaggio, seguendo da quale versione è nata ognuna (v.padre). Tornando
+   indietro i passaggi dopo restano nella pila («Ripeti»); lavorando da lì se ne fa una nuova e quelli lasciati restano fra le
+   versioni. S.cima è l'ultimo passaggio della pila, S.cur dove si è adesso. */
+export const pila = () => {
+  const l = [];
+  for (let v = attivo.S?.cima; v; v = v.padre) l.unshift(v);
+  return l;
+};
+// il passaggio prima (o quello dopo) di dove si è adesso, null se non c'è
+export const vicino = verso => {
+  if (!attivo.S) return null;
+  const v = cur(),
+    l = pila(),
+    i = l.indexOf(v);
+  return verso < 0 ? v.padre : i < 0 ? null : (l[i + 1] ?? null);
+};
+// il numero che si vede («v3»): il posto nella pila; quelle lasciate da parte tengono il loro nell'elenco
+export const numero = v => pila().indexOf(v) + 1 || attivo.S.versions.indexOf(v) + 1;
+// l'ultimo passaggio di questo strumento che c'è nel documento com'è adesso, se si può rifare (numeri, filigrana)
+export const fatto = tool => {
+  for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v;
+  return null;
+};
+// ci si mette su una versione; se non è nella pila (un passaggio lasciato), la pila diventa la sua
+export function mettiSu(v) {
+  if (!pila().includes(v)) attivo.S.cima = v;
+  attivo.S.cur = attivo.S.versions.indexOf(v);
+  attivo.S.rifare = null;
+}
+
 // Ogni strumento lavora su tutto il documento com'è ora, compreso ciò che è scritto nei campi del modulo (Compila). Quel
 // testo sta nei campi, sopra la pagina, e gli strumenti che leggono il testo della pagina (Modifica, Oscura, Word, Excel,
 // Conta parole…) non lo vedevano: per loro la versione ha una copia con i campi compilati scritti nella pagina (v.testo).
@@ -55,7 +85,7 @@ async function countPages(bytes, v) {
 export async function start(file, label = 'Originale') {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
   const v = { bytes, name: file.name || 'documento.pdf', label, tool: null, at: new Date(), pages: null };
-  attivo.S = { versions: [v], cur: 0 };
+  attivo.S = { versions: [v], cur: 0, cima: v };
   attivo.finestra = false;
   // se non si riesce nemmeno a contarne le pagine non è un PDF leggibile: non resta come documento aperto
   v.letta = countPages(bytes, v).then(n => {
@@ -69,23 +99,40 @@ export async function start(file, label = 'Originale') {
   changed();
 }
 
-export function push(bytes, name, tool, label) {
+// passo: come rifarlo su un'altra base; stato: com'era lo strumento quando si è applicato (per cambiarlo)
+export function push(bytes, name, tool, label, { passo = null, stato = null } = {}) {
   if (!attivo.S) {
     start(Object.assign(bytes, { name }), label || VLABEL[tool] || 'Documento');
     return;
   }
-  const v = {
-    bytes,
-    name: attivo.S.versions[0]?.name || name,
-    label: label || VLABEL[tool] || TOOLS[tool]?.short || 'Modifica',
-    tool,
-    at: new Date(),
-    pages: null,
-  };
-  attivo.S.versions.push(v);
-  // cronologia limitata: si tengono l'originale e le ultime versioni
-  while (attivo.S.versions.length > MAX_VERSIONS) attivo.S.versions.splice(1, 1);
-  attivo.S.cur = attivo.S.versions.length - 1;
+  const S = attivo.S,
+    v = {
+      padre: cur(),
+      passo,
+      stato,
+      bytes,
+      name: attivo.S.versions[0]?.name || name,
+      label: label || VLABEL[tool] || TOOLS[tool]?.short || 'Modifica',
+      tool,
+      at: new Date(),
+      pages: null,
+    };
+  S.versions.push(v);
+  S.cima = v;
+  // cronologia limitata: si tengono l'originale e le ultime versioni. Prima vanno via quelle lasciate; se non ce ne sono, il
+  // passaggio più vecchio della pila si fonde con quello dopo
+  while (S.versions.length > MAX_VERSIONS) {
+    const mia = pila(),
+      i = Math.max(
+        1,
+        S.versions.findIndex(x => !mia.includes(x)),
+      ),
+      [via] = S.versions.splice(i, 1);
+    for (const x of S.versions) if (x.padre === via) Object.assign(x, { padre: via.padre, passo: null, stato: null });
+  }
+  S.cur = S.versions.length - 1;
+  // si stava cambiando un passaggio in mezzo: quelli dopo vanno rifatti su questo (passaggi.js)
+  if (S.rifare) [S.riportare, S.rifare] = [{ ...S.rifare, nuovo: v }, null];
   v.letta = countPages(bytes, v).then(n => {
     v.pages = n;
     changed();
@@ -103,6 +150,8 @@ export const many = () => attivo.S && attivo.S.versions.length > 1;
 
 /* —— stato dello strumento aperto: cosa è cambiato rispetto all'ultima versione —— */
 export function onOpen(id) {
+  if (attivo.S?.rifare?.di.tool === id) attivo.S.rifare.aperto = true;
+  else lasciaCambio();
   attivo.track = null;
   attivo.openGen = Stato.gen;
   attivo.fromSession = false;
@@ -116,7 +165,7 @@ export function trackTool(sig, opts = {}) {
   if (Stato.gen !== attivo.openGen) return;
   try {
     const save = opts.save || (opts.restore ? sig : null);
-    attivo.track = { sig, base: sig(), gen: Stato.gen, save, restore: opts.restore || null, saveBase: save ? save() : null };
+    attivo.track = { sig, base: sig(), gen: Stato.gen, save, restore: opts.restore || null, saveBase: save ? save() : null, vivo: opts.vivo };
   } catch {
     attivo.track = null;
   }
@@ -126,8 +175,9 @@ export function trackTool(sig, opts = {}) {
     pendingDraft = null;
     setTimeout(() => {
       try {
-        attivo.track.restore(d.state);
-        toast('Ripreso il lavoro che non avevi ancora applicato');
+        attivo.track.restore(d.state, d.vivo);
+        if (d.vivo !== undefined) markClean();
+        else toast('Ripreso il lavoro che non avevi ancora applicato');
       } catch (e) {
         console.warn('ripresa', e);
       }
@@ -171,12 +221,75 @@ export function draft() {
   }
 }
 
+// lo stato con cui si è applicato un passaggio: serve a riaprirlo per cambiarlo
+function statoOra() {
+  try {
+    const t = attivo.track,
+      state = t?.gen === Stato.gen && t.save ? t.save() : null,
+      vivo = t?.vivo?.() ?? null;
+    return state && vivo !== false ? { state, vivo } : null;
+  } catch {
+    return null;
+  }
+}
+/* si riapre lo strumento di un passaggio com'era, sulla versione di prima; applicando si rifanno anche quelli dopo */
+export function riapri(v, dopo) {
+  attivo.S.cur = attivo.S.versions.indexOf(v.padre);
+  attivo.S.rifare = { di: v, dopo, aperto: false };
+  pendingDraft = v.stato && !v.passo ? { tool: v.tool, ...v.stato } : null;
+  changed();
+}
+// le scelte del passaggio che si sta cambiando, per gli strumenti che ripartono da quelle
+export const daCambiare = id => (attivo.S?.rifare?.di.tool === id ? attivo.S.rifare.di.passo : null);
+// si esce senza applicare: si torna all'ultimo passaggio, com'era
+function lasciaCambio() {
+  if (!attivo.S?.rifare?.aperto) return;
+  mettiSu(attivo.S.cima);
+  changed();
+}
+// i passaggi dopo quello appena cambiato si rifanno sulla versione nuova
+const riporta = async () => !attivo.S?.riportare || (await carica('Passaggi')).Passaggi.riporta();
+
 // il documento attivo, per salvarlo e riprenderlo dopo una chiusura
-export const exportSession = () =>
-  attivo.S ? { versions: attivo.S.versions.map(v => ({ bytes: v.bytes, name: v.name, label: v.label, tool: v.tool, at: +v.at })), cur: attivo.S.cur } : null;
+export const exportSession = () => {
+  const S = attivo.S;
+  if (!S) return null;
+  const n = v => S.versions.indexOf(v);
+  return {
+    versions: S.versions.map(v => ({
+      bytes: v.bytes,
+      name: v.name,
+      label: v.label,
+      tool: v.tool,
+      at: +v.at,
+      padre: n(v.padre),
+      // l'immagine di una filigrana non sta in un progetto (si salva come testo)
+      passo: v.passo?.opz?.image ? null : v.passo,
+      // le immagini aggiunte vivono solo finché la pagina è aperta, e uno stato enorme non vale il posto che occupa
+      stato: v.stato && !v.stato.vivo && v.stato.state.length < 3e5 ? v.stato : null,
+    })),
+    cur: S.cur,
+    cima: n(S.cima),
+  };
+};
 
 export function importSession(o, draftIn) {
-  attivo.S = { versions: o.versions.map(v => ({ ...v, at: new Date(v.at), pages: null })), cur: Math.min(o.cur, o.versions.length - 1) };
+  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato }) => ({
+      bytes,
+      name,
+      label,
+      tool,
+      at: new Date(at),
+      pages: null,
+      padre,
+      passo,
+      stato,
+    })),
+    ultima = versions.length - 1;
+  // i progetti salvati prima della pila hanno solo l'elenco: ogni versione nasce da quella prima
+  versions.forEach((v, i) => (v.padre = i ? versions[v.padre >= 0 && v.padre < i ? v.padre : i - 1] : null));
+  attivo.S = { versions, cur: Math.min(o.cur, ultima), cima: versions[Math.min(o.cima ?? ultima, ultima)] };
+  if (!pila().includes(cur())) attivo.S.cima = cur();
   attivo.S.versions.forEach(v =>
     countPages(v.bytes).then(n => {
       v.pages = n;
@@ -231,7 +344,8 @@ async function doApply(next) {
   attivo.capture = null;
   if (outcome !== 'none') {
     const nv = attivo.S ? attivo.S.versions.length : 0;
-    if (nv > n0) toast(`v${nv} · ${VLABEL[tool] || TOOLS[tool].short}`);
+    if (attivo.S?.riportare) return riporta();
+    if (nv > n0) toast(`v${numero(cur())} · ${VLABEL[tool] || TOOLS[tool].short}`);
     return true;
   }
   return await new Promise(res => {
@@ -308,7 +422,8 @@ export function onResult(outputs, opts) {
     return { captured: false, pushed: false, unchanged: true };
   }
   if (one && EDITS.has(Stato.strumento)) {
-    if (attivo.S && attivo.fromSession) push(one.bytes, one.name, Stato.strumento);
+    if (attivo.S && attivo.fromSession)
+      push(one.bytes, one.name, Stato.strumento, one.label, { passo: one.passo, stato: one.stato === undefined ? statoOra() : one.stato });
     else {
       start(Object.assign(new Uint8Array(one.bytes), { name: one.name }), VLABEL[Stato.strumento] || 'Documento');
       attivo.fromSession = true;
@@ -340,6 +455,7 @@ export async function go(id) {
       const ok = await applyPending(id);
       if (!ok) return;
     }
+    lasciaCambio();
     if (attivo.S && takesPdf(id)) {
       // la copia con i campi compilati nella pagina, se c'è e non è ancora pronta (di solito lo è da un pezzo)
       const v = cur();
@@ -361,8 +477,9 @@ export async function beforeRoute() {
     attivo.skipGuard = false;
     return true;
   }
-  if (!Stato.strumento || !dirty()) return true;
-  return applyPending(null);
+  const ok = !Stato.strumento || !dirty() || (await applyPending(null));
+  if (ok) lasciaCambio();
+  return ok;
 }
 
 // quando uno strumento si apre senza file e c'è un documento attivo, lo usa
@@ -456,6 +573,37 @@ export function confirmReplace() {
 
 export async function closeDoc() {
   if (!(await confirmReplace())) return false;
+  const altro = attivo.affianco;
+  attivo.affianco = null;
   end();
+  // il documento affiancato con delle modifiche non si perde: resta aperto lui
+  if (altro?.versions.length > 1) {
+    attivo.S = altro;
+    changed();
+    toast(`Resta aperto «${cur().name}», che avevi affiancato`);
+  }
   return true;
+}
+// un altro documento aperto insieme a quello attivo (Pagine, due documenti affiancati), con la sua pila
+export function sessione(bytes, name) {
+  const v = { bytes, name, label: 'Originale', tool: null, at: new Date(), pages: null, padre: null };
+  v.letta = countPages(bytes, v).then(n => (v.pages = n));
+  return { versions: [v], cur: 0, cima: v };
+}
+export function suAltro(S, f) {
+  const mio = attivo.S;
+  attivo.S = S;
+  try {
+    f();
+  } finally {
+    attivo.S = mio;
+  }
+  changed();
+}
+// lo strumento ha finito senza un risultato per il documento aperto
+export function concludi() {
+  markClean();
+  const c = attivo.capture;
+  attivo.capture = null;
+  c?.resolve([]);
 }
