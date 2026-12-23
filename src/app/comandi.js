@@ -547,14 +547,40 @@ function uno(frase) {
   }
   return null;
 }
+/* più comandi uniti da «e» o da una virgola: «ruota tutto e comprimi per PEC», «numera, filigrana BOZZA e scarica».
+   La «e» sta anche dentro un comando solo («ruota la 2 e la 4», «oscura nomi e indirizzi»): si divide subito solo se dopo
+   c'è un verbo che apre un altro comando, altrimenti solo quando la frase intera non si capisce. Fra virgolette mai. */
+const VERBO =
+  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|condividi|invia|annulla|chiudi)/;
+function scomponi(frase) {
+  const dopo = [...frase.matchAll(/\s*,\s*(?:e\s+)?|\s+ed?\s+/gi)]
+    .filter(m => !((frase.slice(0, m.index).match(/["“”«»]/g) || []).length % 2))
+    .map(m => [frase.slice(0, m.index), frase.slice(m.index + m[0].length)])
+    .filter(([a, b]) => a.trim() && b.trim());
+  const prova = l => {
+    for (const [a, b] of l) {
+      const x = uno(a),
+        y = x && scomponi(b);
+      if (y) return [x, ...y];
+    }
+    return null;
+  };
+  const verbo = ([, b]) => VERBO.test(pulisci(b));
+  const intera = () => {
+    const c = uno(frase);
+    return c && [c];
+  };
+  return prova(dopo.filter(verbo)) || intera() || prova(dopo.filter(x => !verbo(x)));
+}
 /* «ruota la 2 a destra e poi comprimi per PEC» → un comando con i suoi passi; null se la frase non è un comando.
    { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...] } */
 export function capisci(frase, ctx = contesto()) {
   if (!Flow.active() || String(frase).trim().length < 3) return null;
-  const pezzi = String(frase)
+  const passi = String(frase)
     .split(/\s*[,;]?\s+(?:e\s+)?poi\s+|\s*;\s*/i)
-    .filter(x => x.trim());
-  const passi = pezzi.map(uno);
+    .filter(x => x.trim())
+    .map(scomponi)
+    .flat();
   if (!passi.length || passi.some(p => !p)) return null;
   // un passo che porta fuori dal documento (estrai, scarica, apri uno strumento) può stare solo in fondo
   if (passi.slice(0, -1).some(p => p.fuori)) return null;

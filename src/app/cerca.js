@@ -1236,7 +1236,7 @@ export const CmdPalette = (() => {
               },
               ic(Favs.has(id) ? 'star' : 'star-o', 15),
             );
-        group.append(h('div', { class: 'cmd-result-row', role: 'none' }, option, starBtn));
+        group.append(h('div', { class: 'cmd-result-row', role: 'none', style: { display: 'flex', alignItems: 'center' } }, option, starBtn));
       });
       nodes.push(group);
     };

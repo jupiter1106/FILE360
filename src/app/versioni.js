@@ -15,13 +15,23 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.34.1',
+    v: '2.34.2',
     nome: 'Menu che si allarga da solo',
     data: '2026-12-23',
     punti: [
       ['meglio', 'Quando il menu degli strumenti è ridotto alle icone, passaci sopra col mouse: si allarga coi nomi e, uscendo, torna piccolo.'],
       ['corretto', 'In Copia conforme le scelte di «Chi attesta» e «Dove» si vedono tutte: prima le ultime finivano fuori dallo schermo.', 'conforme'],
       ['corretto', 'In Copia conforme «Avv.» non compare più da solo: il titolo davanti al nome lo scegli o lo scrivi tu, oppure lo lasci vuoto.', 'conforme'],
+    ],
+  },
+  {
+    v: '2.34.1',
+    nome: 'Più comandi in una frase',
+    data: '2026-12-23',
+    punti: [
+      ['meglio', 'Con Ctrl+K puoi unire più comandi con «e»: «ruota tutto e comprimi per PEC», «numera e scarica».'],
+      ['corretto', 'In Comprimi il confronto mostra sempre anche la pagina di partenza, pure quando il file non si può alleggerire.', 'comprimi'],
+      ['corretto', 'Nella ricerca le stelle dei preferiti sono accanto a ogni strumento: sul telefono finivano una sull’altra in alto.'],
     ],
   },
   {
