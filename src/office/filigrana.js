@@ -1,11 +1,11 @@
 import { Scelte, openPdf, parseRanges, sec, workspace } from '../app/attrezzi-pdf.js';
-import { pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
-import { Errors } from '../app/errori.js';
-import { aggiungiStile, h, ic } from '../app/fondamenta.js';
+import { DPR, pdfSafe, plural, seg, showResult, toast } from '../app/avvio.js';
+import { Flow, docAttivo } from '../app/documento-attivo.js';
+import { h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
-import { PDFLib, pdfDocument } from '../app/librerie.js';
-import STILE_DEL_MODULO from '../stile/moduli/office-filigrana.css';
-aggiungiStile(STILE_DEL_MODULO, 'office-filigrana');
+import { PDFLib } from '../app/librerie.js';
+import { onLeave } from '../app/navigazione.js';
+import { Viewer } from '../app/visore.js';
 /* Filigrana */
 /* ---------- Filigrana: testo o immagine su tutte le pagine (o solo alcune) ---------- */
 export const Filigrana = (() => {
@@ -28,46 +28,83 @@ export const Filigrana = (() => {
     if (o.pages === 'range') return [...new Set(parseRanges(o.range || '1', N).flat())].map(n => n - 1);
     return [...Array(N).keys()];
   }
+  /* dove va la filigrana su una pagina W×H (coordinate dal basso, come nel PDF): la stessa per il PDF e per l'anteprima.
+     largo(s, corpo) → larghezza del testo; img → { width, height } */
+  function posti(o, W, H, largo, s, img) {
+    if (o.kind === 'image') {
+      if (!img) return [];
+      const k = ((o.size === 'auto' ? 0.5 : +o.size / 100) * Math.min(W, H)) / Math.max(img.width, img.height);
+      const w = img.width * k,
+        hh = img.height * k;
+      const spots = o.layout === 'tile' ? tiles(W, H, w, hh) : [[(W - w) / 2, o.layout === 'bottom' ? 28 : (H - hh) / 2]];
+      return spots.map(([x, y]) => ({ x, y, w, h: hh }));
+    }
+    const diag = o.layout === 'diag' || o.layout === 'tile',
+      ang = diag ? Math.atan2(H, W) : 0;
+    const size =
+      o.size === 'auto'
+        ? diag
+          ? (Math.min(W, H) / Math.max(4, s.length * 0.62)) * (o.layout === 'tile' ? 0.5 : 1.1)
+          : Math.min(72, (W / Math.max(4, s.length * 0.62)) * 0.7)
+        : +o.size;
+    const w = largo(s, size);
+    const put = (cx, cy) => ({
+      x: cx - (Math.cos(ang) * w) / 2 + (Math.sin(ang) * size) / 3,
+      y: cy - (Math.sin(ang) * w) / 2 - (Math.cos(ang) * size) / 3,
+      w,
+      size,
+      ang,
+    });
+    if (o.layout === 'tile') return tiles(W, H, w * 0.75, w * 0.55).map(([x, y]) => put(x + w * 0.375, y + w * 0.275));
+    return [put(W / 2, o.layout === 'bottom' ? 28 + size / 2 : H / 2)];
+  }
+  const opaco = o => Math.max(0.03, Math.min(1, (+o.opacity || 20) / 100));
   // o: { kind: 'text'|'image', text, color, opacity (0-100), size: 'auto'|numero, layout: 'diag'|'center'|'bottom'|'tile', image: {bytes, kind}, pages, range }
   async function apply(bytes, o, only = null) {
+    o = { kind: 'text', size: 'auto', layout: 'diag', pages: 'all', ...o };
     const pdf = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
     const pages = pdf.getPages(),
       idx = only ?? pagesOf(o, pages.length);
     const font = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
     let img = null;
     if (o.kind === 'image' && o.image) img = o.image.kind === 'png' ? await pdf.embedPng(o.image.bytes) : await pdf.embedJpg(o.image.bytes);
-    const op = Math.max(0.03, Math.min(1, (+o.opacity || 20) / 100));
+    const opacity = opaco(o),
+      s = pdfSafe(font, o.text || 'COPIA'),
+      color = hex(o.color || '#B42318');
     for (const i of idx) {
       const pg = pages[i];
       if (!pg) continue;
       const { W, H, at, rot } = frame(pg);
-      if (img) {
-        const k = ((o.size === 'auto' ? 0.5 : +o.size / 100) * Math.min(W, H)) / Math.max(img.width, img.height);
-        const w = img.width * k,
-          hh = img.height * k;
-        const spots = o.layout === 'tile' ? tiles(W, H, w, hh) : [[(W - w) / 2, o.layout === 'bottom' ? 28 : (H - hh) / 2]];
-        for (const [x, y] of spots) {
-          const [px, py] = at(x, y);
-          pg.drawImage(img, { x: px, y: py, width: w, height: hh, rotate: PDFLib.degrees(rot), opacity: op });
-        }
-        continue;
+      for (const p of posti(o, W, H, (t, c) => font.widthOfTextAtSize(t, c), s, img)) {
+        const [x, y] = at(p.x, p.y);
+        if (img) pg.drawImage(img, { x, y, width: p.w, height: p.h, rotate: PDFLib.degrees(rot), opacity });
+        else pg.drawText(s, { x, y, size: p.size, font, rotate: PDFLib.degrees(rot + (p.ang * 180) / Math.PI), color, opacity });
       }
-      const s = pdfSafe(font, o.text || 'COPIA');
-      const diag = o.layout === 'diag' || o.layout === 'tile',
-        ang = diag ? Math.atan2(H, W) : 0;
-      const size =
-        o.size === 'auto' ? (diag ? (Math.min(W, H) / Math.max(4, s.length * 0.62)) * 1.1 : Math.min(72, (W / Math.max(4, s.length * 0.62)) * 0.7)) : +o.size;
-      const w = font.widthOfTextAtSize(s, size);
-      const put = (cx, cy) => {
-        const x = cx - (Math.cos(ang) * w) / 2 + (Math.sin(ang) * size) / 3,
-          y = cy - (Math.sin(ang) * w) / 2 - (Math.cos(ang) * size) / 3;
-        const [px, py] = at(x, y);
-        pg.drawText(s, { x: px, y: py, size, font, rotate: PDFLib.degrees(rot + (ang * 180) / Math.PI), color: hex(o.color || '#B42318'), opacity: op });
-      };
-      if (o.layout === 'tile') for (const [x, y] of tiles(W, H, w * 0.75, w * 0.55)) put(x + w * 0.375, y + w * 0.275);
-      else put(W / 2, o.layout === 'bottom' ? 28 + size / 2 : H / 2);
     }
     return { bytes: await pdf.save({ useObjectStreams: true }), pages: idx.length, total: pages.length };
+  }
+  /* la stessa filigrana su un canvas, subito: font = HelveticaBold di pdf-lib (per le larghezze), img = immagine già letta */
+  function disegna(cv, o, W, H, k, font, img) {
+    cv.width = Math.round(W * k);
+    cv.height = Math.round(H * k);
+    const x = cv.getContext('2d'),
+      s = o.kind === 'image' ? '' : pdfSafe(font, o.text || '');
+    if (o.kind !== 'image' && !s.trim()) return;
+    for (const p of posti(o, W, H, (t, c) => font.widthOfTextAtSize(t, c), s, img)) {
+      x.save();
+      x.globalAlpha = opaco(o);
+      x.scale(k, k);
+      x.translate(p.x, H - p.y);
+      if (o.kind === 'image') x.drawImage(img, 0, -p.h, p.w, p.h);
+      else {
+        x.rotate(-p.ang);
+        x.font = `700 ${p.size}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+        x.fillStyle = o.color || '#B42318';
+        x.scale(p.w / (x.measureText(s).width || p.w), 1); // larga quanto nel PDF anche se il carattere del computer è un altro
+        x.fillText(s, 0, 0);
+      }
+      x.restore();
+    }
   }
   function tiles(W, H, w, h) {
     const out = [];
@@ -76,7 +113,7 @@ export const Filigrana = (() => {
     for (let y = sy * 0.3; y < H; y += sy) for (let x = ((Math.round(y / sy) % 2) * sx) / 2 - sx * 0.2; x < W; x += sx) out.push([x, y]);
     return out;
   }
-  return { apply, pagesOf };
+  return { apply, pagesOf, disegna };
 })();
 
 export async function startFiligrana(stage, files) {
@@ -109,47 +146,43 @@ export async function startFiligrana(stage, files) {
       localStorage.setItem('file360.filigrana', JSON.stringify(rest));
     } catch {}
   };
-  const cv = h('canvas', { class: 'fl-cv', role: 'img', 'aria-label': 'Anteprima della prima pagina con la filigrana' });
-  const info = h('div', { class: 'muted small', style: { textAlign: 'center', marginTop: '10px' } });
-  let tok = 0;
-  async function preview() {
-    const my = ++tok;
-    try {
-      let idx;
-      try {
-        idx = Filigrana.pagesOf(o, N);
-      } catch (e) {
-        info.textContent = e.message;
-        return;
+  // appena messa: dal menu si può togliere e rifare, senza sommarne due
+  const gia = docAttivo.fromSession && Flow.current()?.tool === 'filigrana';
+  const info = h('div', { class: 'muted small', 'aria-live': 'polite', style: { marginTop: '8px' } });
+  // l'anteprima è la filigrana vera disegnata sopra le pagine (quella grande e le miniature), a ogni tasto
+  const font = await (await PDFLib.PDFDocument.create()).embedFont(PDFLib.StandardFonts.HelveticaBold);
+  let img = null,
+    scelte = new Set(),
+    viva = !gia; // già messa: la pagina la mostra com'è, l'anteprima torna al primo ritocco
+  const v = new Viewer(doc, {
+    miniature: true,
+    onOverlay: (pi, ov, z, W, H, mini) => {
+      const c =
+        ov.firstChild ||
+        h('canvas', { class: mini ? '' : 'fl-cv', style: { width: '100%', height: '100%', display: 'block', background: 'none', boxShadow: 'none' } });
+      if (!c.parentNode) {
+        if (!mini) Object.assign(c, { role: 'img', ariaLabel: 'Anteprima della filigrana sulla pagina' });
+        ov.append(c);
       }
-      const first = idx[0] ?? 0;
-      const one = await PDFLib.PDFDocument.create();
-      const src = await PDFLib.PDFDocument.load(doc.bytes, { ignoreEncryption: true });
-      const [pg] = await one.copyPages(src, [first]);
-      one.addPage(pg);
-      const r = await Filigrana.apply(await one.save(), o, [0]);
-      if (my !== tok) return;
-      const d = await pdfDocument({ data: r.bytes, isEvalSupported: false }).promise,
-        page = await d.getPage(1);
-      const v0 = page.getViewport({ scale: 1 }),
-        k = Math.min(560 / v0.width, 680 / v0.height) * (window.devicePixelRatio || 1),
-        vp = page.getViewport({ scale: k });
-      cv.width = vp.width;
-      cv.height = vp.height;
-      cv.style.width = vp.width / (window.devicePixelRatio || 1) + 'px';
-      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-      d.destroy?.();
-      info.textContent = `Anteprima della pagina ${first + 1} · filigrana su ${plural(idx.length, 'pagina', 'pagine')} di ${N}`;
-    } catch (e) {
-      info.textContent = Errors.explain(e).text;
-    }
-  }
-  let t = 0;
-  const later = () => {
+      c.style.opacity = viva && scelte.has(pi) ? 1 : 0;
+      if (scelte.has(pi) || !mini) Filigrana.disegna(c, o, W, H, z * DPR(), font, img);
+    },
+  });
+  const later = ritocco => {
+    if (ritocco !== false) viva = true;
     save();
-    clearTimeout(t);
-    t = setTimeout(preview, 180);
+    try {
+      const idx = Filigrana.pagesOf(o, N);
+      scelte = new Set(idx);
+      info.textContent = `Filigrana su ${plural(idx.length, 'pagina', 'pagine')} di ${N}`;
+      if (idx.length && !scelte.has(v.page - 1)) v.go(idx[0] + 1);
+    } catch (e) {
+      info.textContent = e.message;
+    }
+    v.refresh();
   };
+  onLeave(() => v.destroy());
+  Flow.trackTool(() => JSON.stringify({ ...o, image: o.image?.name }));
   const txt = h('input', {
     class: 'input',
     value: o.text,
@@ -191,6 +224,7 @@ export async function startFiligrana(stage, files) {
       if (!f) return;
       const b = new Uint8Array(await f.arrayBuffer());
       o.image = { bytes: b, kind: b[0] === 0x89 ? 'png' : 'jpg', name: f.name };
+      img = await createImageBitmap(f).catch(() => null);
       o.kind = 'image';
       imgName.textContent = f.name;
       drawKind();
@@ -233,13 +267,16 @@ export async function startFiligrana(stage, files) {
   drawKind();
   workspace(
     stage,
-    h(
-      'div',
-      { class: 'ws-main', style: { display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 16px' } },
-      h('div', { class: 'fl-page' }, cv),
-      info,
-    ),
+    v.el,
     [
+      gia
+        ? h(
+            'div',
+            { class: 'hint' },
+            'La filigrana è già nel documento. ',
+            h('button', { type: 'button', class: 'linkish', onclick: () => Flow.resumeVersion(docAttivo.S.cur - 1) }, 'Toglila e rifalla'),
+          )
+        : null,
       sec(
         'Filigrana',
         seg(
@@ -262,7 +299,7 @@ export async function startFiligrana(stage, files) {
         seg(
           [
             ['diag', 'Diagonale'],
-            ['center', 'Al centro'],
+            ['center', 'Centro'],
             ['bottom', 'In basso'],
             ['tile', 'Ripetuta'],
           ],
@@ -295,11 +332,13 @@ export async function startFiligrana(stage, files) {
           },
         ),
         rngBox,
+        info,
       ),
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('type', 18), 'Applica la filigrana')],
   );
-  preview();
+  later(false);
+  await v.render();
   async function run() {
     if (o.kind === 'image' && !o.image) return toast('Scegli prima l’immagine da usare come filigrana', 'error');
     if (o.kind === 'text' && !o.text.trim()) return toast('Scrivi il testo della filigrana', 'error');

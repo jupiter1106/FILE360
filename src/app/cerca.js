@@ -1,3 +1,4 @@
+import { Moduli, carica, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
@@ -986,8 +987,12 @@ export const CmdPalette = (() => {
   };
 
   // oltre agli strumenti: le pagine del tuo lavoro (progetti, ricette, attività) e le ricette salvate
+  // con un documento aperto la ricerca capisce anche i comandi («ruota 3-5 a destra», «comprimi per PEC»): comandi.js
+  let comando = null;
+  const leggiComando = () => (comando = q.trim() && Flow.active() ? Moduli.Comandi?.capisci(q) || null : null);
   const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...RicetteCorpo.list().map(r => 'recipe:' + r.id)];
   const info = id => {
+    if (id === 'cmd:0') return comando && { title: comando.titolo, desc: comando.desc, hue: TOOLS[comando.tool]?.hue || 'var(--accent)', icon: comando.icona };
     if (id.startsWith('page:')) {
       const P = PAGES[id.slice(5)];
       return (
@@ -1093,6 +1098,12 @@ export const CmdPalette = (() => {
   };
 
   const pick = id => {
+    if (id === 'cmd:0') {
+      const c = comando;
+      if (c.ko) return toast(c.ko, 'error');
+      close();
+      return Moduli.Comandi.esegui(c);
+    }
     close({ restoreFocus: false });
     if (id && id.startsWith('page:')) {
       nav(id.slice(5));
@@ -1144,6 +1155,8 @@ export const CmdPalette = (() => {
           .filter(x => x.s > 0)
           .sort((a, b) => b.s - a.s || info(a.id).title.localeCompare(info(b.id).title, 'it'))
           .map(x => x.id);
+    // il comando capito: in cima se la frase dice tutto, dopo lo strumento se è solo un verbo («comprimi»)
+    if (leggiComando()) ordered.splice(comando.sicuro ? 0 : 1, 0, 'cmd:0');
 
     items = ordered;
     if (idx >= items.length) idx = Math.max(0, items.length - 1);
@@ -1191,6 +1204,7 @@ export const CmdPalette = (() => {
             style: { '--hue': t.hue },
             role: 'option',
             'aria-selected': String(isOn),
+            'aria-disabled': id === 'cmd:0' && comando.ko ? 'true' : null,
             'aria-posinset': i + 1,
             'aria-setsize': items.length,
             tabindex: -1,
@@ -1198,9 +1212,10 @@ export const CmdPalette = (() => {
           },
           h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 18)),
           h('span', { class: 'grow' }, h('b', {}, t.title), ' ', h('span', { class: 'muted small' }, t.desc)),
+          id === 'cmd:0' && !comando.ko ? h('span', { class: 'cmd-fai small' }, isOn ? 'Invio ↵' : 'Fai subito') : null,
         );
         const starBtn = !isTool
-          ? h('span', { class: 'fav-star', 'aria-hidden': 'true' })
+          ? null
           : h(
               'button',
               {
@@ -1230,12 +1245,26 @@ export const CmdPalette = (() => {
       const favs = Favs.list();
       section('Preferiti', favs);
       section('Recenti', Recents.get());
-      section('Tutti gli strumenti', Object.keys(TOOLS));
+      // nell'ordine in cui le frecce li scorrono: il primo evidenziato è il primo della lista
+      section(
+        'Tutti gli strumenti',
+        items.filter(id => TOOLS[id]),
+      );
       section(
         'Il tuo lavoro',
         extraIds().filter(x => x.startsWith('page:')),
       );
     } else section('Risultati', items);
+    // le frasi da provare: un clic la scrive, Invio la esegue
+    if (!query && Flow.active() && Moduli.Comandi)
+      nodes.unshift(
+        h('div', { class: 'cmd-group' }, `Scrivi cosa fare su «${Flow.current().name}»`),
+        h(
+          'div',
+          { class: 'cmd-empty-tags', style: { justifyContent: 'flex-start', paddingBottom: '10px' } },
+          Moduli.Comandi.esempi().map(x => h('button', { type: 'button', onclick: () => setQuery(x) }, x)),
+        ),
+      );
 
     listEl.replaceChildren(...nodes);
     const activeId = items[idx] ? 'cmd-option-' + items[idx] : null;
@@ -1248,7 +1277,8 @@ export const CmdPalette = (() => {
         ? `${items.length} ${items.length === 1 ? 'risultato' : 'risultati'}`
         : `${items.length} strumenti · preferiti e recenti in cima`;
     const on = listEl.querySelector('.cmd-item.on');
-    if (on) on.scrollIntoView({ block: 'nearest' });
+    if (!idx) listEl.scrollTop = 0;
+    else if (on) on.scrollIntoView({ block: 'nearest' });
   };
 
   const onKey = e => {
@@ -1318,7 +1348,7 @@ export const CmdPalette = (() => {
       'aria-haspopup': 'listbox',
       'aria-controls': 'cmd-list',
       'aria-expanded': 'true',
-      placeholder: 'Cerca per nome o descrivi cosa devi fare…',
+      placeholder: Flow.active() ? 'Cerca, o scrivi cosa fare: «ruota 3-5 a destra»' : 'Cerca per nome o descrivi cosa devi fare…',
       autocomplete: 'off',
       spellcheck: 'false',
       enterkeyhint: 'search',
@@ -1357,7 +1387,7 @@ export const CmdPalette = (() => {
             h('kbd', {}, '↓'),
             ' sposta · ',
             h('kbd', {}, 'Invio'),
-            ' apri · ',
+            Flow.active() ? ' apri o esegui · ' : ' apri · ',
             h('kbd', {}, isMac ? '⌘ K' : 'Ctrl K'),
             ' cerca',
           ),
@@ -1376,6 +1406,7 @@ export const CmdPalette = (() => {
     document.addEventListener('keydown', onKey, true);
     setExpanded(true);
     render();
+    if (Flow.active() && !Moduli.Comandi) carica('Comandi').then(render, () => {});
     requestAnimationFrame(() => {
       if (!el) return;
       el.classList.add('open');

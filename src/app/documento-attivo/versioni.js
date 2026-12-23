@@ -135,13 +135,21 @@ export function trackTool(sig, opts = {}) {
   }
 }
 
-export const dirty = () => {
-  if (!attivo.track || attivo.track.gen !== Stato.gen) return false;
+// com'è adesso lo strumento aperto (null se non lo dice)
+export const firma = () => {
   try {
-    return attivo.track.sig() !== attivo.track.base;
+    return attivo.track?.gen === Stato.gen ? attivo.track.sig() : null;
   } catch {
-    return false;
+    return null;
   }
+};
+
+export const dirty = () => {
+  const f = firma();
+  if (f == null) return false;
+  // un lavoro di questo strumento è in corso: ciò che c'era quando è partito lo sta già applicando lui
+  const J = Jobs.running;
+  return f !== (J?.gen === Stato.gen && J.opts.cancellable && J.doc?.firma != null ? J.doc.firma : attivo.track.base);
 };
 
 export const markClean = () => {

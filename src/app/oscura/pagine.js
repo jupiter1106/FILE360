@@ -9,6 +9,7 @@ import { PiiKit } from '../pii.js';
 /* Oscura: modelli, pagine-immagine, riquadri sulle scansioni, vista, lettura delle pagine, annulla */
 export function oscuraPagine(os) {
   const pickOn = cat => {
+    if (os.soloCat) return os.soloCat.includes(cat); // «oscura codici fiscali» da Ctrl+K
     const m = os.MODELS[os.st.model]?.cats;
     return m ? m.includes(cat) : !PiiKit.SOFT.has(cat);
   };

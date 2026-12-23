@@ -1,12 +1,14 @@
 import { Apri } from './apri.js';
 import { openPdf } from './attrezzi-pdf.js';
 import { Stato, download, fmtSize, modal, osservaDoc, plural, stripExt, toast, toastActions } from './avvio.js';
-import { Flow, KIND_LABEL, Preview, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
+import { Flow, KIND_LABEL, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
 import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
+import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
+import { avvisaVersione, lavoroPronto, prontoPer, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
@@ -28,12 +30,12 @@ const { applyPending, closeDoc, dirty, go, reloader, pageMenu } = Flow;
 const compatibili = files => Flow.compatibili(files);
 const resume = i => Flow.resumeVersion(i);
 const showHistory = () => Flow.showHistory();
-const VEDI = 'documento';
+export const VEDI = 'documento';
 // Organizza, Ruota, Unisci e Dividi sono una sola vista, «Pagine» (pagine.js): nel menu una voce sola, che si trova anche
 // cercando gli altri nomi. Gli indirizzi restano: aprono la stessa vista con la loro parte del pannello in cima
 const PAGINE = 'ordina',
   FUSI = new Set(['ruota', 'unisci', 'dividi']);
-const voceDi = id => (FUSI.has(id) ? PAGINE : id);
+export const voceDi = id => (FUSI.has(id) ? PAGINE : id);
 const CHIAVE_STRETTO = 'file360-sl-stretto';
 
 // i file caricati nello strumento che non sono il documento aperto (altri tipi, o più file insieme): stanno in Stato.input
@@ -62,8 +64,8 @@ function dentro(id) {
   return id === VEDI || idsMenu().includes(id);
 }
 
-const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
-const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
+export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
+export const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
 const titoloDi = id => (id === VEDI ? 'Visualizza' : voceDi(id) === PAGINE ? 'Pagine' : TOOLS[id]?.short || '');
 const norm = s =>
   String(s || '')
@@ -89,6 +91,9 @@ function apriMenu(on) {
 }
 
 async function scegli(id) {
+  // un lavoro in sottofondo di questo strumento è pronto: il clic lo porta nel documento
+  const J = prontoPer(id);
+  if (J) return Jobs.open(J);
   apriMenu(false);
   if (id === corrente() || (id === PAGINE && FUSI.has(corrente()))) return;
   const F = aperti();
@@ -287,6 +292,7 @@ function menu(id) {
     requestAnimationFrame(() => requestAnimationFrame(() => (m.style.transition = '')));
   }
   segna(id);
+  segnaLavori(menuEl);
   return menuEl;
 }
 
@@ -393,6 +399,7 @@ function altroPrimario() {
   return [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn.primary')].some(x => x.getClientRects().length);
 }
 async function applica() {
+  if (Busy.job) return toast('Il lavoro è già in corso');
   if (Stato.strumento && dirty()) {
     await applyPending(null);
     return;
@@ -738,7 +745,7 @@ function monta(view, id, barSlot) {
 }
 
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
-function vedi() {
+export function vedi() {
   if (!docAttivo.S) {
     nav('');
     return;
@@ -860,10 +867,8 @@ function vedi() {
 function nuovaVersione() {
   if (!docAttivo.S) return;
   const tool = Stato.strumento,
-    v = cur(),
     n = docAttivo.S.versions.length,
-    prima = n > 1 ? docAttivo.S.versions[n - 2].bytes.length : 0;
-  const meno = prima && v.bytes.length < prima * 0.95 ? ` · −${Math.round((1 - v.bytes.length / prima) * 100)}%` : '';
+    prima = n > 1 ? docAttivo.S.versions[n - 2] : null;
   // i ritocchi ripartono nello stesso strumento sulla nuova versione; le trasformazioni mostrano il risultato
   if (QUICK.has(tool)) reloader(true)?.();
   else
@@ -873,19 +878,24 @@ function nuovaVersione() {
         nav(VEDI);
       }
     }, 0);
-  setTimeout(
-    () =>
-      toastActions(
-        `v${n} · ${v.label}${meno}`,
-        [
-          ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeVersione(v) })],
-          ['Scarica', () => download(v.bytes, nomeVersione(v), 'application/pdf')],
-          n > 1 ? ['Annulla', () => annulla()] : null,
-        ].filter(Boolean),
-        8000,
-      ),
-    60,
-  );
+  setTimeout(() => docAttivo.S && avvisaVersione(prima), 60);
 }
 
-export const SpazioLavoro = { dentro, menu, barra, monta, vedi, nuovaVersione, apriMenu, VEDI, _ids: idsMenu };
+export const SpazioLavoro = {
+  dentro,
+  menu,
+  barra,
+  monta,
+  vedi,
+  nuovaVersione,
+  apriMenu,
+  VEDI,
+  _ids: idsMenu,
+  // lavori in sottofondo e comandi (spazio-lavoro/sottofondo.js)
+  condividi,
+  usa,
+  tornaA,
+  lavoroPronto,
+  usaLavoro,
+  segnaLavori: () => segnaLavori(menuEl),
+};

@@ -1,5 +1,5 @@
 import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural, setText, showResult, toast, toastActions } from './avvio.js';
-import { Flow } from './documento-attivo.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, h, ic } from './fondamenta.js';
 import { Brand } from './marchio.js';
@@ -188,11 +188,12 @@ export const Jobs = {
       f: null,
       opts,
       gen: Stato.gen,
-      tool: Stato.strumento,
+      tool: opts.tool || Stato.strumento,
       subject: opts.subject || Stato.soggetto || '',
       state: 'queued',
       cancelled: false,
-      bg: false,
+      bg: !!opts.sfondo, // chiesto già in sottofondo (un comando di Ctrl+K): niente finestra
+      doc: Flow.active() ? { S: docAttivo.S, v: Flow.current(), firma: Flow.firma() } : null, // da dove parte: serve a usare il risultato
       result: null,
       error: null,
       t0: 0,
@@ -223,13 +224,17 @@ export const Jobs = {
     }
     this.running = J;
     J.state = 'running';
+    if (opts.comando && J.doc) J.doc.v = Flow.current(); // un comando in coda lavora sulla versione che trova
     J.t0 = Date.now();
     J.expect = Durations.expect(J.durKey, J.inBytes);
     if (typeof Activity !== 'undefined') Activity.begin(J);
     if (!J.bg) Busy._open(J);
     else this.render();
     try {
-      return await fn();
+      const r = await fn();
+      if (opts.sfondo && r?.outputs) J.result = r;
+      opts.fatto?.(r);
+      return r;
     } catch (e) {
       if (e?.cancel || J.cancelled) {
         J.cancelled = true;
@@ -264,6 +269,7 @@ export const Jobs = {
   // risultato di un lavoro finito in secondo piano: si apre subito se si è ancora lì, altrimenti dal pannello
   _ready(J) {
     TabStatus.notify('file360: pronto', `${J.subject || J.title.replace(/…$/, '')} · ${fmtDur(J.t1 - J.t0)}`);
+    if (Moduli.SpazioLavoro?.lavoroPronto(J)) return;
     if (J.gen === Stato.gen && !OPEN_MODALS.size && !Busy.el && !document.hidden) return this.open(J, true);
     toastActions(
       `Pronto: ${J.subject ? (TOOLS[J.tool]?.short || J.title.replace(/…$/, '')) + ' · ' + J.subject : J.title.replace(/…$/, '')}`,
@@ -273,6 +279,7 @@ export const Jobs = {
   },
   // nello stesso strumento il risultato segue le regole di sempre (documento attivo); altrove si mostra e basta
   open(J, here = false) {
+    if (!here && Moduli.SpazioLavoro?.usaLavoro(J)) return;
     const r = J.result;
     this.list = this.list.filter(x => x !== J);
     this.render();
@@ -313,6 +320,7 @@ export const Jobs = {
   // nella barra in alto: «Lavori» con l'avanzamento; il pannello si apre sotto (non copre mai i pulsanti degli strumenti)
   _render() {
     const items = this.list.filter(j => j.bg || j.state !== 'running');
+    Moduli.SpazioLavoro?.segnaLavori();
     const top = document.querySelector('.topbar');
     if (!items.length) {
       this.pill?.remove();
@@ -602,6 +610,17 @@ export const Busy = {
           }
         : null,
     );
+    this._posto();
+    Jobs.render();
+  },
+  // nello spazio di lavoro la finestra copre solo lo strumento: menu e barra restano vivi, e scegliendo altro il lavoro
+  // continua da solo in sottofondo
+  _posto() {
+    const st = this.job?.opts.cancellable && this.job.doc && !Flow.isCapturing() && document.querySelector('#main > .tool[data-spazio] > .stage');
+    if (!st || !this.el) return;
+    const r = st.getBoundingClientRect();
+    Object.assign(this.el.style, { left: Math.max(0, r.left) + 'px', top: Math.max(0, r.top) + 'px' });
+    this.el.firstChild.setAttribute('aria-modal', 'false');
   },
   _close() {
     const j = this.job;
@@ -623,6 +642,7 @@ export const Busy = {
   // ogni secondo: tempo trascorso e rimanente; dopo qualche secondo si propone di continuare in secondo piano
   tickEta() {
     if (!this.el || this.quick) return;
+    this._posto();
     const J = this.job || (Jobs.running && !Jobs.running.bg ? Jobs.running : null);
     const el = Date.now() - (this._t0 || Date.now());
     let line = J ? Eta.line(J) : el > 2500 ? `${fmtDur(el)} trascorsi` : '';

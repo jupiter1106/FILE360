@@ -1,9 +1,10 @@
 import { Scelte, openPdf, parallelSlots, sec, storiaModifiche, toolBtn, workspace } from './attrezzi-pdf.js';
-import { carica, checkbox, loadLib, plural, seg, toastActions } from './avvio.js';
+import { carica, checkbox, loadLib, plural, seg, toast, toastActions } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Jobs, withBusy } from './lavori.js';
 import { disponibile, pdfDocument } from './librerie.js';
+import { prendiIntento, sapFare } from './menu-pagina.js';
 import { onLeave } from './navigazione.js';
 import { pageHasImage } from './ocr-motore.js';
 import { REDACT_MODELS, RedactKit, startRedactMany } from './oscura-kit.js';
@@ -444,6 +445,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
             {
               class: 'input rd-model',
               onchange: e => {
+                os.soloCat = null;
                 st.model = e.target.value;
                 if (os.pii) {
                   os.pii.items.forEach(i => (i.on = os.pickOn(i.cat)));
@@ -572,6 +574,22 @@ export async function startRedact(stage, files, _tool, auto = null) {
       os.changed();
     },
   });
+  // «oscura codici fiscali», «oscura Mario Rossi» da Ctrl+K: si cerca subito, le aree si controllano e si confermano
+  const trova = async ({ cats, testo }) => {
+    if (testo) {
+      qIn.value = testo;
+      await os.search();
+      return;
+    }
+    os.soloCat = cats || null;
+    await os.findPii();
+    const n = os.pii?.items.filter(i => i.on).length;
+    if (n) toast(`${plural(n, 'dato trovato', 'dati trovati')}: controlla e premi «Oscura»`);
+    else if (os.pii?.items.length) toast('Nessun dato di questo tipo: nell’elenco ci sono gli altri trovati', 'error');
+  };
+  const daFare = prendiIntento('oscura');
+  onLeave(sapFare('trova', trova));
+  if (daFare?.fai === 'trova') requestAnimationFrame(() => trova(daFare));
   // le pagine scelte in un altro strumento (Pagine, OCR…): si comincia dalla prima
   const p0 = Scelte.prendi(doc.numPages)?.[0];
   if (p0 > 1 && viewer.page === 1) viewer.page = p0;
