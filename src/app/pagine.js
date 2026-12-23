@@ -225,14 +225,18 @@ export async function startPagine(stage, files, tool, opt = {}) {
         { class: 'card-acts' },
         iconBtn('rotl', 'Ruota a sinistra', () => ruota([e], -90)),
         iconBtn('rotate', 'Ruota a destra', () => ruota([e], 90)),
-        // al tocco il terzo tasto apre le altre azioni (come tenerla premuta), che da soli non si scoprono
-        IS_TOUCH
-          ? iconBtn('more', 'Altre azioni sulla pagina', ev => {
-              const p = menuDi(c.el),
-                r = ev.currentTarget.getBoundingClientRect();
-              if (p) menuPagina(p, r.left, r.bottom);
-            })
-          : null,
+        // il terzo tasto apre le altre azioni (come il tasto destro o tenerla premuta), che da soli non si scoprono:
+        // col mouse compare passando sulla pagina (menu-pagina.css)
+        iconBtn(
+          'more',
+          'Altre azioni sulla pagina',
+          ev => {
+            const p = menuDi(c.el),
+              r = ev.currentTarget.getBoundingClientRect();
+            if (p) menuPagina(p, r.left, r.bottom);
+          },
+          'icon-btn card-altro',
+        ),
       ),
     );
     // scheda leggera: sotto la pagina solo i due tasti per girarla (e la lente sulla miniatura); il resto nel tasto destro

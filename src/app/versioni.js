@@ -15,6 +15,18 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.34.2',
+    nome: 'Le azioni anche col mouse',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'Sul computer, passando sopra una pagina compare il tasto «⋯» con le sue azioni: ruota, duplica, estrai, firma o modifica quella pagina.',
+        'ordina',
+      ],
+    ],
+  },
+  {
     v: '2.34.1',
     nome: 'Più comandi in una frase',
     data: '2026-12-23',
