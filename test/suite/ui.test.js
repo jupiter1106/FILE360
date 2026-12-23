@@ -1980,7 +1980,7 @@ test('Organizza › selezione veloce su 300 pagine: «Seleziona tutto», Maiusc+
   await page.evaluate(() => { location.hash = 'ordina'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
   await page.locator('.tool .dz-input').first().setInputFiles(require('../lib').fx('lungo-300.pdf')); await page.waitForSelector('.cards .card .ord-chk', { timeout: 60000 }); await page.waitForTimeout(600);
   const cards = page.locator('.cards .card'), nSel = () => page.locator('.cards .card.sel').count();
-  await page.locator('.ord-selbar button', { hasText: 'Seleziona tutto' }).click(); ok(await nSel() === 300, 'seleziona tutto');
+  await page.locator('.ord-selbar > button[aria-label="Seleziona tutto"]').click(); ok(await nSel() === 300, 'seleziona tutto');
   ok(/300 di 300/.test(await page.locator('.ord-count').innerText()), 'conteggio');
   await page.keyboard.press('Escape'); ok(await nSel() === 0, 'Esc');
   const t0 = Date.now(); await cards.nth(2).click(); await cards.nth(9).click({ modifiers: ['Shift'] }); ok(await nSel() === 8, 'Maiusc+clic: ' + await nSel());

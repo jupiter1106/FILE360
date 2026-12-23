@@ -1,12 +1,12 @@
 import { scorriAiBordi } from '../attrezzi-pdf.js';
 import { download, iconBtn, isPdf, plural, saveDoc, toast, toastActions } from '../avvio.js';
 import { Flow, changed, docAttivo } from '../documento-attivo.js';
-import { h, ic } from '../fondamenta.js';
+import { h } from '../fondamenta.js';
 import { withBusy } from '../lavori.js';
 import { comePagine } from '../menu-pagina.js';
 import { handoff, onLeave } from '../navigazione.js';
-import { Projects } from '../progetti.js';
 import { COLORI } from './colori.js';
+import { Projects } from '../progetti.js';
 /* Pagine › due documenti affiancati: le pagine si trascinano dall'uno all'altro (con Ctrl si copiano), o si spostano con il
    pulsante della selezione. L'altro documento è un documento aperto come il primo, con i suoi passaggi (docAttivo.affianco):
    «Applica» salva tutti e due, «Lavora su questo» li scambia. Sul telefono se ne vede uno alla volta, con due linguette.

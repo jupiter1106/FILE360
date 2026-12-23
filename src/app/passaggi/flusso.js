@@ -1,4 +1,4 @@
-import { parole } from '../../office/filigrana/togli.js';
+import { parole } from '../pdf-parole.js';
 /* Passaggi › unire due serie di cambiamenti allo stesso disegno di pagina.
    Il disegno di una pagina PDF è una lista di istruzioni: confrontando «prima», «nostro» e «loro» istruzione per istruzione
    si tengono i cambiamenti di tutti e due, come si fa col codice. Se toccano la stessa istruzione è un conflitto (null). */

@@ -1,7 +1,7 @@
 import { loadLib, saveDoc } from '../avvio.js';
 import { PDFLib } from '../librerie.js';
-import { riordinaPagine, spazza } from '../pdf-pagine.js';
 import { fondi, fondiFlussi } from './flusso.js';
+import { riordinaPagine, spazza } from '../pdf-pagine.js';
 /* Passaggi › rifare un passaggio su una base diversa.
    Un passaggio ha portato il documento da «prima» a «loro». La base ora è un'altra, «nostro» (manca un passaggio che stava
    prima, o è stato cambiato): si parte da «loro», che ha già tutto il lavoro fatto, e si riporta solo ciò che è cambiato fra

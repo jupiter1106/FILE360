@@ -7,7 +7,6 @@ import { h, ic } from '../fondamenta.js';
 import { withBusy } from '../lavori.js';
 import { degrees, librerie } from '../librerie.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
-import { spazza } from '../pdf-pagine.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Flow: download, barra del documento, passaggi ripetibili, avviso dopo un ritocco */
 /* —— download —— */
@@ -68,7 +67,7 @@ export async function pageAction(kind, n) {
       if (N <= 1) throw new Error('Il documento non può restare senza pagine');
       const p = src.getPage(i);
       src.removePage(i);
-      spazza(src, [p]);
+      (await carica('spazza')).spazza(src, [p]);
       label = `Pagina ${i + 1} eliminata`;
       show = Math.min(i + 1, N - 1);
     }
