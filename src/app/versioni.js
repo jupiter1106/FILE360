@@ -15,13 +15,27 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.33.1',
+    v: '2.34.1',
     nome: 'Menu che si allarga da solo',
     data: '2026-12-23',
     punti: [
       ['meglio', 'Quando il menu degli strumenti è ridotto alle icone, passaci sopra col mouse: si allarga coi nomi e, uscendo, torna piccolo.'],
       ['corretto', 'In Copia conforme le scelte di «Chi attesta» e «Dove» si vedono tutte: prima le ultime finivano fuori dallo schermo.', 'conforme'],
       ['corretto', 'In Copia conforme «Avv.» non compare più da solo: il titolo davanti al nome lo scegli o lo scrivi tu, oppure lo lasci vuoto.', 'conforme'],
+    ],
+  },
+  {
+    v: '2.34',
+    nome: 'Vedi prima, fai subito',
+    data: '2026-12-23',
+    punti: [
+      ['nuovo', 'In Comprimi vedi quanto peserà il file con ogni livello prima di comprimere, e come verrà davvero la pagina.', 'comprimi'],
+      ['nuovo', 'Scegli «PEC», «Email» o «Portale» e Comprimi trova da solo il livello migliore che sta sotto il peso ammesso.', 'comprimi'],
+      ['meglio', 'La filigrana si vede sulla pagina e sulle miniature mentre scrivi il testo o cambi colore e disposizione.', 'filigrana'],
+      ['meglio', 'I numeri di pagina si vedono anche sulle miniature, già al loro posto, mentre li sistemi.', 'numeri'],
+      ['nuovo', 'Con un documento aperto premi Ctrl+K e scrivi cosa fare: «ruota 3-5 a destra», «comprimi per PEC», «filigrana BOZZA». Invio e lo fa.'],
+      ['nuovo', 'Con Ctrl+K puoi scrivere «oscura codici fiscali» o un nome: li trova lui, tu controlli e confermi.', 'oscura'],
+      ['nuovo', 'I lavori lunghi (OCR, compressione, Word) vanno avanti mentre usi altri strumenti: un pallino nel menu ti dice quando sono pronti.'],
     ],
   },
   {

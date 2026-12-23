@@ -1,6 +1,0 @@
-/* Stile di office/filigrana.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
-   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
-@layer ds{
-.fl-page{display:inline-block;padding:var(--s-3);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);max-width:100%}
-.fl-page canvas{display:block;max-width:100%;height:auto;background:#fff}
-}
