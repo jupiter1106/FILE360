@@ -446,9 +446,15 @@ export async function startCompress(stage, files) {
     qBefore = null,
     qCentre = null;
   const W = 1500;
+  // le due metà del confronto sono due disegni distinti: lo stesso canvas starebbe solo in una e l'altra resterebbe bianca
+  const copia = da => {
+    const c = h('canvas', { width: da.width, height: da.height });
+    c.getContext('2d').drawImage(da, 0, 0);
+    return c;
+  };
   // la prima pagina dopo la compressione, larga come «prima»
   async function paginaDopo(r) {
-    if (r.modo === 'uguale') return qBefore;
+    if (r.modo === 'uguale') return copia(qBefore);
     if (r.modo === 'testo') {
       const d = await pdfDocument({ data: r.bytes.slice(), isEvalSupported: false }).promise;
       try {
@@ -480,7 +486,7 @@ export async function startCompress(stage, files) {
           c = (await renderPageCanvas(docs[0].pdfjs, 1, (W / v.width) * 72)).canvas;
         qBefore ||= c;
       }
-      const after = r ? await paginaDopo(r.prima) : qBefore;
+      const after = r ? await paginaDopo(r.prima) : copia(qBefore);
       if (g !== qGen || !vivo) return;
       const ba = beforeAfter({ before: qBefore, after, labels: ['Ora', lv.name] });
       qCapR.replaceChildren(lv.name, ic('right', 13));

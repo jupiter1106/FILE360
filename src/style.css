@@ -938,7 +938,7 @@ body.is-busy .scrim:not(.busy),body.is-busy .scrim:not(.busy) *,body.is-busy .sc
 .home-search-examples>span{font-size:12px;color:var(--muted);font-weight:600;margin-right:2px}
 .home-search-examples button{border:1px solid var(--line);background:transparent;border-radius:var(--r-full);padding:5px 9px;color:var(--ink-2);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .home-search-examples button:hover{background:var(--surface);border-color:var(--line-2);color:var(--accent)}
-.cmd-result-row .fav-star{margin-right:1px}
+.cmd-result-row .fav-star{position:static;margin:0 1px}
 .cmd-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .cmd-empty b{display:block;color:var(--ink);margin-bottom:5px}
 .cmd-empty-tags button{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:var(--r-full);padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
