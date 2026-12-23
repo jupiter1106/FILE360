@@ -59,7 +59,7 @@
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
 .sl-apri-menu{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:1360px){.sl-barra .db-st .db-l,.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
+@media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
 
 /* —— Visualizza —— */
 .sl-pagine{display:flex;flex-direction:column;min-height:0;padding:0}
