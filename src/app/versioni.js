@@ -15,6 +15,18 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.35',
+    nome: 'Più svelto, anche dal telefono',
+    data: '2026-12-23',
+    punti: [
+      ['meglio', 'In Comprimi i pesi dei livelli arrivano molto prima sui file pieni di foto e scansioni.', 'comprimi'],
+      ['meglio', 'Sul telefono Comprimi mostra subito i livelli con il loro peso; il confronto della pagina è sotto.', 'comprimi'],
+      ['nuovo', 'Sul telefono, con un documento aperto, tocca «Scrivi» in alto e di’ cosa fare: «comprimi per PEC», «ruota la 2 a destra».'],
+      ['nuovo', 'Scrivi «togli la filigrana» e sparisce da tutte le pagine, anche dopo altri passaggi: vale per quelle di file360 e di Acrobat.', 'filigrana'],
+      ['nuovo', 'Scrivi «firma l’ultima pagina», «metti la password» o «unisci con un altro file»: si apre già al punto giusto.'],
+    ],
+  },
+  {
     v: '2.34.1',
     nome: 'Più comandi in una frase',
     data: '2026-12-23',

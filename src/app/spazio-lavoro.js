@@ -6,7 +6,7 @@ import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
-import { Favs } from './preferiti-comandi.js';
+import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
 import { avvisaVersione, lavoroPronto, prontoPer, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
@@ -527,7 +527,13 @@ function barra(id) {
   // compare per un attimo prima del primo controllo
   const applicaBtn = h(
     'button',
-    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica, hidden: id !== VEDI },
+    {
+      type: 'button',
+      class: 'btn sm primary sl-applica',
+      title: 'Applica: le modifiche diventano una nuova versione',
+      onclick: applica,
+      hidden: id !== VEDI,
+    },
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
   );
@@ -596,6 +602,13 @@ function barra(id) {
           'div',
           { class: 'db-acts' },
           applicaBtn,
+          // sul telefono Ctrl+K non c'è: i comandi scritti si aprono da qui (sul computer dalla ricerca in alto)
+          h(
+            'button',
+            { type: 'button', class: 'btn sm sl-comandi', title: 'Scrivi cosa fare: «comprimi per PEC», «firma l’ultima pagina»', onclick: () => Cmd.show() },
+            ic('spark', 15),
+            'Scrivi',
+          ),
           h(
             'button',
             { type: 'button', class: 'btn sm db-dl', title: 'Scarica la versione attuale', 'aria-label': 'Scarica', onclick: scarica },

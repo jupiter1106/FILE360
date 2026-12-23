@@ -11,7 +11,8 @@ import { PiiKit } from './pii.js';
    scritti come si direbbero a voce, e li fa subito sul documento.
      «ruota 3-5 a destra» · «elimina le pagine dalla 4 alla 6» · «sposta la 7 all'inizio» · «comprimi per PEC» ·
      «aggiungi numeri in basso a destra, senza copertina» · «filigrana BOZZA» · «oscura codici fiscali» ·
-     «rendi ricercabile e poi comprimi sotto 5 MB» · «estrai le prime 3» · «dividi ogni 10 pagine» · «vai a pagina 12»
+     «rendi ricercabile e poi comprimi sotto 5 MB» · «estrai le prime 3» · «dividi ogni 10 pagine» · «vai a pagina 12» ·
+     «firma l'ultima pagina» · «metti la password» · «togli la filigrana» · «unisci con un altro file»
    Qui si capisce la frase (capisci); comandi/esegui.js la esegue. Regola: non si tira a indovinare. Se nella frase resta
    una parola che non si è capita, non è un comando e la ricerca funziona come sempre. Ogni comando che cambia il documento
    è una versione nuova, con «Annulla».
@@ -312,6 +313,86 @@ const REGOLE = [
     if (!modo || modo.ogni === 0 || modo.parti < 2) return null;
     return { titolo, icona: 'split', tool: 'dividi', sicuro: true, fai: 'dividi', modo, fuori: true };
   },
+  /* —— firma, password, altri file —— */
+  t => {
+    const m = t.match(/^(?:firma(?:re|lo)?|(?:metti|aggiungi|inserisci)(?:re)? (?:la |una |la mia )?firma)\b\s*(.*)$/);
+    if (!m) return null;
+    const p = pagine(m[1].replace(/\b(?:in fondo|alla fine)\b/, 'ultima').replace(/\bqui\b/, 'questa'));
+    if (p.spec?.k === 'tutte' || !vuoto(p.resto.replace(/\bcontratto|lettera\b/, ' '))) return null;
+    const dove = p.spec || { k: 'una', q: 'ultima' };
+    return {
+      titolo: `Firma ${dette(dove)}`,
+      desc: 'apro la pagina con la tua firma da mettere',
+      icona: 'sign',
+      tool: 'modifica',
+      sicuro: / /.test(t),
+      fai: 'firma',
+      pagine: dove,
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(
+      /^(?:(?:metti|aggiungi|imposta|inserisci)(?:re)? (?:la |una )?(?:password|protezione)|(?:proteggi|blocca)(?:lo)?(?: (?:il |questo )?(?:documento|file|pdf))? con (?:la |una )?password|proteggi(?:lo| (?:il |questo )(?:documento|file|pdf)))\b\s*(.*)$/,
+    );
+    if (!m || !vuoto(m[1])) return null;
+    return {
+      titolo: 'Proteggi con una password',
+      desc: 'apro lo strumento: scrivi lì la password',
+      icona: 'key',
+      tool: 'proteggi',
+      sicuro: true,
+      fai: 'password',
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:(?:togli|elimina|rimuovi|leva)(?:re|ere)? (?:la |le )?(?:password|protezione)|sblocca(?:re|lo)?)\b\s*(.*)$/);
+    if (!m || !vuoto(m[1])) return null;
+    return {
+      titolo: 'Togli la password',
+      desc: 'il documento si apre senza chiederla',
+      icona: 'key',
+      tool: 'proteggi',
+      sicuro: /password|protezione/.test(t),
+      fai: 'sblocca',
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:togli|elimina|rimuovi|leva|cancella)(?:re|ere)? (?:la |le )?(?:filigran[ae]|watermark)\b\s*(.*)$/);
+    if (!m || !vuoto(pagine(m[1]).resto) || (pagine(m[1]).spec && pagine(m[1]).spec.k !== 'tutte')) return null;
+    return {
+      titolo: 'Togli la filigrana',
+      desc: 'da tutte le pagine, il resto non cambia',
+      icona: 'eraser',
+      tool: 'filigrana',
+      sicuro: true,
+      fai: 'viaFiligrana',
+    };
+  },
+  t => {
+    // «un altro file», «altri pdf», «una scansione»: serve dire che il file è un altro, «unisci pdf» resta una ricerca
+    const m =
+      t.match(
+        /^(?:unisci|attacca|accoda)(?:re|lo)?(?: (?:il |questo )?(?:documento|file|pdf))? (?:(?:con|a|ad) )?(?:un altro|un'altra|altri|altre|un|una|dei|delle)(?: (?:file|pdf|document[oi]|foto|immagin[ei]|scansion[ei]))?\b\s*(.*)$/,
+      ) || t.match(/^(?:aggiungi|inserisci)(?:re)? (?:un altro|altri|un|dei) (?:file|pdf|document[oi])\b\s*(.*)$/);
+    if (!m) return null;
+    const inizio = /\b(?:all'inizio|in cima|davanti|prima di tutto)/.test(m[1]);
+    const p = pagine(m[1].replace(/\b(?:all'inizio|in cima|davanti|prima di tutto|in fondo|alla fine|dopo)\b/g, ' ').replace(/\bqui\b/, 'questa'));
+    if (p.spec?.k === 'tutte' || !vuoto(p.resto)) return null;
+    return {
+      titolo: `Unisci un altro file ${inizio ? 'all’inizio' : p.spec ? 'dopo ' + dette(p.spec) : 'in fondo'}`,
+      desc: 'PDF, foto, Word, Excel: lo scegli adesso',
+      icona: 'plus',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'unisci',
+      pagine: p.spec,
+      dove: inizio ? 'inizio' : null,
+      fuori: true,
+    };
+  },
   /* —— tutto il documento —— */
   t => {
     const m = t.match(/^(?:comprim(?:i|ere)|alleggerisc(?:i|e)|alleggerire|rimpicciolisci|riduci(?: (?:il )?(?:peso|dimension[ei]))?)\b\s*(.*)$/);
@@ -551,7 +632,7 @@ function uno(frase) {
    La «e» sta anche dentro un comando solo («ruota la 2 e la 4», «oscura nomi e indirizzi»): si divide subito solo se dopo
    c'è un verbo che apre un altro comando, altrimenti solo quando la frase intera non si capisce. Fra virgolette mai. */
 const VERBO =
-  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|condividi|invia|annulla|chiudi)/;
+  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|condividi|invia|annulla|chiudi|firma|proteggi|sblocca|unisci|attacca|accoda|i numeri|numeri (?:di pagina|in )|(?:la )?filigrana)/;
 function scomponi(frase) {
   const dopo = [...frase.matchAll(/\s*,\s*(?:e\s+)?|\s+ed?\s+/gi)]
     .filter(m => !((frase.slice(0, m.index).match(/["“”«»]/g) || []).length % 2))
@@ -622,6 +703,7 @@ export function esempi(ctx = contesto()) {
     'oscura codici fiscali',
     'aggiungi numeri in basso a destra',
     'filigrana BOZZA',
+    'firma l’ultima pagina',
     N > 3 ? 'estrai le prime 3' : N > 1 ? 'estrai la prima pagina' : 'converti in Word',
   ];
   return IS_TOUCH && innerWidth < 760 ? tutti.slice(0, 4) : tutti; // sul telefono poche: sotto ci sono i recenti

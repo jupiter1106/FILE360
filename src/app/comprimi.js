@@ -12,6 +12,8 @@ aggiungiStile(STILE_DEL_MODULO, 'app-comprimi');
    Il motore (comprimiPdf, comprimiSotto) è uno solo: lo usano lo strumento e la riga di comando («comprimi per PEC»).
    Le stime vengono da poche pagine campione compresse per davvero con lo stesso motore, nei momenti liberi: sui documenti
    corti il campione è tutto il documento e il peso è quello esatto (a meno di pochi KB).
+   In due passate: subito quanto pesa il file con le sole immagini alleggerite (il browser le ridisegna in un attimo), poi
+   il confronto con le pagine-foto, che chiede di disegnare le pagine e su immagini grandi costa secondi.
    ===================================================================== */
 export const LIVELLI = [
   { id: 'lossless', name: 'Senza perdita', desc: 'Testo e immagini identici; riduzione modesta.' },
@@ -156,11 +158,32 @@ async function prepara(d) {
   for (const i of idx) c.foto ||= await pageHasImage(d.pdfjs, i + 1).catch(() => true);
   return c;
 }
+/* le pagine campione con le immagini già portate a 150 dpi, quasi senza perdita: pdf.js decodifica le immagini da sé e una
+   foto da 12 megapixel gli costava un secondo a pagina, qui la riduce il browser. null: non conviene, si usa l'originale */
+async function leggero(c) {
+  if (c.immCamp < 1.5 * MB) return null;
+  try {
+    const { Pipeline } = await carica('Pipeline');
+    let lato = 1750;
+    for (const i of c.idx) {
+      const v = (await c.d.pdfjs.getPage(i + 1)).getViewport({ scale: 150 / 72 });
+      lato = Math.max(lato, Math.ceil(Math.max(v.width, v.height)));
+    }
+    const r = await Pipeline.shrinkImages(c.bytes, { maxSide: lato, q: 0.93 });
+    return r.changed ? await pdfDocument({ data: r.bytes, isEvalSupported: false }).promise : null;
+  } catch (e) {
+    console.warn('campione alleggerito', e);
+    return null;
+  }
+}
 // la pagina campione si disegna una volta sola (a 150 dpi); gli altri livelli la rimpiccioliscono
 async function campione(c, i, lv, gray) {
   const k = i + '|' + gray;
   c.tele ||= new Map();
-  if (!c.tele.has(k)) c.tele.set(k, (await renderPageCanvas(c.d.pdfjs, i + 1, 150, { gray })).canvas);
+  if (!c.tele.has(k)) {
+    const l = await (c.leggero ||= leggero(c));
+    c.tele.set(k, (await renderPageCanvas(l || c.d.pdfjs, (l ? c.idx.indexOf(i) : i) + 1, 150, { gray })).canvas);
+  }
   const t = c.tele.get(k);
   if (lv.dpi === 150) return canvasToBytes(t, 'image/jpeg', lv.q);
   const p = h('canvas', { width: Math.round((t.width * lv.dpi) / 150), height: Math.round((t.height * lv.dpi) / 150) }),
@@ -174,7 +197,28 @@ async function campione(c, i, lv, gray) {
 const libera = c => {
   c.tele?.forEach(t => (t.width = t.height = 0));
   c.tele = null;
+  c.leggero?.then(l => l?.destroy());
+  c.leggero = null;
 };
+// il campione con le sole immagini alleggerite (il testo resta testo): { peso, bytes, cambiate }
+async function conTesto(c, lv) {
+  c.testo ||= new Map();
+  if (!c.testo.has(lv.id)) {
+    const { Pipeline } = await carica('Pipeline');
+    // da quelle già ridotte al livello «Consigliata», se ci sono: rileggere ogni volta gli originali costava secondi
+    const { bytes, changed } = await Pipeline.shrinkImages(c.ridotte || c.bytes, { maxSide: lv.lato, q: lv.q });
+    if (lv.dpi === 150) c.ridotte = bytes;
+    const peso = c.tutto ? bytes.length : c.senza - (c.immCamp ? (c.imm * (c.senzaCamp - bytes.length)) / c.immCamp : 0);
+    c.testo.set(lv.id, { peso, bytes, cambiate: changed });
+  }
+  return c.testo.get(lv.id);
+}
+/* la prima passata: vale solo se le immagini si alleggeriscono davvero (altrimenti decidono le pagine-foto) */
+async function stimaSubito(c, lv) {
+  if (!c.imm) return null;
+  const { peso, bytes, cambiate } = await conTesto(c, lv);
+  return cambiate && peso < c.d.size * 0.9 ? { peso, modo: 'testo', bytes } : null;
+}
 /* quanto peserà e come verrà la prima pagina: { peso, modo: 'uguale' | 'testo' | 'foto', bytes | jpg } */
 async function stima(c, lv, gray, vivo) {
   const uguale = { peso: Math.min(c.senza, c.d.size), modo: 'uguale' };
@@ -189,17 +233,9 @@ async function stima(c, lv, gray, vivo) {
     await tick();
   }
   const foto = (somma / c.idx.length) * c.N + 900;
-  let testo = Infinity,
-    bytes = null;
-  if (!gray) {
-    const { Pipeline } = await carica('Pipeline');
-    // da quelle già ridotte al livello «Consigliata», se ci sono: rileggere ogni volta gli originali costava secondi
-    bytes = (await Pipeline.shrinkImages(c.ridotte || c.bytes, { maxSide: lv.lato, q: lv.q })).bytes;
-    if (lv.dpi === 150) c.ridotte = bytes;
-    testo = c.tutto ? bytes.length : c.senza - (c.immCamp ? (c.imm * (c.senzaCamp - bytes.length)) / c.immCamp : 0);
-  }
+  const t = gray ? { peso: Infinity } : await conTesto(c, lv);
   if (!vivo()) return null;
-  const r = tieneTesto(testo, foto, c.d.size) ? { peso: testo, modo: 'testo', bytes } : { peso: foto, modo: 'foto', jpg };
+  const r = tieneTesto(t.peso, foto, c.d.size) ? { peso: t.peso, modo: 'testo', bytes: t.bytes } : { peso: foto, modo: 'foto', jpg };
   return r.peso >= c.d.size ? { peso: c.d.size, modo: 'uguale', invariato: true } : r;
 }
 
@@ -246,32 +282,51 @@ export async function startCompress(stage, files) {
     esiti = new Map(); // «livello|grigio» → { peso, prima: esito del primo documento }
   const chiave = lv => lv.id + '|' + (senzaPerdita(lv) ? false : st.gray);
   const esito = lv => esiti.get(chiave(lv));
+  // solo le stime definitive (senza «bozza») scelgono il livello da sole
+  const certo = lv => (esito(lv)?.bozza ? null : esito(lv));
   async function stimaTutto() {
     const g = ++giro,
       gray = st.gray,
       buono = () => vivo && g === giro;
+    // tutti i documenti a un livello: la somma dei pesi, o null se per uno non si sa (o non serve più)
+    const somma = async (lv, f) => {
+      let peso = 0,
+        prima = null;
+      for (const d of docs) {
+        while (buono() && Jobs.running) await new Promise(r => setTimeout(r, 500));
+        if (!buono()) return null;
+        if (!preparati.has(d)) preparati.set(d, prepara(d));
+        const c = await preparati.get(d);
+        await new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 1)))(() => r(), { timeout: 200 }));
+        const r = buono() ? await f(c, lv) : null;
+        if (!r || !buono()) return null;
+        peso += r.peso;
+        prima ||= r;
+      }
+      return { peso, prima };
+    };
+    const segna = (lv, r) => {
+      const v = esito(lv);
+      esiti.set(chiave(lv), r);
+      if (st.limite) scegliDaSolo();
+      drawLevels();
+      // l'anteprima della prima passata va già bene, se è la stessa: non si ridisegna
+      if (lv.id === st.level && (!v || v.prima.bytes !== r.prima.bytes || v.prima.modo !== r.prima.modo)) drawQ();
+    };
     try {
       // «Senza perdita» si sa subito; poi quello scelto, che serve all'anteprima
-      for (const lv of [LIVELLI[0], livello(), ...LIVELLI.slice(1).filter(l => l.id !== st.level)]) {
-        if (esito(lv)) continue;
-        let peso = 0,
-          prima = null;
-        for (const d of docs) {
-          while (buono() && Jobs.running) await new Promise(r => setTimeout(r, 500));
-          if (!buono()) return;
-          if (!preparati.has(d)) preparati.set(d, prepara(d));
-          const c = await preparati.get(d);
-          await new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 1)))(() => r(), { timeout: 200 }));
-          if (!buono()) return;
-          const r = await stima(c, lv, gray, buono);
-          if (!r) return;
-          peso += r.peso;
-          prima ||= r;
-        }
-        esiti.set(chiave(lv), { peso, prima });
-        if (st.limite) scegliDaSolo();
-        drawLevels();
-        if (lv.id === st.level) drawQ();
+      const ordine = [LIVELLI[0], livello(), ...LIVELLI.slice(1).filter(l => l.id !== st.level)];
+      for (const lv of ordine) {
+        if (esito(lv) || (gray && !senzaPerdita(lv))) continue;
+        const r = await somma(lv, senzaPerdita(lv) ? (c, l) => stima(c, l, gray, buono) : stimaSubito);
+        if (!buono()) return;
+        if (r) segna(lv, { ...r, bozza: !senzaPerdita(lv) });
+      }
+      for (const lv of ordine) {
+        if (certo(lv)) continue;
+        const r = await somma(lv, (c, l) => stima(c, l, gray, buono));
+        if (!r) return;
+        segna(lv, r);
       }
       for (const p of preparati.values()) libera(await p);
     } catch (e) {
@@ -301,7 +356,12 @@ export async function startCompress(stage, files) {
             h('span', { class: 'sk', style: { display: 'block', width: '52px', height: '14px', margin: '3px 0' } }),
           );
     const meno = calo(r.peso, total);
-    return h('div', { class: 'lv-peso' }, h('b', {}, '≈ ' + fmtSize(r.peso)), h('span', {}, meno > 0 ? `−${meno}%` : 'come ora'));
+    return h(
+      'div',
+      { class: 'lv-peso', dataset: r.bozza ? { bozza: '' } : {} },
+      h('b', {}, '≈ ' + fmtSize(r.peso)),
+      h('span', {}, meno > 0 ? `−${meno}%` : 'come ora'),
+    );
   }
   const drawLevels = () => {
     levelsEl.replaceChildren(
@@ -313,7 +373,7 @@ export async function startCompress(stage, files) {
             class: 'level' + (l.id === st.level ? ' on' : ''),
             'aria-pressed': String(l.id === st.level),
             // con un limite: i livelli che ci stanno hanno il risparmio in verde
-            dataset: { level: l.id, ...(st.limite && esito(l)?.peso <= st.limite ? { sta: '' } : {}) },
+            dataset: { level: l.id, ...(st.limite && certo(l)?.peso <= st.limite ? { sta: '' } : {}) },
             onclick: () => scegli(l.id),
           },
           h('span', { class: 'dot' }),
@@ -331,7 +391,7 @@ export async function startCompress(stage, files) {
     st.level = id;
     drawLevels();
     drawQ();
-    if (!esito(livello())) stimaTutto();
+    if (!certo(livello())) stimaTutto();
   }
   const grayEl = checkbox(
     'Converti in scala di grigi',
@@ -380,7 +440,7 @@ export async function startCompress(stage, files) {
   function scegliDaSolo() {
     // il primo che ci sta, dal migliore; finché manca la stima di uno migliore si aspetta
     for (const l of LIVELLI) {
-      const r = esito(l);
+      const r = certo(l);
       if (!r) return;
       if (r.peso <= st.limite || l === LIVELLI.at(-1)) {
         st.level = l.id;
@@ -391,7 +451,7 @@ export async function startCompress(stage, files) {
   function drawLimite() {
     if (!st.limite) return void (limiteInfo.textContent = 'Scegli dove va il file: trovo io il livello migliore che ci sta.');
     const L = fmtSize(st.limite),
-      pronti = LIVELLI.filter(esito),
+      pronti = LIVELLI.filter(certo),
       sta = pronti.find(l => esito(l).peso <= st.limite);
     limiteInfo.textContent =
       total <= st.limite
@@ -514,7 +574,7 @@ export async function startCompress(stage, files) {
       console.warn('anteprima qualità', e);
     }
   }
-  workspace(
+  const ws = workspace(
     stage,
     h(
       'div',
@@ -531,6 +591,7 @@ export async function startCompress(stage, files) {
     [sec('Deve stare sotto un peso?', limiteSeg, altroBox, limiteInfo), sec('Livello di compressione', levelsEl), grayEl, warn],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('compress', 18), 'Comprimi PDF')],
   );
+  ws.classList.add('cp-ws'); // telefono: prima i livelli, poi il confronto
   drawLevels();
   drawQ();
   // dopo il primo disegno: lo strumento è a schermo subito, i pesi arrivano

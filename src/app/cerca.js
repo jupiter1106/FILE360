@@ -1348,7 +1348,11 @@ export const CmdPalette = (() => {
       'aria-haspopup': 'listbox',
       'aria-controls': 'cmd-list',
       'aria-expanded': 'true',
-      placeholder: Flow.active() ? 'Cerca, o scrivi cosa fare: «ruota 3-5 a destra»' : 'Cerca per nome o descrivi cosa devi fare…',
+      placeholder: Flow.active()
+        ? innerWidth <= 640
+          ? 'Scrivi cosa fare, o cerca'
+          : 'Cerca, o scrivi cosa fare: «ruota 3-5 a destra»'
+        : 'Cerca per nome o descrivi cosa devi fare…',
       autocomplete: 'off',
       spellcheck: 'false',
       enterkeyhint: 'search',
