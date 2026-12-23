@@ -15,6 +15,57 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.33',
+    nome: 'Il testo che fa spazio',
+    data: '2026-12-22',
+    punti: [
+      ['meglio', 'In Modifica, quando un paragrafo si allunga o lo dividi con Invio, i paragrafi sotto scendono per fargli posto, come in Word.', 'modifica'],
+      ['meglio', 'Se sotto non c’è posto (fondo della pagina o una tabella), in Modifica non si sposta nulla e un avviso te lo dice.', 'modifica'],
+      [
+        'nuovo',
+        'Nelle scansioni Invio divide il paragrafo in due: tutti e due restano scritti con le lettere della pagina, anche nel PDF salvato.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.32',
+    nome: 'Le azioni a portata di dito',
+    data: '2026-12-22',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono il tasto «⋯» sotto ogni pagina (e nella barra in basso) apre le sue azioni in un pannello che sale dal basso, con voci grandi.',
+        'ordina',
+      ],
+      [
+        'meglio',
+        'Tasto destro (o «⋯» sul telefono) anche sulle pagine di OCR ed Estrai i dati: ruota, duplica, elimina, firma o modifica quella pagina.',
+        ['ocr', 'estrai'],
+      ],
+      ['meglio', 'Incollando un file nel documento, file360 ricorda dove l’hai messo l’ultima volta e non lo chiede di nuovo.'],
+    ],
+  },
+  {
+    v: '2.31',
+    nome: 'Contratti comodi al telefono',
+    data: '2026-12-22',
+    punti: [
+      [
+        'meglio',
+        'Al telefono, in Dati del contratto, un dato si apre in un riquadro dal basso con la frase e la pagina già sulla frase; chiuso, sei di nuovo al tuo posto.',
+        'daticontratto',
+      ],
+      ['meglio', 'Al telefono i numeri chiave del contratto stanno in due colonne: li vedi quasi tutti senza scorrere.', 'daticontratto'],
+      ['corretto', 'Codici fiscali e partite IVA non vanno più a capo a metà nelle schede delle parti.', 'daticontratto'],
+      [
+        'corretto',
+        'Nei termini di pagamento «entro 15 giorni dalla presentazione di ciascuno» dice anche di cosa: ogni stato di avanzamento lavori.',
+        'daticontratto',
+      ],
+    ],
+  },
+  {
     v: '2.30',
     nome: 'Le pagine più ordinate',
     data: '2026-12-18',

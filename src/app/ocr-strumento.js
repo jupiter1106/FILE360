@@ -6,6 +6,7 @@ import { imagesToPdfFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { OcrCheck } from './lavoro-anticipato.js';
 import { disponibile } from './librerie.js';
+import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
 import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
@@ -58,6 +59,8 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     cards.push(c);
     grid.append(c.el);
   }
+  // tasto destro (o pressione lunga) su una pagina: le sue azioni (menu-pagina.js)
+  suSchede(grid, doc);
   const textInfo = h('div', { class: 'hint' }, 'Analisi delle pagine in corso…'),
     mixed = [];
   (async () => {

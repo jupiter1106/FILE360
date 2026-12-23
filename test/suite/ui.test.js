@@ -1772,12 +1772,14 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   const t0 = (await st()).t; await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   const div = await page.evaluate(k => { const its = window.__ed.items[0].filter(i => i.type === 'text'), a = its.find(i => i.blockKey === k), ed = document.querySelector('.it-text.editing'), b = its.find(i => i.id === ed?.dataset.id); return a && b && { a: a.runs.map(r => r.t).join(''), b: b.runs.map(r => r.t).join('') || ed.innerText, sotto: b.y - (a.y + a.h), nuovo: !b.blockKey }; }, keys[2]);
   ok(div && div.nuovo && div.a === t0.slice(0, 12) && t0.slice(12).startsWith(div.b.slice(0, 20)) && div.sotto > 0, 'Invio non divide il paragrafo: ' + JSON.stringify(div));
+  // il paragrafo sotto è sceso: non si sovrappone a quello nuovo
+  const giu = await page.evaluate(k => { const its = window.__ed.items[0], ed = its.find(i => i.id === document.querySelector('.it-text.editing')?.dataset.id), sotto = its.find(i => i.blockKey === k && i.type === 'text'); return ed && sotto ? [sotto.y, ed.y + ed.h] : null; }, keys[5]);
+  ok(giu && giu[0] >= giu[1] - 0.5, 'il testo sotto non è sceso: ' + JSON.stringify(giu));
   await page.keyboard.type('NUOVO '); await page.waitForTimeout(150); ok(/^NUOVO /.test(await page.evaluate(() => document.querySelector('.it-text.editing')?.innerText || '')), 'dopo Invio non si scrive all’inizio del nuovo paragrafo');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   // la cornice mentre si scrive è un filo leggero
-  r = await box(keys[6]); await page.mouse.click(r.x + 30, r.y + 8); await page.waitForTimeout(200);
   const cornice = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.it-text.editing')); return [c.outlineWidth, c.outlineStyle, c.boxShadow]; });
   ok(cornice[0] === '1px' && cornice[1] === 'dashed' && cornice[2] === 'none', 'cornice: ' + cornice);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {
@@ -1827,6 +1829,36 @@ test('Modifica › scansione: Backspace all’inizio unisce due paragrafi ricono
   const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a);
   const parola = x => sp(x).split(' ').find(w => w.length > 4);
   ok(sp(t).includes(parola(c.ta)) && sp(t).includes(parola(c.tb)), 'nel PDF salvato manca il testo unito');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › scansione: Invio divide un paragrafo riconosciuto, tutti e due scritti con le lettere della pagina e nel PDF salvato', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']);
+  await page.waitForSelector('.ed-read.done', { timeout: 180000 }); await page.waitForTimeout(1500);
+  const c = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => b.scan && b.kind !== 'cell' && b.text.trim().split(/\s+/).length >= 4).sort((a, b) => b.text.length - a.text.length).map(b => ({ k: b.key, t: b.text }))[0]);
+  ok(c, 'nessun paragrafo lungo nella scansione');
+  const r = await page.locator(`.v-overlay .ln[data-key="${c.k}"]`).boundingBox(); await page.mouse.click(r.x + 4, r.y + r.height / 2); await page.waitForSelector('.it-text.editing'); await page.waitForTimeout(800);
+  const primo = c.t.trim().split(/\s+/)[0];
+  await page.keyboard.press('Control+Home'); for (let i = 0; i < primo.length; i++) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+  const avviso = await page.locator('.toast', { hasText: 'non c’è spazio' }).count();
+  const st = await page.evaluate(k => window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).map(i => ({ t: i.runs.map(r => r.t).join(''), y: i.y, h: i.h, n: i.scan.lines.flat().length })).sort((a, b) => a.y - b.y), c.k);
+  ok(st.length === 2 && st[0].t.trim() === primo && st[1].t.trim().length > 3 && st[1].y >= st[0].y + st[0].h && st[0].n >= 1 && st[1].n >= 2, 'Invio non divide il paragrafo della scansione: ' + JSON.stringify(st));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(3500);
+  // il primo pezzo resta com'era (le sue parole non cambiano), il secondo è riscritto con le lettere della pagina più in basso
+  ok(await page.evaluate(k => { const its = window.__ed.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).sort((a, b) => a.y - b.y), C = window.__ed.comps.get(its[1]?.id); return its.length === 2 && C && C.P && !C.P.none; }, c.k), 'il secondo pezzo non è riscritto con le lettere della pagina');
+  // e il paragrafo sotto è sceso
+  const sotto = await page.evaluate(k => { const E = window.__ed, its = E.items[0].filter(i => i.type === 'text' && i.scan?.bk === k).sort((a, b) => a.y - b.y), fondo = its[1].y + its[1].h, B = E.pageData.get(0).blocks.filter(b => b.key !== k && b.y > its[0].y + 2 && b.box.x < its[1].x + its[1].w && b.box.x + b.box.w > its[1].x).sort((a, b) => a.y - b.y)[0], it = B && E.items[0].find(i => i.blockKey === B.key && i.type === 'text'); return B ? [it ? it.y : B.y, fondo] : null; }, c.k);
+  // (in questo modulo sotto c'è una tabella: o il paragrafo sotto scende, o non si muove nulla e un avviso lo dice)
+  ok(!sotto || sotto[0] >= sotto[1] - 1 || avviso === 1, 'il paragrafo sotto non è sceso e nessun avviso: ' + JSON.stringify(sotto));
+  await page.locator('.side .btn', { hasText: 'Applica le modifiche' }).click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 90000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const a = require('fs').readFileSync(await dl.path());
+  const t = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }, a.toString('base64'));
+  const ultima = c.t.trim().split(/\s+/).filter(w => w.length > 3).pop();
+  ok(t.includes(primo) && t.includes(ultima), 'nel PDF salvato manca un pezzo: ' + primo + ' / ' + ultima);
+  // sopra la scansione c'è almeno un'immagine in più: il ritaglio del pezzo nuovo (85 = paintImageXObject di pdf.js)
+  const imm = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getOperatorList()).fnArray.filter(f => f === 85).length; }, a.toString('base64'));
+  ok(imm >= 2, 'nel PDF salvato manca il ritaglio del pezzo nuovo: immagini ' + imm);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › scansione: il PDF salvato è ricercabile per intero (anche le righe non toccate), senza doppioni', async b => {
@@ -2234,6 +2266,30 @@ test('Dati del contratto: al telefono il testo incollato di un contratto di serv
   const t = await page.locator('.vd-body').innerText();
   ok(/Beta Logistica S\.p\.A\./.test(t) && /Foro competente/.test(t) && /Allegato B/.test(t), 'testo incollato: ' + t.slice(0, 300));
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Dati del contratto: al telefono il dato si apre in un riquadro dal basso con la pagina centrata sulla frase, senza spostare l’elenco; codici mai spezzati', async b => {
+  const { page } = await open(b, 'iphoneSE'); await openTool(page, 'daticontratto', ['contratto-appalto.pdf']); await page.waitForSelector('.dc-voci', { timeout: 60000 });
+  // i numeri chiave in due colonne: i primi quattro si vedono sopra il pulsante fisso
+  const kp = await page.evaluate(() => [...document.querySelectorAll('.dc-kpis .vd-kpi')].slice(0, 4).map(e => Math.round(e.getBoundingClientRect().left)));
+  ok(new Set(kp).size === 2, 'numeri chiave non in due colonne: ' + kp);
+  const cod = await page.evaluate(() => [...document.querySelectorAll('.dc-parte .dc-v.cod')].map(e => [e.textContent, e.getClientRects().length, Math.round(e.getBoundingClientRect().height)]));
+  ok(cod.length >= 2 && cod.every(([, n, hh]) => n === 1 && hh <= 24), 'codice fiscale o partita IVA spezzati: ' + JSON.stringify(cod));
+  const riga = page.locator('.dc-dati .dc-voce', { hasText: 'Penale' }).first(); await riga.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
+  await riga.locator('.dc-vb').tap(); await page.waitForSelector('.modal.dc-foglio .dc-pag .dc-hl', { timeout: 15000 }); await page.waitForTimeout(400);
+  ok(Math.abs(await page.evaluate(() => scrollY) - y0) < 5, 'l’elenco si è spostato');
+  ok(/Penale: 100,00/.test(await page.locator('.dc-foglio h3').innerText()) && /penale di euro 100,00/.test(await page.locator('.dc-foglio .dc-q').innerText()), 'riquadro senza dato o frase');
+  const vis = await page.evaluate(() => { const t = document.querySelector('.dc-foglio .dc-pag-c').getBoundingClientRect(), s = document.querySelector('.dc-foglio .dc-hl').getBoundingClientRect(); return s.top >= t.top - 1 && s.bottom <= t.bottom + 1 && s.top >= 0 && s.bottom <= innerHeight; });
+  ok(vis, 'la frase evidenziata non si vede nella pagina del riquadro');
+  ok(!(await page.locator('.dc-side .dc-pag').count()), 'la pagina è anche nella colonna sotto il testo');
+  await page.locator('.dc-foglio .dc-pag').tap(); ok(await page.locator('.dc-foglio .dc-pag.big').count() === 1, 'la pagina non si ingrandisce');
+  const w = await page.evaluate(() => { const t = document.querySelector('.dc-foglio .dc-pag-c'), s = t.querySelector('.dc-hl').getBoundingClientRect(), r = t.getBoundingClientRect(); return [t.scrollWidth > t.clientWidth * 2, s.top < r.bottom && s.bottom > r.top]; });
+  ok(w[0] && w[1], 'pagina ingrandita: ' + w);
+  await page.keyboard.press('Escape'); ok(await page.locator('.dc-foglio').count() === 1 && !(await page.locator('.dc-pag.big').count()), 'il primo Esc deve solo rimpicciolire la pagina');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200); ok(!(await page.locator('.dc-foglio').count()), 'Esc non chiude il riquadro');
+  ok(Math.abs(await page.evaluate(() => scrollY) - y0) < 5 && await page.evaluate(() => document.activeElement?.classList.contains('dc-vb')), 'chiuso il riquadro non si torna al dato');
+  await riga.locator('.dc-vb').tap(); await page.waitForSelector('.modal.dc-foglio');
+  await page.locator('.dc-foglio button', { hasText: 'Chiudi' }).tap(); await page.waitForTimeout(200); ok(!(await page.locator('.dc-foglio').count()), '«Chiudi» non chiude');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 (async () => {

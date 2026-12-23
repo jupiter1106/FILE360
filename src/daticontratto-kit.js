@@ -768,15 +768,24 @@ export const DatiContratto = (() => {
       /(?:fatturazione|fatturat\w*|pagamento|pagabil\w*) (?:in via )?(?:mensile|trimestrale|semestrale|annuale|anticipat\w*|posticipat\w*)(?: anticipat\w*| posticipat\w*)?/,
       /alla (?:firma|sottoscrizione|consegna|stipula|fine dei lavori)/,
       /(?:liquidat\w*|pagat\w*|corrispost\w*|fatturat\w*) (?:mensilmente|trimestralmente|semestralmente|annualmente)/,
-      /a stato di avanzamento(?: lavori)?|\bsal\b/,
+      /a stat[oi] di avanzamento(?: (?:dei )?lavori)?|\bsal\b/,
     ];
+    // «entro 15 giorni dalla presentazione di ciascuno»: ciascuno di cosa lo dice la frase (stati di avanzamento, rate, fatture)
+    const UNO = [
+      [/stati di avanzamento(?: (?:dei )?lavori)?|\bsal\b/, 'stato di avanzamento lavori'],
+      [/\brate\b/, 'rata'],
+      [/\bfatture\b/, 'fattura'],
+      [/\bconsegne\b/, 'consegna'],
+    ];
+    const ciascuno = (q, l) => q.replace(/\b(ciascun[oa])$/, (x, c) => `${c} ${UNO.find(([re]) => re.test(l))?.[1] || ''}`.trim());
     const quando = [];
     let fquando = null;
     for (const f of fpag)
       for (const re of QUANDO) {
-        const m = re.exec(f.l);
-        if (m && !quando.some(q => q.includes(m[0]) || m[0].includes(q))) {
-          quando.push(m[0]);
+        const m = re.exec(f.l),
+          q0 = m && ciascuno(m[0], f.l);
+        if (m && !quando.some(q => q.includes(q0) || q0.includes(q) || (/avanzamento/.test(q) && /avanzamento/.test(q0)))) {
+          quando.push(q0);
           fquando ||= f;
         }
       }

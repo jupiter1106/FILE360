@@ -138,6 +138,10 @@ export const Orbita = (() => {
   const vai = id => e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
+    // il riquadro si vede premuto nel fotogramma prima dello strumento (vedi navHandler)
+    const r = e.currentTarget;
+    r?.classList.add('apre');
+    setTimeout(() => r?.classList.remove('apre'), 700);
     Flow.go(id);
   };
   const qOf = id =>
@@ -670,7 +674,12 @@ export const Orbita = (() => {
         gruppi.map(g => g.sec),
       ),
     );
+    let gia = false;
     function mostra() {
+      // dalla seconda volta (scelta di una categoria o di un'attività) i riquadri entrano uno dopo l'altro; all'apertura no:
+      // sono sotto la piega e la loro animazione raddoppiava il lavoro di stile dell'avvio sul telefono
+      if (gia) box.classList.add('orb-scelta');
+      gia = true;
       // le schede si ridisegnano: chi le usa con la tastiera resta sulla scheda che ha scelto
       const f = document.activeElement,
         chi = f && (scelte.contains(f) || modo.contains(f)) ? f.dataset.k : null;

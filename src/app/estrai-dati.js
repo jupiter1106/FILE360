@@ -4,6 +4,7 @@ import { DocFields, KeyData } from './docfields.js';
 import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, UTIF, disponibile, librerie, pdfjsLib } from './librerie.js';
+import { suSchede } from './menu-pagina.js';
 import { onLeave } from './navigazione.js';
 import { makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb, uniqueNames } from './ocr-strumento.js';
@@ -848,6 +849,7 @@ export async function startToImages(stage, files) {
       };
       grid.append(c.el);
     }
+  if (!many) suSchede(grid, docs[0]);
   function selPages() {
     try {
       return st.range === 'some' && st.rangeText.trim() ? parseRanges(st.rangeText, docs[0].numPages).flat() : [];

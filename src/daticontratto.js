@@ -1,5 +1,5 @@
 import { workspace } from './app/attrezzi-pdf.js';
-import { carica, copyText, download, pdfSafe, plural, renderPageCanvas, showResult, toast } from './app/avvio.js';
+import { carica, copyText, download, modal, pdfSafe, plural, renderPageCanvas, showResult, toast } from './app/avvio.js';
 import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie, pdfDocument, pdfjsLib } from './app/librerie.js';
@@ -124,7 +124,13 @@ export async function startDatiContratto(stage, files = []) {
         'button',
         { type: 'button', class: 'dc-vb', 'aria-pressed': String(on), title: v.f ? 'Mostra la frase nel contratto' : '', onclick: () => scegli(v) },
         h('span', { class: 'dc-l' }, etichetta),
-        h('span', { class: 'dc-v' }, v.v, v.avviso ? [' ', chip('warn', 'da notare')] : null, v.calcolata ? [' ', chip('', 'calcolata')] : null),
+        h(
+          'span',
+          { class: 'dc-v' + (v.k === 'cf' || v.k === 'piva' ? ' cod' : '') },
+          v.v,
+          v.avviso ? [' ', chip('warn', 'da notare')] : null,
+          v.calcolata ? [' ', chip('', 'calcolata')] : null,
+        ),
         fonte(D().R, v) ? h('span', { class: 'dc-src' }, fonte(D().R, v)) : null,
       ),
       h(
@@ -134,8 +140,12 @@ export async function startDatiContratto(stage, files = []) {
       ),
     );
   }
+  // con lo schermo stretto la colonna laterale sta sotto il testo, migliaia di pixel più giù: il dato scelto si apre in un
+  // riquadro dal basso (frase e pagina), senza spostare l'elenco; chiuso il riquadro si riprende dal dato dopo
+  const stretto = () => matchMedia('(max-width: 980px)').matches;
+  let foglio = null;
   function scegli(v) {
-    sel = sel === v ? null : v;
+    sel = sel === v && !stretto() ? null : v;
     main.querySelectorAll('.dc-voce.on').forEach(e => {
       e.classList.remove('on');
       e.querySelector('.dc-vb')?.setAttribute('aria-pressed', 'false');
@@ -148,10 +158,34 @@ export async function startDatiContratto(stage, files = []) {
       const m = sel.f && main.querySelector('#dcf-' + sel.f.i);
       if (m) {
         m.classList.add('on');
-        m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!stretto()) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }
     disegnaSide();
+    if (sel && stretto()) apriFoglio(sel);
+  }
+  // la frase, da dove viene e la pagina del PDF: nella colonna laterale o nel riquadro dal basso
+  const dettaglio = (d, v, inFoglio = false) => [
+    v.f ? h('blockquote', { class: 'dc-q' }, v.f.t) : h('p', { class: 'small muted' }, 'Ricavato dall’insieme del testo.'),
+    fonte(d.R, v) ? h('p', { class: 'small muted' }, fonte(d.R, v)) : null,
+    v.f && d.pdf && d.file && v.f.p ? figuraPagina(d, v.f, inFoglio) : null,
+  ];
+  function apriFoglio(v) {
+    foglio?.close();
+    const chiudi = h('button', { type: 'button', class: 'btn', onclick: () => foglio?.close() }, 'Chiudi');
+    foglio = modal(
+      [
+        h('h3', {}, `${v.l}: ${v.v}`),
+        ...dettaglio(D(), v, true),
+        h(
+          'div',
+          { class: 'dc-acts', style: { marginTop: 'var(--s-3)' } },
+          h('button', { type: 'button', class: 'btn', onclick: () => copyText(v.v) }, ic('copy', 15), 'Copia il dato'),
+          chiudi,
+        ),
+      ],
+      { cls: 'dc-foglio', onClose: () => (foglio = null) },
+    );
   }
   /* la pagina del PDF da cui viene il dato, con la frase evidenziata: il PDF si apre una volta per contratto */
   const pdfDi = d => (d._pdf ||= d.file.arrayBuffer().then(b => pdfDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise));
@@ -206,8 +240,10 @@ export async function startDatiContratto(stage, files = []) {
     GRANDE =
       'position:fixed;inset:var(--s-4);z-index:60;margin:0;padding:var(--s-3);overflow:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);cursor:zoom-out',
     TELA = 'position:relative;min-height:120px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);overflow:hidden';
-  function figuraPagina(d, f) {
-    const tela = h('div', { class: 'dc-pag-c' }),
+  function figuraPagina(d, f, inFoglio = false) {
+    // la pagina e i rettangoli stanno in un foglio interno: nel riquadro dal basso si allarga e si scorre fino alla frase
+    const pane = h('div', { style: { position: 'relative' } }),
+      tela = h('div', { class: 'dc-pag-c' }, pane),
       nota = h('figcaption', { class: 'small muted' }, `Pagina ${f.p}`);
     const fig = h(
       'figure',
@@ -221,8 +257,20 @@ export async function startDatiContratto(stage, files = []) {
       tela,
       nota,
     );
+    // centra la frase nella finestra della pagina (nel riquadro dal basso la pagina scorre dentro di sé)
+    const centra = () => {
+      const s = pane.querySelector('.dc-hl');
+      if (s) tela.scrollTo?.({ left: s.offsetLeft + s.offsetWidth / 2 - tela.clientWidth / 2, top: s.offsetTop + s.offsetHeight / 2 - tela.clientHeight / 2 });
+    };
     const grande = on => {
       fig.classList.toggle('big', on);
+      if (inFoglio) {
+        fig.style.cssText = PICCOLA;
+        tela.style.cssText = TELA + ';overflow:auto;max-height:55dvh';
+        pane.style.width = on ? '250%' : '100%';
+        centra();
+        return;
+      }
       fig.style.cssText = on ? GRANDE : PICCOLA;
       tela.style.cssText = TELA + (on ? ';max-width:900px;margin:0 auto' : '');
     };
@@ -230,23 +278,25 @@ export async function startDatiContratto(stage, files = []) {
     fig.onclick = () => grande(!fig.classList.contains('big'));
     fig.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), grande(!fig.classList.contains('big')));
-      if (e.key === 'Escape') grande(false);
+      // Esc rimpicciolisce la pagina; il riquadro intorno si chiude con un secondo Esc
+      if (e.key === 'Escape' && fig.classList.contains('big')) (e.stopPropagation(), grande(false));
     };
     (async () => {
       const doc = await pdfDi(d);
       if (f.p > doc.numPages) return fig.remove();
       const page = await doc.getPage(f.p);
       const [{ canvas }, R] = await Promise.all([renderPageCanvas(doc, f.p, 144), d.ocr.has(f.p) ? [] : rettangoli(page, f.t)]);
-      if (!fig.isConnected && !document.contains(side)) return;
+      if (!fig.isConnected && !document.contains(side) && !inFoglio) return;
       canvas.setAttribute('aria-hidden', 'true');
       canvas.style.cssText = 'display:block;width:100%;height:auto';
-      tela.replaceChildren(
+      pane.replaceChildren(
         canvas,
         ...R.map(([x, y, w, hh]) =>
           h('span', { class: 'dc-hl', style: { ...EVIDENZA, left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` } }),
         ),
       );
-      if (R.length) tela.querySelector('.dc-hl').scrollIntoView?.({ block: 'nearest' });
+      if (R.length && inFoglio) requestAnimationFrame(centra);
+      else if (R.length) pane.querySelector('.dc-hl').scrollIntoView?.({ block: 'nearest' });
       nota.textContent = `Pagina ${f.p}${R.length ? ', con la frase evidenziata' : d.ocr.has(f.p) ? ' (pagina scansionata: la frase è nel riquadro sopra)' : ''} · tocca per ingrandire`;
     })().catch(() => fig.remove());
     return fig;
@@ -482,17 +532,10 @@ export async function startDatiContratto(stage, files = []) {
         : []),
       ...(R
         ? [
-            ...(sel
+            ...(sel && !stretto()
               ? [
                   h('div', { class: 'vd-st' }, 'Dato scelto'),
-                  h(
-                    'div',
-                    { class: 'au-zoom' + (sel.avviso ? '' : ' dc-ok') },
-                    h('b', {}, `${sel.l}: ${sel.v}`),
-                    sel.f ? h('blockquote', { class: 'dc-q' }, sel.f.t) : h('p', { class: 'small muted' }, 'Ricavato dall’insieme del testo.'),
-                    fonte(R, sel) ? h('p', { class: 'small muted' }, fonte(R, sel)) : null,
-                    sel.f && d.pdf && d.file && sel.f.p ? figuraPagina(d, sel.f) : null,
-                  ),
+                  h('div', { class: 'au-zoom' + (sel.avviso ? '' : ' dc-ok') }, h('b', {}, `${sel.l}: ${sel.v}`), ...dettaglio(d, sel)),
                 ]
               : []),
             h('div', { class: 'vd-st' }, 'Date da segnare'),
