@@ -766,7 +766,7 @@ export async function startEdit(stage, files) {
   );
   md.banner = banner;
   viewer.el.querySelector('.v-main')?.append(banner);
-  window.__ed = { pageData, items, FONTS, computeLayout: md.computeLayout, convertBlock: md.convertBlock, cross, libs, comps };
+  window.__ed = { pageData, items, FONTS, computeLayout: md.computeLayout, convertBlock: md.convertBlock, cross, libs, comps, md };
   onLeave(() => {
     previews.forEach(p => {
       try {

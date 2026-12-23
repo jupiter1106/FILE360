@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.35',
+    v: '2.36',
     nome: 'Più svelto, anche dal telefono',
     data: '2026-12-23',
     punti: [
@@ -24,6 +24,19 @@ export const VERSIONI = [
       ['nuovo', 'Sul telefono, con un documento aperto, tocca «Scrivi» in alto e di’ cosa fare: «comprimi per PEC», «ruota la 2 a destra».'],
       ['nuovo', 'Scrivi «togli la filigrana» e sparisce da tutte le pagine, anche dopo altri passaggi: vale per quelle di file360 e di Acrobat.', 'filigrana'],
       ['nuovo', 'Scrivi «firma l’ultima pagina», «metti la password» o «unisci con un altro file»: si apre già al punto giusto.'],
+    ],
+  },
+  {
+    v: '2.35',
+    nome: 'Il testo che torna al suo posto',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'In Modifica, quando accorci un paragrafo, quelli sotto che erano scesi risalgono, come in Word, ma mai più in alto di dov’erano.',
+        'modifica',
+      ],
+      ['nuovo', 'Se sotto manca poco posto, l’avviso di Modifica ha «Stringi per farlo stare»: le righe del paragrafo si avvicinano quanto basta.', 'modifica'],
     ],
   },
   {
