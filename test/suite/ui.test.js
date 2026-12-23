@@ -1782,6 +1782,39 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('Modifica › il testo sotto risale quando il paragrafo si accorcia (mai sopra dov’era); se sotto manca poco posto «Stringi per farlo stare» lo fa stare', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  const keys = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.kind !== 'cell' && b.lines.length >= 2).sort((a, b) => a.y - b.y).map(b => b.key));
+  const yDi = k => page.evaluate(k => { const md = window.__ed, i = md.items[0].find(i => i.blockKey === k && i.type === 'text'); return i ? i.y : md.pageData.get(0).blocks.find(b => b.key === k).y; }, k);
+  const entra = async k => { const l = page.locator(`.v-overlay .ln[data-key="${k}"], .v-overlay .it-text[data-id="${await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.id || '', k)}"]`).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(250); const r = await l.boundingBox(); await page.mouse.click(r.x + 30, r.y + 6); await page.waitForTimeout(250); };
+  // una riga in più nel primo paragrafo: il secondo scende; tolta la riga, risale esattamente dov'era
+  const y1 = await yDi(keys[1]);
+  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const y1giu = await yDi(keys[1]); ok(y1giu > y1 + 5, 'il paragrafo sotto non è sceso: ' + [y1, y1giu]);
+  // (convertito in elemento modificabile, il paragrafo si allinea sulla prima riga: la sua posizione «com’era» è quella)
+  const y1doc = await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.yDoc, keys[1]); ok(Math.abs(y1doc - y1) < 1.5, 'posizione di partenza: ' + [y1, y1doc]);
+  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const y1su = await yDi(keys[1]); ok(Math.abs(y1su - y1doc) < 0.1, 'il paragrafo sotto non è risalito dov’era: ' + [y1doc, y1giu, y1su]);
+  // «Stringi per farlo stare»: gli ultimi due paragrafi portati in fondo alla pagina, con poco posto sotto
+  const [ka, kb] = keys.slice(-2);
+  const pos = await page.evaluate(([ka, kb]) => {
+    const md = window.__ed, prendi = k => md.items[0].find(i => i.blockKey === k && i.type === 'text') || md.convertBlock(0, k), A = prendi(ka), B = prendi(kb), limite = md.md.viewer.vh - 4;
+    A.y = limite - (A.h + 0.2 * A.lh + B.h) - 0.75 * A.lh; B.y = A.y + A.h + 0.2 * A.lh; md.md.render();
+    return { limite, lh: A.lh };
+  }, [ka, kb]);
+  // (portati in fondo coprono altri paragrafi: si entra nel primo dal codice, non col clic)
+  await page.evaluate(ka => { const md = window.__ed.md; md.selId = window.__ed.items[0].find(i => i.blockKey === ka && i.type === 'text').id; md.startTextEdit(md.find(md.selId).it); }, ka); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const bottone = page.locator('.toast .toast-b', { hasText: 'Stringi per farlo stare' }); ok((await bottone.count()) === 1, 'manca «Stringi per farlo stare» nell’avviso');
+  await bottone.click(); await page.waitForTimeout(400);
+  const dopo = await page.evaluate(([ka, kb]) => { const md = window.__ed, A = md.items[0].find(i => i.blockKey === ka && i.type === 'text'), B = md.items[0].find(i => i.blockKey === kb && i.type === 'text'); return { lh: A.lh, aBot: A.y + A.h, bTop: B.y, bBot: B.y + B.h }; }, [ka, kb]);
+  ok(dopo.lh < pos.lh && dopo.lh >= pos.lh * 0.85 - 0.01, 'interlinea non stretta o stretta troppo: ' + JSON.stringify([pos, dopo]));
+  ok(dopo.bBot <= pos.limite + 0.5 && dopo.bTop >= dopo.aBot - 0.5, 'non ci sta ancora o si sovrappone: ' + JSON.stringify([pos, dopo]));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(400);
+  const lhAnn = await page.evaluate(ka => window.__ed.items[0].find(i => i.blockKey === ka && i.type === 'text')?.lh, ka); ok(Math.abs(lhAnn - pos.lh) < 0.01, 'Ctrl+Z non annulla lo stringi: ' + [lhAnn, pos.lh]);
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {
   const { page } = await open(b, 'iphone13'); await openTool(page, 'modifica', ['contratto.pdf']);
   await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(1000);
