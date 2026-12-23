@@ -19,8 +19,10 @@ const PREPARA = () => {
   // home usabile: il fotogramma dopo che la scheda «Comprimi» costruita dal codice (con i suoi comportamenti) è nella
   // pagina. Si registra nella pagina stessa: aspettarla da fuori aggiungerebbe la latenza di Playwright (centinaia di ms
   // con il processore rallentato), che non è del prodotto
+  // la scheda scritta nell'HTML dal prerender (tools/prerender.js) non conta: si legge mentre la pagina arriva, prima del
+  // codice, e la si contava a volte sì e a volte no (computer: 115 o 330 ms a seconda del giro, 18/12/2026)
   window.__pronta = 0;
-  new MutationObserver(() => { const c = document.querySelector('.intent[data-id="comprimi"]'); if (c && c !== window.__scheda) { window.__scheda = c; requestAnimationFrame(() => { if (window.__scheda === c) window.__pronta = performance.now(); }); } })
+  new MutationObserver(() => { if (document.readyState === 'loading') return; const c = document.querySelector('.intent[data-id="comprimi"]'); if (c && c !== window.__scheda) { window.__scheda = c; requestAnimationFrame(() => { if (window.__scheda === c) window.__pronta = performance.now(); }); } })
     .observe(document, { childList: true, subtree: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) window.__ev.push(e.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
@@ -60,6 +62,8 @@ async function avvio(browser, base, profilo, visita) {
   let byte = 0; cdp.on('Network.loadingFinished', e => { byte += e.encodedDataLength; });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await homePronta(page);
+  // la scheda costruita dal codice (quella del prerender c'è già dall'inizio): si aspetta il fotogramma registrato
+  await page.waitForFunction(() => window.__pronta > 0, null, { timeout: 30000 }).catch(() => {});
   const usabile = await page.evaluate(() => window.__pronta || performance.now());
   await page.waitForTimeout(P.cpu > 1 ? 6000 : 3000);
   const m = await page.evaluate(() => {

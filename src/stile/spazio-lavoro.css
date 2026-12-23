@@ -102,7 +102,6 @@
   /* e il pulsante è pieno: sotto non si intravedono le opzioni */
   .tool[data-spazio] .side-foot{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
-@media (prefers-reduced-motion:reduce){}
 /* passaggio tra strumenti: ciò che si vedeva resta sopra la parte centrale finché il nuovo strumento è a schermo, poi sfuma */
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}

@@ -3,9 +3,10 @@
 che nessun file del programma scrive (codice, HTML, generatori del sito).
 
 Una classe è viva se il suo nome compare come parola in un file che non è CSS (src/**/*.js|html|json|mjs|svg,
-tools/**/*.py|js, api/). Prudenze per i nomi costruiti dal codice: è viva anche se una parola del codice che finisce con
-«-» o «_» ne è l'inizio (`'lvl-' + n`) o una che comincia con «-» ne è la fine (`x + '-on'`), e se il nome compare
-spezzato in un modello (`t-${k}`). Un selettore di una lista si toglie da solo; la regola sparisce se non ne resta
+tools/**/*.py|js, api/). Prudenze per i nomi costruiti dal codice: è viva anche se un pezzo di testo che si attacca a
+qualcos'altro ne è l'inizio (`'lvl-' + n`, `t-${k}`) o la fine (`x + '-on'`, `${k}-on`). Conta solo il pezzo che chiude
+un testo seguito da + o da ${ (prima bastava una parola qualunque che finisse con «-», anche in una libreria o in un
+commento, e così restavano vive per sbaglio classi come .an-sema o .rt-pc, 18/12/2026). Un selettore di una lista si toglie da solo; la regola sparisce se non ne resta
 nessuno. I selettori con prefissi dei browser e quelli dentro :not() non contano (una classe morta in :not() non
 rende morto il selettore).
 
@@ -38,6 +39,23 @@ def parole():
         if (ROOT / 'node_modules' / f).exists(): testi.append((ROOT / 'node_modules' / f).read_text('utf-8', 'replace'))
     t = '\n'.join(testi)
     return set(re.findall(r'[\w-]+', t))
+
+
+def costruiti():
+    """i pezzi di nome che il codice attacca ad altro: inizi ('x-' + n, `x-${n}`) e fini (n + '-x', `${n}-x`)"""
+    testi = []
+    for base, est in ((S, ('*.js', '*.mjs', '*.html', '*.json', '*.svg')), (ROOT / 'tools', ('*.py', '*.js')), (ROOT / 'api', ('*.mjs', '*.js')), (ROOT / 'test' / 'misure', ('*.js',))):
+        for e in est:
+            for f in base.rglob(e):
+                if 'node_modules' in f.parts or f.name in ('css-morte.py', 'css-ombre.py'): continue
+                testi.append(f.read_text('utf-8', 'replace'))
+    for f in ('maplibre-gl/dist/maplibre-gl.js', 'pdfjs-dist/legacy/build/pdf.min.js', 'pdfjs-dist/legacy/web/pdf_viewer.js'):
+        if (ROOT / 'node_modules' / f).exists(): testi.append((ROOT / 'node_modules' / f).read_text('utf-8', 'replace'))
+    t = '\n'.join(testi)
+    # (?<![\w-]): si parte solo all'inizio di una parola (senza, le parole lunghe dei dati costano un tempo quadratico)
+    pre = set(re.findall(r'(?<![\w-])([A-Za-z][\w-]*[-_])(?:[\'"`] *\+|\$\{)', t))
+    suf = set(re.findall(r'(?:\+ *[\'"`]|\})(-[\w-]+)(?![\w-])', t))
+    return pre, suf
 
 
 def vivo(nome, P, pre, suf):
@@ -91,8 +109,7 @@ def morto(sel, P, pre, suf):
 
 def analizza():
     P = parole()
-    pre = {p for p in P if len(p) >= 2 and p[-1] in '-_' and p[0] not in '-_'}
-    suf = {p for p in P if len(p) >= 3 and p[0] == '-' and p[1] != '-'}
+    pre, suf = costruiti()
     rep, nuovi, morte = {}, {}, {}
     for f in file_css():
         testo = f.read_text()

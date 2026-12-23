@@ -21,9 +21,7 @@
 .crop-sw{left:0;top:100%;cursor:nesw-resize}
 .crop-w{left:0;top:50%;cursor:ew-resize}
 .busy-msg{font-size:13px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:var(--t-small);color:var(--muted);min-height:20px}
-@media (max-width:980px){}
 @media (max-width:980px){.toasts{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
-@media (max-width:640px){}
 @media (max-width:640px){.side-scroll{padding:18px max(16px,env(safe-area-inset-right,0px)) 18px max(16px,env(safe-area-inset-left,0px))}}
 @media (max-width:640px){.filerow{padding:10px}}
 @media (pointer:coarse){.card{-webkit-touch-callout:none}}
@@ -47,7 +45,6 @@ textarea.fi[wrap="soft"]{white-space:pre-wrap;overflow-wrap:break-word}
 .ver-cur::before{content:"";width:7px;height:7px;border-radius:50%;}
 .faq details{border-bottom:1px solid var(--line)}
 @media (max-width:900px){.seo-tool{grid-template-columns:1fr;padding:26px 18px 44px}}
-@media (max-width:900px){}
 .res-main-row{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:8px;align-items:stretch;display:contents}
 @media (max-width:640px){.res-main-row,.body{grid-template-columns:1fr}}
 @media (min-width:641px) and (max-width:980px){.side-foot{left:76px}}
@@ -60,23 +57,8 @@ textarea.fi[wrap="soft"]{white-space:pre-wrap;overflow-wrap:break-word}
 .res-main-row[data-ha~="res-cmp"]{grid-template-columns:auto auto minmax(0,1fr)}
 .an-head{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .linkbtn:hover,.vd-clb:hover b{text-decoration:underline}
-.an-grid3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px}
-@media (max-width:1050px){.an-grid3{grid-template-columns:1fr 1fr}}
-@media (max-width:760px){.an-grid3,.an-grid2{grid-template-columns:1fr}}
-.an-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
-.an-sema{display:flex;gap:8px;align-items:center;margin:2px 0 6px;flex-wrap:wrap}
-.an-acts-l{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
-.an-tip{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:1px}
-.an-params{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
-.an-param{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
-.an-num{max-width:150px}
-.an-prow{margin-top:12px;justify-content:space-between;flex-wrap:wrap}
-.an-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
-.an-actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
-.an-ah{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.home-quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;margin-bottom:var(--s-3)}
+@media (max-width:760px){.an-grid2{grid-template-columns:1fr}}
 @media (max-width:720px){.cmd-overlay{padding:8vh 10px 10px}}
-@media (prefers-reduced-motion:reduce){}
 .home-search-label{font-size:12px;font-weight:700;letter-spacing:.055em;text-transform:uppercase;color:var(--muted);margin:0 0 9px 3px}
 .home-search-input::placeholder{color:var(--muted);opacity:.9}
 .home-search-examples{align-items:center;flex-wrap:wrap;gap:7px;margin:9px 2px 0}
@@ -546,7 +528,6 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .res-next .sec-t{margin-bottom:var(--s-2)}
 .res-next .chip{min-height:36px}
 .res-foot .muted{font:var(--t-caption)}
-.res-close{position:absolute;top:10px;right:10px;z-index:2}
 /* coriandoli: pochi, di carta, solo per i traguardi veri */
 .confetti i{position:absolute;width:7px;height:11px;border-radius:var(--r-xs);background:var(--c);opacity:0;animation:ds-confetti 1.25s var(--e-out) var(--dl,0ms) both}
 @keyframes ds-confetti{0%{opacity:1;transform:translate(0,40px) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
@@ -685,7 +666,6 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 /* il titolo che riceve il fuoco dopo un cambio di schermata non mostra l'anello (non è un comando) */
 #main h1[tabindex="-1"]:focus{outline:none;box-shadow:none}
 /* avvisi: il testo va a capo accanto all'icona */
-@media (max-width:640px){}
 /* Compila al telefono: campi della pagina e righe dell'elenco facili da toccare; passi e strumenti dentro lo schermo */
 @media (pointer:coarse){
   .fi.fc::after{content:"";position:absolute;inset:-12px}
@@ -903,10 +883,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .intents,.vd-main,.nv{display:flex;flex-direction:column;gap:var(--s-3)}
 .intent.guide{position:relative;isolation:isolate;display:flex;align-items:center;gap:var(--s-3);min-height:64px;padding:12px 16px 12px 12px;border-radius:var(--r-lg);text-decoration:none;--hue:var(--gold);transition:transform var(--d-2) var(--e-out),box-shadow var(--d-2)}
 .intent.guide .t-ic{width:42px;height:42px;flex:none;display:grid;place-items:center;}
-.intent.guide .g-t,.dr-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.intent.guide .g-t b{font:700 16px/20px var(--font);color:var(--ink)}
-.intent.guide .g-go{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:var(--r-full);transition:transform var(--d-2) var(--e-out);background:var(--accent-soft);color:var(--accent)}
-.intent.guide:hover .g-go{transform:translateX(3px);background:var(--accent-fill);color:#fff}
+.dr-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .tcats{display:grid;gap:10px}
 .tcat{--cat-ink:var(--cat);--cat-soft:color-mix(in oklch,var(--cat) 13%,var(--surface));padding:10px;border-radius:var(--r-lg);background:linear-gradient(160deg,color-mix(in oklch,var(--cat) 7%,var(--surface)) 0%,var(--surface) 100%);border:1px solid color-mix(in oklch,var(--cat) 30%,var(--line))}
 @supports (color:oklch(from red l c h)){
@@ -918,7 +895,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 @media (max-width:640px){.tcat{padding:8px;border-radius:var(--r-lg)}.intent.tl{font-size:13px;gap:8px}}
 .intents,.tcats,.tcat,.intent span{min-width:0}
 .tl-w{position:relative;min-width:0}
-.tl-w[hidden],.tcat[hidden],.wb-drop .dz-kbd,.home-search-label,.home-search-examples,.home-search-submit,.tool-card .t-go,.tool-card .led,.wb-tool .led,.res-cloud-x,.pii-jump[hidden],.home[data-ha~="figlio-wb-figlio-wb-doc"]:not(.f360-nessuno)>.intents,.home[data-ha~="home-left-wb-doc"]:not(.f360-nessuno)>.intents,.wb .wb-tool .wb-go,.rbtabs,.db-more,.sec .help-t,.tool[data-ha~="ws-ct-ws"]:not(.f360-nessuno)>.toolhead p,.sc-pop-b,.orb-work .wb-start,.orb-bento .orb-w[hidden],.home[data-ha~="orb-open"] #orb-top,.cf-noto:empty,.inst-btn[hidden],.docbar .db-vis,.home.orb-home .orb-tutti .tcat[hidden],.home.orb-home .orb-tutti .orb-grp[hidden]{display:none}
+.tl-w[hidden],.tcat[hidden],.wb-drop .dz-kbd,.home-search-label,.home-search-examples,.home-search-submit,.tool-card .t-go,.tool-card .led,.wb-tool .led,.pii-jump[hidden],.home[data-ha~="figlio-wb-figlio-wb-doc"]:not(.f360-nessuno)>.intents,.home[data-ha~="home-left-wb-doc"]:not(.f360-nessuno)>.intents,.wb .wb-tool .wb-go,.rbtabs,.db-more,.sec .help-t,.tool[data-ha~="ws-ct-ws"]:not(.f360-nessuno)>.toolhead p,.sc-pop-b,.orb-work .wb-start,.orb-bento .orb-w[hidden],.home[data-ha~="orb-open"] #orb-top,.cf-noto:empty,.inst-btn[hidden],.docbar .db-vis,.home.orb-home .orb-tutti .tcat[hidden],.home.orb-home .orb-tutti .orb-grp[hidden]{display:none}
 .intent.tl{--hue:var(--cat);position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;min-height:46px;height:100%;box-sizing:border-box;padding:6px 36px 6px 7px;border-radius:var(--r);
   background:var(--surface);border:1px solid color-mix(in oklch,var(--cat) 13%,var(--line));text-decoration:none;color:var(--ink);font:600 14px/17px var(--font);
   transition:transform var(--d-2) var(--e-out),box-shadow var(--d-2),border-color var(--d-2)}
@@ -965,7 +942,6 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   background:#15122E;color:#F4F2FF;box-shadow:var(--shadow-lg);transform:translateX(-104%);transition:transform var(--d-3) var(--e-out);color-scheme:dark}
 .drawer.open{transform:none}
 .drawer-scrim{position:fixed;inset:0;z-index:79;background:rgb(14 10 44/.45);opacity:0;transition:opacity var(--d-3)}
-@media (prefers-reduced-motion:reduce){}
 .drawer :focus-visible{outline:2px solid #FF8DB3;outline-offset:2px}
 .dr-brand{display:flex;align-items:center;gap:14px;flex:1;min-width:0}
 .dr-logo{line-height:0;flex:none}
@@ -1010,7 +986,6 @@ html{background:var(--bg)}
 /* «Non so cosa mi serve»: un solo colore (ultravioletto), sobrio */
 .intent.guide{color:var(--ink);background:var(--surface);border:1.5px solid var(--accent-line);box-shadow:var(--shadow-xs);--hue:var(--accent)}
 .intent.guide .t-ic{background:var(--accent-fill);color:#fff;border-radius:var(--r)}
-.intent.guide .g-t span{font:500 13px/18px var(--font);color:var(--muted)}
 .intent.guide:hover{transform:translateY(-1px);border-color:var(--accent);box-shadow:var(--shadow)}
 
 /* riprendi: una riga sola, leggera */
@@ -1152,11 +1127,9 @@ html{background:var(--bg)}
 @media (max-width:900px){.toolhead{flex-wrap:wrap}.toolhead .fam-tabs{order:9;flex-basis:100%}}
 @media (pointer:coarse){.fam-tab{min-height:44px}}
 @media (max-width:560px){.toolhead .fam-tabs{overflow:visible}.fam-tab{flex:1 1 0;min-width:0;justify-content:center;padding:0 6px;font-size:13px;white-space:normal;text-align:center;line-height:1.15}.fam-tab svg,.tool[data-ha~="docbar"] .toolhead .fam-tabs{display:none}}
-@media (max-width:560px){}
 /* il satellite giallo gira sull'orbita del riquadro «Trascina qui il tuo file» (come nel logo) */
 @media (max-width:640px){.wb-drop .dz-ic::before{offset-path:path("M 66.8 10.1 A 45 37 -18 1 1 -18.8 37.9 A 45 37 -18 1 1 66.8 10.1 Z")}}
 @keyframes dz-orb{to{offset-distance:100%}}
-@media (prefers-reduced-motion:reduce){}
 /* il satellite gira sempre attorno all'icona di «Trascina qui il file» (con «Animazioni: No» non c'è proprio); sopra con il mouse accelera */
 .wb-drop:hover .dz-ic::before,.wb-drop.over .dz-ic::before{animation-duration:4.5s}
 .dz-nofile{margin-top:4px}
@@ -1229,7 +1202,6 @@ html[data-anim=off] .intent.dropping,html[data-anim=off] .hf-t.dropping{animatio
 .ob-p.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in oklch,var(--accent) 20%,transparent)}
 @media (max-width:560px){.ob{padding:20px 16px}.ob-head h2{font-size:22px}}
 /* home: per tutti e per il tuo lavoro, sotto il riquadro del file */
-.home-quick2{display:flex;flex-direction:column;gap:12px;margin-top:14px}
 
 /* una scheda di famiglia occupa la riga intera: le schede singole restano tutte uguali, senza stirarsi */
 .tl-w:not(.fam) .intent.tl{min-height:52px}
@@ -1268,7 +1240,6 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .sc-sel > i{position:absolute;background:color-mix(in srgb,var(--sel,var(--accent)) 24%,transparent);border-radius:var(--r-xs)}
 .sc-caret.blink{animation:scBlink 1.05s steps(1) infinite}
 @keyframes scBlink{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){}
 /* scansione dal vivo: nessun velo sul testo in modifica (si vede la pagina vera); resta solo il contorno */
 
 /* Modifica: lettura della scansione all'apertura (avviso ben visibile sopra la pagina) */
@@ -1277,7 +1248,6 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .ed-read-bar i{display:block;height:100%;width:0;background:var(--sel,var(--accent));border-radius:inherit;transition:width .35s}
 .ed-read-spin{flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;border:3px solid color-mix(in srgb,var(--sel,var(--accent)) 22%,transparent);border-top-color:var(--sel,var(--accent));animation:edSpin .8s linear infinite}
 @keyframes edSpin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){}
 .v-overlay.reading{cursor:progress}
 
 /* Modifica: guide di allineamento durante lo spostamento */
@@ -1380,7 +1350,6 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .ct-e.warn,.filerow.warn .fr-st{color:var(--warn)}
 @keyframes ct-flash{from{background:var(--accent-soft)}to{background:transparent}}
 .ct-flash{animation:ct-flash 1.2s ease-out;border-radius:var(--r-xs)}
-@media (prefers-reduced-motion:reduce){}
 /* al lavoro sul contratto la descrizione dello strumento non serve più (come negli strumenti con il documento aperto) */
 .ct-cl:last-child,.job:last-child,.res-row:last-child{border-bottom:0}
 .ct-main > *{width:100%;max-width:820px}
@@ -1597,9 +1566,6 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .rt-card .btn.big{align-self:flex-start;margin-top:var(--s-2)}
 .rt-row{gap:var(--s-2);flex-wrap:wrap}.rt-row .input{flex:1 1 200px;min-width:0;font-family:var(--mono);letter-spacing:.06em}
 
-.rt-pc{position:relative;display:flex;flex-direction:column;gap:6px;padding:var(--s-5);border-radius:var(--r-xl);background:var(--surface);border:2px dashed var(--line);cursor:pointer;transition:border-color .2s,transform .2s,box-shadow .2s}
-.rt-pc:hover,.rt-pc:focus-visible{border-color:var(--accent);box-shadow:var(--shadow)}
-.rt-pc.over{border-color:var(--accent);border-style:solid;background:var(--accent-soft);transform:scale(1.02)}
 .rt-opt>span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .rt-opt input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--accent);order:2}
 /* Novità e cronologia delle versioni */
@@ -2016,7 +1982,6 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 }
 
 /* primo schermo: il sottotitolo in una riga, orbita più vicina al titolo, ricerca e guida dentro lo schermo */
-@media (max-width:1100px){}
 @media (max-width:720px){.orb-stage{top:50%}}
 /* nel 3D l'ombra sfumata del disco veniva tagliata a quadrato: solo anelli netti e luce interna */
 @keyframes orb-respiro{50%{box-shadow:0 0 0 18px rgba(255,255,255,.05),0 0 0 38px rgba(255,255,255,.03),inset 0 1px 0 rgba(255,255,255,.35)}}
@@ -2024,7 +1989,6 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 .orb-hero .wb-docinfo .small{font-size:14px;line-height:20px}
 .orb-hero .wb-hint{font-size:14px;line-height:21px}
 @media (max-width:720px){.orb-hero .wb-ins-t{flex:1 1 220px}.orb-hero .wb-ins-row .btn{margin-left:42px}}
-@media (max-width:720px){}
 /* barra scura: il bollino privacy ha un fondo pieno (leggibile anche per chi misura il contrasto) */
 /* schermi bassi (portatili 1280×720): orbita più raccolta, ricerca e guida nel primo schermo */
 @media (min-width:721px) and (max-height:900px){.orb-persp{height:430px;--r1:300px;--r2:470px;--tilt:74deg}.orb-disc-in{width:clamp(200px,19vw,260px)}}

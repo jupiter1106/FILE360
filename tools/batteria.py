@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Batteria prima di ogni pubblicazione: build, suite, banchi, stress, revisione — le stesse prove di sempre, in parallelo.
 
-Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata prova …]
+Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--senza-base] [--mirata prova …]
       (di solito attraverso  bash tools/batteria.sh …)
 
 - Completa (predefinita): tutte le prove. Si fa una volta, alla fine, prima di pubblicare.
@@ -10,8 +10,11 @@ Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--mirata pro
   «--mirata misure» rifà il banco di misura nel browser (test/misure): tempi, memoria, primo tocco.
 - Il banco di misura: le misure deterministiche (peso, codice, stile, repository) subito dopo la build, quelle nel
   browser alla fine, da sole a macchina ferma; peggioramenti oltre la tolleranza di test/misure/metriche.js = rossa.
-- Tempi confrontati con main: PERF_BASE=$(bash tools/base-main.sh) bash tools/batteria.sh … → la prova «perf» misura
-  ramo e main alternati sulla stessa macchina e passa se il ramo non è più lento di main (oltre il 15%).
+- Tempi confrontati con main (18/12/2026): la batteria compila main a parte (tools/base-main.sh) e la usa come base:
+  la prova «perf» misura ramo e main alternati sulla stessa macchina e passa se il ramo non è più lento di main (oltre il
+  15%); il banco di misura nel browser (--base) fa lo stesso e confronta i tempi con main misurato ora, non con il
+  riferimento fisso. Così il rosso resta solo per un peggioramento vero, anche su una macchina lenta. PERF_BASE=… usa una
+  base già pronta; --senza-base torna alle soglie fisse (e la base non serve quando il ramo è main stesso).
 
 Come resta affidabile pur andando in parallelo:
 - ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che
@@ -89,6 +92,23 @@ def sequenze_vietate():
     return cattivi
 
 
+def prepara_base(out):
+    """Il sito di main compilato a parte (tools/base-main.sh) → cartella dist/sito, o None se il ramo è main o non si può.
+    Con PERF_BASE già impostata si usa quella (il suo sito sta accanto a file360.html)."""
+    if os.environ.get('PERF_BASE'):
+        sito = pathlib.Path(os.environ['PERF_BASE']).resolve().parent / 'sito'
+        return str(sito) if (sito / 'index.html').exists() else None
+    try:
+        subprocess.run(['git', 'fetch', '-q', 'origin', 'main'], timeout=120, check=True)
+        if subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout == subprocess.run(['git', 'rev-parse', 'FETCH_HEAD'], capture_output=True, text=True).stdout: return None
+        with open(out / 'base.log', 'w') as f:
+            p = subprocess.run(['bash', 'tools/base-main.sh'], stdout=subprocess.PIPE, stderr=f, text=True, timeout=1200)
+        if p.returncode: return None
+        sito = pathlib.Path(p.stdout.strip().splitlines()[-1]).parent / 'sito'
+        return str(sito) if (sito / 'index.html').exists() else None
+    except (subprocess.SubprocessError, OSError, IndexError): return None
+
+
 def rosse_ui(rosse): return any(r.startswith('ui-') for r in rosse)   # una parte rossa ha già prove fallite: il conteggio non aggiunge nulla
 
 
@@ -101,10 +121,11 @@ def durata(s): return f'{int(s // 60)} min {int(s % 60):02d} s' if s >= 60 else 
 
 def main():
     a = sys.argv[1:]
-    out = pathlib.Path('/tmp/batteria'); paralleli = 3; parti_ui = 4; mirate = None
+    out = pathlib.Path('/tmp/batteria'); paralleli = 3; parti_ui = 4; mirate = None; con_base = True
     while a:
         x = a.pop(0)
-        if x == '--paralleli': paralleli = max(1, int(a.pop(0)))
+        if x == '--senza-base': con_base = False
+        elif x == '--paralleli': paralleli = max(1, int(a.pop(0)))
         elif x == '--parti-ui': parti_ui = max(1, int(a.pop(0)))
         elif x == '--mirata': mirate, a = a, []
         else: out = pathlib.Path(x)
@@ -155,6 +176,12 @@ def main():
     misure = mirate is None or any(m.split(':', 1)[0] == 'misure' for m in mirate)
     if mirate is not None: mirate = [m for m in mirate if m.split(':', 1)[0] != 'misure']
     elenco = prove(parti_ui, mirate) if mirate is None or mirate else []
+    # 1b. la base di confronto per i tempi: main compilato a parte, se serve (prova perf o banco di misura nel browser)
+    sito_base = None
+    if con_base and (misure or any(p[0] == 'perf' for p in elenco)):
+        sito_base = prepara_base(out)
+        riga(f'✓ base di confronto: main compilato in {pathlib.Path(sito_base).parent}' if sito_base else '· base di confronto: nessuna (il ramo è main, o main non si compila: log in base.log), soglie fisse')
+        if sito_base and 'PERF_BASE' not in os.environ: os.environ['PERF_BASE'] = str(pathlib.Path(sito_base).parent / 'file360.html')
     try: prima = json.loads(TEMPI.read_text())
     except Exception: prima = {}
     stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 1300 / PARTI_SPORCO if p[0].startswith('testo_sporco-') else 60)
@@ -186,7 +213,8 @@ def main():
     # 3b. il banco di misura nel browser (tempi, memoria, primo tocco): da solo, a macchina ferma, altrimenti i tempi
     #     misurerebbero il carico delle altre prove e non il prodotto
     if misure:
-        v, s, rc = esegui('misure', ['node', 'test/misure/misura.js', '--giri', '3', '--controlla'], {}, 2400, None, out)
+        cmd = ['node', 'test/misure/misura.js', '--giri', '3', '--controlla'] + (['--base', sito_base] if sito_base else [])
+        v, s, rc = esegui('misure', cmd, {}, 4800 if sito_base else 2400, None, out)
         tempi['misure'] = s
         riga(f'✓ misure  ({durata(s)})' if v else f'✗ misure: peggiorate oltre la tolleranza (log in {out}/misure.log)'); rosse += [] if v else ['misure']
 

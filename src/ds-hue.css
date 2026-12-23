@@ -30,7 +30,6 @@
 .wb-ins-row{background:var(--hue-soft)}
 .wb-ins-row .t-ic{background:var(--hue-soft);color:var(--hue-ink)}
 .cf-add:hover,.cf-add.over{color:var(--hue-ink);background:var(--hue-soft)}
-.home-quick .chip .ic{color:var(--hue-ink)}
 .cmd-item .t-ic{background:var(--hue-soft);color:var(--hue-ink)}
 .skip:focus-visible{background:var(--accent-fill)}
 .home-search-submit{background:var(--accent-fill)}
