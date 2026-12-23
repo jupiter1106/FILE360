@@ -1,7 +1,7 @@
 {
- "data": "2026-12-17",
- "commit": "fa5f3b2+2.25",
- "motivo": "Note di versione fuori dal codice d'avvio (nel nucleo solo l'indice «file360:versioni», i testi arrivano con la scheda delle novità): codice d'avvio 297 → 279 KB, compresso 97 → 95. Il riferimento scende per tenere il guadagno. Solo questi due valori aggiornati",
+ "data": "2026-12-22",
+ "commit": "eb89ff3+stile",
+ "motivo": "Regole CSS mai usate tolte (4.640 → 4.602: css-morte guarda solo i pezzi di nome che il codice attacca davvero) e rete-vista.js diviso in due file (nessun file oltre 1.500 righe). Il riferimento scende per tenere il guadagno. Solo questi valori aggiornati. «Home usabile» non conta più la scheda scritta dal prerender (si contava a giri alterni: 115 o 330 ms): i tre valori di riferimento sono quelli di main misurati alternati sulla stessa macchina (mediana di 5)",
  "macchina": "4 processori, linux",
  "giri": 0,
  "valori": {
@@ -17,7 +17,7 @@
   "peso.csp_impronte": 2,
   "codice.file": 216,
   "codice.righe": 142009,
-  "codice.file_oltre_1500_righe": 1,
+  "codice.file_oltre_1500_righe": 0,
   "codice.righe_max_file": 1594,
   "codice.righe_oltre_200_car": 662,
   "codice.globali": 0,
@@ -30,7 +30,7 @@
   "codice.animate_infinite": 0,
   "codice.css_nel_js_kb": 0,
   "stile.kb_sorgente": 643,
-  "stile.regole": 4615,
+  "stile.regole": 4602,
   "stile.has": 30,
   "stile.important": 97,
   "stile.selettori_doppi": 133,
@@ -45,21 +45,21 @@
   "repo.ci": 1,
   "repo.resti_netlify": 0,
   "avvio.telefono_prima.fcp_ms": 1992,
-  "avvio.telefono_prima.usabile_ms": 2529,
+  "avvio.telefono_prima.usabile_ms": 2476,
   "avvio.telefono_prima.blocco_max_ms": 80,
   "avvio.telefono_prima.tbt_ms": 89,
   "avvio.telefono_prima.script_ms": 463,
   "avvio.telefono_prima.stile_ms": 745,
   "avvio.telefono_prima.scaricati_kb": 463,
   "avvio.telefono_ritorno.fcp_ms": 216,
-  "avvio.telefono_ritorno.usabile_ms": 580,
+  "avvio.telefono_ritorno.usabile_ms": 781,
   "avvio.telefono_ritorno.blocco_max_ms": 77,
   "avvio.telefono_ritorno.tbt_ms": 38,
   "avvio.telefono_ritorno.script_ms": 315,
   "avvio.telefono_ritorno.stile_ms": 743,
   "avvio.telefono_ritorno.scaricati_kb": 3.1,
   "avvio.computer_prima.fcp_ms": 184,
-  "avvio.computer_prima.usabile_ms": 224,
+  "avvio.computer_prima.usabile_ms": 433,
   "avvio.computer_prima.blocco_max_ms": 0,
   "avvio.computer_prima.tbt_ms": 0,
   "avvio.computer_prima.script_ms": 195,
@@ -154,6 +154,11 @@
    "data": "2026-12-17",
    "commit": "b54f29e+2.21",
    "motivo": "2.21 «Tutto a portata di mano» dopo la 2.20 (finestre, main b54f29e): codice d'avvio 283 → 294 KB (obiettivo 300) per incollare e trascinare file ovunque; main era già a 291, al limite della tolleranza. Solo questo valore aggiornato"
+  },
+  {
+   "data": "2026-12-17",
+   "commit": "fa5f3b2+2.25",
+   "motivo": "Note di versione fuori dal codice d'avvio (nel nucleo solo l'indice «file360:versioni», i testi arrivano con la scheda delle novità): codice d'avvio 297 → 279 KB, compresso 97 → 95. Il riferimento scende per tenere il guadagno. Solo questi due valori aggiornati"
   }
  ]
 }
