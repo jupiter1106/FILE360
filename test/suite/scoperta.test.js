@@ -39,7 +39,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const visti = await bollini(page);
     ok(visti === atteso && /dividizip:Nuovo/.test(visti) && /modifica:Aggiornato/.test(visti), `bollini «${visti}», attesi «${atteso}»`);
     // la barra laterale degli strumenti porta lo stesso bollino
-    await page.evaluate(() => { location.hash = 'comprimi'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
+    // (uno strumento che nessuna versione dopo la 2.9 cita: prima quelli usati, poi gli altri)
+    const fermo = await page.evaluate(() => {
+      const i = file360.VERSIONI.findIndex(x => x.v === '2.9'), citati = new Set(file360.VERSIONI.slice(0, i).flatMap(x => [...(x.strumenti || []), ...x.cita.flatMap(c => c[2])]));
+      return ['modifica', 'comprimi', 'word', ...Object.keys(file360.TOOLS)].find(id => !citati.has(id));
+    });
+    await page.evaluate(id => { location.hash = id; }, fermo); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
     ok(await page.locator('.rail-btn .nuovo-b[data-id="dividizip"]').count() || !(await page.locator('.rail-btn').count()), 'manca il bollino nella barra');
     ok(!(await page.locator('.sc-agg').count()), 'riga «Aggiornato» su uno strumento non cambiato');
     ok(!errori.length, errori[0]); await ctx.close();

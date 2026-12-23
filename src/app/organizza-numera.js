@@ -13,7 +13,7 @@ import {
   workspace,
 } from './attrezzi-pdf.js';
 import { checkbox, clamp, loadLib, pdfSafe, saveDoc, seg, showResult, toast } from './avvio.js';
-import { Flow } from './documento-attivo.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { withBusy } from './lavori.js';
 import { degrees } from './librerie.js';
@@ -23,32 +23,95 @@ import STILE_DEL_MODULO from '../stile/moduli/app-organizza-numera.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-organizza-numera');
 /* Strumenti di pagina: Numerazione (Organizza, Ruota, Unisci e Dividi sono la vista Pagine, in pagine.js) */
 /* ----------------------------- NUMERAZIONE ------------------------- */
+// come sono i numeri se non si sceglie altro (lo strumento e la riga di comando partono da qui)
+export const NUMERI = {
+  num: true,
+  pos: 'bc',
+  format: 'Pagina {n} di {N}',
+  custom: '{n}',
+  start: 1,
+  header: false,
+  hText: '',
+  hAlign: 'c',
+  footer: false,
+  fText: 'Documento riservato · {data}',
+  fAlign: 'l',
+  font: 'helv',
+  size: 10,
+  color: '#333333',
+  bold: false,
+  margin: 12,
+  range: 'all',
+  rangeText: '',
+  skipFirst: false,
+};
+const mm = v => (v * 72) / 25.4;
+// le pagine da numerare; un intervallo sbagliato è un errore da mostrare
+function pagineDa(st, N) {
+  const list = st.range === 'all' ? Array.from({ length: N }, (_, i) => i + 1) : [...new Set(parseRanges(st.rangeText, N).flat())].sort((a, b) => a - b);
+  return st.skipFirst ? list.filter(p => p !== 1) : list;
+}
+// cosa si scrive su una pagina: { tl, tc, tr, bl, bc, br }, o null se è esclusa
+function postiDi(st, pageNo, list, base) {
+  const idx = list.indexOf(pageNo);
+  if (idx < 0) return null;
+  const n = st.start + idx,
+    total = st.start + list.length - 1;
+  const fill = s =>
+    s
+      .replace(/\{n\}/g, n)
+      .replace(/\{N\}/g, total)
+      .replace(/\{data\}/g, new Date().toLocaleDateString('it-IT'))
+      .replace(/\{file\}/g, base);
+  const slots = {};
+  const add = (k, s) => {
+    s = fill(s).trim();
+    if (!s) return;
+    slots[k] = slots[k] ? slots[k] + '    ' + s : s;
+  };
+  if (st.header) add('t' + st.hAlign, st.hText);
+  if (st.num) add(st.pos, st.format === 'custom' ? st.custom : st.format);
+  if (st.footer) add('b' + st.fAlign, st.fText);
+  return slots;
+}
+/* scrive numeri, intestazione e piè di pagina nel PDF */
+export async function numeraPdf(bytes, st, base = '') {
+  st = { ...NUMERI, ...st };
+  const pdf = await loadLib(bytes),
+    list = pagineDa(st, pdf.getPageCount());
+  const font = await fontCache(pdf)(st.font, st.bold, false);
+  const color = hexToRgb(st.color),
+    m = mm(st.margin),
+    S = st.size;
+  pdf.getPages().forEach((page, i) => {
+    const slots = postiDi(st, i + 1, list, base);
+    if (!slots) return;
+    const T = pageTransform(page);
+    for (const [k, raw] of Object.entries(slots)) {
+      const text = pdfSafe(font, raw);
+      const w = font.widthOfTextAtSize(text, S);
+      const dx = k[1] === 'l' ? m : k[1] === 'c' ? (T.dw - w) / 2 : T.dw - m - w;
+      const dy = k[0] === 't' ? m + S * 0.72 : T.dh - m;
+      const p = T(dx, dy);
+      page.drawText(text, { x: p.x, y: p.y, size: S, font, color, rotate: degrees(T.rot) });
+    }
+  });
+  return saveDoc(pdf);
+}
+
 export async function startNumbers(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
-  const today = new Date().toLocaleDateString('it-IT');
+  // appena numerato: la pagina ha già i suoi numeri, l'anteprima non ne disegna altri sopra finché non lo chiedi
+  const gia = docAttivo.fromSession && Flow.current()?.tool === 'numeri';
   const st = {
-    num: true,
-    pos: 'bc',
-    format: 'Pagina {n} di {N}',
-    custom: '{n}',
-    start: 1,
-    header: false,
+    ...NUMERI,
+    num: !gia,
     hText: doc.base,
-    hAlign: 'c',
-    footer: false,
-    fText: 'Documento riservato · {data}',
-    fAlign: 'l',
-    font: 'helv',
-    size: 10,
-    color: '#333333',
-    bold: false,
-    margin: 12,
     // le pagine selezionate in «Pagine», se ce ne sono per questo documento
     range: Scelte.prendi(N) ? 'range' : 'all',
     rangeText: Scelte.testo(N) || `1-${N}`,
-    skipFirst: false,
   };
   const FORMATS = [
     ['{n}', '1'],
@@ -60,75 +123,48 @@ export async function startNumbers(stage, files) {
     ['custom', 'Personalizzato…'],
   ];
   const err = h('div', { class: 'err-text' });
-  const viewer = new Viewer(doc, { onOverlay: drawPreview });
+  const viewer = new Viewer(doc, { onOverlay: drawPreview, miniature: true });
 
-  function pagesSet() {
-    let list;
-    if (st.range === 'all') list = Array.from({ length: N }, (_, i) => i + 1);
-    else list = [...new Set(parseRanges(st.rangeText, N).flat())].sort((a, b) => a - b);
-    if (st.skipFirst) list = list.filter(p => p !== 1);
-    return list;
-  }
-  function slotsFor(pageNo, list) {
-    const idx = list.indexOf(pageNo);
-    if (idx < 0) return null;
-    const n = st.start + idx,
-      total = st.start + list.length - 1;
-    const fill = s =>
-      s
-        .replace(/\{n\}/g, n)
-        .replace(/\{N\}/g, total)
-        .replace(/\{data\}/g, today)
-        .replace(/\{file\}/g, doc.base);
-    const slots = {};
-    const add = (k, s) => {
-      s = fill(s).trim();
-      if (!s) return;
-      slots[k] = slots[k] ? slots[k] + '    ' + s : s;
-    };
-    if (st.header) add('t' + st.hAlign, st.hText);
-    if (st.num) add(st.pos, st.format === 'custom' ? st.custom : st.format);
-    if (st.footer) add('b' + st.fAlign, st.fText);
-    return slots;
-  }
-  const mm = v => (v * 72) / 25.4;
-  function drawPreview(pi, ov, z) {
+  // l'anteprima è subito sulla pagina grande e sulle miniature (lì il testo vero sarebbe un puntino: si vede il posto e il
+  // numero, in piccolo ma leggibile)
+  function drawPreview(pi, ov, z, W, H, mini) {
     ov.replaceChildren();
     let list;
     try {
-      list = pagesSet();
+      list = pagineDa(st, N);
       err.textContent = '';
     } catch (e) {
       err.textContent = e.message;
       return;
     }
-    const slots = slotsFor(pi + 1, list);
+    const slots = postiDi(st, pi + 1, list, doc.base);
     if (!slots) return;
-    const W = viewer.vw,
-      H = viewer.vh,
-      m = mm(st.margin),
+    const m = mm(st.margin),
       S = st.size;
     measureBaselines();
-    const kb = BASELINE[st.font + '1'] ?? 0.85;
+    const kb = BASELINE[st.font + '1'] ?? 0.85,
+      px = mini ? Math.max(7, S * z) : S * z;
     for (const [k, text] of Object.entries(slots)) {
-      const baseline = k[0] === 't' ? m + S * 0.72 : H - m;
+      const baseline = (k[0] === 't' ? m + S * 0.72 : H - m) * z;
       const el = h(
         'div',
         {
           class: 'num-prev' + (k[1] === 'c' ? ' c' : ''),
           style: {
-            top: (baseline - kb * S) * z + 'px',
-            fontSize: S * z + 'px',
+            top: clamp(baseline - kb * px, 1, H * z - px - 1) + 'px',
+            fontSize: px + 'px',
             fontFamily: FONT_CSS[st.font],
-            fontWeight: st.bold ? 700 : 400,
+            fontWeight: st.bold || mini ? 700 : 400,
             color: st.color,
           },
         },
         text,
       );
-      if (k[1] === 'l') el.style.left = m * z + 'px';
+      const lato = Math.max(mini ? 3 : 0, m * z);
+      if (k[1] === 'l') el.style.left = lato + 'px';
       else if (k[1] === 'c') el.style.left = (W / 2) * z + 'px';
-      else el.style.right = m * z + 'px';
+      else el.style.right = lato + 'px';
+      if (mini) Object.assign(el.style, { maxWidth: '92%', overflow: 'hidden', textOverflow: 'ellipsis' });
       ov.append(el);
     }
   }
@@ -200,7 +236,7 @@ export async function startNumbers(stage, files) {
   fmtSel.value = st.format;
   const numBox = h(
     'div',
-    { class: 'sec' },
+    { class: 'sec', hidden: !st.num },
     posGrid(),
     h('label', { class: 'field' }, 'Formato', fmtSel),
     customIn,
@@ -279,6 +315,14 @@ export async function startNumbers(stage, files) {
     stage,
     h('div', { class: 'ws-main vw' }, viewer.el),
     [
+      gia
+        ? h(
+            'div',
+            { class: 'hint' },
+            'I numeri sono già nel documento. ',
+            h('button', { type: 'button', class: 'linkish', onclick: () => Flow.resumeVersion(docAttivo.S.cur - 1) }, 'Toglili e rifalli'),
+          )
+        : null,
       sec(
         'Numeri di pagina',
         checkbox('Aggiungi la numerazione', st.num, v => {
@@ -393,9 +437,8 @@ export async function startNumbers(stage, files) {
   requestAnimationFrame(() => viewer.render());
 
   async function run() {
-    let list;
     try {
-      list = pagesSet();
+      pagineDa(st, N);
     } catch (e) {
       return toast(e.message, 'error');
     }
@@ -403,25 +446,7 @@ export async function startNumbers(stage, files) {
     await withBusy(
       'Applicazione in corso…',
       async () => {
-        const pdf = await loadLib(doc.bytes);
-        const font = await fontCache(pdf)(st.font, st.bold, false);
-        const color = hexToRgb(st.color),
-          m = mm(st.margin),
-          S = st.size;
-        pdf.getPages().forEach((page, i) => {
-          const slots = slotsFor(i + 1, list);
-          if (!slots) return;
-          const T = pageTransform(page);
-          for (const [k, raw] of Object.entries(slots)) {
-            const text = pdfSafe(font, raw);
-            const w = font.widthOfTextAtSize(text, S);
-            const dx = k[1] === 'l' ? m : k[1] === 'c' ? (T.dw - w) / 2 : T.dw - m - w;
-            const dy = k[0] === 't' ? m + S * 0.72 : T.dh - m;
-            const p = T(dx, dy);
-            page.drawText(text, { x: p.x, y: p.y, size: S, font, color, rotate: degrees(T.rot) });
-          }
-        });
-        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await saveDoc(pdf) }]);
+        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await numeraPdf(doc.bytes, st, doc.base) }]);
       },
       { job: true },
     );

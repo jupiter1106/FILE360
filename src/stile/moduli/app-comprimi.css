@@ -1,0 +1,18 @@
+/* Stile di app/comprimi.js: arriva con il modulo (fase 3.3), che lo aggiunge alla pagina appena si esegue.
+   Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
+@layer legacy{
+.qp-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.qp-box{max-height:520px;overflow:auto;border-radius:var(--r-sm);background:var(--surface-2,var(--surface-2));display:flex;justify-content:center;align-items:flex-start}
+.qp-inner{width:min(100%,420px);flex:none}
+.qp-box.zoom .qp-inner{width:1500px;max-width:none}
+.qp-box.zoom{justify-content:flex-start}
+@media (max-width:760px){.qp-box{max-height:32vh}}
+}
+@layer ds{
+.qp-est{margin-top:10px;font-size:14px;font-weight:600}
+.qp-cap{display:flex;justify-content:space-between;gap:var(--s-3);margin-top:var(--s-2);font:600 13px/16px var(--font);color:var(--muted)}
+/* il peso stimato accanto a ogni livello: il numero grande a destra, il risparmio sotto */
+.lv-peso{margin-left:auto;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.level .lv-peso b{font:700 14px/20px var(--font);white-space:nowrap;color:var(--ink)}
+.level[data-sta] .lv-peso span{color:var(--ok)}
+}

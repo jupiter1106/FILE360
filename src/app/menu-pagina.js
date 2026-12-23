@@ -65,6 +65,14 @@ export function apriSu(id, n, N, cosa = null) {
   Flow.go(id);
 }
 
+/* uno strumento sul documento intero con una cosa da fare appena aperto ({ fai, … }): «oscura codici fiscali» */
+export function apriCon(id, cosa) {
+  if (id === Stato.strumento && intento.fn.has(cosa.fai)) return intento.fn.get(cosa.fai)(cosa);
+  intento.id = id;
+  intento.cosa = cosa;
+  return Flow.go(id);
+}
+
 /* ---------- la pagina come immagine negli appunti (Word, chat, email) ---------- */
 export function copiaImmagine(pdfjsDi, n, rot = 0) {
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
@@ -438,4 +446,4 @@ function ricordo(v) {
   return null;
 }
 
-export const MenuPagina = { menuPagina, suPagine, suSchede, apriSu, copiaImmagine, comePagine, inserisci, accogli, prendiIntento, sapFare };
+export const MenuPagina = { menuPagina, suPagine, suSchede, apriSu, copiaImmagine, comePagine, inserisci, accogli, prendiIntento, sapFare, apriCon };
