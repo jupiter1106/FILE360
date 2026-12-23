@@ -6,6 +6,7 @@ import { withBusy } from '../app/lavori.js';
 import { PDFLib } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
+import { senzaFiligrana, togliFiligrana } from './filigrana/togli.js';
 /* Filigrana */
 /* ---------- Filigrana: testo o immagine su tutte le pagine (o solo alcune) ---------- */
 export const Filigrana = (() => {
@@ -71,15 +72,22 @@ export const Filigrana = (() => {
     const opacity = opaco(o),
       s = pdfSafe(font, o.text || 'COPIA'),
       color = hex(o.color || '#B42318');
+    // racchiusa come «artefatto filigrana» (come fa Acrobat): chi legge ad alta voce la salta e si può togliere anche dopo
+    const { PDFOperator: Op, PDFOperatorNames: Nomi } = PDFLib,
+      segno = PDFLib.PDFDict.fromMapWithContext(new Map(), pdf.context);
+    segno.set(PDFLib.PDFName.of('Type'), PDFLib.PDFName.of('Pagination'));
+    segno.set(PDFLib.PDFName.of('Subtype'), PDFLib.PDFName.of('Watermark'));
     for (const i of idx) {
       const pg = pages[i];
       if (!pg) continue;
       const { W, H, at, rot } = frame(pg);
+      pg.pushOperators(Op.of(Nomi.BeginMarkedContentSequence, [PDFLib.PDFName.of('Artifact'), segno]));
       for (const p of posti(o, W, H, (t, c) => font.widthOfTextAtSize(t, c), s, img)) {
         const [x, y] = at(p.x, p.y);
         if (img) pg.drawImage(img, { x, y, width: p.w, height: p.h, rotate: PDFLib.degrees(rot), opacity });
         else pg.drawText(s, { x, y, size: p.size, font, rotate: PDFLib.degrees(rot + (p.ang * 180) / Math.PI), color, opacity });
       }
+      pg.pushOperators(PDFLib.endMarkedContent());
     }
     return { bytes: await pdf.save({ useObjectStreams: true }), pages: idx.length, total: pages.length };
   }
@@ -113,7 +121,7 @@ export const Filigrana = (() => {
     for (let y = sy * 0.3; y < H; y += sy) for (let x = ((Math.round(y / sy) % 2) * sx) / 2 - sx * 0.2; x < W; x += sx) out.push([x, y]);
     return out;
   }
-  return { apply, pagesOf, disegna };
+  return { apply, pagesOf, disegna, togli: togliFiligrana, senza: senzaFiligrana };
 })();
 
 export async function startFiligrana(stage, files) {

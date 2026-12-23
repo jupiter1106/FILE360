@@ -372,6 +372,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
   /* —— fase 4 —— */
   const comando = async (p, frase) => {
+    // la ricerca chiusa da poco resta nella pagina il tempo della dissolvenza: si scrive in quella nuova
+    await p.waitForFunction(() => !document.querySelector('.cmd-overlay'));
     await p.keyboard.press('Control+k'); await p.waitForSelector('.cmd-input');
     await p.waitForFunction(() => !!file360.Comandi && document.querySelector('.cmd .cmd-empty-tags'));
     await p.fill('.cmd-input', frase);
@@ -383,7 +385,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('Comprimi: il peso di ogni livello si sa prima ed è quello vero; con un limite sceglie da solo il livello', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'scansione.pdf'); await scegli(page, 'comprimi');
-    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4, null, { timeout: 60000 });
     const kb = await page.$$eval('.level .lv-peso b', x => x.map(e => { const m = e.textContent.match(/([\d.,]+)\s*(KB|MB)/); return parseFloat(m[1].replace('.', '').replace(',', '.')) * (m[2] === 'MB' ? 1024 : 1); }));
     ok(kb[0] >= kb[1] && kb[1] > kb[2] && kb[2] > kb[3], 'i pesi non calano: ' + kb.join());
     // «Altro» con un limite che solo «Forte» rispetta
@@ -400,7 +402,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('Comprimi: se il file non si alleggerisce il confronto mostra lo stesso le due metà; nella ricerca le stelle stanno accanto alla loro voce', async () => {
     const { page } = await open(b, 'iphone13');
     await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
-    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
     const scuri = await page.$$eval('.qp-inner canvas', l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) n++; return n; }));
     ok(scuri.length === 2 && scuri.every(n => n > 500), 'una metà del confronto è vuota: ' + scuri);
     await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'comprimi');
@@ -455,12 +457,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       return Object.fromEntries(['ruota 2-3 a destra', 'gira le pagine pari di 180 gradi', 'elimina pagina 9', 'togli le ultime 2 pagine', 'togli password', 'estrai dati', 'estrai le prime 2', "sposta la 3 all'inizio",
         'comprimi per PEC', 'comprimi sotto i 5 MB', 'comprimi immagini', 'comprimi', 'numeri in alto a destra da 5', 'filigrana bozza', 'filigrana pdf', 'oscura codici fiscali e iban', 'oscura Mario Rossi', 'rendi ricercabile e poi scarica',
         'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla',
-        'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura', 'stampa', 'numera e stampa', 'stampa tavola'].map(f => [f, c(f)]));
+        'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura',
+        'firma', "firma l'ultima pagina", 'metti la firma a pagina 2', 'firma digitale', 'verifica firma', 'metti la password', 'proteggi pdf', 'sblocca pdf', 'togli la filigrana', 'rimuovi watermark', 'togli pagine bianche', 'unisci con un altro file', 'unisci pdf', 'unisci foto in pdf', "aggiungi un pdf all'inizio", 'aggiungi un file dopo la pagina 2', 'aggiungi immagine', 'togli la filigrana e comprimi per PEC', 'numera e metti la password', 'metti la password e numera', 'stampa', 'numera e stampa', 'stampa tavola'].map(f => [f, c(f)]));
     });
-    const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': '-', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
+    const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': 'sblocca', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
       'comprimi per PEC': 'comprimi', 'comprimi sotto i 5 MB': 'comprimi', 'comprimi immagini': '-', comprimi: 'comprimi?', 'numeri in alto a destra da 5': 'numeri', 'filigrana bozza': 'filigrana', 'filigrana pdf': '-', 'oscura codici fiscali e iban': 'oscura', 'oscura Mario Rossi': 'oscura', 'rendi ricercabile e poi scarica': 'ocr+scarica',
       'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla',
-      'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-', stampa: 'stampa', 'numera e stampa': 'numeri?+stampa', 'stampa tavola': '-' };
+      'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-',
+      firma: 'firma?', "firma l'ultima pagina": 'firma', 'metti la firma a pagina 2': 'firma', 'firma digitale': '-', 'verifica firma': '-', 'metti la password': 'password', 'proteggi pdf': '-', 'sblocca pdf': 'sblocca?', 'togli la filigrana': 'viaFiligrana', 'rimuovi watermark': 'viaFiligrana', 'togli pagine bianche': '-', 'unisci con un altro file': 'unisci', 'unisci pdf': '-', 'unisci foto in pdf': '-',
+      "aggiungi un pdf all'inizio": 'unisci', 'aggiungi un file dopo la pagina 2': 'unisci', 'aggiungi immagine': '-', 'togli la filigrana e comprimi per PEC': 'viaFiligrana+comprimi', 'numera e metti la password': 'numeri?+password', 'metti la password e numera': '-', stampa: 'stampa', 'numera e stampa': 'numeri?+stampa', 'stampa tavola': '-' };
     const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
     ok(!male.length, male.join('\n'));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
@@ -480,6 +485,66 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('.tool .rcand', { timeout: 30000 });
     ok(await page.locator('.tool .rcand').count() === 1, 'aree proposte: ' + await page.locator('.tool .rcand').count());
     ok(/1 dat/.test(await page.locator('.stage .btn-run').innerText()), 'pulsante: ' + await page.locator('.stage .btn-run').innerText());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: «togli la filigrana» toglie solo quella, anche dopo altri passaggi e se l’ha messa Acrobat; «unisci con un altro file» apre la scelta e lo mette dove dici', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const testo = () => page.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise; const r = []; for (let i = 1; i <= d.numPages; i++) r.push((await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' ')); d.destroy(); return r; });
+    const prima = await testo();
+    await comando(page, 'filigrana RISERVATO e numeri in basso a destra'); await page.keyboard.press('Enter'); await versioni(page, 3); await page.waitForSelector('#main .sl-vedi .v-canvas');
+    ok((await testo()).every(t => /RISERVATO/.test(t)), 'la filigrana non c’è');
+    const conNumeri = (await testo()).map(t => t.replace(/\s*RISERVATO\s*/, ' ').replace(/\s+/g, ' ').trim());
+    await comando(page, 'togli la filigrana'); await page.keyboard.press('Enter'); await versioni(page, 4);
+    const dopo = (await testo()).map(t => t.replace(/\s+/g, ' ').trim());
+    ok(dopo.join('|') === conNumeri.join('|') && dopo.every((t, i) => t.length >= prima[i].replace(/\s+/g, ' ').trim().length), 'testo diverso dopo aver tolto la filigrana: ' + dopo[0].slice(-80) + ' / ' + conNumeri[0].slice(-80));
+    // non c'è più: lo dice e non fa una versione inutile
+    await comando(page, 'togli la filigrana'); await page.keyboard.press('Enter');
+    await page.locator('#toasts', { hasText: 'Non trovo una filigrana' }).waitFor();
+    // come la scrive Acrobat, con stringhe e parentesi che somigliano ai segni; una segnatura diversa resta
+    const r = await page.evaluate(async () => {
+      const f = file360.Filigrana.senza, vuoto = new Set();
+      return [
+        f('q (EMC BDC \\) ) Tj Q /Artifact <</Subtype /Watermark /Type /Pagination >>BDC q /Fm0 Do /P <</MCID 0>> BDC (x) Tj EMC Q EMC\nq 1 0 0 1 0 0 cm Q', vuoto),
+        f('/Artifact /MC0 BDC (A) Tj EMC (B) Tj', new Set(['/MC0'])),
+        f('/Artifact <</Subtype /Header /Type /Pagination>> BDC (Watermark) Tj EMC', vuoto),
+        f('/Artifact <</Subtype /Watermark>> BDC (senza fine) Tj', vuoto),
+      ].map(x => x && x.replace(/\s+/g, ' ').trim());
+    });
+    ok(r[0] === 'q (EMC BDC \\) ) Tj Q q 1 0 0 1 0 0 cm Q' && r[1] === '(B) Tj' && r[2] === null && r[3] === null, 'pezzi tolti: ' + JSON.stringify(r));
+    const aperta = page.waitForEvent('filechooser');
+    await comando(page, "unisci con un altro file all'inizio"); await page.keyboard.press('Enter');
+    const scelta = await aperta;
+    await scelta.setFiles(fx('timbro.png'));
+    await versioni(page, 5);
+    ok((await uscito(page)).length > 3, 'pagine: ' + (await uscito(page)).length);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: «firma la pagina 2» apre la firma lì; «metti la password» apre Proteggi con il cursore nel campo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    await comando(page, 'firma la pagina 2'); await page.keyboard.press('Enter');
+    const firma = page.getByText('La tua firma', { exact: true });
+    await firma.waitFor({ timeout: 30000 });
+    ok(await page.evaluate(() => file360.Viewer.current.page) === 2, 'pagina: ' + await page.evaluate(() => file360.Viewer.current.page));
+    await page.keyboard.press('Escape'); await firma.waitFor({ state: 'hidden' });
+    await comando(page, 'metti la password'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => file360.Stato.strumento === 'proteggi' && document.activeElement?.type === 'password', null, { timeout: 20000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: in Comprimi si sceglie il livello senza scorrere, il confronto è sotto; «Scrivi» apre i comandi', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelector('.qp-inner'), null, { timeout: 60000 });
+    const m = await page.evaluate(() => { const y = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }; return { livello: y('.level[data-level="balanced"]'), piede: y('.side-foot'), confronto: y('.qp') }; });
+    ok(m.livello[1] <= m.piede[0] && m.confronto[0] > m.livello[1], 'posizioni: ' + JSON.stringify(m));
+    await page.locator('.sl-comandi').click(); await page.waitForSelector('.cmd-input');
+    await page.waitForFunction(() => document.querySelector('.cmd .cmd-empty-tags'));
+    await page.fill('.cmd-input', 'ruota la 1 a destra'); await page.locator('.cmd-item').first().click(); await versioni(page, 2);
+    ok((await uscito(page))[0] === 90, 'la prima pagina non è girata');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

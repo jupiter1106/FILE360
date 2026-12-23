@@ -57,7 +57,7 @@
 /* «Altre azioni» (azioni sulla pagina, conta parole, versioni, chiudi) anche sul computer: nella barra di sempre c'erano */
 .sl-barra .db-more{display:inline-grid;place-items:center}
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
-.sl-apri-menu{display:none;flex:none;max-width:44vw}
+.sl-apri-menu,.sl-barra .sl-comandi{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
 
@@ -87,14 +87,15 @@
   .sl-voce{min-height:44px}
   .sl-m-cerca .input{min-height:44px;font-size:16px}
   .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:color-mix(in oklch,var(--n-900) 45%,transparent);animation:ds-fade var(--d-2) var(--e-out) both}
-  .sl-apri-menu{display:inline-flex}
+  .sl-apri-menu,.sl-barra .sl-comandi{display:inline-flex}
   .sl-barra .db-doc{flex:1 1 auto}
 }
 @media (max-width:640px){
   .docbar.sl-barra{padding:4px var(--s-2);min-height:52px;gap:6px}
-  .docbar.sl-barra .db-acts > .sl-applica{display:inline-flex}
+  .docbar.sl-barra .db-acts > .sl-applica,.docbar.sl-barra .db-acts > .sl-comandi{display:inline-flex}
   .docbar.sl-barra .db-acts .db-l,.sl-storia{display:none}
   .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
+  .sl-barra .sl-comandi{min-height:44px}
   .tool[data-spazio] .sl-pagine{min-height:62vh}
   /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
      spuntano tagliate dietro il pulsante (app 48 + barra 52 + pulsante 66) */
@@ -106,3 +107,5 @@
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
+/* telefoni piccoli: «Scrivi» resta con la sola icona, così «Stampa» e «Altre azioni» non escono dallo schermo */
+@media (max-width:375px){.sl-barra .sl-comandi > span:last-child{display:none}}

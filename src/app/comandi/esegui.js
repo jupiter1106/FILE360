@@ -1,11 +1,12 @@
-import { pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
+import { pdfCifrato, pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
 import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, toast } from '../avvio.js';
 import { contesto, risolvi } from '../comandi.js';
 import { comprimiSotto, notaPeso } from '../comprimi.js';
 import { Flow, changed, docAttivo } from '../documento-attivo.js';
+import { h } from '../fondamenta.js';
 import { Busy, withBusy } from '../lavori.js';
 import { degrees } from '../librerie.js';
-import { apriCon } from '../menu-pagina.js';
+import { apriCon, apriSu, comePagine, inserisci } from '../menu-pagina.js';
 import { nav } from '../navigazione.js';
 /* Comandi di Ctrl+K: l'esecuzione. Ogni passo che cambia il documento prende i byte e restituisce { bytes, label, vai },
    senza toccare la pagina: così più passi si concatenano, e quelli pesanti girano in sottofondo mentre si lavora. */
@@ -90,6 +91,13 @@ const PASSI = {
     const { Filigrana } = await carica('Filigrana');
     return { bytes: (await Filigrana.apply(bytes, c.opz)).bytes, tool: 'filigrana' };
   },
+  async viaFiligrana(bytes) {
+    const { Filigrana } = await carica('Filigrana');
+    const r = await Filigrana.togli(bytes);
+    return r.n
+      ? { bytes: r.bytes, tool: 'modifica', label: `Filigrana tolta da ${plural(r.n, 'pagina', 'pagine')}` }
+      : { niente: 'Non trovo una filigrana che si possa togliere: se si vede, fa parte del disegno della pagina' };
+  },
   async raddrizza(bytes, c, ctx, avanza) {
     const { Pipeline } = await carica('Pipeline');
     const r = await conMotore(w => Pipeline.orient(bytes, w, avanza));
@@ -165,6 +173,41 @@ const FUORI = {
     });
     if (outs)
       showResult(outs, { zipName: `${stripExt(v.name)}-diviso.zip`, title: 'Documento diviso', note: 'Il documento aperto resta com’è.', _fromJob: true });
+  },
+  firma: (c, ctx) => apriSu('modifica', risolvi(c.pagine, ctx.N, ctx).at(-1), ctx.N, 'firma'),
+  async password() {
+    await Flow.go('proteggi');
+    // il cursore nel campo, finché ci resta: chiudendosi la ricerca restituisce il cursore a chi l'aveva prima
+    for (let i = 0, fermo = 0; i < 100 && fermo < 4 && (Stato.strumento === 'proteggi' || i < 40); i++) {
+      const campo = document.querySelector('.stage .pw-row input');
+      if (campo && document.activeElement === campo) fermo++;
+      else campo?.focus();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  },
+  sblocca: () =>
+    pdfCifrato(Flow.current().bytes)
+      ? Flow.go('proteggi')
+      : toast('Il documento aperto è già senza password: quello che scarichi o condividi da qui si apre senza chiederla'),
+  unisci(c, ctx) {
+    const dopo = c.dove === 'inizio' ? 0 : c.pagine ? risolvi(c.pagine, ctx.N, ctx).at(-1) : ctx.N;
+    const campo = h('input', {
+      type: 'file',
+      multiple: true,
+      hidden: true,
+      'aria-label': 'File da unire',
+      onchange: async () => {
+        const scelti = [...campo.files];
+        campo.remove();
+        if (!scelti.length) return;
+        const { pagine, fuori } = await comePagine(scelti);
+        if (fuori.length) toast(`«${fuori[0].name}» non può diventare pagine di un PDF`, 'error');
+        if (pagine.length) await inserisci(pagine, dopo);
+      },
+    });
+    campo.addEventListener('cancel', () => campo.remove());
+    document.body.append(campo);
+    campo.click();
   },
   oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
   async converti(c) {

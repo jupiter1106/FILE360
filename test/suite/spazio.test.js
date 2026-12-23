@@ -159,6 +159,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await carica(page); await contaFogli(page);
       const m = await page.evaluate(() => { const r = s => document.querySelector('.sl-barra ' + s).getBoundingClientRect(); const a = r('.db-dl'), c = r('.db-st'), z = r('.db-more'); return { accanto: c.left >= a.right && c.left - a.right < 12, alto: c.height, largo: c.width, fine: z.right, W: innerWidth, doc: document.documentElement.scrollWidth }; });
       ok(m.accanto && m.alto >= 44 && m.largo >= 44 && m.fine <= m.W + 1 && m.doc <= m.W + 1, v + ': ' + JSON.stringify(m));
+      // «Scrivi» si vede sempre: con la scritta, o con la sola icona sui telefoni stretti (mai un riquadro vuoto)
+      ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
       await page.click('.sl-barra .db-st'); const f = await fogli(page, 1); ok(f === 'vvv', v + ': ' + f);
       // il menu «Altro» di Pagine sale sopra la barra in basso, tutto visibile
       await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.locator('.pg-altro > button').click();

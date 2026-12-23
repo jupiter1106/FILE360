@@ -15,4 +15,6 @@
 .lv-peso{margin-left:auto;flex:none;text-align:right;font-variant-numeric:tabular-nums}
 .level .lv-peso b{font:700 14px/20px var(--font);white-space:nowrap;color:var(--ink)}
 .level[data-sta] .lv-peso span{color:var(--ok)}
+/* tablet e telefono: i livelli con i loro pesi stanno sopra, il confronto delle pagine sotto */
+@media (max-width:980px){.ws.cp-ws > .side{order:-1;border-top:0}.ws.cp-ws > .ws-main{min-height:0}}
 }
