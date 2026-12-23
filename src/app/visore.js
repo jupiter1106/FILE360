@@ -10,7 +10,17 @@ aggiungiStile(STILE_DEL_MODULO, 'app-visore');
 export class Viewer {
   constructor(
     doc,
-    { tools = null, onOverlay = null, beforeChange = null, onChange = null, fit = 'page', pageSource = null, noForms = false, menu = true } = {},
+    {
+      tools = null,
+      onOverlay = null,
+      beforeChange = null,
+      onChange = null,
+      fit = 'page',
+      pageSource = null,
+      noForms = false,
+      menu = true,
+      miniature = false,
+    } = {},
   ) {
     this.fitMode = fit;
     this.pageSource = pageSource;
@@ -27,6 +37,9 @@ export class Viewer {
       if (wp) this.page = clamp(wp, 1, doc.numPages);
     }
     this.onOverlay = onOverlay;
+    // miniature: la stessa sovrapposizione (numeri, filigrana…) disegnata anche sulle miniature che si vedono
+    this.veli = new Map(); // elemento → { i, W, H, k }
+    if (miniature) this.vo = new IntersectionObserver(es => es.forEach(e => this.veloInVista(e.target, e.isIntersecting)), { root: null, rootMargin: '200px' });
     this.beforeChange = beforeChange;
     this.onChange = onChange;
     this.canvas = h('canvas', { class: 'v-canvas' });
@@ -63,7 +76,7 @@ export class Viewer {
     this.thumbBtns = [];
     for (let i = 1; i <= doc.numPages; i++) {
       const c = h('canvas');
-      const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, c, String(i));
+      const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, miniature ? this.conVelo(c, i) : c, String(i));
       lazyThumb(doc.pdfjs, i, c, 96, 128);
       this.thumbBtns.push(b);
       this.thumbs.append(b);
@@ -103,8 +116,32 @@ export class Viewer {
     this.zoom = z == null ? null : clamp(z, 0.2, 6);
     this.render();
   }
+  // onOverlay(pagina da 0, dove, scala, larghezza e altezza in punti, è una miniatura)
   refresh() {
-    this.onOverlay?.(this.page - 1, this.overlay, this.cur);
+    // con le miniature chi disegna usa le misure della pagina: prima del primo disegno non ci sono ancora
+    if (this.vw || !this.vo) this.onOverlay?.(this.page - 1, this.overlay, this.cur, this.vw, this.vh, false);
+    if (this.veli.size && !this.rv) this.rv = requestAnimationFrame(() => ((this.rv = 0), this.veli.forEach((v, el) => this.disegnaVelo(el, v))));
+  }
+  conVelo(c, i) {
+    const velo = h('span', { style: { position: 'absolute', inset: '0', overflow: 'hidden', pointerEvents: 'none' }, 'aria-hidden': 'true' });
+    velo._i = i;
+    this.vo.observe(velo);
+    return h('span', { style: { position: 'relative', display: 'grid' } }, c, velo);
+  }
+  async veloInVista(el, si) {
+    if (!si) return void this.veli.delete(el);
+    const v = {};
+    this.veli.set(el, v);
+    try {
+      const p = (await this.doc.pdfjs.getPage(el._i)).getViewport({ scale: 1 });
+      Object.assign(v, { W: p.width, H: p.height, k: Math.min(96 / p.width, 128 / p.height) });
+    } catch {
+      return; // documento chiuso nel frattempo
+    }
+    if (this.veli.get(el) === v) this.disegnaVelo(el, v);
+  }
+  disegnaVelo(el, v) {
+    if (v.k && !this.morto) this.onOverlay?.(el._i - 1, el, v.k, v.W, v.H, true);
   }
   async render() {
     // un visore chiuso non disegna più: il documento può essere già stato distrutto (cambio di strumento)
@@ -167,5 +204,8 @@ export class Viewer {
     this.morto = true;
     clearTimeout(this.rt);
     this.ro.disconnect();
+    this.vo?.disconnect();
+    cancelAnimationFrame(this.rv);
+    this.veli.clear();
   }
 }

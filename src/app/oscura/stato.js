@@ -16,6 +16,7 @@ export const statoOscura = () => ({
   outside: undefined,
   MODELS: undefined,
   pickOn: undefined,
+  soloCat: null, // le categorie chieste da un comando di Ctrl+K
   idxCache: undefined,
   results: undefined,
   pii: undefined,

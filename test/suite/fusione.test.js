@@ -11,6 +11,10 @@
 // pagina. Un file lasciato su una pagina entra lì, di qualunque tipo (PDF, foto, fattura XML, .p7m, CSV); incollato, si
 // sceglie dove (e la scelta poi vale da sola). In Modifica l'immagine lasciata va nel punto esatto. Schede di Pagine
 // leggere: solo i tasti per girarle. Al telefono il menu sale dal basso e si apre anche dal tasto «⋯»; c'è anche in OCR.
+// Fase 4 (comprimi.js, visore.js, comandi.js, spazio-lavoro/sottofondo.js): Comprimi dice il peso di ogni livello prima (e il
+// peso vero gli corrisponde) e con un limite sceglie da solo il livello; Filigrana e Numeri si vedono sulla pagina e sulle
+// miniature mentre si cambiano; Ctrl+K capisce i comandi scritti e li esegue sul documento; i lavori lunghi vanno avanti
+// mentre si usano altri strumenti, con un pallino nel menu, e il risultato entra nel documento.
 const fs = require('fs');
 const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -344,6 +348,133 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 20000 });
     ok((await uscito(page)).join() === '0,90,0', 'rotazioni: ' + (await uscito(page)).join());
     await page.waitForSelector('.ws .cards .card', { timeout: 30000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  /* —— fase 4 —— */
+  const comando = async (p, frase) => {
+    await p.keyboard.press('Control+k'); await p.waitForSelector('.cmd-input');
+    await p.waitForFunction(() => !!file360.Comandi && document.querySelector('.cmd .cmd-empty-tags'));
+    await p.fill('.cmd-input', frase);
+  };
+  const versioni = (p, n, timeout = 60000) => p.waitForFunction(k => file360.Flow.state()?.n === k, n, { timeout });
+  // quanto inchiostro c'è in un canvas (punti non trasparenti)
+  const inchiostro = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].map(c => { if (!c.width || c.style.opacity === '0') return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }), sel);
+
+  await prova('Comprimi: il peso di ogni livello si sa prima ed è quello vero; con un limite sceglie da solo il livello', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'scansione.pdf'); await scegli(page, 'comprimi');
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4, null, { timeout: 60000 });
+    const kb = await page.$$eval('.level .lv-peso b', x => x.map(e => { const m = e.textContent.match(/([\d.,]+)\s*(KB|MB)/); return parseFloat(m[1].replace('.', '').replace(',', '.')) * (m[2] === 'MB' ? 1024 : 1); }));
+    ok(kb[0] >= kb[1] && kb[1] > kb[2] && kb[2] > kb[3], 'i pesi non calano: ' + kb.join());
+    // «Altro» con un limite che solo «Forte» rispetta
+    const max = ((kb[1] + kb[2]) / 2 / 1024).toFixed(2);
+    await page.locator('.side').getByRole('button', { name: 'Altro', exact: true }).click();
+    await page.getByLabel('Peso massimo in MB').fill(max);
+    ok(await page.getAttribute('.level.on', 'data-level') === 'strong', 'livello scelto: ' + await page.getAttribute('.level.on', 'data-level'));
+    await page.click('.stage .btn-run'); await versioni(page, 2);
+    const vero = await page.evaluate(() => file360.Flow.current().bytes.length / 1024);
+    ok(Math.abs(vero - kb[2]) < kb[2] * 0.15 && vero <= max * 1024, `stima ${kb[2]} KB, vero ${vero.toFixed(0)} KB, limite ${max} MB`);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Filigrana: si vede sulla pagina e sulle miniature mentre si scrive; «Pari» la toglie dalle altre; il PDF ha la scritta', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'filigrana');
+    await page.waitForFunction(() => document.querySelectorAll('.v-thumbs .v-th span canvas:only-child').length === 3, null, { timeout: 20000 });
+    const testo = page.locator('.tool .sec input.input').first();
+    await testo.fill('A'); await page.waitForTimeout(100);
+    const uno = [(await inchiostro(page, '.fl-cv'))[0], ...await inchiostro(page, '.v-th span span canvas')];
+    await testo.fill('RISERVATO'); await page.waitForTimeout(100);
+    const due = [(await inchiostro(page, '.fl-cv'))[0], ...await inchiostro(page, '.v-th span span canvas')];
+    ok(uno.length === 4 && uno.every(n => n > 0) && due.every((n, i) => n > 0 && n !== uno[i]), `l'anteprima non segue il testo: ${uno} → ${due}`);
+    await page.getByRole('button', { name: 'Pari', exact: true }).click(); await page.waitForTimeout(300);
+    ok((await inchiostro(page, '.v-th span span canvas')).map(n => n > 0).join() === 'false,true,false', 'miniature con «Pari»: ' + await inchiostro(page, '.v-th span span canvas'));
+    await page.click('.stage .btn-run'); await versioni(page, 2);
+    const conScritta = await page.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise, r = []; for (let i = 1; i <= d.numPages; i++) r.push(/RISERVATO/.test((await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' '))); return r; });
+    ok(conScritta.join() === 'false,true,false', 'pagine con la scritta: ' + conScritta);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Numeri: anche le miniature mostrano il numero al suo posto; dopo «Applica» non si raddoppiano e si possono rifare', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'numeri');
+    const mini = () => page.$$eval('.v-th .num-prev', x => x.map(e => { const r = e.getBoundingClientRect(), t = e.closest('.v-th').querySelector('canvas').getBoundingClientRect(); return e.textContent + ((r.top + r.height / 2 - t.top) / t.height > 0.5 ? ' giù' : ' su'); }));
+    await page.waitForFunction(() => document.querySelectorAll('.v-th .num-prev').length === 3, null, { timeout: 20000 });
+    ok((await mini()).join() === 'Pagina 1 di 3 giù,Pagina 2 di 3 giù,Pagina 3 di 3 giù', 'miniature: ' + await mini());
+    await page.locator('.pos-grid button').first().click(); await page.waitForTimeout(150);
+    ok((await mini()).every(t => / su$/.test(t)), 'in alto: ' + await mini());
+    await page.click('.stage .btn-run'); await versioni(page, 2);
+    await page.waitForSelector('text=I numeri sono già nel documento');
+    // (il velo dello strumento di prima sfuma in un attimo)
+    ok(await page.waitForFunction(() => !document.querySelector('.num-prev'), null, { timeout: 4000 }).then(() => true, () => false), 'l’anteprima si somma ai numeri già scritti');
+    await page.click('text=Toglili e rifalli');
+    await page.waitForFunction(() => file360.Flow.state().cur === 0 && document.querySelectorAll('.v-th .num-prev').length === 3, null, { timeout: 20000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: capisce i comandi scritti a parole e lascia stare le ricerche', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    await comando(page, 'ruota');
+    ok(/^Ruota PDF/.test(await page.locator('.cmd-item').first().innerText()), 'un verbo da solo resta prima lo strumento: ' + await page.locator('.cmd-item').first().innerText());
+    const r = await page.evaluate(() => {
+      const c = f => { const x = file360.Comandi.capisci(f); return x ? (x.ko ? 'KO ' : '') + x.passi.map(p => p.fai + (p.sicuro ? '' : '?')).join('+') : '-'; };
+      return Object.fromEntries(['ruota 2-3 a destra', 'gira le pagine pari di 180 gradi', 'elimina pagina 9', 'togli le ultime 2 pagine', 'togli password', 'estrai dati', 'estrai le prime 2', "sposta la 3 all'inizio",
+        'comprimi per PEC', 'comprimi sotto i 5 MB', 'comprimi immagini', 'comprimi', 'numeri in alto a destra da 5', 'filigrana bozza', 'filigrana pdf', 'oscura codici fiscali e iban', 'oscura Mario Rossi', 'rendi ricercabile e poi scarica',
+        'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla'].map(f => [f, c(f)]));
+    });
+    const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': '-', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
+      'comprimi per PEC': 'comprimi', 'comprimi sotto i 5 MB': 'comprimi', 'comprimi immagini': '-', comprimi: 'comprimi?', 'numeri in alto a destra da 5': 'numeri', 'filigrana bozza': 'filigrana', 'filigrana pdf': '-', 'oscura codici fiscali e iban': 'oscura', 'oscura Mario Rossi': 'oscura', 'rendi ricercabile e poi scarica': 'ocr+scarica',
+      'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla' };
+    const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
+    ok(!male.length, male.join('\n'));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: esegue sul documento aperto, un passo o più passi; «Annulla» torna a prima; «oscura codici fiscali» li trova', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    await comando(page, 'ruota 2-3 a destra'); await page.keyboard.press('Enter'); await versioni(page, 2);
+    ok((await uscito(page)).join() === '0,90,90', 'rotazioni: ' + (await uscito(page)).join());
+    await page.waitForSelector('#main .sl-vedi .v-canvas');
+    await comando(page, "sposta la 3 all'inizio e poi elimina l'ultima e poi filigrana prova"); await page.keyboard.press('Enter'); await versioni(page, 5);
+    ok((await uscito(page)).join() === '90,0', 'dopo i tre passi: ' + (await uscito(page)).join());
+    await page.locator('#toasts .toast-b', { hasText: 'Annulla' }).click();
+    await page.waitForFunction(() => file360.Flow.state().cur === 1, null, { timeout: 10000 });
+    await comando(page, 'oscura codici fiscali'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.tool .rcand', { timeout: 30000 });
+    ok(await page.locator('.tool .rcand').count() === 1, 'aree proposte: ' + await page.locator('.tool .rcand').count());
+    ok(/1 dat/.test(await page.locator('.stage .btn-run').innerText()), 'pulsante: ' + await page.locator('.stage .btn-run').innerText());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('sottofondo: mentre Comprimi lavora si numera il documento; il pallino dice quando è pronto; se il documento è cambiato si sceglie', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'pesante.pdf'); await scegli(page, 'comprimi');
+    await page.click('.stage .btn-run'); await page.waitForSelector('.scrim.busy');
+    ok(await page.getAttribute('.sl-voce[data-id="comprimi"]', 'data-lavoro') === 'lavora' || await page.waitForSelector('.sl-voce[data-id="comprimi"][data-lavoro="lavora"]', { timeout: 3000 }), 'manca il pallino');
+    // la finestra copre solo lo strumento: il menu si usa, e il lavoro continua
+    await scegli(page, 'numeri');
+    await page.click('.stage .btn-run'); await versioni(page, 2);
+    await page.waitForSelector('.sl-voce[data-id="comprimi"][data-lavoro="pronto"]', { timeout: 90000 });
+    await page.click('.sl-voce[data-id="comprimi"]');
+    await page.getByText('Intanto il documento è cambiato').waitFor();
+    await page.click('text=Usa questo risultato'); await versioni(page, 3);
+    ok((await page.evaluate(() => file360.Flow.state().labels.join())) === 'Originale,Numerazione aggiunta,Compresso', 'versioni: ' + await page.evaluate(() => file360.Flow.state().labels.join()));
+    ok(!(await page.locator('.sl-voce[data-lavoro]').count()), 'il pallino è rimasto');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('sottofondo: «comprimi per PEC» da Ctrl+K non ferma nulla; se il documento non cambia il risultato entra da solo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'pesante.pdf');
+    await comando(page, 'comprimi per PEC'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.jobs-pill.busy', { timeout: 10000 });
+    ok(!(await page.locator('.scrim.busy').count()), 'una finestra ferma il lavoro');
+    await versioni(page, 2, 90000);
+    const v = await page.evaluate(() => file360.Flow.current().bytes.length);
+    ok(v < 15 * 1048576, 'peso: ' + v);
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 

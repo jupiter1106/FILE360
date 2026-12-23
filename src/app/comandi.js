@@ -1,0 +1,603 @@
+import { Scelte } from './attrezzi-pdf.js';
+import { Moduli, fmtSize, plural } from './avvio.js';
+import { esegui } from './comandi/esegui.js';
+import { LIMITI, LIVELLI } from './comprimi.js';
+import { Flow } from './documento-attivo.js';
+import { IS_TOUCH } from './fondamenta.js';
+import { NUMERI } from './organizza-numera.js';
+import { PiiKit } from './pii.js';
+/* =====================================================================
+   Ctrl+K che esegue (fase 4 della fusione degli strumenti): con un documento aperto la ricerca capisce anche i comandi
+   scritti come si direbbero a voce, e li fa subito sul documento.
+     «ruota 3-5 a destra» · «elimina le pagine dalla 4 alla 6» · «sposta la 7 all'inizio» · «comprimi per PEC» ·
+     «aggiungi numeri in basso a destra, senza copertina» · «filigrana BOZZA» · «oscura codici fiscali» ·
+     «rendi ricercabile e poi comprimi sotto 5 MB» · «estrai le prime 3» · «dividi ogni 10 pagine» · «vai a pagina 12»
+   Qui si capisce la frase (capisci); comandi/esegui.js la esegue. Regola: non si tira a indovinare. Se nella frase resta
+   una parola che non si è capita, non è un comando e la ricerca funziona come sempre. Ogni comando che cambia il documento
+   è una versione nuova, con «Annulla».
+   ===================================================================== */
+
+/* ---------- parole ---------- */
+const pulisci = s =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .replace(/[–—]/g, '-')
+    .replace(/[«»"“”!?]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.,;:]+$/, '');
+const ORDINALI = ['prima', 'seconda', 'terza', 'quarta', 'quinta', 'sesta', 'settima', 'ottava', 'nona', 'decima'];
+const CARDINALI = { un: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, venti: 20, trenta: 30 };
+const NUM = `(\\d+|${Object.keys(CARDINALI).join('|')})`;
+const num = s => CARDINALI[s] ?? +s;
+// parole che non cambiano il senso
+const RIEMPI =
+  /\b(?:il|lo|la|i|gli|le|un|una|l|di|del|della|dello|delle|dei|da|dal|dalla|a|ad|al|alla|allo|alle|ai|in|su|sul|sulla|sulle|per|con|e|mi|me|per favore|favore|grazie|subito|adesso|ora|solo|soltanto|documento|file|pdf|pagina|pagine|pag|questo|tutto|tutta|po|po')\b|[',.:;]/g;
+const vuoto = s => !s.replace(RIEMPI, ' ').trim();
+
+/* ---------- quali pagine ----------
+   { spec, resto }: la scelta (si risolve quando il comando parte: dopo «elimina la 1» le pagine sono altre) e la frase senza */
+const INTORNO = "(?:(?:pagin[ae]|pag\\.?|pp?\\.|la|le|l'|alla|alle|dalla|dalle|della|delle|sulla|sulle|solo)\\s+)*";
+const PAGINE = [
+  [/\b(?:pagin[ae] )?selezionat[ae]\b/, () => ({ k: 'scelte' })],
+  [/\b(?:pagine )?dispari\b/, () => ({ k: 'dispari' })],
+  [/\b(?:pagine )?pari\b/, () => ({ k: 'pari' })],
+  [new RegExp(`\\b${INTORNO}prim[ei] ${NUM}(?: pagine)?\\b`), m => ({ k: 'prime', n: num(m[1]) })],
+  [new RegExp(`\\b${INTORNO}ultim[ei] ${NUM}(?: pagine)?\\b`), m => ({ k: 'ultime', n: num(m[1]) })],
+  [
+    /\b(?:pagine? )?(?:da|dalla|dalle|dal)(?: pagina)? (\d+)(?: fino)? (?:a|alla|al|all'|alle)(?: pagina)? ?(\d+|fine|ultima)\b/,
+    m => ({ k: 'da', a: +m[1], b: /\d/.test(m[2]) ? +m[2] : Infinity }),
+  ],
+  [/\b(?:pagine? )?(?:da|dalla|dal)(?: pagina)? (\d+) in (?:poi|avanti)\b/, m => ({ k: 'da', a: +m[1], b: Infinity })],
+  [/\bfino (?:a|alla|al)(?: pagina)? (\d+)\b/, m => ({ k: 'da', a: 1, b: +m[1] })],
+  [new RegExp(`\\b${INTORNO}(${ORDINALI.join('|')}|ultima|penultima)(?: pagina)?\\b`), m => ({ k: 'una', q: m[1] })],
+  [
+    new RegExp(`(?:\\b${INTORNO})?\\b(\\d+(?:\\s*(?:-|,|e|,\\s*e)\\s*(?:(?:la|le|pagina)\\s+)?\\d+)*)\\b`),
+    m => ({
+      k: 'lista',
+      t: m[1]
+        .replace(/\b(?:la|le|pagina)\b/g, '')
+        .replace(/\be\b/g, ',')
+        .replace(/\s+/g, '')
+        .replace(/,+/g, ','),
+    }),
+  ],
+  [/\b(?:pagina )?(?:questa|corrente|attuale|che (?:sto guardando|vedo))(?: pagina)?\b/, () => ({ k: 'questa' })],
+  [/\b(?:tutt[eoi]|intero|ogni)(?: (?:il|le|lo))?(?: (?:pagin[ae]|documento|pdf|file))?\b/, () => ({ k: 'tutte' })],
+];
+function pagine(t) {
+  for (const [re, f] of PAGINE) {
+    const m = t.match(re);
+    if (m) return { spec: f(m), resto: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).trim() };
+  }
+  return { spec: null, resto: t };
+}
+/* la scelta → numeri di pagina veri; una pagina che non c'è è un errore da spiegare */
+export function risolvi(spec, N, { pagina = 1, scelte = null } = {}) {
+  const da = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i),
+    fuori = n => {
+      throw new Error(`La pagina ${n} non c’è: il documento ha ${plural(N, 'pagina', 'pagine')}`);
+    },
+    una = n => (n < 1 || n > N ? fuori(n) : [n]);
+  switch (spec?.k) {
+    case 'scelte':
+      if (!scelte?.length) throw new Error('Nessuna pagina selezionata: selezionale in «Pagine» o scrivi i numeri');
+      return scelte;
+    case 'pari':
+      return da(1, N).filter(n => n % 2 === 0);
+    case 'dispari':
+      return da(1, N).filter(n => n % 2);
+    case 'prime':
+      return da(1, Math.min(N, spec.n));
+    case 'ultime':
+      return da(Math.max(1, N - spec.n + 1), N);
+    case 'da':
+      if (spec.a > N || spec.a < 1) fuori(spec.a);
+      if (spec.b !== Infinity && spec.b > N) fuori(spec.b);
+      if (spec.b < spec.a) throw new Error(`«${spec.a}-${spec.b}» va scritto dal numero più piccolo al più grande`);
+      return da(spec.a, Math.min(spec.b, N));
+    case 'una':
+      return una(spec.q === 'ultima' ? N : spec.q === 'penultima' ? N - 1 : ORDINALI.indexOf(spec.q) + 1);
+    case 'questa':
+      return una(pagina);
+    case 'lista': {
+      const out = new Set();
+      for (const p of spec.t.split(',').filter(Boolean)) {
+        const [a, b = a] = p.split('-').map(Number);
+        for (const n of risolvi({ k: 'da', a, b }, N)) out.add(n);
+      }
+      return [...out];
+    }
+    default:
+      return da(1, N);
+  }
+}
+// «pagina 3», «pagine 3-5», «le pagine pari», «tutte le pagine»
+function dette(spec) {
+  switch (spec?.k) {
+    case 'scelte':
+      return 'le pagine selezionate';
+    case 'pari':
+    case 'dispari':
+      return 'le pagine ' + spec.k;
+    case 'prime':
+    case 'ultime':
+      return spec.n === 1 ? (spec.k === 'prime' ? 'la prima pagina' : 'l’ultima pagina') : `le ${spec.k} ${spec.n} pagine`;
+    case 'da':
+      return spec.b === Infinity ? `dalla pagina ${spec.a} in poi` : `le pagine ${spec.a}-${spec.b}`;
+    case 'una':
+      return /^ultima/.test(spec.q) ? 'l’ultima pagina' : `la ${spec.q} pagina`;
+    case 'questa':
+      return 'la pagina che stai guardando';
+    case 'lista':
+      return /[-,]/.test(spec.t) ? `le pagine ${spec.t.replace(/,/g, ', ')}` : `la pagina ${spec.t}`;
+    default:
+      return 'tutte le pagine';
+  }
+}
+
+/* ---------- i comandi ----------
+   ognuno: (frase pulita, frase com'è scritta) → { titolo, …, sicuro } oppure null. «sicuro» = nella frase c'è tutto: si propone
+   per primo; un verbo da solo («comprimi») resta prima una ricerca dello strumento. */
+const DATI = [
+  ['cf', /\b(?:codic[ei] fiscal[ei]|cf)\b/],
+  ['piva', /\b(?:partit[ae] iva|p\.? ?iva)\b/],
+  ['iban', /\b(?:codic[ei] )?iban\b/],
+  ['email', /\b(?:indirizz[oi] )?(?:e-?mail|di posta(?: elettronica)?)\b/],
+  ['tel', /\b(?:numer[oi] di (?:telefono|cellulare)|telefon[oi]|cellular[ei])\b/],
+  ['nascita', /\bdat[ae] (?:e luogh?[oi] )?di nascita\b/],
+  ['doc', /\b(?:document[oi]|cart[ae]) d'identita\b|\bpatent[ei]\b|\bpassaport[oi]\b/],
+  ['carta', /\b(?:cart[ae] di (?:credito|pagamento|debito)|numer[oi] di carta)\b/],
+  ['nome', /\bnom[ei](?: (?:e )?cognom[ei])?\b|\bcognom[ei]\b/],
+  ['indirizzo', /\bindirizz[oi]\b/],
+  ['targa', /\btarg(?:a|he)\b/],
+  ['importo', /\b(?:import[oi]|cifr[ae]|prezz[oi])\b/],
+  ['segno', /\b(?:firm[ae]|timbr[oi]|codic[ei] qr|qr)\b/],
+  ['sanita', /\bdati sanitari\b/],
+  ['catasto', /\bdati catastali\b/],
+  ['ente', /\b(?:ditt[ae]|societa|aziend[ae])\b/],
+  ['data', /\bdat[ae]\b/],
+];
+const LISTA = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l.at(-1));
+const dentro = s => s.charAt(0).toLowerCase() + s.slice(1);
+const POSTI = {
+  tl: 'in alto a sinistra',
+  tc: 'in alto al centro',
+  tr: 'in alto a destra',
+  bl: 'in basso a sinistra',
+  bc: 'in basso al centro',
+  br: 'in basso a destra',
+};
+
+const REGOLE = [
+  /* —— pagine —— */
+  t => {
+    const m = t.match(/^(?:ruota(?:re)?|gira(?:re)?|capovolg(?:i|ere))\b\s*(.*)$/);
+    if (!m) return null;
+    let r = m[1],
+      g = /^capovolg/.test(t) ? 180 : 0;
+    const via = (re, v) => {
+      if (!re.test(r)) return;
+      r = r.replace(re, ' ');
+      g ||= v;
+    };
+    via(/\b(?:di )?180(?: ?°| gradi)?|\bsottosopra\b/, 180);
+    via(/\b(?:di )?270(?: ?°| gradi)?/, 270);
+    r = r.replace(/\b(?:di )?90(?: ?°| gradi)/, ' ');
+    via(/\b(?:(?:verso|a) )?(?:la )?sinistra\b|\b(?:in senso )?antiorario\b/, 270);
+    const dx = /\b(?:(?:verso|a) )?(?:la )?destra\b|\b(?:in senso )?orario\b/;
+    const detto = !!g || dx.test(r);
+    via(dx, 90);
+    g ||= 90;
+    const p = pagine(r);
+    if (!vuoto(p.resto)) return null;
+    return {
+      titolo: `${g === 180 ? 'Capovolgi' : 'Ruota'} ${dette(p.spec)}${g === 180 ? '' : g === 90 ? ' a destra' : ' a sinistra'}`,
+      icona: g === 270 ? 'rotl' : 'rotate',
+      tool: 'ruota',
+      sicuro: detto || !!p.spec,
+      fai: 'ruota',
+      pagine: p.spec,
+      gradi: g,
+    };
+  },
+  t => {
+    if (!/^raddrizza(?:re)?\b/.test(t) || !vuoto(pagine(t.replace(/^raddrizza(?:re)?/, '')).resto.replace(/\bstorte|capovolte\b/g, ''))) return null;
+    return {
+      titolo: 'Raddrizza le pagine capovolte o di lato',
+      desc: 'dal verso del testo, anche nelle scansioni',
+      icona: 'rotate',
+      tool: 'ruota',
+      sicuro: / /.test(t),
+      fai: 'raddrizza',
+      pesante: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(elimina(?:re)?|cancella(?:re)?|togli(?:ere)?|rimuov(?:i|ere)|leva(?:re)?|tieni|tenere|mantieni|lascia)\b\s*(.*)$/);
+    if (!m) return null;
+    const p = pagine(m[2]);
+    if (!p.spec || p.spec.k === 'tutte' || !vuoto(p.resto)) return null;
+    const tieni = /^(?:tieni|tenere|mantieni|lascia)/.test(m[1]);
+    return {
+      titolo: `${tieni ? 'Tieni solo' : 'Elimina'} ${dette(p.spec)}`,
+      icona: 'trash',
+      tool: 'ordina',
+      sicuro: true,
+      fai: tieni ? 'tieni' : 'elimina',
+      pagine: p.spec,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:estra(?:i|rre)|tira fuori)\b\s*(.*)$/);
+    if (!m) return null;
+    const p = pagine(m[1]);
+    if (!p.spec || p.spec.k === 'tutte' || !vuoto(p.resto)) return null;
+    return { titolo: `Estrai ${dette(p.spec)} in un PDF a parte`, icona: 'extract', tool: 'dividi', sicuro: true, fai: 'estrai', pagine: p.spec, fuori: true };
+  },
+  t => {
+    const m = t.match(/^(?:duplica(?:re)?|raddoppia)\b\s*(.*)$/);
+    if (!m) return null;
+    const p = pagine(m[1]);
+    if (!vuoto(p.resto)) return null;
+    return {
+      titolo: `Duplica ${dette(p.spec || { k: 'questa' })}`,
+      icona: 'copy',
+      tool: 'ordina',
+      sicuro: !!p.spec,
+      fai: 'duplica',
+      pagine: p.spec || { k: 'questa' },
+    };
+  },
+  t => {
+    const m = t.match(
+      /^(?:sposta(?:re)?|porta|metti)\s+(.+?)\s+(all'inizio|per prim[ae]|davanti a tutt[eo]|alla fine|in fondo|per ultim[ae]|dopo|prima di|prima della)\b\s*(.*)$/,
+    );
+    if (!m) return null;
+    const p = pagine(m[1]),
+      q = m[3] ? pagine(m[3]) : null;
+    if (!p.spec || p.spec.k === 'tutte' || !vuoto(p.resto)) return null;
+    const dopo = m[2] === 'dopo',
+      primaDi = /^prima d/.test(m[2]);
+    if ((dopo || primaDi) !== !!q?.spec || (q && !vuoto(q.resto))) return null;
+    return {
+      titolo: `Sposta ${dette(p.spec)} ${q ? (dopo ? 'dopo ' : 'prima del') + (dopo ? dette(q.spec) : dette(q.spec).replace(/^l’/, 'l’').replace(/^la /, 'la ')) : /inizio|prim|davanti/.test(m[2]) ? 'all’inizio' : 'in fondo'}`,
+      icona: 'order',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'sposta',
+      pagine: p.spec,
+      dove: q ? { spec: q.spec, dopo } : { inizio: /inizio|prim|davanti/.test(m[2]) },
+    };
+  },
+  t =>
+    /^(?:inverti(?:re)?|rovescia(?:re)?|ribalta)\b/.test(t) && vuoto(t.replace(/^\S+/, '').replace(/\bordine|pagine\b/g, ''))
+      ? { titolo: 'Inverti l’ordine delle pagine', icona: 'order', tool: 'ordina', sicuro: / /.test(t), fai: 'inverti' }
+      : null,
+  t => {
+    const m = t.match(/^(?:(?:aggiungi|inserisci|metti|crea)(?:re)?\s+)?(?:una )?pagina (?:bianca|vuota)\b\s*(.*)$/);
+    if (!m) return null;
+    const inizio = /inizio/.test(m[1]),
+      fondo = /in fondo|alla fine/.test(m[1]);
+    const p = pagine(m[1].replace(/all'inizio|in fondo|alla fine|\bdopo\b/g, ' '));
+    if (!vuoto(p.resto)) return null;
+    return {
+      titolo: `Aggiungi una pagina bianca ${inizio ? 'all’inizio' : fondo ? 'in fondo' : 'dopo ' + dette(p.spec || { k: 'questa' })}`,
+      icona: 'blank',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'bianca',
+      pagine: p.spec || { k: 'questa' },
+      dove: inizio ? 'inizio' : fondo ? 'fondo' : null,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:dividi(?:re)?|separa(?:re)?|spezza(?:re)?|taglia)\b\s*(.*)$/);
+    if (!m) return null;
+    const r = m[1];
+    let x,
+      titolo = '',
+      modo = null;
+    if ((x = r.match(new RegExp(`^(?:.*\\b)?ogni ${NUM}(?: pagin[ae])?$`))))
+      ((modo = { ogni: num(x[1]) }), (titolo = `Dividi ogni ${plural(num(x[1]), 'pagina', 'pagine')}`));
+    else if ((x = r.match(new RegExp(`^(?:.*\\b)?in ${NUM}(?: parti| file| pezzi)?$`))))
+      ((modo = { parti: num(x[1]) }), (titolo = `Dividi in ${num(x[1])} file`));
+    else if (/(?:pagin[ae] singol[ae]|una pagina per file|pagina per pagina|singole pagine)$/.test(r))
+      ((modo = { ogni: 1 }), (titolo = 'Dividi in pagine singole'));
+    else if ((x = r.match(/^(?:.*\b)?(?:a|dopo|alla|dopo la)(?: pagina)? (\d+)$/)))
+      ((modo = { dopo: +x[1] }), (titolo = `Dividi in due dopo la pagina ${x[1]}`));
+    if (!modo || modo.ogni === 0 || modo.parti < 2) return null;
+    return { titolo, icona: 'split', tool: 'dividi', sicuro: true, fai: 'dividi', modo, fuori: true };
+  },
+  /* —— tutto il documento —— */
+  t => {
+    const m = t.match(/^(?:comprim(?:i|ere)|alleggerisc(?:i|e)|alleggerire|rimpicciolisci|riduci(?: (?:il )?(?:peso|dimension[ei]))?)\b\s*(.*)$/);
+    if (!m) return null;
+    let r = m[1],
+      limite = 0,
+      da = 1,
+      come = '';
+    const riduci = t === 'riduci';
+    const mb = r.match(/\b(?:sotto|entro|fino|max|massimo|al massimo|meno|a|di|i|gli)?\s*(?:a |di |i |gli )?(\d+(?:[.,]\d+)?) ?(mb|mega|megabyte|kb)\b/);
+    if (mb) {
+      limite = parseFloat(mb[1].replace(',', '.')) * (mb[2] === 'kb' ? 1024 : 1048576);
+      r = r.replace(mb[0], ' ').replace(/\b(?:sotto|entro|massimo)\b/, ' ');
+      come = 'sotto ' + fmtSize(limite);
+    } else if (/\bpec\b/.test(r)) ((limite = LIMITI.pec), (r = r.replace(/\b(?:la )?pec\b/, ' ')), (come = 'per la PEC'));
+    else if (/\b(?:e-?mail|posta|mail)\b/.test(r)) ((limite = LIMITI.email), (r = r.replace(/\b(?:e-?mail|posta|mail)\b/, ' ')), (come = 'per l’email'));
+    else if (/\bportal[ei]\b/.test(r)) ((limite = LIMITI.portale), (r = r.replace(/\bportal[ei]\b/, ' ')), (come = 'per un portale'));
+    if (/\bsenza perdit[ae](?: di qualita)?\b/.test(r)) ((da = 0), (r = r.replace(/\bsenza perdit[ae](?: di qualita)?\b/, ' ')), (come ||= 'senza perdita'));
+    else if (/\b(?:al )?(?:massimo|massima)\b/.test(r)) ((da = 3), (r = r.replace(/\b(?:al )?(?:massimo|massima)\b/, ' ')), (come ||= 'al massimo'));
+    else if (/\b(?:molto|forte|tanto)\b/.test(r)) ((da = 2), (r = r.replace(/\b(?:molto|forte|tanto)\b/, ' ')), (come ||= 'forte'));
+    else if (limite) da = 0;
+    if (!vuoto(r) || riduci) return null;
+    return {
+      titolo: `Comprimi${come ? ' ' + come : ''}`,
+      desc: limite ? `il livello migliore che sta sotto ${fmtSize(limite)}` : `livello «${LIVELLI[da].name}»`,
+      icona: 'compress',
+      tool: 'comprimi',
+      sicuro: !!come,
+      fai: 'comprimi',
+      limite,
+      da,
+      pesante: true,
+    };
+  },
+  t => {
+    const m = t.match(
+      /^(?:(?:aggiungi|metti|inserisci|scrivi)\s+(?:i |il )?(?:numer[oi]|numerazione)|numera|numer[oi] (?:di |delle )?pagin[ae]|numerazione|numeri)\b\s*(.*)$/,
+    );
+    if (!m) return null;
+    let r = m[1].replace(/^(?:di |delle |alle |le )?pagin[ae]\b/, ' ');
+    const o = {};
+    const via = (re, f) => {
+      const x = r.match(re);
+      if (!x) return;
+      f(x);
+      r = r.replace(re, ' ');
+    };
+    let v = 'b',
+      z = 'c',
+      posto = false;
+    via(/\b(?:senza|salta(?:ndo)?|tranne|esclus[ao]|eccetto) (?:la )?(?:copertina|prima(?: pagina)?)\b/, () => (o.skipFirst = true));
+    via(/\b(?:partendo |inizia(?:ndo)? |parti )?(?:da|dal|dal numero) (\d+)\b/, x => (o.start = +x[1]));
+    via(/\b(?:in )?alto\b/, () => ((v = 't'), (posto = true)));
+    via(/\b(?:in )?basso\b/, () => (posto = true));
+    via(/\b(?:a )?destra\b/, () => ((z = 'r'), (posto = true)));
+    via(/\b(?:a )?sinistra\b/, () => ((z = 'l'), (posto = true)));
+    via(/\b(?:al )?centro\b/, () => (posto = true));
+    via(/\bsolo (?:il )?numero\b/, () => (o.format = '{n}'));
+    if (!vuoto(r)) return null;
+    o.pos = v + z;
+    const extra = [o.start ? `da ${o.start}` : null, o.skipFirst ? 'senza la prima pagina' : null].filter(Boolean);
+    return {
+      titolo: `Aggiungi i numeri di pagina ${POSTI[o.pos]}${extra.length ? ', ' + extra.join(', ') : ''}`,
+      desc: `«${(o.format || NUMERI.format).replace('{n}', o.start || 1).replace('{N}', '…')}»`,
+      icona: 'hash',
+      tool: 'numeri',
+      sicuro: posto || extra.length > 0 || /^(?:numera |aggiungi|metti|inserisci)/.test(t),
+      fai: 'numeri',
+      opz: o,
+    };
+  },
+  (t, com) => {
+    const m = com.match(/^\s*(?:(?:aggiungi|metti|inserisci|scrivi)\s+)?(?:la\s+|una\s+)?(?:filigrana|watermark)\s+(.+)$/i);
+    if (!m) return null;
+    let testo = m[1].trim(),
+      layout = 'diag';
+    for (const [re, l] of [
+      [/[\s,]+(?:in\s+)?diagonale$/i, 'diag'],
+      [/[\s,]+al\s+centro$/i, 'center'],
+      [/[\s,]+in\s+basso$/i, 'bottom'],
+      [/[\s,]+ripetut[ao]$/i, 'tile'],
+    ])
+      if (re.test(testo)) ((testo = testo.replace(re, '')), (layout = l));
+    testo = testo
+      .replace(/^(?:con (?:scritto|il testo) )/i, '')
+      .replace(/^[«"“']+|[»"”']+$/g, '')
+      .trim();
+    if (!testo || /^(?:pdf|su|sul|a|al)\b/i.test(testo) || testo.length > 60) return null;
+    if (testo === testo.toLowerCase() && testo.length <= 14) testo = testo.toUpperCase();
+    return {
+      titolo: `Filigrana «${testo}» ${{ diag: 'in diagonale', center: 'al centro', bottom: 'in basso', tile: 'ripetuta' }[layout]}`,
+      desc: 'su tutte le pagine, leggera',
+      icona: 'type',
+      tool: 'filigrana',
+      sicuro: true,
+      fai: 'filigrana',
+      opz: { kind: 'text', text: testo, layout },
+    };
+  },
+  (t, com) => {
+    const m = t.match(/^(oscura(?:re)?|censura(?:re)?|nascond(?:i|ere)|anonimizza(?:re)?|annerisci)\b\s*(.*)$/);
+    if (!m) return null;
+    let r = m[2];
+    const base = { icona: 'redact', tool: 'oscura', fai: 'oscura', fuori: true };
+    const cats = [];
+    for (const [c, re] of DATI)
+      if (re.test(r)) {
+        cats.push(c);
+        r = r.replace(re, ' ');
+      }
+    if (cats.length && vuoto(r.replace(/\btutt[iaeo]\b/g, ' ')))
+      return {
+        ...base,
+        titolo: `Oscura ${LISTA(cats.map(c => (c === 'iban' ? 'IBAN' : dentro(PiiKit.CATS[c]))))}`,
+        desc: 'li trovo, li controlli e confermi',
+        sicuro: true,
+        cats,
+      };
+    if (vuoto(m[2].replace(/\bdati (?:sensibili|personali)\b|\btutt[iaeo]\b|\bdati\b/g, ' ')))
+      return {
+        ...base,
+        titolo: 'Oscura i dati sensibili',
+        desc: 'li trovo, li controlli e confermi',
+        sicuro: /anonim/.test(m[1]) || /\bdati\b/.test(m[2]),
+        cats: null,
+      };
+    // il resto è il testo da cercare, scritto com'è
+    const testo = com
+      .trim()
+      .replace(/^\S+\s+/, '')
+      .replace(/^(?:il nome|la parola|le parole|il testo|tutti i)\s+/i, '')
+      .replace(/^[«"“']+|[»"”']+$/g, '')
+      .trim();
+    // «oscura pdf», «oscura documento»: si cerca lo strumento
+    if (testo.length < 3 || vuoto(pulisci(testo))) return null;
+    return { ...base, titolo: `Oscura «${testo}» ovunque compare`, desc: 'lo trovo, controlli e confermi', sicuro: true, testo };
+  },
+  t => {
+    const m = t.match(
+      /^(?:rendi(?:lo)?(?: (?:il )?(?:documento|pdf|file))? ricercabile|(?:fai (?:l')?)?ocr|riconosci (?:il )?testo|leggi (?:la )?scansione)\b\s*(.*)$/,
+    );
+    if (!m || !vuoto(m[1])) return null;
+    return {
+      titolo: 'Rendi ricercabile (OCR)',
+      desc: 'legge le pagine scansionate',
+      icona: 'ocr',
+      tool: 'ocr',
+      sicuro: t !== 'ocr',
+      fai: 'ocr',
+      pesante: true,
+    };
+  },
+  t => {
+    const m = t.match(
+      /^((?:converti|trasforma|salva|esporta|fai|porta)(?:lo)?\s+)?(?:(?:il |questo )?(?:documento|file|pdf) )?(?:in |come )?pdf ?[/-]? ?a(?: ?-? ?([123]) ?b?)?$/,
+    );
+    if (!m) return null;
+    return {
+      titolo: `Converti in PDF/A${m[2] ? '-' + m[2] : ''}`,
+      desc: 'per la conservazione e gli uffici',
+      icona: 'pdfa',
+      tool: 'pdfa',
+      sicuro: !!m[1],
+      fai: 'pdfa',
+      parte: +m[2] || 1,
+      pesante: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:converti|trasforma|esporta|salva)(?:lo)?\s+(?:(?:il |questo )?(?:documento|file|pdf) )?(?:in |come )?(word|docx|excel|xlsx)$/);
+    if (!m) return null;
+    const w = /word|docx/.test(m[1]);
+    return {
+      titolo: `Converti in ${w ? 'Word' : 'Excel'}`,
+      desc: 'apre lo strumento e parte subito',
+      icona: w ? 'textedit' : 'table',
+      tool: w ? 'word' : 'excel',
+      sicuro: true,
+      fai: 'converti',
+      fuori: true,
+    };
+  },
+  /* —— la barra —— */
+  (t, com) => {
+    const m = com.match(/^\s*(?:rinomina(?:lo)?|chiama(?:lo)?)\s+(?:(?:il\s+)?(?:documento|file|pdf)\s+)?(?:in\s+|come\s+)?(.+)$/i);
+    if (!m) return null;
+    const nome = m[1]
+      .replace(/^[«"“']+|[»"”']+$/g, '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\.pdf$/i, '');
+    return nome.length > 1 && !vuoto(pulisci(nome))
+      ? { titolo: `Rinomina in «${nome}.pdf»`, icona: 'edit', sicuro: true, fai: 'rinomina', nome, fuori: true }
+      : null;
+  },
+  t => {
+    const m = t.match(
+      /^(?:vai|salta|apri|mostra(?:mi)?)?\s*(?:a |alla |al |la )?(?:pagina|pag\.?) (\d+|ultima)$|^(?:vai|salta) (?:a |alla )(?:pagina )?(\d+|prima|ultima|fine|inizio)(?: pagina)?$/,
+    );
+    if (!m) return null;
+    const x = m[1] || m[2],
+      spec = /\d/.test(x) ? { k: 'lista', t: x } : { k: 'una', q: /ultima|fine/.test(x) ? 'ultima' : 'prima' };
+    return { titolo: `Vai a${dette(spec).replace(/^la /, 'lla ').replace(/^l’/, 'll’')}`, icona: 'eye', sicuro: true, fai: 'vai', pagine: spec, fuori: true };
+  },
+  t => {
+    const AZIONI = [
+      [/^(?:scarica|salva)(?:lo)?$/, 'Scarica il documento', 'download', 'scarica'],
+      [/^(?:condividi|invia|manda)(?:lo)?$/, 'Condividi il documento', 'share', 'condividi'],
+      [/^(?:annulla|torna indietro|indietro)$/, 'Annulla l’ultimo passaggio', 'undo', 'annulla'],
+      [/^(?:versioni|cronologia|storia)$/, 'Vedi le versioni del documento', 'clock', 'versioni'],
+      [/^(?:chiudi|chiudilo)$/, 'Chiudi il documento', 'x', 'chiudi'],
+    ];
+    const s = t.replace(/\s+(?:il |questo |del |ultima |ultimo |l')?(?:documento|file|pdf|passaggio|modifica)$/, '');
+    const a = AZIONI.find(([re]) => re.test(s));
+    return a ? { titolo: a[1], icona: a[2], fai: a[3], sicuro: true, fuori: true } : null;
+  },
+];
+
+/* ---------- la frase intera ---------- */
+export const contesto = () => {
+  const v = Flow.current(),
+    V = Moduli.Viewer?.current,
+    N = v?.pages || 0;
+  return { N, pagina: V?.el?.isConnected ? V.page : 1, scelte: N ? Scelte.prendi(N) : null, v };
+};
+function uno(frase) {
+  const t = pulisci(frase);
+  if (!t) return null;
+  for (const r of REGOLE) {
+    const c = r(t, frase);
+    if (c) return c;
+  }
+  return null;
+}
+/* «ruota la 2 a destra e poi comprimi per PEC» → un comando con i suoi passi; null se la frase non è un comando.
+   { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...] } */
+export function capisci(frase, ctx = contesto()) {
+  if (!Flow.active() || String(frase).trim().length < 3) return null;
+  const pezzi = String(frase)
+    .split(/\s*[,;]?\s+(?:e\s+)?poi\s+|\s*;\s*/i)
+    .filter(x => x.trim());
+  const passi = pezzi.map(uno);
+  if (!passi.length || passi.some(p => !p)) return null;
+  // un passo che porta fuori dal documento (estrai, scarica, apri uno strumento) può stare solo in fondo
+  if (passi.slice(0, -1).some(p => p.fuori)) return null;
+  const primo = passi[0];
+  let ko = '',
+    quante = 0;
+  if (ctx.N && primo.pagine)
+    try {
+      quante = risolvi(primo.pagine, ctx.N, ctx).length;
+      if (!quante) ko = 'Il documento non ha pagine così';
+      if (primo.fai === 'elimina' && quante >= ctx.N) ko = 'Il documento non può restare senza pagine';
+      if (primo.dove?.spec) risolvi(primo.dove.spec, ctx.N, ctx);
+    } catch (e) {
+      ko = e.message;
+    }
+  if (primo.fai === 'annulla' && !(Flow.state()?.cur > 0)) ko = 'Non c’è niente da annullare';
+  if (ctx.N && primo.modo?.dopo >= ctx.N) ko = `Il documento ha ${plural(ctx.N, 'pagina', 'pagine')}`;
+  return {
+    passi,
+    ko,
+    titolo: passi.map((p, i) => (i ? dentro(p.titolo) : p.titolo)).join(', poi '),
+    desc:
+      ko ||
+      (passi.length > 1
+        ? `${passi.length} passaggi, uno dopo l’altro`
+        : primo.desc || (quante > 1 ? `${quante} pagine · subito` : primo.fuori ? 'subito' : 'subito, con Annulla')),
+    icona: primo.icona,
+    tool: primo.tool,
+    pesante: passi.some(p => p.pesante),
+    sicuro: passi.length > 1 || primo.sicuro,
+  };
+}
+/* qualche frase da provare, adatta al documento */
+export function esempi(ctx = contesto()) {
+  const N = ctx.N;
+  const tutti = [
+    N > 4 ? 'ruota 3-5 a destra' : N > 1 ? 'ruota la 2 a destra' : 'ruota a destra',
+    'comprimi per PEC',
+    'oscura codici fiscali',
+    'aggiungi numeri in basso a destra',
+    'filigrana BOZZA',
+    N > 3 ? 'estrai le prime 3' : N > 1 ? 'estrai la prima pagina' : 'converti in Word',
+  ];
+  return IS_TOUCH && innerWidth < 760 ? tutti.slice(0, 4) : tutti; // sul telefono poche: sotto ci sono i recenti
+}
+export const Comandi = { capisci, esempi, esegui, contesto, risolvi };

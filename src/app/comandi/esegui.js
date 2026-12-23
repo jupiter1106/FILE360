@@ -1,0 +1,264 @@
+import { pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
+import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, toast } from '../avvio.js';
+import { contesto, risolvi } from '../comandi.js';
+import { comprimiSotto, notaPeso } from '../comprimi.js';
+import { Flow, changed, docAttivo } from '../documento-attivo.js';
+import { Busy, withBusy } from '../lavori.js';
+import { degrees } from '../librerie.js';
+import { apriCon } from '../menu-pagina.js';
+import { nav } from '../navigazione.js';
+/* Comandi di Ctrl+K: l'esecuzione. Ogni passo che cambia il documento prende i byte e restituisce { bytes, label, vai },
+   senza toccare la pagina: così più passi si concatenano, e quelli pesanti girano in sottofondo mentre si lavora. */
+
+const base = () => stripExt(Flow.current().name);
+const detteBrevi = l => (l.length === 1 ? `Pagina ${l[0]}` : plural(l.length, 'pagina', 'pagine'));
+const concorda = (l, una, tante) => (l.length === 1 ? una : tante);
+
+// riscrive l'ordine delle pagine dentro lo stesso documento (moduli, segnalibri e collegamenti restano)
+function riordina(pdf, ordine) {
+  const pp = pdf.getPages();
+  for (let i = pp.length - 1; i >= 0; i--) pdf.removePage(i);
+  ordine.forEach(i => pdf.addPage(pp[i]));
+}
+const suPdf = fa => async (bytes, c, ctx) => {
+  const pdf = await loadLib(bytes),
+    N = pdf.getPageCount();
+  const r = await fa(pdf, c, { ...ctx, N }, N);
+  return { bytes: await saveDoc(pdf), ...r };
+};
+const PASSI = {
+  ruota: suPdf((pdf, c, ctx, N) => {
+    const l = risolvi(c.pagine, N, ctx);
+    for (const n of l) {
+      const p = pdf.getPage(n - 1);
+      p.setRotation(degrees((((p.getRotation().angle + c.gradi) % 360) + 360) % 360));
+    }
+    return { label: `${detteBrevi(l)} ${concorda(l, 'ruotata', 'ruotate')}`, vai: l.includes(ctx.pagina) ? ctx.pagina : l[0] };
+  }),
+  elimina: suPdf((pdf, c, ctx, N) => {
+    const l = risolvi(c.pagine, N, ctx).sort((a, b) => b - a);
+    if (l.length >= N) throw new Error('Il documento non può restare senza pagine');
+    l.forEach(n => pdf.removePage(n - 1));
+    return { label: `${detteBrevi(l)} ${concorda(l, 'eliminata', 'eliminate')}`, vai: Math.min(l.at(-1), N - l.length) };
+  }),
+  tieni: suPdf((pdf, c, ctx, N) => {
+    const l = new Set(risolvi(c.pagine, N, ctx));
+    for (let n = N; n > 0; n--) if (!l.has(n)) pdf.removePage(n - 1);
+    return { label: `Tenute solo ${plural(l.size, 'pagina', 'pagine')}`, vai: 1 };
+  }),
+  duplica: suPdf(async (pdf, c, ctx, N) => {
+    const l = risolvi(c.pagine, N, ctx).sort((a, b) => b - a);
+    for (const n of l) pdf.insertPage(n, (await pdf.copyPages(pdf, [n - 1]))[0]);
+    return { label: `${detteBrevi(l)} ${concorda(l, 'duplicata', 'duplicate')}`, vai: l.at(-1) + 1 };
+  }),
+  sposta: suPdf((pdf, c, ctx, N) => {
+    const l = risolvi(c.pagine, N, ctx),
+      altre = Array.from({ length: N }, (_, i) => i + 1).filter(n => !l.includes(n));
+    let i = c.dove.inizio ? 0 : altre.length;
+    if (c.dove.spec) {
+      const q = risolvi(c.dove.spec, N, ctx),
+        k = altre.indexOf(c.dove.dopo ? q.at(-1) : q[0]);
+      if (k < 0) throw new Error('Le pagine da spostare e il punto dove metterle sono gli stessi');
+      i = k + (c.dove.dopo ? 1 : 0);
+    }
+    altre.splice(i, 0, ...l);
+    riordina(
+      pdf,
+      altre.map(n => n - 1),
+    );
+    return { label: `${detteBrevi(l)} ${concorda(l, 'spostata', 'spostate')}`, vai: i + 1 };
+  }),
+  inverti: suPdf((pdf, c, ctx, N) => {
+    riordina(
+      pdf,
+      Array.from({ length: N }, (_, i) => N - 1 - i),
+    );
+    return { label: 'Ordine invertito', vai: 1 };
+  }),
+  bianca: suPdf((pdf, c, ctx, N) => {
+    const n = c.dove === 'inizio' ? 0 : c.dove === 'fondo' ? N : risolvi(c.pagine, N, ctx).at(-1),
+      p = pdf.getPage(Math.max(0, n - 1)),
+      { width, height } = p.getSize();
+    pdf.insertPage(n, p.getRotation().angle % 180 ? [height, width] : [width, height]);
+    return { label: 'Pagina bianca aggiunta', vai: n + 1 };
+  }),
+  async numeri(bytes, c) {
+    const { numeraPdf } = await carica('numeraPdf');
+    return { bytes: await numeraPdf(bytes, c.opz, base()), tool: 'numeri' };
+  },
+  async filigrana(bytes, c) {
+    const { Filigrana } = await carica('Filigrana');
+    return { bytes: (await Filigrana.apply(bytes, c.opz)).bytes, tool: 'filigrana' };
+  },
+  async raddrizza(bytes, c, ctx, avanza) {
+    const { Pipeline } = await carica('Pipeline');
+    const r = await conMotore(w => Pipeline.orient(bytes, w, avanza));
+    return r.n
+      ? { bytes: r.bytes, label: `${plural(r.n, 'pagina raddrizzata', 'pagine raddrizzate')}`, tool: 'ruota' }
+      : { niente: 'Le pagine sono già dritte' };
+  },
+  async comprimi(bytes, c, ctx, avanza) {
+    const { openPdf } = await carica('openPdf');
+    const d = await openPdf(new File([bytes], Flow.current()?.name || 'documento.pdf', { type: 'application/pdf' }));
+    try {
+      if (c.limite && d.size <= c.limite) return { niente: 'Pesa già meno del limite: puoi inviarlo così' };
+      const r = await comprimiSotto([d], c.limite, { da: c.da, avanza });
+      if (r.esiti[0].invariato) return { niente: 'Il file è già alleggerito al massimo per questo livello' };
+      return { bytes: r.esiti[0].bytes, tool: 'comprimi', nota: r.oltre ? notaPeso(r, c.limite) : '' };
+    } finally {
+      d.pdfjs.destroy?.();
+    }
+  },
+  async ocr(bytes, c, ctx, avanza) {
+    const { Pipeline } = await carica('Pipeline');
+    const r = await conMotore(w => Pipeline.ocr(bytes, Flow.current()?.name || 'documento.pdf', w, avanza));
+    return r.n ? { bytes: r.bytes, tool: 'ocr' } : { niente: 'Il testo c’è già in tutte le pagine: è già ricercabile' };
+  },
+  async pdfa(bytes, c, ctx, avanza) {
+    const { Pipeline } = await carica('Pipeline');
+    const r = await Pipeline.pdfa(bytes, Flow.current()?.name || 'documento.pdf', c.parte, avanza);
+    return r.already ? { niente: 'È già un PDF/A valido' } : { bytes: r.bytes, tool: 'pdfa', label: `Convertito in PDF/A-${c.parte}` };
+  },
+};
+// il motore dell'OCR parte solo se serve e si chiude alla fine
+async function conMotore(fa) {
+  const { makeOcrWorker } = await carica('makeOcrWorker');
+  let w = null;
+  try {
+    return await fa(() => (w ||= makeOcrWorker(new Set(['ita']), 300)));
+  } finally {
+    w?.then(x => x.terminate()).catch(() => {});
+  }
+}
+
+/* ---------- i passi che portano fuori dal documento ---------- */
+const FUORI = {
+  async estrai(c, ctx) {
+    const v = Flow.current(),
+      l = risolvi(c.pagine, ctx.N, ctx);
+    const bytes = await withBusy('Estrazione delle pagine…', () =>
+      pdfWithPages(
+        v.bytes,
+        l.map(n => n - 1),
+      ),
+    );
+    if (bytes) showExtracted({ base: stripExt(v.name), positions: l, extracted: bytes });
+  },
+  async dividi(c, ctx) {
+    const v = Flow.current(),
+      N = ctx.N,
+      { modo } = c;
+    if (modo.parti > N) return toast(`Il documento ha solo ${plural(N, 'pagina', 'pagine')}`, 'error');
+    const tagli = [];
+    if (modo.dopo) tagli.push(0, modo.dopo);
+    else if (modo.parti) for (let k = 0; k < modo.parti; k++) tagli.push(Math.round((k * N) / modo.parti));
+    else for (let i = 0; i < N; i += modo.ogni) tagli.push(i);
+    if (tagli.length < 2) return toast(`Il documento ha ${plural(N, 'pagina', 'pagine')}: resterebbe un file solo`, 'error');
+    const outs = await withBusy('Divisione in corso…', async () => {
+      const r = [];
+      for (const [k, da] of tagli.entries()) {
+        const idx = Array.from({ length: (tagli[k + 1] ?? N) - da }, (_, i) => da + i);
+        r.push({ name: `${stripExt(v.name)}-${k + 1}.pdf`, bytes: await pdfWithPages(v.bytes, idx), info: plural(idx.length, 'pagina', 'pagine') });
+        Busy.set((k + 1) / tagli.length, `File ${k + 1} di ${tagli.length}`);
+      }
+      return r;
+    });
+    if (outs)
+      showResult(outs, { zipName: `${stripExt(v.name)}-diviso.zip`, title: 'Documento diviso', note: 'Il documento aperto resta com’è.', _fromJob: true });
+  },
+  oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
+  async converti(c) {
+    await Flow.go(c.tool);
+    // lo strumento legge il documento, poi parte da solo
+    for (let i = 0; i < 100 && Stato.strumento === c.tool; i++) {
+      const b = document.querySelector('.stage .btn-run');
+      if (b && !b.disabled && !Busy.el) return b.click();
+      await new Promise(r => setTimeout(r, 100));
+    }
+  },
+  rinomina(c) {
+    docAttivo.S.versions.forEach(x => (x.name = c.nome + '.pdf'));
+    changed();
+    toast(`Il documento ora si chiama «${c.nome}.pdf»`);
+  },
+  vai(c, ctx) {
+    const n = risolvi(c.pagine, ctx.N, ctx)[0],
+      V = Moduli.Viewer?.current;
+    if (V?.el?.isConnected) return V.go(n);
+    Flow.vediPagina(n);
+    docAttivo.skipGuard = true;
+    nav('documento');
+  },
+  scarica: () => Flow.downloadCurrent(),
+  condividi: () => carica('SpazioLavoro').then(m => m.SpazioLavoro.condividi()),
+  annulla: () => (docAttivo.S.cur > 0 ? tornaA(docAttivo.S.versions[docAttivo.S.cur - 1]) : toast('Non c’è niente da annullare')),
+  versioni: () => Flow.showHistory(),
+  async chiudi() {
+    if (!(await Flow.closeDoc())) return;
+    docAttivo.skipGuard = true;
+    nav('');
+  },
+};
+const tornaA = v => carica('SpazioLavoro').then(m => m.SpazioLavoro.tornaA(v));
+
+/* esegue un comando capito da capisci() */
+export async function esegui(cmd) {
+  if (cmd.ko || !Flow.active()) return;
+  // le modifiche in sospeso nello strumento aperto si applicano prima, come cambiando strumento
+  if (Stato.strumento && Flow.dirty() && !(await Flow.applyPending(null))) return;
+  const dentro = cmd.passi.filter(p => !p.fuori),
+    fuori = cmd.passi.find(p => p.fuori);
+  if (dentro.length) {
+    const fatto = await sulDocumento(cmd, dentro);
+    if (!fatto) return;
+  }
+  if (fuori) {
+    const v = Flow.current();
+    await v.letta;
+    await FUORI[fuori.fai](fuori, { ...contesto(), N: v.pages || 1 });
+  }
+}
+async function sulDocumento(cmd, passi) {
+  const { SpazioLavoro } = await carica('SpazioLavoro');
+  const giro = async () => {
+    const v = Flow.current(),
+      ctx = contesto(),
+      versioni = [],
+      note = [];
+    let bytes = v.bytes;
+    for (const [i, p] of passi.entries()) {
+      Busy.check();
+      const r = await PASSI[p.fai](bytes, p, ctx, (f, m) => Busy.set(f == null ? null : (i + f) / passi.length, m));
+      if (r.nota || r.niente) note.push(r.nota || r.niente);
+      if (r.niente) continue;
+      bytes = r.bytes;
+      if (r.vai) ctx.pagina = r.vai;
+      versioni.push({ bytes, tool: r.tool || p.tool, label: r.label });
+    }
+    const nota = note.join('. ');
+    if (!versioni.length) {
+      toast(nota || 'Niente da cambiare');
+      return null;
+    }
+    // anche come file, se quando il lavoro finisce il documento è stato chiuso
+    return { versioni, vai: ctx.pagina, nota, outputs: [{ name: `${stripExt(v.name)}-nuovo.pdf`, bytes }], opts: { title: cmd.titolo } };
+  };
+  if (!cmd.pesante) {
+    const r = await withBusy(cmd.titolo + '…', giro);
+    return !!r && SpazioLavoro.usa(r);
+  }
+  // pesante: in sottofondo, con il pallino nel menu; il risultato entra da solo se nel frattempo il documento non è cambiato
+  const seguito = cmd.passi.length > passi.length;
+  if (!seguito) toast(`${cmd.titolo}: ci penso in sottofondo, tu continua pure`);
+  let esito = null; // con un passo dopo (scarica, estrai…) si aspetta il risultato
+  await withBusy(cmd.titolo + '…', giro, {
+    cancellable: true,
+    sfondo: !seguito,
+    tool: passi.find(p => p.pesante).tool,
+    subject: Flow.current().name,
+    bytes: Flow.current().bytes.length,
+    comando: () => esegui(cmd),
+    ...(seguito ? { fatto: r => (esito = r) } : {}),
+  });
+  return !!esito && SpazioLavoro.usa(esito);
+}
