@@ -1,4 +1,4 @@
-import { download, fmtSize, iconBtn, modal, plural } from './avvio.js';
+import { download, fmtSize, iconBtn, modal, plural, stampa, stampabile } from './avvio.js';
 import { Preview } from './documento-attivo.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
@@ -420,6 +420,14 @@ export const PreviewCorpo = (() => {
           'div',
           { class: 'pvw-head' },
           h('div', { class: 'pvw-t' }, h('span', { class: 'sec-t' }, 'Anteprima'), h('h3', { title: o.name }, o.name), info),
+          stampabile(o)
+            ? h(
+                'button',
+                { class: 'btn pvw-st', title: 'Stampa (Ctrl+P)', 'aria-label': 'Stampa', onclick: () => stampa(o) },
+                ic('print', 17),
+                h('span', { class: 'pvw-dl' }, 'Stampa'),
+              )
+            : null,
           h('button', { class: 'btn primary', onclick: dl }, ic('download', 17), h('span', { class: 'pvw-dl' }, 'Scarica')),
           iconBtn('x', 'Chiudi l’anteprima', () => m.close()),
         ),
@@ -437,6 +445,13 @@ export const PreviewCorpo = (() => {
       },
     );
     m.box.classList.add('pvw');
+    // Ctrl+P stampa il file che si guarda, non la pagina di file360
+    if (stampabile(o))
+      m.box.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'p') return;
+        e.preventDefault();
+        stampa(o);
+      });
     const status = t => {
       info.textContent = t;
     };

@@ -1,7 +1,7 @@
 import { Apri } from '../apri.js';
 import { Moduli, cameraButton, carica, fmtSize, iconBtn, isImage, isPdf, osservaDoc, plural, toast } from '../avvio.js';
 import { Counter, KIND_COLOR, KIND_LABEL, attivo, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
-import { downloadCurrent } from './barra.js';
+import { downloadCurrent, printCurrent } from './barra.js';
 import { closeDoc, confirmReplace, cur, dirty, end, go, start } from './versioni.js';
 import { Finestre } from '../finestre.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
@@ -237,8 +237,14 @@ export function homePanel() {
             h(
               'div',
               { class: 'row wb-docacts' },
-              h('button', { class: 'btn sm primary wb-riprendi', onclick: () => nav('documento') }, ic('eye', 15), 'Riprendi il lavoro'),
+              h(
+                'button',
+                { class: 'btn sm primary wb-riprendi', style: { gridColumn: '1/-1' }, onclick: () => nav('documento') },
+                ic('eye', 15),
+                'Riprendi il lavoro',
+              ),
               h('button', { class: 'btn sm', onclick: downloadCurrent }, ic('download', 15), 'Scarica'),
+              h('button', { class: 'btn sm', onclick: printCurrent }, ic('print', 15), 'Stampa'),
               h('button', { class: 'btn sm ghost', onclick: () => input.click() }, ic('upload', 15), 'Apri un altro file'),
               h(
                 'button',
