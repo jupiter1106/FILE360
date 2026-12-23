@@ -438,11 +438,11 @@ export async function startPagine(stage, files, tool, opt = {}) {
     selBar.classList.toggle('on', picked.length > 0);
     selCount.replaceChildren(
       ...(picked.length
-        ? [`${picked.length}${telefono.matches ? '/' : ' di '}${tt.length}`, h('span', { class: 'l-d' }, ' selezionate')]
+        ? [`${picked.length}${corta ? '/' : ' di '}${tt.length}`, h('span', { class: 'l-d' }, ' selezionate')]
         : [plural(tt.length, 'pagina', 'pagine')]),
     );
     // con una selezione la barra tiene su una riga le azioni sulle pagine: «Seleziona tutto» passa in «Altro»
-    allBtn.hidden = picked.length === tt.length || (picked.length > 0 && (A.aperto || telefono.matches));
+    allBtn.hidden = picked.length === tt.length || (picked.length > 0 && (A.aperto || corta));
     dilaSel.hidden = dilaCopia.hidden = !picked.length || !A.aperto;
     noneBtn.hidden = !picked.length;
     [delSel, cutSel, altro].forEach(b => {
@@ -455,7 +455,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
       picked.length === 1 ? 'Ruota la pagina selezionata' : picked.length ? `Ruota le ${picked.length} pagine selezionate` : 'Ruota tutte le pagine';
   }
   // barra di selezione sopra le pagine: sempre a portata, anche con tante pagine
-  const telefono = matchMedia('(max-width: 760px)');
+  // poco posto (telefono, menu aperto, due documenti): i pulsanti restano su una riga con le sole icone
+  let corta = innerWidth <= 760;
   const selCount = h('span', { class: 'ord-count', 'aria-live': 'polite' });
   const allBtn = h(
     'button',
@@ -482,7 +483,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
         updSel();
       },
     },
-    telefono.matches ? ic('x', 17) : 'Nessuna',
+    h('span', { class: 'l-m' }, ic('x', 17)),
+    h('span', { class: 'l-d' }, 'Nessuna'),
   );
   const tutteM = h('button', { class: 'btn sm', onclick: () => allBtn.onclick() }, ic('check', 15), 'Seleziona tutto');
   const invBtn = h(
@@ -596,7 +598,28 @@ export async function startPagine(stage, files, tool, opt = {}) {
     document.removeEventListener('pointerdown', chiudiAltro);
     document.removeEventListener('keydown', chiudiAltro);
   });
-  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, h('span', { class: 'grow' }), dilaSel, rotL, rotR, cutSel, delSel, altro);
+  const selBar = h(
+    'div',
+    { class: corta ? 'ord-selbar corta' : 'ord-selbar' },
+    selCount,
+    allBtn,
+    noneBtn,
+    h('span', { class: 'grow' }),
+    dilaSel,
+    rotL,
+    rotR,
+    cutSel,
+    delSel,
+    altro,
+  );
+  const misura = new ResizeObserver(([x]) => {
+    const c = innerWidth <= 760 || (x.contentRect.width > 0 && x.contentRect.width < 560);
+    if (c === corta) return;
+    selBar.classList.toggle('corta', (corta = c));
+    updSel();
+  });
+  misura.observe(selBar);
+  onLeave(() => misura.disconnect());
   // tastiera: Ctrl+A tutte, Esc nessuna, Canc elimina le selezionate, R gira, Ctrl+D duplica
   const onKey = ev => {
     if (!grid.isConnected || ev.target.closest?.('input,textarea,select,[contenteditable="true"]') || document.querySelector('.scrim')) return;

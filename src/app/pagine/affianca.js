@@ -228,8 +228,10 @@ export function affiancaPagine(C) {
       testaB.replaceChildren(h('div', { style: RIGA }, testo('b'), strumenti));
       return;
     }
-    testaA.replaceChildren(h('div', { style: RIGA }, titolo('a', 0), testo('a')));
-    testaB.replaceChildren(h('div', { style: RIGA }, titolo('b', B.d), testo('b'), strumenti));
+    // colonne strette: del numero di pagine resta solo il numero, il nome conta di più
+    const quante = colB.clientWidth < 340 ? l => h('span', { class: 'muted small', style: { flex: 'none' } }, String(lista(l).length)) : testo;
+    testaA.replaceChildren(h('div', { style: RIGA }, titolo('a', 0), quante('a')));
+    testaB.replaceChildren(h('div', { style: RIGA }, titolo('b', B.d), quante('b'), strumenti));
   }
   // computer: due colonne che scorrono ognuna per conto suo, alte quanto lo spazio che c'è
   function disponi() {

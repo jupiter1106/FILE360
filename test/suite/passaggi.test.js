@@ -104,7 +104,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     erroriDi(page);
   });
 
-  await prova('due passaggi sullo stesso punto: si sceglie; Oscura resta oscurato; Compila resta compilato', async () => {
+  await prova('due passaggi sullo stesso punto: si sceglie; ciò che è oscurato resta oscurato', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page);
     // lo stesso pezzo di pagina cambiato due volte: «prima» sposta un testo, «dopo» ne cambia il colore
@@ -125,16 +125,25 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // numeri, poi Oscura vera sul codice fiscale: tolti i numeri il dato resta oscurato
     await page.evaluate(() => fai('aggiungi numeri in alto'));
     await scegli(page, 'oscura'); await page.waitForSelector('.v-overlay'); await page.waitForTimeout(400);
-    const ov = await page.locator('.v-overlay').first().boundingBox();
-    await page.mouse.move(ov.x + ov.width * 0.05, ov.y + ov.height * 0.75); await page.mouse.down(); await page.mouse.move(ov.x + ov.width * 0.95, ov.y + ov.height * 0.95, { steps: 6 }); await page.mouse.up();
-    await page.click('.stage .btn-run'); await page.waitForTimeout(400);
-    if (await page.locator('.modal .btn.primary').count()) await page.locator('.modal .btn.primary').last().click();
+    await page.click('.stage .btn-run'); await page.locator('.stage .btn-run', { hasText: /^Oscura \d/ }).click({ timeout: 30000 });
     await page.waitForFunction(() => window.pila().includes('Dati oscurati'), null, { timeout: 30000 });
     ok(!/RSSMRA/.test((await page.evaluate(() => testi()))[0]), 'non era oscurato');
     await page.evaluate(() => { togli(1); }); await page.waitForTimeout(1200);
     if (await m.count()) await m.getByText('Toglilo dove si può').click();
     await pila(page, ['Originale', 'Dati oscurati']);
     ok(!/RSSMRA/.test((await page.evaluate(() => testi()))[0]), 'togliendo i numeri è tornato il dato oscurato');
+    erroriDi(page);
+  });
+
+  await prova('Compila sopra i numeri: tolti i numeri, il modulo resta compilato', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'modulo.pdf'); await page.evaluate(() => fai('aggiungi numeri in alto'));
+    await scegli(page, 'moduli'); await page.waitForSelector('.v-overlay .fi', { timeout: 30000 }); await page.waitForTimeout(1000);
+    await page.locator('.v-overlay .fi').first().click(); await page.keyboard.type('Zorro Prova'); await page.waitForTimeout(300);
+    await page.click('.sl-voce[data-id="documento"]'); await page.waitForFunction(() => window.pila().length === 3, null, { timeout: 20000 });
+    await page.evaluate(() => togli(1)); await page.waitForFunction(() => window.pila().length === 2, null, { timeout: 10000 });
+    const r = await page.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise, f = await d.getFieldObjects(); return { v: Object.values(f || {}).flat().map(x => x.value).filter(Boolean).join(), t: (await testi())[0] }; });
+    ok(/Zorro Prova/.test(r.v + r.t) && !/Pagina 1 di 1/.test(r.t), JSON.stringify(r));
     erroriDi(page);
   });
 

@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.37',
+    nome: 'Torna sui tuoi passi',
+    data: '2026-12-23',
+    punti: [
+      ['nuovo', 'Sotto il documento ci sono i passaggi che hai fatto: con un clic torni a uno qualunque, con Annulla e Ripeti vai avanti e indietro.'],
+      ['nuovo', 'Togli un passaggio in mezzo con la ✕: quelli dopo restano. Se due hanno cambiato lo stesso punto, scegli tu quale tenere.'],
+      ['nuovo', 'Cambia un passaggio già fatto con la matita: i numeri di pagina, la filigrana, il testo. Quelli dopo si rifanno da soli.'],
+      ['nuovo', 'In Pagine puoi affiancare un altro documento e trascinare le pagine dall’uno all’altro: «Applica» li salva tutti e due.', 'ordina'],
+      ['nuovo', 'I progetti ricordano anche i passaggi: riaprendo il documento puoi ancora toglierli o cambiarli.'],
+      ['meglio', 'Sul telefono «Annulla» è nella barra in alto e la barra delle pagine selezionate sta su una riga anche sugli schermi piccoli.'],
+      ['meglio', 'Le pagine e le parti che togli spariscono davvero dal file: non restano più nascoste dentro.'],
+    ],
+  },
+  {
     v: '2.36',
     nome: 'Più svelto, anche dal telefono',
     data: '2026-12-23',

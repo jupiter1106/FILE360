@@ -198,11 +198,17 @@ export async function unisci({ prima, nostro, loro, corr, tool }) {
         vo = voci(O, z.v),
         vt = voci(T, x.v),
         usa = disegno ?? (x.disegno === y.disegno ? scritto(O, z) : scritto(T, x)),
+        serve = k => new RegExp(k.split(' ')[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![^\\s()<>[\\]{}/%])').test(usa),
         metti = [],
         togli = [];
       for (const [k, w] of vo) {
         const h = O.di(w);
         if (h === B.di(vb.get(k))) continue;
+        // «loro» l'ha tolta (per esempio un'immagine oscurata): non torna di nascosto. Se il disegno la vuole ancora, si chiede
+        if (vb.has(k) && !vt.has(k)) {
+          if (serve(k)) return false;
+          continue;
+        }
         const c = vt.has(k) ? T.di(vt.get(k)) : '';
         if (c === h) continue;
         // un carattere cambiato da tutti e due: quello di «loro» ha già le lettere di prima e quelle nuove
@@ -212,8 +218,7 @@ export async function unisci({ prima, nostro, loro, corr, tool }) {
         }
         metti.push([k, w]);
       }
-      for (const k of vb.keys())
-        if (!vo.has(k) && vt.has(k) && !new RegExp(k.split(' ')[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![^\\s()<>[\\]{}/%])').test(usa)) togli.push(k);
+      for (const k of vb.keys()) if (!vo.has(k) && vt.has(k) && !serve(k)) togli.push(k);
       da.push(() => {
         // le risorse possono essere le stesse per più pagine: questa pagina ne ha una copia sua
         const R0 = ctx.lookup(x.v('Resources')),

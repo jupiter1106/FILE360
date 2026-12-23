@@ -15,13 +15,14 @@
 .cards .card .ord-chk{position:absolute;top:6px;right:6px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);color:transparent;cursor:pointer;touch-action:none;opacity:.75;transition:opacity .12s,background .12s}
 .cards .card:hover .ord-chk,.cards .card.sel .ord-chk{opacity:1}
 .cards .card.sel .ord-chk{background:var(--hue);border-color:var(--hue);color:#fff}
+.ord-selbar.corta .l-d{display:none}
+.ord-selbar.corta .l-m{display:inline}
 .seg.seg-wrap{display:grid;grid-template-columns:repeat(3,1fr)}
 @media (max-width:760px){
 .ord-selbar.on{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));top:auto;z-index:40;margin:0;box-shadow:var(--shadow)}
 .ord-selbar .btn.sm{font-size:14px}
 .ord-selbar{gap:4px;padding:6px 8px}
-.ord-selbar .l-d,.ord-selbar .grow{display:none}
-.ord-selbar .l-m{display:inline}
+.ord-selbar .grow{display:none}
 }
 }
 @layer ds{
