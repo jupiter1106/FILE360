@@ -15,6 +15,16 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.33.1',
+    nome: 'Menu che si allarga da solo',
+    data: '2026-12-23',
+    punti: [
+      ['meglio', 'Quando il menu degli strumenti è ridotto alle icone, passaci sopra col mouse: si allarga coi nomi e, uscendo, torna piccolo.'],
+      ['corretto', 'In Copia conforme le scelte di «Chi attesta» e «Dove» si vedono tutte: prima le ultime finivano fuori dallo schermo.', 'conforme'],
+      ['corretto', 'In Copia conforme «Avv.» non compare più da solo: il titolo davanti al nome lo scegli o lo scrivi tu, oppure lo lasci vuoto.', 'conforme'],
+    ],
+  },
+  {
     v: '2.33',
     nome: 'Il testo che fa spazio',
     data: '2026-12-22',
