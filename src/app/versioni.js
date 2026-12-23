@@ -15,6 +15,19 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.35',
+    nome: 'Il testo che torna al suo posto',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'In Modifica, quando accorci un paragrafo, quelli sotto che erano scesi risalgono, come in Word, ma mai più in alto di dov’erano.',
+        'modifica',
+      ],
+      ['nuovo', 'Se sotto manca poco posto, l’avviso di Modifica ha «Stringi per farlo stare»: le righe del paragrafo si avvicinano quanto basta.', 'modifica'],
+    ],
+  },
+  {
     v: '2.34.3',
     nome: 'Stampa ovunque',
     data: '2026-12-23',
