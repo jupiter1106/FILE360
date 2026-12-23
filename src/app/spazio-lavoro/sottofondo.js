@@ -1,4 +1,4 @@
-import { Moduli, OPEN_MODALS, Stato, download, fmtSize, modal, showResult, toast, toastActions } from '../avvio.js';
+import { Moduli, OPEN_MODALS, Stato, download, fmtSize, modal, showResult, stampa, toast, toastActions } from '../avvio.js';
 import { EDITS, Flow, Preview, docAttivo, takesPdf } from '../documento-attivo.js';
 import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
@@ -29,7 +29,7 @@ export async function tornaA(v) {
   if (corrente() === VEDI) vedi();
   toast(`Tornato alla versione ${i + 1} · ${v.label}`);
 }
-// «v3 · Compresso · −62%», con Anteprima, Scarica e Annulla (che torna a «prima»)
+// «v3 · Compresso · −62%», con Anteprima, Scarica, Stampa e Annulla (che torna a «prima»)
 export function avvisaVersione(prima, passi = 1, nota = '') {
   const v = cur(),
     n = docAttivo.S.versions.length,
@@ -47,6 +47,7 @@ export function avvisaVersione(prima, passi = 1, nota = '') {
     [
       ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeVersione(v) })],
       ['Scarica', () => download(v.bytes, nomeVersione(v), 'application/pdf')],
+      ['Stampa', () => stampa({ bytes: v.bytes, name: nomeVersione(v) })],
       prima && prima !== v ? ['Annulla', () => tornaA(prima)] : null,
     ].filter(Boolean),
     nota ? 14000 : 8000,

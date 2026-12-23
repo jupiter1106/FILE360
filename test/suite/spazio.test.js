@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!['ruota', 'unisci', 'dividi'].some(i => menu.includes(i)) && /Pagine/.test(await page.locator('.sl-voce[data-id="ordina"]').innerText()), 'Pagine non è una voce sola: ' + menu.join(','));
     ok(!menu.includes('fatture') && !menu.includes('xbrl'), 'nel menu strumenti che non leggono un PDF: ' + menu.join(','));
     ok(await page.locator('.sl-voce[data-id="documento"][aria-current="page"]').count() === 1, 'Visualizza non è segnata');
-    for (const s of ['.sl-applica', '.db-dl', '.sl-condividi', '.sl-rinomina', '.sl-annulla']) ok(await page.locator('.sl-barra ' + s).isVisible(), 'manca ' + s);
+    for (const s of ['.sl-applica', '.db-dl', '.db-st', '.sl-condividi', '.sl-rinomina', '.sl-annulla']) ok(await page.locator('.sl-barra ' + s).isVisible(), 'manca ' + s);
     const m = await page.locator('.sl-menu').boundingBox(), st = await page.locator('#main .stage').boundingBox();
     ok(m.x < 2 && m.width >= 200 && m.x + m.width <= st.x + 1, 'menu non a sinistra dello strumento: ' + JSON.stringify([m, st]));
     ok(await page.evaluate(() => document.querySelectorAll('.sl-vedi .v-th').length) === 3, 'miniature delle pagine');
@@ -114,6 +114,58 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('.sl-barra .db-dl')]);
     ok(d.suggestedFilename() === 'Contratto firmato.pdf', 'scaricato come ' + d.suggestedFilename());
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  // «Stampa» accanto a ogni «Scarica»: qui si contano i fogli mandati alla stampante (pagine come immagini, come sul telefono)
+  const contaFogli = p => p.evaluate(() => {
+    window.__f360StampaImmagini = true; window.__fogli = [];
+    window.print = () => { window.__fogli.push([...document.querySelectorAll('body.av-stampando .av-stampa img')].map(i => (i.naturalWidth > i.naturalHeight ? 'o' : 'v')).join('')); setTimeout(() => dispatchEvent(new Event('afterprint')), 30); };
+  });
+  const fogli = async (p, n) => { await p.waitForFunction(k => window.__fogli.length === k && !document.querySelector('.av-stampa'), n, { timeout: 30000 }); return p.evaluate(() => window.__fogli.at(-1)); };
+  await prova('Stampa accanto a Scarica: barra (con le modifiche in corso), Ctrl+P, avviso, versioni, anteprima, pagine scelte, menu della pagina, comando scritto', async () => {
+    const { page } = await open(b, 'desk1440');
+    const scaricati = []; page.on('download', d => scaricati.push(d.suggestedFilename()));
+    await carica(page); await contaFogli(page);
+    let k = 0, f;
+    await page.keyboard.press('Control+p'); f = await fogli(page, ++k); ok(f === 'vvv', 'Ctrl+P in Visualizza: ' + f);
+    // solo le pagine scelte, come si vedono: la 1 girata; il documento resta alla versione 1
+    await scegli(page, 'ordina');
+    await page.locator('.pg-cards .card[data-key]').first().click();
+    await page.getByRole('button', { name: 'Ruota a destra (le selezionate, o tutte)' }).click();
+    await page.locator('.pg-altro > button').click(); await page.locator('.pg-altro-m button', { hasText: 'Stampa' }).click();
+    f = await fogli(page, ++k); ok(f === 'o', 'pagina scelta: ' + f);
+    await page.locator('.pg-cards .card[data-key]').nth(1).click({ button: 'right' }); await page.locator('.ed-cm-i', { hasText: 'Stampa la pagina' }).click();
+    f = await fogli(page, ++k); ok(f === 'v', 'menu della pagina: ' + f);
+    ok((await stato(page)).n === 1, 'stampare le pagine scelte ha cambiato il documento');
+    // dalla barra: le modifiche in corso si applicano prima, come con «Scarica»
+    await page.click('.sl-barra .db-st'); f = await fogli(page, ++k); ok(f === 'ovv', 'barra: ' + f);
+    ok((await stato(page)).n === 2, 'versioni: ' + JSON.stringify(await stato(page)));
+    await page.click('.sl-versioni'); await page.locator('.ver-list [aria-label="Stampa questa versione"]').last().click();
+    f = await fogli(page, ++k); ok(f === 'vvv', 'versione 1 dalla cronologia: ' + f);
+    await page.locator('.ver-list [aria-label="Anteprima di questa versione"]').first().click();
+    await page.waitForSelector('.pvw canvas'); await page.keyboard.press('Control+p'); f = await fogli(page, ++k); ok(f === 'ovv', 'Ctrl+P nell’anteprima: ' + f);
+    await page.click('.pvw .pvw-st'); f = await fogli(page, ++k); ok(f === 'ovv', 'anteprima: ' + f);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.scrim'));
+    await scegli(page, 'numeri'); await page.click('.stage .btn-run');
+    await page.locator('#toasts .toast-b', { hasText: 'Stampa' }).click(); f = await fogli(page, ++k); ok(f === 'ovv', 'avviso: ' + f);
+    await page.evaluate(() => file360.Comandi.esegui(file360.Comandi.capisci('ruota la 2 e stampa'))); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
+    ok(!scaricati.length, 'la stampa ha scaricato: ' + scaricati.join());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: Stampa sta nella barra accanto a Scarica, senza uscire dallo schermo', async () => {
+    for (const v of ['iphone13', 'w320']) {
+      const { page } = await open(b, v);
+      await carica(page); await contaFogli(page);
+      const m = await page.evaluate(() => { const r = s => document.querySelector('.sl-barra ' + s).getBoundingClientRect(); const a = r('.db-dl'), c = r('.db-st'), z = r('.db-more'); return { accanto: c.left >= a.right && c.left - a.right < 12, alto: c.height, largo: c.width, fine: z.right, W: innerWidth, doc: document.documentElement.scrollWidth }; });
+      ok(m.accanto && m.alto >= 44 && m.largo >= 44 && m.fine <= m.W + 1 && m.doc <= m.W + 1, v + ': ' + JSON.stringify(m));
+      await page.click('.sl-barra .db-st'); const f = await fogli(page, 1); ok(f === 'vvv', v + ': ' + f);
+      // il menu «Altro» di Pagine sale sopra la barra in basso, tutto visibile
+      await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.locator('.pg-altro > button').click();
+      const q = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), m = r('.pg-altro-m'); return { sotto: r('.ord-selbar').top - m.bottom, su: m.top, voce: [...document.querySelectorAll('.pg-altro-m button')].filter(b => b.offsetParent).at(-1).getBoundingClientRect().bottom - m.bottom }; });
+      ok(q.sotto >= -2 && q.su > 0 && q.voce <= 0, v + ', menu «Altro»: ' + JSON.stringify(q));
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    }
   });
 
   await prova('un file non PDF caricato nella home si apre nel visore', async () => {
