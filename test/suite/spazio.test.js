@@ -385,6 +385,34 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     return `(clic → strumento ${tempi.join(', ')} ms; interazione più lenta ${peggio} ms)`;
   });
 
+  await prova('menu ridotto: col mouse sopra si allarga coi nomi, fuori torna piccolo; il documento e le icone non si muovono', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await scegli(page, 'modifica');
+    await page.mouse.move(900, 500); await page.waitForTimeout(600);
+    const misura = () => page.evaluate(() => {
+      const x = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); };
+      const n = document.querySelector('.sl-voce[data-id="modifica"] .sl-v-n').getBoundingClientRect();
+      return { menu: x('.sl-menu')[2], stage: x('#main .tool[data-spazio] .stage').join(), ic: x('.sl-voce[data-id="modifica"] .sl-v-ic'), rid: x('.sl-m-riduci'), nome: n.width > 0 && document.elementFromPoint(n.left + 4, n.top + n.height / 2)?.closest('.sl-voce')?.dataset.id === 'modifica' };
+    });
+    const prima = await misura(); ok(prima.menu < 90 && !prima.nome, 'il menu non parte ridotto: ' + JSON.stringify(prima));
+    const sopra = () => page.mouse.move(prima.ic[0] + 10, prima.ic[1] + 10);
+    await sopra(); await page.waitForTimeout(600);
+    const dentro = await misura();
+    ok(dentro.menu > 200 && dentro.nome, 'col mouse sopra non si allarga: ' + JSON.stringify(dentro));
+    ok(dentro.stage === prima.stage, 'il documento si sposta: ' + prima.stage + ' → ' + dentro.stage);
+    for (const k of ['ic', 'rid']) ok(Math.abs(dentro[k][0] - prima[k][0]) <= 2 && Math.abs(dentro[k][1] - prima[k][1]) <= 1, `${k} si sposta sotto il mouse: ${prima[k]} → ${dentro[k]}`);
+    await page.mouse.move(900, 500); await page.waitForTimeout(400);
+    ok((await misura()).menu < 90, 'uscendo col mouse non torna piccolo');
+    // scelto uno strumento dal menu allargato, uscendo torna piccolo anche nella schermata nuova
+    await sopra(); await page.waitForTimeout(400); await scegli(page, 'annota');
+    await page.mouse.move(900, 500); await page.waitForTimeout(500);
+    ok((await misura()).menu < 90, 'dopo il cambio di strumento resta largo');
+    // il pulsante lo tiene largo anche a mouse fuori
+    await sopra(); await page.waitForTimeout(400); await page.click('.sl-m-riduci');
+    await page.mouse.move(900, 500); await page.waitForTimeout(500);
+    ok((await misura()).menu > 200, 'allargato col pulsante non resta largo');
+  });
+
   await closeAll(); await b.close();
   console.log(fallito ? `\n${fallito} prove fallite` : '\nspazio di lavoro: tutte le prove superate');
   process.exit(fallito ? 1 : 0);

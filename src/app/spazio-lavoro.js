@@ -236,7 +236,52 @@ function costruisciMenu(ids, conVedi) {
     lista,
   );
   if (stretto) nav0.setAttribute('data-stretto', '');
+  allargaColMouse(nav0);
   return nav0;
+}
+
+// menu ridotto alle icone: passandoci sopra col mouse si allarga e mostra i nomi, uscendo torna piccolo. Si allarga sopra
+// il documento (nella griglia occupa sempre la larghezza delle icone), così la pagina non si sposta e non si ridisegna.
+// L'attesa breve evita che si apra quando il mouse è solo di passaggio; con il dito non succede nulla
+// (nemmeno subito dopo aver scelto uno strumento: il documento si vede intero, si riapre uscendo e rientrando)
+const ATTESA_MOUSE = 120;
+let appenaScelto = false,
+  mouseSulMenu = false;
+function restaPiccolo(nav) {
+  if (!mouseSulMenu || appenaScelto) return;
+  appenaScelto = true;
+  const uscito = e => {
+    if (nav.contains(e.target)) return;
+    appenaScelto = mouseSulMenu = false;
+    document.removeEventListener('pointermove', uscito);
+  };
+  document.addEventListener('pointermove', uscito);
+}
+function allargaColMouse(nav) {
+  let timer = 0;
+  const fuori = e => {
+    if (e.type === 'pointermove' && nav.isConnected && nav.contains(e.target)) return;
+    mouseSulMenu = false;
+    clearTimeout(timer);
+    nav.removeAttribute('data-sopra');
+    document.removeEventListener('pointermove', fuori);
+  };
+  nav.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    mouseSulMenu = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (appenaScelto || !nav.isConnected || !nav.hasAttribute('data-stretto')) return;
+      // le icone restano sotto il mouse dove erano (il rientro cambia con la barra di scorrimento)
+      const v = nav.querySelector('.sl-voce:not([hidden])'),
+        icona = v?.querySelector('.sl-v-ic');
+      if (icona) nav.style.setProperty('--sl-rientro', icona.offsetLeft - v.offsetLeft + 'px');
+      nav.setAttribute('data-sopra', '');
+      // cambiando strumento il menu passa da una schermata all'altra e l'uscita può non arrivare: si controlla dove va il mouse
+      document.addEventListener('pointermove', fuori);
+    }, ATTESA_MOUSE);
+  });
+  nav.addEventListener('pointerleave', fuori);
 }
 
 function segna(id) {
@@ -279,6 +324,8 @@ function menu(id) {
     menuChiave = chiave;
   }
   menuEl.removeAttribute('data-aperto');
+  menuEl.removeAttribute('data-sopra');
+  restaPiccolo(menuEl);
   // cambiando strumento la larghezza scatta senza animazione: lo strumento nuovo misura subito lo spazio vero
   if (menuEl.hasAttribute('data-stretto') !== stretto(id)) {
     const m = menuEl;
@@ -293,6 +340,7 @@ function menu(id) {
 function statoRiduci(on) {
   if (!menuEl || menuEl.hasAttribute('data-stretto') === on) return;
   menuEl.toggleAttribute('data-stretto', on);
+  menuEl.removeAttribute('data-sopra');
   const r = menuEl.querySelector('.sl-m-riduci');
   if (!r) return;
   r.setAttribute('aria-pressed', String(on));
