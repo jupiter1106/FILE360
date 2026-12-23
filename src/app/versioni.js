@@ -15,6 +15,16 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.34.1',
+    nome: 'Più comandi in una frase',
+    data: '2026-12-23',
+    punti: [
+      ['meglio', 'Con Ctrl+K puoi unire più comandi con «e»: «ruota tutto e comprimi per PEC», «numera e scarica».'],
+      ['corretto', 'In Comprimi il confronto mostra sempre anche la pagina di partenza, pure quando il file non si può alleggerire.', 'comprimi'],
+      ['corretto', 'Nella ricerca le stelle dei preferiti sono accanto a ogni strumento: sul telefono finivano una sull’altra in alto.'],
+    ],
+  },
+  {
     v: '2.34',
     nome: 'Vedi prima, fai subito',
     data: '2026-12-23',

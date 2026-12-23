@@ -711,7 +711,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .ft-sh i{position:absolute;top:0;width:18px;height:var(--h,0px);opacity:0;transition:opacity var(--d-2) var(--e-out)}
 .ft-sh i.l{left:0;background:linear-gradient(to right,rgb(var(--sh-ink)/.22),transparent)}
 .ft-sh i.r{right:0;background:linear-gradient(to left,rgb(var(--sh-ink)/.22),transparent)}
-.ft-tw.sl .ft-sh i.l,.ft-tw.sr .ft-sh i.r,.tl-w:hover .fav-star,.tl-w:focus-within .fav-star,.tl-w.fav .fav-star,.drawer-scrim.open,.wb-f-tab.on span{opacity:1}
+.ft-tw.sl .ft-sh i.l,.ft-tw.sr .ft-sh i.r,.tl-w:hover .fav-star,.tl-w:focus-within .fav-star,.cmd-result-row:hover .fav-star,.tl-w.fav .fav-star,.drawer-scrim.open,.wb-f-tab.on span{opacity:1}
 /* barra laterale: i nomi sempre (scorre se serve); la striscia di icone del documento resta solo al telefono, dove la barra non c'è */
 .rail-btn > span:not(.ic){display:block!important}
 .rail-btn .ic svg{width:20px!important;height:20px!important}

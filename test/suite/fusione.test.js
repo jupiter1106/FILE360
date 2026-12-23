@@ -378,6 +378,19 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('Comprimi: se il file non si alleggerisce il confronto mostra lo stesso le due metà; nella ricerca le stelle stanno accanto alla loro voce', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
+    const scuri = await page.$$eval('.qp-inner canvas', l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) n++; return n; }));
+    ok(scuri.length === 2 && scuri.every(n => n > 500), 'una metà del confronto è vuota: ' + scuri);
+    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'comprimi');
+    await page.waitForFunction(() => document.querySelectorAll('.cmd-result-row .fav-star').length > 1);
+    const fuori = await page.$$eval('.cmd-result-row', l => l.filter(r => { const s = r.querySelector('.fav-star'); if (!s) return false; const a = r.getBoundingClientRect(), z = s.getBoundingClientRect(), v = r.querySelector('.cmd-item').getBoundingClientRect(); return z.top < a.top - 1 || z.bottom > a.bottom + 1 || z.left < v.right - 1 || z.right > a.right + 2; }).length);
+    ok(!fuori, 'stelle fuori posto: ' + fuori);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('Filigrana: si vede sulla pagina e sulle miniature mentre si scrive; «Pari» la toglie dalle altre; il PDF ha la scritta', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page); await scegli(page, 'filigrana');
@@ -422,11 +435,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       const c = f => { const x = file360.Comandi.capisci(f); return x ? (x.ko ? 'KO ' : '') + x.passi.map(p => p.fai + (p.sicuro ? '' : '?')).join('+') : '-'; };
       return Object.fromEntries(['ruota 2-3 a destra', 'gira le pagine pari di 180 gradi', 'elimina pagina 9', 'togli le ultime 2 pagine', 'togli password', 'estrai dati', 'estrai le prime 2', "sposta la 3 all'inizio",
         'comprimi per PEC', 'comprimi sotto i 5 MB', 'comprimi immagini', 'comprimi', 'numeri in alto a destra da 5', 'filigrana bozza', 'filigrana pdf', 'oscura codici fiscali e iban', 'oscura Mario Rossi', 'rendi ricercabile e poi scarica',
-        'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla'].map(f => [f, c(f)]));
+        'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla',
+        'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura'].map(f => [f, c(f)]));
     });
     const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': '-', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
       'comprimi per PEC': 'comprimi', 'comprimi sotto i 5 MB': 'comprimi', 'comprimi immagini': '-', comprimi: 'comprimi?', 'numeri in alto a destra da 5': 'numeri', 'filigrana bozza': 'filigrana', 'filigrana pdf': '-', 'oscura codici fiscali e iban': 'oscura', 'oscura Mario Rossi': 'oscura', 'rendi ricercabile e poi scarica': 'ocr+scarica',
-      'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla' };
+      'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla',
+      'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-' };
     const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
     ok(!male.length, male.join('\n'));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
