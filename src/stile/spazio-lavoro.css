@@ -46,6 +46,17 @@
 .sl-menu[data-stretto] .sl-voce{justify-content:center;padding:4px}
 .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 
+/* ridotto, con il mouse sopra: si allarga sul documento. Larghezza e margine cambiano insieme (236 − 172 = 64), quindi la
+   colonna resta delle icone e il documento non si muove; le icone restano dove sono, compaiono solo i nomi */
+@media (min-width:981px){
+  .sl-menu[data-stretto][data-sopra]{width:236px;margin-right:-172px;z-index:30;box-shadow:var(--shadow-lg);transition:none;animation:sl-allarga var(--d-2) var(--e-out)}
+  .sl-menu[data-stretto][data-sopra] .sl-m-testa{justify-content:flex-start;padding-left:14px}
+  .sl-menu[data-stretto][data-sopra] .sl-m-riduci{order:-1}
+  .sl-menu[data-stretto][data-sopra] .sl-voce{justify-content:flex-start;padding-left:var(--sl-rientro,8px)}
+  .sl-menu[data-stretto][data-sopra] .sl-m-testa b,.sl-menu[data-stretto][data-sopra] .sl-v-n{display:block}
+}
+@keyframes sl-allarga{from{clip-path:inset(0 172px 0 0)}to{clip-path:inset(0 -24px 0 0)}}
+
 /* —— la barra del documento: le azioni che restano sempre —— */
 .docbar.sl-barra{display:flex;align-items:center;gap:var(--s-2);padding:6px var(--s-4);min-height:56px;flex-wrap:nowrap}
 .sl-barra .db-doc{flex:0 1 auto;min-width:0}
@@ -105,4 +116,4 @@
 /* passaggio tra strumenti: ciò che si vedeva resta sopra la parte centrale finché il nuovo strumento è a schermo, poi sfuma */
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
-@media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
+@media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}.sl-menu[data-stretto][data-sopra]{animation:none}}

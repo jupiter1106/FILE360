@@ -38,11 +38,12 @@ export const Stamps = (() => {
 })();
 
 /* ---------- copia conforme: dicitura di conformità con luogo, data, nome, impronta del file; poi la firma ---------- */
+// {nome} comprende il titolo scelto da chi attesta (Avv., Dott., …): nessun titolo è scritto da solo
 const CONFORME = [
   [
     'avv',
     'Avvocato',
-    'Il sottoscritto Avv. {nome} attesta, ai sensi dell’art. 196-octies delle disposizioni di attuazione del codice di procedura civile, che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} dal quale è stata estratta.',
+    'Il sottoscritto {nome} attesta, ai sensi dell’art. 196-octies delle disposizioni di attuazione del codice di procedura civile, che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} dal quale è stata estratta.',
   ],
   [
     'not',
@@ -61,6 +62,8 @@ const CONFORME = [
   ],
   ['lib', 'Testo libero', 'Copia conforme all’originale.'],
 ];
+
+const TITOLI = ['Avv.', 'Dott.', 'Dott.ssa', 'Ing.', 'Arch.', 'Geom.', 'Rag.', 'Notaio'];
 
 async function sha256Hex(bytes) {
   const d = await crypto.subtle.digest('SHA-256', bytes);
@@ -96,6 +99,7 @@ export async function startConforme(stage, files) {
   const st = {
     tpl: mem.tpl || 'avv',
     nome: mem.nome || '',
+    titolo: mem.titolo || '',
     luogo: mem.luogo || '',
     data: new Date().toLocaleDateString('it-IT'),
     copia: 'informatica',
@@ -109,7 +113,7 @@ export async function startConforme(stage, files) {
   const pagine = () => (N === 1 ? '1 pagina' : `${N} pagine`);
   const fill = t =>
     t
-      .replace(/\{nome\}/g, st.nome || '……………')
+      .replace(/\{nome\}/g, [st.titolo.trim(), st.nome || '……………'].filter(Boolean).join(' '))
       .replace(/\{copia\}/g, st.copia)
       .replace(/\{orig\}/g, st.orig)
       .replace(/\{pagine\}/g, pagine());
@@ -150,6 +154,22 @@ export async function startConforme(stage, files) {
         },
       }),
     );
+  // il titolo serve solo alle diciture che riportano il nome di chi attesta
+  const conNome = () => tplText().includes('{nome}');
+  const titolo = inp('Titolo davanti al nome (facoltativo)', 'titolo', { list: 'conf-titoli', placeholder: 'es. Avv., Dott., Geom.', autocomplete: 'off' });
+  titolo.append(
+    h(
+      'datalist',
+      { id: 'conf-titoli' },
+      TITOLI.map(t => h('option', { value: t })),
+    ),
+  );
+  titolo.hidden = !conNome();
+  // scelte con etichette lunghe: su due colonne, così stanno tutte nel pannello
+  const griglia = el => {
+    el.classList.add('conf-scelte');
+    return el;
+  };
   const footer = () => [st.luogo && st.data ? `${st.luogo}, ${st.data}` : st.data, st.nome].filter(Boolean);
   const viewer = new Viewer(doc, { onOverlay: drawPreview, fit: 'page' });
   onLeave(() => viewer.destroy());
@@ -194,19 +214,23 @@ export async function startConforme(stage, files) {
     [
       sec(
         'Chi attesta',
-        seg(
-          CONFORME.map(([id, l]) => [id, l]),
-          st.tpl,
-          v => {
-            st.tpl = v;
-            st.custom = false;
-            refill();
-          },
+        griglia(
+          seg(
+            CONFORME.map(([id, l]) => [id, l]),
+            st.tpl,
+            v => {
+              st.tpl = v;
+              st.custom = false;
+              titolo.hidden = !conNome();
+              refill();
+            },
+          ),
         ),
       ),
       inp(st.tpl === 'not' ? 'Notaio (nome e cognome)' : st.tpl === 'pa' ? 'Funzionario (nome, cognome e qualifica)' : 'Nome e cognome', 'nome', {
         autocomplete: 'name',
       }),
+      titolo,
       h('div', { class: 'row' }, inp('Luogo', 'luogo', { autocomplete: 'address-level2' }), inp('Data', 'data')),
       sec(
         'La copia',
@@ -244,18 +268,20 @@ export async function startConforme(stage, files) {
       ),
       sec(
         'Dove',
-        seg(
-          [
-            ['last', 'In calce all’ultima pagina'],
-            ['every', 'Su ogni pagina'],
-            ['page', 'Pagina in più'],
-            ['separate', 'Documento separato'],
-          ],
-          st.where,
-          v => {
-            st.where = v;
-            draw();
-          },
+        griglia(
+          seg(
+            [
+              ['last', 'In calce all’ultima pagina'],
+              ['every', 'Su ogni pagina'],
+              ['page', 'Pagina in più'],
+              ['separate', 'Documento separato'],
+            ],
+            st.where,
+            v => {
+              st.where = v;
+              draw();
+            },
+          ),
         ),
         h(
           'div',
@@ -310,7 +336,16 @@ export async function startConforme(stage, files) {
     try {
       localStorage.setItem(
         'file360.conforme',
-        JSON.stringify({ tpl: st.tpl, nome: st.nome, luogo: st.luogo, where: st.where, sign: st.sign, hashOn: st.hashOn, text: st.custom ? st.text : '' }),
+        JSON.stringify({
+          tpl: st.tpl,
+          nome: st.nome,
+          titolo: st.titolo,
+          luogo: st.luogo,
+          where: st.where,
+          sign: st.sign,
+          hashOn: st.hashOn,
+          text: st.custom ? st.text : '',
+        }),
       );
     } catch {}
     await withBusy(
