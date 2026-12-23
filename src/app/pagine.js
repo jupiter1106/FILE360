@@ -11,7 +11,7 @@ import {
   storiaModifiche,
   workspace,
 } from './attrezzi-pdf.js';
-import { clamp, iconBtn, isImage, isPdf, loadLib, plural, renderPageCanvas, saveDoc, seg, showResult, stripExt, toast, toastActions } from './avvio.js';
+import { clamp, iconBtn, isImage, isPdf, loadLib, plural, renderPageCanvas, saveDoc, seg, showResult, stampa, stripExt, toast, toastActions } from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
@@ -225,14 +225,18 @@ export async function startPagine(stage, files, tool, opt = {}) {
         { class: 'card-acts' },
         iconBtn('rotl', 'Ruota a sinistra', () => ruota([e], -90)),
         iconBtn('rotate', 'Ruota a destra', () => ruota([e], 90)),
-        // al tocco il terzo tasto apre le altre azioni (come tenerla premuta), che da soli non si scoprono
-        IS_TOUCH
-          ? iconBtn('more', 'Altre azioni sulla pagina', ev => {
-              const p = menuDi(c.el),
-                r = ev.currentTarget.getBoundingClientRect();
-              if (p) menuPagina(p, r.left, r.bottom);
-            })
-          : null,
+        // il terzo tasto apre le altre azioni (come il tasto destro o tenerla premuta), che da soli non si scoprono:
+        // col mouse compare passando sulla pagina (menu-pagina.css)
+        iconBtn(
+          'more',
+          'Altre azioni sulla pagina',
+          ev => {
+            const p = menuDi(c.el),
+              r = ev.currentTarget.getBoundingClientRect();
+            if (p) menuPagina(p, r.left, r.bottom);
+          },
+          'icon-btn card-altro',
+        ),
       ),
     );
     // scheda leggera: sotto la pagina solo i due tasti per girarla (e la lente sulla miniatura); il resto nel tasto destro
@@ -470,6 +474,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'Inverti',
   );
   const exSel = h('button', { class: 'btn sm', onclick: () => extract(entries.filter(e => sel.has(e.key))) }, ic('extract', 15), 'Estrai');
+  const stSel = h('button', { class: 'btn sm', onclick: () => stampaPagine(entries.filter(e => sel.has(e.key))) }, ic('print', 15), 'Stampa');
   const dupSel = h(
     'button',
     {
@@ -512,11 +517,12 @@ export async function startPagine(stage, files, tool, opt = {}) {
   // su una riga sola: in vista ruota, copia ed elimina; le azioni meno usate in «Altro»
   tagliaSel.append(h('span', {}, 'Dividi qui'));
   invBtn.prepend(ic('swap', 15));
-  [exSel, dupSel, tagliaSel, invBtn].forEach(b => b.classList.add('ghost'));
+  [exSel, stSel, dupSel, tagliaSel, invBtn].forEach(b => b.classList.add('ghost'));
   const altroM = h(
     'div',
     { class: 'pg-altro-m', role: 'group', 'aria-label': 'Altre azioni', hidden: true, onclick: ev => ev.target.closest('button') && apriAltro(false) },
     exSel,
+    stSel,
     dupSel,
     tagliaSel,
     invBtn,
@@ -942,6 +948,12 @@ export async function startPagine(stage, files, tool, opt = {}) {
     });
     if (res) showExtracted(res);
   }
+  // solo le pagine scelte, come si vedono ora (ordine e rotazioni compresi), senza cambiare né scaricare il documento
+  async function stampaPagine(list) {
+    if (!list.length) return;
+    const bytes = await withBusy('Preparo la stampa…', async () => saveDoc(await costruisci(entries.filter(e => list.includes(e)))));
+    if (bytes) stampa({ bytes, name: doc.base + '.pdf' });
+  }
   let dragKey = null;
   grid.addEventListener(
     'dragstart',
@@ -989,6 +1001,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
         bianca: () => bianca(e),
         elimina: () => elimina(list),
         estrai: () => extract(list),
+        stampa: () => stampaPagine(list),
         immagine: e.src === 'blank' ? null : () => copiaImmagine(() => docs[e.d || 0].pdfjs, e.src + 1, e.rot || 0),
       },
     };

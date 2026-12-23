@@ -1,4 +1,21 @@
-import { Moduli, Stato, canvasToBytes, carica, closeAllModals, download, fmtSize, loadImage, modal, plural, seg, segnala, stripExt, toast } from './avvio.js';
+import {
+  Moduli,
+  Stato,
+  canvasToBytes,
+  carica,
+  closeAllModals,
+  download,
+  fmtSize,
+  loadImage,
+  modal,
+  plural,
+  seg,
+  segnala,
+  stampa,
+  stampabile,
+  stripExt,
+  toast,
+} from './avvio.js';
 import { Ads, Flow, Preview } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -157,14 +174,6 @@ export function reteBtn(outs, size) {
 
 /* «Stampa»: il file prodotto va alla stampante senza scaricarlo (PDF vettoriale sul computer, pagine come immagini
    sul telefono; le immagini una per foglio). Word, Excel, ZIP… non hanno il pulsante. */
-const stampabile = o =>
-  !!o?.bytes?.length &&
-  (/\.(pdf|png|jpe?g|webp|gif|svg)$/i.test(o.name || '') || /^(application\/pdf|image\/(png|jpeg|webp|gif|svg\+xml))$/.test(o.type || ''));
-const stampa = o =>
-  carica('stampaFile').then(
-    ({ stampaFile }) => stampaFile(o),
-    e => Errors.show(e),
-  );
 function stampaBtn(o, size) {
   if (!stampabile(o)) return null;
   return h(

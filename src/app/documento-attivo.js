@@ -1,5 +1,17 @@
 import { Moduli, Stato, carica, isImage } from './avvio.js';
-import { bar, downloadCurrent, pageAction, pageMenu, quickToast, reloader, resume, showHistory, takeWantPage, vediPagina } from './documento-attivo/barra.js';
+import {
+  bar,
+  downloadCurrent,
+  pageAction,
+  pageMenu,
+  printCurrent,
+  quickToast,
+  reloader,
+  resume,
+  showHistory,
+  takeWantPage,
+  vediPagina,
+} from './documento-attivo/barra.js';
 import { continua, nextChips, resultNote } from './documento-attivo/continua.js';
 import { compatibili, homeAddFn, homePanel, suggest } from './documento-attivo/home.js';
 import {
@@ -391,6 +403,7 @@ export const Flow = {
   quickToast,
   reloader,
   downloadCurrent,
+  printCurrent,
   takesPdf,
   kindOf,
   suggest,

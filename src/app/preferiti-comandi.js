@@ -1,5 +1,5 @@
 import { Apri } from './apri.js';
-import { Moduli, Stato, carica, toast } from './avvio.js';
+import { Moduli, OPEN_MODALS, Stato, carica, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { Finestre } from './finestre.js';
@@ -89,7 +89,7 @@ export const Cmd = (() => {
         .then(x => x.show(q))
         .catch(e => Errors.show(e));
   };
-  // Scorciatoie globali: Ctrl/Cmd+K cerca, / apre la ricerca, Ctrl/Cmd+S scarica il PDF attivo.
+  // Scorciatoie globali: Ctrl/Cmd+K cerca, / apre la ricerca, Ctrl/Cmd+S scarica il PDF attivo, Ctrl/Cmd+P lo stampa.
   addEventListener('keydown', e => {
     const tag = ((e.target && e.target.tagName) || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
@@ -102,6 +102,14 @@ export const Cmd = (() => {
       if (typeof Flow !== 'undefined' && Flow.active()) {
         e.preventDefault();
         Flow.downloadCurrent();
+        return;
+      }
+    }
+    // stampa il documento che si vede (non la pagina di file360 che lo mostra); con una finestra aperta decide lei
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && !e.defaultPrevented && !OPEN_MODALS.size) {
+      if (Flow.active() && document.querySelector('.docbar:not(.sl-barra-file), .wb-doc')) {
+        e.preventDefault();
+        Flow.printCurrent();
         return;
       }
     }

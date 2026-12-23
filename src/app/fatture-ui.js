@@ -1,5 +1,5 @@
 import { sec, tick, workspace } from './attrezzi-pdf.js';
-import { Stato, checkbox, download, iconBtn, modal, plural, seg, showResult, toast } from './avvio.js';
+import { Stato, checkbox, download, iconBtn, modal, plural, seg, showResult, stampa, toast } from './avvio.js';
 import { XlsxOut } from './excel.js';
 import { FattureKit } from './fatture-kit.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
@@ -520,6 +520,7 @@ export async function startFatture(stage, files) {
             ),
           ),
           h('button', { class: 'btn sm primary', onclick: () => download(bytes, nome, 'application/pdf') }, ic('download', 15), 'Scarica il PDF'),
+          h('button', { class: 'btn sm', onclick: () => stampa({ bytes, name: nome }) }, ic('print', 15), 'Stampa'),
           iconBtn('x', 'Chiudi', () => m.close()),
         ),
         att.length

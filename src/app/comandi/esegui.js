@@ -190,6 +190,7 @@ const FUORI = {
     nav('documento');
   },
   scarica: () => Flow.downloadCurrent(),
+  stampa: () => Flow.printCurrent(),
   condividi: () => carica('SpazioLavoro').then(m => m.SpazioLavoro.condividi()),
   annulla: () => (docAttivo.S.cur > 0 ? tornaA(docAttivo.S.versions[docAttivo.S.cur - 1]) : toast('Non c’è niente da annullare')),
   versioni: () => Flow.showHistory(),

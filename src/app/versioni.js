@@ -28,6 +28,30 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.34.3',
+    nome: 'Stampa ovunque',
+    data: '2026-12-23',
+    punti: [
+      ['nuovo', 'Accanto a «Scarica» c’è sempre «Stampa»: nella barra del documento, nelle versioni, nell’anteprima e negli avvisi. Funziona anche Ctrl+P.'],
+      ['nuovo', 'In Pagine stampi solo le pagine che hai scelto, dal menu «Altro» o col tasto destro su una pagina.', 'ordina'],
+      ['nuovo', 'Con Ctrl+K puoi scrivere «stampa», anche insieme ad altri comandi: «numera e stampa».'],
+      ['nuovo', 'Puoi stampare le fatture elettroniche dalla loro anteprima, senza prima scaricarle.', 'fatture'],
+      ['corretto', 'Sul telefono il menu «Altro» di Pagine finiva dietro il pulsante in basso: ora si apre verso l’alto.', 'ordina'],
+    ],
+  },
+  {
+    v: '2.34.2',
+    nome: 'Le azioni anche col mouse',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'Sul computer, passando sopra una pagina compare il tasto «⋯» con le sue azioni: ruota, duplica, estrai, firma o modifica quella pagina.',
+        'ordina',
+      ],
+    ],
+  },
+  {
     v: '2.34.1',
     nome: 'Più comandi in una frase',
     data: '2026-12-23',

@@ -36,6 +36,7 @@ export const UX = (() => {
       [
         ['Esegui lo strumento (il pulsante principale)', [MOD, 'Invio']],
         ['Scarica la versione attuale', [MOD, 'S']],
+        ['Stampa la versione attuale', [MOD, 'P']],
         ['Annulla l’ultima modifica applicata (versione precedente)', [MOD, 'Z']],
         ['Ripristina', [MOD, '⇧', 'Z']],
         ['Versioni del documento', ['G', 'V']],

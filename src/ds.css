@@ -53,7 +53,7 @@ textarea.fi[wrap="soft"]{white-space:pre-wrap;overflow-wrap:break-word}
 @media (max-width:640px){.counter-pop{font-size:12px;margin-top:14px}}
 .jobs-list{max-height:min(60vh,420px);overflow:auto}
 .side-foot .spec-note{margin-bottom:10px}
-@media (max-width:640px){.wb-ins-row,.flow-res,.toast.act,.cf-row{flex-wrap:wrap}}
+@media (max-width:640px){.wb-ins-row,.flow-res,.toast.act,.cf-row,.ver{flex-wrap:wrap}}
 .res-main-row[data-ha~="res-cmp"]{grid-template-columns:auto auto minmax(0,1fr)}
 .an-head{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .linkbtn:hover,.vd-clb:hover b{text-decoration:underline}
@@ -565,7 +565,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   .tw-btn{min-width:44px;min-height:44px;justify-content:center;padding:0 10px}
   .chip{min-height:44px;padding:0 var(--s-4)}
   .seg{padding:2px}
-  .toast .toast-b{min-height:40px}
+  .toast .toast-b{min-height:40px;padding:0 9px}
   .fav-star{opacity:1;width:44px;height:44px;margin-top:-22px;right:2px}
   .input,.select,textarea.input,.home-search-input,.cmd-input{font-size:16px}
   .check{min-height:44px;align-items:center}
@@ -1277,7 +1277,7 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
   .docbar{display:flex;align-items:center;gap:var(--s-1);padding:4px var(--s-2);min-height:52px;flex-wrap:nowrap}
   .docbar .db-tools{flex:1;min-width:0;order:0;margin:0;padding:0;border:0}
   .docbar .db-acts{flex:none;gap:2px;margin:0}
-  .docbar .db-acts > :not(.db-more):not(.db-dl){display:none}
+  .docbar .db-acts > :not(.db-more):not(.db-dl,.db-st){display:none}
   .docbar .db-more{display:inline-grid;place-items:center}
   /* barra dell'app un poco più bassa mentre si lavora su un documento */
   body[data-ha~="tool-docbar"]:not(.f360-nessuno) .topbar{height:48px}
