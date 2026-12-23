@@ -17,7 +17,7 @@ import { Viewer } from './visore.js';
    Gli altri file (immagini, fatture, ZIP, Office…, o più file insieme) caricati in uno strumento hanno lo stesso menu, con
    gli strumenti adatti a loro: si passano così come sono allo strumento scelto (senza versioni, che sono dei PDF). A sinistra (sul telefono nel menu «Strumenti») ci sono tutti gli
    strumenti che lavorano su quel file, raggruppati; in alto la barra del documento con le azioni che restano sempre lì
-   (Applica, Scarica, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
+   (Applica, Scarica, Stampa, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
    barra restano dove sono. Passando a un altro strumento le modifiche in corso si applicano da sole e diventano una nuova
    versione, quindi ogni strumento lavora su ciò che ha fatto il precedente. Dopo «Applica» niente finestra che ferma il
    lavoro: un avviso con Anteprima, Scarica e Annulla, e si continua dal menu.
@@ -438,6 +438,7 @@ function menuAltro() {
         { class: 'pm-list' },
         docAttivo.S.cur > 0 ? item('undo', `Annulla: torna a «${docAttivo.S.versions[docAttivo.S.cur - 1].label}»`, annulla) : null,
         many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
+        item('print', 'Stampa', Flow.printCurrent),
         item('share', 'Condividi', condividi),
         item('edit', 'Rinomina', rinomina),
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
@@ -605,15 +606,27 @@ function barra(id) {
           // sul telefono Ctrl+K non c'è: i comandi scritti si aprono da qui (sul computer dalla ricerca in alto)
           h(
             'button',
-            { type: 'button', class: 'btn sm sl-comandi', title: 'Scrivi cosa fare: «comprimi per PEC», «firma l’ultima pagina»', onclick: () => Cmd.show() },
+            {
+              type: 'button',
+              class: 'btn sm sl-comandi',
+              title: 'Scrivi cosa fare: «comprimi per PEC», «firma l’ultima pagina»',
+              'aria-label': 'Scrivi cosa fare',
+              onclick: () => Cmd.show(),
+            },
             ic('spark', 15),
-            'Scrivi',
+            h('span', {}, 'Scrivi'),
           ),
           h(
             'button',
             { type: 'button', class: 'btn sm db-dl', title: 'Scarica la versione attuale', 'aria-label': 'Scarica', onclick: scarica },
             ic('download', 15),
             h('span', { class: 'db-l' }, 'Scarica'),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'btn sm ghost db-st', title: 'Stampa la versione attuale (Ctrl+P)', 'aria-label': 'Stampa', onclick: Flow.printCurrent },
+            ic('print', 15),
+            h('span', { class: 'db-l' }, 'Stampa'),
           ),
           h(
             'button',

@@ -107,3 +107,5 @@
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
+/* telefoni piccoli: «Scrivi» resta con la sola icona, così «Stampa» e «Altre azioni» non escono dallo schermo */
+@media (max-width:375px){.sl-barra .sl-comandi > span:last-child{display:none}}

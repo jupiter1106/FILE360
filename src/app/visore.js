@@ -1,6 +1,6 @@
 import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { IS_TOUCH, aggiungiStile, h } from './fondamenta.js';
+import { aggiungiStile, h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
 import { menuPagina, suPagine } from './menu-pagina.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
@@ -60,17 +60,21 @@ export class Viewer {
       iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)),
     );
     this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
-    // al tocco anche un tasto per le azioni sulla pagina: la pressione lunga non si scopre da soli
-    const altro =
-      menu && IS_TOUCH
-        ? [
+    // un tasto per le azioni sulla pagina, che il tasto destro o la pressione lunga non fanno scoprire da soli:
+    // al tocco sempre, col mouse compare passando sul visore (menu-pagina.css)
+    const altro = menu
+      ? [
+          h(
+            'span',
+            { class: 'v-altro' },
             h('span', { class: 'vsep' }),
-            iconBtn('more', 'Azioni sulla pagina', ev => {
+            iconBtn('more', 'Azioni sulla pagina (anche col tasto destro)', ev => {
               const r = ev.currentTarget.getBoundingClientRect();
               menuPagina({ n: this.page, N: this.doc.numPages, doc: this.doc }, r.left, r.top);
             }),
-          ]
-        : [];
+          ),
+        ]
+      : [];
     this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, ...altro);
     this.thumbs = h('div', { class: 'v-thumbs' });
     this.thumbBtns = [];

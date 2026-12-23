@@ -601,6 +601,7 @@ const REGOLE = [
   t => {
     const AZIONI = [
       [/^(?:scarica|salva)(?:lo)?$/, 'Scarica il documento', 'download', 'scarica'],
+      [/^stampa(?:lo|re)?$/, 'Stampa il documento', 'print', 'stampa'],
       [/^(?:condividi|invia|manda)(?:lo)?$/, 'Condividi il documento', 'share', 'condividi'],
       [/^(?:annulla|torna indietro|indietro)$/, 'Annulla l’ultimo passaggio', 'undo', 'annulla'],
       [/^(?:versioni|cronologia|storia)$/, 'Vedi le versioni del documento', 'clock', 'versioni'],
@@ -632,7 +633,7 @@ function uno(frase) {
    La «e» sta anche dentro un comando solo («ruota la 2 e la 4», «oscura nomi e indirizzi»): si divide subito solo se dopo
    c'è un verbo che apre un altro comando, altrimenti solo quando la frase intera non si capisce. Fra virgolette mai. */
 const VERBO =
-  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|condividi|invia|annulla|chiudi|firma|proteggi|sblocca|unisci|attacca|accoda|i numeri|numeri (?:di pagina|in )|(?:la )?filigrana)/;
+  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|stampa|condividi|invia|annulla|chiudi|firma|proteggi|sblocca|unisci|attacca|accoda|i numeri|numeri (?:di pagina|in )|(?:la )?filigrana)/;
 function scomponi(frase) {
   const dopo = [...frase.matchAll(/\s*,\s*(?:e\s+)?|\s+ed?\s+/gi)]
     .filter(m => !((frase.slice(0, m.index).match(/["“”«»]/g) || []).length % 2))

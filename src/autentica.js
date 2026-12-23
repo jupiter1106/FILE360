@@ -1,5 +1,5 @@
 import { workspace } from './app/attrezzi-pdf.js';
-import { download, pdfSafe, plural, showResult, toast } from './app/avvio.js';
+import { download, pdfSafe, plural, showResult, stampa, toast } from './app/avvio.js';
 import { DocDiff, annotateDiff } from './app/confronta.js';
 import { aggiungiStile, h, ic } from './app/fondamenta.js';
 import { Busy, withBusy } from './app/lavori.js';
@@ -1039,6 +1039,7 @@ export async function startAutentica(stage, files = []) {
                   'div',
                   { class: 'au-vacts' },
                   h('button', { type: 'button', class: 'btn sm', onclick: () => scaricaVersione(it, v.k) }, ic('download', 14), 'Scarica questa versione'),
+                  h('button', { type: 'button', class: 'btn sm', onclick: () => stampa(versione(it, v.k)) }, ic('print', 14), 'Stampa'),
                   h('button', { type: 'button', class: 'btn sm', onclick: () => confronta(it, v.k) }, ic('swap', 14), 'Confrontala con la finale'),
                 )
               : null,
@@ -1077,10 +1078,11 @@ export async function startAutentica(stage, files = []) {
                 { class: 'vd-acts' },
                 h(
                   'button',
-                  { type: 'button', class: 'btn sm primary', onclick: () => pdfEvidenziato(it) },
+                  { type: 'button', class: 'btn sm primary', onclick: () => pdfEvidenziato(it, o => download(o.bytes, o.name, 'application/pdf')) },
                   ic('download', 15),
                   'PDF con le modifiche evidenziate',
                 ),
+                h('button', { type: 'button', class: 'btn sm', onclick: () => pdfEvidenziato(it, stampa) }, ic('print', 15), 'Stampa'),
               ),
             )
           : null;
@@ -1241,9 +1243,10 @@ export async function startAutentica(stage, files = []) {
     );
   }
   const nomeBase = n => n.replace(/\.pdf$/i, '');
+  const versione = (it, k) => ({ bytes: it.bytes.slice(0, it.R.versioni[k].fine), name: `${nomeBase(it.file.name)} - versione ${k + 1}.pdf` });
   function scaricaVersione(it, k) {
-    const b = it.bytes.subarray(0, it.R.versioni[k].fine);
-    download(b.slice(), `${nomeBase(it.file.name)} - versione ${k + 1}.pdf`, 'application/pdf');
+    const v = versione(it, k);
+    download(v.bytes, v.name, 'application/pdf');
   }
   function confronta(it, k) {
     handoff('confronta', [
@@ -1251,11 +1254,9 @@ export async function startAutentica(stage, files = []) {
       fileOf(it.bytes.slice(), `${nomeBase(it.file.name)} - versione finale.pdf`),
     ]);
   }
-  async function pdfEvidenziato(it) {
-    await withBusy('Preparazione del PDF…', async () => {
-      const r = await annotateDiff(it.bytes.slice(), it.R.confronto, { label: 'prima versione' });
-      download(r.bytes, `${nomeBase(it.file.name)} - modifiche evidenziate.pdf`, 'application/pdf');
-    });
+  async function pdfEvidenziato(it, dove) {
+    const r = await withBusy('Preparazione del PDF…', () => annotateDiff(it.bytes.slice(), it.R.confronto, { label: 'prima versione' }));
+    if (r) dove({ bytes: r.bytes, name: `${nomeBase(it.file.name)} - modifiche evidenziate.pdf` });
   }
   async function rapporto() {
     const it = elenco[cur];

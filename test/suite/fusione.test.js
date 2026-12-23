@@ -248,6 +248,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page);
     await idle(page);
+    // «⋯» nella barra del visore: compare passando sul visore e apre le azioni della pagina che si vede
+    await page.locator('.sl-vedi .v-scroll').hover(); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.sl-vedi .v-altro')).opacity) === '1', '«⋯» non compare sul visore');
+    await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
+    ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il «⋯» del visore non apre il menu');
+    await page.keyboard.press('Escape');
     await page.locator('.v-th').nth(1).click({ button: 'right' });
     const v = await voci(page);
     ok(['Ruota a destra', 'Duplica', 'Elimina', 'Estrai in un PDF a sé', 'Copia come immagine', 'Firma qui', 'Oscura dati qui', 'Rendi ricercabile (OCR)'].every(x => v.includes(x)), 'voci: ' + v.join(' | '));
@@ -271,7 +277,16 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page); await scegli(page, 'ordina');
     await page.waitForSelector('.pg-cards .card');
-    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 2, 'la scheda ha più dei due tasti per girarla');
+    // sotto la pagina: i due tasti per girarla e «⋯», che col mouse compare solo passandoci sopra
+    const op = () => page.evaluate(() => getComputedStyle(document.querySelector('.pg-cards .card .card-altro')).opacity);
+    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 3, 'la scheda non ha tre tasti');
+    await page.mouse.move(5, 5); await page.waitForTimeout(250);
+    ok((await op()) === '0', '«⋯» visibile senza passare sulla pagina');
+    await page.locator('.pg-cards .card').first().hover(); await page.waitForTimeout(250);
+    ok((await op()) === '1', '«⋯» non compare passando sulla pagina');
+    await page.locator('.pg-cards .card').first().locator('.card-altro').click();
+    ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il tasto «⋯» non apre il menu della pagina');
+    await page.keyboard.press('Escape');
     await page.locator('.pg-cards .card').nth(0).click(); await page.locator('.pg-cards .card').nth(1).click({ modifiers: ['Shift'] });
     await page.locator('.pg-cards .card').nth(1).click({ button: 'right' });
     ok(/2 pagine selezionate/.test(await page.locator('.ed-cm-pop').innerText()), 'il menu non parla delle selezionate');
@@ -314,7 +329,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('al telefono il menu della pagina sale dal basso, e si apre anche dal tasto «⋯» (visore, Pagine, OCR)', async () => {
     const { page } = await open(b, 'iphone13');
     await carica(page); await idle(page);
-    await page.locator('.sl-vedi .v-float').getByRole('button', { name: 'Azioni sulla pagina' }).click();
+    await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
     await page.waitForTimeout(300); // il pannello sale in 0,18 s
     const r = await page.evaluate(() => { const m = document.querySelector('.ed-cm-pop.foglio'); const q = m?.getBoundingClientRect(); return q && [Math.round(q.left), Math.round(q.right), Math.round(q.bottom), innerWidth, innerHeight]; });
     ok(r && r[0] === 0 && r[1] === r[3] && Math.abs(r[2] - r[4]) <= 1, 'il menu non è un pannello in basso: ' + r);
@@ -342,6 +357,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page); await scegli(page, 'ocr');
     await page.waitForSelector('.ws .cards .card');
+    await page.locator('.ws .cards .card').nth(2).hover();
+    await page.locator('.ws .cards .card').nth(2).locator('.card-altro').click();
+    ok(/Pagina 3 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il «⋯» della miniatura non apre il menu');
+    await page.keyboard.press('Escape');
     await page.locator('.ws .cards .card').nth(1).click({ button: 'right' });
     ok((await voci(page)).includes('Modifica il testo qui'), 'voci: ' + (await voci(page)).join(' | '));
     await page.getByRole('menuitem', { name: 'Ruota a destra' }).click();
@@ -439,14 +458,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
         'comprimi per PEC', 'comprimi sotto i 5 MB', 'comprimi immagini', 'comprimi', 'numeri in alto a destra da 5', 'filigrana bozza', 'filigrana pdf', 'oscura codici fiscali e iban', 'oscura Mario Rossi', 'rendi ricercabile e poi scarica',
         'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla',
         'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura',
-        'firma', "firma l'ultima pagina", 'metti la firma a pagina 2', 'firma digitale', 'verifica firma', 'metti la password', 'proteggi pdf', 'sblocca pdf', 'togli la filigrana', 'rimuovi watermark', 'togli pagine bianche', 'unisci con un altro file', 'unisci pdf', 'unisci foto in pdf', "aggiungi un pdf all'inizio", 'aggiungi un file dopo la pagina 2', 'aggiungi immagine', 'togli la filigrana e comprimi per PEC', 'numera e metti la password', 'metti la password e numera'].map(f => [f, c(f)]));
+        'firma', "firma l'ultima pagina", 'metti la firma a pagina 2', 'firma digitale', 'verifica firma', 'metti la password', 'proteggi pdf', 'sblocca pdf', 'togli la filigrana', 'rimuovi watermark', 'togli pagine bianche', 'unisci con un altro file', 'unisci pdf', 'unisci foto in pdf', "aggiungi un pdf all'inizio", 'aggiungi un file dopo la pagina 2', 'aggiungi immagine', 'togli la filigrana e comprimi per PEC', 'numera e metti la password', 'metti la password e numera', 'stampa', 'numera e stampa', 'stampa tavola'].map(f => [f, c(f)]));
     });
     const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': 'sblocca', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
       'comprimi per PEC': 'comprimi', 'comprimi sotto i 5 MB': 'comprimi', 'comprimi immagini': '-', comprimi: 'comprimi?', 'numeri in alto a destra da 5': 'numeri', 'filigrana bozza': 'filigrana', 'filigrana pdf': '-', 'oscura codici fiscali e iban': 'oscura', 'oscura Mario Rossi': 'oscura', 'rendi ricercabile e poi scarica': 'ocr+scarica',
       'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla',
       'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-',
       firma: 'firma?', "firma l'ultima pagina": 'firma', 'metti la firma a pagina 2': 'firma', 'firma digitale': '-', 'verifica firma': '-', 'metti la password': 'password', 'proteggi pdf': '-', 'sblocca pdf': 'sblocca?', 'togli la filigrana': 'viaFiligrana', 'rimuovi watermark': 'viaFiligrana', 'togli pagine bianche': '-', 'unisci con un altro file': 'unisci', 'unisci pdf': '-', 'unisci foto in pdf': '-',
-      "aggiungi un pdf all'inizio": 'unisci', 'aggiungi un file dopo la pagina 2': 'unisci', 'aggiungi immagine': '-', 'togli la filigrana e comprimi per PEC': 'viaFiligrana+comprimi', 'numera e metti la password': 'numeri?+password', 'metti la password e numera': '-' };
+      "aggiungi un pdf all'inizio": 'unisci', 'aggiungi un file dopo la pagina 2': 'unisci', 'aggiungi immagine': '-', 'togli la filigrana e comprimi per PEC': 'viaFiligrana+comprimi', 'numera e metti la password': 'numeri?+password', 'metti la password e numera': '-', stampa: 'stampa', 'numera e stampa': 'numeri?+stampa', 'stampa tavola': '-' };
     const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
     ok(!male.length, male.join('\n'));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));

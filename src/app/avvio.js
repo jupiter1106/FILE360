@@ -525,6 +525,23 @@ export async function download(data, name, type = 'application/pdf') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+
+/* ---------- «Stampa», accanto a ogni «Scarica» ----------
+   Un file { bytes, name, type } va alla stampante senza scaricarlo (stampa.js arriva la prima volta che serve).
+   stampabile dice come: 'pdf', 'img' oppure null (Word, Excel, ZIP… non hanno il pulsante) */
+export function stampabile(o) {
+  if (!o?.bytes?.length) return null;
+  const n = o.name || '',
+    t = o.type || '';
+  if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
+  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(n) || /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(t)) return 'img';
+  return null;
+}
+export const stampa = o =>
+  carica('stampaFile').then(
+    ({ stampaFile }) => stampaFile(o),
+    e => Errors.show(e),
+  );
 export async function copyText(text, fallbackEl) {
   try {
     await navigator.clipboard.writeText(text);

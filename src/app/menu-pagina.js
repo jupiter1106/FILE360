@@ -1,5 +1,5 @@
 import { Scelte, openPdf, pdfWithPages, showExtracted } from './attrezzi-pdf.js';
-import { Moduli, Stato, carica, clamp, iconBtn, isImage, loadLib, plural, renderPageCanvas, saveDoc, stripExt, toast, toastActions } from './avvio.js';
+import { Moduli, Stato, carica, clamp, iconBtn, isImage, loadLib, plural, renderPageCanvas, saveDoc, stampa, stripExt, toast, toastActions } from './avvio.js';
 import { Flow, docAttivo, takesPdf } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -116,6 +116,12 @@ function azioniDocumento(n, doc) {
         bytes = await withBusy('Estrazione della pagina…', () => pdfWithPages(v.bytes, [n - 1]));
       if (bytes) showExtracted({ base: stripExt(v.name), positions: [n], extracted: bytes });
     },
+    async stampa() {
+      if (!(await applicaPrima())) return;
+      const v = cur(),
+        bytes = await withBusy('Preparo la stampa…', () => pdfWithPages(v.bytes, [n - 1]));
+      if (bytes) stampa({ bytes, name: v.name });
+    },
     immagine: () =>
       copiaImmagine(async () => {
         // con modifiche in sospeso (Modifica, Oscura…) la pagina si copia com'è dopo averle applicate
@@ -178,6 +184,7 @@ export function menuPagina(p, x, y) {
     A.elimina ? voce('trash', tante ? 'Elimina le pagine' : 'Elimina', k('Canc'), A.elimina, { on: p.N > (p.quante || 1), danger: true }) : null,
     h('hr'),
     A.estrai ? voce('extract', 'Estrai in un PDF a sé', null, A.estrai) : null,
+    A.stampa ? voce('print', tante ? 'Stampa le pagine' : 'Stampa la pagina', null, A.stampa) : null,
     A.immagine && !tante ? voce('image', 'Copia come immagine', null, A.immagine) : null,
     ...(doc && !tante
       ? [
@@ -320,20 +327,22 @@ export function suSchede(grid, doc) {
     const n = pagina(ev.target.closest?.('.card'));
     return n ? { n, N: doc.numPages, doc } : null;
   });
-  // al tocco, come nelle schede di Pagine, un tasto per le azioni sotto ogni pagina
-  if (IS_TOUCH)
-    for (const c of grid.children)
-      c.append(
-        h(
-          'div',
-          { class: 'card-acts' },
-          iconBtn('more', 'Azioni sulla pagina', ev => {
-            ev.stopPropagation();
-            const r = ev.currentTarget.getBoundingClientRect();
-            menuPagina({ n: pagina(c), N: doc.numPages, doc }, r.left, r.bottom);
-          }),
-        ),
-      );
+  // un tasto per le azioni di ogni pagina: al tocco sotto la pagina, come nelle schede di Pagine; col mouse nell'angolo
+  // della miniatura, quando ci si passa sopra (menu-pagina.css)
+  for (const c of grid.children) {
+    const b = iconBtn(
+      'more',
+      'Azioni sulla pagina',
+      ev => {
+        ev.stopPropagation();
+        const r = ev.currentTarget.getBoundingClientRect();
+        menuPagina({ n: pagina(c), N: doc.numPages, doc }, r.left, r.bottom);
+      },
+      IS_TOUCH ? 'icon-btn' : 'icon-btn card-altro card-altro-t',
+    );
+    if (IS_TOUCH) c.append(h('div', { class: 'card-acts' }, b));
+    else (c.querySelector('.thumb') || c).append(b);
+  }
 }
 
 /* ---------- file dentro il documento aperto ----------

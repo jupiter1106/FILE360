@@ -22,11 +22,12 @@
 .ord-selbar{gap:4px;padding:6px 8px}
 .ord-selbar .l-d,.ord-selbar .grow{display:none}
 .ord-selbar .l-m{display:inline}
-.ord-selbar.on .pg-altro-m:not([hidden]){top:auto;bottom:calc(100% + 6px)}
 }
 }
 @layer ds{
 .pg-altro-m:not([hidden]){position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;align-items:flex-start;min-width:210px;padding:6px;gap:2px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+/* telefono: la barra è in basso, il menu «Altro» sale (qui, nello stesso livello della regola sopra, sennò vince il suo top) */
+@media (max-width:760px){.ord-selbar.on .pg-altro-m:not([hidden]){top:auto;bottom:calc(100% + 6px)}}
 @media (max-width:980px){.side-foot.pg-piede{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}}
 .pg-file,.pg-dv-opz,.split-names{display:flex;flex-direction:column;gap:6px}
 .split-name{display:grid;grid-template-columns:10px auto 1fr;align-items:center;gap:8px}

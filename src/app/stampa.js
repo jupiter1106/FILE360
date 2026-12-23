@@ -1,4 +1,4 @@
-import { renderPageCanvas } from './avvio.js';
+import { renderPageCanvas, stampabile } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -9,16 +9,6 @@ aggiungiStile(STILE_DEL_MODULO, 'app-stampa');
      Il PDF va al browser così com'è: la stampa resta vettoriale, nitida come l'originale.
      Sul telefono e sul tablet, e se il browser non riesce, si stampano le pagine come immagini ad alta risoluzione
      (200 dpi; 150 sul touch), che funziona ovunque. Le foto si stampano una per foglio. Il file non esce dal dispositivo. */
-
-// che cosa si può mandare alla stampante di un file prodotto: 'pdf', 'img' oppure null (Word, Excel, ZIP…)
-export function stampabileFile(o) {
-  if (!o?.bytes?.length) return null;
-  const n = o.name || '',
-    t = o.type || '';
-  if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
-  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(n) || /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(t)) return 'img';
-  return null;
-}
 
 let inCorso = false;
 
@@ -55,7 +45,7 @@ export async function stampaSorgente({ pdf = null, foto = null } = {}) {
 
 // un file prodotto da uno strumento ({ bytes, name, type }): senza scaricarlo
 export async function stampaFile(o) {
-  const tipo = stampabileFile(o);
+  const tipo = stampabile(o);
   if (tipo === 'pdf') return stampaSorgente({ pdf: o.bytes });
   if (tipo !== 'img') return;
   const url = URL.createObjectURL(new Blob([o.bytes], { type: o.type || (/\.svg$/i.test(o.name) ? 'image/svg+xml' : 'image/png') }));

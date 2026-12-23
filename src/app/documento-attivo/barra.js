@@ -1,5 +1,5 @@
 import { Apri } from '../apri.js';
-import { Moduli, Stato, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stripExt, toast, toastActions } from '../avvio.js';
+import { Moduli, Stato, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toast, toastActions } from '../avvio.js';
 import { BAR, Preview, attivo, changed, contaParole, listeners, takesPdf } from '../documento-attivo.js';
 import { applyPending, closeDoc, cur, dirty, go, many, markClean, push, sessionFiles } from './versioni.js';
 import { h, ic } from '../fondamenta.js';
@@ -18,6 +18,12 @@ export async function downloadCurrent() {
   const v = cur();
   if (!v) return;
   download(v.bytes, versionName(v), 'application/pdf');
+}
+// «Stampa»: come «Scarica» (le modifiche in sospeso si applicano prima), ma la versione attuale va alla stampante
+export async function printCurrent() {
+  if (Stato.strumento && dirty() && !(await applyPending(null))) return;
+  const v = cur();
+  if (v) return stampa({ bytes: v.bytes, name: versionName(v) });
 }
 
 const versionName = v => (attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${attivo.S.versions.indexOf(v) + 1}.pdf`);
@@ -106,6 +112,7 @@ function moreMenu() {
         many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
         item('count', 'Conta parole e caratteri', () => contaParole(cur())),
         item('download', 'Scarica la versione attuale', downloadCurrent),
+        item('print', 'Stampa la versione attuale', printCurrent),
         item(
           'x',
           'Chiudi il documento',
@@ -268,6 +275,12 @@ export function bar(id) {
         ),
         h(
           'button',
+          { class: 'btn sm ghost db-st', title: 'Stampa la versione attuale (Ctrl+P)', 'aria-label': 'Stampa', onclick: printCurrent },
+          ic('print', 15),
+          h('span', { class: 'db-l' }, 'Stampa'),
+        ),
+        h(
+          'button',
           {
             class: 'icon-btn db-x',
             title: 'Chiudi il documento',
@@ -349,7 +362,11 @@ export function showHistory() {
   const m = modal(
     [
       h('h3', {}, 'Versioni del documento'),
-      h('p', { class: 'muted small', style: { marginTop: '4px' } }, 'Ogni modifica applicata crea una versione. Puoi riprenderne una precedente o scaricarla.'),
+      h(
+        'p',
+        { class: 'muted small', style: { marginTop: '4px' } },
+        'Ogni modifica applicata crea una versione. Puoi riprenderne una precedente, scaricarla o stamparla.',
+      ),
       h(
         'div',
         { class: 'ver-list' },
@@ -400,6 +417,16 @@ export function showHistory() {
                 onclick: () => download(v.bytes, versionName(v), 'application/pdf'),
               },
               ic('download', 16),
+            ),
+            h(
+              'button',
+              {
+                class: 'icon-btn',
+                title: 'Stampa questa versione',
+                'aria-label': 'Stampa questa versione',
+                onclick: () => stampa({ bytes: v.bytes, name: versionName(v) }),
+              },
+              ic('print', 16),
             ),
           ),
         ),
@@ -468,6 +495,7 @@ export function quickToast() {
         [
           ['Anteprima', () => Preview.open({ bytes: v.bytes, name: versionName(v) })],
           ['Scarica', () => download(v.bytes, versionName(v), 'application/pdf')],
+          ['Stampa', () => stampa({ bytes: v.bytes, name: versionName(v) })],
           n > 1 ? ['Annulla', () => resume(n - 2)] : null,
         ].filter(Boolean),
       ),
