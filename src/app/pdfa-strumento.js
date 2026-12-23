@@ -572,6 +572,7 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
           if (!r.check.valid) notes.push(`${d.name}: ${r.check.issues.map(i => i.text.toLowerCase()).join('; ')}`);
         }
         const allOk = outs.every(o => !/residu/.test(o.info));
+        outs[0].passo = { fai: 'pdfa', parte: st.part };
         showResult(outs, {
           title: outs.length > 1 ? 'PDF/A pronti' : 'PDF/A pronto',
           zipName: 'pdfa.zip',

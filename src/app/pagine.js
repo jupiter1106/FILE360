@@ -13,7 +13,7 @@ import {
 } from './attrezzi-pdf.js';
 import { clamp, iconBtn, isImage, isPdf, loadLib, plural, renderPageCanvas, saveDoc, seg, showResult, stampa, stripExt, toast, toastActions } from './avvio.js';
 import { DocStruct } from './docstruct.js';
-import { Flow } from './documento-attivo.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -22,6 +22,7 @@ import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, degrees } from './librerie.js';
 import { comePagine, copiaImmagine, menuPagina, suPagine } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
+import { affiancaPagine } from './pagine/affianca.js';
 import { COLORI } from './pagine/colori.js';
 import { dividiPagine } from './pagine/dividi.js';
 import { versoPagine } from './pagine/verso.js';
@@ -92,6 +93,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     N = doc.numPages;
   const unione = docs.length > 1; // aperto con più file (Unisci)
 
+  let A = { e: [], aperto: false }; // il documento affiancato (pagine/affianca.js), quando la vista è pronta
   const elFor = new Map(),
     sel = new Set(); // sel: chiavi delle pagine selezionate
   // Dividi: tagli = pagine con cui comincia un file nuovo; fuori = pagine che non vanno in nessun file (pagine bianche di
@@ -103,9 +105,10 @@ export async function startPagine(stage, files, tool, opt = {}) {
   const xs = { remove: false }; // estrai: tieni le pagine nel documento, oppure toglile
   // annulla, ripeti, ripristina tutto: ogni spostamento, copia, rotazione, pagina aggiunta, eliminata o taglio
   const storia = storiaModifiche({
-    get: () => ({ e: entries, t: [...tagli], f: [...fuori] }),
+    get: () => ({ e: entries, t: [...tagli], f: [...fuori], b: A.aperto ? A.e : null }),
     set: v => {
       entries = v.e;
+      A.e = v.b;
       tagli.clear();
       v.t.forEach(k => tagli.add(k));
       fuori.clear();
@@ -123,7 +126,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     e.src === 'blank'
       ? 'Pagina bianca'
       : !e.d
-        ? unione
+        ? unione || A.aperto
           ? docs[0].numPages > 1
             ? `${docs[0].base} · ${e.src + 1}`
             : docs[0].base
@@ -211,7 +214,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     c.el.title = 'Clic per selezionare · Maiusc+clic: tutte fino a questa · tasto destro: altre azioni';
     c.el.addEventListener('click', ev => {
       if (ev.target.closest('button') || ev.target.closest('.ord-chk') || Date.now() - paintEnd < 250) return;
-      if (ev.shiftKey && anchor && entries.some(x => x.key === anchor)) {
+      if (ev.shiftKey && anchor && tutte().some(x => x.key === anchor)) {
         selectRange(anchor, e.key, true);
         return;
       }
@@ -261,40 +264,43 @@ export async function startPagine(stage, files, tool, opt = {}) {
     }
   };
   function move(e, d, fuoco = 'Ruota a destra') {
-    const i = entries.indexOf(e),
-      j = clamp(i + d, 0, entries.length - 1);
+    const l = casa(e),
+      i = l.indexOf(e),
+      j = clamp(i + d, 0, l.length - 1);
     if (i === j) return;
     storia.prima();
-    entries.splice(i, 1);
-    entries.splice(j, 0, e);
+    l.splice(i, 1);
+    l.splice(j, 0, e);
     render();
-    keepMoveFocus(elFor.get(e.key), fuoco, 'Ruota a destra', `${nomeDi(e)}: posizione ${j + 1} di ${entries.length}`);
+    keepMoveFocus(elFor.get(e.key), fuoco, 'Ruota a destra', `${nomeDi(e)}: posizione ${j + 1} di ${l.length}`);
   }
   // all'inizio o in fondo al documento, nell'ordine in cui sono (tasto destro)
   function sposta(list, d) {
     storia.prima();
-    const resto = entries.filter(e => !list.includes(e));
-    entries = d < 0 ? [...list, ...resto] : [...resto, ...list];
+    per(l => {
+      const [mie, resto] = [l.filter(e => list.includes(e)), l.filter(e => !list.includes(e))];
+      return d < 0 ? [...mie, ...resto] : [...resto, ...mie];
+    });
     render();
     evidenzia(list);
   }
   // duplica, pagina bianca dopo (dello stesso formato), elimina: dai tasti della pagina, dalla barra e dal tasto destro
   function duplica(list) {
     storia.prima();
-    entries = entries.flatMap(e => (list.includes(e) ? [e, copia(e)] : [e]));
+    per(l => l.flatMap(e => (list.includes(e) ? [e, copia(e)] : [e])));
     render();
   }
   function bianca(e) {
     storia.prima();
     const nb = { key: 'p' + ++seq, d: 0, src: 'blank', rot: 0, size: sizeOf(e) };
-    entries.splice(entries.indexOf(e) + 1, 0, nb);
+    casa(e).splice(casa(e).indexOf(e) + 1, 0, nb);
     render();
     evidenzia([nb]);
   }
   function elimina(list) {
-    if (list.length >= entries.length) return toast('Il documento non può restare senza pagine', 'error');
+    if ([entries, A.e].some(l => l.length && l.every(e => list.includes(e)))) return toast('Il documento non può restare senza pagine', 'error');
     storia.prima();
-    entries = entries.filter(e => !list.includes(e));
+    per(l => l.filter(e => !list.includes(e)));
     list.forEach(e => sel.delete(e.key));
     render();
     if (list.length > 1) toastActions(`${plural(list.length, 'pagina eliminata', 'pagine eliminate')}`, [['Annulla', () => storia.undo()]]);
@@ -311,7 +317,15 @@ export async function startPagine(stage, files, tool, opt = {}) {
     }
     render();
   }
-  const scelte = () => (sel.size ? entries.filter(e => sel.has(e.key)) : entries);
+  // con un documento affiancato (pagine/affianca.js) le azioni valgono per le pagine di tutti e due
+  const tutte = () => (A.aperto ? entries.concat(A.e) : entries),
+    casa = e => (A.e.includes(e) ? A.e : entries),
+    selezionate = () => tutte().filter(e => sel.has(e.key)),
+    per = f => {
+      entries = f(entries);
+      A.e = f(A.e);
+    };
+  const scelte = () => (sel.size ? selezionate() : entries);
   let anchor = null,
     paintEnd = 0;
   function toggle(k, on = !sel.has(k)) {
@@ -319,10 +333,11 @@ export async function startPagine(stage, files, tool, opt = {}) {
     updSel();
   }
   function selectRange(a, b, on) {
-    const i = entries.findIndex(x => x.key === a),
-      j = entries.findIndex(x => x.key === b);
+    const l = tutte(),
+      i = l.findIndex(x => x.key === a),
+      j = l.findIndex(x => x.key === b);
     if (i < 0 || j < 0) return;
-    for (let k = Math.min(i, j); k <= Math.max(i, j); k++) on ? sel.add(entries[k].key) : sel.delete(entries[k].key);
+    for (let k = Math.min(i, j); k <= Math.max(i, j); k++) on ? sel.add(l[k].key) : sel.delete(l[k].key);
     anchor = b;
     updSel();
   }
@@ -401,20 +416,21 @@ export async function startPagine(stage, files, tool, opt = {}) {
     addEventListener('pointerup', up);
   });
   function updSel() {
-    for (const k of [...sel]) if (!entries.some(e => e.key === k)) sel.delete(k);
-    for (const e of entries) {
+    const tt = tutte();
+    for (const k of [...sel]) if (!tt.some(e => e.key === k)) sel.delete(k);
+    for (const e of tt) {
       const el = elFor.get(e.key);
       if (!el) continue;
       const on = sel.has(e.key);
       el.classList.toggle('sel', on);
       el._chk?.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    const picked = entries.filter(e => sel.has(e.key)),
-      pos = picked.map(e => entries.indexOf(e) + 1);
+    const picked = tt.filter(e => sel.has(e.key)),
+      pos = picked.filter(e => entries.includes(e)).map(e => entries.indexOf(e) + 1);
     // la selezione vale anche negli altri strumenti (OCR, Excel, Numeri, Filigrana…) per il documento così com'è qui
     Scelte.metti(pos, entries.length);
     selInfo.textContent = picked.length
-      ? `Selezionate: ${plural(picked.length, 'pagina', 'pagine')} (${rangesText(pos)}).`
+      ? `Selezionate: ${plural(picked.length, 'pagina', 'pagine')}${pos.length === picked.length ? ` (${rangesText(pos)})` : ''}.`
       : 'Clic sulle miniature per selezionarle; Maiusc+clic seleziona tutte quelle in mezzo; dal cerchietto, trascinando, ne selezioni tante insieme.';
     exBtn.disabled = !picked.length;
     exBtn.lastChild.textContent =
@@ -422,20 +438,24 @@ export async function startPagine(stage, files, tool, opt = {}) {
     selBar.classList.toggle('on', picked.length > 0);
     selCount.replaceChildren(
       ...(picked.length
-        ? [`${picked.length} di ${entries.length}`, h('span', { class: 'l-d' }, ' selezionate')]
-        : [plural(entries.length, 'pagina', 'pagine')]),
+        ? [`${picked.length}${telefono.matches ? '/' : ' di '}${tt.length}`, h('span', { class: 'l-d' }, ' selezionate')]
+        : [plural(tt.length, 'pagina', 'pagine')]),
     );
-    allBtn.hidden = picked.length === entries.length;
+    // con una selezione la barra tiene su una riga le azioni sulle pagine: «Seleziona tutto» passa in «Altro»
+    allBtn.hidden = picked.length === tt.length || (picked.length > 0 && (A.aperto || telefono.matches));
+    dilaSel.hidden = dilaCopia.hidden = !picked.length || !A.aperto;
     noneBtn.hidden = !picked.length;
     [delSel, cutSel, altro].forEach(b => {
       b.hidden = !picked.length;
     });
     if (!picked.length) apriAltro(false);
     // «Dividi qui»: un file nuovo comincia con la prima pagina di ogni blocco di pagine selezionate
-    tagliaSel.hidden = !picked.length || picked.length === entries.length;
-    rotTit.textContent = picked.length ? `Ruota le ${plural(picked.length, 'pagina selezionata', 'pagine selezionate')}` : 'Ruota tutte le pagine';
+    tagliaSel.hidden = !pos.length || pos.length === entries.length || pos.length < picked.length;
+    rotTit.textContent =
+      picked.length === 1 ? 'Ruota la pagina selezionata' : picked.length ? `Ruota le ${picked.length} pagine selezionate` : 'Ruota tutte le pagine';
   }
   // barra di selezione sopra le pagine: sempre a portata, anche con tante pagine
+  const telefono = matchMedia('(max-width: 760px)');
   const selCount = h('span', { class: 'ord-count', 'aria-live': 'polite' });
   const allBtn = h(
     'button',
@@ -443,7 +463,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       class: 'btn sm',
       'aria-label': 'Seleziona tutto',
       onclick: () => {
-        entries.forEach(e => sel.add(e.key));
+        tutte().forEach(e => sel.add(e.key));
         updSel();
       },
     },
@@ -455,31 +475,34 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'button',
     {
       class: 'btn sm ghost',
+      'aria-label': 'Nessuna',
+      title: 'Togli la selezione',
       onclick: () => {
         sel.clear();
         updSel();
       },
     },
-    'Nessuna',
+    telefono.matches ? ic('x', 17) : 'Nessuna',
   );
+  const tutteM = h('button', { class: 'btn sm', onclick: () => allBtn.onclick() }, ic('check', 15), 'Seleziona tutto');
   const invBtn = h(
     'button',
     {
       class: 'btn sm',
       onclick: () => {
-        entries.forEach(e => (sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key)));
+        tutte().forEach(e => (sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key)));
         updSel();
       },
     },
     'Inverti',
   );
-  const exSel = h('button', { class: 'btn sm', onclick: () => extract(entries.filter(e => sel.has(e.key))) }, ic('extract', 15), 'Estrai');
-  const stSel = h('button', { class: 'btn sm', onclick: () => stampaPagine(entries.filter(e => sel.has(e.key))) }, ic('print', 15), 'Stampa');
+  const exSel = h('button', { class: 'btn sm', onclick: () => extract(selezionate()) }, ic('extract', 15), 'Estrai');
+  const stSel = h('button', { class: 'btn sm', onclick: () => stampaPagine(selezionate()) }, ic('print', 15), 'Stampa');
   const dupSel = h(
     'button',
     {
       class: 'btn sm',
-      onclick: () => duplica(entries.filter(e => sel.has(e.key))),
+      onclick: () => duplica(selezionate()),
     },
     ic('copy', 15),
     'Duplica',
@@ -488,10 +511,30 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'button',
     {
       class: 'btn sm danger',
-      onclick: () => elimina(entries.filter(e => sel.has(e.key))),
+      'aria-label': 'Elimina',
+      title: 'Elimina le pagine selezionate',
+      onclick: () => elimina(selezionate()),
     },
     ic('trash', 15),
-    'Elimina',
+    h('span', { class: 'l-d' }, 'Elimina'),
+  );
+  // due documenti affiancati: le pagine scelte vanno nell'altro
+  const dilaSel = h(
+    'button',
+    {
+      class: 'btn sm primary',
+      title: 'Sposta le pagine selezionate nell’altro documento',
+      'aria-label': 'Sposta nell’altro documento',
+      onclick: () => A.trasferisci(selezionate()),
+    },
+    ic('arrow', 15),
+    h('span', { class: 'l-d' }, 'Nell’altro'),
+  );
+  const dilaCopia = h(
+    'button',
+    { class: 'btn sm', onclick: () => A.trasferisci(selezionate(), { copia: true }) },
+    ic('copy', 15),
+    'Copia nell’altro documento',
   );
   const tagliaSel = iconBtn('split', 'Dividi qui: le pagine selezionate cominciano un file nuovo', () => {
     storia.prima();
@@ -517,14 +560,16 @@ export async function startPagine(stage, files, tool, opt = {}) {
   // su una riga sola: in vista ruota, copia ed elimina; le azioni meno usate in «Altro»
   tagliaSel.append(h('span', {}, 'Dividi qui'));
   invBtn.prepend(ic('swap', 15));
-  [exSel, stSel, dupSel, tagliaSel, invBtn].forEach(b => b.classList.add('ghost'));
+  [exSel, stSel, dupSel, dilaCopia, tagliaSel, tutteM, invBtn].forEach(b => b.classList.add('ghost'));
   const altroM = h(
     'div',
     { class: 'pg-altro-m', role: 'group', 'aria-label': 'Altre azioni', hidden: true, onclick: ev => ev.target.closest('button') && apriAltro(false) },
     exSel,
     stSel,
     dupSel,
+    dilaCopia,
     tagliaSel,
+    tutteM,
     invBtn,
   );
   const altroB = h(
@@ -551,7 +596,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     document.removeEventListener('pointerdown', chiudiAltro);
     document.removeEventListener('keydown', chiudiAltro);
   });
-  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, h('span', { class: 'grow' }), rotL, rotR, cutSel, delSel, altro);
+  const selBar = h('div', { class: 'ord-selbar' }, selCount, allBtn, noneBtn, h('span', { class: 'grow' }), dilaSel, rotL, rotR, cutSel, delSel, altro);
   // tastiera: Ctrl+A tutte, Esc nessuna, Canc elimina le selezionate, R gira, Ctrl+D duplica
   const onKey = ev => {
     if (!grid.isConnected || ev.target.closest?.('input,textarea,select,[contenteditable="true"]') || document.querySelector('.scrim')) return;
@@ -588,9 +633,9 @@ export async function startPagine(stage, files, tool, opt = {}) {
     !Incolla.scrivendo(document.activeElement) &&
     !document.querySelector('.scrim');
   function copiaPagine(taglia) {
-    const list = entries.filter(e => sel.has(e.key));
+    const list = selezionate();
     if (!list.length) return false;
-    if (taglia && list.length >= entries.length) {
+    if (taglia && [entries, A.e].some(l => l.length && l.every(e => sel.has(e.key)))) {
       toast('Il documento non può restare senza pagine', 'error');
       return false;
     }
@@ -598,7 +643,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     APPUNTI.pagine = { segno, list: list.map(e => ({ doc: docs[e.d || 0], src: e.src, rot: e.rot || 0, size: sizeOf(e) })) };
     if (taglia) {
       storia.prima();
-      entries = entries.filter(e => !sel.has(e.key));
+      per(l => l.filter(e => !sel.has(e.key)));
       sel.clear();
       render();
     }
@@ -687,8 +732,9 @@ export async function startPagine(stage, files, tool, opt = {}) {
 
   // le pagine nuove dopo l'ultima selezionata (o dove sono state lasciate, o in fondo); restano selezionate, si vedono
   function inserisci(nuove, dopo = null) {
-    let i = dopo != null ? dopo : sel.size ? Math.max(...entries.map((e, j) => (sel.has(e.key) ? j : -1))) + 1 : entries.length;
-    entries.splice(i, 0, ...nuove);
+    const l = dopo == null && sel.size && !entries.some(e => sel.has(e.key)) ? A.e : entries,
+      i = dopo ?? (sel.size ? l.findLastIndex(e => sel.has(e.key)) + 1 : l.length);
+    l.splice(i, 0, ...nuove);
     sel.clear();
     nuove.forEach(e => sel.add(e.key));
     render();
@@ -740,6 +786,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     return { c, dopo, i: entries.findIndex(e => e.key === c.dataset.key) + (dopo ? 1 : 0) };
   };
   const zonaFile = h('div', { class: 'ord-drop', hidden: true }, ic('plus', 22), h('span', {}, 'Rilascia per aggiungere le pagine al documento'));
+  const zona = h('div', { class: 'ord-zona' }, grid, segnaPosto, zonaFile);
   let fileSopra = 0;
   const viaFile = () => {
     fileSopra = 0;
@@ -793,6 +840,20 @@ export async function startPagine(stage, files, tool, opt = {}) {
     get entries() {
       return entries;
     },
+    set entries(v) {
+      entries = v;
+    },
+    tutte: () => tutte(),
+    sel,
+    apri,
+    pagineDi,
+    copia,
+    cardFor,
+    evidenzia,
+    ordina,
+    etichetta,
+    zona,
+    segnaPosto,
     tagli,
     fuori,
     nomi,
@@ -812,6 +873,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
   const D = dividiPagine(C),
     { dv, gruppi, taglia, genera, disegnaDividi, aggiornaDividi, dividiBtn } = D;
   const { autoBox, controllaVerso } = versoPagine(C);
+  A = affiancaPagine(C);
 
   /* ---------- i file d'origine (quando sono più d'uno): ordine, colore, togli ---------- */
   const fileBox = h('div', { class: 'pg-file' });
@@ -887,6 +949,15 @@ export async function startPagine(stage, files, tool, opt = {}) {
 
   function render() {
     grid.replaceChildren(...entries.map(cardFor));
+    A.disegna();
+    A.e.forEach((e, i) => {
+      const el = elFor.get(e.key);
+      el._badge.textContent = i + 1;
+      if (e.rot || !el._rotFlag.hidden) girata(el, e);
+      el._gruppo.style.background = '';
+      el._forbice.hidden = true;
+      el.classList.remove('pg-taglio', 'dim');
+    });
     const g = gruppi(),
       gi = new Map();
     g.forEach((grp, k) => grp.forEach(e => gi.set(e.key, k)));
@@ -905,6 +976,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
         taglio = i > 0 && tagli.has(e.key);
       el._gruppo.style.background = tanti && k != null ? COLORI[k % COLORI.length] : '';
       el._gruppo.title = tanti && k != null ? `File ${k + 1}` : '';
+      el._forbice.hidden = false;
       el._forbice.setAttribute('aria-pressed', String(taglio));
       el.classList.toggle('pg-taglio', taglio);
       el.classList.toggle('dim', tanti && fuori.has(e.key));
@@ -917,23 +989,25 @@ export async function startPagine(stage, files, tool, opt = {}) {
   }
   const exBtn = h(
     'button',
-    { class: 'btn', disabled: true, onclick: () => extract(entries.filter(e => sel.has(e.key))) },
+    { class: 'btn', disabled: true, onclick: () => extract(selezionate()) },
     ic('extract', 18),
     h('span', {}, 'Estrai le pagine selezionate'),
   );
   // le pagine scelte, nell'ordine attuale, in un PDF a sé; se richiesto escono anche dal documento
   async function extract(list) {
     if (!list.length) return;
-    if (xs.remove && list.length >= entries.length)
+    // si tolgono solo dal documento aperto: quello affiancato resta com'è
+    const togli = xs.remove && list.every(e => entries.includes(e));
+    if (togli && list.length >= entries.length)
       return toast('Non puoi togliere tutte le pagine: il documento resterebbe vuoto. Scegli «Tienile anche nel documento».', 'error');
-    const positions = list.map(e => entries.indexOf(e) + 1).sort((a, b) => a - b);
-    const ordered = entries.filter(e => list.includes(e));
+    const positions = list.map(e => casa(e).indexOf(e) + 1).sort((a, b) => a - b);
+    const ordered = tutte().filter(e => list.includes(e));
     const build = async arr => saveDoc(await costruisci(arr));
     let res = null;
     await withBusy(list.length === 1 ? 'Estrazione della pagina…' : 'Estrazione delle pagine…', async () => {
       const extracted = await build(ordered);
       let rest = null;
-      if (xs.remove) {
+      if (togli) {
         storia.prima();
         const keep = entries.filter(e => !list.includes(e));
         rest = await build(keep);
@@ -951,48 +1025,55 @@ export async function startPagine(stage, files, tool, opt = {}) {
   // solo le pagine scelte, come si vedono ora (ordine e rotazioni compresi), senza cambiare né scaricare il documento
   async function stampaPagine(list) {
     if (!list.length) return;
-    const bytes = await withBusy('Preparo la stampa…', async () => saveDoc(await costruisci(entries.filter(e => list.includes(e)))));
+    const bytes = await withBusy('Preparo la stampa…', async () => saveDoc(await costruisci(tutte().filter(e => list.includes(e)))));
     if (bytes) stampa({ bytes, name: doc.base + '.pdf' });
   }
-  let dragKey = null;
-  grid.addEventListener(
-    'dragstart',
-    ev => {
-      dragKey = ev.target.closest?.('[data-sort]')?.dataset.sort || null;
-    },
-    true,
-  );
-  makeSortable(
-    grid,
-    keys => {
-      storia.prima();
-      if (dragKey && sel.has(dragKey) && sel.size > 1) {
-        const group = entries.filter(e => sel.has(e.key)).map(e => e.key),
-          rest = keys.filter(k => !sel.has(k) || k === dragKey);
-        const at = rest.indexOf(dragKey);
-        rest.splice(at, 1, ...group);
-        keys = rest;
-      }
-      entries.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
-      dragKey = null;
-      render();
-    },
-    {
-      tenuta: (card, x, y) => {
-        const p = menuDi(card);
-        if (p) menuPagina(p, x, y);
+  // trascinando una scheda si riordina (griglia: del documento aperto, lato 'a', o di quello affiancato, 'b')
+  function ordina(griglia, lato) {
+    let dragKey = null;
+    griglia.addEventListener(
+      'dragstart',
+      ev => {
+        dragKey = ev.target.closest?.('[data-sort]')?.dataset.sort || null;
       },
-    },
-  );
+      true,
+    );
+    makeSortable(
+      griglia,
+      keys => {
+        // è andata nell'altro documento: qui l'ordine non cambia
+        if (A.arriva) return render();
+        const mie = lato === 'a' ? entries : A.e;
+        storia.prima();
+        if (dragKey && sel.has(dragKey) && sel.size > 1) {
+          const group = mie.filter(e => sel.has(e.key)).map(e => e.key),
+            rest = keys.filter(k => !sel.has(k) || k === dragKey);
+          const at = rest.indexOf(dragKey);
+          rest.splice(at, 1, ...group);
+          keys = rest;
+        }
+        mie.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
+        dragKey = null;
+        render();
+      },
+      {
+        tenuta: (card, x, y) => {
+          const p = menuDi(card);
+          if (p) menuPagina(p, x, y);
+        },
+      },
+    );
+  }
+  ordina(grid, 'a');
   // tasto destro su una pagina (al tocco: tenerla premuta e lasciarla ferma): le sue azioni, o quelle delle selezionate
   // se è fra loro; gli strumenti che lavorano su una pagina si aprono su di lei (menu-pagina.js)
   function menuDi(card) {
-    const e = entries.find(x => x.key === card?.dataset.key);
+    const e = tutte().find(x => x.key === card?.dataset.key);
     if (!e) return null;
-    const list = sel.has(e.key) && sel.size > 1 ? entries.filter(x => sel.has(x.key)) : [e];
+    const list = sel.has(e.key) && sel.size > 1 ? selezionate() : [e];
     return {
-      n: entries.indexOf(e) + 1,
-      N: entries.length,
+      n: casa(e).indexOf(e) + 1,
+      N: casa(e).length,
       quante: list.length,
       azioni: {
         ruota: d => ruota(list, d),
@@ -1006,7 +1087,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       },
     };
   }
-  suPagine(grid, ev => menuDi(ev.target.closest?.('.card[data-key]')), { tocco: false });
+  for (const g of [grid, A.griglia]) suPagine(g, ev => menuDi(ev.target.closest?.('.card[data-key]')), { tocco: false });
 
   /* ---------- il pannello: le parti dello strumento da cui si è entrati vengono prima ---------- */
   const unisciTesto = fuoco === 'unisci' && unione;
@@ -1016,6 +1097,21 @@ export async function startPagine(stage, files, tool, opt = {}) {
     ic(unisciTesto ? 'merge' : 'check', 18),
     unisciTesto ? 'Unisci PDF' : 'Applica le modifiche',
   );
+  // due documenti aperti insieme: solo quando quello aperto è un documento vero e proprio (non più file da unire)
+  const affianca =
+    Flow.active() && !unione
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn pg-affianca',
+            title: 'Un altro documento accanto a questo: sposti le pagine dall’uno all’altro',
+            onclick: () => A.scegli(),
+          },
+          ic('columns', 18),
+          'Affianca un documento',
+        )
+      : null;
   const fileSec = sec('File', fileBox, h('div', { class: 'muted small' }, 'Ogni file ha il suo colore accanto al nome delle pagine.'));
   const parti = {
     documento: sec('Documento', info),
@@ -1028,6 +1124,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
         { class: 'muted small' },
         IS_TOUCH ? 'Le pagine nuove vanno dopo quelle selezionate, o in fondo.' : 'O trascinali sulle pagine, dove vuoi, o incollali con Ctrl+V.',
       ),
+      affianca,
+      A.campo,
     ),
     file: fileSec,
     ruota: sec(
@@ -1184,7 +1282,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
         ),
       ),
       selBar,
-      h('div', { class: 'ord-zona' }, grid, segnaPosto, zonaFile),
+      A.el,
     ),
     [
       ...(ORDINE[fuoco] || ORDINE.ordina).map(k => parti[k]),
@@ -1206,6 +1304,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       dv.files = 2;
     }
   }
+  A.monta();
   // le pagine selezionate in un altro strumento (o qui, prima di cambiarlo) per il documento così com'è
   for (const p of Scelte.prendi(entries.length) || []) if (entries[p - 1]) sel.add(entries[p - 1].key);
   disegnaDividi();
@@ -1213,10 +1312,14 @@ export async function startPagine(stage, files, tool, opt = {}) {
   if (fuoco === 'dividi' && dv.modo !== 'mano') D.iniziale();
   render();
   if (fuoco === 'ruota') controllaVerso();
-  const firma = () => entries.map(e => (e.src === 'blank' ? 'b' : `${e.d || 0}.${e.src}.${e.rot || 0}`)).join(',');
+  const firmaDi = l => l.map(e => (e.src === 'blank' ? 'b' : `${e.d || 0}.${e.src}.${e.rot || 0}`)).join(','),
+    firmaA0 = firmaDi(entries),
+    firma = () => firmaDi(entries) + (A.cambiato() ? '|' + firmaDi(A.e) : '');
   Flow.trackTool(firma, {
     // il lavoro da riprendere dopo una chiusura: solo le pagine del documento (i file aggiunti non restano)
     save: () => JSON.stringify(entries.filter(e => !e.d).map(e => [e.src, e.size || null, e.rot || 0])),
+    // con pagine di altri file non si può riaprire com'era
+    vivo: () => (entries.some(e => e.d) ? false : null),
     restore: s => {
       entries = JSON.parse(s)
         .filter(([src]) => src === 'blank' || src < N)
@@ -1227,6 +1330,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
       render();
     },
   });
+
+  if (docAttivo.affianco) A.mostra();
 
   /* il PDF con le pagine nell'ordine dato: pagine copiate da ogni file d'origine, girate di quanto scelto, pagine bianche;
      segnalibri e allegati di ogni file seguono le sue pagine nella nuova posizione */
@@ -1266,11 +1371,15 @@ export async function startPagine(stage, files, tool, opt = {}) {
   // «Applica»: un documento solo, con le pagine come sono (i tagli di Dividi restano per «Dividi in N file»)
   async function run() {
     if (!entries.length) return toast('Il documento non può restare senza pagine', 'error');
+    const etich = etichetta(entries, 0, N);
     const aggiunte = entries.some(e => e.d),
       soloGirate = !aggiunte && entries.length === N && entries.every((e, i) => e.src === i) && entries.some(e => e.rot);
     await withBusy(
       unione ? 'Unione in corso…' : 'Applicazione delle modifiche…',
       async () => {
+        // il documento affiancato, se è cambiato: un passaggio nella sua pila
+        const altro = A.cambiato() ? await A.applica() : null;
+        if (altro && firmaDi(entries) === firmaA0) return soloAltro(altro);
         const out = await costruisci(entries);
         const nome = aggiunte
           ? fuoco === 'unisci'
@@ -1279,9 +1388,36 @@ export async function startPagine(stage, files, tool, opt = {}) {
           : soloGirate
             ? `${doc.base}-ruotato.pdf`
             : `${doc.base}-riordinato.pdf`;
-        showResult([{ name: nome, bytes: await saveDoc(out), info: plural(entries.length, 'pagina', 'pagine') }]);
+        showResult([{ name: nome, bytes: await saveDoc(out), info: plural(entries.length, 'pagina', 'pagine'), label: etich }]);
+        if (altro) setTimeout(() => toast(`Aggiornato anche «${altro}»`), 400);
       },
       { job: true },
     );
+  }
+  // è cambiato solo il documento affiancato: quello aperto non prende un passaggio in più
+  function soloAltro(nome) {
+    const riparte = !Flow.isCapturing() && Flow.reloader(true);
+    Flow.concludi();
+    riparte?.();
+    setTimeout(() => toast(`Aggiornato «${nome}»`), 200);
+  }
+  // il nome del passaggio dice cosa è successo: «Aggiunto «fattura.pdf»», «Ruotate 2 pagine», «Tolte 3 pagine»
+  function etichetta(l, d0, n) {
+    const mie = l.filter(e => e.src !== 'blank' && (e.d || 0) === d0),
+      altri = [...new Set(l.filter(e => e.src !== 'blank' && (e.d || 0) !== d0).map(e => e.d || 0))],
+      girate = l.filter(e => e.rot).length,
+      tolte = n - new Set(mie.map(e => e.src)).size,
+      // tolte da qui perché portate nel documento affiancato
+      diLa = l === entries && A.e.filter(e => e.src !== 'blank' && (e.d || 0) === d0).length >= tolte,
+      ordine = mie.every((e, i) => !i || mie[i - 1].src < e.src),
+      altro = l.length > mie.length + l.filter(e => (e.d || 0) !== d0 && e.src !== 'blank').length || mie.length + tolte > n;
+    const cose = [
+      altri.length === 1 ? `Aggiunto «${docs[altri[0]].nome || docs[altri[0]].base}»` : altri.length ? `Aggiunti ${altri.length} file` : '',
+      girate ? (girate === 1 ? 'Ruotata 1 pagina' : `Ruotate ${girate} pagine`) : '',
+      tolte ? (diLa ? `${plural(tolte, 'pagina spostata', 'pagine spostate')} in «${A.nome}»` : tolte === 1 ? 'Tolta 1 pagina' : `Tolte ${tolte} pagine`) : '',
+      ordine ? '' : 'Pagine riordinate',
+      altro ? 'Pagine organizzate' : '',
+    ].filter(Boolean);
+    return cose.length === 1 && fuoco !== 'unisci' ? cose[0] : null;
   }
 }

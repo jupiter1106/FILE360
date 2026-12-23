@@ -547,7 +547,7 @@ export function makeSortable(container, onChange, { tenuta = null } = {}) {
     const c = e.target.closest?.('[data-sort]');
     if (!c) return;
     dragEl = c;
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = 'copyMove';
     e.dataTransfer.setData('text/plain', c.dataset.sort);
     requestAnimationFrame(() => c.classList.add('dragging'));
     document.addEventListener('dragover', sopra, true);

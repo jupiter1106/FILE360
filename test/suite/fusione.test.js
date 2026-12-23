@@ -15,6 +15,7 @@
 // peso vero gli corrisponde) e con un limite sceglie da solo il livello; Filigrana e Numeri si vedono sulla pagina e sulle
 // miniature mentre si cambiano; Ctrl+K capisce i comandi scritti e li esegue sul documento; i lavori lunghi vanno avanti
 // mentre si usano altri strumenti, con un pallino nel menu, e il risultato entra nel documento.
+// Fase 5 (passaggi e due documenti affiancati): in passaggi.test.js.
 const fs = require('fs');
 const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -442,7 +443,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('text=I numeri sono già nel documento');
     // (il velo dello strumento di prima sfuma in un attimo)
     ok(await page.waitForFunction(() => !document.querySelector('.num-prev'), null, { timeout: 4000 }).then(() => true, () => false), 'l’anteprima si somma ai numeri già scritti');
-    await page.click('text=Toglili e rifalli');
+    // «Cambiali» riapre lo strumento com'era quando si sono messi (in alto), sulla pagina senza numeri
+    await page.click('.stage .hint >> text=Cambiali');
     await page.waitForFunction(() => file360.Flow.state().cur === 0 && document.querySelectorAll('.v-th .num-prev').length === 3, null, { timeout: 20000 });
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });

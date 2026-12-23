@@ -8,7 +8,7 @@ import { PDFLib } from '../../app/librerie.js';
 const BIANCO = /[\0\t\n\f\r ]/,
   FINE = /[\0\t\n\f\r ()<>[\]{}/%]/;
 // le parole di un flusso di disegno, con la posizione: { t, da, a }. Stringhe, commenti e immagini in linea non ingannano
-function* parole(s) {
+export function* parole(s) {
   let i = 0;
   const n = s.length;
   while (i < n) {

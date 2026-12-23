@@ -1,6 +1,6 @@
 import { Scelte } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, plural } from './avvio.js';
-import { esegui } from './comandi/esegui.js';
+import { esegui, rifai } from './comandi/esegui.js';
 import { LIMITI, LIVELLI } from './comprimi.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH } from './fondamenta.js';
@@ -393,6 +393,18 @@ const REGOLE = [
       fuori: true,
     };
   },
+  t => {
+    if (!/^(?:affianca|metti accanto|apri accanto)(?:re)?(?: (?:un|una|un altro|altro|il|due|i due))?(?: (?:file|pdf|document[oi]))*$/.test(t)) return null;
+    return {
+      titolo: 'Affianca un altro documento',
+      desc: 'Sposti le pagine dall’uno all’altro: lo scegli adesso',
+      icona: 'columns',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'affianca',
+      fuori: true,
+    };
+  },
   /* —— tutto il documento —— */
   t => {
     const m = t.match(/^(?:comprim(?:i|ere)|alleggerisc(?:i|e)|alleggerire|rimpicciolisci|riduci(?: (?:il )?(?:peso|dimension[ei]))?)\b\s*(.*)$/);
@@ -709,4 +721,4 @@ export function esempi(ctx = contesto()) {
   ];
   return IS_TOUCH && innerWidth < 760 ? tutti.slice(0, 4) : tutti; // sul telefono poche: sotto ci sono i recenti
 }
-export const Comandi = { capisci, esempi, esegui, contesto, risolvi };
+export const Comandi = { capisci, esempi, esegui, rifai, contesto, risolvi };

@@ -12,7 +12,7 @@ import {
   sec,
   workspace,
 } from './attrezzi-pdf.js';
-import { checkbox, clamp, loadLib, pdfSafe, saveDoc, seg, showResult, toast } from './avvio.js';
+import { carica, checkbox, clamp, loadLib, pdfSafe, saveDoc, seg, showResult, toast } from './avvio.js';
 import { Flow, docAttivo } from './documento-attivo.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { withBusy } from './lavori.js';
@@ -45,6 +45,7 @@ export const NUMERI = {
   rangeText: '',
   skipFirst: false,
 };
+const passaggi = () => carica('Passaggi').then(m => m.Passaggi);
 const mm = v => (v * 72) / 25.4;
 // le pagine da numerare; un intervallo sbagliato è un errore da mostrare
 function pagineDa(st, N) {
@@ -104,7 +105,8 @@ export async function startNumbers(stage, files) {
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
   // appena numerato: la pagina ha già i suoi numeri, l'anteprima non ne disegna altri sopra finché non lo chiedi
-  const gia = docAttivo.fromSession && Flow.current()?.tool === 'numeri';
+  const cambio = Flow.daCambiare('numeri'),
+    gia = !cambio && docAttivo.fromSession && Flow.fatto('numeri');
   const st = {
     ...NUMERI,
     num: !gia,
@@ -112,6 +114,7 @@ export async function startNumbers(stage, files) {
     // le pagine selezionate in «Pagine», se ce ne sono per questo documento
     range: Scelte.prendi(N) ? 'range' : 'all',
     rangeText: Scelte.testo(N) || `1-${N}`,
+    ...cambio?.opz,
   };
   const FORMATS = [
     ['{n}', '1'],
@@ -320,7 +323,7 @@ export async function startNumbers(stage, files) {
             'div',
             { class: 'hint' },
             'I numeri sono già nel documento. ',
-            h('button', { type: 'button', class: 'linkish', onclick: () => Flow.resumeVersion(docAttivo.S.cur - 1) }, 'Toglili e rifalli'),
+            h('button', { type: 'button', class: 'linkish', onclick: () => passaggi().then(P => P.cambia(gia)) }, 'Cambiali'),
           )
         : null,
       sec(
@@ -446,7 +449,7 @@ export async function startNumbers(stage, files) {
     await withBusy(
       'Applicazione in corso…',
       async () => {
-        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await numeraPdf(doc.bytes, st, doc.base) }]);
+        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await numeraPdf(doc.bytes, st, doc.base), passo: { fai: 'numeri', opz: { ...st } } }]);
       },
       { job: true },
     );

@@ -1,12 +1,13 @@
 import { Apri } from '../apri.js';
-import { Moduli, Stato, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toast, toastActions } from '../avvio.js';
+import { Moduli, Stato, carica, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toast, toastActions } from '../avvio.js';
 import { BAR, Preview, attivo, changed, contaParole, listeners, takesPdf } from '../documento-attivo.js';
-import { applyPending, closeDoc, cur, dirty, go, many, markClean, push, sessionFiles } from './versioni.js';
+import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, numero, pila, push, sessionFiles } from './versioni.js';
+import { Errors } from '../errori.js';
 import { h, ic } from '../fondamenta.js';
 import { withBusy } from '../lavori.js';
 import { degrees, librerie } from '../librerie.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
-import { Ricette } from '../ricette-cloud-attivita.js';
+import { spazza } from '../pdf-pagine.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Flow: download, barra del documento, passaggi ripetibili, avviso dopo un ritocco */
 /* —— download —— */
@@ -26,7 +27,7 @@ export async function printCurrent() {
   if (v) return stampa({ bytes: v.bytes, name: versionName(v) });
 }
 
-const versionName = v => (attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${attivo.S.versions.indexOf(v) + 1}.pdf`);
+const versionName = v => (attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${numero(v)}.pdf`);
 
 /* —— azioni rapide sulla pagina, da qualunque strumento —— */
 const curPage = () => {
@@ -65,7 +66,9 @@ export async function pageAction(kind, n) {
       show = i + 2;
     } else if (kind === 'del') {
       if (N <= 1) throw new Error('Il documento non può restare senza pagine');
+      const p = src.getPage(i);
       src.removePage(i);
+      spazza(src, [p]);
       label = `Pagina ${i + 1} eliminata`;
       show = Math.min(i + 1, N - 1);
     }
@@ -73,7 +76,7 @@ export async function pageAction(kind, n) {
   });
   if (!res) return;
   push(res.bytes, cur().name, 'ordina', res.label);
-  toast(`v${attivo.S.versions.length} · ${res.label}`);
+  toast(`v${numero(cur())} · ${res.label}`);
   vediPagina(res.show);
   if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
   // in Visualizza: si ridisegna sulla versione nuova
@@ -102,14 +105,14 @@ function moreMenu() {
       h(
         'p',
         { class: 'muted small', style: { margin: '2px 0 12px' } },
-        `${many() ? `Versione ${attivo.S.cur + 1} di ${attivo.S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
+        `${many() ? `Versione ${numero(v)} di ${pila().length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
       ),
       h(
         'div',
         { class: 'pm-list' },
         typeof Apri !== 'undefined' && Apri.ha() ? item('eye', 'Torna alla visualizzazione del file', () => Apri.torna()) : null,
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
-        many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
+        many() ? item('clock', 'Passaggi del documento', () => showHistory()) : null,
         item('count', 'Conta parole e caratteri', () => contaParole(cur())),
         item('download', 'Scarica la versione attuale', downloadCurrent),
         item('print', 'Stampa la versione attuale', printCurrent),
@@ -235,7 +238,7 @@ export function bar(id) {
           'div',
           { class: 'db-name' },
           h('b', { title: v.name }, v.name),
-          h('span', {}, `${many() ? `v${attivo.S.cur + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`),
+          h('span', {}, `${many() ? `v${numero(v)} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`),
         ),
       ),
       tools,
@@ -324,136 +327,25 @@ export function bar(id) {
 }
 
 export async function resume(i) {
+  const v = attivo.S.versions[i];
   if (Stato.strumento && dirty()) {
     const ok = await applyPending(null);
     if (!ok) return;
   }
-  attivo.S.cur = i;
+  if (!attivo.S?.versions.includes(v)) return;
+  mettiSu(v);
   markClean();
   changed();
   if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
+  else if (!Stato.strumento && document.querySelector('.sl-vedi')) Moduli.SpazioLavoro?.vedi();
 }
 
-// i passaggi fatti sul documento che una ricetta sa ripetere
-const RECIPE_OF = {
-  comprimi: ['compress', { mode: 'media' }],
-  ocr: ['ocr', {}],
-  pdfa: ['pdfa', { part: 1 }],
-  numeri: ['numbers', {}],
-  impagina: ['a4', {}],
-  migliora: null,
-};
-
-export function showHistory() {
-  // i passaggi che una ricetta sa ripetere vengono dal modulo delle ricette: arriva in un attimo, poi si apre
-  if (!Moduli.RicetteCorpo && !showHistory.prova) {
-    showHistory.prova = true;
-    Ricette.corpo()
-      .catch(() => {})
-      .finally(showHistory);
-    return;
-  }
-  const R = Moduli.RicetteCorpo;
-  const rows = attivo.S.versions.map((v, i) => ({ v, i })).reverse();
-  const rsteps = attivo.S.versions
-    .map(v => RECIPE_OF[v.tool])
-    .filter(Boolean)
-    .map(([id, p]) => ({ id, p: { ...(R ? R.STEPS[id]?.def : {}), ...p } }));
-  const m = modal(
-    [
-      h('h3', {}, 'Versioni del documento'),
-      h(
-        'p',
-        { class: 'muted small', style: { marginTop: '4px' } },
-        'Ogni modifica applicata crea una versione. Puoi riprenderne una precedente, scaricarla o stamparla.',
-      ),
-      h(
-        'div',
-        { class: 'ver-list' },
-        rows.map(({ v, i }) =>
-          h(
-            'div',
-            { class: 'ver' + (i === attivo.S.cur ? ' on' : '') },
-            h('span', { class: 'ver-n' }, String(i + 1)),
-            h(
-              'div',
-              { class: 'ver-t' },
-              h('b', {}, v.label),
-              h(
-                'span',
-                { class: 'small muted' },
-                `${v.at.toLocaleTimeString('it-IT')}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
-              ),
-            ),
-            i === attivo.S.cur
-              ? h('span', { class: 'ver-cur' }, 'In uso')
-              : h(
-                  'button',
-                  {
-                    class: 'btn sm',
-                    onclick: () => {
-                      m.close();
-                      resume(i);
-                    },
-                  },
-                  'Riprendi',
-                ),
-            h(
-              'button',
-              {
-                class: 'icon-btn',
-                title: 'Anteprima di questa versione',
-                'aria-label': 'Anteprima di questa versione',
-                onclick: () => Preview.open({ bytes: v.bytes, name: versionName(v) }),
-              },
-              ic('eye', 16),
-            ),
-            h(
-              'button',
-              {
-                class: 'icon-btn',
-                title: 'Scarica questa versione',
-                'aria-label': 'Scarica questa versione',
-                onclick: () => download(v.bytes, versionName(v), 'application/pdf'),
-              },
-              ic('download', 16),
-            ),
-            h(
-              'button',
-              {
-                class: 'icon-btn',
-                title: 'Stampa questa versione',
-                'aria-label': 'Stampa questa versione',
-                onclick: () => stampa({ bytes: v.bytes, name: versionName(v) }),
-              },
-              ic('print', 16),
-            ),
-          ),
-        ),
-      ),
-      rsteps.length && R
-        ? h(
-            'div',
-            { class: 'ver-rec' },
-            h('span', { class: 'muted small' }, `Rifai spesso questi passaggi (${rsteps.map(x => R.STEPS[x.id].label.toLowerCase()).join(', ')})?`),
-            h(
-              'button',
-              {
-                class: 'btn sm',
-                onclick: () => {
-                  m.close();
-                  Ricette.editor({ name: '', steps: rsteps }, () => toast('La trovi in «Ricette»'));
-                },
-              },
-              ic('recipe', 15),
-              'Salvali come ricetta',
-            ),
-          )
-        : null,
-    ],
-    { width: 560 },
+// l'elenco dei passaggi (passaggi.js): torna, cambia, togli, scarica
+export const showHistory = () =>
+  carica('Passaggi').then(
+    m => m.Passaggi.elenco(),
+    e => Errors.show(e),
   );
-}
 
 /* avviso dopo un ritocco (al posto della finestra): scarica o annulla */
 // strumenti che ripartono dalla nuova versione dopo l'applicazione (così non restano modifiche «in sospeso»)
@@ -478,8 +370,7 @@ export function reloader(force = false) {
 }
 
 export function quickToast() {
-  const v = cur(),
-    n = attivo.S.versions.length;
+  const v = cur();
   if (RELOAD.has(Stato.strumento)) {
     const V = Moduli.Viewer?.current;
     if (V && V.el?.isConnected) {
@@ -491,12 +382,12 @@ export function quickToast() {
   setTimeout(
     () =>
       toastActions(
-        `v${n} · ${v.label}`,
+        `v${numero(v)} · ${v.label}`,
         [
           ['Anteprima', () => Preview.open({ bytes: v.bytes, name: versionName(v) })],
           ['Scarica', () => download(v.bytes, versionName(v), 'application/pdf')],
           ['Stampa', () => stampa({ bytes: v.bytes, name: versionName(v) })],
-          n > 1 ? ['Annulla', () => resume(n - 2)] : null,
+          v.padre ? ['Annulla', () => resume(attivo.S.versions.indexOf(v.padre))] : null,
         ].filter(Boolean),
       ),
     30,

@@ -46,7 +46,6 @@ const applicaPrima = async () => !(Stato.strumento && dirty()) || applyPending(n
 async function annullaA(i) {
   if (!docAttivo.S || i < 0) return;
   await Flow.resumeVersion(i);
-  if (inVisualizza()) riparti();
 }
 
 /* ---------- gli strumenti che si aprono su una pagina ---------- */

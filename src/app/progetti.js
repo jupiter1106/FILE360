@@ -176,7 +176,7 @@ export const Projects = (() => {
       }
       return;
     }
-    const sig = s.versions.map(v => `${v.bytes.length}:${v.at}`).join('|') + '#' + s.cur;
+    const sig = s.versions.map(v => `${v.bytes.length}:${v.at}`).join('|') + '#' + s.cur + '#' + s.cima;
     if (sig === lastSig && cur) return;
     // un altro documento al posto di quello del progetto: il progetto si chiude (resta tra i progetti) e ne nasce uno nuovo
     if (cur && cur.versions.length && keyOf.get(s.versions[0].bytes) !== cur.versions[0].key) {
@@ -188,8 +188,20 @@ export const Projects = (() => {
     const prevThumbFor = p.versions[p.cur]?.key;
     p.versions = [];
     for (const v of s.versions)
-      p.versions.push({ key: await putBlob(v.bytes, 'application/pdf'), name: v.name, label: v.label, tool: v.tool, at: +v.at, size: v.bytes.length });
+      p.versions.push({
+        key: await putBlob(v.bytes, 'application/pdf'),
+        name: v.name,
+        label: v.label,
+        tool: v.tool,
+        at: +v.at,
+        size: v.bytes.length,
+        // la pila dei passaggi: da quale versione è nata, e come si rifà o si cambia
+        padre: v.padre,
+        passo: v.passo,
+        stato: v.stato,
+      });
     p.cur = s.cur;
+    p.cima = s.cima;
     p.open = true;
     p.lastTool = Stato.strumento || p.lastTool;
     lastSig = sig;
@@ -311,14 +323,17 @@ export const Projects = (() => {
       for (const [i, v] of p.versions.entries()) {
         Busy.set(i / Math.max(1, p.versions.length + p.files.length));
         const b = await getBytes(v.key);
-        if (b) versions.push({ bytes: b, name: v.name, label: v.label, tool: v.tool, at: v.at });
+        if (b) versions.push({ ...v, bytes: b, era: i });
       }
+      // se una versione non si è letta, chi è nato da lei nasce da quella prima
+      const posto = n => versions.findLastIndex(x => x.era <= n);
+      for (const v of versions) if (v.padre != null) v.padre = posto(v.padre);
       const files = [];
       for (const f of p.files) {
         const b = await getBytes(f.key);
         if (b) files.push(new File([b], f.name, { type: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '') }));
       }
-      return { versions, files };
+      return { versions, files, cima: p.cima == null ? null : posto(p.cima) };
     });
     if (!r) return false;
     if (cur && cur.id !== id) {
@@ -330,8 +345,8 @@ export const Projects = (() => {
     lastDraft = '';
     if (r.versions.length) {
       const at = version != null ? Math.min(version, r.versions.length - 1) : Math.min(p.cur, r.versions.length - 1);
-      lastSig = r.versions.map(v => `${v.bytes.length}:${v.at}`).join('|') + '#' + at;
-      Flow.importSession({ versions: r.versions, cur: at }, version == null ? p.draft : null);
+      lastSig = r.versions.map(v => `${v.bytes.length}:${v.at}`).join('|') + '#' + at + '#' + (r.cima ?? r.versions.length - 1);
+      Flow.importSession({ versions: r.versions, cur: at, cima: r.cima }, version == null ? p.draft : null);
     } else Flow.close();
     if (!r.versions.length && r.files.length) Flow.setWorkbench(r.files);
     await write(cur);
