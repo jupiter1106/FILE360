@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.38',
+    nome: 'Il testo trova sempre posto',
+    data: '2026-12-26',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se sotto non c’è posto nemmeno stringendo, «Porta il resto nella pagina dopo» sposta le ultime righe in cima alla pagina seguente.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica i paragrafi che scendono o risalgono si illuminano per un attimo: vedi subito cosa si è spostato.', 'modifica'],
+      ['corretto', 'In Modifica i titoli in grassetto di alcuni PDF si vedevano normali e con le parole attaccate mentre li modificavi.', 'modifica'],
+    ],
+  },
+  {
     v: '2.37',
     nome: 'Torna sui tuoi passi',
     data: '2026-12-23',

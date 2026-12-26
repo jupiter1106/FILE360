@@ -241,8 +241,14 @@ export function modificaLettura(md) {
       weight = 400,
       style = 'normal';
     const G = F.kind === 'doc' ? (F.bold === !!r.b && F.italic === !!r.i ? F : altDoc(F, r.b, r.i)) : null;
-    if (G) family = `"${G.css}", ${FONT_CSS[G.fam]}`;
-    else {
+    if (G) {
+      family = `"${G.css}", ${FONT_CSS[G.fam]}`;
+      // un carattere non incluso nel PDF (es. Helvetica-Bold) non ha una faccia propria e si disegna con quello di riserva:
+      // serve il suo peso, sennò il grassetto esce normale e le parole si accavallano. Senza sintesi, una faccia del PDF
+      // (sempre «normale» per il browser) resta com'è.
+      weight = G.bold ? 700 : 400;
+      style = G.italic ? 'italic' : 'normal';
+    } else {
       family = FONT_CSS[F.fam] || FONT_CSS.helv;
       weight = r.b ? 700 : 400;
       style = r.i ? 'italic' : 'normal';
@@ -251,6 +257,7 @@ export function modificaLettura(md) {
       fontFamily: family,
       fontWeight: String(weight),
       fontStyle: style,
+      fontSynthesis: G ? 'none' : 'auto',
       fontSize: r.sz * (r.va ? 0.66 : 1) * z + 'px',
       color: r.c || r.oc || '#111111',
       backgroundColor: r.hl || 'transparent',
