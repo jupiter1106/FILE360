@@ -798,7 +798,34 @@ function monta(view, id, barSlot) {
   }
   if (barSlot) barSlot.replaceChildren(...[barra(id)].filter(Boolean));
   view.querySelector(':scope > .sl-pila')?.remove();
-  if (!aperti()) view.append(pila(tornaA));
+  if (!aperti()) view.append(pila(v => (Stato.strumento || v === Flow.pila()[0] ? tornaA(v) : guarda(v, () => tornaA(v, null))), guarda, { annulla, ripeti }));
+}
+
+/* ---------- che cosa ha cambiato un passaggio (passaggi/confronto.js), sulle pagine di Visualizza ---------- */
+let vista = null; // Visualizza aperta: { v, viewer, via }
+function guarda(v, come) {
+  docAttivo.S.guarda = v;
+  if (come) return come();
+  if (vista?.v === v) return confrontaQui();
+  if (document.querySelector('#main .sl-vedi')) return vedi();
+  return scegli(VEDI);
+}
+function confrontaQui() {
+  const x = vista,
+    S = docAttivo.S;
+  if (!x || x.via || !S?.guarda) return;
+  if (S.guarda !== x.v || !x.v.padre) return void (S.guarda = null); // si è andati su un altro passaggio
+  x.via = () => {};
+  passaggi().then(P => {
+    if (vista !== x) return;
+    x.via = P.confronta({
+      ...x,
+      chiuso: () => {
+        x.via = null;
+        S.guarda = null;
+      },
+    });
+  });
 }
 
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
@@ -885,6 +912,8 @@ export function vedi() {
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(viewer.el);
       viewer.render();
+      vista = { v, viewer, via: null };
+      confrontaQui();
     })
     .catch(e => {
       if (g !== Stato.gen) return;
@@ -913,6 +942,8 @@ export function vedi() {
   });
   onLeave(() => {
     sub.off();
+    vista?.via?.();
+    vista = null;
     try {
       viewer?.destroy();
     } catch {}

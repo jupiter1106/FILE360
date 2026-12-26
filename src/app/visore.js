@@ -181,7 +181,7 @@ export class Viewer {
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;
     try {
-      page = src ? await src.doc.getPage(1) : await this.doc.pdfjs.getPage(this.page);
+      page = src ? await src.doc.getPage(src.n || 1) : await this.doc.pdfjs.getPage(this.page);
     } catch (e) {
       page = await this.doc.pdfjs.getPage(this.page);
     }
