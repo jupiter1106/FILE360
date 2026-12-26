@@ -56,7 +56,7 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text().slice(0, 300)); });
   await page.goto(appUrl());
   await page.waitForSelector('.tool-card, .hm-tool, .intent');
-  // la home completa «Tutti i servizi» nei momenti liberi subito dopo l'apertura: le prove partono a home completa
+  // «Tutti i servizi» arriva subito dopo l'apertura: le prove partono a home completa
   await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 20000 }).catch(() => { });
   return { ctx, page };
 }

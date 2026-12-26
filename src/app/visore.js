@@ -194,7 +194,8 @@ export class Viewer {
     const larga = this.larga();
     // alla larghezza la pagina scorre: il posto della barra di scorrimento è fisso, sennò comparendo la rimpicciolirebbe
     this.scroll.style.scrollbarGutter = larga ? 'stable' : '';
-    const sw = this.scroll.clientWidth - 48,
+    // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto())
+    const sw = this.scroll.clientWidth - (innerWidth > 980 && this.el.hasAttribute('data-corta') ? 24 : 48),
       sh = this.scroll.clientHeight - 110;
     const intera = Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
     // sugli schermi grandi non oltre una misura comoda da leggere

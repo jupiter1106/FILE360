@@ -15,6 +15,19 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.42',
+    nome: 'Più ordine, meno peso',
+    data: '2026-12-26',
+    punti: [
+      ['meglio', 'Nella home trovi per primi i tuoi strumenti: i preferiti e quelli che usi, sempre nello stesso posto.'],
+      ['meglio', 'Tornare alla home è più rapido e sul telefono consuma meno: si prepara solo quello che si vede.'],
+      ['meglio', 'Sui portatili, in PDF in Excel la pagina e il foglio si guardano uno alla volta, grandi, con due linguette.', 'excel'],
+      ['meglio', 'In Confronta puoi nascondere il pannello di destra e vedere le due versioni più grandi.', 'confronta'],
+      ['meglio', 'Sul telefono il nome dello strumento si legge sempre per intero, anche sugli schermi più piccoli.'],
+      ['corretto', 'In Confronta, sugli schermi piccoli, i nomi dei file e i pulsanti finivano tagliati a destra.', 'confronta'],
+    ],
+  },
+  {
     v: '2.41',
     nome: 'Vedi che cosa è cambiato',
     data: '2026-12-26',

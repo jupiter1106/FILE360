@@ -31,8 +31,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(ORIGIN + '/' + rel);
     await page.waitForSelector(id ? '.tool .dz-input, .tool .dropzone, .tool .stage > *' : '.intent', { state: 'attached', timeout: 60000 });
-    // la home costruisce «Tutti i servizi» a pezzi nei momenti liberi: si scrive quando ci sono tutte le schede
-    if (!id) await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 });
+    // la home costruisce solo la categoria che si vede: nella pagina scritta servono i collegamenti a tutti gli strumenti
+    if (!id) { await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 }); await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa'))); }
     // i passi arrivano col loro modulo (negli strumenti che mostrano la sezione «Come funziona»)
     else await page.waitForFunction(() => { const o = document.querySelector('.seo-steps'); return !o || o.children.length > 0; }, null, { timeout: 60000 });
     await page.waitForTimeout(400);

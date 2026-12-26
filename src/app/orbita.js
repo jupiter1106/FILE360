@@ -3,7 +3,7 @@ import { Flow } from './documento-attivo.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { INTENTS, PROFILES, Prefs, dropOpens, favStar, foldText, homeSearch } from './home.js';
 import { nav, onLeave } from './navigazione.js';
-import { Cmd, Favs } from './preferiti-comandi.js';
+import { Cmd, Favs, Recents } from './preferiti-comandi.js';
 import { Scoperta } from './scoperta.js';
 import { urlFor } from './sito-pagine.js';
 import { TOOLS } from './strumenti-elenco.js';
@@ -502,7 +502,7 @@ export const Orbita = (() => {
               document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' });
             },
           },
-          'I più usati',
+          titoloTop(primi().miei),
         ),
         h('span', { 'aria-hidden': 'true' }, '·'),
         h(
@@ -574,21 +574,34 @@ export const Orbita = (() => {
     );
   }
 
-  /* ---------- i più usati ---------- */
+  /* ---------- i più usati ----------
+     Chi torna trova per primi i suoi: i preferiti, poi quelli aperti di recente, e i più usati da tutti a riempire. L'ordine
+     dei recenti è quello fisso delle categorie, non quello d'uso: le schede non si spostano a ogni ritorno. */
+  const TUOI = 3; // da quanti strumenti suoi il titolo dice «I tuoi strumenti»
+  function primi() {
+    const pref = typeof Favs !== 'undefined' ? Favs.list().filter(esiste) : [];
+    const ordine = CAT.flatMap(c => c[5]);
+    const rec = (typeof Recents !== 'undefined' ? Recents.get() : []).filter(id => esiste(id) && !pref.includes(id));
+    const suoi = [...pref, ...rec.slice(0, Math.max(0, TOP.length - pref.length)).sort((a, b) => ordine.indexOf(a) - ordine.indexOf(b))];
+    const comuni = TOP.map(([id]) => id).filter(id => esiste(id) && !suoi.includes(id));
+    return { ids: [...suoi, ...comuni].slice(0, TOP.length), miei: suoi.length >= TUOI };
+  }
+  const titoloTop = miei => (miei ? 'I tuoi strumenti' : 'I più usati');
   function top() {
+    const { ids, miei } = primi();
     const box = h(
       'section',
       { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h' },
       h(
         'div',
         { class: 'orb-sec-h' },
-        h('h2', { id: 'orb-top-h' }, 'I più usati'),
+        h('h2', { id: 'orb-top-h' }, titoloTop(miei)),
         h('p', {}, 'Ogni riquadro mostra cosa succede al tuo file. Clicca per aprire lo strumento, oppure trascinaci sopra il file.'),
       ),
       h(
         'div',
         { class: 'orb-bento' },
-        TOP.filter(([id]) => esiste(id)).map(([id, sz]) => riquadro(id, sz)),
+        ids.map((id, i) => riquadro(id, TOP[i][1])),
       ),
     );
     return box;
@@ -608,10 +621,9 @@ export const Orbita = (() => {
     if (!VISTA.att) VISTA.att = atts[0]?.[0];
     const cats = CAT.map(c => [c, c[5].filter(esiste)]).filter(([, L]) => L.length);
     // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa.
-    // Le schede (il lavoro più grande della home) si costruiscono quando servono: subito quelle della sezione che si vede,
-    // le altre una sezione alla volta nei momenti liberi, oppure all'istante se si cambia sezione o si cerca. Solo alla prima
-    // apertura, quando la pagina sta ancora partendo: ai ritorni si costruisce tutto insieme (a pezzi lo stile della
-    // pagina andrebbe ricalcolato a ogni pezzo)
+    // Le schede (il lavoro più grande della home) si costruiscono quando servono: subito quelle della sezione che si vede, le
+    // altre quando la si sceglie (già col mouse sopra) o quando si cerca. Costruite tutte e nascoste, erano 2.600 elementi su
+    // 4.300 e a ogni ritorno alla home il browser ne ricalcolava lo stile
     const gruppi = [
       ...cats.map(([c, L]) => ({ k: 'cat:' + c[0], nome: c[1], L, lista: true })),
       ...atts.map(p => ({ k: 'att:' + p[0], nome: p[1], L: p[3].filter(esiste), lista: false })),
@@ -641,20 +653,6 @@ export const Orbita = (() => {
         });
       g.bento.append(g.frag);
       g.frag = null;
-    };
-    const libero = window.requestIdleCallback || (f => setTimeout(f, 60));
-    // nei momenti liberi una sezione alla volta; quando sono pronte tutte, entrano nella pagina in un passo solo
-    const avanti = () => {
-      if (!box.isConnected) return;
-      const g = gruppi.find(x => !x.fatto && !x.frag);
-      if (g) {
-        prepara(g);
-        libero(avanti, { timeout: 3000 });
-        return;
-      }
-      gruppi.forEach(riempiGruppo);
-      box.dataset.pieno = '1';
-      osserva(box);
     };
     const titolo = h('h3', {}),
       conta = h('span', {});
@@ -735,6 +733,7 @@ export const Orbita = (() => {
                     class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''),
                     style: { '--c': HUE[c[3]] },
                     'aria-selected': String(c[0] === VISTA.cat),
+                    onpointerenter: () => prepara(gruppi.find(g => g.k === 'cat:' + c[0])),
                     onclick: () => {
                       VISTA.cat = c[0];
                       mostra();
@@ -758,6 +757,7 @@ export const Orbita = (() => {
                     dataset: { k: 'a:' + p[0] },
                     class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''),
                     'aria-selected': String(p[0] === VISTA.att),
+                    onpointerenter: () => prepara(gruppi.find(g => g.k === 'att:' + p[0])),
                     onclick: () => {
                       VISTA.att = p[0];
                       mostra();
@@ -771,17 +771,12 @@ export const Orbita = (() => {
             ),
       );
       if (chi) box.querySelector(`[data-k="${chi}"]`)?.focus({ preventScroll: true });
-      osserva(box);
-    }
-    if (tutti.prima) {
-      gruppi.forEach(riempiGruppo);
-      box.dataset.pieno = '1';
+      if (box.isConnected) osserva(box);
     }
     mostra();
-    if (!tutti.prima) {
-      tutti.prima = true;
-      libero(avanti, { timeout: 3000 });
-    }
+    box.dataset.pieno = '1'; // pronta: lo aspettano le prove
+    // la pagina già scritta per i motori di ricerca (tools/prerender.js) porta i collegamenti a tutti gli strumenti
+    box.addEventListener('completa', () => gruppi.forEach(g => g.lista && riempiGruppo(g)));
     // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
     queueMicrotask(() => {
       const input = document.querySelector('.orb-hero .home-search-input');
@@ -866,13 +861,22 @@ export const Orbita = (() => {
     };
     setTimeout(() => requestAnimationFrame(f), 1200);
   }
+  let gia = false;
   function home() {
     leggera();
-    // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
-    // della home non diventa un'attesa lunga, e il primo schermo è identico
-    const posto = h('div', { class: 'orb-tutti-posto' });
+    // la prima volta «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti
+    // l'apertura non diventa un'attesa lunga, e il primo schermo è identico. Ai ritorni entra insieme al resto: la pagina ha
+    // subito la sua altezza, il browser torna una volta sola al punto di prima e le scene in alto non si preparano per niente
+    const ritorno = gia;
+    gia = true;
+    const posto = ritorno ? tutti() : h('div', { class: 'orb-tutti-posto' });
     const parts = [hero(), rete(), top(), posto].filter(Boolean);
-    requestAnimationFrame(() => parts.forEach(p => p.isConnected && p !== posto && osserva(p)));
+    const guarda = () => parts.forEach(p => p.isConnected && osserva(p));
+    if (ritorno) {
+      requestAnimationFrame(() => requestAnimationFrame(guarda));
+      return parts;
+    }
+    requestAnimationFrame(guarda);
     setTimeout(() => {
       if (!posto.isConnected) return;
       const t = tutti();
@@ -885,7 +889,6 @@ export const Orbita = (() => {
   let barra = null;
   function scura(hero) {
     barra?.();
-    document.body.classList.add('orb-dark');
     // in cima la barra è trasparente sul cielo; scorrendo diventa di vetro; finito il cielo (non la sua sfumatura
     // verso la pagina) torna quella di sempre
     let raf = 0;
@@ -900,8 +903,12 @@ export const Orbita = (() => {
     const cima = () => {
       if (!raf) raf = requestAnimationFrame(misura);
     };
-    document.body.classList.add('orb-cima');
-    cima();
+    // tornando in mezzo alla pagina il cielo non c'è: metterlo e toglierlo subito ricalcolava due volte lo stile di tutto
+    if (hero.isConnected && hero.getBoundingClientRect().bottom <= 0) misura();
+    else {
+      document.body.classList.add('orb-dark', 'orb-cima');
+      cima();
+    }
     document.addEventListener('scroll', cima, { capture: true, passive: true });
     addEventListener('resize', cima);
     // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro

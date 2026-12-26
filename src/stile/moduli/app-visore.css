@@ -17,6 +17,7 @@
 @layer ds{
 /* poco posto anche sul computer (menu e pannello aperti su un portatile): visore.js, posto() */
 .viewer[data-senza-min]{grid-template-columns:minmax(0,1fr)}
+@media (min-width:981px){.viewer[data-corta] .v-scroll{padding-left:12px;padding-right:12px}}
 .viewer[data-senza-min] .v-thumbs,.viewer[data-corta] .v-zoom{display:none}
 .viewer[data-minima="pagine"] .v-float > :not(.v-nav),.viewer[data-minima="zoom"] .v-altro{display:none!important}
 .viewer[data-corta] .v-float{gap:0;padding:2px 4px}
