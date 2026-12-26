@@ -1,5 +1,5 @@
-import { parseRanges } from './attrezzi-pdf.js';
-import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast, toastActions } from './avvio.js';
+import { parseRanges, pdfWithPages } from './attrezzi-pdf.js';
+import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast } from './avvio.js';
 import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -185,31 +185,21 @@ async function applica(l, nome, opz) {
   const persi = l.filter(v => l.indexOf(v) > l.indexOf(opz.vecchio || opz.via[0]) && !nuove.has(v) && !via.has(v));
   return { via, persi, tolti: [...via].filter(v => !opz.via?.includes(v)) };
 }
-function avvisa(testo, r, cima, cur) {
+// nella riga dei passaggi, quando lo strumento o Visualizza ha finito di ridisegnarsi
+const dillo = (testo, azioni, fra, icona) => setTimeout(async () => S() && (await spazio()).annuncia(testo, azioni, 9000, icona), fra);
+function avvisa(testo, r, cima, cur, indietro = 'Rimettilo') {
   const extra = [
     r.tolti.length ? `Tolto anche ${r.tolti.map(v => `«${v.label}»`).join(', ')}` : '',
     r.persi.length ? `${r.persi.map(v => `«${v.label}»`).join(', ')} non serviva più` : '',
   ].filter(Boolean);
-  setTimeout(
-    () =>
-      toastActions(
-        [testo, ...extra].join('. '),
-        [
-          [
-            'Annulla',
-            async () => {
-              if (!S()?.versions.includes(cima)) return;
-              Flow.mettiSu(cima);
-              S().cur = S().versions.indexOf(S().versions.includes(cur) ? cur : cima);
-              changed();
-              (await spazio()).ridisegna();
-            },
-          ],
-        ],
-        9000,
-      ),
-    60,
-  );
+  const annulla = async () => {
+    if (!S()?.versions.includes(cima)) return;
+    Flow.mettiSu(cima);
+    S().cur = S().versions.indexOf(S().versions.includes(cur) ? cur : cima);
+    changed();
+    (await spazio()).ridisegna();
+  };
+  dillo([testo, ...extra].join('. '), [{ t: indietro, f: annulla }], 60);
 }
 const prontoAFare = async () => !!S() && (!(Stato.strumento && Flow.dirty()) || (await Flow.applyPending(null)));
 
@@ -229,24 +219,31 @@ async function togli(v) {
 }
 
 /* riapre lo strumento com'era quando il passaggio è stato fatto: applicando si rifanno anche quelli dopo */
-const siCambia = v => !!(v.passo || v.stato);
+// le pagine com'erano dopo quel passaggio, per riaprire «Pagine» così: si ricava dal documento, chiunque l'abbia fatto (tasto
+// destro, comandi, «Pagine»). Quelle aggiunte da un altro file si prendono dal risultato
+async function pagineCom(v) {
+  const { era, giri } = await cosaCambia(v),
+    nuove = era.flatMap((da, i) => (da == null ? [i] : [])),
+    nome = /^Pagina bianca/.test(v.label) ? 'Pagina bianca' : /^Aggiunto /.test(v.label) ? v.label.replace(/^Aggiunto «?|»$/g, '') : 'Pagine aggiunte';
+  return {
+    state: JSON.stringify(era.map((da, i) => (da == null ? [nuove.indexOf(i), null, 0, 1] : [da - 1, null, giri[i]]))),
+    vivo: nuove.length ? new File([await pdfWithPages(v.bytes, nuove)], stripExt(nome) + '.pdf', { type: 'application/pdf' }) : null,
+  };
+}
 async function cambia(v) {
   if (!(await prontoAFare())) return;
   const l = Flow.pila(),
     k = l.indexOf(v);
-  if (k < 1 || !siCambia(v)) return;
-  const dopo = l.slice(k + 1);
-  Flow.riapri(v, dopo);
+  if (k < 1 || !Flow.siCambia(v)) return;
+  const dopo = l.slice(k + 1),
+    stato = v.stato || (DI_PAGINE.has(v.tool) ? await pagineCom(v).catch(() => null) : null);
+  Flow.riapri(v, dopo, stato);
   handoff(v.tool, Flow.sessionFiles(v.tool));
-  setTimeout(
-    () =>
-      toastActions(
-        `Cambi «${v.label}»: ritocca e applica${dopo.length ? `, rifaccio io ${dopo.length === 1 ? 'il passaggio dopo' : `i ${dopo.length} passaggi dopo`}` : ''}`,
-        [['Lascia com’era', lascia]],
-        9000,
-        'edit',
-      ),
+  dillo(
+    `${stato || v.passo ? `Cambi «${v.label}»: ritocca` : `«${v.label}» si rifà da capo: scegli`} e applica${dopo.length ? `, rifaccio io ${dopo.length === 1 ? 'il passaggio dopo' : `i ${dopo.length} passaggi dopo`}` : ''}`,
+    [{ t: 'Lascia com’era', f: lascia }],
     350,
+    'edit',
   );
 }
 async function lascia() {
@@ -271,8 +268,8 @@ async function riporta() {
       toast('Lasciato com’era');
       return true;
     }
-    avvisa(`Cambiato «${di.label}»`, r, cima, cima);
-  } else avvisa(`Cambiato «${di.label}»`, { tolti: [], persi: [] }, cima, cima);
+    avvisa(`Cambiato «${di.label}»`, r, cima, cima, 'Com’era prima');
+  } else avvisa(`Cambiato «${di.label}»`, { tolti: [], persi: [] }, cima, cima, 'Com’era prima');
   return true;
 }
 
@@ -321,7 +318,7 @@ async function elenco() {
         h(
           'div',
           { style: { display: 'flex' } },
-          n && siCambia(v)
+          n && Flow.siCambia(v)
             ? bt(
                 'edit',
                 'Cambia questo passaggio',
@@ -380,4 +377,4 @@ async function elenco() {
   );
 }
 
-export const Passaggi = { togli, anticipa, confronta, cosaCambia, cambia, siCambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };
+export const Passaggi = { togli, anticipa, confronta, cosaCambia, cambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };

@@ -43,6 +43,7 @@ import {
   riapri,
   sessionFiles,
   sessione,
+  siCambia,
   suAltro,
   trackTool,
   vicino,
@@ -266,9 +267,10 @@ export const EDITS = new Set([
   'immagini',
   'impagina',
   'migliora',
+  'annota',
 ]);
 // strumenti di ritocco: dopo l'applicazione basta un avviso (niente finestra che blocca)
-export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota']);
+export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota', 'annota']);
 export const VLABEL = {
   modifica: 'Testo modificato',
   moduli: 'Modulo compilabile',
@@ -284,6 +286,7 @@ export const VLABEL = {
   immagini: 'Creato da immagini',
   impagina: 'Impaginato',
   migliora: 'Pagine migliorate',
+  annota: 'Commenti aggiunti',
 };
 export const MAX_VERSIONS = 30;
 export const attivo = {
@@ -395,6 +398,7 @@ export const Flow = {
   numero,
   riapri,
   daCambiare,
+  siCambia,
   fatto,
   exportSession,
   importSession,

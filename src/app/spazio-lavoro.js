@@ -8,8 +8,8 @@ import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
-import { apriPannello, pannello } from './spazio-lavoro/pannello.js';
-import { passaggi, pila } from './spazio-lavoro/pila.js';
+import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
+import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
@@ -802,7 +802,7 @@ function monta(view, id, barSlot) {
 }
 
 /* ---------- che cosa ha cambiato un passaggio (passaggi/confronto.js), sulle pagine di Visualizza ---------- */
-let vista = null; // Visualizza aperta: { v, viewer, via }
+let vista = null; // Visualizza aperta: { v, viewer, via, passa }
 function guarda(v, come) {
   docAttivo.S.guarda = v;
   if (come) return come();
@@ -814,15 +814,19 @@ function confrontaQui() {
   const x = vista,
     S = docAttivo.S;
   if (!x || x.via || !S?.guarda) return;
-  if (S.guarda !== x.v || !x.v.padre) return void (S.guarda = null); // si è andati su un altro passaggio
+  // si è andati su un altro passaggio
+  if (S.guarda !== x.v || !x.v.padre) return void (S.guarda = null);
   x.via = () => {};
   passaggi().then(P => {
     if (vista !== x) return;
+    const ws = x.viewer.el.closest('.ws');
+    pannelloPerOra(ws, true);
     x.via = P.confronta({
       ...x,
       chiuso: () => {
         x.via = null;
         S.guarda = null;
+        pannelloPerOra(ws, false);
       },
     });
   });
@@ -834,6 +838,8 @@ export function vedi() {
     nav('');
     return;
   }
+  // il documento è già qui: cambia solo quello che si vede, senza ricominciare la schermata
+  if (vista?.S === docAttivo.S && !Stato.strumento && vista.viewer.el.isConnected) return vista.passa(cur());
   runCleanups();
   Stato.gen++;
   const g = Stato.gen;
@@ -842,7 +848,7 @@ export function vedi() {
   Stato.input = [];
   Flow.onOpen(null);
   markRail('');
-  const v = cur();
+  let v = cur();
   document.title = `${v.name} · file360`;
   const stage = h('div', { class: 'stage' });
   const barSlot = h('div', { class: 'docbar-slot' });
@@ -898,6 +904,7 @@ export function vedi() {
   const ws = h('div', { class: 'ws' }, corpo, side);
   stage.replaceChildren(ws);
   pannello(ws, VEDI);
+  if (docAttivo.S.guarda === v) pannelloPerOra(ws, true);
   let viewer = null,
     doc = null;
   openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
@@ -912,7 +919,7 @@ export function vedi() {
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(viewer.el);
       viewer.render();
-      vista = { v, viewer, via: null };
+      vista = { S: docAttivo.S, v, viewer, via: null, passa };
       confrontaQui();
     })
     .catch(e => {
@@ -920,26 +927,52 @@ export function vedi() {
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.'));
     });
-  const sub = osservaDoc(v.bytes, (f, DocInsight) => {
-    if (!noto.isConnected) return;
-    const adv = f.done ? DocInsight.advise(f).filter(a => TOOLS[a.tool] && dentro(a.tool)) : [];
-    noto.replaceChildren(
-      ...(!f.done
-        ? [h('div', { class: 'muted small' }, h('span', { class: 'jp-spin' }), ' Analisi del documento…')]
-        : adv.length
-          ? adv
-              .slice(0, 5)
-              .map(a =>
-                h(
-                  'div',
-                  { class: 'sl-noto-r', style: { '--hue': TOOLS[a.tool].hue } },
-                  h('span', { class: 'small' }, a.text),
-                  h('button', { type: 'button', class: 'btn sm', onclick: () => scegli(a.tool) }, a.cta, ic('arrow', 14)),
-                ),
-              )
-          : [h('p', { class: 'muted small' }, 'Nessun intervento necessario: scegli tu cosa fare.')]),
+  const osserva = () =>
+    osservaDoc(v.bytes, (f, DocInsight) => {
+      if (!noto.isConnected) return;
+      const adv = f.done ? DocInsight.advise(f).filter(a => TOOLS[a.tool] && dentro(a.tool)) : [];
+      noto.replaceChildren(
+        ...(!f.done
+          ? [h('div', { class: 'muted small' }, h('span', { class: 'jp-spin' }), ' Analisi del documento…')]
+          : adv.length
+            ? adv
+                .slice(0, 5)
+                .map(a =>
+                  h(
+                    'div',
+                    { class: 'sl-noto-r', style: { '--hue': TOOLS[a.tool].hue } },
+                    h('span', { class: 'small' }, a.text),
+                    h('button', { type: 'button', class: 'btn sm', onclick: () => scegli(a.tool) }, a.cta, ic('arrow', 14)),
+                  ),
+                )
+            : [h('p', { class: 'muted small' }, 'Nessun intervento necessario: scegli tu cosa fare.')]),
+      );
+    });
+  let sub = osserva();
+  // un altro passaggio dello stesso documento: finché non è aperto si vede quello di prima
+  function passa(nuova) {
+    const g = ++Stato.gen;
+    v = nuova;
+    document.title = `${v.name} · file360`;
+    infoP.textContent = riga(v.pages);
+    sub.off();
+    sub = osserva();
+    openPdf(new File([v.bytes], v.name, { type: 'application/pdf' })).then(
+      d => {
+        if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
+        const prima = doc;
+        vista.via?.(false);
+        doc = d;
+        infoP.textContent = riga(d.numPages);
+        viewer.cambia(d);
+        vista = { ...vista, v, via: null };
+        prima.pdfjs.destroy?.();
+        if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);
+        confrontaQui();
+      },
+      e => g === Stato.gen && corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.')),
     );
-  });
+  }
   onLeave(() => {
     sub.off();
     vista?.via?.();
@@ -988,6 +1021,8 @@ export const SpazioLavoro = {
   usa,
   ridisegna,
   tornaA,
+  annuncia,
+  avvisaVersione,
   lavoroPronto,
   usaLavoro,
   segnaLavori: () => segnaLavori(menuEl),
