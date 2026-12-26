@@ -37,6 +37,7 @@ export class Viewer {
       if (wp) this.page = clamp(wp, 1, doc.numPages);
     }
     this.onOverlay = onOverlay;
+    this.accanto = null; // disegna(visore): una seconda pagina accanto, alla stessa misura (passaggi/confronto.js)
     // miniature: la stessa sovrapposizione (numeri, filigrana…) disegnata anche sulle miniature che si vedono
     this.veli = new Map(); // elemento → { i, W, H, k }
     if (miniature) this.vo = new IntersectionObserver(es => es.forEach(e => this.veloInVista(e.target, e.isIntersecting)), { root: null, rootMargin: '200px' });
@@ -78,13 +79,8 @@ export class Viewer {
     this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, ...altro);
     this.thumbs = h('div', { class: 'v-thumbs' });
     this.thumbBtns = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const c = h('canvas');
-      const b = h('button', { class: 'v-th', onclick: () => this.go(i) }, miniature ? this.conVelo(c, i) : c, String(i));
-      lazyThumb(doc.pdfjs, i, c, 96, 128);
-      this.thumbBtns.push(b);
-      this.thumbs.append(b);
-    }
+    this.velate = miniature;
+    this.fascia();
     this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
     // tasto destro (o pressione lunga) sulla pagina o su una miniatura: le azioni sulla pagina (menu-pagina.js)
     if (menu)
@@ -102,6 +98,29 @@ export class Viewer {
       }
     });
     this.ro.observe(this.scroll);
+  }
+  // le miniature, una per pagina: quelle che ci sono già si ridisegnano al loro posto
+  fascia() {
+    const N = this.doc.numPages;
+    while (this.thumbBtns.length > N) this.thumbBtns.pop().remove();
+    for (let i = 1; i <= N; i++) {
+      let b = this.thumbBtns[i - 1];
+      if (!b) {
+        const c = h('canvas');
+        b = h('button', { class: 'v-th', onclick: () => this.go(i) }, this.velate ? this.conVelo(c, i) : c, String(i));
+        this.thumbBtns.push(b);
+        this.thumbs.append(b);
+      }
+      lazyThumb(this.doc.pdfjs, i, b.querySelector('canvas'), 96, 128);
+    }
+  }
+  // lo stesso documento dopo un passaggio: si cambia sotto gli occhi, senza rifare il visore (chi chiama chiude quello di prima)
+  cambia(doc) {
+    this.doc = doc;
+    this.page = clamp(Flow.takeWantPage() || this.page, 1, doc.numPages);
+    this.fascia();
+    this.render();
+    this.thumbBtns[this.page - 1].scrollIntoView({ block: 'nearest' });
   }
   toPt(e) {
     const r = this.overlay.getBoundingClientRect();
@@ -130,6 +149,7 @@ export class Viewer {
   }
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
   larga() {
+    if (this.accanto && !this.modo) return false;
     return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.solo();
   }
   solo() {
@@ -194,12 +214,14 @@ export class Viewer {
     const larga = this.larga();
     // alla larghezza la pagina scorre: il posto della barra di scorrimento è fisso, sennò comparendo la rimpicciolirebbe
     this.scroll.style.scrollbarGutter = larga ? 'stable' : '';
-    const sw = this.scroll.clientWidth - 48,
+    const sw = this.accanto ? (this.scroll.clientWidth - 68) / 2 : this.scroll.clientWidth - 48,
       sh = this.scroll.clientHeight - 110;
-    const intera = Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
-    // sugli schermi grandi non oltre una misura comoda da leggere
-    const fit = larga ? Math.max(this.fitMode === 'width' ? 0.15 : intera, Math.min(sw / v1.width, this.fitMode === 'width' ? 1.6 : 1.3)) : intera;
-    this.cur = this.zoom ?? fit;
+    // la misura di una pagina larga w e alta h; sugli schermi grandi non oltre una comoda da leggere
+    this.misura = (w, h) => {
+      const intera = Math.max(0.15, Math.min(sw / w, (sh > 120 ? sh : 900) / h));
+      return this.zoom ?? (larga ? Math.max(this.fitMode === 'width' ? 0.15 : intera, Math.min(sw / w, this.fitMode === 'width' ? 1.6 : 1.3)) : intera);
+    };
+    this.cur = this.misura(v1.width, v1.height);
     const k = this.cur * DPR();
     const vp = page.getViewport({ scale: k });
     const c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
@@ -218,6 +240,7 @@ export class Viewer {
     this.nextBtn.disabled = this.page >= this.doc.numPages;
     this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
     this.refresh();
+    this.accanto?.(this);
     this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
     try {
       await this.task.promise;
@@ -236,6 +259,7 @@ export class Viewer {
   }
   destroy() {
     this.morto = true;
+    this.task?.cancel();
     clearTimeout(this.rt);
     this.ro.disconnect();
     this.vo?.disconnect();

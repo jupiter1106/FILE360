@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.42',
+    v: '2.44',
     nome: 'Due letture sono meglio di una',
     data: '2026-12-27',
     punti: [
@@ -25,6 +25,31 @@ export const VERSIONI = [
         ['ocr', 'word', 'excel', 'modifica'],
       ],
       ['meglio', 'La seconda lettura avviene sul tuo dispositivo: la prima volta si scaricano circa 9 MB, poi funziona anche senza rete.', 'ocr'],
+    ],
+  },
+  {
+    v: '2.43',
+    nome: 'Tutto già aperto',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Passi da uno strumento all’altro senza aspettare: il documento si apre una volta sola, anche se è pesante.'],
+      ['meglio', 'Quando scrivi cosa fare e la frase è chiara, vedi solo il comando: spariscono gli strumenti che c’entrano poco.'],
+      ['nuovo', 'Il comando dice quali pagine toccherà, passo per passo, prima di farlo: «pagine 2 e 3 di 3, ne resta 1».'],
+      ['nuovo', 'Se preferisci decidere i dettagli, sotto al comando c’è il pulsante che apre lo strumento giusto.'],
+      ['corretto', 'Se il secondo passaggio di un comando non si può fare, te lo dice subito e non a metà del lavoro.'],
+    ],
+  },
+  {
+    v: '2.42',
+    nome: 'Prima e dopo, fianco a fianco',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer la pagina di prima e quella di dopo stanno una accanto all’altra: scorrono e si ingrandiscono insieme.'],
+      ['nuovo', 'Ogni passaggio ha la matita: anche pagine ruotate, tolte o aggiunte, commenti e impaginazione si riaprono com’erano e quelli dopo restano.'],
+      ['nuovo', 'I commenti diventano un passaggio del documento aperto: continui a lavorarci, li annulli o li cambi quando vuoi.', 'annota'],
+      ['meglio', 'Le conferme non coprono più il documento: compaiono nella riga dei passaggi, con «Scarica» e «Stampa».'],
+      ['meglio', 'Passare da un passaggio all’altro è più veloce e la pagina non sparisce mentre cambia.'],
+      ['corretto', 'Se un passaggio ha tolto delle pagine, ora le puoi rivedere.'],
     ],
   },
   {

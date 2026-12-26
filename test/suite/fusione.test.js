@@ -23,7 +23,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
   const b = await chromium.launch();
   let fallito = 0;
-  const prova = async (nome, f) => { await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const b64 = n => fs.readFileSync(fx(n)).toString('base64');
   // file nella pagina, dai byte delle prove
   const FILE = `(l) => l.map(([n, t, d]) => new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n, { type: t }))`;
@@ -147,7 +148,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await incolla(page, dati('appunti-2.pdf'));
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     ok(!(await page.locator('.toast.act', { hasText: 'dove lo metto' }).count()), 'ha chiesto di nuovo dove metterlo');
-    await page.locator('.toast.act').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
+    await page.locator('.sl-pila-nota').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
     await page.waitForFunction(() => !document.querySelector('.sl-fantasma'), null, { timeout: 20000 }); await idle(page);
     await incolla(page, dati('appunti-2.pdf'));
     await page.locator('.toast.act', { hasText: 'dove lo metto' }).waitFor({ timeout: 20000 });
@@ -419,7 +420,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
     const scuri = await page.$$eval('.qp-inner canvas', l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) n++; return n; }));
     ok(scuri.length === 2 && scuri.every(n => n > 500), 'una metà del confronto è vuota: ' + scuri);
-    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'comprimi');
+    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'excel');
     await page.waitForFunction(() => document.querySelectorAll('.cmd-result-row .fav-star').length > 1);
     const fuori = await page.$$eval('.cmd-result-row', l => l.filter(r => { const s = r.querySelector('.fav-star'); if (!s) return false; const a = r.getBoundingClientRect(), z = s.getBoundingClientRect(), v = r.querySelector('.cmd-item').getBoundingClientRect(); return z.top < a.top - 1 || z.bottom > a.bottom + 1 || z.left < v.right - 1 || z.right > a.right + 2; }).length);
     ok(!fuori, 'stelle fuori posto: ' + fuori);
@@ -483,6 +484,40 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       "aggiungi un pdf all'inizio": 'unisci', 'aggiungi un file dopo la pagina 2': 'unisci', 'aggiungi immagine': '-', 'togli la filigrana e comprimi per PEC': 'viaFiligrana+comprimi', 'numera e metti la password': 'numeri?+password', 'metti la password e numera': '-', stampa: 'stampa', 'numera e stampa': 'numeri?+stampa', 'stampa tavola': '-' };
     const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
     ok(!male.length, male.join('\n'));
+    // capita la frase intera si vede solo il comando (niente «ZIP» sotto «ruota tutto e comprimi per PEC»); un verbo solo resta
+    // una ricerca, con lo strumento in cima; sotto le ricerche niente strumenti che c'entrano poco
+    const vista = async f => { await page.fill('.cmd-input', f); return page.$$eval('.cmd-item', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); };
+    for (const [f, a] of Object.entries(attesi).filter(([, a]) => a !== '-' && !/^\w+\?$/.test(a))) {
+      const v = await vista(f);
+      ok(v.length === 1 && (/^KO/.test(a) || /Invio/.test(v[0])), `«${f}»: ${v.join(' | ')}`);
+    }
+    ok(!(await vista('proteggi pdf')).some(t => /Filigrana|ZIP/.test(t)) && !(await vista('comprimi')).some(t => /ZIP/.test(t)), 'strumenti estranei: ' + await vista('proteggi pdf'));
+    // le pagine che toccherà, vere, passo per passo
+    for (const [f, re] of [['ruota pari a destra', /pagina 2 di 3/], ['togli le ultime 2 pagine', /pagine 2 e 3 di 3, ne resta 1/], ['numera senza copertina', /pagine 2 e 3 di 3/], ['comprimi per PEC', /tutto il documento, 3 pagine/],
+      ['elimina la 1 e ruota la 2', /pagina 1 di 3, ne restano 2.*pagina 2 di 2/], ['elimina la 1 e ruota la 3', /Al passaggio 2: la pagina 3 non c’è: il documento ha 2 pagine/], ['dividi ogni 2 pagine', /3 pagine in 2 file/]])
+      ok(re.test((await vista(f))[0]), `pagine toccate, «${f}»: ${(await vista(f))[0]}`);
+    // chi vuole scegliere da sé apre lo strumento di quel comando
+    await vista('numeri in alto a destra'); await page.click('.cmd .cmd-empty-tags button'); await page.waitForFunction(() => file360.Stato.strumento === 'numeri');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Il documento si apre una volta sola: Visualizza e gli strumenti usano lo stesso PDF; una versione nuova ne apre un altro e chiude il vecchio', async () => {
+    const { page } = await open(b, 'desk1440');
+    // le richieste al motore dei PDF: quanti documenti ha aperto e chiuso
+    await page.evaluate(() => { const vera = Worker.prototype.postMessage, n = (window.__pdf = { aperti: 0, chiusi: 0 }); Worker.prototype.postMessage = function (m, ...r) { if (m?.action === 'GetDocRequest') n.aperti++; if (m?.action === 'Terminate') n.chiusi++; return vera.call(this, m, ...r); }; });
+    const conta = () => page.evaluate(() => ({ ...window.__pdf }));
+    await carica(page, 'pesante.pdf'); await page.evaluate(() => file360.Flow.current().letta);
+    ok((await conta()).aperti === 1, 'aperture per mostrarlo: ' + (await conta()).aperti);
+    for (const id of ['filigrana', 'numeri', 'ordina', 'ocr', 'modifica', 'oscura', 'excel']) await scegli(page, id);
+    ok((await conta()).aperti === 1 && !(await conta()).chiusi, 'dopo sette strumenti: ' + JSON.stringify(await conta()));
+    await scegli(page, 'filigrana'); await page.click('.stage .btn-run'); await versioni(page, 2);
+    await page.waitForSelector('#main .sl-vedi .v-canvas'); await scegli(page, 'numeri');
+    await page.waitForTimeout(800);
+    ok((await conta()).aperti === 2, 'con la versione nuova: ' + JSON.stringify(await conta()));
+    // il vecchio si chiude anche se uno strumento non l'ha chiuso: al più tardi quando il browser libera la memoria
+    const cdp = await page.context().newCDPSession(page); await cdp.send('HeapProfiler.enable');
+    for (let i = 0; i < 10 && !(await conta()).chiusi; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(200); }
+    ok((await conta()).chiusi === 1, 'il documento di prima resta in memoria: ' + JSON.stringify(await conta()));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
@@ -494,7 +529,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('#main .sl-vedi .v-canvas');
     await comando(page, "sposta la 3 all'inizio e poi elimina l'ultima e poi filigrana prova"); await page.keyboard.press('Enter'); await versioni(page, 5);
     ok((await uscito(page)).join() === '90,0', 'dopo i tre passi: ' + (await uscito(page)).join());
-    await page.locator('#toasts .toast-b', { hasText: 'Annulla' }).click();
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Annulla' }).click();
     await page.waitForFunction(() => file360.Flow.state().cur === 1, null, { timeout: 10000 });
     await comando(page, 'oscura codici fiscali'); await page.keyboard.press('Enter');
     await page.waitForSelector('.tool .rcand', { timeout: 30000 });

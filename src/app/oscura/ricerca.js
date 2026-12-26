@@ -242,6 +242,7 @@ export function oscuraRicerca(os) {
     return pdf.save();
   }
   async function run() {
+    await os.fuori;
     if (!os.pendingN() && !os.boxes.some(b => b.length) && !(os.pii && os.st.clean && os.outside.hits.length)) return os.findPii();
     if (os.pendingN()) {
       os.quietAdd = true;

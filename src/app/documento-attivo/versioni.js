@@ -1,9 +1,9 @@
-import { OPEN_MODALS, Stato, carica, modal, plural, toast } from '../avvio.js';
+import { Moduli, OPEN_MODALS, Stato, carica, modal, plural, toast } from '../avvio.js';
 import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
 import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
-import { pdfDocument } from '../librerie.js';
+import { pdfCondiviso } from '../librerie.js';
 import { handoff, nav, pendingHandoff } from '../navigazione.js';
 import { Projects } from '../progetti.js';
 import { TOOLS } from '../strumenti-elenco.js';
@@ -49,8 +49,11 @@ const CON_I_CAMPI = new Set(['moduli']);
 const fileOf = id => {
   const v = cur();
   if (!v) return null;
-  return new File([v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes], v.name, { type: 'application/pdf' });
+  return Object.assign(fileAperto(v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes, v.name), { _strumento: true });
 };
+// file del documento aperto: porta con sé i suoi byte, così openPdf usa il PDF già aperto (pdfCondiviso); _strumento: è il
+// file dato a uno strumento, e openPdf lo chiude quando si lascia lo strumento
+export const fileAperto = (bytes, name) => Object.assign(new File([bytes], name, { type: 'application/pdf' }), { _aperto: bytes });
 
 export const sessionFiles = id => {
   const arr = [fileOf(id)];
@@ -61,7 +64,7 @@ export const sessionFiles = id => {
 // pagine della versione e, se ha campi di testo compilati, la sua copia con quel testo nella pagina
 async function countPages(bytes, v) {
   try {
-    const d = await pdfDocument({ data: bytes.slice() }).promise;
+    const d = await pdfCondiviso(bytes);
     const n = d.numPages;
     let pieni = false;
     try {
@@ -173,9 +176,9 @@ export function trackTool(sig, opts = {}) {
   if (attivo.track?.restore && pendingDraft && pendingDraft.tool === Stato.strumento) {
     const d = pendingDraft;
     pendingDraft = null;
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        attivo.track.restore(d.state, d.vivo);
+        await attivo.track.restore(d.state, d.vivo);
         if (d.vivo !== undefined) markClean();
         else toast('Ripreso il lavoro che non avevi ancora applicato');
       } catch (e) {
@@ -233,12 +236,15 @@ function statoOra() {
   }
 }
 /* si riapre lo strumento di un passaggio com'era, sulla versione di prima; applicando si rifanno anche quelli dopo */
-export function riapri(v, dopo) {
+// stato: com'era, ricavato dal passaggio stesso quando lo strumento non l'aveva detto (azioni rapide sulle pagine)
+export function riapri(v, dopo, stato = v.stato) {
   attivo.S.cur = attivo.S.versions.indexOf(v.padre);
   attivo.S.rifare = { di: v, dopo, aperto: false };
-  pendingDraft = v.stato && !v.passo ? { tool: v.tool, ...v.stato } : null;
+  pendingDraft = stato && !v.passo ? { tool: v.tool, ...stato } : null;
   changed();
 }
+// ogni passaggio fatto da uno strumento si può cambiare: riaperto com'era, o da capo se non si sa com'era
+export const siCambia = v => !!v.padre && !!TOOLS[v.tool] && takesPdf(v.tool);
 // le scelte del passaggio che si sta cambiando, per gli strumenti che ripartono da quelle
 export const daCambiare = id => (attivo.S?.rifare?.di.tool === id ? attivo.S.rifare.di.passo : null);
 // si esce senza applicare: si torna all'ultimo passaggio, com'era
@@ -345,7 +351,12 @@ async function doApply(next) {
   if (outcome !== 'none') {
     const nv = attivo.S ? attivo.S.versions.length : 0;
     if (attivo.S?.riportare) return riporta();
-    if (nv > n0) toast(`v${numero(cur())} · ${VLABEL[tool] || TOOLS[tool].short}`);
+    if (nv > n0) {
+      const v = cur(),
+        SL = Moduli.SpazioLavoro;
+      if (SL) setTimeout(() => attivo.S && cur() === v && SL.avvisaVersione(v.padre), 60);
+      else toast(`v${numero(v)} · ${VLABEL[tool] || TOOLS[tool].short}`);
+    }
     return true;
   }
   return await new Promise(res => {
@@ -502,6 +513,7 @@ export async function loaded(id, files) {
   if (files.length === 1 && kindOf(files[0]) === 'pdf' && takesPdf(id)) {
     attivo.fromSession = true;
     await start(files[0]);
+    Object.assign(files[0], { _aperto: attivo.S?.versions[0].bytes, _strumento: true });
     attivo.finestra = true;
     return;
   }

@@ -359,8 +359,9 @@ function riprendiCampi(O, T, copia, pagine) {
   ft.set(N('Fields'), T.ctx.obj([...campi, ...[...radici].filter(r => !presenti.has(nome(O.ctx, r))).map(r => copia.copy(r))]));
 }
 
-/* che cosa ha fatto un passaggio, pagina per pagina: { dove: [{ n, da, nuova, spostata }], tolte, tot }, dove n è la pagina di
-   «dopo» (da 1) e da la stessa pagina in «prima» (null se non c'era) */
+/* che cosa ha fatto un passaggio, pagina per pagina: { dove: [{ n, da, nuova, spostata }], tolte, tot, era }, dove n è la pagina
+   di «dopo» (da 1) e da la stessa pagina in «prima» (null se non c'era); tolte: le pagine di «prima» che non ci sono più;
+   era e giri: per ogni pagina di «dopo», quella di «prima» e di quanto è girata */
 export async function cambiate(prima, dopo, tool) {
   const letti = new Map(),
     a = await guarda(prima, letti),
@@ -375,7 +376,14 @@ export async function cambiate(prima, dopo, tool) {
     if (da == null || spostata || !uguali(y, x) || y.rot !== x.rot) dove.push({ n: i + 1, da: da == null ? null : da + 1, nuova: da == null, spostata });
   });
   const viste = new Set(m);
-  return { dove, tolte: a.pagine.filter((_, i) => !viste.has(i)).length, tot: b.pagine.length };
+  const tolte = a.pagine.map((_, i) => i + 1).filter(n => !viste.has(n - 1));
+  return {
+    dove,
+    tolte,
+    tot: b.pagine.length,
+    era: m.map(da => (da == null ? null : da + 1)),
+    giri: m.map((da, i) => (da == null ? 0 : (b.pagine[i].rot - a.pagine[da].rot + 360) % 360)),
+  };
 }
 // le posizioni della sequenza crescente più lunga: le pagine che sono rimaste in ordine (le altre si sono spostate)
 function crescenti(m) {

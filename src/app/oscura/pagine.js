@@ -352,6 +352,7 @@ export function oscuraPagine(os) {
   async function findPii() {
     const per = [];
     const ok = await os.busy('Ricerca dei dati sensibili…', async () => {
+      await os.fuori;
       const idxs = await indexAll();
       Busy.set(1, 'Riconoscimento dei dati…');
       const all = idxs.map(i => i.text).join('\n');

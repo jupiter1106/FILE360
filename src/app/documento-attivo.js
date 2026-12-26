@@ -27,6 +27,7 @@ import {
   end,
   exportSession,
   fatto,
+  fileAperto,
   firma,
   go,
   importSession,
@@ -43,13 +44,14 @@ import {
   riapri,
   sessionFiles,
   sessione,
+  siCambia,
   suAltro,
   trackTool,
   vicino,
 } from './documento-attivo/versioni.js';
 import { Errors } from './errori.js';
 import { IS_SITE, h } from './fondamenta.js';
-import { JSZip, librerie } from './librerie.js';
+import { JSZip, librerie, tieniAperti } from './librerie.js';
 import { TOOLS } from './strumenti-elenco.js';
 
 /* Anteprima di un risultato prima di scaricarlo — la facciata: «si può vedere?» si sa subito dall'estensione,
@@ -266,9 +268,10 @@ export const EDITS = new Set([
   'immagini',
   'impagina',
   'migliora',
+  'annota',
 ]);
 // strumenti di ritocco: dopo l'applicazione basta un avviso (niente finestra che blocca)
-export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota']);
+export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota', 'annota']);
 export const VLABEL = {
   modifica: 'Testo modificato',
   moduli: 'Modulo compilabile',
@@ -284,6 +287,7 @@ export const VLABEL = {
   immagini: 'Creato da immagini',
   impagina: 'Impaginato',
   migliora: 'Pagine migliorate',
+  annota: 'Commenti aggiunti',
 };
 export const MAX_VERSIONS = 30;
 export const attivo = {
@@ -306,12 +310,15 @@ export const attivo = {
 // lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
 export const docAttivo = attivo;
 export const listeners = new Set();
-export const changed = () =>
+export const changed = () => {
+  const v = attivo.S?.versions[attivo.S.cur];
+  tieniAperti(v ? [v.bytes, v.testo] : []);
   listeners.forEach(f => {
     try {
       f();
     } catch {}
   });
+};
 
 export const kindOf = f => {
   if (f._kind) return f._kind;
@@ -395,6 +402,7 @@ export const Flow = {
   numero,
   riapri,
   daCambiare,
+  siCambia,
   fatto,
   exportSession,
   importSession,
@@ -434,6 +442,7 @@ export const Flow = {
   pageMenu,
   vediPagina,
   push,
+  fileAperto,
   sessionFiles,
   current: () => cur(),
   takeWantPage,
