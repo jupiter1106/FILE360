@@ -537,6 +537,7 @@ export function stampabile(o) {
   if (/\.(png|jpe?g|webp|gif|svg)$/i.test(n) || /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(t)) return 'img';
   return null;
 }
+// anche più file insieme (un elenco): uno dietro l'altro, con un solo invio alla stampante
 export const stampa = o =>
   carica('stampaFile').then(
     ({ stampaFile }) => stampaFile(o),

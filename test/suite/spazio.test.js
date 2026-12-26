@@ -11,7 +11,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
   const b = await chromium.launch();
   let fallito = 0;
-  const prova = async (nome, f) => { await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const stato = p => p.evaluate(() => file360.Flow.state());
   const carica = async (p, f = 'contratto.pdf') => {
     await p.locator('.wb-input').setInputFiles(fx(f));
@@ -151,6 +152,74 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.evaluate(() => file360.Comandi.esegui(file360.Comandi.capisci('ruota la 2 e stampa'))); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
     ok(!scaricati.length, 'la stampa ha scaricato: ' + scaricati.join());
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Stampa tutto: un documento diviso in 3 file va alla stampante con un clic; moduli compilati, immagini e file con password insieme', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await contaFogli(page);
+    await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
+    for (const i of [1, 2]) { await page.locator('.pg-cards .card').nth(i).hover(); await page.locator('.pg-cards .card').nth(i).locator('.pg-forbice').click(); }
+    await page.click('.pg-dividi'); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+    ok(await page.locator('.modal.res .res-dl').count() === 3, 'file prodotti: ' + await page.locator('.modal.res .res-dl').count());
+    ok((await page.locator('.res-print-all').innerText()).trim() === 'Stampa tutto', 'pulsante: ' + await page.locator('.res-print-all').innerText());
+    await page.click('.res-print-all'); let f = await fogli(page, 1); ok(f === 'vvv', 'Stampa tutto: ' + f);
+    await page.waitForSelector('.scrim:not(.busy) .modal.res'); await page.locator('.res-print-all').focus();
+    await page.keyboard.press('Control+p'); f = await fogli(page, 2); ok(f === 'vvv', 'Ctrl+P sul risultato: ' + f);
+    // un modulo compilato (il valore è solo nel campo), un'immagine larga e un file rovinato: escono i primi due, l'altro si dice
+    f = await page.evaluate(async () => {
+      const d = await PDFLib.PDFDocument.create(), p = d.addPage([400, 600]), t = d.getForm().createTextField('nome');
+      t.setText('MARIO ROSSI'); t.addToPage(p, { x: 20, y: 300, width: 300, height: 60 });
+      const c = Object.assign(document.createElement('canvas'), { width: 300, height: 100 }); c.getContext('2d').fillRect(0, 0, 300, 100);
+      const png = new Uint8Array(await (await new Promise(r => c.toBlob(r))).arrayBuffer());
+      const inchiostro = new Promise(r => { const prima = window.print; window.print = () => { const i = document.querySelector('.av-stampa img'), k = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), x = k.getContext('2d'); x.drawImage(i, 0, 0); const D = x.getImageData(0, 0, k.width, k.height).data; let n = 0; for (let q = 0; q < D.length; q += 4) if (D[q] < 90) n++; r(n); prima(); }; });
+      const rotto = PDFLib.PDFString ? new TextEncoder().encode('%PDF-1.4 rotto') : null;
+      file360.stampa([{ name: 'modulo.pdf', bytes: await d.save() }, { name: 'targa.png', bytes: png, type: 'image/png' }, { name: 'rotto.pdf', bytes: rotto }]);
+      return inchiostro;
+    });
+    ok(f > 300, 'il testo del modulo compilato non si stampa: ' + f + ' punti scuri');
+    f = await fogli(page, 3); ok(f === 'vo', 'modulo e immagine: ' + f);
+    ok(/Non stampato: rotto\.pdf/.test(await page.locator('#toasts').innerText()), 'non dice quale file è rimasto fuori: ' + await page.locator('#toasts').innerText());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('portatili: nessun pulsante tagliato a 1024, 1100, 1280 e 1366 px; il pannello di destra si chiude, la pagina cresce, «Applica» passa nella barra e la scelta si ricorda', async () => {
+    const fuori = (p, box, sel) => p.evaluate(([bx, s]) => { const m = document.querySelector('.stage ' + bx).getBoundingClientRect(); return [...document.querySelectorAll('.stage ' + s + ' button')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > m.right + 1 || r.left < m.left - 1); }).length; }, [box, sel]);
+    const larga = p => p.evaluate(() => Math.round(document.querySelector('.stage .v-canvas').getBoundingClientRect().width));
+    const cresce = (p, n) => p.waitForFunction(k => document.querySelector('.stage .v-canvas').getBoundingClientRect().width >= k, n, { timeout: 8000 });
+    for (const w of [1024, 1100, 1280, 1366]) {
+      const { page } = await open(b, 'desk1280', 'light', { viewport: { width: w, height: 768 } });
+      await carica(page); await page.waitForTimeout(300);
+      ok(await fuori(page, '.v-main', '.v-float') === 0, `barra della pagina tagliata a ${w}`);
+      // guardando il documento su uno schermo piccolo il pannello parte chiuso
+      ok(await page.locator('.sl-lato').isVisible() === w >= 1200, `pannello di Visualizza a ${w}`);
+      if (w < 1200) await cresce(page, 400);
+      else { const p0 = await larga(page); await page.click('.th-lato'); await cresce(page, p0 + 100); await page.click('.th-lato'); await page.locator('.sl-lato').waitFor(); }
+      await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.waitForTimeout(200);
+      ok(await fuori(page, '.ord-selbar', '.ord-selbar') === 0, `barra della selezione tagliata a ${w}`);
+      await scegli(page, 'numeri'); await page.waitForSelector('.v-canvas'); await page.waitForTimeout(400);
+      ok(await fuori(page, '.v-main', '.v-float') === 0, `barra della pagina tagliata in Numeri a ${w}`);
+      ok(await page.locator('.stage .side').isVisible(), 'in uno strumento il pannello parte chiuso');
+      if (w === 1024) {
+        await page.click('.th-lato'); await cresce(page, 400);
+        ok(await page.locator('.th-lato').getAttribute('aria-expanded') === 'false', 'aria-expanded');
+        // «Adatta» passa alla pagina intera e torna alla larghezza
+        const L = await larga(page), adatta = page.locator('.v-zoomctl .icon-btn').last();
+        await adatta.click(); await page.waitForFunction(l => document.querySelector('.stage .v-canvas').getBoundingClientRect().width < l - 100, L);
+        await adatta.click(); await cresce(page, L - 2);
+        // chiuso il pannello, si applica dalla barra
+        await page.waitForFunction(() => { const a = document.querySelector('.sl-applica'); return !a.hidden && !a.disabled; });
+        await page.click('.sl-applica'); await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 30000 });
+        await page.waitForSelector('.stage .ws[data-solo]'); // e resta chiuso, in questo strumento
+        await scegli(page, 'filigrana'); ok(await page.locator('.stage .side').isVisible(), 'chiuso anche in Filigrana');
+      }
+      // gli strumenti con più pulsanti accanto alla pagina
+      for (const id of ['modifica', 'excel']) {
+        await scegli(page, id); await page.waitForSelector('.stage .v-canvas'); await page.waitForTimeout(500);
+        ok(await fuori(page, '.v-main', '.v-main') === 0, `pulsanti tagliati in ${id} a ${w}`);
+      }
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await page.close();
+    }
   });
 
   await prova('telefono: Stampa sta nella barra accanto a Scarica, senza uscire dallo schermo', async () => {

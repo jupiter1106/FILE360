@@ -184,6 +184,23 @@ function stampaBtn(o, size) {
   );
 }
 
+// «Stampa tutto»: più file prodotti insieme (un documento diviso) vanno alla stampante con un clic solo
+function stampaTuttoBtn(outs) {
+  const n = outs.filter(stampabile).length;
+  if (n < 2) return null;
+  const tutti = n === outs.length;
+  return h(
+    'button',
+    {
+      class: 'btn res-print res-print-all',
+      title: `Stampa ${tutti ? 'tutti' : ''} i ${n} file uno dietro l’altro (Ctrl+P)`.replace('  ', ' '),
+      onclick: () => stampa(outs),
+    },
+    ic('print', 16),
+    tutti ? 'Stampa tutto' : `Stampa i ${n} PDF e immagini`,
+  );
+}
+
 export function showResultNow(
   outputs,
   { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {},
@@ -346,7 +363,7 @@ export function showResultNow(
     !multi && typeof Preview !== 'undefined' && Preview.can(o0)
       ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima')
       : null,
-    !multi ? stampaBtn(o0, '') : null,
+    multi ? stampaTuttoBtn(outputs) : stampaBtn(o0, ''),
     !multi ? cmpBtn(o0, true) : null,
     reteBtn(multi ? outputs : [o0], ''),
     wordOut
@@ -469,12 +486,12 @@ export function showResultNow(
     ],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() },
   ));
-  // Ctrl+P stampa il file prodotto, non la finestra di file360
-  if (!multi && stampabile(o0))
+  // Ctrl+P stampa il file prodotto (o tutti), non la finestra di file360
+  if (multi ? outputs.some(stampabile) : stampabile(o0))
     m.box.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        stampa(o0);
+        stampa(multi ? outputs : o0);
       }
     });
   if (stat && stat.celebrate) resConfetti(m.box);

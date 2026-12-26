@@ -15,6 +15,18 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.38',
+    nome: 'Più spazio al documento',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer il pannello di destra si chiude con un clic e la pagina si vede molto più grande; «Applica» passa nella barra in alto.'],
+      ['nuovo', 'Quando un lavoro produce più file, «Stampa tutto» li manda alla stampante con un clic solo.', ['ordina', 'dividi']],
+      ['meglio', 'Sui portatili le barre dei pulsanti si stringono da sole: nessun pulsante resta tagliato fuori dallo schermo.'],
+      ['meglio', '«Adatta», accanto allo zoom, passa dalla pagina intera a tutta la larghezza e viceversa.'],
+      ['corretto', 'Sul telefono, quando un lavoro produce più file, i loro nomi si leggono per intero.'],
+    ],
+  },
+  {
     v: '2.37',
     nome: 'Torna sui tuoi passi',
     data: '2026-12-23',
