@@ -23,7 +23,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
   const b = await chromium.launch();
   let fallito = 0;
-  const prova = async (nome, f) => { await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const b64 = n => fs.readFileSync(fx(n)).toString('base64');
   // file nella pagina, dai byte delle prove
   const FILE = `(l) => l.map(([n, t, d]) => new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n, { type: t }))`;
@@ -147,7 +148,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await incolla(page, dati('appunti-2.pdf'));
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     ok(!(await page.locator('.toast.act', { hasText: 'dove lo metto' }).count()), 'ha chiesto di nuovo dove metterlo');
-    await page.locator('.toast.act').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
+    await page.locator('.sl-pila-nota').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
     await page.waitForFunction(() => !document.querySelector('.sl-fantasma'), null, { timeout: 20000 }); await idle(page);
     await incolla(page, dati('appunti-2.pdf'));
     await page.locator('.toast.act', { hasText: 'dove lo metto' }).waitFor({ timeout: 20000 });
@@ -528,7 +529,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('#main .sl-vedi .v-canvas');
     await comando(page, "sposta la 3 all'inizio e poi elimina l'ultima e poi filigrana prova"); await page.keyboard.press('Enter'); await versioni(page, 5);
     ok((await uscito(page)).join() === '90,0', 'dopo i tre passi: ' + (await uscito(page)).join());
-    await page.locator('#toasts .toast-b', { hasText: 'Annulla' }).click();
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Annulla' }).click();
     await page.waitForFunction(() => file360.Flow.state().cur === 1, null, { timeout: 10000 });
     await comando(page, 'oscura codici fiscali'); await page.keyboard.press('Enter');
     await page.waitForSelector('.tool .rcand', { timeout: 30000 });
