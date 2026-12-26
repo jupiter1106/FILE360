@@ -3,7 +3,7 @@ import { docAttivo } from './documento-attivo.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
-import { PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { PDFDocument, pdfCondiviso, pdfDocument, rgb } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { showResultNow } from './risultato.js';
@@ -342,7 +342,8 @@ function resNext(pdfOut, onGo) {
 let DOC_SEQ = 0;
 
 export async function openPdf(file) {
-  let bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
+  const aperto = file._aperto; // il documento aperto: niente rilettura
+  let bytes = aperto || (file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer()));
   if (!bytes.length) throw codedError(`«${file.name}» è vuoto (0 byte): prova a salvarlo di nuovo sul computer.`, 'INVALID');
   // file firmato digitalmente (.p7m, .tsd, .m7m): si usa il PDF contenuto
   if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) {
@@ -379,7 +380,7 @@ export async function openPdf(file) {
   }
   let pdfjs;
   try {
-    pdfjs = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    pdfjs = await (bytes === aperto ? pdfCondiviso(bytes) : pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise);
   } catch (e) {
     const n = e && e.name;
     if (n === 'PasswordException') throw codedError(`«${file.name}» è protetto da password: rimuovi prima la protezione.`, 'PASSWORD');
@@ -396,6 +397,7 @@ export async function openPdf(file) {
     console.error(e);
     throw new Error(`Impossibile leggere «${file.name}»: ${(e && e.message) || e}. Prova ad aprire file360 direttamente in Chrome, Edge o Firefox.`);
   }
+  if (bytes === aperto && file._strumento) onLeave(() => pdfjs.destroy());
   return { id: ++DOC_SEQ, file, name: file.name, base: stripExt(file.name), size: bytes.length, bytes, pdfjs, numPages: pdfjs.numPages };
 }
 

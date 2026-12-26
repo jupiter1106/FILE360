@@ -15,9 +15,9 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.43',
+    v: '2.44',
     nome: 'Più ordine, meno peso',
-    data: '2026-12-26',
+    data: '2026-12-27',
     punti: [
       ['meglio', 'Nella home trovi per primi i tuoi strumenti: i preferiti e quelli che usi, sempre nello stesso posto.'],
       ['meglio', 'Tornare alla home è più rapido e sul telefono consuma meno: si prepara solo quello che si vede.'],
@@ -26,6 +26,18 @@ export const VERSIONI = [
       ['meglio', 'Sul telefono il nome dello strumento si legge sempre per intero, anche sugli schermi più piccoli.'],
       ['corretto', 'In Confronta, sugli schermi piccoli, i nomi dei file e i pulsanti finivano tagliati a destra.', 'confronta'],
       ['corretto', 'Aprendo la ricerca appena entrato e scrivendo subito, le prime lettere si perdevano: ora restano.'],
+    ],
+  },
+  {
+    v: '2.43',
+    nome: 'Tutto già aperto',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Passi da uno strumento all’altro senza aspettare: il documento si apre una volta sola, anche se è pesante.'],
+      ['meglio', 'Quando scrivi cosa fare e la frase è chiara, vedi solo il comando: spariscono gli strumenti che c’entrano poco.'],
+      ['nuovo', 'Il comando dice quali pagine toccherà, passo per passo, prima di farlo: «pagine 2 e 3 di 3, ne resta 1».'],
+      ['nuovo', 'Se preferisci decidere i dettagli, sotto al comando c’è il pulsante che apre lo strumento giusto.'],
+      ['corretto', 'Se il secondo passaggio di un comando non si può fare, te lo dice subito e non a metà del lavoro.'],
     ],
   },
   {

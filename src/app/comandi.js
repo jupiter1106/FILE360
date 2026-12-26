@@ -140,6 +140,62 @@ function dette(spec) {
   }
 }
 
+// le pagine vere, a parole: «pagine 3-5 di 12», «tutte e 12 le pagine», «pagine 2, 4, 6, 8… (150 di 300)»
+function quali(l, N) {
+  if (l.length === N) return N === 1 ? 'l’unica pagina' : `tutte e ${N} le pagine`;
+  if (l.length === 1) return `pagina ${l[0]} di ${N}`;
+  const tratti = [];
+  for (const n of [...l].sort((a, b) => a - b))
+    if (tratti.at(-1)?.[1] === n - 1) tratti.at(-1)[1] = n;
+    else tratti.push([n, n]);
+  const detti = tratti.flatMap(([a, b]) => (b === a ? [a] : b === a + 1 ? [a, b] : [`${a}-${b}`]));
+  return detti.length > 6 ? `pagine ${detti.slice(0, 5).join(', ')}… (${l.length} di ${N})` : `pagine ${LISTA(detti)} di ${N}`;
+}
+/* che cosa tocca un passo in un documento di N pagine → { pagine: detto a parole ('' se non riguarda le pagine), n: quante
+   pagine avrà dopo }; se il passo non si può fare lancia l'errore da spiegare */
+function tocca(p, N, ctx, primo) {
+  const tante = N === 1 ? 'una pagina' : `${N} pagine`,
+    l = p.pagine || p.fai === 'ruota' ? risolvi(p.pagine, N, ctx) : null;
+  if (l && !l.length) throw new Error('Il documento non ha pagine così');
+  if (p.dove?.spec) risolvi(p.dove.spec, N, ctx);
+  // dopo un altro passo la pagina che si guarda può essere un’altra: niente numeri
+  const dove = l && (primo || p.pagine?.k !== 'questa') ? quali(l, N) : '';
+  switch (p.fai) {
+    case 'elimina':
+      if (l.length >= N) throw new Error('Il documento non può restare senza pagine');
+      return { pagine: `${dove}${dove && ', '}${N - l.length === 1 ? 'ne resta 1' : `ne restano ${N - l.length}`}`, n: N - l.length };
+    case 'tieni':
+      return { pagine: dove + (l.length < N ? `, via ${N - l.length === 1 ? 'l’altra' : `le altre ${N - l.length}`}` : ''), n: l.length };
+    case 'duplica':
+      return { pagine: dove, n: N + l.length };
+    case 'bianca':
+      return { pagine: `il documento avrà ${N + 1} pagine`, n: N + 1 };
+    case 'numeri': {
+      const da = p.opz.skipFirst ? 2 : 1;
+      if (da > N) throw new Error('Il documento ha una pagina sola: senza la prima non ne resta nessuna da numerare');
+      return { pagine: quali(risolvi({ k: 'da', a: da, b: Infinity }, N), N), n: N };
+    }
+    case 'filigrana':
+    case 'viaFiligrana':
+    case 'inverti':
+      return { pagine: quali(risolvi(null, N), N), n: N };
+    case 'dividi':
+      if (p.modo.dopo >= N) throw new Error(`Il documento ha ${plural(N, 'pagina', 'pagine')}`);
+      return { pagine: `${tante} in ${plural(p.modo.dopo ? 2 : p.modo.parti || Math.ceil(N / p.modo.ogni), 'file', 'file')}`, n: N };
+    case 'raddrizza':
+    case 'comprimi':
+    case 'ocr':
+    case 'pdfa':
+    case 'oscura':
+    case 'converti':
+      return { pagine: `tutto il documento, ${tante}`, n: N };
+    case 'ruota': // «tutte» lo dice già il titolo
+      return { pagine: l.length === N ? tante : dove, n: N };
+    default:
+      return { pagine: dove, n: N };
+  }
+}
+
 /* ---------- i comandi ----------
    ognuno: (frase pulita, frase com'è scritta) → { titolo, …, sicuro } oppure null. «sicuro» = nella frase c'è tutto: si propone
    per primo; un verbo da solo («comprimi») resta prima una ricerca dello strumento. */
@@ -364,7 +420,7 @@ const REGOLE = [
     if (!m || !vuoto(pagine(m[1]).resto) || (pagine(m[1]).spec && pagine(m[1]).spec.k !== 'tutte')) return null;
     return {
       titolo: 'Togli la filigrana',
-      desc: 'da tutte le pagine, il resto non cambia',
+      desc: 'il resto non cambia',
       icona: 'eraser',
       tool: 'filigrana',
       sicuro: true,
@@ -496,7 +552,7 @@ const REGOLE = [
     if (testo === testo.toLowerCase() && testo.length <= 14) testo = testo.toUpperCase();
     return {
       titolo: `Filigrana «${testo}» ${{ diag: 'in diagonale', center: 'al centro', bottom: 'in basso', tile: 'ripetuta' }[layout]}`,
-      desc: 'su tutte le pagine, leggera',
+      desc: 'leggera',
       icona: 'type',
       tool: 'filigrana',
       sicuro: true,
@@ -667,7 +723,7 @@ function scomponi(frase) {
   return prova(dopo.filter(verbo)) || intera() || prova(dopo.filter(x => !verbo(x)));
 }
 /* «ruota la 2 a destra e poi comprimi per PEC» → un comando con i suoi passi; null se la frase non è un comando.
-   { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...] } */
+   { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...], toccate: [le pagine di ogni passo, a parole] } */
 export function capisci(frase, ctx = contesto()) {
   if (!Flow.active() || String(frase).trim().length < 3) return null;
   const passi = String(frase)
@@ -679,28 +735,31 @@ export function capisci(frase, ctx = contesto()) {
   // un passo che porta fuori dal documento (estrai, scarica, apri uno strumento) può stare solo in fondo
   if (passi.slice(0, -1).some(p => p.fuori)) return null;
   const primo = passi[0];
-  let ko = '',
-    quante = 0;
-  if (ctx.N && primo.pagine)
-    try {
-      quante = risolvi(primo.pagine, ctx.N, ctx).length;
-      if (!quante) ko = 'Il documento non ha pagine così';
-      if (primo.fai === 'elimina' && quante >= ctx.N) ko = 'Il documento non può restare senza pagine';
-      if (primo.dove?.spec) risolvi(primo.dove.spec, ctx.N, ctx);
-    } catch (e) {
-      ko = e.message;
-    }
+  let ko = '';
+  // passo per passo, le pagine che toccherà (dopo «elimina la 1» le pagine sono una di meno)
+  const toccate = passi.map(() => '');
+  if (ctx.N) {
+    let n = ctx.N;
+    for (const [i, p] of passi.entries())
+      try {
+        const x = tocca(p, n, ctx, !i);
+        toccate[i] = x.pagine;
+        n = x.n;
+      } catch (e) {
+        ko = i ? `Al passaggio ${i + 1}: ${dentro(e.message)}` : e.message;
+        break;
+      }
+  }
   if (primo.fai === 'annulla' && !(Flow.state()?.cur > 0)) ko = 'Non c’è niente da annullare';
-  if (ctx.N && primo.modo?.dopo >= ctx.N) ko = `Il documento ha ${plural(ctx.N, 'pagina', 'pagine')}`;
+  const uniti = (...x) => x.filter(Boolean).join(' · ');
   return {
     passi,
     ko,
+    toccate,
     titolo: passi.map((p, i) => (i ? dentro(p.titolo) : p.titolo)).join(', poi '),
     desc:
       ko ||
-      (passi.length > 1
-        ? `${passi.length} passaggi, uno dopo l’altro`
-        : primo.desc || (quante > 1 ? `${quante} pagine · subito` : primo.fuori ? 'subito' : 'subito, con Annulla')),
+      (passi.length > 1 ? `${passi.length} passaggi, uno dopo l’altro` : uniti(toccate[0], primo.desc) || (primo.fuori ? 'subito' : 'subito, con Annulla')),
     icona: primo.icona,
     tool: primo.tool,
     pesante: passi.some(p => p.pesante),

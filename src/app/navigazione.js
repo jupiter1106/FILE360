@@ -73,6 +73,7 @@ export function runCleanups() {
   requestAnimationFrame(() => {
     if (!document.querySelector('#main > .home.orb-home')) document.body.classList.remove('orb-home');
   });
+  Stato.disegno?.cancel();
   const c = cleanups;
   cleanups = [];
   // un lavoro di questo strumento è ancora in corso o in coda: le sue risorse restano finché non finisce

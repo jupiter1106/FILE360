@@ -69,13 +69,25 @@ export async function startRedact(stage, files, _tool, auto = null) {
      collegamento). I campi compilati diventano parte della pagina: si trovano e si oscurano come il resto del testo.
      Commenti e collegamenti con dati personali si tolgono dal file prodotto (opzione, attiva di base); allegati e
      segnalibri non vengono copiati; i metadati seguono la loro opzione. */
-  const outside = await busy('Controllo di commenti, campi e allegati…', async () => {
-    const o = { comments: [], links: [], fields: 0, attach: [], outline: [], meta: '', flattened: false, flatFail: false, hits: [] };
-    for (let p = 1; p <= N; p++) {
-      let anns = [];
-      try {
-        anns = await (await doc.pdfjs.getPage(p)).getAnnotations();
-      } catch {}
+  const outside = { comments: [], links: [], fields: 0, attach: [], outline: [], meta: '', flattened: false, flatFail: false, hits: [] };
+  os.outside = outside;
+  const leggiFuori = async () => {
+    const o = outside;
+    // le domande al motore partono a gruppi: una alla volta, ognuna aspetterebbe il disegno in corso
+    const note = [];
+    for (let da = 1; da <= N; da += 40)
+      note.push(
+        ...(await Promise.all(
+          Array.from({ length: Math.min(40, N - da + 1) }, (_, i) =>
+            doc.pdfjs
+              .getPage(da + i)
+              .then(g => g.getAnnotations())
+              .catch(() => []),
+          ),
+        )),
+      );
+    for (const [i, anns] of note.entries()) {
+      const p = i + 1;
       for (const a of anns) {
         if (a.subtype === 'Widget') {
           if (a.fieldType !== 'Sig' && a.fieldValue != null && String(a.fieldValue).trim() && String(a.fieldValue) !== 'Off') o.fields++;
@@ -164,9 +176,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
         o.flatFail = true;
       }
     }
-    return o;
-  });
-  os.outside = outside;
+  };
+  // un documento con campi si controlla prima di mostrarlo (i campi compilati diventano parte della pagina); gli altri si
+  // vedono subito e il controllo finisce intanto: chi cerca o oscura lo aspetta (os.fuori)
+  const campi = auto || (await doc.pdfjs.getFieldObjects().catch(() => 1));
+  if (campi) await busy('Controllo di commenti, campi e allegati…', leggiFuori);
+  os.fuori = campi ? null : leggiFuori();
   const outsideN = () => outside.comments.length + outside.links.length + outside.attach.length + outside.outline.length + outside.fields;
   // modelli: quali categorie si scelgono da sole dopo la ricerca (le altre restano nell'elenco, da spuntare)
   const MODELS = REDACT_MODELS;
@@ -425,6 +440,48 @@ export async function startRedact(stage, files, _tool, auto = null) {
   os.colorHint = colorHint;
   os.drawHint();
   if (auto) return os.redactAuto();
+  const vediFuori = () =>
+    sec(
+      'Fuori dal testo delle pagine',
+      (() => {
+        const o = outside,
+          cats = where => [...new Set(o.hits.filter(x => x.where === where).map(x => PiiKit.CATS[x.cat] || x.cat))];
+        const li = (t, c) => h('li', {}, t, c && c.length ? h('span', { class: 'rd-out-pii' }, ' · dati personali: ' + c.join(', ')) : null);
+        const mail = o.links.filter(l => /^(mailto|tel|sms):/i.test(l.url)).length;
+        return h(
+          'ul',
+          { class: 'rd-out' },
+          o.fields
+            ? li(
+                o.flattened
+                  ? `${plural(o.fields, 'campo compilato', 'campi compilati')}: ora ${o.fields === 1 ? 'fa' : 'fanno'} parte della pagina, quindi si trovano e si oscurano come il resto del testo.`
+                  : `${plural(o.fields, 'campo compilato', 'campi compilati')}: non si possono rendere parte della pagina, quindi vengono tolti dal file oscurato.`,
+              )
+            : null,
+          o.comments.length ? li(`${plural(o.comments.length, 'commento o nota', 'commenti o note')}`, cats('commento')) : null,
+          o.links.length
+            ? li(`${plural(o.links.length, 'collegamento', 'collegamenti')}${mail ? ` (${mail} a e-mail o telefono)` : ''}`, cats('collegamento'))
+            : null,
+          o.attach.length ? li(`${plural(o.attach.length, 'allegato', 'allegati')}: non vengono copiati nel file oscurato`, cats('allegato')) : null,
+          o.outline.length ? li(`${plural(o.outline.length, 'segnalibro', 'segnalibri')}: non vengono copiati`, cats('segnalibro')) : null,
+        );
+      })(),
+      checkbox(
+        'Togli commenti e note, e i collegamenti a e-mail, telefono o con dati oscurati',
+        st.clean,
+        v => {
+          st.clean = v;
+          os.updRun();
+        },
+        'Restano i collegamenti tra le pagine e quelli ai siti senza dati personali.',
+      ),
+    );
+  const fuoriBox = outsideN() ? vediFuori() : h('div', { hidden: true });
+  os.fuori?.then(() => {
+    if (!outsideN()) return;
+    fuoriBox.replaceWith(vediFuori());
+    os.updRun();
+  });
   workspace(
     stage,
     h('div', { class: 'ws-main vw' }, piiJump, viewer.el),
@@ -488,43 +545,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         colorHint,
         h('div', { class: 'muted small', style: { marginTop: '4px' } }, 'Puoi cambiare il colore di una singola area con il pallino sull’area.'),
       ),
-      outsideN()
-        ? sec(
-            'Fuori dal testo delle pagine',
-            (() => {
-              const o = outside,
-                cats = where => [...new Set(o.hits.filter(x => x.where === where).map(x => PiiKit.CATS[x.cat] || x.cat))];
-              const li = (t, c) => h('li', {}, t, c && c.length ? h('span', { class: 'rd-out-pii' }, ' · dati personali: ' + c.join(', ')) : null);
-              const mail = o.links.filter(l => /^(mailto|tel|sms):/i.test(l.url)).length;
-              return h(
-                'ul',
-                { class: 'rd-out' },
-                o.fields
-                  ? li(
-                      o.flattened
-                        ? `${plural(o.fields, 'campo compilato', 'campi compilati')}: ora ${o.fields === 1 ? 'fa' : 'fanno'} parte della pagina, quindi si trovano e si oscurano come il resto del testo.`
-                        : `${plural(o.fields, 'campo compilato', 'campi compilati')}: non si possono rendere parte della pagina, quindi vengono tolti dal file oscurato.`,
-                    )
-                  : null,
-                o.comments.length ? li(`${plural(o.comments.length, 'commento o nota', 'commenti o note')}`, cats('commento')) : null,
-                o.links.length
-                  ? li(`${plural(o.links.length, 'collegamento', 'collegamenti')}${mail ? ` (${mail} a e-mail o telefono)` : ''}`, cats('collegamento'))
-                  : null,
-                o.attach.length ? li(`${plural(o.attach.length, 'allegato', 'allegati')}: non vengono copiati nel file oscurato`, cats('allegato')) : null,
-                o.outline.length ? li(`${plural(o.outline.length, 'segnalibro', 'segnalibri')}: non vengono copiati`, cats('segnalibro')) : null,
-              );
-            })(),
-            checkbox(
-              'Togli commenti e note, e i collegamenti a e-mail, telefono o con dati oscurati',
-              st.clean,
-              v => {
-                st.clean = v;
-                os.updRun();
-              },
-              'Restano i collegamenti tra le pagine e quelli ai siti senza dati personali.',
-            ),
-          )
-        : null,
+      fuoriBox,
       sec(
         'Opzioni',
         h(

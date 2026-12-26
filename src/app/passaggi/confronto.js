@@ -167,7 +167,7 @@ export function confronta({ viewer, v, chiuso }) {
     aperto = null,
     via = false;
   const apriPrima = () =>
-    (docPrima ||= openPdf(new File([v.padre.bytes], v.name, { type: 'application/pdf' })).then(d => {
+    (docPrima ||= openPdf(Flow.fileAperto(v.padre.bytes, v.name)).then(d => {
       if (via) d.pdfjs.destroy?.();
       return (aperto = d);
     }));

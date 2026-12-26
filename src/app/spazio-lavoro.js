@@ -910,7 +910,7 @@ export function vedi() {
   if (docAttivo.S.guarda === v) pannelloPerOra(ws, true);
   let viewer = null,
     doc = null;
-  openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
+  openPdf(Flow.fileAperto(v.bytes, v.name))
     .then(d => {
       if (g !== Stato.gen) {
         d.pdfjs.destroy?.();
@@ -960,7 +960,7 @@ export function vedi() {
     infoP.textContent = riga(v.pages);
     sub.off();
     sub = osserva();
-    openPdf(new File([v.bytes], v.name, { type: 'application/pdf' })).then(
+    openPdf(Flow.fileAperto(v.bytes, v.name)).then(
       d => {
         if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
         const prima = doc;
