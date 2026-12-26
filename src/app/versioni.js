@@ -27,6 +27,7 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.40',
     nome: 'Il testo trova sempre posto',
     data: '2026-12-26',
     punti: [
