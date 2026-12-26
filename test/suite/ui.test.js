@@ -1673,9 +1673,11 @@ test('Privacy: il bollino apre il centro privacy; frase segreta (cifrati a ripos
   const geo = await page.evaluate(() => { const m = document.querySelector('.pd-modal').getBoundingClientRect(), s = getComputedStyle(document.querySelector('.pd-size')); return { top: m.top, bottom: m.bottom, vh: innerHeight, border: s.borderRightStyle }; });
   ok(geo.top >= 0 && geo.bottom <= geo.vh && geo.border === 'none', 'centro privacy sproporzionato: ' + JSON.stringify(geo));
   await page.locator('.pd-modal .btn', { hasText: 'Proteggi con una frase segreta' }).click();
-  const pw = page.locator('.modal input[type=password]'); await pw.nth(0).fill('corta'); await pw.nth(1).fill('corta'); await page.locator('.modal .btn', { hasText: 'Conferma' }).click();
-  ok(await page.waitForFunction(() => /8 caratteri/.test([...document.querySelectorAll('.modal')].pop()?.innerText || ''), null, { timeout: 3000 }).then(() => true, () => false), 'frase troppo corta accettata');
-  await pw.nth(0).fill('frase-di-prova-1'); await pw.nth(1).fill('frase-di-prova-1'); await page.locator('.modal .btn', { hasText: 'Conferma' }).click(); await page.waitForTimeout(1500);
+  // (si lavora dentro la finestra della frase: un'altra finestra che si apre nel frattempo, come le novità, non deve confondere la prova)
+  const fin = page.locator('.modal', { has: page.locator('input[type=password]') }).last(), pw = fin.locator('input[type=password]');
+  await pw.nth(1).waitFor(); await pw.nth(0).fill('corta'); await pw.nth(1).fill('corta'); await fin.locator('.btn', { hasText: 'Conferma' }).click();
+  ok(await fin.getByText('Almeno 8 caratteri').waitFor({ timeout: 8000 }).then(() => true, () => false), 'frase troppo corta accettata');
+  await pw.nth(0).fill('frase-di-prova-1'); await pw.nth(1).fill('frase-di-prova-1'); await fin.locator('.btn', { hasText: 'Conferma' }).click(); await page.waitForTimeout(1500);
   // a riposo il profilo è cifrato (lettura diretta dalla memoria del browser, senza passare dal centro privacy)
   const rawv = await page.evaluate(() => { const f = Object.getPrototypeOf(localStorage); const d = document.createElement('iframe'); document.body.append(d); const v = d.contentWindow.Storage.prototype.getItem.call(localStorage, 'officina-profilo'); d.remove(); return v; });
   ok(/^enc1:/.test(rawv || '') && !/PRVPRV/.test(rawv), 'il profilo non è cifrato a riposo: ' + String(rawv).slice(0, 30));
@@ -1790,7 +1792,9 @@ test('Modifica › il testo sotto risale quando il paragrafo si accorcia (mai so
   const entra = async k => { const l = page.locator(`.v-overlay .ln[data-key="${k}"], .v-overlay .it-text[data-id="${await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.id || '', k)}"]`).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(250); const r = await l.boundingBox(); await page.mouse.click(r.x + 30, r.y + 6); await page.waitForTimeout(250); };
   // una riga in più nel primo paragrafo: il secondo scende; tolta la riga, risale esattamente dov'era
   const y1 = await yDi(keys[1]);
-  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  // il paragrafo spostato si illumina per un attimo
+  ok(await page.evaluate(k => { const id = window.__ed.items[0].find(i => i.blockKey === k)?.id; return document.getAnimations().some(a => a.effect?.target?.dataset?.id === id); }, keys[1]), 'il paragrafo spostato non si illumina'); await page.waitForTimeout(250);
   const y1giu = await yDi(keys[1]); ok(y1giu > y1 + 5, 'il paragrafo sotto non è sceso: ' + [y1, y1giu]);
   // (convertito in elemento modificabile, il paragrafo si allinea sulla prima riga: la sua posizione «com’era» è quella)
   const y1doc = await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.yDoc, keys[1]); ok(Math.abs(y1doc - y1) < 1.5, 'posizione di partenza: ' + [y1, y1doc]);
@@ -1813,6 +1817,38 @@ test('Modifica › il testo sotto risale quando il paragrafo si accorcia (mai so
   ok(dopo.bBot <= pos.limite + 0.5 && dopo.bTop >= dopo.aBot - 0.5, 'non ci sta ancora o si sovrappone: ' + JSON.stringify([pos, dopo]));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(400);
   const lhAnn = await page.evaluate(ka => window.__ed.items[0].find(i => i.blockKey === ka && i.type === 'text')?.lh, ka); ok(Math.abs(lhAnn - pos.lh) < 0.01, 'Ctrl+Z non annulla lo stringi: ' + [lhAnn, pos.lh]);
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › quando sotto non c’è posto nemmeno stringendo, «Porta il resto nella pagina dopo» sposta le ultime righe in cima alla pagina seguente', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  const keys = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.kind !== 'cell' && b.lines.length >= 3).sort((a, b) => a.y - b.y).map(b => b.key));
+  const [ka, kb] = keys.slice(-2);
+  // gli ultimi due paragrafi in fondo alla pagina: una riga in più sfora di più di quanto si possa stringere
+  const pos = await page.evaluate(([ka, kb]) => {
+    const md = window.__ed.md, prendi = k => md.items[0].find(i => i.blockKey === k && i.type === 'text') || md.convertBlock(0, k), A = prendi(ka), B = prendi(kb), limite = md.viewer.vh - 4;
+    A.y = limite - (A.h + 0.2 * A.lh + B.h) - 0.5 * A.lh; B.y = A.y + A.h + 0.2 * A.lh; md.render();
+    md.selId = A.id; md.startTextEdit(A);
+    return { limite, testo: md.textOf(A.runs) };
+  }, [ka, kb]); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('FINE'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const toast = page.locator('.toast');
+  ok((await toast.locator('.toast-b', { hasText: 'Stringi per farlo stare' }).count()) === 0, 'stringere non basta, ma il pulsante c’è');
+  const porta = toast.locator('.toast-b', { hasText: 'Porta il resto nella pagina dopo' }); ok((await porta.count()) === 1, 'manca «Porta il resto nella pagina dopo»');
+  await porta.click(); await page.waitForTimeout(800);
+  const r = await page.evaluate(([ka, kb]) => {
+    const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === ka && i.type === 'text'), B = md.items[0].find(i => i.blockKey === kb && i.type === 'text'),
+      nuovo = md.items[1].find(i => i.type === 'text' && i.flusso && !i.blockKey), primi = (md.pageData.get(1)?.blocks || []).filter(b => b.kind !== 'cell').sort((a, b) => a.y - b.y),
+      sotto = primi[0] && (md.items[1].find(i => i.blockKey === primi[0].key && i.type === 'text') || { y: primi[0].y });
+    return { a: md.textOf(A.runs), aBot: A.y + A.h, bTop: B.y, bBot: B.y + B.h, n: nuovo && { t: md.textOf(nuovo.runs), y: nuovo.y, bot: nuovo.y + nuovo.h }, cima: primi[0]?.y, sotto: sotto?.y };
+  }, [ka, kb]);
+  ok(r.n && /FINE$/.test(r.n.t), 'le ultime righe non sono nella pagina dopo: ' + JSON.stringify(r));
+  ok((r.a + ' ' + r.n.t).replace(/\s+/g, ' ') === (pos.testo + ' FINE').replace(/\s+/g, ' '), 'testo perso o doppio: ' + JSON.stringify([r.a, r.n.t]));
+  ok(r.bBot <= pos.limite + 0.5 && r.bTop >= r.aBot - 0.5, 'nella prima pagina non ci sta ancora: ' + JSON.stringify(r));
+  ok(Math.abs(r.n.y - r.cima) < 1 && r.sotto >= r.n.bot - 0.5, 'nella pagina dopo il testo non è sceso sotto le righe portate: ' + JSON.stringify(r));
+  ok(await page.locator('.toast', { hasText: 'in cima alla pagina 2' }).count() === 1, 'manca l’avviso che dice dove sono andate');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => !window.__ed.md.items[1].some(i => i.type === 'text' && i.flusso && !i.blockKey)), 'Ctrl+Z non riporta le righe');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {

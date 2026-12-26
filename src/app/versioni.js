@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.40',
+    v: '2.41',
     nome: 'Vedi che cosa è cambiato',
     data: '2026-12-26',
     punti: [
@@ -24,6 +24,19 @@ export const VERSIONI = [
       ['nuovo', 'Sul telefono e sul tablet i passaggi stanno in una riga sopra il documento: li scorri col dito, li togli o li cambi.'],
       ['meglio', 'Sul telefono «Annulla» e «Ripeti» sono sempre a un tocco, anche sugli schermi più piccoli.'],
       ['meglio', 'Nei documenti lunghi togliere un passaggio è circa tre volte più veloce.'],
+    ],
+  },
+  {
+    nome: 'Il testo trova sempre posto',
+    data: '2026-12-26',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se sotto non c’è posto nemmeno stringendo, «Porta il resto nella pagina dopo» sposta le ultime righe in cima alla pagina seguente.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica i paragrafi che scendono o risalgono si illuminano per un attimo: vedi subito cosa si è spostato.', 'modifica'],
+      ['corretto', 'In Modifica i titoli in grassetto di alcuni PDF si vedevano normali e con le parole attaccate mentre li modificavi.', 'modifica'],
     ],
   },
   {
