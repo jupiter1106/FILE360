@@ -65,6 +65,8 @@ async function openTool(page, id, files = FILE_FOR[id]) {
   await page.evaluate(i => { location.hash = i; }, id);
   await page.waitForSelector('.tool .dropzone, .tool .ws, .tool .stage > *');
   if (files && files.length) {
+    // la prima volta il codice dello strumento arriva dopo la sua cornice: si aspetta il riquadro dei file (o il lavoro già aperto)
+    await page.waitForSelector('.tool .dz-input, .tool .ws', { state: 'attached', timeout: 15000 }).catch(() => {});
     const inp = page.locator('.tool .dz-input').first();
     if (await inp.count()) await inp.setInputFiles(files.map(fx));
   }
