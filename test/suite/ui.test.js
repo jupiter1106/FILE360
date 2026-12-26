@@ -1845,36 +1845,91 @@ test('Modifica › il testo sotto risale quando il paragrafo si accorcia (mai so
   const lhAnn = await page.evaluate(ka => window.__ed.items[0].find(i => i.blockKey === ka && i.type === 'text')?.lh, ka); ok(Math.abs(lhAnn - pos.lh) < 0.01, 'Ctrl+Z non annulla lo stringi: ' + [lhAnn, pos.lh]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('Modifica › quando sotto non c’è posto nemmeno stringendo, «Porta il resto nella pagina dopo» sposta le ultime righe in cima alla pagina seguente', async b => {
+// il testo di tutte le pagine nell'ordine in cui si legge (senza intestazioni ripetute), e i riquadri di ogni pagina
+const pagineDiTesto = page => page.evaluate(() => {
+  const md = window.__ed.md, testo = [], riquadri = [];
+  for (let pi = 0; pi < md.items.length; pi++) {
+    const conv = new Set(md.items[pi].filter(i => i.blockKey).map(i => i.blockKey)),
+      L = [...md.items[pi].filter(i => i.type === 'text' && md.textOf(i.runs).trim()).map(i => ({ y: i.y, bot: i.y + i.h, t: md.textOf(i.runs), id: i.id, flusso: !!i.flusso })),
+        ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key)).map(b => ({ y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)), t: md.textOf(b.runs), key: b.key }))].sort((a, b) => a.y - b.y);
+    riquadri.push(L);
+    testo.push(...L.map(x => x.t).filter(t => !/^(Contratto di fornitura n\. 145\/2026|Pagina \d di \d)$/.test(t.trim())));
+  }
+  return { testo: testo.join(' ').replace(/\s+/g, ' ').trim(), riquadri, vh: md.viewer.vh };
+});
+test('Modifica › «Porta il resto nella pagina dopo» come in Word: passano le righe in fondo alla pagina, nell’ordine, sotto l’intestazione; se anche la pagina dopo si riempie si continua da soli', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
   await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
-  const keys = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.kind !== 'cell' && b.lines.length >= 3).sort((a, b) => a.y - b.y).map(b => b.key));
-  const [ka, kb] = keys.slice(-2);
-  // gli ultimi due paragrafi in fondo alla pagina: una riga in più sfora di più di quanto si possa stringere
-  const pos = await page.evaluate(([ka, kb]) => {
-    const md = window.__ed.md, prendi = k => md.items[0].find(i => i.blockKey === k && i.type === 'text') || md.convertBlock(0, k), A = prendi(ka), B = prendi(kb), limite = md.viewer.vh - 4;
-    A.y = limite - (A.h + 0.2 * A.lh + B.h) - 0.5 * A.lh; B.y = A.y + A.h + 0.2 * A.lh; md.render();
-    md.selId = A.id; md.startTextEdit(A);
-    return { limite, testo: md.textOf(A.runs) };
-  }, [ka, kb]); await page.waitForTimeout(250);
-  await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('FINE'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
-  const toast = page.locator('.toast');
-  ok((await toast.locator('.toast-b', { hasText: 'Stringi per farlo stare' }).count()) === 0, 'stringere non basta, ma il pulsante c’è');
-  const porta = toast.locator('.toast-b', { hasText: 'Porta il resto nella pagina dopo' }); ok((await porta.count()) === 1, 'manca «Porta il resto nella pagina dopo»');
-  await porta.click(); await page.waitForTimeout(800);
-  const r = await page.evaluate(([ka, kb]) => {
-    const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === ka && i.type === 'text'), B = md.items[0].find(i => i.blockKey === kb && i.type === 'text'),
-      nuovo = md.items[1].find(i => i.type === 'text' && i.flusso && !i.blockKey), primi = (md.pageData.get(1)?.blocks || []).filter(b => b.kind !== 'cell').sort((a, b) => a.y - b.y),
-      sotto = primi[0] && (md.items[1].find(i => i.blockKey === primi[0].key && i.type === 'text') || { y: primi[0].y });
-    return { a: md.textOf(A.runs), aBot: A.y + A.h, bTop: B.y, bBot: B.y + B.h, n: nuovo && { t: md.textOf(nuovo.runs), y: nuovo.y, bot: nuovo.y + nuovo.h }, cima: primi[0]?.y, sotto: sotto?.y };
-  }, [ka, kb]);
-  ok(r.n && /FINE$/.test(r.n.t), 'le ultime righe non sono nella pagina dopo: ' + JSON.stringify(r));
-  ok((r.a + ' ' + r.n.t).replace(/\s+/g, ' ') === (pos.testo + ' FINE').replace(/\s+/g, ' '), 'testo perso o doppio: ' + JSON.stringify([r.a, r.n.t]));
-  ok(r.bBot <= pos.limite + 0.5 && r.bTop >= r.aBot - 0.5, 'nella prima pagina non ci sta ancora: ' + JSON.stringify(r));
-  ok(Math.abs(r.n.y - r.cima) < 1 && r.sotto >= r.n.bot - 0.5, 'nella pagina dopo il testo non è sceso sotto le righe portate: ' + JSON.stringify(r));
-  ok(await page.locator('.toast', { hasText: 'in cima alla pagina 2' }).count() === 1, 'manca l’avviso che dice dove sono andate');
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  const prima = await pagineDiTesto(page), aggiunta = Array.from({ length: 16 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' ');
+  // nel primo paragrafo della pagina 1 si scrive molto testo: sotto non c'è posto nemmeno stringendo gli spazi
+  await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.insertText(' ' + aggiunta); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const porta = page.locator('.toast .toast-b', { hasText: 'Porta il resto nella pagina dopo' }); ok((await porta.count()) === 1, 'manca «Porta il resto nella pagina dopo»');
+  await porta.click(); await page.waitForTimeout(1200);
+  const dopo = await pagineDiTesto(page);
+  // il testo si legge come prima (con l'aggiunta al suo posto): niente perso, niente doppio, niente fuori ordine
+  const atteso = prima.testo.replace(/(Il presente contratto disciplina[^]*?)( Il presente contratto disciplina)/, (m, a, b2) => a + ' ' + aggiunta + b2);
+  ok(dopo.testo === atteso.replace(/\s+/g, ' '), 'il testo non si legge più nell’ordine giusto:\n' + dopo.testo.slice(0, 600) + '\n---\n' + atteso.slice(0, 600));
+  // ogni pagina: niente sovrapposizioni e niente fuori dal foglio; le intestazioni restano dov'erano, in cima
+  dopo.riquadri.forEach((L, pi) => L.forEach((x, k) => {
+    ok(x.bot <= dopo.vh - 3.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» esce dal foglio (${Math.round(x.bot)})`);
+    ok(!k || x.y >= L[k - 1].bot - 0.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» si sovrappone a quello sopra: ` + JSON.stringify(L.map(q => [q.key || (q.flusso ? 'F' : '?'), Math.round(q.y), Math.round(q.bot)])));
+  }));
+  for (const pi of [1, 2]) {
+    const L = dopo.riquadri[pi];
+    ok(L[0].key === `${pi}:0` && L[1].key === `${pi}:1` && Math.abs(L[1].y - prima.riquadri[pi][1].y) < 0.5, `pagina ${pi + 1}: l’intestazione non è più in cima: ` + JSON.stringify(L.slice(0, 3).map(x => [x.t.slice(0, 20), x.y])));
+    ok(L[2].flusso, `pagina ${pi + 1}: sotto l’intestazione non c’è il testo arrivato dalla pagina prima`);
+  }
+  ok(await page.locator('.toast', { hasText: 'continua da solo fino alla pagina 3' }).count() === 1, 'manca l’avviso che dice fin dove continua');
   await page.keyboard.press('Control+z'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => !window.__ed.md.items[1].some(i => i.type === 'text' && i.flusso && !i.blockKey)), 'Ctrl+Z non riporta le righe');
+  ok(await page.evaluate(() => !window.__ed.md.items[1].some(i => i.flusso) && !window.__ed.md.items[2].some(i => i.flusso)), 'Ctrl+Z non riporta il testo nella pagina 1');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › «Porta il resto nella pagina dopo»: un titolo rimasto solo in fondo alla pagina passa con il suo paragrafo', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  // nella pagina 2 il penultimo paragrafo diventa un titolo (una riga in grassetto)
+  await page.evaluate(async () => { const md = window.__ed.md; for (let i = 0; i < 3; i++) await md.ensurePage(i);
+    const T = md.convertBlock(1, '1:11'); T.runs = [{ ...T.runs[0], t: 'Articolo 12 - Recesso', b: true }]; md.relayout(T);
+    const A = md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.insertText(' ' + Array.from({ length: 9 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' '));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.locator('.toast .toast-b', { hasText: 'Porta il resto nella pagina dopo' }).click(); await page.waitForTimeout(1200);
+  const r = await page.evaluate(() => { const md = window.__ed.md, tit = it => it.type === 'text' && md.textOf(it.runs) === 'Articolo 12 - Recesso';
+    const su3 = md.items[2].filter(i => i.type === 'text' && i.flusso).sort((a, b) => a.y - b.y);
+    return { in2: md.items[1].some(tit), in3: su3.findIndex(tit), dopo: su3[1] && md.textOf(su3[1].runs).slice(0, 30), vuoto: md.items[1].find(i => i.blockKey === '1:12')?.runs.length };
+  });
+  ok(!r.in2 && r.in3 === 0, 'il titolo è rimasto solo in fondo alla pagina 2: ' + JSON.stringify(r));
+  ok(r.dopo === 'Il presente contratto discipli' && r.vuoto === 0, 'il paragrafo del titolo non lo segue nella pagina 3: ' + JSON.stringify(r));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › scansione: «Porta il resto nella pagina dopo» porta le righe in fondo alla pagina con i loro pixel veri, sotto l’intestazione', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['lettera-scansione.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 40000 }); await page.waitForTimeout(1200);
+  const prima = await page.evaluate(async () => { const md = window.__ed.md; for (let i = 0; i < 2; i++) await md.ensurePage(i);
+    const bs = md.pageData.get(0).blocks.filter(b => b.scan).sort((a, b) => a.y - b.y), A = md.convertBlock(0, bs[4].key); md.selId = A.id; md.startTextEdit(A);
+    return { chiave: A.blockKey, ultime: bs.slice(-3).map(b => b.key), testa2: md.pageData.get(1).blocks.sort((a, b) => a.y - b.y)[0] };
+  }); await page.waitForTimeout(300);
+  // venti righe in più nel paragrafo (Maiusc+Invio va a capo nello stesso paragrafo)
+  await page.keyboard.press('Control+End'); for (let i = 1; i <= 20; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('riga ' + i); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  await page.locator('.toast .toast-b', { hasText: 'Porta il resto nella pagina dopo' }).click(); await page.waitForTimeout(2500);
+  const r = await page.evaluate(({ ultime, testa2 }) => {
+    const md = window.__ed.md, arrivati = md.items[1].filter(i => i.type === 'scanobj' && i.flusso).sort((a, b) => a.y - b.y),
+      svuotati = ultime.map(k => md.items[0].find(i => i.blockKey === k)?.runs.length),
+      resto2 = md.items[1].filter(i => i.type === 'text' && i.scan && md.textOf(i.runs).trim()).sort((a, b) => a.y - b.y);
+    return { n: arrivati.length, pronti: arrivati.every(i => md.objCuts.get(i.key)?.P?.sprite), y0: arrivati.map(i => i.y0), y: arrivati.map(i => [i.y, i.y + i.h]), svuotati, testa: testa2.y, sotto: resto2[0]?.y, vh: md.viewer.vh };
+  }, prima);
+  ok(r.n >= 3 && r.pronti, 'nella pagina 2 non sono arrivate le righe della scansione: ' + JSON.stringify(r));
+  ok(r.svuotati.every(n => n === 0), 'le ultime righe della pagina 1 sono ancora lì: ' + JSON.stringify(r.svuotati));
+  ok(r.y0.every((v, k) => !k || v > r.y0[k - 1]), 'le righe arrivate non sono nell’ordine in cui si leggevano: ' + JSON.stringify(r.y0));
+  ok(r.y[0][0] > r.testa + 10 && r.y.every((v, k) => !k || v[0] >= r.y[k - 1][1] - 0.5) && r.sotto >= r.y.at(-1)[1] - 0.5, 'nella pagina 2 le righe arrivate non stanno fra l’intestazione e il testo che c’era: ' + JSON.stringify(r));
+  // salvato: due pagine e nessun errore
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const pagine = await page.evaluate(async a => (await file360.pdfDocument({ data: new Uint8Array(a) }).promise).numPages, [...require('fs').readFileSync(await dl.path())]);
+  ok(pagine === 2, 'il PDF salvato ha ' + pagine + ' pagine');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica come Word al telefono: tocco = cursore, pressione lunga = parola con maniglie e barra; la maniglia allarga la selezione', async b => {

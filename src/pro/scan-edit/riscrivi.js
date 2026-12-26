@@ -28,7 +28,13 @@ function refScale(L, info, lg) {
   return v;
 }
 
-export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 0, align = 'left', raw = false, sty = null, maxR = null, reflow = false }) {
+export async function rewrite(
+  hi,
+  L,
+  lines,
+  text,
+  { box, wrap, st, dx = 0, dy = 0, align = 'left', raw = false, sty = null, maxR = null, reflow = false, also = [] },
+) {
   const s = hi.s,
     TEXT = String(text);
   const stats = { fallback: [], accents: [], styled: 0 };
@@ -435,7 +441,8 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
     x1: Math.max(...all.map(z => z.x1)) + sz * 0.2,
     y1: Math.max(...all.map(z => z.y1)) + sz * 0.06,
   };
-  const E = erase(hi, zones, R);
+  // (nel ritaglio anche le parole degli altri blocchi che si spostano: lì sotto sono già state tolte, non devono ricomparire)
+  const E = erase(hi, [...zones, ...also.filter(z => z.x0 < R.x1 && z.x1 > R.x && z.y0 < R.y1 && z.y1 > R.y)], R);
   if (!E) return done(null);
   // inchiostro: quello delle parole originali
   const inkPx = [];
