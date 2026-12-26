@@ -28,9 +28,9 @@
 .cf-scroll canvas{display:block;max-width:100%;height:auto}
 /* conta il posto che ha davvero il confronto (il menu a sinistra e il pannello a destra ne tolgono), non lo schermo: quando
    non basta per elenco e pagine affiancati, l'elenco sta sopra, corto, e le due pagine si vedono subito sotto */
-[data-solo] .cf .cf-crea{margin-left:auto}
+.cf-ws .cf-crea{margin-left:auto}
 .ws:not([data-solo]) .cf-crea{display:none}
-.ws-main.cf{container-type:inline-size}
+.cf-ws{container-type:inline-size}
 @container (max-width:900px){
 .cf-body{grid-template-columns:minmax(0,1fr)}
 .cf-list{max-height:min(34vh,300px)}

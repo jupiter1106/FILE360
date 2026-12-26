@@ -53,7 +53,7 @@ textarea.fi[wrap="soft"]{white-space:pre-wrap;overflow-wrap:break-word}
 @media (max-width:640px){.counter-pop{font-size:12px;margin-top:14px}}
 .jobs-list{max-height:min(60vh,420px);overflow:auto}
 .side-foot .spec-note{margin-bottom:10px}
-@media (max-width:640px){.wb-ins-row,.flow-res,.toast.act,.ver{flex-wrap:wrap}}
+@media (max-width:640px){.wb-ins-row,.flow-res,.toast.act,.cf-row,.ver{flex-wrap:wrap}}
 .res-main-row[data-ha~="res-cmp"]{grid-template-columns:auto auto minmax(0,1fr)}
 .an-head{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .linkbtn:hover,.vd-clb:hover b{text-decoration:underline}
@@ -2151,7 +2151,18 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .orb-hero .wb-f-x{color:#fff;border-color:rgba(255,255,255,.3)}
 .orb-hero .wb-f-x:hover,.orb-hero .wb-f-x:focus-visible{border-color:#fff;background:rgba(255,255,255,.08)}
 @media (max-width:720px){.wb-fun-h .wb-f-qw{flex:1 1 100%;max-width:none;margin:var(--s-2) 0 0}.wb-f-q{font-size:16px}}
-@media (max-width:640px){.sc-agg{padding:var(--s-3)}.res-fa .btn{padding:0 var(--s-3)}}
+/* «Continua con questo file» nella finestra del risultato */
+.cf{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);border-radius:var(--r-lg);background:color-mix(in srgb,var(--accent) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line))}
+.cf-head{display:flex;align-items:baseline;gap:var(--s-2);flex-wrap:wrap}
+.cf-head h4{display:inline-flex;align-items:center;gap:var(--s-2);margin:0;font:700 16px/20px var(--font);color:var(--ink)}
+.cf-head h4 .ic{color:var(--accent)}
+.cf-row{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-2) var(--s-2) var(--s-2) var(--s-2);border-radius:var(--r);background:var(--surface)}
+.cf-row .t-ic{flex:none;width:30px;height:30px;border-radius:var(--r-sm);display:grid;place-items:center;background:color-mix(in srgb,var(--hue) 16%,transparent);color:var(--hue)}
+.cf-t{flex:1;min-width:0;font:500 14px/20px var(--font);color:var(--ink)}
+.cf-row .btn{flex:none}
+.cf-all{font-weight:700;border-style:solid;background:var(--ink);color:var(--surface);border-color:transparent}
+.cf-all:hover{background:color-mix(in srgb,var(--ink) 86%,var(--accent))}
+@media (max-width:640px){.cf,.sc-agg{padding:var(--s-3)}.cf-t{flex:1 1 180px}.cf-row .btn{margin-left:42px}.res-fa .btn{padding:0 var(--s-3)}}
 @media (max-width:640px){.res-foot .res-fa .btn{flex:1 1 0;justify-content:center;min-height:44px}}
 /* ===== Rete dello studio come chat (stile chat aziendale) ===== */
 .ch{display:grid;grid-template-columns:300px minmax(0,1fr);height:clamp(540px,calc(100vh - 230px),820px);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}

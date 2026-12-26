@@ -520,7 +520,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const vai = async (id, f) => { await page.evaluate(i => { location.hash = i; }, id); const c = page.locator('.stage input[type=file]:not([capture])').first(); await c.waitFor({ state: 'attached' }); await c.setInputFiles(f.map(fx)); };
     await vai('confronta', ['autentica-originale.pdf', 'autentica-modificata.pdf']);
     await page.waitForSelector('.cf-pages canvas', { timeout: 30000 });
-    const fuori = () => page.evaluate(() => { const m = document.querySelector('.ws-main.cf'), r = m.getBoundingClientRect(); return [m.scrollWidth - m.clientWidth, ...[...m.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > r.right + 1 && !e.closest('.cf-scroll'); }).map(e => e.className)].filter(Boolean); });
+    const fuori = () => page.evaluate(() => { const m = document.querySelector('.cf-ws'), r = m.getBoundingClientRect(); return [m.scrollWidth - m.clientWidth, ...[...m.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > r.right + 1 && !e.closest('.cf-scroll'); }).map(e => e.className)].filter(Boolean); });
     ok(!(await fuori()).length, 'Confronta tagliata: ' + await fuori());
     ok(await page.locator('.cf-filters .chip', { hasText: '(0)' }).count() === 0, 'filtri che non trovano niente');
     // pannello chiuso: le pagine si ridisegnano più grandi e il pulsante principale passa in alto

@@ -25,6 +25,7 @@ export const VERSIONI = [
       ['meglio', 'In Confronta puoi nascondere il pannello di destra e vedere le due versioni più grandi.', 'confronta'],
       ['meglio', 'Sul telefono il nome dello strumento si legge sempre per intero, anche sugli schermi più piccoli.'],
       ['corretto', 'In Confronta, sugli schermi piccoli, i nomi dei file e i pulsanti finivano tagliati a destra.', 'confronta'],
+      ['corretto', 'Aprendo la ricerca appena entrato e scrivendo subito, le prime lettere si perdevano: ora restano.'],
     ],
   },
   {

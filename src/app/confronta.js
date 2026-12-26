@@ -994,7 +994,7 @@ export async function startConfronta(stage, files, tool) {
   // con il pannello di destra chiuso il pulsante principale è qui: la barra del documento, che lo accoglie negli altri
   // strumenti, con più file aperti non c'è
   const creaQui = h('button', { class: 'btn primary sm cf-crea', onclick: run }, ic('swap', 15), 'Crea il confronto');
-  const main = h('div', { class: 'ws-main cf' }, h('div', { class: 'toolbar' }, titleEl, pairTabs, creaQui), rows, view);
+  const main = h('div', { class: 'ws-main cf-ws' }, h('div', { class: 'toolbar' }, titleEl, pairTabs, creaQui), rows, view);
   dropTarget(main);
   workspace(
     stage,
