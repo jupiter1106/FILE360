@@ -15,6 +15,17 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.39',
+    nome: 'Subito pronto',
+    data: '2026-12-26',
+    punti: [
+      ['meglio', 'Comprimi si apre subito anche sui file grandi, e i pesi dei livelli arrivano ancora prima.', 'comprimi'],
+      ['meglio', 'I PDF con molte foto si comprimono più in fretta: le immagini si alleggeriscono insieme, non una alla volta.', 'comprimi'],
+      ['meglio', 'Sul telefono, quando scrivi cosa fare, trovi «Esegui» e «Chiudi» al posto dei tasti del computer.'],
+      ['meglio', 'Sul telefono «Applica» compare nella barra solo quando c’è qualcosa da applicare: il nome dello strumento si legge meglio.'],
+    ],
+  },
+  {
     v: '2.38',
     nome: 'Più spazio al documento',
     data: '2026-12-26',
