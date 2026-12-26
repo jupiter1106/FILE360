@@ -82,6 +82,7 @@ export const statoModifica = () => ({
   scanOk: undefined,
   scanSty: undefined,
   compOf: undefined,
+  ordineDisegno: undefined,
   sprites: undefined,
   spriteOf: undefined,
   spriteGet: undefined,

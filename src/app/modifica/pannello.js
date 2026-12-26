@@ -883,7 +883,7 @@ export function modificaPannello(md) {
     });
   }
   async function applyTextItems(pdfDoc, ti, pi, { onlyBaked = false } = {}) {
-    const list = md.items[pi].filter(x => x.type === 'text' && (!onlyBaked || md.baked(x)));
+    const list = md.ordineDisegno(md.items[pi].filter(x => x.type === 'text' && (!onlyBaked || md.baked(x))));
     for (const it of list) if (!it.layout) md.relayout(it);
     // testo di una scansione: al posto dei rettangoli, il ritaglio con le lettere tolte (uno per blocco)
     const blocks = list.map(it => {
@@ -1120,7 +1120,7 @@ export function modificaPannello(md) {
           } else if (it.type === 'scanobj') {
             const C = md.objCuts.get(it.key)?.P;
             if (!C) continue;
-            if (C.erase) {
+            if (C.erase && it.pi0 == null) {
               const p = T(C.erase.x, C.erase.y + C.erase.h);
               page.drawImage(await out.embedPng(C.erase.bytes), { x: p.x, y: p.y, width: C.erase.w, height: C.erase.h, rotate: rot });
             }
