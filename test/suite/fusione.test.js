@@ -400,6 +400,19 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('Comprimi: con il documento già aperto lo strumento e i primi pesi arrivano senza aspettare che il PDF si riapra', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'scansione.pdf');
+    // il motore di disegno non risponde: livelli e pesi (provvisori) ci sono lo stesso, il confronto aspetta
+    await page.evaluate(() => { const P = file360.PdfJs, v = P.pronta; fila = []; P.pronta = () => new Promise(r => fila.push(r)); window.__via = () => { P.pronta = v; fila.forEach(r => r(v.call(P))); }; });
+    await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4, null, { timeout: 15000 });
+    ok(await page.locator('.level .lv-peso[data-bozza]').count() === 3 && !await page.locator('.qp-inner').count(), 'non ha aspettato il motore per i pesi definitivi');
+    await page.evaluate(() => window.__via());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelector('.qp-inner'), null, { timeout: 30000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('Comprimi: se il file non si alleggerisce il confronto mostra lo stesso le due metà; nella ricerca le stelle stanno accanto alla loro voce', async () => {
     const { page } = await open(b, 'iphone13');
     await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
@@ -545,7 +558,11 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(m.livello[1] <= m.piede[0] && m.confronto[0] > m.livello[1], 'posizioni: ' + JSON.stringify(m));
     await page.locator('.sl-comandi').click(); await page.waitForSelector('.cmd-input');
     await page.waitForFunction(() => document.querySelector('.cmd .cmd-empty-tags'));
-    await page.fill('.cmd-input', 'ruota la 1 a destra'); await page.locator('.cmd-item').first().click(); await versioni(page, 2);
+    // sul telefono niente nomi di tasti: «Chiudi» ed «Esegui», abbastanza grandi per un dito
+    await page.fill('.cmd-input', 'ruota la 1 a destra'); await page.waitForSelector('.cmd-fai');
+    const c = await page.evaluate(() => { const x = document.querySelector('.cmd-close'), r = x.getBoundingClientRect(); return { testo: document.querySelector('.cmd').innerText, alto: x.offsetHeight, largo: x.offsetWidth, fuori: r.right - document.querySelector('.cmd').getBoundingClientRect().right }; });
+    ok(/Chiudi/.test(c.testo) && /Esegui/.test(c.testo) && !/\bEsc\b|Invio|Ctrl/.test(c.testo) && c.alto >= 44 && c.largo >= 44 && c.fuori <= -8, 'pannello: ' + JSON.stringify(c));
+    await page.locator('.cmd-item').first().click(); await versioni(page, 2);
     ok((await uscito(page))[0] === 90, 'la prima pagina non è girata');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });

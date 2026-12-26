@@ -1,6 +1,6 @@
 import { Moduli, carica, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
-import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
+import { IS_TOUCH, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { RicetteCorpo } from './ricette.js';
@@ -1212,7 +1212,7 @@ export const CmdPalette = (() => {
           },
           h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 18)),
           h('span', { class: 'grow' }, h('b', {}, t.title), ' ', h('span', { class: 'muted small' }, t.desc)),
-          id === 'cmd:0' && !comando.ko ? h('span', { class: 'cmd-fai small' }, isOn ? 'Invio ↵' : 'Fai subito') : null,
+          id === 'cmd:0' && !comando.ko ? h('span', { class: 'cmd-fai small' }, isOn ? (IS_TOUCH ? 'Esegui' : 'Invio ↵') : 'Fai subito') : null,
         );
         const starBtn = !isTool
           ? null
@@ -1366,7 +1366,7 @@ export const CmdPalette = (() => {
     const closeBtn = h(
       'button',
       { class: 'cmd-close', type: 'button', title: 'Chiudi ricerca (Esc)', 'aria-label': 'Chiudi ricerca', onclick: () => close() },
-      'Esc',
+      IS_TOUCH ? 'Chiudi' : 'Esc',
     );
     statusEl = h('span', { class: 'cmd-status', role: 'status', 'aria-live': 'polite' }, '');
     inputEl = inp;

@@ -1,4 +1,4 @@
-import { openPdf, tick } from './attrezzi-pdf.js';
+import { openPdf, parallelSlots, tick } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
@@ -33,8 +33,8 @@ export const Pipeline = pigro(() => {
     const list = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
     let k = 0,
       changed = 0;
-    for (const [ref, s] of list) {
-      onProgress(k++ / Math.max(1, list.length));
+    // un'immagine sola: si ridisegna più piccola e prende il posto dell'originale (se conviene)
+    const una = async ([ref, s]) => {
       const d = s.dict,
         num = n => {
           const v = d.lookup(PDFName.of(n));
@@ -42,7 +42,7 @@ export const Pipeline = pigro(() => {
         };
       const w = num('Width'),
         hh = num('Height');
-      if (w * hh < 160000 || d.has(PDFName.of('ImageMask')) || d.has(PDFName.of('Decode')) || d.has(PDFName.of('Mask'))) continue;
+      if (w * hh < 160000 || d.has(PDFName.of('ImageMask')) || d.has(PDFName.of('Decode')) || d.has(PDFName.of('Mask'))) return;
       const f = d.lookup(PDFName.of('Filter')),
         filters = f instanceof PDFArray ? f.asArray().map(x => x.toString()) : f ? [f.toString()] : [];
       const csO = d.lookup(PDFName.of('ColorSpace')),
@@ -51,7 +51,7 @@ export const Pipeline = pigro(() => {
       try {
         if (filters[filters.length - 1] === '/DCTDecode' && filters.slice(0, -1).every(x => /ASCII85|ASCIIHex|Flate/.test(x))) {
           if (/CMYK/.test(cs) || (csO instanceof PDFArray && /ICCBased/.test(cs) && ctx.lookup(csO.get(1))?.dict?.lookup(PDFName.of('N'))?.asNumber?.() === 4))
-            continue;
+            return;
           // JPEG avvolto in altri filtri (es. ASCII85): si tolgono solo quelli
           let jpgIn = s.contents;
           if (filters.length > 1) {
@@ -69,9 +69,9 @@ export const Pipeline = pigro(() => {
               : csO instanceof PDFArray && /ICCBased/.test(cs)
                 ? ctx.lookup(csO.get(1))?.dict?.lookup(PDFName.of('N'))?.asNumber?.() || 0
                 : 0;
-          if (n !== 1 && n !== 3) continue;
+          if (n !== 1 && n !== 3) return;
           const raw = decodePDFRawStream(s).decode();
-          if (raw.length < w * hh * n) continue;
+          if (raw.length < w * hh * n) return;
           const rgba = new Uint8ClampedArray(w * hh * 4);
           for (let i = 0; i < w * hh; i++) {
             if (n === 3) {
@@ -82,7 +82,7 @@ export const Pipeline = pigro(() => {
             rgba[i * 4 + 3] = 255;
           }
           bmp = await createImageBitmap(new ImageData(rgba, w, hh));
-        } else continue;
+        } else return;
         const sc = Math.min(1, maxSide / Math.max(w, hh)),
           nw = Math.max(1, Math.round(w * sc)),
           nh = Math.max(1, Math.round(hh * sc));
@@ -95,7 +95,7 @@ export const Pipeline = pigro(() => {
         bmp.close();
         const jpg = await canvasToBytes(c, 'image/jpeg', q);
         c.width = c.height = 0;
-        if (jpg.length > s.contents.length * 0.85) continue;
+        if (jpg.length > s.contents.length * 0.85) return;
         const nd = d.clone(ctx);
         nd.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
         nd.delete(PDFName.of('DecodeParms'));
@@ -110,8 +110,22 @@ export const Pipeline = pigro(() => {
         console.warn('immagine non alleggerita', e);
         bmp?.close?.();
       }
-      if (k % 10 === 0) await tick();
-    }
+    };
+    // più immagini insieme: aprire e scrivere i JPEG è lavoro del browser, fuori dal processore della pagina
+    const fila = async () => {
+      while (k < list.length) {
+        const voce = list[k];
+        try {
+          onProgress(k++ / list.length);
+          await una(voce);
+        } catch (e) {
+          k = list.length; // annullato: si fermano anche le altre file
+          throw e;
+        }
+        if (k % 10 === 0) await tick();
+      }
+    };
+    await Promise.all(Array.from({ length: parallelSlots(list.length) }, fila));
     pdf.setProducer('file360');
     return { bytes: await pdf.save({ useObjectStreams: true, updateFieldAppearances: false }), changed };
   }
