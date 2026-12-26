@@ -1,5 +1,5 @@
-import { inParallel, openPdf, parallelSlots, sec, tick, workspace } from './attrezzi-pdf.js';
-import { canvasToBytes, carica, checkbox, fmtSize, lazyThumb, loadLib, plural, renderPageCanvas, seg, showResult } from './avvio.js';
+import { inParallel, openPdf, parallelSlots, pdfCifrato, sec, tick, workspace } from './attrezzi-pdf.js';
+import { canvasToBytes, carica, checkbox, fmtSize, lazyThumb, loadLib, plural, renderPageCanvas, seg, showResult, stripExt } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -129,6 +129,8 @@ function pesoImmagini(pdf) {
   }
   return n;
 }
+// il PDF aperto per disegnarlo: con il documento già aperto arriva dopo che lo strumento è a schermo
+const vista = async d => (d.pdfjs ||= await d.apre);
 // il documento pesato una volta sola: pagine campione (sempre la prima, le altre distribuite), senza perdita, immagini
 async function prepara(d) {
   const { pageHasImage } = await carica('pageHasImage'),
@@ -145,6 +147,12 @@ async function prepara(d) {
     senza: d.size < 60 * MB ? (await pdf.save({ useObjectStreams: true, updateFieldAppearances: false })).length : d.size,
   };
   c.imm = pesoImmagini(pdf);
+  // il lato più lungo delle pagine campione a 150 dpi: si legge da qui, senza aspettare che il PDF sia aperto per disegnarlo
+  c.lato = 1750;
+  for (const i of idx) {
+    const { width, height } = pdf.getPage(i).getCropBox();
+    c.lato = Math.max(c.lato, Math.ceil((Math.max(width, height) * 150) / 72));
+  }
   c.bytes = d.bytes;
   c.immCamp = c.imm;
   c.senzaCamp = c.senza;
@@ -156,7 +164,10 @@ async function prepara(d) {
     c.immCamp = pesoImmagini(out);
   }
   c.foto = c.imm > 0;
-  for (const i of idx) c.foto ||= await pageHasImage(d.pdfjs, i + 1).catch(() => true);
+  if (!c.foto) {
+    const v = await vista(d);
+    for (const i of idx) c.foto ||= await pageHasImage(v, i + 1).catch(() => true);
+  }
   return c;
 }
 /* le pagine campione con le immagini già portate a 150 dpi, quasi senza perdita: pdf.js decodifica le immagini da sé e una
@@ -165,12 +176,7 @@ async function leggero(c) {
   if (c.immCamp < 1.5 * MB) return null;
   try {
     const { Pipeline } = await carica('Pipeline');
-    let lato = 1750;
-    for (const i of c.idx) {
-      const v = (await c.d.pdfjs.getPage(i + 1)).getViewport({ scale: 150 / 72 });
-      lato = Math.max(lato, Math.ceil(Math.max(v.width, v.height)));
-    }
-    const r = await Pipeline.shrinkImages(c.bytes, { maxSide: lato, q: 0.93 });
+    const r = await Pipeline.shrinkImages(c.bytes, { maxSide: c.lato, q: 0.93 });
     return r.changed ? await pdfDocument({ data: r.bytes, isEvalSupported: false }).promise : null;
   } catch (e) {
     console.warn('campione alleggerito', e);
@@ -183,7 +189,7 @@ async function campione(c, i, lv, gray) {
   c.tele ||= new Map();
   if (!c.tele.has(k)) {
     const l = await (c.leggero ||= leggero(c));
-    c.tele.set(k, (await renderPageCanvas(l || c.d.pdfjs, (l ? c.idx.indexOf(i) : i) + 1, 150, { gray })).canvas);
+    c.tele.set(k, (await renderPageCanvas(l || (await vista(c.d)), (l ? c.idx.indexOf(i) : i) + 1, 150, { gray })).canvas);
   }
   const t = c.tele.get(k);
   if (lv.dpi === 150) return canvasToBytes(t, 'image/jpeg', lv.q);
@@ -244,16 +250,29 @@ async function stima(c, lv, gray, vivo) {
 export async function startCompress(stage, files) {
   const { beforeAfter, scrollToInk } = await carica('beforeAfter', 'scrollToInk'); // anteprima della qualità
   const docs = [];
-  await withBusy('Apertura dei file…', async () => {
-    for (const [i, f] of files.entries()) {
-      Busy.set(i / files.length, f.name);
-      try {
-        docs.push(await openPdf(f));
-      } catch (e) {
-        Errors.show(e, { file: f, skipped: files.length > 1 });
-      }
+  /* il documento aperto è già stato letto (le sue pagine sono contate): lo strumento è a schermo subito, i primi pesi si
+     fanno dai byte del file e il PDF si riapre dietro. Prima si aspettava: mezzo secondo e più sui file grandi */
+  const pagine = files._fromSession && files.length === 1 ? Flow.current()?.pages : 0;
+  if (pagine) {
+    const [f] = files,
+      bytes = new Uint8Array(await f.arrayBuffer());
+    if (!pdfCifrato(bytes)) {
+      const apre = openPdf(f).then(d => d.pdfjs);
+      apre.catch(() => {}); // chi la aspetta riceve l'errore
+      docs.push({ name: f.name, base: stripExt(f.name), size: bytes.length, bytes, numPages: pagine, apre });
     }
-  });
+  }
+  if (!docs.length)
+    await withBusy('Apertura dei file…', async () => {
+      for (const [i, f] of files.entries()) {
+        Busy.set(i / files.length, f.name);
+        try {
+          docs.push(await openPdf(f));
+        } catch (e) {
+          Errors.show(e, { file: f, skipped: files.length > 1 });
+        }
+      }
+    });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = Flow.daCambiare('comprimi');
   const st = { level: LIVELLI[cambio?.da ?? 1].id, gray: !!cambio?.gray, limite: 0 };
@@ -266,7 +285,7 @@ export async function startCompress(stage, files) {
       h(
         'div',
         { class: 'filerow' },
-        h('div', { class: 'fr-thumb' }, lazyThumb(d.pdfjs, 1, h('canvas'), 40, 52)),
+        h('div', { class: 'fr-thumb' }, d.pdfjs ? lazyThumb(d.pdfjs, 1, h('canvas'), 40, 52) : null),
         h(
           'div',
           { class: 'fr-info' },
@@ -544,7 +563,7 @@ export async function startCompress(stage, files) {
     }
     try {
       if (!qBefore) {
-        const v = (await docs[0].pdfjs.getPage(1)).getViewport({ scale: 1 }),
+        const v = (await (await vista(docs[0])).getPage(1)).getViewport({ scale: 1 }),
           c = (await renderPageCanvas(docs[0].pdfjs, 1, (W / v.width) * 72)).canvas;
         qBefore ||= c;
       }
@@ -609,6 +628,7 @@ export async function startCompress(stage, files) {
     await withBusy(
       'Compressione in corso…',
       async () => {
+        for (const d of docs) await vista(d);
         // con un limite, se il peso vero supera la stima si passa da solo al livello dopo
         const r = await comprimiSotto(docs, st.limite, { da: LIVELLI.indexOf(livello()), gray: st.gray, avanza: (f, m) => Busy.set(f, m) });
         const outs = risultati(r);

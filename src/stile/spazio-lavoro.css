@@ -92,7 +92,8 @@
 }
 @media (max-width:640px){
   .docbar.sl-barra{padding:4px var(--s-2);min-height:52px;gap:6px}
-  .docbar.sl-barra .db-acts > .sl-applica,.docbar.sl-barra .db-acts > .sl-comandi{display:inline-flex}
+  /* «Applica» solo quando c'è qualcosa da applicare: in Visualizza occupava il posto del nome */
+  .docbar.sl-barra .db-acts > .sl-applica:enabled,.docbar.sl-barra .db-acts > .sl-comandi{display:inline-flex}
   .docbar.sl-barra .db-acts .db-l,.sl-storia{display:none}
   .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
   .sl-barra .sl-comandi{min-height:44px}

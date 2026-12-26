@@ -181,7 +181,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'iphone13');
     await carica(page);
     ok(await page.locator('.sl-apri-menu').isVisible(), 'manca «Strumenti»');
-    ok(await page.locator('.sl-barra .sl-applica').isVisible() && await page.locator('.sl-barra .db-dl').isVisible(), 'Applica e Scarica non a portata');
+    ok(await page.locator('.sl-barra .db-dl').isVisible(), 'Scarica non a portata');
+    // «Applica» sul telefono c'è solo quando c'è qualcosa da applicare: in Visualizza lascia il posto al nome
+    await page.waitForTimeout(300); ok(!await page.locator('.sl-barra .sl-applica').isVisible(), '«Applica» in Visualizza, dove non serve');
     await page.click('.sl-apri-menu');
     await page.waitForSelector('.sl-menu[data-aperto]');
     await page.waitForFunction(() => Math.abs(document.querySelector('.sl-menu').getBoundingClientRect().x) < 1, null, { timeout: 3000 }).catch(() => {});

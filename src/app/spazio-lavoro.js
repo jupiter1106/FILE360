@@ -538,6 +538,7 @@ function barra(id) {
       title: 'Applica: le modifiche diventano una nuova versione',
       onclick: applica,
       hidden: id !== VEDI,
+      disabled: true,
     },
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
