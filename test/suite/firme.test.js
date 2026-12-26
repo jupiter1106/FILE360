@@ -8,6 +8,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const step = async (name, fn) => { try { await fn(); console.log('  ✓', name); } catch (e) { fail++; console.log('  ✗', name, '\n      ', String(e.message).split('\n')[0]); } };
   const { page } = await open(browser, 'desk1280');
   await step('firma digitale e ricevute .rcc non ci sono più (home, ricerca, indirizzo)', async () => {
+    await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));   // tutte le categorie, non solo quella scelta
     ok(await page.locator('.tl-w[data-id="firma"], .tl-w[data-id="ricevute"]').count() === 0, 'scheda ancora in home');
     ok(await page.locator('.tl-w[data-id="firme"]').count() === 1, 'manca «Firme digitali e P7M»');
     await page.fill('.home-search-input', 'firma'); await page.waitForTimeout(200);

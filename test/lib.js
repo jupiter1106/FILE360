@@ -56,7 +56,7 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text().slice(0, 300)); });
   await page.goto(appUrl());
   await page.waitForSelector('.tool-card, .hm-tool, .intent');
-  // la home completa «Tutti i servizi» nei momenti liberi subito dopo l'apertura: le prove partono a home completa
+  // «Tutti i servizi» arriva subito dopo l'apertura: le prove partono a home completa
   await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 20000 }).catch(() => { });
   return { ctx, page };
 }
@@ -65,6 +65,8 @@ async function openTool(page, id, files = FILE_FOR[id]) {
   await page.evaluate(i => { location.hash = i; }, id);
   await page.waitForSelector('.tool .dropzone, .tool .ws, .tool .stage > *');
   if (files && files.length) {
+    // la prima volta il codice dello strumento arriva dopo la sua cornice: si aspetta il riquadro dei file (o il lavoro già aperto)
+    await page.waitForSelector('.tool .dz-input, .tool .ws', { state: 'attached', timeout: 15000 }).catch(() => {});
     const inp = page.locator('.tool .dz-input').first();
     if (await inp.count()) await inp.setInputFiles(files.map(fx));
   }

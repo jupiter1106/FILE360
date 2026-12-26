@@ -25,7 +25,7 @@ export function pannello(ws, id) {
   if (!testa) return;
   testa.querySelector('.th-lato')?.remove();
   // solo dove accanto c'è il documento (dove il pannello è tutto lo strumento, come Proteggi, chiuderlo non serve)
-  if (!ws.querySelector(':scope > .side') || !ws.querySelector('.viewer, .sl-pagine, .ord-selbar')) return;
+  if (!ws.querySelector(':scope > .side') || !ws.querySelector('.viewer, .sl-pagine, .ord-selbar, .cf-view')) return;
   const chiudi = on => {
     ws.toggleAttribute('data-solo', on);
     const testo = !on ? 'Nascondi pannello' : id === VISTA ? 'Cosa ho notato' : 'Mostra pannello';

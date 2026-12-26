@@ -230,8 +230,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await carica(page); await contaFogli(page);
       const m = await page.evaluate(() => { const r = s => document.querySelector('.sl-barra ' + s).getBoundingClientRect(); const a = r('.db-dl'), c = r('.db-st'), z = r('.db-more'); return { accanto: c.left >= a.right && c.left - a.right < 12, alto: c.height, largo: c.width, fine: z.right, W: innerWidth, doc: document.documentElement.scrollWidth }; });
       ok(m.accanto && m.alto >= 44 && m.largo >= 44 && m.fine <= m.W + 1 && m.doc <= m.W + 1, v + ': ' + JSON.stringify(m));
-      // «Scrivi» si vede sempre: con la scritta, o con la sola icona sui telefoni stretti (mai un riquadro vuoto)
-      ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
+      // il nome dello strumento si legge per intero, qualunque sia; «Scrivi» è un'icona o, sui telefoni piccoli, la prima voce di «⋯»
+      const tagliati = await page.evaluate(() => { const l = document.querySelector('.sl-am-l'), b = l.closest('button'), prima = l.textContent, no = [];
+        for (const t of [prima, ...Object.values(file360.TOOLS).map(x => x.short).filter(Boolean)]) { l.textContent = t; const r = document.createRange(); r.selectNodeContents(l); if (l.scrollWidth > l.clientWidth + 1 || new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 2 || b.offsetHeight > 50) no.push(t); }
+        l.textContent = prima; return { prima, no, righe: l.offsetHeight }; });
+      ok(tagliati.prima === 'Visualizza' && !tagliati.no.length && tagliati.righe < 24, v + ': nomi tagliati ' + JSON.stringify(tagliati));
+      if (v === 'w320') { await page.click('.sl-barra .db-more'); await page.locator('.pm-a', { hasText: 'Scrivi cosa fare' }).click(); await page.waitForSelector('.cmd-input'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.cmd-input')); }
+      else ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
       await page.click('.sl-barra .db-st'); const f = await fogli(page, 1); ok(f === 'vvv', v + ': ' + f);
       // il menu «Altro» di Pagine sale sopra la barra in basso, tutto visibile
       await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.locator('.pg-altro > button').click();
@@ -510,6 +515,29 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(med < 100, 'clic → strumento: ' + tempi.join(', ') + ' ms');
     ok(peggio < 200, 'interazione più lenta ' + peggio + ' ms: ' + JSON.stringify(ev));
     return `(clic → strumento ${tempi.join(', ')} ms; interazione più lenta ${peggio} ms)`;
+  });
+
+  await prova('portatile: Confronta sta tutto nel suo posto; in PDF in Excel pagina e foglio si alternano con due linguette', async () => {
+    const { page } = await open(b, 'desk1280', 'light', { viewport: { width: 1024, height: 768 } });
+    const vai = async (id, f) => { await page.evaluate(i => { location.hash = i; }, id); const c = page.locator('.stage input[type=file]:not([capture])').first(); await c.waitFor({ state: 'attached' }); await c.setInputFiles(f.map(fx)); };
+    await vai('confronta', ['autentica-originale.pdf', 'autentica-modificata.pdf']);
+    await page.waitForSelector('.cf-pages canvas', { timeout: 30000 });
+    const fuori = () => page.evaluate(() => { const m = document.querySelector('.cf-ws'), r = m.getBoundingClientRect(); return [m.scrollWidth - m.clientWidth, ...[...m.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > r.right + 1 && !e.closest('.cf-scroll'); }).map(e => e.className)].filter(Boolean); });
+    ok(!(await fuori()).length, 'Confronta tagliata: ' + await fuori());
+    ok(await page.locator('.cf-filters .chip', { hasText: '(0)' }).count() === 0, 'filtri che non trovano niente');
+    // pannello chiuso: le pagine si ridisegnano più grandi e il pulsante principale passa in alto
+    const largo = () => page.evaluate(() => document.querySelector('.cf-pages canvas')?.clientWidth || 0), prima = await largo();
+    await page.click('.th-lato'); await page.waitForFunction(w => document.querySelector('.cf-pages canvas')?.clientWidth > w * 1.6, prima, { timeout: 5000 });
+    ok(await page.locator('.cf-crea').isVisible() && !(await fuori()).length, 'pannello chiuso: manca «Crea il confronto» o esce qualcosa');
+    await vai('excel', ['estratto-conto.pdf']); await page.waitForSelector('.xl-grid', { state: 'attached', timeout: 30000 });
+    const misure = () => page.evaluate(() => ['.stage .v-canvas', '.xl-right'].map(s => { const e = document.querySelector(s); return [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).visibility === 'visible']; }));
+    await page.waitForFunction(() => document.querySelector('.stage .v-canvas')?.getBoundingClientRect().width >= 330, null, { timeout: 5000 });
+    let m = await misure(); ok(m[0][1] && !m[1][1] && m[1][0] >= 330, 'linguetta della pagina: ' + JSON.stringify(m));
+    await page.locator('.xl-ling', { hasText: 'Foglio' }).click(); m = await misure(); ok(!m[0][1] && m[1][1], 'linguetta del foglio: ' + JSON.stringify(m));
+    // con più posto tornano affiancati
+    await page.click('.th-lato'); await page.waitForFunction(() => !document.querySelector('.xl-ling-r').offsetWidth);
+    m = await misure(); ok(m.every(x => x[0] >= 330 && x[1]), 'affiancati: ' + JSON.stringify(m));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
   await closeAll(); await b.close();
