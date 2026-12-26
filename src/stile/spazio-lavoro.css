@@ -61,6 +61,12 @@
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
 
+/* il pannello di destra chiuso (computer): spazio-lavoro/pannello.js */
+@media (min-width:981px){
+  .tool .ws[data-solo]{grid-template-columns:minmax(0,1fr)}
+  .ws[data-solo] > .side{display:none}
+}
+
 /* —— Visualizza —— */
 .sl-pagine{display:flex;flex-direction:column;min-height:0;padding:0}
 .sl-pagine > .viewer{flex:1;min-height:0}
@@ -82,7 +88,7 @@
   .sl-menu[data-stretto] .sl-m-n{display:block}
   .sl-menu[data-stretto] .sl-voce{justify-content:flex-start;padding:4px 8px}
   .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:0;padding-top:0;border-top:0}
-  .sl-m-riduci{display:none}
+  .sl-m-riduci,.toolhead > .th-lato{display:none}
   .sl-m-chiudi{display:inline-grid;place-items:center}
   .sl-voce{min-height:44px}
   .sl-m-cerca .input{min-height:44px;font-size:16px}

@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.39',
+    v: '2.40',
     nome: 'Vedi che cosa è cambiato',
     data: '2026-12-26',
     punti: [
@@ -24,6 +24,18 @@ export const VERSIONI = [
       ['nuovo', 'Sul telefono e sul tablet i passaggi stanno in una riga sopra il documento: li scorri col dito, li togli o li cambi.'],
       ['meglio', 'Sul telefono «Annulla» e «Ripeti» sono sempre a un tocco, anche sugli schermi più piccoli.'],
       ['meglio', 'Nei documenti lunghi togliere un passaggio è circa tre volte più veloce.'],
+    ],
+  },
+  {
+    v: '2.38',
+    nome: 'Più spazio al documento',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer il pannello di destra si chiude con un clic e la pagina si vede molto più grande; «Applica» passa nella barra in alto.'],
+      ['nuovo', 'Quando un lavoro produce più file, «Stampa tutto» li manda alla stampante con un clic solo.', ['ordina', 'dividi']],
+      ['meglio', 'Sui portatili le barre dei pulsanti si stringono da sole: nessun pulsante resta tagliato fuori dallo schermo.'],
+      ['meglio', '«Adatta», accanto allo zoom, passa dalla pagina intera a tutta la larghezza e viceversa.'],
+      ['corretto', 'Sul telefono, quando un lavoro produce più file, i loro nomi si leggono per intero.'],
     ],
   },
   {

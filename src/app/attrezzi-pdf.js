@@ -1,4 +1,4 @@
-import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
+import { HelpOnDemand, Moduli, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
 import { docAttivo } from './documento-attivo.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -896,5 +896,7 @@ export function workspace(stage, mainEl, sideKids, footKids) {
   HelpOnDemand.watch(side.firstChild);
   const ws = h('div', { class: 'ws' }, mainEl, side);
   stage.replaceChildren(ws);
+  // sul computer il pannello si può chiudere, per vedere il documento più grande
+  Moduli.SpazioLavoro?.pannello(ws);
   return ws;
 }
