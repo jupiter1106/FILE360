@@ -19,6 +19,7 @@ function scelte() {
 // guardando un documento su uno schermo piccolo il pannello parte chiuso: il documento viene prima
 const chiusoDiSuo = id => id === VISTA && innerWidth < 1200;
 
+const chiudono = new WeakMap(); // .ws → apre e chiude il suo pannello
 export function pannello(ws, id) {
   const testa = ws.closest('.tool[data-spazio]')?.querySelector(':scope > .toolhead');
   if (!testa) return;
@@ -37,6 +38,7 @@ export function pannello(ws, id) {
     class: 'btn sm th-lato',
     onclick: () => {
       const on = !ws.hasAttribute('data-solo');
+      delete ws.dataset.perOra;
       chiudi(on);
       try {
         localStorage.setItem(CHIAVE_PANNELLO, JSON.stringify({ ...scelte(), [id]: on ? 1 : 0 }));
@@ -44,6 +46,7 @@ export function pannello(ws, id) {
     },
   });
   chiudi(!!(scelte()[id] ?? chiusoDiSuo(id)));
+  chiudono.set(ws, chiudi);
   // «Altro file», in fondo alla riga, nello spazio di lavoro è nascosto da una regola che lo vuole ultimo
   const ultimo = testa.lastElementChild;
   if (ultimo?.matches('.btn.ghost')) ultimo.before(b);
@@ -52,3 +55,12 @@ export function pannello(ws, id) {
 
 // serve il pannello (c'è qualcosa da scegliere prima di applicare): si riapre
 export const apriPannello = () => document.querySelector('#main .ws[data-solo]') && document.querySelector('#main .th-lato')?.click();
+
+// chiuso per ora (due pagine affiancate, serve il posto): non è una scelta, finito quello torna com'era
+export function pannelloPerOra(ws, chiuso) {
+  if (innerWidth <= 980 || !chiudono.has(ws) || chiuso === (ws.hasAttribute('data-solo') || 'perOra' in ws.dataset)) return;
+  if (!chiuso && !('perOra' in ws.dataset)) return;
+  if (chiuso) ws.dataset.perOra = '';
+  else delete ws.dataset.perOra;
+  chiudono.get(ws)(chiuso);
+}

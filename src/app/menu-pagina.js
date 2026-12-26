@@ -392,7 +392,12 @@ export async function inserisci(files, dopo, altre = []) {
   riparti();
   setTimeout(
     () =>
-      toastActions(`${plural(res.n, 'pagina aggiunta', 'pagine aggiunte')} ${dove} da ${nome}`, [['Annulla', () => annullaA(prima)], ...altre], 9000, 'plus'),
+      Moduli.SpazioLavoro.annuncia(
+        `${plural(res.n, 'pagina aggiunta', 'pagine aggiunte')} ${dove} da ${nome}`,
+        [{ t: 'Annulla', f: () => annullaA(prima), icona: 'undo', gia: true }, ...altre.map(([t, f]) => ({ t, f }))],
+        9000,
+        'plus',
+      ),
     60,
   );
   return true;

@@ -4,6 +4,7 @@ import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
 import { handoff, nav } from '../navigazione.js';
 import { VEDI, corrente, nomeVersione, vedi, voceDi } from '../spazio-lavoro.js';
+import { annuncia } from './pila.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Spazio di lavoro, i lavori in sottofondo e i comandi (fase 4 della fusione).
    Un lavoro pesante (comprimere, OCR, PDF/A, Word…) gira mentre si continua a usare il documento: nel menu lo strumento
@@ -26,7 +27,7 @@ export async function tornaA(v, come = 'Tornato alla versione') {
   const i = docAttivo.S?.versions.indexOf(v) ?? -1;
   if (i < 0) return toast('Quella versione non è più nella cronologia', 'error');
   await Flow.resumeVersion(i);
-  if (come) toast(come === 'Ripetuto' ? `Ripetuto: «${v.label}»` : `${come} ${Flow.numero(v)} · ${v.label}`);
+  if (come) annuncia(come === 'Ripetuto' ? `Ripetuto: «${v.label}»` : `${come} ${Flow.numero(v)} · ${v.label}`);
 }
 // «v3 · Compresso · −62%», con Anteprima, Scarica, Stampa e Annulla (che torna a «prima»)
 export function avvisaVersione(prima, passi = 1, nota = '') {
@@ -44,14 +45,15 @@ export function avvisaVersione(prima, passi = 1, nota = '') {
           .map(x => x.label)
           .join(', ')
       : v.label;
-  toastActions(
+  const dati = { bytes: v.bytes, name: nomeVersione(v) };
+  annuncia(
     `v${Flow.numero(v)} · ${fatti}${meno}${nota ? '. ' + nota : ''}`,
     [
-      ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeVersione(v) })],
-      ['Scarica', () => download(v.bytes, nomeVersione(v), 'application/pdf')],
-      ['Stampa', () => stampa({ bytes: v.bytes, name: nomeVersione(v) })],
-      prima && prima !== v ? ['Annulla', () => tornaA(prima)] : null,
-    ].filter(Boolean),
+      { t: 'Anteprima', f: () => Preview.open(dati), sotto: true },
+      { t: 'Scarica', f: () => download(dati.bytes, dati.name, 'application/pdf'), icona: 'download' },
+      { t: 'Stampa', f: () => stampa(dati), icona: 'print' },
+      ...(prima && prima !== v ? [{ t: 'Annulla', f: () => tornaA(prima), icona: 'undo', gia: prima === v.padre }] : []),
+    ],
     nota ? 14000 : 8000,
   );
 }
