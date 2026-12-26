@@ -415,6 +415,17 @@ export async function startPagine(stage, files, tool, opt = {}) {
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
   });
+  // la barra passa alle sole icone quando i pulsanti non ci stanno davvero (dipende da quante pagine sono scelte e dal
+  // carattere): la larghezza che serviva si ricorda, così torna intera solo quando c'è posto
+  function misuraBarra() {
+    const w = selBar.clientWidth;
+    if (!w) return;
+    if (!corta && selBar.scrollWidth > w + 1) serve = selBar.scrollWidth;
+    const c = innerWidth <= 760 || w < serve;
+    if (c === corta) return;
+    selBar.classList.toggle('corta', (corta = c));
+    updSel();
+  }
   function updSel() {
     const tt = tutte();
     for (const k of [...sel]) if (!tt.some(e => e.key === k)) sel.delete(k);
@@ -449,6 +460,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       b.hidden = !picked.length;
     });
     if (!picked.length) apriAltro(false);
+    if (!corta) requestAnimationFrame(misuraBarra);
     // «Dividi qui»: un file nuovo comincia con la prima pagina di ogni blocco di pagine selezionate
     tagliaSel.hidden = !pos.length || pos.length === entries.length || pos.length < picked.length;
     rotTit.textContent =
@@ -456,7 +468,8 @@ export async function startPagine(stage, files, tool, opt = {}) {
   }
   // barra di selezione sopra le pagine: sempre a portata, anche con tante pagine
   // poco posto (telefono, menu aperto, due documenti): i pulsanti restano su una riga con le sole icone
-  let corta = innerWidth <= 760;
+  let corta = innerWidth <= 760,
+    serve = 560;
   const selCount = h('span', { class: 'ord-count', 'aria-live': 'polite' });
   const allBtn = h(
     'button',
@@ -612,12 +625,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     delSel,
     altro,
   );
-  const misura = new ResizeObserver(([x]) => {
-    const c = innerWidth <= 760 || (x.contentRect.width > 0 && x.contentRect.width < 560);
-    if (c === corta) return;
-    selBar.classList.toggle('corta', (corta = c));
-    updSel();
-  });
+  const misura = new ResizeObserver(misuraBarra);
   misura.observe(selBar);
   onLeave(() => misura.disconnect());
   // tastiera: Ctrl+A tutte, Esc nessuna, Canc elimina le selezionate, R gira, Ctrl+D duplica

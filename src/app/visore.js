@@ -57,7 +57,7 @@ export class Viewer {
       iconBtn('zoomout', 'Riduci', () => this.setZoom(this.cur / 1.25)),
       this.zoomLabel,
       iconBtn('zoomin', 'Ingrandisci', () => this.setZoom(this.cur * 1.25)),
-      iconBtn('fit', 'Adatta alla finestra', () => this.setZoom(null)),
+      iconBtn('fit', 'Adatta: larghezza o pagina intera', () => this.adatta()),
     );
     this.bar = tools ? h('div', { class: 'v-bar' }, h('div', { class: 'v-tools' }, tools)) : null;
     // un tasto per le azioni sulla pagina, che il tasto destro o la pressione lunga non fanno scoprire da soli:
@@ -95,6 +95,7 @@ export class Viewer {
       });
     this.rt = 0;
     this.ro = new ResizeObserver(() => {
+      this.posto();
       if (this.zoom == null) {
         clearTimeout(this.rt);
         this.rt = setTimeout(() => this.render(), 120);
@@ -114,6 +115,30 @@ export class Viewer {
     this.render();
     this.scroll.scrollTop = 0;
     this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
+  }
+  // poco posto (portatile con menu e pannello aperti): via le miniature, e le barre della pagina e dello strumento
+  // diventano piccole; con pochissimo (PDF in Excel) restano solo le pagine. Si ricava dalla larghezza di tutto il visore,
+  // che non cambia nascondendo le miniature
+  posto() {
+    const w = this.el.clientWidth;
+    if (!w) return;
+    const senza = w < 450;
+    this.el.toggleAttribute('data-senza-min', senza);
+    const resta = senza || !this.thumbs.offsetWidth ? w : w - this.thumbs.offsetWidth;
+    this.el.toggleAttribute('data-corta', resta < 410);
+    this.el.dataset.minima = resta < 265 ? 'pagine' : resta < 320 ? 'zoom' : '';
+  }
+  // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
+  larga() {
+    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.solo();
+  }
+  solo() {
+    return innerWidth > 980 && !!this.el.closest('.ws[data-solo]');
+  }
+  // «Adatta»: dallo zoom a mano torna alla misura della finestra; già adattata, passa da pagina intera a larghezza e viceversa
+  adatta() {
+    if (this.zoom == null) this.modo = this.larga() ? 'intera' : 'larga';
+    this.setZoom(null);
   }
   setZoom(z) {
     this.beforeChange?.();
@@ -165,10 +190,15 @@ export class Viewer {
     const v1 = page.getViewport({ scale: 1 });
     this.vw = v1.width;
     this.vh = v1.height;
+    this.posto();
+    const larga = this.larga();
+    // alla larghezza la pagina scorre: il posto della barra di scorrimento è fisso, sennò comparendo la rimpicciolirebbe
+    this.scroll.style.scrollbarGutter = larga ? 'stable' : '';
     const sw = this.scroll.clientWidth - 48,
       sh = this.scroll.clientHeight - 110;
-    const fit =
-      this.fitMode === 'width' ? Math.max(0.15, Math.min(sw / v1.width, 1.6)) : Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
+    const intera = Math.max(0.15, Math.min(sw / v1.width, (sh > 120 ? sh : 900) / v1.height));
+    // sugli schermi grandi non oltre una misura comoda da leggere
+    const fit = larga ? Math.max(this.fitMode === 'width' ? 0.15 : intera, Math.min(sw / v1.width, this.fitMode === 'width' ? 1.6 : 1.3)) : intera;
     this.cur = this.zoom ?? fit;
     const k = this.cur * DPR();
     const vp = page.getViewport({ scale: k });

@@ -4,6 +4,9 @@
 .res-ok,.res-names .seg{flex:none}
 @media (max-width:640px){
 .res-row .res-pv-l{display:none}
+/* il nome su tutta la riga, i pulsanti sotto: accanto restavano due lettere */
+.res-row{flex-wrap:wrap;justify-content:flex-end}
+.res-row .rn{flex-basis:calc(100% - 40px)}
 }
 .res-list[data-ha~="figlio-res-row-solo"]:not(.f360-nessuno) .res-row .res-pv,.rn-was:empty{display:none}
 .res-names{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 12px}

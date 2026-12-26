@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.38',
+    v: '2.39',
     nome: 'Subito pronto',
     data: '2026-12-26',
     punti: [
@@ -23,6 +23,18 @@ export const VERSIONI = [
       ['meglio', 'I PDF con molte foto si comprimono più in fretta: le immagini si alleggeriscono insieme, non una alla volta.', 'comprimi'],
       ['meglio', 'Sul telefono, quando scrivi cosa fare, trovi «Esegui» e «Chiudi» al posto dei tasti del computer.'],
       ['meglio', 'Sul telefono «Applica» compare nella barra solo quando c’è qualcosa da applicare: il nome dello strumento si legge meglio.'],
+    ],
+  },
+  {
+    v: '2.38',
+    nome: 'Più spazio al documento',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer il pannello di destra si chiude con un clic e la pagina si vede molto più grande; «Applica» passa nella barra in alto.'],
+      ['nuovo', 'Quando un lavoro produce più file, «Stampa tutto» li manda alla stampante con un clic solo.', ['ordina', 'dividi']],
+      ['meglio', 'Sui portatili le barre dei pulsanti si stringono da sole: nessun pulsante resta tagliato fuori dallo schermo.'],
+      ['meglio', '«Adatta», accanto allo zoom, passa dalla pagina intera a tutta la larghezza e viceversa.'],
+      ['corretto', 'Sul telefono, quando un lavoro produce più file, i loro nomi si leggono per intero.'],
     ],
   },
   {
