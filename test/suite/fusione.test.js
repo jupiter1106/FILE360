@@ -419,7 +419,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
     const scuri = await page.$$eval('.qp-inner canvas', l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) n++; return n; }));
     ok(scuri.length === 2 && scuri.every(n => n > 500), 'una metà del confronto è vuota: ' + scuri);
-    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'comprimi');
+    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'excel');
     await page.waitForFunction(() => document.querySelectorAll('.cmd-result-row .fav-star').length > 1);
     const fuori = await page.$$eval('.cmd-result-row', l => l.filter(r => { const s = r.querySelector('.fav-star'); if (!s) return false; const a = r.getBoundingClientRect(), z = s.getBoundingClientRect(), v = r.querySelector('.cmd-item').getBoundingClientRect(); return z.top < a.top - 1 || z.bottom > a.bottom + 1 || z.left < v.right - 1 || z.right > a.right + 2; }).length);
     ok(!fuori, 'stelle fuori posto: ' + fuori);
