@@ -11,7 +11,23 @@ import {
   storiaModifiche,
   workspace,
 } from './attrezzi-pdf.js';
-import { clamp, iconBtn, isImage, isPdf, loadLib, plural, renderPageCanvas, saveDoc, seg, showResult, stampa, stripExt, toast, toastActions } from './avvio.js';
+import {
+  Stato,
+  clamp,
+  iconBtn,
+  isImage,
+  isPdf,
+  loadLib,
+  plural,
+  renderPageCanvas,
+  saveDoc,
+  seg,
+  showResult,
+  stampa,
+  stripExt,
+  toast,
+  toastActions,
+} from './avvio.js';
 import { DocStruct } from './docstruct.js';
 import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
@@ -1351,10 +1367,15 @@ export async function startPagine(stage, files, tool, opt = {}) {
     save: () => JSON.stringify(entries.filter(e => !e.d).map(e => [e.src, e.size || null, e.rot || 0])),
     // con pagine di altri file non si può riaprire com'era
     vivo: () => (entries.some(e => e.d) ? false : null),
-    restore: s => {
+    // altri: il file da cui vengono le pagine aggiunte (di un passaggio già fatto)
+    restore: async (s, altri) => {
+      const g = Stato.gen,
+        d = altri ? await withBusy('Preparazione delle pagine…', () => apri(altri)) : 0;
+      if (g !== Stato.gen) return;
       entries = JSON.parse(s)
-        .filter(([src]) => src === 'blank' || src < N)
-        .map(([src, size, rot]) => ({ key: 'p' + ++seq, d: 0, src, rot: rot || 0, ...(size ? { size } : {}) }));
+        .filter(([src, , , suo]) => src === 'blank' || src < (suo ? docs[d].numPages : N))
+        .map(([src, size, rot, suo]) => ({ key: 'p' + ++seq, d: suo ? d : 0, src, rot: rot || 0, ...(size ? { size } : {}) }));
+      disegnaFile();
       tagli.clear();
       fuori.clear();
       elFor.clear();

@@ -1,5 +1,6 @@
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
-import { pdfSafe, plural, showResult } from '../app/avvio.js';
+import { download, pdfSafe, plural, showResult } from '../app/avvio.js';
+import { Flow, docAttivo } from '../app/documento-attivo.js';
 import { aggiungiStile, h, ic, pigro } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfjsLib } from '../app/librerie.js';
@@ -461,6 +462,7 @@ export async function startAnnota(stage, files) {
         : null,
     );
     runBtn.disabled = !st.anns.length;
+    riepB.hidden = !st.anns.length;
   }
   const who = h('input', {
     class: 'input',
@@ -474,7 +476,24 @@ export async function startAnnota(stage, files) {
       } catch {}
     },
   });
-  const runBtn = h('button', { class: 'btn primary big btn-run', onclick: run }, ic('comment', 18), 'Salva il PDF con i commenti');
+  const riepilogo = () => new TextEncoder().encode(Annota.summary(st.anns, author.trim(), doc.name));
+  const riepB = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn sm',
+      style: { marginTop: '10px' },
+      onclick: () => download(riepilogo(), doc.base + ' - riepilogo commenti.txt', 'text/plain'),
+    },
+    ic('download', 15),
+    'Scarica il riepilogo (.txt)',
+  );
+  const runBtn = h(
+    'button',
+    { class: 'btn primary big btn-run', onclick: run },
+    ic('comment', 18),
+    docAttivo.S && !docAttivo.finestra ? 'Applica i commenti' : 'Salva il PDF con i commenti',
+  );
   workspace(
     stage,
     h('div', { class: 'ws-main vw' }, viewer.el),
@@ -484,27 +503,45 @@ export async function startAnnota(stage, files) {
         who,
         h('div', { class: 'muted small' }, 'Compare accanto a ogni commento in Acrobat, Anteprima e nei browser; si ricorda su questo dispositivo.'),
       ),
-      sec('Commenti', h('div', { class: 'row', style: { gap: '4px', flexWrap: 'wrap', marginBottom: '8px' } }, ...storia.bottoni()), list),
+      sec('Commenti', h('div', { class: 'row', style: { gap: '4px', flexWrap: 'wrap', marginBottom: '8px' } }, ...storia.bottoni()), list, riepB),
       h('div', { class: 'hint' }, 'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi.'),
     ],
     [runBtn],
   );
   drawList();
   viewer.render();
+  // nel documento aperto i commenti sono un passaggio: si applica cambiando strumento, si annulla, si riapre per cambiarlo
+  const save = () => JSON.stringify(st.anns.map(({ vp, ...x }) => x));
+  Flow.trackTool(save, {
+    save,
+    restore: async s => {
+      const l = JSON.parse(s).filter(a => a.page <= doc.numPages);
+      for (const a of l) a.vp = await vpOf(a.page);
+      st.anns = l;
+      seq = Math.max(0, ...l.map(a => a.id));
+      if (l.length) viewer.go(l[0].page);
+      viewer.refresh();
+      drawList();
+    },
+  });
   async function run() {
     await withBusy('Salvataggio dei commenti…', async () => {
       const bytes = await Annota.save(doc.bytes, st.anns, author.trim());
       showResult(
         [
-          { name: doc.base + ' - commenti.pdf', bytes, info: plural(st.anns.length, 'commento', 'commenti') },
           {
-            name: doc.base + ' - riepilogo commenti.txt',
-            bytes: new TextEncoder().encode(Annota.summary(st.anns, author.trim(), doc.name)),
-            type: 'text/plain',
-            info: 'Riepilogo',
+            name: doc.base + ' - commenti.pdf',
+            bytes,
+            info: plural(st.anns.length, 'commento', 'commenti'),
+            label: plural(st.anns.length, 'commento aggiunto', 'commenti aggiunti'),
           },
+          // nello spazio di lavoro il documento va avanti e basta: il riepilogo si scarica dal pannello
+          ...(!docAttivo.S || docAttivo.finestra
+            ? [{ name: doc.base + ' - riepilogo commenti.txt', bytes: riepilogo(), type: 'text/plain', info: 'Riepilogo' }]
+            : []),
         ],
         {
+          version: 0,
           title: 'Commenti salvati',
           zipName: doc.base + ' - commenti.zip',
           note: `${plural(st.anns.length, 'commento', 'commenti')}: si vedono e si rispondono in Acrobat, Anteprima di macOS, Chrome ed Edge.`,

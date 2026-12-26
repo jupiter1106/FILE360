@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.42',
+    v: '2.43',
     nome: 'Il testo continua nella pagina dopo',
     data: '2026-12-26',
     punti: [
@@ -28,6 +28,19 @@ export const VERSIONI = [
       ['nuovo', 'In Modifica un titolo che resterebbe solo in fondo alla pagina passa alla pagina dopo insieme al suo paragrafo.', 'modifica'],
       ['nuovo', 'In Modifica anche le righe di una scansione passano alla pagina dopo, con le loro lettere vere.', 'modifica'],
       ['corretto', 'In Modifica le righe di una scansione spostate molto più in basso non si sovrappongono più a quelle di prima.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.42',
+    nome: 'Prima e dopo, fianco a fianco',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer la pagina di prima e quella di dopo stanno una accanto all’altra: scorrono e si ingrandiscono insieme.'],
+      ['nuovo', 'Ogni passaggio ha la matita: anche pagine ruotate, tolte o aggiunte, commenti e impaginazione si riaprono com’erano e quelli dopo restano.'],
+      ['nuovo', 'I commenti diventano un passaggio del documento aperto: continui a lavorarci, li annulli o li cambi quando vuoi.', 'annota'],
+      ['meglio', 'Le conferme non coprono più il documento: compaiono nella riga dei passaggi, con «Scarica» e «Stampa».'],
+      ['meglio', 'Passare da un passaggio all’altro è più veloce e la pagina non sparisce mentre cambia.'],
+      ['corretto', 'Se un passaggio ha tolto delle pagine, ora le puoi rivedere.'],
     ],
   },
   {

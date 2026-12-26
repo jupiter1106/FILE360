@@ -74,7 +74,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'Applica ha aperto la finestra del risultato');
-    ok(await page.locator('#toasts .toast.act').count() >= 1, 'nessun avviso con Anteprima e Scarica');
+    ok(await page.locator('.sl-pila-nota .btn', { hasText: 'Scarica' }).count() === 1 && !(await page.locator('#toasts .toast').count()), 'la conferma con Scarica e Stampa non è nella riga dei passaggi, o copre il documento');
     await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
     ok(await page.locator('.sl-voce[data-id="numeri"][aria-current="page"]').count() === 1, 'non è rimasto nei numeri di pagina');
     // «Annulla» torna alla versione prima
@@ -148,7 +148,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.click('.pvw .pvw-st'); f = await fogli(page, ++k); ok(f === 'ovv', 'anteprima: ' + f);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.scrim'));
     await scegli(page, 'numeri'); await page.click('.stage .btn-run');
-    await page.locator('#toasts .toast-b', { hasText: 'Stampa' }).click(); f = await fogli(page, ++k); ok(f === 'ovv', 'avviso: ' + f);
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Stampa' }).click(); f = await fogli(page, ++k); ok(f === 'ovv', 'avviso: ' + f);
     await page.evaluate(() => file360.Comandi.esegui(file360.Comandi.capisci('ruota la 2 e stampa'))); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
     ok(!scaricati.length, 'la stampa ha scaricato: ' + scaricati.join());
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));

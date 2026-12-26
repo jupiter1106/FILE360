@@ -1407,7 +1407,14 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     [sec('Cosa vuoi fare', modesEl), opts, summary],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('layout', 18), 'Impagina')],
   );
-  Flow.trackTool(() => JSON.stringify(st));
+  Flow.trackTool(() => JSON.stringify(st), {
+    restore: s => {
+      Object.assign(st, JSON.parse(s));
+      drawModes();
+      drawOpts();
+      refresh();
+    },
+  });
   refresh();
 
   async function run() {
