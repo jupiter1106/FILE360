@@ -15,6 +15,11 @@
 }
 }
 @layer ds{
+/* poco posto anche sul computer (menu e pannello aperti su un portatile): visore.js, posto() */
+.viewer[data-senza-min]{grid-template-columns:minmax(0,1fr)}
+.viewer[data-senza-min] .v-thumbs,.viewer[data-corta] .v-zoom{display:none}
+.viewer[data-minima="pagine"] .v-float > :not(.v-nav),.viewer[data-minima="zoom"] .v-altro{display:none!important}
+.viewer[data-corta] .v-float{gap:0;padding:2px 4px}
 /* al telefono la barra della pagina ha anche il tasto «⋯» (azioni sulla pagina): senza la percentuale di zoom ci sta */
 @media (pointer:coarse) and (max-width:760px){
 .v-float{gap:0;padding:2px 4px}

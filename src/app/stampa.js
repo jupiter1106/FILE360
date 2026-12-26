@@ -1,8 +1,8 @@
-import { renderPageCanvas, stampabile } from './avvio.js';
+import { carica, loadLib, renderPageCanvas, saveDoc, stampabile, toast } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
-import { pdfDocument } from './librerie.js';
+import { PDFDocument, PDFLib, librerie, pdfDocument } from './librerie.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-stampa.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-stampa');
 /* ---------- Stampa: il visore e il risultato di ogni strumento ----------
@@ -43,8 +43,57 @@ export async function stampaSorgente({ pdf = null, foto = null } = {}) {
   }
 }
 
-// un file prodotto da uno strumento ({ bytes, name, type }): senza scaricarlo
+// più file prodotti insieme: un solo documento, un solo invio. Le immagini occupano una pagina ciascuna; i PDF con password
+// non si possono accodare agli altri e si dice quali restano fuori
+async function stampaInsieme(files) {
+  const fuori = [];
+  const pdf = await withBusy('Preparo la stampa…', async () => {
+    await librerie('pdflib');
+    const out = await PDFDocument.create();
+    for (const [i, o] of files.entries()) {
+      Busy.check();
+      Busy.set(i / files.length, `File ${i + 1} di ${files.length}`);
+      try {
+        const bytes = stampabile(o) === 'pdf' ? o.bytes : await fotoInPdf(o);
+        const src = await loadLib(bytes);
+        if (src.isEncrypted) throw new Error('protetto');
+        // i campi compilati stanno in un indice del documento che non segue le pagine: diventano parte della pagina
+        if (src.catalog.has(PDFLib.PDFName.of('AcroForm')))
+          try {
+            src.getForm().flatten({ updateFieldAppearances: false });
+          } catch (e) {
+            console.warn('moduli in stampa', e);
+          }
+        (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+      } catch (e) {
+        if (e?.name === 'AbortError' || /annull/i.test(e?.message || '')) throw e;
+        fuori.push(o.name);
+      }
+    }
+    return out.getPageCount() ? saveDoc(out) : null;
+  });
+  if (fuori.length)
+    toast(
+      `Non stampat${fuori.length === 1 ? 'o' : 'i'}: ${fuori.slice(0, 3).join(', ')}${fuori.length > 3 ? '…' : ''}. Prova da solo, con il suo tasto Stampa`,
+      'error',
+    );
+  if (pdf) await stampaSorgente({ pdf });
+}
+async function fotoInPdf(o) {
+  const { imagesToPdfFile } = await carica('imagesToPdfFile');
+  return new Uint8Array(await (await imagesToPdfFile([new File([o.bytes], o.name, { type: o.type || '' })], o.name)).arrayBuffer());
+}
+
+// un file prodotto da uno strumento ({ bytes, name, type }), o più file insieme (un elenco): senza scaricarli
 export async function stampaFile(o) {
+  if (Array.isArray(o)) {
+    const ok = o.filter(stampabile);
+    if (ok.length > 1)
+      return stampaInsieme(ok).catch(e => {
+        if (!(e?.name === 'AbortError' || /annull/i.test(e?.message || ''))) Errors.show(e);
+      });
+    o = ok[0];
+  }
   const tipo = stampabile(o);
   if (tipo === 'pdf') return stampaSorgente({ pdf: o.bytes });
   if (tipo !== 'img') return;
