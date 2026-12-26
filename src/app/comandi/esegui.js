@@ -104,7 +104,7 @@ const PASSI = {
     const { Filigrana } = await carica('Filigrana');
     const r = await Filigrana.togli(bytes);
     return r.n
-      ? { bytes: r.bytes, tool: 'modifica', label: `Filigrana tolta da ${plural(r.n, 'pagina', 'pagine')}` }
+      ? { bytes: r.bytes, tool: 'filigrana', label: `Filigrana tolta da ${plural(r.n, 'pagina', 'pagine')}` }
       : { niente: 'Non trovo una filigrana che si possa togliere: se si vede, fa parte del disegno della pagina' };
   },
   async raddrizza(bytes, c, ctx, avanza) {

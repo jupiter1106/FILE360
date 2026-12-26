@@ -15,6 +15,19 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.42',
+    nome: 'Prima e dopo, fianco a fianco',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer la pagina di prima e quella di dopo stanno una accanto all’altra: scorrono e si ingrandiscono insieme.'],
+      ['nuovo', 'Ogni passaggio ha la matita: anche pagine ruotate, tolte o aggiunte, commenti e impaginazione si riaprono com’erano e quelli dopo restano.'],
+      ['nuovo', 'I commenti diventano un passaggio del documento aperto: continui a lavorarci, li annulli o li cambi quando vuoi.', 'annota'],
+      ['meglio', 'Le conferme non coprono più il documento: compaiono nella riga dei passaggi, con «Scarica» e «Stampa».'],
+      ['meglio', 'Passare da un passaggio all’altro è più veloce e la pagina non sparisce mentre cambia.'],
+      ['corretto', 'Se un passaggio ha tolto delle pagine, ora le puoi rivedere.'],
+    ],
+  },
+  {
     v: '2.41',
     nome: 'Vedi che cosa è cambiato',
     data: '2026-12-26',

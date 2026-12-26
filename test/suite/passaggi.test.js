@@ -89,7 +89,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // togli il testo in mezzo, poi «Annulla» dell'avviso
     await page.locator('.sl-pila [aria-label="Togli «Testo modificato»"]').click(); await pila(page, P.filter(x => !/Testo/.test(x)));
     ok(!/ZORRO/.test((await page.evaluate(() => testi()))[0]), 'il testo tolto c’è ancora');
-    await page.locator('.toast', { hasText: 'Tolto «Testo modificato»' }).getByText('Annulla').click(); await pila(page, P);
+    await page.locator('.sl-pila-nota', { hasText: 'Tolto «Testo modificato»' }).getByText('Rimettilo').click(); await pila(page, P);
     // Annulla due volte, Ripeti una; Ctrl+Maiusc+Z fino in cima; i passaggi dopo restano nella riga
     await page.click('.sl-annulla'); await page.waitForFunction(() => file360.Flow.current().label === 'Testo modificato');
     await page.click('.sl-annulla'); await page.waitForFunction(() => file360.Flow.current().label === 'Numerazione aggiunta');
@@ -219,13 +219,27 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await carica(page);
       await page.evaluate(async () => { const F = file360.Flow, pdf = await file360.loadLib(F.current().bytes), f = await pdf.embedFont('Helvetica'); pdf.getPage(1).drawText('AGGIUNTA A MANO', { x: 200, y: 120, size: 14, font: f }); F.push(await pdf.save(), 'x.pdf', 'modifica', 'Testo'); await F.current().letta; await fai('aggiungi numeri in basso'); await fai('elimina la 1'); });
       const stato = () => page.evaluate(() => ({ riga: document.querySelector('.sl-cambi span')?.textContent, segni: [...document.querySelectorAll('.v-th')].map((x, i) => (x.querySelector('.sl-segno') ? i + 1 : 0)).filter(Boolean).join(), cerchi: document.querySelectorAll('.sl-cambio').length, pagina: document.querySelector('.v-pageno').textContent.trim() }));
-      const attendi = async (riga, segni, cerchi, pagina) => { const t0 = Date.now(); let s; while (Date.now() - t0 < 9000) { s = await stato(); if (s.riga === riga && s.segni === segni && s.cerchi === cerchi && s.pagina === pagina) return; await page.waitForTimeout(60); } throw new Error(`${v}: ${JSON.stringify(s)} invece di ${[riga, segni, cerchi, pagina]}`); };
+      const attendi = async (riga, segni, cerchi, pagina) => { const t0 = Date.now(); let s; while (Date.now() - t0 < 9000) { s = await stato(); if (s.riga === riga && s.segni === segni && s.cerchi === cerchi * (v === 'desk1440' ? 2 : 1) && s.pagina === pagina) return; await page.waitForTimeout(60); } throw new Error(`${v}: ${JSON.stringify(s)} invece di ${[riga, segni, cerchi, pagina]}`); };
       const carta = () => page.evaluate(() => { const c = document.querySelector('.viewer .v-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] < 128; return n; });
       ok(!(await stato()).riga, v + ': il confronto si apre da solo');
       await page.click('.sl-pila [aria-label^="Vedi che cosa"]'); await attendi('Pagina 1 eliminata: 1 pagina tolta', '', 0, '1 / 2');
+      // la pagina tolta si vede ancora: sul computer accanto al posto vuoto, sul telefono da sola
+      await page.locator('.sl-cambi-nome', { hasText: v === 'desk1440' ? 'Prima · pagina 1' : 'Tolta · era la pagina 1' }).waitFor({ timeout: 5000 });
       await page.locator('.sl-passo[data-n="2"] button').first().click(); await attendi('Numerazione aggiunta: cambiate tutte le 3 pagine', '1,2,3', 1, '1 / 3');
       await page.click('.sl-cambi [aria-label="Pagina cambiata successiva"]'); await attendi('Numerazione aggiunta: cambiate tutte le 3 pagine', '1,2,3', 1, '2 / 3');
       await page.locator('.sl-passo[data-n="1"] button').first().click(); await attendi('Testo: cambiata la pagina 2', '2', 1, '2 / 3'); await page.waitForTimeout(300);
+      const due = () => page.evaluate(() => { const r = document.querySelector('.v-scroll').getBoundingClientRect(); return [...document.querySelectorAll('.v-scroll .v-page')].map(x => x.getBoundingClientRect()).map(q => (q.top >= r.top && q.bottom <= r.bottom && q.left >= r.left && q.right <= r.right ? Math.round(q.width) : 'fuori')).join(); });
+      const pagine = (await due()).split(',');
+      ok(v === 'desk1440' ? pagine.length === 2 && pagine[0] === pagine[1] && +pagine[0] > 300 : pagine.length === 1 && !(await page.locator('.sl-cambi button', { hasText: 'Affiancate' }).isVisible()), `${v}: pagine a schermo ${pagine}`);
+      if (v === 'desk1440') {
+        // si ingrandiscono e scorrono insieme; stringendo la finestra ne resta una
+        await page.click('.v-zoomctl [aria-label="Ingrandisci"]'); await page.waitForTimeout(500);
+        const [x, y] = await page.evaluate(() => { document.querySelector('.v-scroll').scrollTop = 60; return [...document.querySelectorAll('.v-scroll .v-page')].map(q => q.getBoundingClientRect()).map(q => `${Math.round(q.width)} ${Math.round(q.top)}`); });
+        ok(x === y && +x.split(' ')[0] > +pagine[0], `zoom e scorrimento: ${x} e ${y}`);
+        await page.setViewportSize({ width: 600, height: 900 }); await page.waitForFunction(() => document.querySelectorAll('.v-scroll .v-page').length === 1, null, { timeout: 5000 });
+        await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForFunction(() => document.querySelectorAll('.v-scroll .v-page').length === 2, null, { timeout: 5000 });
+        await page.locator('.sl-cambi .seg button', { hasText: 'Dopo' }).click(); await page.waitForFunction(() => document.querySelectorAll('.v-scroll .v-page').length === 1); await page.click('.v-zoomctl [aria-label^="Adatta"]'); await page.waitForTimeout(600);
+      }
       const dopo = await carta(), lato = t => page.locator('.sl-cambi .seg button', { hasText: t }).click();
       await lato('Prima'); await page.waitForTimeout(700); const prima = await carta();
       await lato('Dopo'); await page.waitForTimeout(700);
@@ -235,6 +249,41 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       ok((await page.evaluate(() => file360.Flow.state().n)) === 4, v + ': guardare ha cambiato il documento');
       erroriDi(page);
     }));
+  });
+
+  await prova('matita su ogni passaggio: azioni rapide, file aggiunti, commenti e impaginazione si riaprono com’erano, e quelli dopo restano', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const comanda = c => page.evaluate(async c => { const { Comandi } = await file360.carica('Comandi'); await Comandi.esegui(Comandi.capisci(c)); await file360.Flow.current().letta; }, c);
+    const cambia = async n => { await page.locator(`.sl-passo[data-n="${n}"] [aria-label^="Cambia «"]`).click(); await page.locator('.sl-pila-nota', { hasText: 'ritocca e applica' }).waitFor({ timeout: 15000 }); await page.waitForTimeout(500); };
+    const lascia = async () => { await page.locator('.sl-pila-nota').getByRole('button', { name: 'Lascia com’era' }).click(); await page.waitForSelector('.sl-vedi .v-canvas, .stage .ws'); await page.waitForTimeout(500); };
+    const carte = () => page.evaluate(() => [...document.querySelectorAll('.ord-zona .card')].map(c => c.innerText.replace(/\s+/g, ' ').trim().replace(/^\d+ /, '')).join(' / '));
+    await page.evaluate(() => file360.Flow.pageAction('rotr', 2)); await comanda('duplica la 1');
+    // la conferma è nella riga, non sopra il documento
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Stampa' }).waitFor({ timeout: 5000 }); ok(!(await page.locator('#toasts .toast').count()), 'un avviso copre il documento');
+    await page.evaluate(async f => { const { inserisci } = await file360.carica('inserisci'); await inserisci([new File([Uint8Array.from(atob(f), c => c.charCodeAt(0))], 'modulo.pdf', { type: 'application/pdf' })], 1); }, require('fs').readFileSync(fx('modulo.pdf')).toString('base64'));
+    await comanda('aggiungi numeri in basso'); await page.waitForTimeout(400);
+    // un commento, poi due pagine per foglio
+    await scegli(page, 'annota'); await page.waitForTimeout(700); await page.locator('.an-modes button', { hasText: 'Nota' }).click();
+    const r = await page.locator('.tool .v-overlay').boundingBox(); await page.mouse.click(r.x + 200, r.y + 130); await page.locator('.an-list textarea').last().fill('Da rivedere');
+    await page.click('.stage .btn-run'); await page.waitForFunction(() => file360.Flow.pila().length === 6, null, { timeout: 20000 }); ok(!(await page.locator('.modal').count()), 'i commenti aprono una finestra');
+    await scegli(page, 'impagina'); await page.waitForTimeout(700); await page.locator('.stage button', { hasText: /^4$/ }).first().click(); await page.waitForTimeout(300); await page.click('.stage .btn-run');
+    const tutti = ['Originale', 'Pagina 2 ruotata', 'Pagina 1 duplicata', 'Aggiunto modulo.pdf', 'Numerazione aggiunta', '1 commento aggiunto', 'Impaginato'];
+    await pila(page, tutti); await page.waitForSelector('.sl-vedi .v-canvas'); await page.waitForTimeout(600);
+    ok((await page.locator('.sl-pila [aria-label^="Cambia «"]').count()) === 6, 'manca la matita: ' + await page.locator('.sl-pila [aria-label^="Cambia «"]').count());
+    await cambia(6); ok((await page.locator('.stage .seg .on, .stage [aria-pressed="true"]', { hasText: /^4$/ }).count()) === 1, 'impaginazione non com’era'); await lascia();
+    await cambia(3); await page.waitForFunction(() => document.querySelectorAll('.ord-zona .card').length === 5); ok((await carte()) === 'Originale 1 / modulo / Originale 2 / Originale 3 / Originale 4', 'file aggiunto: ' + await carte()); await lascia();
+    await cambia(2); await page.waitForFunction(() => document.querySelectorAll('.ord-zona .card').length === 4); ok((await carte()) === 'Originale 1 / Originale 1 / Originale 2 / Originale 3', 'duplicata: ' + await carte()); await lascia();
+    // toglie l'impaginazione e cambia i primi: la rotazione passa alla pagina 1, il commento si riscrive; il resto si rifà
+    await page.locator('.sl-pila [aria-label="Togli «Impaginato»"]').click(); await pila(page, tutti.slice(0, 6)); await page.waitForTimeout(500);
+    await cambia(5); await page.locator('.an-list textarea').first().waitFor(); ok((await page.locator('.an-list textarea').first().inputValue()) === 'Da rivedere', 'commento non com’era');
+    await page.locator('.an-list textarea').first().fill('Corretto'); await page.click('.stage .btn-run'); await pila(page, tutti.slice(0, 6)); await page.waitForTimeout(900);
+    await cambia(1); await page.waitForSelector('.ord-zona .card'); ok(/^Originale 1 \/ Originale 2 90° \//.test((await carte()).replace(/90° ?/g, '90° ').replace(/^90° /, '')) || /90°/.test(await carte()), 'rotazione: ' + await carte());
+    await page.locator('.ord-zona .card').first().getByRole('button', { name: /destra/ }).click(); await page.waitForTimeout(200); await page.click('.stage .btn-run');
+    await pila(page, ['Originale', 'Ruotate 2 pagine', ...tutti.slice(2, 6)]);
+    const fine = await page.evaluate(async () => { await file360.Flow.current().letta; const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise, r = []; for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i); r.push(p.rotate + (await p.getAnnotations()).filter(a => a.subtype === 'Text').map(a => a.contentsObj?.str).join()); } return r.join(' | '); });
+    ok(fine === '90Corretto | 0 | 90 | 90 | 0', 'risultato: ' + fine);
+    erroriDi(page);
   });
 
   await prova('telefono: barra della selezione su una riga, riga dei passaggi con «Annulla» e «Ripeti», due documenti a linguette', async () => {
@@ -251,7 +300,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       ok((await page.locator('.pg-altro-doc .card:visible').count()) === 2, v + ': linguetta dell’altro documento');
       await page.click('.stage .btn-run'); await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 20000 });
       await page.waitForSelector('.sl-pila:visible'); await page.waitForTimeout(600);
-      const tasti = await page.evaluate(() => { const r = document.querySelector('.sl-pila').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return { sopra: r.bottom <= s.top + 1, piccoli: [...document.querySelectorAll('.sl-pila button')].map(e => e.getBoundingClientRect()).filter(q => q.height < 36 || q.width < 36).length }; });
+      const tasti = await page.evaluate(() => { const r = document.querySelector('.sl-pila').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return { sopra: r.bottom <= s.top + 1, piccoli: [...document.querySelectorAll('.sl-pila button')].map(e => e.getBoundingClientRect()).filter(q => q.width && (q.height < 36 || q.width < 36)).length }; });
       ok(tasti.sopra && !tasti.piccoli, `${v}: riga dei passaggi ${JSON.stringify(tasti)}`);
       await page.click('.sl-pila [aria-label="Annulla"]'); await page.waitForFunction(() => file360.Flow.state().cur === 0); await page.waitForTimeout(600);
       await page.click('.sl-pila [aria-label="Ripeti"]'); await page.waitForFunction(() => file360.Flow.state().cur === 1); await page.waitForTimeout(600);

@@ -1,5 +1,5 @@
 import { Apri } from '../apri.js';
-import { Moduli, Stato, carica, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toast, toastActions } from '../avvio.js';
+import { Moduli, Stato, carica, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toastActions } from '../avvio.js';
 import { BAR, Preview, attivo, changed, contaParole, listeners, takesPdf } from '../documento-attivo.js';
 import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, numero, pila, push, sessionFiles } from './versioni.js';
 import { Errors } from '../errori.js';
@@ -75,7 +75,8 @@ export async function pageAction(kind, n) {
   });
   if (!res) return;
   push(res.bytes, cur().name, 'ordina', res.label);
-  toast(`v${numero(cur())} · ${res.label}`);
+  const v = cur();
+  setTimeout(() => (attivo.S && cur() === v ? Moduli.SpazioLavoro?.avvisaVersione(v.padre) : null), 60);
   vediPagina(res.show);
   if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
   // in Visualizza: si ridisegna sulla versione nuova
