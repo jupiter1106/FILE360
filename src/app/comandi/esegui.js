@@ -116,7 +116,7 @@ const PASSI = {
   },
   async comprimi(bytes, c, ctx, avanza) {
     const { openPdf } = await carica('openPdf');
-    const d = await openPdf(new File([bytes], Flow.current()?.name || 'documento.pdf', { type: 'application/pdf' }));
+    const d = await openPdf(Flow.fileAperto(bytes, Flow.current()?.name || 'documento.pdf'));
     try {
       if (c.limite && d.size <= c.limite) return { niente: 'Pesa già meno del limite: puoi inviarlo così' };
       const r = await comprimiSotto([d], c.limite, { da: c.da, gray: c.gray, avanza });

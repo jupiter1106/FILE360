@@ -900,7 +900,7 @@ export function vedi() {
   pannello(ws, VEDI);
   let viewer = null,
     doc = null;
-  openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
+  openPdf(Flow.fileAperto(v.bytes, v.name))
     .then(d => {
       if (g !== Stato.gen) {
         d.pdfjs.destroy?.();

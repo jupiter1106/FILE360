@@ -27,6 +27,7 @@ import {
   end,
   exportSession,
   fatto,
+  fileAperto,
   firma,
   go,
   importSession,
@@ -49,7 +50,7 @@ import {
 } from './documento-attivo/versioni.js';
 import { Errors } from './errori.js';
 import { IS_SITE, h } from './fondamenta.js';
-import { JSZip, librerie } from './librerie.js';
+import { JSZip, librerie, tieniAperti } from './librerie.js';
 import { TOOLS } from './strumenti-elenco.js';
 
 /* Anteprima di un risultato prima di scaricarlo — la facciata: «si può vedere?» si sa subito dall'estensione,
@@ -306,12 +307,15 @@ export const attivo = {
 // lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
 export const docAttivo = attivo;
 export const listeners = new Set();
-export const changed = () =>
+export const changed = () => {
+  const v = attivo.S?.versions[attivo.S.cur];
+  tieniAperti(v ? [v.bytes, v.testo] : []);
   listeners.forEach(f => {
     try {
       f();
     } catch {}
   });
+};
 
 export const kindOf = f => {
   if (f._kind) return f._kind;
@@ -434,6 +438,7 @@ export const Flow = {
   pageMenu,
   vediPagina,
   push,
+  fileAperto,
   sessionFiles,
   current: () => cur(),
   takeWantPage,

@@ -1154,11 +1154,16 @@ export const CmdPalette = (() => {
           .map(id => ({ id, s: score(id, query) }))
           .filter(x => x.s > 0)
           .sort((a, b) => b.s - a.s || info(a.id).title.localeCompare(info(b.id).title, 'it'))
+          // chi c'entra molto meno del primo è rumore: «ZIP» per «comprimi», «Filigrana» per «proteggi pdf»
+          .filter((x, i, l) => x.s >= 0.4 * l[0].s)
           .map(x => x.id);
     // il comando capito: in cima se la frase dice tutto, dopo lo strumento se è solo un verbo («comprimi»)
-    if (leggiComando()) ordered.splice(comando.sicuro ? 0 : 1, 0, 'cmd:0');
-
+    // capita la frase intera si vede solo il comando: gli strumenti trovati per una parola in comune («ZIP» sotto «ruota tutto
+    // e comprimi per PEC») sarebbero solo d'intralcio
     items = ordered;
+    if (leggiComando())
+      if (comando.sicuro) items = ['cmd:0'];
+      else ordered.splice(1, 0, 'cmd:0');
     if (idx >= items.length) idx = Math.max(0, items.length - 1);
     if (clearEl) clearEl.hidden = !query;
 
@@ -1211,7 +1216,21 @@ export const CmdPalette = (() => {
             onclick: () => pick(id),
           },
           h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 18)),
-          h('span', { class: 'grow' }, h('b', {}, t.title), ' ', h('span', { class: 'muted small' }, t.desc)),
+          id === 'cmd:0' && comando.passi.length > 1 && !comando.ko
+            ? h(
+                'span',
+                { class: 'grow' },
+                comando.passi.map((p, i) =>
+                  h(
+                    'span',
+                    { style: { display: 'block' } },
+                    h('b', {}, p.titolo),
+                    ' ',
+                    h('span', { class: 'muted small', style: { display: 'inline-block' } }, comando.toccate[i]),
+                  ),
+                ),
+              )
+            : h('span', { class: 'grow' }, h('b', {}, t.title), ' ', h('span', { class: 'muted small' }, t.desc)),
           id === 'cmd:0' && !comando.ko ? h('span', { class: 'cmd-fai small' }, isOn ? (IS_TOUCH ? 'Esegui' : 'Invio ↵') : 'Fai subito') : null,
         );
         const starBtn = !isTool
@@ -1254,7 +1273,17 @@ export const CmdPalette = (() => {
         'Il tuo lavoro',
         extraIds().filter(x => x.startsWith('page:')),
       );
-    } else section('Risultati', items);
+    } else section(items[0] === 'cmd:0' ? 'Comando' : 'Risultati', items);
+    // chi vuole scegliere da sé (un’altra posizione, un altro livello) apre lo strumento di quel comando
+    const suo = items[0] === 'cmd:0' && comando.passi.length === 1 && !comando.passi[0].fuori && comando.tool;
+    if (suo)
+      nodes.push(
+        h(
+          'div',
+          { class: 'cmd-empty-tags', style: { justifyContent: 'flex-start', padding: '4px 12px 12px 56px' } },
+          h('button', { type: 'button', onclick: () => pick(suo) }, `Scegli tu in «${TOOLS[suo].short || TOOLS[suo].title}»`),
+        ),
+      );
     // le frasi da provare: un clic la scrive, Invio la esegue
     if (!query && Flow.active() && Moduli.Comandi)
       nodes.unshift(
@@ -1273,9 +1302,14 @@ export const CmdPalette = (() => {
       else inputEl.removeAttribute('aria-activedescendant');
     }
     if (statusEl)
-      statusEl.textContent = query
-        ? `${items.length} ${items.length === 1 ? 'risultato' : 'risultati'}`
-        : `${items.length} strumenti · preferiti e recenti in cima`;
+      statusEl.textContent =
+        items[0] === 'cmd:0'
+          ? comando.ko
+            ? 'Così non si può fare'
+            : 'Comando capito'
+          : query
+            ? `${items.length} ${items.length === 1 ? 'risultato' : 'risultati'}`
+            : `${items.length} strumenti · preferiti e recenti in cima`;
     const on = listEl.querySelector('.cmd-item.on');
     if (!idx) listEl.scrollTop = 0;
     else if (on) on.scrollIntoView({ block: 'nearest' });

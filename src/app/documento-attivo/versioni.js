@@ -3,7 +3,7 @@ import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners,
 import { downloadCurrent } from './barra.js';
 import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
-import { pdfDocument } from '../librerie.js';
+import { pdfCondiviso } from '../librerie.js';
 import { handoff, nav, pendingHandoff } from '../navigazione.js';
 import { Projects } from '../progetti.js';
 import { TOOLS } from '../strumenti-elenco.js';
@@ -49,8 +49,11 @@ const CON_I_CAMPI = new Set(['moduli']);
 const fileOf = id => {
   const v = cur();
   if (!v) return null;
-  return new File([v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes], v.name, { type: 'application/pdf' });
+  return Object.assign(fileAperto(v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes, v.name), { _strumento: true });
 };
+// file del documento aperto: porta con sé i suoi byte, così openPdf usa il PDF già aperto (pdfCondiviso); _strumento: è il
+// file dato a uno strumento, e openPdf lo chiude quando si lascia lo strumento
+export const fileAperto = (bytes, name) => Object.assign(new File([bytes], name, { type: 'application/pdf' }), { _aperto: bytes });
 
 export const sessionFiles = id => {
   const arr = [fileOf(id)];
@@ -61,7 +64,7 @@ export const sessionFiles = id => {
 // pagine della versione e, se ha campi di testo compilati, la sua copia con quel testo nella pagina
 async function countPages(bytes, v) {
   try {
-    const d = await pdfDocument({ data: bytes.slice() }).promise;
+    const d = await pdfCondiviso(bytes);
     const n = d.numPages;
     let pieni = false;
     try {
@@ -502,6 +505,7 @@ export async function loaded(id, files) {
   if (files.length === 1 && kindOf(files[0]) === 'pdf' && takesPdf(id)) {
     attivo.fromSession = true;
     await start(files[0]);
+    Object.assign(files[0], { _aperto: attivo.S?.versions[0].bytes, _strumento: true });
     attivo.finestra = true;
     return;
   }

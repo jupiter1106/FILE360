@@ -351,8 +351,10 @@ export const READ_CACHE = new Map();
 (() => {
   let last = 0;
   const show = err => {
+    // («Transport destroyed»: una lettura rimasta indietro su un documento già chiuso, non serve più a nessuno)
     if (!err || err.cancel || /Abort/.test(err.name || '') || typeof err !== 'object') return;
-    if (/ResizeObserver|Script error|Load failed.*(favicon|cloud\.json)/i.test(String(err.message || ''))) return;
+    if (/ResizeObserver|Script error|Load failed.*(favicon|cloud\.json)|^(Transport|Worker was) (destroyed|terminated)/i.test(String(err.message || '')))
+      return;
     if (!document.querySelector('.tool') || Date.now() - last < 8000) return;
     last = Date.now();
     try {
@@ -559,7 +561,7 @@ export async function copyText(text, fallbackEl) {
 //   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
 //   passaIngresso: l'indirizzo con cui si è arrivati a «Invia file» (QR dello studio, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
-export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
+export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null, disegno: null };
 export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined')
     try {
@@ -679,7 +681,16 @@ async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  // cambiato strumento a metà: il disegno si ferma e il motore torna subito libero (il PDF resta aperto, è condiviso)
+  const disegno = (Stato.disegno = page.render({ canvasContext: ctx, viewport: vp }));
+  try {
+    await disegno.promise;
+  } catch (e) {
+    if (e?.name === 'RenderingCancelledException') return;
+    throw e;
+  } finally {
+    Stato.disegno = null;
+  }
   canvas.width = c.width;
   canvas.height = c.height;
   canvas.style.width = vp.width / DPR() + 'px';
