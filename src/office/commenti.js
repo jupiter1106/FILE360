@@ -536,7 +536,9 @@ export async function startAnnota(stage, files) {
             label: plural(st.anns.length, 'commento aggiunto', 'commenti aggiunti'),
           },
           // nello spazio di lavoro il documento va avanti e basta: il riepilogo si scarica dal pannello
-          ...(!docAttivo.S || docAttivo.finestra ? [{ name: doc.base + ' - riepilogo commenti.txt', bytes: riepilogo(), type: 'text/plain', info: 'Riepilogo' }] : []),
+          ...(!docAttivo.S || docAttivo.finestra
+            ? [{ name: doc.base + ' - riepilogo commenti.txt', bytes: riepilogo(), type: 'text/plain', info: 'Riepilogo' }]
+            : []),
         ],
         {
           version: 0,
