@@ -557,13 +557,6 @@ export async function startAssistente(stage, files) {
   });
   if (!docs.length) throw errs.length === 1 ? errs[0] : new Error('Nessun file leggibile');
   const st = { goal: null, recipe: null, mb: 5, pw: '', pdfaPart: 1, steps: null, facts: new Array(docs.length).fill(null) };
-  // i fatti di ogni file (scansione? storto? pesante? firmato?) arrivano mentre scegli
-  docs.forEach((d, i) =>
-    DocInsight.of(d.bytes, f => {
-      st.facts[i] = f;
-      if (f.done) draw();
-    }),
-  );
   const box = h('div', { class: 'as' });
   const factLine = (d, f) =>
     h(
@@ -960,6 +953,13 @@ export async function startAssistente(stage, files) {
       { job: true },
     );
   }
+  // i fatti di ogni file (scansione? storto? pesante? firmato?) arrivano mentre scegli, o ci sono già: per questo si chiedono a riquadro pronto
+  docs.forEach((d, i) =>
+    DocInsight.of(d.bytes, f => {
+      st.facts[i] = f;
+      if (f.done) draw();
+    }),
+  );
 }
 
 setTimeout(() => {

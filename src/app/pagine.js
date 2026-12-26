@@ -64,11 +64,9 @@ export async function startPagine(stage, files, tool, opt = {}) {
   let seq = 0;
   const misure = async dc => {
     const out = [];
-    for (let i = 1; i <= dc.numPages; i++) {
-      const v = (await dc.pdfjs.getPage(i)).getViewport({ scale: 1 });
-      out.push([v.width, v.height]);
-    }
-    return out;
+    for (let i = 1; i <= dc.numPages; i += 60)
+      out.push(...(await Promise.all(Array.from({ length: Math.min(60, dc.numPages - i + 1) }, (_, k) => dc.pdfjs.getPage(i + k)))));
+    return out.map(g => g.getViewport({ scale: 1 })).map(v => [v.width, v.height]);
   };
   // un file (PDF o immagine) diventa un documento da cui prendere le pagine
   const apri = async f => {

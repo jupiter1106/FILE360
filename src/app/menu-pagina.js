@@ -126,7 +126,7 @@ function azioniDocumento(n, doc) {
         // con modifiche in sospeso (Modifica, Oscura…) la pagina si copia com'è dopo averle applicate
         if (Stato.strumento && dirty()) {
           await applyPending(null);
-          return (await openPdf(new File([cur().bytes], 'pagina.pdf', { type: 'application/pdf' }))).pdfjs;
+          return (await openPdf(Flow.fileAperto(cur().bytes, 'pagina.pdf'))).pdfjs;
         }
         return doc.pdfjs;
       }, n),

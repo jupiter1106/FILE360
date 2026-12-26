@@ -1,6 +1,6 @@
 import { tick } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, pdfSafe, plural } from './avvio.js';
-import { JSZip, PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { JSZip, PDFDocument, pdfCondiviso, rgb } from './librerie.js';
 import { Brand } from './marchio.js';
 import { PageOrient } from './ocr-motore.js';
 import { PiiKit } from './pii.js';
@@ -414,7 +414,7 @@ export const DocInsight = (() => {
     onUpdate(f);
     let doc;
     try {
-      doc = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+      doc = await pdfCondiviso(bytes);
     } catch (e) {
       if (e?.name === 'PasswordException') f.needsPassword = true;
       f.done = true;

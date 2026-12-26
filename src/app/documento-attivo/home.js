@@ -6,7 +6,7 @@ import { closeDoc, confirmReplace, cur, dirty, end, go, numero, start } from './
 import { Finestre } from '../finestre.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
 import { CAT_STYLE, InstallTip, dropOpens, starWrap } from '../home.js';
-import { pdfDocument } from '../librerie.js';
+import { pdfCondiviso } from '../librerie.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
 import { Orbita } from '../orbita.js';
 import { Favs } from '../preferiti-comandi.js';
@@ -151,7 +151,7 @@ export function homePanel() {
   });
   const thumb = async (cv, bytes) => {
     try {
-      const d = await pdfDocument({ data: bytes.slice() }).promise;
+      const d = await pdfCondiviso(bytes);
       const p = await d.getPage(1);
       const v0 = p.getViewport({ scale: 1 });
       const v = p.getViewport({ scale: (132 / v0.width) * (window.devicePixelRatio || 1) });
