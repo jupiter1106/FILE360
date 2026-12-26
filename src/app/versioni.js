@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.44',
+    v: '2.45',
     nome: 'Il testo continua nella pagina dopo',
     data: '2026-12-26',
     punti: [
@@ -28,6 +28,20 @@ export const VERSIONI = [
       ['nuovo', 'In Modifica un titolo che resterebbe solo in fondo alla pagina passa alla pagina dopo insieme al suo paragrafo.', 'modifica'],
       ['nuovo', 'In Modifica anche le righe di una scansione passano alla pagina dopo, con le loro lettere vere.', 'modifica'],
       ['corretto', 'In Modifica le righe di una scansione spostate molto più in basso non si sovrappongono più a quelle di prima.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.44',
+    nome: 'Più ordine, meno peso',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Nella home trovi per primi i tuoi strumenti: i preferiti e quelli che usi, sempre nello stesso posto.'],
+      ['meglio', 'Tornare alla home è più rapido e sul telefono consuma meno: si prepara solo quello che si vede.'],
+      ['meglio', 'Sui portatili, in PDF in Excel la pagina e il foglio si guardano uno alla volta, grandi, con due linguette.', 'excel'],
+      ['meglio', 'In Confronta puoi nascondere il pannello di destra e vedere le due versioni più grandi.', 'confronta'],
+      ['meglio', 'Sul telefono il nome dello strumento si legge sempre per intero, anche sugli schermi più piccoli.'],
+      ['corretto', 'In Confronta, sugli schermi piccoli, i nomi dei file e i pulsanti finivano tagliati a destra.', 'confronta'],
+      ['corretto', 'Aprendo la ricerca appena entrato e scrivendo subito, le prime lettere si perdevano: ora restano.'],
     ],
   },
   {

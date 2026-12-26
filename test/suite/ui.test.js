@@ -454,6 +454,14 @@ test('etichette oneste e nomi accessibili: il pulsante principale dice cosa fa; 
   ok(bad.length === 0, 'nomi diversi dall’etichetta: ' + bad.slice(0, 3).join(' · '));
   ok(await page.locator('.tool :is(.find-pii,.btn-run):visible', { hasText: 'Trova i dati sensibili' }).count() === 1, 'due pulsanti identici «Trova i dati sensibili»');
 });
+test('ricerca aperta appena entrati: le lettere scritte prima che arrivi non si perdono, e Invio apre lo strumento', async b => {
+  const { page } = await open(b, 'desk1280');
+  await page.reload(); await page.waitForFunction(() => window.file360?.Cmd || document.querySelector('.orb-pick'));
+  await page.keyboard.press('Control+k'); await page.keyboard.type('unireX'); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+  await page.waitForSelector('.tool .dropzone', { timeout: 10000 }); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => location.hash === '#unisci' && document.activeElement !== document.body), 'aperto ' + await page.evaluate(() => location.hash + ', fuoco su ' + document.activeElement.tagName));
+  await page.keyboard.press('Control+k'); await page.keyboard.type('ocr'); ok(await page.locator('.cmd-input').inputValue() === 'ocr', 'seconda apertura'); ok(!page.errs.length, page.errs.join());
+});
 test('fuoco: dopo la ricerca e dopo la chiusura del risultato non si perde (mai su BODY)', async b => {
   const { page } = await open(b, 'desk1280');
   await page.keyboard.press('Control+k'); await page.keyboard.type('unire'); await page.keyboard.press('Enter'); await page.waitForSelector('.tool .dropzone'); await page.waitForTimeout(300);
@@ -475,6 +483,9 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
 });
 test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
+  // si costruisce solo ciò che si vede: le altre categorie quando si scelgono (o tutte, per la pagina scritta per i motori di ricerca)
+  const nodi = await page.evaluate(() => document.querySelectorAll('*').length); ok(nodi <= 2000, 'elementi nella home: ' + nodi);
+  await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
     return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
   ok(r.n === 51 && r.uniq === 51 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
@@ -499,6 +510,20 @@ test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero
   ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
   await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
   ok(await page.evaluate(() => location.hash) === '#comprimi', 'la funzione in orbita non apre lo strumento');
+});
+test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli usati), sempre nello stesso ordine; chi è nuovo i più usati da tutti', async b => {
+  const { page } = await open(b, 'desk1280');
+  const top = () => page.evaluate(() => [document.querySelector('#orb-top-h').textContent, document.querySelector('.orb-jump a').textContent, [...document.querySelectorAll('#orb-top .orb-bento > a')].map(a => a.dataset.id).join()]);
+  let t = await top(); ok(t[0] === 'I più usati' && t[1] === t[0] && t[2] === 'modifica,comprimi,oscura,word,unisci,excel,firme,migliora', JSON.stringify(t));
+  for (const recenti of [['fatture', 'ocr', 'firme'], ['firme', 'fatture', 'ocr']]) {
+    await page.evaluate(r => { localStorage.setItem('officina-recents', JSON.stringify(r)); localStorage.setItem('officina-favs', '["oscura"]'); }, recenti);
+    await page.reload(); await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached' });
+    t = await top(); ok(t[0] === 'I tuoi strumenti' && t[1] === t[0] && t[2] === 'oscura,ocr,fatture,firme,modifica,comprimi,word,unisci', JSON.stringify(t));
+  }
+  // cambiando categoria e tornando alla home da uno strumento resta tutto al suo posto, senza costruire il resto
+  await page.locator('.orb-cat', { hasText: 'Pagine' }).click(); await page.locator('.tcat:not([hidden]) .intent[data-id="numeri"]').click(); await page.waitForSelector('.tool .dropzone');
+  await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
+  ok(await page.evaluate(() => document.querySelectorAll('*').length) <= 2000 && !page.errs.length, 'al ritorno: ' + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
@@ -1193,6 +1218,7 @@ test('impagina: si tolgono e si riordinano le pagine, il PDF esce con quelle sce
 });
 test('famiglie: Organizza porta con sé Ruota, Dividi e Impagina; si passa dall’una all’altra con il documento già aperto', async b => {
   const { page } = await open(b, 'desk1440');
+  await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));
   ok(await page.locator('.intent.tl[data-id="ruota"]').count() === 1 && await page.locator('.intent.tl[data-id="xbrl"]').count() === 1, 'in home manca un servizio della famiglia');
   await page.fill('.home-search-input', 'ruota'); await page.waitForTimeout(200);
   ok(await page.locator('.tl-w[data-id="ruota"]:not([hidden])').count() === 1, 'la ricerca «ruota» non trova Ruota');

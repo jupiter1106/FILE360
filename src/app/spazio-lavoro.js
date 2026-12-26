@@ -431,7 +431,8 @@ function menuAltro() {
     );
   const v = cur(),
     prima = Flow.vicino(-1),
-    dopo = Flow.vicino(1);
+    dopo = Flow.vicino(1),
+    scrivi = document.querySelector('.sl-barra .sl-comandi');
   m = modal(
     [
       h('h3', { class: 'db-m-name' }, v.name),
@@ -443,6 +444,8 @@ function menuAltro() {
       h(
         'div',
         { class: 'pm-list' },
+        // sui telefoni piccoli «Scrivi» non sta nella barra: è la prima voce qui (sul computer c'è la ricerca in alto)
+        innerWidth <= 640 && scrivi && !scrivi.offsetWidth ? item('spark', 'Scrivi cosa fare', () => Cmd.show()) : null,
         prima ? item('undo', `Annulla: torna a «${prima.label}»`, annulla) : null,
         dopo ? item('redo', `Ripeti: «${dopo.label}»`, ripeti) : null,
         many() ? item('layers', 'Passaggi del documento: cambia, togli, riprendi', () => showHistory()) : null,

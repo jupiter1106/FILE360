@@ -11,9 +11,19 @@
 @media (max-width: 900px){
 .ws-main.xl-split{grid-template-columns:1fr;grid-template-rows:minmax(300px,55dvh) minmax(260px,auto);overflow:visible}
 }
+.xl-ling-r{display:none}
+.ws-main.xl-split[data-stretto]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+[data-stretto] > .xl-ling-r{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+.xl-ling{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:40px;padding:0 8px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}
+.xl-ling[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--ink)}
+/* tutt'e due nella stessa cella: quella che non si guarda resta impaginata (la pagina mantiene misura e punto di lettura) */
+[data-stretto] > .xl-left,[data-stretto] > .xl-right{grid-area:2/1;border-right:0}
+[data-stretto][data-vista="pagina"] > .xl-right,[data-stretto][data-vista="foglio"] > .xl-left{visibility:hidden}
+.xl-vai{display:none;margin-left:auto;gap:4px}
+[data-stretto] .xl-vai{display:flex}
 }
 @layer ds{
-.xl-head{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.xl-head{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
 @media (max-width: 900px){.xl-left{border-right:0;border-bottom:1px solid var(--line)}}
 @media (max-width: 900px){.xl-sheet{max-height:60dvh}}
 }
