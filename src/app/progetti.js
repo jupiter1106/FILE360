@@ -4,7 +4,7 @@ import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { PAGES, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
-import { pdfDocument } from './librerie.js';
+import { pdfCondiviso } from './librerie.js';
 import { nav } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* Progetti: i lavori salvati e la ripresa */
@@ -236,7 +236,7 @@ export const Projects = (() => {
       let c;
       if (src instanceof Uint8Array || isPdf(src)) {
         const bytes = src instanceof Uint8Array ? src : new Uint8Array(await src.arrayBuffer());
-        const d = await pdfDocument({ data: bytes.slice() }).promise;
+        const d = await pdfCondiviso(bytes);
         try {
           const pg = await d.getPage(1),
             v0 = pg.getViewport({ scale: 1 }),

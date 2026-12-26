@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.43',
+    v: '2.44',
     nome: 'Il testo continua nella pagina dopo',
     data: '2026-12-26',
     punti: [
@@ -28,6 +28,18 @@ export const VERSIONI = [
       ['nuovo', 'In Modifica un titolo che resterebbe solo in fondo alla pagina passa alla pagina dopo insieme al suo paragrafo.', 'modifica'],
       ['nuovo', 'In Modifica anche le righe di una scansione passano alla pagina dopo, con le loro lettere vere.', 'modifica'],
       ['corretto', 'In Modifica le righe di una scansione spostate molto più in basso non si sovrappongono più a quelle di prima.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.43',
+    nome: 'Tutto già aperto',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Passi da uno strumento all’altro senza aspettare: il documento si apre una volta sola, anche se è pesante.'],
+      ['meglio', 'Quando scrivi cosa fare e la frase è chiara, vedi solo il comando: spariscono gli strumenti che c’entrano poco.'],
+      ['nuovo', 'Il comando dice quali pagine toccherà, passo per passo, prima di farlo: «pagine 2 e 3 di 3, ne resta 1».'],
+      ['nuovo', 'Se preferisci decidere i dettagli, sotto al comando c’è il pulsante che apre lo strumento giusto.'],
+      ['corretto', 'Se il secondo passaggio di un comando non si può fare, te lo dice subito e non a metà del lavoro.'],
     ],
   },
   {

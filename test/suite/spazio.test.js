@@ -52,6 +52,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('computer: si passa da uno strumento all’altro senza cambiare pagina, e ognuno lavora sul risultato del precedente', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page);
+    // (al fotogramma dopo il montaggio il menu porta in vista lo strumento scelto: si scorre dopo, come farebbe una persona)
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.evaluate(() => { const m = document.querySelector('.sl-menu'); m.__segno = 1; document.querySelector('.sl-m-lista').scrollTop = 120; });
     await scegli(page, 'ordina');
     ok(await page.evaluate(() => document.querySelector('.sl-menu').__segno === 1), 'il menu è stato ridisegnato');

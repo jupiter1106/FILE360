@@ -259,6 +259,7 @@ export class Viewer {
   }
   destroy() {
     this.morto = true;
+    this.task?.cancel();
     clearTimeout(this.rt);
     this.ro.disconnect();
     this.vo?.disconnect();
