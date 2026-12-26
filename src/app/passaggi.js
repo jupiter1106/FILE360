@@ -300,7 +300,7 @@ async function elenco() {
   const riga = (v, n) =>
     h(
       'div',
-      { class: 'ver' + (v === qui ? ' on' : ''), style: n != null && n > l.indexOf(qui) && l.includes(qui) ? { opacity: 0.72 } : {} },
+      { class: 'ver' + (v === qui ? ' on' : ''), style: n != null && n > l.indexOf(qui) && l.includes(qui) ? { opacity: 0.86, borderStyle: 'dashed' } : {} },
       h('span', { class: 'ver-n' }, n == null ? '·' : String(n + 1)),
       h(
         'div',
