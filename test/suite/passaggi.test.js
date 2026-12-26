@@ -3,8 +3,9 @@
 // ci si torna, si ripete, si toglie anche in mezzo o si cambia, e quelli dopo restano. Il motore si prova confrontando i
 // disegni: togliere un passaggio deve dare lo stesso documento che non averlo mai fatto. Se due passaggi hanno toccato la
 // stessa cosa si sceglie. Le pagine tolte non restano nascoste nel file. In Pagine due documenti stanno affiancati: le pagine
-// si trascinano dall'uno all'altro e «Applica» salva tutti e due. Al telefono: barra della selezione su una riga, «Annulla»
-// nella barra, passaggi dal menu «⋯», i due documenti come linguette. Nessun errore in console.
+// si trascinano dall'uno all'altro e «Applica» salva tutti e due. Un passaggio scelto dice
+// quali pagine ha cambiato e le mostra com'erano. Al telefono: barra della selezione su una riga, «Annulla» e «Ripeti»
+// sempre visibile, passaggi in una riga che scorre (o dal menu «⋯»), i due documenti come linguette. Nessun errore in console.
 const { chromium, open, fx, closeAll } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
@@ -212,7 +213,31 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     erroriDi(page);
   });
 
-  await prova('telefono: barra della selezione su una riga, «Annulla» in alto, passaggi dal menu, due documenti a linguette', async () => {
+  await prova('vedi cosa cambia: pagine segnate, punti cerchiati, «Prima» e «Dopo», al computer e al telefono', async () => {
+    await Promise.all(['desk1440', 'iphone13', 'w320'].map(async v => {
+      const { page } = await open(b, v);
+      await carica(page);
+      await page.evaluate(async () => { const F = file360.Flow, pdf = await file360.loadLib(F.current().bytes), f = await pdf.embedFont('Helvetica'); pdf.getPage(1).drawText('AGGIUNTA A MANO', { x: 200, y: 120, size: 14, font: f }); F.push(await pdf.save(), 'x.pdf', 'modifica', 'Testo'); await F.current().letta; await fai('aggiungi numeri in basso'); await fai('elimina la 1'); });
+      const stato = () => page.evaluate(() => ({ riga: document.querySelector('.sl-cambi span')?.textContent, segni: [...document.querySelectorAll('.v-th')].map((x, i) => (x.querySelector('.sl-segno') ? i + 1 : 0)).filter(Boolean).join(), cerchi: document.querySelectorAll('.sl-cambio').length, pagina: document.querySelector('.v-pageno').textContent.trim() }));
+      const attendi = async (riga, segni, cerchi, pagina) => { const t0 = Date.now(); let s; while (Date.now() - t0 < 9000) { s = await stato(); if (s.riga === riga && s.segni === segni && s.cerchi === cerchi && s.pagina === pagina) return; await page.waitForTimeout(60); } throw new Error(`${v}: ${JSON.stringify(s)} invece di ${[riga, segni, cerchi, pagina]}`); };
+      const carta = () => page.evaluate(() => { const c = document.querySelector('.viewer .v-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] < 128; return n; });
+      ok(!(await stato()).riga, v + ': il confronto si apre da solo');
+      await page.click('.sl-pila [aria-label^="Vedi che cosa"]'); await attendi('Pagina 1 eliminata: 1 pagina tolta', '', 0, '1 / 2');
+      await page.locator('.sl-passo[data-n="2"] button').first().click(); await attendi('Numerazione aggiunta: cambiate tutte le 3 pagine', '1,2,3', 1, '1 / 3');
+      await page.click('.sl-cambi [aria-label="Pagina cambiata successiva"]'); await attendi('Numerazione aggiunta: cambiate tutte le 3 pagine', '1,2,3', 1, '2 / 3');
+      await page.locator('.sl-passo[data-n="1"] button').first().click(); await attendi('Testo: cambiata la pagina 2', '2', 1, '2 / 3'); await page.waitForTimeout(300);
+      const dopo = await carta(), lato = t => page.locator('.sl-cambi .seg button', { hasText: t }).click();
+      await lato('Prima'); await page.waitForTimeout(700); const prima = await carta();
+      await lato('Dopo'); await page.waitForTimeout(700);
+      ok(prima < dopo && (await carta()) === dopo, `${v}: «Prima» e «Dopo» disegnano ${prima} e ${dopo}`);
+      await page.click('.sl-cambi [aria-label="Chiudi il confronto"]'); ok(!(await stato()).riga && !(await stato()).segni, v + ': il confronto resta aperto');
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), v + ': la pagina è più larga dello schermo');
+      ok((await page.evaluate(() => file360.Flow.state().n)) === 4, v + ': guardare ha cambiato il documento');
+      erroriDi(page);
+    }));
+  });
+
+  await prova('telefono: barra della selezione su una riga, riga dei passaggi con «Annulla» e «Ripeti», due documenti a linguette', async () => {
     await Promise.all(['iphone13', 'w320'].map(async v => {
       const { page } = await open(b, v);
       await carica(page); await page.click('.sl-apri-menu'); await page.click('.sl-voce[data-id="ordina"]'); await page.waitForSelector('.ord-zona .card');
@@ -225,9 +250,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await page.locator('.toast').getByText('Vedi', { exact: true }).click();
       ok((await page.locator('.pg-altro-doc .card:visible').count()) === 2, v + ': linguetta dell’altro documento');
       await page.click('.stage .btn-run'); await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 20000 });
-      if (v === 'iphone13') { await page.waitForSelector('.sl-annulla:visible'); await page.waitForTimeout(600); await page.click('.sl-annulla'); await page.waitForFunction(() => file360.Flow.state().cur === 0); await page.waitForTimeout(600); }
+      await page.waitForSelector('.sl-pila:visible'); await page.waitForTimeout(600);
+      const tasti = await page.evaluate(() => { const r = document.querySelector('.sl-pila').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return { sopra: r.bottom <= s.top + 1, piccoli: [...document.querySelectorAll('.sl-pila button')].map(e => e.getBoundingClientRect()).filter(q => q.height < 36 || q.width < 36).length }; });
+      ok(tasti.sopra && !tasti.piccoli, `${v}: riga dei passaggi ${JSON.stringify(tasti)}`);
+      await page.click('.sl-pila [aria-label="Annulla"]'); await page.waitForFunction(() => file360.Flow.state().cur === 0); await page.waitForTimeout(600);
+      await page.click('.sl-pila [aria-label="Ripeti"]'); await page.waitForFunction(() => file360.Flow.state().cur === 1); await page.waitForTimeout(600);
+      ok(await page.locator('.sl-pila [aria-label="Annulla"]').isVisible(), v + ': «Annulla» non si vede');
       await page.click('.db-more');
-      if (v === 'iphone13') { await page.locator('.modal .pm-a', { hasText: 'Ripeti' }).click(); await page.waitForFunction(() => file360.Flow.state().cur === 1); await page.waitForTimeout(600); await page.click('.db-more'); }
       await page.locator('.modal .pm-a', { hasText: 'Passaggi del documento' }).click();
       await page.locator('.ver-list [aria-label="Togli questo passaggio"]').click();
       await page.waitForFunction(() => window.pila().length === 1, null, { timeout: 10000 });

@@ -4,7 +4,8 @@ import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { handoff } from './navigazione.js';
-import { mappaPagine, unisci } from './passaggi/unione.js';
+import { confronta, cosaCambia } from './passaggi/confronto.js';
+import { DI_PAGINE, mappaPagine, unisci } from './passaggi/unione.js';
 import { Ricette } from './ricette-cloud-attivita.js';
 /* =====================================================================
    I passaggi del documento (fase 5 della fusione degli strumenti).
@@ -18,9 +19,18 @@ const S = () => docAttivo.S;
 const spazio = () => carica('SpazioLavoro').then(m => m.SpazioLavoro);
 const quali = l => (l.length > 6 ? plural(l.length, 'pagina', 'pagine') : (l.length === 1 ? 'pagina ' : 'pagine ') + l.join(', '));
 
+// per ogni pagina di «dopo», quale pagina di «prima» è. Uno strumento che lavora dentro le pagine le lascia dove sono: se il
+// numero è lo stesso non serve aprire i due documenti
+async function mappa(prima, dopo, letti) {
+  if (prima === dopo || !DI_PAGINE.has(dopo.tool)) {
+    const [a, b] = await Promise.all([prima, dopo].map(async v => (await v.letta, v.pages)));
+    if (a && a === b) return Array.from({ length: a }, (_, i) => i);
+  }
+  return mappaPagine(prima.bytes, dopo.bytes, dopo.tool, letti);
+}
 // per ogni pagina di «prima», dov'è finita (la prima volta) in «dopo»
-async function finita(prima, dopo, tool) {
-  const m = await mappaPagine(prima, dopo, tool);
+async function finita(prima, dopo, letti) {
+  const m = await mappa(prima, dopo, letti);
   return b => {
     const i = m.indexOf(b);
     return i < 0 ? null : i;
@@ -46,27 +56,29 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
   const k = vecchio ? l.indexOf(vecchio) : l.findIndex(v => via.has(v)),
     base = nuovo || l[k - 1],
     fatte = [],
-    conflitti = [];
+    conflitti = [],
+    letti = new Map();
   let nostro = base.bytes,
-    prima = l[vecchio ? k : k - 1].bytes,
+    prima = l[vecchio ? k : k - 1],
     corr;
   if (vecchio) {
-    const dov = await finita(l[k - 1].bytes, prima, vecchio.tool),
-      stesse = await mappaPagine(prima, nostro, 'ordina');
-    corr = (await mappaPagine(l[k - 1].bytes, nostro, nuovo.tool)).map((b, i) => (b == null ? stesse[i] : dov(b)));
-  } else corr = await mappaPagine(prima, nostro, '');
+    const dov = await finita(l[k - 1], prima, letti),
+      m = await mappa(l[k - 1], nuovo, letti),
+      stesse = m.includes(null) ? await mappaPagine(prima.bytes, nostro, 'ordina', letti) : [];
+    corr = m.map((b, i) => (b == null ? stesse[i] : dov(b)));
+  } else corr = await mappa(prima, prima);
   for (let j = vecchio ? k + 1 : k; j < l.length; j++) {
     const v = l[j];
     Busy.set((j - k) / (l.length - k), v.label);
     if (via.has(v)) {
-      const dov = await finita(prima, v.bytes, v.tool);
+      const dov = await finita(prima, v, letti);
       corr = corr.map(b => (b == null ? null : dov(b)));
     } else if (v.passo) {
       const passo = scelteOra(v.passo, corr),
         r = passo && (await Comandi.rifai(nostro, passo));
       if (r?.bytes) fatte.push({ di: v, bytes: (nostro = r.bytes), passo });
     } else {
-      const r = await unisci({ prima, nostro, loro: v.bytes, corr, tool: v.tool });
+      const r = await unisci({ prima: prima.bytes, nostro, loro: v.bytes, corr, tool: v.tool, letti });
       if (r.conflitti.length) conflitti.push({ di: v, pagine: r.conflitti, tutto: r.tutto });
       if (r.tutto) return { base, fatte, conflitti };
       // le aree da oscurare valgono ancora se le pagine sono le stesse; gli altri stati parlano del testo di prima
@@ -74,7 +86,7 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
       fatte.push({ di: v, bytes: (nostro = r.bytes), passo: null, stato: v.tool === 'oscura' && uguali ? v.stato : null });
       corr = r.corr;
     }
-    prima = v.bytes;
+    prima = v;
   }
   return { base, fatte, conflitti };
 }
@@ -119,13 +131,35 @@ function chiedi(nome, c, cambiato) {
   });
 }
 
+/* chi si ferma sulla × di solito sta per premerla: intanto si prepara il documento senza quel passaggio. Solo se è un lavoro
+   breve (documento leggero, niente da comprimere); vale finché la pila resta quella */
+let pronto = null;
+const vale = (l, via) => pronto && via.size === 1 && via.has(pronto.v) && pronto.l.length === l.length && pronto.l.every((x, i) => x === l[i]);
+function anticipa(v) {
+  const l = Flow.pila(),
+    k = l.indexOf(v),
+    via = new Set([v]);
+  if (k < 1 || alLavoro || vale(l, via) || S().rifare) return;
+  if (l.some(x => x.bytes.length > 3e6) || l.slice(k + 1).some(x => ['comprimi', 'pdfa'].includes(x.passo?.fai))) return;
+  const p = (pronto = { v, l, r: rifai(l, { via }).catch(() => null) });
+  setTimeout(() => pronto === p && (pronto = null), 20000);
+}
+let alLavoro = false; // la finestra d'attesa si vede solo se serve: intanto un secondo clic non conta
 // rifà e mette nella pila; true se è andata, false se si è scelto di lasciare com'era
 async function applica(l, nome, opz) {
   const via = new Set(opz.via),
     accettati = new Set();
   let r;
+  if (alLavoro) return null;
   for (;;) {
-    r = await withBusy(opz.nuovo ? 'Rifaccio i passaggi dopo…' : 'Tolgo il passaggio…', () => rifai(l, { ...opz, via }));
+    alLavoro = true;
+    r = await withBusy(
+      opz.nuovo ? 'Rifaccio i passaggi dopo…' : 'Tolgo il passaggio…',
+      async () => (!opz.nuovo && vale(l, via) && (await pronto.r)) || rifai(l, { ...opz, via }),
+      { dopo: 300 },
+    );
+    alLavoro = false;
+    pronto = null;
     if (!r) return null;
     const c = r.conflitti.find(x => !accettati.has(x.di));
     if (!c) break;
@@ -346,4 +380,4 @@ async function elenco() {
   );
 }
 
-export const Passaggi = { togli, cambia, siCambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };
+export const Passaggi = { togli, anticipa, confronta, cosaCambia, cambia, siCambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };

@@ -26,7 +26,7 @@ export async function tornaA(v, come = 'Tornato alla versione') {
   const i = docAttivo.S?.versions.indexOf(v) ?? -1;
   if (i < 0) return toast('Quella versione non è più nella cronologia', 'error');
   await Flow.resumeVersion(i);
-  toast(come === 'Ripetuto' ? `Ripetuto: «${v.label}»` : `${come} ${Flow.numero(v)} · ${v.label}`);
+  if (come) toast(come === 'Ripetuto' ? `Ripetuto: «${v.label}»` : `${come} ${Flow.numero(v)} · ${v.label}`);
 }
 // «v3 · Compresso · −62%», con Anteprima, Scarica, Stampa e Annulla (che torna a «prima»)
 export function avvisaVersione(prima, passi = 1, nota = '') {

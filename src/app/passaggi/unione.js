@@ -11,7 +11,7 @@ const N = x => PDFLib.PDFName.of(x);
 const SALTA = new Set(['/Parent', '/P', '/Popup', '/StructParent', '/StructParents', '/Length', '/Metadata', '/PieceInfo', '/LastModified', '/B']);
 const RIQUADRI = ['MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'ArtBox'];
 // gli strumenti che spostano, tolgono e aggiungono pagine intere: il contenuto resta quello
-const DI_PAGINE = new Set(['ordina', 'ruota', 'unisci', 'dividi']);
+export const DI_PAGINE = new Set(['ordina', 'ruota', 'unisci', 'dividi']);
 
 function impronta(u) {
   let a = 0xdeadbeef ^ u.length,
@@ -25,9 +25,14 @@ function impronta(u) {
 const testo = new TextEncoder();
 
 // un documento aperto, con l'impronta di ogni oggetto (uguale in due file diversi se il contenuto è uguale)
-async function leggi(bytes) {
+const leggi = async bytes => analizza(await loadLib(bytes));
+// lo stesso, ma solo da guardare: rifacendo più passaggi di fila ogni versione si apre una volta (letti: byte → documento)
+function guarda(bytes, letti) {
+  if (!letti.has(bytes)) letti.set(bytes, leggi(bytes));
+  return letti.get(bytes);
+}
+function analizza(pdf) {
   const { PDFRef, PDFDict, PDFArray, PDFStream, PDFPageLeaf } = PDFLib,
-    pdf = await loadLib(bytes),
     ctx = pdf.context,
     memo = new Map();
   const di = o => {
@@ -93,16 +98,16 @@ function mappa(prima, dopo, tool) {
     return (ultima = i);
   });
 }
-export async function mappaPagine(prima, dopo, tool) {
-  return mappa(await leggi(prima), await leggi(dopo), tool);
+export async function mappaPagine(prima, dopo, tool, letti = new Map()) {
+  return mappa(await guarda(prima, letti), await guarda(dopo, letti), tool);
 }
 
 /* prima, nostro, loro: byte dei PDF; corr: per ogni pagina di «nostro», quale pagina di «prima» è (null: non c'era).
    → { bytes, corr: per ogni pagina del risultato quale pagina di «loro» è, conflitti: pagine di «loro» rimaste com'erano,
        tutto: true se il conflitto riguarda il documento intero } */
-export async function unisci({ prima, nostro, loro, corr, tool }) {
+export async function unisci({ prima, nostro, loro, corr, tool, letti = new Map() }) {
   const { PDFDict, PDFArray, PDFRef, PDFRawStream, decodePDFRawStream } = PDFLib;
-  const [B, O, T] = [await leggi(prima), await leggi(nostro), await leggi(loro)],
+  const [B, O, T] = [await guarda(prima, letti), await guarda(nostro, letti), await leggi(loro)],
     ctx = T.ctx,
     mt = mappa(B, T, tool),
     conflitti = new Set();
@@ -320,7 +325,10 @@ export async function unisci({ prima, nostro, loro, corr, tool }) {
     );
   }
   spazza(T.pdf, via);
-  return { bytes: await saveDoc(T.pdf), corr: ordine.map(x => x.t ?? null), conflitti: [...conflitti] };
+  const bytes = await saveDoc(T.pdf);
+  letti.delete(prima);
+  letti.set(bytes, analizza(T.pdf)); // è il «nostro» del passaggio dopo
+  return { bytes, corr: ordine.map(x => x.t ?? null), conflitti: [...conflitti] };
 }
 
 // i campi delle pagine che tornano, se il modulo non ne ha già con quel nome
@@ -349,4 +357,38 @@ function riprendiCampi(O, T, copia, pagine) {
     nome = (d, r) => d.lookup(r)?.get?.(N('T'))?.toString(),
     presenti = new Set(campi.map(r => nome(T.ctx, r)));
   ft.set(N('Fields'), T.ctx.obj([...campi, ...[...radici].filter(r => !presenti.has(nome(O.ctx, r))).map(r => copia.copy(r))]));
+}
+
+/* che cosa ha fatto un passaggio, pagina per pagina: { dove: [{ n, da, nuova, spostata }], tolte, tot }, dove n è la pagina di
+   «dopo» (da 1) e da la stessa pagina in «prima» (null se non c'era) */
+export async function cambiate(prima, dopo, tool) {
+  const letti = new Map(),
+    a = await guarda(prima, letti),
+    b = await guarda(dopo, letti),
+    m = mappa(a, b, tool),
+    ferme = crescenti(m),
+    dove = [];
+  m.forEach((da, i) => {
+    const x = b.pagine[i],
+      y = a.pagine[da];
+    const spostata = da != null && !ferme.has(i);
+    if (da == null || spostata || !uguali(y, x) || y.rot !== x.rot) dove.push({ n: i + 1, da: da == null ? null : da + 1, nuova: da == null, spostata });
+  });
+  const viste = new Set(m);
+  return { dove, tolte: a.pagine.filter((_, i) => !viste.has(i)).length, tot: b.pagine.length };
+}
+// le posizioni della sequenza crescente più lunga: le pagine che sono rimaste in ordine (le altre si sono spostate)
+function crescenti(m) {
+  const code = [], // per ogni lunghezza, la posizione dell'ultimo elemento più piccolo
+    prec = [];
+  m.forEach((x, i) => {
+    if (x == null) return;
+    let k = code.findIndex(j => m[j] >= x);
+    if (k < 0) k = code.length;
+    prec[i] = k ? code[k - 1] : null;
+    code[k] = i;
+  });
+  const r = new Set();
+  for (let i = code.at(-1); i != null; i = prec[i]) r.add(i);
+  return r;
 }

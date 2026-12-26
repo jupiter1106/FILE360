@@ -99,7 +99,8 @@
   .tool[data-spazio] .sl-pagine{min-height:62vh}
   /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
      spuntano tagliate dietro il pulsante (app 48 + barra 52 + pulsante 66) */
-  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - env(safe-area-inset-bottom,0px))}
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - var(--pila,0px) - env(safe-area-inset-bottom,0px))}
+  .tool[data-pila]{--pila:53px}
   /* e il pulsante è pieno: sotto non si intravedono le opzioni */
   .tool[data-spazio] .side-foot{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
@@ -107,10 +108,5 @@
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
-/* telefono: «Annulla» sta nella barra appena c'è un passaggio («Scrivi» gli lascia il posto della parola); Ripeti e i passaggi nel menu «⋯» */
-@media (min-width:376px) and (max-width:640px){
-  .sl-storia[data-si]{display:flex}
-  .sl-storia .sl-ripeti,.sl-storia .sl-versioni,.sl-storia[data-si] ~ .db-acts .sl-comandi > span:last-child{display:none}
-}
 /* telefoni piccoli: «Scrivi» resta con la sola icona, così «Stampa» e «Altre azioni» non escono dallo schermo */
 @media (max-width:375px){.sl-barra .sl-comandi > span:last-child{display:none}}

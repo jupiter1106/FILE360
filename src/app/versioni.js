@@ -15,6 +15,18 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.39',
+    nome: 'Vedi che cosa è cambiato',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Scegli un passaggio e vedi quali pagine ha cambiato: sono segnate, con i punti diversi cerchiati.'],
+      ['nuovo', 'Con «Prima» e «Dopo» confronti la pagina com’era e com’è, senza aprire altre finestre.'],
+      ['nuovo', 'Sul telefono e sul tablet i passaggi stanno in una riga sopra il documento: li scorri col dito, li togli o li cambi.'],
+      ['meglio', 'Sul telefono «Annulla» e «Ripeti» sono sempre a un tocco, anche sugli schermi più piccoli.'],
+      ['meglio', 'Nei documenti lunghi togliere un passaggio è circa tre volte più veloce.'],
+    ],
+  },
+  {
     v: '2.37',
     nome: 'Torna sui tuoi passi',
     data: '2026-12-23',

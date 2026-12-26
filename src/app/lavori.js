@@ -517,7 +517,8 @@ export const Busy = {
     this._gen = v;
   },
   // attesa breve (aprire un file…): finestra semplice; se un lavoro è in secondo piano non ne prende il posto
-  show(title, { cancellable = false, onCancel = null } = {}) {
+  // dopo: millisecondi prima di farsi vedere (i lavori che di solito finiscono prima non fanno lampeggiare la finestra)
+  show(title, { cancellable = false, onCancel = null, dopo = 0 } = {}) {
     if (this.job) return this._retitle(title);
     this.hide();
     this._gen = Stato.gen;
@@ -534,6 +535,11 @@ export const Busy = {
         : null,
       null,
     );
+    if (dopo) {
+      const { el } = this;
+      el.hidden = true;
+      setTimeout(() => (el.hidden = false), dopo);
+    }
     this.quick = !!(Jobs.running && Jobs.running.bg);
     // attesa breve: la barra non resta ferma e vuota (dopo un attimo si vede che si sta lavorando)
     setTimeout(() => {

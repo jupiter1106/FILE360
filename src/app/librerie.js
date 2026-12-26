@@ -74,10 +74,21 @@ export let pdfjsLib = segnaposto('pdfjs'),
   heic2any = segnaposto('heic'),
   LEXICON_IT = segnaposto('lexicon'),
   BRAND_TTF = segnaposto('brandttf');
+/* pdf-lib si ferma ogni tanti oggetti per lasciar respirare la pagina, e ogni pausa costa almeno 4 ms: con i suoi valori (100
+   in lettura, 50 in scrittura) su un documento di 300 pagine le pause durano più del lavoro. Così ne restano poche */
+function menoPause(D) {
+  const { load } = D,
+    { save } = D.prototype;
+  D.load = (b, o) => load.call(D, b, { parseSpeed: 1500, ...o });
+  D.prototype.save = function (o) {
+    return save.call(this, { objectsPerTick: 1000, ...o });
+  };
+}
 // dove ogni libreria lascia i suoi nomi quando si esegue (i suoi script li mettono su window), e come diventano i nomi di qui
 const PRENDI = {
   pdflib: () => {
     PDFLib = window.PDFLib;
+    menoPause(PDFLib.PDFDocument);
     [
       PDFDocument,
       StandardFonts,
