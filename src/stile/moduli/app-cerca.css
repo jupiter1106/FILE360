@@ -25,7 +25,7 @@
 .cmd-footer .cmd-help{white-space:nowrap}
 @media (max-width:640px){.cmd-footer{align-items:flex-start;flex-direction:column;gap:4px}}
 @media (max-width:640px){.cmd-result-row .cmd-item{padding:9px 8px}}
-@media (pointer:coarse){.cmd-footer .cmd-help{display:none}.cmd-head > span:first-child{display:none}.cmd-close{width:auto;height:44px;padding:0 12px;font-size:14px}}
+@media (pointer:coarse){.cmd-footer .cmd-help,.cmd-head>span:first-child{display:none}.cmd-close{width:auto;height:44px;padding:0 12px;font-size:14px}}
 .cmd-item{border-radius:var(--r-sm);transition:background var(--d-1)}
 .cmd-status{color:var(--muted)}
 .cmd-footer{background:var(--surface-2);border-top:1px solid var(--line)}
