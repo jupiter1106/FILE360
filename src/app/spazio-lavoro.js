@@ -8,6 +8,7 @@ import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
+import { apriPannello, pannello } from './spazio-lavoro/pannello.js';
 import { passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
@@ -393,9 +394,11 @@ async function chiudi() {
 
 // «Applica»: lo stesso pulsante principale dello strumento (Applica le modifiche, Comprimi, Converti…), da qui sempre a portata
 function pulsanteStrumento() {
-  const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')].filter(x => x.offsetParent || x.getClientRects().length).pop();
-  return b || null;
+  const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')];
+  // con il pannello di destra chiuso il pulsante c'è ma non si vede: lo preme «Applica» della barra
+  return b.filter(siVede).pop() || b.filter(x => !x.hidden && x.closest('.ws[data-solo] > .side')).pop() || null;
 }
+const siVede = x => !!(x.offsetParent || x.getClientRects().length);
 function altroPrimario() {
   return [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn.primary')].some(x => x.getClientRects().length);
 }
@@ -407,6 +410,7 @@ async function applica() {
   }
   const b = pulsanteStrumento();
   if (b && !b.disabled) b.click();
+  else if (b && !siVede(b)) apriPannello();
   else toast(Stato.strumento ? 'Non ci sono modifiche da applicare' : 'Scegli uno strumento a sinistra: qui stai solo guardando il documento');
 }
 
@@ -695,7 +699,7 @@ function barra(id) {
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
       // un solo pulsante principale: «Applica» si nasconde anche quando lo strumento ne mostra già uno (errore, scelta del file)
-      applicaBtn.hidden = !!b || altroPrimario();
+      applicaBtn.hidden = (!!b && siVede(b)) || altroPrimario();
       applicaBtn.disabled = !d && !(b && !b.disabled);
       applicaBtn.toggleAttribute('data-pronto', d);
       const testo = b ? b.textContent.trim() : '';
@@ -863,7 +867,9 @@ export function vedi() {
       ),
     ),
   );
-  stage.replaceChildren(h('div', { class: 'ws' }, corpo, side));
+  const ws = h('div', { class: 'ws' }, corpo, side);
+  stage.replaceChildren(ws);
+  pannello(ws, VEDI);
   let viewer = null,
     doc = null;
   openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
@@ -941,6 +947,7 @@ export const SpazioLavoro = {
   monta,
   vedi,
   nuovaVersione,
+  pannello: ws => pannello(ws, voceDi(corrente())),
   apriMenu,
   VEDI,
   _ids: idsMenu,
