@@ -277,7 +277,8 @@ export function erase(hi, zones, R, { all = false } = {}) {
         for (let x = 0; x < W; x++) {
           const i = y * W + x;
           if (!(m[i] || g[i] < pap - 12)) continue;
-          for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++) vicino.fill(1, yy * W + Math.max(0, x - r), yy * W + Math.min(W - 1, x + r) + 1);
+          for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++)
+            vicino.fill(1, yy * W + Math.max(0, x - r), yy * W + Math.min(W - 1, x + r) + 1);
         }
     }
     // il colore della carta lontano dall'inchiostro (dove i pixel vicini da riflettere non ci sono)

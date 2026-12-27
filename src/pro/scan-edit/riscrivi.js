@@ -444,7 +444,13 @@ export async function rewrite(
     y1: Math.max(...all.map(z => z.y1)) + sz * 0.06,
   };
   // (nel ritaglio anche le parole degli altri blocchi che si spostano: lì sotto sono già state tolte, non devono ricomparire)
-  const E = sprite ? carta(hi, old.map(o => ({ x0: o.x0, x1: o.x1, y0: o.base - o.size, y1: o.base + o.size * 0.3 })), R) : erase(hi, [...zones, ...also.filter(z => z.x0 < R.x1 && z.x1 > R.x && z.y0 < R.y1 && z.y1 > R.y)], R);
+  const E = sprite
+    ? carta(
+        hi,
+        old.map(o => ({ x0: o.x0, x1: o.x1, y0: o.base - o.size, y1: o.base + o.size * 0.3 })),
+        R,
+      )
+    : erase(hi, [...zones, ...also.filter(z => z.x0 < R.x1 && z.x1 > R.x && z.y0 < R.y1 && z.y1 > R.y)], R);
   if (!E) return done(null);
   // inchiostro: quello delle parole originali
   const inkPx = [];

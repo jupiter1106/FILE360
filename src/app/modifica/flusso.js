@@ -384,8 +384,15 @@ export function modificaFlusso(md) {
     // (se passa la fine di un paragrafo diviso, sotto va lo spazio che c'è di solito fra i paragrafi della colonna)
     const prima = seq[via[0].j - 1],
       sopra = prima ? Math.max(0, via[0].e.top - prima.bot) : -1,
-      bs = (md.pageData.get(pi)?.blocks || []).filter(b => b.kind !== 'cell' && b.srcs?.length).map(b => ({ top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })).sort((a, b) => a.top - b.top),
-      tra = bs.slice(1).map((e, k) => e.top - bs[k].bot).filter(g => g >= lh * 0.5 && g < lh * 3).sort((a, b) => a - b),
+      bs = (md.pageData.get(pi)?.blocks || [])
+        .filter(b => b.kind !== 'cell' && b.srcs?.length)
+        .map(b => ({ top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) }))
+        .sort((a, b) => a.top - b.top),
+      tra = bs
+        .slice(1)
+        .map((e, k) => e.top - bs[k].bot)
+        .filter(g => g >= lh * 0.5 && g < lh * 3)
+        .sort((a, b) => a - b),
       spazio = sopra >= lh * 0.5 && !via[0].k ? sopra : tra.length ? tra[tra.length >> 1] : lh * 0.6;
     let y = cima;
     for (const { e, j, k } of via) {

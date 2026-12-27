@@ -19,10 +19,26 @@ export const VERSIONI = [
     nome: 'Il testo scorre da solo',
     data: '2026-12-27',
     punti: [
-      ['nuovo', 'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche premendo Invio: si continua a scrivere lì. «Annulla» lo riporta com’era.', 'modifica'],
-      ['nuovo', 'In Modifica, quando anche l’ultima pagina è piena, se ne aggiunge una in fondo per il testo che continua; se poi resta vuota, non si salva.', 'modifica'],
-      ['meglio', 'In Modifica le righe di una scansione passate alla pagina dopo restano testo: si cambiano come le altre, sempre con le lettere vere. Anche un paragrafo già modificato si divide fra due pagine.', 'modifica'],
-      ['corretto', 'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre delle lettere, fili ai bordi o lettere tagliate.', 'modifica'],
+      [
+        'nuovo',
+        'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche premendo Invio: si continua a scrivere lì. «Annulla» lo riporta com’era.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica, quando anche l’ultima pagina è piena, se ne aggiunge una in fondo per il testo che continua; se poi resta vuota, non si salva.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le righe di una scansione passate alla pagina dopo restano testo: si cambiano come le altre, sempre con le lettere vere. Anche un paragrafo già modificato si divide fra due pagine.',
+        'modifica',
+      ],
+      [
+        'corretto',
+        'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre delle lettere, fili ai bordi o lettere tagliate.',
+        'modifica',
+      ],
     ],
   },
   {
