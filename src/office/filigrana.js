@@ -191,6 +191,7 @@ export async function startFiligrana(stage, files) {
     }
     v.refresh();
   };
+  const punto = () => v.mostra(o.layout === 'bottom' ? 1 : 0.5);
   onLeave(() => v.destroy());
   Flow.trackTool(() => JSON.stringify({ ...o, image: o.image?.name }));
   const txt = h('input', {
@@ -275,9 +276,9 @@ export async function startFiligrana(stage, files) {
   });
   const rngBox = h('div', { style: { marginTop: '8px' }, hidden: o.pages !== 'range' }, rng);
   drawKind();
-  workspace(
+  const ws = workspace(
     stage,
-    v.el,
+    h('div', { class: 'ws-main vw' }, v.el),
     [
       gia
         ? h(
@@ -317,6 +318,7 @@ export async function startFiligrana(stage, files) {
           v => {
             o.layout = v;
             later();
+            punto();
           },
         ),
       ),
@@ -347,6 +349,9 @@ export async function startFiligrana(stage, files) {
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('type', 18), 'Applica la filigrana')],
   );
+  // sul telefono l'anteprima resta ferma in alto, sul punto dove cade la filigrana
+  v.ferma(ws);
+  punto();
   later(false);
   await v.render();
   async function run() {
