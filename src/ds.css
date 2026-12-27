@@ -1753,33 +1753,36 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .orb-il .o-flow{height:2px;background:repeating-linear-gradient(90deg,color-mix(in oklch,var(--c) 45%,white) 0 5px,transparent 5px 10px)}
 /* i è largo quanto il filo e il punto gli sta all'inizio: si muove con transform, che fa la scheda grafica. Con «left» la home
    ricalcolava stile e impaginazione a ogni fotogramma finché la scena era in vista (sul telefono sempre: 200 ms ogni 2,5 s) */
-.orb-il .o-flow i{position:absolute;top:-3px;left:0;width:100%;height:8px;animation:o-beam 1.8s linear infinite;animation-delay:var(--d,0s)}
+.orb-il .o-flow i{position:absolute;top:-3px;left:0;width:100%;height:8px;animation:o-beam 1.8s linear infinite;animation-delay:calc(var(--d,0s) - 1.8s)}
 .orb-il .o-flow i::before{content:"";position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
 .orb-il .o-cellg>span{height:19px;border-radius:4px;background:oklch(.95 .02 155);display:flex;align-items:center;justify-content:flex-end;padding:0 5px;font:600 9.5px/1 'IBM Plex Mono',monospace;color:oklch(.32 .06 155);overflow:hidden}
 .orb-il .o-cellg>span.o-h{background:oklch(.55 .14 155);color:#fff;justify-content:flex-start}
 .orb-il .o-ring{border-radius:50%;border:2px solid var(--c)}
 .orb-il .o-code b{color:oklch(.8 .12 300);font-weight:600}
 .orb-il .o-stamp{padding:6px 10px;border:2.5px solid var(--c);border-radius:6px;color:var(--c);font:700 9.5px/12px 'IBM Plex Mono',monospace;letter-spacing:.06em;background:rgb(255 255 255/.7);text-align:center}
-.orb-il .o-mark{background:linear-gradient(transparent 55%,oklch(.86 .15 355/.6) 55%) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease var(--d,0s) infinite}
-.orb-il .o-hl{background:linear-gradient(oklch(.92 .15 100/.85),oklch(.92 .15 100/.85)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease var(--d,0s) infinite}
-.orb-il .o-hlv{background:linear-gradient(oklch(.88 .09 300/.8),oklch(.88 .09 300/.8)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease var(--d,0s) infinite}
+.orb-il .o-mark{background:linear-gradient(transparent 55%,oklch(.86 .15 355/.6) 55%) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite}
+.orb-il .o-hl{background:linear-gradient(oklch(.92 .15 100/.85),oklch(.92 .15 100/.85)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite}
+.orb-il .o-hlv{background:linear-gradient(oklch(.88 .09 300/.8),oklch(.88 .09 300/.8)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite}
 /* come o-hlv, per una parola sola (non va a capo): cresce con transform, senza ricalcoli a ogni fotogramma */
 .orb-il .o-ev{position:relative;display:inline-block;isolation:isolate}
-.orb-il .o-ev::before{content:"";position:absolute;inset:0;z-index:-1;background:oklch(.88 .09 300/.8);transform-origin:0 50%;animation:o-gx var(--T,4.4s) ease var(--d,0s) infinite both}
-.orb-il .o-hlr{background:linear-gradient(oklch(.9 .07 25/.9),oklch(.9 .07 25/.9)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease var(--d,0s) infinite}
-.orb-il .o-hlg{background:linear-gradient(oklch(.9 .08 155/.9),oklch(.9 .08 155/.9)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease var(--d,0s) infinite}
-.orb-il .o-rd{display:inline-block;height:11px;vertical-align:-1px;border-radius:2px;background:oklch(.2 .04 288);transform-origin:0 50%;animation:o-gx var(--T,4.4s) cubic-bezier(.65,0,.35,1) var(--d,0s) infinite both}
+.orb-il .o-ev::before{content:"";position:absolute;inset:0;z-index:-1;background:oklch(.88 .09 300/.8);transform-origin:0 50%;animation:o-gx var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite both}
+.orb-il .o-hlr{background:linear-gradient(oklch(.9 .07 25/.9),oklch(.9 .07 25/.9)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite}
+.orb-il .o-hlg{background:linear-gradient(oklch(.9 .08 155/.9),oklch(.9 .08 155/.9)) no-repeat;background-size:0 100%;animation:o-mark var(--T,4.4s) ease calc(var(--d,0s) - var(--T,4.4s)) infinite}
+.orb-il .o-rd{display:inline-block;height:11px;vertical-align:-1px;border-radius:2px;background:oklch(.2 .04 288);transform-origin:0 50%;animation:o-gx var(--T,4.4s) cubic-bezier(.65,0,.35,1) calc(var(--d,0s) - var(--T,4.4s)) infinite both}
 .orb-il .o-car{display:inline-block;width:2px;height:13px;vertical-align:-2px;margin-left:1px;background:var(--c);animation:o-blink 1s steps(1) infinite}
-.orb-il .o-tw{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;animation:o-tw var(--T,4.4s) steps(var(--n,14)) var(--d,0s) infinite both}
+.orb-il .o-tw{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;animation:o-tw var(--T,4.4s) steps(var(--n,14)) calc(var(--d,0s) - var(--T,4.4s)) infinite both}
 @property --num{syntax:'<integer>';inherits:false;initial-value:0}
-.orb-il .o-a{animation-duration:var(--T,4.4s);animation-iteration-count:infinite;animation-delay:var(--d,0s);animation-fill-mode:both;animation-timing-function:cubic-bezier(.65,0,.35,1)}
+/* i ritardi delle scene sono negativi (--d meno un ciclo): ogni scena parte già nel suo giro, identico a tutti i giri
+   successivi. Con un ritardo positivo Chrome ricalcolava a ogni fotogramma, sul processore principale, tutte le
+   animazioni finché l'ultimo ritardo non scadeva (fino a 1,4 s dopo ogni ritorno alla home: 106 ricalcoli invece di 52) */
+.orb-il .o-a{animation-duration:var(--T,4.4s);animation-iteration-count:infinite;animation-delay:calc(var(--d,0s) - var(--T,4.4s));animation-fill-mode:both;animation-timing-function:cubic-bezier(.65,0,.35,1)}
 .orb-il .o-up{animation-name:o-up}
 .orb-il .o-gx{animation-name:o-gx;transform-origin:0 50%}
 .orb-il .o-gy{animation-name:o-gy;transform-origin:50% 100%;animation-timing-function:cubic-bezier(.3,1.35,.5,1)}
 .orb-il .o-pp{animation-name:o-pp;animation-timing-function:cubic-bezier(.3,1.6,.5,1)}
 .orb-il .o-rt{animation-name:o-rt}
 .orb-il .o-spin{animation:o-spin 3s linear infinite}
-.orb-il .o-cnt{counter-reset:k var(--num);animation:o-cnt var(--T,4.4s) cubic-bezier(.4,0,.2,1) var(--d,0s) infinite both}
+.orb-il .o-cnt{counter-reset:k var(--num);animation:o-cnt var(--T,4.4s) cubic-bezier(.4,0,.2,1) calc(var(--d,0s) - var(--T,4.4s)) infinite both}
 /* la barra scorre a sinistra dentro la sua guida e da arancio diventa verde: solo transform e opacity */
 .orb-il .o-shrink{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,oklch(.75 .17 70),oklch(.7 .2 40));animation:o-shrink var(--T,4.4s) cubic-bezier(.7,0,.3,1) infinite}
 .orb-il .o-shrink::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(270deg,var(--o-g2),var(--o-g1) 14%);animation:o-verde var(--T,4.4s) cubic-bezier(.7,0,.3,1) infinite}
