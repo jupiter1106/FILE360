@@ -1726,8 +1726,8 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
   .orb-pick{padding:0 var(--s-4)}
   .orb-bento{grid-template-columns:1fr;grid-auto-rows:auto}
   .orb-bento > .w2,.orb-bento > .h2{grid-column:auto;grid-row:auto}
-  .orb-bx.w2:not(.h2) .orb-il{width:auto;height:150px}
-  .orb-bx .orb-il,.orb-bx.h2 .orb-il{height:150px;flex:none}
+  .orb-bx.w2:not(.h2) .orb-il{width:auto;height:var(--il-h,150px)}
+  .orb-bx .orb-il,.orb-bx.h2 .orb-il{height:var(--il-h,150px);flex:none}
   .orb-bx.h2 .orb-bt,.orb-sel-h h3{font-size:22px;line-height:28px}.orb-bx.h2 .orb-bd{font-size:14px;line-height:21px}
   .orb-cats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(var(--s-4) * -1) var(--s-5);padding:0 var(--s-4) var(--s-2)}
   /* categorie in pillole su una riga (il numero dei servizi è già nel titolo della sezione) */
@@ -2027,10 +2027,10 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 .orb-net-h h2{font-size:clamp(24px,2.6vw,32px)}
 @media (min-width:721px){.orb-net-c{padding:var(--s-4) var(--s-5);grid-template-columns:260px minmax(0,1fr)}.orb-net-il{height:132px}.orb-net-t b{font-size:18px;line-height:24px}}
 /* la scena occupa tutto lo spazio libero del riquadro ed è centrata: la scala la calcola lo script su larghezza E altezza */
-.orb-il{position:relative;display:block;--o-g1:oklch(.72 .15 160);--o-g2:oklch(.66 .16 165);--txt:oklch(.2 .05 288);--txt2:oklch(.46 .04 290);--line:oklch(.91 .018 295);container:orbil/inline-size;color:var(--txt);flex:1 1 auto;height:auto;min-height:96px;margin-top:var(--s-1)}
+.orb-il{position:relative;display:block;--o-g1:oklch(.72 .15 160);--o-g2:oklch(.66 .16 165);--txt:oklch(.2 .05 288);--txt2:oklch(.46 .04 290);--line:oklch(.91 .018 295);container:orbil/inline-size;color:var(--txt);flex:1 1 auto;height:auto;min-height:min(96px,var(--il-h,96px));margin-top:var(--s-1)}
 .orb-bx.w2:not(.h2) .orb-il{flex:none;margin:0;width:250px;height:auto}
 @media (max-width:720px){
-  .orb-bx .orb-il,.orb-bx.h2 .orb-il,.orb-bx.w2:not(.h2) .orb-il{flex:none;height:150px}
+  .orb-bx .orb-il,.orb-bx.h2 .orb-il,.orb-bx.w2:not(.h2) .orb-il{flex:none;height:var(--il-h,150px)}
   .orb-bt,.orb-bx.h2 .orb-bt{font-size:22px;line-height:28px}
   .orb-bd,.orb-bx.h2 .orb-bd{font-size:14px;line-height:21px}
 }
@@ -2338,7 +2338,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .tool-attesa .spinner-brand{width:40px;height:40px;margin:0}
 /* «Tutti i servizi»: una sezione lontana dallo schermo non si stila né si impagina finché non ci si avvicina (ricerca,
    scorrimento e apertura della home più leggeri); il margine di ritaglio lascia intere ombre e sollevamenti delle schede */
-.orb-tutti .orb-grp{content-visibility:auto;contain-intrinsic-size:auto 720px;overflow-clip-margin:40px}
+.orb-tutti .orb-grp{content-visibility:auto;contain-intrinsic-size:auto min(720px,127vw);overflow-clip-margin:40px}
 
 /* ---------- Modifica › «Da un altro file» e «Ritaglia l'immagine» ---------- */
 .df{display:flex;flex-direction:column;gap:var(--s-3)}
@@ -2352,10 +2352,11 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 /* barra degli strumenti del visore che scorre di lato (telefono e tablet): l'ultimo comando visibile sfuma, così si capisce
    che ce ne sono altri; lo spazio a destra lascia arrivare l'ultimo comando fuori dalla sfumatura */
 @media (max-width:980px){.v-bar:not([data-ha~="mode-seg"]),.v-bar[data-ha~="mode-seg"] .v-tools{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:28px}}
-/* home sul telefono: «I più usati» e «Tutti i servizi» in due colonne compatte (stesse schede e illustrazioni, più basse),
+/* home sul telefono: «I più usati» e «Tutti i servizi» in due colonne compatte (stesse schede e illustrazioni, più basse:
+   la scena, larga quanto la colonna, è alta 72 px e il suo riquadro 84 invece di 150),
    la descrizione su due righe; la stellina dei preferiti nell'angolo, lontana dall'etichetta */
 @media (max-width:640px){
-  .orb-bento{gap:var(--s-2);grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:calc(50% - 22px);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--s-1)}
+  .orb-bento{--il-h:84px;gap:var(--s-2);grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:calc(50% - 22px);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--s-1)}
   .orb-bento .orb-bx,.orb-bento .orb-bx.w2:not(.h2){padding:var(--s-3) var(--s-3) 0;gap:4px;border-radius:var(--r-lg)}
   .orb-bento .orb-bx .orb-bt,.orb-bento .orb-bx.h2 .orb-bt{font-size:15px;line-height:19px}
   .orb-bento .orb-bx .orb-bd,.orb-bento .orb-bx.h2 .orb-bd{font-size:13px;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -2366,4 +2367,5 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
      la home sul telefono resta entro 6 schermate (seconda valutazione del 17/12, gruppo C) */
   .seo-why,.work-row .wr-l{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;gap:var(--s-2)}
   .orb-bento>*,.seo-why .why,.work-row .wr-l>.wk{flex:0 0 84%;scroll-snap-align:start}
+  .seo-home{margin-top:var(--s-8)}
 }
