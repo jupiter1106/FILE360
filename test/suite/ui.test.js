@@ -358,14 +358,24 @@ test('telefono: nessuno scorrimento laterale a 320 px e comandi principali di al
     ok(r.over <= 0, `«${id || 'home'}» scorre di lato di ${r.over} px`); ok(r.bad.length === 0, `«${id || 'home'}» comandi piccoli: ${r.bad.slice(0, 4).join(', ')}`);
   }
 });
-test('telefono: la home sta in 6 schermate (schede che scorrono di lato), senza scorrimento laterale della pagina', async b => {
-  const { page } = await open(b, 'iphone13'); await page.waitForTimeout(1500);
-  // si scorre fino in fondo: le sezioni lontane si disegnano solo quando arrivano (content-visibility)
-  for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 700); await page.waitForTimeout(120); }
-  await page.waitForTimeout(600);
-  const r = await page.evaluate(() => ({ schermate: document.querySelector('#main').scrollHeight / innerHeight, lato: document.documentElement.scrollWidth > innerWidth + 1,
-    scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
-  ok(r.schermate <= 6.2 && !r.lato && r.scorrono.every(Boolean), JSON.stringify(r));
+test('telefono: la home sta in 6 schermate su iPhone 13 e in 7,3 su iPhone SE, anche con l’invito a installare l’app, senza scorrimento laterale', async b => {
+  // il file unico non ha i testi del sito (domande, perché): sul sito si conta circa 0,3 schermate in più (iPhone 13 ≈5,9, SE ≈7,3)
+  for (const [dev, max] of [['iphone13', 6], ['iphoneSE', 7.3]]) {
+    const { page } = await open(b, dev); await page.waitForTimeout(1500);
+    // l'invito «Usala come un'app» compare solo in https (qui il server è http): se ne mette uno uguale a quello di InstallTip
+    await page.evaluate(() => { const w = document.querySelector('section.wb'); if (!w || document.querySelector('.inst-tip')) return;
+      const t = document.createElement('div'); t.className = 'inst-tip';
+      t.innerHTML = '<span class="inst-ic"><span class="ic" style="width:20px;height:20px"></span></span><div class="inst-t"><b>Usala come un’app</b><span class="muted small">Si apre a tutto schermo, apre i tuoi file e funziona anche senza internet.</span></div><button type="button" class="btn primary sm">Come si fa</button><button class="icon-btn" aria-label="Chiudi"></button>';
+      w.prepend(t); });
+    // si scorre fino in fondo: le sezioni lontane si disegnano solo quando arrivano (content-visibility)
+    for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 700); await page.waitForTimeout(120); }
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => ({ schermate: document.scrollingElement.scrollHeight / innerHeight, invito: Math.round(document.querySelector('.inst-tip')?.getBoundingClientRect().height || 0), lato: document.documentElement.scrollWidth > innerWidth + 1,
+      scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
+    if (process.env.VEDI) console.log(dev, JSON.stringify(r));
+    ok(r.schermate <= max && r.invito > 0 && !r.lato && r.scorrono.every(Boolean), dev + ' ' + JSON.stringify(r));
+    await page.context().close();
+  }
 });
 test('telefono: i campi hanno testo di almeno 16 px (nessuno zoom involontario)', async b => {
   const { page } = await open(b, 'iphone13');
