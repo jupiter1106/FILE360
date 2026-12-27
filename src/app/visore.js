@@ -80,7 +80,8 @@ export class Viewer {
     this.thumbs = h('div', { class: 'v-thumbs' });
     this.thumbBtns = [];
     this.velate = miniature;
-    this.fascia();
+    this.fascia(false);
+    this.daFare = true; // le miniature si disegnano dopo la prima pagina (render)
     this.el = h('div', { class: 'viewer' }, this.thumbs, h('div', { class: 'v-main' }, this.bar, this.scroll, this.float));
     // tasto destro (o pressione lunga) sulla pagina o su una miniatura: le azioni sulla pagina (menu-pagina.js)
     if (menu)
@@ -94,13 +95,14 @@ export class Viewer {
       this.posto();
       if (this.zoom == null) {
         clearTimeout(this.rt);
-        this.rt = setTimeout(() => this.render(), 120);
+        // il primo avviso arriva appena montato: se il posto è quello della pagina già disegnata (o che si sta disegnando) non si rifà
+        this.rt = setTimeout(() => this.spazio() !== this.mis && this.render(), 120);
       }
     });
     this.ro.observe(this.scroll);
   }
-  // le miniature, una per pagina: quelle che ci sono già si ridisegnano al loro posto
-  fascia() {
+  // le miniature, una per pagina: quelle che ci sono già si ridisegnano al loro posto (disegna: subito, o quando si richiama)
+  fascia(disegna = true) {
     const N = this.doc.numPages;
     while (this.thumbBtns.length > N) this.thumbBtns.pop().remove();
     for (let i = 1; i <= N; i++) {
@@ -111,16 +113,19 @@ export class Viewer {
         this.thumbBtns.push(b);
         this.thumbs.append(b);
       }
-      lazyThumb(this.doc.pdfjs, i, b.querySelector('canvas'), 96, 128);
+      if (disegna) lazyThumb(this.doc.pdfjs, i, b.querySelector('canvas'), 96, 128);
     }
   }
   // lo stesso documento dopo un passaggio: si cambia sotto gli occhi, senza rifare il visore (chi chiama chiude quello di prima)
+  // prima la pagina che si guarda; le miniature, che impegnano lo stesso motore, subito dopo
   cambia(doc) {
     this.doc = doc;
     this.page = clamp(Flow.takeWantPage() || this.page, 1, doc.numPages);
-    this.fascia();
-    this.render();
+    this.fascia(false);
+    this.daFare = true;
+    const pagina = this.render();
     this.thumbBtns[this.page - 1].scrollIntoView({ block: 'nearest' });
+    return pagina;
   }
   toPt(e) {
     const r = this.overlay.getBoundingClientRect();
@@ -132,8 +137,43 @@ export class Viewer {
     this.beforeChange?.();
     this.page = n;
     this.render();
-    this.scroll.scrollTop = 0;
+    if (!this.qui()) this.scroll.scrollTop = 0;
     this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
+  }
+  /* su telefono e tablet (stile: data-ferma) l'anteprima resta in vista mentre sotto scorrono le opzioni; sul telefono è larga;
+     mostra(0…1) porta in vista il punto della pagina che si sta cambiando (0 in alto, 1 in fondo) */
+  ferma(ws) {
+    const main = document.querySelector('#main'),
+      vv = window.visualViewport;
+    ws.dataset.ferma = main.dataset.ferma = '';
+    // con la tastiera aperta l'anteprima si accorcia, così il campo dove si scrive resta in vista
+    const tastiera = () => {
+      const su = innerHeight - vv.height > 120 && vv.scale === 1;
+      if (su) ws.style.setProperty('--ferma', Math.max(140, Math.round(vv.height * 0.42)) + 'px');
+      else ws.style.removeProperty('--ferma');
+    };
+    vv?.addEventListener('resize', tastiera);
+    this.lascia = () => {
+      vv?.removeEventListener('resize', tastiera);
+      delete main.dataset.ferma;
+    };
+  }
+  // l'anteprima è ferma, con la pagina larga quanto lo schermo (le stesse misure dello stile)
+  qui() {
+    return !!this.lascia && innerWidth <= 640 && innerHeight >= 500;
+  }
+  mostra(punto, subito = false) {
+    this.punto = punto;
+    if (!this.qui() || !this.vw) return;
+    const s = this.scroll,
+      alta = s.clientHeight - parseFloat(getComputedStyle(s).paddingBottom);
+    s.scrollTo({
+      top: this.pageEl.offsetTop + punto * this.pageEl.offsetHeight - alta / 2,
+      behavior: subito || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }
+  spazio() {
+    return this.scroll.clientWidth + 'x' + this.scroll.clientHeight;
   }
   // poco posto (portatile con menu e pannello aperti): via le miniature, e le barre della pagina e dello strumento
   // diventano piccole; con pochissimo (PDF in Excel) restano solo le pagine. Si ricava dalla larghezza di tutto il visore,
@@ -150,7 +190,7 @@ export class Viewer {
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
   larga() {
     if (this.accanto && !this.modo) return false;
-    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.solo();
+    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.qui() || this.solo();
   }
   solo() {
     return innerWidth > 980 && !!this.el.closest('.ws[data-solo]');
@@ -192,11 +232,24 @@ export class Viewer {
   disegnaVelo(el, v) {
     if (v.k && !this.morto) this.onOverlay?.(el._i - 1, el, v.k, v.W, v.H, true);
   }
+  // la pagina, poi (la prima volta o cambiato il documento) le miniature; se un altro disegno l'ha superata ci pensa quello
   async render() {
+    let fatto = true;
+    try {
+      fatto = await this.disegna();
+    } finally {
+      if (fatto && this.daFare && !this.morto) {
+        this.daFare = false;
+        this.fascia();
+      }
+    }
+  }
+  // false se non serve più: visore chiuso o superata da un altro disegno
+  async disegna() {
     // un visore chiuso non disegna più: il documento può essere già stato distrutto (cambio di strumento)
-    if (this.morto) return;
+    if (this.morto) return false;
     await librerie('pdfjs');
-    if (this.morto || this.doc.pdfjs?._transport?.destroyed) return;
+    if (this.morto || this.doc.pdfjs?._transport?.destroyed) return false;
     const gen = ++this.rgen;
     const src = this.pageSource ? this.pageSource(this.page) : null;
     let page;
@@ -206,7 +259,7 @@ export class Viewer {
       page = await this.doc.pdfjs.getPage(this.page);
     }
     const srcKey = src ? src.key : 'orig';
-    if (gen !== this.rgen) return;
+    if (gen !== this.rgen) return false;
     const v1 = page.getViewport({ scale: 1 });
     this.vw = v1.width;
     this.vh = v1.height;
@@ -214,8 +267,9 @@ export class Viewer {
     const larga = this.larga();
     // alla larghezza la pagina scorre: il posto della barra di scorrimento è fisso, sennò comparendo la rimpicciolirebbe
     this.scroll.style.scrollbarGutter = larga ? 'stable' : '';
+    this.mis = this.spazio();
     // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto()); 20 fra le due pagine affiancate
-    const largo = this.scroll.clientWidth - (innerWidth > 980 && this.el.hasAttribute('data-corta') ? 24 : 48),
+    const largo = this.scroll.clientWidth - ((innerWidth > 980 && this.el.hasAttribute('data-corta')) || this.qui() ? 24 : 48),
       sw = this.accanto ? (largo - 20) / 2 : largo,
       sh = this.scroll.clientHeight - 110;
     // la misura di una pagina larga w e alta h; sugli schermi grandi non oltre una comoda da leggere
@@ -236,6 +290,7 @@ export class Viewer {
     // set geometry immediately so the overlay is usable while rendering
     this.pageEl.style.width = v1.width * this.cur + 'px';
     this.pageEl.style.height = v1.height * this.cur + 'px';
+    if (this.punto != null) this.mostra(this.punto, true);
     this.pageLabel.textContent = `${this.page} / ${this.doc.numPages}`;
     this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
     this.prevBtn.disabled = this.page <= 1;
@@ -247,10 +302,10 @@ export class Viewer {
     try {
       await this.task.promise;
     } catch (e) {
-      if (e?.name === 'RenderingCancelledException') return;
+      if (e?.name === 'RenderingCancelledException') return false;
       throw e;
     }
-    if (gen !== this.rgen) return;
+    if (gen !== this.rgen) return false;
     this.canvas.width = c.width;
     this.canvas.height = c.height;
     this.k = c.width / v1.width;
@@ -258,9 +313,11 @@ export class Viewer {
     this.rendered = this.page;
     this.renderedKey = srcKey;
     this.onChange?.(this.page);
+    return true;
   }
   destroy() {
     this.morto = true;
+    this.lascia?.();
     this.task?.cancel();
     clearTimeout(this.rt);
     this.ro.disconnect();

@@ -35,4 +35,17 @@
 @media (max-width:640px){
 .tool[data-ha~="docbar"] .v-scroll{padding-top:8px}
 }
+/* anteprima ferma su telefono e tablet (visore.js, ferma()): resta in vista e le opzioni scorrono sotto; sul telefono è larga
+   quanto lo schermo. Per restare ferma non deve avere intorno né un riquadro che scorre (#main) né una griglia che la chiude */
+@media (max-width:980px) and (min-height:500px){
+#main[data-ferma]{overflow:clip visible}
+.ws[data-ferma]{display:block;--ferma:clamp(46svh,(100vw - 640px)*99,58svh)}
+.tool .ws[data-ferma] > .ws-main.vw{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;height:var(--ferma);min-height:0;box-shadow:0 1px 0 var(--line)}
+.ws[data-ferma] .side-scroll *{scroll-margin:calc(var(--ferma) + 20px) 0 96px}
+}
+@media (max-width:640px) and (min-height:500px){
+.tool .ws[data-ferma] .v-scroll{padding:8px 12px 56px}
+.ws[data-ferma] .v-float > .v-zoomctl,.ws[data-ferma] .v-float > .v-zoomctl + .v-altro > .vsep{display:none}
+.ws[data-ferma] .v-float{bottom:6px}
+}
 }

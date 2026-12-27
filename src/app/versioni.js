@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.48',
+    v: '2.49',
     nome: 'Il testo scorre da solo',
     data: '2026-12-27',
     punti: [
@@ -39,6 +39,21 @@ export const VERSIONI = [
         'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre, fili ai bordi o lettere tagliate.',
         'modifica',
       ],
+    ],
+  },
+  {
+    v: '2.48',
+    nome: 'Subito a schermo',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Nei file pesanti le modifiche si vedono quasi subito: ruoti, numeri o togli una pagina e il risultato è già lì.'],
+      ['meglio', 'Le pagine scansionate e le foto compaiono prima, in tutti gli strumenti.'],
+      [
+        'meglio',
+        'Sul telefono, in Numeri di pagina la pagina è larga quanto lo schermo e resta ferma in alto mentre scorri le opzioni: si sposta da sola sul punto che stai cambiando.',
+        'numeri',
+      ],
+      ['meglio', 'Sul telefono anche Filigrana ha l’anteprima grande e sempre in vista.', 'filigrana'],
     ],
   },
   {
