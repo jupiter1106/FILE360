@@ -26,6 +26,31 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.47',
+    nome: 'Opzioni a portata di dito',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'Sul telefono «Opzioni», accanto al pulsante principale, porta su le scelte dello strumento: non scorri più tutte le pagine.'],
+      ['meglio', 'In Migliora i nomi «Originale» e «Migliorata» stanno sopra la pagina e non ne coprono più il testo.', 'migliora'],
+      ['meglio', 'In Estrai dati i pulsanti per copiare sono più grandi, comodi da toccare.', 'estrai'],
+      ['corretto', 'Dividendo un PDF sul telefono, il pulsante «Applica le modifiche» finiva fuori dallo schermo.', 'dividi'],
+      ['corretto', 'In Confronta, sui telefoni piccoli, i nomi dei file e lo stato della lettura si leggono.', 'confronta'],
+    ],
+  },
+  {
+    v: '2.46',
+    nome: 'Due letture sono meglio di una',
+    data: '2026-12-27',
+    punti: [
+      [
+        'meglio',
+        'Fax e scansioni sgranate si leggono meglio, soprattutto importi, date e codici: le parole incerte vengono rilette una seconda volta.',
+        ['ocr', 'word', 'excel', 'modifica'],
+      ],
+      ['meglio', 'La seconda lettura avviene sul tuo dispositivo: la prima volta si scaricano circa 9 MB, poi funziona anche senza rete.', 'ocr'],
+    ],
+  },
+  {
     v: '2.45',
     nome: 'Il testo continua nella pagina dopo',
     data: '2026-12-26',

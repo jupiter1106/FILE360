@@ -8,7 +8,8 @@
 .kd-it{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);min-width:0}
 .kd-v{flex:1;min-width:0;font-size:14px;font-weight:600;word-break:break-word}
 .kd-p{flex:none;white-space:nowrap}
-.kd-cp{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:3px;border-radius:var(--r-xs);opacity:.6}
+.kd-cp{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;width:28px;height:28px;margin-block:-2px;padding:0;border-radius:var(--r-xs);opacity:.75}
+@media (pointer:coarse){.kd-cp{width:44px;height:44px;margin:-4px -10px -4px 0}}
 .kd-it:hover .kd-cp{opacity:1}
 }
 @layer ds{
