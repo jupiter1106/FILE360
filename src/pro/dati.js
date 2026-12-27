@@ -2,15 +2,16 @@ import { parallelSlots, sec, workspace } from '../app/attrezzi-pdf.js';
 import { Stato, checkbox, fmtSize, plural, showResult, toast } from '../app/avvio.js';
 import { XlsxOut } from '../app/excel.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
-import { Impose } from '../app/impagina.js';
+import { Impose } from '../app/impose.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { handoff, onLeave } from '../app/navigazione.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb } from '../app/ocr-strumento.js';
 import { PiiKit } from '../app/pii.js';
 import { TOOLS } from '../app/strumenti-elenco.js';
-import { BankRead, CameraleRead, CatastoRead, DichRead, DocRead, F24Read, LabRead } from './letture.js';
+import { BankRead, DichRead, DocRead, F24Read, LabRead } from './letture.js';
 import { EpcQr } from './qr.js';
+import { CameraleRead, CatastoRead } from './visure.js';
 import STILE_DEL_MODULO from '../stile/moduli/pro-dati.css';
 aggiungiStile(STILE_DEL_MODULO, 'pro-dati');
 

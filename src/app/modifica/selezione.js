@@ -2,7 +2,7 @@ import { canvasToBytes, loadImage, plural, stripExt, toast } from '../avvio.js';
 import { FillKit } from '../fillkit.js';
 import { h, ic } from '../fondamenta.js';
 import { decodeImageFile } from '../immagini.js';
-import { Impose } from '../impagina.js';
+import { Impose } from '../impose.js';
 import { Busy, withBusy } from '../lavori.js';
 import { ScanEdit } from '../../pro/scan-edit.js';
 /* Modifica PDF: selezione multipla, ritaglia pagina, maniglie delle righe, scrittura dal vivo nelle scansioni, avvisi sulle lettere, tabelle, immagini e firma */

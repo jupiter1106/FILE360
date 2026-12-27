@@ -4,7 +4,8 @@ import { FillKit } from '../app/fillkit.js';
 import { h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
-import { CatastoRead, DocRead } from '../pro/letture.js';
+import { DocRead } from '../pro/letture.js';
+import { CatastoRead } from '../pro/visure.js';
 /* Contratti: anteprima, errori accanto ai campi, telefono, visura e «I miei dati», download e impaginazione */
 export function contrattoAnteprima(ct) {
   /* anteprima del contratto: carta, articoli modificabili */

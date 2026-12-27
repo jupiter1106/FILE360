@@ -1,7 +1,7 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, pdfSafe, saveDoc, seg, showResult, toast } from '../app/avvio.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
-import { Impose, MMPT } from '../app/impagina.js';
+import { Impose, MMPT } from '../app/impose.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
