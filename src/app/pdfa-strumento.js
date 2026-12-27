@@ -1,5 +1,6 @@
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';

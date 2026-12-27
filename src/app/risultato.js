@@ -16,7 +16,7 @@ import {
   stripExt,
   toast,
 } from './avvio.js';
-import { Ads, Flow, Preview } from './documento-attivo.js';
+import { Ads, Flow, Preview, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
@@ -203,13 +203,15 @@ function stampaTuttoBtn(outs) {
 
 export function showResultNow(
   outputs,
-  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {},
+  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false, _riportato = null } = {},
 ) {
   // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
-  const fr = typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false };
+  const fr =
+    _riportato ||
+    (typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false });
   if (fr.captured) return;
   // nel progetto: i risultati (il PDF che è diventato una nuova versione del documento c'è già, tra le versioni)
-  if (typeof Projects !== 'undefined')
+  if (typeof Projects !== 'undefined' && !_riportato)
     try {
       const vb = fr.pushed && Flow.exportSession()?.versions;
       const curLen = vb ? vb[vb.length - 1].bytes.length : -1;
@@ -234,6 +236,20 @@ export function showResultNow(
   ) {
     if (fr.pushed) SL.nuovaVersione();
     else toast('Il documento era già a posto: nessuna nuova versione');
+    return;
+  }
+  // si stava cambiando un passaggio: prima si rifanno quelli dopo, e la finestra mostra il documento finito
+  if (fr.pushed && docAttivo.S?.riportare) {
+    const fatto = Flow.current().bytes;
+    carica('Passaggi')
+      .then(m => m.Passaggi.riporta())
+      .then(
+        () => showResultNow(
+          outputs.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)),
+          { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } },
+        ),
+        e => Errors.show(e),
+      );
     return;
   }
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
@@ -262,7 +278,7 @@ export function showResultNow(
       : null;
   // ritocco del documento aperto: niente finestra, solo un avviso con «Scarica» e «Annulla»
   // ritocco del documento aperto: si vede sempre il risultato (anteprima e download); chiusa la finestra si continua sulla nuova versione
-  const reload = fr.quick || (reloadAfter && fr.pushed) ? Flow.reloader(reloadAfter) : null;
+  const reload = fr.quick || fr.riportato || (reloadAfter && fr.pushed) ? Flow.reloader(reloadAfter || fr.riportato) : null;
   if (fr.unchanged && !title) title = 'Il file era già a posto';
   const multi = outputs.length > 1 && primary == null;
   // nomi: quelli di sempre, oppure letti dal contenuto; ognuno si può correggere con un clic

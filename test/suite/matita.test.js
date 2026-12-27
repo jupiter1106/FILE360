@@ -29,7 +29,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await p.waitForTimeout(600);
   };
   const quanti = (p, n) => p.waitForFunction(n => file360.Flow.pila().length === n, n, { timeout: 60000 });
-  const applica = async (p, n) => { const s = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(s => file360.Flow.state().n > s && !file360.Busy?.el, s, { timeout: 40000 }); if (n) await quanti(p, n); await p.evaluate(() => file360.Flow.current().letta); };
+  const applica = async (p, n) => { const s = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(s => file360.Flow.state().n > s && !file360.Busy?.el, s, { timeout: 40000 }); const X = p.locator('.modal.res'); await p.waitForTimeout(500); if (await X.count()) { await X.getByRole('button', { name: 'Torna al documento' }).click(); await p.waitForTimeout(600); } if (n) await quanti(p, n); await p.evaluate(() => file360.Flow.current().letta); };
   const togliPrimo = async (p, n) => { await p.evaluate(async () => { const { Passaggi } = await file360.carica('Passaggi'); await Passaggi.togli(file360.Flow.pila()[1]); await file360.Flow.current().letta; }); await quanti(p, n); await p.waitForTimeout(400); };
   // apre con la matita l'ultimo passaggio (o quello dato) e controlla che non dica «si rifà da capo»
   const matita = async (p, n = 0) => {
@@ -53,12 +53,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       sa: (c, prima) => c.length === 1 && JSON.stringify(c) === JSON.stringify(prima) && /ZORRO/.test(c[0].map(x => x[0]).join()) && (c[0].length === 1 || (/ALFA/.test(c[0].map(x => x[0]).join()) && c[0].every(x => /^doc:/.test(x[1]) && x[2]))),
     },
     'moduli|modulo.pdf': {
+      salta: /elimina/, // ha una pagina sola
       async fa(p) { await p.waitForSelector('.stage[data-ready]'); await p.locator('.v-overlay input[type="text"], .v-overlay textarea').first().fill('mario@esempio.it'); await p.locator('.v-tools-in button', { hasText: 'Testo libero' }).click(); const r = await p.locator('.tool .v-overlay').boundingBox(); await p.mouse.click(r.x + r.width * 0.4, r.y + r.height * 0.9 > 800 ? 700 : r.y + r.height * 0.9); await p.waitForTimeout(200); await p.keyboard.type('libero qui'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); },
       async com(p) { await p.waitForSelector('.stage[data-ready]'); return p.evaluate(() => { const s = JSON.parse(file360.docAttivo.track.save()); return [Object.values(s.exv).concat(s.layout.map(l => l.value)).filter(Boolean), s.objs.map(o => [o.text ?? o.value ?? o.t, o.page]), s.layout.length]; }); },
       sa: (c, prima) => c[0].join() === 'mario@esempio.it' && c[1].length === 1 && c[2] === prima[2],
     },
     'oscura|contratto.pdf': {
-      async fa(p) { const r = await p.locator('.tool .v-overlay').boundingBox(); await p.mouse.move(r.x + 80, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 260, r.y + 90, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(200); },
+      salta: /!/, // la pagina oscurata è un'immagine con dentro anche quel testo: togliendolo si chiede (vedi passaggi.test.js)
+      async fa(p) { const r = await p.locator('.tool .v-overlay').boundingBox(); await p.mouse.move(r.x + 80, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 260, r.y + 90, { steps: 4 }); await p.mouse.up(); await p.waitForFunction(() => JSON.parse(file360.docAttivo.track.save()).flat().length); },
       com: p => p.evaluate(() => JSON.parse(file360.docAttivo.track.save()).map(l => l.map(x => [x.x, x.y, x.w, x.h].map(Math.round))).filter(l => l.length)),
       sa: (c, prima) => JSON.stringify(c) === JSON.stringify(prima) && c.length === 1,
     },
@@ -76,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const [id, f] = k.split('|');
     await prova(`${id}: si riapre com’era dopo aver tolto quello che stava prima, e riapplicando non cambia niente`, async () => {
       const tutti = {},
-        esiti = await Promise.all(PRIMA.filter(x => f !== 'modulo.pdf' || !/elimina/.test(x)).map(async cmd => {
+        esiti = await Promise.all(PRIMA.filter(x => !(T.salta || /$^/).test(x)).map(async cmd => {
         try {
           const p = (tutti[cmd] = await apri(f));
           await p.evaluate(c => fai(c), cmd); await quanti(p, 2); await p.waitForTimeout(500);
@@ -119,16 +121,20 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await prova(`scelte: ${gruppo.join(', ')} ripartono da quelle fatte, anche dopo aver tolto quello che stava prima`, async () => {
       const esiti = await Promise.all(gruppo.map(async id => {
         const [f, scelgo, leggo] = SCELTE[id];
+        let p;
         try {
-          const p = await apri(f);
-          await p.evaluate(() => fai('!UNO')); await quanti(p, 2); await p.waitForTimeout(400);
+          p = await apri(f);
+          // dove le pagine si rifanno da capo (impagina, migliora) un cambio prima fa chiedere che cosa tenere: qui si riapre e basta
+          const prima0 = !['impagina', 'migliora'].includes(id);
+          if (prima0) { await p.evaluate(() => fai('!UNO')); await quanti(p, 2); await p.waitForTimeout(400); }
           await scegli(p, id); await scelgo(p); const prima = await leggo(p);
-          await applica(p, 3); await p.waitForTimeout(700);
-          await togliPrimo(p, 2); await matita(p); await p.waitForTimeout(800);
+          await applica(p, prima0 ? 3 : 2); await p.waitForTimeout(700);
+          if (prima0) await togliPrimo(p, 2);
+          await matita(p); await p.waitForTimeout(800);
           let c = await leggo(p); if (c !== prima) throw new Error(`riaperto «${c}», era «${prima}»`);
           if (p.errs.length) throw new Error(p.errs.join('\n'));
           return null;
-        } catch (e) { return `${id}: ${String(e.message || e).slice(0, 500)}`; }
+        } catch (e) { if (process.env.SCATTO) await p?.screenshot({ path: `/tmp/prove/ms-${id}.png` }).catch(() => {}); return `${id}: ${String(e.message || e).slice(0, 500)}`; }
       }));
       const ko = esiti.filter(Boolean); ok(!ko.length, ko.join('\n'));
       return `${esiti.length} strumenti`;
