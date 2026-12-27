@@ -231,7 +231,9 @@ export function oscuraRicerca(os) {
     line(`Pagine interessate (aree): ${byPage.join(', ')}`, { gap: 10 });
     line('Come', { size: 12, bold: true });
     line(
-      `Le pagine con aree oscurate sono state ricostruite come immagine a ${os.st.dpi} dpi: il contenuto sotto le aree è stato eliminato, non coperto; il resto del loro testo è rimasto ricercabile. ${os.outside.flattened ? 'I campi compilati sono stati resi parte della pagina prima della ricerca. ' : ''}${os.st.clean ? 'Commenti, note e collegamenti a e-mail, telefono o con dati oscurati sono stati tolti. ' : ''}Allegati e segnalibri non sono stati copiati. ${os.st.meta ? 'Metadati del documento rimossi (autore, programmi, date).' : 'Metadati del documento conservati.'}`,
+      `Le pagine con aree oscurate sono state ricostruite come immagine a ${os.st.dpi} dpi: il contenuto sotto le aree è ` +
+        `stato eliminato, non coperto; il resto del loro testo è rimasto ricercabile. ${os.outside.flattened ? 'I campi compilati sono stati resi parte della pagina prima della ricerca. ' : ''}${os.st.clean ? 'Commenti, note e collegamenti a e-mail, telefono o con dati oscurati sono stati tolti. ' : ''}Allegati ` +
+        `e segnalibri non sono stati copiati. ${os.st.meta ? 'Metadati del documento rimossi (autore, programmi, date).' : 'Metadati del documento conservati.'}`,
       { gap: 10 },
     );
     line('Verifica', { size: 12, bold: true });
@@ -471,9 +473,14 @@ export function oscuraRicerca(os) {
         if (leaks.length) {
           warn = true;
           const L = leaks.map(l => `«${short(l.t)}» (${l.where})`);
-          note = `Attenzione: nel file prodotto si legge ancora ${L.slice(0, 4).join(', ')}${L.length > 4 ? ` e altri ${L.length - 4}` : ''}. Può essere un'altra copia dello stesso dato non coperta${!os.st.clean && leaks.some(l => /commento|collegamento/.test(l.where)) ? ', oppure un commento o un collegamento che hai scelto di tenere' : ''}: controlla prima di inviarlo.`;
+          note =
+            `Attenzione: nel file prodotto si legge ancora ${L.slice(0, 4).join(', ')}${L.length > 4 ? ` e altri ${L.length - 4}` : ''}. ` +
+            `Può essere un'altra copia dello stesso dato non coperta${!os.st.clean && leaks.some(l => /commento|collegamento/.test(l.where)) ? ', oppure un commento o un collegamento che hai scelto di tenere' : ''}: ` +
+            `controlla prima di inviarlo.`;
         } else if (fileChecked) {
-          note = `Verificato: il file prodotto è stato riletto per intero (testo, commenti, campi, collegamenti, metadati, allegati${checks.length ? `, e ${checks.length === 1 ? 'la pagina oscurata' : `le ${checks.length} pagine oscurate`} con l'OCR` : ''}) e nessun dato oscurato è più leggibile.`;
+          note =
+            `Verificato: il file prodotto è stato riletto per intero (testo, commenti, campi, collegamenti, metadati, allegati${checks.length ? `, e ${checks.length === 1 ? 'la pagina oscurata' : `le ${checks.length} pagine oscurate`} con l'OCR` : ''}) ` +
+            `e nessun dato oscurato è più leggibile.`;
         }
         const verified = fileChecked && !leaks.length;
         const outs = [{ name: `${os.doc.base}-oscurato.pdf`, bytes, info: `oscuramento applicato su ${plural(pg, 'pagina', 'pagine')}` }];

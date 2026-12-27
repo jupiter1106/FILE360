@@ -879,7 +879,8 @@ export const Report = (() => {
         .split('\n')
         .map(
           (l, i) =>
-            `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}</w:rPr><w:t xml:space="preserve">${esc(l)}</w:t></w:r>`,
+            `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}</w:rPr><w:t ` +
+            `xml:space="preserve">${esc(l)}</w:t></w:r>`,
         )
         .join('');
     const para = (t, { style = null, b = false, color = null, size = null, keep = false } = {}) =>
@@ -895,7 +896,8 @@ export const Report = (() => {
         tot = fr.reduce((a, c) => a + c, 0);
       const tw = fr.map(f => Math.round((inner * f) / tot));
       const cell = (t, i, { b = false, shade = null, color = null } = {}) =>
-        `<w:tc><w:tcPr><w:tcW w:w="${tw[i]}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/>${align[i] === 'r' ? '<w:jc w:val="right"/>' : align[i] === 'c' ? '<w:jc w:val="center"/>' : ''}</w:pPr>${run(t, { b, color, size: 18 })}</w:p></w:tc>`;
+        `<w:tc><w:tcPr><w:tcW w:w="${tw[i]}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}</w:tcPr><w:p><w:pPr><w:spacing ` +
+        `w:before="20" w:after="20"/>${align[i] === 'r' ? '<w:jc w:val="right"/>' : align[i] === 'c' ? '<w:jc w:val="center"/>' : ''}</w:pPr>${run(t, { b, color, size: 18 })}</w:p></w:tc>`;
       const border = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="D9D7D2"/>`).join('')}</w:tblBorders>`;
       return (
         `<w:tbl><w:tblPr><w:tblW w:w="${inner}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${tw.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
@@ -924,34 +926,59 @@ export const Report = (() => {
         );
       else if (b.table) body += table(b.table.head || [], b.table.rows || [], b.table.widths, b.table.align, b.table.marks);
     }
-    const sect = `<w:sectPr><w:pgSz w:w="${pageW}" w:h="${pageH}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
+    const sect =
+      `<w:sectPr><w:pgSz w:w="${pageW}" w:h="${pageH}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" ` +
+      `w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
     const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     const styles =
-      `${head}<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="21"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+      `${head}<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" ` +
+      `w:cs="Calibri"/><w:sz w:val="21"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing ` +
+      `w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
       `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/><w:pBdr><w:top w:val="single" w:sz="24" w:space="6" w:color="E0453A"/></w:pBdr></w:pPr><w:rPr><w:b/><w:sz w:val="38"/><w:color w:val="17181C"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="27"/><w:color w:val="17181C"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="180" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="3A3C42"/></w:rPr></w:style></w:styles>`;
+      (`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing ` +
+        `w:after="80"/><w:pBdr><w:top w:val="single" w:sz="24" w:space="6" w:color="E0453A"/></w:pBdr></w:pPr><w:rPr><w:b/><w:sz ` +
+        `w:val="38"/><w:color w:val="17181C"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next ` +
+        `w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl ` +
+        `w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="27"/><w:color w:val="17181C"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next ` +
+        `w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="180" w:after="60"/><w:outlineLvl ` +
+        `w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="3A3C42"/></w:rPr></w:style></w:styles>`);
     const zip = new JSZip();
     zip.file(
       '[Content_Types].xml',
-      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ` +
+        `ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ` +
+        `ContentType="application/xml"/><Override PartName="/word/document.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override ` +
+        `PartName="/word/styles.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override ` +
+        `PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     );
     zip.file(
       '_rels/.rels',
-      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+        `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ` +
+        `Target="word/document.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ` +
+        `Target="docProps/core.xml"/></Relationships>`,
     );
     zip.file(
       'word/_rels/document.xml.rels',
-      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+        `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" ` +
+        `Target="styles.xml"/></Relationships>`,
     );
     zip.file('word/styles.xml', styles);
     zip.file('word/document.xml', `${head}<w:document ${W_NS}><w:body>${body}${sect}</w:body></w:document>`);
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     zip.file(
       'docProps/core.xml',
-      `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>file360</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
+      `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+        `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+        `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>file360</dc:creator><dcterms:created ` +
+        `xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
     );
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }

@@ -2,7 +2,7 @@ import { canvasToBytes, loadImage, plural, stripExt, toast } from '../avvio.js';
 import { FillKit } from '../fillkit.js';
 import { h, ic } from '../fondamenta.js';
 import { decodeImageFile } from '../immagini.js';
-import { Impose } from '../impagina.js';
+import { Impose } from '../impose.js';
 import { Busy, withBusy } from '../lavori.js';
 import { ScanEdit } from '../../pro/scan-edit.js';
 /* Modifica PDF: selezione multipla, ritaglia pagina, maniglie delle righe, scrittura dal vivo nelle scansioni, avvisi sulle lettere, tabelle, immagini e firma */
@@ -707,7 +707,8 @@ export function modificaSelezione(md) {
           : fb.length
             ? [
                 h('b', {}, 'Da controllare: '),
-                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} col carattere più simile, con lo spessore e la morbidezza della scansione.`,
+                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} ` +
+                  `col carattere più simile, con lo spessore e la morbidezza della scansione.`,
               ]
             : [
                 'Riscritto con le lettere vere della scansione: si notano solo le parole che hai cambiato.' +

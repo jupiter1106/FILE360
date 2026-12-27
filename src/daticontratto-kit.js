@@ -489,7 +489,8 @@ export const DatiContratto = (() => {
     }
     // preavviso: il numero subito dopo «preavviso di», «almeno», «entro» o prima di «prima»
     const PRE = new RegExp(
-      `(?:preavviso\\s+(?:scritto\\s+)?(?:di\\s+)?(?:almeno\\s+)?|almeno\\s+|non oltre\\s+|entro\\s+)${NUM}${TRA}(mesi|mese|giorni|giorno|settimane)|${NUM}${TRA}(mesi|mese|giorni|giorno|settimane)\\s+(?:prima|di preavviso|antecedenti)`,
+      `(?:preavviso\\s+(?:scritto\\s+)?(?:di\\s+)?(?:almeno\\s+)?|almeno\\s+|non oltre\\s+|entro\\s+)${NUM}${TRA}(mesi|mese|giorni|giorno|settimane)|${NUM}${TRA}(mesi|mese|giorni|giorno|settimane)\\s+(?:prima|di ` +
+        `preavviso|antecedenti)`,
       'i',
     );
     const preavviso = f => {

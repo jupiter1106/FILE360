@@ -24,7 +24,8 @@ export const Apri = (() => {
       } catch {}
       route();
       toastActions(
-        'file360 si è aperta per un file, ma il browser non gliel’ha consegnato. Prova: clic destro sul file › Apri con › file360, e consenti. Se usi il tasto destro sugli ZIP, scarica di nuovo lo script e scegli 1.',
+        'file360 si è aperta per un file, ma il browser non gliel’ha consegnato. Prova: clic destro sul file › Apri con › ' +
+          'file360, e consenti. Se usi il tasto destro sugli ZIP, scarica di nuovo lo script e scegli 1.',
         /Windows NT/.test(navigator.userAgent) && typeof Installa !== 'undefined' ? [['Tasto destro sugli ZIP', () => Installa.tastoDestro()]] : [],
         30000,
         'alert',

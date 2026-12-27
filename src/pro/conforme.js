@@ -1,7 +1,7 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, pdfSafe, saveDoc, seg, showResult, toast } from '../app/avvio.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
-import { Impose, MMPT } from '../app/impagina.js';
+import { Impose, MMPT } from '../app/impose.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
@@ -42,7 +42,8 @@ const CONFORME = [
   [
     'avv',
     'Avvocato',
-    'Il sottoscritto Avv. {nome} attesta, ai sensi dell’art. 196-octies delle disposizioni di attuazione del codice di procedura civile, che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} dal quale è stata estratta.',
+    'Il sottoscritto Avv. {nome} attesta, ai sensi dell’art. 196-octies delle disposizioni di attuazione del codice di ' +
+      'procedura civile, che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} dal quale è stata estratta.',
   ],
   [
     'not',
@@ -52,12 +53,15 @@ const CONFORME = [
   [
     'pa',
     'Pubblica amministrazione',
-    'Si attesta che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} conservato agli atti di questo ufficio (art. 18 del D.P.R. 445/2000 e art. 22 e 23 del D.Lgs. 82/2005).',
+    'Si attesta che la presente copia {copia}, composta da {pagine}, è conforme all’originale {orig} conservato agli atti ' +
+      'di questo ufficio (art. 18 del D.P.R. 445/2000 e art. 22 e 23 del D.Lgs. 82/2005).',
   ],
   [
     'dsan',
     'Dichiarazione del privato',
-    'Il/la sottoscritto/a {nome}, consapevole delle sanzioni penali previste dall’art. 76 del D.P.R. 445/2000 per le dichiarazioni false, dichiara ai sensi degli artt. 19 e 47 del medesimo decreto che la presente copia, composta da {pagine}, è conforme all’originale in suo possesso.',
+    'Il/la sottoscritto/a {nome}, consapevole delle sanzioni penali previste dall’art. 76 del D.P.R. 445/2000 per le ' +
+      'dichiarazioni false, dichiara ai sensi degli artt. 19 e 47 del medesimo decreto che la presente copia, composta da ' +
+      '{pagine}, è conforme all’originale in suo possesso.',
   ],
   ['lib', 'Testo libero', 'Copia conforme all’originale.'],
 ];

@@ -22,7 +22,8 @@ const ThesisDocx = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const tw = cm => Math.round(cm * 567);
   const run = (t, { b = false, i = false, sz = null, caps = false } = {}) =>
-    `<w:r><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}${caps ? '<w:caps/>' : ''}${sz ? `<w:sz w:val="${sz * 2}"/><w:szCs w:val="${sz * 2}"/>` : ''}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+    `<w:r><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}${caps ? '<w:caps/>' : ''}${sz ? `<w:sz w:val="${sz * 2}"/><w:szCs w:val="${sz * 2}"/>` : ''}</w:rPr><w:t ` +
+    `xml:space="preserve">${esc(t)}</w:t></w:r>`;
   const p = (content, { style = null, align = null, before = null, after = null, pageBreak = false, keep = false } = {}) =>
     `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${keep ? '<w:keepNext/>' : ''}${pageBreak ? '<w:pageBreakBefore/>' : ''}${before != null || after != null ? `<w:spacing${before != null ? ` w:before="${before}"` : ''}${after != null ? ` w:after="${after}"` : ''}/>` : ''}${align ? `<w:jc w:val="${align}"/>` : ''}</w:pPr>${content}</w:p>`;
   function build(o) {
@@ -48,19 +49,26 @@ const ThesisDocx = (() => {
         { align: 'center', after: 360, style: 'Frontespizio' },
       ),
       p(run(o.titolo || 'Titolo della tesi', { b: true, sz: 20 }), { align: 'center', after: 1600, style: 'Frontespizio' }),
-      `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid><w:tr>` +
+      `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom ` +
+        `w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV ` +
+        `w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid><w:tr>` +
         `<w:tc><w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>${p(run('Relatore', { b: true }), { style: 'Frontespizio' })}${p(run(o.relatore || 'Prof. …'), { style: 'Frontespizio' })}${o.correlatore ? p(run('Correlatore', { b: true }), { style: 'Frontespizio', before: 200 }) + p(run(o.correlatore), { style: 'Frontespizio' }) : ''}</w:tc>` +
         `<w:tc><w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>${p(run('Candidato', { b: true }), { style: 'Frontespizio', align: 'right' })}${p(run(o.candidato || '…'), { style: 'Frontespizio', align: 'right' })}${o.matricola ? p(run('Matricola n. ' + o.matricola), { style: 'Frontespizio', align: 'right' }) : ''}</w:tc></w:tr></w:tbl>`,
       p(run('Anno accademico ' + (o.anno || ''), { sz: 13 }), { align: 'center', before: 1600, style: 'Frontespizio' }),
     ].join('');
     const toc =
       p(run('Indice'), { style: 'TitoloIndice', pageBreak: true }) +
-      `<w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-3" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Per aggiornare l’indice: clic destro qui → «Aggiorna campo» (in Word) o «Aggiorna indice» (in LibreOffice).</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+      (`<w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o ` +
+        `"1-3" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Per aggiornare l’indice: ` +
+        `clic destro qui → «Aggiorna campo» (in Word) o «Aggiorna indice» (in LibreOffice).</w:t></w:r><w:r><w:fldChar ` +
+        `w:fldCharType="end"/></w:r></w:p>`);
     const body = (t, n = 1) => Array.from({ length: n }, () => p(run(t))).join('');
     const chapters = [
       p(run('Introduzione'), { style: 'Heading1' }),
       body(
-        'Scrivi qui l’introduzione: il problema, perché è importante, come è organizzata la tesi. Il testo è già impostato con il carattere, la dimensione, l’interlinea e i margini scelti: scrivi o incolla con «Incolla solo testo» per mantenere il formato.',
+        'Scrivi qui l’introduzione: il problema, perché è importante, come è organizzata la tesi. Il testo è già ' +
+          'impostato con il carattere, la dimensione, l’interlinea e i margini scelti: scrivi o incolla con «Incolla solo testo» ' +
+          'per mantenere il formato.',
         2,
       ),
       ...[1, 2, 3].slice(0, Math.max(1, Math.min(3, o.capitoli || 3))).map(k =>
@@ -87,15 +95,21 @@ const ThesisDocx = (() => {
       ).map(t => p(run(t), { style: 'Bibliografia' })),
       o.grazie ? p(run('Ringraziamenti'), { style: 'Heading1' }) + body('…') : '',
     ].join('');
-    const sect = `<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${tw(P.top)}" w:right="${tw(P.outer)}" w:bottom="${tw(P.bottom)}" w:left="${tw(P.inner)}" w:header="708" w:footer="567" w:gutter="0"/><w:pgNumType w:start="1"/><w:titlePg/></w:sectPr>`;
+    const sect =
+      `<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${tw(P.top)}" w:right="${tw(P.outer)}" w:bottom="${tw(P.bottom)}" w:left="${tw(P.inner)}" ` +
+      `w:header="708" w:footer="567" w:gutter="0"/><w:pgNumType w:start="1"/><w:titlePg/></w:sectPr>`;
     const NS =
       'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NS}><w:body>${front}${toc}${chapters}${sect}</w:body></w:document>`;
     const font = `<w:rFonts w:ascii="${esc(P.font)}" w:hAnsi="${esc(P.font)}" w:cs="${esc(P.font)}" w:eastAsia="${esc(P.font)}"/>`;
     const styles =
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
-      `<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="${P.size * 2}"/><w:szCs w:val="${P.size * 2}"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="${line}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
-      `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0" w:line="${line}" w:lineRule="auto"/><w:ind w:firstLine="${tw(o.indent ? 1 : 0)}"/><w:jc w:val="both"/></w:pPr></w:style>` +
+      (`<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="${P.size * 2}"/><w:szCs w:val="${P.size * 2}"/><w:lang ` +
+        `w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="${line}" ` +
+        `w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`) +
+      (`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name ` +
+        `w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0" w:line="${line}" w:lineRule="auto"/><w:ind w:firstLine="${tw(o.indent ? 1 : 0)}"/><w:jc ` +
+        `w:val="both"/></w:pPr></w:style>`) +
       [
         ['Heading1', 'heading 1', 0, P.size + 4, true, false, 1, 480, 240, true],
         ['Heading2', 'heading 2', 1, P.size + 2, true, false, 1, 360, 120, false],
@@ -103,41 +117,99 @@ const ThesisDocx = (() => {
       ]
         .map(
           ([id, name, lvl, sz, b, i, , before, after, brk]) =>
-            `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/>${brk ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${before}" w:after="${after}"/><w:ind w:firstLine="0"/><w:jc w:val="left"/><w:outlineLvl w:val="${lvl}"/></w:pPr><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}<w:sz w:val="${sz * 2}"/><w:szCs w:val="${sz * 2}"/></w:rPr></w:style>`,
+            `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next ` +
+            `w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/>${brk ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${before}" w:after="${after}"/><w:ind ` +
+            `w:firstLine="0"/><w:jc w:val="left"/><w:outlineLvl w:val="${lvl}"/></w:pPr><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}<w:sz w:val="${sz * 2}"/><w:szCs w:val="${sz * 2}"/></w:rPr></w:style>`,
         )
         .join('') +
-      `<w:style w:type="paragraph" w:styleId="TitoloIndice"><w:name w:val="Titolo indice"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/><w:ind w:firstLine="0"/><w:jc w:val="left"/></w:pPr><w:rPr><w:b/><w:sz w:val="${(P.size + 4) * 2}"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Frontespizio"><w:name w:val="Frontespizio"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Citazione"><w:name w:val="Citazione"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="120" w:after="120" w:line="240" w:lineRule="auto"/><w:ind w:left="${tw(1)}" w:right="${tw(1)}" w:firstLine="0"/></w:pPr><w:rPr><w:sz w:val="${(P.size - 1) * 2}"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Bibliografia"><w:name w:val="Bibliografia"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="120"/><w:ind w:left="${tw(0.75)}" w:hanging="${tw(0.75)}" w:firstLine="0"/><w:jc w:val="left"/></w:pPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Didascalia"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="60" w:after="200" w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:i/><w:sz w:val="${(P.size - 2) * 2}"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="TestoNota"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/></w:pPr><w:rPr><w:sz w:val="${P.notes * 2}"/><w:szCs w:val="${P.notes * 2}"/></w:rPr></w:style>` +
+      (`<w:style w:type="paragraph" w:styleId="TitoloIndice"><w:name w:val="Titolo indice"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:after="240"/><w:ind w:firstLine="0"/><w:jc w:val="left"/></w:pPr><w:rPr><w:b/><w:sz w:val="${(P.size + 4) * 2}"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Frontespizio"><w:name w:val="Frontespizio"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc ` +
+        `w:val="center"/></w:pPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Citazione"><w:name w:val="Citazione"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:before="120" w:after="120" w:line="240" w:lineRule="auto"/><w:ind w:left="${tw(1)}" w:right="${tw(1)}" ` +
+        `w:firstLine="0"/></w:pPr><w:rPr><w:sz w:val="${(P.size - 1) * 2}"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Bibliografia"><w:name w:val="Bibliografia"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:after="120"/><w:ind w:left="${tw(0.75)}" w:hanging="${tw(0.75)}" ` +
+        `w:firstLine="0"/><w:jc w:val="left"/></w:pPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Didascalia"><w:name w:val="caption"/><w:basedOn ` +
+        `w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="60" w:after="200" w:line="240" w:lineRule="auto"/><w:ind ` +
+        `w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:i/><w:sz w:val="${(P.size - 2) * 2}"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="TestoNota"><w:name w:val="footnote text"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/></w:pPr><w:rPr><w:sz w:val="${P.notes * 2}"/><w:szCs w:val="${P.notes * 2}"/></w:rPr></w:style>`) +
       `<w:style w:type="character" w:styleId="RifNota"><w:name w:val="footnote reference"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Pidipagina"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:sz w:val="${(P.size - 1) * 2}"/></w:rPr></w:style>` +
+      (`<w:style w:type="paragraph" w:styleId="Pidipagina"><w:name w:val="footer"/><w:basedOn ` +
+        `w:val="Normal"/><w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc ` +
+        `w:val="center"/></w:pPr><w:rPr><w:sz w:val="${(P.size - 1) * 2}"/></w:rPr></w:style>`) +
       [1, 2, 3]
         .map(
           k =>
-            `<w:style w:type="paragraph" w:styleId="Sommario${k}"><w:name w:val="toc ${k}"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${tw(21 - P.inner - P.outer)}"/></w:tabs><w:spacing w:after="60" w:line="240" w:lineRule="auto"/><w:ind w:left="${(k - 1) * 360}" w:firstLine="0"/><w:jc w:val="left"/></w:pPr></w:style>`,
+            `<w:style w:type="paragraph" w:styleId="Sommario${k}"><w:name w:val="toc ${k}"/><w:basedOn ` +
+            `w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${tw(21 - P.inner - P.outer)}"/></w:tabs><w:spacing ` +
+            `w:after="60" w:line="240" w:lineRule="auto"/><w:ind w:left="${(k - 1) * 360}" w:firstLine="0"/><w:jc ` +
+            `w:val="left"/></w:pPr></w:style>`,
         )
         .join('') +
       `</w:styles>`;
-    const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Pidipagina"/>${P.mirror ? '' : ''}</w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
-    const notes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:footnotes ${NS}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:pPr><w:pStyle w:val="TestoNota"/></w:pPr><w:r><w:rPr><w:rStyle w:val="RifNota"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Esempio di nota: carattere ${P.notes} punti, interlinea singola.</w:t></w:r></w:p></w:footnote></w:footnotes>`;
-    const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${P.mirror ? '<w:mirrorMargins/>' : ''}<w:updateFields w:val="true"/><w:defaultTabStop w:val="709"/><w:hyphenationZone w:val="283"/><w:autoHyphenation/><w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+    const footer =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${NS}><w:p><w:pPr><w:pStyle ` +
+      `w:val="Pidipagina"/>${P.mirror ? '' : ''}</w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText ` +
+      `xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar ` +
+      `w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+    const notes =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:footnotes ${NS}><w:footnote ` +
+      `w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" ` +
+      `w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:pPr><w:pStyle ` +
+      `w:val="TestoNota"/></w:pPr><w:r><w:rPr><w:rStyle w:val="RifNota"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t ` +
+      `xml:space="preserve"> Esempio di nota: carattere ${P.notes} punti, interlinea ` +
+      `singola.</w:t></w:r></w:p></w:footnote></w:footnotes>`;
+    const settings =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings ` +
+      `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${P.mirror ? '<w:mirrorMargins/>' : ''}<w:updateFields ` +
+      `w:val="true"/><w:defaultTabStop w:val="709"/><w:hyphenationZone ` +
+      `w:val="283"/><w:autoHyphenation/><w:footnotePr><w:footnote w:id="-1"/><w:footnote ` +
+      `w:id="0"/></w:footnotePr><w:compat><w:compatSetting w:name="compatibilityMode" ` +
+      `w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
     const zip = new JSZip(),
       add = zip.file.bind(zip);
     zip.file = (n, d) => add(n, d, { createFolders: false });
     zip.file(
       '[Content_Types].xml',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types ` +
+        `xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ` +
+        `ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ` +
+        `ContentType="application/xml"/><Override PartName="/word/document.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override ` +
+        `PartName="/word/styles.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override ` +
+        `PartName="/word/settings.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override ` +
+        `PartName="/word/footer1.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override ` +
+        `PartName="/word/footnotes.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override ` +
+        `PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     );
     zip.file(
       '_rels/.rels',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships ` +
+        `xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ` +
+        `Target="word/document.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ` +
+        `Target="docProps/core.xml"/></Relationships>`,
     );
     zip.file(
       'word/_rels/document.xml.rels',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships ` +
+        `xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship ` +
+        `Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" ` +
+        `Target="settings.xml"/><Relationship Id="rIdF1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship ` +
+        `Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" ` +
+        `Target="footnotes.xml"/></Relationships>`,
     );
     zip.file('word/document.xml', document);
     zip.file('word/styles.xml', styles);
@@ -146,7 +218,10 @@ const ThesisDocx = (() => {
     zip.file('word/footnotes.xml', notes);
     zip.file(
       'docProps/core.xml',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(o.titolo || 'Tesi')}</dc:title><dc:creator>${esc(o.candidato || '')}</dc:creator><dc:language>it-IT</dc:language></cp:coreProperties>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties ` +
+        `xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+        `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+        `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(o.titolo || 'Tesi')}</dc:title><dc:creator>${esc(o.candidato || '')}</dc:creator><dc:language>it-IT</dc:language></cp:coreProperties>`,
     );
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }

@@ -270,7 +270,8 @@ export const Clausole = (() => {
     titolo: D => `Deposito cauzionale di ${D.depMesi} mensilità`,
     norma: 'art. 11 L. 392/1978',
     spiega: D =>
-      `La legge consente al massimo tre mensilità di deposito. Il patto è nullo per la parte in più${D.canoneMese ? ` (${eur((D.depMesi - 3) * D.canoneMese)})` : ''}, che il conduttore può chiedere indietro anche dopo la firma.`,
+      `La legge consente al massimo tre mensilità di deposito. Il patto è nullo per la parte in più${D.canoneMese ? ` (${eur((D.depMesi - 3) * D.canoneMese)})` : ''}, ` +
+      `che il conduttore può chiedere indietro anche dopo la firma.`,
     chiedi: D => `ridurre il deposito cauzionale a tre mensilità${D.canoneMese ? ` (${eur(3 * D.canoneMese)})` : ''}`,
   });
   regola('infruttifero', {
@@ -357,7 +358,8 @@ export const Clausole = (() => {
     titolo: 'Il locatore può riprendersi l’immobile quando vuole',
     norma: (D, T) => (T.comm ? 'artt. 28, 29 e 79 L. 392/1978' : 'artt. 3 e 13 L. 431/1998'),
     spiega:
-      'Prima della scadenza il locatore non può recedere a piacere: alla prima scadenza può negare il rinnovo solo per i motivi tassativi della legge. La clausola che gli dà un recesso libero è nulla.',
+      'Prima della scadenza il locatore non può recedere a piacere: alla prima scadenza può negare il rinnovo solo per i ' +
+      'motivi tassativi della legge. La clausola che gli dà un recesso libero è nulla.',
     chiedi: 'togliere la facoltà di recesso anticipato del locatore',
   });
   regola('foro', {
@@ -483,7 +485,8 @@ export const Clausole = (() => {
     titolo: 'Penale',
     norma: 'art. 1384 c.c.; art. 33, comma 2, lett. f) D.Lgs. 206/2005',
     spiega:
-      'Una penale eccessiva può essere ridotta dal giudice; nei contratti con un consumatore la penale di importo manifestamente eccessivo si presume vessatoria. Controlla quanto pagheresti nei casi realistici.',
+      'Una penale eccessiva può essere ridotta dal giudice; nei contratti con un consumatore la penale di importo ' +
+      'manifestamente eccessivo si presume vessatoria. Controlla quanto pagheresti nei casi realistici.',
     chiedi: 'ridurre la penale a un importo proporzionato al danno',
   });
   regola('interessi', {
@@ -509,7 +512,8 @@ export const Clausole = (() => {
     titolo: 'Contratto risolto per una sola rata non pagata',
     norma: 'artt. 5 e 55 L. 392/1978',
     spiega:
-      'Nelle locazioni abitative la risoluzione per morosità richiede un ritardo di oltre venti giorni e il conduttore può sanare in tribunale: la clausola che risolve il contratto alla prima rata in ritardo non toglie questi diritti.',
+      'Nelle locazioni abitative la risoluzione per morosità richiede un ritardo di oltre venti giorni e il conduttore ' +
+      'può sanare in tribunale: la clausola che risolve il contratto alla prima rata in ritardo non toglie questi diritti.',
     chiedi: 'prevedere la risoluzione solo per morosità grave, nei termini di legge',
   });
   regola('ape', {
@@ -567,7 +571,8 @@ export const Clausole = (() => {
     titolo: D => `Rinnovo automatico${D.disdetta ? ` (disdetta ${D.disdetta.n} ${D.disdetta.u} prima)` : ''}`,
     norma: 'art. 1341 c.c.; art. 33, comma 2, lett. i) D.Lgs. 206/2005',
     spiega:
-      'Il contratto si rinnova da solo se non lo disdici in tempo: segna in calendario il termine per la disdetta. Con un consumatore un termine di disdetta eccessivamente anticipato si presume vessatorio.',
+      'Il contratto si rinnova da solo se non lo disdici in tempo: segna in calendario il termine per la disdetta. Con un ' +
+      'consumatore un termine di disdetta eccessivamente anticipato si presume vessatorio.',
     chiedi: 'ridurre il preavviso di disdetta (al massimo 30 giorni) o togliere il rinnovo automatico',
   });
   regola('arbitrato', {
@@ -697,7 +702,10 @@ export const Clausole = (() => {
         vess: false,
         titolo: 'Clausole onerose senza approvazione specifica per iscritto',
         norma: 'art. 1341, comma 2, c.c.',
-        spiega: `${plural(vess.length, 'clausola rientra', 'clausole rientrano')} tra quelle che, se il testo è stato preparato da una sola parte (moduli, condizioni generali), non hanno effetto senza una seconda firma che le approvi una per una: nel contratto manca il richiamo agli artt. 1341 e 1342 c.c.`,
+        spiega:
+          `${plural(vess.length, 'clausola rientra', 'clausole rientrano')} tra quelle che, se il testo è stato ` +
+          `preparato da una sola parte (moduli, condizioni generali), non hanno effetto senza una seconda firma che le approvi una ` +
+          `per una: nel contratto manca il richiamo agli artt. 1341 e 1342 c.c.`,
         chiedi: 'se le clausole restano, elencarle in una approvazione specifica da firmare a parte (artt. 1341 e 1342 c.c.)',
         frasi: [],
       });
@@ -927,7 +935,8 @@ export async function startLeggiContratto(stage, files = []) {
           'p',
           {},
           dubbio
-            ? 'Mancano quasi tutti i segni di un contratto (le parti, gli obblighi, la durata, il corrispettivo, le firme): l’esito non vale come controllo. Se è un contratto, verifica che il file sia completo o incolla tutto il testo.'
+            ? 'Mancano quasi tutti i segni di un contratto (le parti, gli obblighi, la durata, il corrispettivo, le ' +
+                'firme): l’esito non vale come controllo. Se è un contratto, verifica che il file sia completo o incolla tutto il testo.'
             : `${R.tipo.label} · ${plural(R.articoli.length, 'articolo', 'articoli')} · ${R.parole.toLocaleString('it-IT')} parole`,
         ),
         h(
@@ -1145,12 +1154,15 @@ export async function startLeggiContratto(stage, files = []) {
       h(
         'p',
         { class: 'small muted' },
-        'Il testo viene diviso in articoli e frasi; ogni frase è confrontata con le regole di legge su locazioni (L. 431/1998, L. 392/1978, codice civile), comodato e contratti con i consumatori (Codice del consumo, artt. 1341 e 1342 c.c.). Per ogni clausola trovi la frase esatta, la norma e la modifica da chiedere.',
+        'Il testo viene diviso in articoli e frasi; ogni frase è confrontata con le regole di legge su locazioni (L. ' +
+          '431/1998, L. 392/1978, codice civile), comodato e contratti con i consumatori (Codice del consumo, artt. 1341 e 1342 ' +
+          'c.c.). Per ogni clausola trovi la frase esatta, la norma e la modifica da chiedere.',
       ),
       h(
         'p',
         { class: 'small muted' },
-        'È un controllo automatico che aiuta a non perdere i punti critici, non un parere legale: per contratti importanti fatti assistere da un professionista o da un’associazione di categoria. Tutto avviene su questo dispositivo.',
+        'È un controllo automatico che aiuta a non perdere i punti critici, non un parere legale: per contratti ' +
+          'importanti fatti assistere da un professionista o da un’associazione di categoria. Tutto avviene su questo dispositivo.',
       ),
     );
     const ta = side.querySelector('.lc-lett');

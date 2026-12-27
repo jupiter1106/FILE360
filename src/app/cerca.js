@@ -909,9 +909,12 @@ export const CmdPalette = (() => {
     clearEl = null,
     returnFocus = null;
   const STOP = new Set(
-    'a ad al alla alle allo ai agli all agli con da dal dalla dalle dei degli del della delle di e ed il lo la i gli le un uno una per tra fra in su sul sulla sulle negli nelle nei degli delle che come cosa nel nello se due tre piu ogni questo questa quello quella non ho posso puo dove quando fare fai voglio vorrei devo mi mio mia miei tue tuoi tuo file files documento documenti pdf strumento strumenti'.split(
-      ' ',
-    ),
+    (
+      'a ad al alla alle allo ai agli all agli con da dal dalla dalle dei degli del della delle di e ed il lo la i gli le ' +
+      'un uno una per tra fra in su sul sulla sulle negli nelle nei degli delle che come cosa nel nello se due tre piu ogni ' +
+      'questo questa quello quella non ho posso puo dove quando fare fai voglio vorrei devo mi mio mia miei tue tuoi tuo file ' +
+      'files documento documenti pdf strumento strumenti'
+    ).split(' '),
   );
   const normalize = value =>
     String(value || '')

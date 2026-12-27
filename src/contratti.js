@@ -579,7 +579,8 @@ function documento(st) {
   });
   const on = arts.filter(a => a.onerous);
   const approv = on.length
-    ? `Ai sensi e per gli effetti degli artt. 1341 e 1342 del codice civile, le parti dichiarano di aver letto e di approvare specificamente le clausole contenute nei seguenti articoli: ${on.map(a => `${a.n} (${a.title})`).join(', ')}.`
+    ? `Ai sensi e per gli effetti degli artt. 1341 e 1342 del codice civile, le parti dichiarano di aver letto e di ` +
+      `approvare specificamente le clausole contenute nei seguenti articoli: ${on.map(a => `${a.n} (${a.title})`).join(', ')}.`
     : null;
   // intestazione, parti e chiusura si possono riscrivere a mano come gli articoli
   const ovS = k => (typeof st.ov?.[k] === 'string' ? st.ov[k] : null),
@@ -774,7 +775,8 @@ async function docx(st) {
       .split('\n')
       .map(
         (l, k) =>
-          `${k ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${sz ? `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` : ''}${hl ? '<w:highlight w:val="yellow"/>' : ''}</w:rPr><w:t xml:space="preserve">${esc(l)}</w:t></w:r>`,
+          `${k ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${sz ? `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` : ''}${hl ? '<w:highlight w:val="yellow"/>' : ''}</w:rPr><w:t ` +
+          `xml:space="preserve">${esc(l)}</w:t></w:r>`,
       )
       .join('');
   const runs = (t, o = {}) =>
@@ -789,7 +791,10 @@ async function docx(st) {
     for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2));
     const cell = f =>
       `<w:tc><w:tcPr><w:tcW w:w="${W / 2}" w:type="dxa"/></w:tcPr>${f ? para(f.ruolo, { jc: 'left' }) + '<w:p/>' + para('________________________________', { jc: 'left' }) + para(f.nome, { jc: 'left', o: { sz: 18 } }) : '<w:p/>'}</w:tc>`;
-    return `<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="nil"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${W / 2}"/><w:gridCol w:w="${W / 2}"/></w:tblGrid>${rows.map(r => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(r[0])}${cell(r[1])}</w:tr>`).join('')}</w:tbl><w:p/>`;
+    return (
+      `<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="nil"/>`).join('')}</w:tblBorders><w:tblLayout ` +
+      `w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${W / 2}"/><w:gridCol w:w="${W / 2}"/></w:tblGrid>${rows.map(r => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(r[0])}${cell(r[1])}</w:tr>`).join('')}</w:tbl><w:p/>`
+    );
   };
   let body = para(d.title, { style: 'Title' }) + para(d.sub, { style: 'Subtitle' });
   d.intro.forEach(t => (body += para(t)));
@@ -816,36 +821,69 @@ async function docx(st) {
   const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
     WNS =
       'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-  const sect = `<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1247" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
+  const sect =
+    `<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar ` +
+    `w:top="1134" w:right="1134" w:bottom="1247" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
   const fld = code =>
-    `<w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>`;
+    `<w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz ` +
+    `w:val="17"/></w:rPr><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:rPr><w:sz ` +
+    `w:val="17"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz ` +
+    `w:val="17"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>`;
   const footer = `${H}<w:ftr ${WNS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr>${rr('Pagina ', { sz: 17 })}${fld('PAGE')}${rr(' di ', { sz: 17 })}${fld('NUMPAGES')}${rr('  ·  Sigle delle parti: ______________  ______________', { sz: 17 })}</w:p></w:ftr>`;
   const styles =
-    `${H}<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="300" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+    `${H}<w:styles ` +
+    `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts ` +
+    `w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz ` +
+    `w:val="22"/><w:szCs w:val="22"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing ` +
+    `w:after="120" w:line="300" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults>` +
     `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Subtitle"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:spacing w:after="320"/></w:pPr><w:rPr><w:i/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="200" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/></w:rPr></w:style></w:styles>`;
+    (`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next ` +
+      `w:val="Subtitle"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/><w:outlineLvl ` +
+      `w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>`) +
+    (`<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:next ` +
+      `w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:spacing w:after="320"/></w:pPr><w:rPr><w:i/><w:sz ` +
+      `w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>`) +
+    (`<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next ` +
+      `w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="200" ` +
+      `w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/></w:rPr></w:style></w:styles>`);
   const z = new JSZip(),
     now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   z.file(
     '[Content_Types].xml',
-    `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ` +
+      `ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ` +
+      `ContentType="application/xml"/><Override PartName="/word/document.xml" ` +
+      `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override ` +
+      `PartName="/word/styles.xml" ` +
+      `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override ` +
+      `PartName="/word/footer1.xml" ` +
+      `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override ` +
+      `PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
   );
   z.file(
     '_rels/.rels',
-    `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+    `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+      `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ` +
+      `Target="word/document.xml"/><Relationship Id="rId2" ` +
+      `Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ` +
+      `Target="docProps/core.xml"/></Relationships>`,
   );
   z.file(
     'word/_rels/document.xml.rels',
-    `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`,
+    `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+      `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship ` +
+      `Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" ` +
+      `Target="footer1.xml"/></Relationships>`,
   );
   z.file('word/styles.xml', styles);
   z.file('word/footer1.xml', footer);
   z.file('word/document.xml', `${H}<w:document ${WNS}><w:body>${body}${sect}</w:body></w:document>`);
   z.file(
     'docProps/core.xml',
-    `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(d.title)}</dc:title><dc:language>it-IT</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
+    `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+      `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+      `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(d.title)}</dc:title><dc:language>it-IT</dc:language><dcterms:created ` +
+      `xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
   );
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -874,29 +912,44 @@ function adempimenti(st, pagine = 0) {
     tasse.bollo = ced ? 0 : bollo;
     items.push({
       t: `Registrazione entro il ${dl}`,
-      d: `Con il modello RLI, online dal sito dell’Agenzia delle Entrate o presso un suo ufficio, entro 30 giorni dalla firma o dalla decorrenza se precedente (art. 17 D.P.R. 131/1986). Servono i dati catastali, già nel contratto.`,
+      d:
+        `Con il modello RLI, online dal sito dell’Agenzia delle Entrate o presso un suo ufficio, entro 30 giorni dalla ` +
+        `firma o dalla decorrenza se precedente (art. 17 D.P.R. 131/1986). Servono i dati catastali, già nel contratto.`,
     });
     if (ced)
       items.push({
         t: 'Cedolare secca: niente imposta di registro né bollo',
-        d: `L’opzione si esercita nel modello RLI. L’aliquota è del ${ridotta || (st.tipo === 'concordato' && st.can.alta) ? '10%' : st.tipo === 'concordato' ? '21% (10% se il Comune è ad alta tensione abitativa)' : '21%'} sul canone. Prima dell’opzione consegna al ${r.B} la lettera di rinuncia all’aggiornamento del canone (art. 3, comma 11, D.Lgs. 23/2011): è tra i file scaricati.`,
+        d:
+          `L’opzione si esercita nel modello RLI. L’aliquota è del ${ridotta || (st.tipo === 'concordato' && st.can.alta) ? '10%' : st.tipo === 'concordato' ? '21% (10% se il Comune è ad alta tensione abitativa)' : '21%'} ` +
+          `sul canone. Prima dell’opzione consegna al ${r.B} la lettera di rinuncia all’aggiornamento del canone (art. 3, comma ` +
+          `11, D.Lgs. 23/2011): è tra i file scaricati.`,
       });
     else if (st.tipo === 'fondo') {
       items.push({
         t: tasse.registro
           ? `Imposta di registro: circa ${eur(tasse.registro)} € per tutta la durata`
           : 'Imposta di registro: 0,50% dei canoni di tutta la durata',
-        d: `Per l’affitto di fondi rustici l’imposta è dello 0,50% dell’ammontare dei canoni per l’intera durata, minimo 67 €, metà a carico di ciascuna parte. I contratti non formati per atto pubblico o scrittura privata autenticata si possono registrare anche cumulativamente, entro il mese di febbraio, per quelli stipulati nell’anno precedente (art. 17, comma 3, D.P.R. 131/1986).`,
+        d:
+          `Per l’affitto di fondi rustici l’imposta è dello 0,50% dell’ammontare dei canoni per l’intera durata, minimo ` +
+          `67 €, metà a carico di ciascuna parte. I contratti non formati per atto pubblico o scrittura privata autenticata si ` +
+          `possono registrare anche cumulativamente, entro il mese di febbraio, per quelli stipulati nell’anno precedente (art. 17, ` +
+          `comma 3, D.P.R. 131/1986).`,
       });
       items.push({ t: `Imposta di bollo: ${eur(bollo)} € per ciascun originale firmato`, d: '16 € ogni 4 facciate per ciascun originale.' });
     } else {
       items.push({
         t: tasse.registro ? `Imposta di registro: circa ${eur(tasse.registro)} € per la prima annualità` : 'Imposta di registro: 2% del canone annuo',
-        d: `2% del canone ${ridotta ? 'ridotto al 70% (canone concordato in Comune ad alta tensione abitativa) ' : ''}della prima annualità, minimo 67 €; per legge metà a carico di ciascuna parte${st.cl.regLoc.on ? ' (nel contratto: tutta a carico del ' + r.A + ')' : ''}. Per gli anni successivi si paga entro 30 giorni dall’inizio di ogni annualità con il modello F24 Elementi identificativi (codice 1501), oppure si paga subito l’intera durata con lo sconto previsto.`,
+        d:
+          `2% del canone ${ridotta ? 'ridotto al 70% (canone concordato in Comune ad alta tensione abitativa) ' : ''}della ` +
+          `prima annualità, minimo 67 €; per legge metà a carico di ciascuna parte${st.cl.regLoc.on ? ' (nel contratto: tutta a carico del ' + r.A + ')' : ''}. ` +
+          `Per gli anni successivi si paga entro 30 giorni dall’inizio di ogni annualità con il modello F24 Elementi identificativi ` +
+          `(codice 1501), oppure si paga subito l’intera durata con lo sconto previsto.`,
       });
       items.push({
         t: `Imposta di bollo: ${eur(bollo)} € per ciascun originale firmato`,
-        d: `16 € ogni 4 facciate: il contratto ha ${pagine || '?'} ${pagine === 1 ? 'pagina' : 'pagine'}${pagine ? ` (${fogli} ${fogli === 1 ? 'marca' : 'marche'})` : ''}; con 2 originali sono ${eur(bollo * 2)} €. Con la registrazione online il bollo si paga nel modello RLI.`,
+        d:
+          `16 € ogni 4 facciate: il contratto ha ${pagine || '?'} ${pagine === 1 ? 'pagina' : 'pagine'}${pagine ? ` (${fogli} ${fogli === 1 ? 'marca' : 'marche'})` : ''}; ` +
+          `con 2 originali sono ${eur(bollo * 2)} €. Con la registrazione online il bollo si paga nel modello RLI.`,
       });
     }
     if (abit)
@@ -907,7 +960,9 @@ function adempimenti(st, pagine = 0) {
     if (st.tipo === 'concordato')
       items.push({
         t: 'Canone concordato: attestazione e agevolazioni',
-        d: `${st.can.accordo.assistenza === 'assistito' ? 'Il contratto è stipulato con l’assistenza delle organizzazioni.' : 'Per le agevolazioni fiscali chiedi a un’organizzazione firmataria dell’Accordo territoriale l’attestazione di rispondenza del contratto.'} Per il ${r.A}: IMU ridotta al 75% (L. 208/2015, art. 1, commi 53–54); per il ${r.B}: detrazione IRPEF prevista per i contratti concordati.`,
+        d:
+          `${st.can.accordo.assistenza === 'assistito' ? 'Il contratto è stipulato con l’assistenza delle organizzazioni.' : 'Per le agevolazioni fiscali chiedi a un’organizzazione firmataria dell’Accordo territoriale l’attestazione di rispondenza del contratto.'} Per il ${r.A}: ` +
+          `IMU ridotta al 75% (L. 208/2015, art. 1, commi 53–54); per il ${r.B}: detrazione IRPEF prevista per i contratti concordati.`,
       });
     if (st.tipo === 'transitorio' && st.trans.chi === 'locatore')
       items.push({
@@ -924,7 +979,9 @@ function adempimenti(st, pagine = 0) {
     if (fine && st.tipo === 'fondo' && !st.fondo.deroga)
       items.push({
         t: `Scadenza: ${dataEstesa(fine)}`,
-        d: `Senza disdetta comunicata con lettera raccomandata con avviso di ricevimento almeno un anno prima (entro il ${dataEstesa(toIso(piuMesi(fine, -12)))}) il contratto si rinnova per uguale durata (art. 4 L. 203/1982).`,
+        d:
+          `Senza disdetta comunicata con lettera raccomandata con avviso di ricevimento almeno un anno prima (entro il ${dataEstesa(toIso(piuMesi(fine, -12)))}) ` +
+          `il contratto si rinnova per uguale durata (art. 4 L. 203/1982).`,
       });
     if (fine && st.tipo === 'box')
       items.push({
@@ -934,7 +991,9 @@ function adempimenti(st, pagine = 0) {
     if (fine && st.tipo === 'commerciale')
       items.push({
         t: `Prima scadenza: ${dataEstesa(fine)}`,
-        d: `Eventuale diniego di rinnovo (solo per i motivi dell’art. 29 L. 392/1978) entro il ${dataEstesa(toIso(piuMesi(fine, st.dur.alberghiero ? -18 : -12)))}, con lettera raccomandata con avviso di ricevimento.`,
+        d:
+          `Eventuale diniego di rinnovo (solo per i motivi dell’art. 29 L. 392/1978) entro il ${dataEstesa(toIso(piuMesi(fine, st.dur.alberghiero ? -18 : -12)))}, ` +
+          `con lettera raccomandata con avviso di ricevimento.`,
       });
     if (num(st.dep.mesi) > 0)
       items.push({
@@ -952,13 +1011,18 @@ function adempimenti(st, pagine = 0) {
     if (st.comod.parente)
       items.push({
         t: 'IMU ridotta del 50% (comodato a figli o genitori)',
-        d: 'Se il comodante possiede in Italia un solo immobile abitativo (oppure un secondo, abitazione principale, nello stesso Comune), risiede e dimora nello stesso Comune, l’immobile non è di lusso (A/1, A/8, A/9) e il contratto è registrato. Va presentata la dichiarazione IMU (L. 208/2015, art. 1, comma 10).',
+        d:
+          'Se il comodante possiede in Italia un solo immobile abitativo (oppure un secondo, abitazione principale, ' +
+          'nello stesso Comune), risiede e dimora nello stesso Comune, l’immobile non è di lusso (A/1, A/8, A/9) e il contratto è ' +
+          'registrato. Va presentata la dichiarazione IMU (L. 208/2015, art. 1, comma 10).',
       });
   }
   if (st.tipo === 'foresteria')
     items.push({
       t: 'Chi abita la foresteria',
-      d: `Se gli occupanti sono cittadini non UE, chi dà loro alloggio ne dà comunicazione all’autorità di pubblica sicurezza entro 48 ore (art. 7 D.Lgs. 286/1998): nel contratto l’obbligo è del ${r.B}.`,
+      d:
+        `Se gli occupanti sono cittadini non UE, chi dà loro alloggio ne dà comunicazione all’autorità di pubblica ` +
+        `sicurezza entro 48 ore (art. 7 D.Lgs. 286/1998): nel contratto l’obbligo è del ${r.B}.`,
     });
   if (!['commerciale', 'box', 'fondo', 'foresteria'].includes(st.tipo))
     items.push({
@@ -1029,7 +1093,8 @@ async function letteraCedolare(st) {
       after: 12,
     },
     P(
-      `Con riferimento al contratto di locazione relativo all’immobile sito in ${val(st.imm.comune, 'Comune', 'imm.comune')}, ${val(st.imm.indirizzo, 'indirizzo', 'imm.indirizzo')}, decorrente dal ${st.dur.inizio ? dataEstesa(st.dur.inizio) : PH('data di inizio', 'dur.inizio')}, ${fem(st.A) ? 'la sottoscritta ' + genere(r.A, [r.A]) : 'il sottoscritto ' + r.A} comunica di voler optare per il regime della cedolare secca previsto dall’art. 3 del D.Lgs. n. 23/2011.`,
+      `Con riferimento al contratto di locazione relativo all’immobile sito in ${val(st.imm.comune, 'Comune', 'imm.comune')}, ${val(st.imm.indirizzo, 'indirizzo', 'imm.indirizzo')}, decorrente dal ${st.dur.inizio ? dataEstesa(st.dur.inizio) : PH('data di inizio', 'dur.inizio')}, ${fem(st.A) ? 'la sottoscritta ' + genere(r.A, [r.A]) : 'il sottoscritto ' + r.A} ` +
+        `comunica di voler optare per il regime della cedolare secca previsto dall’art. 3 del D.Lgs. n. 23/2011.`,
     ),
     P(
       'Comunica altresì di rinunciare, per tutto il periodo di durata dell’opzione, alla facoltà di chiedere l’aggiornamento del canone a qualsiasi titolo, compreso l’aggiornamento ISTAT.',

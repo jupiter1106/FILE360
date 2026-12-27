@@ -421,9 +421,12 @@ export async function startFatture(stage, files) {
     ],
   };
   const PREV =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle ' +
+    'cx="12" cy="12" r="3"/></svg>';
   const DLI =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
   function rigaF(inv) {
     const on = FT.selInv.has(inv.id),
       cp = K.controparte(inv, c.tipo) || {};
@@ -435,7 +438,8 @@ export async function startFatture(stage, files) {
       `<td class="cp">${evid(cp.nome || '')}<small>${esc(cp.piva || cp.cf || '')}</small></td><td class="pag hide-s">${K.pagChip(inv.metodo)}</td><td class="iva hide-m">${esc((inv.codiciIva || []).join(' · '))}</td>` +
       `<td class="num hide-m">${eur(inv.imponibile)}</td><td class="num hide-m">${eur(inv.imposta)}</td><td class="num hide-s">${inv.ritenutaTot ? eur(inv.ritenutaTot) : ''}</td>` +
       `<td class="num tot">${inv.totale == null ? '' : eur(inv.totale)}${warn}</td>` +
-      `<td class="acts"><button class="icon-btn" data-act="prev" title="Anteprima" aria-label="Anteprima">${PREV}</button><button class="icon-btn" data-act="pdf" title="Scarica il PDF" aria-label="Scarica il PDF">${DLI}</button></td></tr>`
+      (`<td class="acts"><button class="icon-btn" data-act="prev" title="Anteprima" aria-label="Anteprima">${PREV}</button><button ` +
+        `class="icon-btn" data-act="pdf" title="Scarica il PDF" aria-label="Scarica il PDF">${DLI}</button></td></tr>`)
     );
   }
   function rigaP(r) {
@@ -475,7 +479,10 @@ export async function startFatture(stage, files) {
           { importo: 0, imposta: 0, ritenuta: 0 },
         );
         const nf = new Set(l.map(r => r.inv.id)).size;
-        return `<tr class="${cls}"><td></td><td colspan="2" class="lab">${et} · ${plural(l.length, 'prestazione', 'prestazioni')} da ${plural(nf, 'fattura', 'fatture')}</td><td class="hide-s"></td><td></td><td class="num">${eur(s.importo)}</td><td class="hide-m"></td><td class="num hide-m">${eur(s.imposta)}</td><td class="num hide-m">${s.ritenuta ? eur(s.ritenuta) : ''}</td><td></td></tr>`;
+        return (
+          `<tr class="${cls}"><td></td><td colspan="2" class="lab">${et} · ${plural(l.length, 'prestazione', 'prestazioni')} da ${plural(nf, 'fattura', 'fatture')}</td><td ` +
+          `class="hide-s"></td><td></td><td class="num">${eur(s.importo)}</td><td class="hide-m"></td><td class="num hide-m">${eur(s.imposta)}</td><td class="num hide-m">${s.ritenuta ? eur(s.ritenuta) : ''}</td><td></td></tr>`
+        );
       }
       const s = l.reduce(
         (a, i) => ({
@@ -486,7 +493,10 @@ export async function startFatture(stage, files) {
         }),
         { imponibile: 0, imposta: 0, ritenuta: 0, totale: 0 },
       );
-      return `<tr class="${cls}"><td></td><td class="hide-s"></td><td colspan="3" class="lab">${et} · ${plural(l.length, 'fattura', 'fatture')}</td><td class="hide-s"></td><td class="hide-m"></td><td class="num hide-m">${eur(s.imponibile)}</td><td class="num hide-m">${eur(s.imposta)}</td><td class="num hide-s">${s.ritenuta ? eur(s.ritenuta) : ''}</td><td class="num">${eur(s.totale)}</td><td></td></tr>`;
+      return (
+        `<tr class="${cls}"><td></td><td class="hide-s"></td><td colspan="3" class="lab">${et} · ${plural(l.length, 'fattura', 'fatture')}</td><td ` +
+        `class="hide-s"></td><td class="hide-m"></td><td class="num hide-m">${eur(s.imponibile)}</td><td class="num hide-m">${eur(s.imposta)}</td><td class="num hide-s">${s.ritenuta ? eur(s.ritenuta) : ''}</td><td class="num">${eur(s.totale)}</td><td></td></tr>`
+      );
     };
     let out = riga('Totale in elenco', list, '');
     if (scelte.length && scelte.length !== list.length) out += riga('Di cui selezionate', scelte, 'second');

@@ -283,8 +283,17 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     for (const id of ids) {
       await page.locator(`.sl-voce[data-id="${id}"]`).first().click();
       await page.waitForTimeout(1200);
-      const n = await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(x => x.getClientRects().length).map(x => x.textContent.trim().slice(0, 20)));
-      if (n.length > 1) piu.push(id + ': ' + n.join(' / '));
+      // si conta a strumento fermo: lo stesso elenco per 1,2 s di fila (entro 15 s). Con le altre prove in corso lo
+      // strumento poteva essere ancora a metà (risultato in arrivo) e l'elenco di un istante ne aveva tre
+      const principali = () => page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(x => x.getClientRects().length).map(x => x.textContent.trim().slice(0, 20)).join(' / '));
+      let n = await principali();
+      for (let k = 0, uguali = 0, fine = Date.now() + 15000; uguali < 3 && Date.now() < fine; k++) {
+        await page.waitForTimeout(400);
+        const ora = await principali();
+        uguali = ora === n ? uguali + 1 : 0;
+        n = ora;
+      }
+      if (n.split(' / ').length > 1) piu.push(id + ': ' + n);
     }
     ok(ids.length >= 30 && !piu.length, `${ids.length} strumenti; con più pulsanti principali: ${piu.join(' | ')}`);
     // il contratto non è un bilancio: l'errore spiegato all'utente in Analisi si registra anche in console, ed è giusto così
@@ -485,36 +494,49 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   });
 
   await prova('prestazioni: clic nel menu → strumento a schermo entro 100 ms (computer), nessuna interazione oltre 200 ms', async () => {
-    const { page } = await open(b, 'desk1280');
-    await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });
-    await carica(page);
-    // ogni strumento una volta (il codice arriva), poi i tempi veri
-    for (const id of ['ordina', 'numeri']) await scegli(page, id);
-    await scegli(page, 'documento');
-    const tempi = [];
-    for (const id of ['ordina', 'numeri', 'ordina', 'numeri']) {
-      // a pagina ferma, come chi guarda lo strumento prima di sceglierne un altro
-      await page.waitForTimeout(1200);
-      const t = await page.evaluate(async i => {
-        const b = document.querySelector(`.sl-voce[data-id="${i}"]`);
-        const t0 = performance.now();
-        b.click();
-        await new Promise(r => { const k = () => (document.querySelector('.sl-voce[aria-current]')?.dataset.id === i && document.querySelector('#main .tool[data-spazio] .stage') ? requestAnimationFrame(() => r()) : requestAnimationFrame(k)); k(); });
-        return performance.now() - t0;
-      }, id);
-      tempi.push(Math.round(t));
-      await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
-    }
-    // le interazioni vere (mouse): menu, Visualizza, menu ridotto
-    for (const id of ['documento', 'numeri', 'documento']) await scegli(page, id);
-    await page.click('.sl-m-riduci'); await page.click('.sl-m-riduci');
-    await page.waitForTimeout(300);
-    const ev = await page.evaluate(() => window.__ev.filter(e => /click|pointer|key/.test(e[0])));
-    const peggio = Math.max(0, ...ev.map(e => e[1]));
-    const med = [...tempi].sort((a, b) => a - b)[Math.floor(tempi.length / 2)];
-    ok(med < 100, 'clic → strumento: ' + tempi.join(', ') + ' ms');
-    ok(peggio < 200, 'interazione più lenta ' + peggio + ' ms: ' + JSON.stringify(ev));
-    return `(clic → strumento ${tempi.join(', ')} ms; interazione più lenta ${peggio} ms)`;
+    // una misura su una build (questa o la base di confronto): clic → strumento a schermo e interazione più lenta
+    const misura = async build => {
+      const prima = process.env.OFFICINA;
+      if (build) process.env.OFFICINA = build;
+      let page;
+      try { ({ page } = await open(b, 'desk1280')); } finally { if (build) { if (prima === undefined) delete process.env.OFFICINA; else process.env.OFFICINA = prima; } }
+      await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });
+      await carica(page);
+      // ogni strumento una volta (il codice arriva), poi i tempi veri
+      for (const id of ['ordina', 'numeri']) await scegli(page, id);
+      await scegli(page, 'documento');
+      const tempi = [];
+      for (const id of ['ordina', 'numeri', 'ordina', 'numeri']) {
+        // a pagina ferma, come chi guarda lo strumento prima di sceglierne un altro
+        await page.waitForTimeout(1200);
+        const t = await page.evaluate(async i => {
+          const b = document.querySelector(`.sl-voce[data-id="${i}"]`);
+          const t0 = performance.now();
+          b.click();
+          await new Promise(r => { const k = () => (document.querySelector('.sl-voce[aria-current]')?.dataset.id === i && document.querySelector('#main .tool[data-spazio] .stage') ? requestAnimationFrame(() => r()) : requestAnimationFrame(k)); k(); });
+          return performance.now() - t0;
+        }, id);
+        tempi.push(Math.round(t));
+        await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
+      }
+      // le interazioni vere (mouse): menu, Visualizza, menu ridotto
+      for (const id of ['documento', 'numeri', 'documento']) await scegli(page, id);
+      await page.click('.sl-m-riduci'); await page.click('.sl-m-riduci');
+      await page.waitForTimeout(300);
+      const ev = await page.evaluate(() => window.__ev.filter(e => /click|pointer|key/.test(e[0])));
+      await page.context().close();
+      return { tempi, med: [...tempi].sort((a, b) => a - b)[Math.floor(tempi.length / 2)], peggio: Math.max(0, ...ev.map(e => e[1])), ev };
+    };
+    // con PERF_BASE (la build di main, tools/base-main.sh: la batteria la passa da sola) le due versioni si misurano
+    // alternate sulla stessa macchina e passa anche chi non è più lento di main (oltre il 15%): sotto carico i 100 ms
+    // fissi erano rossi anche su main (valutazione del 22/12/2026, gruppo B2)
+    const BASE = process.env.PERF_BASE || null;
+    const qui = await misura(null), base = BASE ? await misura(BASE) : null;
+    const meglio = (v, bv, soglia) => v < soglia || (bv != null && v <= bv * 1.15 + 10);
+    const main = base ? ` (main ${base.tempi.join(', ')} ms, interazione ${base.peggio} ms)` : '';
+    ok(meglio(qui.med, base?.med, 100), 'clic → strumento: ' + qui.tempi.join(', ') + ' ms' + main);
+    ok(meglio(qui.peggio, base?.peggio, 200), 'interazione più lenta ' + qui.peggio + ' ms: ' + JSON.stringify(qui.ev) + main);
+    return `(clic → strumento ${qui.tempi.join(', ')} ms; interazione più lenta ${qui.peggio} ms${main})`;
   });
 
   await prova('telefono: «Opzioni» porta su le scelte con un tocco, anche con 300 pagine; Esc e lo sfondo chiudono, il piede sta nello schermo', async () => {

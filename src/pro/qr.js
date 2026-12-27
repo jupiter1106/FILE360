@@ -3,7 +3,7 @@ import { canvasToBytes, checkbox, isPdf, pdfSafe, plural, saveDoc, seg, showResu
 import { FattureKit } from '../app/fatture-kit.js';
 import { FT } from '../app/fatture-ui.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
-import { Impose, MMPT } from '../app/impagina.js';
+import { Impose, MMPT } from '../app/impose.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, librerie, pdfDocument } from '../app/librerie.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';

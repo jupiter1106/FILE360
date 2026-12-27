@@ -109,9 +109,11 @@ export const Promo = (() => {
   const chip = (key, pos, label, ext, c, style = '') =>
     `<div data-a="${key}" class="pv-chip" style="${st(pos)};${style}"><i style="background:${c}">${ext}</i>${label}</div>`;
   const ok = (key, pos) =>
-    `<div data-a="${key}" class="pv-ok" style="${st(pos)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>`;
+    `<div data-a="${key}" class="pv-ok" style="${st(pos)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" ` +
+    `stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>`;
   const DL =
-    '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
+    '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
   const dl = (key, pos, t) => `<div data-a="${key}" class="pv-dl" style="${st(pos)}">${DL}${t}</div>`;
   const cursor = key =>
     `<svg data-a="${key}" class="pv-cur" viewBox="0 0 24 24"><path d="M4 2l15 9.5-6.6 1.4 3.9 7.4-3 1.5-3.8-7.5L4 19z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
@@ -120,9 +122,11 @@ export const Promo = (() => {
   const LOUPE =
     '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/></svg>';
   const ROT = (c, s = 12) =>
-    `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`;
+    `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" ` +
+    `stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`;
   const SIGN = (c = '#1E3A8A') =>
-    `<svg width="34" height="14" viewBox="0 0 34 14" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10c3-6 5-8 6-6s-2 8 1 7 4-7 6-6-1 6 2 5 3-4 5-4 2 3 4 3 3-2 6-3"/></svg>`;
+    `<svg width="34" height="14" viewBox="0 0 34 14" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" ` +
+    `stroke-linejoin="round"><path d="M2 10c3-6 5-8 6-6s-2 8 1 7 4-7 6-6-1 6 2 5 3-4 5-4 2 3 4 3 3-2 6-3"/></svg>`;
   const row = (key, cells, cols, { head = false, style = '' } = {}) =>
     `<div data-a="${key}" class="pv-row${head ? ' h' : ''}" style="position:relative;grid-template-columns:${cols};${style}">${cells.map((c, i) => `<span class="${i && /^[−\-+]?[\d.,/%]+( €)?$/.test(c) ? 'n' : ''}">${c}</span>`).join('')}</div>`;
   const PDF = '#E5484D';
@@ -170,13 +174,15 @@ export const Promo = (() => {
         .go(3.3, 3.7, { x: 300, y: 178, o: 0 });
       const html =
         `<div data-a="f" class="pv-chip" style="left:58px;top:6px"><i style="background:${PDF}">PDF</i>contratto.pdf</div>` +
-        `<div data-a="d" class="pv-doc" style="left:66px;top:46px;width:64px;height:84px">
+        (`<div data-a="d" class="pv-doc" style="left:66px;top:46px;width:64px;height:84px">
            <i class="hd"></i><b style="width:90%"></b><b style="width:72%"></b>
-           <div style="position:relative;height:3px;flex:none"><b style="width:82%"></b><i data-a="hl" style="left:0;top:-1.5px;width:82%;height:6px;border-radius:2px;background:#F2711C;transform-origin:left"></i></div>
+           <div style="position:relative;height:3px;flex:none"><b style="width:82%"></b><i data-a="hl" ` +
+          `style="left:0;top:-1.5px;width:82%;height:6px;border-radius:2px;background:#F2711C;transform-origin:left"></i></div>
            <b style="width:64%"></b><b style="width:86%"></b>
-           <div style="position:relative;height:3px;flex:none"><b style="width:76%"></b><i data-a="rd" style="left:0;top:-2px;width:76%;height:7px;border-radius:1.5px;background:#111;transform-origin:left"></i></div>
+           <div style="position:relative;height:3px;flex:none"><b style="width:76%"></b><i data-a="rd" ` +
+          `style="left:0;top:-2px;width:76%;height:7px;border-radius:1.5px;background:#111;transform-origin:left"></i></div>
            <b style="width:58%"></b>
-           ${['v1', 'v2', 'v3', 'v4'].map(k => `<em data-a="${k}" class="pv-tag" style="background:var(--accent);right:4px;bottom:5px">${k}</em>`).join('')}</div>` +
+           ${['v1', 'v2', 'v3', 'v4'].map(k => `<em data-a="${k}" class="pv-tag" style="background:var(--accent);right:4px;bottom:5px">${k}</em>`).join('')}</div>`) +
         [
           ['✎', 'Modifica', '#F2711C'],
           [ROT('#fff', 9), 'Ruota', '#3E63DD'],
@@ -184,7 +190,8 @@ export const Promo = (() => {
         ]
           .map(
             ([n, l, c], i) =>
-              `<div data-a="t${i}" class="pv-chip" style="left:182px;top:${22 + i * 44}px;width:104px"><i style="background:${c};font-size:9px">${n}</i>${l}<span data-a="k${i}" style="right:8px;top:6.5px;width:14px;height:14px;border-radius:50%;background:#16A34A;display:grid;place-items:center">${CHK('#fff', 8)}</span></div>`,
+              `<div data-a="t${i}" class="pv-chip" style="left:182px;top:${22 + i * 44}px;width:104px"><i style="background:${c};font-size:9px">${n}</i>${l}<span data-a="k${i}" ` +
+              `style="right:8px;top:6.5px;width:14px;height:14px;border-radius:50%;background:#16A34A;display:grid;place-items:center">${CHK('#fff', 8)}</span></div>`,
           )
           .join('') +
         cursor('cur') +
@@ -210,8 +217,9 @@ export const Promo = (() => {
         D.map(([c, x, y], i) => doc('p' + i, { left: x, top: y, width: 50, height: 64 }, { n: 5, head: c, tag: 'PDF', style: 'transform-origin:center' })).join(
           '',
         ) +
-        `<div data-a="m" class="pv-doc pv-pile" style="left:112px;top:50px;width:52px;height:68px;gap:3px">
-           ${['#7C5CFC', '#1E88E5', '#F2711C'].map(c => `<i class="hd" style="background:${c};width:46%;height:4px;margin:2px 0 0"></i><b style="width:84%"></b><b style="width:66%"></b>`).join('')}<em class="pv-tag" style="background:${PDF}">PDF</em></div>` +
+        (`<div data-a="m" class="pv-doc pv-pile" style="left:112px;top:50px;width:52px;height:68px;gap:3px">
+           ${['#7C5CFC', '#1E88E5', '#F2711C'].map(c => `<i class="hd" style="background:${c};width:46%;height:4px;margin:2px 0 0"></i><b style="width:84%"></b><b style="width:66%"></b>`).join('')}<em ` +
+          `class="pv-tag" style="background:${PDF}">PDF</em></div>`) +
         `<div data-a="c" class="pv-chip" style="left:186px;top:72px"><i style="background:var(--hue)">3→1</i>un solo file</div>` +
         finale(tr, { left: 158, top: 36 }, { left: 186, top: 142 });
       return { html, tr, cap: ['Trascina più PDF, anche foto…', '…e ottieni <em>un unico PDF</em>, nell’ordine che vuoi'], capAt: 3.3 };
@@ -226,22 +234,31 @@ export const Promo = (() => {
       tr.n1 = a({ o: 0 }).pop(2.7);
       tr.c = a({ o: 0 }).show(3.5, 0.35, { y: 8 });
       const photo = (key, pos, bg, inner, label) =>
-        `<div data-a="${key}" style="${st(pos)};border-radius:7px;background:${bg};box-shadow:0 6px 14px rgba(0,0,0,.16);overflow:hidden;z-index:2">${inner}<em class="pv-tag" style="background:rgba(0,0,0,.45);right:4px;bottom:4px">${label}</em></div>`;
+        `<div data-a="${key}" style="${st(pos)};border-radius:7px;background:${bg};box-shadow:0 6px 14px ` +
+        `rgba(0,0,0,.16);overflow:hidden;z-index:2">${inner}<em class="pv-tag" ` +
+        `style="background:rgba(0,0,0,.45);right:4px;bottom:4px">${label}</em></div>`;
       const html =
-        `<div data-a="g0" class="pv-doc" style="left:146px;top:30px;width:56px;height:76px;padding:0"><em data-a="n0" class="pv-tag" style="background:var(--hue);right:4px;bottom:4px;z-index:3">1</em></div>` +
-        `<div data-a="g1" class="pv-doc" style="left:218px;top:30px;width:56px;height:76px;padding:0"><em data-a="n1" class="pv-tag" style="background:var(--hue);right:4px;bottom:4px;z-index:3">2</em></div>` +
+        `<div data-a="g0" class="pv-doc" style="left:146px;top:30px;width:56px;height:76px;padding:0"><em data-a="n0" ` +
+        `class="pv-tag" style="background:var(--hue);right:4px;bottom:4px;z-index:3">1</em></div>` +
+        (`<div data-a="g1" class="pv-doc" style="left:218px;top:30px;width:56px;height:76px;padding:0"><em data-a="n1" ` +
+          `class="pv-tag" style="background:var(--hue);right:4px;bottom:4px;z-index:3">2</em></div>`) +
         photo(
           'i0',
           { left: 22, top: 26, width: 66, height: 48 },
           'linear-gradient(160deg,#7CC4FF,#3B82F6)',
-          '<div style="position:absolute;left:8px;bottom:-13px;width:34px;height:34px;background:#16A34A;transform:rotate(45deg)"></div><div style="position:absolute;right:10px;top:7px;width:10px;height:10px;border-radius:50%;background:#FDE047"></div>',
+          '<div ' +
+            'style="position:absolute;left:8px;bottom:-13px;width:34px;height:34px;background:#16A34A;transform:rotate(45deg)"></div><div ' +
+            'style="position:absolute;right:10px;top:7px;width:10px;height:10px;border-radius:50%;background:#FDE047"></div>',
           'JPG',
         ) +
         photo(
           'i1',
           { left: 40, top: 96, width: 44, height: 58 },
           'linear-gradient(160deg,#FDBA74,#DB2777)',
-          '<div style="position:absolute;left:12px;top:14px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.75)"></div><div style="position:absolute;left:6px;top:36px;width:32px;height:26px;border-radius:14px 14px 0 0;background:rgba(255,255,255,.6)"></div>',
+          '<div ' +
+            'style="position:absolute;left:12px;top:14px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.75)"></div><div ' +
+            'style="position:absolute;left:6px;top:36px;width:32px;height:26px;border-radius:14px 14px 0 ' +
+            '0;background:rgba(255,255,255,.6)"></div>',
           'HEIC',
         ) +
         `<div data-a="c" class="pv-chip" style="left:150px;top:118px"><i style="background:${PDF}">PDF</i>2 pagine</div>` +
@@ -322,7 +339,11 @@ export const Promo = (() => {
              <span data-a="nb" style="left:36px;top:0;font:900 9px/12px var(--font);color:var(--hue);white-space:nowrap">1.450,00 €</span>
              <i data-a="car" style="left:36px;top:0;width:1.5px;height:12px;background:#17181C"></i>
            </div>${lines(7, [], [76, 88, 60, 82, 70, 86, 54])}</div>` +
-        `<div data-a="tb" style="left:104px;top:24px;display:flex;gap:3px;padding:3px;background:#fff;border-radius:8px;box-shadow:0 6px 14px rgba(0,0,0,.16)"><b data-a="bB" style="position:relative;display:grid;place-items:center;width:20px;height:18px;border-radius:5px;background:color-mix(in srgb,var(--hue) 14%,#fff);font:900 10px var(--font);color:#222">B</b>${['<i>I</i>', '<u>U</u>', '<span style="color:#E5484D">A</span>'].map(x => `<div style="width:20px;height:18px;display:grid;place-items:center;font:700 10px var(--font);color:#222">${x}</div>`).join('')}</div>` +
+        (`<div data-a="tb" ` +
+          `style="left:104px;top:24px;display:flex;gap:3px;padding:3px;background:#fff;border-radius:8px;box-shadow:0 6px 14px ` +
+          `rgba(0,0,0,.16)"><b data-a="bB" ` +
+          `style="position:relative;display:grid;place-items:center;width:20px;height:18px;border-radius:5px;background:color-mix(in ` +
+          `srgb,var(--hue) 14%,#fff);font:900 10px var(--font);color:#222">B</b>${['<i>I</i>', '<u>U</u>', '<span style="color:#E5484D">A</span>'].map(x => `<div style="width:20px;height:18px;display:grid;place-items:center;font:700 10px var(--font);color:#222">${x}</div>`).join('')}</div>`) +
         cursor('cur') +
         finale(tr, { left: 228, top: 14 }, { left: 228, top: 142 }, 'Salva PDF');
       return { html, tr, cap: ['Clicca su un testo del PDF…', '…e <em>riscrivilo come in Word</em>: stile, colore, paragrafi'], capAt: 3.4 };
@@ -351,8 +372,10 @@ export const Promo = (() => {
         X.map(
           (x, i) =>
             doc('p' + i, { left: x, top: 28, width: 52, height: 70 }, { n: 6, tag: 'PDF', style: 'transform-origin:center' }) +
-            `<div data-a="b${i}" style="left:${x + 14}px;top:116px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.14);display:grid;place-items:center">${ROT('var(--hue)')}</div>` +
-            `<div data-a="k${i}" style="left:${x + 16}px;top:118px;width:20px;height:20px;border-radius:50%;background:#16A34A;display:grid;place-items:center;box-shadow:0 4px 10px rgba(22,163,74,.35)">${CHK('#fff', 10)}</div>`,
+            (`<div data-a="b${i}" style="left:${x + 14}px;top:116px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 ` +
+              `4px 10px rgba(0,0,0,.14);display:grid;place-items:center">${ROT('var(--hue)')}</div>`) +
+            (`<div data-a="k${i}" style="left:${x + 16}px;top:118px;width:20px;height:20px;border-radius:50%;background:#16A34A;display:grid;place-items:center;box-shadow:0 ` +
+              `4px 10px rgba(22,163,74,.35)">${CHK('#fff', 10)}</div>`),
         ).join('') + cursor('cur');
       return { html, tr, cap: ['Pagine storte o capovolte?', '<em>Raddrizzale</em> una a una o tutte insieme'], capAt: 3.3 };
     },
@@ -386,7 +409,9 @@ export const Promo = (() => {
         pg('p3', X[0], 3) +
         pg('p1', X[1], 1) +
         pg('p2', X[2], 2) +
-        `<div data-a="ph" style="left:${X[3]}px;top:46px;width:50px;height:66px;border-radius:6px;border:1.5px dashed color-mix(in srgb,var(--hue) 70%,#fff);display:grid;place-items:center;color:var(--hue);font:800 18px var(--font)">+</div>` +
+        (`<div data-a="ph" style="left:${X[3]}px;top:46px;width:50px;height:66px;border-radius:6px;border:1.5px dashed ` +
+          `color-mix(in srgb,var(--hue) 70%,#fff);display:grid;place-items:center;color:var(--hue);font:800 18px ` +
+          `var(--font)">+</div>`) +
         pg('p4', X[3], 4, true) +
         ok('ok', { left: 262, top: 14 }) +
         cursor('cur');
@@ -438,10 +463,14 @@ export const Promo = (() => {
       const ws = [90, 80, 88, 64, 92, 74, 86, 58, 80, 70];
       const L = k => ws.map(w => `<b style="width:${w}%;${k ? 'background:#2F323A' : 'background:#B9B6AE;filter:blur(.7px)'}"></b>`).join('');
       const html =
-        `<div data-a="d" class="pv-doc" style="left:40px;top:12px;width:124px;height:154px;padding:14px 11px;gap:9px;background:#EFECE6;transform-origin:center">
+        `<div data-a="d" class="pv-doc" style="left:40px;top:12px;width:124px;height:154px;padding:14px ` +
+        `11px;gap:9px;background:#EFECE6;transform-origin:center">
            <i class="hd" style="background:#999;filter:blur(.6px)"></i>${L(false)}
-           <div data-a="cr" style="inset:0;padding:14px 11px;display:flex;flex-direction:column;gap:9px;background:#fff"><i class="hd" style="background:var(--hue);flex:none;height:6px;border-radius:3px;width:58%;margin-bottom:2px"></i>${L(true)}
-             <i data-a="sel" style="left:9px;top:47px;width:96px;height:9px;border-radius:2px;background:color-mix(in srgb,#3B82F6 32%,transparent);transform-origin:left"></i></div></div>` +
+           <div data-a="cr" style="inset:0;padding:14px ` +
+        `11px;display:flex;flex-direction:column;gap:9px;background:#fff"><i class="hd" ` +
+        `style="background:var(--hue);flex:none;height:6px;border-radius:3px;width:58%;margin-bottom:2px"></i>${L(true)}
+             <i data-a="sel" style="left:9px;top:47px;width:96px;height:9px;border-radius:2px;background:color-mix(in ` +
+        `srgb,#3B82F6 32%,transparent);transform-origin:left"></i></div></div>` +
         `<i data-a="bm" style="left:30px;top:10px;width:144px;height:3px;border-radius:2px;background:var(--hue);box-shadow:0 0 14px 4px color-mix(in srgb,var(--hue) 55%,transparent)"></i>` +
         `<div data-a="c1" class="pv-chip" style="left:178px;top:50px"><i style="background:var(--hue)">Aa</i>Testo copiabile</div>` +
         `<div data-a="c2" class="pv-chip" style="left:178px;top:88px"><i style="background:#3B82F6">${LOUPE}</i>Ricercabile</div>` +
@@ -456,13 +485,26 @@ export const Promo = (() => {
       tr.w = a({ o: 0, sx: 0 }).go(2.4, 2.8, { o: 1, sx: 1 }, POP);
       tr.ty = a({ w: '0px' }).go(3.7, 4.4, { w: '44px' }, 'steps(8,end)');
       const body = c =>
-        `<div style="display:flex;align-items:center;gap:5px;flex:none"><i style="width:12px;height:12px;border-radius:3px;background:linear-gradient(135deg,#F59E0B,#E5484D);flex:none"></i><i class="hd" style="background:${c};width:44%;margin:0"></i></div>${lines(5)}`;
+        `<div style="display:flex;align-items:center;gap:5px;flex:none"><i ` +
+        `style="width:12px;height:12px;border-radius:3px;background:linear-gradient(135deg,#F59E0B,#E5484D);flex:none"></i><i ` +
+        `class="hd" style="background:${c};width:44%;margin:0"></i></div>${lines(5)}`;
       const html =
-        `<div data-a="p" class="pv-doc" style="left:30px;top:26px;width:80px;height:110px;padding:10px 8px;gap:5px">${body('#3A3D46')}<div style="flex:none;align-self:flex-end;margin-top:2px">${SIGN()}</div><em class="pv-tag" style="background:${PDF}">PDF</em></div>` +
-        `<div data-a="ar" style="left:122px;top:66px;width:38px;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:30px;height:30px;border-radius:50%;background:var(--hue);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px color-mix(in srgb,var(--hue) 45%,transparent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div style="position:relative;width:34px;height:3px;border-radius:2px;background:#D9DCE3;overflow:hidden"><i data-a="pb" style="left:0;top:0;width:100%;height:100%;background:var(--hue);transform-origin:left"></i></div></div>` +
-        `<div data-a="w" class="pv-doc" style="left:176px;top:22px;width:88px;height:116px;padding:10px 8px;gap:5px">${body('#2B579A')}
-           <div style="position:relative;height:3px;flex:none"><span data-a="ty" style="left:0;top:-3px;height:9px;overflow:hidden;font:700 6.5px/9px var(--font);color:#2B579A;white-space:nowrap">Rev. 2 · ok</span></div>
-           <div style="flex:none;align-self:flex-end;margin-top:2px">${SIGN()}</div><em class="pv-tag" style="background:#2B579A">DOCX</em></div>` +
+        `<div data-a="p" class="pv-doc" style="left:30px;top:26px;width:80px;height:110px;padding:10px 8px;gap:5px">${body('#3A3D46')}<div ` +
+        `style="flex:none;align-self:flex-end;margin-top:2px">${SIGN()}</div><em class="pv-tag" style="background:${PDF}">PDF</em></div>` +
+        (`<div data-a="ar" ` +
+          `style="left:122px;top:66px;width:38px;display:flex;flex-direction:column;align-items:center;gap:6px"><div ` +
+          `style="width:30px;height:30px;border-radius:50%;background:var(--hue);color:#fff;display:grid;place-items:center;box-shadow:0 ` +
+          `6px 16px color-mix(in srgb,var(--hue) 45%,transparent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" ` +
+          `stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 ` +
+          `6"/></svg></div><div ` +
+          `style="position:relative;width:34px;height:3px;border-radius:2px;background:#D9DCE3;overflow:hidden"><i data-a="pb" ` +
+          `style="left:0;top:0;width:100%;height:100%;background:var(--hue);transform-origin:left"></i></div></div>`) +
+        (`<div data-a="w" class="pv-doc" style="left:176px;top:22px;width:88px;height:116px;padding:10px 8px;gap:5px">${body('#2B579A')}
+           <div style="position:relative;height:3px;flex:none"><span data-a="ty" ` +
+          `style="left:0;top:-3px;height:9px;overflow:hidden;font:700 6.5px/9px var(--font);color:#2B579A;white-space:nowrap">Rev. ` +
+          `2 · ok</span></div>
+           <div style="flex:none;align-self:flex-end;margin-top:2px">${SIGN()}</div><em ` +
+          `class="pv-tag" style="background:#2B579A">DOCX</em></div>`) +
         finale(tr, { left: 256, top: 10 }, { left: 190, top: 146 }, 'Word');
       return { html, tr, cap: ['PDF e scansioni…', '…in <em>Word modificabile</em>, con loghi e firme al loro posto'], capAt: 3.1 };
     },
@@ -481,9 +523,14 @@ export const Promo = (() => {
         doc('d', { left: 40, top: 24, width: 96, height: 126 }, { n: 11, tag: 'PDF' }) +
         C.map(
           (t, i) =>
-            `<div data-a="c${i}" class="pv-chip" style="left:158px;top:${26 + i * 36}px;width:130px"><i style="background:transparent;position:relative"><span data-a="s${i}" style="left:2px;top:2px"><i class="pv-spin"></i></span><span data-a="k${i}" style="inset:0;border-radius:4px;background:#16A34A;display:grid;place-items:center">${CHK()}</span></i>${t}</div>`,
+            `<div data-a="c${i}" class="pv-chip" style="left:158px;top:${26 + i * 36}px;width:130px"><i ` +
+            `style="background:transparent;position:relative"><span data-a="s${i}" style="left:2px;top:2px"><i ` +
+            `class="pv-spin"></i></span><span data-a="k${i}" ` +
+            `style="inset:0;border-radius:4px;background:#16A34A;display:grid;place-items:center">${CHK()}</span></i>${t}</div>`,
         ).join('') +
-        `<div data-a="st" style="left:46px;top:72px;border:3px solid var(--hue);color:var(--hue);font:900 15px/1 var(--font);padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.88);letter-spacing:.02em;white-space:nowrap">PDF/A-2b</div>` +
+        (`<div data-a="st" style="left:46px;top:72px;border:3px solid var(--hue);color:var(--hue);font:900 15px/1 ` +
+          `var(--font);padding:6px ` +
+          `8px;border-radius:8px;background:rgba(255,255,255,.88);letter-spacing:.02em;white-space:nowrap">PDF/A-2b</div>`) +
         dl('dl', { left: 172, top: 140 }, 'Scarica PDF/A');
       return { html, tr, cap: ['Serve il PDF/A per PEC o conservazione?', '<em>Conforme e verificato</em>, pronto da archiviare'], capAt: 3.2 };
     },
@@ -532,8 +579,10 @@ export const Promo = (() => {
              <i data-a="f${i}" style="left:${i === 2 ? 74 : 62}px;top:${32 + i * 28}px;width:${i === 2 ? 92 : 104}px;height:16px;border:1.5px solid var(--hue);border-radius:3px;background:color-mix(in srgb,var(--hue) 8%,#fff)"></i>
              <span data-a="t${i}" style="left:${(i === 2 ? 74 : 62) + 4}px;top:${32 + i * 28 + 2}px;height:12px;overflow:hidden;white-space:nowrap;font:700 8px/12px ui-monospace,monospace;color:#111">${v}</span>`,
            ).join('')}
-           <div class="ab" style="left:12px;top:118px;height:16px;display:flex;align-items:center;font:700 7.5px var(--font);color:#555">Privacy</div>
-           <i data-a="f3" style="left:62px;top:119px;width:14px;height:14px;border:1.5px solid var(--hue);border-radius:3px;background:#fff"></i>
+           <div class="ab" style="left:12px;top:118px;height:16px;display:flex;align-items:center;font:700 7.5px ` +
+        `var(--font);color:#555">Privacy</div>
+           <i data-a="f3" style="left:62px;top:119px;width:14px;height:14px;border:1.5px solid ` +
+        `var(--hue);border-radius:3px;background:#fff"></i>
            <span data-a="x" style="left:64px;top:121px;width:10px;height:10px;display:grid;place-items:center">${CHK('var(--hue)', 11)}</span>
          </div>` +
         `<i data-a="bm" style="left:20px;top:34px;width:194px;height:3px;border-radius:2px;background:var(--hue);box-shadow:0 0 14px 4px color-mix(in srgb,var(--hue) 50%,transparent)"></i>` +
@@ -554,11 +603,18 @@ export const Promo = (() => {
       tr.dl = a({ o: 0 }).show(4.0, 0.35, { y: 8 }).click(5.3);
       const html =
         `<div data-a="d" style="left:46px;top:40px;transform-origin:center">${doc('', { left: 0, top: 0, width: 66, height: 88 }, { n: 7, tag: 'PDF', style: 'position:relative', inner: `<div style="flex:none;align-self:flex-end">${SIGN('#0F766E')}</div>` })}</div>` +
-        `<div data-a="env" style="left:34px;top:44px;width:96px;height:72px;border-radius:10px;background:linear-gradient(160deg,#14B8A6,#0F766E);box-shadow:0 8px 18px rgba(0,0,0,.2);color:#fff;font:900 13px var(--font);display:grid;place-items:center;overflow:hidden">
-           <svg class="ab" style="left:0;top:0" width="96" height="40" viewBox="0 0 96 40"><path d="M0 0l48 30L96 0" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/></svg>
-           <span style="margin-top:22px">.p7m</span><i class="ab" style="left:40px;top:22px;width:16px;height:16px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px rgba(255,255,255,.5)"></i></div>` +
-        `<div data-a="pn" style="left:136px;top:26px;width:154px;background:#fff;border-radius:10px;box-shadow:0 8px 18px rgba(0,0,0,.14);padding:10px;font:600 8.5px/1 var(--font);color:#333;display:flex;flex-direction:column;gap:7px">
-           ${['<b style="color:#16A34A;font-weight:800;font-size:10px">Firma valida</b>', 'Firmato da <b>M. Bianchi</b>', '12/03/2026 · CAdES', 'Certificato attendibile'].map((t, i) => `<div data-a="r${i}" style="position:relative;display:flex;align-items:center;gap:6px"><span style="width:13px;height:13px;border-radius:50%;background:#16A34A;display:grid;place-items:center;flex:none">${CHK('#fff', 8)}</span><span>${t}</span></div>`).join('')}</div>` +
+        (`<div data-a="env" ` +
+          `style="left:34px;top:44px;width:96px;height:72px;border-radius:10px;background:linear-gradient(160deg,#14B8A6,#0F766E);box-shadow:0 ` +
+          `8px 18px rgba(0,0,0,.2);color:#fff;font:900 13px var(--font);display:grid;place-items:center;overflow:hidden">
+           <svg class="ab" style="left:0;top:0" width="96" height="40" viewBox="0 0 96 40"><path d="M0 0l48 30L96 0" ` +
+          `fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/></svg>
+           <span style="margin-top:22px">.p7m</span><i class="ab" ` +
+          `style="left:40px;top:22px;width:16px;height:16px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px ` +
+          `rgba(255,255,255,.5)"></i></div>`) +
+        (`<div data-a="pn" style="left:136px;top:26px;width:154px;background:#fff;border-radius:10px;box-shadow:0 8px ` +
+          (`18px rgba(0,0,0,.14);padding:10px;font:600 8.5px/1 ` +
+            `var(--font);color:#333;display:flex;flex-direction:column;gap:7px">
+           ${['<b style="color:#16A34A;font-weight:800;font-size:10px">Firma valida</b>', 'Firmato da <b>M. Bianchi</b>', '12/03/2026 · CAdES', 'Certificato attendibile'].map((t, i) => `<div data-a="r${i}" style="position:relative;display:flex;align-items:center;gap:6px"><span style="width:13px;height:13px;border-radius:50%;background:#16A34A;display:grid;place-items:center;flex:none">${CHK('#fff', 8)}</span><span>${t}</span></div>`).join('')}</div>`)) +
         dl('dl', { left: 166, top: 138 }, 'Report PDF') +
         cursor('cur');
       return { html, tr, cap: ['Ti arriva un file firmato .p7m?', '<em>Aprilo</em> e verifica chi ha firmato e quando'], capAt: 2.5 };
@@ -578,10 +634,20 @@ export const Promo = (() => {
         tr['g' + i] = a({ o: 0 }).show(3.0 + i * 0.15, 0.3, { x: 8, y: 0 });
       });
       tr.sh = a({ clip: 'inset(-20px -20px 100% -20px)' }).go(3.0, 3.75, { clip: 'inset(-20px -20px -20px -20px)' }, LIN);
-      const code = `&lt;<span style="color:#89B4FA">xbrl</span>&gt;<br>&nbsp;&lt;<span style="color:#F9E2AF">TotaleAttivo</span>&gt;<br>&nbsp;&nbsp;<span style="color:#A6E3A1">505595</span><br>&nbsp;&lt;<span style="color:#F9E2AF">Ricavi</span>&gt;<br>&nbsp;&nbsp;<span style="color:#A6E3A1">1245890</span><br>&nbsp;&lt;<span style="color:#F9E2AF">Utile</span>&gt;<br>&nbsp;&nbsp;<span style="color:#A6E3A1">81560</span><br>&lt;/<span style="color:#89B4FA">xbrl</span>&gt;`;
+      const code =
+        `&lt;<span style="color:#89B4FA">xbrl</span>&gt;<br>&nbsp;&lt;<span ` +
+        `style="color:#F9E2AF">TotaleAttivo</span>&gt;<br>&nbsp;&nbsp;<span ` +
+        `style="color:#A6E3A1">505595</span><br>&nbsp;&lt;<span style="color:#F9E2AF">Ricavi</span>&gt;<br>&nbsp;&nbsp;<span ` +
+        `style="color:#A6E3A1">1245890</span><br>&nbsp;&lt;<span style="color:#F9E2AF">Utile</span>&gt;<br>&nbsp;&nbsp;<span ` +
+        `style="color:#A6E3A1">81560</span><br>&lt;/<span style="color:#89B4FA">xbrl</span>&gt;`;
       const html =
-        `<div data-a="c" style="left:12px;top:22px;width:108px;height:136px;border-radius:9px;background:#1E1E2E;box-shadow:0 8px 18px rgba(0,0,0,.2);padding:10px 9px;font:600 7px/11px ui-monospace,monospace;color:#A6ADC8;white-space:nowrap;overflow:hidden;transform-origin:left center">
-           <i data-a="hl" style="left:4px;right:4px;top:31px;height:12px;border-radius:3px;background:rgba(166,227,161,.18);box-shadow:inset 0 0 0 1px rgba(166,227,161,.45)"></i>${code}</div>` +
+        `<div data-a="c" ` +
+        `style="left:12px;top:22px;width:108px;height:136px;border-radius:9px;background:#1E1E2E;box-shadow:0 8px 18px ` +
+        `rgba(0,0,0,.2);padding:10px 9px;font:600 7px/11px ` +
+        `ui-monospace,monospace;color:#A6ADC8;white-space:nowrap;overflow:hidden;transform-origin:left center">
+           <i data-a="hl" ` +
+        `style="left:4px;right:4px;top:31px;height:12px;border-radius:3px;background:rgba(166,227,161,.18);box-shadow:inset 0 0 0 ` +
+        `1px rgba(166,227,161,.45)"></i>${code}</div>` +
         doc('p', { left: 214, top: 6, width: 50, height: 66 }, { n: 6, tag: 'PDF' }) +
         `<div data-a="sh" class="pv-sheet" style="left:132px;top:80px;width:176px">${R.map((r, i) => row('g' + i, r, '70px 53px 53px', { head: !i })).join('')}</div>` +
         finale(tr, { left: 276, top: 6 }, { left: 132, top: 150 }, 'PDF + Excel', 3.9);
@@ -611,7 +677,9 @@ export const Promo = (() => {
       tr.fx = a({ o: 0 }).show(3.7, 0.35, { y: 8 });
       tr.dl = a({ o: 0 }).show(4.1, 0.35, { y: 8 }).click(5.3);
       const html =
-        `<div data-a="p" class="pv-doc" style="left:14px;top:20px;width:102px;height:136px;padding:10px 8px;gap:6px"><i class="hd" style="background:#3A3D46"></i>${R.map((r, i) => `<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:3px;flex:none;padding-bottom:3px;border-bottom:1px solid #E6E7EB">${r.map((c, j) => `<span style="font:${i ? 600 : 800} 5.5px/1 var(--font);color:#555;${j ? 'text-align:right' : ''}">${c}</span>`).join('')}</div>`).join('')}${lines(3)}<em class="pv-tag" style="background:${PDF}">PDF</em></div>` +
+        `<div data-a="p" class="pv-doc" style="left:14px;top:20px;width:102px;height:136px;padding:10px 8px;gap:6px"><i ` +
+        `class="hd" style="background:#3A3D46"></i>${R.map((r, i) => `<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:3px;flex:none;padding-bottom:3px;border-bottom:1px solid #E6E7EB">${r.map((c, j) => `<span style="font:${i ? 600 : 800} 5.5px/1 var(--font);color:#555;${j ? 'text-align:right' : ''}">${c}</span>`).join('')}</div>`).join('')}${lines(3)}<em ` +
+        `class="pv-tag" style="background:${PDF}">PDF</em></div>` +
         `<i data-a="bm" style="left:8px;top:22px;width:114px;height:3px;border-radius:2px;background:var(--hue);box-shadow:0 0 14px 4px color-mix(in srgb,var(--hue) 50%,transparent)"></i>` +
         `<div data-a="sh" class="pv-sheet" style="left:142px;top:20px;width:164px">${R.map((r, i) => row('g' + i, r, '64px 50px 50px', { head: !i })).join('')}
            <i data-a="cell" style="left:64px;top:60px;width:50px;height:15px;border:2px solid #1D6F42;border-radius:1px"></i></div>` +
@@ -634,11 +702,18 @@ export const Promo = (() => {
           'k',
           { left: 26, top: 96 },
           'UTEC.P12',
-          '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 12L20 3.5M17 6.5l2.5 2.5"/></svg>',
+          '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" ' +
+            'stroke-linecap="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 12L20 3.5M17 6.5l2.5 2.5"/></svg>',
           '#475467',
         ) +
-        `<div data-a="lk" style="left:122px;top:62px;width:40px;height:44px"><svg width="40" height="44" viewBox="0 0 40 44" style="overflow:visible"><path data-a="sh" d="M11 20v-7a9 9 0 0 1 18 0v7" fill="none" stroke="var(--hue)" stroke-width="4" stroke-linecap="round" style="transform-origin:29px 20px"/><rect x="5" y="19" width="30" height="23" rx="6" fill="var(--hue)"/><circle cx="20" cy="30" r="3.4" fill="#fff"/></svg></div>` +
-        `<div data-a="p" class="pv-doc" style="left:114px;top:12px;width:92px;height:118px;padding:12px 9px;gap:5px"><i class="hd"></i>${lines(3)}<div style="position:relative;height:16px;flex:none;margin:3px 0"><div data-a="es" style="inset:0;border-radius:5px;background:#DCFCE7;color:#15803D;font:900 7.5px/16px var(--font);padding:0 5px;transform-origin:left;white-space:nowrap">ESITO: ACCOLTA</div></div>${lines(3)}<em class="pv-tag" style="background:${PDF}">PDF</em></div>` +
+        (`<div data-a="lk" style="left:122px;top:62px;width:40px;height:44px"><svg width="40" height="44" viewBox="0 0 40 ` +
+          `44" style="overflow:visible"><path data-a="sh" d="M11 20v-7a9 9 0 0 1 18 0v7" fill="none" stroke="var(--hue)" ` +
+          `stroke-width="4" stroke-linecap="round" style="transform-origin:29px 20px"/><rect x="5" y="19" width="30" height="23" ` +
+          `rx="6" fill="var(--hue)"/><circle cx="20" cy="30" r="3.4" fill="#fff"/></svg></div>`) +
+        (`<div data-a="p" class="pv-doc" style="left:114px;top:12px;width:92px;height:118px;padding:12px 9px;gap:5px"><i class="hd"></i>${lines(3)}<div ` +
+          `style="position:relative;height:16px;flex:none;margin:3px 0"><div data-a="es" ` +
+          `style="inset:0;border-radius:5px;background:#DCFCE7;color:#15803D;font:900 7.5px/16px var(--font);padding:0 ` +
+          `5px;transform-origin:left;white-space:nowrap">ESITO: ACCOLTA</div></div>${lines(3)}<em class="pv-tag" style="background:${PDF}">PDF</em></div>`) +
         `<div data-a="v" class="pv-chip" style="left:84px;top:142px"><i style="background:#16A34A">${CHK()}</i>Firma dell’Agenzia verificata</div>` +
         ok('ok', { left: 196, top: 4 });
       tr.ok = a({ o: 0 }).pop(3.9);
@@ -698,7 +773,10 @@ export const Promo = (() => {
       tr.p1 = a({ o: 0, r: 5, x: -20, s: 0.8 }).go(3.15, 3.6, { o: 1, x: 0, s: 1 }, POP);
       tr.x = a({ o: 0 }).show(3.6, 0.35, { y: 8 });
       const inv = key =>
-        `<div data-a="${key}" class="pv-doc" style="left:${key === 'p0' ? 204 : 240}px;top:${key === 'p0' ? 18 : 30}px;width:56px;height:74px;padding:8px 6px;gap:3px"><div style="display:flex;gap:3px;flex:none"><i style="flex:1;height:14px;border:1px solid #BBB;border-radius:1px"></i><i style="flex:1;height:14px;border:1px solid #BBB;border-radius:1px"></i></div>${lines(5)}<em class="pv-tag" style="background:${PDF}">PDF</em></div>`;
+        `<div data-a="${key}" class="pv-doc" style="left:${key === 'p0' ? 204 : 240}px;top:${key === 'p0' ? 18 : 30}px;width:56px;height:74px;padding:8px ` +
+        `6px;gap:3px"><div style="display:flex;gap:3px;flex:none"><i style="flex:1;height:14px;border:1px solid ` +
+        `#BBB;border-radius:1px"></i><i style="flex:1;height:14px;border:1px solid #BBB;border-radius:1px"></i></div>${lines(5)}<em ` +
+        `class="pv-tag" style="background:${PDF}">PDF</em></div>`;
       const html =
         F.map(([n, e, c], i) => chip('f' + i, { left: 132, top: 26 + i * 38 }, n, e, c, 'font-size:9.5px')).join('') +
         `<div data-a="sh" class="pv-sheet" style="left:12px;top:26px;width:176px">${R.map((r, i) => row('g' + i, r, '78px 40px 58px', { head: !i, style: 'font-size:7.5px' })).join('')}

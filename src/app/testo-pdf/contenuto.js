@@ -303,7 +303,11 @@ function buildToUnicode(map, twoByte) {
         .join('\n') +
       '\nendbfchar\n';
   }
-  return `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<${'0'.repeat(w)}> <${'F'.repeat(w)}>\nendcodespacerange\n${body}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
+  return (
+    `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering ` +
+    `(UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<${'0'.repeat(w)}> <${'F'.repeat(w)}>\nendcodespacerange\n${body}endcmap\nCMapName ` +
+    `currentdict /CMap defineresource pop\nend\nend\n`
+  );
 }
 
 /* ---------- TrueType font program ---------- */

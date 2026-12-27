@@ -803,7 +803,8 @@ function year(raw, opts = {}) {
     R.debBancheOltre = R.debFin;
     R.debFornitori = z(R.debEntro);
     est.debFin =
-      'Nel bilancio abbreviato i debiti non sono suddivisi per natura: considero finanziari (banche) quelli esigibili oltre l’esercizio e commerciali quelli entro. Correggi nella scheda «Dati» se conosci il dettaglio.';
+      'Nel bilancio abbreviato i debiti non sono suddivisi per natura: considero finanziari (banche) quelli esigibili ' +
+      'oltre l’esercizio e commerciali quelli entro. Correggi nella scheda «Dati» se conosci il dettaglio.';
     est.debFornitori = est.debFin;
   } else {
     R.debFin = R.debFinEntro = R.debFinOltre = R.debBancheEntro = R.debBancheOltre = 0;
