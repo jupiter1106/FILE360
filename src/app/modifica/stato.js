@@ -264,4 +264,6 @@ export const statoModifica = () => ({
   applyTextItems: undefined,
   run: undefined,
   extractPages: undefined,
+  riprendi: undefined,
+  letta: undefined,
 });

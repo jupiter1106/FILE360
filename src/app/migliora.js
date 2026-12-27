@@ -245,6 +245,10 @@ export async function startMigliora(stage, files) {
   if (!pages.length) throw new Error('Nessuna pagina da migliorare');
   const photos = pages.some(p => p.kind === 'img');
   const st = { mode: 'color', crop: photos, deskew: true, orient: photos, size: 'a4', quality: 'light', output: 'one' };
+  // com'era il passaggio che si sta cambiando: { ...st, pagine: [{ rot, crop }] }
+  const { pagine = [], ...scelte } = Flow.ripresa('migliora') || {};
+  Object.assign(st, scelte);
+  pages.forEach((pg, i) => Object.assign(pg, pagine[i]));
   onLeave(() => {
     ScanWork.close();
     pages.forEach(p => {
@@ -724,7 +728,9 @@ export async function startMigliora(stage, files) {
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('wand', 18), 'Migliora')],
   );
-  Flow.trackTool?.(() => JSON.stringify(st));
+  Flow.trackTool(() => JSON.stringify(st), {
+    save: () => JSON.stringify({ ...st, pagine: pages.map(({ rot, crop }) => (rot || crop ? { rot, crop } : null)) }),
+  });
   requestAnimationFrame(() => drawView());
 
   // il verso delle pagine (foto fatte di lato o capovolte): si legge il testo, si gira la pagina nel PDF

@@ -1,5 +1,6 @@
 import { Scelte, advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -49,6 +50,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     overlap: 'behind',
     improve: true,
   };
+  // le scelte del passaggio che si sta cambiando: { ...st, langs, migliora: pagine, corrette: [[posto, parola]] }
+  const { langs, migliora = [], corrette = [], ...scelte } = (!wordMode && Flow.ripresa('ocr')) || {};
+  Object.assign(st, scelte, langs?.length ? { langs: new Set(langs) } : {});
   const QUALITY = OCR_QUALITY;
   const hasText = new Array(N).fill(null);
   const cards = [];
@@ -231,7 +235,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   );
   const wordOpts = h(
     'div',
-    { class: 'stack' },
+    { class: 'stack', hidden: !wordMode && !st.word },
     h('label', { class: 'field' }, 'Carattere', fontSel),
     checkbox('Includi immagini, loghi, firme e timbri', st.wordImages, v => {
       st.wordImages = v;
@@ -240,6 +244,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     h('label', { class: 'field' }, 'Firme e timbri sopra al testo', ovSel),
   );
   const ovField = wordOpts.lastChild;
+  ovField.hidden = !st.wordImages;
   workspace(
     stage,
     h('div', { class: 'ws-main' }, h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${doc.name} · ${plural(N, 'pagina', 'pagine')}`)), grid),
@@ -366,6 +371,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       imp.pages.add(p);
       imp.held.add(p);
     });
+    // quelle migliorate a richiesta la volta prima
+    const chieste = migliora.filter(p => p <= N && !imp.pages.has(p));
+    chieste.forEach(p => imp.pages.add(p));
     const status = h('div', { class: 'muted small' });
     const go = () => {
       status.textContent = st.improve && imp.pages.size ? 'Preparazione delle pagine migliorate…' : '';
@@ -460,11 +468,16 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     );
     improveEl.replaceChildren(sec('Prima dell’OCR', ...kids));
     improveEl.hidden = false;
-    if (a.auto.length) go();
+    if (a.auto.length || chieste.length) go();
   });
 
   // correzioni della revisione rapida (si sommano se si rivede più volte)
-  const allFixes = new Map();
+  const allFixes = new Map(corrette);
+  // cambiare una scelta non è una modifica al documento (l'OCR parte solo con il suo pulsante): si ricorda e basta
+  if (!wordMode)
+    Flow.trackTool(() => '', {
+      save: () => JSON.stringify({ ...st, langs: [...st.langs], migliora: st.improve ? [...imp.pages] : [], corrette: [...allFixes] }),
+    });
   async function run(fixes = null) {
     if (fixes) for (const [k, v] of fixes) allFixes.set(k, v);
     let pages;

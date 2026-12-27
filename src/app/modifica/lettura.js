@@ -885,6 +885,7 @@ export function modificaLettura(md) {
     const ck = readKey(pi);
     if (ck && READ_CACHE.has(ck)) {
       md.pageData.set(pi, cloneRead(READ_CACHE.get(ck)));
+      md.letta(pi);
       md.pages.set(pi, Promise.resolve(md.pageData.get(pi)));
       md.cross.clear();
       if (md.viewer.page - 1 === pi) {
@@ -1105,6 +1106,7 @@ export function modificaLettura(md) {
         if (c) READ_CACHE.set(readKey(pi), c);
       }
       md.pages.set(pi, Promise.resolve(md.pageData.get(pi)));
+      md.letta(pi);
       md.libs.delete(pi);
       md.cross.clear(); // (lettere nuove: le altre pagine possono trovarne qui)
     };

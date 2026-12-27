@@ -821,7 +821,7 @@ function confrontaQui() {
   // si è andati su un altro passaggio
   if (S.guarda !== x.v || !x.v.padre) return void (S.guarda = null);
   x.via = () => {};
-  passaggi().then(P => {
+  const mostra = P => {
     if (vista !== x) return;
     const ws = x.viewer.el.closest('.ws');
     pannelloPerOra(ws, true);
@@ -833,7 +833,19 @@ function confrontaQui() {
         pannelloPerOra(ws, false);
       },
     });
-  });
+  };
+  if (conPassaggi) mostra(conPassaggi);
+  else passaggi().then(mostra);
+}
+// il modulo dei passaggi, quando ce n'è più d'uno: prepara i vicini mentre si guarda (passaggi/vicini.js)
+let conPassaggi = null;
+async function prontiVicini() {
+  const x = vista;
+  if (!x || !docAttivo.S || Flow.pila().length < 2) return;
+  conPassaggi ||= await passaggi();
+  if (vista !== x || !x.viewer.rendered) return;
+  x.viewer.tele ||= conPassaggi.teleDi(x.v);
+  conPassaggi.preparaVicini(x.viewer, x.v);
 }
 
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
@@ -923,6 +935,7 @@ export function vedi() {
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(viewer.el);
       viewer.render();
+      viewer.onChange = prontiVicini;
       vista = { S: docAttivo.S, v, viewer, via: null, passa };
       confrontaQui();
     })
@@ -957,6 +970,7 @@ export function vedi() {
   function passa(nuova) {
     const g = ++Stato.gen;
     v = nuova;
+    conPassaggi?.fermaVicini();
     document.title = `${v.name} · file360`;
     infoP.textContent = riga(v.pages);
     sub.off();
@@ -967,12 +981,12 @@ export function vedi() {
         vista.via?.(false);
         doc = d;
         infoP.textContent = riga(d.numPages);
-        // l'analisi del documento aspetta che la pagina sia a schermo
-        viewer.cambia(d).then(() => g === Stato.gen && vista && (sub = osserva()));
         vista = { ...vista, v, via: null };
-        prima.pdfjs.destroy?.();
+        viewer.tele = conPassaggi?.teleDi(v);
         if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);
-        confrontaQui();
+        // l'analisi del documento aspetta che la pagina sia a schermo
+        viewer.cambia(d, confrontaQui).then(() => g === Stato.gen && vista && (sub = osserva()));
+        prima.pdfjs.destroy?.();
       },
       e => g === Stato.gen && corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.')),
     );
@@ -981,6 +995,7 @@ export function vedi() {
     sub.off();
     vista?.via?.();
     vista = null;
+    conPassaggi?.lasciaVicini();
     try {
       viewer?.destroy();
     } catch {}

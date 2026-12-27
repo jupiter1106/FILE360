@@ -13,6 +13,7 @@ import { modificaFlusso } from './modifica/flusso.js';
 import { modificaGesti } from './modifica/gesti.js';
 import { modificaLettura } from './modifica/lettura.js';
 import { modificaPannello } from './modifica/pannello.js';
+import { modificaRipresa } from './modifica/ripresa.js';
 import { modificaScansioni } from './modifica/scansioni.js';
 import { modificaScrittura } from './modifica/scrittura.js';
 import { modificaSelezione } from './modifica/selezione.js';
@@ -43,6 +44,7 @@ export async function startEdit(stage, files) {
   modificaFlusso(md);
   modificaDaFile(md);
   modificaPannello(md);
+  modificaRipresa(md);
 
   let doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
@@ -1031,9 +1033,9 @@ export async function startEdit(stage, files) {
     {
       save: () => md.snap(),
       vivo: () => (imgStore.size ? new Map(imgStore) : null),
-      restore: (s, vivo) => {
+      restore: async (s, vivo) => {
         vivo?.forEach((x, id) => imgStore.set(id, x));
-        md.applica(JSON.parse(s));
+        await md.riprendi(JSON.parse(s));
         storia.registra();
       },
     },

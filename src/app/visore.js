@@ -118,11 +118,13 @@ export class Viewer {
   }
   // lo stesso documento dopo un passaggio: si cambia sotto gli occhi, senza rifare il visore (chi chiama chiude quello di prima)
   // prima la pagina che si guarda; le miniature, che impegnano lo stesso motore, subito dopo
-  cambia(doc) {
+  // prima: che cosa mettere intorno alla pagina prima di disegnarla (il confronto: così si disegna una volta sola)
+  cambia(doc, prima) {
     this.doc = doc;
     this.page = clamp(Flow.takeWantPage() || this.page, 1, doc.numPages);
     this.fascia(false);
     this.daFare = true;
+    prima?.();
     const pagina = this.render();
     this.thumbBtns[this.page - 1].scrollIntoView({ block: 'nearest' });
     return pagina;
@@ -188,9 +190,9 @@ export class Viewer {
     this.el.dataset.minima = resta < 265 ? 'pagine' : resta < 320 ? 'zoom' : '';
   }
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
-  larga() {
-    if (this.accanto && !this.modo) return false;
-    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.qui() || this.solo();
+  larga(due = !!this.accanto, solo = this.solo()) {
+    if (due && !this.modo) return false;
+    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.qui() || solo;
   }
   solo() {
     return innerWidth > 980 && !!this.el.closest('.ws[data-solo]');
@@ -232,6 +234,17 @@ export class Viewer {
   disegnaVelo(el, v) {
     if (v.k && !this.morto) this.onOverlay?.(el._i - 1, el, v.k, v.W, v.H, true);
   }
+  // la misura di una pagina larga w e alta h (due: con un'altra accanto; il riquadro, se non è quello di adesso); sugli
+  // schermi grandi non oltre una comoda da leggere
+  scala(w, h, due = !!this.accanto, { clientWidth, clientHeight, solo } = this.scroll) {
+    const larga = this.larga(due, solo),
+      // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto()); 20 fra le due pagine affiancate
+      largo = clientWidth - ((innerWidth > 980 && this.el.hasAttribute('data-corta')) || this.qui() ? 24 : 48),
+      sw = due ? (largo - 20) / 2 : largo,
+      sh = clientHeight - 110,
+      intera = Math.max(0.15, Math.min(sw / w, (sh > 120 ? sh : 900) / h));
+    return this.zoom ?? (larga ? Math.max(this.fitMode === 'width' ? 0.15 : intera, Math.min(sw / w, this.fitMode === 'width' ? 1.6 : 1.3)) : intera);
+  }
   // la pagina, poi (la prima volta o cambiato il documento) le miniature; se un altro disegno l'ha superata ci pensa quello
   async render() {
     let fatto = true;
@@ -240,7 +253,8 @@ export class Viewer {
     } finally {
       if (fatto && this.daFare && !this.morto) {
         this.daFare = false;
-        this.fascia();
+        // il tempo di vedere la pagina: con centinaia di miniature si farebbe aspettare
+        setTimeout(() => this.morto || this.fascia(), 30);
       }
     }
   }
@@ -268,16 +282,7 @@ export class Viewer {
     // alla larghezza la pagina scorre: il posto della barra di scorrimento è fisso, sennò comparendo la rimpicciolirebbe
     this.scroll.style.scrollbarGutter = larga ? 'stable' : '';
     this.mis = this.spazio();
-    // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto()); 20 fra le due pagine affiancate
-    const largo = this.scroll.clientWidth - ((innerWidth > 980 && this.el.hasAttribute('data-corta')) || this.qui() ? 24 : 48),
-      sw = this.accanto ? (largo - 20) / 2 : largo,
-      sh = this.scroll.clientHeight - 110;
-    // la misura di una pagina larga w e alta h; sugli schermi grandi non oltre una comoda da leggere
-    this.misura = (w, h) => {
-      const intera = Math.max(0.15, Math.min(sw / w, (sh > 120 ? sh : 900) / h));
-      return this.zoom ?? (larga ? Math.max(this.fitMode === 'width' ? 0.15 : intera, Math.min(sw / w, this.fitMode === 'width' ? 1.6 : 1.3)) : intera);
-    };
-    this.cur = this.misura(v1.width, v1.height);
+    this.cur = this.scala(v1.width, v1.height);
     const k = this.cur * DPR();
     const vp = page.getViewport({ scale: k });
     const c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
@@ -298,7 +303,27 @@ export class Viewer {
     this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
     this.refresh();
     this.accanto?.(this);
-    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
+    const come = this.noForms ? 'ENABLE_FORMS' : this.note; // note: chi sceglie quali annotazioni si vedono (office/commenti.js)
+    const mostra = (c, k) => {
+      this.canvas.width = c.width;
+      this.canvas.height = c.height;
+      this.k = c.width / v1.width;
+      this.canvas.getContext('2d').drawImage(c, 0, 0);
+      this.rendered = this.page;
+      this.renderedKey = srcKey;
+      this.onChange?.(this.page);
+      if (!src && !come) this.tele?.tieni(this.page, k, c);
+      return true;
+    };
+    // la pagina già disegnata prima (passaggi/vicini.js): si vede subito; se era di un'altra misura si rifà nitida
+    const gia = !src && !come && this.tele?.di(this.page, k);
+    if (gia) {
+      if (gia.giusta) return mostra(gia.c, k);
+      this.canvas.width = gia.c.width;
+      this.canvas.height = gia.c.height;
+      this.canvas.getContext('2d').drawImage(gia.c, 0, 0);
+    }
+    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(come ? { annotationMode: pdfjsLib.AnnotationMode[come] } : {}) });
     try {
       await this.task.promise;
     } catch (e) {
@@ -306,14 +331,7 @@ export class Viewer {
       throw e;
     }
     if (gen !== this.rgen) return false;
-    this.canvas.width = c.width;
-    this.canvas.height = c.height;
-    this.k = c.width / v1.width;
-    this.canvas.getContext('2d').drawImage(c, 0, 0);
-    this.rendered = this.page;
-    this.renderedKey = srcKey;
-    this.onChange?.(this.page);
-    return true;
+    return mostra(c, k);
   }
   destroy() {
     this.morto = true;

@@ -1,11 +1,9 @@
 import { Apri } from '../apri.js';
-import { Moduli, Stato, carica, clamp, download, fmtSize, loadLib, modal, plural, saveDoc, stampa, stripExt, toastActions } from '../avvio.js';
+import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toastActions } from '../avvio.js';
 import { BAR, Preview, attivo, changed, contaParole, listeners, takesPdf } from '../documento-attivo.js';
-import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, numero, pila, push, sessionFiles } from './versioni.js';
+import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, numero, pila, sessionFiles } from './versioni.js';
 import { Errors } from '../errori.js';
 import { h, ic } from '../fondamenta.js';
-import { withBusy } from '../lavori.js';
-import { degrees, librerie } from '../librerie.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Flow: download, barra del documento, passaggi ripetibili, avviso dopo un ritocco */
@@ -28,60 +26,9 @@ export async function printCurrent() {
 
 const versionName = v => (attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${numero(v)}.pdf`);
 
-/* —— azioni rapide sulla pagina, da qualunque strumento —— */
-const curPage = () => {
-  const V = Moduli.Viewer?.current;
-  return V && V.el?.isConnected ? V.page : 1;
-};
-
-export async function pageAction(kind, n) {
-  if (!attivo.S) return;
-  if (Stato.strumento) {
-    const ok = await applyPending(null);
-    if (!ok) return;
-  }
-  const res = await withBusy('Aggiornamento del documento…', async () => {
-    await librerie('pdflib');
-    const src = await loadLib(cur().bytes);
-    const N = src.getPageCount();
-    const i = clamp(n, 1, N) - 1;
-    let label,
-      show = i + 1;
-    if (kind === 'rotr' || kind === 'rotl') {
-      const p = src.getPage(i);
-      p.setRotation(degrees((((p.getRotation().angle + (kind === 'rotr' ? 90 : -90)) % 360) + 360) % 360));
-      label = `Pagina ${i + 1} ruotata`;
-    } else if (kind === 'blank') {
-      const p = src.getPage(i);
-      const { width, height } = p.getSize();
-      const r = p.getRotation().angle % 180 ? [height, width] : [width, height];
-      src.insertPage(i + 1, r);
-      label = `Pagina bianca dopo la ${i + 1}`;
-      show = i + 2;
-    } else if (kind === 'dup') {
-      const [cp] = await src.copyPages(src, [i]);
-      src.insertPage(i + 1, cp);
-      label = `Pagina ${i + 1} duplicata`;
-      show = i + 2;
-    } else if (kind === 'del') {
-      if (N <= 1) throw new Error('Il documento non può restare senza pagine');
-      const p = src.getPage(i);
-      src.removePage(i);
-      (await carica('spazza')).spazza(src, [p]);
-      label = `Pagina ${i + 1} eliminata`;
-      show = Math.min(i + 1, N - 1);
-    }
-    return { bytes: await saveDoc(src), label, show };
-  });
-  if (!res) return;
-  push(res.bytes, cur().name, 'ordina', res.label);
-  const v = cur();
-  setTimeout(() => (attivo.S && cur() === v ? Moduli.SpazioLavoro?.avvisaVersione(v.padre) : null), 60);
-  vediPagina(res.show);
-  if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, sessionFiles(Stato.strumento));
-  // in Visualizza: si ridisegna sulla versione nuova
-  else if (!Stato.strumento && document.querySelector('.sl-vedi')) Moduli.SpazioLavoro?.vedi();
-}
+// azioni rapide sulla pagina, da qualunque strumento (azioni-pagina.js): arrivano al primo uso
+export const pageAction = (kind, n) => carica('AzioniPagina').then(m => m.AzioniPagina.pageAction(kind, n));
+export const pageMenu = () => carica('AzioniPagina').then(m => m.AzioniPagina.pageMenu());
 
 function moreMenu() {
   const v = cur();
@@ -131,45 +78,6 @@ function moreMenu() {
     ],
     { width: 440 },
   );
-}
-
-export function pageMenu(anchor) {
-  const N = cur().pages || 1;
-  const inp = h('input', { class: 'input', type: 'number', min: 1, max: N, value: Math.min(curPage(), N), style: { width: '76px' } });
-  const go2 = k => {
-    const n = parseInt(inp.value) || 1;
-    m.close();
-    pageAction(k, n);
-  };
-  const act = (k, icn, t, cls = '') => h('button', { class: 'pm-a ' + cls, onclick: () => go2(k) }, ic(icn, 17), t);
-  const m = modal(
-    [
-      h('h3', {}, 'Azioni sulla pagina'),
-      h(
-        'div',
-        { class: 'row', style: { margin: '12px 0 14px' } },
-        h('span', { class: 'small', style: { fontWeight: 650 } }, 'Pagina'),
-        inp,
-        h('span', { class: 'muted small' }, `di ${N}`),
-      ),
-      h(
-        'div',
-        { class: 'pm-grid' },
-        act('rotr', 'rotate', 'Ruota a destra'),
-        act('rotl', 'rotl', 'Ruota a sinistra'),
-        act('blank', 'blank', 'Pagina bianca dopo'),
-        act('dup', 'copy', 'Duplica'),
-        act('del', 'trash', 'Elimina pagina', 'danger'),
-      ),
-      h(
-        'p',
-        { class: 'muted small', style: { margin: '12px 0 0' } },
-        'Le modifiche in corso vengono applicate prima; ogni azione crea una versione che puoi annullare.',
-      ),
-    ],
-    { width: 440 },
-  );
-  setTimeout(() => inp.select(), 50);
 }
 
 let wantGen = -1;

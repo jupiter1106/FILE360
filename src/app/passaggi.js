@@ -1,11 +1,13 @@
-import { parseRanges, pdfWithPages } from './attrezzi-pdf.js';
+import { pdfWithPages } from './attrezzi-pdf.js';
 import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast } from './avvio.js';
 import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { handoff } from './navigazione.js';
 import { confronta, cosaCambia } from './passaggi/confronto.js';
+import { metti, paginePortate, portaStato, rimetti } from './passaggi/stati.js';
 import { DI_PAGINE, mappaPagine, unisci } from './passaggi/unione.js';
+import { fermaVicini, lasciaVicini, preparaVicini, teleDi } from './passaggi/vicini.js';
 import { Ricette } from './ricette-cloud-attivita.js';
 /* =====================================================================
    I passaggi del documento (fase 5 della fusione degli strumenti).
@@ -42,11 +44,21 @@ function scelteOra(passo, corr) {
   const o = passo.opz,
     campo = o && ('rangeText' in o ? o.range === 'range' && 'rangeText' : o.pages === 'range' && 'range');
   if (!campo) return passo;
-  const l = parseRanges(o[campo], Math.max(...corr.map(b => (b ?? -1) + 1)))
-    .flat()
-    .map(n => corr.indexOf(n - 1) + 1)
-    .filter(Boolean);
-  return l.length ? { ...passo, opz: { ...o, [campo]: [...new Set(l)].sort((a, b) => a - b).join(',') } } : null;
+  const l = paginePortate(o[campo], corr);
+  return l ? { ...passo, opz: { ...o, [campo]: l } } : null;
+}
+
+// lo stesso passaggio con altri byte (le pagine rimesse com'è il documento)
+function rimpiazza(v, bytes, stato) {
+  const n = { ...v, bytes, stato, testo: null, conv: null };
+  S().versions[S().versions.indexOf(v)] = n;
+  if (S().cima === v) S().cima = n;
+  n.letta = Flow.countPages(bytes, n).then(k => {
+    n.pages = k;
+    changed();
+  });
+  changed();
+  return n;
 }
 
 /* rifà la pila saltando i passaggi in «via», oppure con «nuovo» al posto di «vecchio».
@@ -65,7 +77,8 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
     const dov = await finita(l[k - 1], prima, letti),
       m = await mappa(l[k - 1], nuovo, letti),
       stesse = m.includes(null) ? await mappaPagine(prima.bytes, nostro, 'ordina', letti) : [];
-    corr = m.map((b, i) => (b == null ? stesse[i] : dov(b)));
+    // una pagina duplicata: la prima copia porta avanti i passaggi dopo, le altre sono pagine nuove
+    corr = m.map((b, i) => (b == null ? stesse[i] : dov(b))).map((b, i, l) => (l.indexOf(b) < i ? null : b));
   } else corr = await mappa(prima, prima);
   for (let j = vecchio ? k + 1 : k; j < l.length; j++) {
     const v = l[j];
@@ -78,12 +91,12 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
         r = passo && (await Comandi.rifai(nostro, passo));
       if (r?.bytes) fatte.push({ di: v, bytes: (nostro = r.bytes), passo });
     } else {
-      const r = await unisci({ prima: prima.bytes, nostro, loro: v.bytes, corr, tool: v.tool, letti });
+      // com'era lo strumento, sulle pagine di adesso: con la matita si riapre così
+      const stato = await portaStato(v, corr, { prima: prima.bytes, adesso: nostro, letti }),
+        r = await unisci({ prima: prima.bytes, nostro, loro: v.bytes, corr, tool: v.tool, letti });
       if (r.conflitti.length) conflitti.push({ di: v, pagine: r.conflitti, tutto: r.tutto });
       if (r.tutto) return { base, fatte, conflitti };
-      // le aree da oscurare valgono ancora se le pagine sono le stesse; gli altri stati parlano del testo di prima
-      const uguali = r.corr.every((x, i) => x === i);
-      fatte.push({ di: v, bytes: (nostro = r.bytes), passo: null, stato: v.tool === 'oscura' && uguali ? v.stato : null });
+      fatte.push({ di: v, bytes: (nostro = r.bytes), passo: null, stato });
       corr = r.corr;
     }
     prima = v;
@@ -237,7 +250,9 @@ async function cambia(v) {
   if (k < 1 || !Flow.siCambia(v)) return;
   const dopo = l.slice(k + 1),
     stato = v.stato || (DI_PAGINE.has(v.tool) ? await pagineCom(v).catch(() => null) : null);
-  Flow.riapri(v, dopo, stato);
+  // fatto quando le pagine erano girate in un altro modo: lo strumento si riapre con le pagine messe così
+  const bytes = stato?.vista && (await metti(v.padre.testo && v.tool !== 'moduli' ? v.padre.testo : v.padre.bytes, stato.vista));
+  Flow.riapri(v, dopo, stato, bytes);
   handoff(v.tool, Flow.sessionFiles(v.tool));
   dillo(
     `${stato || v.passo ? `Cambi «${v.label}»: ritocca` : `«${v.label}» si rifà da capo: scegli`} e applica${dopo.length ? `, rifaccio io ${dopo.length === 1 ? 'il passaggio dopo' : `i ${dopo.length} passaggi dopo`}` : ''}`,
@@ -255,9 +270,12 @@ async function lascia() {
 }
 // dopo «Applica» su un passaggio che si stava cambiando (chiamata da chi usa la versione nuova)
 async function riporta() {
-  const { di, dopo, nuovo } = S().riportare,
+  const { di, dopo, vista } = S().riportare,
     l = [];
+  let { nuovo } = S().riportare;
   S().riportare = null;
+  // lo strumento ha lavorato con le pagine messe come allora: tornano com'è il documento adesso
+  if (vista) nuovo = rimpiazza(nuovo, await rimetti(nuovo.bytes, vista, nuovo.padre.bytes), nuovo.stato && { ...nuovo.stato, vista });
   for (let v = dopo.at(-1) || di; v; v = v.padre) l.unshift(v);
   const cima = l.at(-1);
   if (dopo.length) {
@@ -377,4 +395,27 @@ async function elenco() {
   );
 }
 
-export const Passaggi = { togli, anticipa, confronta, cosaCambia, cambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };
+// il passaggio cambiato ha fatto più file (OCR, Oscura): prima quelli dopo, poi la finestra col documento finito
+async function finestra(file, mostra) {
+  const fatto = Flow.current().bytes;
+  await riporta();
+  mostra(file.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)));
+}
+
+export const Passaggi = {
+  finestra,
+  togli,
+  preparaVicini,
+  fermaVicini,
+  lasciaVicini,
+  teleDi,
+  anticipa,
+  confronta,
+  cosaCambia,
+  cambia,
+  lascia,
+  riporta,
+  elenco,
+  _unisci: unisci,
+  _mappa: mappaPagine,
+};
