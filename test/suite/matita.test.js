@@ -116,7 +116,6 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     numeri: ['contratto.pdf', async p => { await p.locator('.stage select').first().selectOption('{n} / {N}'); }, p => p.evaluate(() => document.querySelector('.stage select').value)],
     filigrana: ['contratto.pdf', async p => { await p.locator('.stage .seg button', { hasText: 'Ripetuta' }).click(); }, p => p.evaluate(() => [...document.querySelectorAll('.stage .seg .on')].map(e => e.innerText).join('|'))],
   };
-  await Promise.resolve();
   for (const gruppo of [['ocr', 'impagina', 'pdfa'], ['migliora', 'comprimi', 'numeri', 'filigrana']])
     await prova(`scelte: ${gruppo.join(', ')} ripartono da quelle fatte, anche dopo aver tolto quello che stava prima`, async () => {
       const esiti = await Promise.all(gruppo.map(async id => {
