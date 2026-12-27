@@ -1407,9 +1407,13 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     [sec('Cosa vuoi fare', modesEl), opts, summary],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('layout', 18), 'Impagina')],
   );
-  Flow.trackTool(() => JSON.stringify(st), {
+  Flow.trackTool(() => JSON.stringify(isIdentity() ? st : { ...st, seq }), {
     restore: s => {
-      Object.assign(st, JSON.parse(s));
+      const { seq: ordine, ...scelte } = JSON.parse(s);
+      Object.assign(st, scelte);
+      // le pagine tolte o spostate qui
+      if (ordine?.length) seq = ordine.filter(p => p < N);
+      drawPages();
       drawModes();
       drawOpts();
       refresh();

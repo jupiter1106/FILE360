@@ -31,7 +31,7 @@ export const vicino = verso => {
 export const numero = v => pila().indexOf(v) + 1 || attivo.S.versions.indexOf(v) + 1;
 // l'ultimo passaggio di questo strumento che c'è nel documento com'è adesso, se si può rifare (numeri, filigrana)
 export const fatto = tool => {
-  for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v;
+  for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v.passo.fai === tool ? v : null; // (una filigrana tolta non c'è)
   return null;
 };
 // ci si mette su una versione; se non è nella pila (un passaggio lasciato), la pila diventa la sua
@@ -47,8 +47,11 @@ export function mettiSu(v) {
 // Compila riceve la versione vera, con i campi, per continuare a compilarli. Scaricare e Visualizza non cambiano.
 const CON_I_CAMPI = new Set(['moduli']);
 const fileOf = id => {
-  const v = cur();
+  const v = cur(),
+    r = attivo.S?.rifare;
   if (!v) return null;
+  // un passaggio che si sta cambiando, fatto quando le pagine erano messe in un altro modo (passaggi/stati.js)
+  if (r?.bytes && r.di.tool === id) return Object.assign(fileAperto(r.bytes, v.name), { _strumento: true });
   return Object.assign(fileAperto(v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes, v.name), { _strumento: true });
 };
 // file del documento aperto: porta con sé i suoi byte, così openPdf usa il PDF già aperto (pdfCondiviso); _strumento: è il
@@ -143,6 +146,20 @@ export function push(bytes, name, tool, label, { passo = null, stato = null } = 
   changed();
 }
 
+// lo stesso passaggio con altri byte (le pagine rimesse com'è il documento)
+export function rimpiazza(v, bytes, stato) {
+  const S = attivo.S,
+    n = { ...v, bytes, stato, testo: null, conv: null };
+  S.versions[S.versions.indexOf(v)] = n;
+  if (S.cima === v) S.cima = n;
+  n.letta = countPages(bytes, n).then(k => {
+    n.pages = k;
+    changed();
+  });
+  changed();
+  return n;
+}
+
 export function end() {
   attivo.S = null;
   attivo.track = null;
@@ -163,6 +180,19 @@ export function onOpen(id) {
 // ogni strumento che modifica il documento registra una «firma» del suo stato
 // opts.save/opts.restore: lo stato dello strumento si salva da solo e, alla ripresa, si rimette com'era
 let pendingDraft = null;
+/* lo strumento che mette le sue scelte mentre si costruisce (OCR, Migliora…) le chiede qui, appena si apre: com'era quando
+   si è fatto il passaggio che si sta cambiando, o il lavoro lasciato a metà. Poi trackTool lo sa già ripreso */
+let ripreso = null;
+export function ripresa(id) {
+  if (pendingDraft?.tool !== id) return null;
+  ripreso = pendingDraft;
+  pendingDraft = null;
+  try {
+    return JSON.parse(ripreso.state);
+  } catch {
+    return null;
+  }
+}
 
 export function trackTool(sig, opts = {}) {
   if (Stato.gen !== attivo.openGen) return;
@@ -172,6 +202,14 @@ export function trackTool(sig, opts = {}) {
   } catch {
     attivo.track = null;
   }
+  if (ripreso?.tool === Stato.strumento && attivo.track) {
+    // lasciato a metà: finché non si applica resta da salvare
+    if (ripreso.vivo === undefined) {
+      attivo.track.saveBase = '';
+      toast('Ripreso il lavoro che non avevi ancora applicato');
+    }
+  }
+  ripreso = null;
   // lavoro ripreso dopo una chiusura: lo strumento torna com'era
   if (attivo.track?.restore && pendingDraft && pendingDraft.tool === Stato.strumento) {
     const d = pendingDraft;
@@ -225,7 +263,7 @@ export function draft() {
 }
 
 // lo stato con cui si è applicato un passaggio: serve a riaprirlo per cambiarlo
-function statoOra() {
+export function statoOra() {
   try {
     const t = attivo.track,
       state = t?.gen === Stato.gen && t.save ? t.save() : null,
@@ -236,15 +274,16 @@ function statoOra() {
   }
 }
 /* si riapre lo strumento di un passaggio com'era, sulla versione di prima; applicando si rifanno anche quelli dopo */
-// stato: com'era, ricavato dal passaggio stesso quando lo strumento non l'aveva detto (azioni rapide sulle pagine)
-export function riapri(v, dopo, stato = v.stato) {
+// stato: com'era, ricavato dal passaggio stesso quando lo strumento non l'aveva detto (azioni rapide sulle pagine);
+// bytes: il documento con le pagine messe come allora, se adesso stanno in un altro modo
+export function riapri(v, dopo, stato = v.stato, bytes = null) {
   attivo.S.cur = attivo.S.versions.indexOf(v.padre);
-  attivo.S.rifare = { di: v, dopo, aperto: false };
-  pendingDraft = stato && !v.passo ? { tool: v.tool, ...stato } : null;
+  attivo.S.rifare = { di: v, dopo, aperto: false, bytes, vista: bytes && stato.vista };
+  pendingDraft = stato && !v.passo ? { tool: v.tool, state: stato.state, vivo: stato.vivo ?? null } : null;
   changed();
 }
 // ogni passaggio fatto da uno strumento si può cambiare: riaperto com'era, o da capo se non si sa com'era
-export const siCambia = v => !!v.padre && !!TOOLS[v.tool] && takesPdf(v.tool);
+export const siCambia = v => !!v.padre && !!TOOLS[v.tool] && takesPdf(v.tool) && v.passo?.fai !== 'viaFiligrana'; // (togliere non ha scelte da cambiare)
 // le scelte del passaggio che si sta cambiando, per gli strumenti che ripartono da quelle
 export const daCambiare = id => (attivo.S?.rifare?.di.tool === id ? attivo.S.rifare.di.passo : null);
 // si esce senza applicare: si torna all'ultimo passaggio, com'era

@@ -173,7 +173,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
     }
   });
   if (!docs.length) throw new Error('Nessun PDF valido');
-  const st = { part: 1, mode: 'auto', dpi: 200, keepValid: true, as: 'auto', out: { pdf: true, docx: false } };
+  const cambio = verify ? null : Flow.daCambiare('pdfa');
+  const st = { part: cambio?.parte || 1, mode: 'auto', dpi: 200, keepValid: true, ...cambio?.opz, as: 'auto', out: { pdf: true, docx: false } };
   const analyses = new Map(),
     checks = new Map();
   const list = h('div', { class: 'filelist' });
@@ -572,7 +573,7 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
           if (!r.check.valid) notes.push(`${d.name}: ${r.check.issues.map(i => i.text.toLowerCase()).join('; ')}`);
         }
         const allOk = outs.every(o => !/residu/.test(o.info));
-        outs[0].passo = { fai: 'pdfa', parte: st.part };
+        outs[0].passo = { fai: 'pdfa', parte: st.part, opz: { mode: st.mode, dpi: st.dpi, keepValid: st.keepValid } };
         showResult(outs, {
           title: outs.length > 1 ? 'PDF/A pronti' : 'PDF/A pronto',
           zipName: 'pdfa.zip',

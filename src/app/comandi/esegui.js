@@ -133,12 +133,12 @@ const PASSI = {
   },
   async pdfa(bytes, c, ctx, avanza) {
     const { Pipeline } = await carica('Pipeline');
-    const r = await Pipeline.pdfa(bytes, Flow.current()?.name || 'documento.pdf', c.parte, avanza);
+    const r = await Pipeline.pdfa(bytes, Flow.current()?.name || 'documento.pdf', c.parte, avanza, c.opz);
     return r.already ? { niente: 'È già un PDF/A valido' } : { bytes: r.bytes, tool: 'pdfa', label: `Convertito in PDF/A-${c.parte}` };
   },
 };
 /* i passi che si rifanno da capo se cambia ciò che c'era prima (passaggi.js); gli altri si riportano sul lavoro già fatto */
-const SI_RIFA = new Set(['numeri', 'filigrana', 'comprimi', 'pdfa']);
+const SI_RIFA = new Set(['numeri', 'filigrana', 'viaFiligrana', 'comprimi', 'pdfa']);
 export const rifai = (bytes, passo) => PASSI[passo.fai](bytes, passo, null, (f, m) => Busy.set(f, m));
 // il motore dell'OCR parte solo se serve e si chiude alla fine
 async function conMotore(fa) {
@@ -297,7 +297,7 @@ async function sulDocumento(cmd, passi) {
       if (r.niente) continue;
       bytes = r.bytes;
       if (r.vai) ctx.pagina = r.vai;
-      versioni.push({ bytes, tool: r.tool || p.tool, label: r.label, passo: SI_RIFA.has(p.fai) ? p : null });
+      versioni.push({ bytes, tool: r.tool || p.tool, label: r.label, passo: SI_RIFA.has(p.fai) ? p : null, stato: p.fai === 'ocr' ? { state: '{}', vivo: null } : null });
     }
     const nota = note.join('. ');
     if (!versioni.length) {

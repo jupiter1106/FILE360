@@ -193,7 +193,7 @@ export const Jobs = {
       state: 'queued',
       cancelled: false,
       bg: !!opts.sfondo, // chiesto già in sottofondo (un comando di Ctrl+K): niente finestra
-      doc: Flow.active() ? { S: docAttivo.S, v: Flow.current(), firma: Flow.firma() } : null, // da dove parte: serve a usare il risultato
+      doc: Flow.active() ? { S: docAttivo.S, v: Flow.current(), firma: Flow.firma(), stato: Flow.statoOra() } : null, // da dove parte: serve a usare il risultato
       result: null,
       error: null,
       t0: 0,

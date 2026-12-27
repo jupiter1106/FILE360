@@ -275,7 +275,7 @@ export async function startCompress(stage, files) {
     });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = Flow.daCambiare('comprimi');
-  const st = { level: LIVELLI[cambio?.da ?? 1].id, gray: !!cambio?.gray, limite: 0 };
+  const st = { level: LIVELLI[cambio?.da ?? 1].id, gray: !!cambio?.gray, limite: cambio?.limite || 0 };
   const total = docs.reduce((s, d) => s + d.size, 0);
   const livello = () => LIVELLI.find(l => l.id === st.level);
   const list = h(
@@ -428,16 +428,17 @@ export async function startCompress(stage, files) {
 
   /* deve stare sotto un peso: si sceglie da solo il livello migliore che ci sta */
   const limiteInfo = h('div', { class: 'muted small', role: 'status', style: { marginTop: '8px' } });
+  const limiteOra = !st.limite ? 'no' : (Object.keys(LIMITI).find(k => LIMITI[k] === st.limite) ?? 'altro');
   const altroIn = h('input', {
     class: 'input',
     type: 'number',
     min: 0.1,
     step: 0.5,
-    value: 2,
+    value: limiteOra === 'altro' ? Math.round((st.limite / MB) * 10) / 10 : 2,
     'aria-label': 'Peso massimo in MB',
     oninput: () => limita(Math.max(0, +altroIn.value || 0) * MB),
   });
-  const altroBox = h('label', { class: 'field', hidden: true, style: { marginTop: '8px' } }, 'Al massimo (MB)', altroIn);
+  const altroBox = h('label', { class: 'field', hidden: limiteOra !== 'altro', style: { marginTop: '8px' } }, 'Al massimo (MB)', altroIn);
   const limiteSeg = seg(
     [
       ['no', 'Libero'],
@@ -446,7 +447,7 @@ export async function startCompress(stage, files) {
       ['portale', 'Portale'],
       ['altro', 'Altro'],
     ],
-    'no',
+    limiteOra,
     v => {
       altroBox.hidden = v !== 'altro';
       limita(v === 'no' ? 0 : v === 'altro' ? (+altroIn.value || 2) * MB : LIMITI[v]);
