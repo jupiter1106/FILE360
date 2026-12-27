@@ -188,8 +188,8 @@ export const ORBITA_ILL = {
     `class="o-gt" style="margin:0;font-size:10.5px;line-height:18px">Il conduttore si impegna a <span class="o-hl" ` +
     `style="--d:.2s">restituire l’immobile nello stato</span> in cui lo ha ricevuto, <span ` +
     `style="background:linear-gradient(oklch(.6 .2 25),oklch(.6 .2 25)) 0 58%/0 1.5px no-repeat;animation:o-strike 4.4s ease ` +
-    `.45s infinite">salvo il normale</span> deperimento d’uso entro <span style="background:linear-gradient(oklch(.6 .2 ` +
-    `25),oklch(.6 .2 25)) 0 100%/0 2px no-repeat;animation:o-uline 4.4s ease .7s infinite">trenta ` +
+    `-3.95s infinite">salvo il normale</span> deperimento d’uso entro <span style="background:linear-gradient(oklch(.6 .2 ` +
+    `25),oklch(.6 .2 25)) 0 100%/0 2px no-repeat;animation:o-uline 4.4s ease -3.7s infinite">trenta ` +
     `giorni</span>.</p></div><div class="o-a o-pp" style="left:176px;top:-2px;width:80px;height:66px;border-radius:4px 4px ` +
     `16px 4px;background:oklch(.92 .13 95);box-shadow:0 12px 18px -10px rgb(0 0 ` +
     `0/.4);padding:8px;box-sizing:border-box;rotate:6deg;--d:1s"><span class="o-hw" ` +

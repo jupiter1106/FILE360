@@ -168,13 +168,15 @@ export const Orbita = (() => {
   const W = 260,
     H = 120,
     MARGINE = 28;
-  const scala = el => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 10 || r.height < 10) return;
-    const k = Math.max(0.6, Math.min(1.7, (r.width - MARGINE) / W, (r.height - MARGINE) / H));
-    el.style.setProperty('--s', k.toFixed(3));
+  // la misura arriva da ResizeObserver (borderBoxSize): getBoundingClientRect dopo una scrittura di --s faceva
+  // ricalcolare lo stile a ogni scena (12 volte di fila al ritorno alla home)
+  const scala = (el, b) => {
+    const w = b ? b.inlineSize : el.offsetWidth,
+      h = b ? b.blockSize : el.offsetHeight;
+    if (w < 10 || h < 10) return;
+    el.style.setProperty('--s', Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3));
   };
-  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target))) : null;
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target, e.borderBoxSize?.[0]))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return;
     el.dataset.ill = '1';
