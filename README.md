@@ -22,7 +22,7 @@ esterno. Il sito è pubblicato su Vercel dalla cartella `sito/` del ramo `main`.
 | `api/` | le funzioni del server su Vercel: segnalazioni, rete dello studio, cassetta (`api/_*.mjs` sono moduli, non funzioni) |
 | `test/` | suite, banchi, stress test, banco di misura (`test/misure/`) e file di prova |
 | `sito/` | il sito compilato, pubblicato da Vercel (non si modifica a mano); senza la mappa stradale, che Vercel scarica a ogni pubblicazione |
-| `dati/` | dati della mappa stradale: `dati/mappa/mappa.json` elenca i 715 file (1,8 GB) che stanno nella release di GitHub `mappa-2026-12`, fuori da git |
+| `dati/` | `dati/ocr-seconda/`: il modello della seconda lettura dell'OCR (lo rifà `tools/ocr_modello.py`); dati della mappa stradale: `dati/mappa/mappa.json` elenca i 715 file (1,8 GB) che stanno nella release di GitHub `mappa-2026-12`, fuori da git |
 | `docs/` | [roadmap](docs/ROADMAP-STRUTTURA.md); `docs/progetti/` (Contratti, Invia file, Rete, Vendite, Rileva AI, Segnalazioni, Analisi dello studio), `docs/revisioni/`, `docs/valutazioni/`, esempio delle chiavi del cloud |
 
 ## Comandi

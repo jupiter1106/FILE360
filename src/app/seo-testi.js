@@ -229,7 +229,7 @@ export const SEO_TESTI = {
       ['Le pagine storte o capovolte vengono corrette?', 'Sì: l’orientamento e l’inclinazione vengono rilevati e corretti prima del riconoscimento.'],
       [
         'La scansione viene inviata a un servizio esterno?',
-        'No: il riconoscimento avviene nel browser. La prima volta viene scaricato solo il modello della lingua.',
+        'No: il riconoscimento avviene nel browser. La prima volta si scaricano solo i modelli di lettura.',
       ],
     ],
   },
