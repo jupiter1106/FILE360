@@ -10,9 +10,9 @@ const norm = s => s.normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”�
 const num = L => L.filter(w => /\d/.test(w)).map(w => w.replace(/^[.,;:()"]+|[.,;:()"]+$/g, ''));
 const quota = (veri, letti) => { const m = new Map(); for (const x of letti) m.set(x, (m.get(x) || 0) + 1); let n = 0; for (const x of veri) if (m.get(x) > 0) { n++; m.set(x, m.get(x) - 1); } return (n / veri.length) * 100; };
 const leggi = (page, k, seconda) => page.evaluate(async ([b64, k, seconda]) => {
-  const { openPdf } = await file360.carica('openPdf'), langs = new Set(['ita']);
-  const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], k + '.pdf', { type: 'application/pdf' })), w = await file360.makeOcrWorker(langs, 300), log = [], t = performance.now();
-  const r = await file360.ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 300, langs, fixLog: log, seconda, shared: false }); w.terminate();
+  const { openPdf } = await file360.carica('openPdf'), { makeOcrWorker } = await file360.carica('makeOcrWorker'), { ocrRecognizePage } = await file360.carica('ocrRecognizePage'), langs = new Set(['ita']);
+  const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], k + '.pdf', { type: 'application/pdf' })), w = await makeOcrWorker(langs, 300), log = [], t = performance.now();
+  const r = await ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 300, langs, fixLog: log, seconda, shared: false }); w.terminate();
   return { testo: r.data.text, ms: performance.now() - t, cambi: log.length };
 }, [fs.readFileSync(T(`seconda-${k}.pdf`)).toString('base64'), k, seconda]);
 (async () => {
