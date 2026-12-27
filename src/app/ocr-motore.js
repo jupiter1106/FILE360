@@ -601,7 +601,7 @@ async function ocrRecognizeCore(
   worker,
   pdfjs,
   p,
-  { dpi = 300, twoPass = false, auto = true, fix = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {},
+  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {},
   pw = null,
 ) {
   await librerie('lexicon');
@@ -984,6 +984,16 @@ async function ocrRecognizeCore(
       console.warn(e);
     }
   } else if (st) data.text = OCRFix.pageText(data.lines || []);
+  // seconda lettura delle parole incerte con un altro motore (solo sul sito, alla precisione piena, provata sull'italiano)
+  if (seconda && dpi >= 300 && langs.has('ita')) {
+    try {
+      const { secondaLettura } = await carica('secondaLettura');
+      if (await secondaLettura(prep.img, data, { isWord: w => OCRFix.isWord(w), log: fixLog, page: p })) data.text = OCRFix.pageText(data.lines || []);
+    } catch (e) {
+      if (e?.cancel) throw e;
+      console.warn('seconda lettura', e);
+    }
+  }
   // il testo dei riquadri ruotati, in coda alla pagina (nell'ordine di lettura)
   const rotText = (data.regions || [])
     .filter(g => g.type === 'rotated' && g.lines)
