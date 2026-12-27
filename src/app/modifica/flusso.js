@@ -51,7 +51,8 @@ export function modificaFlusso(md) {
       piedi = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y > fondoPrima && nella(b.box.x, b.box.x + b.box.w)),
       tabelle = (md.pageData.get(pi)?.tables || []).filter(g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga),
       limite = Math.min((md.viewer.vh || Infinity) - 4, ...tabelle.map(g => g.y0 - 1), ...piedi.map(b => b.y - riga));
-    return { colonna, limite, riga };
+    // (tabella: il limite non è il fondo della pagina, il testo sopra di lei non può saltarla)
+    return { colonna, limite, riga, tabella: tabelle.some(g => g.y0 - 1 <= limite) };
   }
 
   /* l'elemento `it` (con gli eventuali `insieme`, es. il pezzo nuovo dopo Invio) finiva a `fondoPrima`: ora finisce più giù.
@@ -136,6 +137,8 @@ export function modificaFlusso(md) {
      L'avviso dice dove è andato e offre «Annulla» (il testo resta dov'era) e, se basta poco, «Stringi per farlo stare»
      (interlinea più stretta, al massimo del 15%) al posto del passaggio */
   function trabocca(ctx) {
+    // sotto c'è una tabella: il testo non passa alla pagina dopo (finirebbe dopo la tabella), si avvisa
+    if (colonnaSotto(ctx.pi, ctx.gruppo, ctx.fondoPrima, ctx.inCima).tabella) return sopraTabella(ctx);
     // (con Invio si continua a scrivere nella pagina dove è andato il paragrafo nuovo: lì si va da soli)
     ctx = { ...ctx, segui: md.seguiFlusso };
     const prima = JSON.stringify(md.items),
@@ -150,6 +153,31 @@ export function modificaFlusso(md) {
           if (md.flussoInCorso === lavoro) md.flussoInCorso = null;
         });
     md.flussoInCorso = lavoro;
+  }
+  function sopraTabella({ gruppo, fondoPrima, troppo, inCima }) {
+    const ultimo = gruppo.reduce((a, b) => (b.y + b.h > a.y + a.h ? b : a)),
+      righe = Math.max(1, Math.round(ultimo.h / (ultimo.lh || ultimo.h))),
+      k = ultimo.type === 'text' && righe > 1 ? troppo / ((righe - 1) * ultimo.lh) : Infinity,
+      msg = 'Sotto non c’è spazio per far scendere il testo: c’è una tabella';
+    if (k > 0.15) return toast(msg + '. Accorcia il paragrafo o spostane una parte.', 'warn');
+    toastActions(
+      msg + '.',
+      [
+        [
+          'Stringi per farlo stare',
+          () => {
+            if (!md.find(ultimo.id)) return;
+            ultimo.lh = Math.floor(ultimo.lh * (1 - k) * 100 - 1) / 100;
+            md.relayout(ultimo);
+            if (ultimo.scan) ultimo.scan = { ...ultimo.scan, reflow: true };
+            faiScendere(gruppo[0], fondoPrima, gruppo.slice(1), inCima, () => {});
+            fatto();
+          },
+        ],
+      ],
+      9000,
+      'alert',
+    );
   }
   function avvisa(ctx, prima, { pagine, nuove }) {
     const { gruppo, fondoPrima, troppo, inCima } = ctx,
