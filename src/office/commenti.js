@@ -443,7 +443,7 @@ export async function startAnnota(stage, files) {
     const r = { x0: Math.min(d.x0, d.x1), y0: Math.min(d.y0, d.y1), x1: Math.max(d.x0, d.x1), y1: Math.max(d.y0, d.y1) };
     // un clic senza trascinare, su un commento che c'è già: si sceglie quello
     const fermo = r.x1 - r.x0 < 3 && r.y1 - r.y0 < 3,
-      x = fermo && sotto(r);
+      x = fermo && sotto({ x: d.x0, y: d.y0 });
     if (x) return scegli(x.k);
     if (st.mode === 'box') {
       if (r.x1 - r.x0 < 12 || r.y1 - r.y0 < 10) {
