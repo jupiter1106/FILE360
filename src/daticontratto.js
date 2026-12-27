@@ -575,7 +575,9 @@ export async function startDatiContratto(stage, files = []) {
       h(
         'p',
         { class: 'small muted' },
-        'Il testo è diviso in articoli e frasi; regole scritte riconoscono parti, codici fiscali e partite IVA (con la cifra di controllo), date, durate, importi, pagamenti, penali, vincoli, foro, firme e allegati. Ogni dato porta con sé la frase da cui viene: toccalo per vederla nel testo.',
+        'Il testo è diviso in articoli e frasi; regole scritte riconoscono parti, codici fiscali e partite IVA (con la ' +
+          'cifra di controllo), date, durate, importi, pagamenti, penali, vincoli, foro, firme e allegati. Ogni dato porta con sé ' +
+          'la frase da cui viene: toccalo per vederla nel testo.',
       ),
       h(
         'p',

@@ -707,7 +707,8 @@ export function modificaSelezione(md) {
           : fb.length
             ? [
                 h('b', {}, 'Da controllare: '),
-                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} col carattere più simile, con lo spessore e la morbidezza della scansione.`,
+                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} ` +
+                  `col carattere più simile, con lo spessore e la morbidezza della scansione.`,
               ]
             : [
                 'Riscritto con le lettere vere della scansione: si notano solo le parole che hai cambiato.' +

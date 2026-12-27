@@ -87,7 +87,9 @@ function yoy(P, R) {
       'info',
       'operativo',
       'Ricavi in crescita con il magazzino in calo',
-      `I ricavi crescono di ${k(dRev)} (${s(g(R.ricavi, P.ricavi))}) mentre le rimanenze scendono di ${k(Math.abs(dInv))}: parte della crescita può venire dalla vendita di scorte esistenti più che da nuova attività. Da capire se è strutturale o uno smaltimento di articoli lenti.`,
+      `I ricavi crescono di ${k(dRev)} (${s(g(R.ricavi, P.ricavi))}) mentre le rimanenze scendono di ${k(Math.abs(dInv))}: ` +
+        `parte della crescita può venire dalla vendita di scorte esistenti più che da nuova attività. Da capire se è strutturale ` +
+        `o uno smaltimento di articoli lenti.`,
     );
   const rg = g(R.ricavi, P.ricavi),
     cg = g(R.crClienti, P.crClienti);

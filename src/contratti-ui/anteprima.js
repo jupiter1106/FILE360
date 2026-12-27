@@ -579,7 +579,8 @@ export function contrattoAnteprima(ct) {
         const nOwn = aiLocatori();
         const others = fab.filter(x => x !== main && !TIPO[(x.categoria || '').toUpperCase()]).length;
         msg = [
-          `Dalla visura: dati catastali (${main.categoria || 'categoria'}), indirizzo${pert.length ? `, ${plural(pert.length, 'pertinenza', 'pertinenze')}` : ''}${nOwn ? `, ${plural(nOwn, 'proprietario', 'proprietari')} come ${ct.r().Ap}` : ''}.${others ? ` La visura contiene altre ${others} unità: controlla di aver preso quella giusta.` : ''} Controlla i dati prima di firmare.`,
+          `Dalla visura: dati catastali (${main.categoria || 'categoria'}), indirizzo${pert.length ? `, ${plural(pert.length, 'pertinenza', 'pertinenze')}` : ''}${nOwn ? `, ${plural(nOwn, 'proprietario', 'proprietari')} come ${ct.r().Ap}` : ''}.${others ? ` La visura contiene altre ${others} unità: controlla di aver preso quella giusta.` : ''} ` +
+            `Controlla i dati prima di firmare.`,
           'ok',
         ];
         ct.open.add('imm');
@@ -712,7 +713,9 @@ export function contrattoAnteprima(ct) {
       showResult(outs, {
         title: bozza ? 'Bozza pronta' : 'Contratto pronto',
         zipName: base + '.zip',
-        note: `${plural(p.doc.arts.length, 'articolo', 'articoli')}${bozza ? `; ${plural(ct.k.req.length, 'dato è', 'dati sono')} da completare a mano` : ''}. ${a.lim ? `Registrazione entro il ${ct.C.dataEstesa(a.lim)}. ` : ''}Stampa due originali e firmate ogni pagina. Il testo segue le norme citate; per i casi particolari fallo vedere a un professionista.`,
+        note:
+          `${plural(p.doc.arts.length, 'articolo', 'articoli')}${bozza ? `; ${plural(ct.k.req.length, 'dato è', 'dati sono')} da completare a mano` : ''}. ${a.lim ? `Registrazione entro il ${ct.C.dataEstesa(a.lim)}. ` : ''}Stampa ` +
+          `due originali e firmate ogni pagina. Il testo segue le norme citate; per i casi particolari fallo vedere a un professionista.`,
       });
     });
   }

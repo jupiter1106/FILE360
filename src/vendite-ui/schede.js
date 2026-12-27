@@ -644,7 +644,8 @@ export function venditeSchede(vd) {
               h(
                 'p',
                 {},
-                `I primi 3 fornitori valgono ${vd.pct(B.fornitori.slice(0, 3).reduce((a, g) => a + g.quota, 0))} degli acquisti; ${B.fornitori.filter(g => g.abc === 'A').length} fornitori fanno l’80%.`,
+                `I primi 3 fornitori valgono ${vd.pct(B.fornitori.slice(0, 3).reduce((a, g) => a + g.quota, 0))} degli acquisti; ${B.fornitori.filter(g => g.abc === 'A').length} ` +
+                  `fornitori fanno l’80%.`,
               ),
               vd.hbar(
                 B.fornitori.slice(0, 8).map(g => ({ l: g.nome, v: g.spesa, sub: vd.pct(g.quota), k: g.key })),
@@ -801,7 +802,8 @@ export function venditeSchede(vd) {
               h(
                 'p',
                 { class: 'muted small' },
-                `Nel periodo: vendite ${vd.eur(vd.A.vendite)}, acquisti ${vd.eur(B.spesa)}, differenza ${vd.eur(vd.A.saldo)}. Imponibili; non è l’utile (mancano personale, affitti e le spese senza fattura).`,
+                `Nel periodo: vendite ${vd.eur(vd.A.vendite)}, acquisti ${vd.eur(B.spesa)}, differenza ${vd.eur(vd.A.saldo)}. ` +
+                  `Imponibili; non è l’utile (mancano personale, affitti e le spese senza fattura).`,
               ),
             )
           : null,
@@ -812,7 +814,8 @@ export function venditeSchede(vd) {
             ? h(
                 'p',
                 { class: 'muted small' },
-                `Stima dei prossimi 3 mesi con la tendenza (${vd.A.previsione.tendenza >= 0 ? 'in crescita' : 'in calo'} di circa ${vd.eur(Math.abs(vd.A.previsione.tendenza))} al mese) e la stagionalità: ${vd.A.previsione.mesi.map(m => `${m.nome} ${vd.eur(m.val)}`).join(', ')}.`,
+                `Stima dei prossimi 3 mesi con la tendenza (${vd.A.previsione.tendenza >= 0 ? 'in crescita' : 'in calo'} di circa ${vd.eur(Math.abs(vd.A.previsione.tendenza))} ` +
+                  `al mese) e la stagionalità: ${vd.A.previsione.mesi.map(m => `${m.nome} ${vd.eur(m.val)}`).join(', ')}.`,
               )
             : h('p', { class: 'muted small' }, 'Con almeno 12 mesi di fatture compare anche la stima dei prossimi 3 mesi.'),
         ),
@@ -952,7 +955,8 @@ export function venditeSchede(vd) {
                 h(
                   'p',
                   { class: 'muted small' },
-                  'IVA delle vendite meno IVA degli acquisti caricati. È una stima: non tiene conto di detraibilità, scissione dei pagamenti, inversione contabile, acconti e crediti precedenti. Per il versamento fa fede la liquidazione del commercialista.',
+                  'IVA delle vendite meno IVA degli acquisti caricati. È una stima: non tiene conto di detraibilità, ' +
+                    'scissione dei pagamenti, inversione contabile, acconti e crediti precedenti. Per il versamento fa fede la liquidazione del commercialista.',
                 ),
               ),
               B.ritenute ? sez('Ritenute d’acconto', ritenuteEl(B)) : null,
@@ -1011,7 +1015,8 @@ export function venditeSchede(vd) {
       h(
         'p',
         { class: 'muted small' },
-        'Stessa descrizione (o stesso codice articolo) nelle vendite e negli acquisti, stessa unità di misura. Prezzi medi pagati e incassati: il margine non tiene conto di trasporti, scarti e magazzino.',
+        'Stessa descrizione (o stesso codice articolo) nelle vendite e negli acquisti, stessa unità di misura. Prezzi ' +
+          'medi pagati e incassati: il margine non tiene conto di trasporti, scarti e magazzino.',
       ),
     );
   }

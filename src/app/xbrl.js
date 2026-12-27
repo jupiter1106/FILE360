@@ -1048,7 +1048,10 @@ export const XbrlKit = (() => {
         type: 'other',
         section: 'Altri dati presenti nel file',
         title: 'Altri dati presenti nel file',
-        note: 'Questi dati sono nel file XBRL ma non rientrano nei prospetti del bilancio per il periodo indicato (ad esempio valori di altri esercizi o duplicati con valore diverso). Sono riportati per completezza, così che nessuna informazione vada persa.',
+        note:
+          'Questi dati sono nel file XBRL ma non rientrano nei prospetti del bilancio per il periodo indicato (ad ' +
+          'esempio valori di altri esercizi o duplicati con valore diverso). Sono riportati per completezza, così che nessuna ' +
+          'informazione vada persa.',
         rows: orphans.map(f => ({
           c: f.c,
           label: cap(label(M, f.c, '')) + (f.tup ? ` (${label(M, f.tup.c, '')} n. ${f.tup.idx + 1})` : ''),

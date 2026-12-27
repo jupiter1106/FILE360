@@ -577,7 +577,9 @@ export const CatastoRead = (() => {
     if (rows.length)
       checks.push({
         ok: true,
-        msg: `${plural(rows.length, 'immobile letto', 'immobili letti')}${tot ? ` · rendita totale ${DocRead.fmt(tot)} €` : ''}. Valore IMU = rendita × 1,05 × coefficiente della categoria (per i terreni: reddito dominicale × 1,25 × 135).`,
+        msg:
+          `${plural(rows.length, 'immobile letto', 'immobili letti')}${tot ? ` · rendita totale ${DocRead.fmt(tot)} €` : ''}. ` +
+          `Valore IMU = rendita × 1,05 × coefficiente della categoria (per i terreni: reddito dominicale × 1,25 × 135).`,
       });
     else checks.push({ ok: null, msg: 'Nessun immobile riconosciuto: la visura potrebbe essere una scansione poco leggibile.' });
     const q = owners.map(o => o.quota).filter(Boolean);

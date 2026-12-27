@@ -560,7 +560,9 @@ export const Impose = pigro(() => {
           pg.drawLine({ start: { x: x1 - P.ov, y: y0 }, end: { x: x1 - P.ov, y: y1 }, thickness: 0.4, color: rgb(0.9, 0.2, 0.4), dashArray: [3, 3] });
         if (P.r < P.rows - 1)
           pg.drawLine({ start: { x: x0, y: y0 + P.ov }, end: { x: x1, y: y0 + P.ov }, thickness: 0.4, color: rgb(0.9, 0.2, 0.4), dashArray: [3, 3] });
-        const t = `Foglio ${P.label} · riga ${P.r + 1} di ${P.rows}, colonna ${P.c + 1} di ${P.cols} · pagina ${P.page} · scala ${P.pct}% · le linee tratteggiate segnano dove si sovrappone il foglio accanto`;
+        const t =
+          `Foglio ${P.label} · riga ${P.r + 1} di ${P.rows}, colonna ${P.c + 1} di ${P.cols} · pagina ${P.page} · scala ${P.pct}% ` +
+          `· le linee tratteggiate segnano dove si sovrappone il foglio accanto`;
         pg.drawText(pdfSafe(out._pf, t), { x: x0, y: Math.max(3, y0 - 9), size: 6, font: out._pf, color: gray });
       }
       if (k % 10 === 0) {

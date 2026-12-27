@@ -17,9 +17,11 @@ aggiungiStile(STILE_DEL_MODULO, 'pro-conta-parole');
 /* ---------- parole e caratteri (anche per le altre funzioni: Modifica, Word, Tesi) ---------- */
 export const WordStats = (() => {
   const STOP = new Set(
-    'il lo la i gli le un uno una di a da in con su per tra fra e ed o od ma che non si ci ne è del della dello dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nella nei nelle sul sulla sui sulle col come anche più se sono essere ha hanno questo questa questi queste quello quella era the of and to in is for on that with as by be at an are or this'.split(
-      ' ',
-    ),
+    (
+      'il lo la i gli le un uno una di a da in con su per tra fra e ed o od ma che non si ci ne è del della dello dei degli ' +
+      'delle al allo alla ai agli alle dal dalla dai dalle nel nella nei nelle sul sulla sui sulle col come anche più se sono ' +
+      'essere ha hanno questo questa questi queste quello quella era the of and to in is for on that with as by be at an are or this'
+    ).split(' '),
   );
   const WORD = /[\p{L}\p{N}]+(?:[’'.\-][\p{L}\p{N}]+)*/gu;
   function of(text, { top = 15 } = {}) {

@@ -221,15 +221,49 @@ export const PiiKit = (() => {
   }
   /* —— nomi propri italiani più comuni (per riconoscere «Mario Rossi», «ROSSI MARIO») —— */
   const NAMES = new Set(
-    'abele achille ada adele adelaide adriana adriano agata agnese agostino alba alberto alda aldo alessandra alessandro alessia alessio alfonso alfredo alice alida allegra amalia amedeo amelia anastasia andrea angela angelica angelo anita anna annalisa annamaria antonella antonietta antonino antonio arianna armando arturo assunta aurelio aurora barbara bartolomeo beatrice benedetta benedetto beniamino bernardo bianca bruna bruno calogero camilla carla carlo carlotta carmela carmelo carmen carolina caterina cecilia celeste cesare chiara cinzia clara claudia claudio clelia concetta corrado cosimo costanza cristian cristiana cristina cristiano damiano daniela daniele dante dario davide debora denis denise diana diego dino domenico donatella donato dora edoardo elena eleonora elia elisa elisabetta elvira emanuela emanuele emilia emiliano emilio emma enrico enza enzo ermanno ernesto erika ester ettore eugenio eva evelina fabiana fabio fabrizio federica federico felice fernanda fernando filippo fiorella flavia flavio francesca francesco franco gabriele gabriella gaetano gaia gerardo giacomo giada gianfranco giancarlo gianluca gianluigi gianna gianni gilberto gina gino giorgia giorgio giovanna giovanni gisella giulia giuliana giuliano giulio giuseppa giuseppe giuseppina gloria grazia graziella gregorio guglielmo guido ida ignazio ilaria ines ingrid irene iris isabella italo ivan ivana ivano jacopo laura lazzaro lea leonardo letizia lia liliana lino lisa livia lorella lorena lorenzo loredana luana luca lucia luciana luciano lucio luigi luigia luisa maddalena manuel manuela mara marcella marcello marco margherita maria mariagrazia mariangela marianna mariano marika marilena marina marino mario marisa marta martina massimiliano massimo matilde matteo mattia maurizio mauro melissa michela michele milena mirco mirella miriam monica nadia natale natalia nazzareno nicola nicoletta nicolò nicolo nino noemi norma olga oliviero orazio ornella osvaldo ottavio paola paolo pasquale patrizia patrizio pierluigi piero pietro pina pino raffaela raffaele raffaella rebecca renata renato riccardo rita roberta roberto rocco romano rosa rosalba rosalia rosanna rosaria rosario rossana rossella ruggero sabrina salvatore samuele sandra sandro santa santo sara saverio sebastiano serena sergio silvana silvano silvia silvio simona simone sofia sonia stefania stefano susanna tania teresa tiziana tiziano tommaso tullio ugo umberto valentina valentino valeria valerio vanessa vanna veronica vincenza vincenzo viola virginia vito vittoria vittorio walter zaira'.split(
-      ' ',
-    ),
+    (
+      'abele achille ada adele adelaide adriana adriano agata agnese agostino alba alberto alda aldo alessandra alessandro ' +
+      'alessia alessio alfonso alfredo alice alida allegra amalia amedeo amelia anastasia andrea angela angelica angelo anita ' +
+      'anna annalisa annamaria antonella antonietta antonino antonio arianna armando arturo assunta aurelio aurora barbara ' +
+      'bartolomeo beatrice benedetta benedetto beniamino bernardo bianca bruna bruno calogero camilla carla carlo carlotta ' +
+      'carmela carmelo carmen carolina caterina cecilia celeste cesare chiara cinzia clara claudia claudio clelia concetta ' +
+      'corrado cosimo costanza cristian cristiana cristina cristiano damiano daniela daniele dante dario davide debora denis ' +
+      'denise diana diego dino domenico donatella donato dora edoardo elena eleonora elia elisa elisabetta elvira emanuela ' +
+      'emanuele emilia emiliano emilio emma enrico enza enzo ermanno ernesto erika ester ettore eugenio eva evelina fabiana ' +
+      'fabio fabrizio federica federico felice fernanda fernando filippo fiorella flavia flavio francesca francesco franco ' +
+      'gabriele gabriella gaetano gaia gerardo giacomo giada gianfranco giancarlo gianluca gianluigi gianna gianni gilberto ' +
+      'gina gino giorgia giorgio giovanna giovanni gisella giulia giuliana giuliano giulio giuseppa giuseppe giuseppina gloria ' +
+      'grazia graziella gregorio guglielmo guido ida ignazio ilaria ines ingrid irene iris isabella italo ivan ivana ivano ' +
+      'jacopo laura lazzaro lea leonardo letizia lia liliana lino lisa livia lorella lorena lorenzo loredana luana luca lucia ' +
+      'luciana luciano lucio luigi luigia luisa maddalena manuel manuela mara marcella marcello marco margherita maria ' +
+      'mariagrazia mariangela marianna mariano marika marilena marina marino mario marisa marta martina massimiliano massimo ' +
+      'matilde matteo mattia maurizio mauro melissa michela michele milena mirco mirella miriam monica nadia natale natalia ' +
+      'nazzareno nicola nicoletta nicolò nicolo nino noemi norma olga oliviero orazio ornella osvaldo ottavio paola paolo ' +
+      'pasquale patrizia patrizio pierluigi piero pietro pina pino raffaela raffaele raffaella rebecca renata renato riccardo ' +
+      'rita roberta roberto rocco romano rosa rosalba rosalia rosanna rosaria rosario rossana rossella ruggero sabrina ' +
+      'salvatore samuele sandra sandro santa santo sara saverio sebastiano serena sergio silvana silvano silvia silvio simona ' +
+      'simone sofia sonia stefania stefano susanna tania teresa tiziana tiziano tommaso tullio ugo umberto valentina valentino ' +
+      'valeria valerio vanessa vanna veronica vincenza vincenzo viola virginia vito vittoria vittorio walter zaira'
+    ).split(' '),
   );
   // parole che sembrano nomi ma sono etichette, titoli o parole comuni dei documenti
   const STOP = new Set(
-    'ministero ministeri tribunale corte procura prefettura questura regione regioni agenzia ufficio uffici direzione dipartimento servizio servizi settore ente enti azienda aziende società repubblica stato consiglio giunta presidente presidenza segretario segreteria dirigente responsabile assessorato distretto ambito istituto università scuola camera senato governo decreto legge articolo art allegato contratto cognome nome nomi data luogo nascita codice fiscale partita iva via viale piazza corso residente residenza nato nata comune provincia indirizzo telefono email sesso firma il la lo le gli i di da del della dei delle a al alla e ed o in con per su tra fra se che non anno anni mese giorno spett spettabile oggetto totale importo euro pagina allegato sede sig sig.ra dott avv ing geom rag prof gentile egregio egr cliente fornitore studio società srl spa snc sas srls s.r.l s.p.a ditta ufficio comunicazione richiesta dichiarazione modulo domanda servizio stato repubblica italiana italia regione città tel fax cell pec iban cap n. nr num numero cf c.f p.iva ai sensi art articolo legge decreto dpr dlgs gdpr privacy consenso dati trattamento informativa saldo acconto fattura ricevuta documento carta identità patente passaporto rilasciato scadenza valido esente imposta imu tari tasi irpef inps inail agenzia entrate banca conto corrente intestatario beneficiario causale bonifico versamento rata scadenze dicembre gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre lunedì martedì mercoledì giovedì venerdì sabato domenica'.split(
-      ' ',
-    ),
+    (
+      'ministero ministeri tribunale corte procura prefettura questura regione regioni agenzia ufficio uffici direzione ' +
+      'dipartimento servizio servizi settore ente enti azienda aziende società repubblica stato consiglio giunta presidente ' +
+      'presidenza segretario segreteria dirigente responsabile assessorato distretto ambito istituto università scuola camera ' +
+      'senato governo decreto legge articolo art allegato contratto cognome nome nomi data luogo nascita codice fiscale partita ' +
+      'iva via viale piazza corso residente residenza nato nata comune provincia indirizzo telefono email sesso firma il la lo ' +
+      'le gli i di da del della dei delle a al alla e ed o in con per su tra fra se che non anno anni mese giorno spett ' +
+      'spettabile oggetto totale importo euro pagina allegato sede sig sig.ra dott avv ing geom rag prof gentile egregio egr ' +
+      'cliente fornitore studio società srl spa snc sas srls s.r.l s.p.a ditta ufficio comunicazione richiesta dichiarazione ' +
+      'modulo domanda servizio stato repubblica italiana italia regione città tel fax cell pec iban cap n. nr num numero cf c.f ' +
+      'p.iva ai sensi art articolo legge decreto dpr dlgs gdpr privacy consenso dati trattamento informativa saldo acconto ' +
+      'fattura ricevuta documento carta identità patente passaporto rilasciato scadenza valido esente imposta imu tari tasi ' +
+      'irpef inps inail agenzia entrate banca conto corrente intestatario beneficiario causale bonifico versamento rata ' +
+      'scadenze dicembre gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre lunedì martedì ' +
+      'mercoledì giovedì venerdì sabato domenica'
+    ).split(' '),
   );
   const isCap = w =>
     (!/\d/.test(w) && /^[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'’]+$/.test(w)) || /^[A-ZÀ-ÖØ-Ý]{2,}$/.test(w) || /^[A-ZÀ-ÖØ-Ý]['’][A-ZÀ-ÖØ-Ýa-zà-öø-ÿ]+$/.test(w);
@@ -402,7 +436,11 @@ export const PiiKit = (() => {
       '(?:via|viale|v\\.le|piazza|p\\.zza|p\\.za|piazzale|corso|c\\.so|largo|vicolo|vico|contrada|c\\.da|strada|località|loc\\.|borgo|salita|traversa|lungomare|lungotevere|circonvallazione|rotonda|calle|frazione|fraz\\.)';
     each(
       new RegExp(
-        `\\b${STREET}[ \\t]+(?:[A-ZÀ-Ü0-9][\\p{L}0-9'’.]*|d[ei]l?l?[aoei]?|de|di|del|della|dei|degli|dello|san|santa|s\\.)(?:[ \\t]+(?:[A-ZÀ-Ü0-9][\\p{L}0-9'’.]*|d[ei]l?l?[aoei]?|de|di|del|della|dei|degli|dello|delle|san|santa|s\\.|e)){0,6}(?:,?[ \\t]*(?:n\\.?|nr\\.?|n°)?[ \\t]*\\d{1,4}(?!\\d)[ \\t]?[A-Za-z]?(?:\\/[A-Za-z0-9]{1,3})?)?(?:[ \\t]*[,–-]?[ \\t]*(?:\\d{5}[ \\t]+)?${CITY.replace(/\\s\*/g, '[ \\t]*')})?`,
+        `\\b${STREET}[ ` +
+          `\\t]+(?:[A-ZÀ-Ü0-9][\\p{L}0-9'’.]*|d[ei]l?l?[aoei]?|de|di|del|della|dei|degli|dello|san|santa|s\\.)(?:[ ` +
+          `\\t]+(?:[A-ZÀ-Ü0-9][\\p{L}0-9'’.]*|d[ei]l?l?[aoei]?|de|di|del|della|dei|degli|dello|delle|san|santa|s\\.|e)){0,6}(?:,?[ ` +
+          `\\t]*(?:n\\.?|nr\\.?|n°)?[ \\t]*\\d{1,4}(?!\\d)[ \\t]?[A-Za-z]?(?:\\/[A-Za-z0-9]{1,3})?)?(?:[ \\t]*[,–-]?[ ` +
+          `\\t]*(?:\\d{5}[ \\t]+)?${CITY.replace(/\\s\*/g, '[ \\t]*')})?`,
         'giu',
       ),
       m => {

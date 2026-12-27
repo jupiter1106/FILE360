@@ -365,7 +365,11 @@ const FirmeUI = (() => {
     y -= 12;
     text('Come leggere questo rapporto', { font: FB, size: 9.5 });
     text(
-      'Le verifiche crittografiche (integrità del documento, corrispondenza della firma, validità del certificato alla data, marca temporale) sono state eseguite sul tuo dispositivo, senza inviare il file a nessuno. Non è stato possibile controllare, perché richiedono una connessione a servizi esterni: l’iscrizione dell’ente che ha rilasciato il certificato negli elenchi di fiducia europei/AgID e l’eventuale revoca o sospensione del certificato (OCSP/CRL). Per un controllo con valore legale verifica il file anche con un servizio di verifica ufficiale.',
+      'Le verifiche crittografiche (integrità del documento, corrispondenza della firma, validità del certificato alla ' +
+        'data, marca temporale) sono state eseguite sul tuo dispositivo, senza inviare il file a nessuno. Non è stato possibile ' +
+        'controllare, perché richiedono una connessione a servizi esterni: l’iscrizione dell’ente che ha rilasciato il ' +
+        'certificato negli elenchi di fiducia europei/AgID e l’eventuale revoca o sospensione del certificato (OCSP/CRL). Per un ' +
+        'controllo con valore legale verifica il file anche con un servizio di verifica ufficiale.',
       { size: 8.5, color: C.mute, gap: 2.5 },
     );
     const n = pdf.getPageCount();
@@ -555,7 +559,10 @@ const FirmeUI = (() => {
         h(
           'div',
           { class: 'hint' },
-          'Verifica fatta sul tuo dispositivo, con l’elenco ufficiale italiano dei certificatori qualificati (AgID) incluso nell’app. La revoca si controlla quando il file contiene la risposta del certificatore (OCSP) o la lista dei certificati revocati (CRL), come nelle firme «a lungo termine»; il controllo online non si fa, per non mandare dati fuori dal dispositivo.',
+          'Verifica fatta sul tuo dispositivo, con l’elenco ufficiale italiano dei certificatori qualificati (AgID) ' +
+            'incluso nell’app. La revoca si controlla quando il file contiene la risposta del certificatore (OCSP) o la lista dei ' +
+            'certificati revocati (CRL), come nelle firme «a lungo termine»; il controllo online non si fa, per non mandare dati ' +
+            'fuori dal dispositivo.',
         ),
       ].filter(Boolean),
       [
@@ -770,7 +777,9 @@ const FirmeUI = (() => {
       h(
         'div',
         { class: 'hint' },
-        'Verifica fatta sul tuo dispositivo, con l’elenco ufficiale italiano dei certificatori qualificati (AgID) incluso nell’app. La revoca si controlla quando il file contiene la risposta del certificatore (OCSP) o la lista dei certificati revocati (CRL), come nelle firme «a lungo termine»; il controllo online non si fa, per non mandare dati fuori dal dispositivo.',
+        'Verifica fatta sul tuo dispositivo, con l’elenco ufficiale italiano dei certificatori qualificati (AgID) incluso ' +
+          'nell’app. La revoca si controlla quando il file contiene la risposta del certificatore (OCSP) o la lista dei certificati ' +
+          'revocati (CRL), come nelle firme «a lungo termine»; il controllo online non si fa, per non mandare dati fuori dal dispositivo.',
       ),
     ].filter(Boolean);
     workspace(stage, h('div', { class: 'ws-main vw' }, mainEl), side, [runBtn]);

@@ -84,7 +84,8 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     }
     const t = hasText.filter(Boolean).length - mixed.length,
       mx = mixed.length
-        ? ` ${plural(mixed.length, 'pagina è una scansione', 'pagine sono scansioni')} con del testo aggiunto dopo: ${mixed.length === 1 ? 'si legge' : 'si leggono'} comunque, senza ripetere il testo che c’è già.`
+        ? ` ${plural(mixed.length, 'pagina è una scansione', 'pagine sono scansioni')} con del testo aggiunto dopo: ${mixed.length === 1 ? 'si legge' : 'si leggono'} ` +
+          `comunque, senza ripetere il testo che c’è già.`
         : '';
     textInfo.textContent =
       (t === 0 && !mixed.length
@@ -336,8 +337,10 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         'div',
         { class: 'hint' },
         wordMode
-          ? 'Le pagine con testo vengono convertite direttamente; quelle scansionate vengono prima riconosciute con l’OCR. Intestazioni, loghi, firme e timbri diventano immagini separate che puoi spostare, ridimensionare o eliminare in Word.'
-          : 'Al PDF viene aggiunto uno strato di testo invisibile perfettamente allineato: potrai cercare, selezionare e copiare. Ottieni anche il testo (.txt) e, se vuoi, il documento Word (.docx) da modificare.',
+          ? 'Le pagine con testo vengono convertite direttamente; quelle scansionate vengono prima riconosciute con ' +
+              'l’OCR. Intestazioni, loghi, firme e timbri diventano immagini separate che puoi spostare, ridimensionare o eliminare in Word.'
+          : 'Al PDF viene aggiunto uno strato di testo invisibile perfettamente allineato: potrai cercare, selezionare e ' +
+              'copiare. Ottieni anche il testo (.txt) e, se vuoi, il documento Word (.docx) da modificare.',
       ),
     ],
     [
@@ -966,7 +969,8 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
           // le pagine sostituite dal pre-trattamento (foto ritagliate e schiarite, bordi scuri coperti di bianco): va detto
           note: batchNote(outs.length, errors, [
             impTot
-              ? `${plural(impTot, 'pagina migliorata', 'pagine migliorate')} prima del riconoscimento (foto ritagliate e schiarite, bordi scuri e pagina accanto coperti di bianco): nei file ottenuti ci sono le pagine migliorate.`
+              ? `${plural(impTot, 'pagina migliorata', 'pagine migliorate')} prima del riconoscimento (foto ritagliate e ` +
+                `schiarite, bordi scuri e pagina accanto coperti di bianco): nei file ottenuti ci sono le pagine migliorate.`
               : '',
             fixedTot ? `${plural(fixedTot, 'pagina raddrizzata', 'pagine raddrizzate')} automaticamente.` : '',
           ]),

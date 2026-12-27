@@ -1263,7 +1263,10 @@ export function venditeMappa(vd) {
           ? h(
               'p',
               { class: 'small muted' },
-              'Ci sono solo fatture di acquisto: l’azienda è chi le riceve. Tocca un fornitore per vedere che cosa gli compri e a quali condizioni; in «Cosa compri» le categorie di spesa, i prezzi a confronto e le ritenute. Carica anche le fatture emesse per vedere clienti, margini e vendite meno acquisti. Gli importi sono imponibili (senza IVA). Tutto avviene su questo dispositivo.',
+              'Ci sono solo fatture di acquisto: l’azienda è chi le riceve. Tocca un fornitore per vedere che cosa gli ' +
+                'compri e a quali condizioni; in «Cosa compri» le categorie di spesa, i prezzi a confronto e le ritenute. Carica anche le ' +
+                'fatture emesse per vedere clienti, margini e vendite meno acquisti. Gli importi sono imponibili (senza IVA). Tutto ' +
+                'avviene su questo dispositivo.',
             )
           : null,
         !vd.D.fatture.length
@@ -1271,14 +1274,16 @@ export function venditeMappa(vd) {
           : h(
               'p',
               { class: 'small muted' },
-              `Sulla mappa stradale tocca un gruppo per ingrandire, un punto per la sua scheda, una provincia per inquadrarla.${haF() ? ' In viola i clienti, in arancio i fornitori.' : ''} Gli importi sono imponibili (senza IVA), al netto delle note di credito.`,
+              `Sulla mappa stradale tocca un gruppo per ingrandire, un punto per la sua scheda, una provincia per inquadrarla.${haF() ? ' In viola i clienti, in arancio i fornitori.' : ''} ` +
+                `Gli importi sono imponibili (senza IVA), al netto delle note di credito.`,
             ),
         !vd.D.fatture.length
           ? null
           : h(
               'p',
               { class: 'small muted' },
-              'Sulla mappa stradale clienti e fornitori stanno all’indirizzo della sede scritta in fattura, fino al numero civico; nelle viste per Comune e provincia, al centro del Comune. Tutto avviene su questo dispositivo: nessun dato viene inviato.',
+              'Sulla mappa stradale clienti e fornitori stanno all’indirizzo della sede scritta in fattura, fino al ' +
+                'numero civico; nelle viste per Comune e provincia, al centro del Comune. Tutto avviene su questo dispositivo: nessun dato viene inviato.',
             ),
       );
     }

@@ -86,13 +86,15 @@ export const Brand = (() => {
     return (
       `<span class="logo-live" role="img" aria-label="${title}" data-live-size="${size}" style="width:${size}px;height:${size}px">` +
       svg(
-        `<defs><linearGradient id="lgo${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
+        `<defs><linearGradient id="lgo${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop ` +
+          `offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
           `<path d="${ORBIT_BACK}" fill="none" stroke="url(#lgo${k})" stroke-width="4" stroke-linecap="round" opacity=".9"/>`,
       ) +
       sat('') +
       svg(
         `<defs><linearGradient id="lgp${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A52FF"/><stop offset="1" stop-color="${C.accent2}"/></linearGradient>` +
-          `<linearGradient id="lgq${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>` +
+          (`<linearGradient id="lgq${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.orbit}"/><stop ` +
+            `offset=".55" stop-color="#FF7A59"/><stop offset="1" stop-color="${C.orbit}"/></linearGradient></defs>`) +
           `<path d="${PAGE}" fill="url(#lgp${k})"/><path d="${FOLD}" fill="${C.fold}"/>` +
           `<path d="M22 31h18M22 37h18M22 43h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".42"/>` +
           `<path d="${ORBIT_FRONT}" fill="none" stroke="url(#lgq${k})" stroke-width="4" stroke-linecap="round"/>`,
@@ -104,7 +106,12 @@ export const Brand = (() => {
   // attesa: il satellite gira sull'orbita intorno al foglio, con lo stesso moto del logo vivo (solo rotazioni CSS: resta
   // fluido anche mentre il processore è occupato dall'elaborazione e non gli ruba fotogrammi)
   const spinnerSvg = (size = 56) =>
-    `<span class="brand-spin" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${ORBIT_BACK}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round" opacity=".55"/><path d="${PAGE}" fill="${C.accent}"/><path d="${FOLD}" fill="${C.fold}"/><path d="${ORBIT_FRONT}" fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round"/></svg><span class="orbit lg-s" style="transform:scale(${size / 64})"><span class="lg-o"><span class="lg-a"><span class="lg-t"><span class="lg-b"><span class="lg-c"><i class="sat"></i></span></span></span></span></span></span></span>`;
+    `<span class="brand-spin" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 ` +
+    `0 64 64" aria-hidden="true"><path d="${ORBIT_BACK}" fill="none" stroke="${C.orbit}" stroke-width="4" ` +
+    `stroke-linecap="round" opacity=".55"/><path d="${PAGE}" fill="${C.accent}"/><path d="${FOLD}" fill="${C.fold}"/><path d="${ORBIT_FRONT}" ` +
+    `fill="none" stroke="${C.orbit}" stroke-width="4" stroke-linecap="round"/></svg><span class="orbit lg-s" ` +
+    `style="transform:scale(${size / 64})"><span class="lg-o"><span class="lg-a"><span class="lg-t"><span class="lg-b"><span ` +
+    `class="lg-c"><i class="sat"></i></span></span></span></span></span></span></span>`;
   const favicon = () => 'data:image/svg+xml,' + encodeURIComponent(logoSvg(64));
   /* —— nei PDF (pdf-lib): logo e caratteri —— */
   const rgbHex = hx => {

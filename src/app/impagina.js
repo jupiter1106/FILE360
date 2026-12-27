@@ -777,7 +777,10 @@ export async function startImpagina(stage, files, tool, opt = {}) {
                 ? `${plural(NS, 'pagina', 'pagine')} ridott${NS === 1 ? 'a' : 'e'} su ${plural(sheets.length, 'foglio', 'fogli')} ${st.paper === 'a3' ? 'A3' : 'A4'}.`
                 : (() => {
                     const P = sheets[0]?.poster;
-                    return `${plural(sheets.length, 'foglio', 'fogli')} ${st.paper === 'a3' ? 'A3' : 'A4'} da stampare${P && NS === 1 ? ` (${P.cols} × ${P.rows})` : ''}, in scala ${st.pscale === '100' ? 'reale' : st.pct + '%'}: unisci i fogli sovrapponendoli fino alle linee tratteggiate.`;
+                    return (
+                      `${plural(sheets.length, 'foglio', 'fogli')} ${st.paper === 'a3' ? 'A3' : 'A4'} da stampare${P && NS === 1 ? ` (${P.cols} × ${P.rows})` : ''}, in scala ${st.pscale === '100' ? 'reale' : st.pct + '%'}: ` +
+                      `unisci i fogli sovrapponendoli fino alle linee tratteggiate.`
+                    );
                   })()
               : !changed
                 ? isIdentity()

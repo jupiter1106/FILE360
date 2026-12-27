@@ -138,7 +138,8 @@ export async function startRilevaAI(stage, files = []) {
       'warn',
       'alert',
       'Stile molto simile a quello di Claude',
-      'Il modello statistico riconosce nel testo il modo di scrivere di Claude. È una valutazione, non una prova: usala per decidere cosa verificare, per esempio chiedendo all’autore di spiegare il testo.',
+      'Il modello statistico riconosce nel testo il modo di scrivere di Claude. È una valutazione, non una prova: usala ' +
+        'per decidere cosa verificare, per esempio chiedendo all’autore di spiegare il testo.',
     ],
     parte: [
       'warn',
@@ -264,7 +265,8 @@ export async function startRilevaAI(stage, files = []) {
         ? h(
             'div',
             { class: 'ra-id ra-nota' },
-            `Nelle prove su testi mai visti: riconosciuti ${pct(MIS().claude)} dei testi di Claude (Haiku ${pct(MIS().haiku)}, Sonnet ${pct(MIS().sonnet)}, Opus ${pct(MIS().opus)}); falsi allarmi al massimo ${MIS().fp_max_txt} in ogni gruppo di testi umani.`,
+            `Nelle prove su testi mai visti: riconosciuti ${pct(MIS().claude)} dei testi di Claude (Haiku ${pct(MIS().haiku)}, Sonnet ${pct(MIS().sonnet)}, Opus ${pct(MIS().opus)}); ` +
+              `falsi allarmi al massimo ${MIS().fp_max_txt} in ogni gruppo di testi umani.`,
           )
         : null,
     );
@@ -404,7 +406,8 @@ export async function startRilevaAI(stage, files = []) {
             P(
               S.breve
                 ? `• Stile: testo troppo breve (${S.parole} parole, ne servono ${S.min}).`
-                : `• Stile: ${S.ai ? 'scritto come scrive Claude' : S.parte ? 'alcuni passaggi scritti come scrive Claude' : S.vicino ? 'sotto la soglia, fascia incerta, nessuna segnalazione' : 'non scritto come scrive Claude'} (punteggio ${S.score.toFixed(2)}, soglia ${S.soglia.toFixed(2)}; più alto del ${pct(S.quota)} dei testi umani di taratura; passaggi sopra la soglia: ${S.passaggi.filter(p => p.ai).length} su ${S.passaggi.length}).`,
+                : `• Stile: ${S.ai ? 'scritto come scrive Claude' : S.parte ? 'alcuni passaggi scritti come scrive Claude' : S.vicino ? 'sotto la soglia, fascia incerta, nessuna segnalazione' : 'non scritto come scrive Claude'} (punteggio ${S.score.toFixed(2)}, soglia ${S.soglia.toFixed(2)}; più alto del ${pct(S.quota)} ` +
+                    `dei testi umani di taratura; passaggi sopra la soglia: ${S.passaggi.filter(p => p.ai).length} su ${S.passaggi.length}).`,
               { left: 10 },
             ),
           );
@@ -424,7 +427,13 @@ export async function startRilevaAI(stage, files = []) {
       B.push(
         { type: 'space', h: 10 },
         P(
-          `Metodo. Prove certe: impronte nei metadati dei programmi con cui gli assistenti AI creano i file, nomi di assistenti nei metadati, caratteri tipografici delle interfacce delle chat, testo nascosto. Prove forti: residui di una conversazione con un assistente e formattazione Markdown non interpretata. Stile: modello statistico locale (sequenze di lettere e di parole) addestrato su testi di Claude (Haiku, Sonnet, Opus, anche scritti su richiesta «per non sembrare AI») e su testi scritti da persone prima degli assistenti AI; soglia scelta per non superare ${MIS().fp_max_txt || '1%'} di falsi allarmi in ogni gruppo di testi umani misurato${MIS().claude ? `; sui testi di prova mai visti ha riconosciuto il ${pct(MIS().claude)} dei testi di Claude` : ''}. Lo stile è una valutazione statistica, non una prova.`,
+          `Metodo. Prove certe: impronte nei metadati dei programmi con cui gli assistenti AI creano i file, nomi di ` +
+            `assistenti nei metadati, caratteri tipografici delle interfacce delle chat, testo nascosto. Prove forti: residui di una ` +
+            `conversazione con un assistente e formattazione Markdown non interpretata. Stile: modello statistico locale (sequenze di ` +
+            `lettere e di parole) addestrato su testi di Claude (Haiku, Sonnet, Opus, anche scritti su richiesta «per non sembrare ` +
+            `AI») e su testi scritti da persone prima degli assistenti AI; soglia scelta per non superare ${MIS().fp_max_txt || '1%'} ` +
+            `di falsi allarmi in ogni gruppo di testi umani misurato${MIS().claude ? `; sui testi di prova mai visti ha riconosciuto il ${pct(MIS().claude)} dei testi di Claude` : ''}. ` +
+            `Lo stile è una valutazione statistica, non una prova.`,
           { r: { i: true, color: '#555555' }, size: 9 },
         ),
       );
@@ -589,12 +598,16 @@ export async function startRilevaAI(stage, files = []) {
           h(
             'p',
             { class: 'small' },
-            'Un modello statistico, calcolato su questo dispositivo, confronta le sequenze di lettere e di parole del testo con quelle di centinaia di testi scritti da Claude (Haiku, Sonnet e Opus, anche su richieste come «scrivilo in modo che non sembri fatto con l’AI») e di decine di migliaia di testi scritti da persone prima che esistessero gli assistenti AI: siti web, giornali, enciclopedie, temi e appunti di studenti.',
+            'Un modello statistico, calcolato su questo dispositivo, confronta le sequenze di lettere e di parole del ' +
+              'testo con quelle di centinaia di testi scritti da Claude (Haiku, Sonnet e Opus, anche su richieste come «scrivilo in ' +
+              'modo che non sembri fatto con l’AI») e di decine di migliaia di testi scritti da persone prima che esistessero gli ' +
+              'assistenti AI: siti web, giornali, enciclopedie, temi e appunti di studenti.',
           ),
           h(
             'p',
             { class: 'small' },
-            `La soglia è scelta per segnalare per errore al massimo ${MIS().fp_max_txt || 'un testo umano su cento'} in ogni gruppo di testi umani, anche quelli scritti meglio (articoli di giornale).` +
+            `La soglia è scelta per segnalare per errore al massimo ${MIS().fp_max_txt || 'un testo umano su cento'} in ` +
+              `ogni gruppo di testi umani, anche quelli scritti meglio (articoli di giornale).` +
               (MIS().claude ? ` Su testi di prova mai visti dal modello ha riconosciuto il ${pct(MIS().claude)} dei testi di Claude.` : '') +
               ' Un testo riscritto a mano con parole proprie può sfuggire; un testo segnalato va verificato, non sanzionato sulla sola base del punteggio.',
           ),

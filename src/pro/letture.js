@@ -396,7 +396,9 @@ export const BankRead = (() => {
           ? { ok: true, msg: `I conti tornano: saldo iniziale ${DocRead.fmt(ini.v)} + movimenti ${DocRead.fmt(sum)} = saldo finale ${DocRead.fmt(fin.v)}.` }
           : {
               ok: false,
-              msg: `I conti non tornano di ${DocRead.fmt(diff)} €: saldo iniziale ${DocRead.fmt(ini.v)} + movimenti ${DocRead.fmt(sum)} ≠ saldo finale ${DocRead.fmt(fin.v)}. Controlla i movimenti evidenziati o le righe su più pagine.`,
+              msg:
+                `I conti non tornano di ${DocRead.fmt(diff)} €: saldo iniziale ${DocRead.fmt(ini.v)} + movimenti ${DocRead.fmt(sum)} ≠ saldo finale ${DocRead.fmt(fin.v)}. ` +
+                `Controlla i movimenti evidenziati o le righe su più pagine.`,
             },
       );
     } else

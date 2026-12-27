@@ -310,7 +310,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
               h(
                 'span',
                 {},
-                `Con PDF/A-2b ${saved === bad.length ? (bad.length === 1 ? 'questa pagina resta' : 'queste pagine restano') : `${plural(saved, 'pagina resta', 'pagine restano')}`} testo vero, non immagine. `,
+                `Con PDF/A-2b ${saved === bad.length ? (bad.length === 1 ? 'questa pagina resta' : 'queste pagine restano') : `${plural(saved, 'pagina resta', 'pagine restano')}`} ` +
+                  `testo vero, non immagine. `,
               ),
               h('button', { class: 'linkbtn', onclick: () => partSeg.querySelectorAll('button')[1]?.click() }, 'Usa PDF/A-2b'),
             ),
@@ -400,7 +401,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
           h(
             'div',
             { class: 'muted small' },
-            'Di solito si verifica il profilo che il file dichiara nei suoi metadati. Se il file non dichiara nulla si verifica PDF/A-1b, il più richiesto da PEC, Agenzia delle Entrate e processo telematico.',
+            'Di solito si verifica il profilo che il file dichiara nei suoi metadati. Se il file non dichiara nulla si ' +
+              'verifica PDF/A-1b, il più richiesto da PEC, Agenzia delle Entrate e processo telematico.',
           ),
         ),
         sec(
@@ -495,7 +497,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
         h(
           'div',
           { class: 'muted small' },
-          'Automatica conserva testo e grafica originali delle pagine conformi e ricostruisce solo le altre. «Ricostruisci tutto» trasforma ogni pagina in immagine con testo ricercabile: massima compatibilità, file più pesanti.',
+          'Automatica conserva testo e grafica originali delle pagine conformi e ricostruisce solo le altre. ' +
+            '«Ricostruisci tutto» trasforma ogni pagina in immagine con testo ricercabile: massima compatibilità, file più pesanti.',
         ),
       ),
       sec(

@@ -18,17 +18,25 @@ export const Loader = (() => {
     '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ok = (cls, st) => `<i class="ld-ok ${cls}" style="${st}">${CHK}</i>`;
   const PEN =
-    '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8z" fill="#F7C548" stroke="#1d1f25" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 20l1.2-4.6 3.4 3.4z" fill="#1d1f25"/><path d="M14 6.6l3.4 3.4" stroke="#1d1f25" stroke-width="1.4"/></svg>';
+    '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 ' +
+    '3L8.6 18.8z" fill="#F7C548" stroke="#1d1f25" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 20l1.2-4.6 3.4 ' +
+    '3.4z" fill="#1d1f25"/><path d="M14 6.6l3.4 3.4" stroke="#1d1f25" stroke-width="1.4"/></svg>';
   const SCI =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>';
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.2" ' +
+    'stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>';
   const STAR = (s = 20) =>
-    `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 1.5c.6 5.3 3.2 8 10.5 10.5-7.3 2.5-9.9 5.2-10.5 10.5C11.4 17.2 8.8 14.5 1.5 12 8.8 9.5 11.4 6.8 12 1.5z" fill="var(--hue)"/></svg>`;
+    `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 1.5c.6 5.3 3.2 8 10.5 10.5-7.3 2.5-9.9 5.2-10.5 ` +
+    `10.5C11.4 17.2 8.8 14.5 1.5 12 8.8 9.5 11.4 6.8 12 1.5z" fill="var(--hue)"/></svg>`;
   const SWAP =
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--hue)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
   // ogni scena: html (in coordinate di un palcoscenico 224×126) e css con le sue animazioni
   const S = {
     comprimi: {
-      html: `<i class="c-plate t"></i><i class="c-plate b"></i>${pg('c-doc', 'left:89px;top:30px')}<i class="ld-chip c-kb" style="left:146px;top:22px">pesante</i><i class="ld-chip c-kb2" style="left:146px;top:22px;color:#15803D">leggero</i><i class="c-arr" style="left:28px;top:52px"></i><i class="c-arr r" style="left:178px;top:52px"></i>`,
+      html:
+        `<i class="c-plate t"></i><i class="c-plate b"></i>${pg('c-doc', 'left:89px;top:30px')}<i class="ld-chip ` +
+        `c-kb" style="left:146px;top:22px">pesante</i><i class="ld-chip c-kb2" ` +
+        `style="left:146px;top:22px;color:#15803D">leggero</i><i class="c-arr" style="left:28px;top:52px"></i><i class="c-arr r" ` +
+        `style="left:178px;top:52px"></i>`,
       css: `.c-plate{left:72px;width:80px;height:9px;border-radius:5px;background:var(--hue);box-shadow:0 3px 8px color-mix(in srgb,var(--hue) 40%,transparent)}
 .c-plate.t{top:12px;animation-name:cT}.c-plate.b{top:105px;animation-name:cB}
 @keyframes cT{0%,15%{transform:none}45%,70%{transform:translateY(19px)}90%,100%{transform:none}}
@@ -44,7 +52,9 @@ export const Loader = (() => {
 @keyframes cAr{0%,15%,90%,100%{transform:rotate(135deg);opacity:.25}45%,70%{transform:translateX(-10px) rotate(135deg);opacity:.8}}`,
     },
     unisci: {
-      html: `${pg('u-a', 'left:22px;top:12px')}${pg('u-b', 'left:89px;top:-70px')}${pg('u-c', 'left:156px;top:12px')}<i class="u-stack ld-pg" style="left:89px;top:40px"></i>${tag('1 PDF', 'var(--hue)', 'left:120px;top:92px')}`,
+      html:
+        `${pg('u-a', 'left:22px;top:12px')}${pg('u-b', 'left:89px;top:-70px')}${pg('u-c', 'left:156px;top:12px')}<i ` +
+        `class="u-stack ld-pg" style="left:89px;top:40px"></i>${tag('1 PDF', 'var(--hue)', 'left:120px;top:92px')}`,
       css: `.u-a{animation-name:uA}.u-b{animation-name:uB}.u-c{animation-name:uC}
 @keyframes uA{0%{transform:translate(0,0) rotate(-8deg);opacity:0}12%{opacity:1}35%,100%{transform:translate(67px,28px) rotate(0);opacity:0}}
 @keyframes uB{0%,18%{transform:translate(0,0);opacity:0}25%{opacity:1}52%,100%{transform:translate(0,110px);opacity:0}}
@@ -55,7 +65,10 @@ export const Loader = (() => {
 @keyframes uT{0%,66%{opacity:0;transform:scale(.6)}74%,92%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     dividi: {
-      html: `<i class="dv-l" style="left:56px;top:30px">${pg('', 'left:0;top:0')}</i><i class="dv-r" style="left:122px;top:30px">${pg('', 'left:0;top:0')}</i><i class="dv-cut" style="left:111px;top:14px"></i><i class="dv-sc" style="left:102px;top:4px">${SCI}</i>`,
+      html:
+        `<i class="dv-l" style="left:56px;top:30px">${pg('', 'left:0;top:0')}</i><i class="dv-r" ` +
+        `style="left:122px;top:30px">${pg('', 'left:0;top:0')}</i><i class="dv-cut" style="left:111px;top:14px"></i><i ` +
+        `class="dv-sc" style="left:102px;top:4px">${SCI}</i>`,
       css: `.dv-l,.dv-r{width:46px;height:60px}.dv-l{animation-name:dvL}.dv-r{animation-name:dvR}
 @keyframes dvL{0%,10%{transform:translateX(33px)}45%,100%{transform:none}}
 @keyframes dvR{0%,10%{transform:translateX(-33px)}45%,100%{transform:none}}
@@ -65,7 +78,10 @@ export const Loader = (() => {
 @keyframes dvS{0%{transform:translateY(0) rotate(90deg);opacity:0}8%{opacity:1}35%{transform:translateY(92px) rotate(90deg);opacity:1}45%,100%{transform:translateY(100px) rotate(90deg);opacity:0}}`,
     },
     ocr: {
-      html: `<i class="ld-pg np o-pg" style="left:62px;top:14px;width:76px;height:98px"><i class="o-blur"></i><i class="o-txt"></i><i class="o-beam"></i></i><i class="ld-chip o-a" style="left:150px;top:30px">Aa</i><i class="ld-chip o-b" style="left:150px;top:62px">«testo»</i>`,
+      html:
+        `<i class="ld-pg np o-pg" style="left:62px;top:14px;width:76px;height:98px"><i class="o-blur"></i><i ` +
+        `class="o-txt"></i><i class="o-beam"></i></i><i class="ld-chip o-a" style="left:150px;top:30px">Aa</i><i class="ld-chip ` +
+        `o-b" style="left:150px;top:62px">«testo»</i>`,
       css: `.o-pg::before{display:none}
 .o-blur,.o-txt{left:8px;right:10px;top:10px;bottom:10px;background:repeating-linear-gradient(#C7CAD2 0 4px,transparent 4px 9px);filter:blur(1.4px);opacity:.75}
 .o-txt{filter:none;opacity:1;background:repeating-linear-gradient(#2E3138 0 3px,transparent 3px 9px);transform-origin:top;animation-name:oT}
@@ -77,7 +93,10 @@ export const Loader = (() => {
 @keyframes oC{0%,50%{opacity:0;transform:translateX(-8px)}60%,88%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     word: {
-      html: `${pg('w-src', 'left:30px;top:32px', tag('PDF', '#E5484D', 'right:-4px;bottom:6px'))}<i class="w-ch" style="left:96px;top:54px"></i><i class="w-ch" style="left:106px;top:54px;animation-delay:.15s"></i><i class="w-ch" style="left:116px;top:54px;animation-delay:.3s"></i>${pg('w-dst', 'left:146px;top:32px', tag('W', '#2B579A', 'right:-4px;bottom:6px') + '<i class="w-car" style="left:30px;top:24px"></i>')}`,
+      html:
+        `${pg('w-src', 'left:30px;top:32px', tag('PDF', '#E5484D', 'right:-4px;bottom:6px'))}<i class="w-ch" ` +
+        `style="left:96px;top:54px"></i><i class="w-ch" style="left:106px;top:54px;animation-delay:.15s"></i><i class="w-ch" ` +
+        `style="left:116px;top:54px;animation-delay:.3s"></i>${pg('w-dst', 'left:146px;top:32px', tag('W', '#2B579A', 'right:-4px;bottom:6px') + '<i class="w-car" style="left:30px;top:24px"></i>')}`,
       css: `.w-ch{width:10px;height:10px;border-right:3px solid var(--hue);border-top:3px solid var(--hue);transform:rotate(45deg);animation-name:wC}
 @keyframes wC{0%,100%{opacity:.2}30%{opacity:1}}
 .w-src{animation-name:wS}@keyframes wS{0%,20%{transform:none}40%{transform:translateX(6px) scale(.96)}60%,100%{transform:none}}
@@ -87,9 +106,12 @@ export const Loader = (() => {
     },
     excel: {
       html: `<i class="x-grid" style="left:46px;top:20px">${Array.from({ length: 15 }, (_, i) => `<i class="x-c${i < 3 ? ' h' : ''}" style="left:${(i % 3) * 44}px;top:${Math.floor(i / 3) * 17}px;animation-delay:${(0.1 + i * 0.09).toFixed(2)}s"></i>`).join('')}</i>${tag('XLS', '#1D6F42', 'left:176px;top:96px')}`,
-      css: `.x-grid{width:132px;height:85px;background:#fff;border-radius:6px;box-shadow:0 5px 14px rgba(20,20,30,.15);overflow:hidden}
+      css:
+        `.x-grid{width:132px;height:85px;background:#fff;border-radius:6px;box-shadow:0 5px 14px ` +
+        `rgba(20,20,30,.15);overflow:hidden}
 .x-c{width:44px;height:17px;border-right:1px solid #E3E6EA;border-bottom:1px solid #E3E6EA}
-.x-c::after{content:"";position:absolute;right:6px;top:6px;width:24px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--hue) 70%,#fff);transform-origin:right;animation:inherit;animation-name:xF;animation-delay:inherit}
+.x-c::after{content:"";position:absolute;right:6px;top:6px;width:24px;height:4px;border-radius:2px;background:color-mix(in ` +
+        `srgb,var(--hue) 70%,#fff);transform-origin:right;animation:inherit;animation-name:xF;animation-delay:inherit}
 .x-c.h{background:#17181C}.x-c.h::after{background:#fff;left:6px;right:auto;width:22px;transform-origin:left}
 @keyframes xF{0%{transform:scaleX(0)}20%,85%{transform:scaleX(1)}100%{transform:scaleX(0)}}`,
     },
@@ -128,12 +150,17 @@ export const Loader = (() => {
     },
     pdfa: {
       html: `${pg('', 'left:80px;top:26px;width:54px;height:72px')}<i class="pa-seal" style="left:116px;top:62px"><b>PDF/A</b></i><i class="pa-shine"></i>${ok('pa-ok', 'left:150px;top:24px')}`,
-      css: `.pa-seal{width:44px;height:44px;border-radius:50%;background:var(--hue);display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 6px 14px color-mix(in srgb,var(--hue) 45%,transparent);animation-name:paS}
+      css:
+        `.pa-seal{width:44px;height:44px;border-radius:50%;background:var(--hue);display:grid;place-items:center;box-shadow:0 ` +
+        `0 0 3px #fff,0 6px 14px color-mix(in srgb,var(--hue) 45%,transparent);animation-name:paS}
 .pa-seal b{position:static;font:800 8.5px/1 var(--font,system-ui);color:#fff}
-@keyframes paS{0%,15%{transform:translateY(-60px) rotate(-30deg) scale(1.3);opacity:0}32%{transform:rotate(6deg) scale(.92);opacity:1}40%,88%{transform:rotate(-8deg);opacity:1}100%{opacity:0}}
-.pa-shine{left:0;top:0;width:40px;height:126px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-60px) skewX(-18deg);animation-name:paH}
+@keyframes paS{0%,15%{transform:translateY(-60px) rotate(-30deg) scale(1.3);opacity:0}32%{transform:rotate(6deg) ` +
+        `scale(.92);opacity:1}40%,88%{transform:rotate(-8deg);opacity:1}100%{opacity:0}}
+.pa-shine{left:0;top:0;width:40px;height:126px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-60px) ` +
+        `skewX(-18deg);animation-name:paH}
 @keyframes paH{0%,45%{transform:translateX(-60px) skewX(-18deg)}70%,100%{transform:translateX(260px) skewX(-18deg)}}
-.pa-ok{animation-name:paO}@keyframes paO{0%,48%{transform:scale(0)}56%{transform:scale(1.2)}62%,88%{transform:none}100%{transform:scale(0)}}`,
+.pa-ok{animation-name:paO}@keyframes ` +
+        `paO{0%,48%{transform:scale(0)}56%{transform:scale(1.2)}62%,88%{transform:none}100%{transform:scale(0)}}`,
     },
     verificapdfa: {
       html: `${pg('', 'left:34px;top:24px;width:56px;height:76px')}<i class="vf-lens" style="left:40px;top:28px"></i>${[0, 1, 2].map(i => `<i class="vf-row" style="left:112px;top:${30 + i * 24}px;animation-delay:${(0.4 + i * 0.45).toFixed(2)}s"><i class="vf-b"></i><i class="vf-k">${CHK}</i></i>`).join('')}`,
@@ -146,15 +173,24 @@ export const Loader = (() => {
 @keyframes vfR{0%{opacity:0;transform:translateX(-8px)}12%,85%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     modifica: {
-      html: `<i class="ld-pg np" style="left:66px;top:16px;width:76px;height:96px"><i class="md-l" style="top:14px;width:52px"></i><i class="md-l" style="top:24px;width:40px"></i><i class="md-w" style="top:38px"></i><i class="md-l" style="top:52px;width:48px"></i><i class="md-l" style="top:62px;width:34px"></i></i><i class="md-pen" style="left:80px;top:20px">${PEN}</i>`,
-      css: `.md-l{left:10px;height:3px;border-radius:2px;background:#D7D9DF}
+      html:
+        `<i class="ld-pg np" style="left:66px;top:16px;width:76px;height:96px"><i class="md-l" ` +
+        `style="top:14px;width:52px"></i><i class="md-l" style="top:24px;width:40px"></i><i class="md-w" style="top:38px"></i><i ` +
+        `class="md-l" style="top:52px;width:48px"></i><i class="md-l" style="top:62px;width:34px"></i></i><i class="md-pen" ` +
+        `style="left:80px;top:20px">${PEN}</i>`,
+      css:
+        `.md-l{left:10px;height:3px;border-radius:2px;background:#D7D9DF}
 .md-w{left:10px;width:50px;height:4px;border-radius:2px;background:var(--hue);transform-origin:left;animation-name:mdW}
 @keyframes mdW{0%,10%{transform:scaleX(0)}60%,85%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
 .md-pen{line-height:0;animation-name:mdP;filter:drop-shadow(0 3px 4px rgba(0,0,0,.2))}
-@keyframes mdP{0%,10%{transform:translate(-6px,8px)}20%{transform:translate(4px,6px)}30%{transform:translate(14px,9px)}40%{transform:translate(24px,6px)}50%{transform:translate(34px,9px)}60%{transform:translate(44px,6px)}75%,100%{transform:translate(60px,-6px);opacity:.0}}`,
+@keyframes ` +
+        `mdP{0%,10%{transform:translate(-6px,8px)}20%{transform:translate(4px,6px)}30%{transform:translate(14px,9px)}40%{transform:translate(24px,6px)}50%{transform:translate(34px,9px)}60%{transform:translate(44px,6px)}75%,100%{transform:translate(60px,-6px);opacity:.0}}`,
     },
     moduli: {
-      html: `<i class="ld-pg np" style="left:56px;top:12px;width:112px;height:102px">${[0, 1, 2].map(i => `<i class="mo-f" style="top:${12 + i * 26}px"><i class="mo-t" style="animation-delay:${(i * 0.5).toFixed(1)}s"></i></i>`).join('')}<i class="mo-box" style="left:10px;top:86px"><i class="mo-x">${CHK}</i></i><i class="md-l" style="left:28px;top:90px;width:40px"></i></i>`,
+      html:
+        `<i class="ld-pg np" style="left:56px;top:12px;width:112px;height:102px">${[0, 1, 2].map(i => `<i class="mo-f" style="top:${12 + i * 26}px"><i class="mo-t" style="animation-delay:${(i * 0.5).toFixed(1)}s"></i></i>`).join('')}<i ` +
+        `class="mo-box" style="left:10px;top:86px"><i class="mo-x">${CHK}</i></i><i class="md-l" ` +
+        `style="left:28px;top:90px;width:40px"></i></i>`,
       css: `.mo-f{left:10px;right:10px;height:16px;border:1.5px solid color-mix(in srgb,var(--hue) 55%,#ccc);border-radius:4px;background:color-mix(in srgb,var(--hue) 6%,#fff)}
 .mo-t{left:5px;top:5px;width:60%;height:4px;border-radius:2px;background:#2E3138;transform-origin:left;animation-name:moT;animation-timing-function:steps(8)}
 @keyframes moT{0%,5%{transform:scaleX(0)}30%,88%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
@@ -178,23 +214,39 @@ export const Loader = (() => {
 @keyframes osB{0%{transform:scaleX(0)}18%,85%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}`,
     },
     firme: {
-      html: `${pg('', 'left:54px;top:16px;width:70px;height:94px')}<svg class="fi-sig" style="left:62px;top:72px" width="54" height="20" viewBox="0 0 54 20" fill="none" stroke="#1E3A8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M2 14c4-8 7-11 8-8s-3 11 2 9 5-9 8-8-1 8 3 7 4-6 7-6 3 4 6 4 4-3 8-4 4 0 6-1"/></svg><i class="fi-seal" style="left:132px;top:34px"><i class="fi-rib a"></i><i class="fi-rib b"></i><i class="fi-c">${CHK}</i></i>`,
-      css: `.fi-sig path{stroke-dasharray:1;stroke-dashoffset:1;animation:fiS ${D}s infinite ease-in-out}
+      html:
+        `${pg('', 'left:54px;top:16px;width:70px;height:94px')}<svg class="fi-sig" style="left:62px;top:72px" ` +
+        `width="54" height="20" viewBox="0 0 54 20" fill="none" stroke="#1E3A8A" stroke-width="2" stroke-linecap="round" ` +
+        `stroke-linejoin="round"><path pathLength="1" d="M2 14c4-8 7-11 8-8s-3 11 2 9 5-9 8-8-1 8 3 7 4-6 7-6 3 4 6 4 4-3 8-4 4 0 ` +
+        `6-1"/></svg><i class="fi-seal" style="left:132px;top:34px"><i class="fi-rib a"></i><i class="fi-rib b"></i><i class="fi-c">${CHK}</i></i>`,
+      css:
+        `.fi-sig path{stroke-dasharray:1;stroke-dashoffset:1;animation:fiS ${D}s infinite ease-in-out}
 @keyframes fiS{0%,8%{stroke-dashoffset:1}50%,88%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
 .fi-seal{width:42px;height:42px;animation-name:fiE}
-.fi-c{inset:0;border-radius:50%;background:var(--hue);display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 6px 14px color-mix(in srgb,var(--hue) 40%,transparent)}.fi-c svg{position:static;width:20px;height:20px}
-.fi-rib{width:10px;height:20px;background:color-mix(in srgb,var(--hue) 80%,#000);top:32px;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}.fi-rib.a{left:8px;transform:rotate(18deg)}.fi-rib.b{left:24px;transform:rotate(-18deg)}
-@keyframes fiE{0%,50%{transform:scale(0) rotate(-40deg)}62%{transform:scale(1.15)}70%,90%{transform:none}100%{transform:scale(0)}}`,
+.fi-c{inset:0;border-radius:50%;background:var(--hue);display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 6px ` +
+        `14px color-mix(in srgb,var(--hue) 40%,transparent)}.fi-c svg{position:static;width:20px;height:20px}
+.fi-rib{width:10px;height:20px;background:color-mix(in srgb,var(--hue) 80%,#000);top:32px;clip-path:polygon(0 0,100% ` +
+        `0,100% 100%,50% 75%,0 100%)}.fi-rib.a{left:8px;transform:rotate(18deg)}.fi-rib.b{left:24px;transform:rotate(-18deg)}
+@keyframes fiE{0%,50%{transform:scale(0) ` +
+        `rotate(-40deg)}62%{transform:scale(1.15)}70%,90%{transform:none}100%{transform:scale(0)}}`,
     },
     xbrl: {
-      html: `<i class="ld-chip xb-t" style="left:18px;top:28px;color:var(--hue)">&lt;xbrl&gt;</i><i class="ld-chip xb-t" style="left:26px;top:58px;color:var(--hue);animation-delay:.25s">&lt;ricavi&gt;</i><i class="ld-chip xb-t" style="left:18px;top:88px;color:var(--hue);animation-delay:.5s">&lt;utile&gt;</i><i class="xb-ch" style="left:112px;top:20px">${[46, 62, 38, 74].map((hh, i) => `<i class="xb-b" style="left:${12 + i * 22}px;height:${hh}px;animation-delay:${(0.5 + i * 0.15).toFixed(2)}s"></i>`).join('')}</i>`,
+      html:
+        `<i class="ld-chip xb-t" style="left:18px;top:28px;color:var(--hue)">&lt;xbrl&gt;</i><i class="ld-chip xb-t" ` +
+        `style="left:26px;top:58px;color:var(--hue);animation-delay:.25s">&lt;ricavi&gt;</i><i class="ld-chip xb-t" ` +
+        `style="left:18px;top:88px;color:var(--hue);animation-delay:.5s">&lt;utile&gt;</i><i class="xb-ch" ` +
+        `style="left:112px;top:20px">${[46, 62, 38, 74].map((hh, i) => `<i class="xb-b" style="left:${12 + i * 22}px;height:${hh}px;animation-delay:${(0.5 + i * 0.15).toFixed(2)}s"></i>`).join('')}</i>`,
       css: `.xb-t{animation-name:xbT}@keyframes xbT{0%{opacity:0;transform:translateX(-10px)}10%,40%{opacity:1;transform:none}55%,100%{opacity:0;transform:translateX(40px)}}
 .xb-ch{width:100px;height:86px;background:#fff;border-radius:8px;box-shadow:0 5px 14px rgba(20,20,30,.15)}
 .xb-b{bottom:10px;width:14px;border-radius:3px 3px 0 0;background:var(--hue);transform-origin:bottom;animation-name:xbB}
 @keyframes xbB{0%,10%{transform:scaleY(0)}35%,88%{transform:scaleY(1)}100%{transform:scaleY(0)}}`,
     },
     fatture: {
-      html: `${['XML', 'P7M', 'ZIP'].map((t, i) => `<i class="ft-f" style="left:${24 + i * 30}px;top:8px;animation-delay:${(i * 0.2).toFixed(1)}s">${tag(t, ['#0B7285', '#0F766E', '#475467'][i], 'position:static')}</i>`).join('')}<i class="ld-pg np ft-inv" style="left:118px;top:24px;width:66px;height:86px"><i class="md-l" style="left:9px;top:12px;width:30px"></i><i class="md-l" style="left:9px;top:22px;width:44px"></i><i class="md-l" style="left:9px;top:32px;width:38px"></i><i class="ft-tot">1.220,00 €</i></i>`,
+      html:
+        `${['XML', 'P7M', 'ZIP'].map((t, i) => `<i class="ft-f" style="left:${24 + i * 30}px;top:8px;animation-delay:${(i * 0.2).toFixed(1)}s">${tag(t, ['#0B7285', '#0F766E', '#475467'][i], 'position:static')}</i>`).join('')}<i ` +
+        `class="ld-pg np ft-inv" style="left:118px;top:24px;width:66px;height:86px"><i class="md-l" ` +
+        `style="left:9px;top:12px;width:30px"></i><i class="md-l" style="left:9px;top:22px;width:44px"></i><i class="md-l" ` +
+        `style="left:9px;top:32px;width:38px"></i><i class="ft-tot">1.220,00 €</i></i>`,
       css: `.ft-f{animation-name:ftF}@keyframes ftF{0%{transform:translate(0,0);opacity:0}10%{opacity:1}45%,100%{transform:translate(90px,60px) scale(.5);opacity:0}}
 .ft-inv{animation-name:ftI}@keyframes ftI{0%,35%{transform:scale(.9);opacity:.35}50%,90%{transform:none;opacity:1}100%{opacity:.35}}
 .md-l{height:3px;border-radius:2px;background:#D7D9DF}
@@ -202,7 +254,9 @@ export const Loader = (() => {
 @keyframes ftT{0%,48%{transform:scaleX(0)}60%,90%{transform:none}100%{transform:scaleX(0)}}`,
     },
     ricevute: {
-      html: `<i class="rc-env" style="left:64px;top:52px"><i class="rc-rec ld-pg" style="left:14px;top:-4px;width:68px;height:56px"></i><i class="rc-front"></i><i class="rc-flap"></i></i>${ok('rc-ok', 'left:166px;top:20px')}`,
+      html:
+        `<i class="rc-env" style="left:64px;top:52px"><i class="rc-rec ld-pg" ` +
+        `style="left:14px;top:-4px;width:68px;height:56px"></i><i class="rc-front"></i><i class="rc-flap"></i></i>${ok('rc-ok', 'left:166px;top:20px')}`,
       css: `.rc-env{width:96px;height:58px}
 .rc-front{inset:0;border-radius:6px;background:color-mix(in srgb,var(--hue) 75%,#fff);clip-path:polygon(0 0,50% 55%,100% 0,100% 100%,0 100%);box-shadow:0 6px 14px rgba(20,20,30,.15)}
 .rc-flap{left:0;right:0;top:0;height:34px;background:var(--hue);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;animation-name:rcF}
@@ -220,9 +274,13 @@ export const Loader = (() => {
     },
     immaginipdf: {
       html: `${pg('ip-src', 'left:34px;top:30px')}${[0, 1, 2].map(i => `<i class="im-ph ip-ph" style="left:44px;top:42px;animation-delay:${(i * 0.3).toFixed(1)}s;background:${['#F59E0B', '#22C55E', '#3B82F6'][i]};--tx:${100 + i * 26}px;--ty:${-22 + i * 22}px"><i class="im-m"></i><i class="im-s"></i></i>`).join('')}`,
-      css: `.im-ph{width:42px;height:32px;border-radius:4px;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.18);border:2px solid #fff}
+      css:
+        `.im-ph{width:42px;height:32px;border-radius:4px;overflow:hidden;box-shadow:0 4px 10px ` +
+        `rgba(0,0,0,.18);border:2px solid #fff}
 .im-m{left:-6px;bottom:-10px;width:36px;height:26px;background:rgba(255,255,255,.55);transform:rotate(45deg)}.im-s{right:5px;top:4px;width:8px;height:8px;border-radius:50%;background:#fff}
-.ip-ph{animation-name:ipP}@keyframes ipP{0%,10%{transform:none;opacity:0}20%{opacity:1}50%,85%{transform:translate(var(--tx),var(--ty)) rotate(6deg);opacity:1}100%{transform:translate(var(--tx),var(--ty));opacity:0}}`,
+.ip-ph{animation-name:ipP}@keyframes ` +
+        `ipP{0%,10%{transform:none;opacity:0}20%{opacity:1}50%,85%{transform:translate(var(--tx),var(--ty)) ` +
+        `rotate(6deg);opacity:1}100%{transform:translate(var(--tx),var(--ty));opacity:0}}`,
     },
     impagina: {
       html: `<i class="ld-pg np ia-sheet" style="left:52px;top:30px;width:120px;height:80px"></i>${pg('ia-a', 'left:20px;top:8px;width:34px;height:46px')}${pg('ia-b', 'left:170px;top:8px;width:34px;height:46px')}`,
@@ -252,11 +310,17 @@ export const Loader = (() => {
 @keyframes mgS{0%,40%{transform:scale(0) rotate(0)}55%{transform:scale(1.3) rotate(90deg)}70%,100%{transform:scale(0) rotate(180deg)}}`,
     },
     confronta: {
-      html: `${['l', 'r'].map((s, i) => `<i class="ld-pg np" style="left:${42 + i * 84}px;top:20px;width:58px;height:86px">${[12, 22, 32, 42, 52, 62, 72].map((y, k) => `<i class="md-l" style="left:8px;top:${y}px;width:${[40, 34, 42, 30, 38, 26, 36][k]}px"></i>`).join('')}<i class="cf-h ${s}" style="top:29px"></i><i class="cf-h ${s} d2" style="top:59px"></i></i>`).join('')}<i class="cf-sw" style="left:102px;top:52px">${SWAP}</i>`,
-      css: `.md-l{height:3px;border-radius:2px;background:#D7D9DF}
-.cf-h{left:5px;right:5px;height:9px;border-radius:3px;background:color-mix(in srgb,var(--hue) 35%,transparent);transform-origin:left;animation-name:cfH}.cf-h.r{background:color-mix(in srgb,#16A34A 35%,transparent)}.cf-h.d2{animation-delay:.6s}
+      html:
+        `${['l', 'r'].map((s, i) => `<i class="ld-pg np" style="left:${42 + i * 84}px;top:20px;width:58px;height:86px">${[12, 22, 32, 42, 52, 62, 72].map((y, k) => `<i class="md-l" style="left:8px;top:${y}px;width:${[40, 34, 42, 30, 38, 26, 36][k]}px"></i>`).join('')}<i class="cf-h ${s}" style="top:29px"></i><i class="cf-h ${s} d2" style="top:59px"></i></i>`).join('')}<i ` +
+        `class="cf-sw" style="left:102px;top:52px">${SWAP}</i>`,
+      css:
+        `.md-l{height:3px;border-radius:2px;background:#D7D9DF}
+.cf-h{left:5px;right:5px;height:9px;border-radius:3px;background:color-mix(in srgb,var(--hue) ` +
+        `35%,transparent);transform-origin:left;animation-name:cfH}.cf-h.r{background:color-mix(in srgb,#16A34A ` +
+        `35%,transparent)}.cf-h.d2{animation-delay:.6s}
 @keyframes cfH{0%,15%{transform:scaleX(0)}35%,85%{transform:scaleX(1)}100%{transform:scaleX(0)}}
-.cf-sw{font:800 18px/1 var(--font,system-ui);color:var(--hue);animation-name:cfS}@keyframes cfS{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}`,
+.cf-sw{font:800 18px/1 var(--font,system-ui);color:var(--hue);animation-name:cfS}@keyframes ` +
+        `cfS{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}`,
     },
     assistente: {
       html: `<i class="as-w" style="left:26px;top:30px">${STAR(34)}</i>${[0, 1, 2].map(i => `<i class="as-r" style="left:78px;top:${24 + i * 28}px;animation-delay:${(0.3 + i * 0.5).toFixed(1)}s"><i class="vf-k">${CHK}</i><i class="vf-b"></i></i>`).join('')}`,
@@ -267,7 +331,10 @@ export const Loader = (() => {
 @keyframes asR{0%{opacity:0;transform:translateX(-14px)}12%,85%{opacity:1;transform:none}100%{opacity:0}}`,
     },
     analisi: {
-      html: `<i class="xb-ch" style="left:40px;top:18px;width:144px;height:90px">${[30, 44, 38, 58, 70].map((hh, i) => `<i class="xb-b" style="left:${14 + i * 25}px;height:${hh}px;animation-delay:${(i * 0.15).toFixed(2)}s"></i>`).join('')}<svg class="an-ln" style="left:10px;top:8px" width="124" height="60" viewBox="0 0 124 60" fill="none" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"><path pathLength="1" d="M4 48 L30 36 L56 40 L82 22 L108 8"/></svg></i>`,
+      html:
+        `<i class="xb-ch" style="left:40px;top:18px;width:144px;height:90px">${[30, 44, 38, 58, 70].map((hh, i) => `<i class="xb-b" style="left:${14 + i * 25}px;height:${hh}px;animation-delay:${(i * 0.15).toFixed(2)}s"></i>`).join('')}<svg ` +
+        `class="an-ln" style="left:10px;top:8px" width="124" height="60" viewBox="0 0 124 60" fill="none" stroke="#E5484D" ` +
+        `stroke-width="2.4" stroke-linecap="round"><path pathLength="1" d="M4 48 L30 36 L56 40 L82 22 L108 8"/></svg></i>`,
       css: `.xb-ch{background:#fff;border-radius:8px;box-shadow:0 5px 14px rgba(20,20,30,.15)}
 .xb-b{bottom:10px;width:14px;border-radius:3px 3px 0 0;background:var(--hue);transform-origin:bottom;animation-name:xbB}
 @keyframes xbB{0%,10%{transform:scaleY(0)}35%,88%{transform:scaleY(1)}100%{transform:scaleY(0)}}
@@ -282,7 +349,9 @@ export const Loader = (() => {
     },
     // pagine e lavori senza uno strumento (ricette, progetti, cloud): un nastro di passaggi
     lavoro: {
-      html: `<i class="lv-belt" style="left:20px;top:84px"></i>${[0, 1, 2].map(i => pg('lv-p', `left:-50px;top:30px;width:38px;height:50px;animation-delay:${((i * D) / 3).toFixed(2)}s`)).join('')}<i class="lv-st" style="left:98px;top:16px">${STAR(24)}</i>`,
+      html:
+        `<i class="lv-belt" style="left:20px;top:84px"></i>${[0, 1, 2].map(i => pg('lv-p', `left:-50px;top:30px;width:38px;height:50px;animation-delay:${((i * D) / 3).toFixed(2)}s`)).join('')}<i ` +
+        `class="lv-st" style="left:98px;top:16px">${STAR(24)}</i>`,
       css: `.lv-belt{width:184px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--hue) 60%,#fff) 0 8px,color-mix(in srgb,var(--hue) 30%,#fff) 8px 16px)}
 .lv-p{animation-name:lvP;animation-timing-function:linear}
 @keyframes lvP{0%{transform:translateX(0)}100%{transform:translateX(320px)}}
