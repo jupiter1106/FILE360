@@ -583,6 +583,34 @@ export function modificaScrittura(md) {
       y0: w0 ? w0.base - w0.size * 0.95 : P.y0,
     };
   }
+  /* mentre il paragrafo passa alla pagina dopo si continua a scrivere: i tasti si tengono da parte (non diventano scorciatoie,
+     non si perdono) e si ridanno, nell'ordine, appena si scrive di nuovo; un altro Invio a pagina piena ricomincia il giro */
+  function tieniTasti() {
+    if (md.tasti) return;
+    md.tasti = [];
+    md.tasti.prendi = ev => {
+      if (!ev.isTrusted || ev.ctrlKey || ev.metaKey || ev.altKey || !(ev.key.length === 1 || ev.key === 'Enter' || ev.key === 'Backspace')) return;
+      md.tasti.push({ key: ev.key, shiftKey: ev.shiftKey });
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', md.tasti.prendi, true);
+  }
+  function ridaiTasti() {
+    const T = md.tasti;
+    if (!T) return;
+    while (T.length) {
+      if (md.flussoInCorso) return; // (un Invio ridato ha fatto passare un altro paragrafo: continua il giro dopo)
+      const t = T.shift(),
+        el = md.editing?.el;
+      if (!el) break;
+      if (t.key === 'Enter') el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: t.shiftKey, bubbles: true, cancelable: true }));
+      else if (t.key === 'Backspace') document.execCommand('delete');
+      else document.execCommand('insertText', false, t.key);
+    }
+    window.removeEventListener('keydown', T.prendi, true);
+    md.tasti = null;
+  }
   function dividoParagrafo(ev, it, el) {
     if (ev.key !== 'Enter' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing) return false;
     const scan = !!it?.scan;
@@ -631,11 +659,28 @@ export function modificaScrittura(md) {
     if (scan)
       for (const x of [it, nuovo])
         Object.assign(x.scan, { box: { x: x.scan.box.x, w: Math.max(6, x.scan.x0 + x.w - x.scan.box.x) }, wrap: x.wrap, reflow: true });
+    md.seguiFlusso = true;
     md.faiScendere(it, fondo, [nuovo]);
+    md.seguiFlusso = false;
     md.commit();
     md.selId = nuovo.id;
-    md.startTextEdit(nuovo);
-    if (md.editing?.it === nuovo) seleziona(md.editing.el, 0, 0);
+    // a pagina piena il paragrafo nuovo passa alla pagina dopo (come in Word): si continua a scrivere lì, all'inizio
+    const scrivi = async () => {
+      const l = md.find(nuovo.id);
+      if (!l || md.editing) return;
+      if (l.pi !== md.viewer.page - 1) {
+        md.viewer.go(l.pi + 1);
+        for (let i = 0; i < 60 && md.viewer.rendered !== l.pi + 1; i++) await new Promise(r => requestAnimationFrame(r));
+      }
+      md.selId = l.it.id;
+      md.startTextEdit(l.it);
+      if (md.editing?.it === l.it) seleziona(md.editing.el, 0, 0);
+    };
+    if (!md.flussoInCorso) scrivi();
+    else {
+      tieniTasti();
+      md.flussoInCorso.then(scrivi).then(ridaiTasti);
+    }
     return true;
   }
   function vaiA(b, tasto, x) {

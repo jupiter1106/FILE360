@@ -177,6 +177,22 @@ export function erase(hi, zones, R, { all = false } = {}) {
         }
         for (const i of add) m[i] = 3;
       }
+    // la fascia di carta attorno alle lettere tolte: nelle scansioni JPEG ha i «riccioli» della compressione (più chiari della
+    // carta) che seguono la forma delle lettere; restando, si vedrebbe il contorno chiaro di quello che è stato cancellato
+    {
+      const r = Math.max(2, Math.round(s * 1.5)),
+        ora = [];
+      for (let i = 0; i < m.length; i++) if (m[i] === 3) ora.push(i);
+      for (const i of ora) {
+        const x = i % W,
+          y = (i - x) / W;
+        for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++)
+          for (let xx = Math.max(0, x - r); xx <= Math.min(W - 1, x + r); xx++) {
+            const j = yy * W + xx;
+            if (!m[j] && g[j] >= pap - 12) m[j] = 3;
+          }
+      }
+    }
     // carta ricostruita: tra i pixel di carta più vicini (in orizzontale e in verticale), non dalle linee né dalle altre lettere
     const ok = i => m[i] !== 3 && g[i] >= pap - 40,
       P = [0, 1, 2].map(c => {
@@ -252,7 +268,30 @@ export function erase(hi, zones, R, { all = false } = {}) {
     const Pl = Mn ? Ms / Mn : (P[0] * 77 + P[1] * 150 + P[2] * 29) >> 8;
     // carta vera specchiata: il pixel cancellato prende quello di carta più vicino riflesso oltre il bordo della zona
     // (a sinistra, a destra, sopra o sotto): così si ripete la trama vera (grana, macchie del retro), non una superficie liscia
-    const valid = j => j >= 0 && j < m.length && m[j] !== 3 && m[j] !== 2 && m[j] !== 5 && g[j] >= pap - (all ? 16 : 10); // solo carta vera, non aloni di lettere (i bordi sfumati riflessi lascerebbero un'ombra della forma delle lettere tolte)
+    // (né la carta subito attorno all'inchiostro: nelle scansioni JPEG lì ci sono i «riccioli» della compressione, più chiari e
+    // più scuri della carta; riflessi nella zona ripulita disegnerebbero la forma delle lettere tolte come una trama)
+    const vicino = new Uint8Array(m.length);
+    {
+      const r = Math.max(2, Math.round(s * 2.5));
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (!(m[i] || g[i] < pap - 12)) continue;
+          for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++) vicino.fill(1, yy * W + Math.max(0, x - r), yy * W + Math.min(W - 1, x + r) + 1);
+        }
+    }
+    // il colore della carta lontano dall'inchiostro (dove i pixel vicini da riflettere non ci sono)
+    const Pf = [0, 1, 2].map(c => {
+      let t = 0,
+        k = 0;
+      for (let i = 0; i < g.length; i += 2)
+        if (!m[i] && !vicino[i] && Math.abs(g[i] - Pl) <= 12) {
+          t += px[i * 4 + c];
+          k++;
+        }
+      return k ? t / k : P[c];
+    });
+    const valid = j => j >= 0 && j < m.length && m[j] !== 3 && m[j] !== 2 && m[j] !== 5 && !vicino[j] && g[j] >= pap - (all ? 16 : 10) && g[j] <= pap + 6; // solo carta vera, non aloni di lettere (i bordi sfumati riflessi lascerebbero un'ombra della forma delle lettere tolte)
     const edgeL = new Int32Array(m.length).fill(-1),
       edgeR = new Int32Array(m.length).fill(-1),
       edgeU = new Int32Array(m.length).fill(-1),
@@ -324,11 +363,11 @@ export function erase(hi, zones, R, { all = false } = {}) {
               Y = Math.round(y + r * Math.sin(an));
             if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
             const j = Y * W + X;
-            if (m[j] || g[j] < pap - 30) continue;
+            if (m[j] || vicino[j] || g[j] < pap - 30) continue;
             gr = Math.max(-28, Math.min(28, g[j] - Pl));
             break;
           }
-          for (let c = 0; c < 3; c++) px[i * 4 + c] = out[i * 3 + c] / wt[i] + gr * 0.9;
+          for (let c = 0; c < 3; c++) px[i * 4 + c] = Pf[c] + gr * 0.9;
         }
         px[i * 4 + 3] = 255;
       }
@@ -348,6 +387,14 @@ export function erase(hi, zones, R, { all = false } = {}) {
 }
 
 export async function encode(E, s) {
+  // con parti trasparenti: PNG scritto qui, che tiene il colore vero anche sotto i pixel trasparenti (il canvas lo azzera,
+  // e chi disegna il PDF, ingrandendo la maschera, mescola quel nero ai bordi: un filo scuro attorno a ogni ritaglio)
+  for (let i = 3; i < E.px.length; i += 4)
+    if (E.px[i] < 255) {
+      const bytes = await png(E.px, E.W, E.H),
+        blob = new Blob([bytes], { type: 'image/png' });
+      return { x: E.X0 / s, y: E.Y0 / s, w: E.W / s, h: E.H / s, url: URL.createObjectURL(blob), bytes };
+    }
   const c = document.createElement('canvas');
   c.width = E.W;
   c.height = E.H;
@@ -370,3 +417,50 @@ export const grayOf = hi =>
     for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (hi.rgba[j] * 77 + hi.rgba[j + 1] * 150 + hi.rgba[j + 2] * 29) >> 8;
     return g;
   })());
+
+// PNG RGBA a 8 bit (filtro «Sub» su ogni riga, compressione del browser)
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+const crc32 = (b, c = 0xffffffff) => {
+  for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+  return c;
+};
+async function png(px, W, H) {
+  const raw = new Uint8Array(H * (W * 4 + 1));
+  for (let y = 0; y < H; y++) {
+    const o = y * (W * 4 + 1),
+      r = y * W * 4;
+    raw[o] = 1;
+    for (let x = 0; x < W * 4; x++) raw[o + 1 + x] = (px[r + x] - (x >= 4 ? px[r + x - 4] : 0)) & 255;
+  }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const pezzo = (tipo, dati) => {
+    const b = new Uint8Array(12 + dati.length),
+      v = new DataView(b.buffer);
+    v.setUint32(0, dati.length);
+    for (let i = 0; i < 4; i++) b[4 + i] = tipo.charCodeAt(i);
+    b.set(dati, 8);
+    v.setUint32(8 + dati.length, (crc32(b.subarray(4, 8 + dati.length)) ^ 0xffffffff) >>> 0);
+    return b;
+  };
+  const ih = new Uint8Array(13),
+    v = new DataView(ih.buffer);
+  v.setUint32(0, W);
+  v.setUint32(4, H);
+  ih.set([8, 6, 0, 0, 0], 8);
+  const parti = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), pezzo('IHDR', ih), pezzo('IDAT', z), pezzo('IEND', new Uint8Array(0))],
+    out = new Uint8Array(parti.reduce((n, p) => n + p.length, 0));
+  let k = 0;
+  for (const p of parti) {
+    out.set(p, k);
+    k += p.length;
+  }
+  return out;
+}

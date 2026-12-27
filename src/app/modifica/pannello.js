@@ -961,7 +961,7 @@ export function modificaPannello(md) {
   }
   // il documento con le modifiche applicate (senza modifiche: quello di partenza)
   async function buildEdited() {
-    if (!md.items.some(a => a.length) && !md.readFixed.size) return { bytes: md.doc.bytes, note: null };
+    if (!md.items.some(a => a.length) && !md.readFixed.size && !md.aggiunte) return { bytes: md.doc.bytes, note: null };
     // le riscritture delle scansioni (con le lettere vere) devono essere pronte, anche nelle pagine non aperte
     for (let i = 0; i < md.N; i++)
       for (const it of md.items[i]) {
@@ -1175,6 +1175,8 @@ export function modificaPannello(md) {
         tagli.pagine++;
         for (const k of ['lettere', 'disegni', 'immagini', 'commenti', 'aCavallo']) tagli[k] += r[k];
       }
+      // le pagine aggiunte in fondo per il testo che scorreva, rimaste vuote (Annulla, Ctrl+Z), non si salvano
+      for (let i = out.getPageCount() - 1; i >= md.N - (md.aggiunte || 0) && !md.items[i]?.length; i--) out.removePage(i);
       Busy.set(1, 'Salvataggio…');
       const bytes = await saveDoc(out);
       const blocksN = natives + covered;

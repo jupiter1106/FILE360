@@ -914,6 +914,8 @@ export async function startEdit(stage, files) {
     window.removeEventListener('beforeunload', md.unload);
     viewer.destroy();
     clearTimeout(md.pvTimer);
+    // il documento riletto con le pagine aggiunte in fondo (quello di partenza lo chiude chi l'ha aperto)
+    if (md.doc !== doc) md.doc.pdfjs.destroy?.();
   });
 
   const nameIn = h('input', { class: 'input', value: doc.base + '-modificato.pdf' });

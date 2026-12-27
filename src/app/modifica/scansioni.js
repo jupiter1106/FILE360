@@ -275,13 +275,14 @@ export function modificaScansioni(md) {
     return [Math.min(...ws.map(w => w.y0 ?? w.base - w.size)), Math.max(...ws.map(w => w.y1 ?? w.base + w.size * 0.3))];
   };
   function altriSpostati(it) {
-    const pi = it.scan?.lines?.length ? md.find(it.id)?.pi : null;
+    // (le righe arrivate da un'altra pagina non sono di questa scansione: non tolgono e non riportano niente qui)
+    const pi = it.scan?.lines?.length && it.scan.pi0 == null ? md.find(it.id)?.pi : null;
     if (pi == null) return [];
     const [a, b] = fasciaOrig(it),
       su = Math.min(a, it.y) - 20,
       giu = Math.max(b, it.y + (it.h || 0)) + 20;
     return md.items[pi].filter(o => {
-      if (o === it || o.type !== 'text' || !o.scan?.lines?.length || !spostato(o)) return false;
+      if (o === it || o.type !== 'text' || !o.scan?.lines?.length || o.scan.pi0 != null || !spostato(o)) return false;
       const [c, d] = fasciaOrig(o);
       return c < giu && d > su;
     });
@@ -305,7 +306,8 @@ export function modificaScansioni(md) {
     list.forEach((o, k) => o.type === 'text' && o.scan && (pos.push(k), sc.push(o)));
     if (sc.length < 2) return list;
     const pieno = o => (md.textOf(o.runs).trim() ? 1 : 0);
-    sc.sort((a, b) => pieno(a) - pieno(b) || b.y - a.y);
+    // (le righe arrivate da un'altra pagina, su fondo trasparente, sopra tutto)
+    sc.sort((a, b) => pieno(a) - pieno(b) || (a.scan.pi0 != null) - (b.scan.pi0 != null) || b.y - a.y);
     const out = [...list];
     pos.forEach((k, n) => (out[k] = sc[n]));
     return out;
@@ -342,16 +344,16 @@ export function modificaScansioni(md) {
 
   function spriteOf(pi, it) {
     if (!it.scan || !scanOk(it) || md.textOf(it.runs) !== it.scan.text0) return null;
-    return spriteGet(pi, it.scan.bk, it.scan.lines);
+    return spriteGet(pi, it.scan.bk, it.scan.lines, it.scan.pi0 ?? pi);
   }
-  function spriteGet(pi, bk, lines) {
+  function spriteGet(pi, bk, lines, da = pi) {
     const c = md.sprites.get(bk);
     if (c) return c.P;
     const job = { P: null };
     md.sprites.set(bk, job);
     (async () => {
-      const L = await libFor(pi),
-        hi = await hiFor(pi);
+      const L = await libFor(da),
+        hi = await hiFor(da);
       if (!L) return;
       job.P = await ScanEdit.sprite(hi, L, lines);
       if (job.P && md.viewer.page - 1 === pi && !md.editing && md.items[pi].some(i => i.scan?.bk === bk)) md.render();
@@ -360,8 +362,13 @@ export function modificaScansioni(md) {
   }
 
   const isDrag = id => !!md.dragXY && (md.dragXY.id === id || !!md.dragXY.ids?.has(id));
+  // la pagina ad alta risoluzione; la precedente resta a portata (le righe passate da una pagina all'altra usano tutte e due)
   async function hiFor(pi) {
-    if (!md.hiPage || md.hiPage.pi !== pi) md.hiPage = { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
+    if (md.hiPage?.pi !== pi) {
+      const prima = md.hiPage;
+      md.hiPage = md.hiPrima?.pi === pi ? md.hiPrima : { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
+      md.hiPrima = prima;
+    }
     return md.hiPage.pr;
   }
   // lettere della pagina (dalle parole lette; le parole ridistribuite a mano non insegnano lettere)
@@ -692,11 +699,13 @@ export function modificaScansioni(md) {
     if (c && c.sig === sig) return;
     const job = { sig, P: null };
     md.comps.set(it.id, job);
+    // (righe passate da un'altra pagina: lettere e pixel sono di quella, e si scrivono su fondo trasparente)
+    const da = it.scan.pi0 ?? pi;
     job.pr = (async () => {
-      const L0 = await libFor(pi);
+      const L0 = await libFor(da);
       if (!L0) return;
-      const L = await withOthers(pi, L0, md.textOf(it.runs)),
-        hi = await hiFor(pi);
+      const L = await withOthers(da, L0, md.textOf(it.runs)),
+        hi = await hiFor(da);
       const P = await ScanEdit.rewrite(hi, L, it.scan.lines, md.textOf(it.runs), {
         box: it.scan.box,
         wrap: it.scan.wrap,
@@ -705,9 +714,10 @@ export function modificaScansioni(md) {
         dx: it.x - it.scan.x0,
         dy: it.y - it.scan.y0,
         sty: scanSty(it),
-        maxR: textRight(pi),
+        maxR: textRight(da),
         reflow: !!it.scan.reflow,
-        also: zoneDi(altriSpostati(it)),
+        also: da === pi ? zoneDi(altriSpostati(it)) : [],
+        sprite: da !== pi,
       });
       if (md.comps.get(it.id) !== job) {
         if (P) URL.revokeObjectURL(P.url);
