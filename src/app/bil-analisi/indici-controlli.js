@@ -344,7 +344,9 @@ export function allerta(R, I, z2) {
     norma:
       'Art. 2086 c.c. e Codice della crisi d’impresa (D.Lgs. 14/2019, art. 3): l’imprenditore deve dotarsi di assetti adeguati a rilevare per tempo i segnali di crisi.',
     avvertenza:
-      'Indicazione basata sul bilancio storico: non sostituisce gli adeguati assetti, il DSCR prospettico a sei mesi né il giudizio di un professionista. I debiti scaduti (fornitori, dipendenti, erario, banche) richiedono lo scadenzario, che il bilancio non contiene.',
+      'Indicazione basata sul bilancio storico: non sostituisce gli adeguati assetti, il DSCR prospettico a sei mesi né ' +
+      'il giudizio di un professionista. I debiti scaduti (fornitori, dipendenti, erario, banche) richiedono lo scadenzario, ' +
+      'che il bilancio non contiene.',
   };
 }
 

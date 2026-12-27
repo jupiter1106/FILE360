@@ -491,7 +491,8 @@ export async function startRedact(stage, files, _tool, auto = null) {
         h(
           'p',
           { class: 'muted small', style: { margin: '0 0 8px' } },
-          'Nomi, codici fiscali, partite IVA, IBAN e carte, telefoni, email, indirizzi, nascita, documenti, targhe, utenze, IP, dati sanitari, giudiziari e particolari; importi e date da scegliere. Anche nelle scansioni e nelle pagine miste.',
+          'Nomi, codici fiscali, partite IVA, IBAN e carte, telefoni, email, indirizzi, nascita, documenti, targhe, ' +
+            'utenze, IP, dati sanitari, giudiziari e particolari; importi e date da scegliere. Anche nelle scansioni e nelle pagine miste.',
         ),
         h(
           'label',

@@ -441,7 +441,8 @@ export function scoperteAcquisti(A, D) {
       'rischio',
       80 + g.quota * 10,
       `${pct(g.quota)} degli acquisti da ${g.nome}`,
-      `Dipendi molto da un solo fornitore: se aumenta i prezzi o ritarda le consegne, l'effetto è diretto. ${B.fornitori[1] ? `Il secondo, ${B.fornitori[1].nome}, vale ${pct(B.fornitori[1].quota)}.` : ''} Valuta un'alternativa per le voci principali.`,
+      `Dipendi molto da un solo fornitore: se aumenta i prezzi o ritarda le consegne, l'effetto è diretto. ${B.fornitori[1] ? `Il secondo, ${B.fornitori[1].nome}, vale ${pct(B.fornitori[1].quota)}.` : ''} ` +
+        `Valuta un'alternativa per le voci principali.`,
       'Vedi i fornitori',
       { tab: 'fornitori' },
     );
@@ -460,7 +461,8 @@ export function scoperteAcquisti(A, D) {
       A.saldo >= 0 ? 'info' : 'rischio',
       66,
       `Vendite meno acquisti: ${eur(A.saldo)}`,
-      `${eur(A.vendite)} di vendite e ${eur(B.spesa)} di acquisti nel periodo (imponibili): gli acquisti valgono ${pct(B.spesa / A.vendite)} delle vendite. Non è l'utile: mancano personale, affitti e le spese senza fattura.`,
+      `${eur(A.vendite)} di vendite e ${eur(B.spesa)} di acquisti nel periodo (imponibili): gli acquisti valgono ${pct(B.spesa / A.vendite)} ` +
+        `delle vendite. Non è l'utile: mancano personale, affitti e le spese senza fattura.`,
       'Vedi l’andamento',
       { tab: 'tempo' },
     );
@@ -504,7 +506,8 @@ export function scoperteAcquisti(A, D) {
       'azione',
       79,
       `Fino a ${eur(B.risparmio)} spendendo come con il fornitore più conveniente`,
-      `${cf.desc}: da ${cf.best.nome} ${eur(cf.best.prezzo)}${cf.um ? '/' + cf.um : ''}, da ${cf.fornitori[cf.fornitori.length - 1].nome} ${eur(cf.fornitori[cf.fornitori.length - 1].prezzo)} (+${pct(cf.scarto)}).${B.confronti.length > 1 ? ` Altre ${B.confronti.length - 1} voci comprate da più fornitori a prezzi diversi.` : ''} Confronta anche qualità, consegne e condizioni.`,
+      `${cf.desc}: da ${cf.best.nome} ${eur(cf.best.prezzo)}${cf.um ? '/' + cf.um : ''}, da ${cf.fornitori[cf.fornitori.length - 1].nome} ${eur(cf.fornitori[cf.fornitori.length - 1].prezzo)} (+${pct(cf.scarto)}).${B.confronti.length > 1 ? ` Altre ${B.confronti.length - 1} voci comprate da più fornitori a prezzi diversi.` : ''} ` +
+        `Confronta anche qualità, consegne e condizioni.`,
       'Vedi cosa compri',
       { tab: 'acquisti' },
     );

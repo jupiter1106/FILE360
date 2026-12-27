@@ -445,7 +445,8 @@ export function compilaCampi(cm) {
         h(
           'p',
           { class: 'muted small' },
-          'Servono a compilare i moduli in un clic: vengono riconosciuti i campi «Nome», «Codice fiscale», «Nato a… il…», «Residente in…» e così via. Restano salvati solo in questo browser, su questo dispositivo.',
+          'Servono a compilare i moduli in un clic: vengono riconosciuti i campi «Nome», «Codice fiscale», «Nato a… il…», ' +
+            '«Residente in…» e così via. Restano salvati solo in questo browser, su questo dispositivo.',
         ),
         grid,
         h(

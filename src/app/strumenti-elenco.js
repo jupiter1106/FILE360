@@ -185,8 +185,12 @@ export const TOOLS = {
     chain: false,
     dzTitle: 'Trascina qui una cartella, dei file o uno ZIP',
     dzText:
-      'Cartella o file diventano uno ZIP (o più ZIP sotto il peso che scegli, per esempio 30 MB), anche con password. Uno ZIP grande, anche di centinaia di MB, si divide o si apre per estrarre i file. Tutto resta sul tuo dispositivo.',
-    desc: 'Crea uno ZIP da file o cartelle, oppure più ZIP sotto un peso (ognuno si apre da solo, niente volumi da ricomporre). Dividi uno ZIP grande senza ricomprimerlo. Estrai i file, anche da ZIP protetti con AES che Windows e Mac non aprono. Password AES-256 facoltativa. Ogni ZIP viene controllato.',
+      'Cartella o file diventano uno ZIP (o più ZIP sotto il peso che scegli, per esempio 30 MB), anche con password. Uno ' +
+      'ZIP grande, anche di centinaia di MB, si divide o si apre per estrarre i file. Tutto resta sul tuo dispositivo.',
+    desc:
+      'Crea uno ZIP da file o cartelle, oppure più ZIP sotto un peso (ognuno si apre da solo, niente volumi da ' +
+      'ricomporre). Dividi uno ZIP grande senza ricomprimerlo. Estrai i file, anche da ZIP protetti con AES che Windows e Mac ' +
+      'non aprono. Password AES-256 facoltativa. Ogni ZIP viene controllato.',
     avvio: 'startDividiZip',
   },
   dividi: {
@@ -207,7 +211,10 @@ export const TOOLS = {
     hue: '#5A2BFF',
     accept: '.pdf,application/pdf',
     multiple: true,
-    desc: 'Dimmi a cosa ti serve il file (PEC, portale con limite di peso, email, stampa, archivio, invio riservato) e faccio io i passaggi giusti: guardo il documento, ti mostro il piano con il perché di ogni passo e lo eseguo. Le combinazioni che usi spesso diventano ricette.',
+    desc:
+      'Dimmi a cosa ti serve il file (PEC, portale con limite di peso, email, stampa, archivio, invio riservato) e ' +
+      'faccio io i passaggi giusti: guardo il documento, ti mostro il piano con il perché di ogni passo e lo eseguo. Le ' +
+      'combinazioni che usi spesso diventano ricette.',
     avvio: 'startAssistente',
   },
   immaginipdf: {
@@ -227,7 +234,9 @@ export const TOOLS = {
     hue: '#7C3AED',
     accept: '.pdf,application/pdf',
     multiple: false,
-    desc: 'Tutte le pagine in A4 (anche scansioni e ricevute di misure diverse), 2 o 4 pagine per foglio, libretto da stampare fronte/retro, margini per rilegare o rifilati, pagine doppie divise in due.',
+    desc:
+      'Tutte le pagine in A4 (anche scansioni e ricevute di misure diverse), 2 o 4 pagine per foglio, libretto da ' +
+      'stampare fronte/retro, margini per rilegare o rifilati, pagine doppie divise in due.',
     avvio: 'startImpagina',
   },
   proteggi: {
@@ -247,7 +256,9 @@ export const TOOLS = {
     hue: '#0E9384',
     accept: '.pdf,application/pdf,' + IMG_ACCEPT,
     multiple: true,
-    desc: 'Foto di documenti fatte col telefono e scansioni scure o storte: ritaglio e prospettiva corretti, ombre tolte, carta bianca, testo nitido in bianco e nero. Confronto prima/dopo e PDF leggero.',
+    desc:
+      'Foto di documenti fatte col telefono e scansioni scure o storte: ritaglio e prospettiva corretti, ombre tolte, ' +
+      'carta bianca, testo nitido in bianco e nero. Confronto prima/dopo e PDF leggero.',
     avvio: 'startMigliora',
   },
   comprimi: {
@@ -330,7 +341,9 @@ export const TOOLS = {
     hue: '#0E7490',
     accept: '.pdf,application/pdf',
     multiple: true,
-    desc: 'Crea PDF/A-1b o PDF/A-2b validi per Agenzia delle Entrate, PEC, processo telematico e conservazione. Ogni file viene verificato con le regole della norma; quelli già conformi restano come sono.',
+    desc:
+      'Crea PDF/A-1b o PDF/A-2b validi per Agenzia delle Entrate, PEC, processo telematico e conservazione. Ogni file ' +
+      'viene verificato con le regole della norma; quelli già conformi restano come sono.',
     avvio: 'startPdfa',
   },
   verificapdfa: {
@@ -340,7 +353,9 @@ export const TOOLS = {
     hue: '#0F766E',
     accept: '.pdf,application/pdf',
     multiple: true,
-    desc: 'Controlla se un PDF è davvero un PDF/A valido (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u): struttura, font, colori, trasparenze, metadati e allegati secondo la norma ISO 19005. Ti dico cosa non va e in quale pagina, con il rapporto in PDF o Word.',
+    desc:
+      'Controlla se un PDF è davvero un PDF/A valido (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u): struttura, font, colori, ' +
+      'trasparenze, metadati e allegati secondo la norma ISO 19005. Ti dico cosa non va e in quale pagina, con il rapporto in PDF o Word.',
     avvio: 'startPdfa',
     opz: { verify: true },
   },
@@ -374,7 +389,9 @@ export const TOOLS = {
     multiple: true,
     anyFile: true,
     dzText: 'Bilanci XBRL (.xbrl, anche firmati .xbrl.p7m) — uno o più insieme',
-    desc: 'Trasforma il bilancio depositato in formato XBRL in un PDF leggibile (dati anagrafici, stato patrimoniale, conto economico, rendiconto e nota integrativa) e in CSV ed Excel con tutti i valori.',
+    desc:
+      'Trasforma il bilancio depositato in formato XBRL in un PDF leggibile (dati anagrafici, stato patrimoniale, ' +
+      'conto economico, rendiconto e nota integrativa) e in CSV ed Excel con tutti i valori.',
     avvio: 'startXbrl',
   },
   excel: {
@@ -421,7 +438,10 @@ export const TOOLS = {
     multiple: true,
     anyFile: true,
     dzText: 'Uno o più bilanci (XBRL o PDF, anche scansionati): più anni insieme danno trend, flussi di cassa e che cosa è cambiato',
-    desc: 'Dal bilancio (XBRL o PDF, anche scansionato) un’analisi chiara: stato patrimoniale e conto economico riclassificati, indici, rendiconto finanziario, valore stimato dell’azienda e una diagnosi di che cosa pesa di più, in positivo e in negativo. Relazione in PDF o Word e foglio Excel.',
+    desc:
+      'Dal bilancio (XBRL o PDF, anche scansionato) un’analisi chiara: stato patrimoniale e conto economico ' +
+      'riclassificati, indici, rendiconto finanziario, valore stimato dell’azienda e una diagnosi di che cosa pesa di più, in ' +
+      'positivo e in negativo. Relazione in PDF o Word e foglio Excel.',
     avvio: 'startAnalisi',
   },
   confronta: {
@@ -431,7 +451,9 @@ export const TOOLS = {
     hue: '#9333EA',
     accept: '.pdf,application/pdf,' + IMG_ACCEPT,
     multiple: true,
-    desc: 'Due o più versioni dello stesso documento, anche scansioni: aggiunte, eliminazioni e modifiche parola per parola, importi e date cambiati in primo piano. PDF con le modifiche evidenziate, rapporto in PDF o Word ed elenco in Excel.',
+    desc:
+      'Due o più versioni dello stesso documento, anche scansioni: aggiunte, eliminazioni e modifiche parola per ' +
+      'parola, importi e date cambiati in primo piano. PDF con le modifiche evidenziate, rapporto in PDF o Word ed elenco in Excel.',
     avvio: 'startConfronta',
   },
   oscura: {
@@ -453,7 +475,9 @@ export const TOOLS = {
     accept: '.pdf,application/pdf,' + IMG_ACCEPT,
     multiple: true,
     dzText: 'Estratti conto in PDF (anche scansioni o foto) — uno o più insieme, anche di mesi diversi',
-    desc: 'I movimenti del conto corrente in un foglio Excel: data, valuta, descrizione, entrate, uscite e saldo, con il tipo di operazione. Controllo automatico: saldo iniziale + movimenti = saldo finale. Più estratti insieme.',
+    desc:
+      'I movimenti del conto corrente in un foglio Excel: data, valuta, descrizione, entrate, uscite e saldo, con il ' +
+      'tipo di operazione. Controllo automatico: saldo iniziale + movimenti = saldo finale. Più estratti insieme.',
     avvio: 'startDati',
   },
   f24: {
@@ -475,7 +499,9 @@ export const TOOLS = {
     accept: '.pdf,application/pdf,' + IMG_ACCEPT,
     multiple: true,
     dzText: 'Visure camerali o catastali in PDF (anche scansioni) — una o più insieme',
-    desc: 'Dalla visura camerale: denominazione, codice fiscale, REA, PEC, ATECO, capitale, amministratori. Dalla visura catastale: foglio, particella, categoria, rendita, intestati e valore ai fini IMU.',
+    desc:
+      'Dalla visura camerale: denominazione, codice fiscale, REA, PEC, ATECO, capitale, amministratori. Dalla visura ' +
+      'catastale: foglio, particella, categoria, rendita, intestati e valore ai fini IMU.',
     avvio: 'startDati',
   },
   laboratorio: {
@@ -500,7 +526,11 @@ export const TOOLS = {
     noFile: 'Incolla o scrivi un testo',
     noFileIcon: 'type',
     dzText: 'Word, PowerPoint, Excel, PDF, OpenDocument o testo — anche tanti file insieme (per esempio i compiti di una classe)',
-    desc: 'Riconosce i testi scritti da Claude (Haiku, Sonnet, Opus) con un modello statistico dello stile, calcolato sul dispositivo, ed evidenzia i passaggi. Cerca anche le prove certe: impronte dei programmi con cui l’AI crea i file, nomi degli assistenti nei metadati, caratteri delle chat, residui della conversazione, testo nascosto. Confronta i testi tra loro: passaggi identici evidenziati.',
+    desc:
+      'Riconosce i testi scritti da Claude (Haiku, Sonnet, Opus) con un modello statistico dello stile, calcolato sul ' +
+      'dispositivo, ed evidenzia i passaggi. Cerca anche le prove certe: impronte dei programmi con cui l’AI crea i file, nomi ' +
+      'degli assistenti nei metadati, caratteri delle chat, residui della conversazione, testo nascosto. Confronta i testi tra ' +
+      'loro: passaggi identici evidenziati.',
     avvio: 'startRilevaAI',
   },
   contratto: {
@@ -517,7 +547,10 @@ export const TOOLS = {
     pickLabel: 'Apri una visura o una bozza',
     dzTitle: 'Il contratto pronto in pochi minuti',
     dzText: 'Hai la visura catastale in PDF o una bozza salvata (.json)? Trascinala qui: immobile e proprietari si compilano da soli.',
-    desc: 'Contratto di locazione 4+4, 3+2 concordato, transitorio, per studenti, a uso negozio o ufficio, foresteria, box auto, affitto di terreni agricoli e comodato gratuito: compili i dati nella colonna, il contratto si scrive da solo con le clausole che scegli e ogni articolo si può modificare. PDF e Word, più il promemoria di registrazione e imposte.',
+    desc:
+      'Contratto di locazione 4+4, 3+2 concordato, transitorio, per studenti, a uso negozio o ufficio, foresteria, ' +
+      'box auto, affitto di terreni agricoli e comodato gratuito: compili i dati nella colonna, il contratto si scrive da solo ' +
+      'con le clausole che scegli e ogni articolo si può modificare. PDF e Word, più il promemoria di registrazione e imposte.',
     avvio: 'startContratto',
   },
   passa: {
@@ -546,7 +579,10 @@ export const TOOLS = {
     dzTitle: 'Trascina qui il contratto da firmare',
     dzText:
       'PDF (anche scansionato), Word o foto delle pagine: le clausole a rischio con la norma e la modifica da chiedere. Il file resta sul tuo dispositivo.',
-    desc: 'Il contratto che ti hanno mandato da firmare: clausole nulle, contestabili o onerose (deposito, durata, foro, recesso, spese, rinnovo tacito, penali, modifiche unilaterali, doppia firma), con la frase esatta, la norma e la richiesta di modifica già scritta.',
+    desc:
+      'Il contratto che ti hanno mandato da firmare: clausole nulle, contestabili o onerose (deposito, durata, foro, ' +
+      'recesso, spese, rinnovo tacito, penali, modifiche unilaterali, doppia firma), con la frase esatta, la norma e la ' +
+      'richiesta di modifica già scritta.',
     avvio: 'startLeggiContratto',
   },
   daticontratto: {
@@ -573,7 +609,10 @@ export const TOOLS = {
     dzTitle: 'Trascina qui il PDF da verificare',
     dzText:
       'Una fattura, un contratto, un certificato o un estratto conto ricevuti da altri: vedi se sono stati modificati dopo la creazione. Il file resta sul tuo dispositivo.',
-    desc: 'Il PDF è stato modificato? Versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi incoerenti, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Rapporto in PDF.',
+    desc:
+      'Il PDF è stato modificato? Versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la ' +
+      'firma digitale, date e programmi incoerenti, cifre in un carattere diverso, testo nascosto, coperture bianche sulle ' +
+      'scansioni. Rapporto in PDF.',
     avvio: 'startAutentica',
   },
   incassi: {
@@ -588,7 +627,9 @@ export const TOOLS = {
     dzTitle: 'Trascina qui estratto conto e fatture',
     dzText:
       'L’estratto conto (PDF, anche scansionato, o CSV dell’home banking) e le fatture emesse e ricevute (XML, P7M, ZIP del cassetto fiscale o PDF). Restano sul tuo dispositivo.',
-    desc: 'L’estratto conto abbinato alle fatture: quali sono state davvero incassate o pagate e con quanto ritardo, quali sono scadute, il sollecito già scritto, i movimenti senza fattura. Excel con tutto.',
+    desc:
+      'L’estratto conto abbinato alle fatture: quali sono state davvero incassate o pagate e con quanto ritardo, ' +
+      'quali sono scadute, il sollecito già scritto, i movimenti senza fattura. Excel con tutto.',
     avvio: 'startIncassi',
   },
   vendite: {
@@ -602,7 +643,10 @@ export const TOOLS = {
     folder: true,
     dzTitle: 'Trascina qui le fatture emesse e ricevute',
     dzText: 'XML, P7M, lo ZIP del cassetto fiscale o i PDF della fattura elettronica — anche tutta la cartella. Restano sul tuo dispositivo.',
-    desc: 'Dalle fatture emesse e ricevute: clienti e fornitori sulla mappa fino al civico, che cosa vendi e che cosa compri, prezzi a confronto tra fornitori, margini, metodi di pagamento, ritenute, cassa prevista e IVA stimata, clienti da ricontattare e stima dei prossimi mesi. Excel con tutto.',
+    desc:
+      'Dalle fatture emesse e ricevute: clienti e fornitori sulla mappa fino al civico, che cosa vendi e che cosa ' +
+      'compri, prezzi a confronto tra fornitori, margini, metodi di pagamento, ritenute, cassa prevista e IVA stimata, clienti ' +
+      'da ricontattare e stima dei prossimi mesi. Excel con tutto.',
     avvio: 'startVendite',
   },
   qrsepa: {
@@ -616,7 +660,9 @@ export const TOOLS = {
     noFile: 'Scrivi i dati a mano',
     noFileIcon: 'type',
     dzText: 'La fattura (XML, P7M, ZIP o PDF): IBAN, importo e causale si compilano da soli',
-    desc: 'Il codice QR per pagare con bonifico: inquadrato con l’app della banca compila IBAN, beneficiario, importo e causale. Dalla fattura (XML o PDF) o scrivendo i dati; in PNG, SVG o stampato sulla fattura.',
+    desc:
+      'Il codice QR per pagare con bonifico: inquadrato con l’app della banca compila IBAN, beneficiario, importo e ' +
+      'causale. Dalla fattura (XML o PDF) o scrivendo i dati; in PNG, SVG o stampato sulla fattura.',
     avvio: 'startQrSepa',
   },
   conforme: {
@@ -627,7 +673,9 @@ export const TOOLS = {
     accept: '.pdf,application/pdf',
     multiple: false,
     dzText: 'Il PDF da dichiarare conforme all’originale',
-    desc: 'Aggiungi la dicitura di conformità all’originale (avvocati, notai, PA, professionisti): in calce, su ogni pagina o su un foglio a parte, con luogo, data, nome e impronta del file. Poi la firmi digitalmente.',
+    desc:
+      'Aggiungi la dicitura di conformità all’originale (avvocati, notai, PA, professionisti): in calce, su ogni ' +
+      'pagina o su un foglio a parte, con luogo, data, nome e impronta del file. Poi la firmi digitalmente.',
     avvio: 'startConforme',
   },
   misure: {
@@ -665,7 +713,9 @@ export const TOOLS = {
     noFile: 'Crea il modello Word per scrivere la tesi',
     noFileIcon: 'cap',
     dzText: 'Il PDF della tesi da controllare — oppure, senza file, il modello Word per scriverla',
-    desc: 'Il modello Word pronto per scrivere la tesi (frontespizio, indice, capitoli, margini, interlinea, numeri di pagina) e il controllo del PDF finale: margini, carattere, interlinea, pagine, parole e PDF/A.',
+    desc:
+      'Il modello Word pronto per scrivere la tesi (frontespizio, indice, capitoli, margini, interlinea, numeri di ' +
+      'pagina) e il controllo del PDF finale: margini, carattere, interlinea, pagine, parole e PDF/A.',
     avvio: 'startTesi',
   },
   vettoriale: {
@@ -676,7 +726,9 @@ export const TOOLS = {
     accept: IMG_ACCEPT + ',.pdf,application/pdf',
     multiple: false,
     dzText: 'Foto o scansione del timbro, del logo o della firma (JPG, PNG, HEIC…) o una pagina PDF',
-    desc: 'Una foto o una scansione di un timbro, di un logo o di una firma diventa un disegno vettoriale pulito: colori, spessore e macchie si correggono. Scarica in SVG o in PNG senza sfondo, o salvalo tra i tuoi timbri.',
+    desc:
+      'Una foto o una scansione di un timbro, di un logo o di una firma diventa un disegno vettoriale pulito: colori, ' +
+      'spessore e macchie si correggono. Scarica in SVG o in PNG senza sfondo, o salvalo tra i tuoi timbri.',
     avvio: 'startVettoriale',
   },
   filigrana: {
@@ -686,7 +738,9 @@ export const TOOLS = {
     hue: '#9F1239',
     accept: '.pdf,application/pdf',
     multiple: false,
-    desc: 'Aggiungi una scritta («COPIA», «BOZZA», «RISERVATO»…) o un logo su tutte le pagine o solo su alcune: in diagonale, al centro, in basso o ripetuta, con l’intensità che vuoi. Anteprima dal vivo.',
+    desc:
+      'Aggiungi una scritta («COPIA», «BOZZA», «RISERVATO»…) o un logo su tutte le pagine o solo su alcune: in ' +
+      'diagonale, al centro, in basso o ripetuta, con l’intensità che vuoi. Anteprima dal vivo.',
     avvio: 'startFiligrana',
   },
   annota: {
@@ -696,7 +750,9 @@ export const TOOLS = {
     hue: '#B54708',
     accept: '.pdf,application/pdf',
     multiple: false,
-    desc: 'Evidenzia, sottolinea e barra il testo, aggiungi note e commenti sulla pagina: annotazioni vere, con autore e data, che si leggono e si rispondono in Acrobat, Anteprima e nei browser. Più il riepilogo dei commenti.',
+    desc:
+      'Evidenzia, sottolinea e barra il testo, aggiungi note e commenti sulla pagina: annotazioni vere, con autore e ' +
+      'data, che si leggono e si rispondono in Acrobat, Anteprima e nei browser. Più il riepilogo dei commenti.',
     avvio: 'startAnnota',
   },
   pdftesto: {
@@ -716,7 +772,10 @@ export const TOOLS = {
     hue: '#C43E1C',
     accept: '.pdf,application/pdf',
     multiple: false,
-    desc: 'Ogni pagina diventa una diapositiva con il testo modificabile: caselle di testo vere, con carattere, dimensione, colore e allineamento dell’originale, sopra immagini e grafica identiche. Anche dalle scansioni, con l’OCR. Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.',
+    desc:
+      'Ogni pagina diventa una diapositiva con il testo modificabile: caselle di testo vere, con carattere, ' +
+      'dimensione, colore e allineamento dell’originale, sopra immagini e grafica identiche. Anche dalle scansioni, con l’OCR. ' +
+      'Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.',
     avvio: 'startPdfPpt',
   },
   officepdf: {
@@ -731,7 +790,9 @@ export const TOOLS = {
     pdfIn: false,
     chain: false,
     dzText: 'Word (.docx), Excel (.xlsx), PowerPoint (.pptx), testo, Markdown, CSV o pagine HTML — anche più file insieme',
-    desc: 'Documenti Word, fogli Excel, presentazioni PowerPoint, testi e pagine web diventano PDF sul tuo dispositivo: titoli, elenchi, tabelle, immagini, intestazioni e numeri di pagina al loro posto. I fogli si adattano alla larghezza della pagina.',
+    desc:
+      'Documenti Word, fogli Excel, presentazioni PowerPoint, testi e pagine web diventano PDF sul tuo dispositivo: ' +
+      'titoli, elenchi, tabelle, immagini, intestazioni e numeri di pagina al loro posto. I fogli si adattano alla larghezza della pagina.',
     avvio: 'startOffice',
   },
   // scorciatoie per mestiere: aprono uno strumento già impostato

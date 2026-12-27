@@ -623,7 +623,8 @@ export function modificaScansioni(md) {
         h(
           'p',
           { class: 'small muted' },
-          'Sistema le parole lette male. La pagina non cambia di un pixel: cambia solo il testo che si cerca, si copia e resta nascosto nel PDF salvato. Svuota una riga per toglierla dal testo letto.',
+          'Sistema le parole lette male. La pagina non cambia di un pixel: cambia solo il testo che si cerca, si copia e ' +
+            'resta nascosto nel PDF salvato. Svuota una riga per toglierla dal testo letto.',
         ),
         h(
           'div',

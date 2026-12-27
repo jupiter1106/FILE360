@@ -707,7 +707,8 @@ export async function startRedactMany(stage, files) {
         const now = new Date();
         line(`Rapporto di oscuramento · ${rows.length} file`, { size: 18, bold: true, gap: 10 });
         line(
-          `Data: ${now.toLocaleDateString('it-IT')} ore ${now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · eseguito con file360 sul dispositivo (nessun caricamento online) · modello: ${REDACT_MODELS[st.model].label}${words.length ? ` · più ${plural(words.length, 'parola indicata', 'parole indicate')}` : ''}`,
+          `Data: ${now.toLocaleDateString('it-IT')} ore ${now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} ` +
+            `· eseguito con file360 sul dispositivo (nessun caricamento online) · modello: ${REDACT_MODELS[st.model].label}${words.length ? ` · più ${plural(words.length, 'parola indicata', 'parole indicate')}` : ''}`,
           { size: 9.5, gap: 10 },
         );
         for (const [i, r] of rows.entries()) {

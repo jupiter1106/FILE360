@@ -66,7 +66,9 @@ function creaCartella() {
   const ic = (n, s = 18, sw = 1.9) =>
     h('span', {
       class: 'ic',
-      html: `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`,
+      html:
+        `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${sw}" ` +
+        `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`,
     });
   ca.ic = ic;
   const peso = n =>
