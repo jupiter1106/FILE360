@@ -33,12 +33,12 @@ CORREZIONI = {
     # in una scheda nascosta requestAnimationFrame non scatta: senza questa condizione il disegno delle pagine si fermava
     # finché la scheda non tornava visibile (lavori lunghi lasciati andare in un'altra scheda)
     'pdfjs': [('this._useRequestAnimationFrame?window.requestAnimationFrame', 'this._useRequestAnimationFrame&&!document.hidden?window.requestAnimationFrame')],
-    # le foto JPEG le decodifica il browser, dieci volte più in fretta e fuori dal motore (src/pdf-worker/jpeg-nativo.js)
+    # le foto JPEG le decodifica il browser, dieci volte più in fretta e fuori dal motore (src/lavoratori/jpeg-nativo.js)
     'pdfworker': [('=await e.createImageData(!1,this.options.isOffscreenCanvasSupported)',
                    '=this.options.isOffscreenCanvasSupported&&await self.f360Jpeg?.(e)||await e.createImageData(!1,this.options.isOffscreenCanvasSupported)')],
 }
 # codice nostro aggiunto in coda a una libreria
-AGGIUNTE = {'pdfworker': 'pdf-worker/jpeg-nativo.js'}
+AGGIUNTE = {'pdfworker': 'lavoratori/jpeg-nativo.js'}
 def libreria(nome):
     f = NM / LIBRERIE[nome]
     if not f.exists(): sys.exit(f'ERRORE: manca {f.relative_to(ROOT)}: esegui npm ci')

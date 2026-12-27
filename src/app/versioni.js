@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.46',
+    v: '2.47',
     nome: 'Subito a schermo',
     data: '2026-12-27',
     punti: [
@@ -27,6 +27,19 @@ export const VERSIONI = [
         'numeri',
       ],
       ['meglio', 'Sul telefono anche Filigrana ha l’anteprima grande e sempre in vista.', 'filigrana'],
+    ],
+  },
+  {
+    v: '2.46',
+    nome: 'Due letture sono meglio di una',
+    data: '2026-12-27',
+    punti: [
+      [
+        'meglio',
+        'Fax e scansioni sgranate si leggono meglio, soprattutto importi, date e codici: le parole incerte vengono rilette una seconda volta.',
+        ['ocr', 'word', 'excel', 'modifica'],
+      ],
+      ['meglio', 'La seconda lettura avviene sul tuo dispositivo: la prima volta si scaricano circa 9 MB, poi funziona anche senza rete.', 'ocr'],
     ],
   },
   {
