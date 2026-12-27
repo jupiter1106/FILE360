@@ -84,6 +84,18 @@ async function commentato(giro = 0) {
     ok(l.map(x => x.tipo).sort().join() === 'FreeText,Highlight,Square', JSON.stringify(l)); ok(prima.tutto - tutto === 4, `restano oggetti nascosti: ${prima.tutto} → ${tutto}`);
     ok(!p.errs.length, p.errs.join('\n'));
   });
+  await prova('un clic o un tocco su un commento del file lo sceglie nell’elenco, senza aggiungerne altri', async () => {
+    for (const v of ['desk1280', 'iphone13']) {
+      const p = await apri(v), { k, vh } = await p.evaluate(() => ({ k: file360.Viewer.current.cur, vh: file360.Viewer.current.vh }));
+      for (const [x, y, t] of [[120, 765, 'Evidenziato'], [330, 315, 'Testo sulla pagina'], [410, 710, 'Nota']]) {
+        await p.evaluate(y => { const s = file360.Viewer.current.scroll; for (let e = s.parentElement; e; e = e.parentElement) e.scrollTop = 0; s.scrollTop = Math.max(0, y - s.clientHeight / 2); }, (vh - y) * k); await p.waitForTimeout(150); const box = await p.locator('.tool .v-overlay').boundingBox(), q = [box.x + x * k, box.y + (vh - y) * k];
+        await (v === 'iphone13' ? p.touchscreen.tap(...q) : p.mouse.click(...q)); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => ({ sel: document.querySelector('.an-row.sel')?.innerText || '', n: document.querySelectorAll('.an-row').length }));
+        ok(r.sel.startsWith(t) && r.n === 4, `${v}, ${t}: ${JSON.stringify(r)}`);
+      }
+      ok(!p.errs.length, p.errs.join('\n'));
+    }
+  });
   await prova('pagine girate: nuovi commenti e testi cambiati dritti e al loro posto', async () => {
     for (const giro of [90, 180, 270]) {
       const p = await apri('desk1280', giro);

@@ -136,6 +136,21 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     erroriDi(page);
   });
 
+  await prova('una pagina oscurata è un’immagine: cambiando il testo fatto prima si chiede, non resta scritto il vecchio in silenzio', async () => {
+    const { page } = await open(b, 'desk1440'); await carica(page);
+    await page.evaluate(async () => { await scrivi('UNO'); window.DUE = await (async () => { const F = file360.Flow, pdf = await file360.loadLib(F.pila()[0].bytes), f = await pdf.embedFont('Helvetica'); pdf.getPages().forEach((p, i) => p.drawText('DUE' + i, { x: 60, y: 100, size: 11, font: f })); return pdf.save(); })(); });
+    await scegli(page, 'oscura'); await page.waitForSelector('.tool .v-overlay'); await page.waitForTimeout(1200);
+    const r = await page.locator('.tool .v-overlay').boundingBox(); await page.mouse.move(r.x + 100, r.y + 100); await page.mouse.down(); await page.mouse.move(r.x + 260, r.y + 130, { steps: 4 }); await page.mouse.up();
+    await page.click('.stage .btn-run'); await page.waitForFunction(() => file360.Flow.pila().length === 3, null, { timeout: 40000 });
+    const u = await page.evaluate(async () => {
+      const { Passaggi } = await file360.carica('Passaggi'), l = file360.Flow.pila(), corr = Array.from({ length: (await testi(l[1])).length }, (_, i) => i);
+      const r = await Passaggi._unisci({ prima: l[1].bytes, nostro: window.DUE, loro: l[2].bytes, corr, tool: 'oscura' });
+      return { c: r.conflitti, n: corr.length, t: await testi({ bytes: r.bytes }) };
+    });
+    ok(u.c.join() === '1', 'pagine da chiedere: ' + u.c); ok(!/DUE/.test(u.t[0]) && (u.n < 2 || (/DUE1/.test(u.t[1]) && !/UNO/.test(u.t[1]))), 'testo: ' + u.t.map(x => x.slice(-60)).join(' | '));
+    erroriDi(page);
+  });
+
   await prova('Compila sopra i numeri: tolti i numeri, il modulo resta compilato', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'modulo.pdf'); await page.evaluate(() => fai('aggiungi numeri in alto'));
