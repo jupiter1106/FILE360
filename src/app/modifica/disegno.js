@@ -140,7 +140,7 @@ export function modificaDisegno(md) {
     }
     if (!pd) md.ensurePage(pi);
     const sotto = ghost ? new Set(underOf(pi, md.items[pi].filter(md.baked)).map(x => x.id)) : null;
-    for (const it of md.items[pi]) {
+    for (const it of md.ordineDisegno(md.items[pi])) {
       if (sotto?.has(it.id) && it.id !== md.activeId) {
         const el = itemEl(it, z, false);
         if (el) {
@@ -276,11 +276,11 @@ export function modificaDisegno(md) {
         el = h('div', { class: 'it it-img', style: box(it.x, it.y, it.w, it.h) }, h('img', { src: md.imgStore.get(it.img)?.url, alt: '', draggable: false }));
         break;
       case 'scanobj': {
-        // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta)
-        if (ghost) return null;
+        // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta); l'anteprima della
+        // pagina non li ha, quindi si disegnano sempre
         const C = md.objCut(md.viewer.page - 1, it),
           out = [];
-        if (C?.erase)
+        if (C?.erase && it.pi0 == null)
           out.push(
             h('div', {
               class: 'it-objer',

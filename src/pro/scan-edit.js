@@ -654,4 +654,41 @@ async function cutout(hi, r) {
   return { erase: er, sprite: spr };
 }
 
-export const ScanEdit = { paper, ink, fit, styleLines, unify, patch, hiRes, library, rewrite, sprite, objects, cutout };
+/* le righe di testo di una scansione come sono, per portarle su un'altra pagina: solo l'inchiostro (la carta trasparente),
+   con il suo colore; r = { x, y, w, h } in punti */
+async function inchiostro(hi, r) {
+  const s = hi.s,
+    X0 = Math.max(0, Math.floor(r.x * s)),
+    Y0 = Math.max(0, Math.floor(r.y * s)),
+    W = Math.min(hi.w, Math.ceil((r.x + r.w) * s)) - X0,
+    H = Math.min(hi.h, Math.ceil((r.y + r.h) * s)) - Y0;
+  if (W < 2 || H < 2) return null;
+  const g = new Uint8Array(W * H),
+    conta = new Uint32Array(256);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const j = ((Y0 + y) * hi.w + X0 + x) * 4,
+        v = (hi.rgba[j] * 77 + hi.rgba[j + 1] * 150 + hi.rgba[j + 2] * 29) >> 8;
+      g[y * W + x] = v;
+      conta[v]++;
+    }
+  // la carta: il chiaro più comune; l'inchiostro: il più scuro (oltre i pochi puntini più neri)
+  const quantile = q => {
+    let n = 0;
+    for (let v = 0; v < 256; v++) if ((n += conta[v]) >= q * W * H) return v;
+    return 255;
+  };
+  const pap = quantile(0.7),
+    lo = Math.min(pap - 40, quantile(0.002)),
+    px = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const al = Math.max(0, Math.min(1, ((pap - g[i]) / Math.max(1, pap - lo)) * 1.15));
+    if (al < 0.12) continue;
+    const j = ((Y0 + Math.floor(i / W)) * hi.w + X0 + (i % W)) * 4;
+    for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.max(0, Math.min(255, Math.round((hi.rgba[j + c] - (1 - al) * pap) / al)));
+    px[i * 4 + 3] = Math.round(al * 255);
+  }
+  return { sprite: await encode({ px, W, H, X0, Y0 }, s) };
+}
+
+export const ScanEdit = { paper, ink, fit, styleLines, unify, patch, hiRes, library, rewrite, sprite, objects, cutout, inchiostro };

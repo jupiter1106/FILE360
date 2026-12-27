@@ -101,7 +101,9 @@
   /* «Applica» solo quando c'è qualcosa da applicare: in Visualizza occupava il posto del nome */
   .docbar.sl-barra .db-acts > .sl-applica:enabled,.docbar.sl-barra .db-acts > .sl-comandi{display:inline-flex}
   .docbar.sl-barra .db-acts .db-l,.sl-storia{display:none}
-  .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
+  /* il nome dello strumento si legge sempre per intero: se è lungo va su due righe, non finisce coi puntini */
+  .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px;padding:2px 10px;text-align:left}
+  .sl-am-l{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
   .sl-barra .sl-comandi{min-height:44px}
   .tool[data-spazio] .sl-pagine{min-height:62vh}
   /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
@@ -115,5 +117,7 @@
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
-/* telefoni piccoli: «Scrivi» resta con la sola icona, così «Stampa» e «Altre azioni» non escono dallo schermo */
-@media (max-width:375px){.sl-barra .sl-comandi > span:last-child{display:none}}
+/* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
+   menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
+@media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}
+@media (max-width:375px){.docbar.sl-barra .db-acts > .sl-comandi{display:none}.docbar.sl-barra,.docbar.sl-barra .db-acts{gap:4px}}

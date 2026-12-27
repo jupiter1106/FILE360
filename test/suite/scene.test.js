@@ -10,6 +10,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const contrasto = tema => async () => {
     const { page, ctx } = await L.open(b, 'desk1440', tema); await page.waitForTimeout(800);
     const r = await page.evaluate(async tema => {
+      await file360.carica('ORBITA_ILL');
       document.documentElement.dataset.theme = tema; document.querySelector('.nv-pop')?.remove(); file360.Prefs.set({ anim: 'off', asked: true });
       const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:1300px;z-index:9999;display:grid;grid-template-columns:repeat(4,300px);gap:6px;background:var(--bg)';
       document.querySelector('.home').append(box);

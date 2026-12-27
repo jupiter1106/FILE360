@@ -840,7 +840,7 @@ body.is-busy .scrim:not(.busy),body.is-busy .scrim:not(.busy) *,body.is-busy .sc
 /* comprimi: anteprima della qualità */
 .qp{max-width:820px;margin:18px auto 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 /* confronta */
-.ws-main.cf .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cf-ws .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cf-wait{padding:30px;text-align:center}
 .cf-add:hover,.cf-add.over{border-color:var(--hue);}
 .cf-stat b{font-size:22px;line-height:1.1}
