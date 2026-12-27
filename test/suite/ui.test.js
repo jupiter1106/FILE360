@@ -1,5 +1,5 @@
 // Comportamenti dell'interfaccia: verificano ciò che la persona vede e può fare, non la forma del codice.
-const { chromium, open, openTool, idle, fx } = require('../lib');
+const { chromium, open, openTool, idle, fx, finche } = require('../lib');
 const T = []; const test = (name, fn) => T.push([name, fn]);
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
 const runTo = async (page, sel = '.scrim:not(.busy) .modal.res') => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector(sel, { timeout: 60000 }); await page.waitForTimeout(300); };
@@ -306,6 +306,8 @@ test('risultato: un solo pulsante principale, il risparmio di peso in grande, «
   const { page } = await open(b, 'desk1280');
   await openTool(page, 'comprimi', ['pesante.pdf']); await idle(page, 60000); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   await runTo(page); await page.waitForTimeout(900);
+  // la miniatura si disegna dopo la finestra del risultato: con le altre prove in corso arrivava oltre i 900 ms
+  await page.waitForSelector('.modal.res .res-thumb canvas', { state: 'attached', timeout: 15000 }).catch(() => { });
   const r = await page.evaluate(() => { const m = document.querySelector('.modal.res'); return { primary: m.querySelectorAll('.btn.primary').length, stat: m.querySelector('.res-stat b')?.textContent, thumb: !!m.querySelector('.res-thumb canvas'), chips: m.querySelectorAll('.res-next .chip').length, dupNote: !!m.querySelector('.res-note') }; });
   ok(r.primary === 1, `pulsanti principali: ${r.primary}`); ok(/^−\d+%$/.test(r.stat || ''), 'manca il risparmio in percentuale: ' + r.stat); ok(r.thumb, 'manca la miniatura della prima pagina');
   ok(r.chips > 0 && r.chips <= 8, `passi successivi: ${r.chips}`); ok(!r.dupNote, 'il risparmio è scritto due volte');
@@ -1136,6 +1138,8 @@ test('home con un documento aperto: al posto dell\'orbita il file e tutte le sue
     // il PDF si apre nello spazio di lavoro; tornando alla home con il documento aperto c'è il riquadro del file
     await page.locator('.home input[type=file]').first().setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.tool[data-spazio].sl-vedi', { timeout: 15000 });
     await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.home .wb-doc', { timeout: 15000 }); await page.waitForTimeout(600);
+    // le schede del file entrano e la pagina torna in cima mentre la home si ridisegna: si misura a home ferma
+    await finche(page, () => { const c = [...document.querySelectorAll('.home .wb .wb-f')].find(x => x.offsetParent); return c && c.getBoundingClientRect().top < innerHeight && c.getBoundingClientRect().width >= 240; }, null, { timeout: 10000 }).catch(() => { });
     const r = await page.evaluate(() => { const wb = document.querySelector('.home .wb'), home = document.querySelector('.home .orb-work') || document.querySelector('.home'); const cards = [...wb.querySelectorAll('.wb-f')].filter(c => c.offsetParent); const hero = document.querySelector('.orb-hero'); return { wb: wb.getBoundingClientRect().width, home: home.getBoundingClientRect().width - parseFloat(getComputedStyle(home).paddingLeft) - parseFloat(getComputedStyle(home).paddingRight), narrow: cards.filter(c => c.getBoundingClientRect().width < 240).length, n: cards.length, nelCielo: !!wb.closest('.orb-hero.orb-open'), orbita: getComputedStyle(hero.querySelector('.orb-persp')).display, primo: cards[0] ? cards[0].getBoundingClientRect().top < innerHeight : false }; });
     ok(r.wb >= r.home * .93 && r.n >= 30 && r.narrow === 0 && r.nelCielo && r.orbita === 'none' && r.primo, w + ' ' + JSON.stringify(r));
     await ctx.close();
@@ -1509,14 +1513,16 @@ test('Modifica › scansione: cambiando una cifra il resto resta identico, con l
   await page.waitForFunction(() => document.querySelectorAll('.v-overlay .ln').length >= 15, null, { timeout: 180000 }); await page.waitForTimeout(2500);
   const ov = await page.locator('.v-overlay').boundingBox();
   const blockAt = (fx, fy) => page.evaluate(([x, y]) => [...document.querySelectorAll('.v-overlay .ln')].map(e => [e.dataset.key, e.getBoundingClientRect()]).sort((p, q) => Math.hypot(p[1].x + p[1].width / 2 - x, p[1].y + p[1].height / 2 - y) - Math.hypot(q[1].x + q[1].width / 2 - x, q[1].y + q[1].height / 2 - y))[0][0], [ov.x + ov.width * fx, ov.y + ov.height * fy]);
-  const k1 = await blockAt(0.8, 0.06), r1 = await page.locator(`.v-overlay .ln[data-key="${k1}"]`).boundingBox();
+  // la scatola di un elemento che il codice sta ridisegnando (lettura delle righe, maniglia che ricompare) può mancare per
+  // un istante: si riprova per qualche secondo invece di cadere su «null» (succedeva con le altre prove in corso)
+  const scatola = async (sel, prima) => { for (let i = 0; i < 20; i++) { if (prima) await prima(); const r = await page.locator(sel).first().boundingBox().catch(() => null); if (r) return r; await page.waitForTimeout(250); } throw new Error('non trovo ' + sel); };
+  const k1 = await blockAt(0.8, 0.06), r1 = await scatola(`.v-overlay .ln[data-key="${k1}"]`);
   await page.mouse.click(r1.x + r1.width - 4, r1.y + r1.height - 4); await page.waitForTimeout(400);
   await page.keyboard.press('Control+End'); await page.keyboard.press('Backspace'); await page.keyboard.type('5'); await page.keyboard.press('Escape');
   await page.waitForSelector('.it-text.scan-comp .sc-img', { timeout: 15000 });
   // trascinamento di una riga (dalla maniglia che compare passandoci sopra): segue il puntatore e resta fatta delle sue lettere
-  const k2 = await blockAt(0.12, 0.255), r2 = await page.locator(`.v-overlay .ln[data-key="${k2}"]`).boundingBox();
-  await page.mouse.move(r2.x + 5, r2.y + r2.height / 2); await page.waitForSelector('.ln-grip', { timeout: 3000 });
-  const g = await page.locator('.ln-grip').boundingBox();
+  const k2 = await blockAt(0.12, 0.255), r2 = await scatola(`.v-overlay .ln[data-key="${k2}"]`);
+  const g = await scatola('.ln-grip', async () => { await page.mouse.move(r2.x + 5, r2.y + r2.height / 2); await page.waitForSelector('.ln-grip', { timeout: 3000 }).catch(() => { }); });
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(g.x + g.width / 2 + i * 9, g.y + g.height / 2 + 1);
   const mid = await page.evaluate(() => document.querySelector('.v-overlay.dragging .it-text.sel')?.style.transform || '');
@@ -1665,6 +1671,8 @@ test('Modifica › il testo esistente non cambia aspetto al clic e il suo riquad
 });
 test('Oscura: clic sulle parole (trascinando più parole, di nuovo per toglierle), «Sfondo» di base, pagine miste lette per intero, verifica finale', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(800);
+  // le scelte del pannello arrivano con il codice dello strumento: sotto carico dopo gli 800 ms
+  await page.waitForSelector('.side .seg button.on:has-text("Sfondo"), .side .seg [aria-pressed="true"]:has-text("Sfondo")', { timeout: 15000 }).catch(() => { });
   ok(await page.locator('.side .seg button.on, .side .seg [aria-pressed="true"]', { hasText: 'Sfondo' }).count() >= 1, '«Sfondo» non è la scelta di base');
   await page.waitForSelector('.v-overlay .rword', { timeout: 30000 });
   const ws = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .rword')].map(e => { const r = e.getBoundingClientRect(); return { w: +e.dataset.w, x: r.x, y: r.y, wd: r.width, h: r.height }; }).filter(r => r.y > 150 && r.y < 800).sort((a, b) => a.w - b.w));
@@ -1735,13 +1743,15 @@ test('Modifica › scrittura dal vivo: frecce su/giù e Inizio/Fine seguono le r
   const ln = page.locator(`.v-overlay .ln[data-key="${k}"]`); await ln.scrollIntoViewIfNeeded(); const r = await ln.boundingBox();
   await page.mouse.click(r.x + 30, r.y + 8); await page.waitForSelector('.it-text.editing.scan-live'); await page.waitForTimeout(700);
   const car = () => page.evaluate(() => { const c = document.querySelector('.sc-caret'); return c && c.style.display !== 'none' ? { x: parseFloat(c.style.left), y: parseFloat(c.style.top) } : null; });
+  // dopo un tasto si legge il cursore quando si è spostato (al più 3 s): con le altre prove in corso 150 ms non bastavano
+  const tasto = async k => { const p = JSON.stringify(await car()); await page.keyboard.press(k); for (let i = 0; i < 20 && JSON.stringify(await car()) === p; i++) await page.waitForTimeout(150); return car(); };
   const c0 = await car(); ok(c0, 'cursore non visibile');
-  await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); const c1 = await car();
+  const c1 = await tasto('ArrowDown');
   ok(c1 && c1.y > c0.y + 5 && Math.abs(c1.x - c0.x) < 40, 'freccia giù: ' + JSON.stringify([c0, c1]));
-  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(150); const c2 = await car();
+  const c2 = await tasto('ArrowUp');
   ok(c2 && Math.abs(c2.y - c0.y) < 3 && Math.abs(c2.x - c0.x) < 12, 'freccia su (torna alla stessa colonna): ' + JSON.stringify([c0, c2]));
-  await page.keyboard.press('End'); await page.waitForTimeout(150); const c3 = await car();
-  await page.keyboard.press('Home'); await page.waitForTimeout(150); const c4 = await car();
+  const c3 = await tasto('End');
+  const c4 = await tasto('Home');
   ok(c3.x > c0.x + 30 && c4.x < c0.x && Math.abs(c3.y - c0.y) < 3 && Math.abs(c4.y - c0.y) < 3, 'Inizio/Fine: ' + JSON.stringify([c0, c3, c4]));
   await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(150);
   ok(await page.locator('.sc-sel i').count() >= 1, 'Maiusc+freccia giù non seleziona');
@@ -2258,7 +2268,8 @@ test('Analisi delle vendite: mappa stradale dall’Italia al civico con la carte
   fs.mkdirSync(path.join(dir, 'province')); fs.copyFileSync(path.join(__dirname, '..', 'fixtures', 'mappa', 'BO.pmtiles'), path.join(dir, 'province', 'BO.pmtiles')); fs.mkdirSync(path.join(dir, 'civici'));
   for (const p of ['BO', 'MI', 'MO', 'RE']) fs.copyFileSync(path.join(__dirname, '..', '..', 'dati', 'mappa', 'civici', p + '.json.gz'), path.join(dir, 'civici', p + '.json.gz'));
   try {
-    const { page } = await open(b, 'desk1440'); await openTool(page, 'vendite', ['vendite.zip']); await page.waitForSelector('.vd-kpis', { timeout: 60000 });
+    // la cartella di vendite si legge tutta prima dei numeri chiave: con le altre prove in corso oltre i 60 s
+    const { page } = await open(b, 'desk1440'); await openTool(page, 'vendite', ['vendite.zip']); await page.waitForSelector('.vd-kpis', { timeout: 120000 });
     await page.evaluate(() => { window.showDirectoryPicker = undefined; });
     await page.locator('.vd-tab', { hasText: 'Mappa' }).click();
     const pronta = () => page.waitForFunction(() => document.querySelector('.vd-glst')?.hidden && document.querySelector('.vd-gl')?._mappa?.map?.loaded(), null, { timeout: 90000 });
