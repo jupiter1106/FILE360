@@ -19,9 +19,8 @@ export function modificaLettura(md) {
   // la modifica (commit); i tasti li gestisce lo strumento (mentre scrivi in una casella valgono quelli del testo)
   const snap = () => JSON.stringify(md.items);
   const applica = arr => {
-    arr.forEach((a, i) => {
-      md.items[i] = a;
-    });
+    // (una pagina aggiunta in fondo dopo quel passo resta, vuota: al salvataggio non c'è)
+    for (let i = 0; i < md.items.length; i++) md.items[i] = arr[i] || [];
     md.firme = new Map(md.items.flatMap(L => (L || []).filter(x => x.type !== 'cover').map(x => [x.id, firmaDi(x)])));
     md.selId = null;
     md.syncUi();
@@ -52,9 +51,10 @@ export function modificaLettura(md) {
     }
     md.firme = nuove;
   }
-  function commit() {
+  // conPrima: fa parte del passo appena registrato (il testo che passa alla pagina dopo, insieme a quello scritto)
+  function commit(conPrima = false) {
     inCima();
-    if (md.storia.registra()) {
+    if (md.storia.registra(conPrima)) {
       md.syncUi();
       md.schedulePreview(md.viewer.page - 1);
     }
@@ -803,8 +803,7 @@ export function modificaLettura(md) {
     if (!b?.scan) return null;
     if (md.patchJobs.has(b.key)) return md.patchJobs.get(b.key);
     const job = (async () => {
-      if (!md.hiPage || md.hiPage.pi !== pi) md.hiPage = { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
-      const hi = await md.hiPage.pr;
+      const hi = await md.hiFor(pi);
       const p = await ScanEdit.patch(
         hi,
         b.srcs.map(s => ({ x0: s.x, x1: s.x + s.w, y0: s.base - s.size * 0.86, y1: s.base + s.size * 0.3, size: s.size })),
@@ -850,7 +849,7 @@ export function modificaLettura(md) {
         await ensurePatch(pi, b);
       }
     }
-    if (md.hiPage?.pi === pi && md.viewer.page - 1 !== pi) md.hiPage = null;
+    if (md.hiPage?.pi === pi && md.viewer.page - 1 !== pi) ((md.hiPage = md.hiPrima), (md.hiPrima = null));
   }
 
   const readKey = pi => md.docSig + ':' + pi;

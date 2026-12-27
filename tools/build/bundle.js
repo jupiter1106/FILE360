@@ -107,13 +107,12 @@ const ordineSottofondo = () => {
 function indiceVersioni() {
   const t = fs.readFileSync(path.join(SRC, 'app/versioni.js'), 'utf8');
   if (!/^export const VERSIONI = \[/m.test(t) || /^(import|export(?! const VERSIONI ))/m.test(t)) { console.error('ERRORE: app/versioni.js deve contenere solo «export const VERSIONI = [...]»'); process.exit(1); }
-  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))();
-  return V.map(x => {
-    const y = { v: x.v, nome: x.nome, data: x.data };
-    if (x.strumenti) y.strumenti = x.strumenti;
-    y.cita = x.punti.map((p, i) => (p[2] ? [i, p[0], [].concat(p[2])] : null)).filter(Boolean);
-    return y;
-  });
+  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))(),
+    T = { nuovo: 'n', meglio: 'm', corretto: 'c' };
+  // in forma corta (l'indice cresce a ogni rilascio e sta nel codice d'avvio): [numero, nome, data, strumenti nuovi
+  // separati da virgola, punti che citano strumenti come «2mocr,word» separati da spazio]; il modulo lo riapre in oggetti
+  return V.map(x => [x.v, x.nome, x.data || '', (x.strumenti || []).join(','),
+    x.punti.map((p, i) => (p[2] ? i + T[p[0]] + [].concat(p[2]).join(',') : null)).filter(Boolean).join(' ')]);
 }
 const virtuale = {
   name: 'file360-moduli',
@@ -122,7 +121,10 @@ const virtuale = {
     b.onLoad({ filter: /^file360:versioni$/, namespace: 'file360' }, () => ({
       resolveDir: SRC, loader: 'js',
       contents: '// generato da tools/build/bundle.js da app/versioni.js: l\'indice delle versioni, senza i testi\n' +
-        `export const VERSIONI = ${JSON.stringify(indiceVersioni())};\n`,
+        `const T = { n: 'nuovo', m: 'meglio', c: 'corretto' };\n` +
+        `export const VERSIONI = ${JSON.stringify(indiceVersioni())}.map(([v, nome, data, s, c]) => {\n` +
+        `  const y = { v, nome };\n  if (data) y.data = data;\n  if (s) y.strumenti = s.split(',');\n` +
+        `  y.cita = c ? c.split(' ').map(q => { const m = /^(\\d+)([nmc])(.*)$/.exec(q); return [+m[1], T[m[2]], m[3].split(',')]; }) : [];\n  return y;\n});\n`,
     }));
     b.onLoad({ filter: /^file360:moduli$/, namespace: 'file360' }, () => ({
       resolveDir: SRC, loader: 'js',

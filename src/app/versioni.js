@@ -15,6 +15,33 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.50',
+    nome: 'Il testo scorre da solo',
+    data: '2026-12-27',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche con Invio: si continua a scrivere lì. «Annulla» lo riporta indietro.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica, quando anche l’ultima pagina è piena, se ne aggiunge una in fondo per il testo che continua; se poi resta vuota, non si salva.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le righe di una scansione passate alla pagina dopo si cambiano come le altre, con le lettere vere; anche un paragrafo già modificato si divide fra due pagine.',
+        'modifica',
+      ],
+      [
+        'corretto',
+        'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre, fili ai bordi o lettere tagliate.',
+        'modifica',
+      ],
+    ],
+  },
+  {
     v: '2.49.1',
     nome: 'Niente si perde in silenzio',
     data: '2026-12-27',
