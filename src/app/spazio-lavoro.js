@@ -959,7 +959,6 @@ export function vedi() {
     document.title = `${v.name} · file360`;
     infoP.textContent = riga(v.pages);
     sub.off();
-    sub = osserva();
     openPdf(Flow.fileAperto(v.bytes, v.name)).then(
       d => {
         if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
@@ -967,7 +966,8 @@ export function vedi() {
         vista.via?.(false);
         doc = d;
         infoP.textContent = riga(d.numPages);
-        viewer.cambia(d);
+        // l'analisi del documento aspetta che la pagina sia a schermo
+        viewer.cambia(d).then(() => g === Stato.gen && vista && (sub = osserva()));
         vista = { ...vista, v, via: null };
         prima.pdfjs.destroy?.();
         if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);

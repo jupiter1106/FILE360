@@ -171,9 +171,12 @@ export async function startNumbers(stage, files) {
       ov.append(el);
     }
   }
-  const upd = () => {
+  // dove: il punto della pagina che cambia (0 in alto, 1 in fondo), da portare in vista sul telefono
+  const upd = dove => {
     viewer.refresh();
+    if (dove != null) viewer.mostra(dove);
   };
+  const posto = () => (st.pos[0] === 't' ? 0 : 1);
   const posGrid = () => {
     const g = h('div', { class: 'pos-grid' });
     const b = k =>
@@ -193,7 +196,7 @@ export async function startNumbers(stage, files) {
           onclick: () => {
             st.pos = k;
             g.replaceWith(posGrid());
-            upd();
+            upd(posto());
           },
         },
         h('i'),
@@ -211,7 +214,7 @@ export async function startNumbers(stage, files) {
       st[key],
       v => {
         st[key] = v;
-        upd();
+        upd(key === 'hAlign' ? 0 : 1);
       },
     );
   const customIn = h('input', {
@@ -221,7 +224,7 @@ export async function startNumbers(stage, files) {
     placeholder: 'es. {n} di {N} – {file}',
     oninput: () => {
       st.custom = customIn.value;
-      upd();
+      upd(posto());
     },
   });
   const fmtSel = h(
@@ -231,7 +234,7 @@ export async function startNumbers(stage, files) {
       onchange: () => {
         st.format = fmtSel.value;
         customIn.hidden = st.format !== 'custom';
-        upd();
+        upd(posto());
       },
     },
     FORMATS.map(([v, l]) => h('option', { value: v }, l)),
@@ -254,7 +257,7 @@ export async function startNumbers(stage, files) {
         min: 0,
         oninput: e => {
           st.start = parseInt(e.target.value) || 0;
-          upd();
+          upd(posto());
         },
       }),
     ),
@@ -267,7 +270,7 @@ export async function startNumbers(stage, files) {
       value: st.hText,
       oninput: e => {
         st.hText = e.target.value;
-        upd();
+        upd(0);
       },
     }),
     alignSeg('hAlign'),
@@ -280,7 +283,7 @@ export async function startNumbers(stage, files) {
       value: st.fText,
       oninput: e => {
         st.fText = e.target.value;
-        upd();
+        upd(1);
       },
     }),
     alignSeg('fAlign'),
@@ -314,7 +317,7 @@ export async function startNumbers(stage, files) {
     },
   });
 
-  workspace(
+  const ws = workspace(
     stage,
     h('div', { class: 'ws-main vw' }, viewer.el),
     [
@@ -331,7 +334,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi la numerazione', st.num, v => {
           st.num = v;
           numBox.hidden = !v;
-          upd();
+          upd(posto());
         }),
         numBox,
       ),
@@ -340,7 +343,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi un’intestazione in alto', st.header, v => {
           st.header = v;
           hBox.hidden = !v;
-          upd();
+          upd(0);
         }),
         hBox,
       ),
@@ -349,7 +352,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi un testo in calce', st.footer, v => {
           st.footer = v;
           fBox.hidden = !v;
-          upd();
+          upd(1);
         }),
         fBox,
       ),
@@ -436,6 +439,8 @@ export async function startNumbers(stage, files) {
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('check', 18), 'Applica la numerazione')],
   );
   onLeave(() => viewer.destroy());
+  viewer.ferma(ws);
+  viewer.mostra(st.num ? posto() : st.header ? 0 : 1);
   Flow.trackTool(() => JSON.stringify(st));
   requestAnimationFrame(() => viewer.render());
 

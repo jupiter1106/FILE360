@@ -235,6 +235,8 @@ export const Activity = (() => {
     changed();
   }
   async function hashOutputs(e, outs) {
+    // l'impronta copia tutto il file: dopo, quando il risultato è già a schermo
+    await new Promise(r => setTimeout(r, 1000));
     for (const [i, o] of outs.entries()) {
       try {
         const b = o.bytes;
