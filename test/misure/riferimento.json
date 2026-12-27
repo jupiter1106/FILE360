@@ -1,12 +1,12 @@
 {
  "data": "2026-12-27",
  "commit": "f7cd439",
- "motivo": "Misure nel browser riprese su main 2.45 (mediana di 3 giri sulla macchina delle prove): il riferimento tiene i guadagni del 22/12 (stile all'avvio, risposta al tocco), così un peggioramento futuro si vede anche con --senza-base. Statiche del codice riprese il 27/12: righe oltre 200 caratteri 662 → 216 (testi spezzati, tools/build/righe-lunghe.js), file più lungo 1.594 → 1.483 (visure, impose e giudizi del bilancio in file a sé); più righe in tutto perché i testi vanno a capo",
+ "motivo": "Misure nel browser riprese su main 2.45 (mediana di 3 giri sulla macchina delle prove): il riferimento tiene i guadagni del 22/12 (stile all'avvio, risposta al tocco), così un peggioramento futuro si vede anche con --senza-base. Statiche del codice riprese il 27/12: righe oltre 200 caratteri 662 → 216 (testi spezzati, tools/build/righe-lunghe.js), file più lungo 1.594 → 1.483 (visure, impose e giudizi del bilancio in file a sé); più righe in tutto perché i testi vanno a capo. Codice d'avvio 279 → 289 KB: è quanto pesa oggi main (2.48, misurato sulla stessa macchina); i tre file nuovi aggiungono 138 byte all'elenco dei moduli rimandati",
  "macchina": "4 processori, linux",
  "giri": 0,
  "valori": {
   "peso.html_kb": 267,
-  "peso.core_js_kb": 279,
+  "peso.core_js_kb": 289,
   "peso.core_js_br_kb": 95,
   "peso.css_kb": 306,
   "peso.css_br_kb": 66,

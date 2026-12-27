@@ -561,6 +561,7 @@ export async function startConfronta(stage, files, tool) {
       const [bl, br] = r.el.querySelectorAll('.cf-move button');
       bl.disabled = i === 0;
       br.disabled = i === docs.length - 1;
+      bl.hidden = br.hidden = docs.length < 2; // un file solo non ha un prima e un dopo: il posto va al suo nome
       r.el.toggleAttribute('data-letto', !!d._tok && !d._tok.error);
       if (d._tok)
         r.done(

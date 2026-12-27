@@ -759,7 +759,7 @@ export async function startProteggi(stage, files) {
           ),
         ),
         sec(
-          '',
+          'Limiti per chi lo apre',
           checkbox(
             'Limita cosa si può fare',
             st.limit,

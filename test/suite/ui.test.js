@@ -555,7 +555,7 @@ test('marchio: il satellite gira sull’orbita del logo; con movimento ridotto i
 test('Comprimi: «Ora/Consigliata» in didascalia sotto l’anteprima, niente sopra la pagina', async b => {
   const { page } = await open(b, 'desk1280');
   await openTool(page, 'comprimi', ['pesante.pdf']); await idle(page, 60000); await page.waitForSelector('.qp-box .qp-inner', { timeout: 30000 }); await page.waitForTimeout(800);
-  const r = await page.evaluate(() => ({ over: [...document.querySelectorAll('.qp .ba-tag')].filter(e => e.getBoundingClientRect().height > 0).length, cap: document.querySelector('.qp-cap')?.textContent || '' }));
+  const r = await page.evaluate(() => ({ over: [...document.querySelectorAll('.qp .ba-nomi, .qp .ba > span')].filter(e => e.getBoundingClientRect().height > 0).length, cap: document.querySelector('.qp-cap')?.textContent || '' }));
   ok(r.over === 0 && /Ora/.test(r.cap) && /Consigliata/.test(r.cap), JSON.stringify(r));
 });
 test('annunci: una sola regione live per messaggio (niente regioni annidate)', async b => {

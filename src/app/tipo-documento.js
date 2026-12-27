@@ -351,17 +351,31 @@ export const DocInsight = (() => {
   const cache = new WeakMap(); // bytes della versione → analisi (promessa)
   const SAMPLE = 60;
   const money = /(?:€\s?)?\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g;
-  // segni nel file grezzo (senza aprirlo): firme, cifratura, allegati, moduli
+  // segni nel file grezzo (senza aprirlo): firme, cifratura, moduli XFA. Si salta da una «/» all'altra: trasformare in testo un
+  // file da 18 MB fermava la pagina 0,15 secondi a ogni modifica, proprio mentre si aspettava di vederla
   function rawMarks(bytes) {
-    const lim = 48e6;
-    const head = bytes.length > lim ? bytes.subarray(0, lim / 2) : bytes;
-    const tail = bytes.length > lim ? bytes.subarray(bytes.length - lim / 2) : null;
-    const txt = new TextDecoder('latin1').decode(head) + (tail ? new TextDecoder('latin1').decode(tail) : '');
-    return {
-      sigs: (txt.match(/\/ByteRange\s*\[/g) || []).length,
-      encrypt: /\/Encrypt\s/.test(txt),
-      xfa: /\/XFA\s/.test(txt),
-    };
+    const r = { sigs: 0, encrypt: false, xfa: false },
+      spazio = c => c === 32 || (c >= 9 && c <= 13) || c === 160,
+      dice = (p, parola) => {
+        for (let k = 0; k < parola.length; k++) if (bytes[p + k] !== parola.charCodeAt(k)) return 0;
+        return p + parola.length;
+      };
+    for (let i = bytes.indexOf(47); i >= 0; i = bytes.indexOf(47, i + 1)) {
+      const c = bytes[i + 1];
+      if (c === 66) {
+        let q = dice(i + 1, 'ByteRange');
+        if (!q) continue;
+        while (spazio(bytes[q])) q++;
+        if (bytes[q] === 91) r.sigs++;
+      } else if (c === 69 && !r.encrypt) {
+        const q = dice(i + 1, 'Encrypt');
+        r.encrypt = !!q && spazio(bytes[q]);
+      } else if (c === 88 && !r.xfa) {
+        const q = dice(i + 1, 'XFA');
+        r.xfa = !!q && spazio(bytes[q]);
+      }
+    }
+    return r;
   }
   // pagine da guardare: tutte fino a 60, altrimenti le prime, le ultime e alcune in mezzo
   function sample(n) {
