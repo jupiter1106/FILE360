@@ -3,7 +3,7 @@ import { DPR, iconBtn, plural } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
 import { h, ic } from '../fondamenta.js';
 import { cambiate } from './unione.js';
-import { tela as disegnata, tieni } from './vicini.js';
+import { tieni } from './vicini.js';
 /* Passaggi › vedi che cosa ha cambiato un passaggio, dentro Visualizza: una riga sopra le pagine dice quante ne ha toccate e le
    scorre, le miniature di quelle pagine hanno un segno, sulla pagina sono cerchiati i punti diversi. Dove c'è posto (computer)
    la pagina di prima e quella di dopo stanno una accanto all'altra, nello stesso riquadro: scorrono e si ingrandiscono

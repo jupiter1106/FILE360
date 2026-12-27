@@ -79,7 +79,9 @@ function versioniDi(J) {
   if (r.versioni) return r.versioni;
   const k = r.opts?.version ?? r.opts?.primary,
     o = k != null ? r.outputs[k] : r.outputs.length === 1 ? r.outputs[0] : null;
-  return o && /\.pdf$/i.test(o.name) && EDITS.has(J.tool) ? [{ bytes: o.bytes, tool: J.tool, label: o.label, passo: o.passo, stato: o.stato === undefined ? J.doc.stato : o.stato }] : null;
+  return o && /\.pdf$/i.test(o.name) && EDITS.has(J.tool)
+    ? [{ bytes: o.bytes, tool: J.tool, label: o.label, passo: o.passo, stato: o.stato === undefined ? J.doc.stato : o.stato }]
+    : null;
 }
 const nome = J => TOOLS[J.tool]?.short || J.title.replace(/…$/, '');
 const via = J => {

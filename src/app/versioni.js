@@ -15,6 +15,39 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.47',
+    nome: 'Commenti completi, passaggi immediati',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'I commenti che ci sono già nel PDF, anche scritti da altri con Acrobat, si possono modificare, togliere e ricevere una risposta.', 'annota'],
+      ['nuovo', 'La risposta a un commento resta nel file: chi apre il PDF con Acrobat la legge sotto il commento.', 'annota'],
+      [
+        'meglio',
+        'La matita su un passaggio riapre lo strumento con tutto ciò che avevi scritto, scelto o disegnato: non si ricomincia mai da capo.',
+        ['modifica', 'moduli', 'annota', 'oscura', 'ocr', 'migliora', 'impagina', 'pdfa'],
+      ],
+      ['meglio', 'Passare da un passaggio all’altro è immediato, anche con centinaia di pagine: quelli vicini si preparano mentre guardi.'],
+      [
+        'corretto',
+        'Cambiando un passaggio fatto con OCR o Oscura, quelli che venivano dopo adesso si rifanno anche quando lo strumento crea più file.',
+        ['ocr', 'oscura'],
+      ],
+    ],
+  },
+  {
+    v: '2.46',
+    nome: 'Due letture sono meglio di una',
+    data: '2026-12-27',
+    punti: [
+      [
+        'meglio',
+        'Fax e scansioni sgranate si leggono meglio, soprattutto importi, date e codici: le parole incerte vengono rilette una seconda volta.',
+        ['ocr', 'word', 'excel', 'modifica'],
+      ],
+      ['meglio', 'La seconda lettura avviene sul tuo dispositivo: la prima volta si scaricano circa 9 MB, poi funziona anche senza rete.', 'ocr'],
+    ],
+  },
+  {
     v: '2.45',
     nome: 'Il testo continua nella pagina dopo',
     data: '2026-12-26',

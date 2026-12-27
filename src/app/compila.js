@@ -553,11 +553,7 @@ export async function startForms(stage, files) {
             align: f.align || 0,
             value: f.value,
           })),
-        exv: Object.fromEntries(
-          cm.fields
-            .filter(f => f.ex && !f.ro && f.value !== f.orig)
-            .map(f => [f.ex.name + '#' + f.ex.wi, f.value]),
-        ),
+        exv: Object.fromEntries(cm.fields.filter(f => f.ex && !f.ro && f.value !== f.orig).map(f => [f.ex.name + '#' + f.ex.wi, f.value])),
         objs: cm.objs,
         mode: st.mode,
         viste: [...detected],
@@ -595,11 +591,12 @@ export async function startForms(stage, files) {
     const cerca = poche.filter(i => !detected.has(i)),
       piu = cerca.length ? await cm.detect(cerca, false) : 0;
     const nEx = plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi');
-    if (!ripreso) toast(
-      piu
-        ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
-        : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
-    );
+    if (!ripreso)
+      toast(
+        piu
+          ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
+          : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
+      );
   } else {
     await tick();
     const cerca = Array.from({ length: N }, (_, i) => i).filter(i => !detected.has(i)),

@@ -207,8 +207,7 @@ export function showResultNow(
 ) {
   // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
   const fr =
-    _riportato ||
-    (typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false });
+    _riportato || (typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false });
   if (fr.captured) return;
   // nel progetto: i risultati (il PDF che è diventato una nuova versione del documento c'è già, tra le versioni)
   if (typeof Projects !== 'undefined' && !_riportato)
@@ -244,10 +243,11 @@ export function showResultNow(
     carica('Passaggi')
       .then(m => m.Passaggi.riporta())
       .then(
-        () => showResultNow(
-          outputs.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)),
-          { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } },
-        ),
+        () =>
+          showResultNow(
+            outputs.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)),
+            { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } },
+          ),
         e => Errors.show(e),
       );
     return;

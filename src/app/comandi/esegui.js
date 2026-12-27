@@ -297,7 +297,13 @@ async function sulDocumento(cmd, passi) {
       if (r.niente) continue;
       bytes = r.bytes;
       if (r.vai) ctx.pagina = r.vai;
-      versioni.push({ bytes, tool: r.tool || p.tool, label: r.label, passo: SI_RIFA.has(p.fai) ? p : null, stato: p.fai === 'ocr' ? { state: '{}', vivo: null } : null });
+      versioni.push({
+        bytes,
+        tool: r.tool || p.tool,
+        label: r.label,
+        passo: SI_RIFA.has(p.fai) ? p : null,
+        stato: p.fai === 'ocr' ? { state: '{}', vivo: null } : null,
+      });
     }
     const nota = note.join('. ');
     if (!versioni.length) {

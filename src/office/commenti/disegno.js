@@ -33,10 +33,7 @@ export function modulo(ctx, w, h, rot, ops, res = {}) {
     }),
   );
 }
-export const NOTA = [
-  '1 4 18 15 re B 0.25 0.2 0.1 rg 4 13 12 1.2 re f 4 10 12 1.2 re f 4 7 8 1.2 re f 5 4 m 5 0.5 l 9 4 l f',
-  '0.25 0.2 0.1 RG 0.8 w',
-];
+export const NOTA = ['1 4 18 15 re B 0.25 0.2 0.1 rg 4 13 12 1.2 re f 4 10 12 1.2 re f 4 7 8 1.2 re f 5 4 m 5 0.5 l 9 4 l f', '0.25 0.2 0.1 RG 0.8 w'];
 
 // il testo a capo dentro il riquadro, misurato con Helvetica; chi va a capo da sé con Invio resta com'è
 export function righe(measure, testo, largo, size) {

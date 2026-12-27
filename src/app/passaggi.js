@@ -6,8 +6,8 @@ import { Busy, withBusy } from './lavori.js';
 import { handoff } from './navigazione.js';
 import { confronta, cosaCambia } from './passaggi/confronto.js';
 import { metti, paginePortate, portaStato, rimetti } from './passaggi/stati.js';
-import { fermaVicini, lasciaVicini, preparaVicini, teleDi } from './passaggi/vicini.js';
 import { DI_PAGINE, mappaPagine, unisci } from './passaggi/unione.js';
+import { fermaVicini, lasciaVicini, preparaVicini, teleDi } from './passaggi/vicini.js';
 import { Ricette } from './ricette-cloud-attivita.js';
 /* =====================================================================
    I passaggi del documento (fase 5 della fusione degli strumenti).
@@ -382,4 +382,19 @@ async function elenco() {
   );
 }
 
-export const Passaggi = { togli, preparaVicini, fermaVicini, lasciaVicini, teleDi, anticipa, confronta, cosaCambia, cambia, lascia, riporta, elenco, _unisci: unisci, _mappa: mappaPagine };
+export const Passaggi = {
+  togli,
+  preparaVicini,
+  fermaVicini,
+  lasciaVicini,
+  teleDi,
+  anticipa,
+  confronta,
+  cosaCambia,
+  cambia,
+  lascia,
+  riporta,
+  elenco,
+  _unisci: unisci,
+  _mappa: mappaPagine,
+};

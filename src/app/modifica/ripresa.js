@@ -6,7 +6,8 @@ export function modificaRipresa(md) {
   // le pagine di una scansione si leggono dopo, una alla volta: le loro righe si ritrovano quando sono pronte
   const daRilegare = new Set();
   const linea = s => ({ x0: s.x, x1: s.x + s.w, y: s.base, h: s.size });
-  const sopra = (a, b) => Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.5 && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > Math.min(a.x1 - a.x0, b.x1 - b.x0) * 0.4;
+  const sopra = (a, b) =>
+    Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.5 && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > Math.min(a.x1 - a.x0, b.x1 - b.x0) * 0.4;
 
   function rilega(pi) {
     const pd = md.pageData.get(pi),
@@ -17,7 +18,9 @@ export function modificaRipresa(md) {
     for (const it of md.items[pi]) {
       if (it.type !== 'text' || !it.blockKey) continue;
       const mie = (it.srcs || []).map(linea),
-        uguale = b => b.srcs.length === mie.length && b.srcs.every((s, k) => Math.abs(s.base - mie[k].y) < 1 && Math.abs(s.x - mie[k].x0) < 1.5 && s.text === it.srcs[k].text),
+        uguale = b =>
+          b.srcs.length === mie.length &&
+          b.srcs.every((s, k) => Math.abs(s.base - mie[k].y) < 1 && Math.abs(s.x - mie[k].x0) < 1.5 && s.text === it.srcs[k].text),
         tocca = b => b.srcs.filter(s => mie.some(m => sopra(linea(s), m))).length;
       const liberi = pd.blocks.filter(b => b.srcs?.length && !!b.scan === !!it.scan && !presi.has(b.key)),
         b = liberi.find(uguale) || liberi.map(b => [tocca(b), b]).sort((p, q) => q[0] - p[0])[0];
@@ -58,7 +61,14 @@ export function modificaRipresa(md) {
       );
     }
     if (via.size) md.items[pi] = md.items[pi].filter(x => !via.has(x));
-    md.items[pi].forEach(it => it.scan && md.ensurePatch(pi, pd.blocks.find(b => b.key === it.scan.bk)));
+    md.items[pi].forEach(
+      it =>
+        it.scan &&
+        md.ensurePatch(
+          pi,
+          pd.blocks.find(b => b.key === it.scan.bk),
+        ),
+    );
   }
   // la lettura di una scansione è finita (lettura.js)
   const letta = pi => daRilegare.delete(pi) && rilega(pi);

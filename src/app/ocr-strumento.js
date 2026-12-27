@@ -472,7 +472,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   const allFixes = new Map(corrette);
   // cambiare una scelta non è una modifica al documento (l'OCR parte solo con il suo pulsante): si ricorda e basta
   if (!wordMode)
-    Flow.trackTool(() => '', { save: () => JSON.stringify({ ...st, langs: [...st.langs], migliora: st.improve ? [...imp.pages] : [], corrette: [...allFixes] }) });
+    Flow.trackTool(() => '', {
+      save: () => JSON.stringify({ ...st, langs: [...st.langs], migliora: st.improve ? [...imp.pages] : [], corrette: [...allFixes] }),
+    });
   async function run(fixes = null) {
     if (fixes) for (const [k, v] of fixes) allFixes.set(k, v);
     let pages;

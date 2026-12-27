@@ -349,7 +349,15 @@ export async function startAnnota(stage, files) {
             'div',
             {
               class: 'an-box' + (sel ? ' sel' : ''),
-              style: { ...b, minHeight: height, transform: giro ? `rotate(${giro}deg)` : '', transformOrigin: '0 0', borderColor: x.colorePunto, color: x.colorePunto, fontSize: x.size * k + 'px' },
+              style: {
+                ...b,
+                minHeight: height,
+                transform: giro ? `rotate(${giro}deg)` : '',
+                transformOrigin: '0 0',
+                borderColor: x.colorePunto,
+                color: x.colorePunto,
+                fontSize: x.size * k + 'px',
+              },
               onclick: () => scegli(x.k),
             },
             testoDi(x),
@@ -357,7 +365,10 @@ export async function startAnnota(stage, files) {
         );
       } else if (sel)
         ov.append(
-          h('div', { class: 'an-scelto', style: { position: 'absolute', ...box(x.box, 3), outline: '2px solid var(--focus)', borderRadius: '3px', pointerEvents: 'none' } }),
+          h('div', {
+            class: 'an-scelto',
+            style: { position: 'absolute', ...box(x.box, 3), outline: '2px solid var(--focus)', borderRadius: '3px', pointerEvents: 'none' },
+          }),
         );
     }
     for (const a of st.anns.filter(a => a.page === i + 1)) {
@@ -386,7 +397,11 @@ export async function startAnnota(stage, files) {
       else if (a.kind === 'box') {
         const { height, ...b } = box([a.x0, a.y0, a.x1, a.y1]);
         ov.append(
-          h('div', { class: 'an-box' + (sel ? ' sel' : ''), style: { ...b, minHeight: height, borderColor: col, fontSize: 11 * k + 'px' }, onclick: pick }, a.text || ''),
+          h(
+            'div',
+            { class: 'an-box' + (sel ? ' sel' : ''), style: { ...b, minHeight: height, borderColor: col, fontSize: 11 * k + 'px' }, onclick: pick },
+            a.text || '',
+          ),
         );
       } else for (const q of a.quads) ov.append(h('div', { class: 'an-mk ' + a.kind + (sel ? ' sel' : ''), style: { ...box(q), '--c': col }, onclick: pick }));
     }
@@ -512,7 +527,8 @@ export async function startAnnota(stage, files) {
     viewer.refresh();
     drawList();
   };
-  const tasto = (icona, t, onclick, disabled = false) => h('button', { type: 'button', class: 'icon-btn', title: t, 'aria-label': t, onclick, disabled }, ic(icona, 15));
+  const tasto = (icona, t, onclick, disabled = false) =>
+    h('button', { type: 'button', class: 'icon-btn', title: t, 'aria-label': t, onclick, disabled }, ic(icona, 15));
   const testata = (colore, nome, page, scelto, ...tasti) =>
     h(
       'div',
@@ -543,8 +559,18 @@ export async function startAnnota(stage, files) {
         ? h('div', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, testoDi(x))
         : null;
   const tastiDi = (x, cosa) => [
-    tasto('edit', x.fermo ? 'Bloccato da chi l’ha scritto: puoi solo rispondere' : `Modifica: ${cosa}`, () => ((st.sel = x.su || x.k), (st.scrive = x.k), viewer.refresh(), drawList()), x.fermo),
-    tasto('trash', x.fermo ? 'Bloccato da chi l’ha scritto' : `Elimina: ${cosa}`, fai(() => (mod(x.k).via = true)), x.fermo),
+    tasto(
+      'edit',
+      x.fermo ? 'Bloccato da chi l’ha scritto: puoi solo rispondere' : `Modifica: ${cosa}`,
+      () => ((st.sel = x.su || x.k), (st.scrive = x.k), viewer.refresh(), drawList()),
+      x.fermo,
+    ),
+    tasto(
+      'trash',
+      x.fermo ? 'Bloccato da chi l’ha scritto' : `Elimina: ${cosa}`,
+      fai(() => (mod(x.k).via = true)),
+      x.fermo,
+    ),
   ];
   const conRispostaDi = (k, a, el) =>
     h('div', { class: 'an-risposta', style: { display: 'grid', gap: '4px', paddingLeft: '10px', borderLeft: '2px solid var(--line)' } }, a, el);
@@ -655,7 +681,13 @@ export async function startAnnota(stage, files) {
         ? righe.filter(r => !fuori.has(r)).map(r => (r.x ? vecchio(r.x) : nuovo(r.a)))
         : [h('div', { class: 'muted small' }, 'Nessun commento ancora: scegli il tipo qui sopra il documento, poi trascina sul testo o tocca la pagina.')]),
       ...(fuori.size
-        ? [h('button', { type: 'button', class: 'btn sm', onclick: () => ((st.tutti = true), drawList()) }, `Mostra ${plural(fuori.size, 'altro commento', 'altri commenti')}`)]
+        ? [
+            h(
+              'button',
+              { type: 'button', class: 'btn sm', onclick: () => ((st.tutti = true), drawList()) },
+              `Mostra ${plural(fuori.size, 'altro commento', 'altri commenti')}`,
+            ),
+          ]
         : []),
     );
     riepB.hidden = !righe.length;

@@ -39,7 +39,7 @@ CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
 DA_SOLE = {'perf', 'rete_stress'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
 SUITE = ['spazio', 'fusione', 'passaggi', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
-BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench']
+BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 
 def prove(parti_ui, mirate=None):

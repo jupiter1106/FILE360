@@ -193,7 +193,10 @@ function ridisegna(ctx, x, scritto, helv, measure) {
   let ap = box;
   if (rd.length === 4 || freccia.length >= 4) {
     const pt = freccia.map((v, i) => (v - R[i % 2]).toFixed(2)),
-      linea = pt.length >= 4 ? `${colore.join(' ')} RG ${spesso || 1} w ${pt[0]} ${pt[1]} m ` + pt.slice(2).reduce((s, v, i) => s + v + (i % 2 ? ' l ' : ' '), '') + 'S ' : '',
+      linea =
+        pt.length >= 4
+          ? `${colore.join(' ')} RG ${spesso || 1} w ${pt[0]} ${pt[1]} m ` + pt.slice(2).reduce((s, v, i) => s + v + (i % 2 ? ' l ' : ' '), '') + 'S '
+          : '',
       ox = rot === 90 ? x1 - c + piu - R[0] : rot === 180 ? x1 - c - R[0] : (rot === 270 ? dentro[0] - piu : dentro[0]) - R[0],
       oy = rot === 180 ? y1 - e + piu - R[1] : rot === 270 ? y1 - e - R[1] : (rot === 0 ? dentro[1] - piu : dentro[1]) - R[1];
     ap = modulo(ctx, R[2] - R[0], R[3] - R[1], 0, `${linea}q 1 0 0 1 ${ox.toFixed(2)} ${oy.toFixed(2)} cm /Tx Do Q`, { XObject: ctx.obj({ Tx: box }) });

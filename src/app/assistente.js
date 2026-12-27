@@ -242,7 +242,15 @@ export const Pipeline = pigro(() => {
     const { pdfaMake } = await carica('pdfaMake');
     const doc = await openPdf(new File([bytes], name, { type: 'application/pdf' }));
     try {
-      const r = await pdfaMake(bytes, doc.pdfjs, { part, mode: 'auto', dpi: 200, quality: opz.dpi >= 300 ? 0.88 : 0.85, ...opz, check: () => Busy.check(), onProgress: f => onProgress(f) });
+      const r = await pdfaMake(bytes, doc.pdfjs, {
+        part,
+        mode: 'auto',
+        dpi: 200,
+        quality: opz.dpi >= 300 ? 0.88 : 0.85,
+        ...opz,
+        check: () => Busy.check(),
+        onProgress: f => onProgress(f),
+      });
       return { bytes: r.bytes, rebuilt: r.report.rebuilt.length, already: !!r.already, valid: !!r.check?.valid };
     } finally {
       doc.pdfjs.destroy?.();
