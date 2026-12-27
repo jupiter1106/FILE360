@@ -497,7 +497,7 @@ export async function startAnnota(stage, files) {
   }
 
   /* ---------- l'elenco ---------- */
-  const list = h('div', { class: 'an-list', role: 'list' });
+  const list = h('div', { class: 'an-list' });
   // un campo per scrivere; si apre con il cursore dentro se è quello appena scelto
   const campo = (id, valore, etichetta, segnaposto, scrivi) => {
     const ta = h('textarea', {
@@ -676,6 +676,9 @@ export async function startAnnota(stage, files) {
     const righe = inOrdine(),
       gia = righe.filter(r => r.x),
       fuori = new Set(st.tutti ? [] : gia.slice(QUANTI).filter(r => r.x.k !== st.sel));
+    // una lista senza voci si annuncerebbe male
+    if (righe.length) list.setAttribute('role', 'list');
+    else list.removeAttribute('role');
     list.replaceChildren(
       ...(righe.length
         ? righe.filter(r => !fuori.has(r)).map(r => (r.x ? vecchio(r.x) : nuovo(r.a)))

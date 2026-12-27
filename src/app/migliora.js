@@ -114,17 +114,15 @@ export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start =
   const bL = h('div', { class: 'ba-layer ba-before' }),
     aL = h('div', { class: 'ba-layer ba-after' });
   const line = h('div', { class: 'ba-line' }, h('div', { class: 'ba-knob' }, ic('left', 14), ic('right', 14)));
-  const tagB = h('span', { class: 'ba-tag l' }, labels[0]),
-    tagA = h('span', { class: 'ba-tag r' }, labels[1]);
-  wrap.append(bL, aL, line, tagB, tagA);
+  // i nomi delle due metà stanno in una riga sopra la pagina (nomi): sulla pagina ne coprivano il testo
+  const nomi = h('div', { class: 'ba-nomi' }, h('span', {}, labels[0]), h('span', {}, labels[1]));
+  wrap.append(bL, aL, line);
   let pos = start;
   const set = p => {
     pos = Math.max(0, Math.min(1, p));
     aL.style.clipPath = `inset(0 0 0 ${pos * 100}%)`;
     line.style.left = pos * 100 + '%';
     wrap.setAttribute('aria-valuenow', Math.round(pos * 100));
-    tagB.style.opacity = pos < 0.12 ? 0 : 1;
-    tagA.style.opacity = pos > 0.88 ? 0 : 1;
   };
   const at = e => {
     const r = wrap.getBoundingClientRect();
@@ -161,7 +159,7 @@ export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start =
   put(bL, before);
   put(aL, after);
   set(start);
-  // dentro un riquadro che scorre (dettaglio ingrandito): linea, pomello ed etichette restano nella parte visibile
+  // dentro un riquadro che scorre (dettaglio ingrandito): linea e pomello restano nella parte visibile
   function follow(box) {
     const knob = line.firstChild;
     const upd = () => {
@@ -170,11 +168,6 @@ export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start =
       const top = Math.max(0, b.top - r.top),
         bottom = Math.min(r.height, b.bottom - r.top);
       knob.style.top = (top + bottom) / 2 + 'px';
-      tagB.style.top = tagA.style.top = top + 10 + 'px';
-      const left = Math.max(0, b.left - r.left),
-        right = Math.min(r.width, b.right - r.left);
-      tagB.style.left = left + 10 + 'px';
-      tagA.style.right = r.width - right + 10 + 'px';
     };
     box.addEventListener('scroll', upd, { passive: true });
     upd();
@@ -187,6 +180,7 @@ export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start =
   }
   return {
     el: wrap,
+    nomi,
     set,
     follow,
     update(b, a) {
@@ -383,7 +377,7 @@ export async function startMigliora(stage, files) {
       const ba = beforeAfter({ before: bitmapCanvas(pv.before), after: bitmapCanvas(pv.after), labels: ['Originale', 'Migliorata'] });
       const box = h('div', { class: 'mg-frame' }, ba.el);
       fitFrame(box, pv.w, pv.h);
-      viewer.replaceChildren(box);
+      viewer.replaceChildren(h('div', {}, ba.nomi, box));
       thumbsLater();
     } catch (e) {
       console.error(e);
@@ -394,7 +388,7 @@ export async function startMigliora(stage, files) {
   function fitFrame(box, w, hh) {
     const r = viewer.getBoundingClientRect(),
       mw = Math.max(200, r.width - 24),
-      mh = Math.max(240, (r.height || 600) - 24),
+      mh = Math.max(240, (r.height || 600) - 52),
       k = Math.min(mw / w, mh / hh);
     box.style.width = Math.round(w * k) + 'px';
     box.style.height = Math.round(hh * k) + 'px';
@@ -903,6 +897,7 @@ export async function compareModal(beforeBytes, afterBytes, { title = 'Confronto
     zoom = 'fit',
     gen = 0;
   const frame = h('div', { class: 'cmp-frame' }),
+    nomi = h('div'),
     count = h('span', { class: 'mg-count' });
   const prev = iconBtn('left', 'Pagina precedente', () => go(p - 1)),
     next = iconBtn('right', 'Pagina successiva', () => go(p + 1));
@@ -924,6 +919,7 @@ export async function compareModal(beforeBytes, afterBytes, { title = 'Confronto
       { class: 'cmp' },
       h('div', { class: 'cmp-head' }, h('h3', {}, title), sizes),
       h('div', { class: 'cmp-bar' }, prev, count, next, h('div', { style: { flex: 1 } }), zoomSeg),
+      nomi,
       frame,
       h(
         'div',
@@ -967,6 +963,7 @@ export async function compareModal(beforeBytes, afterBytes, { title = 'Confronto
     if (g !== gen) return;
     const ba = beforeAfter({ before: a.c, after: b.c, labels });
     const inner = h('div', { class: 'cmp-inner', style: { width: W + 'px', height: Math.round((W * a.h) / a.w) + 'px' } }, ba.el);
+    nomi.replaceChildren(ba.nomi);
     frame.replaceChildren(inner);
     frame.classList.toggle('zoom', zoom === 'detail');
     const centre = ba.follow(frame);
