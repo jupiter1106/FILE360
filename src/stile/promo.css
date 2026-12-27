@@ -30,8 +30,7 @@
 .pv-bar{position:relative;flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
 .pv-bar i{position:absolute;inset:0;background:var(--hue);transform-origin:left}
 .pv-dot{width:7px;height:7px;border-radius:50%;background:#E5484D;animation:pvRec 1.2s ease-in-out infinite}
-/* entrata con sole trasformazioni e opacità, senza ritardo: con clip-path e 0,15 s d'attesa il telefono ricalcolava
-   lo stile a ogni fotogramma per quasi un secondo dopo l'apertura dello strumento (65 ricalcoli invece di 41) */
+/* solo transform e opacità, senza ritardo: clip-path e attesa facevano ricalcolare ogni fotogramma per un secondo */
 @keyframes pvEnter{from{opacity:0;transform:translateX(40px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pvEnterUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
 @media (max-width:980px){.pv{animation-name:pvEnterUp}}

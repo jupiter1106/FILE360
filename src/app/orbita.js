@@ -168,31 +168,15 @@ export const Orbita = (() => {
   const W = 260,
     H = 120,
     MARGINE = 28;
-  // la misura viene da ResizeObserver (borderBoxSize): leggere getBoundingClientRect dopo aver scritto --s costringeva il
-  // browser a ricalcolare lo stile a ogni scena (12 ricalcoli di fila al ritorno alla home). La scala si ricorda per
-  // scena e larghezza della finestra: la home ricostruita la riceve già giusta e non cambia più nulla dopo
-  // (innerWidth letto una volta e poi solo al cambio di misura: leggerlo dopo una scrittura costringe anch'esso al ricalcolo)
-  const SCALE = new Map();
-  let largo = innerWidth;
-  addEventListener('resize', () => (largo = innerWidth), { passive: true });
-  const chiave = el => el.dataset.id + (el.closest('.orb-bx')?.className.match(/\b[wh]\d\b/g) || []).join('') + '@' + largo;
-  const scala = (el, w, h) => {
-    if (w === undefined) ({ width: w, height: h } = el.getBoundingClientRect());
+  // la misura arriva da ResizeObserver (borderBoxSize): getBoundingClientRect dopo una scrittura di --s faceva
+  // ricalcolare lo stile a ogni scena (12 volte di fila al ritorno alla home)
+  const scala = (el, b) => {
+    const w = b ? b.inlineSize : el.offsetWidth,
+      h = b ? b.blockSize : el.offsetHeight;
     if (w < 10 || h < 10) return;
-    const k = Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3);
-    SCALE.set(chiave(el), k);
-    if (el.style.getPropertyValue('--s') !== k) el.style.setProperty('--s', k);
+    el.style.setProperty('--s', Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3));
   };
-  const ro =
-    'ResizeObserver' in window
-      ? new ResizeObserver(es =>
-          es.forEach(e => {
-            const b = e.borderBoxSize?.[0];
-            if (b) scala(e.target, b.inlineSize, b.blockSize);
-            else scala(e.target);
-          }),
-        )
-      : null;
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target, e.borderBoxSize?.[0]))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return;
     el.dataset.ill = '1';
@@ -208,8 +192,6 @@ export const Orbita = (() => {
         .catch(() => {});
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's'); // il fotogramma da mostrare se le animazioni sono spente
     // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
-    const k = SCALE.get(chiave(el));
-    if (k) el.style.setProperty('--s', k);
     if (ro) ro.observe(el);
     else scala(el);
   }
