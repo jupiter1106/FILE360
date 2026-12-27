@@ -65,7 +65,7 @@ export const sessionFiles = id => {
 };
 
 // pagine della versione e, se ha campi di testo compilati, la sua copia con quel testo nella pagina
-async function countPages(bytes, v) {
+export async function countPages(bytes, v) {
   try {
     const d = await pdfCondiviso(bytes);
     const n = d.numPages;
@@ -144,20 +144,6 @@ export function push(bytes, name, tool, label, { passo = null, stato = null } = 
     changed();
   });
   changed();
-}
-
-// lo stesso passaggio con altri byte (le pagine rimesse com'è il documento)
-export function rimpiazza(v, bytes, stato) {
-  const S = attivo.S,
-    n = { ...v, bytes, stato, testo: null, conv: null };
-  S.versions[S.versions.indexOf(v)] = n;
-  if (S.cima === v) S.cima = n;
-  n.letta = countPages(bytes, n).then(k => {
-    n.pages = k;
-    changed();
-  });
-  changed();
-  return n;
 }
 
 export function end() {
@@ -398,58 +384,54 @@ async function doApply(next) {
     }
     return true;
   }
-  return await new Promise(res => {
-    let done = false;
-    const fin = v => {
-      if (done) return;
-      done = true;
-      res(v);
-    };
+  return domanda('Modifiche non applicate', `Le modifiche fatte in «${TOOLS[tool].title}» non sono state applicate: controlla il messaggio dello strumento.`, [
+    ['Resta qui', () => false],
+    [next && TOOLS[next] ? `Vai a ${TOOLS[next].short} senza applicarle` : 'Continua senza applicarle'],
+  ]);
+}
+// una domanda con i suoi pulsanti [testo, che cosa fa (false: no), icona], l'ultimo in evidenza; chiuderla vale no
+function domanda(titolo, testo, scelte) {
+  return new Promise(res => {
     const m = modal(
       [
-        h('h3', {}, 'Modifiche non applicate'),
-        h('p', {}, `Le modifiche fatte in «${TOOLS[tool].title}» non sono state applicate: controlla il messaggio dello strumento.`),
+        h('h3', {}, titolo),
+        h('p', {}, testo),
         h(
           'div',
           { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: () => {
-                fin(false);
-                m.close();
+          scelte.map(([t, f, icona], i) =>
+            h(
+              'button',
+              {
+                class: i === scelte.length - 1 ? 'btn primary' : 'btn',
+                onclick: async () => {
+                  res((await f?.()) !== false); // conta la prima risposta
+                  m.close();
+                },
               },
-            },
-            'Resta qui',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn primary',
-              onclick: () => {
-                fin(true);
-                m.close();
-              },
-            },
-            next && TOOLS[next] ? `Vai a ${TOOLS[next].short} senza applicarle` : 'Continua senza applicarle',
+              icona && ic(icona, 15),
+              t,
+            ),
           ),
         ),
       ],
-      { width: 460, onClose: () => fin(false) },
+      { width: 480, onClose: () => res(false) },
     );
   });
 }
 
+// chi aspettava il risultato dello strumento (cambio di strumento in corso) lo riceve; false: non lo aspettava nessuno
+function consegna(outputs) {
+  const c = attivo.capture;
+  attivo.capture = null;
+  c?.resolve(outputs);
+  return !!c;
+}
 /* chiamata da showResult */
 export function onResult(outputs, opts) {
   // risultato arrivato dopo aver cambiato strumento: si ignora
   if (Busy.gen != null && Busy.gen !== Stato.gen) {
-    if (attivo.capture) {
-      const c = attivo.capture;
-      attivo.capture = null;
-      c.resolve(outputs);
-    }
+    consegna(outputs);
     return { captured: true, stale: true };
   }
   const pdfs = outputs.filter(o => /\.pdf$/i.test(o.name) && (!o.type || /pdf/.test(o.type)));
@@ -463,13 +445,7 @@ export function onResult(outputs, opts) {
   };
   if (one && EDITS.has(Stato.strumento) && attivo.S && attivo.fromSession && same(one.bytes, cur()?.bytes)) {
     markClean();
-    if (attivo.capture) {
-      const c = attivo.capture;
-      attivo.capture = null;
-      c.resolve(outputs);
-      return { captured: true };
-    }
-    return { captured: false, pushed: false, unchanged: true };
+    return consegna(outputs) ? { captured: true } : { captured: false, pushed: false, unchanged: true };
   }
   if (one && EDITS.has(Stato.strumento)) {
     if (attivo.S && attivo.fromSession)
@@ -482,12 +458,7 @@ export function onResult(outputs, opts) {
     markClean();
     pushed = true;
   }
-  if (attivo.capture) {
-    const c = attivo.capture;
-    attivo.capture = null;
-    c.resolve(outputs);
-    return { captured: true };
-  }
+  if (consegna(outputs)) return { captured: true };
   return { captured: false, pushed, quick: pushed && QUICK.has(Stato.strumento) && !window.__resultModal };
 }
 
@@ -566,60 +537,11 @@ export async function loaded(id, files) {
 // nuovo file al posto del documento aperto: conferma se ci sono versioni
 export function confirmReplace() {
   if (!many() && !dirty()) return Promise.resolve(true);
-  return new Promise(res => {
-    let done = false;
-    const fin = v => {
-      if (done) return;
-      done = true;
-      res(v);
-    };
-    const m = modal(
-      [
-        h('h3', {}, 'Chiudere il documento aperto?'),
-        h('p', {}, `«${cur().name}» ha ${plural(attivo.S.versions.length, 'versione', 'versioni')}. Se ti serve, scarica prima la versione attuale.`),
-        h(
-          'div',
-          { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: () => {
-                fin(false);
-                m.close();
-              },
-            },
-            'Annulla',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: async () => {
-                await downloadCurrent();
-                fin(true);
-                m.close();
-              },
-            },
-            ic('download', 15),
-            'Scarica e chiudi',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn primary',
-              onclick: () => {
-                fin(true);
-                m.close();
-              },
-            },
-            'Chiudi documento',
-          ),
-        ),
-      ],
-      { width: 480, onClose: () => fin(false) },
-    );
-  });
+  return domanda(
+    'Chiudere il documento aperto?',
+    `«${cur().name}» ha ${plural(attivo.S.versions.length, 'versione', 'versioni')}. Se ti serve, scarica prima la versione attuale.`,
+    [['Annulla', () => false], ['Scarica e chiudi', downloadCurrent, 'download'], ['Chiudi documento']],
+  );
 }
 
 export async function closeDoc() {
@@ -654,7 +576,5 @@ export function suAltro(S, f) {
 // lo strumento ha finito senza un risultato per il documento aperto
 export function concludi() {
   markClean();
-  const c = attivo.capture;
-  attivo.capture = null;
-  c?.resolve([]);
+  consegna([]);
 }

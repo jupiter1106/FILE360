@@ -48,6 +48,19 @@ function scelteOra(passo, corr) {
   return l ? { ...passo, opz: { ...o, [campo]: l } } : null;
 }
 
+// lo stesso passaggio con altri byte (le pagine rimesse com'è il documento)
+function rimpiazza(v, bytes, stato) {
+  const n = { ...v, bytes, stato, testo: null, conv: null };
+  S().versions[S().versions.indexOf(v)] = n;
+  if (S().cima === v) S().cima = n;
+  n.letta = Flow.countPages(bytes, n).then(k => {
+    n.pages = k;
+    changed();
+  });
+  changed();
+  return n;
+}
+
 /* rifà la pila saltando i passaggi in «via», oppure con «nuovo» al posto di «vecchio».
    → { base, fatte: [{ di, bytes, passo, stato }], conflitti: [{ di, pagine, tutto }] } */
 async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
@@ -262,7 +275,7 @@ async function riporta() {
   let { nuovo } = S().riportare;
   S().riportare = null;
   // lo strumento ha lavorato con le pagine messe come allora: tornano com'è il documento adesso
-  if (vista) nuovo = Flow.rimpiazza(nuovo, await rimetti(nuovo.bytes, vista, nuovo.padre.bytes), nuovo.stato && { ...nuovo.stato, vista });
+  if (vista) nuovo = rimpiazza(nuovo, await rimetti(nuovo.bytes, vista, nuovo.padre.bytes), nuovo.stato && { ...nuovo.stato, vista });
   for (let v = dopo.at(-1) || di; v; v = v.padre) l.unshift(v);
   const cima = l.at(-1);
   if (dopo.length) {
@@ -382,7 +395,15 @@ async function elenco() {
   );
 }
 
+// il passaggio cambiato ha fatto più file (OCR, Oscura): prima quelli dopo, poi la finestra col documento finito
+async function finestra(file, mostra) {
+  const fatto = Flow.current().bytes;
+  await riporta();
+  mostra(file.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)));
+}
+
 export const Passaggi = {
+  finestra,
   togli,
   preparaVicini,
   fermaVicini,

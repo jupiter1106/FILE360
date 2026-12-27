@@ -16,7 +16,7 @@ let tele = [], // [{ bytes, n, k, c }], la più vecchia prima
 
 // il disegno della pagina n di un passaggio, alla misura k se c'è (sennò a un'altra: si vede subito e poi si rifà nitida)
 const uguale = (a, b) => Math.abs(a / b - 1) < 0.002;
-export function tela(v, n, k) {
+export function disegnata(v, n, k) {
   const l = tele.filter(t => t.bytes === v.bytes && t.n === n),
     t = l.find(t => uguale(t.k, k)) || l.at(-1);
   if (!t) return null;
@@ -30,7 +30,7 @@ export function tieni(v, n, k, c) {
   tele = tele.slice(da + 1);
 }
 // quel che serve al visore: i disegni del passaggio che sta mostrando
-export const teleDi = v => ({ di: (n, k) => tela(v, n, k), tieni: (n, k, c) => tieni(v, n, k, c) });
+export const teleDi = v => ({ di: (n, k) => disegnata(v, n, k), tieni: (n, k, c) => tieni(v, n, k, c) });
 // si cambia passaggio (o si esce): quel che si stava preparando aspetta
 export function fermaVicini() {
   giro++;
@@ -98,7 +98,7 @@ export async function preparaVicini(viewer, v) {
     const p = await d.pdfjs.getPage(n),
       { width, height } = p.getViewport({ scale: 1 }),
       k = viewer.scala(width, height, affiancate, dove) * DPR();
-    if (basta() || tela(x, n, k)?.giusta) return;
+    if (basta() || disegnata(x, n, k)?.giusta) return;
     const vp = p.getViewport({ scale: k }),
       c = document.createElement('canvas');
     c.width = Math.ceil(vp.width);

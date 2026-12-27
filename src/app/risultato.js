@@ -239,17 +239,10 @@ export function showResultNow(
   }
   // si stava cambiando un passaggio: prima si rifanno quelli dopo, e la finestra mostra il documento finito
   if (fr.pushed && docAttivo.S?.riportare) {
-    const fatto = Flow.current().bytes;
+    const poi = o => showResultNow(o, { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } });
     carica('Passaggi')
-      .then(m => m.Passaggi.riporta())
-      .then(
-        () =>
-          showResultNow(
-            outputs.map(o => (o.bytes === fatto ? { ...o, bytes: Flow.current().bytes } : o)),
-            { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } },
-          ),
-        e => Errors.show(e),
-      );
+      .then(m => m.Passaggi.finestra(outputs, poi))
+      .catch(e => Errors.show(e));
     return;
   }
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)

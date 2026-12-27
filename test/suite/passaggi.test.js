@@ -268,9 +268,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
           const due = () => [W.canvas, document.querySelector('.v-page[role=img] canvas')].map(foto), a = due();
           W.tele = null; W.rendered = null; await W.render(); await aspetta(() => W.rendered);
           const b = due(), k = a.map((p, j) => { const q = b[j]; if (!p || !q) return p || q ? 1e9 : 0; if (p.w !== q.w || p.h !== q.h) return 1e9; let n = 0; for (let z = 0; z < p.d.length; z++) if (Math.abs(p.d[z] - q.d[z]) > 40) n++; return n; });
-          return { pronta, k, qui: file360.Flow.pila().indexOf(file360.Flow.current()) };
+          return { pronta, k, riga: document.querySelector('.sl-cambi')?.innerText || '', qui: file360.Flow.pila().indexOf(file360.Flow.current()) };
         }, i);
-        ok(x.qui === i && Math.max(...x.k) < 5, `${v}, passaggio ${i}: ${JSON.stringify(x)}`);
+        ok(!/Non riesco/.test(x.riga), `${v}, passaggio ${i}: ${x.riga}`); ok(x.qui === i && Math.max(...x.k) < 5, `${v}, passaggio ${i}: ${JSON.stringify(x)}`);
         pronte += x.pronta;
       }
       erroriDi(page); ok(pronte >= 4, `${v}: già pronte solo ${pronte} su 5`);
