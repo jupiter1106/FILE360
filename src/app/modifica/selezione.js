@@ -528,15 +528,16 @@ export function modificaSelezione(md) {
           liveStop();
           return;
         } // un altro carattere: testo normale
-        const Lb0 = await md.libFor(L.pi);
+        const da = L.it.scan.pi0 ?? L.pi,
+          Lb0 = await md.libFor(da);
         if (md.live !== L) return;
         if (!Lb0) {
           liveStop();
           return;
         }
         const txt = liveText(L.el),
-          Lb = await md.withOthers(L.pi, Lb0, txt, false),
-          hi = await md.hiFor(L.pi);
+          Lb = await md.withOthers(da, Lb0, txt, false),
+          hi = await md.hiFor(da);
         if (md.live !== L) return;
         const sc = L.it.scan,
           R = await ScanEdit.rewrite(hi, Lb, sc.lines, txt, {
@@ -549,7 +550,8 @@ export function modificaSelezione(md) {
             raw: true,
             reflow: !!sc.reflow,
             sty: md.textOf(runs) === txt ? md.scanSty(cur) : null,
-            maxR: md.textRight(L.pi),
+            maxR: md.textRight(da),
+            sprite: da !== L.pi,
           });
         if (md.live !== L) return;
         if (!R) {
@@ -721,6 +723,15 @@ export function modificaSelezione(md) {
   /* ---------- scrittura nel blocco ---------- */
   function startTextEdit(it, evt) {
     if (md.editing) finishEdit();
+    // mentre il testo sta passando alla pagina dopo, si comincia a scrivere appena ha finito (dove ora è il paragrafo)
+    if (md.flussoInCorso) {
+      const p = evt && { clientX: evt.clientX, clientY: evt.clientY };
+      md.flussoInCorso.then(() => {
+        const l = md.find(it.id);
+        if (l && l.pi === md.viewer.page - 1 && !md.editing) startTextEdit(l.it, p);
+      });
+      return;
+    }
     md.selId = it.id;
     md.activeId = it.id;
     md.goLive();

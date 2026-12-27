@@ -1,4 +1,5 @@
 import { toast, toastActions } from '../avvio.js';
+import { PDFDocument, pdfDocument } from '../librerie.js';
 /* ---------- Modifica PDF: il testo sotto scende (come in Word) ----------
    Quando un paragrafo diventa più alto (si scrive, si divide con Invio, si uniscono due paragrafi) i paragrafi della stessa
    colonna sotto di lui scendono quanto serve perché non si sovrappongano, tenendo gli spazi che c'erano tra loro. Ci si
@@ -50,13 +51,14 @@ export function modificaFlusso(md) {
       piedi = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y > fondoPrima && nella(b.box.x, b.box.x + b.box.w)),
       tabelle = (md.pageData.get(pi)?.tables || []).filter(g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga),
       limite = Math.min((md.viewer.vh || Infinity) - 4, ...tabelle.map(g => g.y0 - 1), ...piedi.map(b => b.y - riga));
-    return { colonna, limite, riga };
+    // (tabella: il limite non è il fondo della pagina, il testo sopra di lei non può saltarla)
+    return { colonna, limite, riga, tabella: tabelle.some(g => g.y0 - 1 <= limite) };
   }
 
   /* l'elemento `it` (con gli eventuali `insieme`, es. il pezzo nuovo dopo Invio) finiva a `fondoPrima`: ora finisce più giù.
      Se sotto non c'è posto si chiama `pieno` (di solito l'avviso con le soluzioni); con `tieniSpazi` gli spazi fra i
      paragrafi non si stringono mai (il testo portato da un'altra pagina continua in quella dopo, come in Word) */
-  function faiScendere(it, fondoPrima, insieme = [], inCima = false, pieno = nonCiSta, tieniSpazi = false) {
+  function faiScendere(it, fondoPrima, insieme = [], inCima = false, pieno = trabocca, tieniSpazi = false) {
     const loc = md.find(it.id);
     // solo i paragrafi del documento (e i loro pezzi) spingono: una casella aggiunta sta libera sopra la pagina
     if (!loc || it.kind === 'cell' || it.inGrid || !(it.srcs?.length || it.flusso || it.scan)) return 0;
@@ -131,78 +133,150 @@ export function modificaFlusso(md) {
     return mossi.length;
   }
 
-  /* sotto manca `troppo`: se basta stringere un poco le righe del paragrafo l'avviso offre di farlo; se c'è una pagina dopo,
-     offre di portarci il testo in fondo a questa (come in Word) */
-  function nonCiSta(ctx) {
-    const { pi, gruppo, fondoPrima, troppo, inCima } = ctx,
-      msg = 'Sotto non c’è spazio per far scendere il testo (fondo della pagina o una tabella)',
-      // il pezzo più in basso è quello che sfora: si stringono le sue righe
+  /* sotto manca `troppo`: come in Word il testo passa da solo alla pagina dopo (e se serve se ne aggiunge una in fondo).
+     L'avviso dice dove è andato e offre «Annulla» (il testo resta dov'era) e, se basta poco, «Stringi per farlo stare»
+     (interlinea più stretta, al massimo del 15%) al posto del passaggio */
+  function trabocca(ctx) {
+    // sotto c'è una tabella: il testo non passa alla pagina dopo (finirebbe dopo la tabella), si avvisa
+    if (colonnaSotto(ctx.pi, ctx.gruppo, ctx.fondoPrima, ctx.inCima).tabella) return sopraTabella(ctx);
+    // (con Invio si continua a scrivere nella pagina dove è andato il paragrafo nuovo: lì si va da soli)
+    ctx = { ...ctx, segui: md.seguiFlusso };
+    const prima = JSON.stringify(md.items),
+      lavoro = porta(ctx)
+        .then(r => {
+          if (!r) return;
+          fatto(true);
+          avvisa(ctx, prima, r);
+        })
+        .catch(e => console.warn('testo alla pagina dopo', e))
+        .finally(() => {
+          if (md.flussoInCorso === lavoro) md.flussoInCorso = null;
+        });
+    md.flussoInCorso = lavoro;
+  }
+  function sopraTabella({ gruppo, fondoPrima, troppo, inCima }) {
+    const ultimo = gruppo.reduce((a, b) => (b.y + b.h > a.y + a.h ? b : a)),
+      righe = Math.max(1, Math.round(ultimo.h / (ultimo.lh || ultimo.h))),
+      k = ultimo.type === 'text' && righe > 1 ? troppo / ((righe - 1) * ultimo.lh) : Infinity,
+      msg = 'Sotto non c’è spazio per far scendere il testo: c’è una tabella';
+    if (k > 0.15) return toast(msg + '. Accorcia il paragrafo o spostane una parte.', 'warn');
+    toastActions(
+      msg + '.',
+      [
+        [
+          'Stringi per farlo stare',
+          () => {
+            if (!md.find(ultimo.id)) return;
+            ultimo.lh = Math.floor(ultimo.lh * (1 - k) * 100 - 1) / 100;
+            md.relayout(ultimo);
+            if (ultimo.scan) ultimo.scan = { ...ultimo.scan, reflow: true };
+            faiScendere(gruppo[0], fondoPrima, gruppo.slice(1), inCima, () => {});
+            fatto();
+          },
+        ],
+      ],
+      9000,
+      'alert',
+    );
+  }
+  function avvisa(ctx, prima, { pagine, nuove }) {
+    const { gruppo, fondoPrima, troppo, inCima } = ctx,
       ultimo = gruppo.reduce((a, b) => (b.y + b.h > a.y + a.h ? b : a)),
       righe = Math.max(1, Math.round(ultimo.h / (ultimo.lh || ultimo.h))),
       k = ultimo.type === 'text' && righe > 1 ? troppo / ((righe - 1) * ultimo.lh) : Infinity,
+      indietro = () => {
+        md.applica(JSON.parse(prima));
+        md.viewer.go(ctx.pi + 1);
+      },
+      fin = pagine.at(-1),
       azioni = [];
+    if (!ctx.segui && md.viewer.page !== fin) azioni.push([`Vai alla pagina ${fin}`, () => md.viewer.go(fin)]);
     if (k <= 0.15)
       azioni.push([
         'Stringi per farlo stare',
         () => {
-          if (!md.find(ultimo.id)) return;
-          ultimo.lh = Math.floor(ultimo.lh * (1 - k) * 100 - 1) / 100;
-          md.relayout(ultimo);
-          if (ultimo.scan) ultimo.scan = { ...ultimo.scan, reflow: true };
-          faiScendere(gruppo[0], fondoPrima, gruppo.slice(1), inCima);
-          fatto();
+          indietro();
+          const x = md.find(ultimo.id)?.it;
+          if (!x) return;
+          x.lh = Math.floor(x.lh * (1 - k) * 100 - 1) / 100;
+          md.relayout(x);
+          if (x.scan) x.scan = { ...x.scan, reflow: true };
+          const g = gruppo.map(q => md.find(q.id)?.it).filter(Boolean);
+          faiScendere(g[0], fondoPrima, g.slice(1), inCima, () => toast('Stringendo non ci sta ancora: accorcia il paragrafo.', 'warn'));
+          fatto(true);
         },
       ]);
-    if (pi + 1 < md.items.length)
-      azioni.push([
-        'Porta il resto nella pagina dopo',
-        async () => {
-          if (!gruppo.every(g => md.find(g.id))) return;
-          await porta(ctx);
-          fatto();
-        },
-      ]);
-    if (!azioni.length) return toast(msg + ': accorcia il paragrafo o spostane una parte.', 'warn');
-    toastActions(msg + '.', azioni, 9000, 'alert');
+    // come Ctrl+Z: torna a prima di quello che hai scritto, il testo resta tutto in questa pagina
+    azioni.push(['Annulla', () => md.undo()]);
+    const dove = pagine.length > 1 ? `Il testo continua da solo fino alla pagina ${fin}` : `Le ultime righe sono passate in cima alla pagina ${fin}`;
+    toastActions(dove + (nuove ? (nuove > 1 ? ` (${nuove} pagine nuove in fondo)` : ' (una pagina nuova in fondo)') : '') + '.', azioni, 9000, 'arrow');
   }
-  const fatto = () => {
-    md.commit();
+  const fatto = (conPrima = false) => {
+    md.commit(conPrima);
     md.render();
     md.drawProps?.();
   };
 
-  /* ---------- «Porta il resto nella pagina dopo» ----------
+  /* ---------- il testo passa alla pagina dopo ----------
      Come in Word: passano alla pagina dopo le righe che non stanno più in fondo a questa, nell'ordine in cui si leggono
      (l'ultimo paragrafo, o le sue ultime righe; un titolo rimasto solo in fondo va con il suo testo). Lì vanno in cima alla
      colonna, sotto l'intestazione che si ripete in ogni pagina, e fanno scendere il resto; se anche quella pagina si riempie
-     si continua da soli nelle pagine dopo. Le righe di una scansione passano con i loro pixel veri. */
+     si continua nelle pagine dopo, e dopo l'ultima se ne aggiunge una uguale. Le righe di una scansione passano con le
+     loro lettere vere. Risultato: { pagine (numeri da 1), nuove } o null (niente spostato, la pagina resta com'era) */
   async function porta(ctx) {
-    // se in fondo non c'è posto per tutto, la pagina resta com'era (niente testo a metà strada)
     const prima = JSON.stringify(md.items),
       indietro = msg => {
         md.applica(JSON.parse(prima));
-        md.viewer.go(ctx.pi + 1);
         toast(msg, 'warn');
+        return null;
       };
-    md.viewer.go(ctx.pi + 2);
     const pagine = [];
-    let cur = ctx;
+    let cur = ctx,
+      nuove = 0;
     while (cur) {
       const p = cur.pi;
-      if (p + 1 >= md.items.length) return indietro('Non c’è abbastanza posto fino all’ultima pagina: accorcia il testo o spostane una parte.');
+      if (p + 1 >= md.items.length) {
+        if (nuove >= 20 || !(await paginaNuova(p))) return indietro('Il testo non trova posto nemmeno in altre pagine: accorcialo o spostane una parte.');
+        nuove++;
+      }
       await md.ensurePage(p + 1).catch(() => null);
       if (p + 2 < md.items.length) await md.ensurePage(p + 2).catch(() => null);
       const r = travasa(cur);
       if (r.no) return indietro(r.no);
       pagine.push(p + 2);
-      // (sotto le righe arrivate, lo stesso spazio che c'era sopra di loro; finché c'è una pagina dopo, spazi intatti)
+      // (sotto le righe arrivate, lo stesso spazio che c'era sopra di loro; gli spazi fra i paragrafi restano quelli)
       let dopo = null;
-      faiScendere(r.pezzi[0], r.cima - r.spazio, r.pezzi.slice(1), true, c => (dopo = c), p + 2 < md.items.length);
+      faiScendere(r.pezzi[0], r.cima - r.spazio, r.pezzi.slice(1), true, c => (dopo = c), true);
       lampo(r.pezzi);
       cur = dopo;
     }
-    if (pagine.length > 1) toast(`Il testo continua da solo fino alla pagina ${pagine.at(-1)}.`);
-    else if (pagine.length) toast(`Le ultime righe sono in cima alla pagina ${pagine[0]}.`);
+    return pagine.length ? { pagine, nuove } : null;
+  }
+
+  /* una pagina bianca in fondo, grande come l'ultima: il documento si rilegge con la pagina in più (le modifiche restano,
+     le pagine prima non cambiano). Se resta vuota, al salvataggio non c'è (pannello.js, md.aggiunte) */
+  async function paginaNuova(p) {
+    try {
+      const lib = await PDFDocument.load(md.doc.bytes, { ignoreEncryption: true }),
+        ultima = lib.getPage(lib.getPageCount() - 1),
+        { width, height } = ultima.getSize(),
+        nuova = lib.addPage([width, height]);
+      nuova.setRotation(ultima.getRotation());
+      const bytes = await lib.save(),
+        pdfjs = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise,
+        vecchio = md.aggiunte ? md.doc.pdfjs : null;
+      md.doc = { ...md.doc, bytes, pdfjs, numPages: pdfjs.numPages, size: bytes.length };
+      md.srcLibP = md.usageP = null;
+      md.items.push([]);
+      md.N = md.items.length;
+      md.aggiunte = (md.aggiunte || 0) + 1;
+      md.viewer.cambia(md.doc);
+      if (vecchio) setTimeout(() => vecchio.destroy?.(), 3000);
+      return p + 1 < md.items.length;
+    } catch (e) {
+      console.warn('pagina nuova', e);
+      return false;
+    }
   }
 
   // il testo comune a più pagine nella stessa posizione (intestazione, «Pagina 2 di 3», piè di pagina) non scorre col testo
@@ -230,8 +304,16 @@ export function modificaFlusso(md) {
     const fuori = ripetuti(pi),
       testa = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y < (md.viewer.vh || 842) / 2);
     if (testa.length) return Math.max(...testa.map(b => Math.max(...b.srcs.map(q => q.base + q.size * 0.3)))) + 2 * lh;
-    return tutti.length ? Math.min(...tutti.map(t => t.top)) : 40;
+    if (tutti.length) return Math.min(...tutti.map(t => t.top));
+    // pagina bianca (aggiunta in fondo): dove comincia il testo nella pagina prima, sotto la sua intestazione
+    if (pi > 0 && !pd0(pi)) {
+      const fuori0 = ripetuti(pi - 1),
+        bs = (md.pageData.get(pi - 1)?.blocks || []).filter(b => !fuori0.has(b.key) && b.kind !== 'cell' && b.box.x < x1 - 1 && b.box.x + b.box.w > x0 + 1);
+      if (bs.length) return Math.min(...bs.map(b => b.y));
+    }
+    return 40;
   }
+  const pd0 = pi => (md.pageData.get(pi)?.blocks || []).length;
 
   // un titolo: una riga sola, corta, senza punto finale, in grassetto o più grande del testo che segue
   function eTitolo(x, sotto) {
@@ -256,7 +338,8 @@ export function modificaFlusso(md) {
   function quantoResta(e, limite) {
     const x = e.x;
     if (x.type !== 'text') return 0;
-    if (x.scan) {
+    // (una scansione com'era si divide fra le sue righe; una già cambiata, come il testo: a fine parola)
+    if (x.scan && scanIntatta(x)) {
       const dy = e.top - x.scan.y0,
         n = righeScan(x).filter(r => r.bot + dy <= limite).length;
       // (come in Word: mai una riga sola in fondo alla pagina, né una sola in cima a quella dopo)
@@ -310,8 +393,6 @@ export function modificaFlusso(md) {
         su = seq[j - 1];
       if (!k && su && prendi(su) && eTitolo(su.x, via[0].e.x)) via.unshift({ e: su, j: j - 1, k: 0 });
     }
-    if (via.some(v => v.e.x.scan && !scanIntatta(v.e.x)))
-      return { no: 'Le righe da portare nella pagina dopo sono di una scansione già modificata: accorcia il testo o spostane una parte.' };
     // chi resta scende quanto serve
     const restano = seq.filter(e => !via.some(v => v.e === e && !v.k)),
       mossi = [];
@@ -328,8 +409,19 @@ export function modificaFlusso(md) {
       lh = via[0].e.x.lh || 12,
       cima = cimaDi(pi + 1, x0, x1, lh),
       pezzi = [];
+    // (se passa la fine di un paragrafo diviso, sotto va lo spazio che c'è di solito fra i paragrafi della colonna)
     const prima = seq[via[0].j - 1],
-      spazio = prima ? Math.max(0, via[0].e.top - prima.bot) : lh * 0.6;
+      sopra = prima ? Math.max(0, via[0].e.top - prima.bot) : -1,
+      bs = (md.pageData.get(pi)?.blocks || [])
+        .filter(b => b.kind !== 'cell' && b.srcs?.length)
+        .map(b => ({ top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) }))
+        .sort((a, b) => a.top - b.top),
+      tra = bs
+        .slice(1)
+        .map((e, k) => e.top - bs[k].bot)
+        .filter(g => g >= lh * 0.5 && g < lh * 3)
+        .sort((a, b) => a - b),
+      spazio = sopra >= lh * 0.5 && !via[0].k ? sopra : tra.length ? tra[tra.length >> 1] : lh * 0.6;
     let y = cima;
     for (const { e, j, k } of via) {
       const p = pezzo(pi, e.x, k);
@@ -346,65 +438,36 @@ export function modificaFlusso(md) {
 
   /* la parte di `x` (nella pagina pi) che passa alla pagina dopo: k = quanto resta qui (0 = tutto) */
   function pezzo(pi, x, k) {
-    // una scansione: le righe si ritagliano dalla pagina (pixel veri) e qui si cancellano dal suo testo
-    if (x.type !== 'text' || x.scan) {
-      if (x.type !== 'text') {
-        md.items[pi] = md.items[pi].filter(i => i !== x);
-        delete x.yDoc;
-        return x;
-      }
-      const righe = x.scan.lines.slice(k),
-        parole = righe.flat(),
-        n = x.scan.lines.slice(0, k).flat().length,
-        testo = md.textOf(x.runs),
-        re = /\S+/g;
-      let cut = testo.length;
-      for (let i = 0, m; (m = re.exec(testo)); i++)
-        if (i === n) {
-          cut = m.index;
-          break;
-        }
-      x.runs = k ? taglia(x.runs, cut)[0] : [];
-      if (x.runs.length) x.runs[x.runs.length - 1] = { ...x.runs.at(-1), t: x.runs.at(-1).t.trimEnd() };
-      md.relayout(x);
-      const sz = Math.max(...parole.map(w => w.size)),
-        r = {
-          x: Math.min(...parole.map(w => w.x0)) - sz * 0.2,
-          y: Math.min(...parole.map(w => w.y0 ?? w.base - w.size * 0.86)) - 1,
-          x1: Math.max(...parole.map(w => w.x1)) + sz * 0.3,
-          y1: Math.max(...parole.map(w => w.y1 ?? w.base + w.size * 0.3)) + 1,
-        },
-        o = {
-          id: md.nid(),
-          type: 'scanobj',
-          key: 'flusso-' + md.nid(),
-          flusso: true,
-          pi0: pi,
-          x: r.x,
-          y: r.y,
-          w: r.x1 - r.x,
-          h: r.y1 - r.y,
-          x0: r.x,
-          y0: r.y,
-          lh: x.lh,
-        };
-      md.objCut(pi + 1, o);
-      return o;
-    }
-    const tutto = !k,
-      [prima, resto] = tutto ? [[], x.runs.map(r => ({ ...r }))] : taglia(x.runs, k);
-    while (resto.length && !resto[0].t.trimStart()) resto.shift();
-    if (resto.length) resto[0] = { ...resto[0], t: resto[0].t.trimStart() };
-    if (!resto.length) return null;
-    // un pezzo nato da Invio o da qui passa così com'è; un paragrafo del documento resta (vuoto: si cancella l'originale)
-    if (tutto && !x.srcs?.length) {
+    if (x.type !== 'text' || (!k && !x.srcs?.length && (!x.scan || x.scan.pi0 != null))) {
+      // un oggetto, un pezzo nato da Invio o da qui (anche vuoto: ci si sta per scrivere): passa così com'è
       md.items[pi] = md.items[pi].filter(i => i !== x);
       delete x.yDoc;
       return x;
     }
+    // una scansione: il pezzo che passa resta testo della scansione, scritto con le sue lettere vere (pixel e lettere della
+    // pagina d'origine, pi0); qui le sue parole si cancellano perché tolte dal testo
+    let righe = null,
+      cut = k;
+    if (x.scan && scanIntatta(x)) {
+      const n = x.scan.lines.slice(0, k).flat().length,
+        testo = md.textOf(x.runs),
+        re = /\S+/g;
+      cut = k ? testo.length : 0;
+      for (let i = 0, m; k && (m = re.exec(testo)); i++)
+        if (i === n) {
+          cut = m.index;
+          break;
+        }
+      righe = x.scan.lines.slice(k);
+    }
+    const [prima, resto] = cut ? taglia(x.runs, cut) : [[], x.runs.map(r => ({ ...r }))];
+    while (resto.length && !resto[0].t.trimStart()) resto.shift();
+    if (resto.length) resto[0] = { ...resto[0], t: resto[0].t.trimStart() };
+    if (!resto.length) return null;
     x.runs = prima;
+    if (x.scan && x.runs.length) x.runs[x.runs.length - 1] = { ...x.runs.at(-1), t: x.runs.at(-1).t.trimEnd() };
     md.relayout(x);
-    return {
+    const p = {
       id: md.nid(),
       type: 'text',
       kind: 'box',
@@ -414,11 +477,25 @@ export function modificaFlusso(md) {
       wrap: x.wrap,
       lh: x.lh,
       align: x.align,
-      ...(tutto && x.indent ? { indent: x.indent } : {}),
+      ...(!cut && x.indent ? { indent: x.indent } : {}),
       flusso: true,
       runs: resto,
       def: { ...(x.def || md.propsOf(resto[0] || {})) },
     };
+    if (x.scan) {
+      // righe intere: l'origine è la prima riga che passa; testo già cambiato: si riscrive da capo nelle righe del blocco
+      const w0 = righe?.[0]?.length ? [...righe[0]].sort((a, b) => a.x0 - b.x0)[0] : null;
+      p.scan = {
+        ...x.scan,
+        bk: 'flusso-' + p.id,
+        pi0: x.scan.pi0 ?? pi,
+        lines: righe || x.scan.lines,
+        y0: w0 ? w0.base - w0.size * 0.95 : x.scan.y0,
+        text0: md.textOf(resto),
+        reflow: !righe || !!x.scan.reflow,
+      };
+    }
+    return p;
   }
 
   /* dove dividere `it` (a fine parola o a capo) perché la prima parte non superi l'altezza `alta`: 0 = da nessuna parte */
