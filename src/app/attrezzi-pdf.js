@@ -704,21 +704,12 @@ export function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pu
       ultimo = c;
       setTimeout(agg, 0);
     },
-    registra() {
+    // conPrima: il cambiamento fa parte del passo di prima (un solo Ctrl+Z annulla tutti e due)
+    registra(conPrima) {
       const c = cur();
       if (c === ultimo) return false;
-      hist.push(ultimo);
+      (conPrima && hist.length) || hist.push(ultimo);
       if (hist.length > 100) hist.shift();
-      ultimo = c;
-      fut.length = 0;
-      agg();
-      return true;
-    },
-    // come registra(), ma il cambiamento fa parte del passo di prima (un solo Ctrl+Z annulla tutti e due)
-    unisci() {
-      const c = cur();
-      if (c === ultimo) return false;
-      if (!hist.length) hist.push(ultimo);
       ultimo = c;
       fut.length = 0;
       agg();

@@ -54,7 +54,7 @@ export function modificaLettura(md) {
   // conPrima: fa parte del passo appena registrato (il testo che passa alla pagina dopo, insieme a quello scritto)
   function commit(conPrima = false) {
     inCima();
-    if (md.storia[conPrima ? 'unisci' : 'registra']()) {
+    if (md.storia.registra(conPrima)) {
       md.syncUi();
       md.schedulePreview(md.viewer.page - 1);
     }
