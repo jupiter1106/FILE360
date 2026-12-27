@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.47',
+    v: '2.48',
     nome: 'Subito a schermo',
     data: '2026-12-27',
     punti: [
@@ -27,6 +27,18 @@ export const VERSIONI = [
         'numeri',
       ],
       ['meglio', 'Sul telefono anche Filigrana ha l’anteprima grande e sempre in vista.', 'filigrana'],
+    ],
+  },
+  {
+    v: '2.47',
+    nome: 'Opzioni a portata di dito',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'Sul telefono «Opzioni», accanto al pulsante principale, porta su le scelte dello strumento: non scorri più tutte le pagine.'],
+      ['meglio', 'In Migliora i nomi «Originale» e «Migliorata» stanno sopra la pagina e non ne coprono più il testo.', 'migliora'],
+      ['meglio', 'In Estrai dati i pulsanti per copiare sono più grandi, comodi da toccare.', 'estrai'],
+      ['corretto', 'Dividendo un PDF sul telefono, il pulsante «Applica le modifiche» finiva fuori dallo schermo.', 'dividi'],
+      ['corretto', 'In Confronta, sui telefoni piccoli, i nomi dei file e lo stato della lettura si leggono.', 'confronta'],
     ],
   },
   {
