@@ -1,10 +1,13 @@
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
-import { download, pdfSafe, plural, showResult } from '../app/avvio.js';
+import { download, plural, showResult } from '../app/avvio.js';
 import { Flow, docAttivo } from '../app/documento-attivo.js';
 import { aggiungiStile, h, ic, pigro } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfjsLib } from '../app/librerie.js';
+import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
+import { NOTA, alto, carattere, esadecimale, modulo, nomeNuovo, pdfDate, righe, testoPdf, testoSuPagina } from './commenti/disegno.js';
+import { eCommento, leggi, riscrivi } from './commenti/esistenti.js';
 import STILE_DEL_MODULO from '../stile/moduli/office-commenti.css';
 aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
 /* Commenti sul PDF */
@@ -12,19 +15,12 @@ aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
    Nota (icona con il commento), Evidenzia / Sottolinea / Barra (sul testo vero: il segno segue le righe del testo;
    sulle scansioni segue il riquadro tracciato), Testo (un commento scritto sulla pagina). Ogni annotazione ha autore,
    data, colore e il suo aspetto disegnato (/AP), così appare uguale in ogni programma. Si può scaricare anche il
-   riepilogo dei commenti, con il testo evidenziato accanto. */
+   riepilogo dei commenti, con il testo evidenziato accanto. I commenti che il file ha già stanno nello stesso elenco: si
+   cambiano, si tolgono e ricevono risposta (commenti/esistenti.js). */
 const Annota = pigro(() => {
-  const { PDFName, PDFString, PDFHexString, PDFNumber, PDFArray } = PDFLib;
+  const { PDFName, PDFString } = PDFLib;
   const N = s => PDFName.of(s);
   const COL = { note: '#F7C843', highlight: '#FFE14D', underline: '#2E90FA', strike: '#E0453A', box: '#E0453A' };
-  const rgbOf = c => {
-    const n = parseInt(String(c).replace('#', ''), 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  };
-  const pdfDate = d => {
-    const p = n => String(n).padStart(2, '0');
-    return `D:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-  };
   // righe di testo della pagina toccate dal riquadro: un rettangolo per riga, ristretto alla parte coperta
   function quadsFor(items, r) {
     // parole con la loro posizione (larghezza proporzionale ai caratteri del pezzo di testo)
@@ -76,133 +72,125 @@ const Annota = pigro(() => {
         return { str: i.str, x0: t[4], x1: t[4] + i.width * vp.scale, y0: t[5] - h * 0.85, y1: t[5] + h * 0.2 };
       });
   }
-  // salvataggio: le annotazioni nel PDF, con l'aspetto disegnato
-  async function save(bytes, anns, author) {
+  // salvataggio: le annotazioni nel PDF, con l'aspetto disegnato; mod: i cambiamenti a quelle che c'erano già (esistenti.js)
+  async function save(bytes, anns, author, mod = {}) {
     const pdf = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
     const ctx = pdf.context,
       now = pdfDate(new Date());
-    const helv = ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', Encoding: 'WinAnsiEncoding' }));
     const measure = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
-    const form = (bbox, ops, res = {}) => ctx.register(ctx.stream(ops, { Type: 'XObject', Subtype: 'Form', BBox: bbox, Resources: ctx.obj(res) }));
+    if (Object.keys(mod).length) await riscrivi(pdf, mod, author, measure);
+    let helv = null;
     for (const a of anns) {
       const page = pdf.getPage(a.page - 1);
-      const vp = a.vp; // vp: da schermo a coordinate PDF (tiene conto della rotazione)
-      const P = (x, y) => vp.convertToPdfPoint(x, y);
+      const vp = a.vp, // vp: da schermo a coordinate PDF (tiene conto della rotazione)
+        rot = ((vp.rotation % 360) + 360) % 360;
       const rectOf = q => {
-        const [ax, ay] = P(q[0], q[1]),
-          [bx, by] = P(q[2], q[3]);
+        const [ax, ay] = vp.convertToPdfPoint(q[0], q[1]),
+          [bx, by] = vp.convertToPdfPoint(q[2], q[3]);
         return [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)];
       };
-      const [r, g, b] = rgbOf(a.color || COL[a.kind]);
+      const [r, g, b] = esadecimale(a.color || COL[a.kind]);
       const base = {
         Type: 'Annot',
         F: 4,
         P: page.ref,
         C: [r, g, b],
-        T: PDFHexString.fromText(author || 'file360'),
+        T: testoPdf(author || 'file360'),
         M: PDFString.of(now),
         CreationDate: PDFString.of(now),
-        NM: PDFString.of('file360-' + a.id),
-        Contents: PDFHexString.fromText(a.text || ''),
+        NM: PDFString.of(a.nm || nomeNuovo()),
+        Contents: testoPdf(a.text || ''),
       };
       let d;
       if (a.kind === 'note') {
-        const [x, y] = P(a.x, a.y),
-          R = [x, y - 20, x + 20, y];
-        const ap = form(
-          [0, 0, 20, 20],
-          `${r} ${g} ${b} rg 0.25 0.2 0.1 RG 0.8 w 1 4 18 15 re B 0.25 0.2 0.1 rg 4 13 12 1.2 re f 4 10 12 1.2 re f 4 7 8 1.2 re f 5 4 m 5 0.5 l 9 4 l f`,
-        );
-        d = ctx.obj({ ...base, Subtype: 'Text', Rect: R, Name: 'Comment', Open: false, AP: ctx.obj({ N: ap }) });
+        d = {
+          Subtype: 'Text',
+          Rect: rectOf([a.x, a.y, a.x + 20, a.y + 20]),
+          Name: 'Comment',
+          Open: false,
+          AP: modulo(ctx, 20, 20, rot, `${r} ${g} ${b} rg ${NOTA[1]} ${NOTA[0]}`),
+        };
       } else if (a.kind === 'box') {
-        const R = rectOf([a.x0, a.y0, a.x1, a.y1]),
-          w = R[2] - R[0],
-          hh = R[3] - R[1],
+        const w = a.x1 - a.x0,
           size = 11,
-          lead = 13.5;
-        // il testo va a capo dentro il riquadro (misurato con Helvetica)
-        const words = pdfSafe(measure, a.text || '').split(/\s+/);
-        const lines = [];
-        let cur = '';
-        for (const wd of words) {
-          const t = cur ? cur + ' ' + wd : wd;
-          if (measure.widthOfTextAtSize(t, size) > w - 8 && cur) {
-            lines.push(cur);
-            cur = wd;
-          } else cur = t;
-        }
-        if (cur) lines.push(cur);
-        const esc = s => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-        const txt = lines
-          .map((l, k) => `BT /Helv ${size} Tf ${r * 0.55} ${g * 0.55} ${b * 0.55} rg 4 ${hh - 4 - size - k * lead} Td (${esc(l)}) Tj ET`)
-          .join(' ');
-        const ap = form([0, 0, w, hh], `1 1 1 rg ${r} ${g} ${b} RG 1 w 0.5 0.5 ${w - 1} ${hh - 1} re B ${txt}`, { Font: ctx.obj({ Helv: helv }) });
-        d = ctx.obj({
-          ...base,
+          scuro = [r * 0.55, g * 0.55, b * 0.55],
+          l = righe(measure, a.text, w - 8, size),
+          hh = Math.max(a.y1 - a.y0, alto(l.length, size)); // un testo più lungo del riquadro lo allunga
+        helv ||= carattere(ctx);
+        d = {
           Subtype: 'FreeText',
-          Rect: R,
-          DA: PDFString.of(`/Helv ${size} Tf ${r * 0.55} ${g * 0.55} ${b * 0.55} rg`),
-          AP: ctx.obj({ N: ap }),
-        });
+          Rect: rectOf([a.x0, a.y0, a.x1, a.y0 + hh]),
+          C: [1, 1, 1], // per un testo sulla pagina è il colore del fondo
+          ...(rot ? { Rotate: rot } : {}),
+          DA: PDFString.of(`/Helv ${size} Tf ${scuro.join(' ')} rg`),
+          AP: testoSuPagina(ctx, helv, { w, h: hh, rot, righe: l, size, colore: scuro, fondo: [1, 1, 1], bordo: [r, g, b] }),
+        };
       } else {
-        const rects = a.quads.map(rectOf);
-        const R = [Math.min(...rects.map(q => q[0])), Math.min(...rects.map(q => q[1])), Math.max(...rects.map(q => q[2])), Math.max(...rects.map(q => q[3]))];
-        const qp = rects.flatMap(q => [q[0], q[3], q[2], q[3], q[0], q[1], q[2], q[1]]);
-        const rel = q => [q[0] - R[0], q[1] - R[1], q[2] - q[0], q[3] - q[1]];
+        const X0 = Math.min(...a.quads.map(q => q[0])),
+          Y0 = Math.min(...a.quads.map(q => q[1])),
+          X1 = Math.max(...a.quads.map(q => q[2])),
+          Y1 = Math.max(...a.quads.map(q => q[3]));
+        // ogni riga: gli angoli come si legge (in alto a sinistra e a destra, in basso a sinistra e a destra)
+        const qp = a.quads.flatMap(([x0, y0, x1, y1]) =>
+          [
+            [x0, y0],
+            [x1, y0],
+            [x0, y1],
+            [x1, y1],
+          ].flatMap(([x, y]) => vp.convertToPdfPoint(x, y)),
+        );
+        const n = v => v.toFixed(2),
+          rel = q => [q[0] - X0, Y1 - q[3], q[2] - q[0], q[3] - q[1]];
         let ops,
           res = {};
         if (a.kind === 'highlight') {
-          ops =
-            `/G0 gs ${r} ${g} ${b} rg ` +
-            rects
-              .map(
-                q =>
-                  rel(q)
-                    .map(v => v.toFixed(2))
-                    .join(' ') + ' re f',
-              )
-              .join(' ');
+          ops = `/G0 gs ${r} ${g} ${b} rg ` + a.quads.map(q => rel(q).map(n).join(' ') + ' re f').join(' ');
           res = { ExtGState: ctx.obj({ G0: ctx.obj({ BM: 'Multiply', CA: 1, ca: 1 }) }) };
         } else {
           ops =
             `${r} ${g} ${b} RG 1.2 w ` +
-            rects
+            a.quads
               .map(q => {
-                const [x, y, w, hh] = rel(q);
-                const yy = a.kind === 'underline' ? y + hh * 0.08 : y + hh * 0.45;
-                return `${x.toFixed(2)} ${yy.toFixed(2)} m ${(x + w).toFixed(2)} ${yy.toFixed(2)} l S`;
+                const [x, y, w, hh] = rel(q),
+                  yy = y + hh * (a.kind === 'underline' ? 0.08 : 0.45);
+                return `${n(x)} ${n(yy)} m ${n(x + w)} ${n(yy)} l S`;
               })
               .join(' ');
         }
-        const ap = form([0, 0, R[2] - R[0], R[3] - R[1]], ops, res);
-        d = ctx.obj({
-          ...base,
+        d = {
           Subtype: { highlight: 'Highlight', underline: 'Underline', strike: 'StrikeOut' }[a.kind],
-          Rect: R,
+          Rect: rectOf([X0, Y0, X1, Y1]),
           QuadPoints: qp,
-          AP: ctx.obj({ N: ap }),
-        });
+          AP: modulo(ctx, X1 - X0, Y1 - Y0, rot, ops, res),
+        };
       }
-      const ref = ctx.register(d);
+      const ref = ctx.register(ctx.obj({ ...base, ...d, AP: ctx.obj({ N: d.AP }) }));
       const annots = page.node.Annots();
       if (annots) annots.push(ref);
       else page.node.set(N('Annots'), ctx.obj([ref]));
     }
     return pdf.save({ useObjectStreams: true });
   }
-  function summary(anns, author, name) {
-    const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', strike: 'Barrato', box: 'Commento sulla pagina' };
+  // voci: [{ page, nome, quote, testo, autore, risposte: [{ autore, testo }] }], già in ordine
+  function summary(voci, name) {
+    const dentro = (s, m) => s.split('\n').join('\n' + m);
     return (
-      `Commenti a «${name}»${author ? ' · ' + author : ''} · ${new Date().toLocaleDateString('it-IT')}\n\n` +
-      [...anns]
-        .sort((a, b) => a.page - b.page || (a.y ?? a.y0 ?? 0) - (b.y ?? b.y0 ?? 0))
-        .map((a, k) => `${k + 1}. Pagina ${a.page} · ${K[a.kind]}${a.quote ? `\n   «${a.quote}»` : ''}${a.text ? `\n   ${a.text}` : ''}`)
+      `Commenti a «${name}» · ${new Date().toLocaleDateString('it-IT')}\n\n` +
+      voci
+        .map(
+          (v, k) =>
+            `${k + 1}. Pagina ${v.page} · ${v.nome}${v.autore ? ' · ' + v.autore : ''}${v.quote ? `\n   «${v.quote}»` : ''}${v.testo ? `\n   ${dentro(v.testo, '   ')}` : ''}` +
+            v.risposte.map(r => `\n   ↳ ${r.autore ? r.autore + ': ' : ''}${dentro(r.testo, '     ')}`).join(''),
+        )
         .join('\n\n') +
       '\n'
     );
   }
   return { quadsFor, textItems, save, summary, COL };
 });
+
+const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', strike: 'Barrato', box: 'Testo sulla pagina' };
+const QUANTI = 60; // commenti già nel file che si vedono subito nell'elenco
 
 export async function startAnnota(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
@@ -211,7 +199,8 @@ export async function startAnnota(stage, files) {
   try {
     author = localStorage.getItem('file360.annota.autore') || '';
   } catch {}
-  const st = { mode: 'highlight', anns: [], sel: null };
+  // mod: che cosa cambia nei commenti che il file ha già, per chiave → { testo, via, risposte: [{ id, testo }] }
+  const st = { mode: 'highlight', anns: [], mod: {}, sel: null, scrive: null, tutti: false };
   let seq = 0;
   const items = new Map(),
     vps = new Map();
@@ -223,17 +212,79 @@ export async function startAnnota(stage, files) {
     if (!vps.has(p)) vps.set(p, (await doc.pdfjs.getPage(p)).getViewport({ scale: 1 }));
     return vps.get(p);
   };
-  // commenti già nel file: si mostrano nell'elenco (restano nel PDF)
-  const existing = [];
-  (async () => {
-    for (let p = 1; p <= Math.min(doc.numPages, 200); p++) {
-      const an = await (await doc.pdfjs.getPage(p)).getAnnotations();
-      for (const a of an)
-        if (/^(Text|Highlight|Underline|StrikeOut|FreeText|Squiggly)$/.test(a.subtype) && (a.contentsObj?.str || a.contents))
-          existing.push({ page: p, kind: a.subtype, text: a.contentsObj?.str || a.contents, author: a.titleObj?.str || '' });
+
+  /* ---------- commenti già nel file ---------- */
+  let vecchi = [];
+  const per = new Map(), // chiave → commento
+    vivo = () => !viewer.morto;
+  const letti = Promise.resolve().then(async () => {
+    let ce = false;
+    for (let p = 1; p <= doc.numPages && !ce && vivo(); p++) ce = (await (await doc.pdfjs.getPage(p)).getAnnotations()).some(eCommento);
+    if (!ce || !vivo()) return;
+    const l = await leggi(doc.bytes);
+    for (const p of new Set(l.map(x => x.page))) {
+      const vp = await vpOf(p);
+      const suSchermo = r => {
+        const [a, b, c, d] = vp.convertToViewportRectangle(r);
+        return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+      };
+      for (const x of l)
+        if (x.page === p) {
+          x.box = suSchermo(x.rect);
+          x.righe = [];
+          for (let i = 0; i + 7 < x.quads.length; i += 8) {
+            const q = x.quads.slice(i, i + 8),
+              xs = q.filter((_, j) => !(j % 2)),
+              ys = q.filter((_, j) => j % 2);
+            x.righe.push(suSchermo([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]));
+          }
+        }
     }
+    if (!vivo()) return;
+    vecchi = l.sort((a, b) => a.page - b.page || a.box[1] - b.box[1]);
+    for (const x of vecchi) per.set(x.k, x);
+    nascondi();
     drawList();
-  })().catch(() => {});
+  });
+  letti.catch(e => console.warn('commenti del file', e));
+  const mod = k => (st.mod[k] ||= {}),
+    tolto = x => !!(st.mod[x.k]?.via || (x.su && st.mod[x.su]?.via)),
+    testoDi = x => st.mod[x.k]?.testo ?? x.testo,
+    cambiato = x => testoDi(x) !== x.testo;
+  // il testo segnato da un'evidenziatura: le parole sotto le sue righe
+  const citazione = async x => {
+    if (x.quote == null) {
+      const it = await itemsOf(x.page);
+      x.quote = x.righe
+        .map(([x0, y0, x1, y1]) => Annota.quadsFor(it, { x0: x0 + 1, y0: y0 + (y1 - y0) * 0.35, x1: x1 - 1, y1: y0 + (y1 - y0) * 0.65 }).text)
+        .join(' ')
+        .trim();
+    }
+    return x.quote;
+  };
+  // i commenti tolti, e i testi cambiati (che si ridisegnano qui sopra), non si vedono più sulla pagina
+  let nascosti = '';
+  function nascondi() {
+    const via = vecchi.filter(x => x.id && (tolto(x) || (x.sub === 'FreeText' && cambiato(x)))).map(x => x.id),
+      ora = via.join(' ');
+    if (ora === nascosti) return;
+    const s = doc.pdfjs.annotationStorage;
+    for (const id of nascosti.split(' ')) if (id && !via.includes(id)) s.remove(id);
+    for (const id of via) s.setValue(id, { noView: true });
+    nascosti = ora;
+    viewer.note = 'ENABLE_STORAGE';
+    viewer.render();
+  }
+  onLeave(() => {
+    for (const id of nascosti.split(' ')) if (id) doc.pdfjs.annotationStorage.remove(id);
+  });
+  // il commento già nel file sotto un punto della pagina: il più piccolo
+  const sotto = p =>
+    vecchi
+      .filter(x => x.page === viewer.page && !x.su && !tolto(x))
+      .filter(x => (x.righe.length ? x.righe : [x.box]).some(b => p.x >= b[0] - 2 && p.x <= b[2] + 2 && p.y >= b[1] - 2 && p.y <= b[3] + 2))
+      .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
+
   const MODES = [
     ['highlight', 'highlight', 'Evidenzia'],
     ['underline', 'type', 'Sottolinea'],
@@ -262,15 +313,71 @@ export async function startAnnota(stage, files) {
     );
   drawModes();
   const viewer = new Viewer(doc, { tools: [modeBar], onOverlay: draw, fit: 'width' });
+  const scegli = sel => {
+    st.sel = sel;
+    st.scrive = null;
+    viewer.refresh();
+    drawList();
+    const r = list.querySelector('.an-row.sel');
+    if (r) requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest' }));
+  };
   function draw(i, ov, k) {
     ov.replaceChildren();
+    const box = ([x0, y0, x1, y1], piu = 0) => ({
+      left: x0 * k - piu + 'px',
+      top: y0 * k - piu + 'px',
+      width: (x1 - x0) * k + piu * 2 + 'px',
+      height: (y1 - y0) * k + piu * 2 + 'px',
+    });
+    for (const x of vecchi) {
+      if (x.page !== i + 1 || x.su || tolto(x)) continue;
+      const sel = st.sel === x.k;
+      if (x.sub === 'FreeText' && cambiato(x)) {
+        // scritto com'era girato: su una pagina girata dopo, il testo resta di traverso come nel file
+        const giro = (((vps.get(x.page).rotation - x.rot) % 360) + 360) % 360,
+          [x0, y0, x1, y1] = x.box,
+          [ox, oy] = [
+            [x0, y0],
+            [x1, y0],
+            [x1, y1],
+            [x0, y1],
+          ][giro / 90],
+          [w, hh] = giro % 180 ? [y1 - y0, x1 - x0] : [x1 - x0, y1 - y0],
+          { height, ...b } = box([ox, oy, ox + w, oy + hh]);
+        ov.append(
+          h(
+            'div',
+            {
+              class: 'an-box' + (sel ? ' sel' : ''),
+              style: {
+                ...b,
+                minHeight: height,
+                transform: giro ? `rotate(${giro}deg)` : '',
+                transformOrigin: '0 0',
+                borderColor: x.colorePunto,
+                color: x.colorePunto,
+                fontSize: x.size * k + 'px',
+              },
+              onclick: () => scegli(x.k),
+            },
+            testoDi(x),
+          ),
+        );
+      } else if (sel)
+        ov.append(
+          h('div', {
+            class: 'an-scelto',
+            style: { position: 'absolute', ...box(x.box, 3), outline: '2px solid var(--focus)', borderRadius: '3px', pointerEvents: 'none' },
+          }),
+        );
+    }
     for (const a of st.anns.filter(a => a.page === i + 1)) {
       const col = Annota.COL[a.kind],
         sel = st.sel === a.id;
       const pick = e => {
         e.stopPropagation();
-        st.sel = a.id;
-        drawList(true);
+        st.sel = st.scrive = a.id;
+        drawList();
         draw(i, ov, k);
       };
       if (a.kind === 'note')
@@ -287,45 +394,22 @@ export async function startAnnota(stage, files) {
             ic('comment', 14),
           ),
         );
-      else if (a.kind === 'box')
+      else if (a.kind === 'box') {
+        const { height, ...b } = box([a.x0, a.y0, a.x1, a.y1]);
         ov.append(
           h(
             'div',
-            {
-              class: 'an-box' + (sel ? ' sel' : ''),
-              style: {
-                left: a.x0 * k + 'px',
-                top: a.y0 * k + 'px',
-                width: (a.x1 - a.x0) * k + 'px',
-                height: (a.y1 - a.y0) * k + 'px',
-                borderColor: col,
-                fontSize: 11 * k + 'px',
-              },
-              onclick: pick,
-            },
+            { class: 'an-box' + (sel ? ' sel' : ''), style: { ...b, minHeight: height, borderColor: col, fontSize: 11 * k + 'px' }, onclick: pick },
             a.text || '',
           ),
         );
-      else
-        for (const q of a.quads)
-          ov.append(
-            h('div', {
-              class: 'an-mk ' + a.kind + (sel ? ' sel' : ''),
-              style: { left: q[0] * k + 'px', top: q[1] * k + 'px', width: (q[2] - q[0]) * k + 'px', height: (q[3] - q[1]) * k + 'px', '--c': col },
-              onclick: pick,
-            }),
-          );
+      } else for (const q of a.quads) ov.append(h('div', { class: 'an-mk ' + a.kind + (sel ? ' sel' : ''), style: { ...box(q), '--c': col }, onclick: pick }));
     }
     if (drag)
       ov.append(
         h('div', {
           class: 'an-drag',
-          style: {
-            left: Math.min(drag.x0, drag.x1) * k + 'px',
-            top: Math.min(drag.y0, drag.y1) * k + 'px',
-            width: Math.abs(drag.x1 - drag.x0) * k + 'px',
-            height: Math.abs(drag.y1 - drag.y0) * k + 'px',
-          },
+          style: box([Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)]),
         }),
       );
   }
@@ -334,7 +418,10 @@ export async function startAnnota(stage, files) {
     if (e.button !== 0 || e.target.closest('.an-note, .an-box, .an-mk')) return;
     const p = viewer.toPt(e);
     if (st.mode === 'note') {
-      add({ kind: 'note', x: p.x, y: p.y, text: '' });
+      // su una nota che c'è già non se ne mette un'altra: si apre quella
+      const x = sotto(p);
+      if (x?.sub === 'Text') scegli(x.k);
+      else add({ kind: 'note', x: p.x, y: p.y, text: '' });
       return;
     }
     drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
@@ -354,6 +441,10 @@ export async function startAnnota(stage, files) {
     drag = null;
     viewer.refresh();
     const r = { x0: Math.min(d.x0, d.x1), y0: Math.min(d.y0, d.y1), x1: Math.max(d.x0, d.x1), y1: Math.max(d.y0, d.y1) };
+    // un clic senza trascinare, su un commento che c'è già: si sceglie quello
+    const fermo = r.x1 - r.x0 < 3 && r.y1 - r.y0 < 3,
+      x = fermo && sotto(r);
+    if (x) return scegli(x.k);
     if (st.mode === 'box') {
       if (r.x1 - r.x0 < 12 || r.y1 - r.y0 < 10) {
         r.x1 = r.x0 + 180;
@@ -362,17 +453,31 @@ export async function startAnnota(stage, files) {
       add({ kind: 'box', ...r, text: '' });
       return;
     }
-    if (r.x1 - r.x0 < 3 && r.y1 - r.y0 < 3) return;
+    if (fermo) return;
     const { quads, text } = Annota.quadsFor(await itemsOf(viewer.page), r);
     add({ kind: st.mode, quads, quote: text, text: '' });
   });
-  // annulla, ripeti, ripristina tutto (commenti aggiunti, tolti, testo dei commenti)
+  // annulla, ripeti, ripristina tutto (commenti aggiunti, tolti, testo dei commenti, risposte)
+  const daSalvare = () => {
+    const m = {};
+    for (const [k, { testo, via, risposte }] of Object.entries(st.mod)) {
+      const v = {
+        ...(via ? { via } : {}),
+        ...(testo != null && testo !== per.get(k)?.testo ? { testo } : {}),
+        ...(risposte?.length ? { risposte } : {}),
+      };
+      if (Object.keys(v).length) m[k] = v;
+    }
+    return { anns: st.anns.map(({ vp, ...x }) => x), mod: m };
+  };
   const storia = storiaModifiche({
-    get: () => ({ anns: st.anns.map(({ vp, ...x }) => x), seq }),
+    get: () => ({ ...daSalvare(), seq }),
     set: v => {
       st.anns = v.anns.map(x => ({ ...x, vp: vps.get(x.page) }));
+      st.mod = v.mod;
       seq = v.seq;
-      st.sel = null;
+      st.sel = st.scrive = null;
+      nascondi();
       viewer.refresh();
       drawList();
     },
@@ -382,90 +487,239 @@ export async function startAnnota(stage, files) {
     const vp = await vpOf(viewer.page);
     storia.prima();
     a.id = ++seq;
+    a.nm = nomeNuovo();
     a.page = viewer.page;
     a.vp = vp;
     st.anns.push(a);
-    st.sel = a.id;
+    st.sel = st.scrive = a.id;
     viewer.refresh();
-    drawList(true);
+    drawList();
   }
+
+  /* ---------- l'elenco ---------- */
   const list = h('div', { class: 'an-list' });
-  const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', strike: 'Barrato', box: 'Testo sulla pagina' };
-  function drawList(focus = false) {
-    const rows = [...st.anns]
-      .sort((a, b) => a.page - b.page || a.id - b.id)
-      .map(a => {
-        const ta = h('textarea', {
-          class: 'input',
-          rows: 2,
-          placeholder: a.kind === 'box' ? 'Testo da scrivere sulla pagina' : 'Commento (facoltativo)',
-          'aria-label': `Commento: ${K[a.kind]}, pagina ${a.page}`,
-          onfocus: () => storia.prima(),
-          oninput: () => {
-            a.text = ta.value;
-            if (a.kind === 'box' || a.kind === 'note') viewer.refresh();
+  // un campo per scrivere; si apre con il cursore dentro se è quello appena scelto
+  const campo = (id, valore, etichetta, segnaposto, scrivi) => {
+    const ta = h('textarea', {
+      class: 'input',
+      rows: 2,
+      placeholder: segnaposto,
+      'aria-label': etichetta,
+      onfocus: () => storia.prima(),
+      oninput: () => {
+        scrivi(ta.value);
+        viewer.refresh();
+        pulsanti();
+      },
+    });
+    ta.value = valore;
+    if (st.scrive === id)
+      setTimeout(() => {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }, 30);
+    return ta;
+  };
+  const fai = f => () => {
+    storia.prima();
+    f();
+    nascondi();
+    viewer.refresh();
+    drawList();
+  };
+  const tasto = (icona, t, onclick, disabled = false) =>
+    h('button', { type: 'button', class: 'icon-btn', title: t, 'aria-label': t, onclick, disabled }, ic(icona, 15));
+  const testata = (colore, nome, page, scelto, ...tasti) =>
+    h(
+      'div',
+      { class: 'an-head', style: { marginBottom: 0, flexWrap: 'nowrap' } },
+      h('i', { class: 'an-dot', style: { background: colore } }),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'linkbtn',
+          style: { textAlign: 'left', minHeight: '40px' },
+          onclick: () => {
+            viewer.go(page);
+            scegli(scelto);
           },
-        });
-        ta.value = a.text || '';
-        if (focus && st.sel === a.id) setTimeout(() => ta.focus(), 30);
-        return h(
-          'div',
-          { class: 'an-row' + (st.sel === a.id ? ' sel' : ''), role: 'listitem' },
+        },
+        `${nome} · p. ${page}`,
+      ),
+      h('span', { style: { display: 'flex', marginLeft: 'auto' } }, tasti),
+    );
+  const virgolette = t => '«' + t.slice(0, 160) + (t.length > 160 ? '…' : '') + '»';
+  const chi = x => [x.autore, x.quando?.toLocaleDateString('it-IT')].filter(Boolean).join(' · ');
+  // il testo di un commento già nel file (o di una sua risposta): si legge, e con la matita si cambia
+  const scritto = (x, cosa) =>
+    st.scrive === x.k
+      ? campo(x.k, testoDi(x), `Testo: ${cosa}`, 'Commento', v => (mod(x.k).testo = v))
+      : testoDi(x)
+        ? h('div', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, testoDi(x))
+        : null;
+  const tastiDi = (x, cosa) => [
+    tasto(
+      'edit',
+      x.fermo ? 'Bloccato da chi l’ha scritto: puoi solo rispondere' : `Modifica: ${cosa}`,
+      () => ((st.sel = x.su || x.k), (st.scrive = x.k), viewer.refresh(), drawList()),
+      x.fermo,
+    ),
+    tasto(
+      'trash',
+      x.fermo ? 'Bloccato da chi l’ha scritto' : `Elimina: ${cosa}`,
+      fai(() => (mod(x.k).via = true)),
+      x.fermo,
+    ),
+  ];
+  const conRispostaDi = (k, a, el) =>
+    h('div', { class: 'an-risposta', style: { display: 'grid', gap: '4px', paddingLeft: '10px', borderLeft: '2px solid var(--line)' } }, a, el);
+  function vecchio(x) {
+    const cosa = `${x.nome}, pagina ${x.page}`,
+      cit = x.righe.length ? h('div', { class: 'an-quote small', hidden: !x.quote }, x.quote ? virgolette(x.quote) : '') : null;
+    if (cit && x.quote == null)
+      citazione(x).then(
+        t => {
+          cit.hidden = !t;
+          cit.textContent = t ? virgolette(t) : '';
+        },
+        () => {},
+      );
+    const nuove = st.mod[x.k]?.risposte || [];
+    return h(
+      'div',
+      { class: 'an-row an-gia' + (st.sel === x.k ? ' sel' : ''), role: 'listitem' },
+      testata(x.colorePunto || 'var(--muted)', x.nome, x.page, x.k, ...tastiDi(x, cosa)),
+      h('div', { class: 'muted small' }, [chi(x), cambiato(x) ? 'cambiato' : ''].filter(Boolean).join(' · ')),
+      cit,
+      scritto(x, cosa),
+      vecchi
+        .filter(r => r.su === x.k && !tolto(r))
+        .map(r =>
+          conRispostaDi(
+            r.k,
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center' } },
+              h('span', { class: 'muted small' }, [chi(r) || 'Risposta', cambiato(r) ? 'cambiato' : ''].filter(Boolean).join(' · ')),
+              h('span', { style: { display: 'flex', marginLeft: 'auto' } }, tastiDi(r, `risposta${r.autore ? ' di ' + r.autore : ''}, ${cosa}`)),
+            ),
+            scritto(r, `risposta, ${cosa}`),
+          ),
+        ),
+      nuove.map(r =>
+        conRispostaDi(
+          r.id,
           h(
             'div',
-            { class: 'an-head' },
-            h('i', { class: 'an-dot', style: { background: Annota.COL[a.kind] } }),
+            { style: { display: 'flex', alignItems: 'center' } },
+            h('span', { class: 'muted small' }, 'La tua risposta'),
             h(
-              'button',
-              {
-                class: 'linkbtn',
-                onclick: () => {
-                  viewer.go(a.page);
-                  st.sel = a.id;
-                  viewer.refresh();
-                  drawList();
-                },
-              },
-              `${K[a.kind]} · p. ${a.page}`,
-            ),
-            h(
-              'button',
-              {
-                class: 'icon-btn',
-                title: 'Elimina',
-                'aria-label': `Elimina: ${K[a.kind]}, pagina ${a.page}`,
-                onclick: () => {
-                  storia.prima();
-                  st.anns = st.anns.filter(x => x !== a);
-                  viewer.refresh();
-                  drawList();
-                },
-              },
-              ic('trash', 15),
+              'span',
+              { style: { marginLeft: 'auto' } },
+              tasto(
+                'trash',
+                `Elimina la tua risposta: ${cosa}`,
+                fai(() => (mod(x.k).risposte = nuove.filter(y => y !== r))),
+              ),
             ),
           ),
-          a.quote ? h('div', { class: 'an-quote small' }, '«' + a.quote.slice(0, 160) + (a.quote.length > 160 ? '…' : '') + '»') : null,
-          ta,
-        );
-      });
+          campo(r.id, r.testo, `La tua risposta: ${cosa}`, 'Scrivi la risposta', v => (r.testo = v)),
+        ),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn sm',
+          style: { justifySelf: 'start', alignSelf: 'flex-start' },
+          'aria-label': `Rispondi: ${cosa}`,
+          onclick: fai(() => {
+            // una risposta ancora vuota si riprende, non se ne apre una seconda
+            let r = nuove.find(y => !y.testo.trim());
+            if (!r) (mod(x.k).risposte ||= []).push((r = { id: nomeNuovo(), testo: '' }));
+            st.sel = x.k;
+            st.scrive = r.id;
+          }),
+        },
+        'Rispondi',
+      ),
+    );
+  }
+  const nuovo = a => {
+    const cosa = `${K[a.kind]}, pagina ${a.page}`;
+    return h(
+      'div',
+      { class: 'an-row' + (st.sel === a.id ? ' sel' : ''), role: 'listitem' },
+      testata(
+        Annota.COL[a.kind],
+        K[a.kind],
+        a.page,
+        a.id,
+        tasto(
+          'trash',
+          `Elimina: ${cosa}`,
+          fai(() => (st.anns = st.anns.filter(x => x !== a))),
+        ),
+      ),
+      a.quote ? h('div', { class: 'an-quote small' }, virgolette(a.quote)) : null,
+      campo(a.id, a.text || '', `Commento: ${cosa}`, a.kind === 'box' ? 'Testo da scrivere sulla pagina' : 'Commento (facoltativo)', v => (a.text = v)),
+    );
+  };
+  // tutti insieme, dall'alto in basso: quelli che c'erano e quelli nuovi
+  const inOrdine = () =>
+    [
+      ...vecchi.filter(x => !x.su && !tolto(x)).map(x => ({ x, page: x.page, y: x.box[1] })),
+      ...st.anns.map(a => ({ a, page: a.page, y: a.y ?? a.y0 ?? a.quads[0][1] })),
+    ].sort((p, q) => p.page - q.page || p.y - q.y);
+  function drawList() {
+    const righe = inOrdine(),
+      gia = righe.filter(r => r.x),
+      fuori = new Set(st.tutti ? [] : gia.slice(QUANTI).filter(r => r.x.k !== st.sel));
     // una lista senza voci si annuncerebbe male
-    if (rows.length) list.setAttribute('role', 'list');
+    if (righe.length) list.setAttribute('role', 'list');
     else list.removeAttribute('role');
     list.replaceChildren(
-      ...(rows.length
-        ? rows
+      ...(righe.length
+        ? righe.filter(r => !fuori.has(r)).map(r => (r.x ? vecchio(r.x) : nuovo(r.a)))
         : [h('div', { class: 'muted small' }, 'Nessun commento ancora: scegli il tipo qui sopra il documento, poi trascina sul testo o tocca la pagina.')]),
-      existing.length
-        ? h(
-            'details',
-            { class: 'an-old' },
-            h('summary', {}, `${plural(existing.length, 'commento', 'commenti')} già nel file`),
-            ...existing.slice(0, 80).map(x => h('div', { class: 'small' }, h('b', {}, `p. ${x.page}`), ` ${x.author ? x.author + ': ' : ''}${x.text}`)),
-          )
-        : null,
+      ...(fuori.size
+        ? [
+            h(
+              'button',
+              { type: 'button', class: 'btn sm', onclick: () => ((st.tutti = true), drawList()) },
+              `Mostra ${plural(fuori.size, 'altro commento', 'altri commenti')}`,
+            ),
+          ]
+        : []),
     );
-    runBtn.disabled = !st.anns.length;
-    riepB.hidden = !st.anns.length;
+    riepB.hidden = !righe.length;
+    pulsanti();
+  }
+  // quante cose cambiano: { aggiunti, risposte, cambiati, tolti }
+  function conta() {
+    const { mod: m } = daSalvare(),
+      vv = Object.entries(m).filter(([k]) => per.has(k)),
+      vive = vv.filter(([k, v]) => !v.via && !st.mod[per.get(k).su]?.via);
+    return {
+      aggiunti: st.anns.length,
+      risposte: vive.reduce((n, [, v]) => n + (v.risposte || []).filter(r => r.testo.trim()).length, 0),
+      cambiati: vive.filter(([, v]) => v.testo != null).length,
+      tolti: vv.filter(([, v]) => v.via).length,
+    };
+  }
+  const NOMI = {
+    aggiunti: ['commento aggiunto', 'commenti aggiunti'],
+    risposte: ['risposta', 'risposte'],
+    cambiati: ['commento cambiato', 'commenti cambiati'],
+    tolti: ['commento tolto', 'commenti tolti'],
+  };
+  const fatte = () =>
+    Object.entries(conta())
+      .filter(([, n]) => n)
+      .map(([k, n]) => plural(n, ...NOMI[k]));
+  function pulsanti() {
+    runBtn.disabled = !fatte().length;
   }
   const who = h('input', {
     class: 'input',
@@ -479,14 +733,34 @@ export async function startAnnota(stage, files) {
       } catch {}
     },
   });
-  const riepilogo = () => new TextEncoder().encode(Annota.summary(st.anns, author.trim(), doc.name));
+  // il riepilogo: tutti i commenti del documento come sono adesso, con le risposte
+  async function riepilogo() {
+    await letti;
+    const io = author.trim(),
+      voci = [];
+    for (const { x, a } of inOrdine())
+      if (a) voci.push({ page: a.page, nome: K[a.kind], quote: a.quote, testo: a.text, autore: io, risposte: [] });
+      else
+        voci.push({
+          page: x.page,
+          nome: x.nome,
+          quote: x.righe.length ? await citazione(x) : '',
+          testo: testoDi(x),
+          autore: x.autore,
+          risposte: [
+            ...vecchi.filter(r => r.su === x.k && !tolto(r)).map(r => ({ autore: r.autore, testo: testoDi(r) })),
+            ...(st.mod[x.k]?.risposte || []).filter(r => r.testo.trim()).map(r => ({ autore: io, testo: r.testo })),
+          ],
+        });
+    return new TextEncoder().encode(Annota.summary(voci, doc.name));
+  }
   const riepB = h(
     'button',
     {
       type: 'button',
       class: 'btn sm',
       style: { marginTop: '10px' },
-      onclick: () => download(riepilogo(), doc.base + ' - riepilogo commenti.txt', 'text/plain'),
+      onclick: async () => download(await riepilogo(), doc.base + ' - riepilogo commenti.txt', 'text/plain'),
     },
     ic('download', 15),
     'Scarica il riepilogo (.txt)',
@@ -507,47 +781,53 @@ export async function startAnnota(stage, files) {
         h('div', { class: 'muted small' }, 'Compare accanto a ogni commento in Acrobat, Anteprima e nei browser; si ricorda su questo dispositivo.'),
       ),
       sec('Commenti', h('div', { class: 'row', style: { gap: '4px', flexWrap: 'wrap', marginBottom: '8px' } }, ...storia.bottoni()), list, riepB),
-      h('div', { class: 'hint' }, 'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi.'),
+      h(
+        'div',
+        { class: 'hint' },
+        'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi. I commenti già nel file si modificano, si tolgono e ricevono risposta da qui.',
+      ),
     ],
     [runBtn],
   );
   drawList();
   viewer.render();
   // nel documento aperto i commenti sono un passaggio: si applica cambiando strumento, si annulla, si riapre per cambiarlo
-  const save = () => JSON.stringify(st.anns.map(({ vp, ...x }) => x));
+  const save = () => JSON.stringify(daSalvare());
   Flow.trackTool(save, {
     save,
     restore: async s => {
-      const l = JSON.parse(s).filter(a => a.page <= doc.numPages);
+      const o = JSON.parse(s),
+        l = (Array.isArray(o) ? o : o.anns).filter(a => a.page <= doc.numPages);
       for (const a of l) a.vp = await vpOf(a.page);
+      await letti;
       st.anns = l;
+      st.mod = Object.fromEntries(Object.entries(o.mod || {}).filter(([k]) => per.has(k)));
       seq = Math.max(0, ...l.map(a => a.id));
-      if (l.length) viewer.go(l[0].page);
+      const dove = l[0]?.page || per.get(Object.keys(st.mod)[0])?.page;
+      if (dove) viewer.go(dove);
+      nascondi();
       viewer.refresh();
       drawList();
     },
   });
   async function run() {
     await withBusy('Salvataggio dei commenti…', async () => {
-      const bytes = await Annota.save(doc.bytes, st.anns, author.trim());
+      await letti;
+      const cose = fatte();
+      const bytes = await Annota.save(doc.bytes, st.anns, author.trim(), daSalvare().mod);
       showResult(
         [
-          {
-            name: doc.base + ' - commenti.pdf',
-            bytes,
-            info: plural(st.anns.length, 'commento', 'commenti'),
-            label: plural(st.anns.length, 'commento aggiunto', 'commenti aggiunti'),
-          },
+          { name: doc.base + ' - commenti.pdf', bytes, info: cose.join(', '), label: cose.length === 1 ? cose[0] : 'Commenti aggiornati' },
           // nello spazio di lavoro il documento va avanti e basta: il riepilogo si scarica dal pannello
           ...(!docAttivo.S || docAttivo.finestra
-            ? [{ name: doc.base + ' - riepilogo commenti.txt', bytes: riepilogo(), type: 'text/plain', info: 'Riepilogo' }]
+            ? [{ name: doc.base + ' - riepilogo commenti.txt', bytes: await riepilogo(), type: 'text/plain', info: 'Riepilogo' }]
             : []),
         ],
         {
           version: 0,
           title: 'Commenti salvati',
           zipName: doc.base + ' - commenti.zip',
-          note: `${plural(st.anns.length, 'commento', 'commenti')}: si vedono e si rispondono in Acrobat, Anteprima di macOS, Chrome ed Edge.`,
+          note: `${cose.join(', ')}: si vedono e si rispondono in Acrobat, Anteprima di macOS, Chrome ed Edge.`,
         },
       );
     });

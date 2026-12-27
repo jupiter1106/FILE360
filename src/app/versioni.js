@@ -15,6 +15,26 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.49',
+    nome: 'Commenti completi, passaggi immediati',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'I commenti che ci sono già nel PDF, anche scritti da altri con Acrobat, si possono modificare, togliere e ricevere una risposta.', 'annota'],
+      ['nuovo', 'La risposta a un commento resta nel file: chi apre il PDF con Acrobat la legge sotto il commento.', 'annota'],
+      [
+        'meglio',
+        'La matita su un passaggio riapre lo strumento con tutto ciò che avevi scritto, scelto o disegnato: non si ricomincia mai da capo.',
+        ['modifica', 'moduli', 'annota', 'oscura', 'ocr', 'migliora', 'impagina', 'pdfa'],
+      ],
+      ['meglio', 'Passare da un passaggio all’altro è immediato, anche con centinaia di pagine: quelli vicini si preparano mentre guardi.'],
+      [
+        'corretto',
+        'Cambiando un passaggio fatto con OCR o Oscura, quelli che venivano dopo adesso si rifanno anche quando lo strumento crea più file.',
+        ['ocr', 'oscura'],
+      ],
+    ],
+  },
+  {
     v: '2.48',
     nome: 'Subito a schermo',
     data: '2026-12-27',
