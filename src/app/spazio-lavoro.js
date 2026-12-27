@@ -8,6 +8,7 @@ import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
+import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
 import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
@@ -1015,7 +1016,11 @@ export const SpazioLavoro = {
   monta,
   vedi,
   nuovaVersione,
-  pannello: ws => pannello(ws, voceDi(corrente())),
+  // al telefono il pannello di destra sta sotto il documento: «Opzioni» lo porta su
+  pannello: ws => {
+    pannello(ws, voceDi(corrente()));
+    opzioni(ws, voceDi(corrente()));
+  },
   apriMenu,
   VEDI,
   _ids: idsMenu,

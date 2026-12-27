@@ -389,7 +389,7 @@ export async function startAnnota(stage, files) {
     viewer.refresh();
     drawList(true);
   }
-  const list = h('div', { class: 'an-list', role: 'list' });
+  const list = h('div', { class: 'an-list' });
   const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', strike: 'Barrato', box: 'Testo sulla pagina' };
   function drawList(focus = false) {
     const rows = [...st.anns]
@@ -448,6 +448,9 @@ export async function startAnnota(stage, files) {
           ta,
         );
       });
+    // una lista senza voci si annuncerebbe male
+    if (rows.length) list.setAttribute('role', 'list');
+    else list.removeAttribute('role');
     list.replaceChildren(
       ...(rows.length
         ? rows

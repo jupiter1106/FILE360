@@ -117,6 +117,21 @@
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
+/* «Opzioni» accanto al pulsante principale (spazio-lavoro/opzioni.js): le opzioni salgono in un pannello dal basso */
+.sl-opz{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:64px;height:48px;display:grid;place-items:center;align-content:center;gap:2px;padding:0;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;line-height:1}
+.sl-opz[aria-expanded="true"]{background:var(--sel-soft);border-color:var(--accent)}
+@media (min-width:641px){.sl-opz{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:980px){
+  /* qui la barra a sinistra del sito non c'è: il piede prende tutta la larghezza, anche sui tablet */
+  .tool[data-spazio] .side-foot{left:0}
+  .tool .ws[data-opz] .side-foot{padding-left:calc(max(12px,env(safe-area-inset-left,0px)) + 74px)}
+  .ws[data-opz-su] .side-foot{z-index:49;box-shadow:none}
+  .sl-opz-velo{position:fixed;inset:0;z-index:48;background:color-mix(in oklch,var(--n-900) 32%,transparent);animation:ds-fade var(--d-2) var(--e-out) both}
+  .tool .ws[data-opz-su] .side-scroll{position:fixed;z-index:49;left:var(--opz-l,0);right:0;bottom:var(--opz-b,66px);max-height:min(64dvh,560px);overflow-y:auto;overscroll-behavior:contain;padding-top:0;background:var(--surface);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow-lg);animation:sl-opz-su var(--d-2) var(--e-out)}
+  .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
+}
+@keyframes sl-opz-su{from{transform:translateY(24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo{animation:none}}
 /* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
    menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
 @media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}
