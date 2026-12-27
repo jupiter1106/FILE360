@@ -876,7 +876,8 @@ function scoperte(A, D, oggi) {
       'azione',
       85 + Math.min(10, c.quota * 100),
       `${c.nome} non compra da ${c.giorni} giorni`,
-      `Di solito comprava ogni ${c.ritmo} giorni e vale ${eur(c.fatt)} (${pct(c.quota)} del fatturato). ${dorm.length > 1 ? `Altri ${dorm.length - 1} clienti abituali sono fermi da molto più del loro solito.` : ''} Una telefonata adesso può recuperarli.`,
+      `Di solito comprava ogni ${c.ritmo} giorni e vale ${eur(c.fatt)} (${pct(c.quota)} del fatturato). ${dorm.length > 1 ? `Altri ${dorm.length - 1} clienti abituali sono fermi da molto più del loro solito.` : ''} ` +
+        `Una telefonata adesso può recuperarli.`,
       'Clienti da ricontattare',
       { tab: 'clienti', segmento: 'da recuperare' },
     );
@@ -891,7 +892,8 @@ function scoperte(A, D, oggi) {
         'stagione',
         70,
         `${best.nome[0].toUpperCase() + best.nome.slice(1)} è il mese migliore`,
-        `In media ${eur(best.media)}, il ${pct(best.media / media - 1)} sopra un mese normale; ${worst.nome} è il più debole (${pct(1 - worst.media / media)} sotto). Prepara scorte e personale per tempo e usa ${worst.nome} per manutenzione e promozioni.`,
+        `In media ${eur(best.media)}, il ${pct(best.media / media - 1)} sopra un mese normale; ${worst.nome} è il più debole (${pct(1 - worst.media / media)} ` +
+          `sotto). Prepara scorte e personale per tempo e usa ${worst.nome} per manutenzione e promozioni.`,
         null,
         { tab: 'tempo' },
       );

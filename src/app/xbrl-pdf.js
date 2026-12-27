@@ -1116,7 +1116,8 @@ export function xbrlAskTaxonomy(e) {
         h(
           'p',
           { class: 'muted small' },
-          'La trovi sul sito di XBRL Italia (it.xbrl.org), sezione Tassonomie: scarica lo zip della versione indicata e sceglilo qui. Viene letto sul tuo dispositivo e ricordato per le prossime volte.',
+          'La trovi sul sito di XBRL Italia (it.xbrl.org), sezione Tassonomie: scarica lo zip della versione indicata e ' +
+            'sceglilo qui. Viene letto sul tuo dispositivo e ricordato per le prossime volte.',
         ),
         h(
           'div',

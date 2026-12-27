@@ -97,7 +97,10 @@ const AnUI = (() => {
           )
           .join('');
     }
-    const leg = `<g transform="translate(${L},${H - 12})"><rect width="10" height="10" rx="2" class="s1"/><text x="14" y="9" class="ax">Ricavi</text><rect x="70" width="10" height="10" rx="2" class="s2"/><text x="84" y="9" class="ax">EBITDA</text><line x1="146" x2="160" y1="5" y2="5" class="ln"/><text x="164" y="9" class="ax">margine EBITDA</text></g>`;
+    const leg =
+      `<g transform="translate(${L},${H - 12})"><rect width="10" height="10" rx="2" class="s1"/><text x="14" ` +
+      `y="9" class="ax">Ricavi</text><rect x="70" width="10" height="10" rx="2" class="s2"/><text x="84" y="9" ` +
+      `class="ax">EBITDA</text><line x1="146" x2="160" y1="5" y2="5" class="ln"/><text x="164" y="9" class="ax">margine EBITDA</text></g>`;
     return svgEl(W, H, s + leg, 'trend');
   }
   function gauge(v, label, tone) {
@@ -116,7 +119,8 @@ const AnUI = (() => {
     return svgEl(
       W,
       H,
-      `<path d="${arc(0, 1)}" class="gbg"/><path d="${arc(0, Math.max(0.005, f))}" class="gfg ${tone}"/><text x="${cx}" y="${cy - 14}" text-anchor="middle" class="gv">${Math.round(v)}</text><text x="${cx}" y="${cy + 6}" text-anchor="middle" class="ax">${esc(label)}</text>`,
+      `<path d="${arc(0, 1)}" class="gbg"/><path d="${arc(0, Math.max(0.005, f))}" class="gfg ${tone}"/><text x="${cx}" y="${cy - 14}" ` +
+        `text-anchor="middle" class="gv">${Math.round(v)}</text><text x="${cx}" y="${cy + 6}" text-anchor="middle" class="ax">${esc(label)}</text>`,
       'gauge',
     );
   }
@@ -1094,7 +1098,8 @@ const AnUI = (() => {
             ? [
                 fxList(f.risultato),
                 note(
-                  'A destra ciò che ha migliorato l’utile, a sinistra ciò che l’ha ridotto; più è lunga la barra, più la voce ha pesato. Ogni attività ha le sue regole: qui conta il confronto con l’anno prima, non un valore ideale.',
+                  'A destra ciò che ha migliorato l’utile, a sinistra ciò che l’ha ridotto; più è lunga la barra, più la ' +
+                    'voce ha pesato. Ogni attività ha le sue regole: qui conta il confronto con l’anno prima, non un valore ideale.',
                 ),
               ]
             : note('Per vedere che cosa è cambiato serve anche il bilancio dell’anno precedente.'),
@@ -1270,7 +1275,9 @@ const AnUI = (() => {
           h(
             'p',
             { class: 'small' },
-            'Correggi un importo letto male o completa ciò che il bilancio non dice (per esempio i debiti verso banche in un bilancio abbreviato): l’analisi si ricalcola subito. Le celle con il bordo colorato sono modificate; quelle tratteggiate sono stime.',
+            'Correggi un importo letto male o completa ciò che il bilancio non dice (per esempio i debiti verso banche in ' +
+              'un bilancio abbreviato): l’analisi si ricalcola subito. Le celle con il bordo colorato sono modificate; quelle ' +
+              'tratteggiate sono stime.',
           ),
           nEd
             ? h(

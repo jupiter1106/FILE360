@@ -263,7 +263,8 @@ export const BilValuta = (() => {
       }
       if (cagr !== sectG || Math.abs(m - sectM) > 0.02)
         reasons.push(
-          `Ritorno verso la media: le previsioni passano gradualmente dallo storico (crescita ${pctS(cagr)}, margine ${pctS(m)}) al settore (crescita ${pctS(sectG)}, margine ${pctS(sectM)}) in cinque anni.`,
+          `Ritorno verso la media: le previsioni passano gradualmente dallo storico (crescita ${pctS(cagr)}, margine ${pctS(m)}) ` +
+            `al settore (crescita ${pctS(sectG)}, margine ${pctS(sectM)}) in cinque anni.`,
         );
     } else if (q === 'turnaround') {
       scenario = 'DCF di risanamento (margine che converge al settore)';
@@ -550,7 +551,8 @@ export const BilValuta = (() => {
       uplift,
       immateriali: R.immImm,
       nota: heavy
-        ? `Settore ad alta intensità di capitale (ATECO ${div2(ateco)}): immobilizzazioni materiali rivalutate in via orientativa del ${Math.round((mult - 1) * 100)}%. È un valore di liquidazione indicativo: per un numero preciso serve una perizia.`
+        ? `Settore ad alta intensità di capitale (ATECO ${div2(ateco)}): immobilizzazioni materiali rivalutate in via orientativa del ${Math.round((mult - 1) * 100)}%. ` +
+          `È un valore di liquidazione indicativo: per un numero preciso serve una perizia.`
         : 'Patrimonio netto contabile: per le aziende non patrimoniali il valore sta soprattutto nei flussi (DCF e multipli).',
     };
   }
@@ -1171,7 +1173,8 @@ export const AnInfo = (() => {
     // —— diagnosi ——
     'in breve': ['Riassunto delle tre letture sotto.', 'Il quadro in due frasi.'],
     'che cosa ha cambiato il risultato': [
-      'La variazione dell’utile scomposta voce per voce: le vendite valgono la differenza di produzione per il margine dell’anno prima; ogni costo vale la differenza tra quanto è costato e quanto sarebbe costato crescendo come le vendite.',
+      'La variazione dell’utile scomposta voce per voce: le vendite valgono la differenza di produzione per il margine ' +
+        'dell’anno prima; ogni costo vale la differenza tra quanto è costato e quanto sarebbe costato crescendo come le vendite.',
       'Le voci sommate danno la variazione dell’utile: la barra più lunga è ciò che ha pesato di più. Si confronta l’azienda con sé stessa, non con valori ideali.',
     ],
     'da dove arriva e dove va la cassa': [

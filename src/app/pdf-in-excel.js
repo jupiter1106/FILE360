@@ -598,7 +598,8 @@ export async function startExcel(stage, files) {
       'div',
       { class: 'hint ok' },
       h('b', {}, 'È un bilancio. '),
-      'Nel file Excel il primo foglio, «Bilancio», ha le voci in una colonna, l’esercizio nella successiva e l’esercizio precedente nell’ultima: importi come numeri, totali in grassetto, variazioni già calcolate.',
+      'Nel file Excel il primo foglio, «Bilancio», ha le voci in una colonna, l’esercizio nella successiva e l’esercizio ' +
+        'precedente nell’ultima: importi come numeri, totali in grassetto, variazioni già calcolate.',
     ),
     h(
       'button',

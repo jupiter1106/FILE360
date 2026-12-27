@@ -3,7 +3,7 @@ import { canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, to
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
-import { Impose } from './impagina.js';
+import { Impose } from './impose.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
 import { nav } from './navigazione.js';

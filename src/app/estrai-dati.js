@@ -812,7 +812,8 @@ export async function startToImages(stage, files) {
         h(
           'div',
           { class: 'hint' },
-          'Le immagini come sono dentro il PDF, alla loro risoluzione: le foto JPEG senza ricompressione (stessa qualità), le altre in PNG con la trasparenza. Ognuna una volta sola, anche se ripetuta (es. il logo in ogni pagina).',
+          'Le immagini come sono dentro il PDF, alla loro risoluzione: le foto JPEG senza ricompressione (stessa ' +
+            'qualità), le altre in PNG con la trasparenza. Ognuna una volta sola, anche se ripetuta (es. il logo in ogni pagina).',
         ),
         checkbox('Includi anche le immagini piccole (icone, linee)', st.small, v => (st.small = v)),
       );

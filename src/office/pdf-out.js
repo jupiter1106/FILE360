@@ -58,7 +58,14 @@ const PdfOut = (() => {
             .join('\n')}\n</section>`,
       )
       .join('\n<hr>\n');
-    return `<!doctype html>\n<html lang="it">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<style>body{font:17px/1.6 Georgia,'Times New Roman',serif;max-width:46em;margin:2em auto;padding:0 1em;color:#1f1f1f;background:#fff}h1{font-size:1.6em}h2{font-size:1.25em;margin:1.4em 0 .4em}hr{border:0;border-top:1px solid #ddd;margin:2.5em 0}@media (prefers-color-scheme:dark){body{background:#151515;color:#eee}hr{border-color:#333}}</style>\n</head>\n<body>\n<h1>${esc(title)}</h1>\n${body}\n</body>\n</html>\n`;
+    return (
+      `<!doctype html>\n<html lang="it">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" ` +
+      `content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<style>body{font:17px/1.6 Georgia,'Times ` +
+      `New Roman',serif;max-width:46em;margin:2em auto;padding:0 ` +
+      `1em;color:#1f1f1f;background:#fff}h1{font-size:1.6em}h2{font-size:1.25em;margin:1.4em 0 .4em}hr{border:0;border-top:1px ` +
+      `solid #ddd;margin:2.5em 0}@media ` +
+      `(prefers-color-scheme:dark){body{background:#151515;color:#eee}hr{border-color:#333}}</style>\n</head>\n<body>\n<h1>${esc(title)}</h1>\n${body}\n</body>\n</html>\n`
+    );
   }
   /* ---------- PowerPoint modificabile ----------
      Sfondo: la pagina disegnata con il testo reso invisibile (modo di resa 3: le istruzioni di testo restano nel file, i glifi
@@ -538,7 +545,8 @@ const PdfOut = (() => {
     const pitch = single ? p.size * 1.2 : p.pitch;
     const sz = v => Math.max(100, Math.min(400000, Math.round(v * k * 100)));
     const rPr = (r, tag = 'a:rPr') =>
-      `<${tag} lang="it-IT" sz="${sz(r.size)}"${r.b ? ' b="1"' : ''}${r.i ? ' i="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${r.color || p.color || '000000'}"/></a:solidFill><a:latin typeface="${esc(r.fam)}"/><a:cs typeface="${esc(r.fam)}"/></${tag}>`;
+      `<${tag} lang="it-IT" sz="${sz(r.size)}"${r.b ? ' b="1"' : ''}${r.i ? ' i="1"' : ''} ` +
+      `dirty="0"><a:solidFill><a:srgbClr val="${r.color || p.color || '000000'}"/></a:solidFill><a:latin typeface="${esc(r.fam)}"/><a:cs typeface="${esc(r.fam)}"/></${tag}>`;
     const run = r => `<a:r>${rPr(r)}<a:t>${xmlText(r.t)}</a:t></a:r>`;
     // a capo da sé solo con caratteri di metrica sicura e se ogni riga si chiude dove si chiudeva nel PDF
     const W = p.x1 - p.x0,
@@ -584,7 +592,12 @@ const PdfOut = (() => {
     const F = Ls[0].F || ID,
       [cx, cy] = aff(F, bx + bw / 2, top + bh / 2),
       rot = Math.round(((Math.atan2(F[1], F[0]) * 180) / Math.PI) * 60000);
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Testo ${id - 2}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm${rot ? ` rot="${(rot + 21600000) % 21600000}"` : ''}><a:off x="${Math.round(ox + (cx - bw / 2) * 12700 * k)}" y="${Math.round(oy + (cy - bh / 2) * 12700 * k)}"/><a:ext cx="${E(bw)}" cy="${E(bh)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${body}</p:txBody></p:sp>`;
+    return (
+      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Testo ${id - 2}"/><p:cNvSpPr ` +
+      `txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm${rot ? ` rot="${(rot + 21600000) % 21600000}"` : ''}><a:off x="${Math.round(ox + (cx - bw / 2) * 12700 * k)}" y="${Math.round(oy + (cy - bh / 2) * 12700 * k)}"/><a:ext cx="${E(bw)}" cy="${E(bh)}"/></a:xfrm><a:prstGeom ` +
+      `prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" ` +
+      `bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${body}</p:txBody></p:sp>`
+    );
   }
   // una pagina → { jpg, paras, notes }
   async function slideParts(doc, p, bgDoc, scale, getWorker) {
@@ -713,7 +726,9 @@ const PdfOut = (() => {
     const SW = Math.round(v1.width * EMU * G2),
       SH = Math.round(v1.height * EMU * G2);
     const NS =
-      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+      'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
     const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     const N = doc.numPages,
       slides = [];
@@ -754,11 +769,18 @@ const PdfOut = (() => {
         z.file(`ppt/media/pagina${p}.jpg`, jpg);
         z.file(
           `ppt/slides/slide${p}.xml`,
-          `${X}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="${mode === 'edit' ? 'Sfondo' : 'Pagina'} ${p}" descr="${mode === 'edit' ? 'Sfondo della pagina' : 'Pagina'} ${p} di ${esc(doc.name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
+          `${X}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
+            `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="${mode === 'edit' ? 'Sfondo' : 'Pagina'} ${p}" descr="${mode === 'edit' ? 'Sfondo della pagina' : 'Pagina'} ${p} di ${esc(doc.name)}"/><p:cNvPicPr><a:picLocks ` +
+            `noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip ` +
+            `r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom ` +
+            `prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
         );
         z.file(
           `ppt/slides/_rels/slide${p}.xml.rels`,
-          `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/pagina${p}.jpg"/>${text ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${p}.xml"/>` : ''}</Relationships>`,
+          `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+            `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" ` +
+            `Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" ` +
+            `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/pagina${p}.jpg"/>${text ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${p}.xml"/>` : ''}</Relationships>`,
         );
         if (text) {
           const paras = text
@@ -768,11 +790,15 @@ const PdfOut = (() => {
             .join('');
           z.file(
             `ppt/notesSlides/notesSlide${p}.xml`,
-            `${X}<p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Note"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`,
+            `${X}<p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
+              `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" ` +
+              `name="Note"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" ` +
+              `idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`,
           );
           z.file(
             `ppt/notesSlides/_rels/notesSlide${p}.xml.rels`,
-            `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${p}.xml"/></Relationships>`,
+            `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+              `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${p}.xml"/></Relationships>`,
           );
         }
         slides.push({ p, notes: !!text });
@@ -782,16 +808,40 @@ const PdfOut = (() => {
         await bgDoc?.destroy();
       } catch {}
     }
-    const theme = `${X}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="file360"><a:themeElements><a:clrScheme name="file360"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="5B2EFF"/></a:accent1><a:accent2><a:srgbClr val="E0453A"/></a:accent2><a:accent3><a:srgbClr val="0E9384"/></a:accent3><a:accent4><a:srgbClr val="F79009"/></a:accent4><a:accent5><a:srgbClr val="2E90FA"/></a:accent5><a:accent6><a:srgbClr val="7A5AF8"/></a:accent6><a:hlink><a:srgbClr val="1D4ED8"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="file360"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="file360"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+    const theme =
+      `${X}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ` +
+      `name="file360"><a:themeElements><a:clrScheme name="file360"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr ` +
+      `val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr ` +
+      `val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="5B2EFF"/></a:accent1><a:accent2><a:srgbClr ` +
+      `val="E0453A"/></a:accent2><a:accent3><a:srgbClr val="0E9384"/></a:accent3><a:accent4><a:srgbClr ` +
+      `val="F79009"/></a:accent4><a:accent5><a:srgbClr val="2E90FA"/></a:accent5><a:accent6><a:srgbClr ` +
+      `val="7A5AF8"/></a:accent6><a:hlink><a:srgbClr val="1D4ED8"/></a:hlink><a:folHlink><a:srgbClr ` +
+      `val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="file360"><a:majorFont><a:latin typeface="Arial"/><a:ea ` +
+      `typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs ` +
+      `typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="file360"><a:fillStyleLst><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln ` +
+      `w="19050"><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr ` +
+      `val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
     const sp0 = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
     z.file('ppt/theme/theme1.xml', theme);
     z.file(
       'ppt/slideMasters/slideMaster1.xml',
-      `${X}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${sp0}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`,
+      `${X}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${sp0}</p:spTree></p:cSld><p:clrMap ` +
+        `bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" ` +
+        `accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" ` +
+        `r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`,
     );
     z.file(
       'ppt/slideMasters/_rels/slideMaster1.xml.rels',
-      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>`,
+      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" ` +
+        `Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" ` +
+        `Target="../theme/theme1.xml"/></Relationships>`,
     );
     z.file(
       'ppt/slideLayouts/slideLayout1.xml',
@@ -799,27 +849,50 @@ const PdfOut = (() => {
     );
     z.file(
       'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
-      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" ` +
+        `Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
     );
     z.file(
       'ppt/presentation.xml',
-      `${X}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((s, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${SW}" cy="${SH}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
+      `${X}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" ` +
+        `r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((s, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${SW}" cy="${SH}"/><p:notesSz ` +
+        `cx="6858000" cy="9144000"/></p:presentation>`,
     );
     z.file(
       'ppt/_rels/presentation.xml.rels',
-      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>${slides.map((s, i) => `<Relationship Id="rId${i + 3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${s.p}.xml"/>`).join('')}</Relationships>`,
+      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" ` +
+        `Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>${slides.map((s, i) => `<Relationship Id="rId${i + 3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${s.p}.xml"/>`).join('')}</Relationships>`,
     );
     z.file(
       '_rels/.rels',
-      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ` +
+        `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ` +
+        `Target="ppt/presentation.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ` +
+        `Target="docProps/core.xml"/></Relationships>`,
     );
     z.file(
       'docProps/core.xml',
-      `${X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.base)}</dc:title><dc:creator>file360</dc:creator></cp:coreProperties>`,
+      `${X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+        `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+        `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.base)}</dc:title><dc:creator>file360</dc:creator></cp:coreProperties>`,
     );
     z.file(
       '[Content_Types].xml',
-      `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${slides.map(s => `<Override PartName="/ppt/slides/slide${s.p}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>${s.notes ? `<Override PartName="/ppt/notesSlides/notesSlide${s.p}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>` : ''}`).join('')}</Types>`,
+      `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ` +
+        `ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ` +
+        `ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override ` +
+        `PartName="/ppt/presentation.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override ` +
+        `PartName="/ppt/slideMasters/slideMaster1.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override ` +
+        `PartName="/ppt/slideLayouts/slideLayout1.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override ` +
+        `PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override ` +
+        `PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${slides.map(s => `<Override PartName="/ppt/slides/slide${s.p}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>${s.notes ? `<Override PartName="/ppt/notesSlides/notesSlide${s.p}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>` : ''}`).join('')}</Types>`,
     );
     return z.generateAsync({
       type: 'uint8array',
@@ -922,7 +995,8 @@ export async function startPdfPpt(stage, files) {
   const explain = () =>
     (why.textContent =
       st.mode === 'edit'
-        ? 'Il testo diventa caselle di testo vere, con carattere, dimensione, colore e allineamento dell’originale; immagini, linee e colori restano sullo sfondo, identici. Le scansioni vengono lette con l’OCR, sul tuo dispositivo.'
+        ? 'Il testo diventa caselle di testo vere, con carattere, dimensione, colore e allineamento dell’originale; ' +
+          'immagini, linee e colori restano sullo sfondo, identici. Le scansioni vengono lette con l’OCR, sul tuo dispositivo.'
         : 'Ogni pagina diventa una diapositiva identica all’originale (un’immagine); il testo della pagina va nelle note del relatore, per cercarlo e copiarlo.');
   explain();
   workspace(
@@ -979,7 +1053,8 @@ export async function startPdfPpt(stage, files) {
         });
         const note =
           st.mode === 'edit'
-            ? `${plural(stats.boxes, 'casella di testo modificabile', 'caselle di testo modificabili')}${stats.ocr ? `; ${plural(stats.ocr, 'pagina scansionata letta', 'pagine scansionate lette')} con l’OCR: controlla nomi e numeri` : ''}${stats.notes ? `; il testo che non si poteva ricreare fedelmente (ruotato, o su uno sfondo non uniforme) è rimasto nell’immagine e lo trovi nelle note` : ''}. Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.`
+            ? `${plural(stats.boxes, 'casella di testo modificabile', 'caselle di testo modificabili')}${stats.ocr ? `; ${plural(stats.ocr, 'pagina scansionata letta', 'pagine scansionate lette')} con l’OCR: controlla nomi e numeri` : ''}${stats.notes ? `; il testo che non si poteva ricreare fedelmente (ruotato, o su uno sfondo non uniforme) è rimasto nell’immagine e lo trovi nelle note` : ''}. ` +
+              `Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.`
             : 'Si apre con PowerPoint, Keynote, Google Presentazioni e LibreOffice.';
         showResult(
           [

@@ -467,7 +467,10 @@ function symbolicFont(ctx, obj, m, uni) {
     const ch = ent.slice(i, i + 100);
     body += `${ch.length} beginbfchar\n${ch.join('\n')}\nendbfchar\n`;
   }
-  const cmap = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n${body}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
+  const cmap =
+    `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) ` +
+    `/Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> ` +
+    `<FF>\nendcodespacerange\n${body}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
   obj.set(N('Subtype'), N('TrueType'));
   obj.set(N('BaseFont'), N(m.name));
   obj.set(N('FontDescriptor'), ctx.register(desc));

@@ -91,7 +91,9 @@ export const TagPdf = pigro(() => {
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     const x =
       `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">` +
-      `<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">` +
+      (`<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" ` +
+        `xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" ` +
+        `xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">`) +
       `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${esc(title || 'Documento')}</rdf:li></rdf:Alt></dc:title><dc:language><rdf:Bag><rdf:li>${esc(lang)}</rdf:li></rdf:Bag></dc:language>` +
       `${brand ? '<xmp:CreatorTool>file360</xmp:CreatorTool>' : ''}<xmp:CreateDate>${now}</xmp:CreateDate><xmp:ModifyDate>${now}</xmp:ModifyDate>${brand ? '<pdf:Producer>file360</pdf:Producer>' : ''}<pdfuaid:part>1</pdfuaid:part>` +
       `</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;

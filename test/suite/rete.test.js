@@ -27,6 +27,8 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
   if (PONTE) for (const c of [ctxA, ctxB]) await c.addInitScript(p => { window.FILE360_RETE_PONTI = p; }, ponti);
   const pa = await ctxA.newPage(), pb = await ctxB.newPage();
   for (const p of [pa, pb]) p.on('pageerror', e => console.log('  errore pagina:', e.message));
+  const avvisiConsole = [];   // avvisi e errori in console di A e B (per capire una consegna mancata)
+  for (const [n, p] of [['A', pa], ['B', pb]]) p.on('console', m => { if (/warn|error/.test(m.type())) avvisiConsole.push(n + ': ' + m.text().slice(0, 160)); });
   let codice = '',
     qrStudio = '';
   await prova('il primo computer crea la rete e ottiene il codice dello studio', async () => {
@@ -118,7 +120,9 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     const dB = await pb.evaluate(() => file360.Rete.io), dA = await pa.evaluate(() => file360.Rete.io);
     const id = await pa.evaluate(async d => { await file360.carica('Compiti'); file360.Compiti.avvia(); const c = await file360.Compiti.crea({ titolo: 'Preparare la visura per Rossi', scadenza: '2027-01-15', a: [d], priorita: 'alta' }); return c.id; }, dB);
     const arrivato = await aspetta(pb, async id => typeof file360.Compiti !== 'undefined' && (await file360.Compiti.lista()).find(c => c.id === id), 60000, id);
-    ok(arrivato, 'il compito non è arrivato a B');
+    // se non arriva, cosa vedeva ciascuno: lo stato di B per A, gli avvisi in console, il modulo Compiti caricato su B
+    const diagnosi = async () => JSON.stringify({ perA: await pa.evaluate(d => { const m = file360.Rete.membri.find(x => x.d === d); return m && file360.Rete.statoDi(m); }, dB), compitiSuB: await pb.evaluate(() => typeof file360.Compiti), avvisi: avvisiConsole.filter(x => /compit|rete/i.test(x)).slice(-6) });
+    ok(arrivato, 'il compito non è arrivato a B ' + (arrivato ? '' : await diagnosi()));
     await pb.waitForSelector('.toast', { hasText: 'ti ha assegnato un compito', timeout: 10000 }).catch(() => { });
     ok(/ti ha assegnato un compito/.test(await pb.locator('#toasts').innerText()), 'B non ha l’avviso del compito');
     ok(await aspetta(pb, () => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', 10000), 'B non vede il numero sul pulsante Compiti');

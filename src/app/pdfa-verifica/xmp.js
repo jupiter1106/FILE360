@@ -31,28 +31,71 @@ export const NS = {
 
 // proprietà e tipo di valore: XMP 2004 per PDF/A-1, XMP 2005 per PDF/A-2 e -3
 const SCH = {
-  dc: 'contributor=Bag Text coverage=Text creator=Seq Text date=Seq Date description=LangAlt format=Text identifier=Text language=Bag Text publisher=Bag Text relation=Bag Text rights=LangAlt source=Text subject=Bag Text title=LangAlt type=Bag Text',
+  dc:
+    'contributor=Bag Text coverage=Text creator=Seq Text date=Seq Date description=LangAlt format=Text identifier=Text ' +
+    'language=Bag Text publisher=Bag Text relation=Bag Text rights=LangAlt source=Text subject=Bag Text title=LangAlt type=Bag Text',
   xmp: 'Advisory=Bag Text BaseURL=Text CreateDate=Date CreatorTool=Text Identifier=Bag Text MetadataDate=Date ModifyDate=Date Nickname=Text Thumbnails=Alt Struct',
   xmp5: 'Label=Text Rating=Real',
   xmpRights: 'Certificate=Text Marked=Boolean Owner=Bag Text UsageTerms=LangAlt WebStatement=Text',
   xmpMM:
-    'DerivedFrom=Struct DocumentID=Text History=Seq Struct InstanceID=Text LastURL=Text ManagedFrom=Struct Manager=Text ManageTo=Text ManageUI=Text ManagerVariant=Text RenditionClass=Text RenditionOf=Struct RenditionParams=Text SaveID=Integer VersionID=Text Versions=Seq Struct',
+    'DerivedFrom=Struct DocumentID=Text History=Seq Struct InstanceID=Text LastURL=Text ManagedFrom=Struct Manager=Text ' +
+    'ManageTo=Text ManageUI=Text ManagerVariant=Text RenditionClass=Text RenditionOf=Struct RenditionParams=Text ' +
+    'SaveID=Integer VersionID=Text Versions=Seq Struct',
   xmpBJ: 'JobRef=Bag Struct',
   xmpTPg: 'MaxPageSize=Struct NPages=Integer',
   xmpTPg5: 'Fonts=Bag Struct Colorants=Seq Struct PlateNames=Seq Text',
   pdf: 'Keywords=Text PDFVersion=Text Producer=Text',
   pdf5: 'Trapped=Text',
   photoshop:
-    'AuthorsPosition=Text CaptionWriter=Text Category=Text City=Text Country=Text Credit=Text DateCreated=Date Headline=Text Instructions=Text Source=Text State=Text SupplementalCategories=Text TransmissionReference=Text Urgency=Integer',
+    'AuthorsPosition=Text CaptionWriter=Text Category=Text City=Text Country=Text Credit=Text DateCreated=Date ' +
+    'Headline=Text Instructions=Text Source=Text State=Text SupplementalCategories=Text TransmissionReference=Text Urgency=Integer',
   photoshop5: 'SupplementalCategories=Bag Text ColorMode=Integer ICCProfile=Text History=Text',
-  tiff: 'ImageWidth=Integer ImageLength=Integer BitsPerSample=Seq Integer Compression=Integer PhotometricInterpretation=Integer Orientation=Integer SamplesPerPixel=Integer PlanarConfiguration=Integer YCbCrSubSampling=Seq Integer YCbCrPositioning=Integer XResolution=Rational YResolution=Rational ResolutionUnit=Integer TransferFunction=Seq Integer WhitePoint=Seq Rational PrimaryChromaticities=Seq Rational YCbCrCoefficients=Seq Rational ReferenceBlackWhite=Seq Rational DateTime=Date ImageDescription=LangAlt Make=Text Model=Text Software=Text Artist=Text Copyright=LangAlt',
+  tiff:
+    'ImageWidth=Integer ImageLength=Integer BitsPerSample=Seq Integer Compression=Integer ' +
+    'PhotometricInterpretation=Integer Orientation=Integer SamplesPerPixel=Integer PlanarConfiguration=Integer ' +
+    'YCbCrSubSampling=Seq Integer YCbCrPositioning=Integer XResolution=Rational YResolution=Rational ResolutionUnit=Integer ' +
+    'TransferFunction=Seq Integer WhitePoint=Seq Rational PrimaryChromaticities=Seq Rational YCbCrCoefficients=Seq Rational ' +
+    'ReferenceBlackWhite=Seq Rational DateTime=Date ImageDescription=LangAlt Make=Text Model=Text Software=Text Artist=Text Copyright=LangAlt',
   tiff5: 'NativeDigest=Text',
-  exif: 'ExifVersion=Text FlashpixVersion=Text ColorSpace=Integer ComponentsConfiguration=Seq Integer CompressedBitsPerPixel=Rational PixelXDimension=Integer PixelYDimension=Integer MakerNote=Text UserComment=LangAlt RelatedSoundFile=Text DateTimeOriginal=Date DateTimeDigitized=Date ExposureTime=Rational FNumber=Rational ExposureProgram=Integer SpectralSensitivity=Text ISOSpeedRatings=Seq Integer OECF=Struct ShutterSpeedValue=Rational ApertureValue=Rational BrightnessValue=Rational ExposureBiasValue=Rational MaxApertureValue=Rational SubjectDistance=Rational MeteringMode=Integer LightSource=Integer Flash=Struct FocalLength=Rational SubjectArea=Seq Integer FlashEnergy=Rational SpatialFrequencyResponse=Struct FocalPlaneXResolution=Rational FocalPlaneYResolution=Rational FocalPlaneResolutionUnit=Integer SubjectLocation=Seq Integer ExposureIndex=Rational SensingMethod=Integer FileSource=Integer SceneType=Integer CFAPattern=Struct CustomRendered=Integer ExposureMode=Integer WhiteBalance=Integer DigitalZoomRatio=Rational FocalLengthIn35mmFilm=Integer SceneCaptureType=Integer GainControl=Integer Contrast=Integer Saturation=Integer Sharpness=Integer DeviceSettingDescription=Struct SubjectDistanceRange=Integer ImageUniqueID=Text GPSVersionID=Text GPSLatitude=GPS GPSLongitude=GPS GPSAltitudeRef=Integer GPSAltitude=Rational GPSTimeStamp=Date GPSSatellites=Text GPSStatus=Text GPSMeasureMode=Integer GPSDOP=Rational GPSSpeedRef=Text GPSSpeed=Rational GPSTrackRef=Text GPSTrack=Rational GPSImgDirectionRef=Text GPSImgDirection=Rational GPSMapDatum=Text GPSDestLatitude=GPS GPSDestLongitude=GPS GPSDestBearingRef=Text GPSDestBearing=Rational GPSDestDistanceRef=Text GPSDestDistance=Rational GPSProcessingMethod=Text GPSAreaInformation=Text GPSDifferential=Integer',
+  exif:
+    'ExifVersion=Text FlashpixVersion=Text ColorSpace=Integer ComponentsConfiguration=Seq Integer ' +
+    'CompressedBitsPerPixel=Rational PixelXDimension=Integer PixelYDimension=Integer MakerNote=Text UserComment=LangAlt ' +
+    'RelatedSoundFile=Text DateTimeOriginal=Date DateTimeDigitized=Date ExposureTime=Rational FNumber=Rational ' +
+    'ExposureProgram=Integer SpectralSensitivity=Text ISOSpeedRatings=Seq Integer OECF=Struct ShutterSpeedValue=Rational ' +
+    'ApertureValue=Rational BrightnessValue=Rational ExposureBiasValue=Rational MaxApertureValue=Rational ' +
+    'SubjectDistance=Rational MeteringMode=Integer LightSource=Integer Flash=Struct FocalLength=Rational SubjectArea=Seq ' +
+    'Integer FlashEnergy=Rational SpatialFrequencyResponse=Struct FocalPlaneXResolution=Rational ' +
+    'FocalPlaneYResolution=Rational FocalPlaneResolutionUnit=Integer SubjectLocation=Seq Integer ExposureIndex=Rational ' +
+    'SensingMethod=Integer FileSource=Integer SceneType=Integer CFAPattern=Struct CustomRendered=Integer ExposureMode=Integer ' +
+    'WhiteBalance=Integer DigitalZoomRatio=Rational FocalLengthIn35mmFilm=Integer SceneCaptureType=Integer ' +
+    'GainControl=Integer Contrast=Integer Saturation=Integer Sharpness=Integer DeviceSettingDescription=Struct ' +
+    'SubjectDistanceRange=Integer ImageUniqueID=Text GPSVersionID=Text GPSLatitude=GPS GPSLongitude=GPS ' +
+    'GPSAltitudeRef=Integer GPSAltitude=Rational GPSTimeStamp=Date GPSSatellites=Text GPSStatus=Text GPSMeasureMode=Integer ' +
+    'GPSDOP=Rational GPSSpeedRef=Text GPSSpeed=Rational GPSTrackRef=Text GPSTrack=Rational GPSImgDirectionRef=Text ' +
+    'GPSImgDirection=Rational GPSMapDatum=Text GPSDestLatitude=GPS GPSDestLongitude=GPS GPSDestBearingRef=Text ' +
+    'GPSDestBearing=Rational GPSDestDistanceRef=Text GPSDestDistance=Rational GPSProcessingMethod=Text ' +
+    'GPSAreaInformation=Text GPSDifferential=Integer',
   exif5: 'NativeDigest=Text',
   aux5: 'Lens=Text SerialNumber=Text',
-  crs5: 'AutoBrightness=Boolean AutoContrast=Boolean AutoExposure=Boolean AutoShadows=Boolean BlueHue=Integer BlueSaturation=Integer Brightness=Integer CameraProfile=Text ChromaticAberrationB=Integer ChromaticAberrationR=Integer ColorNoiseReduction=Integer Contrast=Integer CropTop=Real CropLeft=Real CropBottom=Real CropRight=Real CropAngle=Real CropWidth=Real CropHeight=Real CropUnits=Integer Exposure=Real GreenHue=Integer GreenSaturation=Integer HasCrop=Boolean HasSettings=Boolean LuminanceSmoothing=Integer RawFileName=Text RedHue=Integer RedSaturation=Integer Saturation=Integer Shadows=Integer ShadowTint=Integer Sharpness=Integer Temperature=Integer Tint=Integer ToneCurve=Seq Text ToneCurveName=Text Version=Text VignetteAmount=Integer VignetteMidpoint=Integer WhiteBalance=Text',
+  crs5:
+    'AutoBrightness=Boolean AutoContrast=Boolean AutoExposure=Boolean AutoShadows=Boolean BlueHue=Integer ' +
+    'BlueSaturation=Integer Brightness=Integer CameraProfile=Text ChromaticAberrationB=Integer ChromaticAberrationR=Integer ' +
+    'ColorNoiseReduction=Integer Contrast=Integer CropTop=Real CropLeft=Real CropBottom=Real CropRight=Real CropAngle=Real ' +
+    'CropWidth=Real CropHeight=Real CropUnits=Integer Exposure=Real GreenHue=Integer GreenSaturation=Integer HasCrop=Boolean ' +
+    'HasSettings=Boolean LuminanceSmoothing=Integer RawFileName=Text RedHue=Integer RedSaturation=Integer Saturation=Integer ' +
+    'Shadows=Integer ShadowTint=Integer Sharpness=Integer Temperature=Integer Tint=Integer ToneCurve=Seq Text ' +
+    'ToneCurveName=Text Version=Text VignetteAmount=Integer VignetteMidpoint=Integer WhiteBalance=Text',
   xmpDM5:
-    'absPeakAudioFilePath=Text album=Text altTapeName=Text altTimecode=Struct artist=Text audioModDate=Date audioSampleRate=Integer audioSampleType=Text audioChannelType=Text audioCompressor=Text beatSpliceParams=Struct composer=Text contributedMedia=Bag Struct copyright=Text duration=Struct engineer=Text fileDataRate=Rational genre=Text instrument=Text introTime=Struct key=Text logComment=Text loop=Boolean numberOfBeats=Real markers=Seq Struct metadataModDate=Date outCue=Struct projectRef=Struct pullDown=Text relativePeakAudioFilePath=Text relativeTimestamp=Struct releaseDate=Date resampleParams=Struct scaleType=Text scene=Text shotDate=Date shotLocation=Text shotName=Text speakerPlacement=Text startTimecode=Struct stretchMode=Text tapeName=Text tempo=Real timeScaleParams=Struct timeSignature=Text trackNumber=Integer videoAlphaMode=Text videoAlphaPremultipleColor=Struct videoAlphaUnityIsTransparent=Boolean videoColorSpace=Text videoCompressor=Text videoFieldOrder=Text videoFrameRate=Text videoFrameSize=Struct videoModDate=Date videoPixelDepth=Text videoPixelAspectRatio=Rational',
+    'absPeakAudioFilePath=Text album=Text altTapeName=Text altTimecode=Struct artist=Text audioModDate=Date ' +
+    'audioSampleRate=Integer audioSampleType=Text audioChannelType=Text audioCompressor=Text beatSpliceParams=Struct ' +
+    'composer=Text contributedMedia=Bag Struct copyright=Text duration=Struct engineer=Text fileDataRate=Rational genre=Text ' +
+    'instrument=Text introTime=Struct key=Text logComment=Text loop=Boolean numberOfBeats=Real markers=Seq Struct ' +
+    'metadataModDate=Date outCue=Struct projectRef=Struct pullDown=Text relativePeakAudioFilePath=Text ' +
+    'relativeTimestamp=Struct releaseDate=Date resampleParams=Struct scaleType=Text scene=Text shotDate=Date ' +
+    'shotLocation=Text shotName=Text speakerPlacement=Text startTimecode=Struct stretchMode=Text tapeName=Text tempo=Real ' +
+    'timeScaleParams=Struct timeSignature=Text trackNumber=Integer videoAlphaMode=Text videoAlphaPremultipleColor=Struct ' +
+    'videoAlphaUnityIsTransparent=Boolean videoColorSpace=Text videoCompressor=Text videoFieldOrder=Text videoFrameRate=Text ' +
+    'videoFrameSize=Struct videoModDate=Date videoPixelDepth=Text videoPixelAspectRatio=Rational',
   pdfaid: 'part=Integer conformance=Text amd=Text',
   pdfaid2: 'corr=Text',
 };

@@ -288,7 +288,9 @@ export const RilevaAI = (() => {
       re: /^Un-named$/,
       campo: 'creator',
       nome: 'docx.js',
-      cosa: 'una libreria JavaScript per creare file Word: è quella con cui claude.ai crea i documenti Word da scaricare (verificato su un file creato da claude.ai) ed è usata anche da altri assistenti AI',
+      cosa:
+        'una libreria JavaScript per creare file Word: è quella con cui claude.ai crea i documenti Word da scaricare ' +
+        '(verificato su un file creato da claude.ai) ed è usata anche da altri assistenti AI',
     },
     { re: /generated using python-pptx/i, campo: 'description', nome: 'python-pptx', cosa: 'una libreria di programmazione Python per creare presentazioni' },
     { re: /^Steve Canny$/, campo: 'lastModifiedBy', nome: 'python-pptx (autore del suo modello)', cosa: 'il nome dell’autore del modello di python-pptx' },
@@ -390,7 +392,9 @@ export const RilevaAI = (() => {
             'programma',
             'certa',
             `File creato con ${g.nome}`,
-            `Nei metadati (${k}: «${String(v).slice(0, 60)}») c’è l’impronta di ${g.cosa}. Chi scrive in Word, PowerPoint o Excel non la lascia: il file è stato generato da un programma, come fanno gli assistenti AI quando consegnano un documento.`,
+            `Nei metadati (${k}: «${String(v).slice(0, 60)}») c’è l’impronta di ${g.cosa}. Chi scrive in Word, ` +
+              `PowerPoint o Excel non la lascia: il file è stato generato da un programma, come fanno gli assistenti AI quando ` +
+              `consegnano un documento.`,
           );
       }
     for (const [k, v] of Object.entries(M))
@@ -737,7 +741,10 @@ export const RilevaAI = (() => {
           }
           R0.text = t.join('\n\n');
           R0.ocr = true;
-          R0.nota = `Il PDF è una scansione: ${M < N ? `le prime ${M} pagine sono state lette` : 'il testo è stato letto'} con il riconoscimento ottico (OCR). Gli errori di lettura pesano poco sugli indizi di stile, ma l'esito è meno certo che su un file con il testo.`;
+          R0.nota =
+            `Il PDF è una scansione: ${M < N ? `le prime ${M} pagine sono state lette` : 'il testo è stato letto'} ` +
+            `con il riconoscimento ottico (OCR). Gli errori di lettura pesano poco sugli indizi di stile, ma l'esito è meno certo che ` +
+            `su un file con il testo.`;
         } catch (e) {
           console.warn('OCR', e);
         } finally {

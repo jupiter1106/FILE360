@@ -203,7 +203,8 @@ export function modificaPannello(md) {
       pd = md.pageData.get(pi);
     const help = {
       edittext:
-        'Clicca nel testo e scrivi come in Word; tasto destro: la parola, poi il paragrafo. Le frecce passano tra i paragrafi. Sposti un paragrafo con la maniglia viola, più elementi con un rettangolo o Ctrl+clic. Esc conferma.',
+        'Clicca nel testo e scrivi come in Word; tasto destro: la parola, poi il paragrafo. Le frecce passano tra i ' +
+        'paragrafi. Sposti un paragrafo con la maniglia viola, più elementi con un rettangolo o Ctrl+clic. Esc conferma.',
       select: 'Clicca su un elemento per selezionarlo, trascinalo per spostarlo, usa il pallino per ridimensionarlo. Canc per eliminarlo.',
       text: 'Clicca dove vuoi scrivere, oppure trascina per creare una casella larga quanto vuoi (il testo va a capo da solo).',
       hl: 'Trascina sopra l’area da evidenziare.',
@@ -324,7 +325,9 @@ export function modificaPannello(md) {
             h(
               'div',
               { class: 'hint warn' },
-              `${[...new Set(r.missing)].join(' ')} non ${new Set(r.missing).size === 1 ? 'è presente' : 'sono presenti'} nel font incorporato nel PDF: per ${new Set(r.missing).size === 1 ? 'questo carattere' : 'questi caratteri'} è stato usato un carattere molto simile.`,
+              `${[...new Set(r.missing)].join(' ')} non ${new Set(r.missing).size === 1 ? 'è presente' : 'sono presenti'} ` +
+                `nel font incorporato nel PDF: per ${new Set(r.missing).size === 1 ? 'questo carattere' : 'questi caratteri'} è stato ` +
+                `usato un carattere molto simile.`,
               md.LF.state === 'unsupported'
                 ? null
                 : md.LF.state !== 'granted'
