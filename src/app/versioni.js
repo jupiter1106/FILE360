@@ -21,7 +21,7 @@ export const VERSIONI = [
     punti: [
       [
         'nuovo',
-        'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche premendo Invio: si continua a scrivere lì. «Annulla» lo riporta com’era.',
+        'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche con Invio: si continua a scrivere lì. «Annulla» lo riporta indietro.',
         'modifica',
       ],
       [
@@ -31,12 +31,12 @@ export const VERSIONI = [
       ],
       [
         'meglio',
-        'In Modifica le righe di una scansione passate alla pagina dopo restano testo: si cambiano come le altre, sempre con le lettere vere. Anche un paragrafo già modificato si divide fra due pagine.',
+        'In Modifica le righe di una scansione passate alla pagina dopo si cambiano come le altre, con le lettere vere; anche un paragrafo già modificato si divide fra due pagine.',
         'modifica',
       ],
       [
         'corretto',
-        'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre delle lettere, fili ai bordi o lettere tagliate.',
+        'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre, fili ai bordi o lettere tagliate.',
         'modifica',
       ],
     ],
