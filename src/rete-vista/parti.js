@@ -107,9 +107,11 @@ export const ST_TXT = {
 };
 // le spunte: una (partito o in attesa), due grigie (consegnato), due colorate (visualizzato); passando sopra, chi e quando
 export const SPUNTA1 =
-  '<svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><path d="M2.5 6.4l3.2 3.1L12.4 2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  '<svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><path d="M2.5 6.4l3.2 3.1L12.4 2.6" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const SPUNTA2 =
-  '<svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><path d="M1.5 6.4l3.2 3.1L11.4 2.6M7.6 9.1l.4.4 6.7-6.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  '<svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><path d="M1.5 6.4l3.2 3.1L11.4 2.6M7.6 9.1l.4.4 ' +
+  '6.7-6.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const quando = t => {
   const d = new Date(t),
     oggi = new Date();

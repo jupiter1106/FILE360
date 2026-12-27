@@ -31,7 +31,7 @@ export const vicino = verso => {
 export const numero = v => pila().indexOf(v) + 1 || attivo.S.versions.indexOf(v) + 1;
 // l'ultimo passaggio di questo strumento che c'è nel documento com'è adesso, se si può rifare (numeri, filigrana)
 export const fatto = tool => {
-  for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v;
+  for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v.passo.fai === tool ? v : null; // (una filigrana tolta non c'è)
   return null;
 };
 // ci si mette su una versione; se non è nella pila (un passaggio lasciato), la pila diventa la sua
@@ -47,8 +47,11 @@ export function mettiSu(v) {
 // Compila riceve la versione vera, con i campi, per continuare a compilarli. Scaricare e Visualizza non cambiano.
 const CON_I_CAMPI = new Set(['moduli']);
 const fileOf = id => {
-  const v = cur();
+  const v = cur(),
+    r = attivo.S?.rifare;
   if (!v) return null;
+  // un passaggio che si sta cambiando, fatto quando le pagine erano messe in un altro modo (passaggi/stati.js)
+  if (r?.bytes && r.di.tool === id) return Object.assign(fileAperto(r.bytes, v.name), { _strumento: true });
   return Object.assign(fileAperto(v.testo && !CON_I_CAMPI.has(id) ? v.testo : v.bytes, v.name), { _strumento: true });
 };
 // file del documento aperto: porta con sé i suoi byte, così openPdf usa il PDF già aperto (pdfCondiviso); _strumento: è il
@@ -62,7 +65,7 @@ export const sessionFiles = id => {
 };
 
 // pagine della versione e, se ha campi di testo compilati, la sua copia con quel testo nella pagina
-async function countPages(bytes, v) {
+export async function countPages(bytes, v) {
   try {
     const d = await pdfCondiviso(bytes);
     const n = d.numPages;
@@ -163,6 +166,19 @@ export function onOpen(id) {
 // ogni strumento che modifica il documento registra una «firma» del suo stato
 // opts.save/opts.restore: lo stato dello strumento si salva da solo e, alla ripresa, si rimette com'era
 let pendingDraft = null;
+/* lo strumento che mette le sue scelte mentre si costruisce (OCR, Migliora…) le chiede qui, appena si apre: com'era quando
+   si è fatto il passaggio che si sta cambiando, o il lavoro lasciato a metà. Poi trackTool lo sa già ripreso */
+let ripreso = null;
+export function ripresa(id) {
+  if (pendingDraft?.tool !== id) return null;
+  ripreso = pendingDraft;
+  pendingDraft = null;
+  try {
+    return JSON.parse(ripreso.state);
+  } catch {
+    return null;
+  }
+}
 
 export function trackTool(sig, opts = {}) {
   if (Stato.gen !== attivo.openGen) return;
@@ -172,6 +188,14 @@ export function trackTool(sig, opts = {}) {
   } catch {
     attivo.track = null;
   }
+  if (ripreso?.tool === Stato.strumento && attivo.track) {
+    // lasciato a metà: finché non si applica resta da salvare
+    if (ripreso.vivo === undefined) {
+      attivo.track.saveBase = '';
+      toast('Ripreso il lavoro che non avevi ancora applicato');
+    }
+  }
+  ripreso = null;
   // lavoro ripreso dopo una chiusura: lo strumento torna com'era
   if (attivo.track?.restore && pendingDraft && pendingDraft.tool === Stato.strumento) {
     const d = pendingDraft;
@@ -225,7 +249,7 @@ export function draft() {
 }
 
 // lo stato con cui si è applicato un passaggio: serve a riaprirlo per cambiarlo
-function statoOra() {
+export function statoOra() {
   try {
     const t = attivo.track,
       state = t?.gen === Stato.gen && t.save ? t.save() : null,
@@ -236,15 +260,16 @@ function statoOra() {
   }
 }
 /* si riapre lo strumento di un passaggio com'era, sulla versione di prima; applicando si rifanno anche quelli dopo */
-// stato: com'era, ricavato dal passaggio stesso quando lo strumento non l'aveva detto (azioni rapide sulle pagine)
-export function riapri(v, dopo, stato = v.stato) {
+// stato: com'era, ricavato dal passaggio stesso quando lo strumento non l'aveva detto (azioni rapide sulle pagine);
+// bytes: il documento con le pagine messe come allora, se adesso stanno in un altro modo
+export function riapri(v, dopo, stato = v.stato, bytes = null) {
   attivo.S.cur = attivo.S.versions.indexOf(v.padre);
-  attivo.S.rifare = { di: v, dopo, aperto: false };
-  pendingDraft = stato && !v.passo ? { tool: v.tool, ...stato } : null;
+  attivo.S.rifare = { di: v, dopo, aperto: false, bytes, vista: bytes && stato.vista };
+  pendingDraft = stato && !v.passo ? { tool: v.tool, state: stato.state, vivo: stato.vivo ?? null } : null;
   changed();
 }
 // ogni passaggio fatto da uno strumento si può cambiare: riaperto com'era, o da capo se non si sa com'era
-export const siCambia = v => !!v.padre && !!TOOLS[v.tool] && takesPdf(v.tool);
+export const siCambia = v => !!v.padre && !!TOOLS[v.tool] && takesPdf(v.tool) && v.passo?.fai !== 'viaFiligrana'; // (togliere non ha scelte da cambiare)
 // le scelte del passaggio che si sta cambiando, per gli strumenti che ripartono da quelle
 export const daCambiare = id => (attivo.S?.rifare?.di.tool === id ? attivo.S.rifare.di.passo : null);
 // si esce senza applicare: si torna all'ultimo passaggio, com'era
@@ -359,58 +384,54 @@ async function doApply(next) {
     }
     return true;
   }
-  return await new Promise(res => {
-    let done = false;
-    const fin = v => {
-      if (done) return;
-      done = true;
-      res(v);
-    };
+  return domanda('Modifiche non applicate', `Le modifiche fatte in «${TOOLS[tool].title}» non sono state applicate: controlla il messaggio dello strumento.`, [
+    ['Resta qui', () => false],
+    [next && TOOLS[next] ? `Vai a ${TOOLS[next].short} senza applicarle` : 'Continua senza applicarle'],
+  ]);
+}
+// una domanda con i suoi pulsanti [testo, che cosa fa (false: no), icona], l'ultimo in evidenza; chiuderla vale no
+function domanda(titolo, testo, scelte) {
+  return new Promise(res => {
     const m = modal(
       [
-        h('h3', {}, 'Modifiche non applicate'),
-        h('p', {}, `Le modifiche fatte in «${TOOLS[tool].title}» non sono state applicate: controlla il messaggio dello strumento.`),
+        h('h3', {}, titolo),
+        h('p', {}, testo),
         h(
           'div',
           { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: () => {
-                fin(false);
-                m.close();
+          scelte.map(([t, f, icona], i) =>
+            h(
+              'button',
+              {
+                class: i === scelte.length - 1 ? 'btn primary' : 'btn',
+                onclick: async () => {
+                  res((await f?.()) !== false); // conta la prima risposta
+                  m.close();
+                },
               },
-            },
-            'Resta qui',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn primary',
-              onclick: () => {
-                fin(true);
-                m.close();
-              },
-            },
-            next && TOOLS[next] ? `Vai a ${TOOLS[next].short} senza applicarle` : 'Continua senza applicarle',
+              icona && ic(icona, 15),
+              t,
+            ),
           ),
         ),
       ],
-      { width: 460, onClose: () => fin(false) },
+      { width: 480, onClose: () => res(false) },
     );
   });
 }
 
+// chi aspettava il risultato dello strumento (cambio di strumento in corso) lo riceve; false: non lo aspettava nessuno
+function consegna(outputs) {
+  const c = attivo.capture;
+  attivo.capture = null;
+  c?.resolve(outputs);
+  return !!c;
+}
 /* chiamata da showResult */
 export function onResult(outputs, opts) {
   // risultato arrivato dopo aver cambiato strumento: si ignora
   if (Busy.gen != null && Busy.gen !== Stato.gen) {
-    if (attivo.capture) {
-      const c = attivo.capture;
-      attivo.capture = null;
-      c.resolve(outputs);
-    }
+    consegna(outputs);
     return { captured: true, stale: true };
   }
   const pdfs = outputs.filter(o => /\.pdf$/i.test(o.name) && (!o.type || /pdf/.test(o.type)));
@@ -424,13 +445,7 @@ export function onResult(outputs, opts) {
   };
   if (one && EDITS.has(Stato.strumento) && attivo.S && attivo.fromSession && same(one.bytes, cur()?.bytes)) {
     markClean();
-    if (attivo.capture) {
-      const c = attivo.capture;
-      attivo.capture = null;
-      c.resolve(outputs);
-      return { captured: true };
-    }
-    return { captured: false, pushed: false, unchanged: true };
+    return consegna(outputs) ? { captured: true } : { captured: false, pushed: false, unchanged: true };
   }
   if (one && EDITS.has(Stato.strumento)) {
     if (attivo.S && attivo.fromSession)
@@ -443,12 +458,7 @@ export function onResult(outputs, opts) {
     markClean();
     pushed = true;
   }
-  if (attivo.capture) {
-    const c = attivo.capture;
-    attivo.capture = null;
-    c.resolve(outputs);
-    return { captured: true };
-  }
+  if (consegna(outputs)) return { captured: true };
   return { captured: false, pushed, quick: pushed && QUICK.has(Stato.strumento) && !window.__resultModal };
 }
 
@@ -527,60 +537,11 @@ export async function loaded(id, files) {
 // nuovo file al posto del documento aperto: conferma se ci sono versioni
 export function confirmReplace() {
   if (!many() && !dirty()) return Promise.resolve(true);
-  return new Promise(res => {
-    let done = false;
-    const fin = v => {
-      if (done) return;
-      done = true;
-      res(v);
-    };
-    const m = modal(
-      [
-        h('h3', {}, 'Chiudere il documento aperto?'),
-        h('p', {}, `«${cur().name}» ha ${plural(attivo.S.versions.length, 'versione', 'versioni')}. Se ti serve, scarica prima la versione attuale.`),
-        h(
-          'div',
-          { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: () => {
-                fin(false);
-                m.close();
-              },
-            },
-            'Annulla',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn',
-              onclick: async () => {
-                await downloadCurrent();
-                fin(true);
-                m.close();
-              },
-            },
-            ic('download', 15),
-            'Scarica e chiudi',
-          ),
-          h(
-            'button',
-            {
-              class: 'btn primary',
-              onclick: () => {
-                fin(true);
-                m.close();
-              },
-            },
-            'Chiudi documento',
-          ),
-        ),
-      ],
-      { width: 480, onClose: () => fin(false) },
-    );
-  });
+  return domanda(
+    'Chiudere il documento aperto?',
+    `«${cur().name}» ha ${plural(attivo.S.versions.length, 'versione', 'versioni')}. Se ti serve, scarica prima la versione attuale.`,
+    [['Annulla', () => false], ['Scarica e chiudi', downloadCurrent, 'download'], ['Chiudi documento']],
+  );
 }
 
 export async function closeDoc() {
@@ -615,7 +576,5 @@ export function suAltro(S, f) {
 // lo strumento ha finito senza un risultato per il documento aperto
 export function concludi() {
   markClean();
-  const c = attivo.capture;
-  attivo.capture = null;
-  c?.resolve([]);
+  consegna([]);
 }

@@ -136,6 +136,21 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     erroriDi(page);
   });
 
+  await prova('una pagina oscurata è un’immagine: cambiando il testo fatto prima si chiede, non resta scritto il vecchio in silenzio', async () => {
+    const { page } = await open(b, 'desk1440'); await carica(page);
+    await page.evaluate(async () => { await scrivi('UNO'); window.DUE = await (async () => { const F = file360.Flow, pdf = await file360.loadLib(F.pila()[0].bytes), f = await pdf.embedFont('Helvetica'); pdf.getPages().forEach((p, i) => p.drawText('DUE' + i, { x: 60, y: 100, size: 11, font: f })); return pdf.save(); })(); });
+    await scegli(page, 'oscura'); await page.waitForSelector('.tool .v-overlay'); await page.waitForTimeout(1200);
+    const r = await page.locator('.tool .v-overlay').boundingBox(); await page.mouse.move(r.x + 100, r.y + 100); await page.mouse.down(); await page.mouse.move(r.x + 260, r.y + 130, { steps: 4 }); await page.mouse.up();
+    await page.click('.stage .btn-run'); await page.waitForFunction(() => file360.Flow.pila().length === 3, null, { timeout: 40000 });
+    const u = await page.evaluate(async () => {
+      const { Passaggi } = await file360.carica('Passaggi'), l = file360.Flow.pila(), corr = Array.from({ length: (await testi(l[1])).length }, (_, i) => i);
+      const r = await Passaggi._unisci({ prima: l[1].bytes, nostro: window.DUE, loro: l[2].bytes, corr, tool: 'oscura' });
+      return { c: r.conflitti, n: corr.length, t: await testi({ bytes: r.bytes }) };
+    });
+    ok(u.c.join() === '1', 'pagine da chiedere: ' + u.c); ok(!/DUE/.test(u.t[0]) && (u.n < 2 || (/DUE1/.test(u.t[1]) && !/UNO/.test(u.t[1]))), 'testo: ' + u.t.map(x => x.slice(-60)).join(' | '));
+    erroriDi(page);
+  });
+
   await prova('Compila sopra i numeri: tolti i numeri, il modulo resta compilato', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'modulo.pdf'); await page.evaluate(() => fai('aggiungi numeri in alto'));
@@ -249,6 +264,34 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       ok((await page.evaluate(() => file360.Flow.state().n)) === 4, v + ': guardare ha cambiato il documento');
       erroriDi(page);
     }));
+  });
+
+  await prova('passaggi vicini: la pagina è già disegnata quando ci si clicca, ed è identica a quella disegnata da capo', async () => {
+    const r = await Promise.all(['desk1440', 'iphone13'].map(async v => {
+      const { page } = await open(b, v); await carica(page);
+      await page.evaluate(async () => { for (const t of ['aggiungi numeri in basso', 'filigrana BOZZA', 'ruota la 1 a destra']) await fai(t); await file360.carica('SpazioLavoro').then(m => m.SpazioLavoro.ridisegna()); });
+      let pronte = 0;
+      for (const i of [1, 2, 0, 1, 3]) {
+        await page.waitForTimeout(1500); // il tempo di prepararli
+        const x = await page.evaluate(async i => {
+          const V = file360.Viewer.current, d0 = V.doc, aspetta = async f => { for (let k = 0; !f(); k++) { if (k > 600) throw new Error('la pagina non si disegna'); await new Promise(requestAnimationFrame); } };
+          const foto = c => c && { w: c.width, h: c.height, d: c.getContext('2d').getImageData(0, 0, c.width, c.height).data };
+          // si conta quante volte il motore disegna la pagina che si guarda prima che sia a schermo
+          V.rendered = null; V.task = null; document.querySelectorAll('.sl-passo')[i].querySelector('button').click();
+          await aspetta(() => file360.Viewer.current.doc !== d0 && file360.Viewer.current.rendered);
+          const W = file360.Viewer.current, pronta = !W.task; await new Promise(r => setTimeout(r, 1200));
+          const due = () => [W.canvas, document.querySelector('.v-page[role=img] canvas')].map(foto), a = due();
+          W.tele = null; W.rendered = null; await W.render(); await aspetta(() => W.rendered);
+          const b = due(), k = a.map((p, j) => { const q = b[j]; if (!p || !q) return p || q ? 1e9 : 0; if (p.w !== q.w || p.h !== q.h) return 1e9; let n = 0; for (let z = 0; z < p.d.length; z++) if (Math.abs(p.d[z] - q.d[z]) > 40) n++; return n; });
+          return { pronta, k, riga: document.querySelector('.sl-cambi')?.innerText || '', qui: file360.Flow.pila().indexOf(file360.Flow.current()) };
+        }, i);
+        ok(!/Non riesco/.test(x.riga), `${v}, passaggio ${i}: ${x.riga}`); ok(x.qui === i && Math.max(...x.k) < 5, `${v}, passaggio ${i}: ${JSON.stringify(x)}`);
+        pronte += x.pronta;
+      }
+      erroriDi(page); ok(pronte >= 4, `${v}: già pronte solo ${pronte} su 5`);
+      return `${v} ${pronte}/5`;
+    }));
+    return `(${r.join(', ')})`;
   });
 
   await prova('matita su ogni passaggio: azioni rapide, file aggiunti, commenti e impaginazione si riaprono com’erano, e quelli dopo restano', async () => {

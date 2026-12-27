@@ -491,7 +491,8 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
           h(
             'div',
             { class: 'muted small' },
-            `Solo le ${plural(state.length, 'parola', 'parole')} lette con poca sicurezza. Correggi dove serve e premi Invio per passare alla successiva; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie una parola dal testo estratto.`,
+            `Solo le ${plural(state.length, 'parola', 'parole')} lette con poca sicurezza. Correggi dove serve e premi ` +
+              `Invio per passare alla successiva; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie una parola dal testo estratto.`,
           ),
         ),
         h(

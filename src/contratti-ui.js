@@ -479,7 +479,8 @@ export async function startContratto(stage, files = []) {
     h(
       'div',
       { class: 'ct-legal muted small' },
-      'Il contratto segue le norme indicate in ogni articolo e cambia con le tue scelte. Ogni parte si riscrive con un doppio clic. I dati restano su questo dispositivo. Per i casi particolari fallo vedere a un professionista.',
+      'Il contratto segue le norme indicate in ogni articolo e cambia con le tue scelte. Ogni parte si riscrive con un ' +
+        'doppio clic. I dati restano su questo dispositivo. Per i casi particolari fallo vedere a un professionista.',
     ),
     paper,
   );

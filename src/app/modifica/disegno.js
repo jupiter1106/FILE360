@@ -338,7 +338,9 @@ export function modificaDisegno(md) {
         )
           .map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2))
           .join(' ');
-        el.innerHTML = `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><path d="${d}${it.type === 'arrow' ? arrowHead(it) : ''}" fill="none" stroke="${it.color}" stroke-width="${it.stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        el.innerHTML =
+          `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><path d="${d}${it.type === 'arrow' ? arrowHead(it) : ''}" ` +
+          `fill="none" stroke="${it.color}" stroke-width="${it.stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         break;
       }
     }

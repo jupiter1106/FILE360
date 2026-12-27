@@ -480,7 +480,9 @@ export const Autentica = (() => {
             r: c.r,
             titolo: 'Cifre scritte con un altro programma',
             testo: c.t.trim(),
-            dettaglio: `«${c.t.trim()}» usa lo stesso carattere del resto della riga (${famiglia(princ)}), ma incorporato una seconda volta: succede quando un testo viene aggiunto o sostituito con un altro programma.`,
+            dettaglio:
+              `«${c.t.trim()}» usa lo stesso carattere del resto della riga (${famiglia(princ)}), ma ` +
+              `incorporato una seconda volta: succede quando un testo viene aggiunto o sostituito con un altro programma.`,
           });
         else if (!stessaFam && raro)
           out.push({
@@ -590,7 +592,9 @@ export const Autentica = (() => {
           rs: gruppi.map(g => g.r),
           titolo: `Testo scritto sopra la scansione (${plural(gruppi.length, 'punto', 'punti')})`,
           testo: t.slice(0, 160),
-          dettaglio: `Testo vero disegnato sopra l’immagine della pagina, non il testo invisibile dell’OCR: «${t.slice(0, 100)}». È normale per un modulo compilato al computer o per un timbro digitale; diventa sospetto se sotto c’è un riquadro che copre la scansione.`,
+          dettaglio:
+            `Testo vero disegnato sopra l’immagine della pagina, non il testo invisibile dell’OCR: «${t.slice(0, 100)}». ` +
+            `È normale per un modulo compilato al computer o per un timbro digitale; diventa sospetto se sotto c’è un riquadro che copre la scansione.`,
         });
       }
     }
@@ -634,7 +638,9 @@ export const Autentica = (() => {
         r: q.r,
         titolo: 'Testo coperto da un riquadro bianco',
         testo: t.slice(0, 120),
-        dettaglio: `Sotto un rettangolo bianco disegnato dopo il testo c’è ancora la scritta «${t.slice(0, 80)}», che non si vede più: è il modo più semplice di «cancellare» un dato e scriverne un altro sopra.`,
+        dettaglio:
+          `Sotto un rettangolo bianco disegnato dopo il testo c’è ancora la scritta «${t.slice(0, 80)}», che ` +
+          `non si vede più: è il modo più semplice di «cancellare» un dato e scriverne un altro sopra.`,
       });
     }
     return { segni: out, scansione };
@@ -740,14 +746,17 @@ export const Autentica = (() => {
         add(
           'forte',
           'Il testo è stato cambiato dopo la firma digitale',
-          `Dopo la firma${g.nome ? ' di ' + g.nome : ''}${g.quando ? ' del ' + new Date(g.quando).toLocaleDateString('it-IT') : ''} il file è stato salvato di nuovo e il testo ${df.testo.length === 1 ? 'della pagina ' + df.testo[0] : df.testo.length ? 'delle pagine ' + df.testo.join(', ') : ''}${df.pagine ? (df.testo.length ? ' e ' : '') + 'il numero di pagine' : ''} è cambiato. La firma vale solo per la versione firmata, che puoi recuperare qui sotto.`,
+          `Dopo la firma${g.nome ? ' di ' + g.nome : ''}${g.quando ? ' del ' + new Date(g.quando).toLocaleDateString('it-IT') : ''} ` +
+            `il file è stato salvato di nuovo e il testo ${df.testo.length === 1 ? 'della pagina ' + df.testo[0] : df.testo.length ? 'delle pagine ' + df.testo.join(', ') : ''}${df.pagine ? (df.testo.length ? ' e ' : '') + 'il numero di pagine' : ''} ` +
+            `è cambiato. La firma vale solo per la versione firmata, che puoi recuperare qui sotto.`,
           { versione: kv },
         );
       else
         add(
           'info',
           'Aggiunte dopo la firma digitale',
-          `Dopo la firma${g.nome ? ' di ' + g.nome : ''} sono stati aggiunti ${df && (df.annAgg || df.campi) ? 'annotazioni o campi compilati' : 'altre firme, marche temporali o dati di verifica'}: il testo firmato non è cambiato.`,
+          `Dopo la firma${g.nome ? ' di ' + g.nome : ''} sono stati aggiunti ${df && (df.annAgg || df.campi) ? 'annotazioni o campi compilati' : 'altre firme, marche temporali o dati di verifica'}: ` +
+            `il testo firmato non è cambiato.`,
           { versione: kv },
         );
     }
@@ -789,7 +798,8 @@ export const Autentica = (() => {
       add(
         'medio',
         'Le due date di modifica del file non coincidono',
-        `Il PDF scrive la data di modifica in due punti: ${quando(D.modificatoInfo)} e ${quando(D.modificatoXmp)}. Un programma che salva il file aggiorna entrambe; una sola cambiata indica un intervento parziale.`,
+        `Il PDF scrive la data di modifica in due punti: ${quando(D.modificatoInfo)} e ${quando(D.modificatoXmp)}. Un ` +
+          `programma che salva il file aggiorna entrambe; una sola cambiata indica un intervento parziale.`,
       );
     if (D.creato && D.modificato && D.modificato - D.creato > 120000 && versioni.length === 1)
       add(
@@ -801,7 +811,9 @@ export const Autentica = (() => {
       add(
         cambi.length ? 'medio' : 'info',
         `Salvato con ${prod.n}`,
-        `${crea ? `Creato con ${crea.n}, poi` : 'Il file è stato'} salvato con ${prod.n}, un programma che permette di cambiare il testo dei PDF. Non è una prova di modifica (lo si usa anche per unire, ruotare o comprimere), ma è il passaggio in cui una modifica può avvenire.`,
+        `${crea ? `Creato con ${crea.n}, poi` : 'Il file è stato'} salvato con ${prod.n}, un programma che permette di ` +
+          `cambiare il testo dei PDF. Non è una prova di modifica (lo si usa anche per unire, ruotare o comprimere), ma è il ` +
+          `passaggio in cui una modifica può avvenire.`,
       );
     if (prod && prod.k === 'stampa')
       add(
@@ -1233,12 +1245,15 @@ export async function startAutentica(stage, files = []) {
       h(
         'p',
         { class: 'small muted' },
-        'Molti programmi, quando salvano un PDF modificato, aggiungono la nuova versione in coda al file lasciando dentro la precedente: qui le versioni vengono recuperate e confrontate. Si controllano anche date e programmi dei metadati, i caratteri di ogni riga, il testo nascosto e ciò che è stato disegnato sopra le scansioni.',
+        'Molti programmi, quando salvano un PDF modificato, aggiungono la nuova versione in coda al file lasciando dentro ' +
+          'la precedente: qui le versioni vengono recuperate e confrontate. Si controllano anche date e programmi dei metadati, i ' +
+          'caratteri di ogni riga, il testo nascosto e ciò che è stato disegnato sopra le scansioni.',
       ),
       h(
         'p',
         { class: 'small muted' },
-        'Nessun controllo automatico può garantire che un PDF sia autentico: un file ristampato o ricreato da zero non porta tracce. Per i documenti importanti chiedi l’originale a chi l’ha emesso. Tutto avviene su questo dispositivo.',
+        'Nessun controllo automatico può garantire che un PDF sia autentico: un file ristampato o ricreato da zero non ' +
+          'porta tracce. Per i documenti importanti chiedi l’originale a chi l’ha emesso. Tutto avviene su questo dispositivo.',
       ),
     );
   }

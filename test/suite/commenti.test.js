@@ -1,0 +1,128 @@
+// Commenti già nel file (src/office/commenti.js e commenti/): un PDF commentato in un altro programma si apre in «Commenti e
+// note» con tutti i suoi commenti, che si cambiano, si tolgono e ricevono risposta. Si controlla il file che ne esce: la
+// risposta è legata al commento (IRT, come la scrive Acrobat), il testo con gli stili di prima non resta, un commento tolto se ne
+// va con finestrella, risposte e stati, quelli bloccati restano com'erano, e sulla pagina si vede il risultato. Anche su
+// pagine girate, e al telefono i pulsanti dei commenti stanno su una riga sola. Nessun errore in console.
+const { chromium, open, openTool, closeAll } = require('../lib');
+const fs = require('fs'), os = require('os'), path = require('path');
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const { PDFDocument, PDFHexString, PDFString, PDFName, degrees } = require('pdf-lib');
+
+// un documento con i commenti come li scrive Acrobat (nomi inventati); giro: rotazione delle pagine
+async function commentato(giro = 0) {
+  const pdf = await PDFDocument.load(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'contratto.pdf'))), c = pdf.context, p = pdf.getPage(0);
+  const T = s => PDFHexString.fromText(s), S = s => PDFString.of(s), d = { T: T('Anna Verdi'), P: p.ref, M: S('D:20261201093000'), CreationDate: S('D:20261201093000') };
+  if (giro) pdf.getPages().forEach(x => x.setRotation(degrees(giro)));
+  const nota = c.nextRef(), pop = c.nextRef();
+  c.assign(nota, c.obj({ Type: 'Annot', Subtype: 'Text', Rect: [400, 700, 420, 720], C: [1, 0.82, 0], F: 28, Name: 'Comment', Contents: T('Il prezzo va rivisto'), RC: T('<?xml version="1.0"?><body><p>Il prezzo va rivisto</p></body>'), NM: S('a-1'), Popup: pop, ...d }));
+  c.assign(pop, c.obj({ Type: 'Annot', Subtype: 'Popup', Rect: [430, 600, 600, 700], Parent: nota, F: 28 }));
+  const risp = c.register(c.obj({ Type: 'Annot', Subtype: 'Text', Rect: [400, 700, 420, 720], F: 30, Contents: T('Sono d’accordo'), NM: S('a-2'), IRT: nota, ...d, T: T('Luca Neri') }));
+  const stato = c.register(c.obj({ Type: 'Annot', Subtype: 'Text', Rect: [400, 700, 420, 720], F: 30, Contents: T('Accettato da Luca'), State: T('Accepted'), StateModel: T('Review'), IRT: nota, ...d }));
+  const riga = c.register(c.obj({ Type: 'Annot', Subtype: 'Highlight', Rect: [58, 755, 330, 775], QuadPoints: [58, 775, 330, 775, 58, 755, 330, 755], C: [1, 1, 0], F: 4, ...d }));
+  const libero = c.register(c.obj({ Type: 'Annot', Subtype: 'FreeText', Rotate: giro, Rect: giro % 180 ? [300, 300, 330, 420] : [300, 300, 420, 330], C: [1, 1, 0.8], F: 4, Contents: T('Aggiungere la penale'), RC: T('<body>Aggiungere la penale</body>'), DA: S('0.1 0.2 0.8 rg /Helv 12 Tf'), NM: S('a-4'), ...d }));
+  const fermo = c.register(c.obj({ Type: 'Annot', Subtype: 'Square', Rect: [60, 400, 200, 460], C: [1, 0, 0], F: 132, Contents: T('Non toccare questo'), NM: S('a-5'), ...d }));
+  p.node.set(PDFName.of('Annots'), c.obj([nota, pop, risp, stato, riga, libero, fermo]));
+  const f = path.join(os.tmpdir(), `file360-commentato-${process.pid}-${giro}.pdf`);
+  fs.writeFileSync(f, await pdf.save());
+  return f;
+}
+
+(async () => {
+  const b = await chromium.launch(), fatti = [];
+  let fallito = 0;
+  const solo = process.argv[2];
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, 4).join('\n     ')}`); } };
+  const apri = async (vista, giro) => {
+    const f = await commentato(giro); fatti.push(f);
+    const { page } = await open(b, vista); await page.evaluate(() => { localStorage.setItem('file360.annota.autore', 'Zoe Prova'); });
+    await openTool(page, 'annota', []); await page.waitForSelector('.dz-input', { state: 'attached' }); await page.locator('.dz-input').first().setInputFiles(f);
+    await page.waitForSelector('.an-gia', { timeout: 20000 });
+    return page;
+  };
+  const riga = (p, t) => p.locator('.an-gia', { hasText: t });
+  // quello che c'è nel file di adesso, letto con pdf-lib: tipo, testo, autore, a chi risponde, se ha ancora il testo con gli stili
+  const leggi = async p => { const u = await p.evaluate(() => Array.from(file360.Flow.current().bytes)); const pdf = await PDFDocument.load(Uint8Array.from(u)), v = (d, k) => d.lookup(PDFName.of(k));
+    const l = (pdf.getPage(0).node.Annots()?.asArray() || []).map(r => ({ r: String(r), d: pdf.context.lookup(r) }));
+    return { l: l.map(({ r, d }) => ({ r, tipo: v(d, 'Subtype').toString().slice(1), testo: v(d, 'Contents')?.decodeText() || '', di: v(d, 'T')?.decodeText(), su: String(d.get(PDFName.of('IRT')) || ''), rc: d.has(PDFName.of('RC')), rect: v(d, 'Rect').asArray().map(x => x.asNumber()), rt: String(v(d, 'RT') || '') })), tutto: pdf.context.enumerateIndirectObjects().filter(([, o]) => o.get?.(PDFName.of('Subtype')) && /Text|Popup/.test(String(o.get(PDFName.of('Subtype'))))).length }; };
+  const applica = async p => { await p.click('.stage .btn-run'); await p.waitForFunction(() => file360.Flow.state()?.n >= 1 && document.querySelector('.scrim:not(.busy) .modal.res'), null, { timeout: 30000 }); };
+  // quanti punti colorati (né bianchi né grigi) si vedono in un riquadro della pagina, in punti
+  const colore = (p, x, y, w, h) => p.evaluate(([x, y, w, h]) => { const V = file360.Viewer.current, k = V.k, d = V.canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 60) n++; return n; }, [x, y, w, h]);
+
+  await prova('ogni commento del file ha modifica, elimina e rispondi; il file che ne esce ha tutto', async () => {
+    const p = await apri('desk1280');
+    ok((await p.locator('.an-gia').count()) === 4, 'commenti nell’elenco: ' + await p.locator('.an-gia').count());
+    const t = await p.locator('.an-list').innerText();
+    ok(/Anna Verdi/.test(t) && /Sono d’accordo/.test(t) && !/Accettato da/.test(t), t); await p.waitForFunction(() => /«Pagina 1 di 3»/.test(document.querySelector('.an-list').innerText), null, { timeout: 5000 });
+    ok(await p.locator('.stage .btn-run').isDisabled(), '«Salva» acceso senza modifiche');
+    for (const x of ['Il prezzo', 'Pagina 1 di 3', 'Aggiungere la penale']) for (const k of ['Modifica', 'Elimina', 'Rispondi']) ok(await riga(p, x).locator(`button[aria-label^="${k}: "]`).first().isEnabled(), `${k} su «${x}»`);
+    // bloccato da chi l'ha scritto: si può solo rispondere
+    ok(await riga(p, 'Non toccare').locator('button[aria-label^="Bloccato"]').count() === 2 && await riga(p, 'Non toccare').locator('button[aria-label^="Rispondi: "]').isEnabled(), 'commento bloccato');
+    // cambia la nota e il testo sulla pagina (più lungo del riquadro), rispondi alla nota, togli la risposta di prima
+    await riga(p, 'Il prezzo').locator('button[aria-label="Modifica: Nota, pagina 1"]').click(); await p.waitForTimeout(100); await p.keyboard.type(' entro marzo');
+    await riga(p, 'Aggiungere').locator('button[aria-label^="Modifica: "]').click(); await p.waitForTimeout(100); await p.keyboard.type(' per ogni giorno di ritardo nella consegna\nCome da accordi');
+    ok(/Come da accordi/.test(await p.locator('.v-overlay .an-box').innerText()), 'il testo cambiato non si vede sulla pagina');
+    await p.locator('.an-gia button[aria-label="Rispondi: Nota, pagina 1"]').click(); await p.waitForTimeout(100); await p.keyboard.type('Va bene così');
+    await p.locator('.an-gia button[aria-label^="Elimina: risposta di Luca Neri"]').click();
+    ok(!/Sono d’accordo/.test(await p.locator('.an-list').innerText()), 'risposta tolta ancora in elenco');
+    // togli l'evidenziatura: sparisce subito dalla pagina, «Annulla» la rimette
+    const y = await p.evaluate(() => file360.Viewer.current.vh - 773), giallo = await colore(p, 60, y, 200, 14); ok(giallo > 500, 'evidenziatura non disegnata: ' + giallo);
+    await p.locator('.an-gia button[aria-label="Elimina: Evidenziato, pagina 1"]').click(); await p.waitForTimeout(700); ok((await colore(p, 60, y, 200, 14)) === 0, 'evidenziatura tolta ancora sulla pagina');
+    await p.keyboard.press('Escape'); await p.locator('.side button', { hasText: 'Annulla' }).first().click(); await p.waitForTimeout(700); ok((await colore(p, 60, y, 200, 14)) === giallo, '«Annulla» non la rimette');
+    await p.locator('.side button', { hasText: 'Ripeti' }).first().click(); await p.waitForTimeout(200);
+    await applica(p);
+    const { l } = await leggi(p), nota = l.find(x => /^Il prezzo/.test(x.testo)), risposta = l.find(x => x.testo === 'Va bene così'), lib = l.find(x => x.tipo === 'FreeText');
+    ok(nota.testo === 'Il prezzo va rivisto entro marzo' && nota.di === 'Anna Verdi' && !nota.rc, JSON.stringify(nota));
+    ok(risposta && risposta.tipo === 'Text' && risposta.su === nota.r && risposta.rt === '/R' && risposta.di === 'Zoe Prova', JSON.stringify(risposta));
+    ok(/ritardo nella consegna\nCome da accordi$/.test(lib.testo) && !lib.rc && lib.rect[1] < 300 && lib.rect[3] === 330, JSON.stringify(lib));
+    ok(!l.some(x => /Sono d’accordo/.test(x.testo)) && !l.some(x => x.tipo === 'Highlight') && l.some(x => x.testo === 'Non toccare questo'), JSON.stringify(l));
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+  await prova('un commento tolto se ne va con finestrella, risposte e stati, anche da dentro il file', async () => {
+    const p = await apri('desk1280'), prima = await leggi(p);
+    await p.locator('.an-gia button[aria-label="Elimina: Nota, pagina 1"]').click(); await applica(p);
+    const { l, tutto } = await leggi(p);
+    ok(l.map(x => x.tipo).sort().join() === 'FreeText,Highlight,Square', JSON.stringify(l)); ok(prima.tutto - tutto === 4, `restano oggetti nascosti: ${prima.tutto} → ${tutto}`);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+  await prova('un clic o un tocco su un commento del file lo sceglie nell’elenco, senza aggiungerne altri', async () => {
+    for (const v of ['desk1280', 'iphone13']) {
+      const p = await apri(v), { k, vh } = await p.evaluate(() => ({ k: file360.Viewer.current.cur, vh: file360.Viewer.current.vh }));
+      for (const [x, y, t] of [[120, 765, 'Evidenziato'], [330, 315, 'Testo sulla pagina'], [410, 710, 'Nota']]) {
+        await p.evaluate(y => { const s = file360.Viewer.current.scroll; for (let e = s.parentElement; e; e = e.parentElement) e.scrollTop = 0; s.scrollTop = Math.max(0, y - s.clientHeight / 2); }, (vh - y) * k); await p.waitForTimeout(150); const box = await p.locator('.tool .v-overlay').boundingBox(), q = [box.x + x * k, box.y + (vh - y) * k];
+        await (v === 'iphone13' ? p.touchscreen.tap(...q) : p.mouse.click(...q)); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => ({ sel: document.querySelector('.an-row.sel')?.innerText || '', n: document.querySelectorAll('.an-row').length }));
+        ok(r.sel.startsWith(t) && r.n === 4, `${v}, ${t}: ${JSON.stringify(r)}`);
+      }
+      ok(!p.errs.length, p.errs.join('\n'));
+    }
+  });
+  await prova('pagine girate: nuovi commenti e testi cambiati dritti e al loro posto', async () => {
+    for (const giro of [90, 180, 270]) {
+      const p = await apri('desk1280', giro);
+      const box = await p.locator('.tool .v-overlay').boundingBox(), k = await p.evaluate(() => file360.Viewer.current.cur);
+      await p.locator('.an-modes button', { hasText: 'Testo' }).click(); await p.mouse.move(box.x + 100 * k, box.y + 60 * k); await p.mouse.down(); await p.mouse.move(box.x + 300 * k, box.y + 90 * k, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(200); await p.keyboard.type('Scritto qui');
+      await riga(p, 'Aggiungere').locator('button[aria-label^="Modifica: "]').click(); await p.waitForTimeout(100); await p.keyboard.type(' e altro testo che va a capo');
+      const atteso = await p.evaluate(() => { const V = file360.Viewer.current, o = V.overlay.getBoundingClientRect(); return [...V.overlay.querySelectorAll('.an-box')].map(e => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.width, r.height].map(v => v / V.cur); }); });
+      await applica(p);
+      // riaperto: i testi si vedono negli stessi riquadri, scritti da sinistra a destra (il testo occupa l'alto a sinistra)
+      const r = await p.evaluate(async att => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise, pg = await d.getPage(1), an = await pg.getAnnotations(), vp = pg.getViewport({ scale: 2 }), v1 = pg.getViewport({ scale: 1 }), c = new OffscreenCanvas(vp.width, vp.height), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise;
+        return an.filter(a => a.subtype === 'FreeText').map(a => { const q = v1.convertToViewportRectangle(a.rect), l = Math.min(q[0], q[2]), t = Math.min(q[1], q[3]), w = Math.abs(q[2] - q[0]), h = Math.abs(q[3] - q[1]);
+          const scuri = (X, Y, W, H) => { const D = x.getImageData(X * 2, Y * 2, W * 2, H * 2).data; let n = 0; for (let i = 0; i < D.length; i += 4) if (D[i] + D[i + 1] + D[i + 2] < 500) n++; return n; };
+          return { t: a.contentsObj.str, vicino: Math.min(...att.map(b => Math.abs(b[0] - l) + Math.abs(b[1] - t) + Math.abs(b[2] - w))), alto: scuri(l + 3, t + 3, w * 0.45, 13), basso: scuri(l + w * 0.75, t + h - 6, w * 0.2, 4) }; }); }, atteso);
+      ok(r.length === 2 && r.every(x => x.vicino < 4 && x.alto > 60 && x.basso < 20), giro + '°: ' + JSON.stringify(r)); ok(!p.errs.length, p.errs.join('\n')); await closeAll();
+    }
+  });
+  await prova('telefono, anche 320 px: i cinque pulsanti su una riga, uguali; modifica, elimina e rispondi si toccano bene', async () => {
+    for (const v of ['w320', 'iphone13']) {
+      const p = await apri(v), W = p.viewportSize().width;
+      const r = await p.locator('.an-modes button').evaluateAll(l => l.map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.height].map(Math.round); }));
+      ok(r.length === 5 && new Set(r.map(x => x[1])).size === 1 && new Set(r.map(x => x[3])).size === 1 && r.every(x => x[0] >= 0 && x[2] <= W && x[3] >= 44), v + ': ' + JSON.stringify(r));
+      await p.locator('.an-gia button[aria-label^="Rispondi: Nota"]').tap(); await p.waitForTimeout(200); await p.keyboard.type('Ok');
+      const t = await p.locator('.an-gia button').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(b => b.width < 40 || b.height < 40 || b.right > innerWidth).length); ok(t === 0, `${v}: ${t} pulsanti piccoli o tagliati`);
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la pagina scorre di lato'); ok(!p.errs.length, p.errs.join('\n')); await closeAll();
+    }
+  });
+
+  await closeAll(); await b.close(); fatti.forEach(f => fs.rmSync(f, { force: true }));
+  if (fallito) process.exit(1);
+})();

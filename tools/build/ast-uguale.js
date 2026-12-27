@@ -26,6 +26,8 @@ const pulisci = n => {
     const it = [], g = x => { if (x.type === 'LogicalExpression' && x.operator === n.operator) { g(x.left); g(x.right); } else it.push(pulisci(x)); };
     g(n); return { catena: n.operator, it };
   }
+  const t = testoUnito(n);
+  if (t) return { testo: t.fissi, valori: t.valori.map(pulisci) };
   const o = {};
   for (const k of Object.keys(n).sort()) {
     if (['start', 'end', 'range', 'loc', 'raw', 'comments', 'tokens'].includes(k)) continue;
@@ -36,6 +38,19 @@ const pulisci = n => {
   }
   return o;
 };
+/* Un testo fatto solo di stringhe e modelli `…` uniti con + (tools/build/righe-lunghe.js) è lo stesso testo intero:
+   'a b' + 'c' = 'a bc', `x ${v} ` + `y` = `x ${v} y` (v si converte nel modello come prima). Ritorna i pezzi fissi e i
+   valori, o null se il nodo non è un testo così. */
+function testoUnito(n) {
+  if (n.type === 'Literal' && typeof n.value === 'string') return { fissi: [n.value], valori: [] };
+  if (n.type === 'TemplateLiteral') return { fissi: n.quasis.map(q => q.value.cooked), valori: n.expressions };
+  if (n.type !== 'BinaryExpression' || n.operator !== '+') return null;
+  const a = testoUnito(n.left), b = a && testoUnito(n.right);
+  if (!b) return null;
+  const fissi = [...a.fissi];
+  fissi[fissi.length - 1] += b.fissi[0];
+  return { fissi: [...fissi, ...b.fissi.slice(1)], valori: [...a.valori, ...b.valori] };
+}
 const albero = t => JSON.stringify(pulisci(espree.parse(t, { ecmaVersion: 2024, sourceType: 'module' })));
 
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, maxBuffer: 1 << 28 }).toString();

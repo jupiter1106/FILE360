@@ -102,6 +102,16 @@ export async function mappaPagine(prima, dopo, tool, letti = new Map()) {
   return mappa(await guarda(prima, letti), await guarda(dopo, letti), tool);
 }
 
+// come sta ogni pagina: { rot, media, crop }
+export async function misure(bytes, letti) {
+  const d = await guarda(bytes, letti),
+    lati = x => (x instanceof PDFLib.PDFArray ? x.asArray().map(n => d.ctx.lookup(n)?.asNumber?.() ?? 0) : null);
+  return d.pagine.map(x => {
+    const media = lati(d.ctx.lookup(x.v('MediaBox'))) || [0, 0, 612, 792];
+    return { rot: ((x.rot % 360) + 360) % 360, media, crop: lati(d.ctx.lookup(x.v('CropBox'))) || media };
+  });
+}
+
 /* prima, nostro, loro: byte dei PDF; corr: per ogni pagina di «nostro», quale pagina di «prima» è (null: non c'era).
    → { bytes, corr: per ogni pagina del risultato quale pagina di «loro» è, conflitti: pagine di «loro» rimaste com'erano,
        tutto: true se il conflitto riguarda il documento intero } */

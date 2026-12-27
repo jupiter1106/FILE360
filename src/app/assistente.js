@@ -3,7 +3,7 @@ import { canvasToBytes, carica, fmtSize, modal, plural, showResult, stripExt, to
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
-import { Impose } from './impagina.js';
+import { Impose } from './impose.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, degrees, pdfDocument } from './librerie.js';
 import { nav } from './navigazione.js';
@@ -238,11 +238,19 @@ export const Pipeline = pigro(() => {
       doc.pdfjs.destroy?.();
     }
   }
-  async function pdfa(bytes, name, part = 1, onProgress = () => {}) {
+  async function pdfa(bytes, name, part = 1, onProgress = () => {}, opz = {}) {
     const { pdfaMake } = await carica('pdfaMake');
     const doc = await openPdf(new File([bytes], name, { type: 'application/pdf' }));
     try {
-      const r = await pdfaMake(bytes, doc.pdfjs, { part, mode: 'auto', dpi: 200, quality: 0.85, check: () => Busy.check(), onProgress: f => onProgress(f) });
+      const r = await pdfaMake(bytes, doc.pdfjs, {
+        part,
+        mode: 'auto',
+        dpi: 200,
+        quality: opz.dpi >= 300 ? 0.88 : 0.85,
+        ...opz,
+        check: () => Busy.check(),
+        onProgress: f => onProgress(f),
+      });
       return { bytes: r.bytes, rebuilt: r.report.rebuilt.length, already: !!r.already, valid: !!r.check?.valid };
     } finally {
       doc.pdfjs.destroy?.();

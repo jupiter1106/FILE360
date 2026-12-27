@@ -3,6 +3,7 @@ import { DPR, iconBtn, plural } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
 import { h, ic } from '../fondamenta.js';
 import { cambiate } from './unione.js';
+import { disegnata, tieni } from './vicini.js';
 /* Passaggi › vedi che cosa ha cambiato un passaggio, dentro Visualizza: una riga sopra le pagine dice quante ne ha toccate e le
    scorre, le miniature di quelle pagine hanno un segno, sulla pagina sono cerchiati i punti diversi. Dove c'è posto (computer)
    la pagina di prima e quella di dopo stanno una accanto all'altra, nello stesso riquadro: scorrono e si ingrandiscono
@@ -97,7 +98,7 @@ const frase = (r, v) => {
   return `${v.label}: ${l.join(', ') || 'le pagine si vedono come prima'}`;
 };
 
-const PER_DUE = 620; // sotto questa larghezza due pagine affiancate non si leggono
+export const PER_DUE = 620; // sotto questa larghezza due pagine affiancate non si leggono
 const etichetta = (t, sopra) =>
   h(
     'span',
@@ -259,11 +260,20 @@ export function confronta({ viewer, v, chiuso }) {
     const p = await apriPrima().then(d => d.pdfjs.getPage(n));
     if (via || g !== giro) return;
     const { width: w, height: a } = p.getViewport({ scale: 1 }),
-      k = viewer.misura(w, a);
+      k = viewer.scala(w, a);
     misure(w * k, a * k);
     velo.replaceChildren(...(tolta ? [] : (punti.get(viewer.page) || []).map(x => cerchio(x, k))), etichetta(tolta ? `Prima · pagina ${n}` : 'Prima'));
     const come = `${n}@${k * DPR()}`;
     if (come === fatto) return;
+    const metti = c => {
+      tela.width = c.width;
+      tela.height = c.height;
+      tela.getContext('2d').drawImage(c, 0, 0);
+      fatto = come;
+    };
+    const gia = disegnata(v.padre, n, k * DPR());
+    if (gia) metti(gia.c);
+    if (gia?.giusta) return;
     const vp = p.getViewport({ scale: k * DPR() }),
       c = h('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height) });
     disegno?.cancel();
@@ -275,10 +285,8 @@ export function confronta({ viewer, v, chiuso }) {
       throw e;
     }
     if (via || g !== giro) return;
-    tela.width = c.width;
-    tela.height = c.height;
-    tela.getContext('2d').drawImage(c, 0, 0);
-    fatto = come;
+    metti(c);
+    tieni(v.padre, n, k * DPR(), c);
   }
   const errore = e => {
     if (via) return;
@@ -304,7 +312,7 @@ export function confronta({ viewer, v, chiuso }) {
     else foglio.remove();
     viewer.pageEl.style.margin = due ? 'auto auto auto 10px' : '';
     viewer.accanto = due ? () => accanto().catch(errore) : null;
-    if (prima || due) await apriPrima().catch(errore);
+    if (prima) await apriPrima().catch(errore);
     if (!via) viewer.render();
   }
   // due pagine dove c'è posto: allargando o stringendo la finestra si adatta da sé
@@ -355,6 +363,7 @@ export function confronta({ viewer, v, chiuso }) {
   const daMiniatura = () => tolta && ((tolta = null), viewer.render());
   viewer.thumbs.addEventListener('click', daMiniatura);
 
+  posto();
   cosaCambia(v)
     .then(x => {
       if (via) return;
@@ -405,16 +414,6 @@ export function confronta({ viewer, v, chiuso }) {
         viewer.refresh();
         if (viewer.rendered) cerchia().catch(e => via || console.warn('confronto', e));
       }
-      // chi guarda un passaggio di solito ne guarda altri: i più vicini si preparano intanto, uno alla volta
-      const l = Flow.pila(),
-        io = l.indexOf(v),
-        altri = l
-          .slice(1)
-          .filter(p => !fatti.has(p) && p.bytes.length < 3e6)
-          .sort((p, q) => Math.abs(l.indexOf(p) - io) - Math.abs(l.indexOf(q) - io))
-          .slice(0, 6);
-      const prepara = () => !via && altri.length && cosaCambia(altri.shift()).then(() => setTimeout(prepara, 60), prepara);
-      setTimeout(prepara, 400);
     })
     .catch(e => {
       if (via) return;
