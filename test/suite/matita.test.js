@@ -140,6 +140,29 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       return `${esiti.length} strumenti`;
     });
 
+  await prova('cambiando: chi dà più file (OCR) rifà quelli dopo e la finestra mostra il documento finito; una pagina duplicata cambiando «Pagine» non si perde', async () => {
+    const testi = p => p.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise, r = []; for (let i = 1; i <= d.numPages; i++) r.push((await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' ')); return r; });
+    await Promise.all([
+      (async () => {
+        const p = await apri('scansione.pdf');
+        await scegli(p, 'ocr'); await applica(p, 2); await p.waitForTimeout(500); await p.evaluate(() => fai('aggiungi numeri in basso')); await quanti(p, 3); await p.waitForTimeout(500);
+        await matita(p, 1); await p.locator('.stage .seg button', { hasText: 'Veloce' }).click(); await p.click('.stage .btn-run');
+        await p.waitForSelector('.modal.res', { timeout: 60000 }); await quanti(p, 3);
+        ok((await p.evaluate(() => file360.Flow.pila().map(v => v.tool).join())) === ',ocr,numeri', 'passaggi: ' + await p.evaluate(() => file360.Flow.pila().map(v => v.tool).join()));
+        ok(await p.evaluate(() => JSON.parse(file360.Flow.pila()[1].stato.state).quality === 'fast'), 'la scelta nuova non resta'); const t = await testi(p); ok(/\b1\b/.test(t[0].slice(-12)) && t[0].length > 100, 'numeri o testo persi: ' + t[0].slice(-60));
+        ok(!p.errs.length, p.errs.join('\n'));
+      })(),
+      (async () => {
+        const p = await apri('contratto.pdf');
+        await p.evaluate(() => fai('ruota la 3 a destra')); await quanti(p, 2); await p.evaluate(() => fai('!UNO')); await p.waitForTimeout(400);
+        await p.evaluate(() => { file360.Flow.vediPagina(1); }); await matita(p, 1); await p.waitForSelector('.ord-zona .card'); await p.locator('.ord-zona .card').nth(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: /Duplica/ }).first().click().catch(async () => { await p.getByText('Duplica', { exact: false }).first().click(); }); await p.waitForFunction(() => document.querySelectorAll('.ord-zona .card').length === 4);
+        await p.click('.stage .btn-run'); await p.waitForFunction(() => file360.Flow.pila().length === 3 && file360.Flow.state().n >= 5); const t = await testi(p);
+        ok(t.length === 4 && /Pagina 2/.test(t[1]) && /Pagina 2/.test(t[2]) && /UNO1/.test(t[1]) && /Pagina 3/.test(t[3]) && /UNO2/.test(t[3]), t.map(x => x.slice(0, 50) + '…' + x.slice(-8)).join(' | '));
+        ok(!p.errs.length, p.errs.join('\n'));
+      })(),
+    ]);
+  });
+
   await closeAll(); await b.close();
   console.log(fallito ? `\n${fallito} prove fallite` : '\nla matita ricorda: tutte le prove superate');
   process.exit(fallito ? 1 : 0);

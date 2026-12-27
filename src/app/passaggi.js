@@ -63,7 +63,8 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
     const dov = await finita(l[k - 1], prima, letti),
       m = await mappa(l[k - 1], nuovo, letti),
       stesse = m.includes(null) ? await mappaPagine(prima.bytes, nostro, 'ordina', letti) : [];
-    corr = m.map((b, i) => (b == null ? stesse[i] : dov(b)));
+    // una pagina duplicata: la prima copia porta avanti i passaggi dopo, le altre sono pagine nuove
+    corr = m.map((b, i) => (b == null ? stesse[i] : dov(b))).map((b, i, l) => (l.indexOf(b) < i ? null : b));
   } else corr = await mappa(prima, prima);
   for (let j = vecchio ? k + 1 : k; j < l.length; j++) {
     const v = l[j];
