@@ -974,7 +974,6 @@ export function vedi() {
     document.title = `${v.name} · file360`;
     infoP.textContent = riga(v.pages);
     sub.off();
-    sub = osserva();
     openPdf(Flow.fileAperto(v.bytes, v.name)).then(
       d => {
         if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
@@ -985,7 +984,8 @@ export function vedi() {
         vista = { ...vista, v, via: null };
         viewer.tele = conPassaggi?.teleDi(v);
         if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);
-        viewer.cambia(d, confrontaQui);
+        // l'analisi del documento aspetta che la pagina sia a schermo
+        viewer.cambia(d, confrontaQui).then(() => g === Stato.gen && vista && (sub = osserva()));
         prima.pdfjs.destroy?.();
       },
       e => g === Stato.gen && corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.')),
