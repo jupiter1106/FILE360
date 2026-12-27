@@ -243,7 +243,8 @@ export class Viewer {
     this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
     this.refresh();
     this.accanto?.(this);
-    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(this.noForms ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS } : {}) });
+    const come = this.noForms ? 'ENABLE_FORMS' : this.note; // note: chi sceglie quali annotazioni si vedono (office/commenti.js)
+    this.task = page.render({ canvasContext: ctx, viewport: vp, ...(come ? { annotationMode: pdfjsLib.AnnotationMode[come] } : {}) });
     try {
       await this.task.promise;
     } catch (e) {
