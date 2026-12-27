@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, fx, closeAll, openTool } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -515,6 +515,28 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(med < 100, 'clic → strumento: ' + tempi.join(', ') + ' ms');
     ok(peggio < 200, 'interazione più lenta ' + peggio + ' ms: ' + JSON.stringify(ev));
     return `(clic → strumento ${tempi.join(', ')} ms; interazione più lenta ${peggio} ms)`;
+  });
+
+  await prova('telefono: «Opzioni» porta su le scelte con un tocco, anche con 300 pagine; Esc e lo sfondo chiudono, il piede sta nello schermo', async () => {
+    const { page } = await open(b, 'w320');
+    await openTool(page, 'ocr', ['lungo-300.pdf']); const opz = page.locator('.sl-opz'); await opz.waitFor({ timeout: 30000 });
+    const lingua = page.locator('.side-scroll').getByText('Inglese', { exact: true }).first(), qui = () => lingua.evaluate(e => { const r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (e === x || e.contains(x) || x.contains(e)); });
+    ok(!(await qui()), 'le opzioni si vedono già: la prova non prova niente');
+    await opz.click(); await page.waitForTimeout(350); ok(await qui(), 'la lingua non è a portata di dito');
+    ok(await page.locator('.side-foot .btn-run').isVisible(), 'manca il pulsante principale');
+    await lingua.click(); ok(await page.locator('.ws[data-opz-su]').count() === 1, 'scegliendo si chiude');
+    await page.keyboard.press('Escape'); ok(await page.locator('.ws[data-opz-su]').count() === 0 && await opz.evaluate(e => e === document.activeElement), 'Esc non chiude o perde il fuoco');
+    await opz.click(); await page.mouse.click(160, 30); ok(await page.locator('.ws[data-opz-su], .sl-opz-velo').count() === 0 && !(await page.evaluate(() => document.querySelector('.ws-main').inert)), 'lo sfondo non chiude');
+    // Dividi ha due pulsanti finali: stanno interi accanto a «Opzioni»
+    await openTool(page, 'dividi', []); await page.waitForSelector('.pg-piede .sl-opz:visible');
+    ok(await page.evaluate(() => [...document.querySelectorAll('.pg-piede .btn')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)), 'pulsanti finali tagliati');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+  await prova('computer: niente «Opzioni» in basso, il pannello è già accanto; telefono: dove le opzioni si vedono (Comprimi) il pulsante non serve', async () => {
+    const { page } = await open(b, 'desk1280'); await openTool(page, 'ocr', ['contratto.pdf']); await page.waitForSelector('.side-foot .btn-run'); await page.waitForTimeout(400);
+    ok(!(await page.locator('.sl-opz').isVisible()), '«Opzioni» sul computer');
+    const { page: t } = await open(b, 'iphone13'); await openTool(t, 'comprimi', ['contratto.pdf']); await t.waitForSelector('.side-foot .btn-run'); await t.waitForTimeout(400);
+    ok(!(await t.locator('.sl-opz').isVisible()), '«Opzioni» in Comprimi');
   });
 
   await prova('portatile: Confronta sta tutto nel suo posto; in PDF in Excel pagina e foglio si alternano con due linguette', async () => {
