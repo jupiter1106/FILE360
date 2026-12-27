@@ -8,6 +8,7 @@ import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
+import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
 import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
@@ -959,7 +960,6 @@ export function vedi() {
     document.title = `${v.name} · file360`;
     infoP.textContent = riga(v.pages);
     sub.off();
-    sub = osserva();
     openPdf(Flow.fileAperto(v.bytes, v.name)).then(
       d => {
         if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
@@ -967,7 +967,8 @@ export function vedi() {
         vista.via?.(false);
         doc = d;
         infoP.textContent = riga(d.numPages);
-        viewer.cambia(d);
+        // l'analisi del documento aspetta che la pagina sia a schermo
+        viewer.cambia(d).then(() => g === Stato.gen && vista && (sub = osserva()));
         vista = { ...vista, v, via: null };
         prima.pdfjs.destroy?.();
         if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);
@@ -1015,7 +1016,11 @@ export const SpazioLavoro = {
   monta,
   vedi,
   nuovaVersione,
-  pannello: ws => pannello(ws, voceDi(corrente())),
+  // al telefono il pannello di destra sta sotto il documento: «Opzioni» lo porta su
+  pannello: ws => {
+    pannello(ws, voceDi(corrente()));
+    opzioni(ws, voceDi(corrente()));
+  },
   apriMenu,
   VEDI,
   _ids: idsMenu,

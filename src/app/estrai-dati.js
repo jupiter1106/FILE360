@@ -75,7 +75,7 @@ export async function startEstrai(stage, files) {
                           {
                             class: 'kd-cp',
                             title: 'Copia',
-                            'aria-label': 'Copia',
+                            'aria-label': `Copia: ${it.value}`,
                             onclick: e => {
                               e.stopPropagation();
                               copyText(it.value);

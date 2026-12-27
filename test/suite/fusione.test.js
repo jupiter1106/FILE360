@@ -602,6 +602,62 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('le foto delle pagine le decodifica il browser: uguali a prima, dritte anche se il JPEG dice di girarle, e dopo una modifica la pagina è subito a schermo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'pesante.pdf');
+    const r = await page.evaluate(async () => {
+      await file360.librerie('pdflib', 'pdfjs'); const { PDFDocument } = window.PDFLib;
+      const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 900; c.height = 600;
+      const g = x.createLinearGradient(0, 0, 900, 600); g.addColorStop(0, '#d03010'); g.addColorStop(1, '#1040d0'); x.fillStyle = g; x.fillRect(0, 0, 900, 600); x.fillStyle = '#fff'; x.fillRect(60, 60, 300, 90);
+      const jpg = new Uint8Array(await (await new Promise(f => c.toBlob(f, 'image/jpeg', .92))).arrayBuffer());
+      // orientamento 6 (girata) nei dati della foto: in un PDF non conta
+      const ex = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+      const girata = new Uint8Array([...jpg.subarray(0, 2), ...ex, ...jpg.subarray(2)]), tagliata = jpg.slice(0, jpg.length * .6 | 0);
+      const w = new window.pdfjsLib.PDFWorker(), out = {};
+      for (const [nome, foto] of Object.entries({ jpg, girata, tagliata })) {
+        const pdf = await PDFDocument.create(), im = await pdf.embedJpg(foto); pdf.addPage([900, 600]).drawImage(im, { x: 0, y: 0, width: 900, height: 600 }); const bytes = await pdf.save();
+        const punti = async o => { const d = await window.pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false, worker: w, ...o }).promise, p = await d.getPage(1), v = p.getViewport({ scale: 1 }), k = document.createElement('canvas'); k.width = v.width; k.height = v.height; await p.render({ canvasContext: k.getContext('2d'), viewport: v }).promise; return k.getContext('2d').getImageData(0, 0, k.width, k.height).data; };
+        // senza OffscreenCanvas la strada è quella di pdf.js
+        const a = await punti({}), v = await punti({ isOffscreenCanvasSupported: false }); let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - v[i]);
+        out[nome] = s / a.length;
+      }
+      return out;
+    });
+    ok(Object.values(r).every(x => x < 1.5), 'differenza media: ' + JSON.stringify(r));
+    const ms = await page.evaluate(async () => {
+      const { Comandi } = await file360.carica('Comandi'), V = file360.Viewer.current, prima = V.doc, t = performance.now();
+      Comandi.esegui(Comandi.capisci('ruota la 1 a destra'));
+      while (V.doc === prima) await new Promise(requestAnimationFrame);
+      V.rendered = null; while (!V.rendered && performance.now() - t < 15000) await new Promise(requestAnimationFrame);
+      const c = V.canvas; return [Math.round(performance.now() - t), c.width > c.height];
+    });
+    ok(ms[1], 'la pagina a schermo non è girata');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    return `a schermo in ${ms[0]} ms`;
+  });
+
+  await prova('telefono: in Numeri e Filigrana l’anteprima è larga quanto lo schermo, resta ferma mentre le opzioni scorrono e mostra il punto che si cambia', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page, 'contratto.pdf');
+    const vedo = () => page.evaluate(() => { const q = s => document.querySelector('.stage ' + s).getBoundingClientRect(), p = q('.v-page'), m = q('.ws-main'), f = q('.v-float'); return { largo: p.width / innerWidth, su: m.top, giu: m.bottom / innerHeight, testa: p.top >= m.top - 1, fondo: p.bottom <= f.top + 2, y: scrollY, fuori: document.documentElement.scrollWidth > innerWidth }; });
+    for (const id of ['numeri', 'filigrana']) {
+      await page.evaluate(id => file360.Flow.go(id), id); await page.waitForFunction(() => document.querySelector('.stage .ws[data-ferma]') && file360.Viewer.current?.rendered);
+      let v = await vedo(); ok(v.largo > .9 && v.giu < .75 && !v.fuori, id + ': ' + JSON.stringify(v));
+      if (id === 'numeri') {
+        ok(v.fondo, 'il numero in basso non si vede: ' + JSON.stringify(v));
+        await page.locator('.pos-grid button').first().click(); await page.waitForFunction(() => document.querySelector('.stage .v-scroll').scrollTop < 1);
+        ok((await vedo()).testa, 'il numero in alto non si vede');
+      }
+      await page.evaluate(() => scrollTo(0, 400)); await page.waitForTimeout(100);
+      v = await vedo(); ok(v.y > 200 && Math.abs(v.su) < 2, id + ', scorrendo l’anteprima non resta ferma: ' + JSON.stringify(v));
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    // via dallo strumento la pagina torna come sempre
+    await page.evaluate(() => file360.Flow.go('comprimi')); await page.waitForSelector('.cp-ws');
+    ok(!(await page.evaluate(() => 'ferma' in document.querySelector('#main').dataset)), 'è rimasta ferma anche altrove');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('sottofondo: mentre Comprimi lavora si numera il documento; il pallino dice quando è pronto; se il documento è cambiato si sceglie', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'pesante.pdf'); await scegli(page, 'comprimi');
