@@ -138,16 +138,32 @@ function pezzi(l) {
   }
   return cima;
 }
+/* il testo invisibile (quello che si cerca e si copia, sotto una pagina diventata immagine) non è lo stesso testo di prima: se
+   sembrasse uguale, un cambiamento entrerebbe lì sotto e sulla pagina si leggerebbe ancora quello vecchio. Si segna con un
+   carattere che in un disegno (byte) non c'è mai */
+const INVISIBILE = '\u2400',
+  pulito = x => x.replaceAll(INVISIBILE, '');
+function segna(l) {
+  const salvati = [];
+  let modo = '0';
+  return l.map(x => {
+    if (x === 'q') salvati.push(modo);
+    else if (x === 'Q') modo = salvati.pop() ?? '0';
+    else if (/\sTr$/.test(x)) modo = x.split(/\s/)[0];
+    else if (modo === '3' && /(Tj|TJ|'|")$/.test(x)) return x + INVISIBILE;
+    return x;
+  });
+}
 export function fondiFlussi(prima, nostro, loro) {
-  let L = [prima, nostro, loro].map(istruzioni);
+  let L = [prima, nostro, loro].map(x => segna(istruzioni(x)));
   const sani = L.every(sano),
     G = sani ? L.map(pezzi) : L;
   // prima a pezzi interi; se due cambiamenti cadono nello stesso pezzo, istruzione per istruzione
   let r = fondi(...G);
   if (!r && sani) {
-    L = G.map(l => l.flatMap(x => (x.startsWith('q\n') ? istruzioni(x) : x)));
+    L = G.map(l => segna(l.flatMap(x => (x.startsWith('q\n') ? istruzioni(pulito(x)) : pulito(x)))));
     r = fondi(...L);
     if (r && !sano(r)) return null;
   }
-  return r && r.join('\n') + '\n';
+  return r && pulito(r.join('\n')) + '\n';
 }

@@ -15,6 +15,19 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.49.1',
+    nome: 'Niente si perde in silenzio',
+    data: '2026-12-27',
+    punti: [
+      [
+        'corretto',
+        'Se cambi un testo su una pagina che dopo hai oscurato, file360 ora ti chiede che cosa tenere: prima la pagina restava con il testo vecchio, senza dirlo.',
+        ['oscura', 'modifica'],
+      ],
+      ['corretto', 'In Commenti, un clic su un commento già nel PDF lo apre nell’elenco, pronto da modificare o a cui rispondere.', 'annota'],
+    ],
+  },
+  {
     v: '2.49',
     nome: 'Commenti completi, passaggi immediati',
     data: '2026-12-27',
