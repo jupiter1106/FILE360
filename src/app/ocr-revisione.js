@@ -78,6 +78,7 @@ export function createOcrCache(doc) {
   return {
     has: (p, key) => done.has(id(p, key)) || flying.has(id(p, key)),
     isDone: (p, key) => done.has(id(p, key)),
+    letta: (p, st) => done.has(id(p, ocrRecKey(st))),
     count: key => [...done.keys()].filter(k => k.endsWith('|' + key)).length,
     // risultato di una pagina letta (o in lettura) con le stesse impostazioni; null se non c'è
     async take(p, st) {
@@ -675,7 +676,7 @@ export async function ocrDocument(doc, st, opts) {
 async function ocrDocumentOn(
   doc,
   st,
-  { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null },
+  { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null, soloWord = false },
 ) {
   const { DocxOut, PageText, TagPdf } = await carica('DocxOut', 'PageText', 'TagPdf'); // Word, testo già presente, tag di accessibilità
   const learned = OcrLearn.load();
@@ -711,14 +712,15 @@ async function ocrDocumentOn(
     texts = new Array(todo.length).fill('');
   let doneN = 0;
   const report = label => progress(frac.reduce((a, b) => a + b, 0) / todo.length, label);
-  const pdf = await loadLib(doc.bytes);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  // soloWord (l'anteprima di «PDF in Word»): niente PDF ricercabile, solo il documento Word
+  const pdf = soloWord ? null : await loadLib(doc.bytes);
+  const font = await pdf?.embedFont(StandardFonts.Helvetica);
   let words = 0,
     fixed = 0,
     next = 0;
   // PDF accessibile (taggato): quando tutte le pagine sono scansioni rilette e il file non aveva una sua struttura,
   // il testo riconosciuto diventa paragrafi taggati e l'immagine della pagina una decorazione
-  let tagIt = todo.length === N && (!reread.size || st.clean) && !pdf.catalog.get(PDFLib.PDFName.of('StructTreeRoot'));
+  let tagIt = !soloWord && todo.length === N && (!reread.size || st.clean) && !pdf.catalog.get(PDFLib.PDFName.of('StructTreeRoot'));
   const tagPages = [];
   const slot = async k => {
     for (;;) {
@@ -817,6 +819,11 @@ async function ocrDocumentOn(
         if (lay.images.length) await DocxOut.cropImages(lay.images, cc, r.scale);
         cc.width = cc.height = 0;
         wordPages.set(p, { w: prep.img.w / r.scale, h: prep.img.h / r.scale, lines: lay.lines, images: lay.images, tables: lay.tables });
+      }
+      if (soloWord) {
+        if (r.canvas) r.canvas.width = r.canvas.height = 0;
+        prep.release?.();
+        continue;
       }
       texts[i] = (data.text || '').trim();
       // target page: original page, or a cleaned replacement
@@ -984,6 +991,7 @@ async function ocrDocumentOn(
       { font: st.wordFont, title: doc.base, overlap: st.overlap },
     );
   }
+  if (soloWord) return { todo, docx };
   progress(1, 'salvataggio…');
   const bytes = await saveDoc(pdf);
   return { todo, bytes, docx, text: fullText.trim(), words, fixed, fixLog, improved: doc.improved || [] };

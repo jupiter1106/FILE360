@@ -2661,6 +2661,66 @@ test('Dati del contratto: al telefono il dato si apre in un riquadro dal basso c
   await page.locator('.dc-foglio button', { hasText: 'Chiudi' }).tap(); await page.waitForTimeout(200); ok(!(await page.locator('.dc-foglio').count()), '«Chiudi» non chiude');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+// ---------- Modifica sul telefono: i comandi a schede ----------
+const schermo = (page, w, h) => page.setViewportSize({ width: w, height: h });
+test('Modifica al telefono: cinque schede sempre in vista, ogni comando a due tocchi senza scorrere di lato, da 320 px; pagina larga almeno il 90%', async b => {
+  for (const [w, h] of [[320, 568], [390, 664], [667, 375]]) {
+    const { page, ctx } = await open(b, 'iphone13'); await schermo(page, w, h); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln');
+    // fuori dallo schermo, tagliati, oppure troppo piccoli per il dito
+    const guasti = () => page.evaluate(() => [...document.querySelectorAll('.ribbon :is(button, select, input)')].filter(x => x.offsetWidth).filter(x => { const r = x.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.height < 36 || x.scrollWidth > x.clientWidth + 1; }).map(x => (x.getAttribute('aria-label') || x.textContent)));
+    const visti = () => page.evaluate(() => [...document.querySelectorAll('.ribbon :is(button, select, input):not(.rbtab)')].filter(x => x.offsetWidth && x.getBoundingClientRect().right <= innerWidth).map(x => x.getAttribute('aria-label') || x.title || x.textContent));
+    const schede = page.locator('.rbtab'); ok(await schede.count() === 5 && !(await guasti()).length, w + ' px: ' + await guasti());
+    const tocchi = new Set(await visti());
+    for (let i = 0; i < 5; i++) { await schede.nth(i).tap(); await diventa(() => schede.nth(i).getAttribute('aria-expanded').then(v => v === 'true')); ok(!(await guasti()).length, `${w} px, scheda ${i}: ` + await guasti()); for (const v of await visti()) tocchi.add(v); }
+    const tutti = await page.evaluate(() => [...document.querySelectorAll('.ribbon :is(button, select, input:not([hidden])):not(.rbtab)')].map(x => x.getAttribute('aria-label') || x.title || x.textContent)), mancano = tutti.filter(x => !tocchi.has(x));
+    ok(tutti.length > 35 && !mancano.length, `${w} px: ${tutti.length} comandi, a più di due tocchi: ${mancano}`);
+    // «Indietro» chiude la scheda aperta, non lo strumento
+    await page.goBack(); await diventa(() => page.locator('.rbtab[aria-expanded="true"]').count().then(n => !n)); ok(await page.locator('.tool .v-overlay').count() === 1, 'Indietro ha chiuso Modifica');
+    if (w <= 640) ok(await page.evaluate(() => document.querySelector('.v-page').offsetWidth / innerWidth) >= 0.9, w + ' px: pagina stretta');
+    ok(!page.errs.length, page.errs.join(' | ')); await ctx.close();
+  }
+});
+test('Modifica al telefono: mentre scrivi i comandi stanno sopra la tastiera e il testo che scrivi resta in vista', async b => {
+  const { page } = await open(b, 'iphone13'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln');
+  await page.evaluate(() => { const vv = visualViewport; let alto = innerHeight; Object.defineProperty(vv, 'height', { get: () => alto, configurable: true }); window.__tastiera = k => { alto = innerHeight - k; vv.dispatchEvent(new Event('resize')); }; });
+  const riga = page.locator('.v-overlay .ln').nth(9); await riga.tap(); await riga.tap({ position: { x: 60, y: 6 } }); await page.waitForSelector('.v-overlay [contenteditable="true"]');
+  await page.evaluate(() => __tastiera(290));
+  const posto = () => page.evaluate(() => { const b = document.querySelector('.v-bar').getBoundingClientRect(), e = document.querySelector('.v-overlay [contenteditable="true"]').getBoundingClientRect(); return { sotto: Math.abs(b.bottom - visualViewport.height), vede: e.bottom <= b.top + 1 && e.top >= 0 }; });
+  await diventa(async () => { const p = await posto(); return p.sotto < 2 && p.vede; });
+  await page.locator('.rbtab', { hasText: 'Testo' }).tap(); await diventa(async () => { const p = await posto(); return p.sotto < 2 && p.vede; }); let p = await posto(); ok(p.sotto < 2 && p.vede, 'con la scheda aperta: ' + JSON.stringify(p));
+  await page.locator('.rb[aria-label^=Grassetto]').tap(); await page.keyboard.type('CIAO'); ok(/CIAO/.test(await page.locator('.v-overlay [contenteditable="true"]').innerText()), 'dopo il grassetto non si scrive più');
+  await page.evaluate(() => __tastiera(0)); await diventa(() => page.evaluate(() => document.querySelector('.v-bar').getBoundingClientRect().top < innerHeight / 2)); ok(!page.errs.length, page.errs.join(' | '));
+});
+// ---------- PDF in Word: il documento prima di convertire ----------
+const foglioPronto = page => page.waitForFunction(() => document.querySelector('.xl-right .fw-pagina') && !document.querySelector('.xl-right [aria-busy]'), null, { timeout: 90000 });
+test('PDF in Word: accanto alla pagina c’è il documento Word vero, grande uguale; cambia con le scelte e con la pagina; convertito, il testo è lo stesso', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'word', ['contratto.pdf']); await foglioPronto(page);
+  const testo = s => page.evaluate(q => document.querySelector(q).textContent.replace(/[\s\u200b]+/g, ' ').trim(), s), largo = () => page.evaluate(() => ['.xl-left .v-page', '.xl-right .fw-foglio'].map(s => document.querySelector(s).getBoundingClientRect().width));
+  ok(/Contratto di fornitura n\. 145\/2026 ?Pagina 1 di 3/.test(await testo('.fw-pagina')), 'testo: ' + (await testo('.fw-pagina')).slice(0, 80));
+  await diventa(async () => { const [x, y] = await largo(); return Math.abs(x - y) < 2; }); let l = await largo(); ok(Math.abs(l[0] - l[1]) < 2 && l[0] > 300, 'larghezze: ' + l);
+  await page.locator('.xl-left [aria-label="Ingrandisci"]').click(); await diventa(async () => { const [x, y] = await largo(); return x > l[0] * 1.2 && Math.abs(x - y) < 2; }); l = await largo(); ok(Math.abs(l[0] - l[1]) < 2, 'ingrandita: ' + l);
+  const prima = await testo('.fw-pagina');
+  await page.locator('.side summary, .side .adv-t, .side button', { hasText: 'Altre opzioni' }).first().click(); await page.locator('.side select').first().selectOption('Garamond');
+  await page.waitForFunction(() => /Garamond/.test(document.querySelector('.fw-pagina')?.style.fontFamily) && /Garamond/.test(document.querySelector('.xl-right .xl-head').textContent), null, { timeout: 15000 }); ok(await testo('.fw-pagina') === prima, 'cambiando carattere è cambiato il testo');
+  await page.locator('.xl-left [aria-label^="Pagina successiva"]').click(); await page.waitForFunction(() => /Pagina 2 di 3/.test(document.querySelector('.fw-pagina')?.textContent), null, { timeout: 15000 });
+  const seconda = await testo('.fw-pagina');
+  await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  ok(await page.locator('.pvw .fw-pagina').count() === 3 && await testo('.pvw .fw-foglio:nth-of-type(2) .fw-pagina') === seconda, 'il file convertito è diverso da quello visto prima');
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Word: intestazione, piè di pagina, colonne a destra e tabella nel foglio come nel file; il foglio non spinge niente fuori', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'word', []); await page.locator('.tool .dz-input, .stage input[type=file]').first().setInputFiles(require('path').join(__dirname, '..', 'stress', 'corpus', 'impaginato.pdf')); await foglioPronto(page);
+  const r = await page.evaluate(() => { const p = document.querySelector('.fw-pagina'), f = p.getBoundingClientRect(), y = e => (e.getBoundingClientRect().top - f.top) / f.height, trova = t => [...p.querySelectorAll('p')].find(e => e.textContent.includes(t)); const t = trova('STUDIO ESEMPIO'), n = t.lastChild.getBoundingClientRect(); return { testa: y(t), piede: y(trova('Documento riservato')), num: t.lastChild.textContent, destra: (n.right - f.left) / f.width, righe: p.querySelectorAll('tr').length, bordi: getComputedStyle(p.querySelector('td')).borderTopStyle, fuori: [...p.querySelectorAll('span,td')].filter(e => e.getBoundingClientRect().right > f.right).length }; });
+  ok(r.testa < 0.08 && r.piede > 0.9, 'intestazione e piè: ' + JSON.stringify(r)); ok(r.num === 'Pag. 1 di 2' && r.destra > 0.8, 'numero di pagina: ' + JSON.stringify(r)); ok(r.righe === 7 && r.bordi === 'solid' && !r.fuori, 'tabella: ' + JSON.stringify(r));
+});
+test('PDF in Word al telefono: pagina e documento con due linguette; una scansione si legge a richiesta, con firma e immagini al loro posto', async b => {
+  const { page } = await open(b, 'w320'); await openTool(page, 'word', ['delega-scansione.pdf']); await page.waitForSelector('.xl-ling[aria-selected="true"]');
+  const linguetta = page.locator('.xl-ling', { hasText: 'Documento Word' }); await linguetta.tap(); ok(await linguetta.getAttribute('aria-selected') === 'true' && await page.locator('.xl-right').isVisible(), 'linguetta');
+  await page.waitForSelector('.wa-avviso .btn'); await page.locator('.wa-avviso .btn').tap({ timeout: 5000 }).catch(() => { }); /* può averla già letta la lettura anticipata */ await foglioPronto(page);
+  const r = await page.evaluate(() => { const p = document.querySelector('.fw-pagina'), f = p.getBoundingClientRect(); return { t: p.textContent, img: [...p.querySelectorAll('img')].map(i => [i.naturalWidth > 20, (i.getBoundingClientRect().top - f.top) / f.height]), largo: f.width / innerWidth, w: document.documentElement.scrollWidth }; });
+  ok(/Delega per il ritiro di documenti/.test(r.t) && /Marta Ventura/.test(r.t), 'testo: ' + r.t.slice(0, 200)); ok(r.img.length === 2 && r.img.every(x => x[0]) && r.img.some(x => x[1] > 0.55), 'immagini: ' + JSON.stringify(r.img)); ok(r.largo >= 0.9 && r.w === 320, 'larghezza: ' + r.largo + ' ' + r.w);
+  ok(!(await page.locator('.scrim').count()) && !page.errs.length, page.errs.join(' | '));
+});
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;
