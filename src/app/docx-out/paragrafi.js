@@ -36,10 +36,17 @@ function splitColumns(lines) {
   }
   if (!best || best.gap < 6 || best.gap < lines.length * 0.3) return lines;
   const gx = best.x;
-  // righe divise (le parole a cavallo dello spazio fanno la riga «piena»: titoli e testo su tutta la larghezza)
+  // righe divise (le parole a cavallo dello spazio fanno la riga «piena»: titoli e testo su tutta la larghezza; piena anche se in quel
+  // punto c'è solo il normale spazio fra due parole)
+  const piena = l => {
+    if (l.words.some(w => w.x0 < gx && w.x1 > gx)) return true;
+    const a = Math.max(...l.words.filter(w => w.x1 <= gx).map(w => w.x1)),
+      b = Math.min(...l.words.filter(w => w.x0 >= gx).map(w => w.x0));
+    return b - a < l.size * 0.7;
+  };
   const parts = [];
   for (const l of lines) {
-    if (l.words.some(w => w.x0 < gx && w.x1 > gx)) {
+    if (piena(l)) {
       parts.push({ ...l, col: null });
       continue;
     }
@@ -92,8 +99,45 @@ function splitColumns(lines) {
   return out;
 }
 
+/* richiami di nota e apici («(3)») letti come righe a sé: tornano nella riga in cui stanno */
+function apici(lines) {
+  const piccola = l => l.words.length === 1 && !l.words[0].img && (l.words[0].t || '').length <= 5;
+  const out = lines.filter(l => !piccola(l));
+  for (const l of lines.filter(piccola)) {
+    const w = l.words[0];
+    const o = out.find(
+      o =>
+        w.x1 > o.x0 - o.size &&
+        w.x0 < o.x1 + o.size &&
+        l.base < o.base + o.size * 0.3 &&
+        l.base > o.base - o.size * 0.7 &&
+        !o.words.some(q => Math.min(q.x1, w.x1) - Math.max(q.x0, w.x0) > 1.5),
+    );
+    if (!o) {
+      out.push(l);
+      continue;
+    }
+    const words = [...o.words, w].sort((a, b) => a.x0 - b.x0);
+    out[out.indexOf(o)] = { ...o, words, x0: Math.min(o.x0, w.x0), x1: Math.max(o.x1, w.x1) };
+  }
+  return out;
+}
+
+/* numero o lettera di un elenco: «1.» «2)» «a)» «(12)» */
+const NUMERO = /^\(?(?:\d{1,2}|[a-z])[.)]$|^\(\d{1,3}\)$/i;
+/* la riga r continua la frase di quella prima? Comincia con una minuscola, la precedente non chiude la frase e la sua prima parola
+   non ci sarebbe stata: chi ha scritto è andato a capo perché la riga era finita (testo non giustificato, rientri, numeri a margine) */
+function continua(prima, r, bordo, largo) {
+  const w = r.words[0],
+    fine = prima.words[prima.words.length - 1];
+  if (!w?.t || !fine?.t || !/^\p{Ll}/u.test(w.t) || NUMERO.test(w.t) || /[.:;!?]$/.test(fine.t)) return false;
+  // righe mandate a capo prima del bordo (testi salvati con gli «a capo»): vale una riga già lunga, allo stesso rientro
+  if (prima.words.length >= 6 && prima.x1 - prima.x0 > largo * 0.7 && Math.abs(prima.x0 - r.x0) < largo * 0.03) return true;
+  return prima.x1 + r.size * 0.25 + (w.x1 - w.x0) > bordo - largo * 0.02;
+}
+
 export function layoutPage(lines, images, tables, opts = {}) {
-  lines = splitColumns(lines.filter(l => l.words.length)).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
+  lines = splitColumns(apici(lines.filter(l => l.words.length))).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
   const rows = [];
   for (const l of lines) {
     const vOver = o => Math.min(o.bottom, l.bottom) - Math.max(o.top, l.top) > Math.min(o.bottom - o.top, l.bottom - l.top) * 0.55;
@@ -204,8 +248,8 @@ export function layoutPage(lines, images, tables, opts = {}) {
       w0.t = '✓';
       w0.bullet = true;
       w0.b = false;
-    } else if (gapW > r.size * 1.2 && (BULLET.test(t) || /^\d{1,2}[.)]$|^[a-z][.)]$/i.test(t))) w0.bullet = true;
-    else if (gapW > r.size * 0.6 && /^\d{1,2}[.)]$|^[a-z][.)]$/i.test(t)) {
+    } else if (gapW > r.size * 1.2 && (BULLET.test(t) || NUMERO.test(t))) w0.bullet = true;
+    else if (gapW > r.size * 0.6 && NUMERO.test(t)) {
       // numero di elenco con un rientro più stretto: lo spazio dopo il numero è molto più largo degli altri spazi della riga
       // (una riga giustificata che comincia per «2.» ha tutti gli spazi larghi allo stesso modo)
       const gaps = [];
@@ -261,10 +305,18 @@ export function layoutPage(lines, images, tables, opts = {}) {
       cur = null;
       continue;
     }
-    const r = it.r,
-      al = alignOf(r);
+    const r = it.r;
     const gap = prevBase == null ? null : r.base - prevBase;
     const last = cur && cur.rows[cur.rows.length - 1];
+    // il corpo rientrato di un elenco («(4) …») può sembrare centrato: conta il rientro del paragrafo in corso
+    const rientro = cur?.align === 'left' && (cur.textStart ?? cur.rows[1]?.x0);
+    const al = rientro && Math.abs(r.x0 - rientro) < BW * 0.015 && gap <= pitch * 1.3 ? 'left' : alignOf(r);
+    // bordo destro della colonna in quel punto: la riga più lunga lì intorno
+    const seguito =
+      last &&
+      !r.words.some(w => w.tab) &&
+      Math.abs(gap - pitch) < pitch * 0.35 &&
+      continua(last, r, Math.max(...rows.filter(q => Math.abs(q.base - r.base) < pitch * 6 && !!q.colRemap === !!r.colRemap).map(q => Math.min(q.x1, R))), BW);
     const join =
       cur &&
       cur.align !== 'center' &&
@@ -273,13 +325,14 @@ export function layoutPage(lines, images, tables, opts = {}) {
       gap != null &&
       gap <= pitch * 1.3 &&
       gap > 0 &&
-      last.x1 >= R - BW * 0.14 * (last.colK || 1) &&
+      (seguito || last.x1 >= R - BW * 0.14 * (last.colK || 1)) &&
       Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
       !startsBullet(r) &&
       !r.words.some(w => w.tab) &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
-        (cur.rows.length > 1 && Math.abs(r.x0 - cur.rows[1].x0) < BW * 0.03));
+        (cur.rows.length > 1 && Math.abs(r.x0 - cur.rows[1].x0) < BW * 0.03) ||
+        (seguito && cur.rows.length === 1 && r.x0 - last.x0 < BW * 0.12));
     if (join) cur.rows.push(r);
     else {
       cur = {
@@ -521,7 +574,7 @@ function runsXml(rows, size, ctx) {
         else if (!prevW.glue) put(prevW.x1 != null && w.x0 - prevW.x1 > sw.size * 2.6 ? '\t' : ' ', between(styleOf(prevW), sw));
       } else if (wi === 0 && ri > 0 && prevW) {
         // a capo dentro il paragrafo: unisci le parole spezzate col trattino
-        if (/[\p{L}]-$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
+        if (/\p{L}[-\u00AD]$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
         else if (spezzata(buf, t)) {
           /* parola andata a capo senza trattino (celle strette lette dall'OCR: «RESPONSABI» ↵ «LITÀ»): si riunisce */
         } else if (!prevW.glue) put(' ', between(styleOf(prevW), sw));
