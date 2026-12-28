@@ -15,6 +15,21 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.54',
+    nome: 'I numeri si ricontrollano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In OCR «Rivedi» mostra anche i numeri letti male o a metà: importi, date, partite IVA e IBAN, ognuno con il suo pezzo di pagina accanto.',
+        'ocr',
+      ],
+      ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
+      ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
+      ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
     v: '2.53',
     nome: 'La pagina in primo piano',
     data: '2026-12-28',

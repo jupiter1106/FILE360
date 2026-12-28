@@ -2144,7 +2144,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .cf-all{font-weight:700;border-style:solid;background:var(--ink);color:var(--surface);border-color:transparent}
 .cf-all:hover{background:color-mix(in srgb,var(--ink) 86%,var(--accent))}
 @media (max-width:640px){.cf,.sc-agg{padding:var(--s-3)}.cf-t{flex:1 1 180px}.cf-row .btn{margin-left:42px}.res-fa .btn{padding:0 var(--s-3)}}
-@media (max-width:640px){.res-foot .res-fa .btn{flex:1 1 0;justify-content:center;min-height:44px}}
+@media (max-width:640px){.res-foot .res-fa .btn{flex:1 1 auto;justify-content:center;min-height:44px}}
 /* ===== Rete dello studio come chat (stile chat aziendale) ===== */
 .ch{display:grid;grid-template-columns:300px minmax(0,1fr);height:clamp(540px,calc(100vh - 230px),820px);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
 .ch-side-h .row{gap:2px;flex-wrap:nowrap}
