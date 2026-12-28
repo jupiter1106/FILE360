@@ -56,5 +56,6 @@ export const statoOscura = () => ({
   metti: undefined,
   com: undefined,
   rifai: undefined,
+  simili: undefined,
   tenute: undefined,
 });
