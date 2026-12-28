@@ -787,6 +787,9 @@ test('PDF in Word: il grafico è una sola immagine con le sue scritte, la tabell
   const sin = [...r.corpo.matchAll(/(sinistra|destra)(\d+)/g)].map(m => m[1][0] + m[2]); ok(sin.join() === [...Array(30).keys()].map(i => 's' + i).concat([...Array(30).keys()].map(i => 'd' + i)).join(), 'ordine delle colonne: ' + sin.join());
   ok(r.inizio === '7' && r.campo, `numero di pagina: inizio ${r.inizio}, campo ${r.campo}`);
   ok(r.salti === 1, 'pagine: ' + (r.salti + 1));
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => ({ t: p.textContent.replace(/[\s\u200b]+/g, ' ').trim(), lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1 })));
+  ok(v.length === 2 && v.every((x, i) => new RegExp(`Relazione annuale sulle vendite ?${7 + i}`).test(x.t) && !x.lunga), 'anteprima: ' + JSON.stringify(v.map(x => [x.t.slice(0, 60), x.lunga])));
 });
 test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
   const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
