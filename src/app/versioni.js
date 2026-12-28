@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.53',
+    v: '2.54',
     nome: 'I numeri si ricontrollano',
     data: '2026-12-28',
     punti: [
@@ -27,6 +27,22 @@ export const VERSIONI = [
       ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
       ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
       ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
+    v: '2.53',
+    nome: 'La pagina in primo piano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono, in Oscura, Migliora e Impagina la pagina è larga quasi quanto lo schermo e i comandi ci stanno tutti.',
+        ['oscura', 'migliora', 'impagina'],
+      ],
+      ['meglio', 'In Oscura, sul telefono, la pagina resta ferma in alto mentre scorri l’elenco dei dati trovati; se ne tocchi uno, vedi dov’è.', 'oscura'],
+      ['meglio', 'In Oscura, sul telefono, si scorre con il dito e si tocca una parola per coprirla: «Scorri» serve solo quando disegni un’area.', 'oscura'],
+      ['meglio', 'In Migliora e Impagina, sul telefono, il risultato resta in vista mentre cambi le opzioni.', ['migliora', 'impagina']],
+      ['corretto', 'In Oscura, «Annulla» si accende subito, già dopo la prima area.', 'oscura'],
     ],
   },
   {
