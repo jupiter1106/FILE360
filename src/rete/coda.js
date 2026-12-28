@@ -96,7 +96,7 @@ async function spedisci(x, files, partito) {
 export function consegna(x, nuovo = {}) {
   const k = x.mid + '|' + x.d;
   return daSolo(k, async () => {
-    let files = nuovo.files || x.files; // x.files: messaggi in coda da prima della 2.62
+    let files = nuovo.files || x.files; // x.files: messaggi in coda da prima della 2.63
     if (!nuovo.files) {
       if (!((await DB.get('coda')) || []).some(y => y.mid === x.mid && y.d === x.d)) return 'consegnato'; // ci ha pensato un'altra finestra
       if (!files) files = x.nf ? await DB.get('cf|' + x.mid) : [];

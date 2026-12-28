@@ -255,7 +255,7 @@ export class Viewer {
   scala(w, h, due = !!this.accanto, { clientWidth, clientHeight, solo } = this.scroll) {
     const larga = this.larga(due, solo),
       // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto()); 20 fra le due pagine affiancate
-      largo = clientWidth - ((innerWidth > 980 && this.el.hasAttribute('data-corta')) || this.qui() ? 24 : 48),
+      largo = clientWidth - (innerWidth <= 640 || (innerWidth > 980 && this.el.hasAttribute('data-corta')) ? 24 : 48),
       sw = due ? (largo - 20) / 2 : largo,
       sh = clientHeight - 110,
       intera = Math.max(0.15, Math.min(sw / w, (sh > 120 ? sh : 900) / h));

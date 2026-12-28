@@ -1,5 +1,6 @@
 import { download, fmtSize, iconBtn, modal, plural, stampa, stampabile } from './avvio.js';
 import { Preview } from './documento-attivo.js';
+import { apriFoglioWord, misuraFoglio, riquadroFoglio } from './foglio-word.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-anteprima.css';
@@ -82,10 +83,27 @@ export const PreviewCorpo = (() => {
     };
   }
 
+  async function foglioView(o, body, status) {
+    const f = await apriFoglioWord(o.bytes),
+      fogli = f.pagine.map(riquadroFoglio);
+    body.classList.add('pages');
+    body.append(...fogli);
+    const misura = () => fogli.forEach(x => misuraFoglio(x, Math.min(680, body.clientWidth - 2 * parseFloat(getComputedStyle(body).paddingLeft)))),
+      ro = new ResizeObserver(misura);
+    ro.observe(body);
+    status(plural(fogli.length, 'pagina', 'pagine'));
+    return () => {
+      ro.disconnect();
+      f.chiudi();
+    };
+  }
+
   /* —— Word: paragrafi, titoli, grassetti, elenchi, tabelle, immagini —— */
   async function docxView(o, body, status) {
     await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
+    // un Word fatto da file360: il foglio com'è davvero, lo stesso visto prima di convertire
+    if (/>file360</.test((await z.file('docProps/app.xml')?.async('string')) || '')) return foglioView(o, body, status);
     const docXml = await z.file('word/document.xml')?.async('string');
     if (!docXml) throw new Error('documento Word non leggibile');
     const rels = {},

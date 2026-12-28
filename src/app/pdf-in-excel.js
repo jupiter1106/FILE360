@@ -1,3 +1,4 @@
+import { affianca, cambiaPagina } from './affiancati.js';
 import { Scelte, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, closeAllModals, fmtSize, isImage, plural, seg, showResult, stripExt } from './avvio.js';
 import { BilancioKit } from './bilancio-kit.js';
@@ -481,31 +482,6 @@ export async function startExcel(stage, files) {
     );
     return [tb, g.rows.length > MAXR ? h('div', { class: 'muted small', style: { padding: '8px' } }, `Anteprima limitata alle prime ${MAXR} righe.`) : null];
   }
-  // guardando il foglio a tutta larghezza (linguette, più sotto) le pagine si cambiano da qui: quelle del visore sono dall'altra parte
-  const vai = () =>
-    N < 2
-      ? ''
-      : h(
-          'span',
-          { class: 'xl-vai' },
-          [
-            ['left', 'Pagina precedente', -1],
-            ['right', 'Pagina successiva', 1],
-          ].map(([icona, nome, d]) =>
-            h(
-              'button',
-              {
-                type: 'button',
-                class: 'icon-btn sm',
-                'aria-label': nome,
-                title: nome,
-                disabled: shown + d < 1 || shown + d > N,
-                onclick: () => viewer.go(shown + d),
-              },
-              ic(icona, 16),
-            ),
-          ),
-        );
   async function showPreview(p) {
     shown = p;
     let L = layouts.get(p);
@@ -513,7 +489,7 @@ export async function startExcel(stage, files) {
       if (await isScan(p)) {
         curGrid = null;
         viewer.refresh();
-        prevHead.replaceChildren(h('b', {}, `Pagina ${p}`), h('span', { class: 'muted small' }, ' · scansione'), vai());
+        prevHead.replaceChildren(h('b', {}, `Pagina ${p}`), h('span', { class: 'muted small' }, ' · scansione'), cambiaPagina(viewer, shown));
         prev.replaceChildren(
           h(
             'div',
@@ -549,7 +525,7 @@ export async function startExcel(stage, files) {
         { class: 'muted small' },
         ` · ${curGrid.nTables ? plural(curGrid.nTables, 'tabella trovata', 'tabelle trovate') : 'nessuna tabella'}${L.ocr ? ' · testo riconosciuto con OCR' : ''}`,
       ),
-      vai(),
+      cambiaPagina(viewer, shown),
     );
     prev.replaceChildren(
       ...(curGrid.rows.length
@@ -579,7 +555,7 @@ export async function startExcel(stage, files) {
       return r.length ? bilancioOf(r, { ocr: false }) : null;
     });
     bilModel = m;
-    guarda('foglio');
+    main.guarda('foglio');
     shown = 0;
     curGrid = null;
     viewer.refresh();
@@ -643,26 +619,7 @@ export async function startExcel(stage, files) {
     },
   });
   const rangeBox = h('div', { style: { display: st.range === 'some' ? '' : 'none', marginTop: '8px' } }, rangeIn);
-  /* pagina e foglio stanno affiancati finché ognuno ha almeno 330 px; quando il posto non basta (un portatile con il menu e il
-     pannello aperti) si vedono uno alla volta, a tutta larghezza, con due linguette. Sotto i 900 px di schermo restano uno
-     sotto l'altro, come sempre: lì la pagina scorre. */
-  const guarda = quale => {
-    main.dataset.vista = quale;
-    linguette.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === quale)));
-  };
-  const linguetta = (k, icona, testo) =>
-    h('button', { type: 'button', role: 'tab', class: 'xl-ling', dataset: { k }, onclick: () => guarda(k) }, ic(icona, 16), testo);
-  const linguette = h(
-    'div',
-    { class: 'xl-ling-r', role: 'tablist', 'aria-label': 'Che cosa guardare' },
-    linguetta('pagina', 'file', 'Pagina del PDF'),
-    linguetta('foglio', 'table', 'Foglio di Excel'),
-  );
-  const main = h('div', { class: 'ws-main xl-split' }, linguette, h('div', { class: 'xl-left' }, viewer.el), h('div', { class: 'xl-right' }, prevHead, prev));
-  guarda('pagina');
-  const posto = new ResizeObserver(([e]) => main.toggleAttribute('data-stretto', e.contentRect.width < 680 && innerWidth > 900));
-  posto.observe(main);
-  onLeave(() => posto.disconnect());
+  const main = affianca(viewer, [prevHead, prev], ['table', 'Foglio di Excel']);
   workspace(
     stage,
     main,
