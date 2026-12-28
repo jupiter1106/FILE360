@@ -1,13 +1,12 @@
-import { HelpOnDemand, Moduli, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
+import { HelpOnDemand, Moduli, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
 import { docAttivo } from './documento-attivo.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
 import { PDFDocument, pdfCondiviso, pdfDocument, rgb } from './librerie.js';
-import { handoff, onLeave } from './navigazione.js';
+import { onLeave } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { showResultNow } from './risultato.js';
-import { SEO, TOOLS } from './strumenti-elenco.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-attrezzi-pdf.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-attrezzi-pdf');
 /* file360 · attrezzi comuni degli strumenti PDF (apertura, intervalli di pagine, caratteri, linee di base, lavori in parallelo): arrivano con gli strumenti */
@@ -297,45 +296,6 @@ export function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
       },
     );
   });
-}
-
-/* «cosa fare dopo» quando il risultato non è il documento aperto: i passi più probabili, gli altri a richiesta */
-function resNext(pdfOut, onGo) {
-  const all = Object.entries(TOOLS)
-    .filter(([id, t]) => id !== Stato.strumento && t.pdfIn !== false && t.chain !== false)
-    .map(([id]) => id);
-  const rel = ((typeof SEO !== 'undefined' && SEO.P[Stato.strumento]?.rel) || []).filter(t => all.includes(t));
-  const first = [...new Set([...rel, ...['comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'proteggi'].filter(t => all.includes(t))])].slice(0, 5),
-    rest = all.filter(t => !first.includes(t));
-  const chip = id =>
-    h(
-      'button',
-      {
-        class: 'chip',
-        style: { '--hue': TOOLS[id].hue },
-        onclick: () => {
-          onGo();
-          handoff(id, new File([pdfOut.bytes], pdfOut.name, { type: 'application/pdf' }));
-        },
-      },
-      ic(TOOLS[id].icon, 14),
-      TOOLS[id].short,
-    );
-  const box = h('div', { class: 'chips' }, first.map(chip));
-  if (rest.length)
-    box.append(
-      h(
-        'button',
-        {
-          class: 'chip more',
-          onclick: e => {
-            e.currentTarget.replaceWith(...rest.map(chip));
-          },
-        },
-        `Altri ${rest.length}…`,
-      ),
-    );
-  return h('div', { class: 'res-next' }, h('div', { class: 'sec-t' }, 'Cosa fare dopo'), box);
 }
 
 /* ---------- file loading ---------- */

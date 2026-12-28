@@ -100,34 +100,38 @@ const ordineSottofondo = () => {
   return L.sort((a, b) => pos(a) - pos(b) || a - b);
 };
 
-// l'indice delle versioni per il nucleo («file360:versioni»): di ogni versione di src/app/versioni.js solo numero, nome,
-// data, strumenti nuovi e, dei punti che citano uno strumento, posizione, tipo e strumenti (bollini «Nuovo»/«Aggiornato»,
-// avviso delle novità). I testi restano in versioni.js, modulo rimandato che arriva con la scheda delle novità
-// (NovitaCorpo): così le note di ogni rilascio non pesano sull'avvio
+// l'indice delle versioni per il nucleo («file360:versioni»): di ogni versione di src/app/versioni.js solo numero, data,
+// strumenti nuovi e strumenti citati nei punti (bollini «Nuovo»/«Aggiornato»); il nome solo della più recente (menu, piè di
+// pagina). Le note complete restano in versioni.js, modulo rimandato che arriva con la scheda delle novità (NovitaCorpo).
+// Un bollino dura GIORNI_BOLLINO giorni: le versioni che alla data dell'ultimo rilascio sono già più vecchie non possono più darne e
+// restano fuori, così l'indice non cresce a ogni rilascio
+const GIORNI_BOLLINO = 30;
 function indiceVersioni() {
   const t = fs.readFileSync(path.join(SRC, 'app/versioni.js'), 'utf8');
   if (!/^export const VERSIONI = \[/m.test(t) || /^(import|export(?! const VERSIONI ))/m.test(t)) { console.error('ERRORE: app/versioni.js deve contenere solo «export const VERSIONI = [...]»'); process.exit(1); }
-  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))(),
-    T = { nuovo: 'n', meglio: 'm', corretto: 'c' };
-  // in forma corta (l'indice cresce a ogni rilascio e sta nel codice d'avvio): [numero, nome, data, strumenti nuovi
-  // separati da virgola, punti che citano strumenti come «2mocr,word» separati da spazio]; il modulo lo riapre in oggetti
-  return V.map(x => [x.v, x.nome, x.data || '', (x.strumenti || []).join(','),
-    x.punti.map((p, i) => (p[2] ? i + T[p[0]] + [].concat(p[2]).join(',') : null)).filter(Boolean).join(' ')]);
+  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))();
+  const dal = new Date(Date.parse(V[0].data) - GIORNI_BOLLINO * 864e5).toISOString().slice(0, 10);
+  // in forma corta: [numero, data, strumenti nuovi, strumenti citati], gli strumenti separati da virgola
+  const L = V.filter(x => x.data && x.data >= dal).map(x => [x.v, x.data, (x.strumenti || []).join(), [...new Set(x.punti.flatMap(p => p[2] || []))].join()]);
+  return { nome: V[0].nome, L };
 }
 const virtuale = {
   name: 'file360-moduli',
   setup(b) {
     b.onResolve({ filter: /^file360:(moduli|versioni)$/ }, a => ({ path: a.path, namespace: 'file360' }));
-    b.onLoad({ filter: /^file360:versioni$/, namespace: 'file360' }, () => ({
-      resolveDir: SRC, loader: 'js',
-      contents: '// generato da tools/build/bundle.js da app/versioni.js: l\'indice delle versioni, senza i testi\n' +
-        `const T = { n: 'nuovo', m: 'meglio', c: 'corretto' };\n` +
-        `export const VERSIONI = ${JSON.stringify(indiceVersioni())}.map(([v, nome, data, s, c]) => {\n` +
-        `  const y = { v, nome };\n  if (data) y.data = data;\n  if (s) y.strumenti = s.split(',');\n` +
-        `  y.cita = c ? c.split(' ').map(q => { const m = /^(\\d+)([nmc])(.*)$/.exec(q); return [+m[1], T[m[2]], m[3].split(',')]; }) : [];\n  return y;\n});\n`,
-    }));
+    b.onLoad({ filter: /^file360:versioni$/, namespace: 'file360' }, () => {
+      const { nome, L } = indiceVersioni();
+      return {
+        resolveDir: SRC, loader: 'js',
+        contents: '// generato da tools/build/bundle.js da app/versioni.js: l\'indice delle versioni recenti, senza le note\n' +
+          `export const GIORNI_BOLLINO = ${GIORNI_BOLLINO};\nconst lista = s => (s ? s.split(',') : []);\n` +
+          `export const VERSIONI = ${JSON.stringify(L)}.map(([v, data, nuovi, cita]) => ({ v, data, strumenti: lista(nuovi), cita: lista(cita) }));\n` +
+          `VERSIONI[0].nome = ${JSON.stringify(nome)};\n`,
+      };
+    });
     b.onLoad({ filter: /^file360:moduli$/, namespace: 'file360' }, () => ({
       resolveDir: SRC, loader: 'js',
+      // (un pezzo a parte, fuori dal codice d'avvio: avvio.js lo chiede con import() appena la pagina è partita)
       contents: '// generato da tools/build/bundle.js: nome → modulo rimandato\n' +
         `export const MODULI = ${JSON.stringify(MODULI)};\n` +
         `export const CARICA = [\n${rimandati.map(f => `  () => import(${JSON.stringify('./' + f)}),`).join('\n')}\n];\n` +
@@ -177,6 +181,7 @@ const chiusura = (info, radici) => { const s = new Set(); const giu = n => { if 
   const sito = await costruisci(path.join(OUT, 'sito'), { minify: true, entryNames: 'm-[name].[hash]', chunkNames: 'm-parte.[hash]' });
   const ingresso = Object.keys(sito.info).find(n => sito.info[n].da === 'main.js');
   const subito = chiusura(sito.info, [ingresso]);
+  const mappa = Object.keys(sito.info).find(n => /file360:moduli$/.test(sito.info[n].da));   // il pezzo con la mappa dei moduli
   const fileDi = f => Object.keys(sito.info).find(n => sito.info[n].da === f);
   const sottofondo = chiusura(sito.info, rimandati.filter(SOTTOFONDO).map(fileDi)).filter(n => !subito.includes(n));
   const strumenti = chiusura(sito.info, rimandati.filter(f => !SOTTOFONDO(f)).map(fileDi)).filter(n => !subito.includes(n) && !sottofondo.includes(n));
@@ -201,7 +206,7 @@ const chiusura = (info, radici) => { const s = new Set(); const giu = n => { if 
   const kb = n => Math.round(n / 1024);
   const peso = (F, L) => kb(L.reduce((s, n) => s + Buffer.byteLength(F[n]), 0));
   const manifesto = {
-    sito: { ingresso, subito, sottofondo, strumenti, file: Object.keys(sito.file) },
+    sito: { ingresso, mappa, subito, sottofondo, strumenti, file: Object.keys(sito.file) },
     unico: { nucleo: 'nucleo.js', blocchi: blocchi.map(b => b.nome) },
     misure: { moduli_rimandati: rimandati.length, nucleo_sito_kb: peso(sito.file, subito), file_sito: Object.keys(sito.file).length, nucleo_unico_kb: kb(Buffer.byteLength(nucleoUnico)) },
   };

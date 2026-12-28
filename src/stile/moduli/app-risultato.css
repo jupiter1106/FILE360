@@ -14,7 +14,7 @@
 .res-names .muted.small{flex:1;min-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rn .rn-in{height:30px;font-size:14px;padding:0 8px;width:100%}
 .rn-was{display:block;font-size:12px}
-.res-single-name{flex-wrap:wrap;margin:0 0 14px;font-size:14px;color:var(--ink-2)}
+.res-single-name{flex-wrap:wrap;margin:0 0 14px;color:var(--ink-2)}
 .res-single-name b{max-width:100%}
 .res-single-name .rn-was{flex-basis:100%;margin-left:24px}
 .res-names .seg button{white-space:nowrap}

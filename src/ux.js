@@ -172,7 +172,7 @@ export const UX = (() => {
   document.addEventListener(
     'pointerdown',
     e => {
-      const c = e.target.closest?.('.tool-card, .intent, .wb-tool, .wb-f, .seo-rel-a, .rail-btn');
+      const c = e.target.closest?.('.intent, .wb-f, .seo-rel-a, .rail-btn');
       lastCard = c ? { el: c, at: Date.now() } : null;
     },
     true,

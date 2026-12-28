@@ -12,7 +12,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const b = await chromium.launch();
   let fallito = 0;
   const solo = process.argv[2]; // una parola del nome: solo quelle prove
-  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  // la prova di tempi («prestazioni: …») nella batteria gira a parte, da sola: con le altre in corso misurerebbe il carico
+  const aParte = nome => process.env.TEMPI_A_PARTE && nome.startsWith('prestazioni:');
+  const prova = async (nome, f) => { if (solo ? !nome.includes(solo) : aParte(nome)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const stato = p => p.evaluate(() => file360.Flow.state());
   const carica = async (p, f = 'contratto.pdf') => {
     await p.locator('.wb-input').setInputFiles(fx(f));

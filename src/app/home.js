@@ -161,27 +161,12 @@ export function favStar(id) {
       onclick: e => {
         e.preventDefault();
         e.stopPropagation();
-        favToggle(id, { kb: e.detail === 0 });
+        const messo = Favs.toggle(id);
+        toastActions(messo ? `«${t.short}» aggiunto ai preferiti` : `«${t.short}» tolto dai preferiti`, [['Annulla', () => Favs.toggle(id)]], 5000);
       },
     },
     ic(on ? 'star' : 'star-o', 17),
   );
-}
-
-function favToggle(id, { kb = false } = {}) {
-  const t = TOOLS[id],
-    on = Favs.toggle(id);
-  toastActions(on ? `«${t.short}» aggiunto ai preferiti` : `«${t.short}» tolto dai preferiti`, [['Annulla', () => Favs.toggle(id)]], 5000);
-  // la scheda si è spostata: un lampo nella nuova posizione; con la tastiera il fuoco la segue
-  requestAnimationFrame(() => {
-    const w = [...document.querySelectorAll(`.card-w[data-id="${CSS.escape(id)}"]`)].find(x => x.offsetParent);
-    if (!w) return;
-    w.classList.remove('moved');
-    void w.offsetWidth;
-    w.classList.add('moved');
-    if (kb) w.querySelector('.fav-star')?.focus();
-  });
-  return on;
 }
 
 /* suggerimento immediato per i pulsanti con la sola icona (data-tip): compare subito, anche con la tastiera */
@@ -233,10 +218,6 @@ const Tip = (() => {
   addEventListener('scroll', hide, true);
   return { hide };
 })();
-
-export function starWrap(card, id) {
-  return h('div', { class: 'card-w', dataset: { id } }, card, favStar(id));
-}
 
 // un file trascinato sopra una scheda (o un compito): diventa il riquadro di caricamento di quello strumento
 export function dropOpens(card, id) {
@@ -290,14 +271,6 @@ export const INTENTS = [
   ['dividi', 'Dividere o estrarre pagine'],
   ['ruota', 'Ruotare le pagine'],
 ];
-
-export const CAT_STYLE = {
-  'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'],
-  'Pagine': ['#E8246A', 'Pagine'],
-  'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
-  'Analizza e confronta': ['#00A08A', 'Analizza e confronta'],
-  [FISCAL_GROUP]: ['#1F6FE0', 'Fisco e firme'],
-};
 
 export const foldText = x =>
   String(x || '')

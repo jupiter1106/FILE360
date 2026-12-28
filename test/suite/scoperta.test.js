@@ -33,7 +33,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const atteso = await page.evaluate(() => {
       const i = file360.VERSIONI.findIndex(x => x.v === '2.9'), dopo = file360.VERSIONI.slice(0, i), uso = ['modifica', 'comprimi', 'word'];
       const nuovi = new Set(dopo.flatMap(x => x.strumenti || [])), cambiati = new Set();
-      for (const x of dopo) for (const [, , ids] of x.cita) for (const id of ids) if (uso.includes(id) && !(x.strumenti || []).includes(id)) cambiati.add(id);
+      for (const x of dopo) for (const id of x.cita) if (uso.includes(id) && !(x.strumenti || []).includes(id)) cambiati.add(id);
       return [...[...nuovi].map(id => id + ':Nuovo'), ...[...cambiati].map(id => id + ':Aggiornato')].sort().join(' ');
     });
     const visti = await bollini(page);
@@ -41,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // la barra laterale degli strumenti porta lo stesso bollino
     // (uno strumento che nessuna versione dopo la 2.9 cita: prima quelli usati, poi gli altri)
     const fermo = await page.evaluate(() => {
-      const i = file360.VERSIONI.findIndex(x => x.v === '2.9'), citati = new Set(file360.VERSIONI.slice(0, i).flatMap(x => [...(x.strumenti || []), ...x.cita.flatMap(c => c[2])]));
+      const i = file360.VERSIONI.findIndex(x => x.v === '2.9'), citati = new Set(file360.VERSIONI.slice(0, i).flatMap(x => [...(x.strumenti || []), ...x.cita]));
       return ['modifica', 'comprimi', 'word', ...Object.keys(file360.TOOLS)].find(id => !citati.has(id));
     });
     await page.evaluate(id => { location.hash = id; }, fermo); await page.waitForSelector('.tool:not([aria-busy]) .toolhead');
@@ -59,8 +59,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const riga = page.locator('.sc-agg'); ok(await riga.count() === 1, 'manca la riga');
     // i testi arrivano con le note complete (NovitaCorpo), un attimo dopo la riga
     await page.waitForSelector('.sc-agg li');
-    const t = await riga.innerText(), cambi = await page.evaluate(() => file360.Scoperta.cambi('modifica').map(p => ({ ...p, testo: file360.NovitaCorpo.testo(p.v, p.i) })));
-    ok(/Aggiornato il \d+ \w+: ecco cosa puoi fare ora/.test(t) && cambi.length && t.includes(cambi[0].testo.slice(0, 40)), 'testo: ' + t.slice(0, 120));
+    const t = await riga.innerText(), cambi = await page.evaluate(() => file360.NovitaCorpo.punti('modifica', file360.Scoperta.cambi('modifica').map(x => x.v)));
+    ok(/Aggiornato il \d+ \w+: ecco cosa puoi fare ora/.test(t) && cambi.length && t.includes(cambi[0][1].slice(0, 40)), 'testo: ' + t.slice(0, 120));
     ok(await page.locator('.sc-agg li').count() === Math.min(3, cambi.length), 'punti nella riga');
     ok(await page.evaluate(() => document.activeElement?.closest('.sc-agg') == null), 'la riga ruba il fuoco');
     await torna(page);

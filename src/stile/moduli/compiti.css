@@ -96,7 +96,7 @@
 .cp-nf-ok{flex:1 1 100%;margin-left:0}
 .cp-cerca{flex:1 1 100%}
 .cp-tabs{width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-.cp-tab{flex:1 0 auto;justify-content:center;padding:0 var(--s-3);white-space:nowrap}
+.cp-tab{flex:1 0 auto;justify-content:center;white-space:nowrap}
 .cp-card-m{padding-left:0}
 .cp-bacheca{grid-template-columns:repeat(5,minmax(240px,82vw));scroll-snap-type:x mandatory}
 .cp-col{scroll-snap-align:start}

@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.57',
+    nome: 'I compiti arrivano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'corretto',
+        'I compiti dati a un collega non si perdono più: se il suo computer è spento, lento o senza rete, file360 li rimanda finché non li ha salvati.',
+        'compiti',
+      ],
+      ['corretto', 'Con file360 aperto in più finestre i Compiti restano uguali in tutte, e quelli eliminati non tornano.', 'compiti'],
+      ['meglio', 'file360 parte più leggero: su un telefono lento il primo strumento si apre un po’ prima.'],
+    ],
+  },
+  {
     v: '2.56',
     nome: 'Il testo torna su',
     data: '2026-12-28',

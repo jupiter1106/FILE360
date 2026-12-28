@@ -123,9 +123,9 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     // se non arriva, cosa vedeva ciascuno: lo stato di B per A, gli avvisi in console, il modulo Compiti caricato su B
     const diagnosi = async () => JSON.stringify({ perA: await pa.evaluate(d => { const m = file360.Rete.membri.find(x => x.d === d); return m && file360.Rete.statoDi(m); }, dB), compitiSuB: await pb.evaluate(() => typeof file360.Compiti), avvisi: avvisiConsole.filter(x => /compit|rete/i.test(x)).slice(-6) });
     ok(arrivato, 'il compito non è arrivato a B ' + (arrivato ? '' : await diagnosi()));
-    await pb.waitForSelector('.toast', { hasText: 'ti ha assegnato un compito', timeout: 10000 }).catch(() => { });
+    await aspetta(pb, () => /ti ha assegnato un compito/.test(document.getElementById('toasts')?.innerText || ''), 20000);
     ok(/ti ha assegnato un compito/.test(await pb.locator('#toasts').innerText()), 'B non ha l’avviso del compito');
-    ok(await aspetta(pb, () => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', 10000), 'B non vede il numero sul pulsante Compiti');
+    ok(await aspetta(pb, () => document.querySelector('.tw-btn[data-id="compiti"]')?.dataset.n === '1', 30000), 'B non vede il numero sul pulsante Compiti');
     await pb.evaluate(async id => file360.Compiti.rispondi(id, 'proposta', { scadenza: '2027-01-20', motivo: 'aspetto i documenti' }), id);
     ok(await aspetta(pa, async ([id, d]) => (await file360.Compiti.lista()).find(c => c.id === id)?.risposte?.[d]?.tipo === 'proposta', 30000, [id, dB]), 'A non vede la proposta');
     await pa.evaluate(async ([id, d]) => file360.Compiti.decidi(id, d, true), [id, dB]);

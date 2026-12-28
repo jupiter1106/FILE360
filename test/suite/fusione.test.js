@@ -17,7 +17,7 @@
 // mentre si usano altri strumenti, con un pallino nel menu, e il risultato entra nel documento.
 // Fase 5 (passaggi e due documenti affiancati): in passaggi.test.js.
 const fs = require('fs');
-const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
+const { diventa, chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -282,10 +282,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // sotto la pagina: i due tasti per girarla e «⋯», che col mouse compare solo passandoci sopra
     const op = () => page.evaluate(() => getComputedStyle(document.querySelector('.pg-cards .card .card-altro')).opacity);
     ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 3, 'la scheda non ha tre tasti');
-    await page.mouse.move(5, 5); await page.waitForTimeout(250);
-    ok((await op()) === '0', '«⋯» visibile senza passare sulla pagina');
-    await page.locator('.pg-cards .card').first().hover(); await page.waitForTimeout(250);
-    ok((await op()) === '1', '«⋯» non compare passando sulla pagina');
+    await page.mouse.move(5, 5);
+    ok(await diventa(async () => (await op()) === '0'), '«⋯» visibile senza passare sulla pagina');
+    ok(await diventa(async () => { await page.locator('.pg-cards .card').first().hover(); return (await op()) === '1'; }), '«⋯» non compare passando sulla pagina');
     await page.locator('.pg-cards .card').first().locator('.card-altro').click();
     ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il tasto «⋯» non apre il menu della pagina');
     await page.keyboard.press('Escape');
