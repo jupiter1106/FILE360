@@ -1149,7 +1149,8 @@ export const Orbita = (() => {
       vecchio.replaceWith(n);
       requestAnimationFrame(() => n.isConnected && osserva(n));
     }
-    if (typeof Scoperta !== 'undefined') casa.querySelectorAll('.nuovo-b').forEach(b => Scoperta.nuovo(b.dataset.id) || Scoperta.aggiornato(b.dataset.id) || b.remove());
+    if (typeof Scoperta !== 'undefined')
+      casa.querySelectorAll('.nuovo-b').forEach(b => Scoperta.nuovo(b.dataset.id) || Scoperta.aggiornato(b.dataset.id) || b.remove());
   }
   return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, riposa, ritorna, vista: VISTA };
 })();

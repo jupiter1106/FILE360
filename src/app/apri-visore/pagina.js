@@ -8,8 +8,8 @@ import { $, h, ic } from '../fondamenta.js';
 import { markRail } from '../home.js';
 import { pdfDocument } from '../librerie.js';
 import { nav, onLeave, runCleanups } from '../navigazione.js';
-import { mettiInMain } from '../stati.js';
 import { stampaSorgente } from '../stampa.js';
+import { mettiInMain } from '../stati.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Apri con file360: la pagina del visore, la barra, la galleria e la stampa */
 /* ---------- la pagina del visore ---------- */

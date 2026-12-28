@@ -6,13 +6,13 @@ import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
-import { mettiInMain } from './stati.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
 import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
 import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================

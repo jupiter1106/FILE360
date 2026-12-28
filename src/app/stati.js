@@ -103,7 +103,7 @@ export function mettiInMain(el, ...figli) {
   }
   // currentTime riscritto chiude subito la pausa (in attesa del fotogramma dopo, nella home che non si disegna, restava a metà)
   casa.ferme = casa.ferme?.filter(a => {
-    if (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) return a.finish(), false;
+    if (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) return (a.finish(), false);
     a.pause();
     a.currentTime = a.currentTime;
     return true;

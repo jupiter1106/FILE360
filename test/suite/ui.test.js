@@ -535,7 +535,9 @@ test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli us
   // cambiando categoria e tornando alla home da uno strumento resta tutto al suo posto, senza costruire il resto
   await page.locator('.orb-cat', { hasText: 'Pagine' }).click(); await page.locator('.tcat:not([hidden]) .intent[data-id="numeri"]').click(); await page.waitForSelector('.tool .dropzone');
   await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
-  ok(await page.evaluate(() => document.querySelectorAll('*').length) <= 2000 && !page.errs.length, 'al ritorno: ' + page.errs.join('\n'));
+  // la home tenuta da parte torna con i gruppi già costruiti (qui «Converti» e «Pagine»): gli altri restano da fare
+  const n = await page.evaluate(() => document.querySelectorAll('*').length);
+  ok(n <= 2100 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
@@ -677,7 +679,7 @@ test('PDF/A: esito pagina per pagina (originale o ricostruita) e aggiornato camb
 test('telefono: con un documento aperto il documento occupa almeno il 65% dell’altezza in Modifica; il menu «⋯» dà nome, pagine e chiusura', async b => {
   const { page } = await open(b, 'iphone13'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForFunction(() => [...document.querySelectorAll('.tool canvas')].some(c => c.getBoundingClientRect().width > 100), null, { timeout: 30000 }); await page.waitForTimeout(1500);
   const r = await page.evaluate(() => { const H = innerHeight; const pg = [...document.querySelectorAll('.tool canvas')].map(e => e.getBoundingClientRect()).filter(r => r.width > 100).sort((a, b) => a.top - b.top)[0];
-    const foot = document.querySelector('.side-foot').getBoundingClientRect(); return { pct: Math.round(100 * (foot.top - pg.top) / H), h1: document.querySelectorAll('h1').length, over: document.documentElement.scrollWidth > innerWidth }; });
+    const foot = document.querySelector('.side-foot').getBoundingClientRect(); return { pct: Math.round(100 * (foot.top - pg.top) / H), h1: [...document.querySelectorAll('h1')].filter(x => !x.closest('.riposo')).length, over: document.documentElement.scrollWidth > innerWidth }; });
   ok(r.pct >= 65 && r.h1 === 1 && !r.over, JSON.stringify(r));
   await page.locator('.docbar .db-more').click(); await page.waitForSelector('.modal .pm-list');
   const m = await page.evaluate(() => ({ name: document.querySelector('.modal .db-m-name')?.textContent, n: document.querySelectorAll('.modal .pm-a').length }));
@@ -2534,7 +2536,7 @@ test('Dati del contratto: due contratti insieme, nello spazio di lavoro; parti, 
 test('Dati del contratto: al telefono il testo incollato di un contratto di servizi dà parti e scadenze, senza scorrere in orizzontale', async b => {
   const { page } = await open(b, 'iphoneSE'); await openTool(page, 'daticontratto', []); await page.locator('.dz-nofile').click(); await page.waitForSelector('.dc-paste');
   const Q = '"'.repeat(3), txt = require('fs').readFileSync(require('path').join(__dirname, '..', 'make_contratti_ricevuti.py'), 'utf8').split('SERVIZI = ' + Q)[1].split(Q)[0];
-  await page.locator('.dc-paste').fill(txt); await page.locator('button', { hasText: 'Leggi i dati' }).click(); await page.waitForSelector('.dc-voci');
+  await page.locator('.dc-paste').fill(txt); await page.locator('button:visible', { hasText: 'Leggi i dati' }).click(); await page.waitForSelector('.dc-voci');
   const t = await page.locator('.vd-body').innerText();
   ok(/Beta Logistica S\.p\.A\./.test(t) && /Foro competente/.test(t) && /Allegato B/.test(t), 'testo incollato: ' + t.slice(0, 300));
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'la pagina scorre in orizzontale al telefono');

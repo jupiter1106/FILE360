@@ -26,7 +26,7 @@
 html,body{margin:0;height:100%}
 body{color:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
-.ic{display:inline-flex;flex:none;line-height:0} .small{font-size:13px}
+.ic{display:inline-flex;flex:none;line-height:0}
 [hidden],.filelist.nobar .fr-prog{display:none!important}
 
 /* ---------- shell ---------- */
@@ -47,7 +47,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ---------- buttons & inputs ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;white-space:nowrap}
 .btn.big{font-size:16px;width:100%}
-.btn.sm{font-size:13px;}
+.btn.sm,.small{font-size:13px;}
 .icon-btn{display:inline-grid;place-items:center;border:1px solid transparent;background:transparent;}
 .icon-btn.on,.fr.on .dot{background:var(--ink);}
 .icon-btn:disabled{opacity:.35;cursor:not-allowed}
