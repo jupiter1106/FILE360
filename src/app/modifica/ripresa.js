@@ -88,6 +88,9 @@ export function modificaRipresa(md) {
       { dopo: 300 },
     );
     md.uid = Math.max(md.uid, ...items.flat().map(x => +/\d+$/.exec(x?.id ?? '')?.[0] || 0), ...[...md.imgStore.keys()].map(x => +/\d+$/.exec(x)?.[0] || 0));
+    // le pagine aggiunte in fondo per il testo che scorreva tornano anche loro (con l'intestazione dell'ultima pagina)
+    const tutte = items.findLastIndex(L => L?.some(x => !x.numera)) + 1;
+    while (md.items.length < tutte && (await md.paginaNuova(md.items.length - 1, false)));
     md.applica(items.slice(0, md.N));
     for (const pi of pagine) {
       const pd = md.pageData.get(pi);

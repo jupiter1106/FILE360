@@ -15,6 +15,28 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.61',
+    nome: 'Le pagine come sono',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Modificando un PDF le miniature mostrano le pagine come sono con le tue modifiche, e in alto vedi quante pagine avrà il documento.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'Mentre cancelli, o se togli un paragrafo con Canc, il testo passato alla pagina dopo torna su subito e continui a scrivere dov’eri.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
+        'modifica',
+      ],
+    ],
+  },
+  {
     v: '2.60',
     nome: 'Fatto una volta, fatto su tutti',
     data: '2026-12-28',

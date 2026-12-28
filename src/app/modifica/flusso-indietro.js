@@ -60,20 +60,9 @@ export function modificaIndietro(md) {
         prec = f.segue ? md.find(f.segue) : null,
         y0 = f.y,
         h0 = f.h;
-      console.warn(
-        'R',
-        p,
-        f.id,
-        f.segue,
-        prec?.pi,
-        md.textOf(prec?.it.runs || []).slice(-15),
-        'ultimo',
-        ultimo?.it?.id,
-        ultimo?.key,
-        Math.round(fondo),
-        Math.round(limite),
-      );
       let esito = null;
+      // (il paragrafo che stai scrivendo si riunisce al suo seguito solo quando lo confermi: riunisci)
+      if (prec && prec.it === md.editing?.it) break;
       if (prec?.pi === p && prec.it.type === 'text') {
         // il seguito di un paragrafo: si riunisce a lui, se è l'ultimo della colonna; se era passato tutto (qui è rimasto
         // vuoto) torna sotto l'ultimo testo, purché nel documento venisse dopo
@@ -221,12 +210,66 @@ export function modificaIndietro(md) {
       return;
     }
     if (fondo > E.fondo0) E.fondo0 = fondo;
-    else E.fondo0 -= F().salita;
+    else {
+      E.fondo0 -= F().salita;
+      // si è fatto posto: torna su subito il testo passato alla pagina dopo
+      if (richiamaVivo(E, loc.pi)) return;
+    }
     // (i paragrafi spostati si disegnano sopra le coperture del testo di prima, come dopo una modifica)
     const L = md.items[loc.pi],
       mossi = new Set(L.filter(i => i.type !== 'cover' && prima.get(i.id) !== i.y).map(i => i.id));
     if (mossi.size) md.items[loc.pi] = [...L.filter(i => !mossi.has(i.id)), ...L.filter(i => mossi.has(i.id))];
     md.renderVivo();
+  }
+
+  /* cancellando, il testo passato alla pagina dopo torna su mentre scrivi: i paragrafi interi (e i seguiti degli altri) subito,
+     nelle pagine già lette; il seguito del paragrafo che scrivi quando c'è posto per almeno due righe, confermando quello che
+     hai scritto e continuando al cursore (true: la scrittura riparte) */
+  function richiamaVivo(E, pi) {
+    const it = E.it,
+      f = md.items[pi + 1]?.filter(x => x.flusso && x.nato <= pi && (x.type !== 'text' || md.textOf(x.runs).trim())).sort((a, b) => a.y - b.y)[0];
+    if (!f) return false;
+    if (f.segue === it.id) {
+      const { colonna, limite } = F().colonnaSotto(pi, [it], it.y + it.h, false),
+        posto = limite - it.y - it.h,
+        lh = it.lh || 12,
+        P = md.provato;
+      // (una volta provato senza riuscirci, si riprova solo con più posto)
+      if (colonna.length || posto < lh * 2 || (P?.id === it.id && posto < P.posto + lh)) return false;
+      md.provato = { id: it.id, posto };
+      riunisci(E, pi);
+      return true;
+    }
+    F().vivo = true;
+    try {
+      for (let p = pi; p + 1 < md.items.length && md.pageData.has(p + 1); p++) if (!richiama(p)) break;
+    } finally {
+      F().vivo = false;
+    }
+    E.richiamati = true;
+    return false;
+  }
+  function riunisci(E, pi) {
+    const it = E.it,
+      o = md.selOffsets(E.el),
+      tot = md.textOf(md.readRuns(E.el, it.def)).length,
+      k = o ? Math.min(o[0], o[1]) : tot,
+      prima = new Set(md.items.flat().map(x => x.id));
+    md.tieniTasti();
+    md.finishEdit({ keep: true });
+    // (confermando, il testo può essere già partito da solo)
+    if (!md.flussoInCorso) tornaSu(pi);
+    (md.flussoInCorso || Promise.resolve()).then(() => riprendi(it.id, k, tot, prima)).then(() => md.ridaiTasti());
+  }
+
+  /* Canc su un paragrafo scelto: si svuota, il testo sotto risale e quello passato alla pagina dopo torna su (come in Word).
+     Un pezzo arrivato dalla pagina prima, svuotato, si toglie */
+  function svuota(it) {
+    const fondo = it.y + (it.h || 0);
+    it.runs = [];
+    md.relayout(it);
+    md.faiScendere(it, fondo);
+    if (!it.srcs?.length) md.removeItem(it.id);
   }
 
   /* il paragrafo che scrivi non sta più nella pagina: si conferma quello che hai scritto (le ultime righe passano alla pagina
@@ -246,6 +289,8 @@ export function modificaIndietro(md) {
     (md.flussoInCorso || Promise.resolve()).then(() => riprendi(it.id, k, tot, prima)).then(() => md.ridaiTasti());
   }
   async function riprendi(id, k, tot, prima) {
+    // (un altro giro del testo partito nel frattempo: si aspetta anche quello)
+    while (md.flussoInCorso) await md.flussoInCorso.catch(() => null);
     if (md.editing || !md.find(id)) return;
     // il paragrafo e i pezzi nati adesso, nell'ordine in cui si leggono
     const ids = new Set([id]),
@@ -291,5 +336,5 @@ export function modificaIndietro(md) {
     if (!F().esito) md.editing.fermo = true;
   }
 
-  Object.assign(md, { tornaSu, scorriVivo });
+  Object.assign(md, { tornaSu, scorriVivo, svuota });
 }
