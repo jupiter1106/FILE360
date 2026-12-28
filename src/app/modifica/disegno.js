@@ -98,8 +98,11 @@ export function modificaDisegno(md) {
   }
 
   /* ---------- disegno della sovrapposizione ---------- */
-  function render() {
-    if (md.editing) return;
+  /* `vivo`: mentre scrivi (il testo sotto si è spostato), si ridisegna tutto intorno al paragrafo che scrivi, che resta lui
+     (con il cursore e quello che hai scritto) */
+  let fatti = new WeakSet();
+  function render(vivo = false) {
+    if (md.editing && !vivo) return;
     const pi = md.viewer.page - 1,
       z = md.viewer.cur;
     md.ov.dataset.tool = md.mode;
@@ -150,11 +153,23 @@ export function modificaDisegno(md) {
         continue;
       } // già nell'anteprima, sotto il testo: resta solo da scegliere
       if (it.type === 'mask' && ghost) continue; // l'anteprima ha già le linee vecchie tolte
+      if (vivo && md.editing?.it === it) {
+        kids.push(md.editing.el);
+        continue;
+      }
       const el = itemEl(it, z, ghost && (md.baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== md.activeId && it.coverOf !== md.activeId);
       if (el) kids.push(...[].concat(el));
     }
     kids.push(...md.cropEls(pi, z));
-    md.ov.replaceChildren(...kids);
+    const tieni = vivo && md.editing?.el,
+      i = tieni ? kids.indexOf(tieni) : -1;
+    if (tieni && i >= 0 && tieni.parentNode === md.ov) {
+      for (const c of [...md.ov.children]) if (c !== tieni && fatti.has(c)) c.remove();
+      tieni.before(...kids.slice(0, i));
+      tieni.after(...kids.slice(i + 1));
+    } else if (tieni) return;
+    else md.ov.replaceChildren(...kids);
+    fatti = new WeakSet(kids);
     addGrip();
     md.hoverGrip();
     md.paintMulti();

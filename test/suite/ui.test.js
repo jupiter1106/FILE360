@@ -1890,15 +1890,24 @@ test('Modifica › il testo passa da solo alla pagina dopo come in Word: le righ
   }));
   for (const pi of [1, 2]) {
     const L = dopo.riquadri[pi];
-    ok(L[0].key === `${pi}:0` && L[1].key === `${pi}:1` && Math.abs(L[1].y - prima.riquadri[pi][1].y) < 0.5, `pagina ${pi + 1}: l’intestazione non è più in cima: ` + JSON.stringify(L.slice(0, 3).map(x => [x.t.slice(0, 20), x.y])));
+    // («Pagina 2 di 3» è diventato «Pagina 2 di 4»: c'è una pagina in più)
+    ok(L[0].key === `${pi}:0` && (L[1].key === `${pi}:1` || L[1].t === `Pagina ${pi + 1} di 4`) && Math.abs(L[1].y - prima.riquadri[pi][1].y) < 2, `pagina ${pi + 1}: l’intestazione non è più in cima: ` + JSON.stringify(L.slice(0, 3).map(x => [x.t.slice(0, 20), x.y])));
     ok(L[2].flusso, `pagina ${pi + 1}: sotto l’intestazione non c’è il testo arrivato dalla pagina prima`);
   }
   // l'ultima pagina si è riempita: in fondo se n'è aggiunta una uguale, con il testo che non stava
   ok(await page.locator('.toast', { hasText: 'continua da solo fino alla pagina 4 (una pagina nuova in fondo)' }).count() === 1, 'manca l’avviso che dice fin dove continua: ' + (await page.locator('.toast').allInnerTexts()).join(' | '));
   const nuova = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, pagine: md.doc.numPages, miniature: document.querySelectorAll('.v-th').length, testo: md.items[3].filter(i => i.flusso).length, vh: md.viewer.vh }; });
   ok(nuova.N === 4 && nuova.pagine === 4 && nuova.miniature === 4 && nuova.testo >= 1, 'la pagina nuova in fondo non c’è o è vuota: ' + JSON.stringify(nuova));
+  // la pagina nuova ha la stessa intestazione dell'ultima, con il numero giusto; nelle altre «di 3» è diventato «di 4»
+  const teste = await page.evaluate(() => { const md = window.__ed.md, t = pi => [...md.items[pi].filter(i => i.type === 'text').map(i => [md.textOf(i.runs), Math.round(i.y)]), ...md.pageData.get(pi).blocks.filter(b => !md.items[pi].some(i => i.blockKey === b.key)).map(b => [md.textOf(b.runs), Math.round(b.y)])].filter(([x]) => /^(Contratto di fornitura|Pagina \d)/.test(x)).sort((a, b) => a[1] - b[1]); return [0, 1, 2, 3].map(t); });
+  ok(JSON.stringify(teste[3].map(x => x[0])) === JSON.stringify(['Contratto di fornitura n. 145/2026', 'Pagina 4 di 4']) && teste[3].every((x, k) => Math.abs(x[1] - teste[2][k][1]) <= 1), 'la pagina nuova non ha l’intestazione dell’ultima: ' + JSON.stringify(teste));
+  ok([0, 1, 2].every(pi => teste[pi].some(x => x[0] === `Pagina ${pi + 1} di 4`)), '«Pagina N di 3» non è diventato «di 4»: ' + JSON.stringify(teste));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => [1, 2, 3].every(p => !window.__ed.md.items[p].some(i => i.flusso))), 'Ctrl+Z non riporta il testo nella pagina 1');
+  ok(await page.evaluate(() => [1, 2].every(p => !window.__ed.md.items[p].some(i => i.flusso))), 'Ctrl+Z non riporta il testo nella pagina 1');
+  // la pagina aggiunta, rimasta vuota, sparisce subito; i numeri tornano «di 3»
+  await page.waitForFunction(() => window.__ed.md.N === 3 && window.__ed.md.doc.numPages === 3, null, { timeout: 10000 }).catch(() => {});
+  const via = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, pagine: md.doc.numPages, miniature: document.querySelectorAll('.v-th').length, numeri: md.items.flat().filter(i => i.numera).length }; });
+  ok(via.N === 3 && via.pagine === 3 && via.miniature === 3 && via.numeri === 0, 'dopo Ctrl+Z la pagina aggiunta vuota è rimasta, o i numeri «di 4»: ' + JSON.stringify(via));
   // la pagina aggiunta, rimasta vuota, non si salva (con un'altra modifica nella pagina 1)
   await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:3'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
   await page.keyboard.press('Control+End'); await page.keyboard.insertText(' Fine.'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
@@ -1906,6 +1915,71 @@ test('Modifica › il testo passa da solo alla pagina dopo come in Word: le righ
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
   const salvate = await page.evaluate(async a => (await file360.pdfDocument({ data: new Uint8Array(a) }).promise).numPages, [...require('fs').readFileSync(await dl.path())]);
   ok(salvate === 3, 'il PDF salvato dopo Ctrl+Z ha ' + salvate + ' pagine (la pagina vuota aggiunta doveva sparire)');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › accorciando il paragrafo il testo passato alla pagina dopo torna su, come in Word, e la pagina aggiunta vuota sparisce', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  const prima = await pagineDiTesto(page), aggiunta = Array.from({ length: 16 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' ');
+  const scrivi = async (testo, tutto) => {
+    await page.evaluate(() => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === '0:2') || md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+    if (tutto) await page.keyboard.press('Control+a'); else await page.keyboard.press('Control+End');
+    await page.keyboard.insertText(testo); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 }); await page.waitForTimeout(600);
+  };
+  const A0 = await page.evaluate(() => window.__ed.md.textOf(window.__ed.md.pageData.get(0).blocks.find(b => b.key === '0:2').runs));
+  await scrivi(' ' + aggiunta);
+  ok(await page.evaluate(() => window.__ed.md.N) === 4, 'il testo non è passato fino a una pagina nuova');
+  // si toglie quasi tutto quello che si era scritto: resta la prima frase
+  const resta = aggiunta.split('. ')[0] + '.';
+  await scrivi(A0 + ' ' + resta, true);
+  const dopo = await pagineDiTesto(page);
+  const atteso = prima.testo.replace(/(Il presente contratto disciplina[^]*?)( Il presente contratto disciplina)/, (m, a, b2) => a + ' ' + resta + b2);
+  ok(dopo.testo === atteso.replace(/\s+/g, ' '), 'il testo tornato su non si legge nell’ordine giusto:\n' + dopo.testo.slice(0, 700) + '\n---\n' + atteso.slice(0, 700));
+  dopo.riquadri.forEach((L, pi) => L.forEach((x, k) => {
+    ok(x.bot <= dopo.vh - 3.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» esce dal foglio (${Math.round(x.bot)})`);
+    ok(!k || x.y >= L[k - 1].bot - 0.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» si sovrappone a quello sopra: ` + JSON.stringify(L.map(q => [q.key || (q.flusso ? 'F' : '?'), Math.round(q.y), Math.round(q.bot)])));
+  }));
+  // la pagina aggiunta è sparita, «di 4» è tornato «di 3», e le pagine 2 e 3 cominciano come nel PDF
+  await page.waitForFunction(() => window.__ed.md.N === 3, null, { timeout: 10000 }).catch(() => {});
+  const r = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, pagine: md.doc.numPages, miniature: document.querySelectorAll('.v-th').length, numeri: md.items.flat().filter(i => i.numera).length, pezzi: md.items.flat().filter(i => i.flusso).length }; });
+  ok(r.N === 3 && r.pagine === 3 && r.miniature === 3 && r.numeri === 0, 'la pagina aggiunta, ora vuota, è rimasta: ' + JSON.stringify(r));
+  for (const pi of [1, 2]) ok(dopo.riquadri[pi].slice(0, 3).every((x, k) => x.key === prima.riquadri[pi][k].key || Math.abs(x.y - prima.riquadri[pi][k].y) < 1), `pagina ${pi + 1}: non comincia più come nel PDF: ` + JSON.stringify(dopo.riquadri[pi].slice(0, 3).map(x => [x.t.slice(0, 20), Math.round(x.y)])));
+  // un solo Ctrl+Z torna a prima di aver accorciato (testo di nuovo fino alla pagina 4)
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
+  ok(await page.evaluate(() => window.__ed.md.items.flat().filter(i => i.flusso).length) > r.pezzi, 'Ctrl+Z non riporta il testo com’era prima di accorciarlo');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › mentre scrivi il testo sotto scende subito, e quando la pagina è piena le righe passano alla pagina dopo senza smettere di scrivere', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  const prima = await pagineDiTesto(page);
+  await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End');
+  const y0 = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.key === '0:3'); return b.y; });
+  // una riga e mezza in più: il paragrafo sotto scende mentre si scrive ancora
+  await page.keyboard.type(' Una frase scritta adesso, lettera per lettera, che allunga il paragrafo di più di una riga intera.', { delay: 4 });
+  await page.waitForTimeout(400);
+  const su = await page.evaluate(() => { const md = window.__ed.md, x = md.items[0].find(i => i.blockKey === '0:3'); return { scrivendo: !!md.editing, y: x?.y, vede: !!(x && document.querySelector(`.v-overlay .it[data-id="${x.id}"]`)) }; });
+  ok(su.scrivendo && su.y > y0 + 5 && su.vede, 'il paragrafo sotto non è sceso mentre si scriveva: ' + JSON.stringify({ ...su, y0 }));
+  // tanto testo: la pagina si riempie, le righe passano alla pagina dopo e si continua a scrivere
+  const frasi = Array.from({ length: 9 }, (_, i) => `Frase ${i + 1} scritta senza fermarsi, con abbastanza parole da occupare quasi una riga intera.`);
+  for (const f of frasi) await page.keyboard.type(' ' + f, { delay: 2 });
+  await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 }); await page.waitForTimeout(500);
+  await page.keyboard.type(' Ultima.', { delay: 10 }); await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const md = window.__ed.md, e = md.editing; return { scrivendo: !!e, testo: e && md.textOf(md.readRuns(e.el, e.it.def)), pi: e && md.find(e.it.id)?.pi, pagina: md.viewer.page }; });
+  ok(r.scrivendo && r.testo.endsWith(frasi.at(-1) + ' Ultima.'), 'non si scrive più in fondo al testo: ' + JSON.stringify(r).slice(0, 400));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 }); await page.waitForTimeout(300);
+  const dopo = await pagineDiTesto(page),
+    atteso = prima.testo.replace(/(Il presente contratto disciplina[^]*?)( Il presente contratto disciplina)/, (m, a, b2) => a + ' Una frase scritta adesso, lettera per lettera, che allunga il paragrafo di più di una riga intera. ' + frasi.join(' ') + ' Ultima.' + b2);
+  ok(dopo.testo === atteso.replace(/\s+/g, ' '), 'il testo scritto non si legge nell’ordine giusto:\n' + dopo.testo.slice(0, 900) + '\n---\n' + atteso.slice(0, 900));
+  dopo.riquadri.forEach((L, pi) => L.forEach((x, k) => {
+    ok(x.bot <= dopo.vh - 3.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» esce dal foglio (${Math.round(x.bot)})`);
+    ok(!k || x.y >= L[k - 1].bot - 0.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» si sovrappone a quello sopra: ` + JSON.stringify(L.map(q => [q.key || (q.flusso ? 'F' : '?'), Math.round(q.y), Math.round(q.bot)])));
+  }));
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › Invio in fondo a una pagina piena: il paragrafo nuovo passa alla pagina dopo e si continua a scrivere lì, come in Word', async b => {

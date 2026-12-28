@@ -1,0 +1,250 @@
+/* ---------- Modifica PDF: il testo che torna su e quello che scorre mentre scrivi (come in Word) ----------
+   Quando accorci un paragrafo (o lo cancelli) e in fondo alla pagina si fa posto, il testo che era passato alla pagina dopo
+   torna su: prima le parole del paragrafo diviso, che si riuniscono al suo inizio (anche solo in parte, a fine parola, ma
+   mai una riga sola in cima alla pagina dopo), poi i paragrafi interi. Nella pagina dopo il resto risale al suo posto, e
+   così via nelle pagine dopo; una pagina aggiunta che resta vuota si toglie (flusso-pagine.js).
+   Mentre scrivi, il testo sotto scende (o risale) subito, senza aspettare che lasci il paragrafo. Se il paragrafo non sta
+   più nella pagina, le sue ultime righe passano alla pagina dopo e il cursore resta dov'era nel testo: se è finito nella
+   pagina dopo, si continua a scrivere lì (i tasti premuti nel frattempo non si perdono). */
+
+export function modificaIndietro(md) {
+  const F = () => md.flusso;
+  const dentro = (t, x0, x1) => t.x0 < x1 - 1 && t.x1 > x0 + 1;
+
+  /* ---------- il testo torna su ---------- */
+  function tornaSu(pi) {
+    if (!md.items[pi + 1]?.some(x => x.flusso && x.da === pi)) return;
+    // (mentre il testo sta scorrendo si aspetta che finisca)
+    if (md.flussoInCorso) return void md.flussoInCorso.then(() => tornaSu(pi));
+    const lavoro = (async () => {
+      let mossi = 0;
+      for (let p = pi; p + 1 < md.items.length; p++) {
+        await md.ensurePage(p + 1).catch(() => null);
+        const n = richiama(p);
+        if (!n) break;
+        mossi += n;
+      }
+      if (mossi) F().fatto(true);
+    })()
+      .catch(e => console.warn('testo che torna su', e))
+      .finally(() => {
+        if (md.flussoInCorso === lavoro) md.flussoInCorso = null;
+      });
+    md.flussoInCorso = lavoro;
+    lavoro.then(() => md.pagineVuote());
+  }
+
+  /* dalla pagina p+1 alla p, finché c'è posto: quanti pezzi (o parti) sono tornati */
+  function richiama(p) {
+    const q = p + 1;
+    let n = 0;
+    for (let giri = 0; giri < 60; giri++) {
+      const f = md.items[q]
+        .filter(x => x.flusso && x.da === p && (x.type !== 'text' || md.textOf(x.runs).trim()))
+        .sort((a, b) => a.y - b.y)[0];
+      if (!f) break;
+      const x0 = f.x,
+        x1 = f.x + f.w;
+      // sopra di lui, nella pagina dopo, non c'è altro testo della colonna (sennò l'ordine di lettura cambierebbe)
+      if (F().testiDellaPagina(q, new Set([f.id])).some(t => dentro(t, x0, x1) && t.top < f.y - 1)) break;
+      const qui = F()
+          .testiDellaPagina(p, new Set())
+          .filter(t => dentro(t, x0, x1))
+          .sort((a, b) => a.bot - b.bot),
+        ultimo = qui.at(-1),
+        fondo = ultimo?.bot ?? 0,
+        { limite } = F().colonnaSotto(p, [{ x: x0, w: x1 - x0, y: fondo, h: 0, lh: f.lh || 12 }], fondo, false),
+        prec = f.segue ? md.find(f.segue) : null,
+        y0 = f.y,
+        h0 = f.h;
+      let esito = null;
+      if (prec?.pi === p && prec.it.type === 'text') {
+        // il seguito di un paragrafo: si riunisce a lui, se è l'ultimo della colonna; se era passato tutto (qui è rimasto
+        // vuoto) torna sotto l'ultimo testo, purché nel documento venisse dopo
+        const x = prec.it,
+          vuoto = !md.textOf(x.runs).trim(),
+          ordine = t => (t.it ? (t.it.yDoc ?? t.it.y) : t.top);
+        if (vuoto) {
+          if (ultimo && ordine(ultimo) > (x.yDoc ?? x.y) + 1) break;
+          const y = x.y;
+          x.y = ultimo ? ultimo.bot + F().spazioTra(p, x.lh || 12) : F().cimaDi(p, x0, x1, x.lh || 12);
+          esito = unisci(x, f, limite);
+          if (!esito) x.y = y;
+        } else if (ultimo?.it === x) esito = unisci(x, f, limite);
+        else break;
+      } else if (!prec || prec.pi !== p) {
+        // un paragrafo intero: sotto l'ultimo testo, con lo spazio che c'è di solito fra i paragrafi
+        const lh = f.lh || 12,
+          y = ultimo ? ultimo.bot + F().spazioTra(p, lh) : F().cimaDi(p, x0, x1, lh);
+        if (y + f.h <= limite + 0.5) {
+          md.items[q] = md.items[q].filter(i => i !== f);
+          f.y = y;
+          delete f.yDoc;
+          if (f.type === 'text') md.relayout(f);
+          md.items[p].push(f);
+          F().lampo([f]);
+          esito = 'tutto';
+        }
+      }
+      if (!esito) break;
+      n++;
+      // nella pagina dopo, chi era sotto risale (al massimo fin dove era, o in cima alla colonna i pezzi arrivati)
+      const sotto = F()
+        .testiDellaPagina(q, new Set([f.id]))
+        .filter(t => t.it && dentro(t, x0, x1) && t.top >= y0 - 1)
+        .sort((a, b) => a.top - b.top);
+      if (esito === 'tutto' && sotto.length) F().faiRisalire(sotto, sotto[0].top - y0);
+      else if (esito === 'parte') F().faiRisalire(sotto, h0 - f.h);
+      if (esito === 'parte') break;
+    }
+    return n;
+  }
+
+  /* il seguito `f` torna in fondo a `x`: tutto se ci sta, sennò le parole che stanno (testo; una scansione torna solo intera) */
+  function unisci(x, f, limite) {
+    const ultimo = x.runs.at(-1),
+      sep = md.textOf(x.runs).trim() ? [{ ...md.propsOf(ultimo || {}), t: ' ' }] : [],
+      tutto = [...x.runs.map(r => ({ ...r })), ...sep, ...f.runs.map(r => ({ ...r }))],
+      alto = runs => md.computeLayout({ ...x, runs }).h,
+      lh = x.lh || 12;
+    if (x.y + alto(tutto) <= limite + 0.5) {
+      x.runs = tutto;
+      comeEra(x);
+      md.items.forEach((L, i) => (md.items[i] = L.filter(j => j !== f)));
+      md.relayout(x);
+      F().lampo([x]);
+      return 'tutto';
+    }
+    if (x.scan || f.scan) return null;
+    const L0 = md.textOf(x.runs).length + sep.length;
+    let k = F().dove({ ...x, runs: tutto }, limite - x.y);
+    const resta = k => md.computeLayout({ ...f, runs: F().taglia(tutto, k)[1] }).h;
+    // (mai una riga sola in cima alla pagina dopo: se resterebbe una riga, torna una riga in meno)
+    if (k > L0 && resta(k) < lh * 1.5) {
+      const k2 = F().dove({ ...x, runs: tutto }, alto(F().taglia(tutto, k)[0]) - lh);
+      k = k2 > L0 ? k2 : 0;
+    }
+    if (!(k > L0)) return null;
+    const [a, b] = F().taglia(tutto, k);
+    while (b.length && !b[0].t.trimStart()) b.shift();
+    if (!b.length) return null;
+    b[0] = { ...b[0], t: b[0].t.trimStart() };
+    x.runs = a;
+    f.runs = b;
+    md.relayout(x);
+    md.relayout(f);
+    F().lampo([x, f]);
+    return 'parte';
+  }
+  // tornato tutto il testo di prima: il paragrafo è di nuovo quello del PDF (una scansione si ridisegna con i suoi pixel)
+  function comeEra(x) {
+    let o = null;
+    try {
+      o = JSON.parse(x.orig || 'null');
+    } catch {}
+    if (o?.runs && md.textOf(o.runs) === md.textOf(x.runs)) x.runs = o.runs.map(r => ({ ...r }));
+  }
+
+  /* ---------- il testo scorre mentre scrivi ---------- */
+  let attesa = 0;
+  function scorriVivo() {
+    clearTimeout(attesa);
+    attesa = setTimeout(vivo, 120);
+  }
+  function vivo() {
+    const E = md.editing;
+    if (!E || E.fermo || md.flussoInCorso || md.tasti || md.live) return;
+    const it = E.it,
+      loc = md.find(it.id);
+    // (le scansioni si riscrivono dal vivo con le loro lettere: il testo sotto si sposta quando hai finito)
+    if (!loc || it.scan || it.kind === 'cell' || it.inGrid || !(it.srcs?.length || it.flusso)) return;
+    const runs = md.readRuns(E.el, it.def),
+      lh = it.lh || 12,
+      fondo = it.y + md.computeLayout({ ...it, runs }).h;
+    if (Math.abs(fondo - E.fondo0) < lh * 0.5) return;
+    it.runs = runs;
+    md.relayout(it);
+    let pieno = null;
+    F().vivo = true;
+    try {
+      md.faiScendere(it, E.fondo0, [], false, c => (pieno = c));
+    } finally {
+      F().vivo = false;
+    }
+    if (pieno) {
+      // con una tabella sotto il testo non passa alla pagina dopo: l'avviso arriva quando hai finito di scrivere
+      if (F().colonnaSotto(loc.pi, [it], E.fondo0, false).tabella) E.fermo = true;
+      else continua(E);
+      return;
+    }
+    if (fondo > E.fondo0) E.fondo0 = fondo;
+    else E.fondo0 -= F().salita;
+    md.renderVivo();
+  }
+
+  /* il paragrafo che scrivi non sta più nella pagina: si conferma quello che hai scritto (le ultime righe passano alla pagina
+     dopo, un solo Ctrl+Z annulla tutto) e si continua a scrivere dove ora c'è il cursore */
+  function continua(E) {
+    const it = E.it,
+      o = md.selOffsets(E.el),
+      tot = md.textOf(md.readRuns(E.el, it.def)).length,
+      k = o ? Math.max(o[0], o[1]) : tot,
+      prima = new Set(md.items.flat().map(x => x.id));
+    md.tieniTasti();
+    F().esito = true;
+    // (scrivendo in fondo si va con il testo nella pagina dopo: lì non serve «Vai alla pagina»)
+    md.seguiFlusso = k >= tot - 2;
+    md.finishEdit({ keep: true });
+    md.seguiFlusso = false;
+    (md.flussoInCorso || Promise.resolve())
+      .then(() => riprendi(it.id, k, tot, prima))
+      .then(() => md.ridaiTasti());
+  }
+  async function riprendi(id, k, tot, prima) {
+    if (md.editing || !md.find(id)) return;
+    // il paragrafo e i pezzi nati adesso, nell'ordine in cui si leggono
+    const ids = new Set([id]),
+      catena = [md.find(id)];
+    for (let nuovo = true; nuovo; ) {
+      nuovo = false;
+      md.items.forEach((L, pi) =>
+        L.forEach(x => {
+          if (x.type === 'text' && x.segue && ids.has(x.segue) && !ids.has(x.id) && !prima.has(x.id)) {
+            ids.add(x.id);
+            catena.push({ it: x, pi });
+            nuovo = true;
+          }
+        }),
+      );
+    }
+    catena.sort((a, b) => a.pi - b.pi || a.it.y - b.it.y);
+    // dove comincia ogni pezzo nel testo che scrivevi (fra un pezzo e l'altro c'era uno spazio)
+    let fine = tot,
+      dest = catena[0],
+      off = k;
+    for (let i = catena.length - 1; i >= 0; i--) {
+      const n = md.textOf(catena[i].it.runs).length,
+        inizio = Math.max(0, fine - n);
+      if (k >= inizio && (i === 0 || n)) {
+        dest = catena[i];
+        off = Math.min(n, k - inizio);
+        break;
+      }
+      fine = inizio - 1;
+    }
+    if (dest.pi !== md.viewer.page - 1) {
+      md.viewer.go(dest.pi + 1);
+      for (let i = 0; i < 60 && md.viewer.rendered !== dest.pi + 1; i++) await new Promise(r => requestAnimationFrame(r));
+    }
+    if (md.editing) return;
+    md.selId = dest.it.id;
+    md.startTextEdit(dest.it);
+    if (md.editing?.it !== dest.it) return;
+    md.setOffsets(md.editing.el, off, off);
+    md.savedSel = [off, off];
+    // (il testo non ha trovato posto nemmeno nelle altre pagine: niente altri tentativi finché scrivi qui)
+    if (!F().esito) md.editing.fermo = true;
+  }
+
+  Object.assign(md, { tornaSu, scorriVivo });
+}
