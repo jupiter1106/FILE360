@@ -255,8 +255,8 @@ test('home: la stellina mette lo strumento tra i preferiti, che compaiono sopra 
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.home-favs').count() === 0, 'sezione preferiti visibile senza preferiti');
   await page.locator('.orb-cat', { hasText: 'Pagine' }).click();
-  await page.locator('.tl-w[data-id="unisci"] .fav-star').click({ force: true }); await page.waitForTimeout(300);
-  ok(await page.locator('.home-favs .hf-t[data-id="unisci"]').count() === 1, 'il preferito non compare sopra il riquadro');
+  await page.locator('.tl-w[data-id="unisci"] .fav-star').click({ force: true });
+  ok(await diventa(async () => await page.locator('.home-favs .hf-t[data-id="unisci"]').count() === 1, 10000), 'il preferito non compare sopra il riquadro');
   ok(await page.locator('.home-favs').count() === 1, 'sezione dei preferiti doppia');
   await page.reload(); await page.waitForSelector('.intent');
   ok(await page.locator('.home.back').count() === 1, 'la home non riconosce chi torna');
