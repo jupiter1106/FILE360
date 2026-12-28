@@ -19,8 +19,10 @@ export function modificaLettura(md) {
   // la modifica (commit); i tasti li gestisce lo strumento (mentre scrivi in una casella valgono quelli del testo)
   const snap = () => JSON.stringify(md.items);
   const applica = arr => {
-    // (una pagina aggiunta in fondo dopo quel passo resta, vuota: al salvataggio non c'è)
+    // (una pagina aggiunta in fondo dopo quel passo resta vuota e si toglie; se il passo ha testo in una pagina tolta, torna)
     for (let i = 0; i < md.items.length; i++) md.items[i] = arr[i] || [];
+    md.pagineMancanti?.(arr, applica);
+    md.pagineVuote?.();
     md.firme = new Map(md.items.flatMap(L => (L || []).filter(x => x.type !== 'cover').map(x => [x.id, firmaDi(x)])));
     md.selId = null;
     md.syncUi();

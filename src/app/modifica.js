@@ -9,6 +9,8 @@ import { prendiIntento, sapFare } from './menu-pagina.js';
 import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
 import { modificaDisegno } from './modifica/disegno.js';
+import { modificaIndietro } from './modifica/flusso-indietro.js';
+import { modificaPagine } from './modifica/flusso-pagine.js';
 import { modificaFlusso } from './modifica/flusso.js';
 import { modificaGesti } from './modifica/gesti.js';
 import { modificaLettura } from './modifica/lettura.js';
@@ -42,6 +44,8 @@ export async function startEdit(stage, files) {
   modificaScrittura(md);
   modificaGesti(md);
   modificaFlusso(md);
+  modificaPagine(md);
+  modificaIndietro(md);
   modificaDaFile(md);
   modificaPannello(md);
   modificaRipresa(md);

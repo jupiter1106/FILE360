@@ -1178,8 +1178,8 @@ export function modificaPannello(md) {
         tagli.pagine++;
         for (const k of ['lettere', 'disegni', 'immagini', 'commenti', 'aCavallo']) tagli[k] += r[k];
       }
-      // le pagine aggiunte in fondo per il testo che scorreva, rimaste vuote (Annulla, Ctrl+Z), non si salvano
-      for (let i = out.getPageCount() - 1; i >= md.N - (md.aggiunte || 0) && !md.items[i]?.length; i--) out.removePage(i);
+      // le pagine aggiunte in fondo per il testo che scorreva, rimaste vuote (solo intestazione e piè di pagina), non si salvano
+      for (let i = out.getPageCount() - 1; i >= md.N - (md.aggiunte || 0) && md.paginaVuota(i); i--) out.removePage(i);
       Busy.set(1, 'Salvataggio…');
       const bytes = await saveDoc(out);
       const blocksN = natives + covered;
