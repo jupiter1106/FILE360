@@ -12,6 +12,7 @@ import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
 import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
@@ -889,7 +890,7 @@ export function vedi() {
     stage,
   );
   monta(view, VEDI, barSlot);
-  $('#main').replaceChildren(view);
+  mettiInMain($('#main'), view);
   $('#main').scrollTop = 0;
   // il visore delle pagine e, accanto, cosa ho notato nel documento
   const corpo = h(

@@ -49,8 +49,10 @@ const relativo = arg =>
     .join(',');
 const VOCI = TABELLA.map(([nome, dove, arg]) => ({ nome, dove, arg: relativo(arg) }));
 
+// su <body> data-hb (tools/build/css-has.py): un cambio di data-ha fa riguardare ogni elemento nominato da regole [data-ha~=…]
 function metti(el, nome, si) {
-  const v = el.getAttribute('data-ha') || '',
+  const at = el === document.body ? 'data-hb' : 'data-ha',
+    v = el.getAttribute(at) || '',
     ha = (' ' + v + ' ').includes(' ' + nome + ' ');
   if (ha === si) return;
   const nuovo = si
@@ -61,8 +63,8 @@ function metti(el, nome, si) {
         .split(' ')
         .filter(x => x && x !== nome)
         .join(' ');
-  if (nuovo) el.setAttribute('data-ha', nuovo);
-  else el.removeAttribute('data-ha');
+  if (nuovo) el.setAttribute(at, nuovo);
+  else el.removeAttribute(at);
 }
 
 export function aggiornaStati() {
@@ -77,10 +79,40 @@ export function aggiornaStati() {
 // suo contenuto. Il codice che la costruisce può chiedere misure prima che l'osservatore arrivi: lo stile calcolato in quel
 // momento deve già essere quello giusto (le animazioni partite su uno stato provvisorio restavano sul processore principale)
 export function montaConStati(el, ...figli) {
-  el.replaceChildren(...figli);
-  // la home con l'orbita: classe su body al posto di «body:has(.orb-hero)» (valutazione del 17/12/2026, gruppo 3)
-  if (el.id === 'main') document.body.classList.toggle('orb-home', !!el.querySelector(':scope > .home.orb-home'));
+  mettiInMain(el, ...figli);
+  // la home con l'orbita: classe b-orb su body al posto di «body:has(.orb-hero)» (valutazione del 17/12/2026, gruppo 3); un nome
+  // diverso da .orb-home della pagina: cambiare su body una classe che c'è anche nella home ne ricalcolava tutto lo stile
+  if (el.id === 'main') document.body.classList.toggle('b-orb', !!el.querySelector(':scope > .home.orb-home:not(.riposo)'));
   aggiornaStati();
+}
+// la home con l'orbita lasciata per un'altra schermata resta in #main, dopo di essa e nascosta (.riposo:
+// content-visibility:hidden ne conserva stile e impaginazione): tornarci non la ricostruisce (showHome). Il riquadro del
+// file si toglie (si rifà al ritorno), così le ricerche di .wb nella pagina non trovano quello nascosto
+export function mettiInMain(el, ...figli) {
+  const casa = el.id === 'main' && !figli.some(f => f?.classList?.contains('orb-home')) && el.querySelector(':scope > .home.orb-home');
+  if (!casa) return el.replaceChildren(...figli);
+  // le animazioni della home nascosta si fermano (non disegnate, il browser le farebbe girare sul processore principale)
+  // (dal documento: getAnimations della home costringeva il browser a calcolare anche le scene che non si vedono)
+  // Le transizioni si chiudono subito (il riquadro premuto, .apre, torna com'era): una transizione che gira nella home
+  // nascosta non finisce mai e il browser rifaceva lo stile di tutte le animazioni a ogni fotogramma
+  if (!casa.classList.contains('riposo')) {
+    casa.querySelectorAll('.apre').forEach(x => x.classList.remove('apre'));
+    casa.ferme = document.getAnimations?.().filter(a => a.playState === 'running' && casa.contains(a.effect?.target));
+  }
+  // currentTime riscritto chiude subito la pausa (in attesa del fotogramma dopo, nella home che non si disegna, restava a metà)
+  casa.ferme = casa.ferme?.filter(a => {
+    if (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) return (a.finish(), false);
+    a.pause();
+    a.currentTime = a.currentTime;
+    return true;
+  });
+  casa.riposa?.();
+  for (const c of [...el.childNodes]) if (c !== casa) c.remove();
+  casa.before(...figli);
+  if (casa.classList.contains('riposo')) return;
+  casa.classList.add('riposo');
+  casa.setAttribute('aria-hidden', 'true');
+  casa.querySelector('.orb-work')?.replaceChildren();
 }
 
 // dopo un cambiamento si riguardano solo gli elementi toccati: gli antenati del punto cambiato (il loro :has può cambiare)

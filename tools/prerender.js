@@ -40,9 +40,10 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     const r = await page.evaluate(() => {
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';
       const main = document.querySelector('#main').cloneNode(true);
-      main.querySelectorAll('canvas').forEach(c => c.remove());   // disegni e anteprime animate: li rifà il codice
+      main.querySelectorAll('canvas').forEach(c => c.remove());
+      main.querySelectorAll(':scope > .riposo').forEach(c => c.remove());   // la home tenuta da parte (nascosta) dopo l'apertura dello strumento   // disegni e anteprime animate: li rifà il codice
       return { title: document.title, desc: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href || '',
-        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('orb-home') };
+        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('b-orb') };
     });
     await ctx.close();
     if (errs.length) throw new Error(`errori in ${rel || '/'}: ${errs.join(' | ')}`);
@@ -56,7 +57,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
       + ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('');
     // la pagina di uno strumento ha bisogno subito della mappa dei moduli (la home la chiede dopo l'avvio): si scarica insieme al nucleo
     if (rel && !r.corpo) html = html.replace('<link rel="modulepreload"', `<link rel="modulepreload" href="/assets/${MAPPA}">$&`);
-    if (r.corpo) html = html.replace('<body>', '<body class="orb-home">');   // la home con l'orbita (vedi showHome)
+    if (r.corpo) html = html.replace('<body>', '<body class="b-orb">');   // la home con l'orbita (vedi showHome)
     html = html.replace('</head>', headAdd + '\n</head>').replace('<main class="main" id="main" tabindex="-1"></main>', `<main class="main" id="main" tabindex="-1">${fix(r.main)}</main>`);
     const dir = path.join(OUT, rel); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), html);
     return html;

@@ -11,7 +11,7 @@ import { Projects } from './progetti.js';
 import { Activity, Ricette } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { seoHome, setMeta, siteFoot } from './sito-pagine.js';
-import { montaConStati } from './stati.js';
+import { aggiornaStati, montaConStati } from './stati.js';
 import { FISCAL_GROUP, GROUPS, TOOLS } from './strumenti-elenco.js';
 import { BgFlow } from '../ux.js';
 /* La home e il menu: colonna laterale, preferiti, ricerca, profili, pagine */
@@ -514,14 +514,18 @@ export function showHome() {
   // chi torna (ha preferiti, strumenti usati o lavori salvati) vuole lavorare: la presentazione si fa piccola
   const back = (typeof Favs !== 'undefined' && Favs.list().length) || (typeof Recents !== 'undefined' && Recents.get().length);
   if (typeof Favs !== 'undefined') {
-    const marks = () =>
-      document.querySelectorAll('.home .tl-w').forEach(w => {
-        const on = Favs.has(w.dataset.id);
-        w.classList.toggle('fav', on);
-        w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id));
-      });
+    const marks = () => segnaPreferiti(main.querySelector(':scope > .home'));
     Favs.on(marks);
     onLeave(() => Favs.off(marks));
+  }
+  // la home lasciata prima è ancora in #main, nascosta (mettiInMain): si rimostra com'era e si rifà solo ciò che può
+  // essere cambiato (riquadro del file, «Il tuo lavoro», «I più usati»). Lo stile e l'impaginazione restano quelli di prima
+  const casa = main.querySelector(':scope > .home.orb-home.riposo');
+  if (casa) {
+    riprendi(main, casa, back);
+    main.scrollTop = 0;
+    if (typeof Counter !== 'undefined') Counter.show();
+    return;
   }
   // la home con l'orbita: una classe sulla pagina (e su body, in montaConStati) al posto di «:has(.orb-hero)», che a ogni
   // nodo inserito nella pagina faceva ricalcolare lo stile di tutta la home (valutazione del 17/12/2026, gruppo 3)
@@ -552,8 +556,43 @@ export function showHome() {
     requestAnimationFrame(() => {
       if (main.scrollTop) main.scrollTop = 0;
     });
+  const nuova = main.querySelector(':scope > .home');
+  if (nuova && typeof Favs !== 'undefined') nuova.dataset.favs = Favs.list().join();
+  if (nuova) nuova.riposa = () => Orbita.riposa(nuova);
   showHome.seen = true;
   if (typeof Counter !== 'undefined') Counter.show();
+}
+
+// le stelle dei preferiti nella home (anche in quella tenuta da parte: data-favs dice per quali preferiti è aggiornata)
+function segnaPreferiti(casa) {
+  if (!casa) return;
+  casa.dataset.favs = Favs.list().join();
+  casa.querySelectorAll('.tl-w').forEach(w => {
+    w.classList.toggle('fav', Favs.has(w.dataset.id));
+    w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id));
+  });
+}
+function riprendi(main, casa, back) {
+  for (const c of [...main.childNodes]) if (c !== casa) c.remove();
+  casa.classList.remove('riposo');
+  casa.ferme?.forEach(a => a.play());
+  casa.ferme = null;
+  casa.removeAttribute('aria-hidden');
+  casa.classList.toggle('back', !!back);
+  document.body.classList.add('b-orb');
+  const hero = casa.querySelector('.orb-hero'),
+    work = casa.querySelector('.orb-work'),
+    wr = casa.querySelector('.work-row'),
+    nuova = wr && workRow();
+  if (nuova) wr.replaceWith(nuova);
+  if (work) {
+    work.append(Flow.homePanel());
+    if (hero) Orbita.posa(hero, work);
+  }
+  Orbita.ritorna(casa);
+  if (typeof Favs !== 'undefined' && casa.dataset.favs !== Favs.list().join()) segnaPreferiti(casa);
+  aggiornaStati();
+  if (hero) requestAnimationFrame(() => Orbita.scura(hero));
 }
 
 /* «Il tuo lavoro» in home: progetti, ricette e attività con quello che contengono, a un clic */

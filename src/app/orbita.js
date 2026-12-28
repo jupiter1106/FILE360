@@ -174,7 +174,8 @@ export const Orbita = (() => {
     const w = b ? b.inlineSize : el.offsetWidth,
       h = b ? b.blockSize : el.offsetHeight;
     if (w < 10 || h < 10) return;
-    el.style.setProperty('--s', Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3));
+    const v = Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3);
+    if (el.style.getPropertyValue('--s') !== v) el.style.setProperty('--s', v);
   };
   const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target, e.borderBoxSize?.[0]))) : null;
   function riempi(el) {
@@ -216,7 +217,7 @@ export const Orbita = (() => {
     els.forEach(el => io.observe(el));
     // le scene si muovono solo quando si vedono: fuori dallo schermo restano ferme (meno lavoro per il computer)
     vista = vista || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-vista', e.isIntersecting)), { rootMargin: '80px 0px' });
-    root.querySelectorAll('.orb-il, .orb-persp').forEach(el => vista.observe(el));
+    root.querySelectorAll('.orb-persp').forEach(el => vista.observe(el));
   }
 
   /* ---------- un riquadro ---------- */
@@ -397,7 +398,7 @@ export const Orbita = (() => {
       inVista = true;
     // fuori dallo schermo l'orbita si ferma (nessun lavoro per ciò che non si vede) e riparte dov'era quando torna
     if (typeof IntersectionObserver !== 'undefined')
-      new IntersectionObserver(([e]) => {
+      (stage.io = new IntersectionObserver(([e]) => {
         inVista = e.isIntersecting;
         giri().forEach(a => {
           if (!inVista) a.pause();
@@ -406,7 +407,7 @@ export const Orbita = (() => {
             a.play();
           }
         });
-      }).observe(stage);
+      })).observe(stage);
     function verso(meta, durata) {
       cancelAnimationFrame(raf);
       const da = vel,
@@ -593,7 +594,7 @@ export const Orbita = (() => {
     const { ids, miei } = primi();
     const box = h(
       'section',
-      { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h' },
+      { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h', dataset: { ids: ids.join() + (miei ? '+' : '') } },
       h(
         'div',
         { class: 'orb-sec-h' },
@@ -893,14 +894,18 @@ export const Orbita = (() => {
     barra?.();
     // in cima la barra è trasparente sul cielo; scorrendo diventa di vetro; finito il cielo (non la sua sfumatura
     // verso la pagina) torna quella di sempre
+    // le classi stanno sulla barra: su <body> ricalcolavano lo stile di ogni link e pulsante della pagina
+    const tb = document.querySelector('.topbar');
+    if (!tb) return;
     let raf = 0;
     const misura = () => {
       raf = 0;
       if (!hero.isConnected) return;
       const r = hero.getBoundingClientRect(),
         sfuma = parseFloat(getComputedStyle(hero, '::before').height) || 0;
-      document.body.classList.toggle('orb-cima', r.top > -6);
-      document.body.classList.toggle('orb-dark', r.bottom - sfuma * 0.6 > 70);
+      tb.classList.toggle('orb-cima', r.top > -6);
+      tb.classList.toggle('orb-via', tb.getBoundingClientRect().bottom < 0); // barra fuori dallo schermo: il logo si ferma
+      tb.classList.toggle('orb-dark', r.bottom - sfuma * 0.6 > 70);
     };
     const cima = () => {
       if (!raf) raf = requestAnimationFrame(misura);
@@ -908,13 +913,13 @@ export const Orbita = (() => {
     // tornando in mezzo alla pagina il cielo non c'è: metterlo e toglierlo subito ricalcolava due volte lo stile di tutto
     if (hero.isConnected && hero.getBoundingClientRect().bottom <= 0) misura();
     else {
-      document.body.classList.add('orb-dark', 'orb-cima');
+      tb.classList.add('orb-dark', 'orb-cima');
       cima();
     }
     document.addEventListener('scroll', cima, { capture: true, passive: true });
     addEventListener('resize', cima);
     // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
-    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('orb-viva')));
+    requestAnimationFrame(() => requestAnimationFrame(() => tb.classList.add('orb-viva')));
     const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null;
     ro2?.observe(hero);
     barra = () => {
@@ -925,7 +930,7 @@ export const Orbita = (() => {
     onLeave(() => {
       barra?.();
       barra = null;
-      document.body.classList.remove('orb-dark', 'orb-cima', 'orb-viva');
+      tb.classList.remove('orb-dark', 'orb-cima', 'orb-viva', 'orb-via');
     });
   }
 
@@ -1117,5 +1122,35 @@ export const Orbita = (() => {
     onLeave(() => mo.disconnect());
     return work.parentNode === hero;
   }
-  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, vista: VISTA };
+  // la home va da parte (mettiInMain): nessun osservatore la guarda mentre è nascosta (le loro misure e getAnimations
+  // costringevano il browser a ricalcolarne lo stile, 1.100 elementi)
+  function riposa(casa) {
+    casa.querySelectorAll('.orb-il').forEach(el => {
+      io?.unobserve(el);
+      ro?.unobserve(el);
+    });
+    casa.querySelectorAll('.orb-persp').forEach(el => {
+      vista?.unobserve(el);
+      el.io?.unobserve(el);
+    });
+  }
+  // ritorno alla home tenuta da parte (showHome): si rifà solo «I più usati» se è cambiato (preferiti, aperti di recente) e
+  // si tolgono i bollini «Nuovo» degli strumenti visti nel frattempo
+  function ritorna(casa) {
+    requestAnimationFrame(() => {
+      osserva(casa);
+      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => ro?.observe(el));
+      casa.querySelectorAll('.orb-persp').forEach(el => el.io?.observe(el));
+    });
+    const vecchio = casa.querySelector('#orb-top'),
+      { ids, miei } = primi();
+    if (vecchio && vecchio.dataset.ids !== ids.join() + (miei ? '+' : '')) {
+      const n = top();
+      vecchio.replaceWith(n);
+      requestAnimationFrame(() => n.isConnected && osserva(n));
+    }
+    if (typeof Scoperta !== 'undefined')
+      casa.querySelectorAll('.nuovo-b').forEach(b => Scoperta.nuovo(b.dataset.id) || Scoperta.aggiornato(b.dataset.id) || b.remove());
+  }
+  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, riposa, ritorna, vista: VISTA };
 })();
