@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.61',
+    v: '2.60',
     nome: 'Word uguale al PDF',
     data: '2026-12-28',
     punti: [
@@ -23,6 +23,45 @@ export const VERSIONI = [
       ['meglio', 'In Word grafici e riquadri colorati sono come nel PDF: il grafico è un’immagine intera, il testo intorno resta modificabile.', 'word'],
       ['meglio', 'Le tabelle con le sole righe orizzontali diventano tabelle vere di Word, con colonne ombreggiate, bordi e numeri incolonnati.', 'word'],
       ['corretto', 'I documenti su due colonne vicine, come la Gazzetta Ufficiale, in Word si leggono nell’ordine giusto.', 'word'],
+    ],
+  },
+  {
+    v: '2.59',
+    nome: 'I numeri tornano interi',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Convertendo una scansione in Excel, «Rivedi» ti mostra i numeri letti con poca sicurezza accanto al pezzo di pagina: la correzione va nella cella giusta.',
+        'excel',
+      ],
+      ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
+      ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.58.1',
+    nome: 'Animazioni intere',
+    data: '2026-12-28',
+    punti: [
+      ['corretto', 'Le animazioni degli strumenti nella pagina iniziale si vedono intere e centrate su ogni schermo: sul telefono erano tagliate ai lati.'],
+    ],
+  },
+  {
+    v: '2.58',
+    nome: 'Come l’avevi lasciato',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Gli strumenti che convertono ricordano le tue scelte, anche quando riapri file360. In fondo alle opzioni «Torna alle scelte iniziali» le rimette com’erano.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'vettoriale'],
+      ],
+      [
+        'meglio',
+        'Sul telefono l’avanzamento della lettura anticipata sta nella riga delle scelte: con una scansione la fascia in basso resta bassa e vedi più pagina.',
+        ['ocr', 'word', 'excel'],
+      ],
     ],
   },
   {
