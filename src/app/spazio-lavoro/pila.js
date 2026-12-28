@@ -97,13 +97,17 @@ export function pila(vaiA, guarda, storia) {
       a = avviso && S && avviso.v === Flow.current() && avviso.fine > Date.now() ? avviso : null;
     clearTimeout(sparisce);
     if (!a) avviso = null;
-    const piena = !!a?.azioni.length;
+    const piena = !!a?.azioni.length,
+      // due pulsanti su un telefono: il testo sta su una riga sua, sennò se ne leggono tre lettere
+      sopra = tel && a?.azioni.filter(x => !x.gia).length > 1;
     // sul telefono la conferma prende il posto dei passaggi per qualche secondo; sul computer quello di «Tutti i passaggi»
     lista.style.display = piena && tel ? 'none' : 'flex';
     tutti.style.display = piena && !tel ? 'none' : '';
     Object.assign(conferma.style, {
       flex: piena ? (tel ? '1 1 0' : '0 1 auto') : 'none',
       maxWidth: piena && !tel ? '64%' : '',
+      flexWrap: sopra ? 'wrap' : '',
+      justifyContent: sopra ? 'flex-end' : '',
       // senza azioni: solo per i lettori di schermo
       ...(piena ? { position: '', width: '', height: '', overflow: '' } : { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }),
     });
@@ -119,13 +123,13 @@ export function pila(vaiA, guarda, storia) {
                 class: 'sl-pila-testo',
                 title: a.testo,
                 style: {
-                  flex: tel ? '1 1 0' : '0 1 auto',
+                  flex: sopra ? '1 1 calc(100% - 22px)' : tel ? '1 1 0' : '0 1 auto',
                   minWidth: 0,
                   font: '600 13px/17px var(--font)',
                   overflow: 'hidden',
                   display: '-webkit-box',
                   WebkitBoxOrient: 'vertical',
-                  WebkitLineClamp: 2,
+                  WebkitLineClamp: sopra ? 3 : 2,
                 },
               },
               a.testo,
@@ -168,7 +172,9 @@ export function pila(vaiA, guarda, storia) {
       qui = Flow.current(),
       n = l.indexOf(qui),
       cambio = S.rifare?.di;
-    const firma = l.map(v => `${S.versions.indexOf(v)}${v.label}${Flow.siCambia(v)}`).join('|') + `#${n}#${cambio?.label}#${largo.matches}${stretto.matches}`;
+    const firma =
+      l.map(v => `${S.versions.indexOf(v)}${v.label}${Flow.siCambia(v)}${v.controlla || ''}`).join('|') +
+      `#${n}#${cambio?.label}#${largo.matches}${stretto.matches}`;
     if (firma === visto) return;
     visto = firma;
     const si = l.length > 1,
@@ -236,6 +242,9 @@ export function pila(vaiA, guarda, storia) {
                 },
                 cambio === v ? `Cambi: ${v.label}` : v.label,
               ),
+              v.controlla && !cambio
+                ? bottone('alert', `Ricontrolla le pagine oscurate di nuovo: ${v.controlla.join(', ')}`, () => passaggi().then(P => P.guardaOscurate(v)))
+                : null,
               i && v === qui && !cambio ? bottone('eye', `Vedi che cosa ha cambiato «${v.label}»`, () => guarda(v), prepara) : null,
               i && Flow.siCambia(v) && cambio !== v ? bottone('edit', `Cambia «${v.label}»`, () => passaggi().then(P => P.cambia(v))) : null,
               i

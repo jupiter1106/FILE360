@@ -20,7 +20,7 @@ const lettere = s => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 const IN_FORMA = /^[("]*(\d{1,3}(\.\d{3})+(,\d+)?|\d+(,\d+)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}:\d{2})%?[)".,;:]*$/;
 
 /* la riga divisa in pezzi (celle, colonne): [[parola…]…] */
-export function pezzi(words) {
+export function pezziRiga(words) {
   const ws = words.filter(w => (w.text || '').trim() && w.bbox).sort((a, b) => a.bbox.x0 - b.bbox.x0);
   if (!ws.length) return [];
   const alte = ws.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b)[ws.length >> 1];
@@ -37,7 +37,7 @@ export const incerta = w => (w.confidence ?? 0) < INCERTA;
 /* i tratti da rileggere: le parole incerte con una vicina per parte (la rilettura costa in base alla larghezza) */
 export function tratti(words) {
   const out = [];
-  for (const ws of pezzi(words)) {
+  for (const ws of pezziRiga(words)) {
     let fino = -1;
     ws.forEach((w, i) => {
       if (!incerta(w)) return;
@@ -97,6 +97,16 @@ export function allinea(parole, cs) {
     p += lung + 1;
   }
   return out;
+}
+
+/* le due letture dicono lettere o cifre diverse? (punteggiatura, maiuscole ed esponenti non contano: «m2» e «m²» sono lo stesso) */
+export function diverse(a, b) {
+  const soli = s =>
+    pari(s)
+      .normalize('NFKD')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  return soli(a) !== soli(b);
 }
 
 /* la parola da tenere: null = resta la prima. isWord = lessico (minuscole) */

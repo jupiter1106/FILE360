@@ -1,0 +1,482 @@
+{
+ "documenti": {
+  "cinisello-reg": {
+   "url": "https://www.comune.cinisello-balsamo.mi.it/IMG/pdf/regcommcons.pdf",
+   "sha256": "bd85bb685d3019288d49db5595cbc37a1bf1aa5c41453d5ffc453fac55752c99"
+  },
+  "eurlex-dir": {
+   "url": "https://eur-lex.europa.eu/legal-content/IT/TXT/PDF/?uri=CELEX:32011L0083",
+   "sha256": "1a6ef1d1530bf516253727629b4ebe71f253ae8b4babd1e9835f7a72c53813e7"
+  },
+  "gu-2026-12-04": {
+   "url": "https://www.gazzettaufficiale.it/eli/gu/2026/12/04/283/sg/pdf",
+   "sha256": "a136a3a9d36c642c650eadbea0b517d6fc5bae1c524b2ef29077aeb5aae06e5e"
+  },
+  "unibg-locaz": {
+   "url": "https://www.unibg.it/sites/default/files/contratto_all._b.pdf",
+   "sha256": "eb22af2aceb69f8cc9800e4d7bf009bb9234b1860bc0c0f5e19c101cd0e3404a"
+  },
+  "ae-schema-contratto": {
+   "url": "https://www1.agenziaentrate.gov.it//sites/abruzzo/files/Gare%20e%20appalti/indagini_mercato/Indagini%20di%20mercato%20Uffici%20Territoriali%20Chieti%20e%20Ortona/Schema_contratto.pdf",
+   "sha256": "5a49f95122cb61cbeb81104802fdf18c70628f9d9d8210623bfd2c36088898d0"
+  },
+  "alcamo-polmort": {
+   "url": "https://www.comune.alcamo.tp.it/s3/139/allegati/pnrr/documenti_pubblici/polizia_mortuaria.pdf",
+   "sha256": "4578f6e719a81678f744b10376657fd2d39c8e44fa09a2e279e4c24944adb4e7"
+  },
+  "mef-gara": {
+   "url": "https://www.giustizia.it/cmsresources/cms/documents/DISCIPLINARE_PER_GARA_mi.pdf",
+   "sha256": "b53b23ffc9efd604ff1746c366c07333e96a638b93b7c72a4208a0023cf73c38"
+  },
+  "acque-capitolato": {
+   "url": "https://www.acque.net/wp-content/uploads/bandi/2026-09/Capitolato-servizio-pulizia-Zona-Pisa_Pontedera.pdf",
+   "sha256": "accef3e02109c310db0883d65082175c61e02ba2a74bda7a11569d311a149e5b"
+  },
+  "ponsacco-cap": {
+   "url": "https://amministrazionetrasparente.comune.ponsacco.pi.it/files/12/other/CAPITOLATO%20pulizie.pdf",
+   "sha256": "caa7e24678c7075a72b7a6df2f0a710f8d8717be03601d0fdba98f2a78883089"
+  },
+  "st-robecco": {
+   "url": "https://dait.interno.gov.it/documenti/statuti/statuto-comune-pv-robecco-pavese.pdf",
+   "sha256": "8d7908484c6ce6d5036a44bb947d0b59a562bf680f6d6e38931a18364dcaa598"
+  },
+  "santarpino-nta": {
+   "url": "https://sant-arpino-api.municipiumapp.it/s3/6584/allegati/sito-web/urbanistica/prg-1989/stralcio-nta-prg.pdf",
+   "sha256": "9f9605f1f74e1e234c660bbd79944834cbe4c7581d563410e4e5e2780d72c3cc"
+  },
+  "valderice-pm": {
+   "url": "https://valderice-api.municipiumapp.it/s3/7574/allegati/22-regolamento-polizia-mortuaria.pdf",
+   "sha256": "a12faac8f35ddf81e3aac44cdf4bd47f2bfd8a3ec74903df9a7b041186066270"
+  },
+  "llpp-1974-lvpb": {
+   "url": "https://www.lavoripubblici.it/documenti2019/lvpb4/circolare-minllpp-14.02.1974-11951.pdf",
+   "sha256": "3e3ba26e12193029c411d3024d2c91bb312b85a30925c81de4240065d92f5ce8"
+  },
+  "lazio-cas": {
+   "url": "https://regione.lazio.it/sites/default/files/documentazione/CAS_DM_30_12_2002.pdf",
+   "sha256": "9787ac1eb5fb60934fdbdd75e79afc2159f50cce86261e23f8266fa0d5b9ce6d"
+  },
+  "ae-730-istr": {
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/9764684/730_2026_istruzioni_+agg+28+05+2026.pdf/0965387c-8738-287a-9378-1d038b997833",
+   "sha256": "0f09c12914f1132f8114cf22e836915d4f9f8fabe99888923bdb1316ffcfe8e6"
+  },
+  "ae-730-mod": {
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/9764684/730_modello_2026.pdf",
+   "sha256": "e7fa9aa859e165878a5093e9c1ae23ee4c463d05dd25d738d63982088be257d9"
+  },
+  "confind-bilancio": {
+   "url": "https://public.confindustria.it/repository/2026/05/22100041/Bilancio-2025-Assemblea-2026.pdf",
+   "sha256": "ce2ed03dd6136e07b27686a9a53a58456049e3efbd2b15d7461c5ea1df8ff3a6"
+  },
+  "aifa-manuale": {
+   "url": "https://www.aifa.gov.it/documents/20142/1099847/BancaDatiStampati_Manuale_Azienda.pdf",
+   "sha256": "ab111bd5d6eaf3c7702852ac76639dd5a10def102e6fd44ddd7de67c8e177921"
+  },
+  "bdi-note": {
+   "url": "https://www.bancaditalia.it/pubblicazioni/metodi-e-fonti-note/metodi-note-2026/BAM_note-met_it_20260310.pdf",
+   "sha256": "cc0d4860c200fac7e14f55545726c32e633426055647cd3100cc2aa82540723c"
+  },
+  "bpm-foglio": {
+   "url": "https://www.bancobpm.it/DWN/trasparenza/Documenti/63841.pdf",
+   "sha256": "85dc3bc14bba985b0953e3500a69ac6bb29ec1beb338a9a30ba8f70ec40c8c6a"
+  },
+  "inps-circ6": {
+   "url": "https://ascom.bo.it/wp-content/uploads/2026/02/Allegato-1-CIRCO-23-26_Circolare-INPS-n.-6-del-30-01-2026.pdf",
+   "sha256": "ec8fce75b98095d5b7de3d7ba725a403e1c487e1c75512567066650b88118992"
+  },
+  "calabria-accordo": {
+   "url": "https://www.regione.calabria.it/wp-content/uploads/2025/12/Accordo_territoriale_e_allegati.pdf",
+   "sha256": "bb6078a99bf5edc9bbbf54216c500aa1a323ca78d22f448cfe78fb5dafa2b246"
+  },
+  "cdp-cs": {
+   "url": "https://www.cdp.it/internet/public/cms/documents/Comunicato_stampa_n.21_del_09_04_2026_Bilancio_CDP_2025_ITA.pdf",
+   "sha256": "dcb25578a5c586529176dce9259548230a47604a601c385ae15ed459a5c10a5b"
+  },
+  "istat-prezzi": {
+   "url": "https://www.istat.it/wp-content/uploads/2026/12/CS_Prezzi-al-consumo_Def_Novembre2026.pdf",
+   "sha256": "b1527423d459fd26f98b89d075c9d69d742b27fabaec6f77be16e723ffd5dc60"
+  },
+  "mit-346-1999": {
+   "url": "https://mit.gov.it/nfsmitgov/files/media/normativa/2016-03/Circolare_numero_346-STC_protocollo_346-STC_14-12-1999_all_1.pdf",
+   "sha256": "8c8112b0097262c3133f0286d2fd091955672396df22fa6fbd60116c15cabb5b"
+  },
+  "st-voghera": {
+   "url": "https://dait.interno.gov.it/documenti/statuti/voghera.pdf",
+   "sha256": "ca1664dd73276a5b599dda772cb1e59d81d804e0c966c6386781f1921a6450e7"
+  },
+  "bpm-schemi": {
+   "url": "https://gruppo.bancobpm.it/download/12-schemi-del-bilancio-consolidato-2",
+   "sha256": "57711288fdaa520da28e5e269bbb7ea9e399a10e0b0d0dfbdee3bdec4250116c"
+  },
+  "poste-foglio": {
+   "url": "https://www.media.poste.it/bancoposta/pdf/trasparenza/FI_CBP_BASE_STANDARD.pdf",
+   "sha256": "c0575041d83a17ee4dea9a98799558401276e72c0dca0b337183ee6af93de1ab"
+  },
+  "bdi-storiche": {
+   "url": "https://www.bancaditalia.it/statistiche/tematiche/stat-storiche/stat-storiche-moneta/tavole_storiche_indicatori_monetari_finanziari.pdf",
+   "sha256": "aebbd6ec9042798f4f5a322031ac7c56a6cbb57e69f6e96872a3473c1bc63637"
+  },
+  "iglesias-allegato": {
+   "url": "https://www.comune.iglesias.ca.it/.galleries/doc-amministrazione-trasparente/allegato-E.pdf",
+   "sha256": "b99fe37996fa062ec3c97f608be1a0edd255ea18ac67ec4ed9eda0aea968bd00"
+  },
+  "verona-nota": {
+   "url": "https://www.comune.verona.it/ocmultibinary/download/16699/370951/3/7d9c33251d5dbdc8caac09c62f5f0d91.pdf/file/Notaintegrativabilancio2026-2028.pdf",
+   "sha256": "4fbb6264123cc9a55a7adbbe9fbbd6537c0759bf566bdda61d4bf16ba7939041"
+  },
+  "londa-nota": {
+   "url": "https://www.comune.londa.fi.it/system/files/2025-05/DELIBERA_Num_52__Allegato1_nota_integrativa_Bilancio_Prev.2024-2026.PDF",
+   "sha256": "1f2736016bc4909b5bca940ea04b0ff188d13eed5d50b7b2b109b8d33b49c2cd"
+  },
+  "arvedi-bilancio": {
+   "url": "https://www.arvedi.it/fileadmin/user_upload/2026/Finarvedi_SPA_Bilancio_Consolidato_2025.pdf",
+   "sha256": "d79ce48304f527aeb099f5e64912bed55c3a066e0b35921f0ab5301284dae229"
+  },
+  "inps-circ27": {
+   "url": "https://www.fiscoetasse.com/files/21462/16638-circolare-numero-27-del-11-03-2026.pdf",
+   "sha256": "d8516e33068899a37f0b97871706c9d459995ef59375f1322596e4d32278e29e"
+  },
+  "piemonte-dda": {
+   "url": "https://www.regione.piemonte.it/governo/bollettino/abbonati/2026/29/attach/dda1800001433_10500.pdf",
+   "sha256": "3db4c154d611f84a48cdcb6ab4eec3c5bbf5a4530c1dbb3c0f908ac883f6a55b"
+  },
+  "camera-1968": {
+   "url": "https://legislature.camera.it/_dati/leg05/lavori/Bollet/19681002_00.pdf",
+   "sha256": "0c999d6777b5069e3d85d1423e82008148e75ed4c79d00d0becd6e0e5b3cea1a"
+  },
+  "olivetti-p101": {
+   "url": "https://archive.org/download/ManualeDiIstruzione/Manuale%20di%20istruzione.pdf",
+   "sha256": "6fbfd1884519238f8ec4e3d691038d2075e7f210b7209ab1807b582efd545b25"
+  },
+  "commodore-listino-1989": {
+   "url": "https://archive.org/download/commodore-listino-1989/Commodore%20-%20Listino%201989.pdf",
+   "sha256": "d3f218225558d8731e5e6d4e2a3e1633425043b2b445b1fa1eba64492d8292c4"
+  }
+ },
+ "prove": [
+  {
+   "strumento": "word",
+   "documento": "cinisello-reg",
+   "pagine": "1-3",
+   "descrizione": "Regolamento comunale, Comune di Cinisello Balsamo"
+  },
+  {
+   "strumento": "word",
+   "documento": "eurlex-dir",
+   "pagine": "1-3",
+   "descrizione": "Direttiva 2011/83/UE, due colonne"
+  },
+  {
+   "strumento": "word",
+   "documento": "gu-2026-12-04",
+   "pagine": "8-10",
+   "descrizione": "Gazzetta Ufficiale del 4/12/2026, due colonne e tabelle"
+  },
+  {
+   "strumento": "word",
+   "documento": "unibg-locaz",
+   "pagine": "1-3",
+   "descrizione": "Contratto di locazione tipo, Università di Bergamo"
+  },
+  {
+   "strumento": "word",
+   "documento": "ae-schema-contratto",
+   "pagine": "1-3",
+   "descrizione": "Schema di contratto, Agenzia delle Entrate"
+  },
+  {
+   "strumento": "word",
+   "documento": "alcamo-polmort",
+   "pagine": "2-4",
+   "descrizione": "Regolamento comunale, Comune di Alcamo"
+  },
+  {
+   "strumento": "word",
+   "documento": "mef-gara",
+   "pagine": "3-5",
+   "descrizione": "Disciplinare di gara, Ministero della Giustizia"
+  },
+  {
+   "strumento": "word",
+   "documento": "acque-capitolato",
+   "pagine": "5-7",
+   "descrizione": "Capitolato del servizio di pulizia, Acque SpA"
+  },
+  {
+   "strumento": "word",
+   "documento": "ponsacco-cap",
+   "pagine": "1-3",
+   "descrizione": "Capitolato del servizio di pulizia, Comune di Ponsacco"
+  },
+  {
+   "strumento": "word",
+   "documento": "st-robecco",
+   "pagine": "3-5",
+   "descrizione": "Statuto del Comune di Robecco Pavese"
+  },
+  {
+   "strumento": "word",
+   "documento": "santarpino-nta",
+   "pagine": "1-3",
+   "descrizione": "Norme tecniche del piano regolatore, Comune di Sant'Arpino"
+  },
+  {
+   "strumento": "word",
+   "documento": "valderice-pm",
+   "pagine": "3-5",
+   "descrizione": "Regolamento comunale, Comune di Valderice"
+  },
+  {
+   "strumento": "word",
+   "documento": "llpp-1974-lvpb",
+   "pagine": "1-2",
+   "descrizione": "Circolare del Ministero dei Lavori pubblici, 1974"
+  },
+  {
+   "strumento": "word",
+   "documento": "lazio-cas",
+   "pagine": "2-4",
+   "descrizione": "Contratti di locazione agevolati, Regione Lazio"
+  },
+  {
+   "strumento": "word",
+   "documento": "ae-730-istr",
+   "pagine": "4-6",
+   "descrizione": "Istruzioni del modello 730/2026, colonne fitte"
+  },
+  {
+   "strumento": "word",
+   "documento": "ae-730-mod",
+   "pagine": "1-2",
+   "descrizione": "Modello 730/2026, modulo con riquadri"
+  },
+  {
+   "strumento": "word",
+   "documento": "confind-bilancio",
+   "pagine": "7-9",
+   "descrizione": "Bilancio 2025 di Confindustria, colonne e grafici"
+  },
+  {
+   "strumento": "word",
+   "documento": "aifa-manuale",
+   "pagine": "3-5",
+   "descrizione": "Manuale della banca dati degli stampati, AIFA"
+  },
+  {
+   "strumento": "word",
+   "documento": "bdi-note",
+   "pagine": "1-3",
+   "descrizione": "Note metodologiche, Banca d'Italia"
+  },
+  {
+   "strumento": "word",
+   "documento": "bpm-foglio",
+   "pagine": "1-3",
+   "descrizione": "Foglio informativo di un conto, Banco BPM"
+  },
+  {
+   "strumento": "word",
+   "documento": "inps-circ6",
+   "pagine": "7-9",
+   "descrizione": "Circolare INPS 6/2026 con tabelle"
+  },
+  {
+   "strumento": "word",
+   "documento": "calabria-accordo",
+   "pagine": "3-4",
+   "descrizione": "Accordo territoriale, Reggio Calabria"
+  },
+  {
+   "strumento": "word",
+   "documento": "cdp-cs",
+   "pagine": "1-2",
+   "descrizione": "Comunicato stampa, Cassa Depositi e Prestiti"
+  },
+  {
+   "strumento": "word",
+   "documento": "istat-prezzi",
+   "pagine": "1-3",
+   "descrizione": "Prezzi al consumo di novembre 2026, Istat"
+  },
+  {
+   "strumento": "word",
+   "documento": "mit-346-1999",
+   "pagine": "1-3",
+   "descrizione": "Circolare 346/STC del 1999, Ministero delle Infrastrutture"
+  },
+  {
+   "strumento": "word",
+   "documento": "st-voghera",
+   "pagine": "2-4",
+   "descrizione": "Statuto del Comune di Voghera"
+  },
+  {
+   "strumento": "excel",
+   "documento": "bpm-schemi",
+   "pagine": "2-4",
+   "descrizione": "Stato patrimoniale e conto economico, Banco BPM"
+  },
+  {
+   "strumento": "excel",
+   "documento": "poste-foglio",
+   "pagine": "2,7",
+   "descrizione": "Foglio informativo di un conto, BancoPosta"
+  },
+  {
+   "strumento": "excel",
+   "documento": "bpm-foglio",
+   "pagine": "3,5",
+   "descrizione": "Foglio informativo di un conto, Banco BPM"
+  },
+  {
+   "strumento": "excel",
+   "documento": "bdi-storiche",
+   "pagine": "10,12",
+   "descrizione": "Tavole storiche della moneta, Banca d'Italia"
+  },
+  {
+   "strumento": "excel",
+   "documento": "istat-prezzi",
+   "pagine": "3-4",
+   "descrizione": "Prezzi al consumo di novembre 2026, Istat"
+  },
+  {
+   "strumento": "excel",
+   "documento": "iglesias-allegato",
+   "pagine": "4,9-10",
+   "descrizione": "Equilibri di bilancio, Comune di Iglesias"
+  },
+  {
+   "strumento": "excel",
+   "documento": "verona-nota",
+   "pagine": "7-9",
+   "descrizione": "Nota integrativa al bilancio, Comune di Verona"
+  },
+  {
+   "strumento": "excel",
+   "documento": "londa-nota",
+   "pagine": "8-9,11",
+   "descrizione": "Nota integrativa al bilancio, Comune di Londa"
+  },
+  {
+   "strumento": "excel",
+   "documento": "arvedi-bilancio",
+   "pagine": "13-14",
+   "descrizione": "Bilancio consolidato 2025, Finarvedi"
+  },
+  {
+   "strumento": "excel",
+   "documento": "inps-circ27",
+   "pagine": "3,5-6",
+   "descrizione": "Circolare INPS 27/2026, tabelle dei contributi"
+  },
+  {
+   "strumento": "excel",
+   "documento": "inps-circ6",
+   "pagine": "7-8",
+   "descrizione": "Circolare INPS 6/2026, tabelle dei minimali"
+  },
+  {
+   "strumento": "excel",
+   "documento": "piemonte-dda",
+   "pagine": "4-5,12",
+   "descrizione": "Tabelle dei costi, Regione Piemonte"
+  },
+  {
+   "strumento": "excel",
+   "documento": "cdp-cs",
+   "pagine": "9-11",
+   "descrizione": "Schemi di bilancio, Cassa Depositi e Prestiti"
+  },
+  {
+   "strumento": "excel",
+   "documento": "calabria-accordo",
+   "pagine": "3",
+   "descrizione": "Fasce dei canoni, Reggio Calabria"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "camera-1968",
+   "pagine": "3",
+   "come": "scansione",
+   "descrizione": "Bollettino della Camera del 2/10/1968, due colonne"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "camera-1968",
+   "pagine": "10",
+   "come": "scansione",
+   "descrizione": "Bollettino della Camera del 2/10/1968, due colonne"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "olivetti-p101",
+   "pagine": "9",
+   "come": "scansione",
+   "descrizione": "Manuale della Olivetti Programma 101, dattiloscritto"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "olivetti-p101",
+   "pagine": "14",
+   "come": "scansione",
+   "descrizione": "Manuale della Olivetti Programma 101, dattiloscritto"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "commodore-listino-1989",
+   "pagine": "8",
+   "come": "scansione",
+   "descrizione": "Listino prezzi Commodore del 1989, a colori"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "istat-prezzi",
+   "pagine": "4",
+   "come": "ufficio",
+   "descrizione": "Comunicato ISTAT con tabella, stampato e scansionato"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "gu-2026-12-04",
+   "pagine": "8",
+   "come": "ufficio",
+   "descrizione": "Gazzetta Ufficiale, stampata e scansionata"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "inps-circ27",
+   "pagine": "3",
+   "come": "fotocopia",
+   "descrizione": "Circolare INPS con tabella, fotocopia"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "poste-foglio",
+   "pagine": "2",
+   "come": "ufficio",
+   "descrizione": "Foglio informativo, stampato e scansionato"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "unibg-locaz",
+   "pagine": "2",
+   "come": "fotocopia",
+   "descrizione": "Contratto di locazione, fotocopia"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "bdi-storiche",
+   "pagine": "10",
+   "come": "ufficio",
+   "descrizione": "Tavola storica, stampata e scansionata"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "iglesias-allegato",
+   "pagine": "9",
+   "come": "fotocopia",
+   "descrizione": "Equilibri di bilancio, fotocopia"
+  }
+ ]
+}

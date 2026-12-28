@@ -48,10 +48,10 @@ export const NovitaCorpo = (() => {
         'div',
         { class: 'nv' },
         h('h3', {}, 'Cronologia delle versioni'),
-        h('p', { class: 'muted small' }, 'Da Officina PDF a file360 ' + VERSIONI[0].nome + '.'),
+        h('p', { class: 'muted small' }, `Da Officina PDF alla ${VERSIONI[0].v}, «${VERSIONI[0].nome}».`),
         h(
           'div',
-          { class: 'nv-lista' },
+          { class: 'nv-lista', tabindex: '0', role: 'region', 'aria-label': 'Versioni, dalla più recente' },
           VERSIONI.map((x, i) => voce(x, i === 0)),
         ),
         h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi')),

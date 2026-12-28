@@ -37,7 +37,7 @@ const PORTA = {
   // pi0: la pagina da cui si ritagliano le righe di una scansione portate in un'altra
   modifica: (s, corr, dove) =>
     perPagina(s, corr, dove).map(l => l.flatMap(x => (x.pi0 == null ? [x] : dove.has(x.pi0) ? [{ ...x, pi0: dove.get(x.pi0) }] : []))),
-  oscura: (s, corr, dove) => perPagina(s, corr, dove),
+  oscura: (s, corr, dove) => (Array.isArray(s) ? perPagina(s, corr, dove) : { ...s, aree: perPagina(s.aree, corr, dove) }),
   moduli: (s, corr, dove) => ({ ...s, layout: conPagina(s.layout, dove, 0), objs: conPagina(s.objs, dove, 0) }),
   annota: (s, corr, dove) => (Array.isArray(s) ? conPagina(s, dove, 1) : { ...s, anns: conPagina(s.anns, dove, 1) }),
   // le pagine tolte o spostate dentro «Impagina»; quelle che non c'erano vanno in fondo

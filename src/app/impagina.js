@@ -1,13 +1,14 @@
-import { inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfWithPages, say, sec, workspace } from './attrezzi-pdf.js';
+import { keepMoveFocus, makeSortable, openPdf, pdfWithPages, say, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, iconBtn, plural, renderPageCanvas, seg, showResult, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
-import { Impose, MMPT, PAPER } from './impose.js';
+import { fogli, impaginaPdf, marginiBianchi, misurePagine, servonoMargini, suffisso, tuttePagine } from './impagina-motore.js';
+import { MMPT, PAPER } from './impose.js';
 import { Busy, withBusy } from './lavori.js';
-import { PDFDocument } from './librerie.js';
-import { handoff } from './navigazione.js';
+import { handoff, onLeave } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
+import { anteprimaFerma, anteprimaLarga } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-impagina.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-impagina');
 /* =====================================================================
@@ -20,15 +21,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
-  // formati delle pagine come si vedono (rotazione e ritaglio compresi)
-  const sizes = await withBusy('Lettura delle pagine…', async () => {
-    const lib = await PDFDocument.load(doc.bytes, { ignoreEncryption: true, updateMetadata: false });
-    return lib.getPages().map(pg => {
-      const cb = pg.getCropBox(),
-        r = ((pg.getRotation().angle % 360) + 360) % 360;
-      return r % 180 ? { w: cb.height, h: cb.width } : { w: cb.width, h: cb.height };
-    });
-  });
+  const sizes = await withBusy('Lettura delle pagine…', () => misurePagine(doc.bytes));
   const mixed = new Set(sizes.map(s => Math.round(Math.min(s.w, s.h) / 6) + 'x' + Math.round(Math.max(s.w, s.h) / 6))).size > 1;
   const doubles = sizes.filter(s => s.w > s.h * 1.1).length;
   // il modo più probabile, dal documento: formati misti → uniforma; scansioni a doppia pagina → dividi
@@ -473,28 +466,33 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   }
 
   /* ---------- anteprima: i fogli come verranno, con le miniature delle pagine ---------- */
-  const thumbs = new Map();
-  const thumbOf = p => {
-    if (!thumbs.has(p))
-      thumbs.set(
-        p,
-        (async () => {
-          const s = sizes[p];
-          const r = await renderPageCanvas(doc.pdfjs, p + 1, Math.min(150, (260 / Math.max(s.w, s.h)) * 72));
-          return r.canvas;
-        })(),
-      );
-    return thumbs.get(p);
+  const mq = ['(max-width:980px) and (min-height:500px)', '(max-width:640px)'].map(q => matchMedia(q));
+  const thumbs = new Map(); // pagina → { px, c }: la miniatura e il suo lato lungo
+  const thumbOf = (p, px) => {
+    let t = thumbs.get(p);
+    if (!t || t.px < px) {
+      const s = sizes[p];
+      t = { px, c: renderPageCanvas(doc.pdfjs, p + 1, Math.min(px > 260 ? 300 : 150, (px / Math.max(s.w, s.h)) * 72)).then(r => r.canvas) };
+      thumbs.delete(p);
+      thumbs.set(p, t);
+      // quelle grandi (telefono) pesano: si tengono solo le ultime
+      if (px > 260 && thumbs.size > 8) thumbs.delete(thumbs.keys().next().value);
+    }
+    return t.c;
   };
-  const grid = h('div', { class: 'imp-grid' });
+  const grid = h('div', { class: 'imp-grid', tabindex: 0, role: 'region', 'aria-label': 'Anteprima del risultato' });
   const LIMIT = 24;
   let drawGen = 0,
+    vista = null,
     current = [];
   async function drawSheets(sheets) {
-    const gen = ++drawGen;
+    const gen = ++drawGen,
+      larga = anteprimaLarga(), // sul telefono un foglio per volta, largo quanto lo schermo; sui tablet grandi
+      grandi = larga || mq[0].matches;
+    vista?.disconnect();
     grid.replaceChildren();
     const cards = sheets.slice(0, LIMIT).map((sh, i) => {
-      const k = 190 / Math.max(sh.W, sh.H),
+      const k = larga ? (innerWidth - 24) / sh.W : (grandi ? 360 : 190) / Math.max(sh.W, sh.H),
         dpr = Math.min(2, devicePixelRatio || 1);
       const c = h('canvas', {
         width: Math.round(sh.W * k * dpr),
@@ -531,7 +529,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
       return [c, sh, k * dpr];
     });
     if (sheets.length > LIMIT) grid.append(h('div', { class: 'imp-more muted' }, `… e ${plural(sheets.length - LIMIT, 'altro foglio', 'altri fogli')}`));
-    for (const [c, sh, k] of cards) {
+    const disegna = async ([c, sh, k]) => {
       const cx = c.getContext('2d');
       cx.fillStyle = '#fff';
       cx.fillRect(0, 0, c.width, c.height);
@@ -545,10 +543,10 @@ export async function startImpagina(stage, files, tool, opt = {}) {
         cx.setLineDash([]);
       }
       for (const it of sh.items) {
-        const t = await thumbOf(it.p);
-        if (gen !== drawGen) return;
         const s = sizes[it.p],
-          q = t.width / s.w;
+          t = await thumbOf(it.p, grandi ? clamp(Math.ceil((Math.max(s.w, s.h) * it.dst.w * k) / it.src.w), 260, 1600) : 260);
+        if (gen !== drawGen) return false;
+        const q = t.width / s.w;
         cx.save();
         cx.beginPath();
         cx.rect(it.dst.x * k, it.dst.y * k, it.dst.w * k, it.dst.h * k);
@@ -565,23 +563,30 @@ export async function startImpagina(stage, files, tool, opt = {}) {
           cx.strokeRect(it.dst.x * k + 0.5, it.dst.y * k + 0.5, it.dst.w * k - 1, it.dst.h * k - 1);
         }
       }
+    };
+    if (!grandi) {
+      for (const f of cards) if ((await disegna(f)) === false) return;
+      return;
     }
+    // i fogli grandi si disegnano quando si arriva a vederli, uno dopo l'altro
+    let coda = Promise.resolve();
+    vista = new IntersectionObserver(
+      es => {
+        for (const e of es) {
+          if (!e.isIntersecting) continue;
+          vista.unobserve(e.target);
+          coda = coda.then(() => gen === drawGen && disegna(cards.find(f => f[0] === e.target))).catch(e => console.warn('anteprima', e));
+        }
+      },
+      { rootMargin: '300px 0px' },
+    );
+    cards.forEach(f => vista.observe(f[0]));
   }
   async function ensureCrops() {
     if (crops || cropsBusy) return;
     cropsBusy = true;
     summary.textContent = 'Ricerca dei margini bianchi…';
-    const res = new Array(N);
-    let done = 0;
-    await inParallel(
-      Array.from({ length: N }, (_, i) => i),
-      parallelSlots(N),
-      async i => {
-        res[i] = await Impose.contentBox(doc.pdfjs, i + 1).catch(() => null);
-        if (++done % 5 === 0) summary.textContent = `Ricerca dei margini bianchi… ${done} di ${N}`;
-      },
-    );
-    crops = res;
+    crops = await marginiBianchi(doc.pdfjs, N, n => n % 5 || (summary.textContent = `Ricerca dei margini bianchi… ${n} di ${N}`));
     cropsBusy = false;
     refresh();
   }
@@ -589,7 +594,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   let seq = Array.from({ length: N }, (_, i) => i);
   const selP = new Set(),
     cardOf = new Map();
-  const isIdentity = () => seq.length === N && seq.every((p, i) => p === i);
+  const isIdentity = () => tuttePagine(seq, N);
   const pgrid = h('div', { class: 'cards imp-pages' });
   const pinfo = h('span', { class: 'muted small imp-pinfo' });
   const delBtn = h('button', { class: 'btn sm', onclick: () => delSel() }, ic('trash', 15), 'Togli le selezionate');
@@ -736,24 +741,14 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   drawPages();
 
   function refresh() {
-    if (st.mode === 'margins' && st.mType === 'crop' && !crops) {
+    if (servonoMargini(st) && !crops) {
       ensureCrops();
       grid.replaceChildren(h('div', { class: 'muted', style: { padding: '24px' } }, 'Ricerca dei margini bianchi…'));
       return;
     }
-    // si impagina la sequenza scelta: indici della sequenza → pagine originali
     let sheets;
     try {
-      sheets = Impose.plan(
-        seq.map(i => sizes[i]),
-        st,
-        crops ? seq.map(i => crops[i]) : null,
-      );
-      sheets.forEach(sh =>
-        sh.items.forEach(it => {
-          it.p = seq[it.p];
-        }),
-      );
+      sheets = fogli(sizes, st, seq, crops);
     } catch (e) {
       console.error(e);
       summary.textContent = e.message;
@@ -787,15 +782,16 @@ export async function startImpagina(stage, files, tool, opt = {}) {
                   ? 'Le pagine sono già a posto: non cambia nulla.'
                   : 'Il formato resta lo stesso; cambiano le pagine scelte e il loro ordine.'
                 : `${plural(changed, 'pagina cambia', 'pagine cambiano')} su ${NS}.`;
-    drawSheets(sheets);
+    // chiudendo lo strumento a metà il disegno si ferma: non è un errore
+    drawSheets(sheets).catch(e => e?.name === 'RenderingCancelledException' || console.warn('anteprima dei fogli', e));
   }
   drawModes();
   drawOpts();
-  workspace(
+  const ws = workspace(
     stage,
     h(
       'div',
-      { class: 'ws-main' },
+      { class: 'ws-main imp' },
       h(
         'div',
         { class: 'toolbar' },
@@ -808,6 +804,29 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     [sec('Cosa vuoi fare', modesEl), opts, summary],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('layout', 18), 'Impagina')],
   );
+  // su telefono e tablet il risultato resta fermo in alto, con la sua spiegazione; le pagine da scegliere vanno con le opzioni
+  onLeave(anteprimaFerma(ws));
+  const posto = () => {
+    const [barra, lato] = [ws.querySelector('.toolbar'), ws.querySelector('.side-scroll')];
+    if (mq[0].matches) {
+      barra.append(summary);
+      lato.append(pagesBox);
+    } else {
+      lato.append(summary);
+      barra.after(pagesBox);
+    }
+  };
+  posto();
+  if (mq[0].matches) pagesBox.open = false;
+  const cambia = () => {
+    posto();
+    if (current.length) drawSheets(current);
+  };
+  mq.forEach(m => m.addEventListener('change', cambia));
+  onLeave(() => {
+    mq.forEach(m => m.removeEventListener('change', cambia));
+    vista?.disconnect();
+  });
   Flow.trackTool(() => JSON.stringify(isIdentity() ? st : { ...st, seq }), {
     restore: s => {
       const { seq: ordine, ...scelte } = JSON.parse(s);
@@ -829,29 +848,14 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     await withBusy(
       'Impaginazione…',
       async () => {
-        // pagine tolte o riordinate: prima un PDF con le pagine scelte, nell'ordine scelto (segnalibri e moduli restano)
-        let src = doc.bytes,
-          plan = sheets;
-        if (!isIdentity()) {
-          src = await pdfWithPages(doc.bytes, seq);
-          const at = new Map(seq.map((p, i) => [p, i]));
-          plan = sheets.map(sh => ({ ...sh, items: sh.items.map(it => ({ ...it, p: at.get(it.p) })) }));
-        }
-        const bytes = await Impose.build(src, plan, { onProgress: f => Busy.set(f, `${Math.round(f * 100)}%`) });
-        const suffix = {
-          uniform: st.paper === 'common' ? 'uniforme' : PAPER[st.paper][2].toLowerCase(),
-          nup: `${st.n}-per-foglio`,
-          booklet: 'libretto',
-          margins: st.mType === 'add' ? 'margini' : 'rifilato',
-          split: 'pagine-singole',
-        }[st.mode];
+        const bytes = await impaginaPdf(doc.bytes, sheets, seq, N, f => Busy.set(f, `${Math.round(f * 100)}%`));
         const note =
           st.mode === 'booklet'
             ? 'Stampa fronte/retro capovolgendo sul lato corto, in scala 100% (senza «adatta alla pagina»), poi piega a metà e pinza.'
             : st.mode === 'nup'
               ? 'Le note e i campi compilati sono stampati nelle pagine; i link non sono più cliccabili.'
               : undefined;
-        showResult([{ name: `${doc.base}-${suffix}.pdf`, bytes }], { note });
+        showResult([{ name: `${doc.base}-${suffisso(st)}.pdf`, bytes }], { note });
       },
       { job: true },
     );

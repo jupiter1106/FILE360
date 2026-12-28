@@ -38,7 +38,7 @@ CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
 DA_SOLE = {'perf', 'rete_stress'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['spazio', 'fusione', 'passaggi', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
+SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 
@@ -53,6 +53,7 @@ def prove(parti_ui, mirate=None):
     tutte.append(('ponte', ['node', 'test/suite/rete.test.js'], {'PONTE': '1'}, 900, None))
     tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
     tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
+    tutte.append(('veri', ['node', 'test/bench/veri_bench.js', '--controlla'], {}, 1800, None))   # documenti veri e pubblici: OCR, Word, Excel
     tutte.append(('rete_stress', ['node', 'test/stress/rete_stress.js'], {}, 2400, None))
     tutte += [(f'testo_sporco-{k + 1}di{PARTI_SPORCO}', ['node', 'test/stress/testo_sporco.js'], {'PARTE': f'{k}/{PARTI_SPORCO}'}, 2400, None) for k in range(PARTI_SPORCO)]
     tutte.append(('revisione', ['node', 'test/revisione_24.js'], {}, 1800, 'tutti superati'))

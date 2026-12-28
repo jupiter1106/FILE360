@@ -298,6 +298,7 @@ export const exportSession = () => {
       passo: v.passo?.opz?.image ? null : v.passo,
       // le immagini aggiunte vivono solo finché la pagina è aperta, e uno stato enorme non vale il posto che occupa
       stato: v.stato && !v.stato.vivo && v.stato.state.length < 3e5 ? v.stato : null,
+      controlla: v.controlla,
     })),
     cur: S.cur,
     cima: n(S.cima),
@@ -305,7 +306,7 @@ export const exportSession = () => {
 };
 
 export function importSession(o, draftIn) {
-  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato }) => ({
+  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, controlla }) => ({
       bytes,
       name,
       label,
@@ -315,6 +316,7 @@ export function importSession(o, draftIn) {
       padre,
       passo,
       stato,
+      controlla, // pagine oscurate di nuovo da ricontrollare (passaggi/ricontrolla.js)
     })),
     ultima = versions.length - 1;
   // i progetti salvati prima della pila hanno solo l'elenco: ogni versione nasce da quella prima

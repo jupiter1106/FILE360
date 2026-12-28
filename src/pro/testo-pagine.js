@@ -44,8 +44,38 @@ export const PageText = (() => {
     }
     return s / A >= frac;
   }
+  // dove stanno le immagini nella pagina: una griglia a celle di Z punti (1 = c'è un'immagine) e la parte di pagina che coprono.
+  // Le lettere si cercano solo lì: puntini, fregi e tabelle disegnati dal PDF non sono una scansione
+  const Z = 4;
+  function imageZones(ops, vp) {
+    const O = pdfjsLib.OPS,
+      cols = Math.ceil(vp.width / Z),
+      rows = Math.ceil(vp.height / Z),
+      grid = new Uint8Array(cols * rows),
+      mul = pdfjsLib.Util.transform,
+      stack = [];
+    let m = vp.transform,
+      n = 0;
+    ops.fnArray.forEach((fn, i) => {
+      const a = ops.argsArray[i];
+      if (fn === O.save) stack.push(m);
+      else if (fn === O.restore || fn === O.paintFormXObjectEnd) m = stack.pop() || m;
+      else if (fn === O.transform) m = mul(m, a);
+      else if (fn === O.paintFormXObjectBegin) {
+        stack.push(m);
+        if (a?.[0]) m = mul(m, a[0]);
+      } else if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) {
+        n++;
+        const [x0, y0, x1, y1] = pdfjsLib.Util.getAxialAlignedBoundingBox([0, 0, 1, 1], m);
+        const ca = Math.max(0, Math.floor(x0 / Z)),
+          cb = Math.min(cols, Math.ceil(x1 / Z));
+        for (let r = Math.max(0, Math.floor(y0 / Z)); r < Math.min(rows, Math.ceil(y1 / Z)); r++) if (cb > ca) grid.fill(1, r * cols + ca, r * cols + cb);
+      }
+    });
+    return { n, grid, cols, rows, area: grid.reduce((t, v) => t + v, 0) / Math.max(1, grid.length) };
+  }
   // righe di lettere nell'immagine, fuori dal testo già leggibile (pixel della pagina disegnata, scala s)
-  function letters(g, W, H, s, bx) {
+  function letters(g, W, H, s, bx, zone = null) {
     const hist = new Uint32Array(256);
     for (let i = 0; i < g.length; i++) hist[g[i]]++;
     let acc = 0,
@@ -61,6 +91,11 @@ export const PageText = (() => {
     const thr = Math.min(150, bg - 55),
       m = new Uint8Array(W * H);
     for (let i = 0; i < m.length; i++) m[i] = g[i] < thr ? 1 : 0;
+    if (zone)
+      for (let y = 0, i = 0; y < H; y++) {
+        const r = Math.min(zone.rows - 1, Math.floor(y / s / Z)) * zone.cols;
+        for (let x = 0; x < W; x++, i++) if (m[i] && !zone.grid[r + Math.min(zone.cols - 1, Math.floor(x / s / Z))]) m[i] = 0;
+      }
     for (const b of bx) {
       const pad = 1.5 + (b.y1 - b.y0) * 0.12;
       const xa = Math.max(0, Math.floor((b.x0 - pad) * s)),
@@ -135,14 +170,11 @@ export const PageText = (() => {
           const chars = tc.items.reduce((s, it) => s + (it.str ? it.str.replace(/\s/g, '').length : 0), 0);
           if (chars <= 20) return { kind: 'none', chars, boxes: boxes(tc, vp) };
           const bx = boxes(tc, vp);
-          let img = 0;
+          let zone = null;
           try {
-            const ops = await page.getOperatorList(),
-              O = pdfjsLib.OPS;
-            for (const fn of ops.fnArray)
-              if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) img++;
+            zone = imageZones(await page.getOperatorList(), vp);
           } catch {}
-          if (!img) return { kind: 'text', chars, boxes: bx };
+          if (!zone?.n) return { kind: 'text', chars, boxes: bx };
           const s = Math.min(1.5, Math.sqrt(1.6e6 / (vp.width * vp.height))),
             v = page.getViewport({ scale: s });
           const W = Math.round(v.width),
@@ -156,8 +188,9 @@ export const PageText = (() => {
             g = new Uint8Array(W * H);
           c.width = c.height = 0;
           for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
-          const n = letters(g, W, H, s, bx);
-          return { kind: n >= 30 ? 'mixed' : 'text', chars, boxes: bx, letters: n };
+          const n = letters(g, W, H, s, bx, zone);
+          // estesa: le immagini coprono buona parte della pagina (una scansione, non un logo o una figura)
+          return { kind: n >= 30 ? 'mixed' : 'text', chars, boxes: bx, letters: n, estesa: zone.area >= 0.35 };
         })().catch(e => {
           console.warn('pagina mista?', e);
           return { kind: 'text', chars: 0, boxes: [] };

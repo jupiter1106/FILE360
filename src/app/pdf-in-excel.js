@@ -26,7 +26,7 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
   const isScan = async p => {
     if (kinds[p - 1]) return kinds[p - 1] === 'scan';
     // le scansioni con testo aggiunto dopo si leggono con l'OCR (legge anche il testo aggiunto)
-    const has = (await pageHasText(doc.pdfjs, p)) && !(await pageMixed(doc, p));
+    const has = (await pageHasText(doc.pdfjs, p)) && !(await pageMixed(doc, p, { estesa: true }));
     kinds[p - 1] = has ? 'text' : 'scan';
     return !has;
   };
