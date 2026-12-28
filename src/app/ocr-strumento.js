@@ -10,9 +10,10 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
-import { contaIncerte, createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
+import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
 import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
+import { anteprimaWord } from './word-anteprima.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-strumento');
 /* Strumento OCR: un file e più file insieme */
@@ -61,14 +62,17 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   const hasText = new Array(N).fill(null);
   const cards = [];
   const grid = h('div', { class: 'cards' });
-  for (let p = 1; p <= N; p++) {
-    const c = pageCard(doc, p);
-    c.lbl = c.el.querySelector('.page-label');
-    cards.push(c);
-    grid.append(c.el);
+  // in «PDF in Word» al posto delle schede c'è la pagina con accanto il documento Word (word-anteprima.js)
+  if (!wordMode) {
+    for (let p = 1; p <= N; p++) {
+      const c = pageCard(doc, p);
+      c.lbl = c.el.querySelector('.page-label');
+      cards.push(c);
+      grid.append(c.el);
+    }
+    // tasto destro (o pressione lunga) su una pagina: le sue azioni (menu-pagina.js)
+    suSchede(grid, doc);
   }
-  // tasto destro (o pressione lunga) su una pagina: le sue azioni (menu-pagina.js)
-  suSchede(grid, doc);
   const textInfo = h('div', { class: 'hint' }, 'Analisi delle pagine in corso…'),
     mixed = [];
   (async () => {
@@ -81,7 +85,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         hasText[p - 1] = false;
       }
       if (hasText[p - 1] && (await pageMixed(doc, p).catch(() => false))) mixed.push(p);
-      cards[p - 1].lbl.replaceChildren(
+      cards[p - 1]?.lbl.replaceChildren(
         `Pagina ${p}`,
         h(
           'div',
@@ -135,6 +139,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       now = new Set(d.improved || []),
       changed = [...new Set([...was, ...now])].filter(p => was.has(p) !== now.has(p));
     src = d;
+    word?.dimentica();
     if (!changed.every(p => imp.held.has(p))) cache.clear();
     imp.held.clear();
     spec?.stop();
@@ -171,6 +176,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
             // sulle miniature: le pagine già lette
             cards.forEach((c, i) => c.el.classList.toggle('pre-read', !!key && cache.isDone(i + 1, key)));
             specEl.hidden = !target;
+            word?.aggiorna();
             if (!target) return;
             const all = ready >= target;
             specEl.className = 'spec-note' + (all ? ' ok' : '');
@@ -193,7 +199,11 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     spec?.stop();
     cache.clear();
   });
-  const specUpdate = (o = {}) => spec?.update(st, o);
+  const word = wordMode ? anteprimaWord({ doc, st, hasText, cache, sorgente: ensureSource }) : null;
+  const specUpdate = (o = {}) => {
+    spec?.update(st, o);
+    word?.aggiorna();
+  };
   const chips = h('div', { class: 'chips' });
   const drawChips = () =>
     chips.replaceChildren(
@@ -224,14 +234,14 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   drawQ();
   const fontSel = h(
     'select',
-    { class: 'input', onchange: () => (st.wordFont = fontSel.value) },
+    { class: 'input', onchange: () => ((st.wordFont = fontSel.value), word?.aggiorna()) },
     [['auto', 'Come nell’originale (rilevato)'], ...['Times New Roman', 'Arial', 'Calibri', 'Garamond', 'Verdana', 'Courier New'].map(f => [f, f])].map(
       ([v, l]) => h('option', { value: v, selected: v === st.wordFont }, l),
     ),
   );
   const ovSel = h(
     'select',
-    { class: 'input', onchange: () => (st.overlap = ovSel.value) },
+    { class: 'input', onchange: () => ((st.overlap = ovSel.value), word?.aggiorna()) },
     [
       ['behind', 'Dietro al testo (consigliato)'],
       ['front', 'Davanti al testo'],
@@ -245,6 +255,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     checkbox('Includi immagini, loghi, firme e timbri', st.wordImages, v => {
       st.wordImages = v;
       ovField.hidden = !v;
+      word?.aggiorna();
     }),
     h('label', { class: 'field' }, 'Firme e timbri sopra al testo', ovSel),
   );
@@ -252,7 +263,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   ovField.hidden = !st.wordImages;
   workspace(
     stage,
-    h('div', { class: 'ws-main' }, h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${doc.name} · ${plural(N, 'pagina', 'pagine')}`)), grid),
+    word
+      ? word.main
+      : h('div', { class: 'ws-main' }, h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${doc.name} · ${plural(N, 'pagina', 'pagine')}`)), grid),
     [
       improveEl,
       sec('Lingua del documento', chips, h('div', { class: 'muted small' }, 'Puoi sceglierne più di una se il testo è misto.')),
@@ -364,6 +377,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     ],
   );
   specUpdate({ delay: 700 });
+  word?.parti();
   // l'esito del controllo: pre-trattamento automatico (con l'opzione per toglierlo) o consiglio
   imp.check.then(a => {
     if (!a || Stato.gen !== gen0) return;
@@ -538,34 +552,17 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         const manual = fixLog.filter(x => x.manual).length,
           learnedN = fixLog.filter(x => x.learned).length;
         const reviewEl = unc.length
-          ? h(
-              'div',
-              { class: 'rv-cta' },
-              ic('eye', 18),
-              h(
-                'div',
-                { class: 'grow' },
-                h('b', {}, `${contaIncerte(unc)} da controllare`),
-                h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
-              ),
-              h(
-                'button',
-                {
-                  class: 'btn sm primary rv-open',
-                  onclick: () =>
-                    openOcrReview({
-                      doc: source,
-                      st,
-                      cache,
-                      items: unc,
-                      onApply: fx => {
-                        closeAllModals();
-                        run(fx);
-                      },
-                    }),
+          ? richiamoRevisione(unc, () =>
+              openOcrReview({
+                doc: source,
+                st,
+                cache,
+                items: unc,
+                onApply: fx => {
+                  closeAllModals();
+                  run(fx);
                 },
-                'Rivedi',
-              ),
+              }),
             )
           : null;
         showResult(

@@ -63,6 +63,17 @@ export function pila(vaiA, guarda, storia) {
       { type: 'button', class: 'linkish small', style: { flex: 'none', whiteSpace: 'nowrap' }, onclick: () => Flow.showHistory() },
       'Tutti i passaggi',
     ),
+    altri = h(
+      'button',
+      {
+        type: 'button',
+        class: 'linkish small',
+        title: 'Gli stessi passaggi, con le stesse scelte, su altri PDF',
+        style: { flex: 'none', whiteSpace: 'nowrap' },
+        onclick: () => carica('altriFile').then(m => m.altriFile()),
+      },
+      'Rifai su altri PDF',
+    ),
     el = h(
       'div',
       {
@@ -75,6 +86,7 @@ export function pila(vaiA, guarda, storia) {
       lista,
       conferma,
       tutti,
+      altri,
     );
   /* un passaggio tagliato dal bordo sfuma, e i suoi pulsanti a metà non si vedono: si scorre, o ci si arriva col Tab */
   const bordi = () => {
@@ -103,6 +115,8 @@ export function pila(vaiA, guarda, storia) {
     // sul telefono la conferma prende il posto dei passaggi per qualche secondo; sul computer quello di «Tutti i passaggi»
     lista.style.display = piena && tel ? 'none' : 'flex';
     tutti.style.display = piena && !tel ? 'none' : '';
+    // fra i due c'è poco posto: resta nell'elenco dei passaggi
+    altri.style.display = (piena && !tel) || (!tel && innerWidth < 1200) ? 'none' : '';
     Object.assign(conferma.style, {
       flex: piena ? (tel ? '1 1 0' : '0 1 auto') : 'none',
       maxWidth: piena && !tel ? '64%' : '',
@@ -262,7 +276,7 @@ export function pila(vaiA, guarda, storia) {
         })
         .filter(Boolean),
     );
-    (tel ? lista : el).append(tutti);
+    (tel ? lista : el).append(tutti, altri);
     nota();
   };
   viva = { el, nota };

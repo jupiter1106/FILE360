@@ -135,6 +135,8 @@ export class Viewer {
       }
       if (disegna) lazyThumb(this.doc.pdfjs, i, b.querySelector('canvas'), 96, 128);
     }
+    // chi le cambia (Modifica: le pagine con le modifiche) rifà le sue dopo
+    if (disegna) this.dopoFascia?.();
   }
   // lo stesso documento dopo un passaggio: si cambia sotto gli occhi, senza rifare il visore (chi chiama chiude quello di prima)
   // prima la pagina che si guarda; le miniature, che impegnano lo stesso motore, subito dopo
@@ -253,7 +255,7 @@ export class Viewer {
   scala(w, h, due = !!this.accanto, { clientWidth, clientHeight, solo } = this.scroll) {
     const larga = this.larga(due, solo),
       // ai lati 24 punti, la metà quando sul computer il posto è poco (data-corta, posto()); 20 fra le due pagine affiancate
-      largo = clientWidth - ((innerWidth > 980 && this.el.hasAttribute('data-corta')) || this.qui() ? 24 : 48),
+      largo = clientWidth - (innerWidth <= 640 || (innerWidth > 980 && this.el.hasAttribute('data-corta')) ? 24 : 48),
       sw = due ? (largo - 20) / 2 : largo,
       sh = clientHeight - 110,
       intera = Math.max(0.15, Math.min(sw / w, (sh > 120 ? sh : 900) / h));

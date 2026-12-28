@@ -1,0 +1,10 @@
+/* Stile di app/word-anteprima.js: arriva con il modulo */
+@layer ds{
+.wa-zoom{display:none;margin-left:auto}
+[data-stretto] .wa-zoom{display:flex}
+.wa-zoom + .xl-vai{margin-left:0}
+.xl-right > .v-scroll{padding-inline:12px;scrollbar-gutter:stable}
+.wa-avviso{margin:auto;max-width:44ch;color:var(--ink-2);text-wrap:pretty}
+.xl-right > .v-scroll > .fw-foglio{margin:auto;transition:opacity .15s}
+.xl-right > .v-scroll[aria-busy] > .fw-foglio{opacity:.55}
+}

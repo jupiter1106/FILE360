@@ -1,3 +1,4 @@
+import { pezziRiga } from './ocr-seconda-scelta.js';
 /* file360 · Numeri dubbi dell'OCR: quali importi, date e codici letti conviene ricontrollare a occhio (solo testo, nessun
    motore). Un numero sbagliato non si vede, a differenza di una parola che non esiste. Tre segnali, scelti misurando pagine
    rovinate dal testo noto (test/bench/seconda_bench.js); la sola sicurezza del motore non basta, segnalerebbe metà delle cifre:
@@ -94,6 +95,14 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
         const certo = j === i + 1 && (ws.length === 2 ? /^[+-]?([\d.]+,|\d{1,3}(\.\d{3})+)$/ : /^[+-]?(\d{1,3}(\.\d{3})+|\d{3}),$/).test(N[i]);
         if ((!certo && !k.some(x => debole(ws[x]))) || k.some(x => preso.has(x)) || k.slice(1).some(x => spazio(x - 1) >= VICINI)) continue;
         const u = importoUnito(T.slice(i, j + 1), ws.length === j - i + 1);
+        // «gli art. 2, 10 e 14», «i punti 3, 21 e 40»: un elenco, non un importo
+        if (
+          u &&
+          !u.includes('.') &&
+          /^\d{1,2},$/.test(T[i]) &&
+          (/^(ed?|od?)$/i.test(T[j + 1] || '') || /\b(artt?|punt[oi]|commi|nn?|pagg?)\.?$/i.test(prima(i)))
+        )
+          continue;
         if (u) return metti(i, j, u, 'forma');
       }
       // una data in tre o quattro pezzi, in cima alla riga: «27 02 2026», «27 /0 7/2026»
@@ -148,4 +157,69 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
     });
   }
   return out;
+}
+
+/* I numeri che la lettura ha spezzato e che si possono riunire da soli: importi interi con i centesimi («2 346 47» →
+   «2.346,47») e date vere («19/03 2026» → «19/03/2026»), solo se le cifre restano le stesse e nessuna delle due letture
+   dice altro. Gli altri (una cifra diversa, un pezzo che manca) restano a chi rivede. Restituisce [{ws, testo}] */
+export function numeriDaUnire(pezzi) {
+  const dove = new Map(pezzi.flatMap(ws => ws.map((w, i) => [w, { ws, i }])));
+  return numeriDubbi(pezzi)
+    .filter(({ ws, proposta, perche }) => {
+      if (perche !== 'forma' || !proposta || ws.length < 2 || ws.some(w => w.altra || (w.confidence ?? 0) < ILLEGGIBILE)) return false;
+      const T = ws.map(w => nudo(w.text.trim())),
+        { ws: riga, i } = dove.get(ws[0]);
+      // un segno staccato appena prima («. 982, 60») di solito è una cifra persa: decide chi rivede
+      if (i && !/[\p{L}\d]/u.test(riga[i - 1].text)) return false;
+      if (T.join('').replace(/\D/g, '') !== proposta.replace(/\D/g, '')) return false;
+      const d = proposta.split('/');
+      if (d.length === 3) return GIORNO2.test(proposta) && GIUSTA(...d);
+      if (!/^[+-]?\d{1,3}(\.\d{3})*,\d{2}$/.test(proposta)) return false;
+      // «art. 2, 10»: in mezzo a una frase servono le migliaia o tre cifre prima della virgola
+      return /\.\d{3},/.test(proposta) || /^[+-]?\d{3},$/.test(T[0]) || riga.length === ws.length;
+    })
+    .map(({ ws, proposta }) => {
+      // i segni attorno al numero restano: «(2.346, 47)» → «(2.346,47)», «2 346 47 €» non arriva qui intero
+      const a = ws[0].text.trim(),
+        b = ws[ws.length - 1].text.trim();
+      return { ws, testo: a.slice(0, a.indexOf(nudo(a))) + proposta + b.slice(b.lastIndexOf(nudo(b)) + nudo(b).length) };
+    });
+}
+
+/* riunisce sul posto i numeri spezzati nelle righe lette ([{text, words}]): il primo pezzo diventa il numero intero, gli altri
+   escono dalla riga. log = elenco delle correzioni automatiche. Restituisce le parole tolte */
+export function unisciNumeri(righe, { log = [], page = 0 } = {}) {
+  const tolte = new Set();
+  for (const { ws, testo } of numeriDaUnire(righe.flatMap(l => pezziRiga(l.words || [])))) {
+    const b = ws.map(w => w.bbox);
+    log.push({ page, from: ws.map(w => w.text.trim()).join(' '), to: testo });
+    Object.assign(ws[0], {
+      text: testo,
+      confidence: Math.min(...ws.map(w => w.confidence)),
+      bbox: { x0: ws[0].bbox.x0, y0: Math.min(...b.map(x => x.y0)), x1: ws[ws.length - 1].bbox.x1, y1: Math.max(...b.map(x => x.y1)) },
+    });
+    ws.slice(1).forEach(w => tolte.add(w));
+  }
+  if (tolte.size)
+    for (const l of righe) {
+      l.words = (l.words || []).filter(w => !tolte.has(w));
+      l.text = l.words.map(w => w.text).join(' ');
+    }
+  return tolte;
+}
+
+/* i numeri di una cella letti in un altro modo nella pagina intera: si ricorda l'altra lettura, per «Rivedi» in Excel.
+   righe = c.lines ([{words: [{t, x0, x1…}]}]), pw = le parole della pagina dentro la cella */
+export function altreLetture(righe, pw) {
+  const sole = s => s.replace(/\D/g, ''),
+    dentro = (a, b) => (a.x0 + a.x1) / 2 > b.x0 && (a.x0 + a.x1) / 2 < b.x1 && (a.y0 + a.y1) / 2 > b.y0 && (a.y0 + a.y1) / 2 < b.y1;
+  const celle = righe.flatMap(l => l.words);
+  for (const w of pw) {
+    const t = w.text.trim(),
+      miei = celle.filter(c => dentro(c, w.bbox) || dentro(w.bbox, c));
+    if (miei.length !== 1 || !/\d/.test(t + miei[0].t)) continue; // spezzata in modo diverso: non si confronta
+    if (pw.filter(x => x !== w && (dentro(miei[0], x.bbox) || dentro(x.bbox, miei[0]))).length) continue;
+    const altra = [t, w.altra].find(x => x && sole(x) !== sole(miei[0].t));
+    if (altra) miei[0].altra = altra;
+  }
 }

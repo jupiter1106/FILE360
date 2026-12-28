@@ -672,6 +672,12 @@ const REGOLE = [
       [/^stampa(?:lo|re)?$/, 'Stampa il documento', 'print', 'stampa'],
       [/^(?:condividi|invia|manda)(?:lo)?$/, 'Condividi il documento', 'share', 'condividi'],
       [/^(?:annulla|torna indietro|indietro)$/, 'Annulla l’ultimo passaggio', 'undo', 'annulla'],
+      [
+        /^(?:rifai|ripeti|fai|applica)(?:lo|re)?(?: (?:gli )?(?:stessi )?passaggi)?(?: anche)? (?:su|con) (?:altri|un altro|piu)(?: documenti)?$|^(?:gli )?stessi passaggi(?: (?:su|con) altri)?$/,
+        'Rifai gli stessi passaggi su altri PDF',
+        'layers',
+        'altri',
+      ],
       [/^(?:versioni|cronologia|storia)$/, 'Vedi le versioni del documento', 'clock', 'versioni'],
       [/^(?:chiudi|chiudilo)$/, 'Chiudi il documento', 'x', 'chiudi'],
     ];

@@ -5,6 +5,7 @@ import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
 import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
 import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
+import { altreLetture, unisciNumeri } from './ocr-dubbi.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
@@ -1000,6 +1001,14 @@ async function ocrRecognizeCore(
       console.warn('seconda lettura', e);
     }
   }
+  // «2 346 47» torna «2.346,47»: dopo la seconda lettura, che dice quali pezzi non sono sicuri
+  if (fix && langs.has('ita')) {
+    const tolte = unisciNumeri(data.lines || [], { log: fixLog, page: p });
+    if (tolte.size) {
+      data.words = (data.words || []).filter(w => !tolte.has(w));
+      data.text = OCRFix.pageText(data.lines);
+    }
+  }
   // il testo dei riquadri ruotati, in coda alla pagina (nell'ordine di lettura)
   const rotText = (data.regions || [])
     .filter(g => g.type === 'rotated' && g.lines)
@@ -1288,6 +1297,7 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
         if (fix && langs.has('ita')) {
           try {
             OCRFix.correctLines(lines, { log: [], page: 0 });
+            unisciNumeri(lines);
           } catch (e) {
             console.warn(e);
           }
@@ -1329,6 +1339,7 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
             ];
             c.fromPage = true;
           }
+          altreLetture(c.lines, pw);
         }
         if (mk.marks.length) {
           c.marks = mk.marks;

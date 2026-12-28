@@ -15,13 +15,88 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.59',
+    v: '2.63',
     nome: 'Più svelta sul telefono',
     data: '2026-12-28',
     punti: [
       ['meglio', 'Sul telefono la ricerca nella pagina iniziale risponde più in fretta: mentre scrivi l’orbita in cima si ferma e riparte appena smetti.'],
       ['meglio', 'Aprire uno strumento dalla pagina iniziale e tornarci è più rapido sui telefoni meno potenti.'],
       ['meglio', 'Sui telefoni piccoli, come iPhone SE, la pagina iniziale è più corta: «I più usati» stanno su una riga che scorre di lato.'],
+    ],
+  },
+  {
+    v: '2.62',
+    nome: 'Il Word prima di convertirlo',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In PDF in Word vedi accanto alla pagina come verrà il documento: caratteri, tabelle e immagini al loro posto; cambia subito con le tue scelte.',
+        'word',
+      ],
+      [
+        'meglio',
+        'In Modifica sul telefono i comandi sono sempre in vista in cinque schede: ognuno a due tocchi al massimo, senza scorrere di lato, e la pagina è più larga.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica sul telefono, mentre scrivi, i comandi stanno appena sopra la tastiera e il testo che scrivi resta in vista.', 'modifica'],
+      ['meglio', 'Sul telefono, in PDF in Word e PDF in Excel, passi dalla pagina al risultato con due linguette, a tutto schermo.', ['word', 'excel']],
+      ['meglio', 'L’anteprima di un documento Word appena creato mostra i fogli veri, pagina per pagina.', 'word'],
+    ],
+  },
+  {
+    v: '2.61',
+    nome: 'Le pagine come sono',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Modificando un PDF le miniature mostrano le pagine come sono con le tue modifiche, e in alto vedi quante pagine avrà il documento.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'Mentre cancelli, o se togli un paragrafo con Canc, il testo passato alla pagina dopo torna su subito e continui a scrivere dov’eri.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.60',
+    nome: 'Fatto una volta, fatto su tutti',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Dai passaggi del documento premi «Rifai su altri PDF»: ne scegli fino a 20 e ognuno esce come se l’avessi fatto a mano, con le tue scelte.',
+        ['numeri', 'filigrana', 'comprimi', 'pdfa', 'ocr', 'impagina', 'migliora'],
+      ],
+      [
+        'nuovo',
+        'Anche Oscura si ripete su altri PDF: prima di scaricare guardi le pagine, e con un tocco lasci un dato visibile o copri una zona in più.',
+        'oscura',
+      ],
+      ['nuovo', 'Nei commenti un tocco segna «Risolto» e un filtro mostra solo quelli aperti. Lo stato resta nel PDF, come in Acrobat.', 'annota'],
+      ['meglio', 'Si vedono anche gli stati messi da altri: accettato, rifiutato, annullato, completato.', 'annota'],
+    ],
+  },
+  {
+    v: '2.59',
+    nome: 'I numeri tornano interi',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Convertendo una scansione in Excel, «Rivedi» ti mostra i numeri letti con poca sicurezza accanto al pezzo di pagina: la correzione va nella cella giusta.',
+        'excel',
+      ],
+      ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
+      ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
     ],
   },
   {

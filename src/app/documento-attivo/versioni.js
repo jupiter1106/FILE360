@@ -105,8 +105,9 @@ export async function start(file, label = 'Originale') {
   changed();
 }
 
-// passo: come rifarlo su un'altra base; stato: com'era lo strumento quando si è applicato (per cambiarlo)
-export function push(bytes, name, tool, label, { passo = null, stato = null } = {}) {
+// passo: come rifarlo su un'altra base; stato: com'era lo strumento quando si è applicato (per cambiarlo); comando: l'azione
+// sulle pagine chiesta a parole («ruota le pari»), per rifarla su altri file
+export function push(bytes, name, tool, label, { passo = null, stato = null, comando = null } = {}) {
   if (!attivo.S) {
     start(Object.assign(bytes, { name }), label || VLABEL[tool] || 'Documento');
     return;
@@ -116,6 +117,7 @@ export function push(bytes, name, tool, label, { passo = null, stato = null } = 
       padre: cur(),
       passo,
       stato,
+      comando,
       bytes,
       name: attivo.S.versions[0]?.name || name,
       label: label || VLABEL[tool] || TOOLS[tool]?.short || 'Modifica',
@@ -134,7 +136,7 @@ export function push(bytes, name, tool, label, { passo = null, stato = null } = 
         S.versions.findIndex(x => !mia.includes(x)),
       ),
       [via] = S.versions.splice(i, 1);
-    for (const x of S.versions) if (x.padre === via) Object.assign(x, { padre: via.padre, passo: null, stato: null });
+    for (const x of S.versions) if (x.padre === via) Object.assign(x, { padre: via.padre, passo: null, stato: null, comando: null });
   }
   S.cur = S.versions.length - 1;
   // si stava cambiando un passaggio in mezzo: quelli dopo vanno rifatti su questo (passaggi.js)
@@ -184,7 +186,16 @@ export function trackTool(sig, opts = {}) {
   if (Stato.gen !== attivo.openGen) return;
   try {
     const save = opts.save || (opts.restore ? sig : null);
-    attivo.track = { sig, base: sig(), gen: Stato.gen, save, restore: opts.restore || null, saveBase: save ? save() : null, vivo: opts.vivo };
+    attivo.track = {
+      sig,
+      base: sig(),
+      gen: Stato.gen,
+      save,
+      restore: opts.restore || null,
+      saveBase: save ? save() : null,
+      vivo: opts.vivo,
+      pagine: opts.pagine,
+    };
   } catch {
     attivo.track = null;
   }
@@ -227,6 +238,15 @@ export const dirty = () => {
   // un lavoro di questo strumento è in corso: ciò che c'era quando è partito lo sta già applicando lui
   const J = Jobs.running;
   return f !== (J?.gen === Stato.gen && J.opts.cancellable && J.doc?.firma != null ? J.doc.firma : attivo.track.base);
+};
+
+// quante pagine ha il documento con le modifiche aperte nello strumento (anche riaperte con la matita; null: non lo dice)
+export const pagineOra = () => {
+  try {
+    return attivo.track?.gen === Stato.gen ? (attivo.track.pagine?.() ?? null) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const markClean = () => {
@@ -298,6 +318,7 @@ export const exportSession = () => {
       passo: v.passo?.opz?.image ? null : v.passo,
       // le immagini aggiunte vivono solo finché la pagina è aperta, e uno stato enorme non vale il posto che occupa
       stato: v.stato && !v.stato.vivo && v.stato.state.length < 3e5 ? v.stato : null,
+      comando: v.comando,
       controlla: v.controlla,
     })),
     cur: S.cur,
@@ -306,7 +327,7 @@ export const exportSession = () => {
 };
 
 export function importSession(o, draftIn) {
-  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, controlla }) => ({
+  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, comando, controlla }) => ({
       bytes,
       name,
       label,
@@ -316,6 +337,7 @@ export function importSession(o, draftIn) {
       padre,
       passo,
       stato,
+      comando,
       controlla, // pagine oscurate di nuovo da ricontrollare (passaggi/ricontrolla.js)
     })),
     ultima = versions.length - 1;
