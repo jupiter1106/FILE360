@@ -199,6 +199,7 @@ export const Projects = (() => {
         padre: v.padre,
         passo: v.passo,
         stato: v.stato,
+        comando: v.comando,
       });
     p.cur = s.cur;
     p.cima = s.cima;

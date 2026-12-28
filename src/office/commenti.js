@@ -7,7 +7,7 @@ import { PDFLib, pdfjsLib } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
 import { NOTA, alto, carattere, esadecimale, modulo, nomeNuovo, pdfDate, righe, testoPdf, testoSuPagina } from './commenti/disegno.js';
-import { eCommento, leggi, riscrivi } from './commenti/esistenti.js';
+import { STATI, chiuso, eCommento, leggi, riscrivi } from './commenti/esistenti.js';
 import { colFoglio, foglio } from './commenti/foglio.js';
 import STILE_DEL_MODULO from '../stile/moduli/office-commenti.css';
 aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
@@ -180,7 +180,7 @@ const Annota = pigro(() => {
       voci
         .map(
           (v, k) =>
-            `${k + 1}. Pagina ${v.page} · ${v.nome}${v.autore ? ' · ' + v.autore : ''}${v.quote ? `\n   «${v.quote}»` : ''}${v.testo ? `\n   ${dentro(v.testo, '   ')}` : ''}` +
+            `${k + 1}. Pagina ${v.page} · ${v.nome}${v.autore ? ' · ' + v.autore : ''}${v.stato ? ' · ' + v.stato : ''}${v.quote ? `\n   «${v.quote}»` : ''}${v.testo ? `\n   ${dentro(v.testo, '   ')}` : ''}` +
             v.risposte.map(r => `\n   ↳ ${r.autore ? r.autore + ': ' : ''}${dentro(r.testo, '     ')}`).join(''),
         )
         .join('\n\n') +
@@ -200,8 +200,8 @@ export async function startAnnota(stage, files) {
   try {
     author = localStorage.getItem('file360.annota.autore') || '';
   } catch {}
-  // mod: che cosa cambia nei commenti che il file ha già, per chiave → { testo, via, risposte: [{ id, testo }] }
-  const st = { mode: 'highlight', anns: [], mod: {}, sel: null, scrive: null, tutti: false };
+  // mod: che cosa cambia nei commenti che il file ha già, per chiave → { testo, via, stato, risposte: [{ id, testo }] }
+  const st = { mode: 'highlight', anns: [], mod: {}, sel: null, scrive: null, tutti: false, aperti: false };
   let seq = 0;
   const items = new Map(),
     vps = new Map();
@@ -251,7 +251,8 @@ export async function startAnnota(stage, files) {
   const mod = k => (st.mod[k] ||= {}),
     tolto = x => !!(st.mod[x.k]?.via || (x.su && st.mod[x.su]?.via)),
     testoDi = x => st.mod[x.k]?.testo ?? x.testo,
-    cambiato = x => testoDi(x) !== x.testo;
+    cambiato = x => testoDi(x) !== x.testo,
+    statoDi = x => st.mod[x.k]?.stato ?? x.stato?.s ?? 'None';
   // il testo segnato da un'evidenziatura: le parole sotto le sue righe
   const citazione = async x => {
     if (x.quote == null) {
@@ -461,10 +462,11 @@ export async function startAnnota(stage, files) {
   // annulla, ripeti, ripristina tutto (commenti aggiunti, tolti, testo dei commenti, risposte)
   const daSalvare = () => {
     const m = {};
-    for (const [k, { testo, via, risposte }] of Object.entries(st.mod)) {
+    for (const [k, { testo, via, stato, risposte }] of Object.entries(st.mod)) {
       const v = {
         ...(via ? { via } : {}),
         ...(testo != null && testo !== per.get(k)?.testo ? { testo } : {}),
+        ...(stato && stato !== (per.get(k)?.stato?.s || 'None') ? { stato } : {}),
         ...(risposte?.length ? { risposte } : {}),
       };
       if (Object.keys(v).length) m[k] = v;
@@ -576,6 +578,37 @@ export async function startAnnota(stage, files) {
       x.fermo,
     ),
   ];
+  // «Risolto» e il contrario; con solo gli aperti in vista si passa a quello dopo, uno via l'altro
+  const segna = x =>
+    fai(() => {
+      const apre = chiuso(statoDi(x));
+      if (st.aperti && !apre && st.sel === x.k) {
+        const l = inOrdine().filter(inVista),
+          i = l.findIndex(r => r.x === x),
+          poi = l[i + 1] || l[i - 1];
+        st.sel = colFoglio() && poi ? (poi.x?.k ?? poi.a.id) : null;
+        if (st.sel != null) viewer.go(poi.page);
+      }
+      mod(x.k).stato = apre ? 'None' : 'Completed';
+      st.scrive = null;
+    });
+  const inVista = r => !st.aperti || !r.x || !chiuso(statoDi(r.x)) || st.sel === r.x.k;
+  // com'è messo un commento: «Accettato · Luca Neri · 1/12/2026»
+  const comeSta = x => {
+    const s = statoDi(x),
+      [nome] = STATI[s] || [];
+    if (!nome) return null;
+    const nuovo = st.mod[x.k]?.stato === s;
+    return h(
+      'div',
+      {
+        class: 'small',
+        style: { display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: chiuso(s) ? 'var(--ok-ink, var(--accent))' : 'var(--ink-2)' },
+      },
+      ic(chiuso(s) ? 'check' : 'seal', 14, 2.4),
+      [nome, ...(nuovo ? [] : [chi(x.stato)])].filter(Boolean).join(' · '),
+    );
+  };
   const conRispostaDi = (k, a, el) =>
     h('div', { class: 'an-risposta', style: { display: 'grid', gap: '4px', paddingLeft: '10px', borderLeft: '2px solid var(--line)' } }, a, el);
   function vecchio(x) {
@@ -595,6 +628,7 @@ export async function startAnnota(stage, files) {
       { class: 'an-row an-gia' + (st.sel === x.k ? ' sel' : ''), role: 'listitem' },
       testata(x.colorePunto || 'var(--muted)', x.nome, x.page, x.k, ...tastiDi(x, cosa)),
       h('div', { class: 'muted small' }, [chi(x), cambiato(x) ? 'cambiato' : ''].filter(Boolean).join(' · ')),
+      comeSta(x),
       cit,
       scritto(x, cosa),
       vecchi
@@ -632,21 +666,30 @@ export async function startAnnota(stage, files) {
         ),
       ),
       h(
-        'button',
-        {
-          type: 'button',
-          class: 'btn sm',
-          style: { justifySelf: 'start', alignSelf: 'flex-start' },
-          'aria-label': `Rispondi: ${cosa}`,
-          onclick: fai(() => {
-            // una risposta ancora vuota si riprende, non se ne apre una seconda
-            let r = nuove.find(y => !y.testo.trim());
-            if (!r) (mod(x.k).risposte ||= []).push((r = { id: nomeNuovo(), testo: '' }));
-            st.sel = x.k;
-            st.scrive = r.id;
-          }),
-        },
-        'Rispondi',
+        'div',
+        { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn sm',
+            'aria-label': `Rispondi: ${cosa}`,
+            onclick: fai(() => {
+              // una risposta ancora vuota si riprende, non se ne apre una seconda
+              let r = nuove.find(y => !y.testo.trim());
+              if (!r) (mod(x.k).risposte ||= []).push((r = { id: nomeNuovo(), testo: '' }));
+              st.sel = x.k;
+              st.scrive = r.id;
+            }),
+          },
+          'Rispondi',
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'btn sm', 'aria-label': `${chiuso(statoDi(x)) ? 'Riapri' : 'Segna come risolto'}: ${cosa}`, onclick: segna(x) },
+          ic(chiuso(statoDi(x)) ? 'undo' : 'check', 15),
+          chiuso(statoDi(x)) ? 'Riapri' : 'Risolto',
+        ),
       ),
     );
   }
@@ -677,8 +720,11 @@ export async function startAnnota(stage, files) {
       ...st.anns.map(a => ({ a, page: a.page, y: a.y ?? a.y0 ?? a.quads[0][1] })),
     ].sort((p, q) => p.page - q.page || p.y - q.y);
   function drawList() {
-    const righe = inOrdine(),
-      gia = righe.filter(r => r.x),
+    const tutte = inOrdine(),
+      righe = tutte.filter(inVista),
+      restano = tutte.filter(r => !r.x || !chiuso(statoDi(r.x))).length;
+    filtro(tutte.length, restano);
+    const gia = righe.filter(r => r.x),
       fuori = new Set(st.tutti ? [] : gia.slice(QUANTI).filter(r => r.x.k !== st.sel));
     // una lista senza voci si annuncerebbe male
     if (righe.length) list.setAttribute('role', 'list');
@@ -686,7 +732,15 @@ export async function startAnnota(stage, files) {
     list.replaceChildren(
       ...(righe.length
         ? righe.filter(r => !fuori.has(r)).map(r => (r.x ? vecchio(r.x) : nuovo(r.a)))
-        : [h('div', { class: 'muted small' }, 'Nessun commento ancora: scegli il tipo qui sopra il documento, poi trascina sul testo o tocca la pagina.')]),
+        : [
+            h(
+              'div',
+              { class: 'muted small' },
+              tutte.length
+                ? 'Nessun commento aperto: sono tutti risolti.'
+                : 'Nessun commento ancora: scegli il tipo qui sopra il documento, poi trascina sul testo o tocca la pagina.',
+            ),
+          ]),
       ...(fuori.size
         ? [
             h(
@@ -697,7 +751,7 @@ export async function startAnnota(stage, files) {
           ]
         : []),
     );
-    riepB.hidden = !righe.length;
+    riepB.hidden = !tutte.length;
     pulsanti();
     // sul telefono il commento scelto sale accanto alla pagina
     const chi = r => r.x?.k ?? r.a?.id,
@@ -716,6 +770,35 @@ export async function startAnnota(stage, files) {
     // sul telefono subito, dentro il tocco: dopo, l'iPhone non aprirebbe la tastiera
     if (colFoglio()) dentro?.focus({ preventScroll: true });
     dentro = null;
+  }
+  // tutti, o solo quelli ancora aperti: c'è quando nel file ci sono già dei commenti
+  const vista = h('div', { class: 'seg', role: 'group', 'aria-label': 'Quali commenti vedere', style: { marginBottom: '8px' }, hidden: true });
+  function filtro(n, restano) {
+    vista.hidden = !vecchi.length;
+    const suo = vista.contains(document.activeElement);
+    vista.replaceChildren(
+      ...[
+        [false, `Tutti (${n})`],
+        [true, `Aperti (${restano})`],
+      ].map(([v, t]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: st.aperti === v ? 'on' : '',
+            'aria-pressed': String(st.aperti === v),
+            onclick: () => {
+              st.aperti = v;
+              st.sel = st.scrive = null;
+              viewer.refresh();
+              drawList();
+            },
+          },
+          t,
+        ),
+      ),
+    );
+    if (suo) vista.querySelector('.on').focus({ preventScroll: true });
   }
   // dov'è un commento sulla pagina, in punti
   const riquadro = ({ x, a }) =>
@@ -738,7 +821,7 @@ export async function startAnnota(stage, files) {
       [...list.querySelectorAll('.an-head .linkbtn')].find(b => b.textContent === nome)?.focus({ preventScroll: true });
     },
   });
-  // quante cose cambiano: { aggiunti, risposte, cambiati, tolti }
+  // quante cose cambiano: { aggiunti, risposte, cambiati, risolti, riaperti, tolti }
   function conta() {
     const { mod: m } = daSalvare(),
       vv = Object.entries(m).filter(([k]) => per.has(k)),
@@ -747,6 +830,8 @@ export async function startAnnota(stage, files) {
       aggiunti: st.anns.length,
       risposte: vive.reduce((n, [, v]) => n + (v.risposte || []).filter(r => r.testo.trim()).length, 0),
       cambiati: vive.filter(([, v]) => v.testo != null).length,
+      risolti: vive.filter(([, v]) => v.stato === 'Completed').length,
+      riaperti: vive.filter(([, v]) => v.stato === 'None').length,
       tolti: vv.filter(([, v]) => v.via).length,
     };
   }
@@ -754,6 +839,8 @@ export async function startAnnota(stage, files) {
     aggiunti: ['commento aggiunto', 'commenti aggiunti'],
     risposte: ['risposta', 'risposte'],
     cambiati: ['commento cambiato', 'commenti cambiati'],
+    risolti: ['commento risolto', 'commenti risolti'],
+    riaperti: ['commento riaperto', 'commenti riaperti'],
     tolti: ['commento tolto', 'commenti tolti'],
   };
   const fatte = () =>
@@ -789,6 +876,7 @@ export async function startAnnota(stage, files) {
           quote: x.righe.length ? await citazione(x) : '',
           testo: testoDi(x),
           autore: x.autore,
+          stato: STATI[statoDi(x)]?.[0],
           risposte: [
             ...vecchi.filter(r => r.su === x.k && !tolto(r)).map(r => ({ autore: r.autore, testo: testoDi(r) })),
             ...(st.mod[x.k]?.risposte || []).filter(r => r.testo.trim()).map(r => ({ autore: io, testo: r.testo })),
@@ -822,11 +910,11 @@ export async function startAnnota(stage, files) {
         who,
         h('div', { class: 'muted small' }, 'Compare accanto a ogni commento in Acrobat, Anteprima e nei browser; si ricorda su questo dispositivo.'),
       ),
-      sec('Commenti', h('div', { class: 'row', style: { gap: '4px', flexWrap: 'wrap', marginBottom: '8px' } }, ...storia.bottoni()), list, riepB),
+      sec('Commenti', h('div', { class: 'row', style: { gap: '4px', flexWrap: 'wrap', marginBottom: '8px' } }, ...storia.bottoni()), vista, list, riepB),
       h(
         'div',
         { class: 'hint' },
-        'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi. I commenti già nel file si modificano, si tolgono e ricevono risposta da qui.',
+        'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi. I commenti già nel file si modificano, si tolgono, ricevono risposta e si segnano come risolti da qui.',
       ),
     ],
     [runBtn],

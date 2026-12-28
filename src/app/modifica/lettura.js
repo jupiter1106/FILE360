@@ -29,6 +29,7 @@ export function modificaLettura(md) {
     md.render();
     md.drawProps();
     md.schedulePreview(md.viewer.page - 1);
+    md.aggiornaMiniature?.();
   };
 
   const firmaDi = it => JSON.stringify(md.FIRMA_K.map(k => it[k]));
@@ -59,6 +60,7 @@ export function modificaLettura(md) {
     if (md.storia.registra(conPrima)) {
       md.syncUi();
       md.schedulePreview(md.viewer.page - 1);
+      md.aggiornaMiniature?.();
     }
   }
   function undo() {

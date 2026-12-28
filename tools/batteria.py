@@ -38,7 +38,7 @@ CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 're
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
 DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
+SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 

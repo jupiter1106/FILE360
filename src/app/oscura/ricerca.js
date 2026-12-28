@@ -530,6 +530,7 @@ export function oscuraRicerca(os) {
   async function redactAuto() {
     try {
       if (os.auto.rifai) return await os.rifai();
+      if (os.auto.simili) return await os.simili();
       await os.findPii();
       if (os.pii?.items.some(i => i.on)) {
         os.quietAdd = true;
