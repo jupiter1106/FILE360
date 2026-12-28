@@ -168,7 +168,9 @@ export function pila(vaiA, guarda, storia) {
       qui = Flow.current(),
       n = l.indexOf(qui),
       cambio = S.rifare?.di;
-    const firma = l.map(v => `${S.versions.indexOf(v)}${v.label}${Flow.siCambia(v)}`).join('|') + `#${n}#${cambio?.label}#${largo.matches}${stretto.matches}`;
+    const firma =
+      l.map(v => `${S.versions.indexOf(v)}${v.label}${Flow.siCambia(v)}${v.controlla || ''}`).join('|') +
+      `#${n}#${cambio?.label}#${largo.matches}${stretto.matches}`;
     if (firma === visto) return;
     visto = firma;
     const si = l.length > 1,
@@ -236,6 +238,9 @@ export function pila(vaiA, guarda, storia) {
                 },
                 cambio === v ? `Cambi: ${v.label}` : v.label,
               ),
+              v.controlla && !cambio
+                ? bottone('alert', `Ricontrolla le pagine oscurate di nuovo: ${v.controlla.join(', ')}`, () => passaggi().then(P => P.guardaOscurate(v)))
+                : null,
               i && v === qui && !cambio ? bottone('eye', `Vedi che cosa ha cambiato «${v.label}»`, () => guarda(v), prepara) : null,
               i && Flow.siCambia(v) && cambio !== v ? bottone('edit', `Cambia «${v.label}»`, () => passaggi().then(P => P.cambia(v))) : null,
               i

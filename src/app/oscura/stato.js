@@ -53,4 +53,8 @@ export const statoOscura = () => ({
   drawHint: undefined,
   run: undefined,
   redactAuto: undefined,
+  metti: undefined,
+  com: undefined,
+  rifai: undefined,
+  tenute: undefined,
 });

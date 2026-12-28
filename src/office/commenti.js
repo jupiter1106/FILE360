@@ -8,6 +8,7 @@ import { onLeave } from '../app/navigazione.js';
 import { Viewer } from '../app/visore.js';
 import { NOTA, alto, carattere, esadecimale, modulo, nomeNuovo, pdfDate, righe, testoPdf, testoSuPagina } from './commenti/disegno.js';
 import { eCommento, leggi, riscrivi } from './commenti/esistenti.js';
+import { colFoglio, foglio } from './commenti/foglio.js';
 import STILE_DEL_MODULO from '../stile/moduli/office-commenti.css';
 aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
 /* Commenti sul PDF */
@@ -319,7 +320,7 @@ export async function startAnnota(stage, files) {
     viewer.refresh();
     drawList();
     const r = list.querySelector('.an-row.sel');
-    if (r) requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest' }));
+    if (r && !colFoglio()) requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest' }));
   };
   function draw(i, ov, k) {
     ov.replaceChildren();
@@ -515,7 +516,7 @@ export async function startAnnota(stage, files) {
     ta.value = valore;
     if (st.scrive === id)
       setTimeout(() => {
-        ta.focus();
+        ta.focus({ preventScroll: colFoglio() });
         ta.setSelectionRange(ta.value.length, ta.value.length);
       }, 30);
     return ta;
@@ -695,7 +696,42 @@ export async function startAnnota(stage, files) {
     );
     riepB.hidden = !righe.length;
     pulsanti();
+    // sul telefono il commento scelto sale accanto alla pagina
+    const chi = r => r.x?.k ?? r.a?.id,
+      i = righe.findIndex(r => chi(r) === st.sel);
+    suFoglio(i < 0 ? null : list.querySelector('.an-row.sel'), {
+      punto: righe[i] && { page: righe[i].page, box: riquadro(righe[i]) },
+      io: `${st.sel}|${st.scrive}`,
+      scrive: st.scrive != null,
+      i,
+      n: righe.length,
+      vai: verso => {
+        viewer.go(righe[i + verso].page);
+        scegli(chi(righe[i + verso]));
+      },
+    });
   }
+  // dov'è un commento sulla pagina, in punti
+  const riquadro = ({ x, a }) =>
+    x
+      ? x.box
+      : a.quads
+        ? [0, 1, 2, 3].map(j => Math[j < 2 ? 'min' : 'max'](...a.quads.map(q => q[j])))
+        : a.kind === 'note'
+          ? [a.x, a.y, a.x + 20, a.y + 20]
+          : [a.x0, a.y0, a.x1, a.y1];
+  const suFoglio = foglio({
+    viewer,
+    ridisegna: () => drawList(),
+    chiudi: () => {
+      const nome = list.querySelector('.an-row.sel .an-head .linkbtn')?.textContent;
+      st.sel = st.scrive = null;
+      viewer.refresh();
+      drawList();
+      // si torna sulla stessa voce dell'elenco, senza spostare la pagina
+      [...list.querySelectorAll('.an-head .linkbtn')].find(b => b.textContent === nome)?.focus({ preventScroll: true });
+    },
+  });
   // quante cose cambiano: { aggiunti, risposte, cambiati, tolti }
   function conta() {
     const { mod: m } = daSalvare(),
@@ -769,7 +805,7 @@ export async function startAnnota(stage, files) {
     'button',
     { class: 'btn primary big btn-run', onclick: run },
     ic('comment', 18),
-    docAttivo.S && !docAttivo.finestra ? 'Applica i commenti' : 'Salva il PDF con i commenti',
+    docAttivo.S && !docAttivo.finestra ? 'Applica i commenti' : 'Salva i commenti',
   );
   workspace(
     stage,

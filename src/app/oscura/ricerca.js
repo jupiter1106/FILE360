@@ -245,7 +245,7 @@ export function oscuraRicerca(os) {
   }
   async function run() {
     await os.fuori;
-    if (!os.pendingN() && !os.boxes.some(b => b.length) && !(os.pii && os.st.clean && os.outside.hits.length)) return os.findPii();
+    if (!os.auto?.rifai && !os.pendingN() && !os.boxes.some(b => b.length) && !(os.pii && os.st.clean && os.outside.hits.length)) return os.findPii();
     if (os.pendingN()) {
       os.quietAdd = true;
       try {
@@ -256,7 +256,7 @@ export function oscuraRicerca(os) {
       }
     }
     const tot = os.boxes.reduce((s, b) => s + b.length, 0);
-    if (!tot && !(os.st.clean && os.outside.hits.length)) return toast('Nessuna area da oscurare', 'error');
+    if (!tot && !os.auto?.rifai && !(os.st.clean && os.outside.hits.length)) return toast('Nessuna area da oscurare', 'error');
     const checks = [];
     return os.busy(
       'Oscuramento in corso…',
@@ -266,6 +266,16 @@ export function oscuraRicerca(os) {
         const keep = [];
         for (let i = 0; i < os.N; i++) if (!os.boxes[i].length) keep.push(i);
         const copied = await out.copyPages(src, keep);
+        // rifacendo il passaggio: le pagine oscurate che non sono cambiate restano quelle già fatte (os.tenute: pagina → pagina di allora)
+        const tenute = [...(os.tenute || [])],
+          gia = new Map();
+        if (tenute.length) {
+          const l = await out.copyPages(
+            await loadLib(os.auto.rifai.fatto),
+            tenute.map(([, t]) => t),
+          );
+          tenute.forEach(([i], j) => gia.set(i, l[j]));
+        }
         // dati oscurati (testo delle aree e dati trovati fuori dal testo): per i collegamenti e per la verifica
         const hidden = [...new Set([...os.boxes.flat().map(b => b.t), ...os.outside.hits.map(x => x.text)].filter(Boolean))]
           .map(t => [t, os.keyOf(t)])
@@ -304,6 +314,10 @@ export function oscuraRicerca(os) {
             const pg = copied[k++];
             cleanAnnots(pg);
             out.addPage(pg);
+            continue;
+          }
+          if (gia.has(i)) {
+            out.addPage(gia.get(i));
             continue;
           }
           Busy.set(i / os.N, `Pagina ${i + 1} di ${os.N}`);
@@ -510,6 +524,7 @@ export function oscuraRicerca(os) {
   /* senza interfaccia: dati sensibili secondo il modello, più le parole indicate, poi oscuramento e verifica come sempre */
   async function redactAuto() {
     try {
+      if (os.auto.rifai) return await os.rifai();
       await os.findPii();
       if (os.pii?.items.some(i => i.on)) {
         os.quietAdd = true;
