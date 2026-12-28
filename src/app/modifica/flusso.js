@@ -415,18 +415,22 @@ export function modificaFlusso(md) {
     const prima = seq[via[0].j - 1],
       sopra = prima ? Math.max(0, via[0].e.top - prima.bot) : -1,
       spazio = sopra >= lh * 0.5 && !via[0].k ? sopra : spazioTra(pi, lh);
-    let y = cima;
+    let y = cima,
+      gap = spazio;
     for (const { e, j, k } of via) {
       const p = pezzo(pi, e.x, k);
       if (!p) continue;
       p.y = y;
-      // (può risalire fino in cima alla colonna, se sopra si fa posto: vedi tornaSu)
+      // (può risalire fino in cima alla colonna, se sopra si fa posto; tornando nella pagina prima, sopra di lui va lo
+      // spazio che aveva: vedi tornaSu)
       p.yDoc = cima;
+      p.spazio = gap;
       if (p.type === 'text') md.relayout(p);
       if (!md.items[pi + 1].includes(p)) md.items[pi + 1].push(p);
       pezzi.push(p);
       const nx = seq[j + 1];
-      y = p.y + p.h + (nx ? Math.max(0, nx.top - e.bot) : 0);
+      gap = nx ? Math.max(0, nx.top - e.bot) : 0;
+      y = p.y + p.h + gap;
     }
     return pezzi.length ? { pezzi, cima, spazio } : { no: 'Non sono riuscito a portare il testo nella pagina dopo.' };
   }
@@ -437,7 +441,7 @@ export function modificaFlusso(md) {
       // un oggetto, un pezzo nato da Invio o da qui (anche vuoto: ci si sta per scrivere): passa così com'è
       md.items[pi] = md.items[pi].filter(i => i !== x);
       delete x.yDoc;
-      x.da = pi;
+      x.nato ??= pi;
       return x;
     }
     // una scansione: il pezzo che passa resta testo della scansione, scritto con le sue lettere vere (pixel e lettere della
@@ -475,8 +479,8 @@ export function modificaFlusso(md) {
       align: x.align,
       ...(!cut && x.indent ? { indent: x.indent } : {}),
       flusso: true,
-      // da quale pagina viene e di chi è il seguito: se lì si fa posto, ci torna (tornaSu)
-      da: pi,
+      // in che pagina è nato e di chi è il seguito: se nelle pagine prima si fa posto, ci torna (tornaSu)
+      nato: x.nato ?? pi,
       segue: x.id,
       runs: resto,
       def: { ...(x.def || md.propsOf(resto[0] || {})) },

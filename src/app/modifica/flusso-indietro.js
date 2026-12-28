@@ -13,7 +13,7 @@ export function modificaIndietro(md) {
 
   /* ---------- il testo torna su ---------- */
   function tornaSu(pi) {
-    if (!md.items[pi + 1]?.some(x => x.flusso && x.da === pi)) return;
+    if (!md.items[pi + 1]?.some(x => x.flusso && x.nato <= pi)) return;
     // (mentre il testo sta scorrendo si aspetta che finisca)
     if (md.flussoInCorso) return void md.flussoInCorso.then(() => tornaSu(pi));
     const lavoro = (async () => {
@@ -39,14 +39,17 @@ export function modificaIndietro(md) {
     const q = p + 1;
     let n = 0;
     for (let giri = 0; giri < 60; giri++) {
-      const f = md.items[q]
-        .filter(x => x.flusso && x.da === p && (x.type !== 'text' || md.textOf(x.runs).trim()))
-        .sort((a, b) => a.y - b.y)[0];
+      const f = md.items[q].filter(x => x.flusso && x.nato <= p && (x.type !== 'text' || md.textOf(x.runs).trim())).sort((a, b) => a.y - b.y)[0];
       if (!f) break;
       const x0 = f.x,
         x1 = f.x + f.w;
       // sopra di lui, nella pagina dopo, non c'è altro testo della colonna (sennò l'ordine di lettura cambierebbe)
-      if (F().testiDellaPagina(q, new Set([f.id])).some(t => dentro(t, x0, x1) && t.top < f.y - 1)) break;
+      if (
+        F()
+          .testiDellaPagina(q, new Set([f.id]))
+          .some(t => dentro(t, x0, x1) && t.top < f.y - 1)
+      )
+        break;
       const qui = F()
           .testiDellaPagina(p, new Set())
           .filter(t => dentro(t, x0, x1))
@@ -57,6 +60,19 @@ export function modificaIndietro(md) {
         prec = f.segue ? md.find(f.segue) : null,
         y0 = f.y,
         h0 = f.h;
+      console.warn(
+        'R',
+        p,
+        f.id,
+        f.segue,
+        prec?.pi,
+        md.textOf(prec?.it.runs || []).slice(-15),
+        'ultimo',
+        ultimo?.it?.id,
+        ultimo?.key,
+        Math.round(fondo),
+        Math.round(limite),
+      );
       let esito = null;
       if (prec?.pi === p && prec.it.type === 'text') {
         // il seguito di un paragrafo: si riunisce a lui, se è l'ultimo della colonna; se era passato tutto (qui è rimasto
@@ -77,7 +93,7 @@ export function modificaIndietro(md) {
       } else if (!prec || prec.pi !== p) {
         // un paragrafo intero: sotto l'ultimo testo, con lo spazio che c'è di solito fra i paragrafi
         const lh = f.lh || 12,
-          y = ultimo ? ultimo.bot + F().spazioTra(p, lh) : F().cimaDi(p, x0, x1, lh);
+          y = ultimo ? ultimo.bot + (f.spazio ?? F().spazioTra(p, lh)) : F().cimaDi(p, x0, x1, lh);
         if (y + f.h <= limite + 0.5) {
           md.items[q] = md.items[q].filter(i => i !== f);
           f.y = y;
@@ -110,6 +126,7 @@ export function modificaIndietro(md) {
       alto = runs => md.computeLayout({ ...x, runs }).h,
       lh = x.lh || 12;
     if (x.y + alto(tutto) <= limite + 0.5) {
+      if (x.scan && f.scan) unisciRighe(x, f);
       x.runs = tutto;
       comeEra(x);
       md.items.forEach((L, i) => (md.items[i] = L.filter(j => j !== f)));
@@ -137,6 +154,21 @@ export function modificaIndietro(md) {
     md.relayout(f);
     F().lampo([x, f]);
     return 'parte';
+  }
+  /* una scansione: le righe vere del seguito tornano in fondo a quelle del paragrafo (stessa pagina d'origine: le loro
+     posizioni sono già una sotto l'altra); il paragrafo intero le ha già tutte */
+  function unisciRighe(x, f) {
+    const da = x.scan.pi0 ?? md.find(x.id)?.pi,
+      w0 = f.scan.lines[0]?.[0];
+    if (!w0) return;
+    if ((f.scan.pi0 ?? -1) !== da) return void (x.scan = { ...x.scan, reflow: true });
+    if (x.scan.lines.some(l => l.some(w => w.x0 === w0.x0 && w.base === w0.base))) return;
+    x.scan = {
+      ...x.scan,
+      lines: [...x.scan.lines, ...f.scan.lines],
+      text0: [x.scan.text0, f.scan.text0].filter(Boolean).join(' '),
+      reflow: !!(x.scan.reflow || f.scan.reflow),
+    };
   }
   // dove stava nel PDF (un paragrafo del documento) o prima di scendere
   function doveEra(x) {
@@ -211,16 +243,14 @@ export function modificaIndietro(md) {
     md.seguiFlusso = k >= tot - 2;
     md.finishEdit({ keep: true });
     md.seguiFlusso = false;
-    (md.flussoInCorso || Promise.resolve())
-      .then(() => riprendi(it.id, k, tot, prima))
-      .then(() => md.ridaiTasti());
+    (md.flussoInCorso || Promise.resolve()).then(() => riprendi(it.id, k, tot, prima)).then(() => md.ridaiTasti());
   }
   async function riprendi(id, k, tot, prima) {
     if (md.editing || !md.find(id)) return;
     // il paragrafo e i pezzi nati adesso, nell'ordine in cui si leggono
     const ids = new Set([id]),
       catena = [md.find(id)];
-    for (let nuovo = true; nuovo; ) {
+    for (let nuovo = true; nuovo;) {
       nuovo = false;
       md.items.forEach((L, pi) =>
         L.forEach(x => {

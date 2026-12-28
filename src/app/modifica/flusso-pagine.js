@@ -75,7 +75,7 @@ export function modificaPagine(md) {
     // (convertito solo per copiarlo: nella sua pagina resta il blocco del PDF)
     if (!gia) md.items[src] = md.items[src].filter(i => i !== x && i.coverOf !== x.id);
     const id = md.nid();
-    for (const k of ['blockKey', 'orig', 'o', 'yDoc', 'flusso', 'da', 'segue']) delete c[k];
+    for (const k of ['blockKey', 'orig', 'o', 'yDoc', 'flusso', 'nato', 'segue', 'spazio']) delete c[k];
     Object.assign(c, { id, kind: 'box', srcs: [], numera: { runs0: x.numera?.runs0 || c.runs, n0: x.numera?.n0 || src + 1, m0: x.numera?.m0 || originali() } });
     // una scansione: scritta con le lettere vere della pagina d'origine
     if (c.scan) c.scan = { ...c.scan, bk: 'copia-' + id, pi0: c.scan.pi0 ?? src };
