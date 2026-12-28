@@ -13,14 +13,14 @@ import {
   chiave,
   codaCompiti,
   codaVisti,
-  compitiPronti,
-  giaVisto,
+  compitoConfermato,
   leggi,
   mandaCompito,
   nomeArrivato,
   nomeGruppo,
   pillola,
   registra,
+  riceviCompito,
   rifiutaRichiesta,
   rinominaGruppo,
   riprova,
@@ -173,6 +173,29 @@ export const DB = (() => {
     get: k => op('readonly', s => s.get(k)).catch(() => null),
     set: (k, v) => op('readwrite', s => s.put(v, k)),
     del: k => op('readwrite', s => s.delete(k)),
+    // leggi, cambia e scrivi in una transazione sola: due finestre di file360 aperte insieme non si cancellano a vicenda
+    // (f riceve il valore salvato e dà quello nuovo; se dà lo stesso oggetto non si scrive nulla)
+    cambia: async (k, f) => {
+      const d = await db();
+      return new Promise((ok, ko) => {
+        const t = d.transaction('kv', 'readwrite'),
+          s = t.objectStore('kv'),
+          q = s.get(k);
+        let nuovo;
+        q.onsuccess = () => {
+          try {
+            nuovo = f(q.result);
+            if (nuovo !== q.result) s.put(nuovo, k);
+          } catch (e) {
+            ko(e);
+            t.abort();
+          }
+        };
+        t.oncomplete = () => ok(nuovo);
+        t.onerror = () => ko(t.error);
+        t.onabort = () => ko(t.error || new Error('scrittura interrotta'));
+      });
+    },
   };
 })();
 
@@ -579,6 +602,7 @@ export async function chiama(op, extra = {}, dati = '') {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ op, g: ST.g, d: ID.d, ts, ...extra, sig }),
     cache: 'no-store',
+    signal: AbortSignal.timeout?.(25e3), // una richiesta appesa fermerebbe la posta finché non si ricarica la pagina
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.errore || 'Il servizio della rete non risponde (' + r.status + ')'), { stato: r.status });
@@ -737,7 +761,7 @@ async function posta(m, da, t) {
   if (m.k === 'ok') {
     const f = attese.get('ok:' + m.id + '|' + da);
     if (f) f(m);
-    else {
+    else if (!(await compitoConfermato(m.id, da))) {
       segna(m.id, da, 'consegnato');
       muta('coda', L => L.filter(x => !(x.mid === m.id && x.d === da)));
     }
@@ -779,10 +803,8 @@ async function posta(m, da, t) {
   if (m.k === 'compito') {
     const id = String(m.id || '').slice(0, 24);
     if (!id) return;
-    if (!(await giaVisto(id))) {
-      await compitiPronti();
-      evento('compito', { cp: m.cp, da, nome: chi.nome });
-    }
+    // la conferma parte solo a compito salvato: senza, chi manda lo rimanda
+    if (!(await riceviCompito(id, m.cp, da, chi.nome))) return;
     const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da));
     chiama('manda', { a: da, msg: ok }, ok).catch(() => {});
     return;

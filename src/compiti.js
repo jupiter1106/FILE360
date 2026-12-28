@@ -50,6 +50,23 @@ const DB = (() => {
     get: k => op('readonly', s => s.get(k)).catch(() => null),
     set: (k, v) => op('readwrite', s => s.put(v, k)),
     del: k => op('readwrite', s => s.delete(k)),
+    // elenco e compiti tolti, letti e riscritti in una transazione sola
+    fondi: async f => {
+      const d = await db();
+      return new Promise((ok, ko) => {
+        const t = d.transaction('kv', 'readwrite'),
+          s = t.objectStore('kv'),
+          a = s.get('lista'),
+          b = s.get('tolti');
+        b.onsuccess = () => {
+          const r = f(a.result || [], b.result || []);
+          s.put(r.lista, 'lista');
+          s.put(r.tolti, 'tolti');
+        };
+        t.oncomplete = () => ok();
+        t.onerror = t.onabort = () => ko(t.error || new Error('compiti non salvati'));
+      });
+    },
   };
 })();
 const nid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -63,18 +80,60 @@ export const ascolta = new Set(),
       }
     });
 export let LISTA = null;
-export const lista = async () => LISTA || (LISTA = (await DB.get('lista')) || []);
+let leggo = null;
+export const lista = async () => {
+  if (!LISTA) LISTA = await (leggo ||= DB.get('lista').then(L => L || []));
+  return LISTA;
+};
+/* Più finestre di file360 aperte insieme hanno ognuna la sua copia dell'elenco: salvando non si riscrive tutto con la
+   propria, si fonde con ciò che le altre hanno salvato (di ogni compito vince la versione più nuova) e lo si dice alle altre.
+   I compiti eliminati restano annotati: un aggiornamento vecchio, rimandato dalla rete, non li fa ricomparire. */
+const TOLTI = new Map(); // id → le versioni fino a quest'ora non tornano (Infinity: mai più)
+const togliDaElenco = (id, fino = Infinity) => {
+  TOLTI.set(id, Math.max(fino, TOLTI.get(id) || 0));
+  LISTA = LISTA.filter(x => x.id !== id);
+};
+const fermo = c => (c.aggiornato || 0) <= (TOLTI.get(c.id) ?? -1);
+function fondiElenco(salvati, tolti) {
+  for (const [id, t] of tolti) TOLTI.set(id, Math.max(t, TOLTI.get(id) || 0));
+  const nuovi = [];
+  for (const c of salvati) {
+    const mia = trova(c.id);
+    if (!mia) nuovi.push(c);
+    else if ((c.aggiornato || 0) > (mia.aggiornato || 0)) {
+      Object.keys(mia).forEach(k => delete mia[k]);
+      Object.assign(mia, c);
+    }
+  }
+  LISTA = [...nuovi, ...LISTA].filter(c => !fermo(c));
+}
+const canale = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('file360-compiti');
+if (canale)
+  canale.onmessage = async () => {
+    if (!LISTA) return;
+    fondiElenco((await DB.get('lista')) || [], (await DB.get('tolti')) || []);
+    evento('cambiato', null);
+    badge();
+  };
 let salvaT = 0;
+export async function salvaOra() {
+  clearTimeout(salvaT);
+  salvaT = 0;
+  await DB.fondi((salvati, tolti) => {
+    fondiElenco(salvati, tolti);
+    return { lista: LISTA, tolti: [...TOLTI].slice(-1000) };
+  });
+  canale?.postMessage(1);
+  badge();
+  try {
+    localStorage.setItem('file360-compiti', LISTA.length ? '1' : '0');
+  } catch {}
+}
 export const salva = () => {
   clearTimeout(salvaT);
-  salvaT = setTimeout(() => {
-    badge();
-    DB.set('lista', LISTA);
-    try {
-      localStorage.setItem('file360-compiti', LISTA.length ? '1' : '0');
-    } catch {}
-  }, 150);
+  salvaT = setTimeout(() => salvaOra().catch(e => console.warn('compiti non salvati', e)), 150);
 };
+addEventListener('pagehide', () => salvaT && salvaOra().catch(() => {}));
 export const rete = () => typeof Rete !== 'undefined' && Rete.attiva;
 export const io = () => (rete() && Rete.io) || 'io';
 export const nomeDi = d => (d === io() || d === 'io' ? 'Tu' : (typeof Rete !== 'undefined' && Rete.membri.find(m => m.d === d)?.nome) || 'Un collega');
@@ -394,7 +453,7 @@ export async function elimina(id) {
   if (!c) return;
   if (c.da !== io() && altri(c).length) throw new Error('Solo chi ha creato il compito può eliminarlo: puoi annullarlo o segnarlo fatto');
   const resta = { ...c, eliminato: true, aggiornato: Date.now() };
-  LISTA = LISTA.filter(x => x.id !== id);
+  togliDaElenco(id);
   salva();
   evento('cambiato', null);
   await condividi(resta);
@@ -435,8 +494,16 @@ export async function file(c, a) {
   return null;
 }
 // condividere: il compito intero (senza file) a ogni partecipante; si fonde con la copia che ha
+// (a rete spenta entra lo stesso nella coda: parte quando questo computer torna nello studio)
+const inStudio = () => {
+  try {
+    return rete() || (typeof Rete !== 'undefined' && localStorage.getItem('file360-rete') === '1');
+  } catch {
+    return false;
+  }
+};
 async function condividi(c, opz = {}) {
-  if (!rete() || !altri(c).length) return;
+  if (!altri(c).length || !inStudio()) return;
   const { ...cp } = c;
   cp.v = 1;
   for (const d of altri(c)) Rete.mandaCompito(d, { compito: cp, ...opz }).catch(e => console.warn('compito non mandato', e));
@@ -550,7 +617,12 @@ function pulito(n) {
     g: typeof n.g === 'string' ? n.g.slice(0, 400) : null,
   };
 }
-async function ricevi({ cp, da, nome }) {
+// finisce solo a compito salvato: è il segnale per confermarlo a chi l'ha mandato (rete/chat.js, riceviCompito)
+async function ricevi(x) {
+  await applica(x);
+  await salvaOra();
+}
+async function applica({ cp, da, nome }) {
   const n = pulito(cp?.compito);
   if (!n) return;
   await lista();
@@ -558,9 +630,8 @@ async function ricevi({ cp, da, nome }) {
   if (!partecipanti(n).includes(da)) return; // solo chi partecipa al compito può cambiarlo
   const c = trova(n.id);
   if (n.eliminato) {
+    togliDaElenco(n.id); // anche se qui non c'era: la prima versione potrebbe arrivare dopo
     if (c) {
-      LISTA = LISTA.filter(x => x.id !== n.id);
-      salva();
       evento('cambiato', null);
       avvisa(`${nome} ha eliminato il compito «${n.titolo}»`, '', null);
     }
@@ -568,15 +639,14 @@ async function ricevi({ cp, da, nome }) {
   }
   if (!partecipanti(n).includes(io())) {
     if (c) {
-      LISTA = LISTA.filter(x => x.id !== n.id);
-      salva();
+      togliDaElenco(n.id, n.aggiornato);
       evento('cambiato', null);
     }
     return;
   } // tolto dal compito
+  if (fermo(n)) return; // eliminato, o versione di prima che questo computer ne fosse tolto
   if (!c) {
     LISTA.unshift({ ...n, nuovo: true });
-    salva();
     evento('cambiato', n);
     if ((n.a || []).includes(io())) avvisa(`${nome} ti ha assegnato un compito`, n.titolo + (n.scadenza ? ` · entro ${quando(n)}` : ''), n.id, true);
     return;
@@ -591,7 +661,6 @@ async function ricevi({ cp, da, nome }) {
   fuso.nuovo = c.nuovo;
   Object.keys(c).forEach(k => delete c[k]);
   Object.assign(c, fuso);
-  salva();
   evento('cambiato', c);
   // cosa vale la pena dire a chi lavora
   const ultima = (n.storia || []).filter(v => v.chi === da).slice(-1)[0];
@@ -692,8 +761,7 @@ export function avvia() {
   if (avviato) return;
   avviato = true;
   if (typeof Rete !== 'undefined')
-    Rete.on((t, x) => {
-      if (t === 'compito') ricevi(x);
+    Rete.on(t => {
       if (t === 'membri' && V) disegna();
     });
   lista().then(() => {

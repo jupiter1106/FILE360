@@ -2,7 +2,7 @@ import { iconBtn, toast } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
 import { nav } from '../app/navigazione.js';
 import { DB, ID, IMP, Rete, evento, idSess, membri, sessioni, statoDi } from '../rete.js';
-import { MAX_C, cassettaAttiva, deposita, lontano, segnaLontano, viaCassetta } from './cassetta.js';
+import { MAX_C, cassettaAttiva, lontano, segnaLontano, viaCassetta } from './cassetta.js';
 import { TESTO_MAX, leggi, nomeGruppo, pillola, scrivi, segna, testoA } from './chat.js';
 import { manda } from './schermo.js';
 /* Rete dello studio: avvisi dei messaggi in qualunque schermata */
@@ -219,17 +219,11 @@ export const togliAvviso = g => {
 
 /* ---------- coda: file per un computer spento, partono quando torna ---------- */
 // le code (messaggi e compiti per chi non risponde) si cambiano solo così: leggi, cambia, scrivi in un passo unico, uno
-// alla volta. Prima un messaggio messo in coda mentre la coda si svuotava poteva essere cancellato dalla copia vecchia.
+// alla volta (DB.cambia: anche con più finestre aperte). Prima un messaggio messo in coda mentre la coda si svuotava poteva
+// essere cancellato dalla copia vecchia. Se f dà lo stesso elenco non si scrive nulla.
 let codaP = Promise.resolve();
 
-export const muta = (k, f) =>
-  (codaP = codaP
-    .catch(() => {})
-    .then(async () => {
-      const L = f((await DB.get(k)) || []);
-      await DB.set(k, L);
-      return L;
-    }));
+export const muta = (k, f) => (codaP = codaP.catch(() => {}).then(() => DB.cambia(k, L => f(L || []))));
 
 export async function inCoda(d, files, opz = {}) {
   const x = { id: idSess(), d, files: [...(files || [])], t: Date.now(), mid: opz.id || null, g: opz.g || null, testo: opz.testo || '' };
@@ -244,8 +238,9 @@ export async function coda() {
   if (inCodaOra) return;
   inCodaOra = true;
   try {
-    const vivo = x => Date.now() - x.t < 48 * 3600e3 && membri.some(m => m.d === x.d);
-    const L = (await muta('coda', L => L.filter(vivo))).slice();
+    // chi non è (ancora) nell'elenco non fa perdere il messaggio: dopo una ricarica i computer compaiono un po' alla volta
+    const vivo = x => Date.now() - x.t < 48 * 3600e3;
+    const L = (await muta('coda', L => (L.every(vivo) ? L : L.filter(vivo)))).slice();
     const togli = x => muta('coda', L => L.filter(y => y.id !== x.id));
     // i messaggi di solo testo per chi è di nuovo acceso partono a gruppi (l'ordine lo rimette chi riceve, con l'ora di
     // chi ha scritto): 50 messaggi rimasti in coda arrivano in pochi secondi invece che uno ogni due
@@ -278,8 +273,7 @@ export async function coda() {
         (await cassettaAttiva())
       ) {
         try {
-          if (via) await viaCassetta(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
-          else await deposita(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
+          await viaCassetta(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
           await togli(x);
           evento('coda');
           continue;
