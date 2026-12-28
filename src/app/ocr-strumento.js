@@ -10,7 +10,7 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
-import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
+import { contaIncerte, createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
 import { pageCard } from './strumenti-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-strumento');
@@ -527,7 +527,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         }
         await stopAll();
         const { bytes, docx, text: fullText, words, fixed, fixLog, todo } = res;
-        const ta = h('textarea', { class: 'input ocr-text', readonly: true }, fullText || '(nessun testo riconosciuto)');
+        const ta = h('textarea', { class: 'input ocr-text', readonly: true, 'aria-label': 'Testo riconosciuto' }, fullText || '(nessun testo riconosciuto)');
         // revisione rapida: le parole incerte (escluse quelle già corrette a mano)
         const unc = (await ocrUncertain(cache, st, todo)).filter(x => !allFixes.has(x.key));
         const manual = fixLog.filter(x => x.manual).length,
@@ -540,8 +540,8 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
               h(
                 'div',
                 { class: 'grow' },
-                h('b', {}, `${plural(unc.length, 'parola incerta', 'parole incerte')}`),
-                h('div', { class: 'muted small' }, 'Controllale in un minuto: vedi il pezzo di pagina accanto alla parola letta.'),
+                h('b', {}, `${contaIncerte(unc)} da controllare`),
+                h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
               ),
               h(
                 'button',

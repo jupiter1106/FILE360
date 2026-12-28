@@ -3,7 +3,7 @@
 @layer legacy{
 .rv-head{display:flex;align-items:flex-end;gap:16px;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .rv-head h3{margin:0 0 4px}
-.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;max-height:min(62vh,640px);overflow:auto;padding:2px}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px;max-height:min(62vh,640px);overflow:auto;padding:2px}
 .rv-card{border:1px solid var(--line);border-radius:var(--r);padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
 .rv-card.changed{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
 .rv-img{height:54px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:var(--r-sm);overflow:hidden}
@@ -11,6 +11,7 @@
 .rv-row{display:flex;gap:8px;align-items:center}
 .rv-in{flex:1;height:36px;font-size:16px;font-weight:600}
 .rv-meta,.rv-row .rv-del{flex:none;white-space:nowrap}
+@media (max-width:359px){.rv-row{flex-wrap:wrap}.rv-in{flex:1 0 100%}.rv-meta{margin-left:auto}}
 .rv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 .rv-card.removed{opacity:.55;border-style:dashed}
 .rv-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}

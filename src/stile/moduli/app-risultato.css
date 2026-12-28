@@ -50,6 +50,7 @@
 .res-fa{display:flex;gap:var(--s-2);flex:none}
 @media (max-width:640px){
 .res-foot .res-fa,.res-foot .res-ver{flex:1 1 100%}
+.res-fa{flex-wrap:wrap}
 }
 .res-sg{margin:0;text-align:center}
 }

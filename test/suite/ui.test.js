@@ -2294,6 +2294,20 @@ test('OCR › revisione: una parola incerta si elimina e sparisce dal testo estr
   ok(n(after) === n(before) - 1, `«${word}»: prima ${n(before)}, dopo ${n(after)}`);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('OCR › revisione: i numeri dubbi si vedono con la lettura proposta; un importo spezzato torna intero nel PDF e non si impara per le altre volte', async b => {
+  const { page } = await open(b, 'w320'); const F = require('path').join(__dirname, '..', 'bench', 'tools', 'seconda-fax-conto.pdf');
+  await page.evaluate(() => { location.hash = 'ocr'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
+  await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
+  const tagliati = await page.evaluate(() => { const m = document.querySelector('.modal.res').getBoundingClientRect(); return [...document.querySelectorAll('.res-foot .btn')].filter(e => { const r = e.getBoundingClientRect(); return r.right > m.right || r.left < m.left || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent); });
+  ok(!tagliati.length, 'pulsanti tagliati a 320 px: ' + tagliati); ok(await page.locator('.modal.res textarea[aria-label]').count() === 1, 'il testo letto non ha un nome');
+  ok(/numeri? da controllare/.test(await page.locator('.rv-cta').innerText()), 'i numeri dubbi non si contano');
+  await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card');
+  const spezzato = page.locator('.rv-card', { has: page.locator('.rv-forse') }), n = await spezzato.count(); let fatto = null;
+  for (let i = 0; i < n && !fatto; i++) { const c = spezzato.nth(i), da = await c.locator('.rv-in').inputValue(), a = (await c.locator('.rv-forse').innerText()).replace('Forse: ', ''); if (/^\d[\d.,]*( \d[\d.,]*)+$/.test(da) && /,\d\d$/.test(a)) { await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === a, 'la proposta non entra nel campo'); fatto = [da, a]; } }
+  ok(fatto, 'nessun importo spezzato con proposta'); await page.locator('.modal .btn.primary').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 }); await page.waitForTimeout(400);
+  const testo = await page.locator('.modal.res textarea').inputValue(); ok(testo.includes(fatto[1]) && !testo.includes(fatto[0]), `«${fatto[0]}» → «${fatto[1]}» non è nel testo`);
+  ok(!/\d/.test(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('officina.ocr.impara') || '{}')).join(''))), 'un numero corretto è stato imparato'); ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Organizza: «Pagina bianca dopo» dal tasto destro su ogni pagina; il PDF esce con la pagina bianca al suo posto (al telefono i tasti stanno nella scheda)', async b => {
   for (const dev of ['desk1440', 'iphone13']) {
     const { page } = await open(b, dev); await openTool(page, 'ordina', ['contratto.pdf']); await page.waitForSelector('.card-acts'); await page.waitForTimeout(600);
