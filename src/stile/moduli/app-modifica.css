@@ -47,7 +47,7 @@
 .ribbon.tabbed :is(.rg-uso,.rg-tab){grid-column:1/-1;padding:4px 8px 6px;border-top:1px solid var(--line)}
 .ribbon .rg-tab .rg-row{display:contents}
 .ribbon .rcol,.rg-uso .rg-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 0;width:100%}
-.ribbon .rcol:has(.rsel){grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}
+.ribbon .rcol.rcol-car{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}
 .rg-uso .rg-row{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rg-tab .rb{min-width:0;padding:0}
 .rg-tab :is(.stili,.rsplit,.rsel-w){grid-column:span 2}
@@ -63,7 +63,7 @@
 .ed-main .v-bar[data-tasti]{position:fixed;inset-inline:0;z-index:60;border-top:1px solid var(--line);box-shadow:var(--shadow-lg)}
 [data-tasti] .rbtabs,[data-tasti] .rg:first-child{order:1}
 }
-@media (max-width:640px){.ribbon .rcol:has(.rsel){grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:640px){.ribbon .rcol.rcol-car{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media (min-width:981px){
 .ribbon.tabbed{align-items:center;row-gap:6px;column-gap:4px}
 .ribbon.tabbed .rg{justify-content:center}

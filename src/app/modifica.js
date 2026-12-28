@@ -578,7 +578,7 @@ export async function startEdit(stage, files) {
       'Carattere',
       h(
         'div',
-        { class: 'rcol' },
+        { class: 'rcol rcol-car' },
         h(
           'div',
           { class: 'rg-row' },
