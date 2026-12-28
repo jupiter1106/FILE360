@@ -5,6 +5,7 @@ import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Busy, withBusy } from '../app/lavori.js';
 import { JSZip, PDFLib, disponibile, pdfDocument, pdfjsLib } from '../app/librerie.js';
 import { makeOcrWorker, ocrRecognizePage } from '../app/ocr-motore.js';
+import { ricorda } from '../app/scelte-ricordate.js';
 import { PT } from '../app/testo-pdf.js';
 import { DocRead } from '../pro/letture.js';
 import { PageText } from '../pro/testo-pagine.js';
@@ -906,7 +907,7 @@ const PdfOut = (() => {
 export async function startPdfTesto(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
-  const st = { txt: true, html: true };
+  const st = ricorda('pdftesto', { txt: true, html: true }, ['txt', 'html']);
   const prev = h(
     'div',
     { class: 'pt-prev', tabindex: '0', role: 'region', 'aria-label': 'Anteprima del testo' },
@@ -978,7 +979,7 @@ export async function startPdfTesto(stage, files) {
 export async function startPdfPpt(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
-  const st = { q: 2, mode: 'edit' };
+  const st = ricorda('pdfppt', { q: 2, mode: 'edit' }, ['q', 'mode']);
   const grid = h(
     'div',
     { class: 'cards' },

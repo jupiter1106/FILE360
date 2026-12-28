@@ -8,6 +8,7 @@ import { pdfDocument } from './librerie.js';
 import { handoff } from './navigazione.js';
 import { PDFA, pdfaYield } from './pdfa-conversione.js';
 import { PDFACheck } from './pdfa-verifica.js';
+import { ricorda } from './scelte-ricordate.js';
 import { Report } from './tipo-documento.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pdfa-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-pdfa-strumento');
@@ -175,7 +176,9 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
   });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = verify ? null : Flow.daCambiare('pdfa');
-  const st = { part: cambio?.parte || 1, mode: 'auto', dpi: 200, keepValid: true, ...cambio?.opz, as: 'auto', out: { pdf: true, docx: false } };
+  const st = { part: 1, mode: 'auto', dpi: 200, keepValid: true, as: 'auto', out: { pdf: true, docx: false } };
+  if (!verify) ricorda('pdfa', st, ['part', 'mode', 'dpi', 'keepValid'], { fermo: !!cambio });
+  if (cambio) Object.assign(st, { part: cambio.parte || 1 }, cambio.opz);
   const analyses = new Map(),
     checks = new Map();
   const list = h('div', { class: 'filelist' });

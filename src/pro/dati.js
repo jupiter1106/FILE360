@@ -8,6 +8,7 @@ import { handoff, onLeave } from '../app/navigazione.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb } from '../app/ocr-strumento.js';
 import { PiiKit } from '../app/pii.js';
+import { ricorda } from '../app/scelte-ricordate.js';
 import { TOOLS } from '../app/strumenti-elenco.js';
 import { BankRead, DichRead, DocRead, F24Read, LabRead } from './letture.js';
 import { EpcQr } from './qr.js';
@@ -127,14 +128,7 @@ export async function startDati(stage, files, tool) {
   const many = docs.length > 1,
     res = new Array(docs.length).fill(null);
   const st = { xlsx: true, csv: false, oneSheet: true, pivot: true, byCode: true };
-  try {
-    Object.assign(st, JSON.parse(localStorage.getItem('file360.dati.' + toolId) || '{}'));
-  } catch {}
-  const save = () => {
-    try {
-      localStorage.setItem('file360.dati.' + toolId, JSON.stringify(st));
-    } catch {}
-  };
+  ricorda(toolId, st, Object.keys(st));
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const detail = h('div', { class: 'dr-detail' });
   let open = 0;
@@ -356,7 +350,6 @@ export async function startDati(stage, files, tool) {
               st.oneSheet,
               v => {
                 st.oneSheet = v;
-                save();
               },
               'Spento: un foglio per ogni estratto conto.',
             )
@@ -377,7 +370,6 @@ export async function startDati(stage, files, tool) {
           st.byCode,
           v => {
             st.byCode = v;
-            save();
           },
           'Totali di debito e credito per ogni codice, su tutti i file.',
         ),
@@ -387,7 +379,6 @@ export async function startDati(stage, files, tool) {
               st.pivot,
               v => {
                 st.pivot = v;
-                save();
               },
               'Un rigo per riga, una colonna per ogni file (per confrontare anni o clienti).',
             )
@@ -404,7 +395,6 @@ export async function startDati(stage, files, tool) {
               st.pivot,
               v => {
                 st.pivot = v;
-                save();
               },
               'Un esame per riga, una colonna per ogni data: vedi come cambiano i valori.',
             )
@@ -454,14 +444,12 @@ export async function startDati(stage, files, tool) {
         'Formato',
         checkbox('Excel (.xlsx)', st.xlsx, v => {
           st.xlsx = v;
-          save();
         }),
         checkbox(
           'CSV (per gestionali e fogli di calcolo)',
           st.csv,
           v => {
             st.csv = v;
-            save();
           },
           'Separatore punto e virgola, decimali con la virgola.',
         ),

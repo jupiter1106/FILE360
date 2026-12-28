@@ -35,7 +35,7 @@ export const VERSIONI = [
     ],
   },
   {
-    v: '2.58',
+    v: '2.59',
     nome: 'I numeri tornano interi',
     data: '2026-12-28',
     punti: [
@@ -46,6 +46,23 @@ export const VERSIONI = [
       ],
       ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
       ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.58',
+    nome: 'Come l’avevi lasciato',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Gli strumenti che convertono ricordano le tue scelte, anche quando riapri file360. In fondo alle opzioni «Torna alle scelte iniziali» le rimette com’erano.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'vettoriale'],
+      ],
+      [
+        'meglio',
+        'Sul telefono l’avanzamento della lettura anticipata sta nella riga delle scelte: con una scansione la fascia in basso resta bassa e vedi più pagina.',
+        ['ocr', 'word', 'excel'],
+      ],
     ],
   },
   {
