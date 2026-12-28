@@ -1,8 +1,9 @@
 import { Scelte, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
-import { checkbox, clamp, fmtSize, isImage, plural, seg, showResult, stripExt } from './avvio.js';
+import { checkbox, clamp, closeAllModals, fmtSize, isImage, plural, seg, showResult, stripExt } from './avvio.js';
 import { BilancioKit } from './bilancio-kit.js';
 import { DocxOut } from './docx-out.js';
 import { Errors } from './errori.js';
+import { correggiFoglio, dubbiDellaPagina, dubbiNelFoglio } from './excel-dubbi.js';
 import { ExcelKit, XlsxOut } from './excel.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -11,7 +12,7 @@ import { disponibile } from './librerie.js';
 import { Brand } from './marchio.js';
 import { onLeave } from './navigazione.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
-import { pageMixed } from './ocr-revisione.js';
+import { openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pdf-in-excel.css';
@@ -47,7 +48,13 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
     if (await isScan(p)) {
       if (!ocr) return null;
       const w = await getWorker(slot);
-      const { data, prep, r } = await ocrRecognizePage(w, doc.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']), onPhase: () => {} });
+      const { data, prep, r, orient } = await ocrRecognizePage(w, doc.pdfjs, p, {
+        dpi: 300,
+        auto: true,
+        fix: true,
+        langs: new Set(['ita']),
+        onPhase: () => {},
+      });
       // la pagina preparata in RGBA (grigio: R = G = B), senza passare da un canvas
       const rgba = new Uint8ClampedArray(prep.img.w * prep.img.h * 4);
       for (let i = 0, j = 0; j < prep.img.g.length; i += 4, j++) {
@@ -114,7 +121,11 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
           marks: c.marks && c.marks.map(m => box(t, m)),
           lines: (c.lines || []).map(l => {
             const size = l.mark ? null : lsize(l);
-            return { text: l.text, size, words: l.words.map(w => ({ t: w.t, ...box(t, w), size, mark: w.mark })) };
+            return {
+              text: l.text,
+              size,
+              words: l.words.map(w => ({ t: w.t, ...box(t, w), size, mark: w.mark, px: { x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 } })),
+            };
           }),
         })),
       }));
@@ -128,6 +139,8 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
         ocr: true,
         w: prep.img.w / sc,
         h: prep.img.h / sc,
+        dubbi: dubbiDellaPagina(T, data.lines || [], p),
+        foto: { orient, data: { warp: data.warp } }, // per ridisegnare la pagina in «Rivedi» senza rileggerla
       };
       if (r.canvas) r.canvas.width = r.canvas.height = 0;
       prep.release?.();
@@ -248,13 +261,14 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
     progress(1, 'Creazione del file Excel…');
     const bytes = await XlsxOut.build(sheets, { title: doc.base });
     const ocrN = pages.filter(p => layouts.get(p)?.ocr).length;
-    return { bytes, sheets, nTables, bil, locale, ocrN };
+    const dubbi = pages.flatMap(p => dubbiNelFoglio(layouts.get(p), st.content === 'tables'));
+    return { bytes, sheets, nTables, bil, locale, ocrN, dubbi };
   }
   return { N, layouts, kinds, isScan, layoutOf, gridOf, build };
 }
 
 const excelInfo = r =>
-  `${plural(r.sheets.length, 'foglio', 'fogli')} · ${r.nTables ? plural(r.nTables, 'tabella', 'tabelle') : 'nessuna tabella riconosciuta'}${r.bil ? ' · bilancio riconosciuto' : ''}${r.ocrN ? ` · ${plural(r.ocrN, 'pagina letta', 'pagine lette')} con l’OCR` : ''}`;
+  `${plural(r.sheets.length, 'foglio', 'fogli')} · ${r.nTables ? plural(r.nTables, 'tabella', 'tabelle') : 'nessuna tabella riconosciuta'}${r.bil ? ' · bilancio riconosciuto' : ''}${r.ocrN ? ` · ${plural(r.ocrN, 'pagina letta', 'pagine lette')} con l’OCR` : ''}${r.dubbi.length ? ` · ${plural(r.dubbi.length, 'numero', 'numeri')} da controllare` : ''}`;
 
 export async function startExcel(stage, files) {
   if (files.length > 1) return startExcelMany(stage, files);
@@ -751,7 +765,7 @@ export async function startExcel(stage, files) {
         'Sulla pagina sono evidenziate le tabelle trovate, con le divisioni tra le colonne; accanto vedi il foglio come sarà in Excel. Le pagine scansionate vengono lette con l’OCR.',
       ),
     ],
-    [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('table', 18), 'Converti in Excel')],
+    [h('button', { class: 'btn primary big btn-run', onclick: () => run() }, ic('table', 18), 'Converti in Excel')],
   );
   requestAnimationFrame(() => viewer.render());
 
@@ -816,7 +830,7 @@ export async function startExcel(stage, files) {
         }
     }, 900);
 
-  async function run() {
+  async function run(corrette = 0) {
     let pages;
     try {
       pages = st.range === 'all' ? Array.from({ length: N }, (_, i) => i + 1) : [...new Set(parseRanges(st.rangeText, N).flat())].sort((a, b) => a - b);
@@ -827,7 +841,19 @@ export async function startExcel(stage, files) {
       'Conversione in Excel…',
       async () => {
         const R = await eng.build(pages, st, (f, t) => Busy.set(f, t));
-        const { bytes, bil, ocrN } = R;
+        const { bytes, bil, ocrN, dubbi } = R;
+        // i numeri letti con poca sicurezza: la correzione va nella cella e il file si rifà senza rileggere le pagine
+        const rivedi = () =>
+          openOcrReview({
+            doc,
+            st: { quality: 'acc', auto: true },
+            cache: { take: async p => ({ prep: { img: null }, ...layouts.get(p).foto }) },
+            items: dubbi,
+            onApply: fx => {
+              closeAllModals();
+              run(corrette + pages.reduce((n, p) => n + correggiFoglio(layouts.get(p), fx), 0));
+            },
+          });
         locale = R.locale;
         setTimeout(refreshAll, 0); // l'anteprima mostra ora le pagine lette
         showResult(
@@ -849,9 +875,11 @@ export async function startExcel(stage, files) {
                   : '',
                 locale === 'en' ? 'Numeri nel formato inglese (1,234.56): convertiti in valori.' : '',
                 ocrN ? `${plural(ocrN, 'pagina scansionata letta', 'pagine scansionate lette')} con l’OCR: controlla gli importi.` : '',
+                corrette ? `${plural(corrette, 'correzione tua applicata', 'correzioni tue applicate')}.` : '',
               ]
                 .filter(Boolean)
                 .join(' ') || null,
+            extra: dubbi.length ? richiamoRevisione(dubbi, rivedi) : null,
           },
         );
       },
@@ -998,6 +1026,7 @@ async function startExcelMany(stage, files) {
           zipName: 'pdf-in-excel.zip',
           note: batchNote(outs.length, errors, [
             ocrTot ? `${plural(ocrTot, 'pagina scansionata letta', 'pagine scansionate lette')} con l’OCR: controlla gli importi.` : '',
+            results.some(r => r?.dubbi.length) ? 'Per rivedere i numeri da controllare, converti quel file da solo.' : '',
           ]),
         });
       },

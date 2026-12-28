@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.58',
+    nome: 'I numeri tornano interi',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Convertendo una scansione in Excel, «Rivedi» ti mostra i numeri letti con poca sicurezza accanto al pezzo di pagina: la correzione va nella cella giusta.',
+        'excel',
+      ],
+      ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
+      ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
+    ],
+  },
+  {
     v: '2.57',
     nome: 'I compiti arrivano',
     data: '2026-12-28',
