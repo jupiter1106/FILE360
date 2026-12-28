@@ -15,6 +15,21 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.63',
+    nome: 'Niente si perde',
+    data: '2026-12-28',
+    punti: [
+      [
+        'corretto',
+        'I messaggi e i file della chat dello studio non si perdono più: file360 li rimanda da solo finché il collega non li ha ricevuti, anche se chiudi subito.',
+        'passa',
+      ],
+      ['nuovo', 'Nei Compiti vedi «In attesa di conferma» finché il computer del collega non ha ricevuto il compito.', 'compiti'],
+      ['meglio', 'Su un telefono lento la pagina di uno strumento aperta da un link è pronta prima: Comprimi in 2,6 secondi invece di 3,1.'],
+      ['corretto', 'Al telefono il «Lo sapevi?» sta in fondo e non copre più il titolo della pagina.'],
+    ],
+  },
+  {
     v: '2.62',
     nome: 'Il Word prima di convertirlo',
     data: '2026-12-28',

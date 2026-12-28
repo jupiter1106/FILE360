@@ -470,12 +470,18 @@ export const Scoperta = (() => {
         ),
       ),
     );
-    // al telefono è una striscia sottile in alto, appena sotto la barra: non copre il riquadro del file né i pulsanti
-    const barra = document.querySelector('.topbar');
-    // e scorre via con la pagina: scendendo tra gli strumenti non ti segue
-    el.style.setProperty('--sc-top', Math.max(0, Math.round((barra ? barra.getBoundingClientRect().bottom : 0) + scrollY)) + 'px');
     el._chiudi = chiudi;
     document.body.append(el);
+    // al telefono è una striscia sottile in fondo (il titolo della pagina resta leggibile): se scorri per leggere, si toglie
+    if (matchMedia('(max-width: 640px)').matches) {
+      const y0 = scrollY,
+        via = () => {
+          if (el.isConnected && Math.abs(scrollY - y0) < 80) return;
+          removeEventListener('scroll', via);
+          if (el.isConnected && !el.classList.contains('via')) chiudi();
+        };
+      addEventListener('scroll', via, { passive: true });
+    }
     return el;
   }
   // a ogni cambio di sezione: in uno strumento il suggerimento si chiude; altrove, dopo qualche secondo di calma (e poi

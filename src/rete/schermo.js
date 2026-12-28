@@ -384,7 +384,10 @@ export async function manda(d, files, opz = {}) {
     sess = { s, d, nome: m.nome, dir: 'out', stato: 'chiamo', files: files.map(f => ({ nome: f.name, size: f.size })), t0: Date.now(), mid };
   sessioni.set(s, sess);
   evento('sessione', sess);
+  let finito;
+  sess.finito = new Promise(r => (finito = r)); // com'è andata, a cose fatte
   const fine = (stato, msg) => {
+    if (!['attesa', 'collego', 'invio'].includes(stato)) finito(stato);
     sess.stato = stato;
     if (msg) sess.errore = msg;
     segna(mid, d, stato);
@@ -422,20 +425,19 @@ export async function manda(d, files, opz = {}) {
       risposta,
       new Promise(ok => {
         sess._stop = () => ok({ k: 'stop' });
+        attese.set('ok:' + mid + '|' + d, () => ok({ k: 'gia' })); // li aveva già: la conferma di prima si era persa
         setTimeout(() => ok(null), 120e3);
       }),
     ]);
     attese.delete(s);
+    attese.delete('ok:' + mid + '|' + d);
     ritmo.veloce = ritmo.lento = 0;
     prossimo();
-    if (!ans || ans.k === 'stop') {
-      pc.close();
-      return fine(ans ? 'annullato' : 'nessuna risposta');
-    }
-    if (ans.k === 'no') {
-      pc.close();
-      return fine('rifiutato');
-    }
+    if (!ans || ans.k !== 'risposta') pc.close();
+    if (!ans) return fine('nessuna risposta');
+    if (ans.k === 'gia') return fine('consegnato');
+    if (ans.k === 'stop') return fine('annullato');
+    if (ans.k === 'no') return fine('rifiutato');
     await pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
     const can = new Passa.Canale(pc, dc, {
       io: { nome: await mioNome() },

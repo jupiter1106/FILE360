@@ -24,7 +24,7 @@ import {
   unb64u,
 } from '../rete.js';
 import { avvisa } from './avvisi.js';
-import { MEM, STORIA, TESTO_MAX, chiave, gruppo, nomeArrivato, nomeGruppo, registra, riceviCompito, segna, storia } from './chat.js';
+import { MEM, STORIA, TESTO_MAX, chiave, gruppo, nomeArrivato, nomeGruppo, registra, riceviCompito, salvaPresto, segna, storia } from './chat.js';
 /* Rete dello studio: la cassetta (messaggi per chi ha file360 chiuso) e il ritiro */
 /* ---------- cassetta dello studio: per chi ha file360 chiuso ----------
      Se il sito ha lo spazio (Vercel Blob), un messaggio o un file per un computer spento non aspetta sul computer di
@@ -249,6 +249,7 @@ async function apriConsegna(v) {
       evento('arrivo', x);
     }
     if (!prima) evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
+    await salvaPresto(); // non salvato: resta nella cassetta, e si riprova
     if (!prima) avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
   }
   await via();
