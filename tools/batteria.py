@@ -33,7 +33,7 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 
 # prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
-CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 'rete-guasti', 'chat': 'rete-guasti', 'chat-ponte': 'rete-guasti'}
+CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 'rete', 'chat': 'rete', 'chat-ponte': 'rete'}
 # prove di tempi (soglie in millisecondi): con le altre in corso misurano il carico della macchina, non il prodotto, e
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
 DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
