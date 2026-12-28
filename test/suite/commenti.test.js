@@ -146,6 +146,10 @@ async function commentato(giro = 0) {
       const piccoli = await p.locator('.an-row.sel button').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(b => b.width < 40 || b.height < 40).length); ok(!piccoli, `${v}: ${piccoli} pulsanti piccoli`);
       await p.locator('.an-row.sel button[aria-label^="Rispondi"]').tap(); await p.evaluate(() => { visualViewport.su = 280; visualViewport.dispatchEvent(new Event('resize')); }); await p.keyboard.type('Va bene'); await come('risposta', 280);
       await p.evaluate(() => { visualViewport.su = 0; visualViewport.dispatchEvent(new Event('resize')); }); await come('tastiera chiusa');
+      // si scorre col dito e la barra del browser si ritira: la pagina non torna indietro da sola
+      const giu = () => p.evaluate(() => { let y = 0; for (let e = file360.Viewer.current.scroll; e; e = e.parentElement) y += e.scrollTop; return y; });
+      await p.waitForTimeout(800); await p.evaluate(() => { for (let e = file360.Viewer.current.scroll; e; e = e.parentElement) e.scrollTo({ top: 0, behavior: 'instant' }); visualViewport.su = -40; visualViewport.dispatchEvent(new Event('resize')); });
+      await p.waitForTimeout(300); ok((await giu()) === 0, v + ': la pagina torna da sola al punto'); await p.evaluate(() => { visualViewport.su = 0; });
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       let r = await p.evaluate(() => [document.querySelectorAll('.an-row.sel').length, document.querySelectorAll('.an-foglio-t').length, document.querySelector('.an-gia textarea')?.value ?? document.querySelector('.an-gia').innerText.includes('Va bene')]);
       ok(!r[0] && !r[1] && r[2], v + ', chiuso: ' + JSON.stringify(r));
