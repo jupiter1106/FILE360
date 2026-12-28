@@ -57,6 +57,7 @@ def prove(parti_ui, mirate=None):
     tutte.append(('ponte', ['node', 'test/suite/rete.test.js'], {'PONTE': '1'}, 900, None))
     tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
     tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
+    tutte.append(('veri', ['node', 'test/bench/veri_bench.js', '--controlla'], {}, 1800, None))   # documenti veri e pubblici: OCR, Word, Excel
     tutte.append(('rete_stress', ['node', 'test/stress/rete_stress.js'], {}, 2400, None))
     tutte += [(f'testo_sporco-{k + 1}di{PARTI_SPORCO}', ['node', 'test/stress/testo_sporco.js'], {'PARTE': f'{k}/{PARTI_SPORCO}'}, 2400, None) for k in range(PARTI_SPORCO)]
     tutte.append(('revisione', ['node', 'test/revisione_24.js'], {}, 1800, 'tutti superati'))
