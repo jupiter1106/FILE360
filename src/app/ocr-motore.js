@@ -1,10 +1,10 @@
-import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
 import { parallelSlots } from './attrezzi-pdf.js';
 import { carica, clamp, renderPageCanvas } from './avvio.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
 import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
+import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';

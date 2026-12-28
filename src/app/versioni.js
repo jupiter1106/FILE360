@@ -15,6 +15,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.52',
+    nome: 'Provato su documenti veri',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Nei bilanci e nei fogli delle banche ogni importo ha la sua riga e la sua colonna, anche quando la tabella ha poche linee disegnate.',
+        ['excel'],
+      ],
+      ['meglio', 'Nelle pagine a due colonne i paragrafi restano interi, senza frasi e parole spezzate a fine riga.', ['word']],
+      [
+        'meglio',
+        'I PDF con il testo già dentro e un logo o una figura non passano più dalla lettura delle scansioni: più veloci e senza errori di lettura.',
+        ['word', 'excel'],
+      ],
+      ['meglio', 'Le scansioni a due colonne si leggono una colonna alla volta, nell’ordine giusto.', ['ocr', 'word']],
+    ],
+  },
+  {
     v: '2.51',
     nome: '«Indietro» al suo posto',
     data: '2026-12-28',
