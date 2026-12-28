@@ -44,7 +44,7 @@ const M = {
   'codice.css_nel_js_kb': { nome: 'Stile scritto dentro il JS', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(1), obiettivo: 0, fase: 3 },
 
   /* —— stile —— */
-  'stile.kb_sorgente': { nome: 'Stile sorgente', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 655, fase: 3 },
+  'stile.kb_sorgente': { nome: 'Stile sorgente, senza commenti', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 600, fase: 3 },
   'stile.regole': { nome: 'Regole CSS', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.02, abs: 40 }, obiettivo: 4716, fase: 3 },
   'stile.has': { nome: 'Regole con :has()', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 30, fase: 3 },
   'stile.important': { nome: '!important', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 97, fase: 3 },

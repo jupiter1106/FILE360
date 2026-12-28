@@ -21,7 +21,7 @@ Come resta affidabile pur andando in parallelo:
   insieme fanno tutte le sue prove; le prove con un server locale usano porte in intervalli separati;
 - una prova che fallisce mentre le altre girano viene rifatta da sola, alla fine. Se da sola è verde lo si scrive
   («verde solo da sola»: lentezza dovuta al carico, non un errore del prodotto); se fallisce ancora la batteria è rossa.
-- le prove di tempi (DA_SOLE: perf, rete_stress) girano sempre da sole, dopo le altre: in parallelo cadevano per il carico.
+- le prove di tempi (DA_SOLE: perf, rete_stress, spazio-tempi) girano sempre da sole, dopo le altre: in parallelo cadevano per il carico.
 Ultima riga: «BATTERIA VERDE…» oppure «BATTERIA ROSSA: <prove fallite>». Esce con 0 solo se è tutto verde.
 """
 import json, os, re, signal, subprocess, sys, time, pathlib, threading
@@ -33,12 +33,12 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 
 # prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
-CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
+CATENA = {'rete': 'rete', 'compiti': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
 # prove di tempi (soglie in millisecondi): con le altre in corso misurano il carico della macchina, non il prodotto, e
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
-DA_SOLE = {'perf', 'rete_stress'}
+DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['spazio', 'fusione', 'passaggi', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
+SUITE = ['spazio', 'fusione', 'passaggi', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 
@@ -50,6 +50,10 @@ def prove(parti_ui, mirate=None):
         arg = [next(iter(filtro_ui))] if len(filtro_ui) == 1 else []
         tutte.append((f'ui-{k + 1}di{parti_ui}', ['node', 'test/suite/ui.test.js', *arg], {'PARTE': f'{k}/{parti_ui}'}, 3600, None))
     tutte += [(t, ['node', f'test/suite/{t}.test.js'], {}, 3600, None) for t in SUITE]
+    # la prova di tempi di «spazio» (nome che comincia con «prestazioni») gira a parte, da sola: vedi DA_SOLE
+    for i, p in enumerate(tutte):
+        if p[0] == 'spazio': tutte[i] = (*p[:2], {'TEMPI_A_PARTE': '1'}, *p[3:])
+    tutte.append(('spazio-tempi', ['node', 'test/suite/spazio.test.js', 'prestazioni:'], {}, 900, None))
     tutte.append(('ponte', ['node', 'test/suite/rete.test.js'], {'PONTE': '1'}, 900, None))
     tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
     tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
@@ -157,6 +161,9 @@ def main():
     # niente dichiarazioni CSS che la cascata batte sempre (fase 3.0): si tolgono con tools/build/css-ombre.py --scrivi
     v, s, rc = esegui('css-ombre', ['python3', 'tools/build/css-ombre.py', '--controlla'], {}, 300, None, out)
     riga('✓ css-ombre' if v else f'✗ css-ombre: dichiarazioni sempre battute (log in {out}/css-ombre.log)'); rosse += [] if v else ['css-ombre']
+    # niente dichiarazioni che un'altra regola degli stessi elementi copre sempre (28/12/2026)
+    v, s, rc = esegui('css-superflue', ['python3', 'tools/build/css-superflue.py', '--controlla'], {}, 300, None, out)
+    riga('✓ css-superflue' if v else f'✗ css-superflue: python3 tools/build/css-superflue.py --scrivi (log in {out}/css-superflue.log)'); rosse += [] if v else ['css-superflue']
     # niente selettori che non trovano nessun elemento (fase 3.2) né :has() che si possono scrivere come stati (fase 3.4)
     v, s, rc = esegui('css-morte', ['python3', 'tools/build/css-morte.py', '--controlla'], {}, 300, None, out)
     riga('✓ css-morte' if v else f'✗ css-morte: selettori con nomi che il codice non usa (log in {out}/css-morte.log)'); rosse += [] if v else ['css-morte']

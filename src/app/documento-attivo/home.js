@@ -5,7 +5,7 @@ import { downloadCurrent, printCurrent } from './barra.js';
 import { closeDoc, confirmReplace, cur, dirty, end, go, numero, start } from './versioni.js';
 import { Finestre } from '../finestre.js';
 import { IS_SITE, IS_TOUCH, h, ic } from '../fondamenta.js';
-import { CAT_STYLE, InstallTip, dropOpens, starWrap } from '../home.js';
+import { InstallTip, dropOpens } from '../home.js';
 import { pdfCondiviso } from '../librerie.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
 import { Orbita } from '../orbita.js';
@@ -13,7 +13,7 @@ import { Favs } from '../preferiti-comandi.js';
 import { Projects, Resume } from '../progetti.js';
 import { Cloud } from '../ricette-cloud-attivita.js';
 import { urlFor } from '../sito-pagine.js';
-import { FISCAL_GROUP, GROUPS, SHORT_DESC, TOOLS } from '../strumenti-elenco.js';
+import { TOOLS } from '../strumenti-elenco.js';
 /* Flow: la home (carica e scegli, file lasciati sull'orbita) */
 /* —— home: carica e scegli —— */
 export function suggest(files) {
@@ -65,19 +65,6 @@ export function accetta(id, f) {
 }
 
 export const compatibili = files => Object.keys(TOOLS).filter(id => files.some(f => accetta(id, f)));
-
-function toolCard(id, onClick) {
-  const t = TOOLS[id];
-  const b = h(
-    'button',
-    { class: 'wb-tool', style: { '--hue': t.hue }, onclick: onClick },
-    h('span', { class: 'led', 'aria-hidden': 'true' }),
-    h('span', { class: 't-ic' }, ic(t.icon, 20)),
-    h('span', { class: 'wb-tt' }, h('b', {}, t.title), h('span', { class: 'small muted' }, SHORT_DESC[id] || t.desc)),
-    h('span', { class: 'wb-go' }, ic('arrow', 16)),
-  );
-  return typeof starWrap === 'function' && typeof Favs !== 'undefined' ? starWrap(b, id) : b;
-}
 
 // i file scelti o lasciati sull'orbita della home arrivano al riquadro del file, come se li avessi messi lì
 export let homeAddFn = null;
@@ -163,49 +150,9 @@ export function homePanel() {
       console.warn(e);
     }
   };
-  function grouped(onPick, only = null) {
-    const favs = typeof Favs !== 'undefined' ? Favs.list().filter(id => !only || only.includes(id)) : [];
-    const fav = favs.length
-      ? h(
-          'div',
-          { class: 'wb-group favs', style: { '--cat': '#D98A00' } },
-          h('div', { class: 'wb-gt' }, ic('star', 13), 'Preferiti'),
-          h(
-            'div',
-            { class: 'wb-tools' },
-            favs.map(id => toolCard(id, () => onPick(id))),
-          ),
-        )
-      : null;
-    return [
-      fav,
-      ...GROUPS.map(([label, ids, sub]) => {
-        const list = ids.filter(id => (!only || only.includes(id)) && !favs.includes(id));
-        if (!list.length) return null;
-        const cs = typeof CAT_STYLE !== 'undefined' ? CAT_STYLE[label] : null;
-        return h(
-          'div',
-          { class: 'wb-group' + (label === FISCAL_GROUP ? ' fiscal' : '') + (cs ? '' : ' plain'), style: cs ? { '--cat': cs[0] } : null },
-          h(
-            'div',
-            { class: 'wb-gt' },
-            cs ? h('i', { class: 'tcat-dot', 'aria-hidden': 'true' }) : null,
-            cs ? cs[1] : label,
-            sub && !cs ? h('span', {}, sub) : null,
-          ),
-          h(
-            'div',
-            { class: 'wb-tools' },
-            list.map(id => toolCard(id, () => onPick(id))),
-          ),
-        );
-      }),
-    ].filter(Boolean);
-  }
   function funzioni(ids, onPick, cosa, primi = []) {
     if (!ids.length) return h('p', { class: 'wb-none' }, 'Nessuno strumento lavora su questo tipo di file. Cerca tra tutti i servizi qui sotto.');
-    if (typeof Orbita !== 'undefined' && Orbita.funzioni) return Orbita.funzioni(ids, onPick, cosa, primi);
-    return h('div', {}, h('div', { class: 'wb-q' }, 'Cosa vuoi fare?'), ...grouped(onPick, ids));
+    return Orbita.funzioni(ids, onPick, cosa, primi);
   }
   function draw() {
     if (attivo.S) {

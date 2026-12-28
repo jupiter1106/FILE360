@@ -22,7 +22,6 @@
 .ft-table tbody tr:hover td{background:var(--surface-2)}
 .ft-table tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--hue)}
 .ft-table .num{text-align:right;white-space:nowrap}
-.ft-table th.num{text-align:right}
 .ft-table .docnum{font-weight:700;white-space:nowrap}
 .ft-table .de{min-width:220px}
 .ft-table .iva{color:var(--muted);font-size:12px}

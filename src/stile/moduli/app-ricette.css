@@ -23,11 +23,11 @@
 .rc-empty{padding:8px 2px}
 @media (max-width:640px){
 .rc-tpl .chips{flex-direction:column;align-items:stretch}
-.rc-tpl .chip.rc-t{justify-content:flex-start;text-align:left;flex-wrap:wrap;}
+.rc-tpl .chip.rc-t{justify-content:flex-start;flex-wrap:wrap;}
 }
 .rc-tpl .sec-t{margin-bottom:8px}
 .rc-tpl .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.chip.rc-t{display:flex;flex-direction:column;gap:5px;white-space:normal;text-align:left;font-size:14px;}
+.chip.rc-t{display:flex;flex-direction:column;gap:5px;white-space:normal;text-align:left;}
 .rc-t-h{display:flex;align-items:center;gap:7px}
 .rc-t-h b{flex:1}
 .rc-t-use{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700}

@@ -81,15 +81,17 @@ function stile() {
   // tutto lo stile scritto a mano: i fogli della pagina e quelli che arrivano con i moduli (src/stile, fasi 3.3 e 3.7)
   const S = path.join(ROOT, 'src'), giu = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? giu(path.join(d, e.name)) : e.name.endsWith('.css') ? [path.join(d, e.name)] : []) : [];
   const file = [...['style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f)), ...giu(path.join(S, 'stile')).sort()];
-  const senza = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\(data:[^)]*\)/g, 'url()');
-  const testi = file.map(f => senza(leggi(f)));
+  // i commenti non contano: spiegano lo stile e non si scaricano (la build li toglie); senza, spiegare una regola costava
+  // margine. I caratteri scritti nello stile (url(data:…)) contano nel peso, non nelle regole
+  const righe = file.map(f => leggi(f).replace(/\/\*[\s\S]*?\*\//g, ''));
+  const testi = righe.map(t => t.replace(/url\(data:[^)]*\)/g, 'url()'));
   // le regole di stile, non i blocchi @media/@supports/@layer (prima si contavano anche quelli: «media (…)» dopo la @)
   const selettori = t => [...t.matchAll(/([^{}@;]+)\{/g)].filter(m => t[m.index - 1] !== '@').map(m => m[1].trim()).filter(s => s && !/^(from|to|\d+%)/.test(s));
   const insiemi = testi.map(t => new Set(selettori(t)));
   let doppi = 0; if (insiemi.length >= 2) for (const s of insiemi[0]) if (insiemi.slice(1).some(x => x.has(s))) doppi++;
   const tutto = testi.join('\n');
   return {
-    'stile.kb_sorgente': KB(file.reduce((s, f) => s + fs.statSync(f).size, 0)),
+    'stile.kb_sorgente': KB(righe.reduce((s, t) => s + Buffer.byteLength(t), 0)),
     'stile.regole': testi.reduce((s, t) => s + selettori(t).length, 0),
     'stile.has': (tutto.match(/:has\(/g) || []).length,
     'stile.important': (tutto.match(/!important/g) || []).length,
