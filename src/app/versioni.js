@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.59',
+    v: '2.60',
     nome: 'Fatto una volta, fatto su tutti',
     data: '2026-12-28',
     punti: [
@@ -31,6 +31,20 @@ export const VERSIONI = [
       ],
       ['nuovo', 'Nei commenti un tocco segna «Risolto» e un filtro mostra solo quelli aperti. Lo stato resta nel PDF, come in Acrobat.', 'annota'],
       ['meglio', 'Si vedono anche gli stati messi da altri: accettato, rifiutato, annullato, completato.', 'annota'],
+    ],
+  },
+  {
+    v: '2.59',
+    nome: 'I numeri tornano interi',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Convertendo una scansione in Excel, «Rivedi» ti mostra i numeri letti con poca sicurezza accanto al pezzo di pagina: la correzione va nella cella giusta.',
+        'excel',
+      ],
+      ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
+      ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
     ],
   },
   {
