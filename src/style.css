@@ -354,10 +354,6 @@ body.has-fsheet .v-scroll{padding-bottom:45vh}
 .ck.y .ic{background:var(--ok)}.ck.n .ic{background:var(--danger)}.ck.u .ic{background:var(--line-2,var(--line-3))}
 .sig-dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);gap:4px 10px;margin:0;padding:8px 12px 12px;border-top:1px solid var(--line);font-size:13px}
 .sig-dl dd{margin:0;overflow-wrap:anywhere;font-weight:500}
-/* PDF in Excel */
-.ws-main.xl-split{padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden}
-.xl-left > .viewer{flex:1;min-width:0;min-height:0;height:auto}
-.xl-left .v-thumbs{display:none}
 .xl-grid td.ov{overflow:visible;max-width:none}
 .xl-empty .btn,.err-tech{margin-top:10px}
 .xl-grid{border-collapse:collapse;font-size:12px;font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#111;background:#fff;min-width:100%}

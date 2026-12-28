@@ -106,10 +106,15 @@
   .tool[data-spazio] .sl-pagine{min-height:62vh}
   /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
      spuntano tagliate dietro il pulsante (app 48 + barra 52 + pulsante 66) */
-  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - var(--pila,0px) - env(safe-area-inset-bottom,0px))}
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - var(--pila,0px) - var(--scelte,0px) - env(safe-area-inset-bottom,0px))}
   .tool[data-pila]{--pila:53px}
   /* e il pulsante è pieno: sotto non si intravedono le opzioni */
   .tool[data-spazio] .side-foot{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* lo stesso sui tablet, dove c'è anche l'intestazione dello strumento: i comandi della pagina restano sopra il pulsante */
+@media (min-width:641px) and (max-width:980px){
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 251px - var(--pila,0px) - var(--scelte,0px) - env(safe-area-inset-bottom,0px))}
+  .tool[data-pila]{--pila:53px}
 }
 /* passaggio tra strumenti: ciò che si vedeva resta sopra la parte centrale finché il nuovo strumento è a schermo, poi sfuma */
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
@@ -129,7 +134,7 @@
   .sl-scelte span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sl-scelte small:not([hidden]){display:flex;align-items:center;gap:4px;flex:none;margin-left:4px;font-size:12px;color:var(--muted)}
   .ws[data-opz] .sl-scelte{margin-left:-74px}
-  .ws[data-scelte]{padding-bottom:32px}
+  .ws[data-scelte]{--scelte:30px;padding-bottom:32px}
   .sl-opz-velo{position:fixed;inset:0;z-index:48;background:rgb(15 23 42/.32);animation:ds-fade var(--d-2) var(--e-out) both}
   .tool .ws[data-opz-su] .side-scroll{position:fixed;z-index:49;left:var(--opz-l,0);right:0;bottom:var(--opz-b,66px);max-height:min(64dvh,560px);overflow-y:auto;overscroll-behavior:contain;padding-top:0;background:var(--surface);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow-lg);animation:sl-opz-su var(--d-2) var(--e-out)}
   .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
