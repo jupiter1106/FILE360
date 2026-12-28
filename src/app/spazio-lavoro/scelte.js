@@ -10,7 +10,7 @@ const OCR = [['Lingua'], ['Precisione'], PAGINE];
 const RIGA = {
   ocr: OCR,
   word: OCR,
-  excel: [['Fogli di Excel'], ['Cosa riportare', v => (v === 'Tutta la pagina' ? '' : v.toLowerCase())], PAGINE],
+  excel: [['Fogli di Excel', v => v.replace('Un foglio per', 'Foglio per')], ['Cosa riportare', v => (v === 'Tutta la pagina' ? '' : v.toLowerCase())], PAGINE],
   immagini: [['Formato pagina'], ['Orientamento', v => (v === 'Automatico' ? '' : v.toLowerCase())], ['Qualità', come('qualità *')]],
   immaginipdf: [['Cosa vuoi', v => (/^pagine/i.test(v) ? '' : v)], ['Formato'], ['Risoluzione'], PAGINE],
   comprimi: [
@@ -58,22 +58,29 @@ function leggi(foglio, id) {
 
 export function rigaScelte(ws, id, foglio, piede, apri) {
   if (!RIGA[id]) return;
-  const testo = h('span', {});
-  const riga = h('button', { type: 'button', class: 'sl-scelte', hidden: true, onclick: apri }, testo, ic('right', 14));
+  const testo = h('span', {}),
+    nota = h('small', { hidden: true });
+  const riga = h('button', { type: 'button', class: 'sl-scelte', hidden: true, onclick: apri }, testo, nota, ic('right', 14));
   let atteso = 0;
   const scrivi = () => {
     atteso = 0;
     const t = leggi(foglio, id);
     riga.hidden = !t;
     ws.toggleAttribute('data-scelte', !!t);
-    if (t === testo.textContent) return;
+    const lettura = piede.querySelector('.spec-note:not([hidden])'),
+      breve = lettura?.dataset.breve || '';
+    if (t === testo.textContent && breve === nota.textContent) return;
     testo.textContent = t;
-    riga.setAttribute('aria-label', `Scelte attive: ${t}. Apri le opzioni`);
+    // la lettura anticipata delle scansioni sta qui, in due parole: il suo avviso alzava il piede di 74 px
+    nota.replaceChildren(...(breve ? [lettura.matches('.ok') ? ic('check', 14, 2.6) : h('span', { class: 'jp-spin' }), breve] : []));
+    nota.hidden = !breve;
+    riga.setAttribute('aria-label', `Scelte attive: ${t}. Apri le opzioni${breve ? `. ${lettura.textContent}` : ''}`);
   };
   const poi = () => (atteso ||= requestAnimationFrame(scrivi));
   // le scelte cambiano con un tocco (anche sulle pagine), scrivendo o quando lo strumento ridisegna le sue opzioni
   for (const ev of ['input', 'change', 'click']) ws.addEventListener(ev, poi);
   new MutationObserver(poi).observe(foglio, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden'] });
   piede.prepend(riga);
+  new MutationObserver(poi).observe(piede, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-breve', 'hidden'] });
   scrivi();
 }
