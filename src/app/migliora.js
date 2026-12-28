@@ -10,6 +10,7 @@ import { onLeave } from './navigazione.js';
 import { PageOrient, makeOcrWorker, pageHasImage } from './ocr-motore.js';
 import { makeOCRPrep } from './ocr-preparazione.js';
 import { ScanKit, sorgenteScanKit } from './scan-kit.js';
+import { anteprimaFerma } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-migliora.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-migliora');
 /* Migliora scansioni e foto: lo strumento, prima/dopo, confronto pagina per pagina */
@@ -128,16 +129,24 @@ export function beforeAfter({ before, after, labels = ['Prima', 'Dopo'], start =
     const r = wrap.getBoundingClientRect();
     set((e.clientX - r.left) / r.width);
   };
+  // col dito la linea si sposta trascinando di lato o toccando: in verticale (Migliora sul telefono) scorre la pagina
+  let giu = null;
   wrap.addEventListener('pointerdown', e => {
+    giu = e.pointerType === 'touch' ? e : null;
     wrap.setPointerCapture(e.pointerId);
     wrap.classList.add('drag');
-    at(e);
+    if (!giu) at(e);
   });
   wrap.addEventListener('pointermove', e => {
+    const dx = giu ? Math.abs(e.clientX - giu.clientX) : 0;
+    if (giu && (dx < 6 || dx < Math.abs(e.clientY - giu.clientY))) return;
+    giu = null;
     if (wrap.hasPointerCapture(e.pointerId)) at(e);
   });
+  wrap.addEventListener('pointercancel', () => wrap.classList.remove('drag'));
   wrap.addEventListener('pointerup', e => {
     wrap.classList.remove('drag');
+    if (giu) at(e); // un tocco
     try {
       wrap.releasePointerCapture(e.pointerId);
     } catch {}
@@ -363,6 +372,8 @@ export async function startMigliora(stage, files) {
     prevB.disabled = cur === 0;
     nextB.disabled = cur === pages.length - 1;
     thumbs.forEach((t, i) => t.b.classList.toggle('on', i === cur));
+    // ritagliando la foto si vede tutta: sul telefono prende quasi tutto lo schermo
+    viewer.closest('.ws')?.toggleAttribute('data-ritaglio', editing);
     cropB.replaceChildren(ic(editing ? 'check' : 'square', 15), editing ? 'Fatto' : 'Ritaglio');
     viewer.replaceChildren(h('div', { class: 'mg-wait muted' }, 'Anteprima…'));
     try {
@@ -377,7 +388,9 @@ export async function startMigliora(stage, files) {
       const ba = beforeAfter({ before: bitmapCanvas(pv.before), after: bitmapCanvas(pv.after), labels: ['Originale', 'Migliorata'] });
       const box = h('div', { class: 'mg-frame' }, ba.el);
       fitFrame(box, pv.w, pv.h);
-      viewer.replaceChildren(h('div', {}, ba.nomi, box));
+      const pagina = h('div', { class: 'mg-pagina' }, ba.nomi, box);
+      viewer.replaceChildren(pagina);
+      ba.follow(pagina);
       thumbsLater();
     } catch (e) {
       console.error(e);
@@ -388,10 +401,15 @@ export async function startMigliora(stage, files) {
   function fitFrame(box, w, hh) {
     const r = viewer.getBoundingClientRect(),
       mw = Math.max(200, r.width - 24),
-      mh = Math.max(240, (r.height || 600) - 52),
+      mh = Math.max(240, (r.height || 600) - Math.max(52, (box.nextElementSibling?.offsetHeight || 0) + 42)), // sotto: i pulsanti del ritaglio
       k = Math.min(mw / w, mh / hh);
-    box.style.width = Math.round(w * k) + 'px';
-    box.style.height = Math.round(hh * k) + 'px';
+    // lo stile le usa così; sul telefono solo le proporzioni, la larghezza è quella dello schermo
+    for (const [n, v] of [
+      ['--w', Math.round(w * k) + 'px'],
+      ['--h', Math.round(hh * k) + 'px'],
+      ['--ar', `${w}/${hh}`],
+    ])
+      box.style.setProperty(n, v);
   }
   let thumbsBusy = false;
   async function thumbsLater() {
@@ -654,12 +672,12 @@ export async function startMigliora(stage, files) {
     pages.forEach(invalidate);
     drawView();
   };
-  workspace(
+  const ws = workspace(
     stage,
     h(
       'div',
       { class: 'ws-main mg' },
-      h('div', { class: 'toolbar' }, prevB, counter, nextB, h('div', { class: 'tb-title grow' }, ''), rotB, cropB),
+      h('div', { class: 'toolbar' }, prevB, counter, nextB, h('div', { class: 'grow' }), rotB, cropB),
       viewer,
       pages.length > 1 ? strip : null,
     ),
@@ -728,6 +746,7 @@ export async function startMigliora(stage, files) {
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('wand', 18), 'Migliora')],
   );
+  onLeave(anteprimaFerma(ws));
   Flow.trackTool(() => JSON.stringify(st), {
     save: () => JSON.stringify({ ...st, pagine: pages.map(({ rot, crop }) => (rot || crop ? { rot, crop } : null)) }),
   });

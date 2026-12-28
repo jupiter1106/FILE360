@@ -47,7 +47,7 @@
 .rt-scegli{display:flex;flex-direction:column;gap:var(--s-2)}
 .rt-scegli-b{justify-content:flex-start;gap:var(--s-3);min-height:52px}
 .rt-scegli-b span:nth-child(2){flex:1;text-align:left;font-weight:600}
-.res-fa{display:flex;gap:var(--s-2);flex:none}
+.res-fa{display:flex;flex-wrap:wrap;gap:var(--s-2);flex:none}
 @media (max-width:640px){
 .res-foot .res-fa,.res-foot .res-ver{flex:1 1 100%}
 }

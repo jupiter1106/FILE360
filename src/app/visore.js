@@ -5,6 +5,26 @@ import { librerie, pdfjsLib } from './librerie.js';
 import { menuPagina, suPagine } from './menu-pagina.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-visore');
+/* su telefono e tablet (stile: data-ferma) l'anteprima resta in vista mentre sotto scorrono le opzioni; sul telefono è larga.
+   Vale per il visore e per le anteprime degli altri strumenti (Migliora, Impagina). Rende la funzione che la toglie */
+export function anteprimaFerma(ws) {
+  const main = document.querySelector('#main'),
+    vv = window.visualViewport;
+  ws.dataset.ferma = main.dataset.ferma = '';
+  // con la tastiera aperta l'anteprima si accorcia, così il campo dove si scrive resta in vista
+  const tastiera = () => {
+    const su = innerHeight - vv.height > 120 && vv.scale === 1;
+    if (su) ws.style.setProperty('--ferma', Math.max(140, Math.round(vv.height * 0.42)) + 'px');
+    else ws.style.removeProperty('--ferma');
+  };
+  vv?.addEventListener('resize', tastiera);
+  return () => {
+    vv?.removeEventListener('resize', tastiera);
+    delete main.dataset.ferma;
+  };
+}
+// il telefono in verticale: l'anteprima è larga quanto lo schermo (le stesse misure dello stile)
+export const anteprimaLarga = () => innerWidth <= 640 && innerHeight >= 500;
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {
@@ -142,35 +162,29 @@ export class Viewer {
     if (!this.qui()) this.scroll.scrollTop = 0;
     this.thumbBtns[n - 1]?.scrollIntoView({ block: 'nearest' });
   }
-  /* su telefono e tablet (stile: data-ferma) l'anteprima resta in vista mentre sotto scorrono le opzioni; sul telefono è larga;
-     mostra(0…1) porta in vista il punto della pagina che si sta cambiando (0 in alto, 1 in fondo) */
+  /* l'anteprima ferma in alto (anteprimaFerma); mostra(0…1) porta in vista il punto della pagina che si sta cambiando
+     (0 in alto, 1 in fondo) */
   ferma(ws) {
-    const main = document.querySelector('#main'),
-      vv = window.visualViewport;
-    ws.dataset.ferma = main.dataset.ferma = '';
-    // con la tastiera aperta l'anteprima si accorcia, così il campo dove si scrive resta in vista
-    const tastiera = () => {
-      const su = innerHeight - vv.height > 120 && vv.scale === 1;
-      if (su) ws.style.setProperty('--ferma', Math.max(140, Math.round(vv.height * 0.42)) + 'px');
-      else ws.style.removeProperty('--ferma');
-    };
-    vv?.addEventListener('resize', tastiera);
-    this.lascia = () => {
-      vv?.removeEventListener('resize', tastiera);
-      delete main.dataset.ferma;
-    };
+    this.lascia = anteprimaFerma(ws);
   }
-  // l'anteprima è ferma, con la pagina larga quanto lo schermo (le stesse misure dello stile)
   qui() {
-    return !!this.lascia && innerWidth <= 640 && innerHeight >= 500;
+    return !!this.lascia && anteprimaLarga();
   }
   mostra(punto, subito = false) {
     this.punto = punto;
-    if (!this.qui() || !this.vw) return;
+    if (this.qui() && this.vw) this.centra(punto * this.pageEl.offsetHeight, subito);
+  }
+  // un dato trovato: la pagina n, con il punto y (in punti) in vista
+  vedi(n, y) {
+    if (n === this.page && this.vw) return this.centra(y * this.cur);
+    this.vai = y;
+    this.go(n);
+  }
+  centra(y, subito = false) {
     const s = this.scroll,
       alta = s.clientHeight - parseFloat(getComputedStyle(s).paddingBottom);
     s.scrollTo({
-      top: this.pageEl.offsetTop + punto * this.pageEl.offsetHeight - alta / 2,
+      top: this.pageEl.offsetTop + y - alta / 2,
       behavior: subito || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
@@ -296,6 +310,8 @@ export class Viewer {
     this.pageEl.style.width = v1.width * this.cur + 'px';
     this.pageEl.style.height = v1.height * this.cur + 'px';
     if (this.punto != null) this.mostra(this.punto, true);
+    if (this.vai != null) this.centra(this.vai * this.cur, true);
+    this.vai = null;
     this.pageLabel.textContent = `${this.page} / ${this.doc.numPages}`;
     this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
     this.prevBtn.disabled = this.page <= 1;

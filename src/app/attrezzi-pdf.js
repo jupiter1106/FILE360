@@ -467,11 +467,17 @@ export function scorriAiBordi() {
     }
     return document.scrollingElement || document.documentElement;
   };
+  // l'anteprima ferma in alto (visore.js) copre la cima della finestra: il bordo è sotto di lei
+  const sotto = () => {
+    const a = document.querySelector('.side [data-sort]') && document.querySelector('.ws[data-ferma=""] > .ws-main');
+    const giu = a ? a.getBoundingClientRect().bottom : 0;
+    return giu < innerHeight * 0.75 ? giu : 0;
+  };
   const passo = () => {
     raf = 0;
     if (y == null || !sc) return;
     const radice = sc === document.scrollingElement || sc === document.documentElement;
-    const r = radice ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+    const r = radice ? { top: sotto(), bottom: innerHeight } : sc.getBoundingClientRect();
     const alto = Math.max(r.top, 0),
       basso = Math.min(r.bottom, innerHeight),
       zona = Math.max(24, Math.min(90, (basso - alto) / 4));

@@ -1,11 +1,9 @@
-/* =====================================================================
-   file360 — Design system (base «Banco di lavoro», tema «Orbita» nella sezione 22)
+/* file360 — Design system (base «Banco di lavoro», tema «Orbita» nella sezione 22)
    Carta appena lilla, inchiostro notte, un solo accento (ultravioletto) per l'azione principale.
    La tinta di ogni strumento vive solo nella sua icona, sempre alla stessa luminosità.
 
    Questo foglio sta FUORI dai livelli: il CSS storico è in @layer legacy, quindi qui basta
-   un selettore semplice per avere l'ultima parola. Tutti i valori passano dai token.
-   ===================================================================== */
+   un selettore semplice per avere l'ultima parola. Tutti i valori passano dai token. */
 
 /* ---------- 1. Token ---------- */
 /* dallo stile storico (fase 3.2): in testa, perde contro tutto il resto del sistema come prima */
@@ -738,12 +736,10 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   .pl-body > .icon-btn:disabled{opacity:.35}
 }
 
-/* =====================================================================
-   22. file360 · «Orbita»
+/* 22. file360 · «Orbita»
    Ultravioletto per l'azione, corallo per l'orbita e gli accenti, sole per i risultati.
    Neutri appena lilla; Unbounded per marchio e titoli, Instrument Sans per il resto, IBM Plex Mono per numeri ed etichette.
-   Solo token e pochi ritocchi di forma: struttura e comportamenti restano quelli di prima.
-   ===================================================================== */
+   Solo token e pochi ritocchi di forma: struttura e comportamenti restano quelli di prima. */
 :root[data-theme="dark"]{
   --n-0:oklch(.21 .035 288); --n-50:oklch(.17 .03 288); --n-100:oklch(.25 .04 288); --n-150:oklch(.3 .045 288);
   --n-200:oklch(.31 .04 288); --n-300:oklch(.39 .045 288); --n-400:oklch(.56 .04 290);
@@ -803,9 +799,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 /* il contenitore principale riceve il fuoco solo per i lettori di schermo dopo un cambio di pagina: nessun riquadro intorno */
 #main:focus,#main:focus-visible{outline:none}
 
-/* =====================================================================
-   23. file360 · home rinnovata e menu a comparsa
-   ===================================================================== */
+/* 23. file360 · home rinnovata e menu a comparsa */
 /* niente più barra laterale fissa: il menu ☰ apre la colonna scura */
 .body{grid-template-columns:minmax(0,1fr)!important}
 .menu-btn{flex:none}
@@ -925,9 +919,7 @@ html{background:var(--bg)}
 /* telefono: Progetti, Ricette e Attività sono nel menu ☰; in alto restano menu, marchio, ricerca e tema */
 @media (max-width:560px){.top-work{display:none!important}.topbar{gap:var(--s-1)}}
 
-/* =====================================================================
-   24. file360 · ritocchi: guida in un solo colore, ripresa discreta, trascinamento giocoso, piede col solo marchio
-   ===================================================================== */
+/* 24. file360 · ritocchi: guida in un solo colore, ripresa discreta, trascinamento giocoso, piede col solo marchio */
 /* «Non so cosa mi serve»: un solo colore (ultravioletto), sobrio */
 .intent.guide{color:var(--ink);background:var(--surface);border:1.5px solid var(--accent-line);box-shadow:var(--shadow-xs);--hue:var(--accent)}
 .intent.guide .t-ic{background:var(--accent-fill);color:#fff;border-radius:var(--r)}
@@ -963,12 +955,10 @@ html{background:var(--bg)}
 /* pannelli degli strumenti: descrizioni delle opzioni più compatte */
 .level p,.level .muted,.level small,.level span.muted{line-height:1.4}
 
-/* =====================================================================
-   25. file360 · apertura animata
+/* 25. file360 · apertura animata
    Il foglio arriva, l'orbita si disegna intorno, il satellite parte; i formati (PDF, JPG, P7M, XML, DOCX)
    entrano nel foglio; poi il nome e il motto. Alla fine il logo vola al suo posto in alto a sinistra.
-   Una volta per sessione, si salta con un clic o un tasto, mai con «riduci movimento».
-   ===================================================================== */
+   Una volta per sessione, si salta con un clic o un tasto, mai con «riduci movimento». */
 .intro{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   background:radial-gradient(60% 50% at 50% 42%,color-mix(in oklch,var(--accent) 16%,var(--bg)) 0%,var(--bg) 70%);color:var(--ink);overflow:hidden;
   transition:opacity .5s var(--e-out),background-color .5s;--k:1}
@@ -1013,10 +1003,8 @@ html{background:var(--bg)}
 
 
 
-/* =====================================================================
-   26. file360 · più grande: tutto al 110% sul computer
-   Lo zoom tocca intestazioni, pannelli e comandi; il documento (le pagine disegnate) resta nitido alla sua scala.
-   ===================================================================== */
+/* 26. file360 · più grande: tutto al 110% sul computer
+   Lo zoom tocca intestazioni, pannelli e comandi; il documento (le pagine disegnate) resta nitido alla sua scala. */
 /* tutto al 110% sul computer: interfaccia, finestre, menu e avvisi; le pagine del documento restano alla loro scala (nitide) */
 @media (min-width:900px) and (pointer:fine){
   .app,.scrim > .modal,.drawer,.toasts,.tip,.rpop{zoom:1.1}
@@ -1541,9 +1529,7 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
   .sc-pop.via{transform:translateY(-12px)}
 }
 @keyframes sc-giu{from{opacity:0;transform:translateY(-12px)}}
-/* =========================================================================
-   Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi
-   ========================================================================= */
+/* Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi */
 .home.orb-home{max-width:none;padding:0 0 var(--s-16)}
 .home.orb-home > :not(.orb-hero){max-width:1280px;margin-left:auto;margin-right:auto;padding-left:var(--s-8);padding-right:var(--s-8);box-sizing:border-box}
 .hero.orb-hero{position:relative;overflow:hidden;isolation:isolate;margin:0 0 var(--s-8);padding:clamp(28px,5vw,56px) var(--s-6) var(--s-8);text-align:center;color:#fff;}
@@ -2081,7 +2067,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .cf-all{font-weight:700;border-style:solid;background:var(--ink);color:var(--surface);border-color:transparent}
 .cf-all:hover{background:color-mix(in srgb,var(--ink) 86%,var(--accent))}
 @media (max-width:640px){.cf,.sc-agg{padding:var(--s-3)}.cf-t{flex:1 1 180px}.cf-row .btn{margin-left:42px}.res-fa .btn{padding:0 var(--s-3)}}
-@media (max-width:640px){.res-foot .res-fa .btn{flex:1 1 0;justify-content:center;min-height:44px}}
+@media (max-width:640px){.res-foot .res-fa .btn{flex:1 1 auto;justify-content:center;min-height:44px}}
 /* ===== Rete dello studio come chat (stile chat aziendale) ===== */
 .ch{display:grid;grid-template-columns:300px minmax(0,1fr);height:clamp(540px,calc(100vh - 230px),820px);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
 .ch-side-h .row{gap:2px;flex-wrap:nowrap}

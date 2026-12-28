@@ -401,9 +401,7 @@ body.has-fsheet .v-scroll{padding-bottom:45vh}
 .xl-grid.geo td.ov{overflow:visible}
 .xl-grid.geo tbody tr th.xl-rn{font-size:11px;vertical-align:top}
 
-/* =====================================================================
-   Home: hero, carica e scegli, gruppi (con «Fisco e firme» a parte), schede con bordo LED
-   ===================================================================== */
+/* Home: hero, carica e scegli, gruppi (con «Fisco e firme» a parte), schede con bordo LED */
 @property --led{syntax:'<angle>';inherits:false;initial-value:0deg}
 /* fisco e firme: una sezione a sé, riconoscibile */
 /* schede: si alzano e il bordo si accende come un LED che gira */
@@ -951,9 +949,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .inst-ic{width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;color:#fff;flex:none}
 /* app aggiunta alla schermata Home: niente barra del browser, quindi rispetta la tacca in alto */
 
-/* =====================================================================
-   Revisione «a misura di utente»: preferiti, il tuo lavoro, pagine, suggerimenti
-   ===================================================================== */
+/* Revisione «a misura di utente»: preferiti, il tuo lavoro, pagine, suggerimenti */
 /* —— stellina dei preferiti nell'angolo di ogni scheda —— */
 .fav-star.on svg,.icon-btn.th-fav.on svg{fill:currentColor}
 .fav-star:focus-visible{outline:2.5px solid var(--gold);outline-offset:1px;}

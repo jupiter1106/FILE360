@@ -17,10 +17,13 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { numeriDubbi } from './ocr-dubbi.js';
 import { OCRLayout } from './ocr-layout.js';
 import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { OCRFix } from './ocr-regioni.js';
+import { pezziRiga } from './ocr-seconda-scelta.js';
+import { PiiKit } from './pii.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-revisione.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-revisione');
 /* OCR: memoria delle letture, revisione rapida delle parole incerte e OCR di un documento */
@@ -247,7 +250,7 @@ const OcrLearn = {
   learn(pairs) {
     const m = this.load();
     for (const [from, to] of pairs) {
-      if (!from || !to || from === to || from.length > 40) continue;
+      if (!from || !to || from === to || from.length > 40 || /\d/.test(from)) continue; // un numero corretto vale solo lì
       m[from] = { to, n: (m[from]?.to === to ? m[from].n : 0) + 1 };
     }
     // al massimo 2000 correzioni ricordate (le più usate)
@@ -328,14 +331,44 @@ function ocrApplyFixes(data, p, { fixes = null, learned = null, fixLog = null } 
   return changed;
 }
 
-// le parole incerte delle pagine lette: poco sicure, o non parole del dizionario con sicurezza non piena
+// i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
+function numeriDaRivedere(righe, p) {
+  const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
+  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
+  return numeriDubbi(
+    righe.flatMap(l => pezziRiga(l.words || [])),
+    controlli,
+  ).map(({ ws, proposta, perche }) => {
+    const l = di.get(ws[0]),
+      b = ws.map(w => w.bbox);
+    return {
+      p,
+      numero: true,
+      proposta,
+      perche,
+      key: ocrWordKey(p, ws[0]),
+      altre: ws.slice(1).map(w => ocrWordKey(p, w)),
+      text: ws.map(w => w.text.trim()).join(' '),
+      conf: Math.round(Math.min(...ws.map(w => w.confidence ?? 100))),
+      bbox: { x0: Math.min(...b.map(x => x.x0)), y0: Math.min(...b.map(x => x.y0)), x1: Math.max(...b.map(x => x.x1)), y1: Math.max(...b.map(x => x.y1)) },
+      line: l.bbox,
+      lineText: l.words.map(x => x.text).join(' '),
+    };
+  });
+}
+
+// le parole incerte delle pagine lette: poco sicure, o non parole del dizionario con sicurezza non piena; e i numeri dubbi
 export async function ocrUncertain(cache, st, pages, { max = 400 } = {}) {
   const out = [];
   for (const p of pages) {
     const rec = await cache.take(p, st);
     if (!rec) continue;
+    const numeri = st.langs.has('ita') ? numeriDaRivedere(rec.data.lines || [], p) : [],
+      gia = new Set(numeri.flatMap(x => [x.key, ...x.altre]));
+    out.push(...numeri);
     for (const l of rec.data.lines || [])
       for (const w of l.words || []) {
+        if (w.bbox && gia.has(ocrWordKey(p, w))) continue;
         const t = (w.text || '').trim(),
           c = w.confidence ?? 100,
           core = t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -347,6 +380,13 @@ export async function ocrUncertain(cache, st, pages, { max = 400 } = {}) {
   }
   return out.sort((a, b) => a.p - b.p || a.line.y0 - b.line.y0 || a.bbox.x0 - b.bbox.x0).slice(0, max);
 }
+
+// «7 parole», «12 numeri», «7 parole e 12 numeri»
+export const contaIncerte = L => {
+  const n = L.filter(x => x.numero).length,
+    w = L.length - n;
+  return [w && plural(w, 'parola', 'parole'), n && plural(n, 'numero', 'numeri')].filter(Boolean).join(' e ');
+};
 
 // la finestra di revisione: ritaglio della pagina, parola modificabile, Invio per passare alla successiva
 export async function openOcrReview({ doc, st, cache, items, onApply }) {
@@ -429,8 +469,9 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     const inp = h('input', {
       class: 'input rv-in',
       value: it.text,
-      spellcheck: true,
+      spellcheck: !it.numero,
       lang: 'it',
+      'aria-label': `${it.numero ? 'Numero' : 'Parola'} ${i + 1} di ${state.length}, pagina ${it.p}`,
       oninput: () => {
         it.value = inp.value;
         card.classList.toggle('changed', it.value !== it.text);
@@ -475,6 +516,24 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
         del,
         h('span', { class: 'rv-meta muted small', title: 'Pagina e sicurezza della lettura' }, `p. ${it.p} · ${it.conf}%`),
       ),
+      it.proposta
+        ? h(
+            'button',
+            {
+              class: 'btn sm rv-forse',
+              type: 'button',
+              title: 'Usa questa lettura',
+              onclick: () => ((inp.value = it.proposta), inp.dispatchEvent(new Event('input')), inp.focus()),
+            },
+            `Forse: ${it.proposta}`,
+          )
+        : it.numero
+          ? h(
+              'div',
+              { class: 'muted small' },
+              it.perche === 'controllo' ? 'La cifra di controllo non torna: c’è un carattere sbagliato.' : 'Sembra incompleto: confrontalo con la pagina.',
+            )
+          : null,
     );
     setTimeout(() => setRemoved(it, card, false));
     return card;
@@ -491,7 +550,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
           h(
             'div',
             { class: 'muted small' },
-            `Solo le ${plural(state.length, 'parola', 'parole')} lette con poca sicurezza. Correggi dove serve e premi ` +
+            `Solo ${contaIncerte(state)} da controllare. Correggi dove serve e premi ` +
               `Invio per passare alla successiva; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie una parola dal testo estratto.`,
           ),
         ),
@@ -504,14 +563,16 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             {
               class: 'btn sm ghost rv-del-all',
               type: 'button',
+              hidden: state.every(x => x.numero),
               onclick: () => {
                 state.forEach((it, i) => {
-                  if (!it.removed && it.value === it.text) setRemoved(it, cards[i], true);
+                  // un numero dubbio può essere giusto: si toglie solo a mano
+                  if (!it.numero && !it.removed && it.value === it.text) setRemoved(it, cards[i], true);
                 });
               },
             },
             ic('trash', 15),
-            'Elimina quelle non corrette',
+            state.some(x => x.numero) ? 'Elimina le parole non corrette' : 'Elimina quelle non corrette',
           ),
         ),
       ),
@@ -546,11 +607,12 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
       pairs = [];
     for (const it of state) {
       if (it.removed) {
-        fixes.set(it.key, '');
+        for (const k of [it.key, ...(it.altre || [])]) fixes.set(k, '');
         continue;
       } // eliminata: fuori dal testo (non si impara)
       if (it.value.trim() && it.value !== it.text) {
         fixes.set(it.key, it.value.trim());
+        for (const k of it.altre || []) fixes.set(k, ''); // un numero spezzato: tutto nel primo pezzo
         pairs.push([it.text, it.value.trim()]);
       }
     }

@@ -1,8 +1,8 @@
 import { parallelSlots } from './attrezzi-pdf.js';
 import { IS_SITE, SITE_BASE } from './fondamenta.js';
 import { Busy } from './lavori.js';
-import { allinea, scegliLettura, tratti } from './ocr-seconda-scelta.js';
-/* file360 · Seconda lettura dell'OCR (2.42): le righe con parole incerte (fax, scansioni sgranate, cifre rovinate) si
+import { allinea, diverse, scegliLettura, tratti } from './ocr-seconda-scelta.js';
+/* file360 · Seconda lettura dell'OCR (2.46): le righe con parole incerte (fax, scansioni sgranate, cifre rovinate) si
    rileggono con un secondo motore, diverso dal primo, e si tiene la lettura migliore parola per parola.
    Solo sul sito: motore e modello (circa 9 MB) stanno in /tess/seconda-1/, si scaricano la prima volta che servono e poi
    restano sul dispositivo. Se non arrivano, o il browser non può, resta la prima lettura, come sempre. */
@@ -116,6 +116,8 @@ export async function secondaLettura(img, data, { isWord, log = [], page = 0 } =
         w.confidence = Math.min(89, Math.round(p * 100));
         n++;
       } else if (t === prima && p >= 0.9) w.confidence = Math.max(w.confidence ?? 0, 90); // due motori diversi, stessa parola
+      // un numero letto in due modi: si ricorda anche l'altra lettura, da mostrare a chi rivede (ocr-dubbi.js)
+      if (t && !/\s/.test(t) && /\d/.test(w.text + t) && diverse(w.text, t)) w.altra = t;
     });
   };
   try {
