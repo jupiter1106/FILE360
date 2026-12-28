@@ -4,20 +4,20 @@
   "inutili": 0.0,
   "ordine": 0.9734,
   "spezzati": 0.0345,
-  "pagine": 1
+  "pagine": 0
  },
  "word-eurlex-dir-1-3": {
-  "parole": 0.9833,
-  "inutili": 0.0266,
-  "ordine": 0.9681,
-  "spezzati": 0.2083,
+  "parole": 0.9866,
+  "inutili": 0.0265,
+  "ordine": 0.9698,
+  "spezzati": 0.2,
   "pagine": 0
  },
  "word-gu-2026-12-04-8-10": {
-  "parole": 0.9548,
-  "inutili": 0.0342,
-  "ordine": 0.8937,
-  "spezzati": 0.08,
+  "parole": 0.9788,
+  "inutili": 0.0105,
+  "ordine": 0.9766,
+  "spezzati": 0.037,
   "pagine": 1
  },
  "word-unibg-locaz-1-3": {
@@ -42,11 +42,11 @@
   "pagine": 0
  },
  "word-mef-gara-3-5": {
-  "parole": 0.9634,
+  "parole": 0.9679,
   "inutili": 0.0,
-  "ordine": 0.9381,
+  "ordine": 0.9415,
   "spezzati": 0.0149,
-  "pagine": 3
+  "pagine": 0
  },
  "word-acque-capitolato-5-7": {
   "parole": 0.996,
@@ -84,10 +84,10 @@
   "pagine": 0
  },
  "word-llpp-1974-lvpb-1-2": {
-  "parole": 0.9979,
+  "parole": 1.0,
   "inutili": 0.0,
-  "ordine": 0.9959,
-  "spezzati": 0.16,
+  "ordine": 1.0,
+  "spezzati": 0.0455,
   "pagine": 0
  },
  "word-lazio-cas-2-4": {
@@ -98,11 +98,11 @@
   "pagine": 0
  },
  "word-ae-730-istr-4-6": {
-  "parole": 0.9942,
-  "inutili": 0.0021,
-  "ordine": 0.9917,
+  "parole": 0.999,
+  "inutili": 0.002,
+  "ordine": 0.9958,
   "spezzati": 0.0723,
-  "pagine": 1
+  "pagine": 0
  },
  "word-ae-730-mod-1-2": {
   "parole": 0.959,
@@ -113,16 +113,16 @@
  },
  "word-confind-bilancio-7-9": {
   "parole": 1.0,
-  "inutili": 0.0,
-  "ordine": 0.9876,
-  "spezzati": 0.0606,
-  "pagine": 2
+  "inutili": 0.0018,
+  "ordine": 1.0,
+  "spezzati": 0.0385,
+  "pagine": 0
  },
  "word-aifa-manuale-3-5": {
-  "parole": 0.9834,
-  "inutili": 0.0146,
-  "ordine": 0.9626,
-  "spezzati": 0.1429,
+  "parole": 0.9979,
+  "inutili": 0.0144,
+  "ordine": 0.979,
+  "spezzati": 0.1852,
   "pagine": 0
  },
  "word-bdi-note-1-3": {
@@ -133,9 +133,9 @@
   "pagine": 0
  },
  "word-bpm-foglio-1-3": {
-  "parole": 0.9908,
+  "parole": 1.0,
   "inutili": 0.0,
-  "ordine": 0.9931,
+  "ordine": 1.0,
   "spezzati": 0.1395,
   "pagine": 0
  },
@@ -147,11 +147,11 @@
   "pagine": 0
  },
  "word-calabria-accordo-3-4": {
-  "parole": 0.9821,
-  "inutili": 0.0017,
-  "ordine": 0.9775,
-  "spezzati": 0.0556,
-  "pagine": 2
+  "parole": 0.9919,
+  "inutili": 0.0016,
+  "ordine": 0.9813,
+  "spezzati": 0.0294,
+  "pagine": 0
  },
  "word-cdp-cs-1-2": {
   "parole": 1.0,
@@ -161,11 +161,11 @@
   "pagine": 0
  },
  "word-istat-prezzi-1-3": {
-  "parole": 0.999,
+  "parole": 1.0,
   "inutili": 0.0,
-  "ordine": 0.9064,
-  "spezzati": 0.15,
-  "pagine": 3
+  "ordine": 0.9225,
+  "spezzati": 0.0625,
+  "pagine": 0
  },
  "word-mit-346-1999-1-3": {
   "parole": 1.0,

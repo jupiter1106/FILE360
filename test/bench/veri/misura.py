@@ -106,6 +106,9 @@ def misura_ocr(p, f, originali):
             'ordine': max(quota(coppie(s), coppie([lette])) for s in (seqs, altro) if s), 'inutili': 1 - quota(lette, vere)}
 
 
+PAGINA = '\x01'  # il posto del numero di pagina in un'intestazione o in un piè
+
+
 def testo_docx(f):
     """capoversi del documento: (testo, dentro una tabella?), con intestazioni e piè di pagina"""
     out = []
@@ -132,6 +135,8 @@ def testo_docx(f):
                                 t.append(' ')
                             elif c.tag == W + 'noBreakHyphen':
                                 t.append('-')
+                            elif c.tag == W + 'fldSimple' and (c.get(W + 'instr') or '').strip().split(' ')[0] == 'PAGE':
+                                t.append(PAGINA)
                             else:
                                 pezzi(c)
 
@@ -147,10 +152,17 @@ def testo_docx(f):
 
 def misura_word(p, f, pdf, pdf_word):
     pg = pagine(pdf)
-    seqs = [unisci_a_capo([' '.join(w[0] for w in r) for r in b]) for q in pg for b in q['blocchi']]
+    # le scritte dentro un grafico nel Word stanno nell'immagine del grafico (elenco.json, «grafici»: [pagina, x0, y0, x1, y1])
+    nel_grafico = lambda i, w: any(k == i + 1 and x0 < (w[1] + w[3]) / 2 < x1 and y0 < (w[2] + w[4]) / 2 < y1 for k, x0, y0, x1, y1 in p.get('grafici', []))
+    seqs = [unisci_a_capo([' '.join(w[0] for w in r if not nel_grafico(i, w)) for r in b]) for i, q in enumerate(pg) for b in q['blocchi']]
     vere = [w for s in seqs for w in s]
     cap = testo_docx(f)
-    lette = parole(' '.join(t for t, _, _ in cap))
+    # intestazioni e piè di pagina: scritti una volta nel file, si vedono in ogni pagina (la prima esclusa, se ha la sua)
+    with zipfile.ZipFile(f) as z:
+        doc = z.read('word/document.xml').decode()
+    primo = int((re.search(r'<w:pgNumType w:start="(\d+)"', doc) or [0, 1])[1])
+    ripetuti = ' '.join(t for t, _, n in cap if n != 'word/document.xml')
+    lette = parole(' '.join([t for t, _, n in cap if n == 'word/document.xml'] + [ripetuti.replace(PAGINA, str(primo + i)) for i in range('<w:titlePg/>' in doc, len(pg))]))
     corpo = [t.strip() for t, tab, n in cap if not tab and n == 'word/document.xml' and len(t.split()) >= 3]
     rotti = sum(1 for a, b in zip(corpo, corpo[1:]) if len(a.split()) >= 5 and not re.search(r'[.:;!?»")\]]$', a) and re.match(r'[a-zà-ù]', b))
     m = {'parole': quota(vere, lette), 'inutili': 1 - quota(lette, vere), 'ordine': quota(coppie(seqs), coppie([lette])), 'spezzati': rotti / max(1, len(corpo))}

@@ -254,6 +254,7 @@
    "strumento": "word",
    "documento": "confind-bilancio",
    "pagine": "7-9",
+   "grafici": [[1, 36, 576, 560, 795], [2, 36, 192, 560, 456]],
    "descrizione": "Bilancio 2025 di Confindustria, colonne e grafici"
   },
   {

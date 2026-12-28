@@ -28,7 +28,7 @@ export const pct = (a, p) => {
   const s = [...a].sort((x, y) => x - y);
   return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)))];
 };
-export const BULLET = /^[•·▪■□◦○●✓✔√\-–—*>»]$/;
+export const BULLET = /^[•·▪■□◦○●✓✔√➢❖\-–—*>»]$/;
 export const h_canvas = (w, hh) => {
   const c = document.createElement('canvas');
   c.width = w;

@@ -15,6 +15,17 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.64',
+    nome: 'Word uguale al PDF',
+    data: '2026-12-28',
+    punti: [
+      ['meglio', 'Da PDF a Word le pagine restano le stesse: niente più mezze pagine in fondo e numeri di pagina che scivolano in quella dopo.', 'word'],
+      ['meglio', 'In Word grafici e riquadri colorati sono come nel PDF: il grafico è un’immagine intera, il testo intorno resta modificabile.', 'word'],
+      ['meglio', 'Le tabelle con le sole righe orizzontali diventano tabelle vere di Word, con colonne ombreggiate, bordi e numeri incolonnati.', 'word'],
+      ['corretto', 'I documenti su due colonne vicine, come la Gazzetta Ufficiale, in Word si leggono nell’ordine giusto.', 'word'],
+    ],
+  },
+  {
     v: '2.63',
     nome: 'Niente si perde',
     data: '2026-12-28',
