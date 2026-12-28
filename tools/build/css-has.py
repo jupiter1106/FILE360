@@ -93,9 +93,12 @@ def nome(arg):
     return t[:48].strip('-')
 
 
-def stato(tok, spec):
+def stato(tok, spec, corpo=False):
+    # su <body> l'attributo si chiama data-hb: un cambio di data-ha fa riguardare al browser tutti gli elementi che una
+    # qualunque regola con [data-ha~=…] nomina (ogni a, p, button della pagina); quelle di body nominano solo .topbar, .main, .toasts
+    at = 'data-hb' if corpo else 'data-ha'
     a, b, c = spec
-    base = f'[data-ha~="{tok}"]' if b else f':where([data-ha~="{tok}"])'
+    base = f'[{at}~="{tok}"]' if b else f':where([{at}~="{tok}"])'
     return base + ':not(#f360-nessuno)' * a + ':not(.f360-nessuno)' * max(0, b - 1) + ':not(f360-nessuno)' * c
 
 
@@ -119,7 +122,7 @@ def riscrivi(testo, tab):
         prima = tab.setdefault(tok, {'arg': arg, 'in': []})
         if prima['arg'] != arg: sys.exit(f'nome doppio {tok}: {prima["arg"]} / {arg}')
         if cont not in prima['in']: prima['in'].append(cont)
-        rep = stato(tok, specificita(arg))
+        rep = stato(tok, specificita(arg), cont == 'body')
         out += testo[i:m.start()] + (f':not({rep})' if neg else rep)
         i = fine
     return out

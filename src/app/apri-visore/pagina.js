@@ -8,6 +8,7 @@ import { $, h, ic } from '../fondamenta.js';
 import { markRail } from '../home.js';
 import { pdfDocument } from '../librerie.js';
 import { nav, onLeave, runCleanups } from '../navigazione.js';
+import { mettiInMain } from '../stati.js';
 import { stampaSorgente } from '../stampa.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Apri con file360: la pagina del visore, la barra, la galleria e la stampa */
@@ -42,7 +43,7 @@ export function pagina() {
   latoEl = h('aside', { class: 'av-lato', 'aria-label': 'Lavora sul file', hidden: !visore.lato });
   corpo = h('div', { class: 'av-corpo' }, box, latoEl);
   const root = h('div', { class: 'av' + (visore.lato ? ' lato' : '') }, barra, corpo, scegli);
-  main.replaceChildren(root);
+  mettiInMain(main, root);
   main.scrollTop = 0;
   root.addEventListener('dragover', e => {
     if ([...(e.dataTransfer?.types || [])].includes('Files')) {

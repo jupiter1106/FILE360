@@ -647,7 +647,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 @media (max-width:980px){.ws[data-ha~="sigc"] > .side{order:-1}.ws[data-ha~="sigc"] > .side .side-foot{order:2}}
 /* avvisi: mai sopra il pulsante principale, mai troncati */
 .toast .toast-m{white-space:normal;overflow:visible;text-overflow:clip}
-@media (max-width:980px){body[data-ha~="side-foot"] .toasts{bottom:calc(var(--s-3) + 84px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:980px){body[data-hb~="side-foot"] .toasts{bottom:calc(var(--s-3) + 84px + env(safe-area-inset-bottom,0px))}}
 /* i coriandoli stanno dietro al testo */
 /* ricerca: un solo modo di svuotare il campo (niente crocetta del sistema) */
 .cmd-input::-webkit-search-cancel-button,.home-search-input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
@@ -697,7 +697,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .rail-btn .ic svg{width:20px!important;height:20px!important}
 @media (min-width:641px){.docbar .db-tools{display:none}.docbar{justify-content:space-between}}
 /* avvisi sopra la barra delle pagine del visore */
-@media (min-width:981px){body[data-ha~="tool-v-float"]:not(.f360-nessuno) .toasts,body[data-ha~="main-tool-ws-v-float"]:not(#f360-nessuno):not(.f360-nessuno):not(.f360-nessuno) .toasts{bottom:88px}}
+@media (min-width:981px){body[data-hb~="tool-v-float"]:not(.f360-nessuno) .toasts,body[data-hb~="main-tool-ws-v-float"]:not(#f360-nessuno):not(.f360-nessuno):not(.f360-nessuno) .toasts{bottom:88px}}
 /* errore nel riquadro del file */
 .dz-err{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-3);align-items:start;text-align:left;width:min(100%,640px);margin:0 auto var(--s-4);padding:var(--s-4);border-radius:var(--r);background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in oklch,var(--danger) 30%,transparent)}
 .dz-err > .ic{margin-top:1px}
@@ -715,7 +715,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   .home.back .wb-drop{min-height:0;padding:var(--s-6)}
 }
 /* avvisi sul computer: in alto a destra, sotto la barra, lontano dal documento e dai suoi campi */
-@media (min-width:981px){.toasts,body[data-ha~="tool-v-float"]:not(.f360-nessuno) .toasts{top:calc(60px + var(--s-3));bottom:auto;left:auto;right:var(--s-4);transform:none;align-items:flex-end}}
+@media (min-width:981px){.toasts,body[data-hb~="tool-v-float"]:not(.f360-nessuno) .toasts{top:calc(60px + var(--s-3));bottom:auto;left:auto;right:var(--s-4);transform:none;align-items:flex-end}}
 /* riquadro d'errore: azioni affiancate */
 /* ripresa dentro uno strumento */
 .tool-resume{padding:var(--s-4) var(--s-6) 0}
@@ -727,7 +727,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   .tbtn:not(.only){flex-direction:column;height:auto;min-height:48px;min-width:52px;padding:4px var(--s-2);gap:2px;justify-content:center}
 }
 /* computer: gli avvisi scendono sotto l'intestazione dello strumento, non coprono stella e «Altro file» */
-@media (min-width:981px){body[data-ha~="main-toolhead"]:not(#f360-nessuno) .toasts{top:calc(60px + var(--toolhead-h,70px) + var(--s-3))}}
+@media (min-width:981px){body[data-hb~="main-toolhead"]:not(#f360-nessuno) .toasts{top:calc(60px + var(--toolhead-h,70px) + var(--s-3))}}
 /* Oscura: il conto dei dati trovati in cima alla pagina (solo dove l'elenco sta sotto) */
 .pii-jump{display:flex;align-items:center;gap:var(--s-2);width:calc(100% - 2 * var(--s-3));margin:var(--s-2) var(--s-3) 0;min-height:44px;justify-content:flex-start;text-align:left;background:var(--accent-soft);border-color:var(--accent-line);color:var(--ink);font-weight:700}
 @media (min-width:981px){.pii-jump{display:none!important}}
@@ -746,7 +746,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 }
 /* computer, dentro uno strumento: gli avvisi stanno in basso nella colonna del documento, lontano da barre, pannello e pulsante principale */
 @media (min-width:981px){
-  body[data-ha~="main-tool-ws"]:not(#f360-nessuno):not(.f360-nessuno) .toasts{top:auto;bottom:var(--s-4);left:auto;right:calc(340px + var(--s-5));align-items:flex-end;max-width:min(520px,calc(100vw - 340px - 76px - 2 * var(--s-5)))}
+  body[data-hb~="main-tool-ws"]:not(#f360-nessuno):not(.f360-nessuno) .toasts{top:auto;bottom:var(--s-4);left:auto;right:calc(340px + var(--s-5));align-items:flex-end;max-width:min(520px,calc(100vw - 340px - 76px - 2 * var(--s-5)))}
 }
 /* avviso d'errore: testo su tutta la riga, azioni sotto, la x in alto */
 .toast.err-toast{flex-wrap:wrap;max-width:min(520px,94vw);row-gap:var(--s-2)}
@@ -1280,7 +1280,7 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
   .docbar .db-acts > :not(.db-more):not(.db-dl,.db-st){display:none}
   .docbar .db-more{display:inline-grid;place-items:center}
   /* barra dell'app un poco più bassa mentre si lavora su un documento */
-  body[data-ha~="tool-docbar"]:not(.f360-nessuno) .topbar{height:48px}
+  body[data-hb~="tool-docbar"]:not(.f360-nessuno) .topbar{height:48px}
   .tool[data-ha~="docbar"] .v-bar{padding-block:4px}
   /* fascia del pulsante principale più bassa quando c'è un documento */
   .tool[data-ha~="docbar"] .side-foot{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -1617,6 +1617,7 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
    Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi
    ========================================================================= */
 .home.orb-home{max-width:none;padding:0 0 var(--s-16)}
+.home.riposo{content-visibility:hidden;contain-intrinsic-size:0;padding:0}
 .home.orb-home > :not(.orb-hero){max-width:1280px;margin-left:auto;margin-right:auto;padding-left:var(--s-8);padding-right:var(--s-8);box-sizing:border-box}
 .hero.orb-hero{position:relative;overflow:hidden;isolation:isolate;margin:0 0 var(--s-8);padding:clamp(28px,5vw,56px) var(--s-6) var(--s-8);text-align:center;color:#fff;}
 .orb-hero::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.06),transparent 40%),radial-gradient(circle at 80% 70%,rgba(255,255,255,.05),transparent 40%)}
@@ -1828,13 +1829,13 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 @media (max-width:720px){.orb-find{flex-direction:column}.orb-find .home-search-wrap{flex:none;width:100%}.home.orb-home .hero.orb-hero .orb-find a.intent.guide.orb-guide{align-self:center}}
 @media (max-width:720px){.orb-sel-h,.orb-hero .wb-ins-row{flex-wrap:wrap}}
 /* Orbita, secondo giro: barra in alto nel colore dell'orbita, disco al centro dello schermo, guida discreta */
-body.orb-dark .topbar{color:#fff;transition:background .3s}
-body.orb-dark .topbar .wordmark,body.orb-dark .topbar .icon-btn{color:#fff}
-body.orb-dark .topbar .wordmark b{color:color-mix(in srgb,var(--accent) 45%,#fff)}
-body.orb-dark .topbar .icon-btn:hover{background:rgba(255,255,255,.1)}
-body.orb-dark .topbar .privacy{border-color:rgba(255,255,255,.18);color:rgba(255,255,255,.9);background:rgba(255,255,255,.08)}
-body.orb-dark .topbar .top-work{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
-body.orb-dark .topbar .top-work a,body.orb-dark .topbar .top-work button{color:rgba(255,255,255,.88)}
+body .topbar.orb-dark{color:#fff;transition:background .3s}
+body .topbar.orb-dark .wordmark,body .topbar.orb-dark .icon-btn{color:#fff}
+body .topbar.orb-dark .wordmark b{color:color-mix(in srgb,var(--accent) 45%,#fff)}
+body .topbar.orb-dark .icon-btn:hover{background:rgba(255,255,255,.1)}
+body .topbar.orb-dark .privacy{border-color:rgba(255,255,255,.18);color:rgba(255,255,255,.9);background:rgba(255,255,255,.08)}
+body .topbar.orb-dark .top-work{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+body .topbar.orb-dark .top-work a,body .topbar.orb-dark .top-work button{color:rgba(255,255,255,.88)}
 .hero.orb-hero{padding-top:clamp(20px,3vw,40px);}
 .orb-hero .orb-sub{margin-top:var(--s-2);font-size:16px}
 .orb-find{display:flex;align-items:center;margin:var(--s-6) auto 0;flex-wrap:wrap;justify-content:center;max-width:860px;margin-top:var(--s-2);flex-direction:column;gap:var(--s-2)}
@@ -2006,15 +2007,15 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 /* telefono: la barra in alto non è una fascia scura; in cima è trasparente e il cielo dell'orbita sale fin sotto le icone */
 @media (max-width:720px){
   .home .hero.orb-hero{margin-top:-56px;padding-top:76px}
-  body.orb-dark .topbar{background:color-mix(in srgb,var(--accent) 24%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);transition:background .3s}
-  body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+  body .topbar.orb-dark{background:color-mix(in srgb,var(--accent) 24%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);transition:background .3s}
+  body .topbar.orb-dark.orb-cima{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 }
 @media (max-width:720px) and (display-mode:standalone){.home .hero.orb-hero{margin-top:calc(-56px - env(safe-area-inset-top,0px));padding-top:calc(76px + env(safe-area-inset-top,0px))}}
-@media (max-width:720px){body.orb-home .main{overflow-x:clip;overflow-y:visible}body.orb-home .topbar{z-index:7}}
+@media (max-width:720px){body.b-orb .main{overflow-x:clip;overflow-y:visible}body.b-orb .topbar{z-index:7}}
 @media (max-width:360px){.orb-persp{--r1:128px}.inst-ic{display:none}}
 @media (max-width:720px),(pointer:coarse){.orb-hero .wb .btn{min-height:44px}}
 /* il cielo dell'orbita ha gli stessi colori in tema chiaro e scuro: il viola del marchio, non l'accento del tema */
-.orb-hero,body.orb-dark .topbar,.orb-net-c{--accent:var(--brand);--accent-2:color-mix(in srgb,var(--brand) 80%,#000)}
+.orb-hero,body .topbar.orb-dark,.orb-net-c{--accent:var(--brand);--accent-2:color-mix(in srgb,var(--brand) 80%,#000)}
 
 /* ===== Orbita 2.1: misure per la vista al 100%, scene sempre dentro il riquadro, orbita più ariosa e armoniosa,
    cielo che sfuma nella pagina senza stacco ===== */
@@ -2028,7 +2029,7 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 .orb-net-h h2{font-size:clamp(24px,2.6vw,32px)}
 @media (min-width:721px){.orb-net-c{padding:var(--s-4) var(--s-5);grid-template-columns:260px minmax(0,1fr)}.orb-net-il{height:132px}.orb-net-t b{font-size:18px;line-height:24px}}
 /* la scena occupa tutto lo spazio libero del riquadro ed è centrata: la scala la calcola lo script su larghezza E altezza */
-.orb-il{position:relative;display:block;--o-g1:oklch(.72 .15 160);--o-g2:oklch(.66 .16 165);--txt:oklch(.2 .05 288);--txt2:oklch(.46 .04 290);--line:oklch(.91 .018 295);container:orbil/inline-size;color:var(--txt);flex:1 1 auto;height:auto;min-height:min(96px,var(--il-h,96px));margin-top:var(--s-1)}
+.orb-il{content-visibility:auto;position:relative;display:block;--o-g1:oklch(.72 .15 160);--o-g2:oklch(.66 .16 165);--txt:oklch(.2 .05 288);--txt2:oklch(.46 .04 290);--line:oklch(.91 .018 295);container:orbil/inline-size;color:var(--txt);flex:1 1 auto;height:auto;min-height:min(96px,var(--il-h,96px));margin-top:var(--s-1)}
 .orb-bx.w2:not(.h2) .orb-il{flex:none;margin:0;width:250px;height:auto}
 @media (max-width:720px){
   .orb-bx .orb-il,.orb-bx.h2 .orb-il,.orb-bx.w2:not(.h2) .orb-il{flex:none;height:var(--il-h,150px)}
@@ -2067,18 +2068,18 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
 @media (max-width:720px){.hero.orb-hero{padding-bottom:calc(var(--s-6) + 16px)}.orb-net,.orb-sec{padding-top:var(--s-8)}.orb-sel-h{display:none}.hero.orb-hero::before{height:180px}.hero.orb-hero.orb-open{padding-bottom:calc(var(--s-8) + 120px)}}
 
 /* la barra in alto, su ogni schermo: trasparente sul cielo, di vetro quando si scorre */
-body.orb-home .topbar{position:absolute;top:0;left:0;right:0;z-index:7;transition:none}
-body.orb-home .app > .body{grid-row:1 / -1}
+body.b-orb .topbar{position:absolute;top:0;left:0;right:0;z-index:7;transition:none}
+body.b-orb .app > .body{grid-row:1 / -1}
 .home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(66px + clamp(16px,2.4vw,32px))}
 @media (max-width:720px){.home .hero.orb-hero,.home .hero.orb-hero.orb-open{margin-top:0;padding-top:calc(56px + env(safe-area-inset-top,0px) + 18px)}}
-body.orb-dark .topbar{background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 70%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
-body.orb-viva .topbar{transition:background .35s,backdrop-filter .35s,border-color .35s}
-body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body .topbar.orb-dark{background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 70%,transparent);border-bottom-color:transparent;backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+body .topbar.orb-viva{transition:background .35s,backdrop-filter .35s,border-color .35s}
+body .topbar.orb-dark.orb-cima{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 @media (min-width:721px) and (max-height:800px){.home .hero.orb-hero{padding-top:calc(66px + 4px)}.orb-hero .orb-sub{margin-top:var(--s-1)}}
 
 /* ===== Fluidità: la home leggera anche sui computer meno potenti (nulla viene tolto) ===== */
 /* le scene e l'orbita si muovono solo quando sono sullo schermo */
-.orb-il:not(.in-vista) *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse{animation-play-state:paused!important}
+.orb-persp:not(.in-vista)::before,.topbar.orb-via .logo-live *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse{animation-play-state:paused!important}
 /* le sezioni lontane si disegnano quando ci si avvicina */
 /* (content-visibility tolta: sui telefoni stretti stimava male le altezze) */
 .orb-bx,.wb-f{contain:layout paint}
@@ -2088,7 +2089,7 @@ body.orb-dark.orb-cima .topbar{background:transparent;backdrop-filter:none;-webk
 /* modalità leggera (si attiva da sola): nuvole ferme e niente ombre grandi sulle funzioni in orbita */
 html[data-leggero='1'] .orb-blob{animation:none;will-change:auto}
 html[data-leggero='1'] .orb-pill,html[data-leggero='1'] .orb-track{box-shadow:none}
-html[data-leggero='1'] body.orb-dark:not(.orb-cima) .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 92%,transparent)}
+html[data-leggero='1'] body .topbar.orb-dark:not(.orb-cima){backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,#1c1240) 92%,transparent)}
 
 /* ===== Animazioni spente (o «riduci movimento» del dispositivo): tutto fermo, ma bello e chiaro ===== */
 /* l'orbita: funzioni dritte, distribuite sull'arco davanti e ai lati del disco, nessuna nascosta dietro */
@@ -2319,7 +2320,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 /* stampa dal visore: il PDF in una cornice invisibile (stampa vettoriale) o le pagine come immagini, una per foglio */
 @media (max-width:980px){
   /* sul telefono scorre la pagina: il riquadro principale non deve trattenere la barra, che resta agganciata in cima (la barra di file360 scorre via) */
-  body[data-ha~="main-figlio-av"]:not(#f360-nessuno) .main{overflow-x:clip;overflow-y:visible}
+  body[data-hb~="main-figlio-av"]:not(#f360-nessuno) .main{overflow-x:clip;overflow-y:visible}
 }
 /* Installa l'app: pulsante in alto (solo dove si può installare e non è già installata) e riga nel menu */
 .inst-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 var(--s-4) 0 var(--s-3);border-radius:var(--r-full);border:0;background:var(--accent-fill);color:var(--accent-ink);font:600 13px/16px var(--font);white-space:nowrap;box-shadow:var(--shadow-sm);cursor:pointer;transition:background var(--d-1),transform var(--d-1) var(--e-out)}

@@ -71,7 +71,7 @@ export function runCleanups() {
   // si lascia la home con l'orbita: la classe su body la toglie montaConStati quando la pagina cambia; per le viste che
   // riempiono #main da sé, al fotogramma dopo (mai prima del cambio: si ricalcolerebbe la home che sta per andare via)
   requestAnimationFrame(() => {
-    if (!document.querySelector('#main > .home.orb-home')) document.body.classList.remove('orb-home');
+    if (!document.querySelector('#main > .home.orb-home:not(.riposo)')) document.body.classList.remove('b-orb');
   });
   Stato.disegno?.cancel();
   const c = cleanups;

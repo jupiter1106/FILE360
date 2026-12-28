@@ -6,6 +6,7 @@ import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
+import { mettiInMain } from './stati.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
 import { opzioni } from './spazio-lavoro/opzioni.js';
@@ -887,7 +888,7 @@ export function vedi() {
     stage,
   );
   monta(view, VEDI, barSlot);
-  $('#main').replaceChildren(view);
+  mettiInMain($('#main'), view);
   $('#main').scrollTop = 0;
   // il visore delle pagine e, accanto, cosa ho notato nel documento
   const corpo = h(
