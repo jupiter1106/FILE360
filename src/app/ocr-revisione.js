@@ -332,7 +332,7 @@ function ocrApplyFixes(data, p, { fixes = null, learned = null, fixLog = null } 
 }
 
 // i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
-function numeriDaRivedere(righe, p) {
+export function numeriDaRivedere(righe, p) {
   const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
   const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
   return numeriDubbi(
@@ -388,6 +388,21 @@ export const contaIncerte = L => {
   return [w && plural(w, 'parola', 'parole'), n && plural(n, 'numero', 'numeri')].filter(Boolean).join(' e ');
 };
 
+// nel risultato: quante parole e numeri conviene ricontrollare, con il pulsante che apre la revisione
+export const richiamoRevisione = (items, apri) =>
+  h(
+    'div',
+    { class: 'rv-cta' },
+    ic('eye', 18),
+    h(
+      'div',
+      { class: 'grow' },
+      h('b', {}, `${contaIncerte(items)} da controllare`),
+      h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
+    ),
+    h('button', { class: 'btn sm primary rv-open', onclick: apri }, 'Rivedi'),
+  );
+
 // la finestra di revisione: ritaglio della pagina, parola modificabile, Invio per passare alla successiva
 export async function openOcrReview({ doc, st, cache, items, onApply }) {
   const Q = OCR_QUALITY[st.quality];
@@ -433,6 +448,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     cx.strokeRect(it.bbox.x0 - x0 - 2, it.bbox.y0 - y0 - 2, it.bbox.x1 - it.bbox.x0 + 4, it.bbox.y1 - it.bbox.y0 + 4);
     return c;
   };
+  const soliNumeri = items.every(x => x.numero); // i numeri corretti non si ricordano: valgono solo lì
   const state = items.map(it => ({ ...it, value: it.text, seen: false, removed: false }));
   const prog = h('span', { class: 'muted small' });
   const applyBtn = h('button', { class: 'btn primary', onclick: () => apply() });
@@ -441,7 +457,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     const ch = state.filter(x => !x.removed && x.value.trim() && x.value !== x.text).length,
       rm = state.filter(x => x.removed).length,
       seen = state.filter(x => x.seen || x.removed).length;
-    prog.textContent = `${seen} di ${state.length} controllate · ${plural(ch, 'correzione', 'correzioni')}${rm ? ' · ' + plural(rm, 'eliminata', 'eliminate') : ''}`;
+    prog.textContent = `${seen} di ${state.length} ${soliNumeri ? 'controllati' : 'controllate'} · ${plural(ch, 'correzione', 'correzioni')}${rm ? ' · ' + (soliNumeri ? plural(rm, 'eliminato', 'eliminati') : plural(rm, 'eliminata', 'eliminate')) : ''}`;
     applyBtn.textContent =
       ch || rm
         ? 'Applica' +
@@ -551,7 +567,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             'div',
             { class: 'muted small' },
             `Solo ${contaIncerte(state)} da controllare. Correggi dove serve e premi ` +
-              `Invio per passare alla successiva; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie una parola dal testo estratto.`,
+              `Invio per passare ${soliNumeri ? 'al successivo' : 'alla successiva'}; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie ${soliNumeri ? 'un numero dal file' : 'una parola dal testo estratto'}.`,
           ),
         ),
         h(
@@ -563,7 +579,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             {
               class: 'btn sm ghost rv-del-all',
               type: 'button',
-              hidden: state.every(x => x.numero),
+              hidden: soliNumeri,
               onclick: () => {
                 state.forEach((it, i) => {
                   // un numero dubbio può essere giusto: si toglie solo a mano
@@ -580,21 +596,23 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
       h(
         'div',
         { class: 'rv-foot' },
-        h(
-          'label',
-          { class: 'check' },
-          learnCb,
-          h(
-            'span',
-            {},
-            'Ricorda le correzioni per le prossime volte',
-            h(
-              'div',
-              { class: 'muted small' },
-              `Lo stesso errore di lettura si correggerà da solo${OcrLearn.count() ? ` (${OcrLearn.count()} già ricordate)` : ''}.`,
+        soliNumeri
+          ? h('span')
+          : h(
+              'label',
+              { class: 'check' },
+              learnCb,
+              h(
+                'span',
+                {},
+                'Ricorda le correzioni per le prossime volte',
+                h(
+                  'div',
+                  { class: 'muted small' },
+                  `Lo stesso errore di lettura si correggerà da solo${OcrLearn.count() ? ` (${OcrLearn.count()} già ricordate)` : ''}.`,
+                ),
+              ),
             ),
-          ),
-        ),
         h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Chiudi'), applyBtn),
       ),
     ],

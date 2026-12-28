@@ -10,7 +10,8 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
-import { contaIncerte, createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
+import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
+import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-strumento');
@@ -25,6 +26,8 @@ const OCR_LANGS = [
   ['spa', 'Spagnolo'],
 ];
 
+// (non «improve»: migliorare le pagine dipende da come sono quelle del documento)
+const DA_RICORDARE = ['langs', 'quality', 'skipText', 'auto', 'clean', 'word', 'wordImages', 'wordFont', 'fix', 'overlap'];
 export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   if (files.length > 1) return startOcrMany(stage, files, { wordMode });
   let file = files[0];
@@ -52,6 +55,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   };
   // le scelte del passaggio che si sta cambiando: { ...st, langs, migliora: pagine, corrette: [[posto, parola]] }
   const { langs, migliora = [], corrette = [], ...scelte } = (!wordMode && Flow.ripresa('ocr')) || {};
+  ricorda(wordMode ? 'word' : 'ocr', st, DA_RICORDARE, { fermo: Object.keys(scelte).length > 0 });
   Object.assign(st, scelte, langs?.length ? { langs: new Set(langs) } : {});
   const QUALITY = OCR_QUALITY;
   const hasText = new Array(N).fill(null);
@@ -170,6 +174,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
             if (!target) return;
             const all = ready >= target;
             specEl.className = 'spec-note' + (all ? ' ok' : '');
+            specEl.dataset.breve = all ? 'già lette' : `lette ${ready}/${target}`;
             specEl.replaceChildren(
               all ? ic('check', 14, 2.6) : h('span', { class: 'jp-spin' }),
               h(
@@ -533,34 +538,17 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         const manual = fixLog.filter(x => x.manual).length,
           learnedN = fixLog.filter(x => x.learned).length;
         const reviewEl = unc.length
-          ? h(
-              'div',
-              { class: 'rv-cta' },
-              ic('eye', 18),
-              h(
-                'div',
-                { class: 'grow' },
-                h('b', {}, `${contaIncerte(unc)} da controllare`),
-                h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
-              ),
-              h(
-                'button',
-                {
-                  class: 'btn sm primary rv-open',
-                  onclick: () =>
-                    openOcrReview({
-                      doc: source,
-                      st,
-                      cache,
-                      items: unc,
-                      onApply: fx => {
-                        closeAllModals();
-                        run(fx);
-                      },
-                    }),
+          ? richiamoRevisione(unc, () =>
+              openOcrReview({
+                doc: source,
+                st,
+                cache,
+                items: unc,
+                onApply: fx => {
+                  closeAllModals();
+                  run(fx);
                 },
-                'Rivedi',
-              ),
+              }),
             )
           : null;
         showResult(
@@ -835,6 +823,7 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
     overlap: 'behind',
     improve: true,
   };
+  ricorda(wordMode ? 'word' : 'ocr', st, DA_RICORDARE);
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const chips = h('div', { class: 'chips' });
   const drawChips = () =>
