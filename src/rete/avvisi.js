@@ -1,10 +1,8 @@
 import { iconBtn, toast } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
 import { nav } from '../app/navigazione.js';
-import { DB, ID, IMP, Rete, evento, idSess, membri, sessioni, statoDi } from '../rete.js';
-import { MAX_C, cassettaAttiva, lontano, segnaLontano, viaCassetta } from './cassetta.js';
-import { TESTO_MAX, leggi, nomeGruppo, pillola, scrivi, segna, testoA } from './chat.js';
-import { manda } from './schermo.js';
+import { ID, IMP, Rete } from '../rete.js';
+import { TESTO_MAX, leggi, nomeGruppo, pillola, scrivi } from './chat.js';
 /* Rete dello studio: avvisi dei messaggi in qualunque schermata */
 /* ---------- avvisi dei messaggi, in qualunque schermata ----------
      Un riquadro in alto a destra per ogni conversazione con messaggi nuovi: chi scrive, il testo, «Rispondi» (si scrive
@@ -216,84 +214,3 @@ export const togliAvviso = g => {
   avvisiMsg.delete(g);
   togliAvvisoSistema(g);
 };
-
-/* ---------- coda: file per un computer spento, partono quando torna ---------- */
-// le code (messaggi e compiti per chi non risponde) si cambiano solo così: leggi, cambia, scrivi in un passo unico, uno
-// alla volta (DB.cambia: anche con più finestre aperte). Prima un messaggio messo in coda mentre la coda si svuotava poteva
-// essere cancellato dalla copia vecchia. Se f dà lo stesso elenco non si scrive nulla.
-let codaP = Promise.resolve();
-
-export const muta = (k, f) => (codaP = codaP.catch(() => {}).then(() => DB.cambia(k, L => f(L || []))));
-
-export async function inCoda(d, files, opz = {}) {
-  const x = { id: idSess(), d, files: [...(files || [])], t: Date.now(), mid: opz.id || null, g: opz.g || null, testo: opz.testo || '' };
-  await muta('coda', L => (x.mid && L.some(y => y.mid === x.mid && y.d === d) ? L : [...L, x]));
-  if (opz.id) segna(opz.id, d, 'in coda');
-  evento('coda');
-}
-
-let inCodaOra = false;
-
-export async function coda() {
-  if (inCodaOra) return;
-  inCodaOra = true;
-  try {
-    // chi non è (ancora) nell'elenco non fa perdere il messaggio: dopo una ricarica i computer compaiono un po' alla volta
-    const vivo = x => Date.now() - x.t < 48 * 3600e3;
-    const L = (await muta('coda', L => (L.every(vivo) ? L : L.filter(vivo)))).slice();
-    const togli = x => muta('coda', L => L.filter(y => y.id !== x.id));
-    // i messaggi di solo testo per chi è di nuovo acceso partono a gruppi (l'ordine lo rimette chi riceve, con l'ora di
-    // chi ha scritto): 50 messaggi rimasti in coda arrivano in pochi secondi invece che uno ogni due
-    const acceso = x => {
-      const m = membri.find(y => y.d === x.d);
-      return m && statoDi(m) === 'acceso';
-    };
-    const testi = L.filter(x => !x.files?.length && x.mid && acceso(x));
-    for (let i = 0; i < testi.length; i += 8)
-      await Promise.all(
-        testi.slice(i, i + 8).map(async x => {
-          await togli(x);
-          const st = await testoA(x.d, x.mid, x.g, x.testo);
-          if (st !== 'consegnato') {
-            await muta('coda', L => (L.some(y => y.id === x.id) ? L : [...L, x]));
-            segna(x.mid, x.d, 'in coda');
-          }
-        }),
-      );
-    if (testi.length) evento('coda');
-    for (const x of L) {
-      if (testi.includes(x)) continue;
-      const m = membri.find(y => y.d === x.d);
-      const via = m && x.mid && lontano(x.d) && x.files?.length;
-      if (
-        m &&
-        (via || (statoDi(m) === 'spento' && Date.now() - x.t > 60e3)) &&
-        x.mid &&
-        (x.files || []).reduce((a, f) => a + f.size, 0) <= MAX_C &&
-        (await cassettaAttiva())
-      ) {
-        try {
-          await viaCassetta(x.d, { id: x.mid, g: x.g, testo: x.testo, files: x.files });
-          await togli(x);
-          evento('coda');
-          continue;
-        } catch {}
-      }
-      if (!m || statoDi(m) !== 'acceso' || [...sessioni.values()].some(z => z.d === x.d && ['chiamo', 'attesa', 'collego', 'invio'].includes(z.stato)))
-        continue;
-      await togli(x);
-      evento('coda');
-      const r = x.files?.length
-        ? await manda(x.d, x.files, { id: x.mid || undefined, g: x.g, testo: x.testo })
-        : { stato: await testoA(x.d, x.mid, x.g, x.testo) };
-      if (r.stato === 'irraggiungibile') segnaLontano(x.d);
-      if (!['consegnato', 'invio', 'rifiutato'].includes(r.stato)) {
-        await muta('coda', L => (L.some(y => y.id === x.id) ? L : [...L, x]));
-        if (x.mid) segna(x.mid, x.d, 'in coda');
-      }
-    }
-    evento('coda');
-  } finally {
-    inCodaOra = false;
-  }
-}

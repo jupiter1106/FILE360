@@ -59,7 +59,12 @@ async function avvio(browser, base, profilo, visita) {
   await cdp.send('Network.enable'); await cdp.send('Performance.enable');
   if (P.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: P.cpu });
   if (P.rete) await cdp.send('Network.emulateNetworkConditions', P.rete);
-  let byte = 0; cdp.on('Network.loadingFinished', e => { byte += e.encodedDataLength; });
+  // alla prima visita contano anche i file che passano dal service worker: per la pagina il browser li dà a 0 byte, e lo
+  // stesso pezzo da 136 KB contava o no a seconda che arrivasse prima o dopo la sua attivazione (28/12/2026: 552 KB
+  // contro 394 con gli stessi file). Al ritorno invece vengono dalla memoria: contano solo quelli chiesti alla rete
+  const dalSW = new Map();
+  if (visita === 'prima') cdp.on('Network.responseReceived', e => { if (e.response.fromServiceWorker) dalSW.set(e.requestId, +(e.response.headers['content-length'] || e.response.headers['Content-Length'] || 0)); });
+  let byte = 0; cdp.on('Network.loadingFinished', e => { byte += e.encodedDataLength || dalSW.get(e.requestId) || 0; });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await homePronta(page);
   // la scheda costruita dal codice (quella del prerender c'è già dall'inizio): si aspetta il fotogramma registrato

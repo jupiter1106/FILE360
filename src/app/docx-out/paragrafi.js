@@ -22,6 +22,7 @@ function splitColumns(lines) {
   for (let x = a; x <= z; x += step) {
     let gap = 0,
       cross = 0;
+    const stretti = [];
     for (const l of lines) {
       if (l.words.some(w => w.x0 < x && w.x1 > x)) {
         cross++;
@@ -29,8 +30,15 @@ function splitColumns(lines) {
       }
       const L = l.words.filter(w => w.x1 <= x),
         R = l.words.filter(w => w.x0 >= x);
-      if (L.length && R.length && Math.min(...R.map(w => w.x0)) - Math.max(...L.map(w => w.x1)) > l.size * 1.2) gap++;
+      if (!L.length || !R.length) continue;
+      const da = Math.min(...R.map(w => w.x0)),
+        largo = da - Math.max(...L.map(w => w.x1));
+      if (largo > l.size * 1.2) gap++;
+      else if (largo > l.size * 0.6) stretti.push(da);
     }
+    // colonne vicine (la Gazzetta Ufficiale): lo spazio è stretto, ma le righe di destra cominciano tutte dallo stesso punto
+    const uguali = stretti.length >= 6 ? stretti.filter(v => Math.abs(v - median(stretti)) < 1.5).length : 0;
+    if (uguali > stretti.length * 0.7) gap += uguali;
     const sc = gap - cross * 2;
     if (!best || sc > best.sc) best = { x, sc, gap, cross };
   }
@@ -204,8 +212,14 @@ export function layoutPage(lines, images, tables, opts = {}) {
   for (const im of images) {
     if (im.cell) continue; // segni dentro le celle: li scrive la tabella
     im.margin = im.x1 < L + 4 || im.x0 > R - 4;
-    if (!im.box && im.margin && (!im.kind || im.kind === 'Immagine')) im.kind = 'Sigla a margine';
-    if (im.box || opts.overlap !== 'inline') floats.push(im);
+    if (!im.box && !im.side && im.margin && (!im.kind || im.kind === 'Immagine')) im.kind = 'Sigla a margine';
+    // un grafico (o una figura) senza testo accanto scorre con il testo: se sopra si scrive o una tabella cresce, scende anche lui
+    const sola =
+      im.libera &&
+      rows.some(r => r.bottom <= im.top + 2) &&
+      (im.top < (opts.h || 842) * 0.85 || [...rows, ...tables.map(t => ({ top: t.y0 }))].some(r => r.top >= im.bottom - 2)) &&
+      ![...rows, ...tables.map(t => ({ top: t.y0, bottom: t.y1 }))].some(r => Math.min(r.bottom, im.bottom) - Math.max(r.top, im.top) > 2);
+    if (im.box || im.side || (opts.overlap !== 'inline' && !sola)) floats.push(im);
     else inline.push(im);
   }
   const sideG = [];
@@ -271,7 +285,9 @@ export function layoutPage(lines, images, tables, opts = {}) {
     const cx = (r.x0 + r.x1) / 2,
       mid = (L + R) / 2;
     if (r.x0 > L + BW * 0.06 && r.x1 < R - BW * 0.06 && Math.abs(cx - mid) < BW * 0.05) return 'center';
-    if (r.x1 > R - BW * 0.04 && r.x0 > L + BW * 0.35) return 'right';
+    // (un blocco di testo sul lato destro della pagina ha le righe che partono dallo stesso punto: è allineato a sinistra)
+    if (r.x1 > R - BW * 0.04 && r.x0 > L + BW * 0.35)
+      return rows.some(q => q !== r && Math.abs(q.x0 - r.x0) < 1.5 && Math.abs(q.base - r.base) < pitch * 1.6) ? 'left' : 'right';
     return 'left';
   };
   const paras = [];
@@ -284,6 +300,13 @@ export function layoutPage(lines, images, tables, opts = {}) {
     if (it.kind === 'img') {
       const im = it.im;
       const cx = (im.x0 + im.x1) / 2;
+      if (im.libera && opts.overlap !== 'inline') {
+        paras.push({ kind: 'img', images: [im], align: 'left', fermo: im.x0, size: 1, before: 0 });
+        prevBottom = im.bottom;
+        prevBase = null;
+        cur = null;
+        continue;
+      }
       const align = Math.abs(cx - (L + R) / 2) < BW * 0.08 && im.x0 > L + BW * 0.05 ? 'center' : im.x0 > L + BW * 0.45 ? 'right' : 'left';
       paras.push({
         kind: 'img',
@@ -439,7 +462,7 @@ const dist = (a, b) => {
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 
-function snapColor(h) {
+export function snapColor(h) {
   if (!h) return null;
   let best = h,
     bd = 70;
@@ -479,7 +502,7 @@ export const tw = pt => Math.round(pt * 20);
 
 export const hs = sz => Math.round(sz * 2);
 
-function rPr(f, ctx) {
+export function rPr(f, ctx) {
   const fnt = ctx.forceFont || f.font;
   return (
     '<w:rPr>' +
@@ -508,8 +531,10 @@ function runsXml(rows, size, ctx) {
     if (!buf) return;
     const pr = rPr(fmt, ctx);
     const rx = buf
-      .split('\t')
-      .map((t, k) => (k ? `<w:r>${pr}<w:tab/></w:r>` : '') + (t ? `<w:r>${pr}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : ''))
+      .split(/([\t\n])/)
+      .map(t =>
+        t === '\t' ? `<w:r>${pr}<w:tab/></w:r>` : t === '\n' ? `<w:r>${pr}<w:br/></w:r>` : t ? `<w:r>${pr}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : '',
+      )
       .join('');
     // collegamento del PDF: resta un collegamento (cliccabile) nel documento Word
     if (fmt.link && ctx.links) {
@@ -571,10 +596,11 @@ function runsXml(rows, size, ctx) {
       const sw = styleOf(w);
       if (prevW && wi > 0 && !r.words[wi - 1].tab) {
         if (prevW.bullet) put('\t', styleOf({ size: sw.size }));
-        else if (!prevW.glue) put(prevW.x1 != null && w.x0 - prevW.x1 > sw.size * 2.6 ? '\t' : ' ', between(styleOf(prevW), sw));
+        else if (!prevW.glue) put(prevW.x1 != null && w.x0 - prevW.x1 > sw.size * 2.6 * (r.colK || 1) ? '\t' : ' ', between(styleOf(prevW), sw));
       } else if (wi === 0 && ri > 0 && prevW) {
-        // a capo dentro il paragrafo: unisci le parole spezzate col trattino
-        if (/\p{L}[-\u00AD]$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
+        // a capo voluto (la parola dopo ci sarebbe stata): resta; altrimenti la riga continua, unendo le parole spezzate col trattino
+        if (rows[ri - 1].acapo) put('\n', between(styleOf(prevW), sw));
+        else if (/\p{L}[-\u00AD]$/u.test(buf) && /^\p{Ll}/u.test(t)) buf = buf.slice(0, -1);
         else if (spezzata(buf, t)) {
           /* parola andata a capo senza trattino (celle strette lette dall'OCR: «RESPONSABI» ↵ «LITÀ»): si riunisce */
         } else if (!prevW.glue) put(' ', between(styleOf(prevW), sw));
@@ -616,9 +642,9 @@ export function paraXml(p, ctx) {
   // elenco vero: il segno (• o il numero) lo scrive Word, il rientro resta quello misurato
   if (p.list) ctx.lists = (ctx.lists || 0) + 1;
   if (p.list) ppr.push(`<w:numPr><w:ilvl w:val="${p.list.lvl}"/><w:numId w:val="${p.list.numId}"/></w:numPr>`);
-  if (p.ind || p.first || p.list)
+  if (p.ind || p.first || p.list || p.destra)
     ppr.push(
-      `<w:ind w:left="${tw(p.ind || 0)}"${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
+      `<w:ind w:left="${tw(p.ind || 0)}"${p.destra ? ` w:right="${tw(p.destra)}"` : ''}${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
     );
   if (p.align && p.align !== 'left') ppr.push(`<w:jc w:val="${p.align}"/>`);
   if (p.size) ppr.push(`<w:rPr><w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
@@ -652,6 +678,21 @@ export function paraXml(p, ctx) {
   return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${runs}</w:p>`;
 }
 
+/* cella senza testo: il paragrafo vuoto non è più alto della sua riga (quello predefinito la farebbe crescere) */
+const vuota = alta => {
+  const h = clamp(alta - 0.5, 1, 13);
+  return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/><w:rPr><w:sz w:val="${Math.max(2, hs(Math.floor(h * 0.85)))}"/></w:rPr></w:pPr></w:p>`;
+};
+function cellaXml(cp, ctx) {
+  const jc = cp.align !== 'left' ? `<w:jc w:val="${cp.align}"/>` : '',
+    passo = cp.passo ? `w:line="${tw(cp.passo)}" w:lineRule="exact"` : 'w:line="240" w:lineRule="auto"';
+  const rientri = cp.bordo > 0.5 || cp.inizio > 0.5 ? `<w:ind w:left="${tw(cp.inizio || 0)}" w:right="${tw(cp.bordo || 0)}"/>` : '';
+  ctx.scale = cp.scale;
+  const runs = runsXml(cp.rows, cp.size, ctx);
+  ctx.scale = 0;
+  return `<w:p><w:pPr><w:spacing w:before="${tw(cp.prima || 0)}" w:after="0" ${passo}/>${rientri}${jc}<w:rPr><w:sz w:val="${hs(cp.size * (ctx.fscale || 1))}"/></w:rPr></w:pPr>${runs}</w:p>`;
+}
+
 function tableXml(p, ctx) {
   const t = p.t;
   ctx.fscale = p.tScale || 1;
@@ -665,7 +706,7 @@ function tableXml(p, ctx) {
     for (let j = 0; j < t.C;) {
       const c = t.cells.find(c => c.r0 <= i && i < c.r1 && c.c0 === j);
       if (!c) {
-        tcs.push(`<w:tc><w:tcPr><w:tcW w:w="${tw(widths[j])}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`);
+        tcs.push(`<w:tc><w:tcPr><w:tcW w:w="${tw(widths[j])}" w:type="dxa"/></w:tcPr>${vuota(t.ys[i + 1] - t.ys[i])}</w:tc>`);
         j++;
         continue;
       }
@@ -673,11 +714,11 @@ function tableXml(p, ctx) {
         wdt = widths.slice(c.c0, c.c1).reduce((a, b) => a + b, 0);
       const vm = c.r1 - c.r0 > 1 ? (i === c.r0 ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>') : '';
       const pr = `<w:tcPr><w:tcW w:w="${tw(wdt)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${vm}<w:tcBorders>${edge(c.bt, 'top')}${edge(c.bl, 'left')}${edge(c.bb, 'bottom')}${edge(c.br, 'right')}</w:tcBorders>${c.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.fill}"/>` : ''}${c.valign ? `<w:vAlign w:val="${c.valign}"/>` : ''}</w:tcPr>`;
-      let content = '<w:p/>';
+      let content = vuota(t.ys[i + 1] - t.ys[i]);
       if (i === c.r0 && (c.paras?.length || c.marks?.length)) {
         const items = (c.paras || []).map(cp => ({
           y: cp.rows[0].base,
-          xml: `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>${cp.align !== 'left' ? `<w:jc w:val="${cp.align}"/>` : ''}<w:rPr><w:sz w:val="${hs(cp.size * (ctx.fscale || 1))}"/></w:rPr></w:pPr>${runsXml(cp.rows, cp.size, ctx)}</w:p>`,
+          xml: cellaXml(cp, ctx),
         }));
         // segni a mano nella cella (crocette, spunte): piccola immagine, nella parte della cella dove stanno
         for (const im of c.marks || []) {
@@ -696,13 +737,15 @@ function tableXml(p, ctx) {
           items
             .sort((a, b) => a.y - b.y)
             .map(x => x.xml)
-            .join('') || '<w:p/>';
+            .join('') || content;
       }
       tcs.push(`<w:tc>${pr}${content}</w:tc>`);
       j += span;
     }
     const rh = t.ys[i + 1] - t.ys[i];
-    rowsXml.push(`<w:tr><w:trPr><w:trHeight w:val="${tw(rh)}" w:hRule="atLeast"/></w:trPr>${tcs.join('')}</w:tr>`);
+    // il bordo si aggiunge all'altezza della riga: dieci filetti non devono allungare la tabella di dieci spessori
+    const filo = t.cells.some(c => (c.r0 === i && c.bt) || (c.r1 === i + 1 && c.bb)) ? bsz / 8 : 0;
+    rowsXml.push(`<w:tr><w:trPr><w:trHeight w:val="${tw(rh - filo)}" w:hRule="atLeast"/></w:trPr>${tcs.join('')}</w:tr>`);
   }
   const ind = Math.round(p.ind + (ctx.shiftAbs || 0));
   ctx.fscale = 1;
@@ -822,7 +865,7 @@ export function boxXml(im, ctx) {
 }
 
 /* casella di testo ancorata alla pagina (wps, con ripiego VML), senza adattamento automatico; vert: horz | vert | vert270 */
-function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame = false, body, name, descr }) {
+export function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame = false, aCapo = false, body, name, descr }) {
   const id = ++ctx.imgN;
   ctx.boxN = (ctx.boxN || 0) + 1;
   const E = v => Math.round(v * 12700),
@@ -841,7 +884,7 @@ function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame 
       `uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/>`) +
     (`<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom ` +
       `prst="rect"><a:avLst/></a:prstGeom><a:noFill/>${ln}</wps:spPr><wps:txbx><w:txbxContent>${body}</w:txbxContent></wps:txbx>`) +
-    (`<wps:bodyPr rot="0" vert="${vert}" wrap="${vert === 'horz' ? 'none' : 'square'}" lIns="${E(lI)}" tIns="${E(tI)}" rIns="${E(rI)}" bIns="${E(bI)}" ` +
+    (`<wps:bodyPr rot="0" vert="${vert}" wrap="${vert === 'horz' && !aCapo ? 'none' : 'square'}" lIns="${E(lI)}" tIns="${E(tI)}" rIns="${E(rI)}" bIns="${E(bI)}" ` +
       `anchor="t" ` +
       `anchorCtr="0"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>`) +
     `<mc:Fallback><w:pict><v:shape id="tb${id}" type="#_x0000_t202" style="position:absolute;margin-left:${pt2(x0)}pt;margin-top:${pt2(y0)}pt;width:${pt2(w)}pt;height:${pt2(h)}pt;z-index:${id};mso-position-horizontal-relative:page;mso-position-vertical-relative:page${flow ? ';' + flow : ''}" ${frame ? 'strokeweight=".75pt"' : 'stroked="f"'} filled="f">` +
@@ -862,11 +905,11 @@ export function sideBoxXml(im, ctx) {
       return `<w:p><w:pPr><w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
     })
     .join('');
-  const tI = Math.max(0, rows[0].base - 0.8 * h - im.top);
+  const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));
   return shapeXml(ctx, {
     x0: im.x0 + (ctx.dx || 0),
     y0: im.top,
-    w: (im.x1 - im.x0) * 1.15 + 4,
+    w: (im.x1 - im.x0) * 1.25 + 8,
     h: Math.max(im.bottom - im.top, tI + rows.length * h + 2),
     ins: [0, tI, 0, 0],
     body,

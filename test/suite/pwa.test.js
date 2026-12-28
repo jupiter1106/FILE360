@@ -16,6 +16,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const m = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const j = await (await fetch(l.href)).json(); const ic = await Promise.all(j.icons.map(async i => (await fetch(i.src)).ok)); return { j, ic }; });
     ok(m.j.short_name === 'file360' && m.j.display === 'standalone' && m.ic.every(Boolean) && m.j.icons.some(i => i.purpose === 'maskable') && m.j.file_handlers?.[0]?.accept?.['application/pdf'], JSON.stringify(m).slice(0, 300));
   });
+  await step('pagina di uno strumento: il codice preparato in sottofondo non si mette in coda davanti a quello dello strumento', async () => {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), p2 = await c2.newPage(), chiesti = [];
+    let libera; const attesa = new Promise(r => { libera = r; });
+    await p2.goto(base); await p2.waitForSelector('.intent');
+    const suoi = { fondo: await p2.evaluate(() => window.OFFICINA_MODULI.sottofondo) };
+    // i file dei moduli (non del nucleo) si fermano: finché lo strumento aspetta i suoi, nessun altro deve partire
+    await c2.route('**/assets/m-parte.*', async r => { const u = new URL(r.request().url()).pathname; if (suoi.fondo.includes(u)) { chiesti.push(u); await attesa; } return r.continue(); });
+    await p2.goto(base + 'comprimere-pdf/'); await finche(p2, () => window.file360 && document.querySelector('#main .tool[aria-busy]')); await p2.waitForTimeout(1500);
+    const prima = chiesti.length; libera(); await p2.waitForSelector('#main .tool:not([aria-busy]) .dz-input', { state: 'attached' });
+    await finche(p2, () => { const s = file360.carica.stato(); return s.sottofondo && s.pronti === s.sottofondo; }, null, { timeout: 30000 });
+    await c2.close(); ok(prima > 0 && prima <= 10, `con lo strumento in attesa si chiedono ${prima} file del sottofondo`);
+  });
   await step('il service worker si attiva e controlla la pagina', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.intent, .tool-card');
     ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'la pagina non è controllata dal service worker');

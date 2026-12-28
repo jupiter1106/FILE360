@@ -170,22 +170,22 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!err.length, err.slice(0, 5).join(' · ')); await ctx.close();
   });
 
-  await prova('al telefono è una striscia sottile in alto, che non copre il riquadro del file e scorre via con la pagina', async () => {
+  await prova('al telefono è una striscia sottile in fondo, che non copre il riquadro del file e se ne va appena scorri la pagina', async () => {
     for (const dev of ['iphone13', 'iphoneSE']) {
       const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, dev);
       await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const p = document.querySelector('.sc-pop').getBoundingClientRect(), k = document.querySelector('.orb-pick').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
-        return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-b').innerText };
+        return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, alto: innerHeight, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-b').innerText };
       });
-      ok(r.sotto && r.top < 140 && r.h <= 76 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in alto ' + JSON.stringify(r));
+      ok(r.sotto && r.alto - r.bottom >= 0 && r.alto - r.bottom < 40 && r.h <= 76 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in fondo ' + JSON.stringify(r));
       ok(!r.copre, dev + ': copre «Scegli il file»');
       ok(r.b.length === 2 && r.b.every(x => x >= 40), dev + ': pulsanti ' + r.b);
       ok(/ · /.test(r.testo) && r.testo.length > 20, dev + ': manca il nome dello strumento');
       await page.mouse.wheel(0, 900); await page.waitForTimeout(500);
-      ok(await page.evaluate(() => document.querySelector('.sc-pop').getBoundingClientRect().bottom < 0), dev + ': la striscia segue lo scorrimento');
+      ok(!(await page.locator('.sc-pop').count()), dev + ': la striscia segue lo scorrimento');
       // toccare la frase apre lo strumento
-      await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
+      await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
       const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-b').click(); await page.waitForTimeout(600);
       ok(await page.evaluate(id => location.hash === '#' + id && !document.querySelector('.sc-pop'), k), dev + ': toccare la striscia non apre ' + k);
       await ctx.close();
@@ -201,8 +201,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await page.evaluate(i => { location.hash = i; }, id); await page.waitForTimeout(500);
       await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 }).catch(() => { });
       ok(await page.locator('.sc-pop').count(), 'non compare in #' + id); await page.waitForTimeout(600);   // fine dell'entrata
-      const r = await page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect(); return p.top >= t.bottom - 1 && p.top < t.bottom + 20; });
-      ok(r, 'in #' + id + ' non sta sotto la barra');
+      const r = await page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(), t = document.querySelector('#main .toolhead').getBoundingClientRect(); return p.top >= t.bottom && p.bottom <= innerHeight; });
+      ok(r, 'in #' + id + ' copre il titolo');
       await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
     }
     // negli strumenti no: entrandoci si chiude, e passato l'intervallo non torna
@@ -231,6 +231,23 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const male = r.filter(x => x.tagliato || !x.intera || !x.dentro || x.h > 76);
     ok(!male.length, 'frasi che non stanno nella striscia: ' + male.map(x => x.id + ' ' + x.h + 'px').join(', '));
     await ctx.close();
+  });
+
+  await prova('al telefono il «Lo sapevi?» non copre mai il titolo della pagina, e su 320 px la pagina non esce dallo schermo', async () => {
+    for (const v of ['iphoneSE', 'iphone13', 'w320']) {
+      const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA }, v);
+      for (const id of ['', 'compiti', 'progetti', 'attivita', 'ricette']) {
+        await page.evaluate(h => { location.hash = h; }, id); await page.waitForSelector(id ? '#main > .tool.page h1' : '#main .orb-hero h1'); await page.waitForTimeout(300);
+        const r = await page.evaluate(async () => {
+          document.querySelector('.sc-pop')?.remove(); const el = file360.Scoperta.mostra('unisci'); await Promise.all(el.getAnimations().map(a => a.finished));
+          const a = el.getBoundingClientRect(), t = [...document.querySelectorAll('#main > :not(.riposo) h1')].find(x => x.checkVisibility()).getBoundingClientRect();
+          return { sotto: a.top >= t.bottom, dentro: a.top >= 0 && a.bottom <= innerHeight && a.left >= 0 && a.right <= innerWidth, largo: document.documentElement.scrollWidth, schermo: screen.width };
+        });
+        ok(r.sotto && r.dentro, `${v}, «${id || 'home'}»: il suggerimento copre il titolo o esce dallo schermo ${JSON.stringify(r)}`);
+        ok(r.largo <= r.schermo, `${v}, «${id || 'home'}»: la pagina è larga ${r.largo} px su ${r.schermo}`);
+      }
+      await ctx.close();
+    }
   });
 
   await b.close(); console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);

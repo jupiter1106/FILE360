@@ -489,7 +489,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     'button',
     {
       class: 'btn sm',
-      'aria-label': 'Seleziona tutto',
+      title: 'Seleziona tutto', // (il nome per il lettore di schermo è la scritta che si vede: «Tutte» sul telefono)
       onclick: () => {
         tutte().forEach(e => sel.add(e.key));
         updSel();

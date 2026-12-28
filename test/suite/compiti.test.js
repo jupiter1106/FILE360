@@ -15,6 +15,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   process.on('exit', () => srv.kill());
   const br = await chromium.launch();
   const ctxA = await br.newContext(), ctxB = await br.newContext();
+  // PONTE=1: senza il servizio sul sito, come online senza database (i computer si incontrano su MQTT, qui locale)
+  if (process.env.PONTE === '1') for (const c of [ctxA, ctxB]) await c.addInitScript(p => { window.FILE360_RETE_PONTI = p; }, [`ws://127.0.0.1:${PORTA}/mqtt`]);
   let fallito = 0;
   const prova = async (nome, f) => { const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n')[0]}`); } };
   // una pagina leggera (niente strumenti aperti); la rete si avvia da sola solo dopo qualche secondo: qui subito
@@ -121,6 +123,48 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pb2.evaluate(async ([c, d]) => file360.Compiti.ricevi({ cp: { compito: c }, da: d, nome: 'A' }), [vecchio, dA]);
     ok(await pb2.evaluate(via, id) && !(await pb.evaluate(salvato, id)), 'un aggiornamento vecchio ha fatto ricomparire il compito eliminato');
     await pb2.close();
+  });
+
+  await prova('B è chiuso: nei Compiti di A si vede «In attesa di conferma» (scheda e dettaglio); B riapre, conferma, e sparisce da solo', async () => {
+    await pb.close();
+    await pa.evaluate(() => { sessionStorage.setItem('f360-cp-filtro', 'dati'); location.hash = '#compiti'; });
+    await pa.waitForSelector('.cp-elenco', { timeout: 20000 });
+    const id = await crea(pa, 'Visto Viola', dB);
+    ok(await pa.locator('.cp-att').count() === 0, 'l’attesa si vede subito, prima ancora di dare il tempo alla conferma');
+    const carta = pa.locator(`.cp-card[data-id="${id}"]`);
+    await carta.locator('.cp-att').waitFor({ timeout: 15000 });
+    ok(/In attesa di conferma/.test(await carta.innerText()), 'manca il testo');
+    ok(/non l'ha ancora ricevuto|nella cassetta/.test(await carta.locator('.cp-att').getAttribute('title')), 'l’attesa non dice perché');
+    await carta.click(); await pa.waitForSelector('.cp-det .cp-att-det p', { timeout: 5000 });
+    await pa.locator('.cp-det textarea[aria-label="Commento"]').fill('sto scrivendo');
+    pb = await apri(ctxB); await accendi(pb); await compiti(pb);
+    await finche(pb, salvato, id, { timeout: 60000 });
+    await finche(pa, () => !document.querySelector('.cp-att-det p') && !document.querySelector('.cp-card .cp-att'), null, { timeout: 40000 }).catch(() => { throw new Error('dopo la conferma l’attesa resta scritta'); });
+    ok(await pa.locator('.cp-det textarea[aria-label="Commento"]').inputValue() === 'sto scrivendo', 'la conferma ha cancellato il commento che stavi scrivendo');
+  });
+
+  await prova('B ha file360 chiuso ma gli avvisi accesi: il compito lo sveglia una volta sola, e resta in coda finché non conferma', async () => {
+    if (process.env.PONTE === '1') return;   // senza servizio sul sito gli avvisi non ci sono
+    await pa.close(); await pb.close();
+    await ctxA.route('**/api/cassetta/**', r => r.fulfill({ json: { attivo: false } }));
+    let sveglie = 0;
+    await ctxA.route('**/api/rete/', async r => {
+      const b = r.request().postDataJSON?.() || {};
+      if (b.op === 'manda' && b.a === dB && b.sveglia) sveglie++;
+      const x = await r.fetch(), j = await x.json();
+      for (const m of j.membri || []) if (m.d === dB) { m.push = true; m.seen = 0; }
+      return r.fulfill({ response: x, json: j });
+    });
+    pa = await apri(ctxA); await accendi(pa); await compiti(pa);
+    await finche(pa, d => file360.Rete.membri.some(m => m.d === d && file360.Rete.statoDi(m) === 'avviso'), dB, { timeout: 20000 });
+    const id = await crea(pa, 'Sveglia Rosa', dB);
+    await pa.waitForTimeout(9000);
+    ok(sveglie === 1, 'avvisi mandati: ' + sveglie);
+    ok(await inCoda(pa) === 1, 'il compito non è più in coda');
+    await ctxA.unroute('**/api/rete/');
+    pb = await apri(ctxB); await accendi(pb); await compiti(pb);
+    await finche(pb, salvato, id, { timeout: 60000 });
+    ok(await codaVuota(pa), 'la conferma non arriva');
   });
 
   await br.close(); srv.kill();

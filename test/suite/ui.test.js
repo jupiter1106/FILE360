@@ -749,6 +749,48 @@ test('PDF in Word da scansione: la copia del documento d’identità resta un’
   ok(r.text, 'manca il testo della delega');
   ok(r.body && r.date && Math.abs(r.date - r.body) <= 1, `la data (${r.date} pt) non è grande come il testo (${r.body} pt) ` + JSON.stringify(r.dbg));
 });
+// relazione di due pagine: un grafico a barre, una tabella con i soli filetti orizzontali e una colonna ombreggiata, due colonne vicine, numeri 7 e 8
+const relazioneConGrafico = async () => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), blu = rgb(0.1, 0.25, 0.5), nero = rgb(0, 0, 0);
+  const P = [0, 1].map(() => d.addPage([595, 842])), t = (p, s, x, y, size = 10) => p.drawText(s, { x, y, size, font: f });
+  P.forEach((p, i) => { t(p, 'Relazione annuale sulle vendite', 60, 805, 9); t(p, String(7 + i), 530, 30, 9); });
+  const riga = 'Le vendite del periodo sono cresciute in tutte le zone servite, come mostra il grafico seguente.';
+  for (let i = 0; i < 4; i++) t(P[0], riga, 60, 770 - i * 13);
+  const val = [120, 180, 90, 210, 150, 60]; for (let v = 0; v <= 200; v += 50) { P[0].drawLine({ start: { x: 100, y: 480 + v }, end: { x: 520, y: 480 + v }, thickness: 0.5, color: rgb(0.7, 0.7, 0.7) }); t(P[0], String(v), 76, 477 + v, 8); }
+  val.forEach((v, i) => { P[0].drawRectangle({ x: 120 + i * 66, y: 480, width: 40, height: v, color: blu }); t(P[0], 'Zona ' + 'ABCDEF'[i], 126 + i * 66, 466, 8); });
+  for (let i = 0; i < 3; i++) t(P[0], 'Dopo il grafico il testo continua e si può ancora modificare parola per parola, come sempre.', 60, 430 - i * 13);
+  const righe = [['Prodotto', 'Pezzi', 'Importo'], ['Carta per stampanti', '1.250', '3.400,50'], ['Penne e matite', '980', '1.215,00'], ['Cartelle sospese', '410', '2.870,25'], ['Buste imbottite', '75', '188,90']];
+  P[0].drawRectangle({ x: 300, y: 340 - righe.length * 20, width: 100, height: righe.length * 20, color: rgb(0.85, 0.85, 0.85) });
+  righe.forEach((r, i) => { const y = 340 - i * 20; P[0].drawLine({ start: { x: 60, y }, end: { x: 520, y }, thickness: 0.8, color: nero }); t(P[0], r[0], 64, y - 14); t(P[0], r[1], 392 - f.widthOfTextAtSize(r[1], 10), y - 14); t(P[0], r[2], 514 - f.widthOfTextAtSize(r[2], 10), y - 14); });
+  P[0].drawLine({ start: { x: 60, y: 240 }, end: { x: 520, y: 240 }, thickness: 0.8, color: nero });
+  const varie = ['visto il regolamento europeo del 2021 sui fondi', 'considerata la nota del ministero competente', 'ritenuto di dover procedere senza altri rinvii', 'sentita la commissione tecnica in seduta', 'tenuto conto delle osservazioni ricevute', 'acquisito il parere favorevole degli uffici', 'richiamata la delibera della giunta in materia'];
+  const larga = (parola, x) => { for (let i = 0; i < 30; i++) { const ws = `${parola}${i} ${varie[(i * 3 + parola.length) % 7]}`.split(' '), w = ws.reduce((a, q) => a + f.widthOfTextAtSize(q, 9), 0), sp = (236 - w) / (ws.length - 1); let xx = x; for (const q of ws) { t(P[1], q, xx, 760 - i * 13, 9); xx += f.widthOfTextAtSize(q, 9) + sp; } } };
+  larga('sinistra', 55); larga('destra', 300);
+  return Buffer.from(await d.save());
+};
+test('PDF in Word: il grafico è una sola immagine con le sue scritte, la tabella con i soli filetti ha righe e colonne vere, le due colonne vicine restano in ordine, il numero di pagina riparte da quello del PDF', async b => {
+  const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'relazione.pdf', mimeType: 'application/pdf', buffer: await relazioneConGrafico() }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const buf = require('fs').readFileSync(await dl.path()); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), d = await z.file('word/document.xml').async('string'), testo = x => [...x.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(m => m[1]).join('');
+    const tab = (d.match(/<w:tbl>[\s\S]*?<\/w:tbl>/) || [''])[0], piede = z.file('word/footer1.xml') ? await z.file('word/footer1.xml').async('string') : '';
+    return { grafici: (d.match(/descr="Grafico /g) || []).length, corpo: testo(d.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, '')), righe: [...tab.matchAll(/<w:tr>[\s\S]*?<\/w:tr>/g)].map(m => [...m[0].matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map(c => testo(c[0]))),
+      ombra: (tab.match(/w:fill="D[89]D[89]D[89]"/g) || []).length, inizio: (d.match(/<w:pgNumType w:start="(\d+)"/) || [])[1], campo: /w:instr=" PAGE "/.test(piede), salti: (d.match(/<w:pageBreakBefore\/>/g) || []).length };
+  }, buf.toString('base64'));
+  ok(r.grafici === 1 && !/Zona [A-F]/.test(r.corpo), `grafici ${r.grafici}, scritte del grafico nel testo: ${/Zona [A-F]/.test(r.corpo)}`);
+  ok(/Dopo il grafico il testo continua/.test(r.corpo), 'manca il testo dopo il grafico');
+  ok(r.righe.length === 5 && r.righe[3].join('|') === 'Cartelle sospese|410|2.870,25', 'tabella: ' + JSON.stringify(r.righe));
+  ok(r.ombra === 5, 'celle ombreggiate: ' + r.ombra);
+  const sin = [...r.corpo.matchAll(/(sinistra|destra)(\d+)/g)].map(m => m[1][0] + m[2]); ok(sin.join() === [...Array(30).keys()].map(i => 's' + i).concat([...Array(30).keys()].map(i => 'd' + i)).join(), 'ordine delle colonne: ' + sin.join());
+  ok(r.inizio === '7' && r.campo, `numero di pagina: inizio ${r.inizio}, campo ${r.campo}`);
+  ok(r.salti === 1, 'pagine: ' + (r.salti + 1));
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => ({ t: p.textContent.replace(/[\s\u200b]+/g, ' ').trim(), lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1 })));
+  ok(v.length === 2 && v.every((x, i) => new RegExp(`Relazione annuale sulle vendite ?${7 + i}`).test(x.t) && !x.lunga), 'anteprima: ' + JSON.stringify(v.map(x => [x.t.slice(0, 60), x.lunga])));
+});
 test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
   const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
   await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-q-in', { timeout: 15000 });
@@ -2407,7 +2449,7 @@ test('Organizza › selezione veloce su 300 pagine: «Seleziona tutto», Maiusc+
   await page.evaluate(() => { location.hash = 'ordina'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
   await page.locator('.tool .dz-input').first().setInputFiles(require('../lib').fx('lungo-300.pdf')); await page.waitForSelector('.cards .card .ord-chk', { timeout: 60000 }); await page.waitForTimeout(600);
   const cards = page.locator('.cards .card'), nSel = () => page.locator('.cards .card.sel').count();
-  await page.locator('.ord-selbar > button[aria-label="Seleziona tutto"]').click(); ok(await nSel() === 300, 'seleziona tutto');
+  await page.locator('.ord-selbar > button[title="Seleziona tutto"]').click(); ok(await nSel() === 300, 'seleziona tutto');
   ok(/300 di 300/.test(await page.locator('.ord-count').innerText()), 'conteggio');
   await page.keyboard.press('Escape'); ok(await nSel() === 0, 'Esc');
   const t0 = Date.now(); await cards.nth(2).click(); await cards.nth(9).click({ modifiers: ['Shift'] }); ok(await nSel() === 8, 'Maiusc+clic: ' + await nSel());

@@ -19,6 +19,13 @@ const caratteri = f => `"${f}"${/^calibri$/i.test(f) ? ',Carlito' : ''},${RIPIEG
 const EVIDENZIA = { lightGray: '#c0c0c0', darkGray: '#808080', green: '#0f0', darkYellow: '#808000' };
 const GIUSTEZZA = { both: 'justify', center: 'center', right: 'right' };
 
+let pennello = null;
+function larghezzaMedia(testo, stile, f) {
+  pennello ||= document.createElement('canvas').getContext('2d');
+  pennello.font = `${stile.fontStyle || 'normal'} ${stile.fontWeight || 400} ${stile.fontSize} ${caratteri(f)}`;
+  return pennello.measureText(testo).width / testo.length;
+}
+
 export async function apriFoglioWord(bytes) {
   await librerie('jszip');
   const z = await JSZip.loadAsync(bytes),
@@ -30,7 +37,8 @@ export async function apriFoglioWord(bytes) {
   const corpo = figlio(doc.documentElement, 'body'),
     sezione = figlio(corpo, 'sectPr'),
     foglio = figlio(sezione, 'pgSz'),
-    margini = figlio(sezione, 'pgMar');
+    margini = figlio(sezione, 'pgMar'),
+    primaDiversa = figlio(sezione, 'titlePg');
   const M = Object.fromEntries(['top', 'right', 'bottom', 'left'].map(l => [l, pt(val(margini, l))]));
   const W = pt(val(foglio, 'w')),
     H = pt(val(foglio, 'h'));
@@ -48,7 +56,7 @@ export async function apriFoglioWord(bytes) {
   );
   const [testa, piede] = await Promise.all(
     ['headerReference', 'footerReference'].map(n => {
-      const r = figlio(sezione, n);
+      const r = figli(sezione, n).find(x => val(x, 'type') === 'default');
       return r && leggi(dove.get(r.getAttribute('r:id')));
     }),
   );
@@ -128,17 +136,19 @@ export async function apriFoglioWord(bytes) {
         textDecoration: [p('u') && 'underline', p('strike') && 'line-through'].filter(Boolean).join(' '),
         color: p('color') ? '#' + val(p('color')) : '',
         background: ev ? EVIDENZIA[ev] || ev : p('shd') ? '#' + val(p('shd'), 'fill') : '',
-        // caratteri stretti (w:w): in media una lettera è larga mezzo corpo
-        letterSpacing: p('spacing') ? px(pt(val(p('spacing')))) : stretto < 100 ? px((stretto / 100 - 1) * sz * 0.5) : '',
       };
     let testo = '';
     const fuori = [];
     for (const c of r.children) {
       if (c.localName === 't') testo += campo || c.textContent;
       else if (c.localName === 'tab') testo += '\t';
+      else if (c.localName === 'br') testo += '\n';
       else if (c.localName === 'drawing') fuori.push(disegno(c));
       else if (c.localName === 'AlternateContent') fuori.push(disegno(tutti(c, 'drawing')[0]));
     }
+    // spazio fra le lettere, più i caratteri stretti (w:w): si toglie a ogni lettera la sua parte della larghezza vera del testo
+    const aria = pt(val(p('spacing'))) + (stretto < 100 && testo ? (stretto / 100 - 1) * larghezzaMedia(testo, stile, f || font) : 0);
+    if (aria) stile.letterSpacing = px(aria);
     return testo ? [h('span', { style: stile }, testo), ...fuori] : fuori;
   }
   function paragrafo(p) {
@@ -169,8 +179,11 @@ export async function apriFoglioWord(bytes) {
         style: {
           paddingTop: px(pt(val(sp, 'before'))),
           paddingLeft: px(pt(val(ind, 'left'))),
+          paddingRight: px(pt(val(ind, 'right'))),
           textIndent: px(prima),
           textAlign: GIUSTEZZA[val(figlio(pr, 'jc'))] || '',
+          // giustificando, Word stringe un poco gli spazi pur di far stare un'altra parola nella riga
+          wordSpacing: val(figlio(pr, 'jc')) === 'both' ? '-.04em' : '',
           lineHeight: val(sp, 'lineRule') === 'exact' ? px(pt(riga)) : riga ? 'normal' : interlinea * 1.17,
           fontSize: px(sz),
           ...(tab >= 0 && { display: 'flex', justifyContent: 'space-between' }),
@@ -230,14 +243,22 @@ export async function apriFoglioWord(bytes) {
     gruppi.at(-1).push(c);
   }
   quante = gruppi.length;
+  const prima = +(val(figlio(sezione, 'pgNumType'), 'start') || 1);
   const ripetuto = (x, lato) =>
-    x && h('div', { style: { position: 'absolute', [lato]: '22.7px', left: px(M.left), width: px(W - M.left - M.right) } }, blocchi(x.documentElement));
+    x &&
+    h(
+      'div',
+      {
+        style: { position: 'absolute', [lato]: px(pt(val(margini, lato === 'top' ? 'header' : 'footer'))), left: px(M.left), width: px(W - M.left - M.right) },
+      },
+      blocchi(x.documentElement),
+    );
   return {
     W,
     H,
     font,
     pagine: gruppi.map((g, i) => {
-      pagina = i + 1;
+      pagina = i + prima;
       return h(
         'div',
         {
@@ -250,8 +271,8 @@ export async function apriFoglioWord(bytes) {
             fontSize: px(corpoPt),
           },
         },
-        ripetuto(testa, 'top'),
-        ripetuto(piede, 'bottom'),
+        // prima pagina diversa (titlePg): intestazione e piè di pagina cominciano dalla seconda
+        ...(i || !primaDiversa ? [ripetuto(testa, 'top'), ripetuto(piede, 'bottom')] : []),
         g.flatMap(c => (c.localName === 'tbl' ? tabella(c) : paragrafo(c))),
       );
     }),
