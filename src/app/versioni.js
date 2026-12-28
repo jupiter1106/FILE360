@@ -34,6 +34,14 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.58.1',
+    nome: 'Animazioni intere',
+    data: '2026-12-28',
+    punti: [
+      ['corretto', 'Le animazioni degli strumenti nella pagina iniziale si vedono intere e centrate su ogni schermo: sul telefono erano tagliate ai lati.'],
+    ],
+  },
+  {
     v: '2.58',
     nome: 'Come l’avevi lasciato',
     data: '2026-12-28',
