@@ -135,6 +135,8 @@ export class Viewer {
       }
       if (disegna) lazyThumb(this.doc.pdfjs, i, b.querySelector('canvas'), 96, 128);
     }
+    // chi le cambia (Modifica: le pagine con le modifiche) rifà le sue dopo
+    if (disegna) this.dopoFascia?.();
   }
   // lo stesso documento dopo un passaggio: si cambia sotto gli occhi, senza rifare il visore (chi chiama chiude quello di prima)
   // prima la pagina che si guarda; le miniature, che impegnano lo stesso motore, subito dopo

@@ -169,6 +169,33 @@ async function commentato(giro = 0) {
     ok(await p.evaluate(() => getComputedStyle(document.querySelector('.an-row.sel')).position !== 'fixed' && !document.querySelector('.an-foglio-t')), 'pannello anche sul computer');
   });
 
+  // gli stati nel file: chi, che cosa, a chi risponde (come li scrive Acrobat)
+  const stati = async p => { const u = await p.evaluate(() => Array.from(file360.Flow.current().bytes)), pdf = await PDFDocument.load(Uint8Array.from(u)), v = (d, k) => d.lookup(PDFName.of(k)); return pdf.getPage(0).node.Annots().asArray().map(r => [String(r), pdf.context.lookup(r)]).filter(([, d]) => d.has(PDFName.of('State')) || v(d, 'NM')?.decodeText() === 'a-1').map(([r, d]) => ({ r, s: v(d, 'State')?.decodeText(), m: v(d, 'StateModel')?.decodeText(), di: v(d, 'T').decodeText(), su: String(d.get(PDFName.of('IRT')) || ''), f: v(d, 'F').asNumber() })); };
+  await prova('risolto e riaperto: lo stato di Acrobat si vede, si cambia e resta nel file; il filtro mostra solo gli aperti', async () => {
+    const p = await apri('desk1280'), nota = riga(p, 'Il prezzo'), vista = p.locator('[aria-label="Quali commenti vedere"] button');
+    ok(/Accettato · Anna Verdi · 0?1\/12\/2026/.test(await nota.innerText()), await nota.innerText()); ok((await vista.allInnerTexts()).join() === 'Tutti (4),Aperti (4)', (await vista.allInnerTexts()).join());
+    await nota.getByRole('button', { name: 'Segna come risolto: Nota' }).click(); ok(/Risolto/.test(await nota.innerText()) && !/Accettato/.test(await nota.innerText()), await nota.innerText());
+    // si annulla e si rifà come il resto
+    await p.locator('.side button', { hasText: 'Annulla' }).first().click(); ok(/Accettato/.test(await nota.innerText()), 'annulla'); await p.locator('.side button', { hasText: 'Ripeti' }).first().click();
+    await vista.nth(1).click(); ok((await vista.nth(1).innerText()) === 'Aperti (3)' && (await p.locator('.an-gia').count()) === 3 && !(await nota.count()), 'filtro'); if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/commenti-desk.png` });
+    await applica(p); ok((await p.evaluate(() => file360.Flow.current().label)) === '1 commento risolto', await p.evaluate(() => file360.Flow.current().label));
+    let l = await stati(p); const base = l.find(x => !x.s), mio = l.find(x => x.di === 'Zoe Prova'); ok(mio?.s === 'Completed' && mio.m === 'Review' && mio.su === base.r && mio.f === 30, JSON.stringify(l));
+    // riaperto lo strumento: è risolto, da chi; si riapre, e lo stato nuovo risponde a quello di prima
+    await p.locator('.modal.res').getByRole('button', { name: 'Torna al documento' }).click(); await p.evaluate(() => file360.Flow.go('numeri')); await p.waitForSelector('.stage .ws .btn-run'); await p.waitForTimeout(500); await p.evaluate(() => file360.Flow.go('annota')); await p.waitForFunction(() => /Risolto · Zoe Prova/.test(document.querySelector('.an-list')?.innerText || ''), null, { timeout: 15000 });
+    if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/commenti-desk2.png` });
+    await nota.getByRole('button', { name: 'Riapri: Nota' }).click(); ok((await vista.nth(1).innerText()) === 'Aperti (4)', 'riaperto'); const n = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(n => file360.Flow.state().n > n, n);
+    l = await stati(p); const poi = l.find(x => x.s === 'None'); ok(poi?.su === mio.r || poi?.su === l.find(x => x.s === 'Completed').r, JSON.stringify(l)); ok(!p.errs.length, p.errs.join('\n'));
+  });
+  await prova('risolti dal telefono, anche 320 px: segnato uno, il pannello passa al prossimo aperto; finiti, lo dice', async () => {
+    for (const v of ['w320', 'iphone13']) {
+      const p = await apri(v), vista = p.locator('[aria-label="Quali commenti vedere"] button'); await vista.nth(1).tap(); await p.locator('.an-gia .an-head .linkbtn').first().tap(); await p.waitForSelector('.an-foglio-t'); await p.waitForTimeout(500);
+      const piccoli = await p.locator('.an-row.sel button').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(b => b.width < 40 || b.height < 40 || b.right > innerWidth).length); ok(!piccoli, `${v}: ${piccoli} pulsanti piccoli`); if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/commenti-${v}.png` });
+      for (let i = 4; i > 0; i--) { ok((await p.locator('.an-foglio-t b').innerText()).endsWith(` di ${i}`), `${v}, ${i}: ` + (await p.locator('.an-foglio-t b').innerText())); await p.locator('.an-row.sel button[aria-label^="Segna come risolto"]').tap(); await p.waitForTimeout(300); }
+      ok(!(await p.locator('.an-foglio-t').count()) && /sono tutti risolti/.test(await p.locator('.an-list').innerText()) && (await vista.nth(1).innerText()) === 'Aperti (0)', v + ': ' + (await p.locator('.an-list').innerText()));
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la pagina scorre di lato'); ok(!p.errs.length, p.errs.join('\n')); await closeAll();
+    }
+  });
+
   await closeAll(); await b.close(); fatti.forEach(f => fs.rmSync(f, { force: true }));
   if (fallito) process.exit(1);
 })();

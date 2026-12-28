@@ -63,15 +63,61 @@ export function oscuraRifai(os) {
     os.boxes[i] = os.boxes[i].filter(b => b.manual || mosse.get(b) !== 1);
   }
   /* auto.rifai: { aree, fatto: il PDF che il passaggio aveva dato, tenute: pagina → la stessa in «fatto», allora(i): il testo
-     di prima di quella pagina } → come redactAuto, più { com: aree e scelte, per la matita } */
+     di prima di quella pagina, null: le aree sono già giuste } → come redactAuto, più { com: aree e scelte, per la matita } */
   async function rifai() {
     const { aree, tenute, allora } = os.auto.rifai;
     os.metti(aree);
     os.tenute = tenute;
-    for (let i = 0; i < os.N; i++) if (os.boxes[i].length && !tenute.has(i)) await segui(i, await allora(i));
+    if (allora) {
+      for (let i = 0; i < os.N; i++) if (os.boxes[i].length && !tenute.has(i)) await segui(i, await allora(i));
+    } else
+      // corrette a mano nella finestra di controllo: sono quelle, e basta. Alle nuove manca il colore che hanno sotto
+      for (const [i, l] of os.boxes.entries()) {
+        const nuove = l.filter(b => !b.bg);
+        os.boxes[i] = l.filter(b => b.bg);
+        await os.addBoxes(i + 1, nuove);
+      }
     const com = os.com();
     os.st.report = false; // il rapporto c'era già, e qui non si vedrebbe
     return { ...(await os.run()), com };
   }
-  os.rifai = rifai;
+  /* lo stesso oscuramento su un altro file (altri-file.js). auto.simili: { aree, allora(i) } del documento su cui è stato fatto.
+     Gli stessi tipi di dati si cercano da capo; le parole scelte a una a una si coprono ovunque compaiano, e se nella pagina non
+     ci sono si copre lo stesso punto (nei moduli tutti uguali il nome cambia, il posto no); le aree disegnate stanno dove erano */
+  async function simili() {
+    const { aree, allora } = os.auto.simili,
+      scelte = aree.map(l => l.filter(b => !b.cat)),
+      cats = [...new Set(aree.flat().flatMap(b => b.cat || []))];
+    // fatto prima che il passaggio ricordasse i tipi scelti: si guardano le aree
+    os.st.trovati ||= { si: cats, no: [], solo: !cats.length };
+    for (const [i, l] of scelte.slice(0, os.N).entries()) {
+      await os.addBoxes(
+        i + 1,
+        l.map(({ id, bg, ...b }) => b),
+      );
+      if (os.boxes[i].length) await segui(i, await allora(i));
+    }
+    const frasi = new Set(scelte.flat().flatMap(b => (b.t && os.keyOf(b.t).length >= 3 ? [b.t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')] : [])));
+    for (let p = 1; frasi.size && p <= os.N; p++)
+      for (const f of frasi)
+        for (const l of dove(await os.indexOf(p), f))
+          if (!l.every(q => coperto(q, os.boxes[p - 1])))
+            await os.addBoxes(
+              p,
+              os.joinBoxes(l).map((q, j) => ({ ...q, t: j ? undefined : f })),
+            );
+    if (os.st.trovati.si.length || !os.st.trovati.solo) {
+      await os.findPii();
+      if (os.pii?.items.some(i => i.on)) {
+        os.quietAdd = true;
+        await os.addPii();
+        os.quietAdd = false;
+      }
+    }
+    const com = os.com();
+    os.st.report = false;
+    if (!os.boxes.some(l => l.length) && !(os.st.clean && os.outside.hits.length)) return { outs: [], none: true, com };
+    return { ...(await os.run()), com };
+  }
+  Object.assign(os, { rifai, simili });
 }

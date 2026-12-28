@@ -2044,6 +2044,112 @@ test('Modifica › mentre scrivi il testo sotto scende subito, e quando la pagin
   }));
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('Modifica › cancellando, il testo passato alla pagina dopo torna su mentre scrivi (anche il seguito del paragrafo, al cursore); Canc su un paragrafo scelto fa tornare su il resto', async b => {
+  let { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  const prima = await pagineDiTesto(page), righe = n => Array.from({ length: n }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' ');
+  const scrivi = async (key, testo) => {
+    await page.evaluate(k => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === k) || md.convertBlock(0, k); md.selId = A.id; md.startTextEdit(A); }, key); await page.waitForTimeout(250);
+    await page.keyboard.press('Control+End'); await page.keyboard.insertText(' ' + testo); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 }); await page.waitForTimeout(600);
+  };
+  const fermo = () => page.waitForFunction(() => !window.__ed.md.flussoInCorso && !window.__ed.md.tasti, null, { timeout: 15000 });
+  // 1) il paragrafo è tanto lungo che passa anche lui in parte alla pagina 2; cancellando dalla fine, il suo seguito torna su
+  //    mentre si scrive ancora, e si continua a scrivere dove si era
+  await scrivi('0:2', righe(48));
+  const catena = id => page.evaluate(id => { const md = window.__ed.md; return md.items.flatMap((L, pi) => L.filter(i => i.type === 'text' && (i.id === id || i.segue === id)).map(i => [pi, i.y, md.textOf(i.runs)])).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).join(' ').replace(/\s+/g, ' ').trim(); }, id);
+  const s1 = await page.evaluate(() => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === '0:2'); return { id: A.id, t0: md.textOf(A.runs), seguito: md.items[1].filter(i => i.segue === A.id).map(i => md.textOf(i.runs).length), c0: md.items[1].filter(i => i.segue === A.id).map(i => md.textOf(i.runs)).join(' ') }; });
+  ok(s1.seguito.length === 1 && s1.seguito[0] > 300, 'il paragrafo non è passato in parte alla pagina 2: ' + JSON.stringify(s1));
+  await page.evaluate(id => { const md = window.__ed.md, A = md.find(id).it; md.selId = A.id; md.startTextEdit(A); }, s1.id); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End');
+  for (let i = 0; i < 500; i++) await page.keyboard.press('Backspace');
+  await page.waitForTimeout(600); await fermo(); await page.waitForTimeout(300);
+  const s2 = await page.evaluate(id => { const md = window.__ed.md, e = md.editing; return { scrivendo: e?.it.id === id, seguito: md.items[1].filter(i => i.segue === id).map(i => md.textOf(i.runs).length) }; }, s1.id);
+  ok(s2.scrivendo && s2.seguito.length === 1 && s2.seguito[0] < s1.seguito[0] - 300, 'cancellando il seguito non è tornato su (o non si scrive più): ' + JSON.stringify([s1, s2]));
+  await page.keyboard.type(' QUI', { delay: 15 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo(); await page.waitForTimeout(400);
+  const dopo = await pagineDiTesto(page), atteso = (s1.t0.slice(0, -500) + ' QUI ' + s1.c0).replace(/\s+/g, ' ').trim(), letto = await catena(s1.id);
+  ok(letto === atteso, 'il paragrafo non si legge nell’ordine giusto: ' + JSON.stringify([letto.length, atteso.length, letto.slice(-700), atteso.slice(-700)]));
+  dopo.riquadri.forEach((L, pi) => L.forEach((x, k) => ok(!k || x.y >= L[k - 1].bot - 0.5, `pagina ${pi + 1}: «${x.t.slice(0, 30)}» si sovrappone a quello sopra`)));
+  // 2) Canc su un paragrafo scelto: il testo passato alle pagine dopo torna su, la pagina aggiunta sparisce; Ctrl+Z rimette tutto
+  ok(page.errs.length === 0, page.errs.join(' | '));
+  ({ page } = await open(b, 'desk1440')); await openTool(page, 'modifica', ['contratto.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  await scrivi('0:3', righe(16));
+  const c1 = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, giu: md.items.slice(1).flat().filter(i => i.flusso && md.textOf(i.runs).trim()).length }; });
+  ok(c1.N === 4 && c1.giu >= 3, 'il testo non è passato alle pagine dopo: ' + JSON.stringify(c1));
+  await page.evaluate(() => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === '0:3'); md.setMode('select'); md.selId = A.id; md.render(); document.activeElement?.blur?.(); }); await page.waitForTimeout(300);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(500); await fermo();
+  await page.waitForFunction(() => window.__ed.md.N === 3, null, { timeout: 10000 }).catch(() => {});
+  const c2 = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, giu: md.items.slice(1).flat().filter(i => i.flusso && md.textOf(i.runs).trim()).length }; });
+  ok(c2.N === 3 && c2.giu === 0, 'dopo Canc il testo non è tornato su: ' + JSON.stringify(c2));
+  const tolto = await pagineDiTesto(page);
+  tolto.riquadri.forEach((L, pi) => L.forEach((x, k) => ok(!k || x.y >= L[k - 1].bot - 0.5, `dopo Canc, pagina ${pi + 1}: «${x.t.slice(0, 30)}» si sovrappone a quello sopra`)));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(800); await fermo();
+  await page.waitForFunction(() => window.__ed.md.N === 4, null, { timeout: 10000 }).catch(() => {});
+  const c3 = await page.evaluate(() => { const md = window.__ed.md; return { N: md.N, giu: md.items.slice(1).flat().filter(i => i.flusso && md.textOf(i.runs).trim()).length }; });
+  ok(c3.N === 4 && c3.giu === c1.giu, 'Ctrl+Z dopo Canc non rimette il testo nelle pagine dopo: ' + JSON.stringify([c1, c3]));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › le miniature e la barra mostrano le pagine come sono con le modifiche; la pagina aggiunta ha il logo dell’intestazione e torna riaprendo con la matita', async b => {
+  const { PDFDocument } = require('pdf-lib'), fs = require('fs'), os = require('os'), path = require('path');
+  // il contratto con un logo in alto a destra in ogni pagina
+  const src = await PDFDocument.load(fs.readFileSync(fx('contratto.pdf'))), png = await src.embedPng(fs.readFileSync(fx('timbro.png')));
+  for (const p of src.getPages()) p.drawImage(png, { x: 470, y: 770, width: 60, height: 60 });
+  const file = path.join(os.tmpdir(), 'contratto-logo.pdf'); fs.writeFileSync(file, await src.save());
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []);
+  await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(file);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 3; i++) await window.__ed.md.ensurePage(i); });
+  // quanto è scura una miniatura nella fascia del testo (0 = bianca)
+  const pixel = n => page.evaluate(n => { const c = document.querySelectorAll('.v-th canvas')[n]; return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; }, n);
+  const diversi = (a, b) => { let k = 0; for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) > 40) k++; return k; },
+    scuri = a => { let k = 0; for (let i = Math.floor(a.length * 0.3 / 4) * 4; i < a.length * 0.9; i += 4) if (a[i] < 200) k++; return k; };
+  const m1 = await pixel(0);
+  await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.insertText(' ' + Array.from({ length: 16 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' ')); await page.keyboard.press('Escape');
+  await page.waitForTimeout(500); await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 });
+  // le miniature si rifanno a riposo, solo quelle delle pagine cambiate: anche la pagina aggiunta ha il suo testo
+  await page.evaluate(() => { const t = document.querySelector('.v-thumbs'); t.scrollTop = 1e4; });
+  await page.waitForFunction(() => document.querySelectorAll('.v-th[data-modificata]').length === 4, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const segnate = await page.evaluate(() => [...document.querySelectorAll('.v-th')].map(b => b.hasAttribute('data-modificata')));
+  ok(segnate.length === 4 && segnate.every(Boolean), 'le miniature delle pagine cambiate non sono state rifatte: ' + JSON.stringify(segnate));
+  const d1 = diversi(m1, await pixel(0)), m4 = scuri(await pixel(3));
+  ok(d1 > 150 && m4 > 60, 'le miniature non mostrano il testo come è adesso: ' + JSON.stringify({ d1, m4 }));
+  // la barra: quante pagine ha il documento con le modifiche
+  ok(await page.waitForFunction(() => /3 pagine, 4 con le modifiche/.test(document.querySelector('.db-name span')?.textContent), null, { timeout: 5000 }).then(() => true, () => false), 'la barra non dice le pagine con le modifiche: ' + await page.locator('.db-name span').innerText());
+  // il logo nella pagina aggiunta, allo stesso posto
+  const logo = await page.evaluate(async () => { const md = window.__ed.md, scuro = async n => { const pg = await md.doc.pdfjs.getPage(n), vp = pg.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise; const d = x.getImageData(470, 842 - 830, 60, 60).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 600) k++; return k; }; return [await scuro(3), await scuro(4)]; });
+  ok(logo[1] > 50 && Math.abs(logo[1] - logo[0]) < logo[0] * 0.1, 'la pagina aggiunta non ha il logo dell’intestazione: ' + JSON.stringify(logo));
+  // applicato e riaperto con la matita: la pagina aggiunta c'è ancora, con il suo testo
+  const testi = () => page.evaluate(() => { const md = window.__ed.md; return md.items.map(L => L.filter(i => i.type === 'text').map(i => md.textOf(i.runs)).join('|')); });
+  const prima = await testi();
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  await page.locator('.modal.res').getByRole('button', { name: 'Torna al documento' }).click(); await page.waitForTimeout(1200);
+  await page.evaluate(async () => { const { Passaggi } = await file360.carica('Passaggi'); Passaggi.cambia(file360.Flow.pila().at(-1)); });
+  await page.locator('.sl-pila-nota', { hasText: /ritocca e applica/ }).waitFor({ timeout: 20000 });
+  await page.waitForFunction(() => window.__ed?.md?.N === 4 && document.querySelectorAll('.v-th').length === 4, null, { timeout: 20000 }).catch(() => {});
+  const dopo = await testi();
+  ok(dopo.length === 4 && JSON.stringify(dopo) === JSON.stringify(prima), 'riaperto con la matita la pagina aggiunta non c’è: ' + JSON.stringify(dopo.map(t => t.slice(0, 60))));
+  // (la barra si aggiorna a riposo, una volta al secondo)
+  ok(await page.waitForFunction(() => /4 con le modifiche/.test(document.querySelector('.db-name span')?.textContent), null, { timeout: 5000 }).then(() => true, () => false), 'riaperto con la matita, la barra non dice le pagine con le modifiche: ' + await page.locator('.db-name span').innerText());
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › scansione: la pagina aggiunta in fondo ha la carta della scansione, non il bianco', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['lettera-scansione.pdf']);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 40000 }); await page.waitForTimeout(1200);
+  await page.evaluate(async () => { const md = window.__ed.md; for (let i = 0; i < 2; i++) await md.ensurePage(i); md.viewer.go(2); }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { const md = window.__ed.md, bs = md.pageData.get(1).blocks.filter(b => b.scan).sort((a, b) => a.y - b.y), A = md.convertBlock(1, bs[Math.floor(bs.length / 2)].key); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(300);
+  await page.keyboard.press('Control+End'); for (let i = 1; i <= 45; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('riga ' + i); }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => { const md = window.__ed.md; return !md.editing && !md.flussoInCorso && md.N === 3; }, null, { timeout: 60000 });
+  // la carta: in una zona senza testo, la pagina aggiunta ha lo stesso tono della scansione (e la sua grana), non il bianco
+  const t = await page.evaluate(async () => { const md = window.__ed.md, tono = async n => { const pg = await md.doc.pdfjs.getPage(n), vp = pg.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const x = c.getContext('2d'); await pg.render({ canvasContext: x, viewport: vp }).promise; const d = x.getImageData(0, c.height - 40, c.width, 30).data; let s = 0, s2 = 0, n2 = 0; for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; s2 += v * v; n2++; } const m = s / n2; return { m, dev: Math.sqrt(s2 / n2 - m * m) }; }; return [await tono(2), await tono(3)]; });
+  ok(t[1].m < 254 && Math.abs(t[1].m - t[0].m) < 6 && t[1].dev > 0.3, 'la pagina aggiunta non ha la carta della scansione: ' + JSON.stringify(t));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica › Invio in fondo a una pagina piena: il paragrafo nuovo passa alla pagina dopo e si continua a scrivere lì, come in Word', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
   await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
