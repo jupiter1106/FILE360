@@ -17,7 +17,8 @@ const TENUTE = 8; // pagine già pronte da tenere, per tornare indietro o rimett
 export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
   const testa = h('div', { class: 'xl-head' }),
     vista = h('div', { class: 'v-scroll', tabindex: '0', role: 'region', 'aria-label': 'Anteprima del documento Word' });
-  const pronte = new Map(); // pagina e scelte → { riquadro, chiudi, nota }
+  const pronte = new Map(), // pagina e scelte → { riquadro, chiudi, nota }
+    inCorso = new Map(); // la stessa pagina chiesta due volte si converte una volta sola
   let mostrata = 0, // la pagina che si guarda
     chiave = '', // quello che c'è a schermo
     turno = 0,
@@ -36,8 +37,12 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
     chiuso = true;
     viewer.destroy();
     pronte.forEach(x => x.chiudi());
-    motore?.w.then(w => w.terminate()).catch(() => {});
+    spegni();
   });
+  const spegni = () => {
+    motore?.w.then(w => w.terminate()).catch(() => {});
+    motore = null;
+  };
   const foglio = () => vista.querySelector('.fw-foglio');
   function misura() {
     const f = foglio();
@@ -80,7 +85,7 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
   const motoreOcr = () => {
     const k = [...st.langs].sort().join() + st.quality;
     if (motore?.k !== k) {
-      motore?.w.then(w => w.terminate()).catch(() => {});
+      spegni();
       motore = { k, w: makeOcrWorker(st.langs, OCR_QUALITY[st.quality].dpi) };
       motore.w.catch(() => (motore = null));
     }
@@ -126,6 +131,7 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
     };
   };
   function chiedi(p) {
+    if (chiave === 'chiedi' + p) return;
     chiave = 'chiedi' + p;
     intesta(p, 'scansione');
     avviso(
@@ -133,26 +139,37 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
       h('button', { class: 'btn', onclick: () => leggi(p) }, ic('ocr', 16), 'Leggi questa pagina'),
     );
   }
-  const leggi = p =>
-    withBusy(`Lettura della pagina ${p}…`, () => prepara(p, true, (f, t) => Busy.set(f, t && t[0].toUpperCase() + t.slice(1))), { cancellable: true }).then(
-      () => mostra(p),
-    );
+  const leggi = async p => {
+    await withBusy(`Lettura della pagina ${p}…`, () => prepara(p, true, (f, t) => Busy.set(f, t && t[0].toUpperCase() + t.slice(1))), {
+      cancellable: true,
+      onCancel: spegni,
+    });
+    mostra(p);
+  };
   const nome = (p, scansione) =>
     JSON.stringify([p, st.wordFont, st.wordImages, st.wordImages && st.overlap, scansione && [st.quality, st.fix, st.auto, st.improve, [...st.langs]]]);
-  async function prepara(p, scansione, progress = () => {}) {
+  function prepara(p, scansione, progress = () => {}) {
     const k = nome(p, scansione);
-    if (!pronte.has(k)) {
-      const x = await converti(p, scansione, progress);
-      if (chiuso) return x.chiudi();
-      pronte.set(k, x);
-      for (const [vecchia, y] of pronte) {
-        if (pronte.size <= TENUTE) break;
-        if (vecchia === chiave) continue;
-        y.chiudi();
-        pronte.delete(vecchia);
-      }
+    if (pronte.has(k)) return pronte.get(k);
+    if (!inCorso.has(k))
+      inCorso.set(
+        k,
+        converti(p, scansione, progress)
+          .then(x => tieni(k, x))
+          .finally(() => inCorso.delete(k)),
+      );
+    return inCorso.get(k);
+  }
+  function tieni(k, x) {
+    if (chiuso) return x.chiudi();
+    pronte.set(k, x);
+    for (const [vecchia, y] of pronte) {
+      if (pronte.size <= TENUTE) break;
+      if (vecchia === chiave) continue;
+      y.chiudi();
+      pronte.delete(vecchia);
     }
-    return pronte.get(k);
+    return x;
   }
   async function mostra(p) {
     const io = ++turno,
@@ -191,6 +208,12 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
   return {
     main,
     parti: () => requestAnimationFrame(() => viewer.render()),
+    // le pagine migliorate sono cambiate: i fogli fatti prima non valgono più
+    dimentica() {
+      pronte.forEach(x => x.chiudi());
+      pronte.clear();
+      chiave = '';
+    },
     // una scelta è cambiata, o la lettura anticipata è andata avanti
     aggiorna() {
       clearTimeout(attesa);

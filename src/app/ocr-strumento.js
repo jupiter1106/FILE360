@@ -135,6 +135,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       now = new Set(d.improved || []),
       changed = [...new Set([...was, ...now])].filter(p => was.has(p) !== now.has(p));
     src = d;
+    word?.dimentica();
     if (!changed.every(p => imp.held.has(p))) cache.clear();
     imp.held.clear();
     spec?.stop();
