@@ -2253,6 +2253,9 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .df-se{right:0;bottom:0;margin:0 -8px -8px 0;cursor:nwse-resize}
 @media (pointer:coarse){.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
 
+/* telefoni bassi (iPhone SE): «I più usati» su una riga sola che scorre di lato e l'invito per l'app più stretto: la home
+   resta entro 7 schermate (valutazione del 28/12, gruppo B) */
+@media (max-width:640px) and (max-height:620px){#orb-top .orb-bento{grid-template-rows:auto}.inst-tip{padding:8px 10px;gap:6px}}
 /* ---------- Invia file: il QR dello studio ---------- */
 /* barra degli strumenti del visore che scorre di lato (telefono e tablet): l'ultimo comando visibile sfuma, così si capisce
    che ce ne sono altri; lo spazio a destra lascia arrivare l'ultimo comando fuori dalla sfumatura */

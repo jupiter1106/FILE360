@@ -358,9 +358,9 @@ test('telefono: nessuno scorrimento laterale a 320 px e comandi principali di al
     ok(r.over <= 0, `«${id || 'home'}» scorre di lato di ${r.over} px`); ok(r.bad.length === 0, `«${id || 'home'}» comandi piccoli: ${r.bad.slice(0, 4).join(', ')}`);
   }
 });
-test('telefono: la home sta in 6 schermate su iPhone 13 e in 7,3 su iPhone SE, anche con l’invito a installare l’app, senza scorrimento laterale', async b => {
-  // il file unico non ha i testi del sito (domande, perché): sul sito si conta circa 0,3 schermate in più (iPhone 13 ≈5,9, SE ≈7,3)
-  for (const [dev, max] of [['iphone13', 6], ['iphoneSE', 7.3]]) {
+test('telefono: la home sta in 6 schermate su iPhone 13 e in 7 su iPhone SE, anche con l’invito a installare l’app, senza scorrimento laterale', async b => {
+  // il file unico non ha i testi del sito (domande, perché): sul sito si conta circa 0,3 schermate in più (iPhone 13 ≈5,9, SE ≈6,8)
+  for (const [dev, max] of [['iphone13', 6], ['iphoneSE', 7]]) {
     const { page } = await open(b, dev); await page.waitForTimeout(1500);
     // l'invito «Usala come un'app» compare solo in https (qui il server è http): se ne mette uno uguale a quello di InstallTip
     await page.evaluate(() => { const w = document.querySelector('section.wb'); if (!w || document.querySelector('.inst-tip')) return;
