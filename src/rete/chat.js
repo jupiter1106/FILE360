@@ -1,9 +1,28 @@
 import { Stato, carica } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
 import { nav } from '../app/navigazione.js';
-import { DB, ID, IMP, Rete, aadMsg, accetta, attese, chiama, cifra, evento, idSess, membri, mioNome, prossimo, rifiuta, ritmo, statoDi } from '../rete.js';
+import {
+  DB,
+  ID,
+  IMP,
+  Rete,
+  aadMsg,
+  accetta,
+  adesso,
+  attese,
+  chiama,
+  cifra,
+  evento,
+  idSess,
+  membri,
+  mioNome,
+  prossimo,
+  rifiuta,
+  ritmo,
+  statoDi,
+} from '../rete.js';
 import { inCoda, muta, togliAvviso } from './avvisi.js';
-import { MAX_C, cassettaAttiva, deposita, lontano, segnaLontano, viaCassetta } from './cassetta.js';
+import { MAX_C, cassettaAttiva, lontano, segnaLontano, viaCassetta } from './cassetta.js';
 import { manda } from './schermo.js';
 /* Rete dello studio: la chat (conversazioni, invio a una o più persone, compiti, spunte, pulsante dei messaggi) */
 /* ---------- chat dello studio: conversazioni con una persona, con un gruppo, con tutto lo studio ----------
@@ -136,67 +155,156 @@ export async function testoA(d, id, g, testo) {
   return r ? 'consegnato' : 'in coda';
 }
 
-/* ---------- compiti: gli aggiornamenti viaggiano come i messaggi (cifrati, con conferma, in coda o nella cassetta) ---------- */
-export async function giaVisto(id) {
-  const L = (await DB.get('cpVisti')) || [];
-  if (L.includes(id)) return true;
-  L.push(id);
-  await DB.set('cpVisti', L.slice(-800));
-  return false;
+/* ---------- compiti: gli aggiornamenti viaggiano come i messaggi, ma chi li manda aspetta la conferma ----------
+     Un aggiornamento entra nella coda di questo computer PRIMA di partire e ne esce solo quando l'altro conferma di averlo
+     salvato. Senza conferma si rimanda (dopo 20 secondi, poi sempre più di rado) finché l'altro è acceso; se è spento va
+     nella cassetta, o aspetta che torni. Vale anche se questo computer si chiude a metà: la coda riparte alla riapertura.
+     Chi riceve due volte lo stesso aggiornamento lo riconosce dall'id e conferma di nuovo, senza applicarlo. */
+const ATTESA_CP = 20e3,
+  VIVO_CP = 60 * 864e5, // un compito non confermato si ritenta per 60 giorni
+  CASSETTA_CP = 6 * 864e5, // la cassetta tiene 7 giorni: a chi è ancora spento si rideposita prima
+  MSG_MAX = 47e3; // il servizio di appuntamento accetta 48.000 caratteri
+
+const inVolo = new Map(), // «id|destinatario» → { t: ultimo invio, n: quanti }
+  aspettano = new Map(), // «id|destinatario» → chi vuole sapere com'è andata
+  inArrivo = new Map(); // id → ricezione in corso
+
+// arriva un compito: vero solo quando è salvato (o lo era già). Se il modulo non si carica o il salvataggio non riesce non si
+// conferma nulla, e chi l'ha mandato lo rimanda
+export function riceviCompito(id, cp, da, nome) {
+  if (!inArrivo.has(id))
+    inArrivo.set(
+      id,
+      (async () => {
+        try {
+          if (((await DB.get('cpVisti')) || []).includes(id)) return true;
+          const { Compiti } = await carica('Compiti');
+          Compiti.avvia();
+          await Compiti.ricevi({ cp, da, nome });
+          await muta('cpVisti', L => [...L, id].slice(-800));
+          return true;
+        } catch (e) {
+          console.warn('compito non salvato, lo aspetto di nuovo', e);
+          return false;
+        } finally {
+          inArrivo.delete(id);
+        }
+      })(),
+    );
+  return inArrivo.get(id);
 }
 
-// un compito arrivato con la pagina Compiti mai aperta: il modulo si carica e si mette in ascolto prima dell'evento
-export function compitiPronti() {
-  return carica('Compiti').then(
-    ({ Compiti }) => Compiti.avvia(),
-    e => console.warn('compiti', e),
-  );
+const esitoCompito = (k, esito) => {
+  aspettano.get(k)?.(esito);
+  aspettano.delete(k);
+};
+
+// l'altro computer ha confermato: via dalla coda. Falso se la conferma non riguarda un compito
+export async function compitoConfermato(id, d) {
+  let era = false;
+  await muta('codaCp', L => {
+    era = L.some(x => x.id === id && x.d === d);
+    return era ? L.filter(x => !(x.id === id && x.d === d)) : L;
+  });
+  const k = id + '|' + d;
+  era ||= inVolo.has(k);
+  inVolo.delete(k);
+  esitoCompito(k, 'consegnato');
+  return era;
 }
 
 export async function mandaCompito(d, cp, id = idSess()) {
-  const m = membri.find(x => x.d === d);
-  if (!m) return 'errore';
-  if (statoDi(m) === 'acceso') {
-    const ok = new Promise(r => {
-      attese.set('ok:' + id + '|' + d, r);
-      setTimeout(() => r(null), 20e3);
-    });
-    const msg = await cifra({ k: 'compito', id, cp, t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, d));
-    try {
-      await chiama('manda', { a: d, msg, sveglia: true }, msg);
-      ritmo.veloce = Date.now() + 20e3;
-      prossimo();
-      const r = await ok;
-      attese.delete('ok:' + id + '|' + d);
-      if (r) return 'consegnato';
-    } catch {
-      attese.delete('ok:' + id + '|' + d);
-    }
-  }
-  if (statoDi(m) === 'spento' && (await cassettaAttiva())) {
-    try {
-      await deposita(d, { id, cp });
-      return 'in cassetta';
-    } catch {}
-  }
+  if (!d || d === ID?.d) return 'errore';
+  const k = id + '|' + d;
   await muta('codaCp', L => (L.some(x => x.id === id && x.d === d) ? L : [...L, { id, d, cp, t: Date.now() }]));
-  return 'in coda';
+  const esito = new Promise(r => {
+    aspettano.set(k, r);
+    setTimeout(() => esitoCompito(k, 'in coda'), ATTESA_CP);
+  });
+  codaCompiti();
+  return esito;
 }
 
-let codaCpOra = false;
+// quello che parte: chi scrive col suo identificativo (un compito fatto a rete spenta dice «io») e una cronologia che sta
+// in un messaggio (chi riceve la unisce alla sua)
+function daSpedire(cp, voci = Infinity) {
+  const c = cp?.compito;
+  if (!c || typeof c !== 'object') return cp;
+  const chi = d => (d === 'io' ? ID.d : d),
+    ultime = L => (L || []).slice(-voci).map(v => ({ ...v, chi: chi(v.chi) }));
+  return {
+    ...cp,
+    compito: {
+      ...c,
+      da: chi(c.da),
+      a: (c.a || []).map(chi),
+      storia: ultime(c.storia),
+      commenti: ultime(c.commenti),
+      allegati: (c.allegati || []).map(v => ({ ...v, chi: chi(v.chi) })),
+      risposte: Object.fromEntries(Object.entries(c.risposte || {}).map(([d, v]) => [chi(d), v])),
+    },
+  };
+}
+
+async function spedisciCompito(x, m) {
+  const k = x.id + '|' + x.d;
+  inVolo.set(k, { t: adesso(), n: (inVolo.get(k)?.n || 0) + 1 });
+  try {
+    let msg = '';
+    if (statoDi(m) !== 'spento') {
+      for (const voci of [Infinity, 50, 15, 3]) {
+        msg = await cifra({ k: 'compito', id: x.id, cp: daSpedire(x.cp, voci), t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, x.d));
+        if (msg.length <= MSG_MAX) break;
+      }
+      if (msg.length <= MSG_MAX) {
+        await chiama('manda', { a: x.d, msg, sveglia: true }, msg);
+        ritmo.veloce = Date.now() + 20e3;
+        prossimo();
+        return;
+      }
+    }
+    if (!(await cassettaAttiva())) return;
+    // l'altro può essere acceso anche se da qui sembra spento (computer lento): dopo il deposito gli si dice di ritirare
+    await viaCassetta(x.d, { id: x.id, cp: daSpedire(x.cp) });
+    await muta('codaCp', L => L.map(y => (y.id === x.id && y.d === x.d ? { ...y, cassetta: Date.now() } : y)));
+    esitoCompito(k, 'in cassetta');
+  } catch (e) {
+    console.warn('compito non mandato, riprovo:', e.message);
+  }
+}
+
+// è ora di (ri)mandarlo? A chi è acceso: subito, poi solo se ha guardato la posta dopo l'ultimo invio e non ha confermato
+// (la posta non ritirata scade dopo 10 minuti: passati quelli si rimanda comunque)
+function daRimandare(x, m) {
+  const v = inVolo.get(x.id + '|' + x.d),
+    da = v ? adesso() - v.t : Infinity,
+    stato = statoDi(m);
+  if (stato === 'avviso') return false;
+  if (stato === 'spento') return (!x.cassetta || Date.now() - x.cassetta > CASSETTA_CP) && da > 60e3;
+  return !v || (da > ATTESA_CP * 2 ** Math.min(v.n - 1, 4) && (m.seen > v.t || da > 10 * 60e3));
+}
+
+let codaCpOra = false,
+  codaCpAncora = false;
 
 export async function codaCompiti() {
-  if (codaCpOra) return;
+  if (codaCpOra) {
+    codaCpAncora = true;
+    return;
+  }
   codaCpOra = true;
   try {
-    const L = (await muta('codaCp', L => L.filter(x => Date.now() - x.t < 14 * 864e5 && membri.some(m => m.d === x.d)))).slice();
-    for (const x of L) {
-      const m = membri.find(y => y.d === x.d);
-      if (!m || statoDi(m) === 'avviso') continue;
-      if (statoDi(m) === 'spento' && !(await cassettaAttiva())) continue;
-      await muta('codaCp', L => L.filter(y => !(y.id === x.id && y.d === x.d)));
-      await mandaCompito(x.d, x.cp, x.id); // se non arriva, torna in coda da sé
-    }
+    do {
+      codaCpAncora = false;
+      const vivo = x => Date.now() - x.t < VIVO_CP && x.d !== ID?.d;
+      const L = await muta('codaCp', L => (L.every(vivo) ? L : L.filter(vivo)));
+      for (const x of L) {
+        const m = membri.find(y => y.d === x.d); // non (ancora) nell'elenco: resta in coda
+        if (m && daRimandare(x, m)) await spedisciCompito(x, m);
+      }
+    } while (codaCpAncora);
+  } catch (e) {
+    console.warn('coda dei compiti', e);
   } finally {
     codaCpOra = false;
   }
@@ -230,7 +338,7 @@ export async function scrivi(dests, { testo = '', files = [] } = {}, tutti = fal
       if (statoDi(m) === 'spento') {
         if (await cassettaAttiva())
           try {
-            return await deposita(d, { id, g, testo, files });
+            return await viaCassetta(d, { id, g, testo, files });
           } catch (e) {
             console.warn('cassetta:', e.message);
           }
@@ -339,7 +447,8 @@ export async function codaVisti() {
   if (vistiOra || !ID) return;
   vistiOra = true;
   try {
-    const L = await muta('visti', L => (L || []).filter(x => Date.now() - x.t < 7 * 864e5 && membri.some(m => m.d === x.d)));
+    const vivo = x => Date.now() - x.t < 7 * 864e5;
+    const L = await muta('visti', L => (L.every(vivo) ? L : L.filter(vivo)));
     for (const x of L) {
       const m = membri.find(y => y.d === x.d);
       if (!m || statoDi(m) !== 'acceso') continue;

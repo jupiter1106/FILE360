@@ -902,6 +902,8 @@ export function modificaSelezione(md) {
       if (t) document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n'));
     });
     el.addEventListener('drop', ev => ev.preventDefault());
+    // il testo sotto si sposta mentre scrivi, e se non sta più passa alla pagina dopo (flusso-indietro.js)
+    el.addEventListener('input', () => md.scorriVivo?.());
     el.addEventListener('blur', ev => {
       const to = ev.relatedTarget;
       if (to && (md.rib.contains(to) || md.propsEl.contains(to) || md.pop?.contains(to))) return;
@@ -930,7 +932,8 @@ export function modificaSelezione(md) {
     const loc = md.find(it.id);
     if (loc) {
       md.relayout(it);
-      if (md.textOf(it.runs).trim()) md.faiScendere(it, fondo0);
+      // (anche un paragrafo svuotato: il testo sotto risale e quello passato alla pagina dopo torna su)
+      md.faiScendere(it, fondo0);
       if (it.srcs?.length && md.untouched(it) && !keep) {
         md.removeItem(it.id);
         md.selId = null;

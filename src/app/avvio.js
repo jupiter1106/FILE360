@@ -5,7 +5,6 @@ import { Jobs } from './lavori.js';
 import { Blocchi, LIBRERIE_DEGLI_STRUMENTI, PDFDocument, librerie } from './librerie.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
-import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
    «condizione ? elemento : null» sarebbe comparso «null» sullo schermo. Qui quei valori si saltano, ovunque. */
@@ -27,8 +26,9 @@ for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototy
    unico lo decomprime: la pagina non si ferma mai) e restituisce Moduli, i nomi a disposizione. Le librerie esterne
    arrivano invece con librerie(…) (src/app/librerie.js). carica.pronto(…) dice se si possono avere subito, carica.subito(…)
    li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo modulo è già stato eseguito (per gli usi
-   facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo la scrive la build
-   (tools/build/bundle.js) a partire dagli export dei moduli rimandati. */
+   facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo («file360:moduli») la
+   scrive la build (tools/build/bundle.js) a partire dagli export dei moduli rimandati; è un pezzo a parte, che non pesa
+   sull'avvio: si chiede quando il nucleo è partito (registraNucleo) e arriva mentre si costruisce la home. */
 export const Moduli = {};
 // le esportazioni di un modulo eseguito entrano in Moduli (lette dal modulo a ogni accesso: sempre aggiornate)
 function registra(ns) {
@@ -45,7 +45,23 @@ function registra(ns) {
 }
 const _moduli = new Map(),
   _pronti = new Set();
+const nonArriva = e => {
+  console.warn('modulo', e);
+  throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
+};
+let MAPPA = null, // { MODULI, CARICA, DIPENDE, SOTTOFONDO }, quando è arrivata
+  _mappa = null;
+const mappa = () =>
+  (_mappa ??= import('file360:moduli').then(
+    m => (MAPPA = m),
+    e => {
+      _mappa = null;
+      nonArriva(e);
+    },
+  ));
+// (solo a mappa arrivata)
 function modulo(i) {
+  const { CARICA, DIPENDE } = MAPPA;
   let p = _moduli.get(i);
   // con il modulo si sono eseguiti anche i rimandati che importa: entrano in Moduli insieme (import() già risolto, niente rete)
   if (!p)
@@ -59,20 +75,21 @@ function modulo(i) {
           }),
         e => {
           _moduli.delete(i);
-          console.warn('modulo', e);
-          throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
+          nonArriva(e);
         },
       )),
     );
   return p;
 }
-export function carica(...nomi) {
-  return Promise.all(
-    nomi.map(n => (n in Moduli ? null : n in MODULI ? modulo(MODULI[n]) : Promise.reject(new Error(`carica: nessun modulo definisce «${n}»`)))),
-  ).then(() => {
-    mettiStili();
-    return Moduli;
-  });
+export async function carica(...nomi) {
+  const mancano = nomi.filter(n => !(n in Moduli));
+  if (mancano.length) {
+    const { MODULI } = await mappa();
+    for (const n of mancano) if (!(n in MODULI)) throw new Error(`carica: nessun modulo definisce «${n}»`);
+    await Promise.all(mancano.map(n => modulo(MODULI[n])));
+  }
+  mettiStili();
+  return Moduli;
 }
 carica.pronto = (...nomi) => nomi.every(n => n in Moduli);
 carica.subito = (...nomi) => {
@@ -81,11 +98,11 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 // (con le librerie di base che quasi ogni lavoro usa, le stesse che openTool aspetta)
-carica.tutti = () =>
-  Promise.all([...SOTTOFONDO.map(modulo), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => {
-    mettiStili();
-    return Moduli;
-  });
+carica.tutti = async () => {
+  await Promise.all([mappa().then(m => Promise.all(m.SOTTOFONDO.map(modulo))), librerie(...LIBRERIE_DEGLI_STRUMENTI)]);
+  mettiStili();
+  return Moduli;
+};
 // «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
 // c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
 export function osservaDoc(bytes, paint) {
@@ -103,7 +120,12 @@ export function osservaDoc(bytes, paint) {
     },
   };
 }
-carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
+// quanti moduli del sottofondo sono pronti (sottofondo: null finché la mappa non è arrivata)
+carica.stato = () => ({
+  sottofondo: MAPPA?.SOTTOFONDO.length ?? null,
+  pronti: MAPPA?.SOTTOFONDO.filter(i => _pronti.has(i)).length || 0,
+  moduli: _pronti.size,
+});
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
    scaricano qualche passo prima di eseguirli (modulepreload); a pagina caricata e senza fretta anche le librerie e i moduli
    degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina.
@@ -121,9 +143,10 @@ carica.inSottofondo = () => {
   const AVANTI = 8,
     L = M?.sottofondo || [];
   let k = 0,
-    chiesti = 0;
+    chiesti = 0,
+    SOTTOFONDO = [];
   const avanti = () => {
-    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length)) * L.length) + AVANTI);
+    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length || L.length)) * L.length) + AVANTI);
     if (fino > chiesti) precarica(L.slice(chiesti, (chiesti = fino)));
   };
   const aGruppi = urls => {
@@ -135,10 +158,11 @@ carica.inSottofondo = () => {
     };
     giro();
   };
-  avanti();
+  // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi (appena c'è la mappa)
+  if (!document.querySelector('#main .tool[aria-busy]')) avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
-    const via = () =>
+    const resto = () =>
       (window.requestIdleCallback || (f => setTimeout(f, 1500)))(
         () => {
           Blocchi.prefetch();
@@ -146,7 +170,7 @@ carica.inSottofondo = () => {
         },
         { timeout: 5000 },
       );
-    document.readyState === 'complete' ? via() : addEventListener('load', via, { once: true });
+    document.readyState === 'complete' ? resto() : addEventListener('load', resto, { once: true });
   };
   const passo = () => {
     if (k >= SOTTOFONDO.length) {
@@ -162,12 +186,22 @@ carica.inSottofondo = () => {
       () => setTimeout(passo, 5000),
     );
   };
-  setTimeout(passo, 50);
+  const via = () =>
+    mappa().then(
+      m => {
+        ({ SOTTOFONDO } = m);
+        avanti();
+        setTimeout(passo, 50);
+      },
+      () => setTimeout(via, 5000),
+    );
+  via();
 };
 // la partenza (src/main.js): i nomi del nucleo sono subito in Moduli; window.file360 è la superficie per le prove automatiche
 export function registraNucleo(nucleo) {
   nucleo.forEach(registra);
   window.file360 = Moduli;
+  mappa().catch(() => {}); // (se non arriva, la richiede chi ne ha bisogno)
 }
 
 // fotocamera: un pulsante che apre direttamente la fotocamera posteriore (telefoni e tablet)

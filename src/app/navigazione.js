@@ -869,7 +869,7 @@ export function route() {
     (!document.activeElement ||
       document.activeElement === document.body ||
       !document.activeElement.isConnected ||
-      document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools, .wb-fun'));
+      document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .wb-fun'));
   const diPrima = document.querySelector('#main h1');
   if (typeof UX !== 'undefined' && route.started) UX.transition(show, id);
   else show();

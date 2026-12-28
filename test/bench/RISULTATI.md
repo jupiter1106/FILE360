@@ -13,3 +13,21 @@ Come rifarle: `python3 test/bench/make_scans.py && node test/bench/scan_bench.js
 `python3 test/bench/make_warps.py && node test/bench/ocr_bench.js <build>`,
 `python3 test/bench/make_edit.py && python3 test/bench/make_edit2.py && node test/bench/edit_bench.js <build> [--pdf prova2]`.
 Le foto reali (private) non fanno parte della consegna.
+
+## Documenti veri e pubblici (2.55)
+
+38 documenti di Camera, INPS, ISTAT, Banca d'Italia, Comuni, banche e altri enti, 52 prove. Nel repository ci sono solo gli
+indirizzi (`veri/elenco.json`) e le trascrizioni delle scansioni; i documenti si scaricano in `~/.cache/file360-veri`.
+La batteria rifà tutto a ogni versione e diventa rossa se una media scende di oltre 1 punto, o una prova di oltre 6.
+
+| Misura (media) | 2.51 | 2.55 |
+|---|---|---|
+| Excel: numeri da soli nella loro cella | 66,8% | 93,7% |
+| Excel: numeri vicini rimasti nella stessa riga / colonna | 66,8% / 64,3% | 97,8% / 93,0% |
+| Word: capoversi spezzati a metà frase | 10,0% | 6,5% |
+| Word: parole ritrovate / parole in più | 98,8% / 0,7% | 99,0% / 0,3% |
+| OCR: parole giuste / parole di troppo | 91,7% / 11,8% | 93,9% / 9,1% |
+| OCR: ordine di lettura | 81,9% | 87,9% |
+
+Come rifarle: `node test/bench/veri_bench.js --controlla`. Dopo un miglioramento voluto il riferimento si aggiorna con
+`python3 test/bench/veri/misura.py ~/.cache/file360-veri/esiti --riferimento`.

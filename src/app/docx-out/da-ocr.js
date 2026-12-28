@@ -714,8 +714,10 @@ export async function cropImages(imgs, canvas, s) {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height);
     if (im.erase?.length) {
-      ctx.fillStyle = '#fff';
-      for (const [ex, ey, ew, eh] of im.erase) ctx.fillRect((ex - x) * k, (ey - y) * k, ew * k, eh * k);
+      for (const [ex, ey, ew, eh, colore] of im.erase) {
+        ctx.fillStyle = colore || '#fff';
+        ctx.fillRect((ex - x) * k, (ey - y) * k, ew * k, eh * k);
+      }
     }
     for (const L of im.strokes || []) {
       ctx.strokeStyle = '#fff';

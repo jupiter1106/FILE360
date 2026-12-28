@@ -10,7 +10,6 @@
 .ord-posto{position:absolute;width:4px;border-radius:2px;background:var(--hue,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--hue,var(--accent)) 25%,transparent);pointer-events:none;z-index:6}
 .ord-drop{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding-top:14px;gap:8px;border:2px dashed var(--hue,var(--accent));border-radius:var(--r);background:color-mix(in srgb,var(--hue,var(--accent)) 6%,transparent);color:var(--hue,var(--accent));font-weight:600;pointer-events:none;z-index:5}
 .ord-drop>span{background:var(--surface,#fff);padding:4px 10px;border-radius:var(--r-full);box-shadow:var(--shadow)}
-.cards .card.ord-agg .page-label{color:var(--hue,var(--accent));font-weight:600}
 .ord-count{font-weight:600;font-size:14px;margin-right:4px;white-space:nowrap}
 .cards .card .ord-chk{position:absolute;top:6px;right:6px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);color:transparent;cursor:pointer;touch-action:none;opacity:.75;transition:opacity .12s,background .12s}
 .cards .card:hover .ord-chk,.cards .card.sel .ord-chk{opacity:1}
@@ -19,7 +18,6 @@
 .seg.seg-wrap{display:grid;grid-template-columns:repeat(3,1fr)}
 @media (max-width:760px){
 .ord-selbar.on{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));top:auto;z-index:40;margin:0;box-shadow:var(--shadow)}
-.ord-selbar .btn.sm{font-size:14px}
 .ord-selbar{gap:4px;padding:6px 8px}
 .ord-selbar .grow{display:none}
 }

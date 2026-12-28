@@ -29,7 +29,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       // le note complete arrivano con la scheda delle novità; il nucleo ne ha solo l'indice (senza testi), che deve corrispondere
       const V = (await file360.carica('NovitaCorpo')).NovitaCorpo.versioni;
       const E = [], TIPI = ['nuovo', 'meglio', 'corretto'], esiste = id => !!(file360.TOOLS[id] || file360.PAGES[id]);
-      if (JSON.stringify(V.map(x => x.v)) !== JSON.stringify(file360.VERSIONI.map(x => x.v))) E.push('indice delle versioni diverso dalle note');
+      // (l'indice si ferma alle versioni che possono ancora dare un bollino: le escluse sono tutte più vecchie di GIORNI_BOLLINO giorni)
+      const I = file360.VERSIONI, breve = x => [x.v, x.data, (x.strumenti || []).join(), [...new Set(x.cita || x.punti.flatMap(p => p[2] || []))].join()].join('|');
+      if (JSON.stringify(V.slice(0, I.length).map(breve)) !== JSON.stringify(I.map(breve)) || I[0].nome !== V[0].nome) E.push('indice delle versioni diverso dalle note');
+      if (V.slice(I.length).some(x => x.data && Date.parse(V[0].data) - Date.parse(x.data) <= file360.GIORNI_BOLLINO * 864e5)) E.push('nell’indice manca una versione recente');
       for (const x of V) {
         if (!x.v || !x.nome || !Array.isArray(x.punti) || !x.punti.length) E.push(x.v + ': versione incompleta');
         if (x.data && !/^\d{4}-\d{2}-\d{2}$/.test(x.data)) E.push(x.v + ': data');
@@ -49,7 +52,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const page = await ctx.newPage();
     await page.addInitScript(() => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('file360.versioneVista', '2.6'); } });
     await page.goto(L.APP); await page.waitForSelector('.nv-pop', { timeout: 8000 });
-    const atteso = await page.evaluate(() => file360.VERSIONI.findIndex(x => x.v === '2.6'));
+    const atteso = await page.evaluate(async () => (await file360.carica('NovitaCorpo')).NovitaCorpo.versioni.findIndex(x => x.v === '2.6'));
     const t = await page.locator('.nv-pop').innerText(), n = await page.locator('.nv-perse > li').count();
     ok(t.includes(atteso + ' aggiornamenti dalla tua ultima visita'), 'titolo: ' + t.slice(0, 80));
     ok(n === Math.min(6, atteso), 'versioni elencate ' + n + ' su ' + atteso);

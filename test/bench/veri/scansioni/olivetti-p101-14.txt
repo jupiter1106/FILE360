@@ -1,0 +1,35 @@
+C. Olivetti & C., S.p.A. - C.I.S.V. - Istruzioni Interne Riservate
+Chiarita brevemente la logica operativa, prima di poter usare la
+macchina per l'esecuzione delle quattro operazioni, dobbiamo risol
+vere tre problemi:
+1) come immettere i due termini dell'operazione
+nei registri A ed M
+2) come segnalare alla macchina quale tipo di o
+perazione deve essere eseguita tra i due da
+ti numerici immessi nei registri A ed M
+3) come poter conoscere il risultato
+1° problema:
+- ogni dato numerico impostato in tastiera viene direttamente ed a
+utomaticamente immesso nel registro M
+
+tastiera
+numerica
+
+passaggio
+automatico
+
+M
+
+- sia il registro M che il registro A contengono solo un numero per
+volta: ogni nuovo numero che vi viene immesso cancella il prece
+dente e vi si sostituisce
+- ogni numero impostato in tastiera, ed immesso quindi nel regi
+stro M, può essere inviato nel registro A agendo sul tasto
+
+M
+
+premere
+
+A
+
+- 3 -

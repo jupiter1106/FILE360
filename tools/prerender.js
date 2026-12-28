@@ -6,6 +6,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = path.resolve(process.argv[2]), SITE = (process.argv[3] || '').replace(/\/$/, '');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.gz': 'application/gzip', '.svg': 'image/svg+xml' };
+const MAPPA = require('../dist/moduli/manifesto.json').sito.mappa;   // il pezzo con la mappa nome → modulo (tools/build/bundle.js)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 (async () => {
   const base = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
@@ -54,6 +55,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) });
     const headAdd = `<link rel="canonical" href="${esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(r.ogt || r.title)}"><meta property="og:description" content="${esc(r.ogd || r.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:locale" content="it_IT"><meta name="twitter:card" content="summary">`
       + ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('');
+    // la pagina di uno strumento ha bisogno subito della mappa dei moduli (la home la chiede dopo l'avvio): si scarica insieme al nucleo
+    if (rel && !r.corpo) html = html.replace('<link rel="modulepreload"', `<link rel="modulepreload" href="/assets/${MAPPA}">$&`);
     if (r.corpo) html = html.replace('<body>', '<body class="b-orb">');   // la home con l'orbita (vedi showHome)
     html = html.replace('</head>', headAdd + '\n</head>').replace('<main class="main" id="main" tabindex="-1"></main>', `<main class="main" id="main" tabindex="-1">${fix(r.main)}</main>`);
     const dir = path.join(OUT, rel); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), html);

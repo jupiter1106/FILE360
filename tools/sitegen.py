@@ -168,7 +168,7 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     # 5. CSP con le impronte (nessuno script scritto nella pagina senza impronta, nessun dominio esterno)
     csp = csp_parts(hashes)
     if _MINI['n']: print(f"  codice compattato: {_MINI['n']} blocchi, da {_MINI['prima'] // 1024} KB a {_MINI['dopo'] // 1024} KB")
-    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes), 'subito': [url_m(n) for n in man['subito']]}
+    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes), 'subito': [url_m(n) for n in man['subito'] + [man['mappa']]]}
 
 
 def pages(out: pathlib.Path, base_html: str, site_url: str = '') -> dict:

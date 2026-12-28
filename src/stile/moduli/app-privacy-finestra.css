@@ -27,7 +27,7 @@
 .pd-head{padding:var(--s-3) var(--s-4) var(--s-3);grid-template-columns:minmax(0,1fr) auto}
 .pd-mark{display:none}
 .pd-scroll{padding:var(--s-3) var(--s-4)}
-.pd-item{gap:var(--s-2) var(--s-3);padding:10px var(--s-3)}
+.pd-item{gap:var(--s-2) var(--s-3)}
 .pd-side{flex-direction:column;align-items:flex-end;gap:2px}
 .pd-size{min-width:0}
 .pd-foot{padding:var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom,0px))}

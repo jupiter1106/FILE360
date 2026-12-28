@@ -53,8 +53,9 @@ def norm(sel):
     return re.sub(r'\s*([>+~,])\s*', r'\1', re.sub(r'\s+', ' ', sel.strip()))
 
 
-def regole(css):
-    """regole semplici (selettore { dichiarazioni }) con le posizioni nel testo vero e il contesto @media/@supports"""
+def regole(css, livelli=False):
+    """regole semplici (selettore { dichiarazioni }) con le posizioni nel testo vero e il contesto @media/@supports; quelle
+    scritte dentro @layer (lo stile dei moduli) solo con livelli=True"""
     m_ = maschera(css)
     out = []
 
@@ -73,7 +74,8 @@ def regole(css):
                 if m_[j] == '{': depth += 1
                 elif m_[j] == '}': depth -= 1
                 j += 1
-            if re.match(r'@(media|supports|container)', sel): walk(o + 1, j - 1, ctx + (norm(sel),))
+            if livelli and sel.startswith('@layer'): walk(o + 1, j - 1, ctx)
+            elif re.match(r'@(media|supports|container)', sel): walk(o + 1, j - 1, ctx + (norm(sel),))
             elif sel.startswith('@') or '{' in m_[o + 1:j - 1]: pass
             else:
                 sels = [norm(p) for p in re.split(r',(?![^()]*\))', sel) if p.strip()]

@@ -2,8 +2,8 @@
 """Fase 3.2: toglie i selettori che non possono trovare nessun elemento, perché nominano una classe, un id o un attributo
 che nessun file del programma scrive (codice, HTML, generatori del sito).
 
-Una classe è viva se il suo nome compare come parola in un file che non è CSS (src/**/*.js|html|json|mjs|svg,
-tools/**/*.py|js, api/). Prudenze per i nomi costruiti dal codice: è viva anche se un pezzo di testo che si attacca a
+Una classe è viva se il suo nome compare in un testo o in una chiave del codice, o in un file HTML, JSON o SVG (le parole le
+raccoglie tools/build/css-parole.js: i commenti e i nomi delle variabili non contano). Prudenze per i nomi costruiti dal codice: è viva anche se un pezzo di testo che si attacca a
 qualcos'altro ne è l'inizio (`'lvl-' + n`, `t-${k}`) o la fine (`x + '-on'`, `${k}-on`). Conta solo il pezzo che chiude
 un testo seguito da + o da ${ (prima bastava una parola qualunque che finisse con «-», anche in una libreria o in un
 commento, e così restavano vive per sbaglio classi come .an-sema o .rt-pc, 18/12/2026). Un selettore di una lista si toglie da solo; la regola sparisce se non ne resta
@@ -13,7 +13,7 @@ rende morto il selettore).
 Uso: python3 tools/build/css-morte.py               (dice quanti selettori e regole toglierebbe, ed elenca le classi morte)
      python3 tools/build/css-morte.py --scrivi      (li toglie da src/style.css, src/ds-hue.css, src/ds.css e src/stile/)
      python3 tools/build/css-morte.py --controlla   (esce con 1 se ce n'è almeno uno: la batteria lo controlla)"""
-import re, sys, pathlib, json, importlib.util
+import re, sys, pathlib, json, subprocess, importlib.util
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 S = ROOT / 'src'
@@ -27,18 +27,12 @@ def file_css():
 
 
 def parole():
-    """tutte le parole [\\w-]+ dei file che non sono CSS, più i pezzi dei modelli `a-${x}-b`"""
-    testi = []
-    for base, est in ((S, ('*.js', '*.mjs', '*.html', '*.json', '*.svg')), (ROOT / 'tools', ('*.py', '*.js')), (ROOT / 'api', ('*.mjs', '*.js')), (ROOT / 'test' / 'misure', ('*.js',))):
-        for e in est:
-            for f in base.rglob(e):
-                if 'node_modules' in f.parts or f.name in ('css-morte.py', 'css-ombre.py'): continue
-                testi.append(f.read_text('utf-8', 'replace'))
-    # le librerie che scrivono il loro HTML (mappa, pdf.js): le loro classi sono vive
+    """le parole che il programma scrive in un testo, in una chiave o in un file HTML (tools/build/css-parole.js), più quelle
+    delle librerie che scrivono il loro HTML (mappa, pdf.js): le loro classi sono vive"""
+    P = set(subprocess.run(['node', str(ROOT / 'tools' / 'build' / 'css-parole.js')], capture_output=True, text=True, check=True).stdout.split('\n'))
     for f in ('maplibre-gl/dist/maplibre-gl.js', 'pdfjs-dist/legacy/build/pdf.min.js', 'pdfjs-dist/legacy/web/pdf_viewer.js'):
-        if (ROOT / 'node_modules' / f).exists(): testi.append((ROOT / 'node_modules' / f).read_text('utf-8', 'replace'))
-    t = '\n'.join(testi)
-    return set(re.findall(r'[\w-]+', t))
+        if (ROOT / 'node_modules' / f).exists(): P |= set(re.findall(r'[\w-]+', (ROOT / 'node_modules' / f).read_text('utf-8', 'replace')))
+    return P
 
 
 def costruiti():
@@ -113,7 +107,7 @@ def analizza():
     rep, nuovi, morte = {}, {}, {}
     for f in file_css():
         testo = f.read_text()
-        R = ombre.regole(testo)
+        R = ombre.regole(testo, livelli=True)
         M = ombre.maschera(testo)
         tagli, nsel, nreg = [], 0, 0
         for r in R:
@@ -139,9 +133,9 @@ def analizza():
                 tagli.append((k, r['o'], ','.join(p.strip() for p in vive)))
         nuovo = testo
         for a, b, x in sorted(tagli, reverse=True): nuovo = nuovo[:a] + x + nuovo[b:]
-        # contesti rimasti vuoti (@media senza più regole)
+        # contesti rimasti vuoti (@media o livelli senza più regole)
         while True:
-            n2 = re.sub(r'[ \t]*@(media|supports)[^{};]*\{\s*\}[ \t]*\n?', '', nuovo)
+            n2 = re.sub(r'[ \t]*@(media|supports|container|layer)[^{};]*\{\s*\}[ \t]*\n?', '', nuovo)
             if n2 == nuovo: break
             nuovo = n2
         rel = str(f.relative_to(S))

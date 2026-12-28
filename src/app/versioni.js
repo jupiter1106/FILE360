@@ -15,6 +15,76 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.57',
+    nome: 'I compiti arrivano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'corretto',
+        'I compiti dati a un collega non si perdono più: se il suo computer è spento, lento o senza rete, file360 li rimanda finché non li ha salvati.',
+        'compiti',
+      ],
+      ['corretto', 'Con file360 aperto in più finestre i Compiti restano uguali in tutte, e quelli eliminati non tornano.', 'compiti'],
+      ['meglio', 'file360 parte più leggero: su un telefono lento il primo strumento si apre un po’ prima.'],
+    ],
+  },
+  {
+    v: '2.56',
+    nome: 'Il testo torna su',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se accorci un paragrafo, il testo passato alla pagina dopo torna su, come in Word; una pagina aggiunta che resta vuota sparisce subito.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica il testo sotto si sposta mentre scrivi; a pagina piena le righe passano alla pagina dopo e continui a scrivere senza fermarti.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le pagine aggiunte in fondo hanno la stessa intestazione e lo stesso piè di pagina, e «Pagina 2 di 3» diventa «di 4» in tutte le pagine.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.55',
+    nome: 'Provato su documenti veri',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Nei bilanci e nei fogli delle banche ogni importo ha la sua riga e la sua colonna, anche quando la tabella ha poche linee disegnate.',
+        ['excel'],
+      ],
+      ['meglio', 'Nelle pagine a due colonne i paragrafi restano interi, senza frasi e parole spezzate a fine riga.', ['word']],
+      [
+        'meglio',
+        'I PDF con il testo già dentro e un logo o una figura non passano più dalla lettura delle scansioni: più veloci e senza errori di lettura.',
+        ['word', 'excel'],
+      ],
+      ['meglio', 'Le scansioni a due colonne si leggono una colonna alla volta, nell’ordine giusto.', ['ocr', 'word']],
+    ],
+  },
+  {
+    v: '2.54',
+    nome: 'I numeri si ricontrollano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In OCR «Rivedi» mostra anche i numeri letti male o a metà: importi, date, partite IVA e IBAN, ognuno con il suo pezzo di pagina accanto.',
+        'ocr',
+      ],
+      ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
+      ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
+      ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
     v: '2.53',
     nome: 'La pagina in primo piano',
     data: '2026-12-28',

@@ -75,7 +75,7 @@
 .ed-guide{position:absolute;pointer-events:none;z-index:8;background:var(--sel,var(--accent));opacity:.85}
 .v-overlay .it-objer{position:absolute;pointer-events:none}
 @media (max-width:700px){
-.ed-read{top:8px;padding:9px 12px;gap:9px;border-radius:var(--r);font-size:13px;max-width:calc(100% - 24px)}
+.ed-read{top:8px;padding:9px 12px;gap:9px;font-size:13px;max-width:calc(100% - 24px)}
 .ed-read-b{gap:3px}
 .ed-read-b small{display:none}
 .ed-read-spin{width:16px;height:16px;border-width:2.5px}

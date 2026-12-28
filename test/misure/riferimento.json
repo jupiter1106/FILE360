@@ -1,13 +1,13 @@
 {
- "data": "2026-12-27",
- "commit": "f7cd439",
- "motivo": "Misure nel browser riprese su main 2.45 (mediana di 3 giri sulla macchina delle prove): il riferimento tiene i guadagni del 22/12 (stile all'avvio, risposta al tocco), così un peggioramento futuro si vede anche con --senza-base. Statiche del codice riprese il 27/12: righe oltre 200 caratteri 662 → 216 (testi spezzati, tools/build/righe-lunghe.js), file più lungo 1.594 → 1.483 (visure, impose e giudizi del bilancio in file a sé); più righe in tutto perché i testi vanno a capo. Codice d'avvio 279 → 289 KB: è quanto pesa oggi main (2.48, misurato sulla stessa macchina); i tre file nuovi aggiungono 138 byte all'elenco dei moduli rimandati",
+ "data": "2026-12-28",
+ "commit": "2.52",
+ "motivo": "Stile sorgente contato senza commenti (i commenti non si scaricano e spiegano le regole: contarli toglieva margine a chi le spiega): main valeva 606 KB contati così, 662 coi commenti. Tolti la vecchia home e ciò che nessuno usa più: 606 → 588 KB, 4.602 → 4.492 regole. Codice d'avvio 289 → 272 KB: fuori dall'avvio la mappa dei moduli e le note delle versioni. Solo questi valori",
  "macchina": "4 processori, linux",
  "giri": 0,
  "valori": {
   "peso.html_kb": 267,
-  "peso.core_js_kb": 289,
-  "peso.core_js_br_kb": 95,
+  "peso.core_js_kb": 272,
+  "peso.core_js_br_kb": 94,
   "peso.css_kb": 306,
   "peso.css_br_kb": 66,
   "peso.avvio_br_kb": 277,
@@ -29,11 +29,11 @@
   "codice.innerhtml": 19,
   "codice.animate_infinite": 0,
   "codice.css_nel_js_kb": 0,
-  "stile.kb_sorgente": 643,
-  "stile.regole": 4602,
+  "stile.kb_sorgente": 588,
+  "stile.regole": 4492,
   "stile.has": 30,
   "stile.important": 97,
-  "stile.selettori_doppi": 133,
+  "stile.selettori_doppi": 118,
   "stile.sistemi": 2,
   "repo.tracciato_mb": 122,
   "repo.build_in_git_mb": 45,
@@ -164,6 +164,11 @@
    "data": "2026-12-22",
    "commit": "eb89ff3+stile",
    "motivo": "Regole CSS mai usate tolte (4.640 → 4.602: css-morte guarda solo i pezzi di nome che il codice attacca davvero) e rete-vista.js diviso in due file (nessun file oltre 1.500 righe). Il riferimento scende per tenere il guadagno. Solo questi valori aggiornati. «Home usabile» non conta più la scheda scritta dal prerender (si contava a giri alterni: 115 o 330 ms): i tre valori di riferimento sono quelli di main misurati alternati sulla stessa macchina (mediana di 5)"
+  },
+  {
+   "data": "2026-12-27",
+   "commit": "f7cd439",
+   "motivo": "Misure nel browser riprese su main 2.45 (mediana di 3 giri sulla macchina delle prove): il riferimento tiene i guadagni del 22/12 (stile all'avvio, risposta al tocco), così un peggioramento futuro si vede anche con --senza-base. Statiche del codice riprese il 27/12: righe oltre 200 caratteri 662 → 216 (testi spezzati, tools/build/righe-lunghe.js), file più lungo 1.594 → 1.483 (visure, impose e giudizi del bilancio in file a sé); più righe in tutto perché i testi vanno a capo. Codice d'avvio 279 → 289 KB: è quanto pesa oggi main (2.48, misurato sulla stessa macchina); i tre file nuovi aggiungono 138 byte all'elenco dei moduli rimandati"
   }
  ]
 }
