@@ -212,7 +212,6 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 
 /* ---------- busy / modal / toast ---------- */
 .scrim{position:fixed;inset:0;display:grid;place-items:center;z-index:50;}
-@keyframes fade{from{opacity:0}}
 .modal{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;}
 @keyframes pop{from{transform:scale(.94);opacity:0}}
 .spinner{width:52px;height:52px;margin:4px auto 16px;border-radius:50%;border:4px solid var(--surface-3);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -418,7 +417,6 @@ body.has-fsheet .v-scroll{padding-bottom:45vh}
 
 /* Home: hero, carica e scegli, gruppi (con «Fisco e firme» a parte), schede con bordo LED */
 @property --led{syntax:'<angle>';inherits:false;initial-value:0deg}
-@keyframes markIn{from{opacity:0;transform:rotate(-60deg) scale(.6)}}
 /* fisco e firme: una sezione a sé, riconoscibile */
 /* schede: si alzano e il bordo si accende come un LED che gira */
 .tool-card .led,.wb-tool .led{position:absolute;inset:-1.5px;border-radius:inherit;padding:2px;pointer-events:none;z-index:2;opacity:0;transition:opacity .3s;

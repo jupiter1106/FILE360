@@ -32,10 +32,10 @@ async function commentato(giro = 0) {
   let fallito = 0;
   const solo = process.argv[2];
   const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { await f(); console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, 4).join('\n     ')}`); } };
-  const apri = async (vista, giro) => {
+  const apri = async (vista, giro, dopo) => {
     const f = await commentato(giro); fatti.push(f);
     const { page } = await open(b, vista); await page.evaluate(() => { localStorage.setItem('file360.annota.autore', 'Zoe Prova'); });
-    await openTool(page, 'annota', []); await page.waitForSelector('.dz-input', { state: 'attached' }); await page.locator('.dz-input').first().setInputFiles(f);
+    if (dopo) await page.evaluate(dopo); await openTool(page, 'annota', []); await page.waitForSelector('.dz-input', { state: 'attached' }); await page.locator('.dz-input').first().setInputFiles(f);
     await page.waitForSelector('.an-gia', { timeout: 20000 });
     return page;
   };
@@ -90,7 +90,7 @@ async function commentato(giro = 0) {
       for (const [x, y, t] of [[120, 765, 'Evidenziato'], [330, 315, 'Testo sulla pagina'], [410, 710, 'Nota']]) {
         await p.evaluate(y => { const s = file360.Viewer.current.scroll; for (let e = s.parentElement; e; e = e.parentElement) e.scrollTop = 0; s.scrollTop = Math.max(0, y - s.clientHeight / 2); }, (vh - y) * k); await p.waitForTimeout(150); const box = await p.locator('.tool .v-overlay').boundingBox(), q = [box.x + x * k, box.y + (vh - y) * k];
         await (v === 'iphone13' ? p.touchscreen.tap(...q) : p.mouse.click(...q)); await p.waitForTimeout(400);
-        const r = await p.evaluate(() => ({ sel: document.querySelector('.an-row.sel')?.innerText || '', n: document.querySelectorAll('.an-row').length }));
+        const r = await p.evaluate(() => ({ sel: document.querySelector('.an-row.sel .an-head')?.innerText.trim() || '', n: document.querySelectorAll('.an-row').length }));
         ok(r.sel.startsWith(t) && r.n === 4, `${v}, ${t}: ${JSON.stringify(r)}`);
       }
       ok(!p.errs.length, p.errs.join('\n'));
@@ -121,6 +121,48 @@ async function commentato(giro = 0) {
       const t = await p.locator('.an-gia button').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(b => b.width < 40 || b.height < 40 || b.right > innerWidth).length); ok(t === 0, `${v}: ${t} pulsanti piccoli o tagliati`);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la pagina scorre di lato'); ok(!p.errs.length, p.errs.join('\n')); await closeAll();
     }
+  });
+
+  await prova('pannello sul telefono: il commento scelto sale dal basso e il suo punto resta in vista, anche con la tastiera', async () => {
+    // la tastiera finta: il riquadro visibile si accorcia come sui telefoni veri
+    const finta = () => { const v = new EventTarget(); v.scale = 1; v.offsetTop = 0; v.su = 0; Object.defineProperty(v, 'height', { get: () => innerHeight - v.su }); Object.defineProperty(window, 'visualViewport', { get: () => v }); };
+    for (const v of ['w320', 'iphone13']) {
+      const p = await apri(v, 0, finta);
+      const come = async (chi, su = 0) => {
+        await p.waitForTimeout(500);
+        const r = await p.evaluate(() => {
+          const f = document.querySelector('.an-row.sel'), b = f?.getBoundingClientRect(), m = document.querySelector('.v-overlay .an-scelto, .v-overlay .sel')?.getBoundingClientRect(), c = document.activeElement.getBoundingClientRect();
+          return f && m && { fisso: getComputedStyle(f).position, b: [b.left, b.top, b.right, b.bottom].map(Math.round), m: [m.top, m.bottom].map(Math.round), vista: visualViewport.height, w: innerWidth, sotto: document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)?.closest('.v-overlay') != null, campo: [c.top, c.bottom].map(Math.round), stretto: document.documentElement.scrollWidth <= innerWidth };
+        });
+        ok(r && r.fisso === 'fixed' && r.b[0] === 0 && r.b[2] === r.w && r.b[3] <= r.vista && r.stretto, `${v}, ${chi}: pannello ${JSON.stringify(r)}`);
+        ok(r.sotto && r.m[0] >= 0 && r.m[1] <= r.b[1], `${v}, ${chi}: il punto non si vede ${JSON.stringify(r)}`);
+        if (su) ok(r.campo[0] >= r.b[1] && r.campo[1] <= r.vista, `${v}, ${chi}: il campo è coperto ${JSON.stringify(r)}`);
+      };
+      const { k, vh } = await p.evaluate(() => ({ k: file360.Viewer.current.cur, vh: file360.Viewer.current.vh })), o = await p.locator('.tool .v-overlay').boundingBox();
+      await p.touchscreen.tap(o.x + 120 * k, o.y + (vh - 765) * k); await come('toccato');
+      const dopo = p.locator('button[aria-label="Commento dopo"]'); let n = 1;
+      for (; await dopo.isEnabled(); n++) { await dopo.tap(); await come('dopo ' + n); }
+      ok(n === 4, v + ': commenti passati ' + n);
+      const piccoli = await p.locator('.an-row.sel button').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(b => b.width < 40 || b.height < 40).length); ok(!piccoli, `${v}: ${piccoli} pulsanti piccoli`);
+      await p.locator('.an-row.sel button[aria-label^="Rispondi"]').tap(); await p.evaluate(() => { visualViewport.su = 280; visualViewport.dispatchEvent(new Event('resize')); }); await p.keyboard.type('Va bene'); await come('risposta', 280);
+      await p.evaluate(() => { visualViewport.su = 0; visualViewport.dispatchEvent(new Event('resize')); }); await come('tastiera chiusa');
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      let r = await p.evaluate(() => [document.querySelectorAll('.an-row.sel').length, document.querySelectorAll('.an-foglio-t').length, document.querySelector('.an-gia textarea')?.value ?? document.querySelector('.an-gia').innerText.includes('Va bene')]);
+      ok(!r[0] && !r[1] && r[2], v + ', chiuso: ' + JSON.stringify(r));
+      // «Indietro» del telefono chiude il pannello e basta
+      await p.locator('.an-gia .an-head .linkbtn').first().evaluate(e => e.click()); await p.waitForSelector('.an-foglio-t'); await p.goBack(); await p.waitForTimeout(400);
+      r = await p.evaluate(() => [location.hash, document.querySelectorAll('.an-foglio-t').length, document.querySelectorAll('.an-row').length]); ok(r[0] === '#annota' && !r[1] && r[2] === 4, v + ', indietro: ' + JSON.stringify(r));
+      // uno nuovo: si apre già pronto da scrivere; eliminandolo il pannello se ne va
+      await p.locator('.an-modes button', { hasText: 'Nota' }).tap(); await p.evaluate(() => { for (let e = file360.Viewer.current.scroll; e; e = e.parentElement) e.scrollTop = 0; });
+      const q = await p.locator('.tool .v-overlay').boundingBox(); await p.touchscreen.tap(q.x + q.width * 0.8, q.y + 120); await come('nota nuova');
+      ok(await p.evaluate(() => document.activeElement.tagName === 'TEXTAREA' && !!document.activeElement.closest('.an-row.sel')), v + ': non si scrive subito');
+      await p.locator('.an-row.sel button[aria-label^="Elimina"]').first().tap(); await p.waitForTimeout(300);
+      r = await p.evaluate(() => [document.querySelectorAll('.an-foglio-t').length, document.querySelectorAll('.an-row').length]); ok(!r[0] && r[1] === 4, v + ', eliminata: ' + JSON.stringify(r));
+      ok(!p.errs.length, p.errs.join('\n')); await closeAll();
+    }
+    // sul computer niente pannello: la voce resta nell'elenco
+    const p = await apri('desk1280'); await p.locator('.an-gia .an-head .linkbtn').first().click(); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('.an-row.sel')).position !== 'fixed' && !document.querySelector('.an-foglio-t')), 'pannello anche sul computer');
   });
 
   await closeAll(); await b.close(); fatti.forEach(f => fs.rmSync(f, { force: true }));

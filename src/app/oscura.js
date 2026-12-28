@@ -10,18 +10,22 @@ import { pageHasImage } from './ocr-motore.js';
 import { REDACT_MODELS, RedactKit, startRedactMany } from './oscura-kit.js';
 import { oscuraPagine } from './oscura/pagine.js';
 import { oscuraRicerca } from './oscura/ricerca.js';
+import { oscuraRifai } from './oscura/rifai.js';
 import { statoOscura } from './oscura/stato.js';
 import { PiiKit } from './pii.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-oscura.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-oscura');
 /* Oscura: lo strumento */
+// le scelte che il passaggio ricorda, oltre alle aree
+const SCELTE = ['color', 'dpi', 'meta', 'clean', 'verify', 'report', 'model'];
 export async function startRedact(stage, files, _tool, auto = null) {
   // lo stato di questa apertura, condiviso con le parti della cartella oscura/ (stato.js e le fabbriche)
   const os = statoOscura();
   os.auto = auto;
   oscuraPagine(os);
   oscuraRicerca(os);
+  oscuraRifai(os);
 
   // l'elenco dei Comuni (riconoscere città e province) c'è sempre prima di cercare i dati: il risultato non dipende da quando lo si apre
   await carica('COMUNI_IT').catch(() => {});
@@ -42,6 +46,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
   const boxes = Array.from({ length: N }, () => []);
   os.boxes = boxes;
   os.bid = 0;
+  os.metti = aree => {
+    aree.forEach((l, i) => i < N && (boxes[i] = l));
+    os.bid = Math.max(0, ...boxes.flat().map(b => b.id || 0));
+  };
+  // com'è adesso, per riaprirlo o rifarlo
+  os.com = () => ({ aree: boxes, st: Object.fromEntries(SCELTE.map(k => [k, st[k]])) });
   const st = {
     color: 'match',
     dpi: 200,
@@ -57,6 +67,10 @@ export async function startRedact(stage, files, _tool, auto = null) {
     clean: true,
     ...(auto?.st || {}),
   };
+  // com'era il passaggio che si sta cambiando: { aree, st } (prima della 2.51 solo le aree)
+  const era = auto ? null : Flow.ripresa('oscura');
+  Object.assign(st, era?.st);
+  os.metti((Array.isArray(era) ? era : era?.aree) || []);
   os.st = st;
   const keyOf = t =>
     RK.normChars(String(t || ''))
@@ -613,15 +627,10 @@ export async function startRedact(stage, files, _tool, auto = null) {
       el.querySelector('[tabindex]')?.focus({ preventScroll: true });
     }, 60);
   os.changed();
-  Flow.trackTool(() => JSON.stringify(boxes.map(b => b.map(x => [x.x, x.y, x.w, x.h, x.color]))), {
-    save: () => JSON.stringify(boxes),
-    restore: s => {
-      JSON.parse(s).forEach((arr, i) => {
-        if (i < N) boxes[i] = arr;
-      });
-      os.bid = Math.max(os.bid, ...boxes.flat().map(b => b.id || 0));
-      os.changed();
-    },
+  // le scelte contano come modifica solo se c'è qualcosa da oscurare
+  const scelte = () => SCELTE.map(k => st[k]);
+  Flow.trackTool(() => JSON.stringify([boxes.map(b => b.map(x => [x.x, x.y, x.w, x.h, x.color])), boxes.some(b => b.length) ? scelte() : 0]), {
+    save: () => JSON.stringify(os.com()),
   });
   // «oscura codici fiscali», «oscura Mario Rossi» da Ctrl+K: si cerca subito, le aree si controllano e si confermano
   const trova = async ({ cats, testo }) => {

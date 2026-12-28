@@ -1,10 +1,10 @@
-import { inParallel, keepMoveFocus, makeSortable, openPdf, parallelSlots, pdfWithPages, say, sec, workspace } from './attrezzi-pdf.js';
+import { keepMoveFocus, makeSortable, openPdf, pdfWithPages, say, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, iconBtn, plural, renderPageCanvas, seg, showResult, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
-import { Impose, MMPT, PAPER } from './impose.js';
+import { fogli, impaginaPdf, marginiBianchi, misurePagine, servonoMargini, suffisso, tuttePagine } from './impagina-motore.js';
+import { MMPT, PAPER } from './impose.js';
 import { Busy, withBusy } from './lavori.js';
-import { PDFDocument } from './librerie.js';
 import { handoff, onLeave } from './navigazione.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
@@ -21,15 +21,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
-  // formati delle pagine come si vedono (rotazione e ritaglio compresi)
-  const sizes = await withBusy('Lettura delle pagine…', async () => {
-    const lib = await PDFDocument.load(doc.bytes, { ignoreEncryption: true, updateMetadata: false });
-    return lib.getPages().map(pg => {
-      const cb = pg.getCropBox(),
-        r = ((pg.getRotation().angle % 360) + 360) % 360;
-      return r % 180 ? { w: cb.height, h: cb.width } : { w: cb.width, h: cb.height };
-    });
-  });
+  const sizes = await withBusy('Lettura delle pagine…', () => misurePagine(doc.bytes));
   const mixed = new Set(sizes.map(s => Math.round(Math.min(s.w, s.h) / 6) + 'x' + Math.round(Math.max(s.w, s.h) / 6))).size > 1;
   const doubles = sizes.filter(s => s.w > s.h * 1.1).length;
   // il modo più probabile, dal documento: formati misti → uniforma; scansioni a doppia pagina → dividi
@@ -594,17 +586,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     if (crops || cropsBusy) return;
     cropsBusy = true;
     summary.textContent = 'Ricerca dei margini bianchi…';
-    const res = new Array(N);
-    let done = 0;
-    await inParallel(
-      Array.from({ length: N }, (_, i) => i),
-      parallelSlots(N),
-      async i => {
-        res[i] = await Impose.contentBox(doc.pdfjs, i + 1).catch(() => null);
-        if (++done % 5 === 0) summary.textContent = `Ricerca dei margini bianchi… ${done} di ${N}`;
-      },
-    );
-    crops = res;
+    crops = await marginiBianchi(doc.pdfjs, N, n => n % 5 || (summary.textContent = `Ricerca dei margini bianchi… ${n} di ${N}`));
     cropsBusy = false;
     refresh();
   }
@@ -612,7 +594,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   let seq = Array.from({ length: N }, (_, i) => i);
   const selP = new Set(),
     cardOf = new Map();
-  const isIdentity = () => seq.length === N && seq.every((p, i) => p === i);
+  const isIdentity = () => tuttePagine(seq, N);
   const pgrid = h('div', { class: 'cards imp-pages' });
   const pinfo = h('span', { class: 'muted small imp-pinfo' });
   const delBtn = h('button', { class: 'btn sm', onclick: () => delSel() }, ic('trash', 15), 'Togli le selezionate');
@@ -759,24 +741,14 @@ export async function startImpagina(stage, files, tool, opt = {}) {
   drawPages();
 
   function refresh() {
-    if (st.mode === 'margins' && st.mType === 'crop' && !crops) {
+    if (servonoMargini(st) && !crops) {
       ensureCrops();
       grid.replaceChildren(h('div', { class: 'muted', style: { padding: '24px' } }, 'Ricerca dei margini bianchi…'));
       return;
     }
-    // si impagina la sequenza scelta: indici della sequenza → pagine originali
     let sheets;
     try {
-      sheets = Impose.plan(
-        seq.map(i => sizes[i]),
-        st,
-        crops ? seq.map(i => crops[i]) : null,
-      );
-      sheets.forEach(sh =>
-        sh.items.forEach(it => {
-          it.p = seq[it.p];
-        }),
-      );
+      sheets = fogli(sizes, st, seq, crops);
     } catch (e) {
       console.error(e);
       summary.textContent = e.message;
@@ -810,7 +782,8 @@ export async function startImpagina(stage, files, tool, opt = {}) {
                   ? 'Le pagine sono già a posto: non cambia nulla.'
                   : 'Il formato resta lo stesso; cambiano le pagine scelte e il loro ordine.'
                 : `${plural(changed, 'pagina cambia', 'pagine cambiano')} su ${NS}.`;
-    drawSheets(sheets);
+    // chiudendo lo strumento a metà il disegno si ferma: non è un errore
+    drawSheets(sheets).catch(e => e?.name === 'RenderingCancelledException' || console.warn('anteprima dei fogli', e));
   }
   drawModes();
   drawOpts();
@@ -875,29 +848,14 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     await withBusy(
       'Impaginazione…',
       async () => {
-        // pagine tolte o riordinate: prima un PDF con le pagine scelte, nell'ordine scelto (segnalibri e moduli restano)
-        let src = doc.bytes,
-          plan = sheets;
-        if (!isIdentity()) {
-          src = await pdfWithPages(doc.bytes, seq);
-          const at = new Map(seq.map((p, i) => [p, i]));
-          plan = sheets.map(sh => ({ ...sh, items: sh.items.map(it => ({ ...it, p: at.get(it.p) })) }));
-        }
-        const bytes = await Impose.build(src, plan, { onProgress: f => Busy.set(f, `${Math.round(f * 100)}%`) });
-        const suffix = {
-          uniform: st.paper === 'common' ? 'uniforme' : PAPER[st.paper][2].toLowerCase(),
-          nup: `${st.n}-per-foglio`,
-          booklet: 'libretto',
-          margins: st.mType === 'add' ? 'margini' : 'rifilato',
-          split: 'pagine-singole',
-        }[st.mode];
+        const bytes = await impaginaPdf(doc.bytes, sheets, seq, N, f => Busy.set(f, `${Math.round(f * 100)}%`));
         const note =
           st.mode === 'booklet'
             ? 'Stampa fronte/retro capovolgendo sul lato corto, in scala 100% (senza «adatta alla pagina»), poi piega a metà e pinza.'
             : st.mode === 'nup'
               ? 'Le note e i campi compilati sono stampati nelle pagine; i link non sono più cliccabili.'
               : undefined;
-        showResult([{ name: `${doc.base}-${suffix}.pdf`, bytes }], { note });
+        showResult([{ name: `${doc.base}-${suffisso(st)}.pdf`, bytes }], { note });
       },
       { job: true },
     );

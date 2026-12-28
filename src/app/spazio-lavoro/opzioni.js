@@ -1,4 +1,6 @@
+import { siApre } from '../avvio.js';
 import { h, ic } from '../fondamenta.js';
+import { rigaScelte } from './scelte.js';
 
 /* ---------- «Opzioni» sul telefono ----------
    Sotto i 980 px il pannello delle opzioni sta sotto il documento: con 300 pagine, per scegliere la lingua dell'OCR si
@@ -7,7 +9,7 @@ import { h, ic } from '../fondamenta.js';
    Il pulsante c'è solo dove serve: se le opzioni si vedono già senza scorrere, o se scorrono sotto l'anteprima ferma in
    alto (data-ferma, visore.js), no. */
 
-export function opzioni(ws) {
+export function opzioni(ws, id) {
   const side = ws.querySelector(':scope > .side'),
     foglio = side?.querySelector(':scope > .side-scroll'),
     piede = side?.querySelector(':scope > .side-foot'),
@@ -27,6 +29,7 @@ export function opzioni(ws) {
     h('b', {}, 'Opzioni'),
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi le opzioni', onclick: () => apri(false) }, ic('x', 18)),
   );
+  const giu = () => apri(false);
   function apri(on) {
     if (on === aperto()) return;
     if (on) {
@@ -38,6 +41,7 @@ export function opzioni(ws) {
       velo = h('div', { class: 'sl-opz-velo', 'aria-hidden': 'true', onclick: () => apri(false) });
       ws.append(velo);
       document.addEventListener('keydown', esc);
+      siApre(giu, () => ws.isConnected && aperto());
     } else {
       velo?.remove();
       document.removeEventListener('keydown', esc);
@@ -74,6 +78,8 @@ export function opzioni(ws) {
   };
   foglio.prepend(testa);
   piede.prepend(b);
+  // dove le opzioni si vedono già non c'è un pannello da aprire: la riga porta lì
+  rigaScelte(ws, id, foglio, piede, () => (b.hidden ? foglio.scrollIntoView({ behavior: 'smooth' }) : apri(!aperto())));
   const oss = new ResizeObserver(guarda);
   oss.observe(main);
   oss.observe(foglio);
