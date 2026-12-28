@@ -13,7 +13,8 @@ export function foglio({ viewer, chiudi, ridisegna }) {
   let voce = null,
     dove = null, // { page, box: [x0, y0, x1, y1] in punti }
     chiave = '',
-    era = colFoglio();
+    era = colFoglio(),
+    misura = '';
   const aperto = () => !!voce?.isConnected;
   const tastiera = () => (vv && vv.scale === 1 && innerHeight - vv.height > 120 ? innerHeight - vv.height - vv.offsetTop : 0);
   // il posto: sopra la tastiera, o sopra la barra col pulsante principale
@@ -63,6 +64,10 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       era = colFoglio();
       return ridisegna();
     }
+    // la barra del browser che si ritira mentre si scorre non riporta la pagina al punto: solo la tastiera o lo schermo girato
+    const m = `${innerWidth}|${tastiera() > 0}`;
+    if (m === misura) return metti();
+    misura = m;
     assesta();
   };
   // aprendo la tastiera e scrivendo, il browser fa scorrere la pagina (piano piano) per mostrare il campo: finché non ha finito
@@ -112,7 +117,7 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       ),
     );
     voce.tabIndex = -1;
-    voce.addEventListener('focusin', assesta);
+    voce.addEventListener('focusin', e => e.target.tagName === 'TEXTAREA' && assesta());
     voce.addEventListener('input', assesta);
     voce.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -137,6 +142,7 @@ export function foglio({ viewer, chiudi, ridisegna }) {
     metti();
     if (io === chiave) return;
     chiave = io;
+    misura = `${innerWidth}|${tastiera() > 0}`;
     // «Indietro» del telefono chiude il pannello, non lo strumento
     siApre(chiudi, aperto);
     if (!scrive) voce.focus({ preventScroll: true });
