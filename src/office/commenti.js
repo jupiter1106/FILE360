@@ -499,6 +499,7 @@ export async function startAnnota(stage, files) {
 
   /* ---------- l'elenco ---------- */
   const list = h('div', { class: 'an-list' });
+  let dentro = null; // il campo appena aperto, dove va il cursore
   // un campo per scrivere; si apre con il cursore dentro se è quello appena scelto
   const campo = (id, valore, etichetta, segnaposto, scrivi) => {
     const ta = h('textarea', {
@@ -514,11 +515,13 @@ export async function startAnnota(stage, files) {
       },
     });
     ta.value = valore;
-    if (st.scrive === id)
+    if (st.scrive === id) {
+      dentro = ta;
       setTimeout(() => {
         ta.focus({ preventScroll: colFoglio() });
         ta.setSelectionRange(ta.value.length, ta.value.length);
       }, 30);
+    }
     return ta;
   };
   const fai = f => () => {
@@ -710,6 +713,9 @@ export async function startAnnota(stage, files) {
         scegli(chi(righe[i + verso]));
       },
     });
+    // sul telefono subito, dentro il tocco: dopo, l'iPhone non aprirebbe la tastiera
+    if (colFoglio()) dentro?.focus({ preventScroll: true });
+    dentro = null;
   }
   // dov'è un commento sulla pagina, in punti
   const riquadro = ({ x, a }) =>

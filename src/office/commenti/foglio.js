@@ -24,6 +24,14 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       bottom: Math.max(0, su || (piede ? innerHeight - piede.top : 0)) + 'px',
       maxHeight: Math.round(Math.min(360, libero * (su ? 0.5 : 0.44))) + 'px',
     });
+    // il campo dove si scrive, sotto la testata e sopra il bordo
+    const campo = document.activeElement;
+    if (campo.tagName !== 'TEXTAREA' || !voce.contains(campo)) return;
+    const c = campo.getBoundingClientRect(),
+      f = voce.getBoundingClientRect(),
+      testa = voce.firstElementChild.offsetHeight;
+    if (c.top < f.top + testa) voce.scrollTop -= f.top + testa - c.top;
+    else if (c.bottom > f.bottom - 8) voce.scrollTop += Math.min(c.bottom - f.bottom + 8, c.top - f.top - testa);
   }
   // il punto del commento nella parte di schermo che resta libera sopra il pannello
   async function porta() {
@@ -53,11 +61,25 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       era = colFoglio();
       return ridisegna();
     }
-    if (!voce?.isConnected) return;
-    metti();
-    porta();
+    assesta();
   };
+  // aprendo la tastiera e scrivendo, il browser fa scorrere la pagina (piano piano) per mostrare il campo: finché non ha finito
+  // si rimettono a posto pannello e punto. Se intanto si scorre col dito, decide il dito
+  let fino = 0,
+    giro = 0;
+  const assesta = () => {
+    fino = performance.now() + 700;
+    if (giro) return;
+    const passo = () => {
+      metti();
+      if (voce?.isConnected) porta();
+      giro = voce?.isConnected && performance.now() < fino ? setTimeout(passo, 100) : 0;
+    };
+    passo();
+  };
+  const dito = () => (fino = 0);
   vv?.addEventListener('resize', sistema);
+  viewer.scroll.addEventListener('touchmove', dito, { passive: true });
   onLeave(() => vv?.removeEventListener('resize', sistema));
 
   /* nuova: la voce scelta appena disegnata (null: nessuna); punto: dov'è; io: chi è e che cosa si scrive (se non cambia la pagina
@@ -80,7 +102,7 @@ export function foglio({ viewer, chiudi, ridisegna }) {
         'div',
         {
           class: 'an-foglio-t',
-          style: { position: 'sticky', top: 0, zIndex: 1, display: 'flex', alignItems: 'center', gap: '2px', background: 'var(--surface)' },
+          style: { paddingTop: '4px', position: 'sticky', top: 0, zIndex: 1, display: 'flex', alignItems: 'center', gap: '2px', background: 'var(--surface)' },
         },
         h('b', { style: { marginRight: 'auto' } }, `Commento ${i + 1} di ${n}`),
         n > 1 ? [tasto('left', 'Commento prima', () => vai(-1), !i), tasto('right', 'Commento dopo', () => vai(1), i === n - 1)] : null,
@@ -88,6 +110,8 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       ),
     );
     voce.tabIndex = -1;
+    voce.addEventListener('focusin', assesta);
+    voce.addEventListener('input', assesta);
     voce.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
@@ -102,7 +126,7 @@ export function foglio({ viewer, chiudi, ridisegna }) {
       background: 'var(--surface)',
       outline: 'none',
       overscrollBehavior: 'contain',
-      padding: '4px 14px 14px',
+      padding: '0 14px 14px',
       borderWidth: '1px 0 0',
       borderRadius: 'var(--r-lg) var(--r-lg) 0 0',
       boxShadow: 'var(--shadow-lg)',

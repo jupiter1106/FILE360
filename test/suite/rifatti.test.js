@@ -136,7 +136,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await p.evaluate(D => cambia1([[D, 100, 220]]), DATO); await p.waitForTimeout(500);
       ok(!/Zeno/.test((await p.evaluate(() => testi())).join()), 'si legge ancora'); await p.evaluate(async () => { await (await file360.carica('SpazioLavoro')).SpazioLavoro.ridisegna(); }); await p.waitForTimeout(700);
       await p.evaluate(async () => (await file360.carica('Passaggi')).Passaggi.guardaOscurate(file360.Flow.current()));
-      const M = p.locator('.modal', { hasText: 'Ricontrolla la pagina 1 (1 di 3)' }); await M.locator('.rc-area').first().waitFor();
+      const M = p.locator('.modal', { hasText: 'Ricontrolla la pagina 1 (1 di 3)' }); await M.locator('.rc-area').first().waitFor(); await M.evaluate(e => Promise.all(e.getAnimations({ subtree: true }).map(x => x.finished.catch(() => {}))));
       if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/ricontrolla-${v}.png` });
       ok(await M.evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && [...e.querySelectorAll('.btn')].every(b => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight && q.height >= 40; }); }), v + ': pulsanti fuori o piccoli');
       await M.getByRole('button', { name: 'Va bene, la prossima' }).click(); await p.locator('.modal h3', { hasText: 'pagina 2 (2 di 3)' }).waitFor();
