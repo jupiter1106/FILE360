@@ -1140,7 +1140,6 @@ html[data-anim=off] .intent.dropping,html[data-anim=off] .hf-t.dropping{animatio
 .ed-ocr-prog span{font-weight:600}
 .ed-ocr-prog b{display:block;height:6px;border-radius:var(--r-full);background:color-mix(in srgb,currentColor 14%,transparent);overflow:hidden}
 .ed-ocr-prog b i{display:block;height:100%;background:var(--accent,var(--accent));border-radius:inherit;transition:width .3s}
-.ed-ocr-prog small{opacity:.75}
 
 /* Modifica: testo di una scansione mostrato con le sue lettere (il testo vero resta sopra, trasparente, per selezionare e cliccare) */
 .it-text.scan-comp > .sc-img{position:absolute;pointer-events:none;max-width:none;user-select:none}

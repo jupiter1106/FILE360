@@ -10,7 +10,7 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
-import { contaIncerte, createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
+import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
 import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
@@ -538,34 +538,17 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         const manual = fixLog.filter(x => x.manual).length,
           learnedN = fixLog.filter(x => x.learned).length;
         const reviewEl = unc.length
-          ? h(
-              'div',
-              { class: 'rv-cta' },
-              ic('eye', 18),
-              h(
-                'div',
-                { class: 'grow' },
-                h('b', {}, `${contaIncerte(unc)} da controllare`),
-                h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
-              ),
-              h(
-                'button',
-                {
-                  class: 'btn sm primary rv-open',
-                  onclick: () =>
-                    openOcrReview({
-                      doc: source,
-                      st,
-                      cache,
-                      items: unc,
-                      onApply: fx => {
-                        closeAllModals();
-                        run(fx);
-                      },
-                    }),
+          ? richiamoRevisione(unc, () =>
+              openOcrReview({
+                doc: source,
+                st,
+                cache,
+                items: unc,
+                onApply: fx => {
+                  closeAllModals();
+                  run(fx);
                 },
-                'Rivedi',
-              ),
+              }),
             )
           : null;
         showResult(
