@@ -6,10 +6,10 @@ export function modificaBarra(md) {
   const rbtn = (icn, title, fn, extra = {}) => h('button', { class: 'rb', title, 'aria-label': title, onmousedown: keep, onclick: fn, ...extra }, ic(icn, 17));
   const group = (label, ...kids) => h('div', { class: 'rg' }, h('div', { class: 'rg-row' }, ...kids), label ? h('div', { class: 'rg-l' }, label) : null);
 
-  const modeBtn = (id, icn, label, title) => {
+  const modeBtn = (id, icn, label, title, extra = {}) => {
     const b = h(
       'button',
-      { class: 'rb lbl', title, onmousedown: keep, onclick: () => md.setMode(id), dataset: { mode: id } },
+      { class: 'rb lbl', title, onmousedown: keep, onclick: () => md.setMode(id), dataset: { mode: id }, ...extra },
       ic(icn, 17),
       h('span', {}, label),
     );
@@ -205,7 +205,11 @@ export function modificaBarra(md) {
     document.body.append(md.pop);
     const r = anchor.getBoundingClientRect();
     md.pop.style.left = Math.max(8, Math.min(innerWidth - md.pop.offsetWidth - 8, r.left)) + 'px';
-    md.pop.style.top = r.bottom + 6 + 'px';
+    // sotto il pulsante, o sopra quando sotto non ci sta (la barra sopra la tastiera del telefono)
+    const vv = window.visualViewport,
+      alto = md.pop.offsetHeight,
+      fondo = vv ? vv.offsetTop + vv.height : innerHeight;
+    md.pop.style.top = (r.bottom + 6 + alto > fondo && r.top - 6 - alto > 0 ? r.top - 6 - alto : r.bottom + 6) + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outPop, true), 0);
   }
   function palette(anchor, cols, pick, autoLabel, auto) {
@@ -778,6 +782,7 @@ export function modificaBarra(md) {
     md.undoBtn.disabled = !md.editing && !md.storia.passi;
     md.resetAllBtn.disabled = !md.editing && !md.storia.modificato;
     md.redoBtn.disabled = !md.editing && !md.storia.avanti;
+    md.schedaInUso();
   }
   function pageFontsList(pi) {
     const used = new Set();

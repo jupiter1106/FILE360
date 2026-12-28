@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.62',
+    v: '2.63',
     nome: 'Word uguale al PDF',
     data: '2026-12-28',
     punti: [
@@ -23,6 +23,26 @@ export const VERSIONI = [
       ['meglio', 'In Word grafici e riquadri colorati sono come nel PDF: il grafico è un’immagine intera, il testo intorno resta modificabile.', 'word'],
       ['meglio', 'Le tabelle con le sole righe orizzontali diventano tabelle vere di Word, con colonne ombreggiate, bordi e numeri incolonnati.', 'word'],
       ['corretto', 'I documenti su due colonne vicine, come la Gazzetta Ufficiale, in Word si leggono nell’ordine giusto.', 'word'],
+    ],
+  },
+  {
+    v: '2.62',
+    nome: 'Il Word prima di convertirlo',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In PDF in Word vedi accanto alla pagina come verrà il documento: caratteri, tabelle e immagini al loro posto; cambia subito con le tue scelte.',
+        'word',
+      ],
+      [
+        'meglio',
+        'In Modifica sul telefono i comandi sono sempre in vista in cinque schede: ognuno a due tocchi al massimo, senza scorrere di lato, e la pagina è più larga.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica sul telefono, mentre scrivi, i comandi stanno appena sopra la tastiera e il testo che scrivi resta in vista.', 'modifica'],
+      ['meglio', 'Sul telefono, in PDF in Word e PDF in Excel, passi dalla pagina al risultato con due linguette, a tutto schermo.', ['word', 'excel']],
+      ['meglio', 'L’anteprima di un documento Word appena creato mostra i fogli veri, pagina per pagina.', 'word'],
     ],
   },
   {

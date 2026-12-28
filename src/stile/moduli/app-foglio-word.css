@@ -1,0 +1,9 @@
+/* Stile di app/foglio-word.js: arriva con il modulo. La carta resta bianca e l'inchiostro nero anche col tema scuro, come in Word */
+@layer ds{
+.fw-foglio{position:relative;flex:none;margin:0 auto;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.fw-pagina{position:absolute;box-sizing:border-box;transform-origin:0 0;background:#fff;color:#000;font-synthesis:weight style;text-align:left;letter-spacing:0;font-kerning:none}
+.fw-pagina p{margin:0;white-space:pre-wrap;tab-size:35.4px;overflow-wrap:break-word}
+.fw-pagina img{max-width:none;vertical-align:baseline}
+.fw-pagina table{border-collapse:collapse;table-layout:fixed}
+.fw-pagina td{box-sizing:border-box;height:inherit;padding:0 2.85px;vertical-align:top}
+}
