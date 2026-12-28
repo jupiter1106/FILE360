@@ -24,7 +24,8 @@ def scarica(voce):
     f = DOVE / 'originali' / f'{nome}.pdf'
     if not f.exists():
         subprocess.run(['curl', '-fsSL', '-m', '120', '--retry', '2', '-A', 'Mozilla/5.0', '-o', str(f), d['url']], check=False)
-    if not f.exists():
+    if not f.exists() or not f.stat().st_size:   # il sito può rispondere senza documento (EUR-Lex: 202 vuoto)
+        f.unlink(missing_ok=True)
         return f'{nome}: non scaricato'
     if hashlib.sha256(f.read_bytes()).hexdigest() != d['sha256']:
         return f'{nome}: è cambiato rispetto all’impronta di elenco.json'
