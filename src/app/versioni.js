@@ -15,6 +15,22 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.51',
+    nome: '«Indietro» al suo posto',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono «Indietro» chiude prima quello che è aperto (opzioni, menu, ricerca, risultato, pagina ingrandita): il lavoro e le scelte restano dov’erano.',
+      ],
+      [
+        'nuovo',
+        'Sul telefono, sopra il pulsante per convertire, leggi le scelte attive, per esempio «Italiano · Accurata · tutte le pagine». Un tocco apre le opzioni.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'fatture'],
+      ],
+    ],
+  },
+  {
     v: '2.50',
     nome: 'Il testo scorre da solo',
     data: '2026-12-27',

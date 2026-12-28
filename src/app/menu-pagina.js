@@ -1,5 +1,21 @@
 import { Scelte, openPdf, pdfWithPages, showExtracted } from './attrezzi-pdf.js';
-import { Moduli, Stato, carica, clamp, iconBtn, isImage, loadLib, plural, renderPageCanvas, saveDoc, stampa, stripExt, toast, toastActions } from './avvio.js';
+import {
+  Moduli,
+  Stato,
+  carica,
+  clamp,
+  iconBtn,
+  isImage,
+  loadLib,
+  plural,
+  renderPageCanvas,
+  saveDoc,
+  siApre,
+  stampa,
+  stripExt,
+  toast,
+  toastActions,
+} from './avvio.js';
 import { Flow, docAttivo, takesPdf } from './documento-attivo.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -254,6 +270,7 @@ export function menuPagina(p, x, y) {
     removeEventListener('scroll', scorre, true);
     removeEventListener('resize', chiudi);
   };
+  siApre(chiudi, () => m.isConnected);
 }
 
 /* ---------- tasto destro e pressione lunga su un elemento con delle pagine ----------
