@@ -21,6 +21,9 @@ export const TIPI = {
   Ink: ['forma', 'Disegno a mano'],
   Stamp: ['forma', 'Timbro'],
 };
+// lo stato di un commento, come lo scrive Acrobat (modello «Review»); chiuso: non c'è più niente da fare
+export const STATI = { Accepted: ['Accettato'], Rejected: ['Rifiutato', true], Cancelled: ['Annullato', true], Completed: ['Risolto', true] };
+export const chiuso = s => !!STATI[s]?.[1];
 // i tipi che pdf.js chiama con il loro nome: se non ce n'è nessuno il file non si apre nemmeno con pdf-lib
 export const eCommento = a => a.subtype in TIPI;
 
@@ -50,12 +53,13 @@ const girato = d => {
 };
 
 /* tutti i commenti del documento, con le risposte: [{ k, id, page, sub, tipo, nome, testo, autore, quando, colore, rect, quads,
-   su (la chiave del commento a cui risponde), fermo }]; rect e quads nelle coordinate del PDF. Tiene il dizionario in «d» */
+   su (la chiave del commento a cui risponde), fermo, stato: { s, autore, quando } o null }]; rect e quads nelle coordinate del PDF. Tiene il dizionario in «d» */
 function raccogli(pdf) {
   const { PDFDict, PDFRef } = PDFLib,
     ctx = pdf.context,
     out = [],
     perRif = new Map(),
+    stati = new Map(), // riferimento → { d, s, autore, quando, r }
     nomi = new Map();
   pdf.getPages().forEach((pagina, i) => {
     const A = pagina.node.Annots();
@@ -66,6 +70,10 @@ function raccogli(pdf) {
       const sub = d.lookup(N('Subtype'))?.toString().slice(1),
         v = k => d.lookup(N(k));
       // gli stati («Accettato», «Completato») e i pezzi di un commento composto non sono commenti a sé
+      if (v('State') && r instanceof PDFRef) {
+        const s = testo(v('State')) || v('State').toString().slice(1);
+        stati.set(String(r), { d, r, s, revisione: testo(v('StateModel')) !== 'Marked', autore: testo(v('T')), quando: data(testo(v('M'))) });
+      }
       if (!TIPI[sub] || v('State') || (v('IRT') && v('RT')?.toString() === '/Group')) continue;
       const scritto = testo(v('Contents')),
         rect = numeri(v('Rect')),
@@ -89,6 +97,8 @@ function raccogli(pdf) {
         // chi l'ha scritto l'ha bloccato (solo lettura, bloccato, testo bloccato)
         fermo: !!(f & (64 | 128 | 512)),
         su: null,
+        stato: null,
+        suoi: new Map(), // l'ultimo stato di ognuno: autore → riferimento
         r,
         d,
         pagina,
@@ -115,11 +125,20 @@ function raccogli(pdf) {
     }
     if (p && p !== x) x.su = p.k;
   }
+  // lo stato: l'ultimo messo. Chi lo cambia risponde al suo stato di prima, e in cima c'è il commento
+  for (const q of stati.values()) {
+    let r = q.d.get(N('IRT'));
+    for (let i = 0; stati.has(String(r)) && i < 50; i++) r = stati.get(String(r)).d.get(N('IRT'));
+    const x = r instanceof PDFRef && q.revisione ? perRif.get(`${r.objectNumber}R${r.generationNumber || ''}`) : null;
+    if (!x) continue;
+    x.suoi.set(q.autore, q.r);
+    if (!x.stato || (q.quando || 0) >= (x.stato.quando || 0)) x.stato = { s: q.s, autore: q.autore, quando: q.quando };
+  }
   return out;
 }
-export const leggi = async bytes => raccogli(await loadLib(bytes)).map(({ r, d, pagina, ...x }) => x);
+export const leggi = async bytes => raccogli(await loadLib(bytes)).map(({ r, d, pagina, suoi, ...x }) => x);
 
-/* mod: chiave → { testo (nuovo), via, risposte: [{ id, testo }] } */
+/* mod: chiave → { testo (nuovo), via, stato: 'Completed' | 'None', risposte: [{ id, testo }] } */
 export async function riscrivi(pdf, mod, autore, measure) {
   const { PDFRef, PDFDict, PDFString } = PDFLib,
     ctx = pdf.context,
@@ -164,6 +183,7 @@ export async function riscrivi(pdf, mod, autore, measure) {
       }
     }
     for (const r of m.risposte || []) if (r.testo.trim()) rispondi(ctx, x, r, autore, ora);
+    if (m.stato && m.stato !== (x.stato?.s || 'None')) segnaStato(ctx, x, m.stato, autore || 'file360', ora);
   }
 }
 // il testo sulla pagina cambia anche nell'aspetto: stesso carattere e colori, il riquadro si allunga se non ci sta
@@ -204,16 +224,44 @@ function ridisegna(ctx, x, scritto, helv, measure) {
   d.set(N('Rect'), ctx.obj(R));
   d.set(N('AP'), ctx.obj({ N: ap }));
 }
+// chi risponde a un commento lo indica: se era scritto dentro l'elenco della pagina, gli serve un posto suo
+function conRiferimento(ctx, x) {
+  if (x.r instanceof PDFLib.PDFRef) return;
+  const nuovo = ctx.register(x.d),
+    A = x.pagina.node.Annots(),
+    i = A.asArray().indexOf(x.r);
+  A.set(i, (x.r = nuovo));
+}
+/* lo stato è una nota nascosta che risponde al commento, o allo stato che la stessa persona gli aveva dato prima (Acrobat) */
+function segnaStato(ctx, x, s, autore, ora) {
+  const { PDFString } = PDFLib;
+  conRiferimento(ctx, x);
+  x.pagina.node.Annots().push(
+    ctx.register(
+      ctx.obj({
+        Type: 'Annot',
+        Subtype: 'Text',
+        Rect: x.rect,
+        F: 30,
+        P: x.pagina.ref,
+        T: testoPdf(autore),
+        Contents: testoPdf(`${s === 'None' ? 'Nessuno' : 'Completato'} impostato da ${autore}`),
+        NM: PDFString.of(nomeNuovo()),
+        M: PDFString.of(ora),
+        CreationDate: PDFString.of(ora),
+        IRT: x.suoi.get(autore) || x.r,
+        State: testoPdf(s),
+        StateModel: testoPdf('Review'),
+        AP: ctx.obj({ N: modulo(ctx, 20, 20, 0, '') }),
+      }),
+    ),
+  );
+}
 /* una risposta è una nota legata al commento (IRT): Acrobat la mostra sotto, nella stessa conversazione. Ha un aspetto vuoto,
    perché chi non conosce le risposte non disegni una seconda nota sopra la prima */
 function rispondi(ctx, x, r, autore, ora) {
-  const { PDFName, PDFString, PDFRef } = PDFLib;
-  if (!(x.r instanceof PDFRef)) {
-    const nuovo = ctx.register(x.d),
-      A = x.pagina.node.Annots(),
-      i = A.asArray().indexOf(x.r);
-    A.set(i, (x.r = nuovo));
-  }
+  const { PDFName, PDFString } = PDFLib;
+  conRiferimento(ctx, x);
   const ref = ctx.nextRef(),
     fin = ctx.nextRef(),
     [x0, , , y1] = x.rect,

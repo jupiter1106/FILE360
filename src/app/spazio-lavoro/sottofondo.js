@@ -65,7 +65,7 @@ export function usa({ versioni, vai, nota }) {
     return true;
   }
   const prima = cur();
-  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label, { passo: x.passo, stato: x.stato }));
+  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label, { passo: x.passo, stato: x.stato, comando: x.comando }));
   ridisegna(vai);
   setTimeout(() => docAttivo.S && avvisaVersione(prima, versioni.length, nota), 60);
   return true;

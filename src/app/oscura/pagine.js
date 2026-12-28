@@ -10,6 +10,11 @@ import { PiiKit } from '../pii.js';
 export function oscuraPagine(os) {
   const pickOn = cat => {
     if (os.soloCat) return os.soloCat.includes(cat); // «oscura codici fiscali» da Ctrl+K
+    if (os.auto?.simili) {
+      // su un altro file: i tipi scelti e lasciati la prima volta; per quelli che là non c'erano decide il modello
+      const { si, no, solo } = os.st.trovati;
+      if (solo || si.includes(cat) || no.includes(cat)) return si.includes(cat);
+    }
     const m = os.MODELS[os.st.model]?.cats;
     return m ? m.includes(cat) : !PiiKit.SOFT.has(cat);
   };
@@ -636,6 +641,16 @@ export function oscuraPagine(os) {
   }
   async function addPii() {
     save();
+    // che cosa si è scelto e che cosa no: su un altro file si fa lo stesso (oscura/rifai.js)
+    if (!os.auto) {
+      const si = new Set(os.pii.items.filter(i => i.on).map(i => i.cat)),
+        { si: s = [], no: q = [] } = os.st.trovati || {};
+      os.st.trovati = {
+        si: [...new Set([...s, ...si])],
+        no: [...new Set([...q, ...os.pii.items.map(i => i.cat)])].filter(c => !si.has(c) && !s.includes(c)),
+        solo: !!os.soloCat,
+      };
+    }
     let n = 0;
     let k = 0;
     for (const it of os.pii.items)

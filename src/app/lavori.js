@@ -666,7 +666,9 @@ export const Busy = {
       if (hint) hint.hidden = false;
     }
   },
+  tappa: null, // chi lavora su più file: (frac, msg) → [frac, msg], da un file solo a tutto il giro (altri-file.js)
   set(frac, msg) {
+    if (this.tappa) [frac, msg] = this.tappa(frac, msg);
     const J = Jobs.running;
     if (J) {
       if (frac != null) {
