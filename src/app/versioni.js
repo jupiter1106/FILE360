@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.51',
+    v: '2.52',
     nome: 'Il testo torna su',
     data: '2026-12-28',
     punti: [
@@ -33,6 +33,22 @@ export const VERSIONI = [
         'meglio',
         'In Modifica le pagine aggiunte in fondo hanno la stessa intestazione e lo stesso piè di pagina, e «Pagina 2 di 3» diventa «di 4» in tutte le pagine.',
         'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.51',
+    nome: '«Indietro» al suo posto',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono «Indietro» chiude prima quello che è aperto (opzioni, menu, ricerca, risultato, pagina ingrandita): il lavoro e le scelte restano dov’erano.',
+      ],
+      [
+        'nuovo',
+        'Sul telefono, sopra il pulsante per convertire, leggi le scelte attive, per esempio «Italiano · Accurata · tutte le pagine». Un tocco apre le opzioni.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'fatture'],
       ],
     ],
   },
