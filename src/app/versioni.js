@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.61',
+    v: '2.62',
     nome: 'Il Word prima di convertirlo',
     data: '2026-12-28',
     punti: [
@@ -32,6 +32,28 @@ export const VERSIONI = [
       ['meglio', 'In Modifica sul telefono, mentre scrivi, i comandi stanno appena sopra la tastiera e il testo che scrivi resta in vista.', 'modifica'],
       ['meglio', 'Sul telefono, in PDF in Word e PDF in Excel, passi dalla pagina al risultato con due linguette, a tutto schermo.', ['word', 'excel']],
       ['meglio', 'L’anteprima di un documento Word appena creato mostra i fogli veri, pagina per pagina.', 'word'],
+    ],
+  },
+  {
+    v: '2.61',
+    nome: 'Le pagine come sono',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Modificando un PDF le miniature mostrano le pagine come sono con le tue modifiche, e in alto vedi quante pagine avrà il documento.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'Mentre cancelli, o se togli un paragrafo con Canc, il testo passato alla pagina dopo torna su subito e continui a scrivere dov’eri.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
+        'modifica',
+      ],
     ],
   },
   {

@@ -554,6 +554,13 @@ function barra(id) {
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
   );
+  // la riga sotto il nome: versione e pagine (con quelle che avrà applicando le modifiche aperte nello strumento)
+  let info = null,
+    riga = null;
+  const pagineDopo = n0 => {
+    const n = Flow.pagineOra();
+    return n && n0 && n !== n0 ? `, ${n} con le modifiche` : '';
+  };
   const draw = () => {
     if (!docAttivo.S) {
       el.remove();
@@ -590,11 +597,7 @@ function barra(id) {
             'div',
             { class: 'db-name' },
             h('button', { type: 'button', class: 'sl-nome', title: `${v.name} · clic per rinominare`, onclick: rinomina }, v.name),
-            h(
-              'span',
-              {},
-              `${n > 1 ? `v${Flow.numero(v)} di ${passi + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`,
-            ),
+            (info = h('span', {}, '')),
           ),
         ),
         h(
@@ -696,14 +699,20 @@ function barra(id) {
         ),
       ].filter(Boolean),
     );
+    riga = () =>
+      `${n > 1 ? `v${Flow.numero(v)} di ${passi + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}${pagineDopo(v.pages)}`;
+    info.textContent = riga();
     statoApplica();
   };
-  // «Applica» si accende quando nello strumento c'è qualcosa da applicare (controllato a riposo, mai durante il clic)
+  // «Applica» si accende quando nello strumento c'è qualcosa da applicare (controllato a riposo, mai durante il clic);
+  // le pagine che avrà il documento con le modifiche ancora da applicare (Modifica: il testo che scorre aggiunge pagine)
   let t = 0;
   const statoApplica = () => {
     clearTimeout(t);
     t = setTimeout(() => {
       if (!el.isConnected) return;
+      const r = riga?.();
+      if (r && info?.textContent !== r) info.textContent = r;
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
       // un solo pulsante principale: «Applica» si nasconde anche quando lo strumento ne mostra già uno (errore, scelta del file)

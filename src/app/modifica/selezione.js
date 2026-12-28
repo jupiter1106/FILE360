@@ -193,11 +193,11 @@ export function modificaSelezione(md) {
   function mDelete() {
     const pi = md.viewer.page - 1,
       its = mTake(pi);
-    for (const it of its) {
-      if (it.type === 'text' && it.srcs?.length) {
-        it.runs = [];
-        md.relayout(it);
-        compSoon(pi, its);
+    // (dall'alto in basso: ogni paragrafo svuotato fa risalire quelli sotto)
+    for (const it of [...its].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))) {
+      if (it.type === 'text' && (it.srcs?.length || it.flusso)) {
+        md.svuota(it);
+        if (it.srcs?.length) compSoon(pi, its);
       } else if (it.type === 'scanobj') it.del = true;
       else md.removeItem(it.id);
     }
@@ -924,7 +924,7 @@ export function modificaSelezione(md) {
   function finishEdit({ keep = false } = {}) {
     if (!md.editing) return;
     liveStop();
-    const { it, el, fondo0 } = md.editing;
+    const { it, el, fondo0, richiamati } = md.editing;
     md.editing = null;
     md.activeId = null;
     md.savedSel = null;
@@ -942,6 +942,8 @@ export function modificaSelezione(md) {
         md.selId = null;
         md.commit();
       } else md.commit();
+      // (il testo tornato su mentre cancellavi può aver lasciato vuota una pagina aggiunta)
+      if (richiamati) md.pagineVuote?.();
       delete it._fresh;
       md.rememberStyle(it);
     }
