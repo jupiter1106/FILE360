@@ -15,6 +15,12 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.64.1',
+    nome: 'La testata si legge sempre',
+    data: '2026-12-28',
+    punti: [['corretto', 'Con il tema chiaro, aprendo un file dalla home, la barra in alto a volte restava con le scritte bianche e non si leggeva.']],
+  },
+  {
     v: '2.64',
     nome: 'Word uguale al PDF',
     data: '2026-12-28',
