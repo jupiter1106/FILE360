@@ -1,6 +1,28 @@
 /* ---------- Novità e cronologia delle versioni ----------
    (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni» che
-   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [...]».)
+   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [
+  {
+    v: '2.58',
+    nome: 'Le pagine come sono',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Modificando un PDF le miniature mostrano le pagine come sono con le tue modifiche, e in alto vedi quante pagine avrà il documento.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'Mentre cancelli, o se togli un paragrafo con Canc, il testo passato alla pagina dopo torna su subito e continui a scrivere dov’eri.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
+        'modifica',
+      ],
+    ],
+  },...]».)
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
    aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.

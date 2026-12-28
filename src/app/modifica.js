@@ -14,6 +14,7 @@ import { modificaPagine } from './modifica/flusso-pagine.js';
 import { modificaFlusso } from './modifica/flusso.js';
 import { modificaGesti } from './modifica/gesti.js';
 import { modificaLettura } from './modifica/lettura.js';
+import { modificaMiniature } from './modifica/miniature.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaRipresa } from './modifica/ripresa.js';
 import { modificaScansioni } from './modifica/scansioni.js';
@@ -46,6 +47,7 @@ export async function startEdit(stage, files) {
   modificaFlusso(md);
   modificaPagine(md);
   modificaIndietro(md);
+  modificaMiniature(md);
   modificaDaFile(md);
   modificaPannello(md);
   modificaRipresa(md);
@@ -1037,6 +1039,8 @@ export async function startEdit(stage, files) {
     {
       save: () => md.snap(),
       vivo: () => (imgStore.size ? new Map(imgStore) : null),
+      // le pagine aggiunte in fondo per il testo che scorre (quelle rimaste vuote non si salvano)
+      pagine: () => md.N - md.pagineSenzaTesto(),
       restore: async (s, vivo) => {
         vivo?.forEach((x, id) => imgStore.set(id, x));
         await md.riprendi(JSON.parse(s));

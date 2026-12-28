@@ -589,7 +589,8 @@ export function modificaScrittura(md) {
     if (md.tasti) return;
     md.tasti = [];
     md.tasti.prendi = ev => {
-      if (!ev.isTrusted || ev.ctrlKey || ev.metaKey || ev.altKey || !(ev.key.length === 1 || ev.key === 'Enter' || ev.key === 'Backspace')) return;
+      if (!ev.isTrusted || ev.ctrlKey || ev.metaKey || ev.altKey || !(ev.key.length === 1 || ['Enter', 'Backspace', 'Delete', 'Escape'].includes(ev.key)))
+        return;
       md.tasti.push({ key: ev.key, shiftKey: ev.shiftKey });
       ev.preventDefault();
       ev.stopImmediatePropagation();
@@ -606,7 +607,12 @@ export function modificaScrittura(md) {
       if (!el) break;
       if (t.key === 'Enter') el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: t.shiftKey, bubbles: true, cancelable: true }));
       else if (t.key === 'Backspace') document.execCommand('delete');
-      else document.execCommand('insertText', false, t.key);
+      else if (t.key === 'Delete') document.execCommand('forwardDelete');
+      // (Esc premuto mentre il testo passava: hai finito di scrivere)
+      else if (t.key === 'Escape') {
+        T.length = 0;
+        md.finishEdit();
+      } else document.execCommand('insertText', false, t.key);
     }
     window.removeEventListener('keydown', T.prendi, true);
     md.tasti = null;

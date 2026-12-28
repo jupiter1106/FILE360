@@ -184,7 +184,16 @@ export function trackTool(sig, opts = {}) {
   if (Stato.gen !== attivo.openGen) return;
   try {
     const save = opts.save || (opts.restore ? sig : null);
-    attivo.track = { sig, base: sig(), gen: Stato.gen, save, restore: opts.restore || null, saveBase: save ? save() : null, vivo: opts.vivo };
+    attivo.track = {
+      sig,
+      base: sig(),
+      gen: Stato.gen,
+      save,
+      restore: opts.restore || null,
+      saveBase: save ? save() : null,
+      vivo: opts.vivo,
+      pagine: opts.pagine,
+    };
   } catch {
     attivo.track = null;
   }
@@ -227,6 +236,15 @@ export const dirty = () => {
   // un lavoro di questo strumento è in corso: ciò che c'era quando è partito lo sta già applicando lui
   const J = Jobs.running;
   return f !== (J?.gen === Stato.gen && J.opts.cancellable && J.doc?.firma != null ? J.doc.firma : attivo.track.base);
+};
+
+// quante pagine ha il documento con le modifiche aperte nello strumento (anche riaperte con la matita; null: non lo dice)
+export const pagineOra = () => {
+  try {
+    return attivo.track?.gen === Stato.gen ? (attivo.track.pagine?.() ?? null) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const markClean = () => {
