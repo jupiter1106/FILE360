@@ -248,6 +248,7 @@ const PERCHE = {
   modifica: 'testo, firme e immagini stanno in un punto di questo documento',
   moduli: 'i campi stanno in un punto di questo documento',
   annota: 'i commenti sono di questo documento',
+  immagini: 'viene da queste immagini',
   filigrana: 'l’immagine non c’è più: rimettila e riprova',
 };
 /* l: la pila dei passaggi (il primo è l'originale) → { si: [passi da ripetere], no: [{ v, perche }] } */

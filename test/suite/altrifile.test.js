@@ -108,6 +108,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const buono = fs.readFileSync(fx('contratto-lavoro.pdf')), file = Array.from({ length: 21 }, (_, i) => ({ name: i === 3 ? 'guasto.pdf' : 'copia.pdf', mimeType: 'application/pdf', buffer: i === 3 ? Buffer.from('non è un pdf') : buono }));
     await scegli(p, file); await p.locator('.modal.res').waitFor({ timeout: 60000 });
     const R = await p.locator('.modal.res').innerText(), nomi = await p.locator('.modal.res .rn b').allInnerTexts();
+    // annullato a metà: niente finestra dei risultati, e si può ripartire
+    await p.keyboard.press('Escape'); await p.evaluate(async () => { const { Comandi } = await file360.carica('Comandi'); const c = Comandi.capisci('rifai su altri file'); if (c?.passi[0].fai !== 'altri' || Comandi.capisci('stessi passaggi su altri pdf')?.passi[0].fai !== 'altri') throw new Error('comando non capito'); Comandi.esegui(c); });
+    M = finestra(p); await M.waitFor(); await scegli(p, Array.from({ length: 20 }, () => 'lungo-300.pdf')); await p.locator('.scrim.busy').getByRole('button', { name: 'Annulla' }).click({ timeout: 60000 });
+    await p.locator('.scrim.busy').waitFor({ state: 'detached' }); await p.waitForTimeout(500); ok(!(await p.locator('.modal').count()) && (await p.evaluate(() => file360.Flow.state().n)) === 3, 'annullato: ' + (await p.locator('.modal').count()));
     ok(nomi.length === 19 && new Set(nomi).size === 19, nomi.join()); ok(/primi 20/.test(R) && /Non riusciti: guasto\.pdf/.test(R), R.slice(0, 600));
     ok(!p.errs.filter(e => !/InvalidPDF|guasto|Invalid PDF/.test(e)).length, p.errs.join('\n'));
   });
