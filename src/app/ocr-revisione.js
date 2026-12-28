@@ -562,10 +562,13 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
 }
 
 // le pagine da leggere con l'OCR (quelle con testo si saltano; per il Word le scansioni con testo già riconosciuto si rileggono;
-// le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già)
-export const pageMixed = async (doc, p) => {
-  const { PageText } = await carica('PageText');
-  return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed';
+// le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già).
+// estesa: per Word ed Excel conta solo una scansione che riempie la pagina. Un documento con il suo testo e un logo o una
+// figura con delle scritte si converte dal testo del PDF, che è esatto e immediato; la figura resta una figura
+export const pageMixed = async (doc, p, { estesa = false } = {}) => {
+  const { PageText } = await carica('PageText'),
+    k = await PageText.kind(doc.pdfjs, p);
+  return k.kind === 'mixed' && (!estesa || !!k.estesa);
 };
 
 export async function ocrTodo(doc, st, pages, hasText, wordMode) {
@@ -575,7 +578,7 @@ export async function ocrTodo(doc, st, pages, hasText, wordMode) {
   for (const p of pages) {
     if (st.skipText) {
       if (hasText[p - 1] == null) hasText[p - 1] = await pageHasText(doc.pdfjs, p);
-      if (hasText[p - 1] && (await pageMixed(doc, p))) {
+      if (hasText[p - 1] && (await pageMixed(doc, p, { estesa: wordMode }))) {
         todo.push(p);
         continue;
       }

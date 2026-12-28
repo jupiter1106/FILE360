@@ -1,3 +1,4 @@
+import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
 import { parallelSlots } from './attrezzi-pdf.js';
 import { carica, clamp, renderPageCanvas } from './avvio.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
@@ -760,6 +761,10 @@ async function ocrRecognizeCore(
     }
   }
   const straightened = !!(orient || prep.angle);
+  // testo su più colonne: le righe lette da una colonna all'altra si dividono, e le riletture non le riuniscono
+  const zone = trovaColonne(data, prep.img, prep.scanLines);
+  await rileggiMeta(data, zone, prep.img, rect => tessRead(worker, prep.img, rect));
+  separaColonne(data, zone);
   Busy.check();
   // riquadri con il testo ruotato e scrittura a mano (anche firme e segni nelle celle): le loro parole escono dalla lettura
   // (mai nel Word come testo, mai nel livello di testo del PDF); per le riletture quelle zone si sbiancano
@@ -869,7 +874,7 @@ async function ocrRecognizeCore(
   }
   // rilettura come riga unica delle righe spezzate o incerte (firme e timbri che attraversano il testo)
   try {
-    const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h).slice(0, 25);
+    const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h, l => colonnaRiga(zone, l)).slice(0, 25);
     if (fr.length) {
       await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '7' }));
       // quante lettere formano parole vere (dizionario) in una lettura
@@ -973,6 +978,7 @@ async function ocrRecognizeCore(
   data.scanLines = prep.scanLines || [];
   T.rot = Date.now();
 
+  ordinaColonne(data, zone);
   TM.beforeFix = Date.now();
   // correzione del testo (lessico italiano, errori tipici dell'OCR, contesto)
   if (fix && langs.has('ita')) {
@@ -983,7 +989,7 @@ async function ocrRecognizeCore(
     } catch (e) {
       console.warn(e);
     }
-  } else if (st) data.text = OCRFix.pageText(data.lines || []);
+  } else if (st || zone.length) data.text = OCRFix.pageText(data.lines || []);
   // seconda lettura delle parole incerte con un altro motore (solo sul sito, alla precisione piena, provata sull'italiano)
   if (seconda && dpi >= 300 && langs.has('ita')) {
     try {

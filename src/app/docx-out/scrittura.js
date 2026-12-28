@@ -1,7 +1,7 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
 import { boxXml, hs, layoutPage, paraXml, picXml, sideBoxXml, snapSizes, tw } from './paragrafi.js';
-import { JSZip } from '../librerie.js';
+import { JSZip, librerie } from '../librerie.js';
 import { TextStyle } from '../text-style.js';
 /* DocxOut: scrittura del .docx (pagine, elenchi, tabelle, regioni speciali, testo verticale) */
 /* pages: [{ w, h, lines, images, tables }]  →  Uint8Array (.docx) */
@@ -174,6 +174,7 @@ function tabelleLibere(pg) {
 }
 
 export async function build(pages, { font = 'auto', title = '', overlap = 'behind' } = {}) {
+  await librerie('lexicon').catch(() => {}); // riunisce le parole spezzate a fine riga; senza, restano come sono
   for (const pg of pages)
     try {
       tabelleLibere(pg);
