@@ -15,6 +15,14 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.57.1',
+    nome: 'Animazioni intere',
+    data: '2026-12-28',
+    punti: [
+      ['corretto', 'Le animazioni degli strumenti nella pagina iniziale si vedono intere e centrate su ogni schermo: sul telefono erano tagliate ai lati.'],
+    ],
+  },
+  {
     v: '2.57',
     nome: 'I compiti arrivano',
     data: '2026-12-28',
