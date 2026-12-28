@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll, openTool } = require('../lib');
+const { chromium, open, fx, closeAll, openTool, diventa } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -48,6 +48,19 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.fill('.sl-m-input', 'ruota');
     ok((await page.evaluate(() => [...document.querySelectorAll('.sl-voce')].filter(x => !x.hidden).map(x => x.dataset.id))).includes('ordina'), 'cercando «ruota» non si trova Pagine');
     await page.fill('.sl-m-input', '');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  // la home resta nella pagina, nascosta: una sua misura ancora in coda ridava alla testata le scritte bianche del cielo
+  for (const v of ['desk1280', 'iphone13']) await prova(`tema chiaro (${v}): aprendo un file dalla home la testata torna leggibile, scritte scure su fondo chiaro`, async () => {
+    const { page } = await open(b, v);
+    await page.emulateMedia({ colorScheme: 'light' });
+    ok(await diventa(() => page.evaluate(() => document.querySelector('.topbar').classList.contains('orb-viva'))), 'home non pronta');
+    await page.evaluate(() => { const t = setInterval(() => dispatchEvent(new Event('resize')), 1); setTimeout(() => clearInterval(t), 4000); });
+    await carica(page);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const c = await page.evaluate(() => document.querySelector('.topbar').className);
+    ok(!/orb-/.test(c), 'la testata ha ancora i colori della home: ' + c);
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
