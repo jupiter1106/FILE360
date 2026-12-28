@@ -49,8 +49,6 @@
 .orb-il .o-stp{animation-name:o-stp;animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
 .orb-il .o-ping{animation-name:o-ping;animation-timing-function:ease-out}
 .orb-il .o-cnt::before{content:counter(k)}
-@media (max-width:720px){
-}
 .orb-il .o-ic,.orb-bx.h2 .orb-il .o-ic,.orb-bx.w2:not(.h2) .orb-il .o-ic{left:50%;top:50%;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--s,.8))!important;transform-origin:50% 50%!important}
 html[data-anim=off] .orb-il[data-id=officepdf] .o-go{animation:none!important;opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){

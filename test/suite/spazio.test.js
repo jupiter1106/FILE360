@@ -556,6 +556,41 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(await page.evaluate(() => [...document.querySelectorAll('.pg-piede .btn')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)), 'pulsanti finali tagliati');
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
+  const eq = (a, x, che = '') => ok(a === x, `${che} «${a}» invece di «${x}»`);
+  await prova('telefono: «Indietro» chiude solo l’ultima cosa aperta (opzioni, menu, ricerca, risultato, pagina ingrandita) e il lavoro resta', async () => {
+    const { page } = await open(b, 'android'), url = () => page.evaluate(() => location.hash);
+    const via = async (chi, quanti = 0) => { await page.goBack(); await page.waitForFunction(([c, n]) => [...document.querySelectorAll(c)].filter(x => x.checkVisibility()).length === n, [chi, quanti], { timeout: 5000 }); eq(await url(), '#ocr', 'dopo ' + chi); };
+    await openTool(page, 'ocr', ['contratto.pdf']); await page.locator('.sl-opz:visible').waitFor();
+    await page.click('.sl-opz'); await page.locator('.side .chip', { hasText: 'Inglese' }).click(); await via('.ws[data-opz-su]');
+    await page.click('.sl-apri-menu'); await via('.sl-menu[data-aperto]');
+    await page.click('#menu-btn'); await page.waitForSelector('.drawer.open'); await via('.drawer.open');
+    await page.click('.sl-comandi'); await page.waitForSelector('.cmd-overlay.open'); await via('.cmd-overlay');
+    await page.locator('[aria-label="Ingrandisci la pagina 1"]').click(); await via('.scrim');
+    await page.locator('.ws-main [aria-label="Azioni sulla pagina"]').first().click(); await via('.ed-cm-pop');
+    eq(await page.locator('.side .chip.on').allTextContents().then(x => x.join()), 'Italiano,Inglese', 'le scelte non sono rimaste');
+    // chiusa col suo pulsante: «Indietro» non va a vuoto, esce dallo strumento al primo colpo
+    await page.click('.sl-opz'); await page.keyboard.press('Escape'); await page.goBack();
+    await page.waitForFunction(() => location.hash !== '#ocr', null, { timeout: 5000 });
+    // il risultato con la sua anteprima sopra: una finestra alla volta, poi si è ancora nello strumento
+    await openTool(page, 'immagini', ['foto-documento.jpg']); await page.click('.side-foot .btn-run'); await page.locator('.scrim .res-preview').click({ timeout: 30000 });
+    const finestre = n => page.waitForFunction(k => document.querySelectorAll('.scrim:not(.busy)').length === k, n, { timeout: 5000 });
+    await finestre(2); await page.goBack(); await finestre(1); ok(await page.locator('.scrim .res-preview').count() === 1, 'si è chiuso il risultato, non l’anteprima');
+    await page.goBack(); await finestre(0); eq(await url(), '#immagini', 'dopo il risultato');
+  });
+  await prova('telefono: sopra il pulsante principale si leggono le scelte attive, vere e aggiornate, intere anche a 320 px', async () => {
+    const { page } = await open(b, 'w320'), riga = page.locator('.sl-scelte'), pronta = () => page.waitForFunction(() => document.querySelectorAll('.sl-scelte').length === 1 && !document.querySelector('.sl-scelte').hidden), testo = () => page.waitForTimeout(80).then(() => riga.textContent());
+    await openTool(page, 'word', ['contratto.pdf']); await pronta(); eq((await testo()).trim(), 'Italiano · Accurata · tutte le pagine');
+    await riga.click(); ok(await page.locator('.ws[data-opz-su]').count() === 1, 'la riga non apre le opzioni');
+    await page.locator('.side .chip', { hasText: 'Inglese' }).click(); eq((await testo()).trim(), 'Italiano, Inglese · Accurata · tutte le pagine');
+    await openTool(page, 'excel', ['contratto.pdf']); await pronta(); await page.waitForTimeout(600);
+    eq((await testo()).trim(), 'Un foglio per pagina · tutte le pagine');
+    await openTool(page, 'comprimi', ['contratto.pdf']); await pronta(); eq((await testo()).trim(), 'Compressione consigliata');
+    for (const [id, f] of [['word', 'contratto.pdf'], ['immagini', 'foto-documento.jpg'], ['immaginipdf', 'contratto.pdf'], ['pdfa', 'contratto.pdf'], ['pdfppt', 'contratto.pdf']]) {
+      await openTool(page, id, [f]); await pronta(); await page.waitForTimeout(200);
+      ok(await riga.evaluate(e => e.firstChild.scrollWidth <= e.firstChild.clientWidth && e.getBoundingClientRect().right <= innerWidth), 'tagliata in ' + id);
+    }
+    const { page: d } = await open(b, 'desk1440'); await openTool(d, 'word', ['contratto.pdf']); ok(!(await d.locator('.sl-scelte').isVisible()), 'la riga sul computer, dove le opzioni sono accanto');
+  });
   await prova('computer: niente «Opzioni» in basso, il pannello è già accanto; telefono: dove le opzioni si vedono (Comprimi) il pulsante non serve', async () => {
     const { page } = await open(b, 'desk1280'); await openTool(page, 'ocr', ['contratto.pdf']); await page.waitForSelector('.side-foot .btn-run'); await page.waitForTimeout(400);
     ok(!(await page.locator('.sl-opz').isVisible()), '«Opzioni» sul computer');

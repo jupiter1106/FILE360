@@ -1,4 +1,4 @@
-import { fmtSize, segnala } from './avvio.js';
+import { fmtSize, segnala, siApre } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_SITE, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { Prefs } from './home.js';
@@ -486,6 +486,7 @@ export const DrawerCorpo = (() => {
     if (el.classList.contains('open')) return;
     back = document.activeElement;
     build();
+    siApre(close, () => !!document.querySelector('.app[inert]'));
     el.hidden = scrim.hidden = false;
     requestAnimationFrame(() => {
       el.classList.add('open');

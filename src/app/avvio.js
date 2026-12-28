@@ -401,6 +401,36 @@ export const READ_CACHE = new Map();
   });
 })();
 
+/* ---------- «Indietro» sul telefono ----------
+   Ciò che si apre sopra la pagina aggiunge un passo alla cronologia, con lo stesso indirizzo: «Indietro» torna su quel
+   passo e chiude solo l'ultima cosa aperta. Se era già stata chiusa in altro modo, il passo avanzato si salta. */
+let sopra = [],
+  era = [];
+const livello = () => history.state?.sopra || 0;
+const adesso = () => [location.href, history.length, livello()];
+export function siApre(chiudi, aperto) {
+  sopra = sopra.filter(x => x[0] !== chiudi && x[1]());
+  const n = sopra.push([chiudi, aperto]);
+  if (livello() < n && matchMedia('(max-width:980px),(pointer:coarse)').matches) {
+    history.scrollRestoration = 'manual'; // tornando su questo passo la pagina resta dov'è
+    history.pushState({ sopra: n }, '');
+    history.scrollRestoration = 'auto';
+  }
+  era = adesso();
+}
+era = adesso();
+window.addEventListener('popstate', e => {
+  const [url, lunga, n] = era;
+  era = adesso();
+  if (url !== era[0] || lunga !== era[1] || n <= era[2]) return;
+  e.stopImmediatePropagation();
+  sopra = sopra.filter(x => x[1]());
+  if (!sopra.length) return history.back();
+  do sopra.pop()[0]();
+  while (sopra.length > livello());
+  setTimeout(() => (history.scrollRestoration = 'auto'), 500);
+});
+
 /* ---------- modal ---------- */
 export const OPEN_MODALS = new Set();
 export const closeAllModals = () => [...OPEN_MODALS].forEach(c => c());
@@ -511,6 +541,7 @@ export function modal(content, { onClose, width, cls = '', label = '' } = {}) {
     }
   }
   OPEN_MODALS.add(close);
+  siApre(close, () => !closed);
   document.addEventListener('keydown', key);
   const behind = [...document.querySelectorAll('.scrim.busy')];
   behind.forEach(x => {
