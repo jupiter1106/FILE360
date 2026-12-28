@@ -149,6 +149,9 @@ async function commentato(giro = 0) {
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       let r = await p.evaluate(() => [document.querySelectorAll('.an-row.sel').length, document.querySelectorAll('.an-foglio-t').length, document.querySelector('.an-gia textarea')?.value ?? document.querySelector('.an-gia').innerText.includes('Va bene')]);
       ok(!r[0] && !r[1] && r[2], v + ', chiuso: ' + JSON.stringify(r));
+      // «Indietro» del telefono chiude il pannello e basta
+      await p.locator('.an-gia .an-head .linkbtn').first().evaluate(e => e.click()); await p.waitForSelector('.an-foglio-t'); await p.goBack(); await p.waitForTimeout(400);
+      r = await p.evaluate(() => [location.hash, document.querySelectorAll('.an-foglio-t').length, document.querySelectorAll('.an-row').length]); ok(r[0] === '#annota' && !r[1] && r[2] === 4, v + ', indietro: ' + JSON.stringify(r));
       // uno nuovo: si apre già pronto da scrivere; eliminandolo il pannello se ne va
       await p.locator('.an-modes button', { hasText: 'Nota' }).tap(); await p.evaluate(() => { for (let e = file360.Viewer.current.scroll; e; e = e.parentElement) e.scrollTop = 0; });
       const q = await p.locator('.tool .v-overlay').boundingBox(); await p.touchscreen.tap(q.x + q.width * 0.8, q.y + 120); await come('nota nuova');

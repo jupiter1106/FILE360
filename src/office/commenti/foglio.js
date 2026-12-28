@@ -1,3 +1,4 @@
+import { siApre } from '../../app/avvio.js';
 import { h, ic } from '../../app/fondamenta.js';
 import { onLeave } from '../../app/navigazione.js';
 /* Commenti sul telefono (fino a 980 px, dove l'elenco sta sotto il documento): il commento scelto sale dal basso, sopra il
@@ -13,6 +14,7 @@ export function foglio({ viewer, chiudi, ridisegna }) {
     dove = null, // { page, box: [x0, y0, x1, y1] in punti }
     chiave = '',
     era = colFoglio();
+  const aperto = () => !!voce?.isConnected;
   const tastiera = () => (vv && vv.scale === 1 && innerHeight - vv.height > 120 ? innerHeight - vv.height - vv.offsetTop : 0);
   // il posto: sopra la tastiera, o sopra la barra col pulsante principale
   function metti() {
@@ -135,6 +137,8 @@ export function foglio({ viewer, chiudi, ridisegna }) {
     metti();
     if (io === chiave) return;
     chiave = io;
+    // «Indietro» del telefono chiude il pannello, non lo strumento
+    siApre(chiudi, aperto);
     if (!scrive) voce.focus({ preventScroll: true });
     porta();
   };
