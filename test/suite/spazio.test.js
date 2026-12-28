@@ -583,13 +583,46 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await riga.click(); ok(await page.locator('.ws[data-opz-su]').count() === 1, 'la riga non apre le opzioni');
     await page.locator('.side .chip', { hasText: 'Inglese' }).click(); eq((await testo()).trim(), 'Italiano, Inglese · Accurata · tutte le pagine');
     await openTool(page, 'excel', ['contratto.pdf']); await pronta(); await page.waitForTimeout(600);
-    eq((await testo()).trim(), 'Un foglio per pagina · tutte le pagine');
+    eq((await testo()).trim(), 'Foglio per pagina · tutte le pagine');
     await openTool(page, 'comprimi', ['contratto.pdf']); await pronta(); eq((await testo()).trim(), 'Compressione consigliata');
     for (const [id, f] of [['word', 'contratto.pdf'], ['immagini', 'foto-documento.jpg'], ['immaginipdf', 'contratto.pdf'], ['pdfa', 'contratto.pdf'], ['pdfppt', 'contratto.pdf']]) {
       await openTool(page, id, [f]); await pronta(); await page.waitForTimeout(200);
       ok(await riga.evaluate(e => e.firstChild.scrollWidth <= e.firstChild.clientWidth && e.getBoundingClientRect().right <= innerWidth), 'tagliata in ' + id);
     }
     const { page: d } = await open(b, 'desk1440'); await openTool(d, 'word', ['contratto.pdf']); ok(!(await d.locator('.sl-scelte').isVisible()), 'la riga sul computer, dove le opzioni sono accanto');
+  });
+  await prova('le scelte si ritrovano cambiando strumento e riaprendo file360; un tocco rimette quelle iniziali; niente del documento', async () => {
+    const { page } = await open(b, 'android'), voce = t => page.locator('.side-scroll .seg button, .side-scroll .chip, .side-scroll .level').filter({ hasText: t }).first();
+    // (cercata e toccata nello stesso istante: Comprimi ridisegna i livelli mentre stima i pesi)
+    const tocca = t => page.evaluate(x => [...document.querySelectorAll('.side-scroll .seg button, .side-scroll .chip, .side-scroll .level')].find(e => e.textContent.includes(x)).click(), t);
+    const accesa = t => voce(t).evaluate(e => e.matches('.on')), apri = async (id, f) => { await page.evaluate(() => document.querySelectorAll('.side-scroll').forEach(e => (e.dataset.vecchio = ''))); await openTool(page, id, [f]); await page.waitForFunction(() => { const l = [...document.querySelectorAll('.side-scroll')]; return l.length === 1 && !('vecchio' in l[0].dataset); }); };
+    const casi = [['ocr', 'contratto.pdf', 'Veloce', 'Accurata'], ['word', 'contratto.pdf', 'Massima', 'Accurata'], ['excel', 'contratto.pdf', 'Tutto in un foglio', 'Un foglio per pagina'], ['immagini', 'foto-documento.jpg', 'A3', 'A4'],
+      ['immaginipdf', 'contratto.pdf', 'PNG', 'JPG'], ['comprimi', 'contratto.pdf', 'Forte', 'Consigliata'], ['pdfa', 'contratto.pdf', 'PDF/A-2b', 'PDF/A-1b'], ['pdfppt', 'contratto.pdf', 'Pagine identiche', 'Testo modificabile']];
+    for (const [id, f, nuova, prima] of casi) {
+      await apri(id, f); ok(await accesa(prima), id + ': non parte da ' + prima); ok(await page.locator('.sl-iniziali').isHidden(), id + ': «Torna alle scelte iniziali» senza motivo');
+      await tocca(nuova);
+    }
+    await page.locator('.side-scroll').waitFor(); await page.reload();
+    for (const [id, f, nuova, prima] of casi) {
+      await apri(id, f); ok(await accesa(nuova), id + ': persa ' + nuova);
+      await page.locator('.sl-iniziali').evaluate(e => e.click()); await page.waitForFunction(t => [...document.querySelectorAll('.side-scroll .on')].some(e => e.textContent.includes(t)), prima, { timeout: 15000 });
+    }
+    eq(await page.evaluate(() => localStorage.getItem('file360.scelte')), '{}', 'restano scelte dopo averle azzerate');
+    // le pagine sono del documento; col peso da rispettare il livello lo trova lo strumento: non si ricordano
+    await apri('excel', 'contratto.pdf'); await tocca('Solo alcune'); await apri('comprimi', 'pesante.pdf'); await tocca('PEC'); await page.waitForTimeout(100);
+    eq(await page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('file360.scelte'))).map(([k, v]) => k + ':' + Object.keys(v)).join()), 'comprimi:limite', 'ricordate');
+  });
+  await prova('Immagini in PDF: tornare alle scelte iniziali non toglie le foto aggiunte', async () => {
+    const { page } = await open(b, 'desk1440'); await openTool(page, 'immagini', ['foto-documento.jpg', 'timbro.png']); const foto = page.locator('.stage .cards .card .badge'); await foto.nth(1).waitFor();
+    await page.setInputFiles('.ws-main input[type=file]', require('path').join(__dirname, '../fixtures/foto-documento.jpg')); await foto.nth(2).waitFor();
+    await page.locator('.side .seg button', { hasText: 'Verticale' }).click(); await page.locator('.sl-iniziali').click();
+    ok(await page.locator('.side .seg .on', { hasText: 'Automatico' }).count() === 1, 'orientamento non rimesso'); eq(await foto.count(), 3, 'foto');
+  });
+  await prova('telefono: la lettura anticipata di una scansione sta nella riga delle scelte e il piede resta basso', async () => {
+    const { page } = await open(b, 'w320'); await openTool(page, 'ocr', ['scansione.pdf']); await page.locator('.sl-scelte small:visible', { hasText: /lette/ }).waitFor({ timeout: 30000 });
+    const r = await page.evaluate(() => { const s = document.querySelector('.sl-scelte'), t = s.firstChild; return { piede: document.querySelector('.side-foot').offsetHeight / innerHeight, taglio: t.scrollWidth - t.clientWidth, avviso: document.querySelector('.spec-note').checkVisibility(), nome: s.getAttribute('aria-label') }; });
+    ok(r.piede <= 0.155 && r.taglio <= 0 && !r.avviso && /pagine/.test(r.nome.split('opzioni')[1]), JSON.stringify(r));
+    const { page: d } = await open(b, 'desk1440'); await openTool(d, 'ocr', ['scansione.pdf']); await d.locator('.spec-note:visible').waitFor({ timeout: 30000 });
   });
   await prova('computer: niente «Opzioni» in basso, il pannello è già accanto; telefono: dove le opzioni si vedono (Comprimi) il pulsante non serve', async () => {
     const { page } = await open(b, 'desk1280'); await openTool(page, 'ocr', ['contratto.pdf']); await page.waitForSelector('.side-foot .btn-run'); await page.waitForTimeout(400);
