@@ -14,13 +14,13 @@ Come rifarle: `python3 test/bench/make_scans.py && node test/bench/scan_bench.js
 `python3 test/bench/make_edit.py && python3 test/bench/make_edit2.py && node test/bench/edit_bench.js <build> [--pdf prova2]`.
 Le foto reali (private) non fanno parte della consegna.
 
-## Documenti veri e pubblici (2.52)
+## Documenti veri e pubblici (2.55)
 
 38 documenti di Camera, INPS, ISTAT, Banca d'Italia, Comuni, banche e altri enti, 52 prove. Nel repository ci sono solo gli
 indirizzi (`veri/elenco.json`) e le trascrizioni delle scansioni; i documenti si scaricano in `~/.cache/file360-veri`.
 La batteria rifà tutto a ogni versione e diventa rossa se una media scende di oltre 1 punto, o una prova di oltre 6.
 
-| Misura (media) | 2.51 | 2.52 |
+| Misura (media) | 2.51 | 2.55 |
 |---|---|---|
 | Excel: numeri da soli nella loro cella | 66,8% | 93,7% |
 | Excel: numeri vicini rimasti nella stessa riga / colonna | 66,8% / 64,3% | 97,8% / 93,0% |

@@ -1,10 +1,8 @@
-/* ===================================================================
-   Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
+/* Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
    Computer: menu degli strumenti a sinistra (largo o solo icone), barra del documento in alto, strumento al centro.
    Tablet e telefono (≤ 980 px): il menu si apre da sinistra con «Strumenti» nella barra.
    File a sé (concordato con la fase 3): niente :has, gli stati sono attributi messi dal codice (data-spazio, data-aperto,
-   data-stretto, data-pronto).
-   =================================================================== */
+   data-stretto, data-pronto). */
 .tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%;min-height:0}
 .tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
 .tool[data-spazio] > .docbar-slot{grid-row:1}
