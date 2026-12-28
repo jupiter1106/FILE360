@@ -102,6 +102,21 @@ export async function mappaPagine(prima, dopo, tool, letti = new Map()) {
   return mappa(await guarda(prima, letti), await guarda(dopo, letti), tool);
 }
 
+/* il documento su cui si rifà un passaggio, rispetto a quello su cui era stato fatto. corr: per ogni pagina di «adesso», quale
+   di «prima» è. → { ferme: le pagine rimaste identiche, gemella: per ogni pagina nuova, una identica che c'era già (o null) } */
+export async function cheCosaResta(prima, adesso, corr, letti) {
+  const B = await guarda(prima, letti),
+    O = await guarda(adesso, letti),
+    stessa = (x, y) => uguali(x, y) && x.rot === y.rot;
+  return {
+    ferme: new Set(B.campi === O.campi ? corr.flatMap((b, i) => (b != null && stessa(B.pagine[b], O.pagine[i]) ? [i] : [])) : []),
+    gemella: corr.map((b, i) => {
+      const g = b == null ? corr.findIndex((c, j) => c != null && stessa(O.pagine[i], O.pagine[j])) : -1;
+      return g < 0 ? null : g;
+    }),
+  };
+}
+
 // come sta ogni pagina: { rot, media, crop }
 export async function misure(bytes, letti) {
   const d = await guarda(bytes, letti),

@@ -1050,8 +1050,14 @@ test('telefono: le barre di comandi di Oscura e Compila hanno una parola sotto o
     ok(!mute.length, id + ': icone mute ' + mute.join(', '));
   }
 });
-test('Oscura al telefono: dopo la ricerca, il conto dei dati trovati è sopra la pagina e porta all’elenco', async b => {
+test('Oscura al telefono: dopo la ricerca la pagina resta ferma in alto coi dati in vista e l’elenco le sale sotto, col fuoco sul titolo', async b => {
   const { page } = await open(b, 'iphoneSE'); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
+  await page.click('.btn-run'); await page.waitForSelector('.pii-title', { timeout: 30000 }); await page.waitForTimeout(900);
+  const r = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), m = q('.ws-main.vw'), c = q('.rcand'), t = q('.pii-title'), f = q('.side-foot'); return { testo: document.querySelector('.pii-title').textContent, ferma: Math.abs(m.top) < 2, dato: c.top > q('.v-bar').bottom && c.bottom < q('.v-float').top, elenco: t.top >= m.bottom && t.bottom < f.top, fuoco: document.activeElement.classList.contains('pii-title') }; });
+  ok(/dati? trovat/.test(r.testo) && r.ferma && r.dato && r.elenco && r.fuoco, JSON.stringify(r));
+});
+test('Oscura col telefono in orizzontale: il conto dei dati trovati è sopra la pagina e porta all’elenco', async b => {
+  const { page } = await open(b, 'iphoneSE'); await page.setViewportSize({ width: 667, height: 375 }); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
   await page.click('.btn-run'); await page.waitForSelector('.pii-jump:not([hidden])', { timeout: 30000 }); await page.waitForTimeout(400);
   const r = await page.evaluate(() => { const j = document.querySelector('.pii-jump'), v = document.querySelector('.ws-main.vw .viewer'); return { txt: j.textContent, above: j.getBoundingClientRect().bottom <= v.getBoundingClientRect().top + 1 }; });
   ok(/dati? trovat/.test(r.txt) && r.above, JSON.stringify(r));
@@ -1083,8 +1089,8 @@ test('Compila al telefono: tutti i comandi della barra dentro lo schermo (anche 
     const cut = await page.evaluate(() => [...document.querySelectorAll('.v-tools-in .tbtn')].filter(x => x.offsetParent).filter(x => { const q = x.getBoundingClientRect(); return q.right > innerWidth + 0.5 || q.left < 0 || q.width < 40 || x.scrollWidth > x.clientWidth + 1; }).map(x => x.innerText));
     ok(!cut.length, v + ': tagliati ' + cut.join(', ')); }
 });
-test('Oscura al telefono: «Vedi l’elenco» porta anche il fuoco sul titolo dell’elenco', async b => {
-  const { page } = await open(b, 'iphoneSE'); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
+test('Oscura col telefono in orizzontale: «Vedi l’elenco» porta anche il fuoco sul titolo dell’elenco', async b => {
+  const { page } = await open(b, 'iphoneSE'); await page.setViewportSize({ width: 667, height: 375 }); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
   await page.click('.btn-run'); await page.waitForSelector('.pii-jump:not([hidden])', { timeout: 30000 }); await page.click('.pii-jump'); await page.waitForTimeout(700);
   ok(await page.evaluate(() => document.activeElement.classList.contains('pii-title')), 'fuoco altrove');
 });

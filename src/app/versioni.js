@@ -15,6 +15,60 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.53',
+    nome: 'La pagina in primo piano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono, in Oscura, Migliora e Impagina la pagina è larga quasi quanto lo schermo e i comandi ci stanno tutti.',
+        ['oscura', 'migliora', 'impagina'],
+      ],
+      ['meglio', 'In Oscura, sul telefono, la pagina resta ferma in alto mentre scorri l’elenco dei dati trovati; se ne tocchi uno, vedi dov’è.', 'oscura'],
+      ['meglio', 'In Oscura, sul telefono, si scorre con il dito e si tocca una parola per coprirla: «Scorri» serve solo quando disegni un’area.', 'oscura'],
+      ['meglio', 'In Migliora e Impagina, sul telefono, il risultato resta in vista mentre cambi le opzioni.', ['migliora', 'impagina']],
+      ['corretto', 'In Oscura, «Annulla» si accende subito, già dopo la prima area.', 'oscura'],
+    ],
+  },
+  {
+    v: '2.52',
+    nome: 'I passaggi si aggiornano da soli',
+    data: '2026-12-28',
+    punti: [
+      ['nuovo', 'Se cambi o togli un passaggio precedente, «Impagina» si rifà da solo con le stesse scelte: nessuna domanda e niente da ripetere.', 'impagina'],
+      [
+        'nuovo',
+        'Anche «Oscura» si rifà da solo: se il dato coperto si è spostato, l’area lo segue. Poi ti mostra le pagine cambiate, una alla volta, per ricontrollarle.',
+        'oscura',
+      ],
+      [
+        'nuovo',
+        'Sul telefono un commento si apre in basso, accanto alla pagina: il punto commentato resta in vista mentre leggi, rispondi o scrivi, e le frecce passano agli altri.',
+        'annota',
+      ],
+      [
+        'corretto',
+        'Sul telefono la conferma dopo aver cambiato un passaggio si legge per intero, e il pulsante che salva i commenti non esce più dallo schermo.',
+      ],
+    ],
+  },
+  {
+    v: '2.51',
+    nome: '«Indietro» al suo posto',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono «Indietro» chiude prima quello che è aperto (opzioni, menu, ricerca, risultato, pagina ingrandita): il lavoro e le scelte restano dov’erano.',
+      ],
+      [
+        'nuovo',
+        'Sul telefono, sopra il pulsante per convertire, leggi le scelte attive, per esempio «Italiano · Accurata · tutte le pagine». Un tocco apre le opzioni.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'fatture'],
+      ],
+    ],
+  },
+  {
     v: '2.50',
     nome: 'Il testo scorre da solo',
     data: '2026-12-27',

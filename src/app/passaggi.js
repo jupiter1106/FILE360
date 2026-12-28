@@ -1,10 +1,12 @@
-import { pdfWithPages } from './attrezzi-pdf.js';
+import { Scelte, pdfWithPages } from './attrezzi-pdf.js';
 import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast } from './avvio.js';
 import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { handoff } from './navigazione.js';
 import { confronta, cosaCambia } from './passaggi/confronto.js';
+import { ricontrolla } from './passaggi/ricontrolla.js';
+import { rifatto, siRifa } from './passaggi/rifatti.js';
 import { metti, paginePortate, portaStato, rimetti } from './passaggi/stati.js';
 import { DI_PAGINE, mappaPagine, unisci } from './passaggi/unione.js';
 import { fermaVicini, lasciaVicini, preparaVicini, teleDi } from './passaggi/vicini.js';
@@ -13,7 +15,7 @@ import { Ricette } from './ricette-cloud-attivita.js';
    I passaggi del documento (fase 5 della fusione degli strumenti).
    Ogni modifica applicata è un gradino: ci si torna, se ne toglie uno in mezzo o lo si cambia, e quelli dopo restano.
    Togliere un gradino in mezzo vuol dire rifare quelli dopo su una base diversa. Numeri, filigrana, compressione e PDF/A si
-   rifanno da capo con le stesse scelte (v.passo); per gli altri si riportano i cambiamenti nel lavoro già fatto
+   rifanno da capo con le stesse scelte (v.passo), e così Impagina e Oscura (passaggi/rifatti.js); per gli altri si riportano i cambiamenti nel lavoro già fatto
    (passaggi/unione.js). Dove due passaggi hanno toccato la stessa cosa lo si dice e si sceglie.
    I gradini di prima non si perdono: restano fra le versioni, e «Annulla» li rimette.
    ===================================================================== */
@@ -93,7 +95,18 @@ async function rifai(l, { via = new Set(), vecchio = null, nuovo = null }) {
     } else {
       // com'era lo strumento, sulle pagine di adesso: con la matita si riapre così
       const stato = await portaStato(v, corr, { prima: prima.bytes, adesso: nostro, letti }),
-        r = await unisci({ prima: prima.bytes, nostro, loro: v.bytes, corr, tool: v.tool, letti });
+        // Impagina e Oscura si rifanno da capo; le pagine che si dovevano ancora ricontrollare restano da ricontrollare
+        n = stato && siRifa(v) && (await rifatto({ v, stato, prima, nostro, corr, letti }));
+      if (n) {
+        const controlla = [...new Set([...(n.controlla || []), ...n.corr.flatMap((b, i) => (v.controlla?.includes(b + 1) ? [i + 1] : []))])].sort(
+          (a, b) => a - b,
+        );
+        if (n.bytes) fatte.push({ di: v, bytes: (nostro = n.bytes), passo: null, stato: n.stato, controlla, avviso: n.avviso });
+        corr = n.corr;
+        prima = v;
+        continue;
+      }
+      const r = await unisci({ prima: prima.bytes, nostro, loro: v.bytes, corr, tool: v.tool, letti });
       if (r.conflitti.length) conflitti.push({ di: v, pagine: r.conflitti, tutto: r.tutto });
       if (r.tutto) return { base, fatte, conflitti };
       fatte.push({ di: v, bytes: (nostro = r.bytes), passo: null, stato });
@@ -153,7 +166,7 @@ function anticipa(v) {
     k = l.indexOf(v),
     via = new Set([v]);
   if (k < 1 || alLavoro || vale(l, via) || S().rifare) return;
-  if (l.some(x => x.bytes.length > 3e6) || l.slice(k + 1).some(x => ['comprimi', 'pdfa'].includes(x.passo?.fai))) return;
+  if (l.some(x => x.bytes.length > 3e6) || l.slice(k + 1).some(x => ['comprimi', 'pdfa'].includes(x.passo?.fai) || x.tool === 'oscura')) return;
   const p = (pronto = { v, l, r: rifai(l, { via }).catch(() => null) });
   setTimeout(() => pronto === p && (pronto = null), 20000);
 }
@@ -188,6 +201,7 @@ async function applica(l, nome, opz) {
   s.cima = r.base;
   for (const x of r.fatte) {
     Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato });
+    if (x.controlla?.length) Flow.current().controlla = x.controlla;
     nuove.set(x.di, Flow.current());
   }
   // chi stava guardando un passaggio in mezzo ci resta
@@ -196,7 +210,13 @@ async function applica(l, nome, opz) {
   if (dove && !opz.nuovo) s.cur = s.versions.indexOf(nuove.get(dove) || dove);
   changed();
   const persi = l.filter(v => l.indexOf(v) > l.indexOf(opz.vecchio || opz.via[0]) && !nuove.has(v) && !via.has(v));
-  return { via, persi, tolti: [...via].filter(v => !opz.via?.includes(v)) };
+  return {
+    via,
+    persi,
+    tolti: [...via].filter(v => !opz.via?.includes(v)),
+    controllare: [...nuove.values()].filter(v => v.controlla),
+    avviso: r.fatte.map(x => x.avviso).find(Boolean),
+  };
 }
 // nella riga dei passaggi, quando lo strumento o Visualizza ha finito di ridisegnarsi
 const dillo = (testo, azioni, fra, icona) => setTimeout(async () => S() && (await spazio()).annuncia(testo, azioni, 9000, icona), fra);
@@ -204,7 +224,10 @@ function avvisa(testo, r, cima, cur, indietro = 'Rimettilo') {
   const extra = [
     r.tolti.length ? `Tolto anche ${r.tolti.map(v => `«${v.label}»`).join(', ')}` : '',
     r.persi.length ? `${r.persi.map(v => `«${v.label}»`).join(', ')} non serviva più` : '',
+    r.controllare?.length ? `Oscurate di nuovo ${quali(r.controllare.flatMap(v => v.controlla))}: ricontrollale` : '',
   ].filter(Boolean);
+  // un dato oscurato si legge ancora: si mostra subito
+  if (r.avviso && r.controllare?.length) setTimeout(() => guardaOscurate(r.controllare[0], r.avviso), 400);
   const annulla = async () => {
     if (!S()?.versions.includes(cima)) return;
     Flow.mettiSu(cima);
@@ -212,8 +235,21 @@ function avvisa(testo, r, cima, cur, indietro = 'Rimettilo') {
     changed();
     (await spazio()).ridisegna();
   };
-  dillo([testo, ...extra].join('. '), [{ t: indietro, f: annulla }], 60);
+  dillo(
+    [testo, ...extra].join('. '),
+    [r.controllare?.length ? { t: 'Ricontrolla', f: () => guardaOscurate(r.controllare[0]) } : null, { t: indietro, f: annulla }].filter(Boolean),
+    60,
+  );
 }
+const guardaOscurate = (v, avviso) =>
+  ricontrolla(
+    v,
+    n => {
+      cambia(v);
+      Scelte.metti([n], v.pages);
+    },
+    avviso,
+  );
 const prontoAFare = async () => !!S() && (!(Stato.strumento && Flow.dirty()) || (await Flow.applyPending(null)));
 
 /* toglie un passaggio, anche in mezzo: quelli dopo restano */
@@ -416,6 +452,7 @@ export const Passaggi = {
   lascia,
   riporta,
   elenco,
+  guardaOscurate,
   _unisci: unisci,
   _mappa: mappaPagine,
 };

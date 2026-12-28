@@ -1,6 +1,6 @@
 import { Apri } from './apri.js';
 import { openPdf } from './attrezzi-pdf.js';
-import { Stato, download, fmtSize, modal, osservaDoc, plural, stripExt, toast, toastActions } from './avvio.js';
+import { Stato, download, fmtSize, modal, osservaDoc, plural, siApre, stripExt, toast, toastActions } from './avvio.js';
 import { Flow, KIND_LABEL, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
 import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
@@ -82,6 +82,7 @@ const norm = s =>
 let menuEl = null,
   menuChiave = '';
 
+const chiudiMenu = () => apriMenu(false);
 function apriMenu(on) {
   if (!menuEl) return;
   const view = menuEl.closest('.tool');
@@ -89,7 +90,8 @@ function apriMenu(on) {
   document.querySelectorAll('.sl-apri-menu').forEach(b => b.setAttribute('aria-expanded', String(on)));
   view?.querySelector('.sl-velo')?.remove();
   if (on && view) {
-    view.append(h('div', { class: 'sl-velo', 'aria-hidden': 'true', onclick: () => apriMenu(false) }));
+    view.append(h('div', { class: 'sl-velo', 'aria-hidden': 'true', onclick: chiudiMenu }));
+    siApre(chiudiMenu, () => menuEl.hasAttribute('data-aperto') && menuEl.isConnected);
     requestAnimationFrame(() => (menuEl.querySelector('.sl-voce[aria-current]') || menuEl.querySelector('.sl-voce'))?.focus({ preventScroll: false }));
   }
 }

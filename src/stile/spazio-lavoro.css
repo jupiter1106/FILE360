@@ -1,10 +1,8 @@
-/* ===================================================================
-   Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
+/* Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
    Computer: menu degli strumenti a sinistra (largo o solo icone), barra del documento in alto, strumento al centro.
    Tablet e telefono (≤ 980 px): il menu si apre da sinistra con «Strumenti» nella barra.
    File a sé (concordato con la fase 3): niente :has, gli stati sono attributi messi dal codice (data-spazio, data-aperto,
-   data-stretto, data-pronto).
-   =================================================================== */
+   data-stretto, data-pronto). */
 .tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%;min-height:0}
 .tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
 .tool[data-spazio] > .docbar-slot{grid-row:1}
@@ -18,7 +16,7 @@
 .tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
 .tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
 .tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}
-.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo,.tool[data-spazio] .sl-ripete{display:none}
+.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo,.tool[data-spazio] .sl-ripete,.sl-scelte{display:none}
 
 /* —— il menu degli strumenti —— */
 .sl-menu{display:flex;flex-direction:column;width:236px;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-2) var(--e-out)}
@@ -126,6 +124,10 @@
   .tool[data-spazio] .side-foot{left:0}
   .tool .ws[data-opz] .side-foot{padding-left:calc(max(12px,env(safe-area-inset-left,0px)) + 74px)}
   .ws[data-opz-su] .side-foot{z-index:49;box-shadow:none}
+  .sl-scelte:not([hidden]){display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px;margin:-4px 0 -4px;padding:0;border:0;background:none;color:var(--ink-2);font-size:13px;font-weight:500}
+  .sl-scelte span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws[data-opz] .sl-scelte{margin-left:-74px}
+  .ws[data-scelte]{padding-bottom:32px}
   .sl-opz-velo{position:fixed;inset:0;z-index:48;background:rgb(15 23 42/.32);animation:ds-fade var(--d-2) var(--e-out) both}
   .tool .ws[data-opz-su] .side-scroll{position:fixed;z-index:49;left:var(--opz-l,0);right:0;bottom:var(--opz-b,66px);max-height:min(64dvh,560px);overflow-y:auto;overscroll-behavior:contain;padding-top:0;background:var(--surface);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow-lg);animation:sl-opz-su var(--d-2) var(--e-out)}
   .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
