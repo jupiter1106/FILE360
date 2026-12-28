@@ -16,9 +16,10 @@ export const Novita = (() => {
   })();
   // la scheda delle novità e la cronologia (NovitaCorpo, in novita-corpo.js) arrivano quando servono
   const corpo = () => carica('NovitaCorpo').then(m => m.NovitaCorpo);
-  const mostra = lista =>
+  // le versioni uscite dopo l'ultima vista (dalla più recente); senza traccia, solo l'ultima
+  const mostra = vista =>
     corpo().then(
-      N => N.mostra(lista),
+      N => N.mostra(vista),
       e => console.warn(e),
     );
   const cronologia = () =>
@@ -26,11 +27,6 @@ export const Novita = (() => {
       N => N.cronologia(),
       e => Errors.show(e),
     );
-  // le versioni uscite dopo l'ultima vista (dalla più recente); senza traccia, solo l'ultima
-  const perse = vista => {
-    const i = vista ? VERSIONI.findIndex(x => x.v === vista) : -1;
-    return i > 0 ? VERSIONI.slice(0, i) : [VERSIONI[0]];
-  };
   // chi aveva già usato file360 (qualcosa di salvato) vede le novità una volta; chi arriva ora no
   function controlla() {
     try {
@@ -52,7 +48,7 @@ export const Novita = (() => {
       }
       localStorage.setItem(KEY, ultima);
       if (giaUsato) {
-        mostra(perse(vista));
+        mostra(vista);
         if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita();
       }
     } catch {}

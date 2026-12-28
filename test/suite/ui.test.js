@@ -1,5 +1,5 @@
 // Comportamenti dell'interfaccia: verificano ciò che la persona vede e può fare, non la forma del codice.
-const { chromium, open, openTool, idle, fx, finche } = require('../lib');
+const { diventa, chromium, open, openTool, idle, fx, finche } = require('../lib');
 const T = []; const test = (name, fn) => T.push([name, fn]);
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
 const runTo = async (page, sel = '.scrim:not(.busy) .modal.res') => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector(sel, { timeout: 60000 }); await page.waitForTimeout(300); };
@@ -1049,9 +1049,11 @@ test('Oscura al telefono: dopo la ricerca, il conto dei dati trovati è sopra la
   ok(await page.evaluate(() => { const r = document.querySelector('.pii').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'elenco non in vista');
 });
 test('Compila sul computer: l’aiuto lungo è chiuso e si apre a richiesta', async b => {
-  const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo.pdf']); await idle(page); await page.waitForTimeout(800);
-  const seg = page.locator('button', { hasText: 'Controlla i campi' }).first(); if (await seg.count()) await seg.click(); await page.waitForTimeout(400);
-  const d = page.locator('.review-how-d'); ok(await d.count() === 1, 'aiuto non trovato');
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo.pdf']); await idle(page);
+  // il pannello arriva quando i campi del modulo sono stati cercati: si aspetta lui, non un tempo fisso
+  await page.waitForSelector('.review-how-d', { state: 'attached', timeout: 30000 }).catch(() => {});
+  const seg = page.locator('button', { hasText: 'Controlla i campi' }).first(); if (await seg.count()) await seg.click();
+  const d = page.locator('.review-how-d'); ok(await diventa(async () => await d.count() === 1), 'aiuto non trovato');
   ok(!(await d.evaluate(e => e.open)), 'aiuto aperto di partenza');
 });
 test('computer: l’avviso d’errore non copre barre, pannello né pulsante principale', async b => {
@@ -1709,9 +1711,12 @@ test('Privacy: il bollino apre il centro privacy; frase segreta (cifrati a ripos
   await page.locator('.pd-modal .btn', { hasText: 'Proteggi con una frase segreta' }).click();
   // (si lavora dentro la finestra della frase: un'altra finestra che si apre nel frattempo, come le novità, non deve confondere la prova)
   const fin = page.locator('.modal', { has: page.locator('input[type=password]') }).last(), pw = fin.locator('input[type=password]');
-  await pw.nth(1).waitFor(); await pw.nth(0).fill('corta'); await pw.nth(1).fill('corta'); await fin.locator('.btn', { hasText: 'Conferma' }).click();
-  ok(await fin.getByText('Almeno 8 caratteri').waitFor({ timeout: 8000 }).then(() => true, () => false), 'frase troppo corta accettata');
-  await pw.nth(0).fill('frase-di-prova-1'); await pw.nth(1).fill('frase-di-prova-1'); await fin.locator('.btn', { hasText: 'Conferma' }).click(); await page.waitForTimeout(1500);
+  await pw.nth(1).waitFor(); await pw.nth(0).fill('corta'); await pw.nth(1).fill('corta'); 
+  // il messaggio compare al clic: se il clic cade mentre la finestra sta ancora entrando si ripete (la frase corta non chiude nulla)
+  ok(await diventa(async () => { await fin.locator('.btn', { hasText: 'Conferma' }).click({ timeout: 5000 }); return fin.getByText('Almeno 8 caratteri').isVisible(); }), 'frase troppo corta accettata');
+  await pw.nth(0).fill('frase-di-prova-1'); await pw.nth(1).fill('frase-di-prova-1'); await fin.locator('.btn', { hasText: 'Conferma' }).click();
+  const cifrato = () => page.evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); const v = f.contentWindow.Storage.prototype.getItem.call(localStorage, 'officina-profilo'); f.remove(); return /^enc1:/.test(v || ''); });
+  await diventa(cifrato); await fin.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
   // a riposo il profilo è cifrato (lettura diretta dalla memoria del browser, senza passare dal centro privacy)
   const rawv = await page.evaluate(() => { const f = Object.getPrototypeOf(localStorage); const d = document.createElement('iframe'); document.body.append(d); const v = d.contentWindow.Storage.prototype.getItem.call(localStorage, 'officina-profilo'); d.remove(); return v; });
   ok(/^enc1:/.test(rawv || '') && !/PRVPRV/.test(rawv), 'il profilo non è cifrato a riposo: ' + String(rawv).slice(0, 30));
@@ -1918,7 +1923,8 @@ test('Modifica › Invio in fondo a una pagina piena: il paragrafo nuovo passa a
   await page.waitForTimeout(250); await page.keyboard.press('Control+End');
   const frasi = ['Primo paragrafo nuovo scritto qui.', 'Secondo paragrafo nuovo.', 'Terzo paragrafo nuovo.', 'Quarto paragrafo nuovo.'];
   for (const w of frasi) { await page.keyboard.press('Enter'); await page.keyboard.type(w); }
-  await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 }); await page.waitForTimeout(300);
+  // i tasti battuti mentre la pagina 2 si prepara sono ridati al riquadro nuovo: si aspetta l'ultima frase intera, non un tempo fisso
+  await page.waitForFunction(ultima => { const md = window.__ed.md, e = md.editing; return !md.flussoInCorso && e && md.textOf(md.readRuns(e.el, e.it.def)) === ultima; }, frasi.at(-1), { timeout: 45000 }).catch(() => {});
   const r = await page.evaluate(() => { const md = window.__ed.md, e = md.editing; return { pagina: md.viewer.page, scritto: e && md.textOf(md.readRuns(e.el, e.it.def)), dove: e && md.find(e.it.id)?.pi }; });
   ok(r.pagina === 2 && r.dove === 1 && r.scritto === frasi.at(-1), 'non si scrive nella pagina 2 dopo Invio a pagina piena: ' + JSON.stringify(r));
   ok(await page.locator('.toast .toast-b', { hasText: 'Annulla' }).count() === 1 && await page.locator('.toast .toast-b', { hasText: 'Vai alla pagina' }).count() === 0, 'avviso: serve «Annulla», non «Vai alla pagina» (ci si è già)');
@@ -1958,10 +1964,11 @@ test('Modifica › scansione: il testo che non sta passa alla pagina dopo, scrit
   }); await page.waitForTimeout(300);
   // venti righe in più nel paragrafo (Maiusc+Invio va a capo nello stesso paragrafo): le ultime righe passano da sole
   await page.keyboard.press('Control+End'); for (let i = 1; i <= 20; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('riga ' + i); }
-  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-  await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 20000 });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => { const md = window.__ed.md; return !md.editing && !md.flussoInCorso && md.items[1].some(i => i.scan?.pi0 === 0); }, null, { timeout: 60000 });
   await page.locator('.v-th').nth(1).click();
-  await page.waitForFunction(() => { const md = window.__ed.md, a = md.items[1].filter(i => i.scan?.pi0 === 0); return a.length && a.every(i => md.comps.get(i.id)?.P); }, null, { timeout: 30000 });
+  // le lettere vere si ritagliano dalla scansione e poi compaiono nella pagina: si aspettano tutte e due le cose
+  await page.waitForFunction(() => { const md = window.__ed.md, a = md.items[1].filter(i => i.type === 'text' && i.scan?.pi0 === 0); return a.length && a.every(i => md.comps.get(i.id)?.P && document.querySelector(`.v-overlay [data-id="${i.id}"] img.sc-img`)); }, null, { timeout: 60000 });
   const r = await page.evaluate(({ ultime, testa2 }) => {
     const md = window.__ed.md, arrivati = md.items[1].filter(i => i.type === 'text' && i.scan?.pi0 === 0).sort((a, b) => a.y - b.y),
       svuotati = ultime.map(k => md.items[0].find(i => i.blockKey === k)?.runs.length),
@@ -1991,8 +1998,8 @@ test('Modifica › scansione: un paragrafo già modificato che non sta più si d
     const bs = md.pageData.get(0).blocks.filter(b => b.scan).sort((a, b) => a.y - b.y), A = md.convertBlock(0, bs.at(-2).key); md.selId = A.id; md.startTextEdit(A); return A.id; });
   await page.waitForTimeout(300);
   await page.keyboard.press('Control+End'); for (let i = 1; i <= 14; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('riga aggiunta numero ' + i); }
-  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-  await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 20000 }); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => { const md = window.__ed.md; return !md.editing && !md.flussoInCorso && md.items[1].some(i => i.scan?.pi0 === 0); }, null, { timeout: 60000 }).catch(() => {});
   const r = await page.evaluate(k => { const md = window.__ed.md, A = md.find(k), B = md.items[1].filter(i => i.scan?.pi0 === 0).sort((a, b) => a.y - b.y)[0];
     return { pa: A?.pi, ta: A && md.textOf(A.it.runs), tb: B && md.textOf(B.runs), vh: md.viewer.vh, fondo: A && A.it.y + A.it.h }; }, k);
   ok(r.pa === 0 && /riga aggiunta numero \d+$/.test(r.ta) && /^riga aggiunta numero \d+/.test(r.tb) && r.tb.endsWith('riga aggiunta numero 14'), 'il paragrafo non si è diviso fra le pagine: ' + JSON.stringify(r));
