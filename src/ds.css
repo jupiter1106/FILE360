@@ -2261,13 +2261,14 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
    che ce ne sono altri; lo spazio a destra lascia arrivare l'ultimo comando fuori dalla sfumatura */
 @media (max-width:980px){.v-bar:not([data-ha~="mode-seg"]),.v-bar[data-ha~="mode-seg"] .v-tools{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:28px}}
 /* home sul telefono: «I più usati» e «Tutti i servizi» in due colonne compatte (stesse schede e illustrazioni, più basse:
-   la scena, larga quanto la colonna, è alta 72 px e il suo riquadro 84 invece di 150),
+   la scena sta in fondo alla scheda, larga quasi quanto lei, in un riquadro alto 84 px invece di 150),
    la descrizione su due righe; la stellina dei preferiti nell'angolo, lontana dall'etichetta */
 @media (max-width:640px){
   .orb-bento{--il-h:84px;gap:var(--s-2);grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:calc(50% - 22px);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--s-1)}
   .orb-bento .orb-bx,.orb-bento .orb-bx.w2:not(.h2){padding:var(--s-3) var(--s-3) 0;gap:4px;border-radius:var(--r-lg)}
   .orb-bento .orb-bx .orb-bt,.orb-bento .orb-bx.h2 .orb-bt{font-size:15px;line-height:19px}
   .orb-bento .orb-bx .orb-bd,.orb-bento .orb-bx.h2 .orb-bd{font-size:13px;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .orb-bento .orb-bx.orb-bx .orb-il.orb-il{margin:auto -8px 4px;width:auto;border-radius:calc(var(--r-lg) - 4px)}
   .orb-bento .orb-w .fav-star{top:8px;right:8px}
   .orb-bento .orb-bx .orb-tgr{max-width:calc(100% - 22px)}
   .orb-bento .orb-bx .orb-tg{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;letter-spacing:.04em}

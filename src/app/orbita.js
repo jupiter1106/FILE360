@@ -163,19 +163,22 @@ export const Orbita = (() => {
   // con le animazioni spente ogni scena si ferma sul suo istante più chiaro (secondi dall'inizio del ciclo di 4,4 s):
   // scelti guardando ogni scena in sei istanti; quasi sempre 2,9 s, quando il risultato è completo e si legge tutto
   const FERMO = { ordina: 4.0 };
-  // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
-  // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
-  const W = 260,
-    H = 120,
-    MARGINE = 28;
+  // ogni scena è disegnata su 260×120, ma il disegno vero può essere più stretto o sporgere: data-b del .o-ic dice dove
+  // arriva in tutto il ciclo (sinistra, alto, destra, basso; lo controlla la prova «scene»). La scala lo fa stare intero nel
+  // riquadro, in larghezza E in altezza, e --x/--y lo centrano. Nessuna scala minima: sul telefono tagliava le scene
+  const MARGINE = 16;
   // la misura arriva da ResizeObserver (borderBoxSize): getBoundingClientRect dopo una scrittura di --s faceva
   // ricalcolare lo stile a ogni scena (12 volte di fila al ritorno alla home)
   const scala = (el, b) => {
     const w = b ? b.inlineSize : el.offsetWidth,
       h = b ? b.blockSize : el.offsetHeight;
     if (w < 10 || h < 10) return;
-    const v = Math.max(0.6, Math.min(1.7, (w - MARGINE) / W, (h - MARGINE) / H)).toFixed(3);
-    if (el.style.getPropertyValue('--s') !== v) el.style.setProperty('--s', v);
+    const [x0, y0, x1, y1] = (el.firstElementChild?.dataset.b || '0,0,260,120').split(',');
+    const v = Math.min(1.7, (w - MARGINE) / (x1 - x0), (h - MARGINE) / (y1 - y0)).toFixed(3);
+    if (el.style.getPropertyValue('--s') === v) return;
+    el.style.setProperty('--s', v);
+    el.style.setProperty('--x', 130 - (+x0 + +x1) / 2 + 'px');
+    el.style.setProperty('--y', 60 - (+y0 + +y1) / 2 + 'px');
   };
   const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target, e.borderBoxSize?.[0]))) : null;
   function riempi(el) {
@@ -184,7 +187,11 @@ export const Orbita = (() => {
     // le scene arrivano col loro modulo (dati, fuori dall'avvio): a pagina ferma sono già lì, si riempiono quando la scheda si avvicina
     const metti = ill => {
       const html = ill[el.dataset.id];
-      if (html) el.innerHTML = html;
+      if (!html) return;
+      el.innerHTML = html;
+      // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
+      if (ro) ro.observe(el);
+      else scala(el);
     }; // testo fisso del programma, nessun dato dell'utente
     if (Moduli.ORBITA_ILL) metti(Moduli.ORBITA_ILL);
     else
@@ -192,9 +199,6 @@ export const Orbita = (() => {
         .then(m => metti(m.ORBITA_ILL))
         .catch(() => {});
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's'); // il fotogramma da mostrare se le animazioni sono spente
-    // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
-    if (ro) ro.observe(el);
-    else scala(el);
   }
   function osserva(root) {
     const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
