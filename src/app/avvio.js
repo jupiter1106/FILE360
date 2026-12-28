@@ -28,7 +28,7 @@ for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototy
    li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo modulo è già stato eseguito (per gli usi
    facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo («file360:moduli») la
    scrive la build (tools/build/bundle.js) a partire dagli export dei moduli rimandati; è un pezzo a parte, che non pesa
-   sull'avvio: si chiede appena la pagina è partita (carica.inSottofondo) o al primo carica(). */
+   sull'avvio: si chiede quando il nucleo è partito (registraNucleo) e arriva mentre si costruisce la home. */
 export const Moduli = {};
 // le esportazioni di un modulo eseguito entrano in Moduli (lette dal modulo a ogni accesso: sempre aggiornate)
 function registra(ns) {
@@ -144,9 +144,9 @@ carica.inSottofondo = () => {
     L = M?.sottofondo || [];
   let k = 0,
     chiesti = 0,
-    SOTTOFONDO = null;
+    SOTTOFONDO = [];
   const avanti = () => {
-    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO?.length || L.length)) * L.length) + AVANTI);
+    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length || L.length)) * L.length) + AVANTI);
     if (fino > chiesti) precarica(L.slice(chiesti, (chiesti = fino)));
   };
   const aGruppi = urls => {
@@ -158,7 +158,8 @@ carica.inSottofondo = () => {
     };
     giro();
   };
-  avanti();
+  // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi (appena c'è la mappa)
+  if (!document.querySelector('#main .tool[aria-busy]')) avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
     const resto = () =>
@@ -189,6 +190,7 @@ carica.inSottofondo = () => {
     mappa().then(
       m => {
         ({ SOTTOFONDO } = m);
+        avanti();
         setTimeout(passo, 50);
       },
       () => setTimeout(via, 5000),
@@ -199,6 +201,7 @@ carica.inSottofondo = () => {
 export function registraNucleo(nucleo) {
   nucleo.forEach(registra);
   window.file360 = Moduli;
+  mappa().catch(() => {}); // (se non arriva, la richiede chi ne ha bisogno)
 }
 
 // fotocamera: un pulsante che apre direttamente la fotocamera posteriore (telefoni e tablet)
