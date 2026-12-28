@@ -17,6 +17,7 @@ import { modificaLettura } from './modifica/lettura.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaRipresa } from './modifica/ripresa.js';
 import { modificaScansioni } from './modifica/scansioni.js';
+import { modificaSchede } from './modifica/schede.js';
 import { modificaScrittura } from './modifica/scrittura.js';
 import { modificaSelezione } from './modifica/selezione.js';
 import { statoModifica } from './modifica/stato.js';
@@ -39,6 +40,7 @@ export async function startEdit(stage, files) {
   modificaLettura(md);
   modificaScansioni(md);
   modificaBarra(md);
+  modificaSchede(md);
   modificaDisegno(md);
   modificaSelezione(md);
   modificaScrittura(md);
@@ -557,12 +559,11 @@ export async function startEdit(stage, files) {
     'É',
   ];
   md.SYMBOLS = SYMBOLS;
-  md.rbText = () => {};
   const undoBtn = md.rbtn('undo', 'Annulla (Ctrl+Z)', md.undoNow);
   md.undoBtn = undoBtn;
-  const resetAllBtn = md.rbtn('reset', 'Ripristina tutto: il documento com’era all’apertura', md.restoreAll);
+  const resetAllBtn = md.rbtn('reset', 'Ripristina tutto: il documento com’era all’apertura', md.restoreAll, { 'data-n': 'Ripristina tutto' });
   md.resetAllBtn = resetAllBtn;
-  const redoBtn = md.rbtn('redo', 'Ripeti (Ctrl+Y)', () => (md.editing ? document.execCommand('redo') : md.redo()));
+  const redoBtn = md.rbtn('redo', 'Ripeti (Ctrl+Y)', () => (md.editing ? document.execCommand('redo') : md.redo()), { 'data-n': 'Ripeti' });
   md.redoBtn = redoBtn;
   rib.append(
     md.group(null, undoBtn, redoBtn, resetAllBtn),
@@ -638,82 +639,42 @@ export async function startEdit(stage, files) {
         h(
           'div',
           { class: 'rg-row' },
-          md.rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click()),
-          md.rbtn('extract', 'Da un altro file: una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo', () =>
-            daFileInput.click(),
+          md.rbtn('image', 'Immagine (logo, timbro…)', () => imgInput.click(), { 'data-n': 'Immagine' }),
+          md.rbtn(
+            'extract',
+            'Da un altro file: una parte di un PDF, di un’immagine, di un Word o di un Excel, come immagine o come testo',
+            () => daFileInput.click(),
+            { 'data-n': 'Altro file' },
           ),
-          md.rbtn('sign', 'Firma', md.signatureDialog),
-          md.rbtn('table', 'Tabella', e => md.tableMenu(e.currentTarget)),
-          md.rbtn('cal', 'Data di oggi', () => md.insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }))),
-          md.rbtn('symbol', 'Simbolo', e => md.symbolMenu(e.currentTarget)),
+          md.rbtn('sign', 'Firma', md.signatureDialog, { 'data-n': 'Firma' }),
+          md.rbtn('table', 'Tabella', e => md.tableMenu(e.currentTarget), { 'data-n': 'Tabella' }),
+          md.rbtn('cal', 'Data di oggi', () => md.insertText(new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' })), {
+            'data-n': 'Data',
+          }),
+          md.rbtn('symbol', 'Simbolo', e => md.symbolMenu(e.currentTarget), { 'data-n': 'Simbolo' }),
           imgInput,
           daFileInput,
         ),
         h(
           'div',
           { class: 'rg-row' },
-          md.modeBtn('rect', 'square', '', 'Rettangolo (R)'),
-          md.modeBtn('ellipse', 'ellipse', '', 'Ellisse'),
-          md.modeBtn('line', 'line', '', 'Linea'),
-          md.modeBtn('arrow', 'arrowline', '', 'Freccia'),
-          md.modeBtn('pen', 'pen', '', 'Penna a mano libera (P)'),
-          md.modeBtn('hl', 'highlight', '', 'Evidenzia un’area (H)'),
-          md.modeBtn('white', 'eraser', '', 'Bianchetto (E)'),
+          md.modeBtn('rect', 'square', '', 'Rettangolo (R)', { 'data-n': 'Riquadro' }),
+          md.modeBtn('ellipse', 'ellipse', '', 'Ellisse', { 'data-n': 'Ellisse' }),
+          md.modeBtn('line', 'line', '', 'Linea', { 'data-n': 'Linea' }),
+          md.modeBtn('arrow', 'arrowline', '', 'Freccia', { 'data-n': 'Freccia' }),
+          md.modeBtn('pen', 'pen', '', 'Penna a mano libera (P)', { 'data-n': 'Penna' }),
+          md.modeBtn('hl', 'highlight', '', 'Evidenzia un’area (H)', { 'data-n': 'Evidenzia' }),
+          md.modeBtn('white', 'eraser', '', 'Bianchetto (E)', { 'data-n': 'Bianchetto' }),
         ),
       ),
     ),
     md.group(
       'Trova',
-      md.rbtn('replace', 'Trova e sostituisci (Ctrl+F)', () => md.findReplace()),
+      md.rbtn('replace', 'Trova e sostituisci (Ctrl+F)', () => md.findReplace(), { 'data-n': 'Trova e sostituisci' }),
     ),
   );
   rib.querySelectorAll('.rb.lbl span:empty').forEach(s => s.remove());
-  /* sul computer la barra è a schede (come in Word): una riga con annulla, strumenti e schede, una riga con i comandi
-     della scheda scelta. Prima i gruppi andavano su due righe con le etichette e rubavano spazio al documento. */
-  {
-    const gs = [...rib.children],
-      tabbed = gs.slice(2),
-      names = ['Testo', 'Paragrafo', 'Inserisci', 'Trova'];
-    let cur = 0;
-    try {
-      cur = Math.min(names.length - 1, +(localStorage.getItem('file360.ribbonTab') || 0) || 0);
-    } catch {}
-    const tabs = h(
-      'div',
-      { class: 'rbtabs', role: 'tablist', 'aria-label': 'Gruppi di comandi' },
-      names.map((n, i) => h('button', { type: 'button', class: 'rbtab', role: 'tab', onmousedown: md.keep, onclick: () => pick(i) }, n)),
-    );
-    const pick = i => {
-      cur = i;
-      try {
-        localStorage.setItem('file360.ribbonTab', String(i));
-      } catch {}
-      [...tabs.children].forEach((b, k) => {
-        b.classList.toggle('on', k === i);
-        b.setAttribute('aria-selected', String(k === i));
-        b.tabIndex = k === i ? 0 : -1;
-      });
-      tabbed.forEach((g, k) => g.classList.toggle('on', k === i));
-    };
-    tabs.addEventListener('keydown', e => {
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      pick((cur + d + names.length) % names.length);
-      tabs.children[cur].focus();
-    });
-    tabbed.forEach(g => {
-      g.classList.add('rg-tab');
-      g.setAttribute('role', 'tabpanel');
-    });
-    gs[1].after(tabs);
-    rib.classList.add('tabbed');
-    pick(cur);
-    // con una casella di testo in mano servono i comandi del carattere: se la barra è su Inserisci o Trova, torna su Testo
-    md.rbText = () => {
-      if (cur > 1) pick(0);
-    };
-  }
+  md.montaSchede();
 
   // popup di scelta (colori, menu, simboli, tabella)
   md.pop = null;

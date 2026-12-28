@@ -116,6 +116,8 @@ export const statoModifica = () => ({
   group: undefined,
   toolBtns: undefined,
   modeBtn: undefined,
+  montaSchede: undefined,
+  schedaInUso: undefined,
   fontSel: undefined,
   SIZES: undefined,
   sizeIn: undefined,
