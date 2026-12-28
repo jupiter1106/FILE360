@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.52',
+    v: '2.53',
     nome: 'I numeri si ricontrollano',
     data: '2026-12-28',
     punti: [
@@ -27,6 +27,28 @@ export const VERSIONI = [
       ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
       ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
       ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
+    v: '2.52',
+    nome: 'I passaggi si aggiornano da soli',
+    data: '2026-12-28',
+    punti: [
+      ['nuovo', 'Se cambi o togli un passaggio precedente, «Impagina» si rifà da solo con le stesse scelte: nessuna domanda e niente da ripetere.', 'impagina'],
+      [
+        'nuovo',
+        'Anche «Oscura» si rifà da solo: se il dato coperto si è spostato, l’area lo segue. Poi ti mostra le pagine cambiate, una alla volta, per ricontrollarle.',
+        'oscura',
+      ],
+      [
+        'nuovo',
+        'Sul telefono un commento si apre in basso, accanto alla pagina: il punto commentato resta in vista mentre leggi, rispondi o scrivi, e le frecce passano agli altri.',
+        'annota',
+      ],
+      [
+        'corretto',
+        'Sul telefono la conferma dopo aver cambiato un passaggio si legge per intero, e il pulsante che salva i commenti non esce più dallo schermo.',
+      ],
     ],
   },
   {
