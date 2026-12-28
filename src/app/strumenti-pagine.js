@@ -6,6 +6,7 @@ import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument } from './librerie.js';
 import { acceptFiles, onLeave } from './navigazione.js';
+import { ricorda } from './scelte-ricordate.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-strumenti-pagine.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-strumenti-pagine');
 /* file360 · strumenti sulle pagine: Immagini in PDF e la scheda di pagina comune (pageCard, anteprima grande).
@@ -17,6 +18,9 @@ export async function startImages(stage, files, tool) {
   const urls = [];
   onLeave(() => urls.forEach(u => URL.revokeObjectURL(u)));
   const st = { size: 'a4', orient: 'auto', margin: 'small', quality: 'orig', output: 'one' };
+  // (le scelte si rimettono qui, senza riaprire: foto aggiunte, ordine e rotazioni restano)
+  const segni = [];
+  ricorda('immagini', st, Object.keys(st), { rimetti: st0 => segni.forEach(([k, el, voci]) => el.children[voci.findIndex(o => o[0] === st0[k])].click()) });
   const grid = h('div', { class: 'cards' });
   const cardEls = new Map();
   const picker = h('input', {
@@ -151,11 +155,14 @@ export async function startImages(stage, files, tool) {
     items.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
     render();
   });
-  const opt = (key, options) =>
-    seg(options, st[key], v => {
+  const opt = (key, options) => {
+    const el = seg(options, st[key], v => {
       st[key] = v;
       render();
     });
+    segni.push([key, el, options]);
+    return el;
+  };
   const orientSec = sec(
     'Orientamento',
     opt('orient', [
