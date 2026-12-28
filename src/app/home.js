@@ -575,7 +575,21 @@ function segnaPreferiti(casa) {
 function riprendi(main, casa, back) {
   for (const c of [...main.childNodes]) if (c !== casa) c.remove();
   casa.classList.remove('riposo');
-  casa.ferme?.forEach(a => a.play());
+  // ripartono dal punto in cui erano, con l'ora d'inizio già scritta: play() le lasciava «in attesa» del primo disegno, e
+  // quelle delle scene fuori dallo schermo (che non si disegnano) restavano in attesa per sempre, con lo stile di tutte le
+  // animazioni rifatto a ogni fotogramma
+  const ora = document.timeline?.currentTime;
+  casa.ferme?.forEach(a => {
+    if (ora == null) a.play();
+    else a.startTime = ora - (a.currentTime || 0) / (a.playbackRate || 1);
+  });
+  // e niente entrata per ciò che si rifà («Il tuo lavoro», «I più usati»): il suo ritardo faceva lo stesso effetto
+  casa.classList.remove('enter');
+  // il riquadro toccato riprende le sue transizioni al primo movimento: subito, sotto il dito rimasto lì, ne partiva una
+  // di colori (non sulla scheda grafica) e tutte le scene si ricalcolavano a ogni fotogramma
+  const senza = casa.senza;
+  casa.senza = null;
+  if (senza?.length) addEventListener('pointermove', () => senza.forEach(x => x.style.removeProperty('transition')), { once: true, passive: true });
   casa.ferme = null;
   casa.removeAttribute('aria-hidden');
   casa.classList.toggle('back', !!back);

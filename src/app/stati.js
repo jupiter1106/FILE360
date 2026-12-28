@@ -96,7 +96,17 @@ export function mettiInMain(el, ...figli) {
   // Le transizioni si chiudono subito (il riquadro premuto, .apre, torna com'era): una transizione che gira nella home
   // nascosta non finisce mai e il browser rifaceva lo stile di tutte le animazioni a ogni fotogramma
   if (!casa.classList.contains('riposo')) {
+    // la selezione lasciata dal tocco sul riquadro: quando il fuoco passava al titolo dello strumento il browser la
+    // toglieva e ricalcolava tutta la home nascosta (circa 120 ms sul telefono lento)
+    const sel = getSelection?.();
+    if (sel?.rangeCount && casa.contains(sel.anchorNode)) sel.removeAllRanges();
     casa.querySelectorAll('.apre').forEach(x => x.classList.remove('apre'));
+    // il riquadro toccato perde il passaggio del dito quando la home è già nascosta: la transizione che ne partiva non
+    // finiva mai e il browser rifaceva lo stile di tutte le animazioni a ogni fotogramma (una regola su .riposo *
+    // ricalcolerebbe invece tutta la home, all'andata e al ritorno)
+    const tocco = casa.querySelector('.orb-bx:hover, .intent:hover, .wb-f:hover');
+    casa.senza = tocco ? [tocco, ...tocco.querySelectorAll('*')] : [];
+    casa.senza.forEach(x => (x.style.transition = 'none'));
     casa.ferme = document.getAnimations?.().filter(a => a.playState === 'running' && casa.contains(a.effect?.target));
   }
   // currentTime riscritto chiude subito la pausa (in attesa del fotogramma dopo, nella home che non si disegna, restava a metà)

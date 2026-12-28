@@ -399,19 +399,32 @@ export const Orbita = (() => {
     const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));
     let vel = 1,
       raf = 0,
-      inVista = true;
+      inVista = true,
+      fermo = false;
     // fuori dallo schermo l'orbita si ferma (nessun lavoro per ciò che non si vede) e riparte dov'era quando torna
     if (typeof IntersectionObserver !== 'undefined')
       (stage.io = new IntersectionObserver(([e]) => {
         inVista = e.isIntersecting;
         giri().forEach(a => {
-          if (!inVista) a.pause();
+          if (!inVista || fermo) a.pause();
           else if (vel > 0.002) {
             a.playbackRate = vel;
             a.play();
           }
         });
       })).observe(stage);
+    // ferma o fa ripartire i giri da fuori (la ricerca, mentre si scrive): il CSS non basta, perché dopo play() le
+    // animazioni non ascoltano più animation-play-state
+    stage.fermo = si => {
+      fermo = si;
+      giri().forEach(a => {
+        if (si) a.pause();
+        else if (inVista && vel > 0.002) {
+          a.playbackRate = vel;
+          a.play();
+        }
+      });
+    };
     function verso(meta, durata) {
       cancelAnimationFrame(raf);
       const da = vel,
@@ -421,7 +434,7 @@ export const Orbita = (() => {
         vel = meta;
         return;
       }
-      if (meta > 0 && inVista)
+      if (meta > 0 && inVista && !fermo)
         L.forEach(a => {
           if (a.playState === 'paused') {
             a.playbackRate = Math.max(vel, 0.001);
@@ -799,7 +812,21 @@ export const Orbita = (() => {
               () => {},
             );
       input?.addEventListener('focus', sinonimi, { once: true });
+      // mentre si scrive orbita e logo si fermano: ogni tasto ricalcola lo stile e con loro in moto Chrome ricalcolava
+      // anche le loro animazioni a ogni ricalcolo; ripartono un secondo dopo l'ultimo tasto
+      let ferma = 0;
+      const fermi = si => {
+        const persp = input.closest('.orb-hero')?.querySelector('.orb-persp');
+        [persp, document.querySelector('.topbar')].forEach(x => x?.classList.toggle('o-ferma', si));
+        persp?.fermo?.(si); // fermo è di .orb-persp (la «stage» di hero())
+      };
       input?.addEventListener('input', () => {
+        if (!ferma) fermi(true);
+        clearTimeout(ferma);
+        ferma = setTimeout(() => {
+          ferma = 0;
+          fermi(false);
+        }, 1000);
         const words = foldText(input.value)
           .split(/\s+/)
           .filter(w => w.length > 1);
@@ -817,15 +844,17 @@ export const Orbita = (() => {
         box.querySelectorAll('.tl-w').forEach(w => {
           const q = qDi(w),
             ok = words.every(x => q.includes(x));
-          w.hidden = !ok;
+          if (w.hidden === ok) w.hidden = !ok; // solo ciò che cambia: un attributo riscritto uguale ricalcola lo stesso
           if (ok) shown++;
         });
         box.querySelectorAll('.orb-grp').forEach(s => {
-          s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])');
+          const via = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])');
+          if (s.hidden !== via) s.hidden = via;
         });
-        titolo.textContent = 'Risultati';
-        conta.textContent = plural(shown, 'servizio', 'servizi');
-        none.hidden = !!shown;
+        const quanti = plural(shown, 'servizio', 'servizi');
+        if (titolo.textContent !== 'Risultati') titolo.textContent = 'Risultati';
+        if (conta.textContent !== quanti) conta.textContent = quanti;
+        if (none.hidden !== !!shown) none.hidden = !!shown;
         if (!shown)
           none.replaceChildren(
             'Nessuno strumento con queste parole. ',
@@ -904,7 +933,8 @@ export const Orbita = (() => {
     let raf = 0;
     const misura = () => {
       raf = 0;
-      if (!hero.isConnected) return;
+      // la home tenuta da parte non si misura: chiederle lo stile la ricalcolava tutta, nascosta, appena aperto lo strumento
+      if (!hero.isConnected || hero.closest('.riposo')) return;
       const r = hero.getBoundingClientRect(),
         sfuma = parseFloat(getComputedStyle(hero, '::before').height) || 0;
       tb.classList.toggle('orb-cima', r.top > -6);
