@@ -13,6 +13,7 @@ import { onLeave } from './navigazione.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { pageMixed } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';
+import { ricorda } from './scelte-ricordate.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pdf-in-excel.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-pdf-in-excel');
@@ -256,6 +257,7 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
 const excelInfo = r =>
   `${plural(r.sheets.length, 'foglio', 'fogli')} · ${r.nTables ? plural(r.nTables, 'tabella', 'tabelle') : 'nessuna tabella riconosciuta'}${r.bil ? ' · bilancio riconosciuto' : ''}${r.ocrN ? ` · ${plural(r.ocrN, 'pagina letta', 'pagine lette')} con l’OCR` : ''}`;
 
+const DA_RICORDARE_XLS = ['sheets', 'content', 'merge', 'types', 'geo', 'oneLine', 'bilancio'];
 export async function startExcel(stage, files) {
   if (files.length > 1) return startExcelMany(stage, files);
   let file = files[0];
@@ -274,6 +276,7 @@ export async function startExcel(stage, files) {
     range: Scelte.prendi(N) ? 'some' : 'all',
     rangeText: Scelte.testo(N) || `1-${N}`,
   };
+  ricorda('excel', st, DA_RICORDARE_XLS);
   let locale = null;
   // un motore OCR per gruppo di pagine (creati solo se servono, chiusi uscendo)
   const workers = [];
@@ -777,6 +780,7 @@ export async function startExcel(stage, files) {
           all = ready >= scans.length;
         specEl.hidden = false;
         specEl.className = 'spec-note' + (all ? ' ok' : '');
+        specEl.dataset.breve = all ? 'già lette' : `lette ${ready}/${scans.length}`;
         specEl.replaceChildren(
           all ? ic('check', 14, 2.6) : h('span', { class: 'jp-spin' }),
           h(
@@ -865,6 +869,7 @@ async function startExcelMany(stage, files) {
   const docs = await batchOpenPdfs(files);
   if (docs.length === 1) return startExcel(stage, [docs[0].file]);
   const st = { sheets: 'page', content: 'all', merge: true, types: true, geo: true, oneLine: false, bilancio: true };
+  ricorda('excel', st, DA_RICORDARE_XLS);
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const totalPages = docs.reduce((t, d) => t + d.numPages, 0);
   workspace(

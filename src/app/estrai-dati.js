@@ -8,6 +8,7 @@ import { suSchede } from './menu-pagina.js';
 import { onLeave } from './navigazione.js';
 import { makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
 import { batchOpenPdfs, batchRow, batchThumb, uniqueNames } from './ocr-strumento.js';
+import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
 import { Report } from './tipo-documento.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-estrai-dati.css';
@@ -18,6 +19,7 @@ export async function startEstrai(stage, files) {
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1;
   const st = { groups: new Set(KeyData.GROUPS.map(g => g[0]).filter(g => g !== 'persone' && g !== 'altro')), xlsx: true, docx: false, pdf: false };
+  ricorda('estrai', st, Object.keys(st));
   const results = new Array(docs.length).fill(null);
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const detail = h('div', { class: 'kd-detail' });
@@ -676,9 +678,10 @@ export async function startToImages(stage, files) {
   const docs = await batchOpenPdfs(files);
   const many = docs.length > 1;
   const st = { mode: 'pages', fmt: 'jpg', dpi: 150, q: 0.9, gray: false, range: 'all', rangeText: '', small: false };
+  ricorda('immaginipdf', st, ['mode', 'fmt', 'dpi', 'q', 'gray', 'small']);
   // le pagine scelte in un altro strumento (Pagine, OCR…) per questo documento
   const scelte = !many && Scelte.testo(docs[0].numPages);
-  if (scelte) Object.assign(st, { range: 'some', rangeText: scelte });
+  if (scelte) Object.assign(st, { mode: 'pages', range: 'some', rangeText: scelte });
   const FMT = { jpg: ['JPG', 'image/jpeg'], png: ['PNG', 'image/png'], webp: ['WebP', 'image/webp'], tif: ['TIFF', 'image/tiff'] };
   const counts = { img: null, att: null, txt: null };
   // cosa contiene (conta immagini e allegati senza estrarli)

@@ -86,7 +86,7 @@
   .sl-menu[data-stretto] .sl-m-n{display:block}
   .sl-menu[data-stretto] .sl-voce{justify-content:flex-start;padding:4px 8px}
   .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:0;padding-top:0;border-top:0}
-  .sl-m-riduci,.toolhead > .th-lato{display:none}
+  .sl-m-riduci,.toolhead > .th-lato,.ws[data-scelte] .side-foot .spec-note{display:none}
   .sl-m-chiudi{display:inline-grid;place-items:center}
   .sl-voce{min-height:44px}
   .sl-m-cerca .input{min-height:44px;font-size:16px}
@@ -117,6 +117,7 @@
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
 /* «Opzioni» accanto al pulsante principale (spazio-lavoro/opzioni.js): le opzioni salgono in un pannello dal basso */
 .sl-opz{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:64px;height:48px;display:grid;place-items:center;align-content:center;gap:2px;padding:0;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;line-height:1}
+.sl-iniziali{align-self:flex-start;margin:4px 0 12px}
 .sl-opz[aria-expanded="true"]{background:var(--sel-soft);border-color:var(--accent)}
 @media (min-width:641px){.sl-opz{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:980px){
@@ -126,6 +127,7 @@
   .ws[data-opz-su] .side-foot{z-index:49;box-shadow:none}
   .sl-scelte:not([hidden]){display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px;margin:-4px 0 -4px;padding:0;border:0;background:none;color:var(--ink-2);font-size:13px;font-weight:500}
   .sl-scelte span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sl-scelte small:not([hidden]){display:flex;align-items:center;gap:4px;flex:none;margin-left:4px;font-size:12px;color:var(--muted)}
   .ws[data-opz] .sl-scelte{margin-left:-74px}
   .ws[data-scelte]{padding-bottom:32px}
   .sl-opz-velo{position:fixed;inset:0;z-index:48;background:rgb(15 23 42/.32);animation:ds-fade var(--d-2) var(--e-out) both}

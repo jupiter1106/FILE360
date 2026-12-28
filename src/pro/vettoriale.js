@@ -3,6 +3,7 @@ import { canvasToBytes, checkbox, fmtSize, isPdf, loadImage, plural, renderPageC
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { decodeImageFile } from '../app/immagini.js';
 import { withBusy } from '../app/lavori.js';
+import { ricorda } from '../app/scelte-ricordate.js';
 import { Stamps } from './conforme.js';
 import STILE_DEL_MODULO from '../stile/moduli/pro-vettoriale.css';
 aggiungiStile(STILE_DEL_MODULO, 'pro-vettoriale');
@@ -403,7 +404,10 @@ export async function startVettoriale(stage, files) {
     size: 1024,
     name: base,
     showOrig: false,
+    svg: true,
+    png: true,
   };
+  ricorda('vettoriale', st, ['colors', 'weight', 'smooth', 'size', 'svg', 'png']);
   let res = null,
     removed = new Set(),
     custom = [];
@@ -524,7 +528,6 @@ export async function startVettoriale(stage, files) {
     },
   });
   const runBtn = h('button', { class: 'btn primary big btn-run', onclick: run }, ic('download', 18), 'Scarica');
-  const fmt = { svg: true, png: true };
   workspace(
     stage,
     h(
@@ -591,11 +594,11 @@ export async function startVettoriale(stage, files) {
       ),
       sec(
         'Scarica',
-        checkbox('SVG (vettoriale, si ingrandisce senza perdere qualità)', fmt.svg, v => {
-          fmt.svg = v;
+        checkbox('SVG (vettoriale, si ingrandisce senza perdere qualità)', st.svg, v => {
+          st.svg = v;
         }),
-        checkbox('PNG con lo sfondo trasparente', fmt.png, v => {
-          fmt.png = v;
+        checkbox('PNG con lo sfondo trasparente', st.png, v => {
+          st.png = v;
         }),
         seg(
           [
@@ -649,14 +652,14 @@ export async function startVettoriale(stage, files) {
   thr.value = Math.round(res.threshold);
   st.threshold = null;
   async function run() {
-    if (!fmt.svg && !fmt.png) return toast('Scegli almeno un formato', 'error');
+    if (!st.svg && !st.png) return toast('Scegli almeno un formato', 'error');
     await withBusy(
       'Preparazione dei file…',
       async () => {
         const s = Tracer.svg(res, { colors: custom, removed }),
           outs = [];
-        if (fmt.svg) outs.push({ name: base + '.svg', bytes: new TextEncoder().encode(s), type: 'image/svg+xml', info: 'Vettoriale' });
-        if (fmt.png) {
+        if (st.svg) outs.push({ name: base + '.svg', bytes: new TextEncoder().encode(s), type: 'image/svg+xml', info: 'Vettoriale' });
+        if (st.png) {
           const k = st.size / Math.max(res.w, res.h);
           outs.push({
             name: `${base} (${st.size} px).png`,
