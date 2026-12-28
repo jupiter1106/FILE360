@@ -6,6 +6,7 @@ import {
   ID,
   IMP,
   Rete,
+  Studi,
   aadMsg,
   accetta,
   adesso,
@@ -21,9 +22,9 @@ import {
   ritmo,
   statoDi,
 } from '../rete.js';
-import { inCoda, muta, togliAvviso } from './avvisi.js';
-import { MAX_C, cassettaAttiva, lontano, segnaLontano, viaCassetta } from './cassetta.js';
-import { manda } from './schermo.js';
+import { togliAvviso } from './avvisi.js';
+import { MAX_C, cassettaAttiva, viaCassetta } from './cassetta.js';
+import { consegna, daCapo, inCoda, muta } from './coda.js';
 /* Rete dello studio: la chat (conversazioni, invio a una o più persone, compiti, spunte, pulsante dei messaggi) */
 /* ---------- chat dello studio: conversazioni con una persona, con un gruppo, con tutto lo studio ----------
      Ogni messaggio (testo, file o tutti e due) ha un id; la conversazione è l'insieme dei partecipanti («*» = tutto lo
@@ -32,8 +33,7 @@ import { manda } from './schermo.js';
      resta su questo computer (al massimo 3000 messaggi), i file arrivati sono in Download o nella cartella scelta. */
 export const TESTO_MAX = 8000;
 
-export let STORIA = null,
-  salvaT = 0;
+export let STORIA = null;
 
 export const MEM = new Map(),
   RICHIESTE = new Map();
@@ -79,6 +79,7 @@ export const chiave = (g, altro) => {
 export function registra(x) {
   if (!STORIA) return x;
   let r = STORIA.find(y => y.id === x.id);
+  x.m = Date.now(); // quale copia è la più nuova, quando le finestre aperte sono più di una
   if (r) Object.assign(r, x);
   else {
     // messaggi dello stesso collega arrivati in ordine diverso da come li ha scritti (invii ravvicinati): al loro posto,
@@ -119,7 +120,7 @@ export function segna(id, d, stato) {
   registra({ id, stati: r.stati });
 }
 
-// un testo a un computer: se è acceso aspetta l'«ok» (30 secondi), altrimenti resta in coda
+// un testo a un computer: aspetta l'«ok» per 30 secondi; senza, resta in coda (rete/coda.js)
 export async function testoA(d, id, g, testo) {
   const m = membri.find(x => x.d === d);
   if (!m) return 'errore';
@@ -163,6 +164,7 @@ export async function testoA(d, id, g, testo) {
 const ATTESA_CP = 20e3,
   VIVO_CP = 60 * 864e5, // un compito non confermato si ritenta per 60 giorni
   CASSETTA_CP = 6 * 864e5, // la cassetta tiene 7 giorni: a chi è ancora spento si rideposita prima
+  SVEGLIA_CP = 12 * 3600e3,
   MSG_MAX = 47e3; // il servizio di appuntamento accetta 48.000 caratteri
 
 const inVolo = new Map(), // «id|destinatario» → { t: ultimo invio, n: quanti }
@@ -210,6 +212,7 @@ export async function compitoConfermato(id, d) {
   era ||= inVolo.has(k);
   inVolo.delete(k);
   esitoCompito(k, 'consegnato');
+  if (era) evento('attese');
   return era;
 }
 
@@ -221,8 +224,22 @@ export async function mandaCompito(d, cp, id = idSess()) {
     aspettano.set(k, r);
     setTimeout(() => esitoCompito(k, 'in coda'), ATTESA_CP);
   });
+  evento('attese');
   codaCompiti();
   return esito;
+}
+
+// i compiti che un collega non ha ancora confermato: compito → destinatario → { t: da quando, cassetta }
+export async function compitiInAttesa() {
+  const M = new Map();
+  for (const x of (await DB.get('codaCp')) || []) {
+    const id = x.cp?.compito?.id;
+    if (!id || x.d === ID?.d) continue;
+    if (!M.has(id)) M.set(id, new Map());
+    const p = M.get(id).get(x.d);
+    M.get(id).set(x.d, { t: Math.min(p?.t || Infinity, x.t), cassetta: !!x.cassetta });
+  }
+  return M;
 }
 
 // quello che parte: chi scrive col suo identificativo (un compito fatto a rete spenta dice «io») e una cronologia che sta
@@ -251,13 +268,16 @@ async function spedisciCompito(x, m) {
   inVolo.set(k, { t: adesso(), n: (inVolo.get(k)?.n || 0) + 1 });
   try {
     let msg = '';
-    if (statoDi(m) !== 'spento') {
+    const stato = statoDi(m),
+      segnaX = c => muta('codaCp', L => L.map(y => (y.id === x.id && y.d === x.d ? { ...y, ...c } : y)));
+    if (stato === 'acceso' || (stato === 'avviso' && !(await cassettaAttiva()))) {
       for (const voci of [Infinity, 50, 15, 3]) {
         msg = await cifra({ k: 'compito', id: x.id, cp: daSpedire(x.cp, voci), t: Date.now(), nome: await mioNome() }, aadMsg(ID.d, x.d));
         if (msg.length <= MSG_MAX) break;
       }
       if (msg.length <= MSG_MAX) {
         await chiama('manda', { a: x.d, msg, sveglia: true }, msg);
+        if (stato === 'avviso') await segnaX({ sveglia: Date.now() });
         ritmo.veloce = Date.now() + 20e3;
         prossimo();
         return;
@@ -266,7 +286,8 @@ async function spedisciCompito(x, m) {
     if (!(await cassettaAttiva())) return;
     // l'altro può essere acceso anche se da qui sembra spento (computer lento): dopo il deposito gli si dice di ritirare
     await viaCassetta(x.d, { id: x.id, cp: daSpedire(x.cp) });
-    await muta('codaCp', L => L.map(y => (y.id === x.id && y.d === x.d ? { ...y, cassetta: Date.now() } : y)));
+    await segnaX({ cassetta: Date.now() });
+    evento('attese');
     esitoCompito(k, 'in cassetta');
   } catch (e) {
     console.warn('compito non mandato, riprovo:', e.message);
@@ -279,7 +300,8 @@ function daRimandare(x, m) {
   const v = inVolo.get(x.id + '|' + x.d),
     da = v ? adesso() - v.t : Infinity,
     stato = statoDi(m);
-  if (stato === 'avviso') return false;
+  // file360 è chiuso ma il computer si può svegliare: un avviso (o la cassetta) subito, poi al massimo ogni 12 ore
+  if (stato === 'avviso') return !(x.cassetta && Date.now() - x.cassetta < CASSETTA_CP) && !(x.sveglia && Date.now() - x.sveglia < SVEGLIA_CP) && da > 60e3;
   if (stato === 'spento') return (!x.cassetta || Date.now() - x.cassetta > CASSETTA_CP) && da > 60e3;
   return !v || (da > ATTESA_CP * 2 ** Math.min(v.n - 1, 4) && (m.seen > v.t || da > 10 * 60e3));
 }
@@ -332,43 +354,26 @@ export async function scrivi(dests, { testo = '', files = [] } = {}, tutti = fal
     stati: Object.fromEntries(dests.map(d => [d, 'invio'])),
   });
   files.forEach(f => MEM.set(id + '|' + f.name, { file: f, nome: f.name, tipo: f.type }));
+  salvaStoria().catch(() => {});
+  // prima in coda, poi in viaggio: chi scrive può chiudere subito. I file molto grandi non si copiano: partono e basta
+  const leggero = files.reduce((a, f) => a + f.size, 0) <= MAX_C,
+    opz = { id, g, testo, parte: true };
+  const salvati = new Set();
+  for (const d of leggero ? dests : [])
+    await inCoda(d, files, opz).then(
+      () => salvati.add(d),
+      e => console.warn('messaggio non salvato in coda', e),
+    );
   await Promise.all(
-    dests.map(async d => {
-      const m = membri.find(x => x.d === d);
-      if (statoDi(m) === 'spento') {
-        if (await cassettaAttiva())
-          try {
-            return await viaCassetta(d, { id, g, testo, files });
-          } catch (e) {
-            console.warn('cassetta:', e.message);
-          }
-        return inCoda(d, files, { id, g, testo });
-      }
-      if (files.length) {
-        // acceso ma su un'altra rete (telefono in 4G): il collegamento diretto non si apre, il file passa dalla cassetta
-        const piccolo = files.reduce((a, f) => a + f.size, 0) <= MAX_C;
-        const cassetta = async () => {
-          try {
-            await viaCassetta(d, { id, g, testo, files });
-            return true;
-          } catch (e) {
-            console.warn('cassetta:', e.message);
-            return false;
-          }
-        };
-        if (lontano(d) && piccolo && (await cassettaAttiva()) && (await cassetta())) return;
-        const r = await manda(d, files, { id, g, testo });
-        if (r.stato === 'consegnato' || r.stato === 'invio') segnaLontano(d, false);
-        if (r.stato === 'irraggiungibile') {
-          segnaLontano(d);
-          if (piccolo && (await cassettaAttiva()) && (await cassetta())) return;
-        }
-        if (['nessuna risposta', 'irraggiungibile'].includes(r.stato)) await inCoda(d, files, { id, g, testo });
-        return;
-      }
-      const st = await testoA(d, id, g, testo);
-      if (st === 'in coda') await inCoda(d, [], { id, g, testo });
-    }),
+    dests.map(
+      d =>
+        new Promise(partito =>
+          consegna({ d, mid: id, g, testo, nf: files.length }, { partito, files: salvati.has(d) ? undefined : files }).then(partito, e => {
+            console.warn('invio', e);
+            partito();
+          }),
+        ),
+    ),
   );
   return STORIA.find(x => x.id === id);
 }
@@ -379,17 +384,63 @@ let oraUltima = 0;
 
 export const oraNuova = () => (oraUltima = Math.max(Date.now(), oraUltima + 1));
 
-const salvaPresto = () => {
-  clearTimeout(salvaT);
-  salvaT = setTimeout(
-    () =>
-      DB.set(
-        'chat',
-        STORIA.map(({ ...y }) => y),
-      ),
-    250,
-  );
-};
+/* Più finestre di file360 aperte hanno ognuna la sua copia della storia: salvando non si riscrive tutto con la propria, si
+   fonde con ciò che le altre hanno salvato, e lo si dice alle altre. Di ogni messaggio vale la copia cambiata per ultima; letto,
+   visto e consegnato non tornano indietro. */
+function fondiMessaggio(a, b) {
+  const [v, n] = (a.m || 0) > (b.m || 0) ? [b, a] : [a, b],
+    r = { ...v, ...n };
+  if (a.letto || b.letto) r.letto = true;
+  if (a.visti || b.visti) r.visti = { ...v.visti, ...n.visti };
+  if (a.stati && b.stati) for (const d in r.stati) if (a.stati[d] === 'consegnato' || b.stati[d] === 'consegnato') r.stati = { ...r.stati, [d]: 'consegnato' };
+  return r;
+}
+
+function fondiStoria(salvati) {
+  const mie = new Map(STORIA.map(x => [x.id, x]));
+  for (const s of salvati) {
+    const r = mie.get(s.id);
+    if (r) {
+      Object.assign(r, fondiMessaggio(r, s));
+      continue;
+    }
+    let i = STORIA.length;
+    while (i > 0 && STORIA[i - 1].t > s.t) i--;
+    STORIA.splice(i, 0, s);
+  }
+  if (STORIA.length > 3200) STORIA.splice(0, STORIA.length - 3000);
+}
+
+const altreFinestre = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('file360-chat');
+if (altreFinestre)
+  altreFinestre.onmessage = async e => {
+    if (!STORIA || e.data !== Studi.attivo) return;
+    fondiStoria((await DB.get('chat')) || []);
+    evento('chat', {});
+    pillola();
+  };
+
+async function salvaStoria() {
+  await DB.cambia('chat', L => {
+    fondiStoria(L || []);
+    return STORIA.map(({ ...y }) => y);
+  });
+  altreFinestre?.postMessage(Studi.attivo);
+}
+
+// un salvataggio ogni quarto di secondo per tutto ciò che cambia nel frattempo; chi deve confermare un messaggio lo aspetta
+let salvaP = null;
+
+export function salvaPresto() {
+  if (!salvaP) {
+    salvaP = new Promise(r => setTimeout(r, 250)).then(() => {
+      salvaP = null;
+      return salvaStoria();
+    });
+    salvaP.catch(e => console.warn('chat non salvata', e));
+  }
+  return salvaP;
+}
 
 export async function leggi(g) {
   togliAvviso(g);
@@ -515,9 +566,14 @@ export async function riprova(id) {
   const g = r.g === '*' ? '*' : r.g.split(',');
   for (const [d, st] of Object.entries(r.stati || {}))
     if (st === 'errore' || st === 'in coda') {
-      await muta('coda', L => L.filter(x => !(x.mid === id && x.d === d)));
+      daCapo(id, d);
       segna(id, d, 'invio');
-      if (files.length) manda(d, files, { id, g, testo: r.testo });
-      else testoA(d, id, g, r.testo).then(st => st === 'in coda' && inCoda(d, [], { id, g, testo: r.testo }));
+      const opz = { id, g, testo: r.testo, parte: true };
+      const salvato =
+        files.reduce((a, f) => a + f.size, 0) <= MAX_C &&
+        (await inCoda(d, files, opz)
+          .then(() => true)
+          .catch(() => false));
+      consegna({ d, mid: id, g, testo: r.testo, nf: files.length }, { files: salvato ? undefined : files }).catch(e => console.warn('riprova', e));
     }
 }

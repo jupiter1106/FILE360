@@ -38,6 +38,8 @@
 .cp-i.prio-alta{color:var(--danger);font-weight:600}
 .cp-i.prio-bassa{color:var(--muted)}
 .cp-st{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-full);font:600 12px/20px var(--font);background:var(--surface-2);color:var(--ink-2)}
+.cp-att-det p{margin:0 0 6px;color:var(--ink-2)}
+.cp-att-det:empty{display:none}
 .cp-rim{padding:0 6px;border-radius:var(--r-xs);background:var(--warn-soft);color:var(--warn)}
 .cp-tag{color:var(--accent);font-weight:600}
 .cp-chi{display:inline-flex;margin-left:auto}
