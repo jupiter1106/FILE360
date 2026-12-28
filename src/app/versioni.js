@@ -25,7 +25,7 @@ export const VERSIONI = [
         'passa',
       ],
       ['nuovo', 'Nei Compiti vedi «In attesa di conferma» finché il computer del collega non ha ricevuto il compito.', 'compiti'],
-      ['meglio', 'Su un telefono lento la pagina di uno strumento aperta da un link è pronta prima: Comprimi in 2,6 secondi invece di 3,1.'],
+      ['meglio', 'Su un telefono lento la pagina di uno strumento aperta da un link è pronta prima: Comprimi in 2,9 secondi invece di 3,1.'],
       ['corretto', 'Al telefono il «Lo sapevi?» sta in fondo e non copre più il titolo della pagina.'],
     ],
   },
