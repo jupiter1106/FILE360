@@ -730,7 +730,7 @@ body.is-busy .scrim:not(.busy),body.is-busy .scrim:not(.busy) *,body.is-busy .sc
 /* lettura anticipata (OCR, Word, Excel, Oscura) */
 .spec-note{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;color:var(--muted);background:var(--surface-2);border-radius:var(--r-sm);padding:9px 12px}
 .spec-note.ok{color:var(--ok);background:var(--ok-soft);font-weight:600}
-.spec-note .jp-spin{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--surface-3);border-top-color:var(--accent);animation:spin .8s linear infinite}
+:is(.spec-note,.sl-scelte) .jp-spin{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--surface-3);border-top-color:var(--accent);animation:spin .8s linear infinite}
 /* riconoscimento al caricamento */
 .wb-ins{display:flex;flex-direction:column;gap:6px;margin:14px 0 4px;padding:12px;background:var(--surface)}
 .wb-ins:empty{display:none}
