@@ -1982,7 +1982,7 @@ body .topbar.orb-dark.orb-cima{background:transparent;backdrop-filter:none;-webk
 
 /* ===== Fluidità: la home leggera anche sui computer meno potenti (nulla viene tolto) ===== */
 /* le scene e l'orbita si muovono solo quando sono sullo schermo */
-.orb-persp:not(.in-vista)::before,.topbar.orb-via .logo-live *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse{animation-play-state:paused!important}
+.orb-persp:not(.in-vista)::before,.topbar.orb-via .logo-live *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse,.o-ferma::before,.o-ferma .orb-pulse,.topbar.o-ferma .logo-live *{animation-play-state:paused!important}
 /* le sezioni lontane si disegnano quando ci si avvicina */
 /* (content-visibility tolta: sui telefoni stretti stimava male le altezze) */
 .orb-bx,.wb-f{contain:layout paint}
