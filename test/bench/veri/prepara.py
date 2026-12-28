@@ -24,6 +24,9 @@ def scarica(voce):
     f = DOVE / 'originali' / f'{nome}.pdf'
     if not f.exists():
         subprocess.run(['curl', '-fsSL', '-m', '120', '--retry', '2', '-A', 'Mozilla/5.0', '-o', str(f), d['url']], check=False)
+    # un sito che chiede una verifica risponde con niente o con una pagina web: non è il documento, si salta e si riprova la volta dopo
+    if f.exists() and b'%PDF-' not in f.read_bytes()[:1024]:
+        f.unlink()
     if not f.exists():
         return f'{nome}: non scaricato'
     if hashlib.sha256(f.read_bytes()).hexdigest() != d['sha256']:

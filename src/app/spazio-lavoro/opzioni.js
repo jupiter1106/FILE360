@@ -1,5 +1,6 @@
 import { siApre } from '../avvio.js';
 import { h, ic } from '../fondamenta.js';
+import { scelteIniziali } from '../scelte-ricordate.js';
 import { rigaScelte } from './scelte.js';
 
 /* ---------- «Opzioni» sul telefono ----------
@@ -77,6 +78,7 @@ export function opzioni(ws, id) {
     ws.toggleAttribute('data-opz', serve);
   };
   foglio.prepend(testa);
+  scelteIniziali(foglio);
   piede.prepend(b);
   // dove le opzioni si vedono già non c'è un pannello da aprire: la riga porta lì
   rigaScelte(ws, id, foglio, piede, () => (b.hidden ? foglio.scrollIntoView({ behavior: 'smooth' }) : apri(!aperto())));

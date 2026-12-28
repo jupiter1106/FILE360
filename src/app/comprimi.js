@@ -6,6 +6,7 @@ import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, Jobs, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib, pdfDocument } from './librerie.js';
 import { onLeave } from './navigazione.js';
+import { ricorda } from './scelte-ricordate.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-comprimi.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-comprimi');
 /* =====================================================================
@@ -275,7 +276,10 @@ export async function startCompress(stage, files) {
     });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = Flow.daCambiare('comprimi');
-  const st = { level: LIVELLI[cambio?.da ?? 1].id, gray: !!cambio?.gray, limite: cambio?.limite || 0 };
+  const st = { level: LIVELLI[1].id, gray: false, limite: 0 };
+  // con un peso da rispettare il livello lo trova lo strumento, documento per documento: non è una scelta da ricordare
+  ricorda('comprimi', st, ['level', 'gray', 'limite'], { salta: k => k === 'level' && st.limite > 0, fermo: !!cambio });
+  if (cambio) Object.assign(st, { level: LIVELLI[cambio.da ?? 1].id, gray: !!cambio.gray, limite: cambio.limite || 0 });
   const total = docs.reduce((s, d) => s + d.size, 0);
   const livello = () => LIVELLI.find(l => l.id === st.level);
   const list = h(

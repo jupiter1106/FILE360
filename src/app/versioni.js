@@ -1,8 +1,21 @@
 /* ---------- Novità e cronologia delle versioni ----------
    (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni» che
-   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [
+   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [...]».)
+   A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
+   Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
+   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.
+   COME SI SCRIVE UNA NOTA (vale per ogni versione futura; la prova novita.test.js lo controlla):
+   - ogni punto è [tipo, testo, strumento]: tipo 'nuovo' (prima non c'era), 'meglio' (c'era e ora funziona meglio)
+     o 'corretto' (non funzionava come doveva); strumento è l'id dello strumento (o un elenco), se il punto ne riguarda uno;
+   - una frase semplice, al massimo 180 caratteri, che dice cosa puoi fare ora, non come è fatto dentro;
+   - niente parole tecniche che chi usa file360 non conosce.
+   «strumenti»: gli strumenti nuovi della versione (bollino «Nuovo» per 30 giorni e pulsante «Apri» nelle novità);
+   «prova»: dove si provano le funzioni nuove. Gli strumenti citati nei punti (di ogni tipo) arrivati dopo l'ultima
+   visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
+   per questo il testo di ogni punto deve stare in piedi da solo. */
+export const VERSIONI = [
   {
-    v: '2.58',
+    v: '2.59',
     nome: 'Le pagine come sono',
     data: '2026-12-28',
     punti: [
@@ -22,20 +35,24 @@
         'modifica',
       ],
     ],
-  },...]».)
-   A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
-   Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
-   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico.
-   COME SI SCRIVE UNA NOTA (vale per ogni versione futura; la prova novita.test.js lo controlla):
-   - ogni punto è [tipo, testo, strumento]: tipo 'nuovo' (prima non c'era), 'meglio' (c'era e ora funziona meglio)
-     o 'corretto' (non funzionava come doveva); strumento è l'id dello strumento (o un elenco), se il punto ne riguarda uno;
-   - una frase semplice, al massimo 180 caratteri, che dice cosa puoi fare ora, non come è fatto dentro;
-   - niente parole tecniche che chi usa file360 non conosce.
-   «strumenti»: gli strumenti nuovi della versione (bollino «Nuovo» per 30 giorni e pulsante «Apri» nelle novità);
-   «prova»: dove si provano le funzioni nuove. Gli strumenti citati nei punti (di ogni tipo) arrivati dopo l'ultima
-   visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
-   per questo il testo di ogni punto deve stare in piedi da solo. */
-export const VERSIONI = [
+  },
+  {
+    v: '2.58',
+    nome: 'Come l’avevi lasciato',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Gli strumenti che convertono ricordano le tue scelte, anche quando riapri file360. In fondo alle opzioni «Torna alle scelte iniziali» le rimette com’erano.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'vettoriale'],
+      ],
+      [
+        'meglio',
+        'Sul telefono l’avanzamento della lettura anticipata sta nella riga delle scelte: con una scansione la fascia in basso resta bassa e vedi più pagina.',
+        ['ocr', 'word', 'excel'],
+      ],
+    ],
+  },
   {
     v: '2.57',
     nome: 'I compiti arrivano',
