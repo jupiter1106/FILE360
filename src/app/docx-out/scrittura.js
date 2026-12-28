@@ -1,178 +1,12 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
-import { boxXml, hs, layoutPage, paraXml, picXml, sideBoxXml, snapSizes, tw } from './paragrafi.js';
+import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
+import { boxXml, layoutPage, paraXml, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
+import { tabelleLibere } from './tabelle-libere.js';
 import { JSZip, librerie } from '../librerie.js';
 import { TextStyle } from '../text-style.js';
 /* DocxOut: scrittura del .docx (pagine, elenchi, tabelle, regioni speciali, testo verticale) */
 /* pages: [{ w, h, lines, images, tables }]  →  Uint8Array (.docx) */
-/* ---------- tabelle senza linee ----------
-     Righe di testo con le parole in colonne allineate (senza riquadri, con le sole righe orizzontali, a righe colorate):
-     diventano una tabella vera di Word, senza bordi, con le colonne della stessa larghezza dell'originale. Prima finivano
-     come righe con spazi e tabulazioni, e cambiando carattere o finestra le colonne si disallineavano. Stesse regole del
-     foglio Excel (pezzi di riga separati da uno spazio largo, colonne = fasce occupate in quasi tutte le righe). */
-const NUMLIKE = t => /^[-+(]?[€$£]?\s?\d[\d.,%'’]*\)?%?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(String(t || '').trim());
-
-function pezziRiga(l) {
-  // un puntino di sporco letto come «:» o «i»: segno o lettera minuscola da sola, lontana dalle parole vicine.
-  // Non apre una colonna e non finisce in tabella (le parole vere di una lettera, «e», «a», stanno tra altre parole)
-  const em = l.size || 10,
-    tutte = l.words.filter(w => w.t && !w.tab).sort((a, b) => a.x0 - b.x0);
-  const sporco = (w, k) => {
-    if (!(/^[^\p{L}\p{N}]{1,2}$/u.test(w.t) || /^\p{Ll}$/u.test(w.t))) return false;
-    const p = tutte[k - 1],
-      q = tutte[k + 1];
-    return (!p || w.x0 - p.x1 > 1.2 * em) && (!q || q.x0 - w.x1 > 1.2 * em);
-  };
-  const ws = tutte.filter((w, k) => !sporco(w, k)),
-    out = [];
-  let cur = null;
-  for (const w of ws) {
-    if (cur) {
-      const gap = w.x0 - cur.x1,
-        last = cur.words[cur.words.length - 1],
-        nb = NUMLIKE(w.t),
-        pb = NUMLIKE(last.t);
-      let split = gap > 0.9 * em;
-      if (!split && gap > 0.42 * em && nb && pb) split = true;
-      if (!split && gap > 0.6 * em && nb !== pb && !/[.:]$/.test(last.t)) split = true;
-      if (!split) {
-        cur.words.push(w);
-        cur.x1 = Math.max(cur.x1, w.x1);
-        continue;
-      }
-    }
-    cur = { words: [w], x0: w.x0, x1: w.x1 };
-    out.push(cur);
-  }
-  return out;
-}
-
-function tabelleLibere(pg) {
-  const ls = (pg.lines || []).filter(l => l.words.length).sort((a, b) => a.top - b.top || a.x0 - b.x0);
-  if (ls.length < 3) return;
-  const P = new Map(ls.map(l => [l, pezziRiga(l)]));
-  // gruppi di righe vicine «a colonne» (almeno due pezzi)
-  const gruppi = [];
-  let g = [];
-  for (const l of ls) {
-    const last = g[g.length - 1],
-      multi = P.get(l).length >= 2;
-    if (!multi || (last && (l.top - last.bottom > Math.max(last.size, l.size) * 1.9 || Math.abs(l.size - last.size) > Math.max(l.size, last.size) * 0.35))) {
-      if (g.length) gruppi.push(g);
-      g = [];
-    }
-    if (multi) g.push(l);
-  }
-  if (g.length) gruppi.push(g);
-  const nuove = [],
-    usate = new Set();
-  for (const G of gruppi) {
-    if (G.length < 3) continue;
-    const X0 = Math.min(...G.map(l => l.x0)),
-      X1 = Math.max(...G.map(l => l.x1)),
-      Wd = Math.ceil(X1 - X0) + 2,
-      cov = new Uint16Array(Wd);
-    for (const l of G) for (const s of P.get(l)) for (let x = Math.max(0, Math.floor(s.x0 - X0)); x < Math.min(Wd, Math.ceil(s.x1 - X0)); x++) cov[x]++;
-    const thr = Math.max(1, Math.floor(G.length * 0.2)),
-      hulls = [];
-    for (let x = 0, a = -1; x <= Wd; x++) {
-      const on = x < Wd && cov[x] > thr;
-      if (on && a < 0) a = x;
-      if (!on && a >= 0) {
-        hulls.push({ x0: a + X0, x1: x + X0 });
-        a = -1;
-      }
-    }
-    // pezzi fuori da tutte le fasce (valori in poche righe): la fascia più vicina, se è vicina; altrimenti una propria
-    for (const l of G) for (const s of P.get(l)) if (!hulls.some(h => Math.min(h.x1, s.x1) - Math.max(h.x0, s.x0) > 0)) hulls.push({ x0: s.x0, x1: s.x1 });
-    hulls.sort((p, q) => p.x0 - q.x0);
-    const cols = [];
-    for (const h of hulls) {
-      const l = cols[cols.length - 1];
-      if (l && h.x0 < l.x1 + 1) l.x1 = Math.max(l.x1, h.x1);
-      else cols.push({ ...h });
-    }
-    const C = cols.length;
-    if (C < 2 || C > 30) continue;
-    const colDi = s => {
-      let best = 0,
-        bo = -Infinity;
-      cols.forEach((h, i) => {
-        const o = Math.min(h.x1, s.x1) - Math.max(h.x0, s.x0);
-        if (o > bo) {
-          bo = o;
-          best = i;
-        }
-      });
-      return best;
-    };
-    // righe → celle (una riga di testo che continua solo nelle colonne dopo la prima, attaccata a quella sopra, è la stessa riga)
-    const righe = [];
-    for (const l of G) {
-      const celle = Array.from({ length: C }, () => []);
-      for (const s of P.get(l)) celle[colDi(s)].push(...s.words);
-      const prev = righe[righe.length - 1];
-      if (prev && !celle[0].length && prev.celle[0].length && l.top - prev.bottom < l.size * 0.45 && celle.every((c, i) => !c.length || prev.celle[i].length)) {
-        celle.forEach((c, i) => prev.celle[i].push(...c.map(w => ({ ...w, _riga: l }))));
-        prev.bottom = l.bottom;
-        prev.lines.push(l);
-        continue;
-      }
-      righe.push({ top: l.top, bottom: l.bottom, base: l.base, size: l.size, celle, lines: [l] });
-    }
-    if (righe.length < 3) continue;
-    // è davvero una tabella? celle brevi (non due colonne di prosa), quasi tutte le righe con almeno due colonne piene
-    const piene = righe.filter(r => r.celle.filter(c => c.length).length >= Math.min(2, C)).length;
-    const parolePerCella = median(righe.flatMap(r => r.celle.filter(c => c.length).map(c => c.length)));
-    const numCol = cols.map((_, j) => {
-      const v = righe.map(r => r.celle[j]).filter(c => c.length);
-      return v.length && v.filter(c => NUMLIKE(c.map(w => w.t).join(''))).length / v.length;
-    });
-    if (piene < righe.length * 0.7 || parolePerCella > 5) continue;
-    if (C === 2 && !(numCol.some(x => x >= 0.6) && righe.length >= 3)) continue; // due colonne senza numeri: etichetta e valore, resta testo
-    const xs = [Math.min(X0, ...cols.map(c => c.x0)) - 2];
-    for (let j = 1; j < C; j++) xs.push((cols[j - 1].x1 + cols[j].x0) / 2);
-    xs.push(Math.max(X1, ...cols.map(c => c.x1)) + 2);
-    const ys = [righe[0].top - 1.5];
-    for (let i = 1; i < righe.length; i++) ys.push((righe[i - 1].bottom + righe[i].top) / 2);
-    ys.push(righe[righe.length - 1].bottom + 1.5);
-    const cells = [];
-    righe.forEach((r, i) =>
-      r.celle.forEach((ws, j) => {
-        const rows = [];
-        for (const w of ws.sort((a, b) => (a._riga?.base ?? r.base) - (b._riga?.base ?? r.base) || a.x0 - b.x0)) {
-          const base = w._riga?.base ?? r.base,
-            rr = rows.find(q => Math.abs(q.base - base) < 0.5);
-          if (rr) rr.words.push(w);
-          else rows.push({ base, words: [w] });
-        }
-        rows.forEach(q => (q.words = q.words.map(({ _riga, ...w }) => w)));
-        cells.push({
-          r0: i,
-          r1: i + 1,
-          c0: j,
-          c1: j + 1,
-          x0: xs[j],
-          x1: xs[j + 1],
-          y0: ys[i],
-          y1: ys[i + 1],
-          rows,
-          fill: null,
-          bt: false,
-          bb: false,
-          bl: false,
-          br: false,
-        });
-      }),
-    );
-    nuove.push({ xs, ys, R: righe.length, C, cells, x0: xs[0], x1: xs[C], y0: ys[0], y1: ys[righe.length], border: 4, senza: true });
-    for (const r of righe) for (const l of r.lines) usate.add(l);
-  }
-  if (!nuove.length) return;
-  pg.lines = pg.lines.filter(l => !usate.has(l));
-  pg.tables = [...(pg.tables || []), ...nuove];
-}
-
 export async function build(pages, { font = 'auto', title = '', overlap = 'behind' } = {}) {
   await librerie('lexicon').catch(() => {}); // riunisce le parole spezzate a fine riga; senza, restano come sono
   for (const pg of pages)
@@ -248,57 +82,9 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   const famN = {};
   for (const pg of pages) for (const l of pg.lines) for (const w of l.words) if (w.font) famN[w.font] = (famN[w.font] || 0) + (w.t || '').length;
   const docFont = font !== 'auto' ? font : Object.entries(famN).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
-  // intestazione e piè ripetuti su più pagine: nel Word diventano l'intestazione e il piè di pagina (una volta sola, con il
-  // numero di pagina come campo che si aggiorna), non righe ripetute nel testo di ogni pagina
-  const running = { top: null, bottom: null };
-  const docBodyR = median(pages.flatMap(pg => pg.lines.map(l => l.size)).filter(Boolean)) || 11;
-  if (pages.length >= 2) {
-    const NP = pages.length,
-      key = l =>
-        l.words
-          .map(w => w.t || '')
-          .join(' ')
-          .toLowerCase()
-          .replace(/\d+/g, '#')
-          .trim();
-    for (const side of ['top', 'bottom']) {
-      const cand = pages.map(pg => {
-        const ls = pg.lines.filter(l => l.words.some(w => w.t)).sort((a, b) => a.top - b.top);
-        const l = side === 'top' ? ls[0] : ls[ls.length - 1];
-        return l && (side === 'top' ? l.top < pg.h * 0.12 : l.bottom > pg.h * 0.88) ? l : null;
-      });
-      const counts = new Map();
-      cand.forEach(l => {
-        if (l) {
-          const k = key(l);
-          counts.set(k, (counts.get(k) || 0) + 1);
-        }
-      });
-      const [bk, bn] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
-      if (!bk || bn < Math.max(2, Math.ceil(NP * 0.5)) || bk.replace(/[#\s]/g, '').length < 3) continue;
-      const occ = cand.map((l, i) => (l && key(l) === bk ? { l, i } : null)).filter(Boolean);
-      // (un titolo in cima a ogni pagina, più grande del testo, non è un'intestazione)
-      if (occ[0].l.size > docBodyR * 1.05 || (occ[0].l.words.every(w => !w.t || w.b) && occ[0].l.size >= docBodyR)) continue;
-      const first = occ[0].l,
-        words = first.words
-          .filter(w => w.t)
-          .map((w, k) => {
-            const nums = occ.map(o => {
-              const ws = o.l.words.filter(x => x.t);
-              return ws[k] && /^\D*\d+\D*$/.test(ws[k].t) ? +ws[k].t.replace(/\D/g, '') : null;
-            });
-            let field = null;
-            if (/^\d+$/.test(w.t) && nums.every(v => v != null)) {
-              if (occ.length > 1 && occ.every((o, j) => nums[j] === o.i + 1)) field = 'PAGE';
-              else if (nums.every(v => v === NP)) field = 'NUMPAGES';
-            }
-            return { ...w, field };
-          });
-      running[side] = { words, size: first.size, x0: first.x0, x1: first.x1, w: pages[occ[0].i].w };
-      for (const o of occ) pages[o.i].lines = pages[o.i].lines.filter(l => l !== o.l);
-    }
-  }
-  const lays = pages.map(pg => ({ pg, lay: layoutPage(pg.lines, pg.images || [], (pg.tables || []).map(tablePara), { overlap }) }));
+  const running = separaCorrenti(pages);
+  pages.forEach(piediIsolati);
+  const lays = pages.map(pg => ({ pg, lay: layoutPage(pg.lines, pg.images || [], (pg.tables || []).map(tablePara), { overlap, h: pg.h }) }));
   const numbering = listsOf(
     lays.flatMap(x => x.lay.paras),
     docFont,
@@ -323,94 +109,130 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     }
     return null;
   };
-  const mL = clamp(wmed(x => x.lay.L) || 56, 28, pw / 3),
-    mR = clamp(pw - (wmed(x => x.lay.R) || pw - 56), 28, pw / 3);
+  // testo in una colonna più stretta (a sinistra in una pagina, a destra nell'altra): i margini sono quelli della più larga, le altre
+  // pagine hanno i loro rientri
+  const totale = withText.reduce((t, x) => t + chars(x), 0),
+    piene = withText.filter(x => chars(x) > (totale / withText.length) * 0.4),
+    largo = v => (Number.isFinite(v) ? v : null);
+  const mL = clamp(Math.min(wmed(x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12), 28, pw / 3),
+    mR = clamp(pw - Math.max(wmed(x => x.lay.R) || pw - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12), 28, pw / 3);
   // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
-  const mT = clamp(Math.min(...withText.map(x => x.lay.top)) - 4 || 56, 14, ph / 4);
-  const mB = clamp(Math.min(ph - (wmed(x => x.lay.bottom) ?? median(withText.map(x => x.lay.bottom))) - 6, 36) || 36, 10, ph / 4);
+  const stile = (w, size) =>
+    rPr({ b: w.b, i: w.i, color: snapColor(w.color), font: w.font || null, size: w.size || size }, { font: docFont, forceFont: font !== 'auto' ? font : null });
+  const testa = running.top.length ? correnteXml(running.top, 'top', ph, mL, stile) : null,
+    piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', ph, mL, stile) : null;
+  const mT = clamp(Math.max(Math.min(...withText.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, ph / 4);
+  // in basso vale la pagina più piena, così nessuna pagina deve stringersi per un margine più largo del suo
+  const mB = clamp(
+    Math.max(
+      Math.min(
+        ph - Math.max(...withText.map(x => Math.max(x.lay.bottom, ...x.lay.paras.filter(p => p.fermo != null).map(p => p.images[0].bottom - 4)))) - 6,
+        36,
+      ) || 36,
+      piede?.fine || 0,
+    ),
+    10,
+    ph / 4,
+  );
   const bodies = withText.map(x => x.lay.body),
     body = Math.round((median(bodies) || 12) * 2) / 2;
   const lineFactor = /times|georgia|garamond|cambria|book/i.test(docFont) ? 1.15 : /calibri/i.test(docFont) ? 1.22 : /courier/i.test(docFont) ? 1.13 : 1.15;
   const ctx = { media: [], imgN: 0, font: docFont, forceFont: font !== 'auto' ? font : null, lineFactor, kinds: {}, overlap, body, links: [] };
   const textW_ = W => textW(W.t, ctx.forceFont || W.font || docFont, W.size, W.b, W.i);
   const xml = [];
+  // interlinea, larghezza dei caratteri e numero di righe di un paragrafo largo `avail`
+  const preparaTesto = (p, lay, avail) => {
+    p.stacco = p.before;
+    // interlinea esatta: il passo misurato (paragrafi di più righe) o quello della pagina; la riga di base cade a 0,8 dell'interlinea
+    const sz = p.size || body;
+    p.lineH0 =
+      p.rows.length > 1 && p.pitch
+        ? clamp(p.pitch, sz * 1.0, sz * 3)
+        : Math.abs(sz / (lay.body || sz) - 1) <= 0.15
+          ? clamp(lay.pitch || sz * 1.15, sz * 1.0, sz * 1.6)
+          : sz * 1.17;
+    // righe più larghe nel carattere del Word che nell'originale: caratteri leggermente stretti, così gli a capo restano quelli
+    let worst = 1;
+    p.rows.forEach((r, k) => {
+      const ws = r.words.filter(w => w.t);
+      if (ws.length < 2 || r.words.some(w => w.tab || w.img)) return;
+      const nat = ws.reduce((t, w) => t + textW_(w), 0) + (ws.length - 1) * textW(' ', ctx.forceFont || ws[0].font || docFont, ws[0].size || sz);
+      const room = k < p.rows.length - 1 ? r.x1 - r.x0 : Math.max(r.x1 - r.x0, avail - p.ind - (k === 0 ? p.first || 0 : 0));
+      if (nat > 0) worst = Math.min(worst, room / nat);
+    });
+    if (worst < 0.995) {
+      const n = Math.max(1, median(p.rows.map(r => r.words.reduce((t, w) => t + (w.t ? w.t.length + 1 : 0), 0))));
+      const lack = (1 - worst) * median(p.rows.map(r => r.x1 - r.x0)); // pt da recuperare sulla riga
+      if (worst >= 0.97) p.condense = Math.min(20, Math.ceil((lack / n) * 20 + 0.5));
+      else p.scale = Math.max(75, Math.floor(worst * 99));
+    }
+    // gli a capo che farà Word: se vengono più righe che nel PDF i caratteri si stringono ancora un poco, poi si contano quelle vere
+    const misura = { avail, font: docFont, forceFont: ctx.forceFont };
+    p.righe = contaRighe(p, misura);
+    for (let c = p.condense || 0; !p.scale && p.righe > p.rows.length && c < 8;) {
+      p.condense = c += 2;
+      p.righe = contaRighe(p, misura);
+    }
+    const manca = p.rows.some(r => r.words.some(w => w.t && !carattereQui(ctx.forceFont || w.font || docFont)));
+    p.righeMax = Math.max(p.righe, manca ? contaRighe(p, { ...misura, piu: 1.08 }) : 0);
+  };
+  // riquadro colorato: casella ancorata alla pagina col suo testo in paragrafi veri; se non ci sta, si stringono le interlinee
+  const riquadroXml = (im, dy) => {
+    const lay = layoutPage(im.side, [], []),
+      largo = im.x1 - im.x0 - Math.max(2, lay.L - im.x0) - 2,
+      scarto = { dx: ctx.dx, shiftAbs: ctx.shiftAbs };
+    for (const p of lay.paras) preparaTesto(p, lay, largo);
+    const piano = f => {
+      let y = im.top;
+      for (const p of lay.paras) {
+        p.lineH = Math.max((p.size || body) * 0.98, p.lineH0 * f);
+        p.before = Math.max(0, im.top + (p.rows[0].base - im.top) * f - 0.8 * p.lineH - y);
+        y += p.before + p.righeMax * p.lineH;
+      }
+      return y;
+    };
+    let f = 1;
+    while (piano(f) > im.bottom && f > 0.8) f -= 0.02;
+    const xmlTesto = lay.paras.map(p => paraXml(p, ctx)).join('');
+    Object.assign(ctx, scarto);
+    return shapeXml(ctx, {
+      x0: im.x0,
+      y0: im.top + dy,
+      w: im.x1 - im.x0,
+      h: im.bottom - im.top,
+      ins: [Math.max(2, lay.L - im.x0), 0, 2, 0],
+      aCapo: true,
+      body: xmlTesto,
+      name: 'Riquadro',
+      descr: 'Testo del riquadro colorato del documento originale',
+    });
+  };
   lays.forEach(({ lay }, pi) => {
     const shift = lay.L - mL; // allinea i rientri al margine del documento
-    ctx.dx = -shift;
+    ctx.dx = 0; // le figure e le caselle stanno al loro posto nella pagina, come il testo
     ctx.shiftAbs = shift;
     const avail = pw - mL - mR;
     // una pagina sorgente = una pagina Word: ogni pagina parte con un paragrafo di 1 pt che porta il salto pagina
     // e tiene ancorate (alla pagina, posizione originale) immagini e caselle di testo
-    let y0 = mT;
-    if (pi > 0 || lay.floats.length || !lay.paras.length) {
-      const fl = lay.floats
-        .map(im => (im.box ? boxXml(im, ctx) : im.side ? sideBoxXml(im, ctx) : picXml(im, { x: im.x0 + (ctx.dx || 0), y: im.top }, ctx)))
-        .join('');
-      xml.push(
-        `<w:p><w:pPr>${pi > 0 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
-      );
-      y0 += 1;
-    }
+    const porta = pi > 0 || lay.floats.length || !lay.paras.length,
+      y0 = mT + (porta ? 1 : 0);
+    const destra = pw - mR - lay.R > 14 ? pw - mR - lay.R : 0;
     lay.paras.forEach(p => {
       if (p.kind === 'text' || p.kind === 'img') {
-        p.ind = Math.max(0, (p.ind || 0) + (p.align === 'left' || p.align === 'both' ? shift : 0));
+        p.destra = destra;
+        p.ind = Math.max(0, (p.ind || 0) + (p.align === 'left' || p.align === 'both' || shift > 14 ? shift : 0));
         if (p.ind < 2) p.ind = 0;
+        // titolo che comincia più a sinistra della colonna di testo della sua pagina
+        const suo = p.kind === 'text' && !p.rows[0].colRemap && p.align === 'left' ? p.rows[0].x0 : null;
+        if (suo != null && suo < lay.L - 14) p.ind = Math.max(0, suo - mL);
+        // figura sola nella sua fascia: dove sta nel PDF, anche più a sinistra del testo
+        if (p.fermo != null) Object.assign(p, { ind: p.fermo - mL, destra: Math.min(0, pw - mR - p.images[0].x1) });
       }
       if (p.kind === 'text') {
-        // interlinea esatta: il passo misurato (paragrafi di più righe) o quello della pagina; la riga di base cade a 0,8 dell'interlinea
-        const sz = p.size || body;
-        p.lineH0 =
-          p.rows.length > 1 && p.pitch
-            ? clamp(p.pitch, sz * 1.0, sz * 3)
-            : Math.abs(sz / (lay.body || sz) - 1) <= 0.15
-              ? clamp(lay.pitch || sz * 1.15, sz * 1.0, sz * 1.6)
-              : sz * 1.17;
-        // righe più larghe nel carattere del Word che nell'originale: caratteri leggermente stretti, così gli a capo restano quelli
-        let worst = 1;
-        p.rows.forEach((r, k) => {
-          const ws = r.words.filter(w => w.t);
-          if (ws.length < 2 || r.words.some(w => w.tab || w.img)) return;
-          const nat = ws.reduce((t, w) => t + textW_(w), 0) + (ws.length - 1) * textW(' ', ctx.forceFont || ws[0].font || docFont, ws[0].size || sz);
-          const room = k < p.rows.length - 1 ? r.x1 - r.x0 : Math.max(r.x1 - r.x0, avail - p.ind - (k === 0 ? p.first || 0 : 0));
-          if (nat > 0) worst = Math.min(worst, room / nat);
-        });
-        if (worst < 0.995) {
-          const n = Math.max(1, median(p.rows.map(r => r.words.reduce((t, w) => t + (w.t ? w.t.length + 1 : 0), 0))));
-          const lack = (1 - worst) * median(p.rows.map(r => r.x1 - r.x0)); // pt da recuperare sulla riga
-          if (worst >= 0.97) p.condense = Math.min(20, Math.ceil((lack / n) * 20 + 0.5));
-          else p.scale = Math.max(75, Math.floor(worst * 99));
-        }
+        preparaTesto(p, lay, avail - destra);
       } else if (p.kind === 'table') {
         // altezza prevista: righe della griglia, o il testo delle celle se è più alto
-        // (le righe di ogni paragrafo della cella si rimettono a capo nella larghezza della cella, col carattere del Word)
-        const t = p.t;
-        p.tHof = k => {
-          const rh = t.ys.slice(1).map((v, i) => v - t.ys[i]);
-          for (const c of t.cells)
-            if (c.r1 - c.r0 === 1) {
-              const inner = Math.max(10, c.x1 - c.x0 - 5.7);
-              const need = (c.paras || []).reduce((h, cp) => {
-                const sz = cp.size * k,
-                  nat = cp.rows.reduce(
-                    (a, r) =>
-                      a +
-                      r.words.reduce(
-                        (b, w) =>
-                          b +
-                          (w.img
-                            ? w.img.x1 - w.img.x0 + 3
-                            : textW(w.t || '', ctx.forceFont || w.font || docFont, (w.size || cp.size) * k, w.b, w.i) + sz * 0.28),
-                        0,
-                      ),
-                    0,
-                  );
-                const imgH = Math.max(0, ...cp.rows.flatMap(r => r.words.filter(w => w.img).map(w => w.img.bottom - w.img.top + 2)));
-                return h + Math.max(1, Math.ceil(nat / inner)) * sz * 1.15 + Math.max(0, imgH - sz * 1.15);
-              }, 0);
-              rh[c.r0] = Math.max(rh[c.r0], need + 1);
-            }
-          return rh.reduce((a, b) => a + b, 0);
-        };
+        p.tHof = k => altezzaTabella(p.t, k, { font: docFont, forceFont: ctx.forceFont });
         p.tScale = 1;
         p.tH = p.tHof(1);
       }
@@ -418,46 +240,75 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     // posizioni verticali: ogni paragrafo riparte dalla sua posizione originale (lo spazio prima recupera gli scarti);
     // se la pagina non ci starebbe, si stringono un poco posizioni e interlinee (una pagina sorgente = una pagina Word)
     const limit = ph - mB - 2;
-    const plan = f => {
-      let y = y0;
-      const at = v => mT + (v - mT) * f;
+    let f = 1;
+    const at = v => (v > mT ? mT + (v - mT) * f : v);
+    const plan = () => {
+      let y = y0,
+        inPiu = 0,
+        prec = null;
       for (const p of lay.paras) {
         if (p.kind === 'text') {
           const sz = p.size || body;
           p.lineH = Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
-          p.before = Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
-          y += p.before + p.rows.length * p.lineH;
+          // due colonne lette una dopo l'altra: le posizioni del PDF non valgono più, resta lo spazio fra un paragrafo e l'altro
+          const inColonna = p.rows[0].colRemap && prec?.rows?.[0].colRemap;
+          p.before = inColonna ? Math.min(p.stacco || 0, p.lineH) * f : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
+          y += p.before + p.righe * p.lineH;
+          inPiu += (p.righeMax - p.righe) * p.lineH;
         } else if (p.kind === 'table') {
           p.before = Math.max(0, at(p.t.y0) - y);
           y += p.before + p.tH + 6;
         } else if (p.kind === 'img') {
           const im = p.images[0];
           p.before = Math.max(0, at(im.top) - y);
-          y += p.before + (im.bottom - im.top);
+          y += p.before + (im.bottom - im.top) * (p.quanto || 1);
         }
+        prec = p;
       }
-      return y;
+      return y + inPiu;
     };
-    let f = 1;
-    while (plan(f) > limit && f > 0.7) f -= 0.02;
+    while (plan() > limit && f > 0.7) f -= 0.02;
     // ancora troppo lunga: il testo delle tabelle si rimpicciolisce un poco (fino all'80%)
     const tabs = lay.paras.filter(p => p.kind === 'table');
-    while (tabs.length && plan(f) > limit && tabs[0].tScale > 0.8)
+    while (tabs.length && plan() > limit && tabs[0].tScale > 0.7)
       for (const p of tabs) {
         p.tScale = +(p.tScale - 0.05).toFixed(2);
         p.tH = p.tHof(p.tScale);
       }
+    // infine le figure nel flusso: un poco più piccole (fino al 75%) piuttosto che da sole nella pagina dopo
+    const figure = lay.paras.filter(p => p.fermo != null);
+    while (figure.length && plan() > limit && (figure[0].quanto || 1) > 0.76) for (const p of figure) p.quanto = (p.quanto || 1) - 0.03;
+    for (const p of figure)
+      if (p.quanto) {
+        const im = p.images[0];
+        p.images = [{ ...im, x1: im.x0 + (im.x1 - im.x0) * p.quanto, bottom: im.top + (im.bottom - im.top) * p.quanto }];
+      }
+    if (porta) {
+      const fl = lay.floats
+        .map(im => {
+          const dy = im.fisso || im.box ? 0 : at(im.rif ?? im.top) - (im.rif ?? im.top);
+          if (im.riquadro) return riquadroXml(im, dy);
+          const g = { ...im, top: im.top + dy, bottom: im.bottom + dy, rows0: im.top };
+          return im.box ? boxXml(g, ctx) : im.side ? sideBoxXml(g, ctx) : picXml(g, { x: g.x0 + (ctx.dx || 0), y: g.top }, ctx);
+        })
+        .join('');
+      xml.push(
+        `<w:p><w:pPr>${pi > 0 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
+      );
+    }
     for (const p of lay.paras) {
       if (p.kind === 'table' && p.before > 1)
         xml.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(p.before)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`);
       xml.push(paraXml(p, ctx));
     }
   });
-  const hdrRef =
-    (running.top ? '<w:headerReference w:type="default" r:id="rIdH1"/>' : '') + (running.bottom ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : '');
+  // la prima pagina senza numero (copertina) resta senza: intestazione e piè cominciano dalla seconda
+  const copertina = running.senzaPrima;
+  const hdrRef = (testa ? '<w:headerReference w:type="default" r:id="rIdH1"/>' : '') + (piede ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : '');
   const sect =
     `<w:sectPr>${hdrRef}<w:pgSz w:w="${tw(pw)}" w:h="${tw(ph)}"${pw > ph ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(mT)}" w:right="${tw(mR)}" w:bottom="${tw(mB)}" w:left="${tw(mL)}" ` +
-    `w:header="454" w:footer="454" w:gutter="0"/></w:sectPr>`;
+    `w:header="${tw(testa?.distanza ?? 22.7)}" w:footer="${tw(piede?.distanza ?? 22.7)}" w:gutter="0"/>` +
+    `${running.inizio != null && running.inizio !== 1 ? `<w:pgNumType w:start="${running.inizio}"/>` : ''}${copertina ? '<w:titlePg/>' : ''}</w:sectPr>`;
   const NS =
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
@@ -535,27 +386,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   zip.file('word/styles.xml', styles);
   zip.file('word/settings.xml', settings);
   // intestazione, piè di pagina e collegamenti
-  const hf = (r, tag) => {
-    const rp = `<w:rPr><w:sz w:val="${hs(r.size)}"/><w:szCs w:val="${hs(r.size)}"/>${r.words.length && r.words.every(w => w.b) ? '<w:b/>' : ''}</w:rPr>`;
-    let runs = '',
-      prev = null,
-      tabbed = false;
-    r.words.forEach((w, k) => {
-      if (k) {
-        if (w.x0 - prev.x1 > r.size * 2.6) {
-          runs += `<w:r>${rp}<w:tab/></w:r>`;
-          tabbed = true;
-        } else runs += `<w:r>${rp}<w:t xml:space="preserve"> </w:t></w:r>`;
-      }
-      runs += w.field
-        ? `<w:fldSimple w:instr=" ${w.field} "><w:r>${rp}<w:t>${esc(w.t)}</w:t></w:r></w:fldSimple>`
-        : `<w:r>${rp}<w:t xml:space="preserve">${esc(w.t)}</w:t></w:r>`;
-      prev = w;
-    });
-    const mid = (r.x0 + r.x1) / 2,
-      jc = tabbed ? '' : Math.abs(mid - r.w / 2) < r.w * 0.06 ? '<w:jc w:val="center"/>' : r.x0 > r.w * 0.55 ? '<w:jc w:val="right"/>' : '';
-    return `${head}<w:${tag} ${NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="${tw(pw - mL - mR)}"/></w:tabs>${jc}</w:pPr>${runs}</w:p></w:${tag}>`;
-  };
+  const hf = (r, tag) => `${head}<w:${tag} ${NS}>${r.xml}</w:${tag}>`;
   let relsX = rels,
     typesX = types;
   const addRel = x => {
@@ -569,16 +400,16 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>',
     );
   }
-  if (running.top) {
-    zip.file('word/header1.xml', hf(running.top, 'hdr'));
+  if (testa) {
+    zip.file('word/header1.xml', hf(testa, 'hdr'));
     addRel('<Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>');
     typesX = typesX.replace(
       '</Types>',
       '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
     );
   }
-  if (running.bottom) {
-    zip.file('word/footer1.xml', hf(running.bottom, 'ftr'));
+  if (piede) {
+    zip.file('word/footer1.xml', hf(piede, 'ftr'));
     addRel('<Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>');
     typesX = typesX.replace(
       '</Types>',
@@ -769,9 +600,37 @@ function tablePara(t) {
         bot = Math.max(...rows.map(r => r.base));
       const mid = (top + bot) / 2,
         cmid = (c.y0 + c.y1) / 2;
-      c.valign = Math.abs(mid - cmid) < (c.y1 - c.y0) * 0.15 && c.y1 - c.y0 > (bot - top) * 1.6 ? 'center' : null;
+      c.valign = Math.abs(mid - cmid) < (c.y1 - c.y0) * (t.rigata ? 0.25 : 0.15) && (t.rigata || c.y1 - c.y0 > (bot - top) * 1.6) ? 'center' : null;
     }
   }
+  // tabelle senza griglia: numeri incolonnati a destra (o al centro) come nel PDF, con lo stesso spazio dal bordo della cella
+  if (t.senza)
+    for (let j = 0; j < t.C; j++) {
+      const ps = t.cells
+          .filter(c => c.c0 === j && c.c1 === j + 1)
+          .flatMap(c =>
+            c.paras.map(p => ({ p, c, x0: Math.min(...p.rows.map(r => r.words[0].x0)), x1: Math.max(...p.rows.map(r => r.words[r.words.length - 1].x1)) })),
+          ),
+        num = ps.filter(q => q.p.rows.length === 1 && /^[-+−(]?[\d.,]+[%)]*$/.test(q.p.rows[0].words.map(w => w.t).join('')));
+      if (num.length < 2 || num.length < ps.length * 0.5) {
+        // scritte che cominciano tutte dallo stesso punto: a sinistra, anche quando una sembra al centro della sua cella
+        const via = median(ps.map(q => q.x0)),
+          pari = ps.filter(q => Math.abs(q.x0 - via) < 2);
+        if (pari.length >= 2 && pari.length >= ps.length * 0.6)
+          for (const q of pari) Object.assign(q.p, { align: 'left', inizio: Math.max(0, via - q.c.x0 - 2.85) });
+        continue;
+      }
+      const fine = median(num.map(q => q.x1)),
+        centro = median(num.map(q => (q.x0 + q.x1) / 2)),
+        aDestra = num.filter(q => Math.abs(q.x1 - fine) < 1.5).length >= num.length * 0.8;
+      for (const q of ps) {
+        if (aDestra && Math.abs(q.x1 - fine) < 2.5) Object.assign(q.p, { align: 'right', bordo: Math.max(0, q.c.x1 - fine - 2.85) });
+        else if (!aDestra && Math.abs((q.x0 + q.x1) / 2 - centro) < 2.5) {
+          const fuori = centro - (q.c.x0 + q.c.x1) / 2; // il centro delle scritte può non essere quello della cella
+          Object.assign(q.p, { align: 'center', [fuori > 0 ? 'inizio' : 'bordo']: Math.abs(fuori) * 2 });
+        }
+      }
+    }
   return t;
 }
 
