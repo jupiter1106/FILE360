@@ -2,7 +2,7 @@ import { Stato, download, toast, toastActions } from './app/avvio.js';
 import { IS_TOUCH, aggiungiStile } from './app/fondamenta.js';
 import { nav } from './app/navigazione.js';
 import { Passa } from './passa.js';
-import { avvisa, chiediAvvisi, coda, inCoda, muta } from './rete/avvisi.js';
+import { avvisa, chiediAvvisi } from './rete/avvisi.js';
 import { cassettaAttiva, deposita, ritira, ultimoRitiro } from './rete/cassetta.js';
 import {
   MEM,
@@ -13,6 +13,7 @@ import {
   chiave,
   codaCompiti,
   codaVisti,
+  compitiInAttesa,
   compitoConfermato,
   leggi,
   mandaCompito,
@@ -24,11 +25,13 @@ import {
   rifiutaRichiesta,
   rinominaGruppo,
   riprova,
+  salvaPresto,
   scrivi,
   segna,
   segnaVisto,
   storia,
 } from './rete/chat.js';
+import { coda, fuoriCoda, inCoda } from './rete/coda.js';
 import {
   annulla,
   chiediSchermo,
@@ -763,7 +766,7 @@ async function posta(m, da, t) {
     if (f) f(m);
     else if (!(await compitoConfermato(m.id, da))) {
       segna(m.id, da, 'consegnato');
-      muta('coda', L => L.filter(x => !(x.mid === m.id && x.d === da)));
+      await fuoriCoda(m.id, da);
     }
     return;
   } // la conferma è di quel messaggio E di quel computer
@@ -796,6 +799,14 @@ async function posta(m, da, t) {
       evento('messaggio', { id, da, nome: chi.nome, testo: m.testo, g: chiave(m.g, da) });
       avvisa(chi.nome, m.testo, chiave(m.g, da)); // fuori dalla chat (o con la pagina nascosta): un avviso con «Rispondi»
     }
+    // la conferma parte solo a messaggio salvato: senza, chi l'ha scritto lo rimanda e qui si riconosce dall'id
+    if (
+      !(await salvaPresto().then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
     const ok = await cifra({ k: 'ok', id }, aadMsg(ID.d, da));
     chiama('manda', { a: da, msg: ok }, ok).catch(() => {});
     return;
@@ -815,7 +826,19 @@ async function posta(m, da, t) {
     n = (m.files || []).length;
   const cosa = n === 1 ? `«${String(m.files[0].n).slice(0, 60)}»` : `${n} file`;
   await storia();
-  const mid = String(m.id || m.s).slice(0, 24);
+  const mid = String(m.id || m.s).slice(0, 24),
+    prima = STORIA.find(x => x.id === mid && x.dir === 'in' && x.da === da);
+  if (prima) {
+    if ((prima.files || []).length && prima.files.every(f => f.stato === 'arrivato')) {
+      // già arrivati: chi manda non ha avuto la conferma. Gliela si ridà, senza riceverli un'altra volta
+      const ok = await cifra({ k: 'ok', id: mid }, aadMsg(ID.d, da));
+      chiama('manda', { a: da, msg: ok }, ok).catch(() => {});
+      return;
+    }
+    // interrotto a metà la volta prima: questo invio completa lo stesso messaggio
+    for (const f of prima.files || []) if (f.stato !== 'arrivato') delete f.stato;
+    registra({ id: mid, s: m.s, stato: IMP.auto ? 'ricevo' : 'da accettare' });
+  }
   nomeArrivato(chiave(m.g, da), m.gn);
   if (!STORIA.some(x => x.id === mid))
     registra({
@@ -832,7 +855,7 @@ async function posta(m, da, t) {
       stato: IMP.auto ? 'ricevo' : 'da accettare',
     });
   if (IMP.auto) {
-    avvisa(chi.nome, m.testo || '📎 ' + cosa, chiave(m.g, da));
+    if (!prima) avvisa(chi.nome, m.testo || '📎 ' + cosa, chiave(m.g, da));
     return accetta(m, da, chi.nome);
   }
   RICHIESTE.set(mid, { m, da, nome: chi.nome });
@@ -1210,6 +1233,7 @@ export const Rete = {
   fileDa,
   chiediAvvisi,
   mandaCompito,
+  compitiInAttesa,
   ciaoOra,
   attivaAvvisi,
   togliAvvisi,

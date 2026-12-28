@@ -44,7 +44,8 @@ function registra(ns) {
       });
 }
 const _moduli = new Map(),
-  _pronti = new Set();
+  _pronti = new Set(),
+  _inArrivo = new Set(); // ciò che qualcuno sta aspettando adesso (carica)
 const nonArriva = e => {
   console.warn('modulo', e);
   throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
@@ -86,7 +87,9 @@ export async function carica(...nomi) {
   if (mancano.length) {
     const { MODULI } = await mappa();
     for (const n of mancano) if (!(n in MODULI)) throw new Error(`carica: nessun modulo definisce «${n}»`);
-    await Promise.all(mancano.map(n => modulo(MODULI[n])));
+    const arrivo = Promise.all(mancano.map(n => modulo(MODULI[n])));
+    _inArrivo.add(arrivo);
+    await arrivo.finally(() => _inArrivo.delete(arrivo));
   }
   mettiStili();
   return Moduli;
@@ -158,7 +161,8 @@ carica.inSottofondo = () => {
     };
     giro();
   };
-  // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi (appena c'è la mappa)
+  // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi. Insieme si dividerebbero la
+  // rete, e su un telefono lento lo strumento arriverebbe 300 ms dopo
   if (!document.querySelector('#main .tool[aria-busy]')) avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
@@ -188,7 +192,8 @@ carica.inSottofondo = () => {
   };
   const via = () =>
     mappa().then(
-      m => {
+      async m => {
+        if (document.querySelector('#main .tool[aria-busy]')) await Promise.allSettled(_inArrivo);
         ({ SOTTOFONDO } = m);
         avanti();
         setTimeout(passo, 50);

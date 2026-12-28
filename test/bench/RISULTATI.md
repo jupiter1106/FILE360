@@ -20,7 +20,7 @@ Le foto reali (private) non fanno parte della consegna.
 indirizzi (`veri/elenco.json`) e le trascrizioni delle scansioni; i documenti si scaricano in `~/.cache/file360-veri`.
 La batteria rifà tutto a ogni versione e diventa rossa se una media scende di oltre 1 punto, o una prova di oltre 6.
 
-| Misura (media) | 2.51 | 2.55 | 2.63 |
+| Misura (media) | 2.51 | 2.55 | 2.64 |
 |---|---|---|---|
 | Excel: numeri da soli nella loro cella | 66,8% | 93,7% | 93,7% |
 | Excel: numeri vicini rimasti nella stessa riga / colonna | 66,8% / 64,3% | 97,8% / 93,0% | 97,8% / 93,0% |
@@ -30,7 +30,7 @@ La batteria rifà tutto a ogni versione e diventa rossa se una media scende di o
 | OCR: parole giuste / parole di troppo | 91,7% / 11,8% | 93,9% / 9,1% | 93,9% / 9,1% |
 | OCR: ordine di lettura | 81,9% | 87,9% | 87,9% |
 
-Dalla 2.63 intestazioni e piè di pagina si contano in ogni pagina in cui si vedono (nel file sono scritti una volta sola) e le scritte
+Dalla 2.64 intestazioni e piè di pagina si contano in ogni pagina in cui si vedono (nel file sono scritti una volta sola) e le scritte
 dentro i grafici, che nel Word stanno nell'immagine, non si cercano nel testo (`grafici` in `veri/elenco.json`).
 
 Come rifarle: `node test/bench/veri_bench.js --controlla`. Dopo un miglioramento voluto il riferimento si aggiorna con

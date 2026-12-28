@@ -34,7 +34,7 @@ import {
   togliPasso,
   trova,
 } from '../compiti.js';
-import { avv, chiedi, conferma, disegna } from './pagina.js';
+import { avv, chiedi, conferma, disegna, inAttesaDi, testoAttesa } from './pagina.js';
 import { Rete } from '../rete.js';
 /* Compiti: il modulo del compito nuovo e il dettaglio */
 // il modulo del compito nuovo, nel pannello e sempre completo: titolo, scadenza, ora, priorità, ripetizione,
@@ -220,6 +220,13 @@ export async function dettaglio(id) {
   }
   let mref = null;
   const corpo = h('div', { class: 'cp-det' });
+  // chi non ha ancora confermato: si aggiorna da solo, senza ridisegnare il resto (potresti star scrivendo un commento)
+  const attesa = h('div', { class: 'cp-att-det small', role: 'status' });
+  const disegnaAttesa = c => {
+    const chi = altri(c).filter(d => inAttesaDi(c, d));
+    attesa.replaceChildren(...chi.map(d => h('p', {}, h('b', {}, 'In attesa di conferma: '), testoAttesa(d, inAttesaDi(c, d)) + '.')));
+    return attesa;
+  };
   const ridisegna = () => {
     const x = trova(id);
     if (!x) {
@@ -231,6 +238,7 @@ export async function dettaglio(id) {
   const off = (() => {
     const f = (t, x) => {
       if (t === 'cambiato' && (!x || x.id === id)) ridisegna();
+      if (t === 'attese' && trova(id)) disegnaAttesa(trova(id));
     };
     ascolta.add(f);
     return () => ascolta.delete(f);
@@ -423,6 +431,7 @@ export async function dettaglio(id) {
       ...banner,
       h('div', { class: 'cp-det-h' }, tit),
       statoBtns,
+      disegnaAttesa(c),
       c.stato === 'in attesa' && c.attesa ? h('p', { class: 'small muted' }, 'In attesa di: ' + c.attesa) : null,
       h(
         'div',

@@ -1,6 +1,6 @@
 import { modal } from '../app/avvio.js';
 import { h, ic } from '../app/fondamenta.js';
-import { APERTI, LISTA, STATI, altri, avvia, dato, descriviRic, io, lista, mio, nomeDi, quando, rete, stato, urgenza } from '../compiti.js';
+import { APERTI, LISTA, STATI, altri, avvia, dato, descriviRic, evento, io, lista, mio, nomeDi, quando, rete, stato, urgenza } from '../compiti.js';
 import { dettaglio, moduloNuovo } from './modulo-dettaglio.js';
 import { Rete } from '../rete.js';
 /* Compiti: finestre di domanda e la pagina */
@@ -100,6 +100,49 @@ export const avv = (d, cls = '') => {
 
 const chipStato = c => h('span', { class: 'cp-st ' + (STATI[c.stato]?.c || '') }, STATI[c.stato]?.t || c.stato);
 
+/* ---------- «in attesa di conferma»: il collega non ha ancora ricevuto l'ultimo aggiornamento di questo compito ----------
+     Lo sa la coda della rete (rete/chat.js). Si mostra dopo qualche secondo: di solito la conferma arriva subito. */
+const ATTESA_VISIBILE = 4000;
+let attese = new Map(),
+  attesaT = 0;
+
+export const inAttesaDi = (c, d) => {
+  const x = attese.get(c.id)?.get(d);
+  return x && Date.now() - x.t >= ATTESA_VISIBILE ? x : null;
+};
+
+export const testoAttesa = (d, x) =>
+  x.cassetta
+    ? `${nomeDi(d)} lo riceve appena apre file360: è nella cassetta dello studio`
+    : `${nomeDi(d)} non l'ha ancora ricevuto: file360 lo rimanda da solo, quando è aperto su tutti e due i computer`;
+
+export async function aggiornaAttese() {
+  if (!rete()) return;
+  attese = await Rete.compitiInAttesa();
+  clearTimeout(attesaT);
+  const mancano = [...attese.values()].flatMap(M => [...M.values()].map(x => ATTESA_VISIBILE - (Date.now() - x.t))).filter(ms => ms > 0);
+  if (mancano.length) attesaT = setTimeout(aggiornaAttese, Math.min(...mancano) + 50);
+  const ora = visibili();
+  if (ora === viste) return;
+  viste = ora;
+  disegnaElenco();
+  evento('attese');
+}
+
+let viste = '';
+
+const visibili = () =>
+  [...attese]
+    .flatMap(([id, M]) => [...M].filter(([d]) => inAttesaDi({ id }, d)).map(([d, x]) => id + d + x.cassetta))
+    .sort()
+    .join();
+
+function chipAttesa(c) {
+  const chi = [...(attese.get(c.id)?.keys() || [])].filter(d => inAttesaDi(c, d));
+  if (!chi.length) return null;
+  return h('span', { class: 'cp-st wait cp-att', title: chi.map(d => testoAttesa(d, inAttesaDi(c, d))).join('\n') }, 'In attesa di conferma');
+}
+
 const nRimod = c => (c.storia || []).filter(v => v.cosa === 'rimodulato').length;
 
 function scheda(c) {
@@ -143,6 +186,7 @@ function scheda(c) {
       { class: 'cp-card-m' },
       c.scadenza ? h('span', { class: 'cp-q ' + u }, ic('cal', 13), quando(c)) : null,
       c.stato !== 'da fare' ? chipStato(c) : null,
+      chipAttesa(c),
       daAccettare ? h('span', { class: 'cp-st review' }, 'Da accettare') : null,
       c.ricorrenza ? h('span', { class: 'cp-i', title: descriviRic(c.ricorrenza) }, ic('reset', 13)) : null,
       c.passi.length ? h('span', { class: 'cp-i' }, ic('check', 13), `${fatti}/${c.passi.length}`) : null,
@@ -193,6 +237,7 @@ export async function vista(body) {
   body.replaceChildren(box);
   V = { box, filtro: sessionStorage.getItem('f360-cp-filtro') || 'mio', cerca: '' };
   await disegna();
+  aggiornaAttese();
   const da = sessionStorage.getItem('f360-cp-apri');
   if (da) {
     sessionStorage.removeItem('f360-cp-apri');
