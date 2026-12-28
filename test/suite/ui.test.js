@@ -1197,7 +1197,7 @@ test('tema: segue il dispositivo e cambia con lui; senza preferenza è scuro dal
   const { page } = await open(b, 'desk1280', 'light');
   const th = () => page.evaluate(() => document.documentElement.dataset.theme);
   ok(await th() === 'light', 'non segue il chiaro');
-  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(200); ok(await th() === 'dark', 'non cambia col dispositivo');
+  await page.emulateMedia({ colorScheme: 'dark' }); ok(await diventa(async () => await th() === 'dark', 10000), 'non cambia col dispositivo');
   await page.click('#theme-btn'); ok(await th() === 'light', 'il pulsante non cambia tema');
   await page.emulateMedia({ colorScheme: 'dark' }); await page.reload(); await page.waitForSelector('.intent'); ok(await th() === 'light', 'la scelta non resta');
   await page.evaluate(() => Theme.set('auto')); ok(await th() === 'dark', '«Automatico» non torna al dispositivo');
