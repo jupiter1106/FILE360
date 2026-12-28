@@ -953,10 +953,13 @@ export const Orbita = (() => {
     document.addEventListener('scroll', cima, { capture: true, passive: true });
     addEventListener('resize', cima);
     // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
-    requestAnimationFrame(() => requestAnimationFrame(() => tb.classList.add('orb-viva')));
+    let viva = requestAnimationFrame(() => (viva = requestAnimationFrame(() => tb.classList.add('orb-viva'))));
     const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null;
     ro2?.observe(hero);
     barra = () => {
+      // la home resta nella pagina, nascosta: una misura già in coda ridarebbe alla barra le scritte bianche del cielo
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(viva);
       document.removeEventListener('scroll', cima, { capture: true });
       removeEventListener('resize', cima);
       ro2?.disconnect();
