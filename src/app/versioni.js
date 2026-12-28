@@ -15,6 +15,16 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.59',
+    nome: 'Più svelta sul telefono',
+    data: '2026-12-28',
+    punti: [
+      ['meglio', 'Sul telefono la ricerca nella pagina iniziale risponde più in fretta: mentre scrivi l’orbita in cima si ferma e riparte appena smetti.'],
+      ['meglio', 'Aprire uno strumento dalla pagina iniziale e tornarci è più rapido sui telefoni meno potenti.'],
+      ['meglio', 'Sui telefoni piccoli, come iPhone SE, la pagina iniziale è più corta: «I più usati» stanno su una riga che scorre di lato.'],
+    ],
+  },
+  {
     v: '2.58.1',
     nome: 'Animazioni intere',
     data: '2026-12-28',
