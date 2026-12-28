@@ -187,7 +187,8 @@ export function trovaGrafici(img, senza, rgba, s, righe, tabelle, verticali = []
       if (figura) out.push(f);
       continue;
     }
-    for (const v of verticali) if (dentro(z, v, 16 * s)) allarga(z, v);
+    // il nome dell'asse, scritto in verticale accanto al grafico: può stare un po' più in là dei numeri
+    for (const v of verticali) if (dentro(z, v, 16 * s) || (v.y0 >= z.y0 && v.y1 <= z.y1 && dentro(z, v, 28 * s))) allarga(z, v);
     if (z.x1 - z.x0 > W * 0.97 && z.y1 - z.y0 > H * 0.7) continue; // tutta la pagina: un modulo, non un grafico
     const m = 2 * s;
     out.push({
