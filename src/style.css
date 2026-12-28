@@ -73,7 +73,6 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-xs)}
 .home{margin:0 auto;}
 .hero h1{font-size:clamp(30px,4.2vw,46px);line-height:1.08;font-weight:700;}
 .hero p,.tool[data-ha~="docbar"] .toolhead h1{font-size:18px;}
-.pill{display:inline-flex;gap:7px;align-items:center;font-size:13px;font-weight:600;padding:7px 12px;border-radius:var(--r-full);background:var(--surface);border:1px solid var(--line)}
 .tools,.rbox:hover .rx{display:grid;}
 .tool-card{position:relative;text-align:left;display:flex;}
 .tool-card .t-ic{display:grid;place-items:center;}
@@ -417,9 +416,7 @@ body.has-fsheet .v-scroll{padding-bottom:45vh}
 .xl-grid.geo td.ov{overflow:visible}
 .xl-grid.geo tbody tr th.xl-rn{font-size:11px;vertical-align:top}
 
-/* =====================================================================
-   Home: hero, carica e scegli, gruppi (con «Fisco e firme» a parte), schede con bordo LED
-   ===================================================================== */
+/* Home: hero, carica e scegli, gruppi (con «Fisco e firme» a parte), schede con bordo LED */
 @property --led{syntax:'<angle>';inherits:false;initial-value:0deg}
 @keyframes markIn{from{opacity:0;transform:rotate(-60deg) scale(.6)}}
 /* fisco e firme: una sezione a sé, riconoscibile */
@@ -738,8 +735,6 @@ details.adv > summary{font-weight:700;font-size:13px;}
 @media (min-width:641px){.hero .counter-pop{grid-column:2;justify-self:start}}
 /* pagine informative */
 
-.legal h2{font-size:18px;color:var(--ink);margin:30px 0 8px;letter-spacing:-.015em}
-.legal a{color:var(--accent-2)}
 
 
 /* ===== giro 2 (UI) ===== */
@@ -1028,9 +1023,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .inst-ic{width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;color:#fff;flex:none}
 /* app aggiunta alla schermata Home: niente barra del browser, quindi rispetta la tacca in alto */
 
-/* =====================================================================
-   Revisione «a misura di utente»: preferiti, il tuo lavoro, pagine, suggerimenti
-   ===================================================================== */
+/* Revisione «a misura di utente»: preferiti, il tuo lavoro, pagine, suggerimenti */
 /* —— stellina dei preferiti nell'angolo di ogni scheda —— */
 .card-w{position:relative;display:flex;min-width:0}
 .fav-star.on svg,.icon-btn.th-fav.on svg{fill:currentColor}

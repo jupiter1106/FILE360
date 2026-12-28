@@ -658,6 +658,40 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('telefono: in Oscura, Migliora e Impagina la pagina è larga quanto lo schermo e nessun comando è tagliato, anche a 320 px', async () => {
+    for (const [w, hh] of [[390, 664], [320, 568]]) {
+      const { page } = await open(b, 'iphone13'); await page.setViewportSize({ width: w, height: hh });
+      await carica(page, 'contratto.pdf');
+      const vedo = sel => page.evaluate(sel => { const c = document.querySelector('.stage ' + sel).getBoundingClientRect(), m = document.querySelector('.stage .ws-main').getBoundingClientRect();
+        return { largo: c.width / innerWidth, su: Math.abs(m.top) < 2, giu: m.bottom / innerHeight, fuori: [...document.querySelectorAll('.stage button')].filter(x => x.offsetWidth && !x.closest('.v-scroll') && (x.getBoundingClientRect().right > innerWidth + 1 || x.scrollWidth > x.clientWidth + 2)).map(x => x.innerText || x.title), scorre: document.documentElement.scrollWidth > innerWidth }; }, sel);
+      for (const [id, sel] of [['oscura', '.v-page'], ['migliora', '.mg-frame'], ['impagina', '.imp-paper canvas']]) {
+        await page.evaluate(id => file360.Flow.go(id), id); await page.waitForSelector(id === 'oscura' ? '.rword' : '.stage ' + sel); await page.waitForTimeout(400);
+        let v = await vedo(sel); ok(v.largo > .9 && !v.fuori.length && !v.scorre, id + ' ' + w + ': ' + JSON.stringify(v));
+        if (id === 'oscura') {
+          // toccare sceglie una parola, «Annulla» si accende; scorrere col dito non sceglie niente; «Scorri» c'è solo dove il dito disegna
+          await page.locator('.rword').nth(12).tap(); await page.waitForSelector('.rbox'); ok(await page.locator('.v-bar .tbtn', { hasText: 'Annulla' }).isEnabled(), 'Annulla spento dopo la prima area');
+          await page.locator('.v-bar .tbtn', { hasText: 'Annulla' }).tap(); await page.waitForSelector('.rbox', { state: 'detached' });
+          const q = await page.locator('.rword').nth(40).boundingBox(), s = await page.context().newCDPSession(page), punti = y => [{ x: q.x + 3, y }];
+          await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punti(q.y + 3) });
+          for (let k = 1; k <= 8; k++) await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punti(q.y + 3 - k * 12) });
+          await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400);
+          ok(!(await page.locator('.rbox, .rword.pick').count()), 'scorrendo ha scelto una parola');
+          ok(await page.evaluate(() => scrollY + document.querySelector('.stage .v-scroll').scrollTop) > 20, 'col dito la pagina non scorre'); await page.evaluate(() => scrollTo(0, 0));
+          ok(!(await page.locator('.v-bar .tbtn', { hasText: 'Scorri' }).isVisible()), '«Scorri» dove non serve');
+          await page.locator('.rpick button', { hasText: 'Area' }).tap(); await page.locator('.v-bar .tbtn', { hasText: 'Scorri' }).waitFor();
+          v = await vedo(sel); ok(!v.fuori.length, 'Area libera ' + w + ': ' + JSON.stringify(v)); continue;
+        }
+        await page.evaluate(() => scrollTo(0, 420)); await page.waitForTimeout(100);
+        v = await vedo(sel); ok(v.su && v.giu < .75, id + ', scorrendo l’anteprima non resta ferma: ' + JSON.stringify(v));
+        await page.evaluate(() => scrollTo(0, 0));
+      }
+      // in Impagina il risultato cambia sotto gli occhi e le pagine da scegliere stanno con le opzioni
+      ok(await page.evaluate(() => !!document.querySelector('.side-scroll .imp-pages') && /fogli/.test(document.querySelector('.imp > .toolbar').innerText)), 'pagine o spiegazione fuori posto');
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await page.close();
+    }
+  });
+
   await prova('sottofondo: mentre Comprimi lavora si numera il documento; il pallino dice quando è pronto; se il documento è cambiato si sceglie', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'pesante.pdf'); await scegli(page, 'comprimi');

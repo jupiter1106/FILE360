@@ -1034,7 +1034,7 @@ export const SpazioLavoro = {
   // al telefono il pannello di destra sta sotto il documento: «Opzioni» lo porta su
   pannello: ws => {
     pannello(ws, voceDi(corrente()));
-    opzioni(ws, voceDi(corrente()));
+    opzioni(ws);
   },
   apriMenu,
   VEDI,

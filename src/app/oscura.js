@@ -221,11 +221,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
     viewer.refresh();
   });
   // al telefono l'elenco dei dati trovati è sotto la pagina: in cima, il conto e la scorciatoia per arrivarci
+  const inCima = el => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const piiJump = h('button', {
     class: 'btn sm pii-jump',
     hidden: true,
     onclick: () => {
-      piiBox.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      inCima(piiBox);
       const t = piiBox.querySelector('.pii-title');
       t?.focus({ preventScroll: true });
     },
@@ -237,11 +238,15 @@ export async function startRedact(stage, files, _tool, auto = null) {
     boxes[viewer.page - 1] = [];
     os.changed();
   });
-  const panBtn = toolBtn('hand', 'Scorri', 'Tocca per scorrere la pagina invece di disegnare', () => {
-    st.pan = !st.pan;
-    panBtn.classList.toggle('on', st.pan);
-    viewer.overlay.dataset.pan = st.pan ? '1' : '';
-  });
+  // al tocco: con «Parole» la pagina scorre da sola e un tocco sceglie; dove il dito disegna serve «Scorri» (os.draw lo mostra)
+  const panBtn = toolBtn('hand', 'Scorri', 'Tocca per scorrere la pagina invece di disegnare', () => scorri(!st.pan));
+  os.panBtn = panBtn;
+  const scorri = si => {
+    st.pan = si;
+    panBtn.classList.toggle('on', si);
+    viewer.overlay.dataset.pan = si ? '1' : '';
+    viewer.refresh();
+  };
   // scelta veloce: clic su una parola (o trascinando da una parola all'altra, doppio clic per la riga intera);
   // nello spazio vuoto si disegna un'area libera
   const pickSeg = seg(
@@ -252,17 +257,23 @@ export async function startRedact(stage, files, _tool, auto = null) {
     st.pick,
     v => {
       st.pick = v;
-      viewer.refresh();
+      scorri(false);
     },
   );
   pickSeg.classList.add('rpick');
   pickSeg.title = 'Parole: clic sulle parole da oscurare · Area libera: trascina un rettangolo';
+  // «Ripristina» al tocco sta con le aree, fra le opzioni: nella barra finiva fuori dallo schermo
+  let ripristina = null;
   const viewer = auto
     ? { refresh() {}, go() {}, render() {}, destroy() {}, page: 1, cur: 1, overlay: h('div'), el: h('div'), thumbBtns: [], toPt: () => ({ x: 0, y: 0 }) }
     : new Viewer(doc, {
         tools: (() => {
           const [u, r, t] = storia.bottoni();
-          return [pickSeg, IS_TOUCH ? panBtn : null, previewBtn, u, IS_TOUCH ? null : r, clearPageBtn, t].filter(Boolean);
+          if (!IS_TOUCH) return [pickSeg, previewBtn, u, r, clearPageBtn, t];
+          t.className = 'btn sm';
+          t.lastChild.remove();
+          ripristina = t;
+          return [pickSeg, panBtn, previewBtn, u, clearPageBtn];
         })(),
         onOverlay: os.draw,
         fit: IS_TOUCH ? 'page' : 'width',
@@ -318,10 +329,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
           paint();
         }
       };
-      const up = async () => {
+      const up = async ev => {
         ov.removeEventListener('pointermove', mv);
         ov.removeEventListener('pointerup', up);
         ov.removeEventListener('pointercancel', up);
+        // il dito stava scorrendo la pagina: nessuna parola scelta
+        if (ev.type === 'pointercancel') return ov.querySelectorAll('.rword.pick').forEach(el => el.classList.remove('pick'));
         const [i0, i1] = [Math.min(a, b), Math.max(a, b)],
           pi = viewer.page - 1;
         // un clic su una parola già oscurata la toglie
@@ -366,6 +379,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
       ov.addEventListener('pointercancel', up);
       return;
     }
+    if (ov.dataset.tool === 'words') return; // al tocco, fuori dalle parole si scorre
     const p0 = viewer.toPt(e);
     const draft = h('div', { class: 'draft' });
     ov.append(draft);
@@ -482,7 +496,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
     fuoriBox.replaceWith(vediFuori());
     os.updRun();
   });
-  workspace(
+  const ws = workspace(
     stage,
     h('div', { class: 'ws-main vw' }, piiJump, viewer.el),
     [
@@ -526,7 +540,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         resHead,
         resList,
       ),
-      sec('Aree', countEl),
+      sec('Aree', countEl, ripristina),
       sec(
         'Colore delle aree',
         seg(
@@ -585,6 +599,19 @@ export async function startRedact(stage, files, _tool, auto = null) {
     ],
     [runBtn],
   );
+  // sul telefono la pagina è larga quanto lo schermo; trovato qualcosa, resta ferma in alto e sotto scorre l'elenco
+  viewer.ferma(ws);
+  ws.dataset.zoom = '';
+  os.ferma = () => (ws.dataset.ferma = os.pii?.items.length || os.results.length ? '' : 'alta');
+  os.ferma();
+  // l'elenco appena trovato sale sotto la pagina ferma (dopo che si è chiuso il pannello delle opzioni)
+  os.elenco = el =>
+    innerWidth <= 980 &&
+    innerHeight >= 500 &&
+    setTimeout(() => {
+      inCima(el);
+      el.querySelector('[tabindex]')?.focus({ preventScroll: true });
+    }, 60);
   os.changed();
   Flow.trackTool(() => JSON.stringify(boxes.map(b => b.map(x => [x.x, x.y, x.w, x.h, x.color]))), {
     save: () => JSON.stringify(boxes),

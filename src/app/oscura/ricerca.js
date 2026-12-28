@@ -65,14 +65,18 @@ export function oscuraRicerca(os) {
     os.results = found;
     drawResults();
     os.viewer.refresh();
+    if (!found.length || os.auto) return;
+    os.viewer.vedi(found[0].page, found[0].boxes[0]?.y || 0);
+    os.elenco(os.resHead);
   }
   function drawResults() {
+    os.ferma?.();
     os.resHead.hidden = false;
     const on = os.results.filter(r => r.on).length;
     os.resHead.replaceChildren(
       h(
         'div',
-        { class: 'grow small', style: { fontWeight: 700 } },
+        { class: 'grow small', tabindex: -1, style: { fontWeight: 700, outline: 'none' } },
         os.results.length ? plural(os.results.length, 'occorrenza trovata', 'occorrenze trovate') : 'Nessuna occorrenza trovata',
       ),
       os.results.length ? h('button', { class: 'btn sm add-results', onclick: addResults, disabled: !on }, `Aggiungi (${on})`) : null,
@@ -92,7 +96,7 @@ export function oscuraRicerca(os) {
         });
         return h(
           'label',
-          { class: 'result', onclick: () => os.viewer.go(r.page) },
+          { class: 'result', onclick: () => os.viewer.vedi(r.page, r.boxes[0]?.y || 0) },
           cb,
           h('div', {}, h('span', { class: 'muted' }, `p. ${r.page}  `), h('code', {}, r.text.length > 40 ? r.text.slice(0, 40) + '…' : r.text)),
         );
@@ -111,6 +115,7 @@ export function oscuraRicerca(os) {
     os.results = [];
     os.resList.replaceChildren();
     os.resHead.hidden = true;
+    os.ferma?.();
     os.changed();
     if (!os.quietAdd) toast(`${plural(n, 'area aggiunta', 'aree aggiunte')}`);
     const first = os.boxes.findIndex(b => b.length);
