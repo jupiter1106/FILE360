@@ -1517,17 +1517,16 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
 .sc-pop-az{justify-content:space-between;flex-wrap:wrap}
 .nv-pop-t .nv-kick{align-self:center}
 @media (max-width:640px){.sc-agg-t li{display:block}.sc-agg-k{display:inline-block;margin-right:6px}}
-/* «Lo sapevi?» al telefono: striscia sottile in alto (icona, frase su due righe al massimo, «Prova», ×) */
+/* «Lo sapevi?» al telefono: striscia sottile in fondo (icona, frase su due righe al massimo, «Prova», ×): in alto coprirebbe
+   il titolo della pagina; quello che c'è sotto si vede scorrendo */
 @media (max-width:640px){
-  .sc-pop{position:absolute;top:calc(var(--sc-top,56px) + var(--s-1));bottom:auto;left:var(--s-2);right:var(--s-2);width:auto;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:var(--s-1);padding:2px 2px 2px var(--s-2);border-radius:var(--r-lg);animation-name:sc-giu}
+  .sc-pop{bottom:calc(var(--s-2) + env(safe-area-inset-bottom,0px));left:var(--s-2);right:var(--s-2);width:auto;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:var(--s-1);padding:2px 2px 2px var(--s-2);border-radius:var(--r-lg)}
   .sc-pop .nv-pop-t,.sc-pop .sc-pop-az{display:contents}
   .sc-pop .nv-kick{order:1;padding:0;background:none;align-self:center}
   .sc-pop .sc-pop-b{display:block;order:2;margin:0;padding:4px 0;font-size:13px;line-height:18px;cursor:pointer}
   .sc-pop .btn.primary{order:3;min-width:40px;min-height:40px;padding:0;justify-content:center;border-radius:var(--r-full)}
   .sc-pop .icon-btn{order:4}
-  .sc-pop.via{transform:translateY(-12px)}
 }
-@keyframes sc-giu{from{opacity:0;transform:translateY(-12px)}}
 /* Home «Orbita»: il file al centro, gli strumenti in orbita (cliccabili), poi i più usati e tutti i servizi */
 .home.orb-home{max-width:none;padding:0 0 var(--s-16)}
 .home.riposo{content-visibility:hidden;contain-intrinsic-size:0;padding:0}
@@ -2229,6 +2228,8 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .inst-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 var(--s-4) 0 var(--s-3);border-radius:var(--r-full);border:0;background:var(--accent-fill);color:var(--accent-ink);font:600 13px/16px var(--font);white-space:nowrap;box-shadow:var(--shadow-sm);cursor:pointer;transition:background var(--d-1),transform var(--d-1) var(--e-out)}
 .inst-btn:hover{background:var(--accent-fill-2)}
 @media (max-width:640px){.inst-btn{width:36px;padding:0;justify-content:center}}
+/* sui telefoni più stretti (320 px) la barra uscirebbe dallo schermo e allargherebbe tutta la pagina: l'invito resta nella home */
+@media (max-width:359px){.inst-btn{display:none}}
 .inst-tip .btn{flex:none}
 .dr-inst{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--r);background:#1D1940;border:1px solid #2E2860}
 .dr-inst-go .dr-ic{background:#5A2BFF;color:#fff}

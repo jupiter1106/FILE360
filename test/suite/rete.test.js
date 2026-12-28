@@ -208,7 +208,7 @@ const aspetta = async (p, f, ms = 60000, arg) => { const t0 = Date.now(); while 
     const testo = await aspetta(pb2, async () => { if (typeof file360.Rete === 'undefined' || !file360.Rete.storia) return null; const x = (await file360.Rete.storia()).find(y => (y.files || []).some(f => f.nome === 'in-coda.txt' && f.stato === 'arrivato')); if (!x) return null; const f = await file360.Rete.fileDa(x.id, 'in-coda.txt'); return f ? await f.file.text() : null; });
     ok(testo && testo.startsWith('contenuto in coda'), 'il file in coda non è arrivato nella chat');
     ok(arrivi.length === 0, 'il file in coda è finito da solo nel computer');
-    ok((await pa.evaluate(() => file360.Rete.coda())).length === 0, 'la coda non si è svuotata');
+    ok(await aspetta(pa, async () => (await file360.Rete.coda()).length === 0, 15000), 'la coda non si è svuotata');   // esce dalla coda alla conferma, non alla partenza
   });
   await prova('un terzo computer entra; A scrive a tutto lo studio e poi a un gruppo (B e C): arriva a tutti e due', async () => {
     const C = await chromium.launch(); const ctxC = await C.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });

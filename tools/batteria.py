@@ -33,12 +33,12 @@ TEMPI = pathlib.Path.home() / '.cache' / 'file360-batteria.json'   # durate dell
 
 # prove che non vanno in contemporanea tra loro (stessa catena = una dopo l'altra): la rete dello studio e il suo
 # giro col ponte MQTT e il suo stress test si disturbano se girano insieme, da soli sono stabili
-CATENA = {'rete': 'rete', 'compiti': 'rete', 'ponte': 'rete', 'rete_stress': 'rete'}
+CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 'rete-guasti', 'chat': 'rete-guasti', 'chat-ponte': 'rete-guasti'}
 # prove di tempi (soglie in millisecondi): con le altre in corso misurano il carico della macchina, non il prodotto, e
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
 DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
+SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'commenti', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 
@@ -55,6 +55,7 @@ def prove(parti_ui, mirate=None):
         if p[0] == 'spazio': tutte[i] = (*p[:2], {'TEMPI_A_PARTE': '1'}, *p[3:])
     tutte.append(('spazio-tempi', ['node', 'test/suite/spazio.test.js', 'prestazioni:'], {}, 900, None))
     tutte.append(('ponte', ['node', 'test/suite/rete.test.js'], {'PONTE': '1'}, 900, None))
+    tutte.append(('chat-ponte', ['node', 'test/suite/chat.test.js'], {'PONTE': '1'}, 900, None))
     tutte.append(('core', ['node', '--test', 'test/rete_core.test.mjs', 'test/rete_vercel.test.mjs'], {}, 900, None))
     tutte += [(b, ['node', f'test/bench/{b}.js'], {}, 1800, None) for b in BANCHI]
     tutte.append(('veri', ['node', 'test/bench/veri_bench.js', '--controlla'], {}, 1800, None))   # documenti veri e pubblici: OCR, Word, Excel

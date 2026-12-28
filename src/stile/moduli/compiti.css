@@ -5,7 +5,7 @@
 .cp-nuovo-r{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
 .cp-q-in{flex:1 1 280px;min-width:0;min-height:44px;font:400 16px/24px var(--font)}
 .cp-ant{display:flex;flex-wrap:wrap;gap:6px;min-height:0}
-.cp-ant:empty,.cp-card-m:empty{display:none}
+.cp-ant:empty,.cp-card-m:empty,.cp-att-det:empty{display:none}
 .cp-nf,.cp-mod,.cp-com{display:flex;flex-direction:column;gap:var(--s-3)}
 .cp-nf-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--s-3);align-items:start}
 .cp-nf-descr{resize:vertical;min-height:44px}
@@ -39,7 +39,6 @@
 .cp-i.prio-bassa{color:var(--muted)}
 .cp-st{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-full);font:600 12px/20px var(--font);background:var(--surface-2);color:var(--ink-2)}
 .cp-att-det p{margin:0 0 6px;color:var(--ink-2)}
-.cp-att-det:empty{display:none}
 .cp-rim{padding:0 6px;border-radius:var(--r-xs);background:var(--warn-soft);color:var(--warn)}
 .cp-tag{color:var(--accent);font-weight:600}
 .cp-chi{display:inline-flex;margin-left:auto}
