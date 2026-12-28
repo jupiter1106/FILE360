@@ -62,7 +62,7 @@ function finestra(file, voci) {
         'aria-label': 'La pagina con le zone da oscurare',
         style: {
           overflow: 'auto',
-          height: 'max(200px, calc(100dvh - 340px))',
+          height: 'max(180px, calc(100dvh - 370px))',
           border: '1px solid var(--line)',
           borderRadius: '8px',
           background: 'var(--bg)',
@@ -75,7 +75,7 @@ function finestra(file, voci) {
         ic('plus', 16),
         h('span', {}, 'Aggiungi una zona'),
       ),
-      tutte = h('button', { type: 'button', class: 'btn', onclick: () => fine() }, 'Vanno bene tutte'),
+      tutte = h('button', { type: 'button', class: 'btn', style: { whiteSpace: 'nowrap', paddingInline: '14px' }, onclick: () => fine() }, 'Vanno bene tutte'),
       bene = h('button', { type: 'button', class: 'btn primary', onclick: () => avanti() }, ic('check', 16), h('span')),
       m = modal(
         [
@@ -86,12 +86,9 @@ function finestra(file, voci) {
           foglio,
           h(
             'div',
-            { class: 'row', style: { flexWrap: 'wrap', marginTop: '12px', gap: '8px' } },
-            indietro,
-            nuova,
-            h('span', { style: { flex: 1 } }),
-            tutte,
-            bene,
+            { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: '12px', gap: '8px' } },
+            h('div', { style: { display: 'flex', gap: '8px', flex: '1 1 250px' } }, indietro, nuova),
+            h('div', { style: { display: 'flex', gap: '8px' } }, tutte, bene),
           ),
         ],
         {
@@ -143,11 +140,12 @@ function finestra(file, voci) {
       avviso.textContent = f.oscurato.avviso;
       indietro.disabled = !n;
       tutte.hidden = voci.length - n < 2;
-      bene.lastChild.textContent = n + 1 < voci.length ? 'Va bene, la prossima' : 'Va bene';
+      bene.lastChild.textContent = 'Va bene' + (n + 1 < voci.length && innerWidth > 640 ? ', la prossima' : '');
       const d = await apri(f),
-        L = Math.max(260, foglio.clientWidth - 2),
         p = await d.getPage(i + 1),
         vp = p.getViewport({ scale: 1 }),
+        // sul telefono la pagina è più larga del riquadro: i dati si devono leggere, e si scorre in tutti e due i versi
+        L = Math.max(foglio.clientWidth - 2, Math.min(560, vp.width)),
         r = await renderPageCanvas(d, i + 1, (72 * L * Math.min(2, devicePixelRatio || 1)) / vp.width);
       if (g !== giro || !foglio.isConnected) return;
       Object.assign(r.canvas.style, { display: 'block', width: L + 'px', height: 'auto' });
@@ -237,7 +235,9 @@ function finestra(file, voci) {
         true,
       );
       foglio.replaceChildren(pagina);
-      foglio.scrollTop = aree[i].length ? Math.max(0, Math.min(...aree[i].map(b => b.y)) * k - foglio.clientHeight / 3) : 0;
+      const [x, y] = ['x', 'y'].map(c => Math.min(...aree[i].map(b => b[c])) * k);
+      foglio.scrollTop = aree[i].length ? Math.max(0, y - foglio.clientHeight / 3) : 0;
+      foglio.scrollLeft = aree[i].length ? Math.max(0, x - 40) : 0;
     }
     mostra().catch(e => Errors.show(e));
   });
