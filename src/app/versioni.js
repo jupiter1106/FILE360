@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.51',
+    v: '2.52',
     nome: 'I numeri si ricontrollano',
     data: '2026-12-28',
     punti: [
@@ -27,6 +27,22 @@ export const VERSIONI = [
       ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
       ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
       ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
+    v: '2.51',
+    nome: '«Indietro» al suo posto',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono «Indietro» chiude prima quello che è aperto (opzioni, menu, ricerca, risultato, pagina ingrandita): il lavoro e le scelte restano dov’erano.',
+      ],
+      [
+        'nuovo',
+        'Sul telefono, sopra il pulsante per convertire, leggi le scelte attive, per esempio «Italiano · Accurata · tutte le pagine». Un tocco apre le opzioni.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'fatture'],
+      ],
     ],
   },
   {

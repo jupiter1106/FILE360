@@ -75,6 +75,5 @@
 @media (max-width:560px){.an-score{grid-template-columns:1fr}}
 .an-dims.wide .an-dim{grid-template-columns:minmax(150px,240px) minmax(120px,1fr) 30px minmax(0,1.2fr)}
 .an-fx-bar::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--line-2,var(--line))}
-.an-t .an-base{font-weight:700;color:var(--accent)}
 .an-subnav{overflow-x:auto}
 }
