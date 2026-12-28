@@ -63,11 +63,13 @@ export function modificaIndietro(md) {
         // vuoto) torna sotto l'ultimo testo, purché nel documento venisse dopo
         const x = prec.it,
           vuoto = !md.textOf(x.runs).trim(),
-          ordine = t => (t.it ? (t.it.yDoc ?? t.it.y) : t.top);
+          ordine = t => (t.it ? doveEra(t.it) : t.top);
         if (vuoto) {
-          if (ultimo && ordine(ultimo) > (x.yDoc ?? x.y) + 1) break;
-          const y = x.y;
-          x.y = ultimo ? ultimo.bot + F().spazioTra(p, x.lh || 12) : F().cimaDi(p, x0, x1, x.lh || 12);
+          if (ultimo && ordine(ultimo) > doveEra(x) + 1) break;
+          // (dove era nel PDF, spostato quanto il testo sopra di lui)
+          const y = x.y,
+            sposta = ultimo ? ultimo.top - ordine(ultimo) : 0;
+          x.y = ultimo ? Math.max(doveEra(x) + sposta, ultimo.bot + 1) : F().cimaDi(p, x0, x1, x.lh || 12);
           esito = unisci(x, f, limite);
           if (!esito) x.y = y;
         } else if (ultimo?.it === x) esito = unisci(x, f, limite);
@@ -136,6 +138,14 @@ export function modificaIndietro(md) {
     F().lampo([x, f]);
     return 'parte';
   }
+  // dove stava nel PDF (un paragrafo del documento) o prima di scendere
+  function doveEra(x) {
+    try {
+      const o = JSON.parse(x.orig || 'null');
+      if (o && typeof o.y === 'number') return o.y;
+    } catch {}
+    return x.yDoc ?? x.y;
+  }
   // tornato tutto il testo di prima: il paragrafo è di nuovo quello del PDF (una scansione si ridisegna con i suoi pixel)
   function comeEra(x) {
     let o = null;
@@ -165,6 +175,7 @@ export function modificaIndietro(md) {
     it.runs = runs;
     md.relayout(it);
     let pieno = null;
+    const prima = new Map(md.items[loc.pi].map(i => [i.id, i.y]));
     F().vivo = true;
     try {
       md.faiScendere(it, E.fondo0, [], false, c => (pieno = c));
@@ -179,6 +190,10 @@ export function modificaIndietro(md) {
     }
     if (fondo > E.fondo0) E.fondo0 = fondo;
     else E.fondo0 -= F().salita;
+    // (i paragrafi spostati si disegnano sopra le coperture del testo di prima, come dopo una modifica)
+    const L = md.items[loc.pi],
+      mossi = new Set(L.filter(i => i.type !== 'cover' && prima.get(i.id) !== i.y).map(i => i.id));
+    if (mossi.size) md.items[loc.pi] = [...L.filter(i => !mossi.has(i.id)), ...L.filter(i => mossi.has(i.id))];
     md.renderVivo();
   }
 

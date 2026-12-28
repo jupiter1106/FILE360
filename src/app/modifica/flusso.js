@@ -8,7 +8,9 @@ import { toast, toastActions } from '../avvio.js';
    (yDoc). Se sotto non c'è posto, l'avviso offre «Stringi per farlo stare» (interlinea più stretta, al massimo del 15%) e
    «Porta il resto nella pagina dopo»: come in Word passano le righe in fondo alla pagina, in cima a quella dopo (sotto
    l'intestazione che si ripete), e se anche lì non c'è posto si continua da soli (vedi porta). L'intestazione e il piè di
-   pagina che si ripetono in ogni pagina non scorrono mai. I paragrafi spostati si illuminano per un attimo. */
+   pagina che si ripetono in ogni pagina non scorrono mai. I paragrafi spostati si illuminano per un attimo.
+   Le pagine aggiunte in fondo sono in flusso-pagine.js; il testo che torna su e quello che scorre mentre scrivi in
+   flusso-indietro.js. */
 
 export function modificaFlusso(md) {
   // tutti i testi della pagina che possono scendere: [{ top, bot, x0, x1, it | key }]
@@ -114,7 +116,8 @@ export function modificaFlusso(md) {
 
   /* un bordo azzurro che si spegne in 0,7 s sui paragrafi appena spostati (dopo il ridisegno, che li ricrea) */
   function lampo(its) {
-    if (!its.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // (mentre scrivi no: il testo sotto si sposta a ogni riga, lampeggerebbe di continuo)
+    if (aiuto.vivo || !its.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     setTimeout(() => {
       for (const it of its)
         document

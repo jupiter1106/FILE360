@@ -15,6 +15,28 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.51',
+    nome: 'Il testo torna su',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se accorci un paragrafo, il testo passato alla pagina dopo torna su, come in Word; una pagina aggiunta che resta vuota sparisce subito.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica il testo sotto si sposta mentre scrivi; a pagina piena le righe passano alla pagina dopo e continui a scrivere senza fermarti.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le pagine aggiunte in fondo hanno la stessa intestazione e lo stesso piè di pagina, e «Pagina 2 di 3» diventa «di 4» in tutte le pagine.',
+        'modifica',
+      ],
+    ],
+  },
+  {
     v: '2.50',
     nome: 'Il testo scorre da solo',
     data: '2026-12-27',

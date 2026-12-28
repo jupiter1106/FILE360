@@ -1103,6 +1103,7 @@ export function modificaDisegno(md) {
     bannerProgress,
     ocrAll,
     render,
+    renderVivo: () => render(true),
     addGrip,
     gridXs,
     gridYs,
