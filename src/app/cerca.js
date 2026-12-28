@@ -1,4 +1,4 @@
-import { Moduli, carica, toast } from './avvio.js';
+import { Moduli, carica, siApre, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
@@ -1447,6 +1447,7 @@ export const CmdPalette = (() => {
     document.addEventListener('keydown', onKey, true);
     setExpanded(true);
     render();
+    siApre(close, () => open);
     if (Flow.active() && !Moduli.Comandi) carica('Comandi').then(render, () => {});
     requestAnimationFrame(() => {
       if (!el) return;
