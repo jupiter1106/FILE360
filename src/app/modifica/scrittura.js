@@ -707,5 +707,5 @@ export function modificaScrittura(md) {
     else fine();
   }
 
-  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, dividoParagrafo, offsetAtPoint });
+  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, dividoParagrafo, offsetAtPoint, tieniTasti, ridaiTasti });
 }
