@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.60',
+    v: '2.61',
     nome: 'Le pagine come sono',
     data: '2026-12-28',
     punti: [
@@ -34,6 +34,25 @@ export const VERSIONI = [
         'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
         'modifica',
       ],
+    ],
+  },
+  {
+    v: '2.60',
+    nome: 'Fatto una volta, fatto su tutti',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Dai passaggi del documento premi «Rifai su altri PDF»: ne scegli fino a 20 e ognuno esce come se l’avessi fatto a mano, con le tue scelte.',
+        ['numeri', 'filigrana', 'comprimi', 'pdfa', 'ocr', 'impagina', 'migliora'],
+      ],
+      [
+        'nuovo',
+        'Anche Oscura si ripete su altri PDF: prima di scaricare guardi le pagine, e con un tocco lasci un dato visibile o copri una zona in più.',
+        'oscura',
+      ],
+      ['nuovo', 'Nei commenti un tocco segna «Risolto» e un filtro mostra solo quelli aperti. Lo stato resta nel PDF, come in Acrobat.', 'annota'],
+      ['meglio', 'Si vedono anche gli stati messi da altri: accettato, rifiutato, annullato, completato.', 'annota'],
     ],
   },
   {

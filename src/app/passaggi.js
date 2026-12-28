@@ -200,7 +200,7 @@ async function applica(l, nome, opz) {
   s.cur = s.versions.indexOf(r.base);
   s.cima = r.base;
   for (const x of r.fatte) {
-    Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato });
+    Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato, comando: x.di.comando });
     if (x.controlla?.length) Flow.current().controlla = x.controlla;
     nuove.set(x.di, Flow.current());
   }
@@ -411,6 +411,19 @@ async function elenco() {
             { style: { marginTop: '12px' } },
             h('summary', { class: 'small muted', style: { cursor: 'pointer' } }, `Versioni lasciate da parte (${altre.length})`),
             h('div', { class: 'ver-list' }, altre.map(v => riga(v)).reverse()),
+          )
+        : null,
+      l.length > 1
+        ? h(
+            'div',
+            { class: 'ver-rec' },
+            h('span', { class: 'muted small' }, 'Ti servono gli stessi passaggi su altri file, con le stesse scelte?'),
+            h(
+              'button',
+              { type: 'button', class: 'btn sm', onclick: poi(() => carica('altriFile').then(M => M.altriFile())) },
+              ic('layers', 15),
+              'Rifai su altri PDF',
+            ),
           )
         : null,
       passi.length

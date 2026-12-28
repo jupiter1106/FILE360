@@ -18,7 +18,8 @@ import STILE_DEL_MODULO from '../stile/moduli/app-oscura.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-oscura');
 /* Oscura: lo strumento */
 // le scelte che il passaggio ricorda, oltre alle aree
-const SCELTE = ['color', 'dpi', 'meta', 'clean', 'verify', 'report', 'model'];
+// (trovati: quali tipi di dati fra quelli trovati si sono oscurati e quali no, { si, no, solo })
+const SCELTE = ['color', 'dpi', 'meta', 'clean', 'verify', 'report', 'model', 'trovati'];
 export async function startRedact(stage, files, _tool, auto = null) {
   // lo stato di questa apertura, condiviso con le parti della cartella oscura/ (stato.js e le fabbriche)
   const os = statoOscura();
