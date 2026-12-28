@@ -60,8 +60,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     },
     'oscura|contratto.pdf': {
       salta: /!/, // la pagina oscurata è un'immagine con dentro anche quel testo: togliendolo si chiede (vedi passaggi.test.js)
-      async fa(p) { const r = await p.locator('.tool .v-overlay').boundingBox(); await p.mouse.move(r.x + 80, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 260, r.y + 90, { steps: 4 }); await p.mouse.up(); await p.waitForFunction(() => JSON.parse(file360.docAttivo.track.save()).flat().length); },
-      com: p => p.evaluate(() => JSON.parse(file360.docAttivo.track.save()).map(l => l.map(x => [x.x, x.y, x.w, x.h].map(Math.round))).filter(l => l.length)),
+      async fa(p) { const r = await p.locator('.tool .v-overlay').boundingBox(); await p.mouse.move(r.x + 80, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 260, r.y + 90, { steps: 4 }); await p.mouse.up(); await p.waitForFunction(() => JSON.parse(file360.docAttivo.track.save()).aree.flat().length); },
+      com: p => p.evaluate(() => JSON.parse(file360.docAttivo.track.save()).aree.map(l => l.map(x => [x.x, x.y, x.w, x.h].map(Math.round))).filter(l => l.length)),
       sa: (c, prima) => JSON.stringify(c) === JSON.stringify(prima) && c.length === 1,
     },
     'annota|contratto.pdf': {
