@@ -305,6 +305,18 @@ export const TextStyle = (() => {
       pos = v.filter(l => l.cal > 0).length;
     return mean >= CAL_MARGIN && pos >= v.length * 0.7;
   }
+  // altezza dell'inchiostro di una lettera nella sua casella: il tratto continuo di righe con inchiostro più lungo
+  function altezza(g, W, H, q) {
+    let best = 0,
+      n = 0;
+    for (let y = Math.max(0, q.y0); y < Math.min(H, q.y1 + 1); y++) {
+      let c = false;
+      for (let x = Math.max(0, q.x0 + 1); x < Math.min(W, q.x1 - 1) && !c; x++) c = g[y * W + x] < T;
+      n = c ? n + 1 : 0;
+      if (n > best) best = n;
+    }
+    return best;
+  }
   /* lines: [{ top, bottom, base, words: [{ t, x0, x1, y0, y1 }] }] in pixel. Aggiunge alle righe xh/cap/fam/size e alle parole b/i/u/st/color/hl */
   function analyze(img, rgba, s, lines) {
     const { g, w: W, h: H } = img;
@@ -397,6 +409,19 @@ export const TextStyle = (() => {
         l.xh = null;
         l.sure = true;
       } else if (l.symX?.length >= 2 && upperShare <= 0.7) l.alt = median(l.symX); // misure in disaccordo: si decide sotto
+      // riga di minuscole con molte maiuscole o cifre («Totale: 1.250,00», «presso la BANCA ROSSI»): il profilo può aver preso
+      // l'altezza delle maiuscole (circa una volta e mezza). L'inchiostro delle lettere basse riconosciute dice quella vera.
+      if (l.xh && !l.sure) {
+        const basse = (l.syms || [])
+          .filter(q => /^[acemnorsuvwxz]$/.test(q.c) && q.conf >= 70)
+          .map(q => altezza(g, W, H, q))
+          .filter(v => v >= 5)
+          .sort((a, b) => a - b);
+        // (le caselle delle lettere prendono a volte un pezzo della riga accanto: le misure false sono sempre più alte)
+        const m = basse[Math.floor(basse.length * 0.35)],
+          r = l.xh / m;
+        if (basse.length >= 2 && r > 1.25 && r < 1.65 && basse.filter(v => Math.abs(v / m - 1) < 0.12).length >= basse.length * 0.5) l.xh = m;
+      }
       // altezza x anche per le righe in maiuscolo: dalle lettere minuscole se ci sono, altrimenti da maiuscole
       l.ccs = cs;
       for (const w of l.words) {
@@ -505,6 +530,18 @@ export const TextStyle = (() => {
       const thr = TextStyle.BOLD[w.font] ?? 0.25;
       w.b = w.boldScore > 0 && w.t.replace(/[^\p{L}\p{N}]/gu, '').length >= 2 && w.boldScore > thr && w.boldScore > regular * TextStyle.BOLD_REL;
       delete w._line;
+    }
+    // parole al limite della soglia: seguono la riga. Una sola parola in grassetto per un soffio in una riga normale non lo è;
+    // in una riga quasi tutta in grassetto lo è anche quella (o la cifra, che ha le aste più sottili) appena sotto la soglia
+    for (const l of lines) {
+      const mis = l.words.filter(w => w.boldScore > 0 && w.t.replace(/[^\p{L}\p{N}]/gu, '').length >= 2),
+        lung = ws => ws.reduce((t, w) => t + w.t.length, 0),
+        neri = mis.filter(w => w.b),
+        quota = lung(neri) / Math.max(1, lung(mis));
+      if (mis.length < 3) continue;
+      const soglia = w => Math.max(TextStyle.BOLD[w.font] ?? 0.25, regular * TextStyle.BOLD_REL);
+      if (quota >= 0.6) for (const w of mis) w.b ||= w.boldScore > soglia(w) * (/\p{L}/u.test(w.t) ? 0.88 : 0.7);
+      else if (mis.length >= 5 && neri.length === 1 && /\p{L}{3}/u.test(neri[0].t) && neri[0].boldScore < soglia(neri[0]) * 1.12) neri[0].b = false;
     }
     // parole cortissime (e, a, IVA…): grassetto e corsivo come le parole vicine, se queste concordano
     for (const l of lines)
@@ -699,8 +736,8 @@ export const TextStyle = (() => {
     }
   }
   /* famiglie e dimensioni sull'intero documento (più righe = decisione più solida) */
-  function decide(lms) {
-    let fam = decide0(lms);
+  function decide(lms, grazie = null) {
+    let fam = decide0(lms, grazie);
     if (fam === 'Arial' && calibriWins(lms)) {
       fam = 'Calibri';
       for (const l of lms)
@@ -711,19 +748,36 @@ export const TextStyle = (() => {
     }
     return fam;
   }
-  function decide0(lms) {
+  /* fascicolo di documenti diversi (la determina, la relazione e gli allegati scansionati): ogni pagina che ha abbastanza lettere
+     per dirlo da sola tiene il suo carattere. Conta solo se le pagine sono davvero in disaccordo; altrimenti si decide su tutto
+     il documento, che è più solido. `pagine`: le misure delle righe, pagina per pagina */
+  function decidePagine(pagine) {
+    const gr = pagine.map(lms => {
+      const v = lms.filter(l => !l.mono && l.nFeet >= 2),
+        piedi = v.flatMap(l => Array(l.nFeet).fill(l.feet)),
+        m = median(piedi),
+        c = median(lms.filter(l => l.contrast > 0 && l.nC >= 3).map(l => l.contrast));
+      if (piedi.length < 30 || m < 0.85) return null;
+      return m >= 1.25 ? true : m <= 1.05 && c > TextStyle.SERIF_CONTRAST + 0.1 ? false : null;
+    });
+    if (!gr.includes(true) || !gr.includes(false)) return decide(pagine.flat());
+    const incerte = pagine.filter((_, k) => gr[k] == null).flat();
+    if (incerte.length) decide(incerte);
+    pagine.forEach((lms, k) => gr[k] != null && decide(lms, gr[k]));
+  }
+  function decide0(lms, grazie = null) {
     // 1) piedi delle aste (misura diretta delle grazie), se ci sono abbastanza lettere e le misure sono credibili
     const withFeet = lms.filter(l => !l.mono && l.nFeet >= 2);
     const nF = withFeet.reduce((t, l) => t + l.nFeet, 0);
     const feetMed = median(withFeet.flatMap(l => Array(l.nFeet).fill(l.feet)));
-    if (nF >= 12 && feetMed >= 0.85) {
+    if (grazie != null || (nF >= 12 && feetMed >= 0.85)) {
       let wS = 0;
       for (const l of withFeet) if (l.feet >= TextStyle.FEET) wS += l.nFeet;
       const cMed = median(lms.filter(l => l.contrast > 0 && l.nC >= 3).map(l => l.contrast));
       // a 200 dpi o con un po' di sfocatura le grazie si vedono poco (piedi ~1,1 invece di > 1,3): vale Times solo
       // se anche il contrasto dei tratti lo dice (un carattere senza grazie ha piedi < 1 e contrasto ~0,8)
       const deboli = feetMed >= 1.0 && cMed && cMed < TextStyle.SERIF_CONTRAST + 0.06;
-      const docFam = wS >= nF / 2 || deboli ? 'Times New Roman' : 'Arial';
+      const docFam = (grazie ?? (wS >= nF / 2 || deboli)) ? 'Times New Roman' : 'Arial';
       for (const l of lms) {
         let fam = l.mono ? 'Courier New' : docFam;
         // una riga cambia carattere solo se piedi delle aste e contrasto dei tratti lo dicono entrambi
@@ -799,6 +853,7 @@ export const TextStyle = (() => {
     fonts,
     analyze,
     decide,
+    decidePagine,
     measureWord,
     fillOf,
     FAM,

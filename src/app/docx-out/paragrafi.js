@@ -144,6 +144,46 @@ function continua(prima, r, bordo, largo) {
   return prima.x1 + r.size * 0.25 + (w.x1 - w.x0) > bordo - largo * 0.02;
 }
 
+/* pezzi di una riga separati da uno spazio da colonna («Cassa      1.250,00»): sono le tabulazioni che scrive runsXml.
+   Uno spazio così largo in una riga di parole tutte larghe allo stesso modo (testo giustificato) non è una colonna */
+export function pezzi(r) {
+  const ws = r.words.filter(w => w.tab || w.t || w.img),
+    spazi = [];
+  for (let k = 1; k < ws.length; k++) if (ws[k].x0 != null && ws[k - 1].x1 != null && !ws[k - 1].bullet) spazi.push(ws[k].x0 - ws[k - 1].x1);
+  const normale = median(spazi.filter(v => v > 0)) || 0,
+    out = [];
+  let cur = null,
+    prec = null;
+  for (const w of ws) {
+    if (w.tab) {
+      cur = null;
+      continue;
+    }
+    const salto = prec && prec.x1 != null && w.x0 != null ? w.x0 - prec.x1 : 0;
+    if (cur && !prec.bullet && !prec.glue && salto > (w.size || r.size) * 2.6 * (r.colK || 1) && (spazi.length < 4 || salto > normale * 2.5)) cur = null;
+    if (!cur) out.push((cur = { words: [], x0: w.x0, x1: w.x1 }));
+    cur.words.push(w);
+    cur.x1 = Math.max(cur.x1 ?? w.x1, w.x1 ?? 0);
+    prec = w;
+  }
+  return out;
+}
+
+/* fermate di tabulazione dei pezzi di una riga (pt dal margine sinistro `da`): i numeri si appoggiano a destra, come nelle colonne
+   degli importi; il resto comincia dove comincia nel PDF. Senza, Word usava le sue fermate ogni 1,25 cm e le colonne si attaccavano */
+const IMPORTO = /^[-+−(€]*\s*\d[\d.,]*\s*[-+−=)%€]*$/;
+export function fermate(r, da) {
+  const out = [];
+  for (const z of pezzi(r).slice(1)) {
+    if (z.x0 == null) continue;
+    const num = IMPORTO.test(z.words.map(w => w.t || '').join(' '));
+    const v = num ? ['right', z.x1 - da] : ['left', z.x0 - da];
+    if (v[1] > 1) out.push(v);
+  }
+  return out;
+}
+export const tabsXml = st => (st?.length ? `<w:tabs>${st.map(([v, x]) => `<w:tab w:val="${v}" w:pos="${tw(x)}"/>`).join('')}</w:tabs>` : '');
+
 export function layoutPage(lines, images, tables, opts = {}) {
   lines = splitColumns(apici(lines.filter(l => l.words.length))).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
   const rows = [];
@@ -337,7 +377,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
     // bordo destro della colonna in quel punto: la riga più lunga lì intorno
     const seguito =
       last &&
-      !r.words.some(w => w.tab) &&
+      pezzi(r).length < 2 &&
       Math.abs(gap - pitch) < pitch * 0.35 &&
       continua(last, r, Math.max(...rows.filter(q => Math.abs(q.base - r.base) < pitch * 6 && !!q.colRemap === !!r.colRemap).map(q => Math.min(q.x1, R))), BW);
     const join =
@@ -351,7 +391,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
       (seguito || last.x1 >= R - BW * 0.14 * (last.colK || 1)) &&
       Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
       !startsBullet(r) &&
-      !r.words.some(w => w.tab) &&
+      pezzi(r).length < 2 &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
         (cur.rows.length > 1 && Math.abs(r.x0 - cur.rows[1].x0) < BW * 0.03) ||
@@ -579,13 +619,18 @@ function runsXml(rows, size, ctx) {
   };
   let prevW = null;
   rows.forEach((r, ri) => {
+    const inizi = new Set(
+      pezzi(r)
+        .slice(1)
+        .map(z => z.words[0]),
+    );
     r.words.forEach((w, wi) => {
       if (w.tab) {
         put('\t', fmt || styleOf({ size }));
         return;
       }
       if (w.img) {
-        put(wi > 0 && prevW && prevW.x1 != null && w.x0 - prevW.x1 > size * 2.6 ? '\t' : ' ', fmt || styleOf({ size }));
+        put(inizi.has(w) ? '\t' : ' ', fmt || styleOf({ size }));
         flush();
         out.push(picXml(w.img, null, ctx));
         prevW = null;
@@ -596,7 +641,7 @@ function runsXml(rows, size, ctx) {
       const sw = styleOf(w);
       if (prevW && wi > 0 && !r.words[wi - 1].tab) {
         if (prevW.bullet) put('\t', styleOf({ size: sw.size }));
-        else if (!prevW.glue) put(prevW.x1 != null && w.x0 - prevW.x1 > sw.size * 2.6 * (r.colK || 1) ? '\t' : ' ', between(styleOf(prevW), sw));
+        else if (!prevW.glue) put(inizi.has(w) ? '\t' : ' ', between(styleOf(prevW), sw));
       } else if (wi === 0 && ri > 0 && prevW) {
         // a capo voluto (la parola dopo ci sarebbe stata): resta; altrimenti la riga continua, unendo le parole spezzate col trattino
         if (rows[ri - 1].acapo) put('\n', between(styleOf(prevW), sw));
@@ -635,6 +680,7 @@ export const spezzata = (buf, t) => {
 export function paraXml(p, ctx) {
   if (p.kind === 'table') return tableXml(p, ctx);
   const ppr = [];
+  if (p.tabs?.length) ppr.push(tabsXml(p.tabs));
   if (p.pageBreak) ppr.push('<w:pageBreakBefore/>');
   // interlinea esatta = passo misurato (la posizione delle righe non dipende dal carattere); immagini in linea: interlinea singola
   const sp = p.kind === 'img' ? ' w:line="240" w:lineRule="auto"' : p.lineH ? ` w:line="${tw(p.lineH)}" w:lineRule="exact"` : '';
@@ -902,7 +948,7 @@ export function sideBoxXml(im, ctx) {
   const body = rows
     .map((r, k) => {
       const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
-      return `<w:p><w:pPr><w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
+      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
     })
     .join('');
   const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));

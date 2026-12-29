@@ -186,7 +186,7 @@ export function carattereQui(f) {
 
 /* quante righe farà Word: le parole una dopo l'altra nella larghezza disponibile. `piu` = quanto è più largo il carattere */
 export function contaRighe(p, { avail, font, forceFont, piu = 1 }) {
-  if (p.rows.some(r => r.words.some(w => w.tab || w.img))) return p.rows.length;
+  if (p.tabs?.length || p.rows.some(r => r.words.some(w => w.tab || w.img))) return p.rows.length;
   const parole = p.rows.flatMap(r => r.words.filter(w => w.t)),
     elenco = !!parole[0]?.bullet && p.first < 0;
   if (elenco) parole.shift();

@@ -15,6 +15,21 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.65.1',
+    nome: 'Scansioni in Word più fedeli',
+    data: '2026-12-29',
+    punti: [
+      ['corretto', 'Da PDF a Word importi, date e firme sulla stessa riga restano incolonnati come nell’originale, senza attaccarsi al testo.', 'word'],
+      ['corretto', 'In Word le pagine in orizzontale dentro un documento verticale hanno il loro foglio e non escono più tagliate.', 'word'],
+      [
+        'meglio',
+        'Più scansioni diverse nello stesso PDF: in Word ognuna tiene il suo carattere, con grandezze, grassetti ed elenchi puntati più precisi.',
+        'word',
+      ],
+      ['meglio', 'Una tabella scansionata troppo fitta per essere letta bene resta un’immagine nel Word, invece di riempirsi di lettere sbagliate.', 'word'],
+    ],
+  },
+  {
     v: '2.65',
     nome: 'Più svelta sul telefono',
     data: '2026-12-28',

@@ -1,7 +1,7 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
-import { boxXml, layoutPage, paraXml, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
+import { boxXml, fermate, layoutPage, paraXml, pezzi, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
 import { tabelleLibere } from './tabelle-libere.js';
 import { JSZip, librerie } from '../librerie.js';
 import { TextStyle } from '../text-style.js';
@@ -15,10 +15,12 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     } catch (e) {
       console.warn('tabelle senza linee', e);
     }
-  // carattere e dimensione misurati sulle scansioni: decisione unica su tutto il documento
-  const lms = new Set(),
+  // carattere e dimensione misurati sulle scansioni: decisione su tutto il documento (o pagina per pagina in un fascicolo di documenti diversi)
+  const perPagina = [],
     allWords = [];
   for (const pg of pages) {
+    const lms = new Set();
+    perPagina.push(lms);
     for (const l of pg.lines)
       for (const w of l.words) {
         allWords.push(w);
@@ -32,8 +34,8 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
             if (w.lm) lms.add(w.lm);
           }
   }
-  if (lms.size) {
-    TextStyle.decide([...lms]);
+  if (perPagina.some(v => v.size)) {
+    TextStyle.decidePagine(perPagina.map(v => [...v]));
     for (const w of allWords)
       if (w.lm) {
         w.font = w.lm.fam;
@@ -91,13 +93,23 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   );
   const withText = lays.filter(x => x.lay.paras.length);
   const ref = withText[0]?.lay || lays[0].lay;
-  const pw = median(pages.map(p => p.w)) || 595,
-    ph = median(pages.map(p => p.h)) || 842;
+  // formati di pagina: quello più usato vale per il documento; le pagine girate in orizzontale (o molto più grandi o piccole) hanno
+  // la loro sezione di Word con il loro foglio e i loro margini. Sul foglio delle altre uscivano tagliate
+  const formati = [];
+  for (const x of lays) {
+    const { w, h } = x.pg,
+      o = formati.find(q => Math.abs(w / q.w - 1) < 0.15 && Math.abs(h / q.h - 1) < 0.15);
+    if (o) o.lays.push(x);
+    else formati.push({ w, h, lays: [x] });
+  }
+  for (const o of formati) Object.assign(o, { w: median(o.lays.map(x => x.pg.w)) || 595, h: median(o.lays.map(x => x.pg.h)) || 842 });
+  const principale = [...formati].sort((a, b) => b.lays.length - a.lays.length)[0],
+    formatoDi = x => formati.find(o => o.lays.includes(x));
   // margini dalle pagine di testo, pesate per quanto testo hanno: una pagina con due righe (la copia di un documento,
   // un allegato) non sposta i margini delle pagine vere
   const chars = x => x.lay.paras.reduce((t, p) => t + (p.rows || []).reduce((u, r) => u + r.words.reduce((v, w) => v + (w.t ? w.t.length : 0), 0), 0), 0) + 1;
-  const wmed = f => {
-    const a = withText
+  const wmed = (testi, f) => {
+    const a = testi
       .map(x => [f(x), chars(x)])
       .filter(v => Number.isFinite(v[0]))
       .sort((p, q) => p[0] - q[0]);
@@ -111,29 +123,27 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   };
   // testo in una colonna più stretta (a sinistra in una pagina, a destra nell'altra): i margini sono quelli della più larga, le altre
   // pagine hanno i loro rientri
-  const totale = withText.reduce((t, x) => t + chars(x), 0),
-    piene = withText.filter(x => chars(x) > (totale / withText.length) * 0.4),
-    largo = v => (Number.isFinite(v) ? v : null);
-  const mL = clamp(Math.min(wmed(x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12), 28, pw / 3),
-    mR = clamp(pw - Math.max(wmed(x => x.lay.R) || pw - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12), 28, pw / 3);
+  const largo = v => (Number.isFinite(v) ? v : null);
+  const fianchi = o => {
+    const testi = o.lays.filter(x => x.lay.paras.length),
+      totale = testi.reduce((t, x) => t + chars(x), 0),
+      piene = testi.filter(x => chars(x) > (totale / testi.length) * 0.4);
+    o.mL = clamp(Math.min(wmed(testi, x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12), 28, o.w / 3);
+    o.mR = clamp(o.w - Math.max(wmed(testi, x => x.lay.R) || o.w - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12), 28, o.w / 3);
+  };
+  formati.forEach(fianchi);
   // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
   const stile = (w, size) =>
     rPr({ b: w.b, i: w.i, color: snapColor(w.color), font: w.font || null, size: w.size || size }, { font: docFont, forceFont: font !== 'auto' ? font : null });
-  const testa = running.top.length ? correnteXml(running.top, 'top', ph, mL, stile) : null,
-    piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', ph, mL, stile) : null;
-  const mT = clamp(Math.max(Math.min(...withText.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, ph / 4);
-  // in basso vale la pagina più piena, così nessuna pagina deve stringersi per un margine più largo del suo
-  const mB = clamp(
-    Math.max(
-      Math.min(
-        ph - Math.max(...withText.map(x => Math.max(x.lay.bottom, ...x.lay.paras.filter(p => p.fermo != null).map(p => p.images[0].bottom - 4)))) - 6,
-        36,
-      ) || 36,
-      piede?.fine || 0,
-    ),
-    10,
-    ph / 4,
-  );
+  const testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null,
+    piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
+  for (const o of formati) {
+    const testi = o.lays.filter(x => x.lay.paras.length);
+    o.mT = clamp(Math.max(Math.min(...testi.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, o.h / 4);
+    // in basso vale la pagina più piena, così nessuna pagina deve stringersi per un margine più largo del suo
+    const fondo = Math.max(...testi.map(x => Math.max(x.lay.bottom, ...x.lay.paras.filter(p => p.fermo != null).map(p => p.images[0].bottom - 4))));
+    o.mB = clamp(Math.max(Math.min(o.h - fondo - 6, 36) || 36, piede?.fine || 0), 10, o.h / 4);
+  }
   const bodies = withText.map(x => x.lay.body),
     body = Math.round((median(bodies) || 12) * 2) / 2;
   const lineFactor = /times|georgia|garamond|cambria|book/i.test(docFont) ? 1.15 : /calibri/i.test(docFont) ? 1.22 : /courier/i.test(docFont) ? 1.13 : 1.15;
@@ -155,6 +165,21 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     let worst = 1;
     p.rows.forEach((r, k) => {
       const ws = r.words.filter(w => w.t);
+      // riga a colonne: ogni pezzo deve finire prima di quello dopo, altrimenti la tabulazione salta alla fermata successiva
+      const zz = p.tabs?.length ? pezzi(r) : [];
+      if (zz.length > 1) {
+        const nat = z => z.words.reduce((t, w) => t + (w.t ? textW_({ ...w, size: w.size || sz }) + (w.size || sz) * 0.25 : 0), 0);
+        for (let q = 0; q < zz.length - 1; q++) {
+          const n = nat(zz[q]),
+            poi = p.tabs[q]?.[0] === 'right' ? zz[q + 1].x1 - nat(zz[q + 1]) : zz[q + 1].x0;
+          if (n > 0 && poi > zz[q].x0) worst = Math.min(worst, (poi - zz[q].x0 - 1) / n);
+        }
+        // l'ultimo pezzo sta entro il margine, altrimenti andrebbe a capo da solo
+        const z = zz[zz.length - 1],
+          n = nat(z);
+        if (p.finoA && n > 0 && p.tabs[zz.length - 2]?.[0] !== 'right' && p.finoA > z.x0) worst = Math.min(worst, (p.finoA - z.x0) / n);
+        return;
+      }
       if (ws.length < 2 || r.words.some(w => w.tab || w.img)) return;
       const nat = ws.reduce((t, w) => t + textW_(w), 0) + (ws.length - 1) * textW(' ', ctx.forceFont || ws[0].font || docFont, ws[0].size || sz);
       const room = k < p.rows.length - 1 ? r.x1 - r.x0 : Math.max(r.x1 - r.x0, avail - p.ind - (k === 0 ? p.first || 0 : 0));
@@ -207,7 +232,24 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       descr: 'Testo del riquadro colorato del documento originale',
     });
   };
-  lays.forEach(({ lay }, pi) => {
+  // la prima pagina senza numero (copertina) resta senza: intestazione e piè cominciano dalla seconda
+  const copertina = running.senzaPrima;
+  const hdrRef = (testa ? '<w:headerReference w:type="default" r:id="rIdH1"/>' : '') + (piede ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : '');
+  const sezioneXml = (o, prima) =>
+    `<w:sectPr>${hdrRef}<w:pgSz w:w="${tw(o.w)}" w:h="${tw(o.h)}"${o.w > o.h ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(o.mT)}" w:right="${tw(o.mR)}" w:bottom="${tw(o.mB)}" w:left="${tw(o.mL)}" ` +
+    `w:header="${tw(testa?.distanza ?? 22.7)}" w:footer="${tw(piede?.distanza ?? 22.7)}" w:gutter="0"/>` +
+    `${prima && running.inizio != null && running.inizio !== 1 ? `<w:pgNumType w:start="${running.inizio}"/>` : ''}${prima && copertina ? '<w:titlePg/>' : ''}</w:sectPr>`;
+  let apre = 0; // prima pagina della sezione in corso
+  lays.forEach((x, pi) => {
+    const { lay } = x,
+      foglio = formatoDi(x),
+      { w: pw, h: ph, mL, mR, mT, mB } = foglio;
+    if (pi && formatoDi(lays[pi - 1]) !== foglio) {
+      xml.push(
+        `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>${sezioneXml(formatoDi(lays[pi - 1]), apre === 0)}</w:pPr></w:p>`,
+      );
+      apre = pi;
+    }
     const shift = lay.L - mL; // allinea i rientri al margine del documento
     ctx.dx = 0; // le figure e le caselle stanno al loro posto nella pagina, come il testo
     ctx.shiftAbs = shift;
@@ -229,6 +271,15 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         if (p.fermo != null) Object.assign(p, { ind: p.fermo - mL, destra: Math.min(0, pw - mR - p.images[0].x1) });
       }
       if (p.kind === 'text') {
+        // righe a colonne: ogni pezzo alla sua posizione nella pagina, partendo da sinistra (non centrate né appoggiate a destra)
+        const rc = p.rows.find(r => pezzi(r).length > 1);
+        if (rc) {
+          if (p.rows.length === 1 && !p.marker) Object.assign(p, { align: 'left', ind: Math.max(0, p.rows[0].x0 - mL), first: 0 });
+          else if (p.align === 'both') p.align = 'left';
+          p.tabs = fermate(rc, mL);
+          p.destra = 0;
+          p.finoA = pw - mR;
+        }
         preparaTesto(p, lay, avail - destra);
       } else if (p.kind === 'table') {
         // altezza prevista: righe della griglia, o il testo delle celle se è più alto
@@ -293,7 +344,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         })
         .join('');
       xml.push(
-        `<w:p><w:pPr>${pi > 0 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
+        `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
       );
     }
     for (const p of lay.paras) {
@@ -302,13 +353,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       xml.push(paraXml(p, ctx));
     }
   });
-  // la prima pagina senza numero (copertina) resta senza: intestazione e piè cominciano dalla seconda
-  const copertina = running.senzaPrima;
-  const hdrRef = (testa ? '<w:headerReference w:type="default" r:id="rIdH1"/>' : '') + (piede ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : '');
-  const sect =
-    `<w:sectPr>${hdrRef}<w:pgSz w:w="${tw(pw)}" w:h="${tw(ph)}"${pw > ph ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(mT)}" w:right="${tw(mR)}" w:bottom="${tw(mB)}" w:left="${tw(mL)}" ` +
-    `w:header="${tw(testa?.distanza ?? 22.7)}" w:footer="${tw(piede?.distanza ?? 22.7)}" w:gutter="0"/>` +
-    `${running.inizio != null && running.inizio !== 1 ? `<w:pgNumType w:start="${running.inizio}"/>` : ''}${copertina ? '<w:titlePg/>' : ''}</w:sectPr>`;
+  const sect = sezioneXml(formatoDi(lays[lays.length - 1]), apre === 0);
   const NS =
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +

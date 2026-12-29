@@ -38,10 +38,11 @@ export async function apriFoglioWord(bytes) {
     sezione = figlio(corpo, 'sectPr'),
     foglio = figlio(sezione, 'pgSz'),
     margini = figlio(sezione, 'pgMar'),
-    primaDiversa = figlio(sezione, 'titlePg');
-  const M = Object.fromEntries(['top', 'right', 'bottom', 'left'].map(l => [l, pt(val(margini, l))]));
-  const W = pt(val(foglio, 'w')),
-    H = pt(val(foglio, 'h'));
+    primaSezione = tutti(corpo, 'sectPr')[0],
+    primaDiversa = figlio(primaSezione, 'titlePg');
+  const misura = f => [pt(val(f, 'w')), pt(val(f, 'h'))],
+    lati = m => Object.fromEntries(['top', 'right', 'bottom', 'left'].map(l => [l, pt(val(m, l))]));
+  const [W, H] = misura(foglio);
   const base = tutti(stili, 'docDefaults')[0],
     font = val(tutti(base, 'rFonts')[0], 'ascii'),
     corpoPt = +val(tutti(base, 'sz')[0]) / 2,
@@ -168,9 +169,25 @@ export async function apriFoglioWord(bytes) {
             ? figli(c).flatMap(r => pezzo(r, String(/NUMPAGES/.test(val(c, 'instr')) ? quante : pagina)))
             : [],
     );
-    // tabulazione al margine destro (intestazioni e piè di pagina): quel che segue si appoggia a destra
-    const tab = figlio(pr, 'tabs') ? pezzi.findIndex(x => x.textContent === '\t') : -1;
-    if (tab >= 0) pezzi.splice(0, pezzi.length, h('span', {}, pezzi.slice(0, tab)), h('span', {}, pezzi.slice(tab + 1)));
+    // tabulazioni: ogni pezzo dopo la prima comincia (o finisce, se la fermata è a destra) alla sua fermata
+    const fermate = figli(figlio(pr, 'tabs'), 'tab').map(t => [val(t), pt(val(t, 'pos'))]);
+    if (fermate.length && pezzi.some(x => x.textContent === '\t')) {
+      const parti = [[]];
+      for (const x of pezzi)
+        if (x.textContent === '\t' && parti.length <= fermate.length) parti.push([]);
+        else parti.at(-1).push(x);
+      pezzi.splice(
+        0,
+        pezzi.length,
+        ...parti[0],
+        ...parti.slice(1).map((q, k) => {
+          const [verso, dove] = fermate[k],
+            st = { position: 'absolute', left: px(dove), top: px(pt(val(sp, 'before'))), textIndent: 0, whiteSpace: 'nowrap' };
+          return h('span', { style: verso === 'right' ? { ...st, transform: 'translateX(-100%)' } : st }, q);
+        }),
+      );
+      if (!parti[0].length) pezzi.unshift('\u200b');
+    }
     if (num)
       pezzi.unshift(h('span', { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz) } }, segno(num) + (prima ? '' : ' ')));
     return h(
@@ -186,7 +203,7 @@ export async function apriFoglioWord(bytes) {
           wordSpacing: val(figlio(pr, 'jc')) === 'both' ? '-.04em' : '',
           lineHeight: val(sp, 'lineRule') === 'exact' ? px(pt(riga)) : riga ? 'normal' : interlinea * 1.17,
           fontSize: px(sz),
-          ...(tab >= 0 && { display: 'flex', justifyContent: 'space-between' }),
+          ...(fermate.length && { position: 'relative' }),
         },
       },
       pezzi.length ? pezzi : '\u200b',
@@ -236,15 +253,25 @@ export async function apriFoglioWord(bytes) {
   }
   const blocchi = n => figli(n).flatMap(c => (c.localName === 'p' ? paragrafo(c) : c.localName === 'tbl' ? tabella(c) : []));
   // una pagina del PDF = una pagina di Word: ogni salto apre un foglio nuovo
-  const gruppi = [];
+  // una sezione nuova pure (pagine in orizzontale o di un'altra misura): le sue misure stanno in fondo alla sezione
+  const gruppi = [],
+    fogli = [];
+  let nuova = true;
+  const chiudiSezione = s => {
+    while (fogli.length < gruppi.length) fogli.push({ dim: misura(figlio(s, 'pgSz')), M: lati(figlio(s, 'pgMar')), s });
+  };
   for (const c of figli(corpo)) {
     if (c === sezione) continue;
-    if (!gruppi.length || figlio(figlio(c, 'pPr'), 'pageBreakBefore')) gruppi.push([]);
+    const fine = figlio(figlio(c, 'pPr'), 'sectPr');
+    if (nuova || figlio(figlio(c, 'pPr'), 'pageBreakBefore')) gruppi.push([]);
+    nuova = !!fine;
     gruppi.at(-1).push(c);
+    if (fine) chiudiSezione(fine);
   }
+  chiudiSezione(sezione);
   quante = gruppi.length;
-  const prima = +(val(figlio(sezione, 'pgNumType'), 'start') || 1);
-  const ripetuto = (x, lato) =>
+  const prima = +(val(figlio(primaSezione, 'pgNumType'), 'start') || 1);
+  const ripetuto = (x, lato, W, M) =>
     x &&
     h(
       'div',
@@ -259,6 +286,10 @@ export async function apriFoglioWord(bytes) {
     font,
     pagine: gruppi.map((g, i) => {
       pagina = i + prima;
+      const {
+        dim: [W, H],
+        M,
+      } = fogli[i];
       return h(
         'div',
         {
@@ -272,7 +303,7 @@ export async function apriFoglioWord(bytes) {
           },
         },
         // prima pagina diversa (titlePg): intestazione e piè di pagina cominciano dalla seconda
-        ...(i || !primaDiversa ? [ripetuto(testa, 'top'), ripetuto(piede, 'bottom')] : []),
+        ...(i || !primaDiversa ? [ripetuto(testa, 'top', W, M), ripetuto(piede, 'bottom', W, M)] : []),
         g.flatMap(c => (c.localName === 'tbl' ? tabella(c) : paragrafo(c))),
       );
     }),
