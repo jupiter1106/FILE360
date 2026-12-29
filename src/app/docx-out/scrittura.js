@@ -1,7 +1,7 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
-import { boxXml, fermate, layoutPage, paraXml, pezziRiga, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
+import { boxXml, fermate, layoutPage, paraXml, pezziColonna, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
 import { tabelleLibere } from './tabelle-libere.js';
 import { JSZip, librerie } from '../librerie.js';
 import { TextStyle } from '../text-style.js';
@@ -166,7 +166,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     p.rows.forEach((r, k) => {
       const ws = r.words.filter(w => w.t);
       // riga a colonne: ogni pezzo deve finire prima di quello dopo, altrimenti la tabulazione salta alla fermata successiva
-      const zz = p.tabs?.length ? pezziRiga(r) : [];
+      const zz = p.tabs?.length ? pezziColonna(r) : [];
       if (zz.length > 1) {
         const nat = z => z.words.reduce((t, w) => t + (w.t ? textW_({ ...w, size: w.size || sz }) + (w.size || sz) * 0.25 : 0), 0);
         for (let q = 0; q < zz.length - 1; q++) {
@@ -272,7 +272,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       }
       if (p.kind === 'text') {
         // righe a colonne: ogni pezzo alla sua posizione nella pagina, partendo da sinistra (non centrate né appoggiate a destra)
-        const rc = p.rows.find(r => pezziRiga(r).length > 1);
+        const rc = p.rows.find(r => pezziColonna(r).length > 1);
         if (rc) {
           if (p.rows.length === 1 && !p.marker) Object.assign(p, { align: 'left', ind: Math.max(0, p.rows[0].x0 - mL), first: 0 });
           else if (p.align === 'both') p.align = 'left';

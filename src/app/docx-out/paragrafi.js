@@ -146,7 +146,7 @@ function continua(prima, r, bordo, largo) {
 
 /* pezzi di una riga separati da uno spazio da colonna («Cassa      1.250,00»): sono le tabulazioni che scrive runsXml.
    Uno spazio così largo in una riga di parole tutte larghe allo stesso modo (testo giustificato) non è una colonna */
-export function pezziRiga(r) {
+export function pezziColonna(r) {
   const ws = r.words.filter(w => w.tab || w.t || w.img),
     spazi = [];
   for (let k = 1; k < ws.length; k++) if (ws[k].x0 != null && ws[k - 1].x1 != null && !ws[k - 1].bullet) spazi.push(ws[k].x0 - ws[k - 1].x1);
@@ -174,7 +174,7 @@ export function pezziRiga(r) {
 const IMPORTO = /^[-+−(€]*\s*\d[\d.,]*\s*[-+−=)%€]*$/;
 export function fermate(r, da) {
   const out = [];
-  for (const z of pezziRiga(r).slice(1)) {
+  for (const z of pezziColonna(r).slice(1)) {
     if (z.x0 == null) continue;
     const num = IMPORTO.test(z.words.map(w => w.t || '').join(' '));
     const v = num ? ['right', z.x1 - da] : ['left', z.x0 - da];
@@ -377,7 +377,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
     // bordo destro della colonna in quel punto: la riga più lunga lì intorno
     const seguito =
       last &&
-      pezziRiga(r).length < 2 &&
+      pezziColonna(r).length < 2 &&
       Math.abs(gap - pitch) < pitch * 0.35 &&
       continua(last, r, Math.max(...rows.filter(q => Math.abs(q.base - r.base) < pitch * 6 && !!q.colRemap === !!r.colRemap).map(q => Math.min(q.x1, R))), BW);
     const join =
@@ -391,7 +391,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
       (seguito || last.x1 >= R - BW * 0.14 * (last.colK || 1)) &&
       Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
       !startsBullet(r) &&
-      pezziRiga(r).length < 2 &&
+      pezziColonna(r).length < 2 &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
         (cur.rows.length > 1 && Math.abs(r.x0 - cur.rows[1].x0) < BW * 0.03) ||
@@ -620,7 +620,7 @@ function runsXml(rows, size, ctx) {
   let prevW = null;
   rows.forEach((r, ri) => {
     const inizi = new Set(
-      pezziRiga(r)
+      pezziColonna(r)
         .slice(1)
         .map(z => z.words[0]),
     );
