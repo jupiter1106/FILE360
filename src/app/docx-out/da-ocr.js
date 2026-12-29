@@ -107,6 +107,59 @@ function docCopies(data, g, W, H, s) {
   return out;
 }
 
+/* tabella con tante parole, di cui almeno un terzo lette senza sicurezza */
+function illeggibile(t) {
+  const ws = t.cells.flatMap(c => (c.rows || []).flatMap(r => r.words)).filter(w => /[\p{L}\p{N}]/u.test(w.t || ''));
+  return ws.length >= 60 && ws.filter(w => (w.conf ?? 100) < 60).length >= ws.length * 0.33;
+}
+
+/* segno di elenco «•» letto come lettera («e di essere…») o non letto affatto: si riconosce dal disegno. Un tondo pieno, più piccolo
+   delle lettere, a mezza altezza e staccato dal testo da uno spazio largo, da solo alla sinistra della riga. */
+function puntoElenco(l, img, s, words) {
+  const { g, w: W, h: H } = img,
+    ws = [...l.words].sort((a, b) => a.x0 - b.x0),
+    corte = ws[1] && /^[^\p{L}\p{N}]{1,2}$|^[eoaEOCc0*°]$/u.test(ws[0].t) ? ws[0] : null,
+    testo = corte ? ws[1] : ws[0];
+  if (!testo || !/[\p{L}\p{N}]/u.test(testo.t)) return;
+  const hs = ws.filter(w => w !== corte && /\p{L}{2}/u.test(w.t)).map(w => w.y1 - w.y0),
+    alto = median(hs);
+  if (!alto || alto < 8 || hs.length < 2) return;
+  const da = Math.max(0, Math.round(testo.x0 - alto * 3.2)),
+    a = Math.round(testo.x0 - alto * 0.45),
+    y0 = Math.max(0, Math.round(testo.y0 - alto * 0.3)),
+    y1 = Math.min(H, Math.round(testo.y1 + alto * 0.3));
+  // tutto l'inchiostro alla sinistra del testo deve essere quel tondo
+  let bx0 = a,
+    bx1 = -1,
+    by0 = y1,
+    by1 = -1,
+    n = 0;
+  for (let y = y0; y < y1; y++)
+    for (let x = da; x < a; x++)
+      if (g[y * W + x] < 128) {
+        n++;
+        if (x < bx0) bx0 = x;
+        if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y;
+        if (y > by1) by1 = y;
+      }
+  if (bx1 < 0) return;
+  const w = bx1 - bx0 + 1,
+    h = by1 - by0 + 1,
+    cy = (by0 + by1) / 2,
+    pieno = n / (w * h);
+  if (w < alto * 0.18 || w > alto * 0.65 || h < alto * 0.18 || h > alto * 0.65 || w / h > 1.35 || h / w > 1.35) return;
+  if (pieno < 0.68 || pieno > 0.93 || bx0 <= da + 1 || testo.x0 - bx1 < alto * 0.6) return;
+  if (cy < testo.y0 + alto * 0.15 || cy > testo.y1 - alto * 0.2) return;
+  if (corte && (corte.x1 < bx0 - 2 * s || corte.x0 > bx1 + 2 * s)) return;
+  const o = { t: '•', x0: bx0, x1: bx1 + 1, y0: by0, y1: by1 + 1, conf: 95, glue: false, bullet: true };
+  l.words = [o, ...ws.filter(w => w !== corte)];
+  // è una parola come le altre: il suo inchiostro non diventa un'immagine
+  if (corte) words.splice(words.indexOf(corte), 1);
+  words.push(o);
+  l.x0 = Math.min(l.x0, bx0);
+}
+
 export function fromOcr(data, img, s, rgba, { images = true, cellText = null } = {}) {
   // la striscia della pagina accanto (tolta dalla lettura dall'analisi della pagina) non entra nel Word nemmeno come immagine
   const strips = Array.isArray(data.regions) ? data.regions.filter(r => r && r.type === 'strip' && r.bbox) : [];
@@ -284,6 +337,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
       syms,
     });
   }
+  for (const l of L) if (!inTable({ x0: l.x0, x1: l.x1, y0: l.top, y1: l.bottom })) puntoElenco(l, img, s, words);
   // formattazione misurata sull'immagine
   TextStyle.analyze(img, rgba, s, L);
   let regions = [];
@@ -503,6 +557,26 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
     rgba,
     { marks: true, cellText, skip: special.filter(r => r.type === 'hand' || r.type === 'signature').map(r => r.bbox) },
   );
+  // tabella fitta e in gran parte illeggibile (cifre di 4 punti, celle attaccate): riscriverla vorrebbe dire riempire il Word di
+  // lettere a caso. Resta l'immagine della tabella, al suo posto; il testo che si è riusciti a leggere è nel PDF ricercabile
+  const illeggibili = images ? tables.filter(illeggibile) : [];
+  if (illeggibili.length) {
+    tables = tables.filter(t => !illeggibili.includes(t));
+    for (const t of illeggibili) {
+      const B = t.bbox || t,
+        r = {
+          x0: Math.max(0, B.x0 - 2 * s),
+          y0: Math.max(0, B.y0 - 2 * s),
+          x1: Math.min(W, B.x1 + 2 * s),
+          y1: Math.min(H, B.y1 + 2 * s),
+          force: true,
+          kind: 'Tabella',
+        };
+      regions = regions.filter(o => !inside(o, r));
+      regions.push(r);
+    }
+  }
+  const inIlleggibile = w => illeggibili.some(t => inside(w, t.bbox || t));
   for (const t of tables) for (const c of t.cells) cellMarks.push(...(c.markBoxes || []));
   const pt = v => v / s;
   const wordPt = (w, l) => ({
@@ -518,6 +592,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
     font: w.font,
     size: w.size ?? l.size,
     glue: w.glue,
+    bullet: w.bullet,
     lm: w.lm,
   });
   const lines = free
@@ -526,6 +601,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
       const good = l.words.filter(
         (w, i) =>
           w.conf >= 40 ||
+          w.bullet ||
           /[\p{L}\p{N}]{2,}/u.test(w.t) ||
           (lexical(w) && inLine(w)) ||
           (i === 0 && l.words[1] && w.t.length <= 2 && l.words[1].x0 - w.x1 > l.sizePx * 0.8),
@@ -650,7 +726,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
   // nelle immagini si cancella il testo che resta testo nel Word (così firme e timbri si possono spostare senza duplicati);
   // riquadri delle parole riportati alla fascia della loro riga (le riletture li gonfiano) e mai cancellature implausibili
   const kept = L.filter(l => !l.gone).flatMap(l => {
-    const ws = l.words.filter(w => w.ok !== false && (w.conf >= 50 || /[\p{L}\p{N}]{3,}/u.test(w.t)));
+    const ws = l.words.filter(w => w.ok !== false && !inIlleggibile(w) && (w.conf >= 50 || /[\p{L}\p{N}]{3,}/u.test(w.t)));
     const c0 = median(l.words.map(w => w.y0)),
       c1 = median(l.words.map(w => w.y1)),
       hh = Math.max(1, c1 - c0);
@@ -690,6 +766,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
   const docA = Math.max(0, ...docBoxes.map(b => (b.x1 - b.x0) * (b.y1 - b.y0)));
   return {
     lines,
+    immaginiTabella: illeggibili.length,
     images: imgs,
     tables: tablesPt,
     classify: page =>

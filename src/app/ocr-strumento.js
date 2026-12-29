@@ -594,6 +594,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
                 manual ? `${plural(manual, 'correzione tua applicata', 'correzioni tue applicate')}.` : '',
                 learnedN ? `${plural(learnedN, 'errore di lettura già corretto', 'errori di lettura già corretti')} con le correzioni ricordate.` : '',
                 docx?.stats?.tables ? `${plural(docx.stats.tables, 'tabella ricostruita', 'tabelle ricostruite')} nel Word.` : '',
+                docx?.stats?.kinds?.Tabella
+                  ? `${plural(docx.stats.kinds.Tabella, 'tabella troppo fitta per essere letta bene è rimasta', 'tabelle troppo fitte per essere lette bene sono rimaste')} un’immagine nel Word.`
+                  : '',
               ]
                 .filter(Boolean)
                 .join(' ') || null,

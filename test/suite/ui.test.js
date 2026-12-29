@@ -749,6 +749,35 @@ test('PDF in Word da scansione: la copia del documento d’identità resta un’
   ok(r.text, 'manca il testo della delega');
   ok(r.body && r.date && Math.abs(r.date - r.body) <= 1, `la data (${r.date} pt) non è grande come il testo (${r.body} pt) ` + JSON.stringify(r.dbg));
 });
+test('PDF in Word da un fascicolo scansionato: ogni documento col suo carattere, importi e firme incolonnati, puntini dell’elenco, foglio orizzontale intero, la tabella illeggibile resta un’immagine', async b => {
+  const { page } = await open(b, 'desk1280'); await openTool(page, 'word', ['fascicolo-scansione.pdf']); await page.waitForSelector('.tool .btn-run', { timeout: 60000 });
+  await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 300000 });
+  const note = await page.locator('.modal.res').innerText();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const buf = require('fs').readFileSync(await dl.path()); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), base = (await z.file('word/styles.xml').async('string')).match(/w:ascii="([^"]+)"/)[1];
+    const x = new DOMParser().parseFromString(await z.file('word/document.xml').async('string'), 'application/xml'), tutti = (n, t) => [...n.getElementsByTagName(t)];
+    const P = tutti(x, 'w:p').map(p => ({
+      t: tutti(p, 'w:r').map(r => tutti(r, 'w:tab').length ? '→' : tutti(r, 'w:t').map(q => q.textContent).join('')).join(''), font: tutti(p, 'w:rFonts')[0]?.getAttribute('w:ascii') || base, elenco: tutti(p, 'w:numPr').length > 0,
+      sz: Math.max(0, ...tutti(p, 'w:r').flatMap(r => tutti(r, 'w:sz')).map(q => +q.getAttribute('w:val') / 2)), fermate: tutti(p, 'w:tabs').flatMap(q => tutti(q, 'w:tab')).map(q => [q.getAttribute('w:val'), +q.getAttribute('w:pos') / 20]),
+    }));
+    return { P, fogli: tutti(x, 'w:pgSz').map(q => +q.getAttribute('w:w') > +q.getAttribute('w:h')), tbl: tutti(x, 'w:tbl').length, img: tutti(x, 'wp:docPr').map(q => q.getAttribute('name')) };
+  }, buf.toString('base64'));
+  const trova = re => r.P.find(p => re.test(p.t)) || {}, dbg = JSON.stringify(r).slice(0, 3000);
+  ok(/Times/.test(trova(/sottoscritto Marco/).font) && /Arial/.test(trova(/copertura della spesa/).font), 'un carattere solo per documenti diversi ' + dbg);
+  const el = r.P.filter(p => p.elenco); ok(el.length === 3 && el.every(p => /^di (avere|essere|non)/.test(p.t)), 'elenco puntato: ' + dbg);
+  const firma = trova(/Luogo e data/); ok(/Luogo e data della firma→Firma del dichiarante/.test(firma.t) && firma.fermate?.[0]?.[0] === 'left' && firma.fermate[0][1] > 280, 'luogo e firma attaccati: ' + JSON.stringify(firma));
+  const imp = r.P.filter(p => /→[\d.]+,\d\d$/.test(p.t)); ok(imp.length === 2 && imp.every(p => p.fermate[0][0] === 'right' && Math.abs(p.fermate[0][1] - imp[0].fermate[0][1]) < 4), 'importi non incolonnati: ' + dbg);
+  ok(Math.abs(trova(/BANCA DEI/).sz - trova(/sottoscritto Marco/).sz) <= 1, 'riga con le maiuscole più grande del testo: ' + trova(/BANCA DEI/).sz);
+  ok(r.fogli.length === 2 && !r.fogli[0] && r.fogli[1], 'il foglio orizzontale non ha la sua sezione: ' + r.fogli);
+  ok(r.tbl === 0 && r.img.some(n => /^Tabella/.test(n)), 'tabella illeggibile riscritta: ' + r.tbl + ' ' + r.img);
+  ok(/1 tabella troppo fitta/.test(note), 'la tabella rimasta immagine non è spiegata');
+  // l'anteprima del Word mostra le stesse colonne e il foglio orizzontale
+  await page.locator('.modal.res .btn', { hasText: 'Anteprima' }).first().click(); await page.waitForSelector('.fw-pagina', { timeout: 60000 });
+  const a = await page.evaluate(() => { const p = [...document.querySelectorAll('.fw-pagina')]; return { n: p.length, oriz: p.map(q => q.offsetWidth > q.offsetHeight), dx: [...p[1].querySelectorAll('p>span')].filter(q => /^[\d.]+,\d\d$/.test(q.textContent) && q.style.position === 'absolute').map(q => Math.round(q.getBoundingClientRect().right)) }; });
+  ok(a.n === 3 && a.oriz.join() === 'false,false,true' && a.dx.length === 2 && Math.max(...a.dx) - Math.min(...a.dx) < 5, 'anteprima: ' + JSON.stringify(a));
+});
 // relazione di due pagine: un grafico a barre, una tabella con i soli filetti orizzontali e una colonna ombreggiata, due colonne vicine, numeri 7 e 8
 const relazioneConGrafico = async () => {
   const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), blu = rgb(0.1, 0.25, 0.5), nero = rgb(0, 0, 0);
