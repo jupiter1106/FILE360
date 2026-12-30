@@ -568,8 +568,8 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 
 /* ---------- 13. Passaggi tra le schermate: in ux.js (icona che vola e contenuto che sale, solo trasformazioni) ---------- */
 /* i contenuti di una schermata entrano in sequenza breve (solo la prima volta che compaiono) */
-.home.enter > *{animation:ds-rise var(--d-3) var(--e-out) both}
-.home.enter > :nth-child(2){animation-delay:40ms}.home.enter > :nth-child(3){animation-delay:80ms}.home.enter > :nth-child(n+4){animation-delay:120ms}
+.ds-in{animation:ds-rise var(--d-3) var(--e-out) both}
+.ds-in:nth-child(2){animation-delay:40ms}.ds-in:nth-child(3){animation-delay:80ms}.ds-in:nth-child(n+4){animation-delay:120ms}
 @keyframes ds-rise{from{opacity:0;transform:translateY(8px)}}
 
 /* ---------- 14. Movimento ridotto: tutto resta, niente si muove ---------- */
@@ -1939,12 +1939,13 @@ html[data-anim=off] .orb-ring,html[data-anim=off] .orb-track{transition:none}
   .orb-bd,.orb-bx.h2 .orb-bd{font-size:14px;line-height:21px}
 }
 /* nella vista per categoria i riquadri entrano uno dopo l'altro quando si sceglie una categoria (all'apertura della home sono
-   sotto la piega: animarli costava metà del lavoro di stile dell'avvio sul telefono) */
-.orb-scelta .orb-bento > *{animation:wbf-in .5s var(--e-out) both}
+   sotto la piega: animarli costava metà del lavoro di stile dell'avvio sul telefono). Il selettore nomina le schede e non
+   «> *»: con «*» aggiungere la classe alla sezione ricalcolava tutto «Tutti i servizi» alla prima lettera cercata */
+.orb-scelta .orb-bento > :where(.orb-w,.orb-bx){animation:wbf-in .5s var(--e-out) both}
 .orb-bento > :nth-child(2){animation-delay:40ms}.orb-bento > :nth-child(3){animation-delay:80ms}.orb-bento > :nth-child(4){animation-delay:120ms}
 .orb-bento > :nth-child(5){animation-delay:160ms}.orb-bento > :nth-child(6){animation-delay:200ms}.orb-bento > :nth-child(7){animation-delay:240ms}
 .orb-bento > :nth-child(n+8){animation-delay:280ms}
-@media (prefers-reduced-motion:reduce){.orb-scelta .orb-bento > *{animation:none}}
+@media (prefers-reduced-motion:reduce){.orb-scelta .orb-bento > :where(.orb-w,.orb-bx){animation:none}}
 .orb-bento .orb-bx{transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s cubic-bezier(.2,.8,.2,1),border-color .3s}
 
 /* orbita: funzioni più piccole e più distanziate, prospettiva più dolce; la frenata la gestisce lo script */
@@ -1980,7 +1981,7 @@ body .topbar.orb-dark.orb-cima{background:transparent;backdrop-filter:none;-webk
 
 /* ===== Fluidità: la home leggera anche sui computer meno potenti (nulla viene tolto) ===== */
 /* le scene e l'orbita si muovono solo quando sono sullo schermo */
-.orb-persp:not(.in-vista)::before,.topbar.orb-via .logo-live *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse,.o-ferma::before,.o-ferma .orb-pulse,.topbar.o-ferma .logo-live *{animation-play-state:paused!important}
+.orb-persp:not(.in-vista)::before,.logo-live.orb-via *,.orb-persp:not(.in-vista) .orb-ring,.orb-persp:not(.in-vista) .orb-face,.orb-persp:not(.in-vista) .orb-pulse,.o-ferma::before,.o-ferma .orb-pulse,.logo-live.l-ferma *{animation-play-state:paused!important}
 /* le sezioni lontane si disegnano quando ci si avvicina */
 /* (content-visibility tolta: sui telefoni stretti stimava male le altezze) */
 .orb-bx,.wb-f{contain:layout paint}
@@ -2253,9 +2254,10 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .df-se{right:0;bottom:0;margin:0 -8px -8px 0;cursor:nwse-resize}
 @media (pointer:coarse){.df-ne{margin-right:-13px}.df-sw{margin-bottom:-13px}.df-se{margin:0 -13px -13px 0}}
 
-/* telefoni bassi (iPhone SE): «I più usati» su una riga sola che scorre di lato e l'invito per l'app più stretto: la home
-   resta entro 7 schermate (valutazione del 28/12, gruppo B) */
-@media (max-width:640px) and (max-height:620px){#orb-top .orb-bento{grid-template-rows:auto}.inst-tip{padding:8px 10px;gap:6px}}
+/* telefono: «I più usati» su una riga sola che scorre di lato (iPhone 13 entro 5,5 schermate, SE entro 7); sui telefoni bassi
+   (iPhone SE) anche l'invito per l'app più stretto (valutazioni del 28/12) */
+@media (max-width:640px){#orb-top .orb-bento{grid-template-rows:auto}}
+@media (max-width:640px) and (max-height:620px){.inst-tip{padding:8px 10px;gap:6px}}
 /* ---------- Invia file: il QR dello studio ---------- */
 /* barra degli strumenti del visore che scorre di lato (telefono e tablet): l'ultimo comando visibile sfuma, così si capisce
    che ce ne sono altri; lo spazio a destra lascia arrivare l'ultimo comando fuori dalla sfumatura */
