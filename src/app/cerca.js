@@ -1288,15 +1288,19 @@ export const CmdPalette = (() => {
         ),
       );
     // le frasi da provare: un clic la scrive, Invio la esegue
-    if (!query && Flow.active() && Moduli.Comandi)
+    if (!query && Flow.active() && Moduli.Comandi) {
+      // i lavori già fatti prendono il posto di altrettante frasi
+      const suoi = Moduli.Comandi.ultimi(() => close({ restoreFocus: false }));
       nodes.unshift(
+        ...(suoi?.nodi || []),
         h('div', { class: 'cmd-group' }, `Scrivi cosa fare su «${Flow.current().name}»`),
         h(
           'div',
           { class: 'cmd-empty-tags', style: { justifyContent: 'flex-start', paddingBottom: '10px' } },
-          Moduli.Comandi.esempi().map(x => h('button', { type: 'button', onclick: () => setQuery(x) }, x)),
+          Moduli.Comandi.esempi(suoi?.quali).map(x => h('button', { type: 'button', onclick: () => setQuery(x) }, x)),
         ),
       );
+    }
 
     listEl.replaceChildren(...nodes);
     const activeId = items[idx] ? 'cmd-option-' + items[idx] : null;
