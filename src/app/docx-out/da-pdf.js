@@ -97,7 +97,7 @@ export function fontInfo(f) {
   const style = raw.slice(raw.search(/[-,]/) + 1);
   const b = /bold|black|heavy|semibold|demi/i.test(style) || /bold|black|heavy/i.test(raw) || f?.bold === true || f?.black === true;
   const i = /italic|oblique|kursiv|inclined/i.test(raw) || f?.italic === true;
-  return { fam, b, i };
+  return { fam, b, i, segni: /wingdings ?2/i.test(raw) ? SEGNI_2 : /wingdings/i.test(raw) ? SEGNI_1 : null };
 }
 
 /* testo dei PDF digitali ruotato di 90°/270°: righe (stessa x della linea di base) e riquadri (righe vicine), in pt */
@@ -182,6 +182,11 @@ const SEGNI = {
   '\uF0E0': '→',
   '\uF02D': '-',
 };
+/* gli stessi segni quando il file li dà con la lettera della tastiera che li disegna («n» in Wingdings è ■) */
+const daLettere = (a, b) => Object.fromEntries([...a].map((c, i) => [c, [...b][i]]));
+const SEGNI_1 = daLettere('§nloq¨üØvàxþýŸwu¡', '▪■●□□□✓➢❖→☒☑☒•◆◆○');
+const SEGNI_2 = daLettere('ò¡¢£RSPO\uF0F2\uF0A1\uF0A2\uF0A3\uF052\uF053\uF050\uF04F', '▪■■□☑☒✓✗▪■■□☑☒✓✗');
+const PUNTO = /[▪■●➢❖→•◆○]/;
 export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   const pg = await pdfjs.getPage(pageNo);
   const vp = pg.getViewport({ scale: 1 });
@@ -276,10 +281,13 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   }
   items.sort((a, b) => a.base - b.base || a.x0 - b.x0);
   const rows = [];
+  // un apice sta nella riga del testo che tocca, non in quella dell'altra colonna che ha per caso la sua altezza
+  const lontano = (o, t) => t.size < o.size * 0.8 && !o.items.some(q => Math.max(q.x0 - t.x1, t.x0 - q.x1) < o.size * 2);
   for (const t of items) {
     const r = rows.find(
       o =>
         Math.abs(o.base - t.base) < Math.min(o.size, t.size) * 0.45 &&
+        !lontano(o, t) &&
         !o.items.some(q => Math.min(q.x1, t.x1) - Math.max(q.x0, t.x0) > Math.min(q.x1 - q.x0, t.x1 - t.x0) * 0.5),
     );
     if (r) {
@@ -311,7 +319,9 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
             }
             prev.glue = true;
           }
-          words.push({ t: SEGNI[m[0]] || m[0], x0: wx0, x1: wx1, u: false, ...st });
+          const segno = t.fi.segni?.[m[0]] || SEGNI[m[0]];
+          if (segno) st.font = null;
+          words.push({ t: segno || m[0], x0: wx0, x1: wx1, base: t.base, u: false, ...st, ...(!words.length && PUNTO.test(segno || '') && r.items.length > 1 && { bullet: true }) });
         }
         lastStr = t.str;
       }
@@ -531,7 +541,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   }
   pg.cleanup();
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
-  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables };
+  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, esatto: !scanned };
 }
 
 /* righe di testo che l'OCR ha saltato (es. vicino a timbri e firme): fasce con molto inchiostro non coperto da parole */
