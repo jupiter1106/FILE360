@@ -42,6 +42,7 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
   const spegni = () => {
     motore?.w.then(w => w.terminate()).catch(() => {});
     motore = null;
+    inCorso.clear(); // le conversioni a metà si fermano con il loro motore: chi richiede la pagina la rifà da capo
   };
   const foglio = () => vista.querySelector('.fw-foglio');
   function misura() {
@@ -151,13 +152,12 @@ export function anteprimaWord({ doc, st, hasText, cache, sorgente }) {
   function prepara(p, scansione, progress = () => {}) {
     const k = nome(p, scansione);
     if (pronte.has(k)) return pronte.get(k);
-    if (!inCorso.has(k))
-      inCorso.set(
-        k,
-        converti(p, scansione, progress)
-          .then(x => tieni(k, x))
-          .finally(() => inCorso.delete(k)),
-      );
+    if (!inCorso.has(k)) {
+      const lavoro = converti(p, scansione, progress)
+        .then(x => tieni(k, x))
+        .finally(() => inCorso.get(k) === lavoro && inCorso.delete(k));
+      inCorso.set(k, lavoro);
+    }
     return inCorso.get(k);
   }
   function tieni(k, x) {

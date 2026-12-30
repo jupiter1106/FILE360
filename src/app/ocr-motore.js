@@ -1,5 +1,5 @@
 import { parallelSlots } from './attrezzi-pdf.js';
-import { carica, clamp, renderPageCanvas } from './avvio.js';
+import { CancelError, carica, clamp, renderPageCanvas } from './avvio.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
@@ -581,9 +581,11 @@ export async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
     t0 = Date.now();
   const job = (async () => {
     const pw = await PageWork.acquire().catch(() => null);
+    let lascia = null;
     try {
-      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log }, pw);
+      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log, tieni: w => (lascia = w.tieni?.()) }, pw);
     } finally {
+      lascia?.();
       pw?.release();
     }
   })();
@@ -603,7 +605,7 @@ async function ocrRecognizeCore(
   worker,
   pdfjs,
   p,
-  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {},
+  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {}, tieni = () => {} } = {},
   pw = null,
 ) {
   await librerie('lexicon');
@@ -675,6 +677,7 @@ async function ocrRecognizeCore(
   TM.prep = Date.now();
   // il motore può essere ancora in avvio: intanto la pagina è stata disegnata e preparata
   worker = await Busy.until(worker);
+  tieni(worker); // resta di questa pagina fino in fondo, anche se chi l'ha chiesta intanto lo restituisce
   TM.engine = Date.now();
   Busy.check();
   onPhase('main');
@@ -1398,7 +1401,9 @@ function safeWorker(w) {
 
 /* motori OCR condivisi: chi esce da uno strumento non li spegne, li rimette a disposizione (con le impostazioni di base);
    lo strumento seguente li trova già avviati (si risparmia l'avvio, 1-2 s a motore). Spenti da soli dopo 3 minuti senza
-   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore. */
+   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore: chi lo restituisce mentre una pagina è a metà
+   lo libera solo a pagina finita (tieni), poi quel motore non risponde più a lui. Prima veniva spento o passato ad altri
+   durante la lettura: errore «postMessage» o una lettura che non finiva mai. */
 export const OcrPool = (() => {
   const idle = new Map(),
     stats = { reused: 0, created: 0 };
@@ -1432,13 +1437,42 @@ export const OcrPool = (() => {
     l.push(e);
   }
   function lease(w, key, dpi) {
-    let back = false;
+    let back = false,
+      tenute = 0, // pagine in lettura con questo motore
+      libero = null;
+    const incorso = new Set(); // richieste al motore non ancora finite
+    const lasciato = () => back && !tenute && !incorso.size && libero?.();
+    const chiama = (t, f, a) => {
+      if (back && !tenute) return Promise.reject(new CancelError());
+      const r = f.apply(t, a);
+      if (typeof r?.then !== 'function') return r;
+      incorso.add(r);
+      const via = () => {
+        incorso.delete(r);
+        lasciato();
+      };
+      r.then(via, via);
+      return r;
+    };
     return new Proxy(w, {
       get(t, prop) {
+        if (prop === 'tieni')
+          return () => {
+            if (back) throw new CancelError();
+            tenute++;
+            let mia = true;
+            return () => {
+              if (!mia) return;
+              mia = false;
+              tenute--;
+              lasciato();
+            };
+          };
         if (prop === 'terminate')
           return async () => {
             if (back) return;
             back = true;
+            if (tenute || incorso.size) await new Promise(ok => (libero = ok));
             try {
               if (t._box) t._box.log = null;
               await t.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1', user_defined_dpi: String(dpi), tessedit_char_whitelist: '' });
@@ -1450,7 +1484,7 @@ export const OcrPool = (() => {
             }
           };
         const v = t[prop];
-        return typeof v === 'function' ? v.bind(t) : v;
+        return typeof v === 'function' ? (...a) => chiama(t, v, a) : v;
       },
     });
   }

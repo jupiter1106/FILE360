@@ -875,6 +875,7 @@ export function modificaLettura(md) {
       pi,
       ocrPage(pi, { quiet: true })
         .catch(e => {
+          if (e?.cancel) return;
           console.warn('OCR', e);
           toast('Riconoscimento del testo non riuscito: riprova dal pulsante.', 'error');
         })
@@ -948,6 +949,7 @@ export function modificaLettura(md) {
         );
         if (typeof ExcelKit !== 'undefined' && ExcelKit.splitMerged) T = T.map(t => ExcelKit.splitMerged(t));
       } catch (e) {
+        if (e?.cancel) throw e; // strumento lasciato a metà: la pagina senza celle non si tiene
         console.warn('celle', e);
         T = [];
       }
