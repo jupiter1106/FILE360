@@ -20,7 +20,7 @@
 /* telefono: i cinque strumenti in una riga e il suggerimento in una striscia, non sopra la pagina */
 @media (max-width:640px){
 .ms-tools{flex:1;flex-wrap:nowrap;gap:0}
-.ms-tools .tbtn{flex:1 1 0;min-width:0;padding-inline:0;gap:2px;font-size:12px}
+.ms-tools .tbtn{flex:1 1 auto;min-width:0;padding-inline:0;gap:2px;font-size:12px}
 .ms-hint{position:static;transform:none;max-width:none;padding:4px 12px;border-width:0 0 1px;border-radius:0;box-shadow:none}
 }
 /* di traverso sta accanto agli strumenti, che lasciano le icone */

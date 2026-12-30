@@ -160,14 +160,13 @@
    strumento lasciano il posto (il menu di file360 è nel «⋯», menuAltro), il piede sta in una riga: opzioni, scelte, pulsante.
    Dai 560 px di larghezza: un telefono in piedi con la tastiera aperta non c'entra */
 @media (min-width:560px) and (max-width:980px) and (max-height:480px){
-  body[data-hb~="tool-docbar"] .topbar,.ra-foot,.vd-foot{display:none}
+  /* via anche ciò che c'è già altrove; nel lavoro in corso la figura, che spingeva «Annulla» fuori dallo schermo */
+  body[data-hb~="tool-docbar"] .topbar,.ra-foot,.vd-foot,.tool[data-spazio]>.toolhead>:not(.th-text),.docbar.sl-barra .db-acts>:is(.sl-condividi,.sl-rinomina),.busy-card.with-ld>:first-child,.tool [data-stretto]>.xl-right>.xl-head>b{display:none}
   .sl-pila{display:none!important} /* i passaggi restano in alto e nel «⋯»; la conferma arriva come avviso */
   .tool[data-spazio] > .toolhead{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
-  .tool[data-spazio] > .toolhead > :not(.th-text){display:none}
   .docbar.sl-barra{min-height:48px;padding-block:2px}
   .tool[data-spazio] .ws-main.vw,.tool[data-spazio] .sl-pagine{height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));min-height:0}
   .tool[data-spazio] .sl-pagine{height:calc(100dvh - 48px)}
-  .docbar.sl-barra .db-acts > :is(.sl-condividi,.sl-rinomina){display:none}
   .tool[data-spazio][data-ha~="docbar"] .ws-main:not(.ed-main) .v-bar{padding-block:2px}
   .tool .v-bar .tbtn:not(.only){min-height:44px;padding-block:2px}
   .tool .v-bar .seg button{min-height:40px;padding-block:0;white-space:nowrap}
@@ -186,11 +185,8 @@
   .tool .ws .side-foot > .sl-scelte{flex:0 1 auto;max-width:46%;min-height:44px;margin:0}
   .ws[data-scelte]{padding-bottom:0}
   .toast{max-width:94vw}
-  /* il lavoro in corso: «Annulla» si vede senza la figura */
-  .busy-card.with-ld > :first-child{display:none}
   /* pagina e risultato: le linguette e i comandi del risultato stanno nella stessa riga */
   [data-stretto] > .xl-ling-r{padding-right:200px}
   .tool [data-stretto] > .xl-right{position:relative}
   .tool [data-stretto] > .xl-right > .xl-head{position:absolute;right:0;bottom:100%;width:200px;min-height:44px;padding-block:0;border:0}
-  .tool [data-stretto] > .xl-right > .xl-head > b{display:none}
 }

@@ -1,7 +1,6 @@
 import { anteprimaAccanto } from '../app/accanto.js';
 import { plural } from '../app/avvio.js';
 import { apriFoglioPowerPoint } from '../app/foglio-powerpoint.js';
-import { pdfjsLib } from '../app/librerie.js';
 import { makeOcrWorker } from '../app/ocr-motore.js';
 import { PageText } from '../pro/testo-pagine.js';
 /* «PDF in PowerPoint» prima di convertire: la pagina del PDF e, accanto, la sua diapositiva. È quella vera: il .pptx di quella
@@ -12,17 +11,6 @@ export function anteprimaPpt({ doc, st, comune, pptx }) {
   const spegni = () => {
     motore?.then(w => w.terminate()).catch(() => {});
     motore = null;
-  };
-  // una pagina bianca non ha niente da leggere: si riconosce perché non disegna nulla
-  const disegna = async p => {
-    const O = pdfjsLib.OPS,
-      { fnArray } = await (await doc.pdfjs.getPage(p)).getOperatorList();
-    return fnArray.some(f => f === O.constructPath || f === O.shadingFill || (f >= O.paintFormXObjectBegin && f !== O.paintFormXObjectEnd));
-  };
-  const daLeggere = async p => {
-    if (st.mode !== 'edit') return false;
-    const { kind, chars } = await PageText.kind(doc.pdfjs, p);
-    return chars > 20 ? kind === 'mixed' : disegna(p);
   };
   const converti = async (p, scansione, progress) => {
     if (scansione) progress(0.2, 'riconoscimento del testo');
@@ -49,7 +37,7 @@ export function anteprimaPpt({ doc, st, comune, pptx }) {
   return anteprimaAccanto({
     doc,
     tipo: { icona: 'layout', nome: 'Diapositiva', dove: 'in PowerPoint', errore: 'La presentazione si crea lo stesso.' },
-    daLeggere,
+    daLeggere: async p => st.mode === 'edit' && !!(await PageText.daLeggere(doc.pdfjs, p)),
     giaLetta: p => comune.letture.has(p),
     nome: p => JSON.stringify([p, st.mode, st.q]),
     converti,

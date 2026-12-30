@@ -670,8 +670,9 @@ const PdfOut = (() => {
     }
     // scansione (o testo stampato dentro un'immagine accanto al testo del PDF): righe dall'OCR
     let ocrUsed = false;
-    const mixed = chars > 20 && getWorker && (await PageText.kind(doc.pdfjs, p).catch(() => ({}))).kind === 'mixed';
-    if ((chars <= 20 || mixed) && getWorker && disponibile('tesseract')) {
+    const leggi = getWorker && disponibile('tesseract') ? await PageText.daLeggere(doc.pdfjs, p) : '',
+      mixed = leggi === 'mista';
+    if (leggi) {
       try {
         if (!letture.has(p)) {
           const rec = await ocrRecognizePage(await getWorker(), doc.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) });

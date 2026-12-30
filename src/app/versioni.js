@@ -15,6 +15,29 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.67',
+    nome: 'La diapositiva prima di convertire',
+    data: '2026-12-31',
+    punti: [
+      [
+        'nuovo',
+        'PDF in PowerPoint mostra la diapositiva vera accanto alla pagina, prima di convertire e anche a file pronto. Le scansioni si leggono solo se lo chiedi.',
+        'pdfppt',
+      ],
+      [
+        'meglio',
+        'Col telefono di traverso la pagina ha più di metà dell’altezza in tutti gli strumenti: le barre si stringono e le opzioni salgono dal basso.',
+      ],
+      [
+        'meglio',
+        'Sul telefono Misure e Copia conforme mostrano la pagina larga quanto lo schermo. In Misure ritocca l’ultimo punto per finire un percorso.',
+        'misure',
+      ],
+      ['corretto', 'Nelle presentazioni i numeri delle tabelle strette non vanno più a capo e il testo delle copertine non è più doppio.', 'pdfppt'],
+      ['corretto', 'Le presentazioni PowerPoint fatte con altri programmi si aprono anche appena entri nel sito.'],
+    ],
+  },
+  {
     v: '2.66',
     nome: 'Le pagine a portata di clic',
     data: '2026-12-30',
