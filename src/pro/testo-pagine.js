@@ -156,7 +156,7 @@ export const PageText = (() => {
     for (const a of C) if (a.ok) k++;
     return k;
   }
-  // 'none' (nessun testo: scansione o pagina vuota), 'text' (testo leggibile), 'mixed' (testo aggiunto sopra una scansione)
+  // 'none' (nessun testo, o al massimo 20 caratteri: scansione o pagina vuota), 'text' (testo leggibile), 'mixed' (testo aggiunto sopra una scansione)
   async function kind(pdfjs, p) {
     let M = memo.get(pdfjs);
     if (!M) memo.set(pdfjs, (M = new Map()));
@@ -168,13 +168,14 @@ export const PageText = (() => {
             vp = page.getViewport({ scale: 1 }),
             tc = await page.getTextContent();
           const chars = tc.items.reduce((s, it) => s + (it.str ? it.str.replace(/\s/g, '').length : 0), 0);
-          if (chars <= 20) return { kind: 'none', chars, boxes: boxes(tc, vp) };
+          const pochi = chars <= 20;
+          if (!chars) return { kind: 'none', chars, boxes: boxes(tc, vp) };
           const bx = boxes(tc, vp);
           let zone = null;
           try {
             zone = imageZones(await page.getOperatorList(), vp);
           } catch {}
-          if (!zone?.n) return { kind: 'text', chars, boxes: bx };
+          if (!zone?.n) return { kind: pochi ? 'none' : 'text', chars, boxes: bx };
           const s = Math.min(1.5, Math.sqrt(1.6e6 / (vp.width * vp.height))),
             v = page.getViewport({ scale: s });
           const W = Math.round(v.width),
@@ -190,7 +191,7 @@ export const PageText = (() => {
           for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
           const n = letters(g, W, H, s, bx, zone);
           // estesa: le immagini coprono buona parte della pagina (una scansione, non un logo o una figura)
-          return { kind: n >= 30 ? 'mixed' : 'text', chars, boxes: bx, letters: n, estesa: zone.area >= 0.35 };
+          return { kind: pochi ? 'none' : n >= 30 ? 'mixed' : 'text', chars, boxes: bx, letters: n, estesa: zone.area >= 0.35 };
         })().catch(e => {
           console.warn('pagina mista?', e);
           return { kind: 'text', chars: 0, boxes: [] };
@@ -198,5 +199,10 @@ export const PageText = (() => {
       );
     return M.get(p);
   }
-  return { kind, boxes, covered, letters };
+  // sotto il testo c'è una scansione da leggere? Vale anche con pochi caratteri aggiunti (una data, un numero di protocollo)
+  async function sopraScansione(pdfjs, p) {
+    const k = await kind(pdfjs, p);
+    return k.kind === 'mixed' || (k.kind === 'none' && k.chars > 0 && (k.letters >= 30 || !!k.estesa));
+  }
+  return { kind, boxes, covered, letters, sopraScansione };
 })();
