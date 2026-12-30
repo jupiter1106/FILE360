@@ -130,7 +130,7 @@
 /* passaggio tra strumenti: ciò che si vedeva resta sopra la parte centrale finché il nuovo strumento è a schermo, poi sfuma */
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
-@media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}.sl-menu[data-stretto][data-sopra]{animation:none}}
+@media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}}
 /* «Opzioni» accanto al pulsante principale (spazio-lavoro/opzioni.js): le opzioni salgono in un pannello dal basso */
 .sl-opz{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:64px;height:48px;display:grid;place-items:center;align-content:center;gap:2px;padding:0;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;line-height:1}
 .sl-iniziali{align-self:flex-start;margin:4px 0 12px}
@@ -151,7 +151,7 @@
   .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
 }
 @keyframes sl-opz-su{from{transform:translateY(24px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo{animation:none}}
+@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo,.sl-menu[data-stretto][data-sopra]{animation:none}}
 /* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
    menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
 @media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}

@@ -774,8 +774,8 @@ test('PDF in Word da un fascicolo scansionato: ogni documento col suo carattere,
   ok(r.tbl === 0 && r.img.some(n => /^Tabella/.test(n)), 'tabella illeggibile riscritta: ' + r.tbl + ' ' + r.img);
   ok(/1 tabella troppo fitta/.test(note), 'la tabella rimasta immagine non è spiegata');
   // l'anteprima del Word mostra le stesse colonne e il foglio orizzontale
-  await page.locator('.modal.res .btn', { hasText: 'Anteprima' }).first().click(); await page.waitForSelector('.fw-pagina', { timeout: 60000 });
-  const a = await page.evaluate(() => { const p = [...document.querySelectorAll('.fw-pagina')]; return { n: p.length, oriz: p.map(q => q.offsetWidth > q.offsetHeight), dx: [...p[1].querySelectorAll('p>span')].filter(q => /^[\d.]+,\d\d$/.test(q.textContent) && q.style.position === 'absolute').map(q => Math.round(q.getBoundingClientRect().right)) }; });
+  await page.locator('.modal.res .btn', { hasText: 'Anteprima' }).first().click(); await page.waitForSelector('.pvw .fw-pagina', { timeout: 60000 });
+  const a = await page.evaluate(() => { const p = [...document.querySelectorAll('.pvw .fw-pagina')]; return { n: p.length, oriz: p.map(q => q.offsetWidth > q.offsetHeight), dx: [...p[1].querySelectorAll('p>span')].filter(q => /^[\d.]+,\d\d$/.test(q.textContent) && q.style.position === 'absolute').map(q => Math.round(q.getBoundingClientRect().right)) }; });
   ok(a.n === 3 && a.oriz.join() === 'false,false,true' && a.dx.length === 2 && Math.max(...a.dx) - Math.min(...a.dx) < 5, 'anteprima: ' + JSON.stringify(a));
 });
 // relazione di due pagine: un grafico a barre, una tabella con i soli filetti orizzontali e una colonna ombreggiata, due colonne vicine, numeri 7 e 8
