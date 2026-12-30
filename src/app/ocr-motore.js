@@ -1,5 +1,5 @@
 import { parallelSlots } from './attrezzi-pdf.js';
-import { CancelError, carica, clamp, renderPageCanvas } from './avvio.js';
+import { carica, clamp, renderPageCanvas } from './avvio.js';
 import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
@@ -8,6 +8,7 @@ import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } 
 import { altreLetture, unisciNumeri } from './ocr-dubbi.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
+import { prestito } from './ocr-prestito.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine, celle delle tabelle */
 /* ----------------------------- OCR --------------------------------- */
@@ -1401,9 +1402,7 @@ function safeWorker(w) {
 
 /* motori OCR condivisi: chi esce da uno strumento non li spegne, li rimette a disposizione (con le impostazioni di base);
    lo strumento seguente li trova già avviati (si risparmia l'avvio, 1-2 s a motore). Spenti da soli dopo 3 minuti senza
-   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore: chi lo restituisce mentre una pagina è a metà
-   lo libera solo a pagina finita (tieni), poi quel motore non risponde più a lui. Prima veniva spento o passato ad altri
-   durante la lettura: errore «postMessage» o una lettura che non finiva mai. */
+   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore: ocr-prestito.js. */
 export const OcrPool = (() => {
   const idle = new Map(),
     stats = { reused: 0, created: 0 };
@@ -1436,58 +1435,7 @@ export const OcrPool = (() => {
     };
     l.push(e);
   }
-  function lease(w, key, dpi) {
-    let back = false,
-      tenute = 0, // pagine in lettura con questo motore
-      libero = null;
-    const incorso = new Set(); // richieste al motore non ancora finite
-    const lasciato = () => back && !tenute && !incorso.size && libero?.();
-    const chiama = (t, f, a) => {
-      if (back && !tenute) return Promise.reject(new CancelError());
-      const r = f.apply(t, a);
-      if (typeof r?.then !== 'function') return r;
-      incorso.add(r);
-      const via = () => {
-        incorso.delete(r);
-        lasciato();
-      };
-      r.then(via, via);
-      return r;
-    };
-    return new Proxy(w, {
-      get(t, prop) {
-        if (prop === 'tieni')
-          return () => {
-            if (back) throw new CancelError();
-            tenute++;
-            let mia = true;
-            return () => {
-              if (!mia) return;
-              mia = false;
-              tenute--;
-              lasciato();
-            };
-          };
-        if (prop === 'terminate')
-          return async () => {
-            if (back) return;
-            back = true;
-            if (tenute || incorso.size) await new Promise(ok => (libero = ok));
-            try {
-              if (t._box) t._box.log = null;
-              await t.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1', user_defined_dpi: String(dpi), tessedit_char_whitelist: '' });
-              park(t, key, dpi);
-            } catch {
-              try {
-                await t.terminate();
-              } catch {}
-            }
-          };
-        const v = t[prop];
-        return typeof v === 'function' ? (...a) => chiama(t, v, a) : v;
-      },
-    });
-  }
+  const lease = (w, key, dpi) => prestito(w, dpi, () => park(w, key, dpi));
   return {
     take,
     lease,
