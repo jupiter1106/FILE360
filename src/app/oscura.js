@@ -73,10 +73,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
   Object.assign(st, era?.st);
   os.metti((Array.isArray(era) ? era : era?.aree) || []);
   os.st = st;
-  const keyOf = t =>
-    RK.normChars(String(t || ''))
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '');
+  const { keyOf } = RK;
   os.keyOf = keyOf;
   os.quietAdd = false;
   /* —— fuori dal testo delle pagine: campi compilati, commenti, collegamenti, allegati, segnalibri, metadati ——

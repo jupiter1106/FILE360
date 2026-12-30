@@ -1,6 +1,7 @@
 import { controlla } from './altri-file/controlla.js';
-import { nuoviMotori, preparaPassi } from './altri-file/passi.js';
-import { openPdf, tick } from './attrezzi-pdf.js';
+import { nuoviMotori, preparaPassi, pronto, senzaDati } from './altri-file/passi.js';
+import { Store } from './archivio.js';
+import { inParallel, openPdf, parallelSlots, tick } from './attrezzi-pdf.js';
 import { OPEN_MODALS, Stato, carica, checkbox, modal, plural, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
@@ -10,6 +11,7 @@ import { uniqueNames } from './ocr-strumento.js';
 /* =====================================================================
    Gli stessi passaggi su altri PDF: dai passaggi del documento aperto si scelgono fino a 20 file, e ognuno esce come se lo si
    fosse fatto a mano, con le stesse scelte. I file scelti e il documento aperto non cambiano.
+   Gli stessi passaggi si salvano come ricetta, per rifarli un altro giorno senza riaprire il primo documento.
    passi.js: che cosa si può ripetere e come; controlla.js: le pagine oscurate da guardare prima di scaricare.
    ===================================================================== */
 export const MASSIMO = 20;
@@ -40,49 +42,77 @@ async function apriTutti(scelti) {
   return { file, errori };
 }
 
+// un file che non riesce non ferma gli altri; annullare ferma tutti
+async function prova(f, passo, errori, fa) {
+  try {
+    await fa();
+  } catch (e) {
+    if (e?.cancel || Busy.cancelled) throw e;
+    console.warn('stessi passaggi', f.nome, e);
+    f.errore = e.message || 'non riuscito';
+    errori.push(`${f.nome} (${passo().label}: ${f.errore})`);
+  }
+}
 /* porta avanti i file fino alla fine, o fino a un oscuramento da ricontrollare. false: annullato */
 async function avanti(file, passi, errori) {
-  const daFare = file.filter(f => !f.errore && (f.k < passi.length || f.oscurato?.corretto)),
+  const buoni = file.filter(f => !f.errore),
+    daOscurare = buoni.filter(f => f.oscurato?.daFare),
     motori = nuoviMotori();
-  if (!daFare.length) return true;
+  if (!daOscurare.length && buoni.every(f => f.k === passi.length)) return true;
   let bene = false;
   await withBusy(
     `Gli stessi passaggi su ${plural(file.length, 'PDF', 'PDF')}…`,
     async () => {
       try {
+        // le zone sono state guardate: si oscurano e si rileggono, più file alla volta
+        let fatti = 0;
+        Busy.tappa = () => [fatti / daOscurare.length, `Oscuro e rileggo ogni file: ${fatti} di ${daOscurare.length}`];
+        if (daOscurare.length) Busy.set(0, '');
+        await inParallel(daOscurare, parallelSlots(daOscurare.length), async f => {
+          const passo = passi[f.k - 1],
+            { oscurato: o } = f;
+          await prova(
+            f,
+            () => passo,
+            errori,
+            () => passo.oscura(f),
+          );
+          Busy.set(++fatti / daOscurare.length, '');
+          if (f.errore) return;
+          // si legge ancora un dato coperto: si torna a guardare quel file, una volta
+          if (o.avviso && !o.riguardato) Object.assign(o, { riguardato: true, visto: false });
+          else fine(f, passo);
+        });
+        const daFare = buoni.filter(f => !f.errore && f.k < passi.length && f.oscurato?.visto !== false);
         for (const [i, f] of daFare.entries()) {
           const da = f.k;
-          try {
-            while (f.k < passi.length || f.oscurato?.corretto) {
-              Busy.check();
-              const corregge = f.oscurato?.corretto,
-                p = passi[corregge ? f.k - 1 : f.k],
-                fatto = (f.k - da) / Math.max(1, passi.length - da);
-              Busy.tappa = (x, m) => [
-                (i + fatto + (x || 0) / Math.max(1, passi.length - da)) / daFare.length,
-                `${daFare.length > 1 ? `${i + 1} di ${daFare.length} · ` : ''}${f.nome} · ${p.v.label}${m ? ` · ${m}` : ''}`,
-              ];
-              Busy.set(0, '');
-              if (corregge) await p.correggi(f);
-              else {
+          await prova(
+            f,
+            () => passi[Math.min(f.k, passi.length - 1)],
+            errori,
+            async () => {
+              while (f.k < passi.length) {
+                Busy.check();
+                const p = passi[f.k],
+                  fatto = (f.k - da) / (passi.length - da);
+                Busy.tappa = (x, m) => [
+                  (i + fatto + (x || 0) / (passi.length - da)) / daFare.length,
+                  `${daFare.length > 1 ? `${i + 1} di ${daFare.length} · ` : ''}${f.nome} · ${p.label}${m ? ` · ${m}` : ''}`,
+                ];
+                Busy.set(0, '');
                 const r = await p.fai(f, motori);
                 f.k++;
-                if (r.niente) f.note.push(r.niente === true ? `«${p.v.label}» non serviva` : r.niente);
+                if (f.oscurato?.daFare) break; // si guarda, poi si va avanti
+                if (r.niente) f.note.push(r.niente === true ? `«${p.label}» non serviva` : r.niente);
                 if (r.bytes) {
                   f.bytes = r.bytes;
-                  f.fatti.push(p.v.label);
+                  f.fatti.push(p.label);
                 }
                 if (r.nota) f.note.push(r.nota);
-                if (f.oscurato && !f.oscurato.visto) break; // si guarda, poi si va avanti
+                await tick();
               }
-              await tick();
-            }
-          } catch (e) {
-            if (e?.cancel || Busy.cancelled) throw e;
-            console.warn('stessi passaggi', f.nome, e);
-            f.errore = e.message || 'non riuscito';
-            errori.push(`${f.nome} (${passi[Math.min(f.k, passi.length - 1)].v.label}: ${f.errore})`);
-          }
+            },
+          );
         }
         bene = true;
       } finally {
@@ -90,9 +120,15 @@ async function avanti(file, passi, errori) {
         motori.chiudi();
       }
     },
-    { cancellable: true, tool: passi[0].v.tool, subject: plural(file.length, 'PDF', 'PDF'), onCancel: () => motori.chiudi() },
+    { cancellable: true, tool: passi[0].tool, subject: plural(file.length, 'PDF', 'PDF'), onCancel: () => motori.chiudi() },
   );
   return bene;
+}
+// un file oscurato e guardato
+function fine(f, passo) {
+  const { oscurato: o } = f;
+  if (f.bytes === o.prima) f.note.push('nessun dato da oscurare');
+  else f.fatti.push(passo.label);
 }
 
 // il lavoro può essere finito mentre si faceva altro: la finestra si apre quando non copre niente
@@ -100,7 +136,9 @@ async function quandoLibero() {
   while (OPEN_MODALS.size || Busy.el) await new Promise(r => setTimeout(r, 400));
 }
 
-export async function rifaiSu(scelti, passi) {
+/* passi.nome: il documento su cui sono stati fatti, o passi.ricetta: il nome della ricetta. scrivi(outs) → che cosa dire: i file
+   vanno anche nella cartella da cui vengono */
+export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
   const troppi = scelti.length - MASSIMO,
     { file, errori } = await apriTutti([...scelti].slice(0, MASSIMO));
   while (file.some(f => !f.errore)) {
@@ -108,7 +146,9 @@ export async function rifaiSu(scelti, passi) {
     await quandoLibero();
     const daVedere = file.filter(f => !f.errore && f.oscurato && !f.oscurato.visto);
     if (daVedere.length && !(await controlla(daVedere))) return null;
-    if (!file.some(f => !f.errore && (f.k < passi.length || f.oscurato?.corretto))) break;
+    // riguardato senza cambiare niente: il file oscurato è già pronto
+    for (const f of daVedere) if (!f.oscurato.daFare) fine(f, passi[f.k - 1]);
+    if (!file.some(f => !f.errore && (f.k < passi.length || f.oscurato?.daFare))) break;
   }
   const buoni = file.filter(f => !f.errore);
   if (!buoni.length) {
@@ -122,11 +162,14 @@ export async function rifaiSu(scelti, passi) {
       info: [f.fatti.length ? '' : 'niente da cambiare', ...f.note, f.oscurato?.avviso].filter(Boolean).join(' · '),
     })),
     avvisi = buoni.filter(f => f.oscurato?.avviso);
+  const { ricetta } = passi,
+    scritti = await scrivi?.(outs);
   showResult(outs, {
-    title: buoni.length === 1 ? 'PDF pronto' : `${buoni.length} PDF pronti`,
-    zipName: 'stessi-passaggi.zip',
+    title: (ricetta ? `${ricetta}: ` : '') + (buoni.length === 1 ? 'PDF pronto' : `${buoni.length} PDF pronti`),
+    zipName: ricetta ? `${ricetta.replace(/[\\/:*?"<>|]+/g, '-')}.zip` : 'stessi-passaggi.zip',
     note: [
-      `Stessi passaggi di «${passi.nome}»: ${passi.map(p => p.v.label.replace(/^[A-Z](?=[a-zà-ù])/, c => c.toLowerCase())).join(', ')}.`,
+      scritti,
+      `${ricetta ? `Passaggi della ricetta «${ricetta}»` : `Stessi passaggi di «${passi.nome}»`}: ${passi.map(p => p.label.replace(/^[A-Z](?=[a-zà-ù])/, c => c.toLowerCase())).join(', ')}.`,
       troppi > 0 ? `Ho preso i primi ${MASSIMO} file: ${troppi === 1 ? 'ne resta fuori uno' : `ne restano fuori ${troppi}`}.` : '',
       errori.length ? `Non riusciti: ${errori.join('; ')}.` : '',
       avvisi.length ? `Da ricontrollare: in ${avvisi.map(f => `«${f.nome}»`).join(', ')} un dato oscurato si legge ancora.` : '',
@@ -139,43 +182,140 @@ export async function rifaiSu(scelti, passi) {
   return outs;
 }
 
-/* la finestra: che cosa si ripete, che cosa no e perché, poi i file (scelti o trascinati) */
-export async function altriFile() {
+/* ---------- ricette con le proprie scelte: i passaggi, con i loro dati, in questo browser ---------- */
+const chiave = id => 'ricetta:' + id;
+async function salva(nome, passi) {
+  const { RicetteCorpo: R } = await carica('RicetteCorpo'),
+    l = passi.map(({ tipo, label, tool, che, dati }) => ({ tipo, label, tool, che, dati: tipo === 'oscura' ? senzaDati(dati) : dati })),
+    r = R.save({ name: nome, steps: [], fatti: l.map(({ label, tool, che }) => ({ label, tool, che })) });
+  try {
+    await Store.put('ripresa', l, chiave(r.id));
+  } catch (e) {
+    R.remove(r.id);
+    throw e;
+  }
+  Store.persist();
+  return r;
+}
+export const Salvate = {
+  chiave,
+  leggi: id => Store.get('ripresa', chiave(id)),
+  // quali: i passaggi che restano (numeri d'ordine)
+  tieni: async (id, quali) => {
+    const l = await Salvate.leggi(id);
+    await Store.put(
+      'ripresa',
+      quali.map(i => l[i]),
+      chiave(id),
+    );
+  },
+  copia: async (da, a) => Store.put('ripresa', await Salvate.leggi(da), chiave(a)),
+  via: id => Store.del('ripresa', chiave(id)),
+  async esegui(r, file, opz) {
+    const l = await Salvate.leggi(r.id);
+    if (!l?.length) throw new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
+    return rifaiSu(file, Object.assign(l.map(pronto), { ricetta: r.name }), opz);
+  },
+};
+
+/* la finestra: che cosa si ripete, che cosa no e perché, poi i file (scelti o trascinati) o il nome della ricetta.
+   ricetta: si apre per salvare */
+export async function altriFile({ ricetta = false } = {}) {
   if (Stato.strumento && Flow.dirty() && !(await Flow.applyPending(null))) return;
   const { si, no } = (await withBusy('Guardo i passaggi…', () => preparaPassi(Flow.pila()), { dopo: 300 })) || { si: [], no: [] };
   if (!Flow.active()) return;
   const via = new Set(),
+    tenuti = () => si.filter(p => !via.has(p)),
+    minuscola = t => t.replace(/^[A-Z](?=[a-zà-ù])/, c => c.toLowerCase()),
     campo = h('input', { type: 'file', accept: '.pdf,.p7m,application/pdf', multiple: true, hidden: true, onchange: () => parti(campo.files) }),
     scegli = h('button', { type: 'button', class: 'btn primary', onclick: () => campo.click() }, ic('file', 16), 'Scegli i PDF'),
     parti = scelti => {
       const l = [...scelti].filter(f => /\.(pdf|p7m)$/i.test(f.name) || f.type === 'application/pdf'),
-        passi = si.filter(p => !via.has(p));
+        passi = tenuti();
       if (!passi.length || !scelti.length) return;
       if (!l.length) return toast('Servono file PDF', 'error');
       m.close();
       rifaiSu(l, Object.assign(passi, { nome: Flow.current().name })).catch(e => Errors.show(e));
     };
+  // il nome proposto dice i passaggi; se lo si scrive, resta quello
+  let scritto = false;
+  const titolo = h('h3', {}),
+    testo = h('p', { class: 'muted small', style: { margin: '4px 0 14px' } }),
+    nome = h('input', { class: 'input', maxlength: 60, oninput: () => (scritto = true), onkeydown: e => e.key === 'Enter' && salvala() }),
+    parole = h('p', { class: 'hint', style: { margin: '10px 0 0' } }),
+    nomeBox = h(
+      'div',
+      { style: { marginTop: '16px' } },
+      h('label', { style: { display: 'grid', gap: '6px', fontWeight: 600 } }, 'Nome della ricetta', nome),
+      parole,
+    ),
+    trascina = IS_TOUCH ? null : h('span', { class: 'muted small', style: { marginRight: 'auto' } }, 'Puoi anche trascinarli qui'),
+    inRicetta = h('button', { type: 'button', class: 'btn', onclick: () => (ricetta ? salvala() : modo(true)) }, ic('recipe', 16), h('span'));
+  async function salvala() {
+    const n = nome.value.trim();
+    if (!n) return (nome.focus(), toast('Dai un nome alla ricetta', 'error'));
+    if (inRicetta.disabled) return;
+    inRicetta.disabled = true;
+    try {
+      const r = await salva(n, tenuti());
+      m.close();
+      toast(`Ricetta «${r.name}» salvata: la trovi in «Ricette», pronta per altri file`);
+    } catch (e) {
+      inRicetta.disabled = false;
+      Errors.show(e);
+    }
+  }
+  function modo(si1) {
+    ricetta = si1 && !!si.length;
+    titolo.textContent = ricetta ? 'Salva come ricetta' : 'Stessi passaggi su altri PDF';
+    testo.textContent = !si.length
+      ? 'I passaggi fatti finora valgono solo per questo documento. Si possono ripetere numeri di pagina, filigrana, compressione, PDF/A, OCR, Impagina, Migliora, Oscura e le pagine girate o tolte.'
+      : ricetta
+        ? 'Un altro giorno la applichi ad altri file senza riaprire questo documento. Le scelte restano su questo dispositivo.'
+        : `Scegli fino a ${MASSIMO} file: ognuno esce come se l’avessi fatto a mano, con le tue scelte. Il documento aperto e i file scelti non cambiano.`;
+    nomeBox.hidden = !ricetta;
+    scegli.hidden = ricetta;
+    if (trascina) trascina.hidden = ricetta;
+    inRicetta.classList.toggle('primary', ricetta);
+    inRicetta.lastChild.textContent = ricetta ? 'Salva la ricetta' : 'Salva come ricetta';
+    aggiorna();
+    if (ricetta) requestAnimationFrame(() => nome.focus());
+  }
+  function aggiorna() {
+    const l = tenuti(),
+      dette = l.flatMap(p => p.dati.parole || []);
+    scegli.disabled = inRicetta.disabled = !l.length;
+    if (!scritto) {
+      // «Aggiunte con Modifica: 1 immagine» → «Aggiunte con Modifica»
+      const t = l
+        .map(p => p.label.split(':')[0])
+        .map((n, i) => (i ? minuscola(n) : n))
+        .join(', ');
+      nome.value = t.length > 60 ? t.slice(0, 58).replace(/,?\s*\S*$/, '…') : t;
+    }
+    parole.hidden = !dette.length;
+    parole.textContent = dette.length
+      ? `${dette.length === 1 ? 'La parola scelta' : 'Le parole scelte'} in Oscura (${dette
+          .slice(0, 3)
+          .map(t => `«${t.length > 30 ? t.slice(0, 28) + '…' : t}»`)
+          .join(', ')}${dette.length > 3 ? '…' : ''}) ${dette.length === 1 ? 'resta scritta' : 'restano scritte'} nella ricetta.`
+      : '';
+  }
   const m = modal(
     [
-      h('h3', {}, 'Stessi passaggi su altri PDF'),
-      h(
-        'p',
-        { class: 'muted small', style: { margin: '4px 0 14px' } },
-        si.length
-          ? `Scegli fino a ${MASSIMO} file: ognuno esce come se l’avessi fatto a mano, con le tue scelte. Il documento aperto e i file scelti non cambiano.`
-          : 'I passaggi fatti finora valgono solo per questo documento. Si possono ripetere numeri di pagina, filigrana, compressione, PDF/A, OCR, Impagina, Migliora, Oscura e le pagine girate o tolte.',
-      ),
+      titolo,
+      testo,
       si.length
         ? h(
             'div',
             { style: { display: 'grid', gap: '10px' }, role: 'group', 'aria-label': 'Passaggi da ripetere' },
             si.map(p =>
               checkbox(
-                p.v.label,
+                p.label,
                 true,
                 on => {
                   on ? via.delete(p) : via.add(p);
-                  scegli.disabled = via.size === si.length;
+                  aggiorna();
                 },
                 p.che,
               ),
@@ -187,21 +327,22 @@ export async function altriFile() {
             'div',
             { class: 'hint', style: { marginTop: '14px' } },
             h('b', {}, 'Non si ripetono'),
-            no.map(p => h('div', {}, `${p.v.label}: ${p.perche}`)),
+            no.map(p => h('div', {}, `${p.label}: ${p.perche}`)),
           )
         : null,
+      nomeBox,
       campo,
       h(
         'div',
         { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: '16px' } },
-        si.length && !IS_TOUCH ? h('span', { class: 'muted small', style: { marginRight: 'auto' } }, 'Puoi anche trascinarli qui') : null,
-        si.length ? scegli : h('button', { type: 'button', class: 'btn', onclick: () => m.close() }, 'Ho capito'),
+        ...(si.length ? [trascina, inRicetta, scegli] : [h('button', { type: 'button', class: 'btn', onclick: () => m.close() }, 'Ho capito')]),
       ),
     ],
-    { width: 520 },
+    { width: 560 },
   );
-  const box = scegli.closest('.modal');
-  if (!box) return;
+  modo(ricetta);
+  const box = titolo.closest('.modal');
+  if (!box || !si.length) return;
   for (const t of ['dragover', 'drop'])
     box.addEventListener(t, e => {
       if (!e.dataTransfer?.types.includes('Files')) return;
@@ -209,5 +350,5 @@ export async function altriFile() {
       e.stopPropagation();
       if (t === 'drop') parti(e.dataTransfer.files);
     });
-  requestAnimationFrame(() => scegli.focus());
+  if (!ricetta) requestAnimationFrame(() => scegli.focus());
 }

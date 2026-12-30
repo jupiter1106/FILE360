@@ -7,6 +7,7 @@ import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } fro
 import { filesFromDrop, onLeave } from './navigazione.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { AutoName, embedImageFile } from './risultato.js';
+import { TOOLS } from './strumenti-elenco.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ricette.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ricette');
 /* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
@@ -292,9 +293,11 @@ export const RicetteCorpo = (() => {
   }
   function remove(id) {
     store(list().filter(r => r.id !== id));
-    Store.del('ripresa', 'dir:' + id).catch(() => {});
+    for (const k of ['dir:', 'ricetta:']) Store.del('ripresa', k + id).catch(() => {});
   }
-  const stepsText = r => r.steps.map(s => S[s.id]?.label || s.id).join(' → ');
+  // una ricetta fatta dai passaggi di un documento (altri-file.js): le scelte sono con lei, qui solo i nomi
+  const Salvate = () => carica('Salvate').then(m => m.Salvate);
+  const stepsText = r => r.fatti?.map(p => p.label).join(' → ') || r.steps.map(s => S[s.id]?.label || s.id).join(' → ');
 
   /* —— esecuzione —— */
   const pad = n => String(n).padStart(2, '0');
@@ -676,12 +679,55 @@ export const RicetteCorpo = (() => {
     });
   }
   // esecuzione completa: chiede i segreti, lavora in coda (con barra e tempo rimanente), consegna
+  // i risultati anche in una sottocartella → che cosa dire
+  async function inCartella(dir, r, outs) {
+    try {
+      const sub = `file360 - ${fill(r.name)} - ${fill('{data}')} ${pad(new Date().getHours())}${pad(new Date().getMinutes())}`;
+      await writeOut(dir, sub, outs);
+      return `Salvati anche nella cartella «${dir.name}/${sub}».`;
+    } catch (e) {
+      return `Non è stato possibile scrivere nella cartella (${Errors.explain(e).text}): scaricali da qui.`;
+    }
+  }
+  function contata(id) {
+    const all = list(),
+      rec = all.find(x => x.id === id);
+    if (!rec) return;
+    rec.runs = (rec.runs || 0) + 1;
+    rec.last = Date.now();
+    store(all);
+  }
+  // le foto diventano PDF, come nelle altre ricette
+  async function eseguiFatti(r, files, scrivi) {
+    try {
+      const S1 = await Salvate(),
+        pdf = [];
+      if (files.some(isImage))
+        await withBusy('Preparo i file…', async () => {
+          for (const f of files) {
+            if (!isImage(f)) pdf.push(f);
+            else
+              try {
+                const d = await toPdf(f);
+                pdf.push(new File([d.bytes], d.name + '.pdf', { type: 'application/pdf' }));
+              } catch (e) {
+                toast(`${f.name}: ${Errors.explain(e).text}`, 'error');
+              }
+          }
+        });
+      else pdf.push(...files);
+      if (pdf.length && (await S1.esegui(r, pdf, { scrivi }))) contata(r.id);
+    } catch (e) {
+      Errors.show(e);
+    }
+  }
   async function execute(r, files, { dir = null, toDir = false } = {}) {
     if (!files.length) return toast('Nessun file da elaborare', 'error');
+    Stato.input = [...files];
+    if (r.fatti) return eseguiFatti(r, files, toDir && dir ? outs => inCartella(dir, r, outs) : null);
     const sec = await askSecrets(r);
     if (!sec) return;
     const notes = [];
-    Stato.input = [...files];
     const outs = await withBusy(`Ricetta «${r.name}»…`, () => run(r, files, { ...sec, notes }), {
       job: true,
       cancellable: true,
@@ -689,23 +735,9 @@ export const RicetteCorpo = (() => {
       bytes: files.reduce((a, f) => a + f.size, 0),
     });
     if (!outs) return;
-    const all = list();
-    const rec = all.find(x => x.id === r.id);
-    if (rec) {
-      rec.runs = (rec.runs || 0) + 1;
-      rec.last = Date.now();
-      store(all);
-    }
+    contata(r.id);
     let note = notes.join(' ');
-    if (toDir && dir) {
-      try {
-        const sub = `file360 - ${fill(r.name)} - ${fill('{data}')} ${pad(new Date().getHours())}${pad(new Date().getMinutes())}`;
-        await writeOut(dir, sub, outs);
-        note = `Salvati anche nella cartella «${dir.name}/${sub}». ` + note;
-      } catch (e) {
-        note = `Non è stato possibile scrivere nella cartella (${Errors.explain(e).text}): scaricali da qui. ` + note;
-      }
-    }
+    if (toDir && dir) note = `${await inCartella(dir, r, outs)} ${note}`;
     showResult(outs, {
       title: outs.length > 1 ? `Ricetta «${r.name}»: file pronti` : `Ricetta «${r.name}»: file pronto`,
       zipName: fill(r.name) + '.zip',
@@ -715,7 +747,85 @@ export const RicetteCorpo = (() => {
   }
 
   /* —— editor —— */
+  // le scelte si cambiano rifacendo i passaggi su un documento: qui il nome e i passaggi da togliere
+  function editorFatti(r, onSaved) {
+    let l = r.fatti.map((p, i) => ({ ...p, i }));
+    const nome = h('input', { class: 'input rc-name', value: r.name, maxlength: 60 }),
+      passi = h('div', { class: 'rc-steps' }),
+      disegna = () =>
+        passi.replaceChildren(
+          ...l.map((p, k) =>
+            h(
+              'div',
+              { class: 'rc-step' },
+              h(
+                'div',
+                { class: 'rc-sh' },
+                h('span', { class: 'as-n' }, k + 1),
+                h('span', { class: 'as-si' }, ic(TOOLS[p.tool]?.icon || 'file', 16)),
+                h('span', { class: 'rc-ct' }, h('b', {}, p.label), p.che ? h('span', { class: 'muted small' }, p.che) : null),
+                h(
+                  'span',
+                  { class: 'rc-sa', style: { marginLeft: 'auto' } },
+                  l.length > 1
+                    ? iconBtn('x', `Togli il passaggio: ${p.label}`, () => {
+                        l = l.filter(x => x !== p);
+                        disegna();
+                      })
+                    : null,
+                ),
+              ),
+            ),
+          ),
+        );
+    const m = modal(
+      [
+        h('h3', {}, 'Modifica la ricetta'),
+        h('label', { style: { display: 'grid', gap: '6px', fontWeight: 600 } }, 'Nome', nome),
+        h('div', { class: 'sec-t', style: { marginTop: '16px' } }, 'Passaggi'),
+        passi,
+        h('p', { class: 'muted small' }, 'Per cambiare le scelte di un passaggio, rifallo su un documento e salva di nuovo la ricetta.'),
+        h(
+          'div',
+          { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '14px' } },
+          h('button', { class: 'btn', onclick: () => m.close() }, 'Annulla'),
+          h(
+            'button',
+            {
+              class: 'btn primary rc-save',
+              onclick: async () => {
+                const n = nome.value.trim();
+                if (!n) {
+                  nome.focus();
+                  return toast('Dai un nome alla ricetta', 'error');
+                }
+                try {
+                  if (l.length < r.fatti.length)
+                    await (
+                      await Salvate()
+                    ).tieni(
+                      r.id,
+                      l.map(p => p.i),
+                    );
+                  const saved = save({ ...r, name: n, fatti: l.map(({ i, ...p }) => p) });
+                  m.close();
+                  toast(`Ricetta «${saved.name}» salvata`);
+                  onSaved?.(saved);
+                } catch (e) {
+                  Errors.show(e);
+                }
+              },
+            },
+            'Salva la ricetta',
+          ),
+        ),
+      ],
+      { width: 560 },
+    );
+    disegna();
+  }
   function editor(r0, onSaved) {
+    if (r0?.fatti) return editorFatti(r0, onSaved);
     const r = r0 ? JSON.parse(JSON.stringify(r0)) : { name: '', steps: [] };
     r.steps = r.steps.filter(s => S[s.id]).map(s => ({ id: s.id, p: { ...S[s.id].def, ...(s.p || {}) } }));
     const nameIn = h('input', {
@@ -1084,13 +1194,22 @@ export const RicetteCorpo = (() => {
                         r.runs
                           ? `Eseguita ${plural(r.runs, 'volta', 'volte')}${r.last ? ' · l’ultima il ' + new Date(r.last).toLocaleDateString('it-IT') : ''}`
                           : 'Mai eseguita',
+                        r.fatti ? ' · con le tue scelte, fino a 20 file' : '',
                       ),
                     ),
                   ),
                   h(
                     'div',
                     { class: 'rc-chips' },
-                    r.steps.map((s, k) => h('span', { class: 'rc-chip' }, h('i', {}, k + 1), ic(S[s.id]?.icon || 'file', 13), S[s.id]?.label || s.id)),
+                    (r.fatti || r.steps).map((s, k) =>
+                      h(
+                        'span',
+                        { class: 'rc-chip', title: s.che || null },
+                        h('i', {}, k + 1),
+                        ic((r.fatti ? TOOLS[s.tool] : S[s.id])?.icon || 'file', 13),
+                        r.fatti ? s.label : S[s.id]?.label || s.id,
+                      ),
+                    ),
                   ),
                   h(
                     'div',
@@ -1133,8 +1252,9 @@ export const RicetteCorpo = (() => {
                       : null,
                     h('span', { style: { flex: 1 } }),
                     iconBtn('edit', 'Modifica', () => editor(r, draw)),
-                    iconBtn('copy', 'Duplica', () => {
-                      save({ ...r, id: null, name: r.name + ' (copia)', runs: 0, last: null });
+                    iconBtn('copy', 'Duplica', async () => {
+                      const c = save({ ...r, id: null, name: r.name + ' (copia)', runs: 0, last: null });
+                      if (r.fatti) await (await Salvate()).copia(r.id, c.id).catch(e => Errors.show(e));
                     }),
                     iconBtn('trash', 'Elimina', () => {
                       remove(r.id);
@@ -1153,7 +1273,7 @@ export const RicetteCorpo = (() => {
                 h(
                   'span',
                   { class: 'muted small' },
-                  'Una ricetta è una sequenza di passaggi che fai spesso: la salvi una volta e poi la rilanci su file o su un’intera cartella con un clic.',
+                  'Una ricetta è una sequenza di passaggi che fai spesso: la salvi una volta e poi la rilanci su file o su un’intera cartella con un clic. Puoi crearla qui o dai passaggi già fatti su un documento.',
                 ),
               ),
             ]),

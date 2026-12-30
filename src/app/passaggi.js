@@ -1,5 +1,5 @@
 import { Scelte, pdfWithPages } from './attrezzi-pdf.js';
-import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast } from './avvio.js';
+import { Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toast } from './avvio.js';
 import { Flow, Preview, changed, docAttivo } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -10,7 +10,6 @@ import { rifatto, siRifa } from './passaggi/rifatti.js';
 import { metti, paginePortate, portaStato, rimetti } from './passaggi/stati.js';
 import { DI_PAGINE, mappaPagine, unisci } from './passaggi/unione.js';
 import { fermaVicini, lasciaVicini, preparaVicini, teleDi } from './passaggi/vicini.js';
-import { Ricette } from './ricette-cloud-attivita.js';
 /* =====================================================================
    I passaggi del documento (fase 5 della fusione degli strumenti).
    Ogni modifica applicata è un gradino: ci si torna, se ne toglie uno in mezzo o lo si cambia, e quelli dopo restano.
@@ -200,7 +199,10 @@ async function applica(l, nome, opz) {
   s.cur = s.versions.indexOf(r.base);
   s.cima = r.base;
   for (const x of r.fatte) {
-    Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato, comando: x.di.comando });
+    // con le stesse pagine sotto, ciò che si è aggiunto si può ancora ripetere su altri file
+    if (x.di.aggiunte) await Flow.current().letta;
+    const aggiunte = x.di.aggiunte?.N === Flow.current().pages ? x.di.aggiunte : null;
+    Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato, comando: x.di.comando, aggiunte });
     if (x.controlla?.length) Flow.current().controlla = x.controlla;
     nuove.set(x.di, Flow.current());
   }
@@ -328,20 +330,9 @@ async function riporta() {
 }
 
 /* ---------- l'elenco, con quello che si può fare su ognuno ---------- */
-// i passaggi che una ricetta sa ripetere
-const RICETTA = {
-  comprimi: ['compress', { mode: 'media' }],
-  ocr: ['ocr', {}],
-  pdfa: ['pdfa', { part: 1 }],
-  numeri: ['numbers', {}],
-  impagina: ['a4', {}],
-};
 const nomeDi = v => (S().versions[0] === v ? v.name : `${stripExt(v.name)}-v${Flow.numero(v)}.pdf`);
 async function elenco() {
-  await Ricette.corpo().catch(() => {});
-  if (!S()) return;
-  const R = Moduli.RicetteCorpo,
-    l = Flow.pila(),
+  const l = Flow.pila(),
     qui = Flow.current(),
     altre = S().versions.filter(v => !l.includes(v));
   let m;
@@ -392,10 +383,6 @@ async function elenco() {
         ),
       ),
     );
-  const passi = l
-    .map(v => RICETTA[v.tool])
-    .filter(x => x && R)
-    .map(([id, p]) => ({ id, p: { ...R.STEPS[id]?.def, ...p } }));
   m = modal(
     [
       h('h3', {}, 'Passaggi del documento'),
@@ -419,23 +406,20 @@ async function elenco() {
             { class: 'ver-rec' },
             h('span', { class: 'muted small' }, 'Ti servono gli stessi passaggi su altri file, con le stesse scelte?'),
             h(
-              'button',
-              { type: 'button', class: 'btn sm', onclick: poi(() => carica('altriFile').then(M => M.altriFile())) },
-              ic('layers', 15),
-              'Rifai su altri PDF',
-            ),
-          )
-        : null,
-      passi.length
-        ? h(
-            'div',
-            { class: 'ver-rec' },
-            h('span', { class: 'muted small' }, `Rifai spesso questi passaggi (${passi.map(x => R.STEPS[x.id].label.toLowerCase()).join(', ')})?`),
-            h(
-              'button',
-              { class: 'btn sm', onclick: poi(() => Ricette.editor({ name: '', steps: passi }, () => toast('La trovi in «Ricette»'))) },
-              ic('recipe', 15),
-              'Salvali come ricetta',
+              'span',
+              { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+              h(
+                'button',
+                { type: 'button', class: 'btn sm', onclick: poi(() => carica('altriFile').then(M => M.altriFile())) },
+                ic('layers', 15),
+                'Rifai su altri PDF',
+              ),
+              h(
+                'button',
+                { type: 'button', class: 'btn sm', onclick: poi(() => carica('altriFile').then(M => M.altriFile({ ricetta: true }))) },
+                ic('recipe', 15),
+                'Salvali come ricetta',
+              ),
             ),
           )
         : null,

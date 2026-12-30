@@ -6,6 +6,7 @@ import { IMG_ACCEPT, IS_ARTIFACT, aggiungiStile, h, ic } from './fondamenta.js';
 import { Incolla } from './incolla.js';
 import { Busy, withBusy } from './lavori.js';
 import { prendiIntento, sapFare } from './menu-pagina.js';
+import { modificaAggiunte } from './modifica/aggiunte.js';
 import { modificaBarra } from './modifica/barra.js';
 import { DA_FILE_ACCEPT, modificaDaFile } from './modifica/da-file.js';
 import { modificaDisegno } from './modifica/disegno.js';
@@ -53,6 +54,7 @@ export async function startEdit(stage, files) {
   modificaDaFile(md);
   modificaPannello(md);
   modificaRipresa(md);
+  modificaAggiunte(md);
 
   let doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');

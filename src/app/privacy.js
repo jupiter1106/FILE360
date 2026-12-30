@@ -182,11 +182,16 @@ export const Privacy = (() => {
       Moduli.OcrPool?.clear();
     } catch {}
   };
+  // le scelte salvate con una ricetta (altri-file.js) vanno via con le ricette, il resto con i progetti
+  async function clearRipresa(ricette) {
+    const ks = (await Store.keys('ripresa')).filter(k => String(k).startsWith('ricetta:') === ricette);
+    if (ks.length) await Store.batch('ripresa', o => ks.forEach(k => o.delete(k)));
+  }
   async function clearProjects() {
     try {
       await Store.clear('progetti');
       await Store.clear('blobs');
-      await Store.clear('ripresa');
+      await clearRipresa(false);
     } catch (e) {
       console.warn(e);
     }
@@ -203,6 +208,7 @@ export const Privacy = (() => {
     plain.clear();
   }
   function clearPrefs() {
+    clearRipresa(true).catch(() => {});
     const ks = [];
     try {
       for (let i = 0; i < localStorage.length; i++) {
