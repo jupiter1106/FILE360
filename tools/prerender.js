@@ -41,6 +41,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';
       const main = document.querySelector('#main').cloneNode(true);
       main.querySelectorAll('canvas').forEach(c => c.remove());
+      // dell'animazione accanto al riquadro del file resta la cornice: le scene sono disegnate dal loro stile, che arriva col modulo
+      main.querySelectorAll('.pv-stage, .pv-cap').forEach(c => c.replaceChildren());
       main.querySelectorAll(':scope > .riposo').forEach(c => c.remove());   // la home tenuta da parte (nascosta) dopo l'apertura dello strumento   // disegni e anteprime animate: li rifà il codice
       return { title: document.title, desc: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href || '',
         ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('b-orb') };

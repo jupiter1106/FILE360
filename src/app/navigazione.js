@@ -143,12 +143,28 @@ export function nav(id) {
 const CON_LO_STRUMENTO = ['Promo', 'Loader', 'SEO_TESTI', 'showResultNow'];
 // e, con un documento aperto o i file passati da un altro strumento, lo spazio di lavoro (menu degli strumenti e barra)
 const conLoStrumento = pre => (Flow.inSpazio() || pre?._aperti ? [...CON_LO_STRUMENTO, 'SpazioLavoro'] : CON_LO_STRUMENTO);
+// la pagina dello strumento aperta da un link è già disegnata (tools/prerender.js): finché animazione e testi non arrivano la
+// schermata viva tiene i suoi (titolo, cornice dell'animazione, sezione «Come funziona»), così nulla si muove
+const giaDisegnata = id => {
+  const p = PATH_MODE && !route.started && location.pathname === urlFor(id) ? document.querySelector('#main > .tool') : null;
+  return p?.querySelector('.dz-wrap > .dropzone') ? p : null;
+};
+const titoloDi = id => (IS_SITE && SEO.P[id]?.h1) || TOOLS[id].title;
+const nonArrivato = (e, riprova) => [
+  h('span', {}, e.message || 'Impossibile scaricare lo strumento.'),
+  h('button', { type: 'button', class: 'btn primary', onclick: riprova }, 'Riprova'),
+];
 export function openTool(id, preload, { fresh = false } = {}) {
-  const fn = TOOLS[id]?.avvio;
-  // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta): la cornice subito, lo strumento appena
-  // il codice c'è; la pagina non si ferma mai ad aspettare la rete. Le librerie di base (LIBRERIE_DEGLI_STRUMENTI) non
-  // ritardano il disegno: si preparano mentre lo strumento è a schermo e il lavoro (begin) parte solo quando ci sono
-  if (!carica.pronto(fn, ...conLoStrumento(preload))) {
+  const fn = TOOLS[id]?.avvio,
+    codice = [fn, ...conLoStrumento(preload)],
+    inArrivo = !carica.pronto(...codice),
+    disegnata = inArrivo ? giaDisegnata(id) : null;
+  // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta) e la pagina non si ferma mai ad aspettare
+  // la rete. Senza un file da aprire si mostra subito il riquadro per sceglierlo, che non ha bisogno di quel codice: lo
+  // aspetta il lavoro (begin). Altrimenti la cornice, e lo strumento appena il codice c'è. Le librerie di base
+  // (LIBRERIE_DEGLI_STRUMENTI) non ritardano il disegno: si preparano mentre lo strumento è a schermo, le aspetta begin
+  const riquadroSubito = !preload && !TOOLS[id].resume && !Flow.active() && (disegnata || carica.pronto(...CON_LO_STRUMENTO));
+  if (inArrivo && !riquadroSubito) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
@@ -188,7 +204,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
       if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
-    carica(fn, ...conLoStrumento(preload)).then(
+    carica(...codice).then(
       () => {
         if (Stato.gen === g) openTool(id, preload, { fresh });
       },
@@ -197,18 +213,14 @@ export function openTool(id, preload, { fresh = false } = {}) {
         $('#main .tool')?.removeAttribute('aria-busy');
         const a = $('#main .tool-attesa');
         a?.removeAttribute('hidden');
-        a?.replaceChildren(
-          h('span', {}, e.message || 'Impossibile scaricare lo strumento.'),
-          h('button', { type: 'button', class: 'btn primary', onclick: () => openTool(id, preload, { fresh }) }, 'Riprova'),
-        );
+        a?.replaceChildren(...nonArrivato(e, () => openTool(id, preload, { fresh })));
       },
     );
     return;
   }
-  const avvia = carica.subito(fn)[fn];
-  warmLibs(id);
+  if (!inArrivo) warmLibs(id);
   runCleanups();
-  Stato.gen++;
+  const aperto = ++Stato.gen;
   document.querySelectorAll('#toasts .toast.act').forEach(t => t.remove());
   const t = TOOLS[id];
   Stato.strumento = id;
@@ -220,7 +232,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
   if (typeof Scoperta !== 'undefined') Scoperta.apri(id);
   Flow.onOpen(id);
   if (!preload && !fresh) preload = Flow.preloadFor(id);
-  setMeta(id);
+  if (!disegnata) setMeta(id);
   const main = $('#main');
   const stage = h('div', { class: 'stage' });
   const changeBtn = h(
@@ -269,7 +281,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
           )
         : null,
       h('div', { class: 't-ic' }, ic(t.icon, 22)),
-      h('div', { class: 'th-text' }, h('h1', {}, (IS_SITE && SEO.P[id] && SEO.P[id].h1) || t.title), h('p', { title: t.desc }, t.desc)),
+      h('div', { class: 'th-text' }, h('h1', {}, disegnata?.querySelector('h1')?.textContent || titoloDi(id)), h('p', { title: t.desc }, t.desc)),
       famTabs(id),
       typeof Favs !== 'undefined'
         ? (() => {
@@ -325,10 +337,42 @@ export function openTool(id, preload, { fresh = false } = {}) {
     ro.observe(barSlot);
     onLeave(() => ro.disconnect());
   }
-  const seoBox = seoTool(id);
-  const withDz = () => [dropzone(t, begin), seoBox].filter(Boolean);
+  let seoBox = (disegnata && disegnata.querySelector('.seo-tool')) || seoTool(id);
+  const withDz = () => [dropzone(t, begin, disegnata), seoBox].filter(Boolean);
+  let iniziato = false;
+  if (disegnata)
+    carica('Promo', 'SEO_TESTI').then(
+      ({ Promo }) => {
+        if (Stato.gen !== aperto) return;
+        setMeta(id);
+        const seo = seoTool(id),
+          pv = stage.querySelector('.dz-wrap .pv'),
+          viva = pv && Promo.card(id, t);
+        if (seo && seoBox?.isConnected) seoBox.replaceWith(seo);
+        seoBox = seo;
+        if (!viva) return;
+        viva.style.animation = 'none'; // la cornice c'è già: non rientra
+        pv.replaceWith(viva);
+      },
+      () => {},
+    );
+  if (inArrivo) {
+    // (data-arriva: i moduli del sottofondo lasciano la rete al codice dello strumento, carica.inSottofondo)
+    view.dataset.arriva = '';
+    carica(...codice)
+      .then(
+        () => Stato.gen === aperto && warmLibs(id),
+        // senza rete il codice non arriva: lo si dice subito, senza far scegliere un file che non si potrebbe lavorare
+        e => {
+          if (Stato.gen === aperto && !iniziato)
+            stage.replaceChildren(h('div', { class: 'tool-attesa', role: 'status' }, ...nonArrivato(e, () => openTool(id, preload, { fresh }))));
+        },
+      )
+      .finally(() => delete view.dataset.arriva);
+  }
   const begin = async files => {
     const gen = Stato.gen;
+    iniziato = true;
     Stato.soggetto = files.length === 1 ? files[0]?.name || '' : files.length > 1 ? `${files.length} file` : '';
     Stato.input = [...files];
     if (!files._fromSession && typeof Counter !== 'undefined') Counter.files(files);
@@ -337,7 +381,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
     try {
       // ogni strumento lavora con le librerie di base pronte (scrivere PDF, ZIP e Office, decomprimere): il suo codice può
       // usarle anche in funzioni sincrone. Di solito sono già pronte (warmLibs le prepara appena lo strumento è a schermo)
-      if (!pronte(...LIBRERIE_DEGLI_STRUMENTI)) {
+      if (!pronte(...LIBRERIE_DEGLI_STRUMENTI) || !carica.pronto(...codice)) {
         // l'attesa si vede (senza prendere il posto di un lavoro in secondo piano) solo se dura
         let vista = false;
         const vedi = setTimeout(() => {
@@ -347,7 +391,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
           }
         }, 150);
         try {
-          await librerie(...LIBRERIE_DEGLI_STRUMENTI);
+          await Promise.all([carica(...codice), librerie(...LIBRERIE_DEGLI_STRUMENTI)]);
         } finally {
           clearTimeout(vedi);
           if (vista && !Busy.job) Busy.hide();
@@ -411,7 +455,7 @@ export function openTool(id, preload, { fresh = false } = {}) {
           );
         throw e;
       }
-      await avvia(stage, files, t, t.opz);
+      await carica.subito(fn)[fn](stage, files, t, t.opz);
       if (gen === Stato.gen && stage.querySelector('.ws') && !t.resume) changeBtn.hidden = false; // chi riprende il lavoro (Fatture) ha già «Aggiungi» e «Svuota»
     } catch (e) {
       Busy.hide();
@@ -620,7 +664,7 @@ export async function filesFromDrop(dt) {
   return out.length ? out : direct;
 }
 
-function dropzone(t, onFiles) {
+function dropzone(t, onFiles, disegnata) {
   const input = h('input', {
     type: 'file',
     class: 'dz-input',
@@ -824,7 +868,7 @@ function dropzone(t, onFiles) {
   // accanto: la breve animazione che mostra come funziona (in loop, parte da sola)
   try {
     const id = Object.keys(TOOLS).find(k => TOOLS[k] === t);
-    const pv = Moduli.Promo?.card(id, t);
+    const pv = Moduli.Promo?.card(id, t) || disegnata?.querySelector('.dz-wrap .pv');
     // accanto: l'animazione e, sugli schermi larghi, lo spazio sponsor
     const ad = pv && typeof Ads !== 'undefined' ? Ads.slot('tool-side', id) : null;
     if (pv) {

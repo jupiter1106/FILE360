@@ -1,7 +1,7 @@
 """Icone dei tipi di file aperti con file360 (Esplora file di Windows, «Apri con»): un foglio con il formato scritto in
 viola (PDF, DOC, ZIP…). Servono al manifest (icone dei gestori di file) e allo script del tasto destro, che le imposta
 sui tipi di file aperti con file360 (al posto del foglio bianco). Disegnate qui, con il carattere del marchio."""
-import base64, io, re, struct, pathlib
+import io, re, struct, pathlib
 from PIL import Image, ImageDraw, ImageFont
 
 VIOLA, CARTA, BORDO, ANGOLO = (90, 43, 255, 255), (255, 255, 255, 255), (205, 196, 240, 255), (236, 230, 255, 255)
@@ -11,9 +11,9 @@ def _carattere(root: pathlib.Path):
     if 'ttf' not in _FONT:
         from fontTools.ttLib import TTFont
         from fontTools.varLib.instancer import instantiateVariableFont
-        css = (root / 'src' / 'style.css').read_text(encoding='utf-8')
-        b = re.search(r"font-family:'Unbounded'[^}]*?base64,([A-Za-z0-9+/=]+)", css).group(1)
-        f = instantiateVariableFont(TTFont(io.BytesIO(base64.b64decode(b))), {'wght': 700})
+        css = (root / 'src' / 'caratteri.css').read_text(encoding='utf-8')
+        file = re.search(r"font-family:'Unbounded'[^}]*?url\(\.\./([^)]+)\)", css).group(1)
+        f = instantiateVariableFont(TTFont(io.BytesIO((root / file).read_bytes())), {'wght': 700})
         out = io.BytesIO(); f.flavor = None; f.save(out); _FONT['ttf'] = out.getvalue()
     return _FONT['ttf']
 
