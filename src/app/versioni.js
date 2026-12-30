@@ -15,6 +15,19 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.65.2',
+    nome: 'Scansioni lette fino in fondo',
+    data: '2026-12-30',
+    punti: [
+      ['corretto', 'Una scansione con sopra solo una data o un numero di protocollo ora si legge e si modifica riga per riga.', 'modifica'],
+      [
+        'corretto',
+        'Cambiare una scelta o annullare mentre le scansioni si leggono non fa più comparire un errore e non blocca più la conversione.',
+        ['word', 'ocr'],
+      ],
+    ],
+  },
+  {
     v: '2.65.1',
     nome: 'Scansioni in Word più fedeli',
     data: '2026-12-29',

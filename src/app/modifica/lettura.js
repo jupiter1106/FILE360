@@ -739,7 +739,7 @@ export function modificaLettura(md) {
           s.cover = { ...r, color: sampleArea(img, S, r.x, r.y, r.x + r.w, r.y + r.h).bg };
         }
       // testo aggiunto sopra una scansione: si modifica già, la scansione sotto si può riconoscere a parte
-      const mixed = !!words.length && (ocrLayer || (typeof PageText !== 'undefined' && (await PageText.kind(md.doc.pdfjs, pi + 1)).kind === 'mixed'));
+      const mixed = !!words.length && (ocrLayer || (typeof PageText !== 'undefined' && (await PageText.sopraScansione(md.doc.pdfjs, pi + 1))));
       const scan = mixed || (!words.length && (ocrLayer || (await FormDetect.pageIsImage(page).catch(() => false))));
       const data = { blocks, scan, mixed, img: null, tables, layer: ocrLayer };
       if (scan) md.detectImgs.set(pi, img); // la stessa immagine serve dopo la lettura: non si ridisegna
@@ -875,6 +875,7 @@ export function modificaLettura(md) {
       pi,
       ocrPage(pi, { quiet: true })
         .catch(e => {
+          if (e?.cancel) return;
           console.warn('OCR', e);
           toast('Riconoscimento del testo non riuscito: riprova dal pulsante.', 'error');
         })
@@ -948,6 +949,7 @@ export function modificaLettura(md) {
         );
         if (typeof ExcelKit !== 'undefined' && ExcelKit.splitMerged) T = T.map(t => ExcelKit.splitMerged(t));
       } catch (e) {
+        if (e?.cancel) throw e; // strumento lasciato a metà: la pagina senza celle non si tiene
         console.warn('celle', e);
         T = [];
       }

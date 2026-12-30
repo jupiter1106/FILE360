@@ -1477,6 +1477,30 @@ test('Modifica › scansione con testo aggiunto dopo: il testo aggiunto si modif
   ok(B.length >= n0 + 12, 'scansione non riconosciuta: ' + n0 + ' → ' + B.length + ' blocchi');
   const dup = B.flatMap((p, i) => B.slice(i + 1).filter(q => ov(p, q) > 0.5)).length; ok(!dup, dup + ' blocchi doppi');
 });
+test('Modifica › scansione con sopra solo una data (pochi caratteri): si legge e si modifica come le altre', async b => {
+  // file sintetico: una scansione girata come quelle dei fascicoli, con una data scritta dopo dal programma di protocollo
+  const { PDFDocument, degrees } = require('pdf-lib'), src = await PDFDocument.load(require('fs').readFileSync(fx('modulo-scansione.pdf'))), pdf = await PDFDocument.create();
+  const [im] = await pdf.embedPdf(src, [0]), pg = pdf.addPage([im.height, im.width]); pg.drawPage(im, { x: im.height, y: 0, rotate: degrees(90) }); pg.setRotation(degrees(90));
+  pg.drawText(', 01/02/2026', { x: im.height - 40, y: 250, size: 8, rotate: degrees(90) });
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []); await page.locator('.tool .dz-input').first().setInputFiles({ name: 'datata.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+  await page.waitForSelector('.v-overlay'); const n = await diventa(async () => { const k = await page.locator('.v-overlay .ln').count(); return k >= 12 && k; }, 60000);
+  ok(n >= 12, 'la scansione con sopra una data non è stata letta: ' + await page.locator('.v-overlay .ln').count() + ' blocchi');
+});
+test('OCR › motori restituiti mentre leggono (scelta cambiata, strumento lasciato): la pagina a metà finisce, poi il motore non risponde più a chi l’ha restituito', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async b64 => {
+    const [{ openPdf }, { makeOcrWorker }, { ocrRecognizePage }] = await Promise.all(['openPdf', 'makeOcrWorker', 'ocrRecognizePage'].map(n => file360.carica(n)));
+    const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'a.pdf', { type: 'application/pdf' }));
+    // cinque motori: uno più di quelli che restano a disposizione, quindi alla restituzione uno viene spento
+    const ws = await Promise.all([1, 2, 3, 4, 5].map(() => makeOcrWorker(new Set(['ita']), 200)));
+    let partiti; const via = new Promise(si => (partiti = si)); let n = 0;
+    const letture = ws.map(w => ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 200, shared: false, onPhase: f => f === 'main' && ++n === 5 && partiti() }).then(x => x.data.text.length, e => 'errore: ' + e.message));
+    await via; const resi = Promise.all(ws.map(w => w.terminate())); const scade = new Promise(si => setTimeout(() => si('mai finite'), 80000));
+    const esiti = await Promise.race([Promise.all(letture), scade]); if (esiti !== 'mai finite') await resi;
+    const dopo = esiti === 'mai finite' ? '' : await ws[0].recognize(new Uint8Array(1)).then(() => 'risponde', e => (e.cancel ? 'annullato' : e.message)); return { esiti, dopo };
+  }, require('fs').readFileSync(fx('modulo-scansione.pdf')).toString('base64'));
+  ok(Array.isArray(r.esiti) && r.esiti.every(x => x > 200), 'letture interrotte: ' + JSON.stringify(r.esiti)); ok(r.dopo === 'annullato', 'dopo la restituzione: ' + r.dopo);
+});
 test('Modifica › scansione: il testo si riconosce da solo, si riscrive con lo stesso carattere e si cancella senza toccare cornici e righe', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['modulo-scansione.pdf']); await page.waitForSelector('.v-overlay');
   await page.waitForFunction(() => document.querySelectorAll('.v-overlay .ln').length >= 15, null, { timeout: 180000 }); await page.waitForTimeout(2500);

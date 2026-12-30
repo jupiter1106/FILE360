@@ -8,6 +8,7 @@ import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } 
 import { altreLetture, unisciNumeri } from './ocr-dubbi.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
+import { prestito } from './ocr-prestito.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine, celle delle tabelle */
 /* ----------------------------- OCR --------------------------------- */
@@ -581,9 +582,11 @@ export async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
     t0 = Date.now();
   const job = (async () => {
     const pw = await PageWork.acquire().catch(() => null);
+    let lascia = null;
     try {
-      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log }, pw);
+      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log, tieni: w => (lascia = w.tieni?.()) }, pw);
     } finally {
+      lascia?.();
       pw?.release();
     }
   })();
@@ -603,7 +606,7 @@ async function ocrRecognizeCore(
   worker,
   pdfjs,
   p,
-  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {},
+  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {}, tieni = () => {} } = {},
   pw = null,
 ) {
   await librerie('lexicon');
@@ -675,6 +678,7 @@ async function ocrRecognizeCore(
   TM.prep = Date.now();
   // il motore può essere ancora in avvio: intanto la pagina è stata disegnata e preparata
   worker = await Busy.until(worker);
+  tieni(worker); // resta di questa pagina fino in fondo, anche se chi l'ha chiesta intanto lo restituisce
   TM.engine = Date.now();
   Busy.check();
   onPhase('main');
@@ -1398,7 +1402,7 @@ function safeWorker(w) {
 
 /* motori OCR condivisi: chi esce da uno strumento non li spegne, li rimette a disposizione (con le impostazioni di base);
    lo strumento seguente li trova già avviati (si risparmia l'avvio, 1-2 s a motore). Spenti da soli dopo 3 minuti senza
-   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore. */
+   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore: ocr-prestito.js. */
 export const OcrPool = (() => {
   const idle = new Map(),
     stats = { reused: 0, created: 0 };
@@ -1431,29 +1435,7 @@ export const OcrPool = (() => {
     };
     l.push(e);
   }
-  function lease(w, key, dpi) {
-    let back = false;
-    return new Proxy(w, {
-      get(t, prop) {
-        if (prop === 'terminate')
-          return async () => {
-            if (back) return;
-            back = true;
-            try {
-              if (t._box) t._box.log = null;
-              await t.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1', user_defined_dpi: String(dpi), tessedit_char_whitelist: '' });
-              park(t, key, dpi);
-            } catch {
-              try {
-                await t.terminate();
-              } catch {}
-            }
-          };
-        const v = t[prop];
-        return typeof v === 'function' ? v.bind(t) : v;
-      },
-    });
-  }
+  const lease = (w, key, dpi) => prestito(w, dpi, () => park(w, key, dpi));
   return {
     take,
     lease,
