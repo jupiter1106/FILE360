@@ -6,4 +6,7 @@
 .fw-pagina img{max-width:none;vertical-align:baseline}
 .fw-pagina table{border-collapse:collapse;table-layout:fixed}
 .fw-pagina td{box-sizing:border-box;height:inherit;padding:0 2.85px;vertical-align:top}
+/* le caselle di testo delle diapositive (app/foglio-powerpoint.js) */
+.fp-casella{position:absolute}
+.fp-casella p{position:relative}
 }

@@ -72,6 +72,7 @@ export const Preview = (() => {
     bmp: 'img',
     svg: 'img',
     docx: 'docx',
+    pptx: 'pptx',
     xlsx: 'xlsx',
     csv: 'csv',
     txt: 'text',

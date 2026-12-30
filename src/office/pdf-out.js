@@ -1,12 +1,14 @@
 import { openPdf, sec, workspace } from '../app/attrezzi-pdf.js';
-import { checkbox, lazyThumb, plural, seg, showResult, toast } from '../app/avvio.js';
+import { checkbox, plural, seg, showResult, toast } from '../app/avvio.js';
 import { Errors } from '../app/errori.js';
 import { aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { Busy, withBusy } from '../app/lavori.js';
-import { JSZip, PDFLib, disponibile, pdfDocument, pdfjsLib } from '../app/librerie.js';
+import { JSZip, PDFLib, disponibile, librerie, pdfDocument, pdfjsLib } from '../app/librerie.js';
+import { onLeave } from '../app/navigazione.js';
 import { makeOcrWorker, ocrRecognizePage } from '../app/ocr-motore.js';
 import { ricorda } from '../app/scelte-ricordate.js';
 import { PT } from '../app/testo-pdf.js';
+import { anteprimaPpt } from './ppt-anteprima.js';
 import { DocRead } from '../pro/letture.js';
 import { PageText } from '../pro/testo-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/office-pdf-out.css';
@@ -137,6 +139,7 @@ const PdfOut = (() => {
     }
   }
   const FAMS = [
+    [/^(arialnarrow|liberationsansnarrow)/, 'Arial Narrow'],
     [/^(arial|helvetica|liberationsans|arimo|nimbussans)/, 'Arial'],
     [/^(timesnewroman|times|liberationserif|tinos|nimbusrom)/, 'Times New Roman'],
     [/^(couriernew|courier|liberationmono|cousine|nimbusmono)/, 'Courier New'],
@@ -589,6 +592,8 @@ const PdfOut = (() => {
     else if (!soft && p.al === 'r') bx -= extra;
     const top = Ls[0].base - (single ? p.size * 0.95 : pitch * FIRST),
       bh = Ls[Ls.length - 1].base - Ls[0].base + p.size * 1.3;
+    // le righe che finiscono dove finivano nel PDF non vanno mai a capo da sole: con un carattere un po' più largo si spezzavano
+    // («172.25 / 6»)
     // riga di una scansione storta: la casella ruota attorno al suo centro, che va dove la trasformazione lo porta sulla pagina
     const F = Ls[0].F || ID,
       [cx, cy] = aff(F, bx + bw / 2, top + bh / 2),
@@ -596,12 +601,12 @@ const PdfOut = (() => {
     return (
       `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Testo ${id - 2}"/><p:cNvSpPr ` +
       `txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm${rot ? ` rot="${(rot + 21600000) % 21600000}"` : ''}><a:off x="${Math.round(ox + (cx - bw / 2) * 12700 * k)}" y="${Math.round(oy + (cy - bh / 2) * 12700 * k)}"/><a:ext cx="${E(bw)}" cy="${E(bh)}"/></a:xfrm><a:prstGeom ` +
-      `prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" ` +
+      `prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${soft || p.al === 'just' ? 'square' : 'none'}" lIns="0" tIns="0" rIns="0" ` +
       `bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${body}</p:txBody></p:sp>`
     );
   }
   // una pagina → { jpg, paras, notes }
-  async function slideParts(doc, p, bgDoc, scale, getWorker) {
+  async function slideParts(doc, p, bgDoc, scale, getWorker, letture) {
     const pg = await doc.pdfjs.getPage(p),
       vp1 = pg.getViewport({ scale: 1 }),
       vp = pg.getViewport({ scale }),
@@ -668,14 +673,16 @@ const PdfOut = (() => {
     const mixed = chars > 20 && getWorker && (await PageText.kind(doc.pdfjs, p).catch(() => ({}))).kind === 'mixed';
     if ((chars <= 20 || mixed) && getWorker && disponibile('tesseract')) {
       try {
-        const rec = await ocrRecognizePage(await getWorker(), doc.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) });
-        const bx2 = segs.map(sg => sg.box);
-        const o = ocrSegments(rec, vp1, mixed ? (x0, y0, x1, y1) => PageText.covered(bx2, x0, y0, x1, y1, 0.3) : null);
-        rec.r.canvas.width = 0;
-        rec.prep?.release?.();
+        if (!letture.has(p)) {
+          const rec = await ocrRecognizePage(await getWorker(), doc.pdfjs, p, { dpi: 300, auto: true, fix: true, langs: new Set(['ita']) });
+          const bx2 = segs.map(sg => sg.box);
+          letture.set(p, ocrSegments(rec, vp1, mixed ? (x0, y0, x1, y1) => PageText.covered(bx2, x0, y0, x1, y1, 0.3) : null));
+          rec.r.canvas.width = 0;
+          rec.prep?.release?.();
+        }
         ocrUsed = true;
         if (!mixed) scanLike.length = 0;
-        scanLike.push(...o);
+        scanLike.push(...structuredClone(letture.get(p))); // una copia: qui sotto le righe prendono colore e grassetto
       } catch (e) {
         console.warn('OCR', e);
       }
@@ -716,7 +723,10 @@ const PdfOut = (() => {
     return { jpg, paras: paragraphs(keep), notes, ocr: ocrUsed };
   }
   // PowerPoint: una diapositiva per pagina. mode 'edit': sfondo senza testo + caselle di testo; 'image': la pagina com'è + testo nelle note
-  async function pptx(doc, { scale = 2, mode = 'edit', onPage = () => {}, getWorker = null, stats = {} } = {}) {
+  // comune: quello che l'anteprima e la conversione si passano per non rifarlo, il PDF senza testo e le pagine lette con l'OCR
+  const pptComune = () => ({ letture: new Map(), sfondo: null });
+  async function pptx(doc, { scale = 2, mode = 'edit', onPage = () => {}, getWorker = null, stats = {}, pages = null, comune = pptComune() } = {}) {
+    await librerie('jszip');
     const z = new JSZip(),
       EMU = 12700;
     const p1 = await doc.pdfjs.getPage(1),
@@ -732,82 +742,77 @@ const PdfOut = (() => {
       'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
     const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     const N = doc.numPages,
+      quali = pages || Array.from({ length: N }, (_, i) => i + 1),
       slides = [];
-    const bgDoc = mode === 'edit' ? await textless(doc.bytes) : null;
+    const bgDoc = mode === 'edit' ? await (comune.sfondo ||= textless(doc.bytes)) : null;
     Object.assign(stats, { boxes: 0, ocr: 0, notes: 0 });
-    try {
-      for (let p = 1; p <= N; p++) {
-        onPage(p);
-        const pg = await doc.pdfjs.getPage(p),
-          vp0 = pg.getViewport({ scale: 1 });
-        // la pagina entra nella diapositiva mantenendo le proporzioni (pagine di formato diverso: centrate)
-        const k = Math.min(SW / (vp0.width * EMU), SH / (vp0.height * EMU)),
-          w = Math.round(vp0.width * EMU * k),
-          h = Math.round(vp0.height * EMU * k),
-          ox = Math.round((SW - w) / 2),
-          oy = Math.round((SH - h) / 2);
-        let jpg,
-          shapes = '',
-          text = '';
-        if (mode === 'edit') {
-          const r = await slideParts(doc, p, bgDoc, scale, getWorker);
-          jpg = r.jpg;
-          shapes = r.paras.map((q, i) => shapeXml(q, i + 3, k, ox, oy)).join('');
-          text = r.notes.join('\n').trim();
-          stats.boxes += r.paras.length;
-          if (r.ocr) stats.ocr++;
-          if (text) stats.notes++;
-        } else {
-          const vp = pg.getViewport({ scale }),
-            c = await draw(pg, vp);
-          jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88))).arrayBuffer());
-          c.width = c.height = 0;
-          text = (await pg.getTextContent()).items
-            .map(i => i.str + (i.hasEOL ? '\n' : ''))
-            .join('')
-            .trim();
-        }
-        z.file(`ppt/media/pagina${p}.jpg`, jpg);
-        z.file(
-          `ppt/slides/slide${p}.xml`,
-          `${X}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
-            `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="${mode === 'edit' ? 'Sfondo' : 'Pagina'} ${p}" descr="${mode === 'edit' ? 'Sfondo della pagina' : 'Pagina'} ${p} di ${esc(doc.name)}"/><p:cNvPicPr><a:picLocks ` +
-            `noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip ` +
-            `r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom ` +
-            `prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
-        );
-        z.file(
-          `ppt/slides/_rels/slide${p}.xml.rels`,
-          `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
-            `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" ` +
-            `Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" ` +
-            `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/pagina${p}.jpg"/>${text ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${p}.xml"/>` : ''}</Relationships>`,
-        );
-        if (text) {
-          const paras = text
-            .split('\n')
-            .filter(s => s.trim())
-            .map(s => `<a:p><a:r><a:rPr lang="it-IT"/><a:t>${xmlText(s)}</a:t></a:r></a:p>`)
-            .join('');
-          z.file(
-            `ppt/notesSlides/notesSlide${p}.xml`,
-            `${X}<p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
-              `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" ` +
-              `name="Note"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" ` +
-              `idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`,
-          );
-          z.file(
-            `ppt/notesSlides/_rels/notesSlide${p}.xml.rels`,
-            `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
-              `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${p}.xml"/></Relationships>`,
-          );
-        }
-        slides.push({ p, notes: !!text });
+    for (const p of quali) {
+      onPage(p);
+      const pg = await doc.pdfjs.getPage(p),
+        vp0 = pg.getViewport({ scale: 1 });
+      // la pagina entra nella diapositiva mantenendo le proporzioni (pagine di formato diverso: centrate)
+      const k = Math.min(SW / (vp0.width * EMU), SH / (vp0.height * EMU)),
+        w = Math.round(vp0.width * EMU * k),
+        h = Math.round(vp0.height * EMU * k),
+        ox = Math.round((SW - w) / 2),
+        oy = Math.round((SH - h) / 2);
+      let jpg,
+        shapes = '',
+        text = '';
+      if (mode === 'edit') {
+        const r = await slideParts(doc, p, bgDoc, scale, getWorker, comune.letture);
+        jpg = r.jpg;
+        shapes = r.paras.map((q, i) => shapeXml(q, i + 3, k, ox, oy)).join('');
+        text = r.notes.join('\n').trim();
+        stats.boxes += r.paras.length;
+        if (r.ocr) stats.ocr++;
+        if (text) stats.notes++;
+      } else {
+        const vp = pg.getViewport({ scale }),
+          c = await draw(pg, vp);
+        jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88))).arrayBuffer());
+        c.width = c.height = 0;
+        text = (await pg.getTextContent()).items
+          .map(i => i.str + (i.hasEOL ? '\n' : ''))
+          .join('')
+          .trim();
       }
-    } finally {
-      try {
-        await bgDoc?.destroy();
-      } catch {}
+      z.file(`ppt/media/pagina${p}.jpg`, jpg);
+      z.file(
+        `ppt/slides/slide${p}.xml`,
+        `${X}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
+          `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="${mode === 'edit' ? 'Sfondo' : 'Pagina'} ${p}" descr="${mode === 'edit' ? 'Sfondo della pagina' : 'Pagina'} ${p} di ${esc(doc.name)}"/><p:cNvPicPr><a:picLocks ` +
+          `noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip ` +
+          `r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom ` +
+          `prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
+      );
+      z.file(
+        `ppt/slides/_rels/slide${p}.xml.rels`,
+        `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+          `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" ` +
+          `Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" ` +
+          `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/pagina${p}.jpg"/>${text ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${p}.xml"/>` : ''}</Relationships>`,
+      );
+      if (text) {
+        const paras = text
+          .split('\n')
+          .filter(s => s.trim())
+          .map(s => `<a:p><a:r><a:rPr lang="it-IT"/><a:t>${xmlText(s)}</a:t></a:r></a:p>`)
+          .join('');
+        z.file(
+          `ppt/notesSlides/notesSlide${p}.xml`,
+          `${X}<p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" ` +
+            `name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" ` +
+            `name="Note"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" ` +
+            `idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`,
+        );
+        z.file(
+          `ppt/notesSlides/_rels/notesSlide${p}.xml.rels`,
+          `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+            `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${p}.xml"/></Relationships>`,
+        );
+      }
+      slides.push({ p, notes: !!text });
     }
     const theme =
       `${X}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ` +
@@ -901,7 +906,7 @@ const PdfOut = (() => {
       mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     });
   }
-  return { txt, html, pptx, blocksOf, paragraphs, family };
+  return { txt, html, pptx, pptComune, blocksOf, paragraphs, family };
 })();
 
 export async function startPdfTesto(stage, files) {
@@ -980,18 +985,9 @@ export async function startPdfPpt(stage, files) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const st = ricorda('pdfppt', { q: 2, mode: 'edit' }, ['q', 'mode']);
-  const grid = h(
-    'div',
-    { class: 'cards' },
-    Array.from({ length: Math.min(doc.numPages, 24) }, (_, i) =>
-      h(
-        'div',
-        { class: 'card' },
-        h('div', { class: 'thumb' }, lazyThumb(doc.pdfjs, i + 1, h('canvas'), 150, 110)),
-        h('div', { class: 'meta' }, `Diapositiva ${i + 1}`),
-      ),
-    ),
-  );
+  const comune = PdfOut.pptComune(),
+    vista = anteprimaPpt({ doc, st, comune, pptx: PdfOut.pptx });
+  onLeave(async () => (await comune.sfondo)?.destroy());
   const why = h('div', { class: 'hint' });
   const explain = () =>
     (why.textContent =
@@ -1002,12 +998,7 @@ export async function startPdfPpt(stage, files) {
   explain();
   workspace(
     stage,
-    h(
-      'div',
-      { class: 'ws-main' },
-      h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${plural(doc.numPages, 'diapositiva', 'diapositive')}`)),
-      grid,
-    ),
+    vista.main,
     [
       sec(
         'Diapositive',
@@ -1020,6 +1011,7 @@ export async function startPdfPpt(stage, files) {
           v => {
             st.mode = v;
             explain();
+            vista.aggiorna();
           },
         ),
       ),
@@ -1032,7 +1024,10 @@ export async function startPdfPpt(stage, files) {
             [3, 'Alta'],
           ],
           st.q,
-          v => (st.q = v),
+          v => {
+            st.q = v;
+            vista.aggiorna();
+          },
         ),
         h('div', { class: 'muted small' }, 'Più alta è la qualità, più nitide sono le immagini sul proiettore e più pesa il file.'),
       ),
@@ -1040,6 +1035,7 @@ export async function startPdfPpt(stage, files) {
     ],
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('layout', 18), 'Crea la presentazione')],
   );
+  vista.parti();
   async function run() {
     await withBusy('Creazione della presentazione…', async () => {
       let worker = null;
@@ -1049,6 +1045,7 @@ export async function startPdfPpt(stage, files) {
           scale: st.q,
           mode: st.mode,
           stats,
+          comune,
           getWorker: async () => (worker ||= await makeOcrWorker(new Set(['ita']), 300)),
           onPage: p => Busy.set((p - 1) / doc.numPages, `Diapositiva ${p} di ${doc.numPages}`),
         });
