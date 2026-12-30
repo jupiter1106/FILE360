@@ -164,16 +164,12 @@
   body[data-hb~="tool-docbar"] .topbar,.ra-foot,.vd-foot,.tool[data-spazio]>.toolhead>:not(.th-text),.docbar.sl-barra .db-acts>:is(.sl-condividi,.sl-rinomina),.busy-card.with-ld>:first-child,.tool [data-stretto]>.xl-right>.xl-head>b{display:none}
   .sl-pila{display:none!important} /* i passaggi restano in alto e nel «⋯»; la conferma arriva come avviso */
   .tool[data-spazio] > .toolhead{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
-  .docbar.sl-barra{min-height:48px;padding-block:2px}
-  .tool[data-spazio] .ws-main.vw,.tool[data-spazio] .sl-pagine{height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));min-height:0}
-  .tool[data-spazio] .sl-pagine{height:calc(100dvh - 48px)}
-  .tool[data-spazio][data-ha~="docbar"] .ws-main:not(.ed-main) .v-bar{padding-block:2px}
-  .tool .v-bar .tbtn:not(.only){min-height:44px;padding-block:2px}
+  .tool[data-spazio] :is(.ws-main.vw,.sl-pagine){height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));min-height:0}
+  .docbar.sl-barra,.tool[data-spazio][data-ha~="docbar"] .ws-main:not(.ed-main) .v-bar{min-height:48px;padding-block:2px}
+  .tool .v-bar :is(.tbtn:not(.only),.rbtab){min-height:44px;padding-block:2px}
   .tool .v-bar .seg button{min-height:40px;padding-block:0;white-space:nowrap}
   .tool .v-bar,.tool .v-bar .v-tools{flex-wrap:nowrap}
-  .tool .v-bar .mode-seg{flex:0 0 auto;margin-right:4px}
-  .tool .v-bar .mode-seg button{flex:none}
-  .ribbon.tabbed .rbtab{min-height:44px}
+  .tool .v-bar :is(.mode-seg,.mode-seg button){flex:none}
   .ribbon.tabbed :is(.rcol:not(.rcol-car),.rg-uso .rg-row){grid-template-columns:repeat(auto-fit,minmax(60px,1fr))}
   .tool .v-scroll{padding-top:6px}
   .tool .v-float{bottom:4px;gap:0;padding:0 4px}
@@ -183,8 +179,6 @@
   .tool[data-spazio][data-ha~="docbar"] .side-foot > .btn{flex:1 1 0;min-width:0;min-height:44px;height:44px}
   .side-foot > .sl-opz:not([hidden]){position:static;order:-1;flex:none;height:44px}
   .tool .ws .side-foot > .sl-scelte{flex:0 1 auto;max-width:46%;min-height:44px;margin:0}
-  .ws[data-scelte]{padding-bottom:0}
-  .toast{max-width:94vw}
   /* pagina e risultato: le linguette e i comandi del risultato stanno nella stessa riga */
   [data-stretto] > .xl-ling-r{padding-right:200px}
   .tool [data-stretto] > .xl-right{position:relative}
