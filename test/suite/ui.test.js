@@ -774,8 +774,8 @@ test('PDF in Word da un fascicolo scansionato: ogni documento col suo carattere,
   ok(r.tbl === 0 && r.img.some(n => /^Tabella/.test(n)), 'tabella illeggibile riscritta: ' + r.tbl + ' ' + r.img);
   ok(/1 tabella troppo fitta/.test(note), 'la tabella rimasta immagine non è spiegata');
   // l'anteprima del Word mostra le stesse colonne e il foglio orizzontale
-  await page.locator('.modal.res .btn', { hasText: 'Anteprima' }).first().click(); await page.waitForSelector('.fw-pagina', { timeout: 60000 });
-  const a = await page.evaluate(() => { const p = [...document.querySelectorAll('.fw-pagina')]; return { n: p.length, oriz: p.map(q => q.offsetWidth > q.offsetHeight), dx: [...p[1].querySelectorAll('p>span')].filter(q => /^[\d.]+,\d\d$/.test(q.textContent) && q.style.position === 'absolute').map(q => Math.round(q.getBoundingClientRect().right)) }; });
+  await page.locator('.modal.res .btn', { hasText: 'Anteprima' }).first().click(); await page.waitForSelector('.pvw .fw-pagina', { timeout: 60000 });
+  const a = await page.evaluate(() => { const p = [...document.querySelectorAll('.pvw .fw-pagina')]; return { n: p.length, oriz: p.map(q => q.offsetWidth > q.offsetHeight), dx: [...p[1].querySelectorAll('p>span')].filter(q => /^[\d.]+,\d\d$/.test(q.textContent) && q.style.position === 'absolute').map(q => Math.round(q.getBoundingClientRect().right)) }; });
   ok(a.n === 3 && a.oriz.join() === 'false,false,true' && a.dx.length === 2 && Math.max(...a.dx) - Math.min(...a.dx) < 5, 'anteprima: ' + JSON.stringify(a));
 });
 // relazione di due pagine: un grafico a barre, una tabella con i soli filetti orizzontali e una colonna ombreggiata, due colonne vicine, numeri 7 e 8
@@ -1485,6 +1485,22 @@ test('Modifica › scansione con sopra solo una data (pochi caratteri): si legge
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []); await page.locator('.tool .dz-input').first().setInputFiles({ name: 'datata.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
   await page.waitForSelector('.v-overlay'); const n = await diventa(async () => { const k = await page.locator('.v-overlay .ln').count(); return k >= 12 && k; }, 60000);
   ok(n >= 12, 'la scansione con sopra una data non è stata letta: ' + await page.locator('.v-overlay .ln').count() + ' blocchi');
+});
+test('Modifica › ruota e pagina bianca con i pulsanti sotto il documento: agiscono sulla pagina che si guarda e si annullano', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']); await page.waitForSelector('.v-overlay .ln');
+  const barra = page.locator('.stage .v-float'), dove = () => barra.locator('.v-pageno').innerText(), largo = () => page.locator('.stage .v-page').evaluate(e => e.offsetWidth / e.offsetHeight);
+  const [, N] = (await dove()).split('/').map(Number); await barra.locator('[aria-label^="Pagina successiva"]').click(); ok(await diventa(async () => /^2\s*\//.test(await dove())), 'pagina 2: ' + await dove());
+  ok(await largo() < 1, 'la pagina di partenza non è verticale');
+  await barra.getByRole('button', { name: 'Ruota la pagina a destra' }).click(); ok(await diventa(async () => /^2\s*\//.test(await dove()) && await largo() > 1), 'non ruotata: ' + await dove() + ' ' + await largo()); await idle(page);
+  await barra.getByRole('button', { name: 'Ruota la pagina a sinistra' }).click(); ok(await diventa(async () => /^2\s*\//.test(await dove()) && await largo() < 1), 'non tornata dritta'); await idle(page);
+  await barra.getByRole('button', { name: 'Aggiungi una pagina bianca' }).click(); ok(await diventa(async () => new RegExp('^3\\s*/\\s*' + (N + 1)).test(await dove())), 'pagina bianca: ' + await dove() + ' di partenza ' + N); await idle(page);
+  await page.locator('.docbar .db-undo, .docbar button', { hasText: 'Annulla' }).first().click(); ok(await diventa(async () => new RegExp('/\\s*' + N + '$').test(await dove())), 'annulla non toglie la pagina: ' + await dove());
+  ok(!page.errs.length, page.errs.join(' | '));
+  // a ogni larghezza la barra sta dentro la zona del documento
+  for (const w of [1440, 1280, 1200, 1100, 1000, 900, 780]) { await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(500);
+    const f = await page.evaluate(() => { const q = s => document.querySelector('.stage ' + s).getBoundingClientRect(), a = q('.v-main'), c = q('.v-float'); return Math.round(Math.max(a.left - c.left, c.right - a.right)); }); ok(f <= 0, `a ${w} la barra esce di ${f} px`);
+    if (w >= 1280) ok(await page.locator('.stage .v-rapide').isVisible(), 'pulsanti nascosti a ' + w); }
+  const { page: t } = await open(b, 'iphone13'); await openTool(t, 'modifica', ['contratto.pdf']); await t.waitForSelector('.v-float'); ok(!await t.locator('.v-rapide').isVisible(), 'al telefono i pulsanti stringono la barra');
 });
 test('OCR › motori restituiti mentre leggono (scelta cambiata, strumento lasciato): la pagina a metà finisce, poi il motore non risponde più a chi l’ha restituito', async b => {
   const { page } = await open(b, 'desk1440');

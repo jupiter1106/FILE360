@@ -688,6 +688,7 @@ export async function startEdit(stage, files) {
 
   const viewer = new Viewer(doc, {
     tools: [rib],
+    azioni: true,
     onOverlay: () => md.render(),
     beforeChange: () => md.finishEdit(),
     onChange: () => {

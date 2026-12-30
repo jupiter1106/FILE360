@@ -2,7 +2,7 @@ import { DPR, clamp, iconBtn, lazyThumb } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { aggiungiStile, h } from './fondamenta.js';
 import { librerie, pdfjsLib } from './librerie.js';
-import { menuPagina, suPagine } from './menu-pagina.js';
+import { azioniDocumento, menuPagina, suPagine } from './menu-pagina.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-visore.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-visore');
 /* su telefono e tablet (stile: data-ferma) l'anteprima resta in vista mentre sotto scorrono le opzioni; sul telefono è larga.
@@ -40,6 +40,7 @@ export class Viewer {
       noForms = false,
       menu = true,
       miniature = false,
+      azioni = false, // ruota e pagina bianca a vista nella barra della pagina (Modifica)
     } = {},
   ) {
     this.fitMode = fit;
@@ -96,7 +97,30 @@ export class Viewer {
           ),
         ]
       : [];
-    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, ...altro);
+    const fai = f => () => f(azioniDocumento(this.page, this.doc));
+    const rapide = azioni
+      ? h(
+          'div',
+          { class: 'v-rapide', role: 'group', 'aria-label': 'Pagina che stai guardando' },
+          h('span', { class: 'vsep' }),
+          iconBtn(
+            'rotl',
+            'Ruota la pagina a sinistra',
+            fai(A => A.ruota(-90)),
+          ),
+          iconBtn(
+            'rotate',
+            'Ruota la pagina a destra',
+            fai(A => A.ruota(90)),
+          ),
+          iconBtn(
+            'blank',
+            'Aggiungi una pagina bianca dopo questa',
+            fai(A => A.bianca()),
+          ),
+        )
+      : null;
+    this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, rapide, ...altro);
     this.thumbs = h('div', { class: 'v-thumbs' });
     this.thumbBtns = [];
     this.velate = miniature;
@@ -203,6 +227,7 @@ export class Viewer {
     this.el.toggleAttribute('data-senza-min', senza);
     const resta = senza || !this.thumbs.offsetWidth ? w : w - this.thumbs.offsetWidth;
     this.el.toggleAttribute('data-corta', resta < 410);
+    this.el.toggleAttribute('data-senza-rapide', resta < 550);
     this.el.dataset.minima = resta < 265 ? 'pagine' : resta < 320 ? 'zoom' : '';
   }
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)

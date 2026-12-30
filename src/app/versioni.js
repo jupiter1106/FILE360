@@ -15,6 +15,17 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.66',
+    nome: 'Le pagine a portata di clic',
+    data: '2026-12-30',
+    punti: [
+      ['nuovo', 'In Modifica giri la pagina che guardi o ne aggiungi una bianca con i pulsanti sotto il documento, senza passare dal menu.', 'modifica'],
+      ['meglio', 'Quando il menu degli strumenti è ridotto alle icone, passaci sopra col mouse: si allarga coi nomi e, uscendo, torna piccolo.'],
+      ['corretto', 'In Copia conforme le scelte di «Chi attesta» e «Dove» si vedono tutte: prima le ultime finivano fuori dallo schermo.', 'conforme'],
+      ['corretto', 'In Copia conforme «Avv.» non compare più da solo: il titolo davanti al nome lo scegli o lo scrivi tu, oppure lo lasci vuoto.', 'conforme'],
+    ],
+  },
+  {
     v: '2.65.2',
     nome: 'Scansioni lette fino in fondo',
     data: '2026-12-30',

@@ -44,6 +44,17 @@
 .sl-menu[data-stretto] .sl-voce{justify-content:center;padding:4px}
 .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 
+/* ridotto, con il mouse sopra: si allarga sul documento. Larghezza e margine cambiano insieme (236 − 172 = 64), quindi la
+   colonna resta delle icone e il documento non si muove; le icone restano dove sono, compaiono solo i nomi */
+@media (min-width:981px){
+  .sl-menu[data-stretto][data-sopra]{width:236px;margin-right:-172px;z-index:30;box-shadow:var(--shadow-lg);transition:none;animation:sl-allarga var(--d-2) var(--e-out)}
+  .sl-menu[data-stretto][data-sopra] .sl-m-testa{justify-content:flex-start;padding-left:14px}
+  .sl-menu[data-stretto][data-sopra] .sl-m-riduci{order:-1}
+  .sl-menu[data-stretto][data-sopra] .sl-voce{justify-content:flex-start;padding-left:var(--sl-rientro,8px)}
+  .sl-menu[data-stretto][data-sopra] .sl-m-testa b,.sl-menu[data-stretto][data-sopra] .sl-v-n{display:block}
+}
+@keyframes sl-allarga{from{clip-path:inset(0 172px 0 0)}to{clip-path:inset(0 -24px 0 0)}}
+
 /* —— la barra del documento: le azioni che restano sempre —— */
 .docbar.sl-barra{display:flex;align-items:center;gap:var(--s-2);padding:6px var(--s-4);min-height:56px;flex-wrap:nowrap}
 .sl-barra .db-doc{flex:0 1 auto;min-width:0}
@@ -140,7 +151,7 @@
   .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
 }
 @keyframes sl-opz-su{from{transform:translateY(24px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo{animation:none}}
+@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo,.sl-menu[data-stretto][data-sopra]{animation:none}}
 /* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
    menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
 @media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}

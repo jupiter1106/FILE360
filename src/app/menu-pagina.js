@@ -118,7 +118,7 @@ export function copiaImmagine(pdfjsDi, n, rot = 0) {
 }
 
 /* ---------- le azioni sul documento aperto, per una pagina (dai visori degli strumenti) ---------- */
-function azioniDocumento(n, doc) {
+export function azioniDocumento(n, doc) {
   const rapida = k => () => Flow.pageAction(k, n);
   return {
     ruota: d => rapida(d > 0 ? 'rotr' : 'rotl')(),

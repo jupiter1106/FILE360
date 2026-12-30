@@ -111,6 +111,20 @@ test('copia conforme: dicitura con nome e impronta in calce; nessun passaggio al
   ok(/196-octies/.test(t) && /Maria Esempio/.test(t) && /SHA-256/.test(t), 'dicitura mancante');
   ok(await page.locator('.modal.res .btn', { hasText: 'Firma digitalmente' }).count() === 0, 'la firma digitale non è più nel prodotto');
 });
+test('copia conforme: le scelte stanno tutte nel pannello; nessun titolo scritto da solo, lo sceglie chi attesta', async b => {
+  for (const vista of ['desk1440', 'iphone13']) {
+    const { page } = await open(b, vista); await openTool(page, 'conforme', ['contratto.pdf']); await page.waitForSelector('.side .seg', { timeout: 30000 });
+    const fuori = await page.evaluate(() => [...document.querySelectorAll('.side .seg')].flatMap(s => { const r = s.getBoundingClientRect(); return [...s.children].filter(x => { const c = x.getBoundingClientRect(); return c.right > r.right + 1 || c.left < r.left - 1 || x.scrollWidth > x.clientWidth + 1; }).map(x => x.textContent); }));
+    ok(!fuori.length, vista + ', scelte fuori dal pannello: ' + fuori.join(', '));
+    const testo = () => page.locator('.conf-text').inputValue(), titolo = page.locator('.side .field', { hasText: 'Titolo davanti al nome' });
+    await page.locator('.side .field input').first().fill('Maria Esempio');
+    ok(/sottoscritto Maria Esempio attesta/.test(await testo()), 'titolo scritto da solo: ' + await testo());
+    await titolo.locator('input').fill('Geom.');
+    ok(/sottoscritto Geom\. Maria Esempio attesta/.test(await testo()), 'il titolo scelto non entra nella dicitura');
+    await page.locator('.side .seg button', { hasText: 'Notaio' }).click();
+    ok(!await titolo.isVisible(), 'titolo chiesto dove la dicitura non riporta il nome');
+  }
+});
 test('misure in scala: con l’aggancio agli spigoli la quota di 5 m e la stanza di 60 m² sono esatte; scala 1:100 letta dalla tavola', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'misure', ['tavola-a1.pdf']); await page.waitForSelector('.ms-svg'); await page.waitForTimeout(800);
   ok(/Trovata sulla tavola: 1:100/.test(await page.locator('.side').innerText()), 'scala non letta');
