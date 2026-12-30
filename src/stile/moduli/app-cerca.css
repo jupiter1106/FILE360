@@ -2,7 +2,7 @@
    Classi e id che usa solo quel modulo; la prima parte è nel livello «legacy» (lo stile storico), il resto è il sistema visivo, nel livello «ds». */
 @layer legacy{
 .cmd-head{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);gap:9px}
-.cmd-input{flex:1;border:0;background:none;outline:none;color:var(--ink)}
+.cmd-input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--ink)}
 .cmd-item{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:pointer;border:0;background:none;width:100%;text-align:left;color:inherit;outline:none}
 .cmd-item span.muted{font-size:13px}
 .cmd-clear,.cmd-close{width:30px;height:30px;display:grid;place-items:center;flex:none;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);cursor:pointer}
@@ -25,7 +25,7 @@
 .cmd-footer .cmd-help{white-space:nowrap}
 @media (max-width:640px){.cmd-footer{align-items:flex-start;flex-direction:column;gap:4px}}
 @media (max-width:640px){.cmd-result-row .cmd-item{padding:9px 8px}}
-@media (pointer:coarse){.cmd-footer .cmd-help{display:none}}
+@media (pointer:coarse){.cmd-footer .cmd-help,.cmd-head>span:first-child{display:none}.cmd-close{width:auto;height:44px;padding:0 12px;font-size:14px}}
 .cmd-item{border-radius:var(--r-sm);transition:background var(--d-1)}
 .cmd-status{color:var(--muted)}
 .cmd-footer{background:var(--surface-2);border-top:1px solid var(--line)}

@@ -139,7 +139,8 @@ export const FinestreMenu = (() => {
           else {
             nota =
               r === 'altrove'
-                ? `«${w.nome || 'file360'}» è in una finestra aperta da Esplora file: il browser non lascia portarla davanti da qui. Ora il suo titolo lampeggia con ●: la trovi con Alt+Tab o nella barra delle applicazioni.`
+                ? `«${w.nome || 'file360'}» è in una finestra aperta da Esplora file: il browser non lascia portarla ` +
+                  `davanti da qui. Ora il suo titolo lampeggia con ●: la trovi con Alt+Tab o nella barra delle applicazioni.`
                 : 'Quella finestra non è più aperta.';
             disegna();
           }
@@ -216,7 +217,8 @@ export const FinestreMenu = (() => {
           h(
             'p',
             {},
-            `In questa finestra c'è «${aperto}»${versioni > 1 ? ` con ${versioni} versioni` : ''}. «${nuovo}» può aprirsi in una finestra sua: i due lavori restano distinti e passi dall'uno all'altro da «Finestre», in alto.`,
+            `In questa finestra c'è «${aperto}»${versioni > 1 ? ` con ${versioni} versioni` : ''}. «${nuovo}» può ` +
+              `aprirsi in una finestra sua: i due lavori restano distinti e passi dall'uno all'altro da «Finestre», in alto.`,
           ),
           h(
             'div',

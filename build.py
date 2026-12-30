@@ -33,7 +33,12 @@ CORREZIONI = {
     # in una scheda nascosta requestAnimationFrame non scatta: senza questa condizione il disegno delle pagine si fermava
     # finché la scheda non tornava visibile (lavori lunghi lasciati andare in un'altra scheda)
     'pdfjs': [('this._useRequestAnimationFrame?window.requestAnimationFrame', 'this._useRequestAnimationFrame&&!document.hidden?window.requestAnimationFrame')],
+    # le foto JPEG le decodifica il browser, dieci volte più in fretta e fuori dal motore (src/lavoratori/jpeg-nativo.js)
+    'pdfworker': [('=await e.createImageData(!1,this.options.isOffscreenCanvasSupported)',
+                   '=this.options.isOffscreenCanvasSupported&&await self.f360Jpeg?.(e)||await e.createImageData(!1,this.options.isOffscreenCanvasSupported)')],
 }
+# codice nostro aggiunto in coda a una libreria
+AGGIUNTE = {'pdfworker': 'lavoratori/jpeg-nativo.js'}
 def libreria(nome):
     f = NM / LIBRERIE[nome]
     if not f.exists(): sys.exit(f'ERRORE: manca {f.relative_to(ROOT)}: esegui npm ci')
@@ -41,6 +46,8 @@ def libreria(nome):
     for prima, dopo in CORREZIONI.get(nome, []):
         if code.count(prima) != 1: sys.exit(f'ERRORE: la correzione a {nome} non trova il suo punto ({prima[:60]}…): riguardala per la versione installata')
         code = code.replace(prima, dopo)
+    if nome in AGGIUNTE:
+        code += '\n' + subprocess.run([str(NM / '.bin' / 'esbuild'), str(ROOT / 'src' / AGGIUNTE[nome]), '--minify', '--charset=utf8'], capture_output=True, text=True, encoding='utf-8', check=True).stdout
     for bad in ('<!--', '</script'):
         if bad in code: sys.exit(f'ERRORE: la sequenza {bad!r} compare nella libreria {nome}')
     return code.strip()
@@ -277,7 +284,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     cs.forEach(c => c.postMessage({ t: 'rete-sveglia' }));
     if (cs.some(c => c.visibilityState === 'visible')) return;
-    return self.registration.showNotification('file360 · Colleghi dello studio', { body: 'Un collega ti sta mandando dei file. Tocca per riceverli.', tag: 'file360-rete', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/#rete' } });
+    return self.registration.showNotification('file360 · Colleghi dello studio', { body: 'Un collega ti ha mandato un messaggio, un file o un compito. Tocca per riceverlo.', tag: 'file360-rete', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', data: { url: '/passa-file/#rete' } });
   }));
 });
 self.addEventListener('notificationclick', e => {

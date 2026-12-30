@@ -158,11 +158,17 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
     for l in LANGS:
         src = nm / '@tesseract.js-data' / l / '4.0.0_best_int' / f'{l}.traineddata.gz'
         if src.exists(): shutil.copyfile(src, tess / 'lang' / f'{l}.traineddata.gz')
+    # seconda lettura delle scansioni difficili (src/app/ocr-seconda.js): lavoratore, motore ONNX e modello ridotto (tools/ocr_modello.py). Il
+    # service worker tiene questi file per sempre: se ne cambia uno si cambia il numero della cartella, qui e in ocr-seconda.js
+    sec = tess / 'seconda-1'; sec.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / 'src' / 'lavoratori' / 'ocr-seconda.mjs', sec / 'lavoratore.mjs')
+    for f in ('ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.wasm'): shutil.copyfile(nm / 'onnxruntime-web' / 'dist' / f, sec / f)
+    for f in ('modello.onnx', 'lettere.json'): shutil.copyfile(ROOT / 'dati' / 'ocr-seconda' / f, sec / f)
 
     # 5. CSP con le impronte (nessuno script scritto nella pagina senza impronta, nessun dominio esterno)
     csp = csp_parts(hashes)
     if _MINI['n']: print(f"  codice compattato: {_MINI['n']} blocchi, da {_MINI['prima'] // 1024} KB a {_MINI['dopo'] // 1024} KB")
-    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes), 'subito': [url_m(n) for n in man['subito']]}
+    return {'html': html, 'csp': csp, 'assets': written, 'hashes': len(hashes), 'subito': [url_m(n) for n in man['subito'] + [man['mappa']]]}
 
 
 def pages(out: pathlib.Path, base_html: str, site_url: str = '') -> dict:
@@ -188,6 +194,8 @@ SOFTWARE = [
     ('PDF.js', 'Mozilla', 'lettura e disegno delle pagine PDF', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'),
     ('pdf-lib', 'Andrew Dillon', 'scrittura e modifica dei PDF', 'MIT', 'https://github.com/Hopding/pdf-lib'),
     ('Tesseract.js e Tesseract', 'Jerome Wu, Google e altri', 'riconoscimento del testo (OCR) e modelli delle lingue', 'Apache-2.0', 'https://github.com/naptha/tesseract.js'),
+    ('PaddleOCR (PP-OCRv6) e RapidOCR', 'PaddlePaddle, RapidAI', 'seconda lettura delle scansioni difficili', 'Apache-2.0', 'https://github.com/PaddlePaddle/PaddleOCR'),
+    ('ONNX Runtime Web', 'Microsoft', 'motore della seconda lettura', 'MIT', 'https://github.com/microsoft/onnxruntime'),
     ('JSZip', 'Stuart Knightley e altri', 'archivi ZIP e documenti Word/Excel', 'MIT', 'https://github.com/Stuk/jszip'),
     ('pako', 'Vitaly Puzrin, Andrei Tuputcyn', 'compressione dei dati', 'MIT e Zlib', 'https://github.com/nodeca/pako'),
     ('fontkit', 'Devon Govett', 'caratteri incorporati nei PDF', 'MIT', 'https://github.com/foliojs/fontkit'),

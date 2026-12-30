@@ -13,7 +13,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Come unisco due PDF in uno solo?',
-        'Trascina i due file nel riquadro, mettili nell’ordine giusto trascinandoli o con le frecce e premi «Unisci»: scarichi subito un unico PDF. Funziona allo stesso modo con tre, dieci o cinquanta file.',
+        'Trascina i due file nel riquadro, mettili nell’ordine giusto trascinandoli o con le frecce e premi «Unisci»: ' +
+          'scarichi subito un unico PDF. Funziona allo stesso modo con tre, dieci o cinquanta file.',
       ],
       [
         'Posso unire i PDF dal telefono?',
@@ -86,7 +87,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Perché il mio PDF è così pesante?',
-        'Quasi sempre per le immagini: scansioni e foto ad alta risoluzione occupano molto spazio. Un PDF di solo testo è già leggero, mentre una scansione può ridursi molto con i livelli «Consigliata», «Forte» o «Massima».',
+        'Quasi sempre per le immagini: scansioni e foto ad alta risoluzione occupano molto spazio. Un PDF di solo testo è ' +
+          'già leggero, mentre una scansione può ridursi molto con i livelli «Consigliata», «Forte» o «Massima».',
       ],
       [
         'Il PDF è ancora troppo grande per il portale: cosa posso fare?',
@@ -219,7 +221,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Come copio il testo da un PDF scansionato?',
-        'Passa la scansione all’OCR: il PDF che scarichi ha lo stesso aspetto dell’originale ma il testo si può selezionare, copiare e cercare. Se ti serve un documento da modificare, usa «PDF in Word».',
+        'Passa la scansione all’OCR: il PDF che scarichi ha lo stesso aspetto dell’originale ma il testo si può ' +
+          'selezionare, copiare e cercare. Se ti serve un documento da modificare, usa «PDF in Word».',
       ],
       [
         'Funziona con le foto dei documenti fatte col telefono?',
@@ -229,7 +232,7 @@ export const SEO_TESTI = {
       ['Le pagine storte o capovolte vengono corrette?', 'Sì: l’orientamento e l’inclinazione vengono rilevati e corretti prima del riconoscimento.'],
       [
         'La scansione viene inviata a un servizio esterno?',
-        'No: il riconoscimento avviene nel browser. La prima volta viene scaricato solo il modello della lingua.',
+        'No: il riconoscimento avviene nel browser. La prima volta si scaricano solo i modelli di lettura.',
       ],
     ],
   },
@@ -268,7 +271,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Che differenza c’è tra PDF e PDF/A?',
-        'Il PDF/A è un PDF «autosufficiente» pensato per durare nel tempo: incorpora caratteri e colori e non può dipendere da elementi esterni. Per questo lo chiedono la conservazione digitale e molti portali pubblici.',
+        'Il PDF/A è un PDF «autosufficiente» pensato per durare nel tempo: incorpora caratteri e colori e non può ' +
+          'dipendere da elementi esterni. Per questo lo chiedono la conservazione digitale e molti portali pubblici.',
       ],
       [
         'Che cos’è il PDF/A?',
@@ -354,7 +358,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Come si apre un file XBRL?',
-        'Il file .xbrl è un XML pensato per i computer, non per la lettura. Trascinalo qui: viene ricostruito il bilancio con i prospetti e le voci della tassonomia, da leggere, stampare in PDF o esportare in Excel.',
+        'Il file .xbrl è un XML pensato per i computer, non per la lettura. Trascinalo qui: viene ricostruito il bilancio ' +
+          'con i prospetti e le voci della tassonomia, da leggere, stampare in PDF o esportare in Excel.',
       ],
       [
         'Il mio bilancio finisce in .xbrl.p7m: posso aprirlo?',
@@ -385,7 +390,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Come converto un estratto conto PDF in Excel?',
-        'Apri l’estratto conto e scegli «Tutto in un foglio»: le pagine finiscono una sotto l’altra, le intestazioni ripetute compaiono una volta sola e importi e date diventano numeri e date di Excel.',
+        'Apri l’estratto conto e scegli «Tutto in un foglio»: le pagine finiscono una sotto l’altra, le intestazioni ' +
+          'ripetute compaiono una volta sola e importi e date diventano numeri e date di Excel.',
       ],
       ['Gli importi diventano numeri?', 'Sì: «1.234,56 €» diventa il numero 1234,56 e le date diventano date di Excel, pronte per somme e filtri.'],
       ['Funziona con un PDF scansionato?', 'Sì: le scansioni vengono riconosciute con l’OCR prima di ricostruire le tabelle.'],
@@ -437,7 +443,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Che cosa fa «Prepara il file»?',
-        'Guarda il documento (scansioni, pagine storte, peso, firme) e, in base all’obiettivo, sceglie da solo i passaggi giusti: raddrizzare, rendere ricercabile, comprimere, convertire in PDF/A, togliere i metadati.',
+        'Guarda il documento (scansioni, pagine storte, peso, firme) e, in base all’obiettivo, sceglie da solo i passaggi ' +
+          'giusti: raddrizzare, rendere ricercabile, comprimere, convertire in PDF/A, togliere i metadati.',
       ],
       [
         'Posso chiedere un PDF sotto 1 MB per un portale?',
@@ -554,7 +561,9 @@ export const SEO_TESTI = {
   },
   analisi: {
     title: 'Analisi di bilancio gratis: indici, flussi e valore dell’azienda',
-    desc: 'Dal bilancio XBRL o PDF un’analisi chiara: riclassificati, indici, rendiconto finanziario, valore stimato dell’azienda e che cosa pesa di più sul risultato. Relazione in PDF, Word ed Excel.',
+    desc:
+      'Dal bilancio XBRL o PDF un’analisi chiara: riclassificati, indici, rendiconto finanziario, valore stimato ' +
+      'dell’azienda e che cosa pesa di più sul risultato. Relazione in PDF, Word ed Excel.',
     h1: 'Analisi di bilancio',
     h2: 'Come analizzare un bilancio e stimare il valore di un’azienda',
     rel: ['xbrl', 'excel', 'confronta'],
@@ -566,11 +575,13 @@ export const SEO_TESTI = {
     faq: [
       [
         'Quali bilanci posso analizzare?',
-        'Il bilancio depositato in XBRL (anche firmato .p7m) oppure il PDF, anche scansionato: ordinario, abbreviato e micro. Caricando più anni ottieni trend, rendiconto finanziario e che cosa è cambiato da un anno all’altro.',
+        'Il bilancio depositato in XBRL (anche firmato .p7m) oppure il PDF, anche scansionato: ordinario, abbreviato e ' +
+          'micro. Caricando più anni ottieni trend, rendiconto finanziario e che cosa è cambiato da un anno all’altro.',
       ],
       [
         'Quali indici vengono calcolati?',
-        'Redditività (ROE, ROI, ROS, margine EBITDA), liquidità, solidità (leva, PFN/EBITDA, copertura degli interessi), giorni di incasso, pagamento e scorta, e i margini di struttura e di tesoreria.',
+        'Redditività (ROE, ROI, ROS, margine EBITDA), liquidità, solidità (leva, PFN/EBITDA, copertura degli interessi), ' +
+          'giorni di incasso, pagamento e scorta, e i margini di struttura e di tesoreria.',
       ],
       [
         'Come viene stimato il valore dell’azienda?',
@@ -578,7 +589,8 @@ export const SEO_TESTI = {
       ],
       [
         'Che cosa dice la diagnosi?',
-        'Che cosa ha migliorato o peggiorato il risultato rispetto all’anno prima, da dove arriva e dove va la cassa e su cosa si spendono i ricavi, ordinato per peso: senza soglie fisse, perché ogni attività ha le sue regole.',
+        'Che cosa ha migliorato o peggiorato il risultato rispetto all’anno prima, da dove arriva e dove va la cassa e su ' +
+          'cosa si spendono i ricavi, ordinato per peso: senza soglie fisse, perché ogni attività ha le sue regole.',
       ],
       [
         'Il bilancio abbreviato va bene?',
@@ -621,7 +633,8 @@ export const SEO_TESTI = {
       ],
       [
         'Posso anonimizzare un atto prima di pubblicarlo?',
-        'Sì: «Trova i dati sensibili» individua nomi, codici fiscali, IBAN, indirizzi e altri dati; controlli i riquadri, aggiungi quelli mancanti e scarichi il PDF anonimizzato. Rileggi sempre il risultato prima di pubblicarlo.',
+        'Sì: «Trova i dati sensibili» individua nomi, codici fiscali, IBAN, indirizzi e altri dati; controlli i riquadri, ' +
+          'aggiungi quelli mancanti e scarichi il PDF anonimizzato. Rileggi sempre il risultato prima di pubblicarlo.',
       ],
       [
         'L’oscuramento è definitivo?',
@@ -781,11 +794,13 @@ export const SEO_TESTI = {
     faq: [
       [
         'Chi può usare la dicitura di conformità?',
-        'Avvocati, notai, pubblici ufficiali e professionisti che possono attestare la conformità di una copia all’originale: lo strumento prepara il documento, la responsabilità dell’attestazione resta di chi firma.',
+        'Avvocati, notai, pubblici ufficiali e professionisti che possono attestare la conformità di una copia ' +
+          'all’originale: lo strumento prepara il documento, la responsabilità dell’attestazione resta di chi firma.',
       ],
       [
         'Dove viene messa l’attestazione?',
-        'In calce all’ultima pagina, su una pagina aggiunta in fondo, su ogni pagina (una riga breve su ciascuna e la dicitura completa sull’ultima) oppure in un documento separato che lascia il PDF intatto e ne cita nome e impronta.',
+        'In calce all’ultima pagina, su una pagina aggiunta in fondo, su ogni pagina (una riga breve su ciascuna e la ' +
+          'dicitura completa sull’ultima) oppure in un documento separato che lascia il PDF intatto e ne cita nome e impronta.',
       ],
       [
         'A cosa serve l’impronta del file?',
@@ -859,7 +874,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Cosa contiene il modello Word?',
-        'Frontespizio con i tuoi dati, indice automatico, capitoli con gli stili dei titoli, bibliografia (note a piè di pagina o autore-anno), margini, interlinea, carattere e numeri di pagina già impostati.',
+        'Frontespizio con i tuoi dati, indice automatico, capitoli con gli stili dei titoli, bibliografia (note a piè di ' +
+          'pagina o autore-anno), margini, interlinea, carattere e numeri di pagina già impostati.',
       ],
       [
         'Cosa viene controllato nel PDF della tesi?',
@@ -937,7 +953,8 @@ export const SEO_TESTI = {
     faq: [
       [
         'Come trasformo un documento Word in PDF senza Word?',
-        'Trascina il file .docx nel riquadro e premi «Converti in PDF»: la conversione avviene nel browser, con caratteri dalle stesse misure di Arial, Times New Roman e Courier, così il testo occupa lo stesso spazio che nell’originale.',
+        'Trascina il file .docx nel riquadro e premi «Converti in PDF»: la conversione avviene nel browser, con caratteri ' +
+          'dalle stesse misure di Arial, Times New Roman e Courier, così il testo occupa lo stesso spazio che nell’originale.',
       ],
       [
         'Un foglio Excel largo esce tagliato?',
@@ -945,7 +962,8 @@ export const SEO_TESTI = {
       ],
       [
         'Cosa viene mantenuto del documento Word?',
-        'Titoli, paragrafi con allineamento e rientri, grassetti e colori, elenchi puntati e numerati, tabelle con celle unite e sfondi, immagini, salti di pagina, intestazioni e piè di pagina con il numero di pagina.',
+        'Titoli, paragrafi con allineamento e rientri, grassetti e colori, elenchi puntati e numerati, tabelle con celle ' +
+          'unite e sfondi, immagini, salti di pagina, intestazioni e piè di pagina con il numero di pagina.',
       ],
       [
         'Posso convertire una presentazione PowerPoint?',
@@ -1024,15 +1042,19 @@ export const SEO_TESTI = {
     faq: [
       [
         'Posso modificare il testo nelle diapositive?',
-        'Sì: il testo diventa caselle di testo vere, a paragrafi, con il carattere, la dimensione, il colore, l’interlinea e l’allineamento dell’originale. Immagini, linee e colori di fondo restano identici sotto il testo.',
+        'Sì: il testo diventa caselle di testo vere, a paragrafi, con il carattere, la dimensione, il colore, ' +
+          'l’interlinea e l’allineamento dell’originale. Immagini, linee e colori di fondo restano identici sotto il testo.',
       ],
       [
         'Funziona con un PDF scansionato?',
-        'Sì: le pagine scansionate vengono lette con l’OCR, sul tuo dispositivo; la scritta originale si toglie dall’immagine e al suo posto c’è il testo modificabile, inclinato come nella scansione. Dove la carta intorno non è uniforme (timbri, cornici) la scritta resta nell’immagine e il suo testo va nelle note. Controlla nomi e numeri.',
+        'Sì: le pagine scansionate vengono lette con l’OCR, sul tuo dispositivo; la scritta originale si toglie ' +
+          'dall’immagine e al suo posto c’è il testo modificabile, inclinato come nella scansione. Dove la carta intorno non è ' +
+          'uniforme (timbri, cornici) la scritta resta nell’immagine e il suo testo va nelle note. Controlla nomi e numeri.',
       ],
       [
         'Le diapositive sono uguali al PDF?',
-        'Sì, a meno di differenze minime dovute ai caratteri installati sul computer. Se ti serve la copia esatta, scegli «Pagine identiche»: ogni pagina diventa un’immagine fedele e il testo va nelle note del relatore.',
+        'Sì, a meno di differenze minime dovute ai caratteri installati sul computer. Se ti serve la copia esatta, scegli ' +
+          '«Pagine identiche»: ogni pagina diventa un’immagine fedele e il testo va nelle note del relatore.',
       ],
       ['Con quali programmi si apre?', 'Con PowerPoint, Keynote, Google Presentazioni e LibreOffice Impress.'],
       ['C’è un limite di pagine?', 'No: il limite è la memoria del dispositivo. 300 pagine di testo si convertono in meno di un minuto.'],
@@ -1066,7 +1088,10 @@ export const SEO_TESTI = {
   },
   contratto: {
     title: 'Contratto di affitto e comodato gratuito: compilazione guidata, PDF e Word',
-    desc: 'Contratto di locazione 4+4, 3+2 a canone concordato, transitorio, per studenti, a uso negozio o ufficio, uso foresteria, box auto, affitto di terreni agricoli e comodato d’uso gratuito: compilazione guidata, clausole a scelta, testo modificabile, PDF e Word. Senza upload.',
+    desc:
+      'Contratto di locazione 4+4, 3+2 a canone concordato, transitorio, per studenti, a uso negozio o ufficio, uso ' +
+      'foresteria, box auto, affitto di terreni agricoli e comodato d’uso gratuito: compilazione guidata, clausole a scelta, ' +
+      'testo modificabile, PDF e Word. Senza upload.',
     h1: 'Contratto di affitto e comodato',
     h2: 'Come scrivere un contratto di affitto o di comodato',
     rel: ['visure', 'firme', 'modifica'],
@@ -1078,19 +1103,27 @@ export const SEO_TESTI = {
     faq: [
       [
         'Quali contratti posso fare?',
-        'Locazione abitativa a canone libero (4+4), a canone concordato (3+2), transitoria (da 1 a 18 mesi), per studenti universitari (da 6 a 36 mesi), locazione a uso diverso (negozio, ufficio, laboratorio: 6+6), locazione a uso foresteria (a un’impresa per i suoi dipendenti), locazione di box auto o posto auto, affitto di fondo rustico (terreni agricoli, legge 203/1982, anche con patti in deroga) e comodato d’uso gratuito di immobile.',
+        'Locazione abitativa a canone libero (4+4), a canone concordato (3+2), transitoria (da 1 a 18 mesi), per studenti ' +
+          'universitari (da 6 a 36 mesi), locazione a uso diverso (negozio, ufficio, laboratorio: 6+6), locazione a uso foresteria ' +
+          '(a un’impresa per i suoi dipendenti), locazione di box auto o posto auto, affitto di fondo rustico (terreni agricoli, ' +
+          'legge 203/1982, anche con patti in deroga) e comodato d’uso gratuito di immobile.',
       ],
       [
         'Il contratto rispetta la legge?',
-        'Il testo segue la legge 431/1998, la legge 392/1978, il D.M. 16 gennaio 2017, la legge 203/1982 sui contratti agrari e il codice civile, citati articolo per articolo. Durate minime, deposito massimo di tre mensilità, clausola sull’APE e pagamento tracciabile sono applicati da soli; le clausole nulle non vengono mai proposte. Per i casi particolari è sempre bene farlo vedere a un professionista.',
+        'Il testo segue la legge 431/1998, la legge 392/1978, il D.M. 16 gennaio 2017, la legge 203/1982 sui contratti ' +
+          'agrari e il codice civile, citati articolo per articolo. Durate minime, deposito massimo di tre mensilità, clausola ' +
+          'sull’APE e pagamento tracciabile sono applicati da soli; le clausole nulle non vengono mai proposte. Per i casi ' +
+          'particolari è sempre bene farlo vedere a un professionista.',
       ],
       [
         'Posso modificare il testo?',
-        'Sì: ogni articolo si modifica direttamente nell’anteprima, si può togliere un articolo facoltativo e aggiungere clausole personalizzate. Il Word scaricato si modifica come qualsiasi documento.',
+        'Sì: ogni articolo si modifica direttamente nell’anteprima, si può togliere un articolo facoltativo e aggiungere ' +
+          'clausole personalizzate. Il Word scaricato si modifica come qualsiasi documento.',
       ],
       [
         'Mi dice come registrarlo?',
-        'Sì: insieme al contratto c’è il promemoria con la scadenza della registrazione, l’imposta di registro e i bolli calcolati, la cedolare secca (con la lettera per l’inquilino) e le comunicazioni da fare.',
+        'Sì: insieme al contratto c’è il promemoria con la scadenza della registrazione, l’imposta di registro e i bolli ' +
+          'calcolati, la cedolare secca (con la lettera per l’inquilino) e le comunicazioni da fare.',
       ],
       [
         'Posso usare la visura catastale?',
@@ -1101,7 +1134,10 @@ export const SEO_TESTI = {
   },
   passa: {
     title: 'Invia file tra colleghi, computer e telefono: la chat dello studio, cifrata',
-    desc: 'La chat dello studio: messaggi e file di ogni dimensione tra i computer e i telefoni dello studio, cifrati, senza app né account. Sulla stessa rete i file vanno diretti da un dispositivo all’altro; da fuori ufficio passano cifrati dalla cassetta dello studio. Ogni file arriva con l’impronta verificata.',
+    desc:
+      'La chat dello studio: messaggi e file di ogni dimensione tra i computer e i telefoni dello studio, cifrati, ' +
+      'senza app né account. Sulla stessa rete i file vanno diretti da un dispositivo all’altro; da fuori ufficio passano ' +
+      'cifrati dalla cassetta dello studio. Ogni file arriva con l’impronta verificata.',
     h1: 'Invia file tra colleghi, computer e telefono',
     h2: 'Come mandare un file a un collega o al tuo telefono senza cloud',
     rel: ['immagini', 'migliora', 'comprimi'],
@@ -1113,7 +1149,9 @@ export const SEO_TESTI = {
     faq: [
       [
         'I file passano da un server?',
-        'Sulla stessa rete no: vanno direttamente da un dispositivo all’altro, cifrati. Dal servizio che mette in contatto i dispositivi passano solo pochi messaggi cifrati. Se il destinatario è spento o fuori ufficio, il file aspetta cifrato nella cassetta dello studio, che non può leggerlo.',
+        'Sulla stessa rete no: vanno direttamente da un dispositivo all’altro, cifrati. Dal servizio che mette in ' +
+          'contatto i dispositivi passano solo pochi messaggi cifrati. Se il destinatario è spento o fuori ufficio, il file aspetta ' +
+          'cifrato nella cassetta dello studio, che non può leggerlo.',
       ],
       [
         'Come entra il telefono?',
@@ -1127,7 +1165,10 @@ export const SEO_TESTI = {
   },
   leggicontratto: {
     title: 'Analisi di un contratto ricevuto: clausole vessatorie e illegittime prima di firmare',
-    desc: 'Carica il contratto da firmare (PDF anche scansionato, Word o testo): deposito oltre tre mensilità, durata sotto il minimo, foro sbagliato, recesso escluso, spese straordinarie all’inquilino, rinnovo tacito, penali, modifiche unilaterali, clausole senza doppia firma. Frase esatta, norma e modifica da chiedere. Senza upload.',
+    desc:
+      'Carica il contratto da firmare (PDF anche scansionato, Word o testo): deposito oltre tre mensilità, durata ' +
+      'sotto il minimo, foro sbagliato, recesso escluso, spese straordinarie all’inquilino, rinnovo tacito, penali, modifiche ' +
+      'unilaterali, clausole senza doppia firma. Frase esatta, norma e modifica da chiedere. Senza upload.',
     h1: 'Analisi di un contratto ricevuto',
     h2: 'Come controllare un contratto prima di firmarlo',
     rel: ['contratto', 'confronta', 'oscura'],
@@ -1139,18 +1180,24 @@ export const SEO_TESTI = {
     faq: [
       [
         'Che contratti controlla?',
-        'Locazioni abitative (4+4, 3+2, transitorie, per studenti), locazioni a uso diverso, foresteria, box, comodato, e contratti di servizi o fornitura con un consumatore. Le regole seguono la legge 431/1998, la legge 392/1978, il codice civile e il Codice del consumo.',
+        'Locazioni abitative (4+4, 3+2, transitorie, per studenti), locazioni a uso diverso, foresteria, box, comodato, e ' +
+          'contratti di servizi o fornitura con un consumatore. Le regole seguono la legge 431/1998, la legge 392/1978, il codice ' +
+          'civile e il Codice del consumo.',
       ],
       [
         'È un parere legale?',
-        'No: è un controllo automatico che trova le clausole note per essere nulle, contestabili o onerose e spiega perché, citando la norma. Per i contratti importanti fatti assistere da un professionista.',
+        'No: è un controllo automatico che trova le clausole note per essere nulle, contestabili o onerose e spiega ' +
+          'perché, citando la norma. Per i contratti importanti fatti assistere da un professionista.',
       ],
       ['Il contratto viene caricato su un server?', 'No: tutto avviene nel browser. Il testo non lascia il dispositivo.'],
     ],
   },
   daticontratto: {
     title: 'Leggere un contratto ed estrarre tutti i dati: parti, scadenze, importi, foro',
-    desc: 'Carica un contratto (PDF anche scansionato, Word, foto o testo): parti con codice fiscale e partita IVA, oggetto, decorrenza, durata, scadenza, rinnovo, disdetta, recesso, canone o prezzo, pagamenti, IBAN, penali, garanzie, foro, firme e allegati, ognuno con la sua frase. Date in calendario, Excel e scheda PDF. Senza upload.',
+    desc:
+      'Carica un contratto (PDF anche scansionato, Word, foto o testo): parti con codice fiscale e partita IVA, ' +
+      'oggetto, decorrenza, durata, scadenza, rinnovo, disdetta, recesso, canone o prezzo, pagamenti, IBAN, penali, garanzie, ' +
+      'foro, firme e allegati, ognuno con la sua frase. Date in calendario, Excel e scheda PDF. Senza upload.',
     h1: 'Leggi un contratto: tutti i dati',
     h2: 'Come ricavare i dati fondamentali di un contratto',
     rel: ['leggicontratto', 'estrai', 'confronta'],
@@ -1162,11 +1209,15 @@ export const SEO_TESTI = {
     faq: [
       [
         'Quali contratti legge?',
-        'Contratti di ogni tipo: servizi, forniture, appalti, incarichi professionali, lavoro, locazioni, comodati, compravendite, licenze, agenzia, finanziamenti, condizioni generali. Il tipo viene riconosciuto dal titolo e dal testo; i dati comuni (parti, durata, importi, foro…) si cercano in tutti.',
+        'Contratti di ogni tipo: servizi, forniture, appalti, incarichi professionali, lavoro, locazioni, comodati, ' +
+          'compravendite, licenze, agenzia, finanziamenti, condizioni generali. Il tipo viene riconosciuto dal titolo e dal testo; ' +
+          'i dati comuni (parti, durata, importi, foro…) si cercano in tutti.',
       ],
       [
         'Come faccio a sapere che un dato è giusto?',
-        'Ogni dato porta con sé la frase da cui viene, con l’articolo e la pagina: un tocco e la frase si illumina nel testo. Codici fiscali, partite IVA e IBAN sono controllati con la cifra di controllo. I dati calcolati (per esempio la scadenza ricavata da inizio e durata) sono segnati come tali.',
+        'Ogni dato porta con sé la frase da cui viene, con l’articolo e la pagina: un tocco e la frase si illumina nel ' +
+          'testo. Codici fiscali, partite IVA e IBAN sono controllati con la cifra di controllo. I dati calcolati (per esempio la ' +
+          'scadenza ricavata da inizio e durata) sono segnati come tali.',
       ],
       [
         'E se il contratto è una scansione?',
@@ -1180,7 +1231,10 @@ export const SEO_TESTI = {
   },
   dividizip: {
     title: 'Creare, dividere ed estrarre file ZIP, anche con password',
-    desc: 'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',
+    desc:
+      'Metti una cartella o dei file in uno ZIP, o in più ZIP sotto il peso che scegli (per esempio 30 MB per la ' +
+      'PEC). Dividi uno ZIP grande, anche di centinaia di MB, in ZIP che si aprono da soli. Estrai i file, anche da ZIP ' +
+      'protetti con AES. Password AES-256 facoltativa. Gratis, nel browser, senza caricare i file.',
     h1: 'Creare, dividere ed estrarre ZIP',
     h2: 'Come creare, dividere o aprire uno ZIP',
     rel: ['comprimi', 'passa', 'unisci'],
@@ -1196,11 +1250,14 @@ export const SEO_TESTI = {
       ],
       [
         'Che differenza c’è tra password AES-256 e «compatibile»?',
-        'AES-256 è la protezione forte, la stessa di 7-Zip e WinZip: si apre con 7-Zip, WinRAR, WinZip, Keka o con file360, ma non con Esplora file di Windows né con Utility Archivio del Mac. «Compatibile» si apre con un doppio clic ovunque, ma è debole: va bene contro i curiosi, non per dati personali o riservati.',
+        'AES-256 è la protezione forte, la stessa di 7-Zip e WinZip: si apre con 7-Zip, WinRAR, WinZip, Keka o con ' +
+          'file360, ma non con Esplora file di Windows né con Utility Archivio del Mac. «Compatibile» si apre con un doppio clic ' +
+          'ovunque, ma è debole: va bene contro i curiosi, non per dati personali o riservati.',
       ],
       [
         'Dividendo uno ZIP, i file vengono ricompressi o cambiati?',
-        'No: i dati compressi si copiano così come sono, con lo stesso codice di controllo (CRC). Alla fine ogni ZIP viene riaperto e ogni file controllato. I file già protetti da password restano protetti dalla stessa password.',
+        'No: i dati compressi si copiano così come sono, con lo stesso codice di controllo (CRC). Alla fine ogni ZIP ' +
+          'viene riaperto e ogni file controllato. I file già protetti da password restano protetti dalla stessa password.',
       ],
       [
         'E se un solo file è più grande del limite?',
@@ -1208,7 +1265,8 @@ export const SEO_TESTI = {
       ],
       [
         'Posso aprire uno ZIP con password che Windows non apre?',
-        'Sì: con «Estrai i file» scrivi la password e puoi estrarre tutto in una cartella, scaricare un file o aprirlo direttamente in file360. Funziona con le password AES (128, 192, 256 bit) e con quelle tradizionali.',
+        'Sì: con «Estrai i file» scrivi la password e puoi estrarre tutto in una cartella, scaricare un file o aprirlo ' +
+          'direttamente in file360. Funziona con le password AES (128, 192, 256 bit) e con quelle tradizionali.',
       ],
       [
         'Funziona con archivi molto grandi?',
@@ -1219,7 +1277,10 @@ export const SEO_TESTI = {
   },
   autentica: {
     title: 'Verifica di autenticità di un PDF: il documento è stato modificato?',
-    desc: 'Controlla se un PDF ricevuto (fattura, contratto, certificato, estratto conto) è stato modificato dopo la creazione: versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e programmi dei metadati, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Senza upload.',
+    desc:
+      'Controlla se un PDF ricevuto (fattura, contratto, certificato, estratto conto) è stato modificato dopo la ' +
+      'creazione: versioni precedenti rimaste nel file e che cosa è cambiato, testo cambiato dopo la firma digitale, date e ' +
+      'programmi dei metadati, cifre in un carattere diverso, testo nascosto, coperture bianche sulle scansioni. Senza upload.',
     h1: 'Verifica di autenticità di un PDF',
     h2: 'Come capire se un PDF è stato modificato',
     rel: ['firme', 'confronta', 'verificapdfa'],
@@ -1231,30 +1292,40 @@ export const SEO_TESTI = {
     faq: [
       [
         'Può dire con certezza che un PDF è autentico?',
-        'No, e nessun programma può: un documento ricreato da zero o ristampato non porta tracce. Può trovare i segni concreti di una modifica: versioni precedenti rimaste nel file, testo cambiato dopo una firma, date incoerenti, cifre scritte con un altro carattere, rettangoli bianchi sopra una scansione.',
+        'No, e nessun programma può: un documento ricreato da zero o ristampato non porta tracce. Può trovare i segni ' +
+          'concreti di una modifica: versioni precedenti rimaste nel file, testo cambiato dopo una firma, date incoerenti, cifre ' +
+          'scritte con un altro carattere, rettangoli bianchi sopra una scansione.',
       ],
       [
         'Che cosa sono le versioni precedenti?',
-        'Molti programmi, quando salvano un PDF modificato, aggiungono le modifiche in coda al file e lasciano dentro la versione di prima. Qui vengono recuperate: si possono scaricare, confrontare parola per parola con quella finale e ottenere il PDF con le modifiche evidenziate.',
+        'Molti programmi, quando salvano un PDF modificato, aggiungono le modifiche in coda al file e lasciano dentro la ' +
+          'versione di prima. Qui vengono recuperate: si possono scaricare, confrontare parola per parola con quella finale e ' +
+          'ottenere il PDF con le modifiche evidenziate.',
       ],
       ['Il file viene caricato su un server?', 'No: tutto avviene nel browser. Il PDF non lascia il dispositivo.'],
     ],
   },
   incassi: {
     title: 'Incassi e pagamenti veri: estratto conto abbinato alle fatture, scaduti e solleciti',
-    desc: 'Carica l’estratto conto (PDF anche scansionato o CSV dell’home banking) e le fatture emesse e ricevute: quali fatture sono state davvero incassate o pagate, quando e con quanto ritardo, quali sono scadute, il sollecito già scritto, i movimenti senza fattura. Senza upload.',
+    desc:
+      'Carica l’estratto conto (PDF anche scansionato o CSV dell’home banking) e le fatture emesse e ricevute: quali ' +
+      'fatture sono state davvero incassate o pagate, quando e con quanto ritardo, quali sono scadute, il sollecito già ' +
+      'scritto, i movimenti senza fattura. Senza upload.',
     h1: 'Incassi e pagamenti veri',
     h2: 'Come sapere quali fatture sono state davvero pagate',
     rel: ['vendite', 'estrattoconto', 'fatture'],
     steps: [
       'Carica insieme le fatture (XML, P7M, lo ZIP del cassetto fiscale o i PDF della fattura elettronica) e l’estratto conto dello stesso periodo, in PDF o CSV.',
-      'Il programma abbina ogni movimento alla fattura che paga: importo, rate, nome della controparte e numero della fattura nella causale, anche un bonifico per più fatture o una fattura pagata in più volte.',
+      'Il programma abbina ogni movimento alla fattura che paga: importo, rate, nome della controparte e numero della ' +
+        'fattura nella causale, anche un bonifico per più fatture o una fattura pagata in più volte.',
       'Guarda le fatture scadute e non incassate, il ritardo vero di ogni cliente e i movimenti senza fattura; copia il sollecito o scaricalo in PDF; scarica tutto in Excel.',
     ],
     faq: [
       [
         'Come capisce quale movimento paga una fattura?',
-        'Confronta l’importo con il totale da pagare (o con le rate scritte in fattura) e cerca nella causale il nome della controparte e il numero della fattura. Riconosce anche un bonifico che paga più fatture dello stesso cliente e una fattura pagata in più volte. Le fatture successive all’ultimo movimento dell’estratto restano «da giudicare».',
+        'Confronta l’importo con il totale da pagare (o con le rate scritte in fattura) e cerca nella causale il nome ' +
+          'della controparte e il numero della fattura. Riconosce anche un bonifico che paga più fatture dello stesso cliente e una ' +
+          'fattura pagata in più volte. Le fatture successive all’ultimo movimento dell’estratto restano «da giudicare».',
       ],
       [
         'Va bene l’estratto conto scansionato?',
@@ -1265,7 +1336,10 @@ export const SEO_TESTI = {
   },
   vendite: {
     title: 'Analisi di vendite e acquisti dalle fatture elettroniche: clienti, fornitori, mappa e statistiche',
-    desc: 'Carica le fatture emesse e ricevute (XML, P7M, ZIP del cassetto fiscale o PDF): mappa dei clienti fino al civico, chi sono e che cosa comprano, fornitori e rincari, vendite meno acquisti, cassa prevista, IVA stimata, stima dei prossimi mesi ed Excel. Senza upload.',
+    desc:
+      'Carica le fatture emesse e ricevute (XML, P7M, ZIP del cassetto fiscale o PDF): mappa dei clienti fino al ' +
+      'civico, chi sono e che cosa comprano, fornitori e rincari, vendite meno acquisti, cassa prevista, IVA stimata, stima dei ' +
+      'prossimi mesi ed Excel. Senza upload.',
     h1: 'Analisi di vendite e acquisti',
     h2: 'Come analizzare vendite e acquisti partendo dalle fatture',
     rel: ['fatture', 'excel', 'f24'],
@@ -1277,42 +1351,60 @@ export const SEO_TESTI = {
     faq: [
       [
         'Quali dati usa?',
-        'Solo quelli scritti nelle fatture: cliente e sede, data, righe con prodotti, quantità e prezzi, imponibile, IVA, modalità e scadenze di pagamento. La posizione sulla mappa è quella del Comune della sede del cliente, presa da un elenco dei Comuni italiani incorporato nel programma.',
+        'Solo quelli scritti nelle fatture: cliente e sede, data, righe con prodotti, quantità e prezzi, imponibile, IVA, ' +
+          'modalità e scadenze di pagamento. La posizione sulla mappa è quella del Comune della sede del cliente, presa da un ' +
+          'elenco dei Comuni italiani incorporato nel programma.',
       ],
       ['Le fatture vengono caricate su un server?', 'No: tutto avviene nel browser, anche la mappa. Nessun dato esce dal dispositivo.'],
       [
         'Che cosa scopre?',
-        'La concentrazione del fatturato sui primi clienti, i clienti abituali che non comprano da più tempo del loro solito, il mese migliore e il peggiore, i prodotti comprati insieme, le variazioni di prezzo, il raggio d’azione dalla sede, i termini di pagamento e una stima dei prossimi tre mesi.',
+        'La concentrazione del fatturato sui primi clienti, i clienti abituali che non comprano da più tempo del loro ' +
+          'solito, il mese migliore e il peggiore, i prodotti comprati insieme, le variazioni di prezzo, il raggio d’azione dalla ' +
+          'sede, i termini di pagamento e una stima dei prossimi tre mesi.',
       ],
       [
         'E se carico anche le fatture di acquisto?',
-        'Il programma riconosce l’azienda (chi ha emesso più fatture) e analizza solo le vendite; le fatture di acquisto vengono contate ed escluse. Se nei file ci sono più aziende, si sceglie quale analizzare.',
+        'Il programma riconosce l’azienda (chi ha emesso più fatture) e analizza solo le vendite; le fatture di acquisto ' +
+          'vengono contate ed escluse. Se nei file ci sono più aziende, si sceglie quale analizzare.',
       ],
     ],
   },
   rilevaai: {
     title: 'Rilevatore di testo AI e antiplagio: Claude, ChatGPT, Gemini, senza upload',
-    desc: 'Verifica se un compito, una tesina o un documento è stato scritto con Claude (Haiku, Sonnet, Opus): modello statistico dello stile, passaggi evidenziati, prove nei file Word, PowerPoint, Excel e PDF, residui di chat, testo nascosto, passaggi identici. Tutto sul tuo dispositivo.',
+    desc:
+      'Verifica se un compito, una tesina o un documento è stato scritto con Claude (Haiku, Sonnet, Opus): modello ' +
+      'statistico dello stile, passaggi evidenziati, prove nei file Word, PowerPoint, Excel e PDF, residui di chat, testo ' +
+      'nascosto, passaggi identici. Tutto sul tuo dispositivo.',
     h1: 'Testo scritto con l’AI?',
     h2: 'Come verificare se un testo è stato scritto con l’AI',
     rel: ['confronta', 'conta', 'oscura'],
     steps: [
       'Trascina uno o più file (Word, PowerPoint, Excel, PDF, OpenDocument) oppure incolla il testo.',
-      'Leggi l’esito: lo stile confrontato con quello di Claude, con i passaggi evidenziati, e le prove trovate (programma che ha creato il file, nomi di assistenti, caratteri delle chat, residui di conversazione, testo nascosto).',
+      'Leggi l’esito: lo stile confrontato con quello di Claude, con i passaggi evidenziati, e le prove trovate ' +
+        '(programma che ha creato il file, nomi di assistenti, caratteri delle chat, residui di conversazione, testo nascosto).',
       'Confronta il testo con altri compiti o con le risposte dell’AI alla stessa consegna, e scarica il rapporto.',
     ],
     faq: [
       [
         'Come riconosce un testo scritto da Claude?',
-        'Con un modello statistico calcolato sul tuo dispositivo, addestrato su 970 testi scritti da Claude (Haiku, Sonnet e Opus, in 47 generi, anche su richieste come «scrivilo in modo che non sembri fatto con l’AI») e su oltre 40.000 testi scritti da persone prima degli assistenti AI. Su testi di prova riconosce il 98% dei testi di Haiku, il 90% di Sonnet e l’80% di Opus.',
+        'Con un modello statistico calcolato sul tuo dispositivo, addestrato su 970 testi scritti da Claude (Haiku, ' +
+          'Sonnet e Opus, in 47 generi, anche su richieste come «scrivilo in modo che non sembri fatto con l’AI») e su oltre 40.000 ' +
+          'testi scritti da persone prima degli assistenti AI. Su testi di prova riconosce il 98% dei testi di Haiku, il 90% di ' +
+          'Sonnet e l’80% di Opus.',
       ],
       [
         'Quanto spesso sbaglia su un testo scritto da una persona?',
-        'La soglia è tarata per segnalare al massimo 3 testi umani su 1.000 in ogni gruppo misurato. Su testi mai visti dal modello: nessun falso allarme su 901 brani di letteratura, 733 articoli di Fanpage e 700 temi e appunti di studenti, 1 su 500 tra le tesi, 5 su 707 tra gli articoli del Post, i testi umani più simili allo stile di Claude. È una valutazione statistica, non una prova: un testo segnalato va verificato.',
+        'La soglia è tarata per segnalare al massimo 3 testi umani su 1.000 in ogni gruppo misurato. Su testi mai visti ' +
+          'dal modello: nessun falso allarme su 901 brani di letteratura, 733 articoli di Fanpage e 700 temi e appunti di studenti, ' +
+          '1 su 500 tra le tesi, 5 su 707 tra gli articoli del Post, i testi umani più simili allo stile di Claude. È una ' +
+          'valutazione statistica, non una prova: un testo segnalato va verificato.',
       ],
       [
         'Quali prove trova?',
-        'Le impronte dei programmi con cui gli assistenti AI creano i file (per esempio python-docx, docx.js, PptxGenJS, openpyxl, ReportLab), nomi di assistenti nei metadati, i caratteri tipografici delle interfacce delle chat rimasti nel documento, frasi della conversazione («Spero che ti sia utile», «Fammi sapere se…»), formattazione Markdown e testo nascosto con caratteri invisibili.',
+        'Le impronte dei programmi con cui gli assistenti AI creano i file (per esempio python-docx, docx.js, PptxGenJS, ' +
+          'openpyxl, ReportLab), nomi di assistenti nei metadati, i caratteri tipografici delle interfacce delle chat rimasti nel ' +
+          'documento, frasi della conversazione («Spero che ti sia utile», «Fammi sapere se…»), formattazione Markdown e testo ' +
+          'nascosto con caratteri invisibili.',
       ],
       [
         'Funziona con un testo incollato?',

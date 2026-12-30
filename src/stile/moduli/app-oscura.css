@@ -20,4 +20,11 @@
 .pii-head{margin-bottom:2px}
 .pii-cat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .pii-jump .pj-go{color:var(--hue-ink);font-weight:700}
+/* telefono e tablet: i comandi stanno tutti nello schermo (niente sfumatura a destra) e, stretti, si dividono il posto */
+@media (max-width:980px){.tool .ws[data-zoom] .v-bar{-webkit-mask-image:none;mask-image:none;padding-inline:6px}}
+@media (max-width:640px){
+.ws[data-zoom] .v-tools{gap:0}
+.ws[data-zoom] .v-tools > .tbtn{flex:1 1 auto;min-width:0;padding:4px 0}
+}
+@media (max-width:360px){.ws[data-zoom] :is(.lbl-s,.rpick button){font-size:11px}}
 }

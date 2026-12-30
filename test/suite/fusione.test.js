@@ -15,14 +15,16 @@
 // peso vero gli corrisponde) e con un limite sceglie da solo il livello; Filigrana e Numeri si vedono sulla pagina e sulle
 // miniature mentre si cambiano; Ctrl+K capisce i comandi scritti e li esegue sul documento; i lavori lunghi vanno avanti
 // mentre si usano altri strumenti, con un pallino nel menu, e il risultato entra nel documento.
+// Fase 5 (passaggi e due documenti affiancati): in passaggi.test.js.
 const fs = require('fs');
-const { chromium, open, openTool, fx, closeAll, idle } = require('../lib');
+const { diventa, chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
   const b = await chromium.launch();
   let fallito = 0;
-  const prova = async (nome, f) => { await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const b64 = n => fs.readFileSync(fx(n)).toString('base64');
   // file nella pagina, dai byte delle prove
   const FILE = `(l) => l.map(([n, t, d]) => new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n, { type: t }))`;
@@ -146,7 +148,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await incolla(page, dati('appunti-2.pdf'));
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     ok(!(await page.locator('.toast.act', { hasText: 'dove lo metto' }).count()), 'ha chiesto di nuovo dove metterlo');
-    await page.locator('.toast.act').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
+    await page.locator('.sl-pila-nota').getByRole('button', { name: 'Chiedimelo di nuovo' }).click();
     await page.waitForFunction(() => !document.querySelector('.sl-fantasma'), null, { timeout: 20000 }); await idle(page);
     await incolla(page, dati('appunti-2.pdf'));
     await page.locator('.toast.act', { hasText: 'dove lo metto' }).waitFor({ timeout: 20000 });
@@ -248,6 +250,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page);
     await idle(page);
+    // «⋯» nella barra del visore: compare passando sul visore e apre le azioni della pagina che si vede
+    await page.locator('.sl-vedi .v-scroll').hover(); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.sl-vedi .v-altro')).opacity) === '1', '«⋯» non compare sul visore');
+    await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
+    ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il «⋯» del visore non apre il menu');
+    await page.keyboard.press('Escape');
     await page.locator('.v-th').nth(1).click({ button: 'right' });
     const v = await voci(page);
     ok(['Ruota a destra', 'Duplica', 'Elimina', 'Estrai in un PDF a sé', 'Copia come immagine', 'Firma qui', 'Oscura dati qui', 'Rendi ricercabile (OCR)'].every(x => v.includes(x)), 'voci: ' + v.join(' | '));
@@ -271,7 +279,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page); await scegli(page, 'ordina');
     await page.waitForSelector('.pg-cards .card');
-    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 2, 'la scheda ha più dei due tasti per girarla');
+    // sotto la pagina: i due tasti per girarla e «⋯», che col mouse compare solo passandoci sopra
+    const op = () => page.evaluate(() => getComputedStyle(document.querySelector('.pg-cards .card .card-altro')).opacity);
+    ok((await page.locator('.pg-cards .card').first().locator('.card-acts button').count()) === 3, 'la scheda non ha tre tasti');
+    await page.mouse.move(5, 5);
+    ok(await diventa(async () => (await op()) === '0'), '«⋯» visibile senza passare sulla pagina');
+    ok(await diventa(async () => { await page.locator('.pg-cards .card').first().hover(); return (await op()) === '1'; }), '«⋯» non compare passando sulla pagina');
+    await page.locator('.pg-cards .card').first().locator('.card-altro').click();
+    ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il tasto «⋯» non apre il menu della pagina');
+    await page.keyboard.press('Escape');
     await page.locator('.pg-cards .card').nth(0).click(); await page.locator('.pg-cards .card').nth(1).click({ modifiers: ['Shift'] });
     await page.locator('.pg-cards .card').nth(1).click({ button: 'right' });
     ok(/2 pagine selezionate/.test(await page.locator('.ed-cm-pop').innerText()), 'il menu non parla delle selezionate');
@@ -314,7 +330,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('al telefono il menu della pagina sale dal basso, e si apre anche dal tasto «⋯» (visore, Pagine, OCR)', async () => {
     const { page } = await open(b, 'iphone13');
     await carica(page); await idle(page);
-    await page.locator('.sl-vedi .v-float').getByRole('button', { name: 'Azioni sulla pagina' }).click();
+    await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
     await page.waitForTimeout(300); // il pannello sale in 0,18 s
     const r = await page.evaluate(() => { const m = document.querySelector('.ed-cm-pop.foglio'); const q = m?.getBoundingClientRect(); return q && [Math.round(q.left), Math.round(q.right), Math.round(q.bottom), innerWidth, innerHeight]; });
     ok(r && r[0] === 0 && r[1] === r[3] && Math.abs(r[2] - r[4]) <= 1, 'il menu non è un pannello in basso: ' + r);
@@ -342,6 +358,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page); await scegli(page, 'ocr');
     await page.waitForSelector('.ws .cards .card');
+    await page.locator('.ws .cards .card').nth(2).hover();
+    await page.locator('.ws .cards .card').nth(2).locator('.card-altro').click();
+    ok(/Pagina 3 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il «⋯» della miniatura non apre il menu');
+    await page.keyboard.press('Escape');
     await page.locator('.ws .cards .card').nth(1).click({ button: 'right' });
     ok((await voci(page)).includes('Modifica il testo qui'), 'voci: ' + (await voci(page)).join(' | '));
     await page.getByRole('menuitem', { name: 'Ruota a destra' }).click();
@@ -353,6 +373,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
   /* —— fase 4 —— */
   const comando = async (p, frase) => {
+    // la ricerca chiusa da poco resta nella pagina il tempo della dissolvenza: si scrive in quella nuova
+    await p.waitForFunction(() => !document.querySelector('.cmd-overlay'));
     await p.keyboard.press('Control+k'); await p.waitForSelector('.cmd-input');
     await p.waitForFunction(() => !!file360.Comandi && document.querySelector('.cmd .cmd-empty-tags'));
     await p.fill('.cmd-input', frase);
@@ -364,7 +386,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('Comprimi: il peso di ogni livello si sa prima ed è quello vero; con un limite sceglie da solo il livello', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page, 'scansione.pdf'); await scegli(page, 'comprimi');
-    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4, null, { timeout: 60000 });
     const kb = await page.$$eval('.level .lv-peso b', x => x.map(e => { const m = e.textContent.match(/([\d.,]+)\s*(KB|MB)/); return parseFloat(m[1].replace('.', '').replace(',', '.')) * (m[2] === 'MB' ? 1024 : 1); }));
     ok(kb[0] >= kb[1] && kb[1] > kb[2] && kb[2] > kb[3], 'i pesi non calano: ' + kb.join());
     // «Altro» con un limite che solo «Forte» rispetta
@@ -378,13 +400,26 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  await prova('Comprimi: con il documento già aperto lo strumento e i primi pesi arrivano senza aspettare che il PDF si riapra', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'scansione.pdf');
+    // il motore di disegno non risponde: livelli e pesi (provvisori) ci sono lo stesso, il confronto aspetta
+    await page.evaluate(() => { const P = file360.PdfJs, v = P.pronta; fila = []; P.pronta = () => new Promise(r => fila.push(r)); window.__via = () => { P.pronta = v; fila.forEach(r => r(v.call(P))); }; });
+    await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4, null, { timeout: 15000 });
+    ok(await page.locator('.level .lv-peso[data-bozza]').count() === 3 && !await page.locator('.qp-inner').count(), 'non ha aspettato il motore per i pesi definitivi');
+    await page.evaluate(() => window.__via());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelector('.qp-inner'), null, { timeout: 30000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('Comprimi: se il file non si alleggerisce il confronto mostra lo stesso le due metà; nella ricerca le stelle stanno accanto alla loro voce', async () => {
     const { page } = await open(b, 'iphone13');
     await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
-    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelectorAll('.qp-inner canvas').length === 2, null, { timeout: 60000 });
     const scuri = await page.$$eval('.qp-inner canvas', l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) n++; return n; }));
     ok(scuri.length === 2 && scuri.every(n => n > 500), 'una metà del confronto è vuota: ' + scuri);
-    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'comprimi');
+    await page.keyboard.press('Control+k'); await page.waitForSelector('.cmd-input'); await page.fill('.cmd-input', 'excel');
     await page.waitForFunction(() => document.querySelectorAll('.cmd-result-row .fav-star').length > 1);
     const fuori = await page.$$eval('.cmd-result-row', l => l.filter(r => { const s = r.querySelector('.fav-star'); if (!s) return false; const a = r.getBoundingClientRect(), z = s.getBoundingClientRect(), v = r.querySelector('.cmd-item').getBoundingClientRect(); return z.top < a.top - 1 || z.bottom > a.bottom + 1 || z.left < v.right - 1 || z.right > a.right + 2; }).length);
     ok(!fuori, 'stelle fuori posto: ' + fuori);
@@ -421,7 +456,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('text=I numeri sono già nel documento');
     // (il velo dello strumento di prima sfuma in un attimo)
     ok(await page.waitForFunction(() => !document.querySelector('.num-prev'), null, { timeout: 4000 }).then(() => true, () => false), 'l’anteprima si somma ai numeri già scritti');
-    await page.click('text=Toglili e rifalli');
+    // «Cambiali» riapre lo strumento com'era quando si sono messi (in alto), sulla pagina senza numeri
+    await page.click('.stage .hint >> text=Cambiali');
     await page.waitForFunction(() => file360.Flow.state().cur === 0 && document.querySelectorAll('.v-th .num-prev').length === 3, null, { timeout: 20000 });
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
@@ -436,14 +472,51 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       return Object.fromEntries(['ruota 2-3 a destra', 'gira le pagine pari di 180 gradi', 'elimina pagina 9', 'togli le ultime 2 pagine', 'togli password', 'estrai dati', 'estrai le prime 2', "sposta la 3 all'inizio",
         'comprimi per PEC', 'comprimi sotto i 5 MB', 'comprimi immagini', 'comprimi', 'numeri in alto a destra da 5', 'filigrana bozza', 'filigrana pdf', 'oscura codici fiscali e iban', 'oscura Mario Rossi', 'rendi ricercabile e poi scarica',
         'converti in pdf/a', 'converti in word', 'dividi pdf', 'dividi ogni 2 pagine', 'fattura elettronica', 'bilancio 2024', 'unisci', 'vai a pagina 2', 'rinomina in Contratto Rossi', 'annulla',
-        'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura'].map(f => [f, c(f)]));
+        'ruota tutto e comprimi per PEC', 'metti i numeri di pagina e la filigrana bozza', 'filigrana COPIA e scarica', 'numera, comprimi per email e scarica', 'ruota la 1 e la 3 a destra', 'oscura nomi e indirizzi', 'filigrana «copia e scarica»', 'unisci e dividi', 'ruota la 2 e fattura',
+        'firma', "firma l'ultima pagina", 'metti la firma a pagina 2', 'firma digitale', 'verifica firma', 'metti la password', 'proteggi pdf', 'sblocca pdf', 'togli la filigrana', 'rimuovi watermark', 'togli pagine bianche', 'unisci con un altro file', 'unisci pdf', 'unisci foto in pdf', "aggiungi un pdf all'inizio", 'aggiungi un file dopo la pagina 2', 'aggiungi immagine', 'togli la filigrana e comprimi per PEC', 'numera e metti la password', 'metti la password e numera', 'stampa', 'numera e stampa', 'stampa tavola'].map(f => [f, c(f)]));
     });
-    const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': '-', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
+    const attesi = { 'ruota 2-3 a destra': 'ruota', 'gira le pagine pari di 180 gradi': 'ruota', 'elimina pagina 9': 'KO elimina', 'togli le ultime 2 pagine': 'elimina', 'togli password': 'sblocca', 'estrai dati': '-', 'estrai le prime 2': 'estrai', "sposta la 3 all'inizio": 'sposta',
       'comprimi per PEC': 'comprimi', 'comprimi sotto i 5 MB': 'comprimi', 'comprimi immagini': '-', comprimi: 'comprimi?', 'numeri in alto a destra da 5': 'numeri', 'filigrana bozza': 'filigrana', 'filigrana pdf': '-', 'oscura codici fiscali e iban': 'oscura', 'oscura Mario Rossi': 'oscura', 'rendi ricercabile e poi scarica': 'ocr+scarica',
       'converti in pdf/a': 'pdfa', 'converti in word': 'converti', 'dividi pdf': '-', 'dividi ogni 2 pagine': 'dividi', 'fattura elettronica': '-', 'bilancio 2024': '-', unisci: '-', 'vai a pagina 2': 'vai', 'rinomina in Contratto Rossi': 'rinomina', annulla: 'KO annulla',
-      'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-' };
+      'ruota tutto e comprimi per PEC': 'ruota+comprimi', 'metti i numeri di pagina e la filigrana bozza': 'numeri+filigrana', 'filigrana COPIA e scarica': 'filigrana+scarica', 'numera, comprimi per email e scarica': 'numeri?+comprimi+scarica', 'ruota la 1 e la 3 a destra': 'ruota', 'oscura nomi e indirizzi': 'oscura', 'filigrana «copia e scarica»': 'filigrana', 'unisci e dividi': '-', 'ruota la 2 e fattura': '-',
+      firma: 'firma?', "firma l'ultima pagina": 'firma', 'metti la firma a pagina 2': 'firma', 'firma digitale': '-', 'verifica firma': '-', 'metti la password': 'password', 'proteggi pdf': '-', 'sblocca pdf': 'sblocca?', 'togli la filigrana': 'viaFiligrana', 'rimuovi watermark': 'viaFiligrana', 'togli pagine bianche': '-', 'unisci con un altro file': 'unisci', 'unisci pdf': '-', 'unisci foto in pdf': '-',
+      "aggiungi un pdf all'inizio": 'unisci', 'aggiungi un file dopo la pagina 2': 'unisci', 'aggiungi immagine': '-', 'togli la filigrana e comprimi per PEC': 'viaFiligrana+comprimi', 'numera e metti la password': 'numeri?+password', 'metti la password e numera': '-', stampa: 'stampa', 'numera e stampa': 'numeri?+stampa', 'stampa tavola': '-' };
     const male = Object.keys(attesi).filter(k => r[k] !== attesi[k]).map(k => `«${k}»: ${r[k]} (atteso ${attesi[k]})`);
     ok(!male.length, male.join('\n'));
+    // capita la frase intera si vede solo il comando (niente «ZIP» sotto «ruota tutto e comprimi per PEC»); un verbo solo resta
+    // una ricerca, con lo strumento in cima; sotto le ricerche niente strumenti che c'entrano poco
+    const vista = async f => { await page.fill('.cmd-input', f); return page.$$eval('.cmd-item', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); };
+    for (const [f, a] of Object.entries(attesi).filter(([, a]) => a !== '-' && !/^\w+\?$/.test(a))) {
+      const v = await vista(f);
+      ok(v.length === 1 && (/^KO/.test(a) || /Invio/.test(v[0])), `«${f}»: ${v.join(' | ')}`);
+    }
+    ok(!(await vista('proteggi pdf')).some(t => /Filigrana|ZIP/.test(t)) && !(await vista('comprimi')).some(t => /ZIP/.test(t)), 'strumenti estranei: ' + await vista('proteggi pdf'));
+    // le pagine che toccherà, vere, passo per passo
+    for (const [f, re] of [['ruota pari a destra', /pagina 2 di 3/], ['togli le ultime 2 pagine', /pagine 2 e 3 di 3, ne resta 1/], ['numera senza copertina', /pagine 2 e 3 di 3/], ['comprimi per PEC', /tutto il documento, 3 pagine/],
+      ['elimina la 1 e ruota la 2', /pagina 1 di 3, ne restano 2.*pagina 2 di 2/], ['elimina la 1 e ruota la 3', /Al passaggio 2: la pagina 3 non c’è: il documento ha 2 pagine/], ['dividi ogni 2 pagine', /3 pagine in 2 file/]])
+      ok(re.test((await vista(f))[0]), `pagine toccate, «${f}»: ${(await vista(f))[0]}`);
+    // chi vuole scegliere da sé apre lo strumento di quel comando
+    await vista('numeri in alto a destra'); await page.click('.cmd .cmd-empty-tags button'); await page.waitForFunction(() => file360.Stato.strumento === 'numeri');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Il documento si apre una volta sola: Visualizza e gli strumenti usano lo stesso PDF; una versione nuova ne apre un altro e chiude il vecchio', async () => {
+    const { page } = await open(b, 'desk1440');
+    // le richieste al motore dei PDF: quanti documenti ha aperto e chiuso
+    await page.evaluate(() => { const vera = Worker.prototype.postMessage, n = (window.__pdf = { aperti: 0, chiusi: 0 }); Worker.prototype.postMessage = function (m, ...r) { if (m?.action === 'GetDocRequest') n.aperti++; if (m?.action === 'Terminate') n.chiusi++; return vera.call(this, m, ...r); }; });
+    const conta = () => page.evaluate(() => ({ ...window.__pdf }));
+    await carica(page, 'pesante.pdf'); await page.evaluate(() => file360.Flow.current().letta);
+    ok((await conta()).aperti === 1, 'aperture per mostrarlo: ' + (await conta()).aperti);
+    for (const id of ['filigrana', 'numeri', 'ordina', 'ocr', 'modifica', 'oscura', 'excel']) await scegli(page, id);
+    ok((await conta()).aperti === 1 && !(await conta()).chiusi, 'dopo sette strumenti: ' + JSON.stringify(await conta()));
+    await scegli(page, 'filigrana'); await page.click('.stage .btn-run'); await versioni(page, 2);
+    await page.waitForSelector('#main .sl-vedi .v-canvas'); await scegli(page, 'numeri');
+    await page.waitForTimeout(800);
+    ok((await conta()).aperti === 2, 'con la versione nuova: ' + JSON.stringify(await conta()));
+    // il vecchio si chiude anche se uno strumento non l'ha chiuso: al più tardi quando il browser libera la memoria
+    const cdp = await page.context().newCDPSession(page); await cdp.send('HeapProfiler.enable');
+    for (let i = 0; i < 10 && !(await conta()).chiusi; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(200); }
+    ok((await conta()).chiusi === 1, 'il documento di prima resta in memoria: ' + JSON.stringify(await conta()));
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
@@ -455,13 +528,167 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('#main .sl-vedi .v-canvas');
     await comando(page, "sposta la 3 all'inizio e poi elimina l'ultima e poi filigrana prova"); await page.keyboard.press('Enter'); await versioni(page, 5);
     ok((await uscito(page)).join() === '90,0', 'dopo i tre passi: ' + (await uscito(page)).join());
-    await page.locator('#toasts .toast-b', { hasText: 'Annulla' }).click();
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Annulla' }).click();
     await page.waitForFunction(() => file360.Flow.state().cur === 1, null, { timeout: 10000 });
     await comando(page, 'oscura codici fiscali'); await page.keyboard.press('Enter');
     await page.waitForSelector('.tool .rcand', { timeout: 30000 });
     ok(await page.locator('.tool .rcand').count() === 1, 'aree proposte: ' + await page.locator('.tool .rcand').count());
     ok(/1 dat/.test(await page.locator('.stage .btn-run').innerText()), 'pulsante: ' + await page.locator('.stage .btn-run').innerText());
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: «togli la filigrana» toglie solo quella, anche dopo altri passaggi e se l’ha messa Acrobat; «unisci con un altro file» apre la scelta e lo mette dove dici', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    const testo = () => page.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.Flow.current().bytes.slice() }).promise; const r = []; for (let i = 1; i <= d.numPages; i++) r.push((await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' ')); d.destroy(); return r; });
+    const prima = await testo();
+    await comando(page, 'filigrana RISERVATO e numeri in basso a destra'); await page.keyboard.press('Enter'); await versioni(page, 3); await page.waitForSelector('#main .sl-vedi .v-canvas');
+    ok((await testo()).every(t => /RISERVATO/.test(t)), 'la filigrana non c’è');
+    const conNumeri = (await testo()).map(t => t.replace(/\s*RISERVATO\s*/, ' ').replace(/\s+/g, ' ').trim());
+    await comando(page, 'togli la filigrana'); await page.keyboard.press('Enter'); await versioni(page, 4);
+    const dopo = (await testo()).map(t => t.replace(/\s+/g, ' ').trim());
+    ok(dopo.join('|') === conNumeri.join('|') && dopo.every((t, i) => t.length >= prima[i].replace(/\s+/g, ' ').trim().length), 'testo diverso dopo aver tolto la filigrana: ' + dopo[0].slice(-80) + ' / ' + conNumeri[0].slice(-80));
+    // non c'è più: lo dice e non fa una versione inutile
+    await comando(page, 'togli la filigrana'); await page.keyboard.press('Enter');
+    await page.locator('#toasts', { hasText: 'Non trovo una filigrana' }).waitFor();
+    // come la scrive Acrobat, con stringhe e parentesi che somigliano ai segni; una segnatura diversa resta
+    const r = await page.evaluate(async () => {
+      const f = file360.Filigrana.senza, vuoto = new Set();
+      return [
+        f('q (EMC BDC \\) ) Tj Q /Artifact <</Subtype /Watermark /Type /Pagination >>BDC q /Fm0 Do /P <</MCID 0>> BDC (x) Tj EMC Q EMC\nq 1 0 0 1 0 0 cm Q', vuoto),
+        f('/Artifact /MC0 BDC (A) Tj EMC (B) Tj', new Set(['/MC0'])),
+        f('/Artifact <</Subtype /Header /Type /Pagination>> BDC (Watermark) Tj EMC', vuoto),
+        f('/Artifact <</Subtype /Watermark>> BDC (senza fine) Tj', vuoto),
+      ].map(x => x && x.replace(/\s+/g, ' ').trim());
+    });
+    ok(r[0] === 'q (EMC BDC \\) ) Tj Q q 1 0 0 1 0 0 cm Q' && r[1] === '(B) Tj' && r[2] === null && r[3] === null, 'pezzi tolti: ' + JSON.stringify(r));
+    const aperta = page.waitForEvent('filechooser');
+    await comando(page, "unisci con un altro file all'inizio"); await page.keyboard.press('Enter');
+    const scelta = await aperta;
+    await scelta.setFiles(fx('timbro.png'));
+    await versioni(page, 5);
+    ok((await uscito(page)).length > 3, 'pagine: ' + (await uscito(page)).length);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Ctrl+K: «firma la pagina 2» apre la firma lì; «metti la password» apre Proteggi con il cursore nel campo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page);
+    await comando(page, 'firma la pagina 2'); await page.keyboard.press('Enter');
+    const firma = page.getByText('La tua firma', { exact: true });
+    await firma.waitFor({ timeout: 30000 });
+    ok(await page.evaluate(() => file360.Viewer.current.page) === 2, 'pagina: ' + await page.evaluate(() => file360.Viewer.current.page));
+    await page.keyboard.press('Escape'); await firma.waitFor({ state: 'hidden' });
+    await comando(page, 'metti la password'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => file360.Stato.strumento === 'proteggi' && document.activeElement?.type === 'password', null, { timeout: 20000 });
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: in Comprimi si sceglie il livello senza scorrere, il confronto è sotto; «Scrivi» apre i comandi', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page); await page.evaluate(() => document.querySelector('.sl-voce[data-id="comprimi"]').click());
+    await page.waitForFunction(() => document.querySelectorAll('.level .lv-peso:not([data-bozza]) b').length === 4 && document.querySelector('.qp-inner'), null, { timeout: 60000 });
+    const m = await page.evaluate(() => { const y = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }; return { livello: y('.level[data-level="balanced"]'), piede: y('.side-foot'), confronto: y('.qp') }; });
+    ok(m.livello[1] <= m.piede[0] && m.confronto[0] > m.livello[1], 'posizioni: ' + JSON.stringify(m));
+    await page.locator('.sl-comandi').click(); await page.waitForSelector('.cmd-input');
+    await page.waitForFunction(() => document.querySelector('.cmd .cmd-empty-tags'));
+    // sul telefono niente nomi di tasti: «Chiudi» ed «Esegui», abbastanza grandi per un dito
+    await page.fill('.cmd-input', 'ruota la 1 a destra'); await page.waitForSelector('.cmd-fai');
+    const c = await page.evaluate(() => { const x = document.querySelector('.cmd-close'), r = x.getBoundingClientRect(); return { testo: document.querySelector('.cmd').innerText, alto: x.offsetHeight, largo: x.offsetWidth, fuori: r.right - document.querySelector('.cmd').getBoundingClientRect().right }; });
+    ok(/Chiudi/.test(c.testo) && /Esegui/.test(c.testo) && !/\bEsc\b|Invio|Ctrl/.test(c.testo) && c.alto >= 44 && c.largo >= 44 && c.fuori <= -8, 'pannello: ' + JSON.stringify(c));
+    await page.locator('.cmd-item').first().click(); await versioni(page, 2);
+    ok((await uscito(page))[0] === 90, 'la prima pagina non è girata');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('le foto delle pagine le decodifica il browser: uguali a prima, dritte anche se il JPEG dice di girarle, e dopo una modifica la pagina è subito a schermo', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page, 'pesante.pdf');
+    const r = await page.evaluate(async () => {
+      await file360.librerie('pdflib', 'pdfjs'); const { PDFDocument } = window.PDFLib;
+      const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 900; c.height = 600;
+      const g = x.createLinearGradient(0, 0, 900, 600); g.addColorStop(0, '#d03010'); g.addColorStop(1, '#1040d0'); x.fillStyle = g; x.fillRect(0, 0, 900, 600); x.fillStyle = '#fff'; x.fillRect(60, 60, 300, 90);
+      const jpg = new Uint8Array(await (await new Promise(f => c.toBlob(f, 'image/jpeg', .92))).arrayBuffer());
+      // orientamento 6 (girata) nei dati della foto: in un PDF non conta
+      const ex = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+      const girata = new Uint8Array([...jpg.subarray(0, 2), ...ex, ...jpg.subarray(2)]), tagliata = jpg.slice(0, jpg.length * .6 | 0);
+      const w = new window.pdfjsLib.PDFWorker(), out = {};
+      for (const [nome, foto] of Object.entries({ jpg, girata, tagliata })) {
+        const pdf = await PDFDocument.create(), im = await pdf.embedJpg(foto); pdf.addPage([900, 600]).drawImage(im, { x: 0, y: 0, width: 900, height: 600 }); const bytes = await pdf.save();
+        const punti = async o => { const d = await window.pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false, worker: w, ...o }).promise, p = await d.getPage(1), v = p.getViewport({ scale: 1 }), k = document.createElement('canvas'); k.width = v.width; k.height = v.height; await p.render({ canvasContext: k.getContext('2d'), viewport: v }).promise; return k.getContext('2d').getImageData(0, 0, k.width, k.height).data; };
+        // senza OffscreenCanvas la strada è quella di pdf.js
+        const a = await punti({}), v = await punti({ isOffscreenCanvasSupported: false }); let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - v[i]);
+        out[nome] = s / a.length;
+      }
+      return out;
+    });
+    ok(Object.values(r).every(x => x < 1.5), 'differenza media: ' + JSON.stringify(r));
+    const ms = await page.evaluate(async () => {
+      const { Comandi } = await file360.carica('Comandi'), V = file360.Viewer.current, prima = V.doc, t = performance.now();
+      Comandi.esegui(Comandi.capisci('ruota la 1 a destra'));
+      while (V.doc === prima) await new Promise(requestAnimationFrame);
+      V.rendered = null; while (!V.rendered && performance.now() - t < 15000) await new Promise(requestAnimationFrame);
+      const c = V.canvas; return [Math.round(performance.now() - t), c.width > c.height];
+    });
+    ok(ms[1], 'la pagina a schermo non è girata');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    return `a schermo in ${ms[0]} ms`;
+  });
+
+  await prova('telefono: in Numeri e Filigrana l’anteprima è larga quanto lo schermo, resta ferma mentre le opzioni scorrono e mostra il punto che si cambia', async () => {
+    const { page } = await open(b, 'iphone13');
+    await carica(page, 'contratto.pdf');
+    const vedo = () => page.evaluate(() => { const q = s => document.querySelector('.stage ' + s).getBoundingClientRect(), p = q('.v-page'), m = q('.ws-main'), f = q('.v-float'); return { largo: p.width / innerWidth, su: m.top, giu: m.bottom / innerHeight, testa: p.top >= m.top - 1, fondo: p.bottom <= f.top + 2, y: scrollY, fuori: document.documentElement.scrollWidth > innerWidth }; });
+    for (const id of ['numeri', 'filigrana']) {
+      await page.evaluate(id => file360.Flow.go(id), id); await page.waitForFunction(() => document.querySelector('.stage .ws[data-ferma]') && file360.Viewer.current?.rendered);
+      let v = await vedo(); ok(v.largo > .9 && v.giu < .75 && !v.fuori, id + ': ' + JSON.stringify(v));
+      if (id === 'numeri') {
+        ok(v.fondo, 'il numero in basso non si vede: ' + JSON.stringify(v));
+        await page.locator('.pos-grid button').first().click(); await page.waitForFunction(() => document.querySelector('.stage .v-scroll').scrollTop < 1);
+        ok((await vedo()).testa, 'il numero in alto non si vede');
+      }
+      await page.evaluate(() => scrollTo(0, 400)); await page.waitForTimeout(100);
+      v = await vedo(); ok(v.y > 200 && Math.abs(v.su) < 2, id + ', scorrendo l’anteprima non resta ferma: ' + JSON.stringify(v));
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    // via dallo strumento la pagina torna come sempre
+    await page.evaluate(() => file360.Flow.go('comprimi')); await page.waitForSelector('.cp-ws');
+    ok(!(await page.evaluate(() => 'ferma' in document.querySelector('#main').dataset)), 'è rimasta ferma anche altrove');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('telefono: in Oscura, Migliora e Impagina la pagina è larga quanto lo schermo e nessun comando è tagliato, anche a 320 px', async () => {
+    for (const [w, hh] of [[390, 664], [320, 568]]) {
+      const { page } = await open(b, 'iphone13'); await page.setViewportSize({ width: w, height: hh });
+      await carica(page, 'contratto.pdf');
+      const vedo = sel => page.evaluate(sel => { const c = document.querySelector('.stage ' + sel).getBoundingClientRect(), m = document.querySelector('.stage .ws-main').getBoundingClientRect();
+        return { largo: c.width / innerWidth, su: Math.abs(m.top) < 2, giu: m.bottom / innerHeight, fuori: [...document.querySelectorAll('.stage button')].filter(x => x.offsetWidth && !x.closest('.v-scroll') && (x.getBoundingClientRect().right > innerWidth + 1 || x.scrollWidth > x.clientWidth + 2)).map(x => x.innerText || x.title), scorre: document.documentElement.scrollWidth > innerWidth }; }, sel);
+      for (const [id, sel] of [['oscura', '.v-page'], ['migliora', '.mg-frame'], ['impagina', '.imp-paper canvas']]) {
+        await page.evaluate(id => file360.Flow.go(id), id); await page.waitForSelector(id === 'oscura' ? '.rword' : '.stage ' + sel); await page.waitForTimeout(400);
+        let v = await vedo(sel); ok(v.largo > .9 && !v.fuori.length && !v.scorre, id + ' ' + w + ': ' + JSON.stringify(v));
+        if (id === 'oscura') {
+          // toccare sceglie una parola, «Annulla» si accende; scorrere col dito non sceglie niente; «Scorri» c'è solo dove il dito disegna
+          await page.locator('.rword').nth(12).tap(); await page.waitForSelector('.rbox'); ok(await page.locator('.v-bar .tbtn', { hasText: 'Annulla' }).isEnabled(), 'Annulla spento dopo la prima area');
+          await page.locator('.v-bar .tbtn', { hasText: 'Annulla' }).tap(); await page.waitForSelector('.rbox', { state: 'detached' });
+          const q = await page.locator('.rword').nth(40).boundingBox(), s = await page.context().newCDPSession(page), punti = y => [{ x: q.x + 3, y }];
+          await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punti(q.y + 3) });
+          for (let k = 1; k <= 8; k++) await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punti(q.y + 3 - k * 12) });
+          await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400);
+          ok(!(await page.locator('.rbox, .rword.pick').count()), 'scorrendo ha scelto una parola');
+          ok(await page.evaluate(() => scrollY + document.querySelector('.stage .v-scroll').scrollTop) > 20, 'col dito la pagina non scorre'); await page.evaluate(() => scrollTo(0, 0));
+          ok(!(await page.locator('.v-bar .tbtn', { hasText: 'Scorri' }).isVisible()), '«Scorri» dove non serve');
+          await page.locator('.rpick button', { hasText: 'Area' }).tap(); await page.locator('.v-bar .tbtn', { hasText: 'Scorri' }).waitFor();
+          v = await vedo(sel); ok(!v.fuori.length, 'Area libera ' + w + ': ' + JSON.stringify(v)); continue;
+        }
+        await page.evaluate(() => scrollTo(0, 420)); await page.waitForTimeout(100);
+        v = await vedo(sel); ok(v.su && v.giu < .75, id + ', scorrendo l’anteprima non resta ferma: ' + JSON.stringify(v));
+        await page.evaluate(() => scrollTo(0, 0));
+      }
+      // in Impagina il risultato cambia sotto gli occhi e le pagine da scegliere stanno con le opzioni
+      ok(await page.evaluate(() => !!document.querySelector('.side-scroll .imp-pages') && /fogli/.test(document.querySelector('.imp > .toolbar').innerText)), 'pagine o spiegazione fuori posto');
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await page.close();
+    }
   });
 
   await prova('sottofondo: mentre Comprimi lavora si numera il documento; il pallino dice quando è pronto; se il documento è cambiato si sceglie', async () => {

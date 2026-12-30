@@ -48,10 +48,10 @@ export const NovitaCorpo = (() => {
         'div',
         { class: 'nv' },
         h('h3', {}, 'Cronologia delle versioni'),
-        h('p', { class: 'muted small' }, 'Da Officina PDF a file360 ' + VERSIONI[0].nome + '.'),
+        h('p', { class: 'muted small' }, `Da Officina PDF alla ${VERSIONI[0].v}, «${VERSIONI[0].nome}».`),
         h(
           'div',
-          { class: 'nv-lista' },
+          { class: 'nv-lista', tabindex: '0', role: 'region', 'aria-label': 'Versioni, dalla più recente' },
           VERSIONI.map((x, i) => voce(x, i === 0)),
         ),
         h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi')),
@@ -88,11 +88,11 @@ export const NovitaCorpo = (() => {
   };
   // la scheda delle novità: in un angolo, non blocca nulla; si chiude da sola quando si apre uno strumento.
   // Recupera tutti gli aggiornamenti persi dall'ultima visita, non solo l'ultimo
-  // dal nucleo arrivano le voci dell'indice (senza testi, «file360:versioni»): qui si prendono quelle complete
-  const piena = x => VERSIONI.find(y => y.v === x.v) || x;
-  function mostra(lista = [VERSIONI[0]]) {
-    lista = lista.map(piena);
-    const x = lista[0] || VERSIONI[0];
+  // (vista: il numero dell'ultima versione vista; senza, o se non è nelle note, si mostra solo la più recente)
+  function mostra(vista) {
+    const i = VERSIONI.findIndex(y => y.v === vista),
+      lista = VERSIONI.slice(0, Math.max(1, i)),
+      x = lista[0];
     document.querySelector('.nv-pop')?.remove();
     const chiudi = () => {
       el.classList.add('via');
@@ -147,8 +147,8 @@ export const NovitaCorpo = (() => {
       if (el.isConnected && !el.classList.contains('via')) chiudi();
     });
   }
-  // il testo di un punto (versione, posizione): per la riga «Aggiornato» sotto il titolo di uno strumento
-  const testo = (v, i) => VERSIONI.find(y => y.v === v)?.punti[i]?.[1] || '';
+  // i punti che citano uno strumento nelle versioni date, come [tipo, testo]: per la riga «Aggiornato» sotto il suo titolo
+  const punti = (id, versioni) => VERSIONI.filter(y => versioni.includes(y.v)).flatMap(y => y.punti.filter(p => [].concat(p[2] || []).includes(id)));
   // le note complete (le prove le controllano; il nucleo ha solo l'indice)
-  return { mostra, cronologia, testo, versioni: VERSIONI };
+  return { mostra, cronologia, punti, versioni: VERSIONI };
 })();

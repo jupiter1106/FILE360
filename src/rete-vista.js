@@ -1215,7 +1215,9 @@ export function vistaRete(main, opz = {}) {
             'p',
             { class: 'rt-opt small muted rt-ponte' },
             ic('shield', 14),
-            ' Appuntamento gratuito su servizi pubblici (HiveMQ, EMQX, shiftr.io): passano solo messaggi cifrati con la chiave dello studio, mai i file. Senza database sul sito, gli avvisi a file360 chiuso non ci sono: i file partono quando file360 è aperto su tutti e due i computer.',
+            ' Appuntamento gratuito su servizi pubblici (HiveMQ, EMQX, shiftr.io): passano solo messaggi cifrati con la ' +
+              'chiave dello studio, mai i file. Senza database sul sito, gli avvisi a file360 chiuso non ci sono: i file partono quando ' +
+              'file360 è aperto su tutti e due i computer.',
           )
         : null,
       Rete.modo === 'ponte'

@@ -1,5 +1,6 @@
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, lazyThumb, plural, seg, showResult, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -7,6 +8,7 @@ import { pdfDocument } from './librerie.js';
 import { handoff } from './navigazione.js';
 import { PDFA, pdfaYield } from './pdfa-conversione.js';
 import { PDFACheck } from './pdfa-verifica.js';
+import { ricorda } from './scelte-ricordate.js';
 import { Report } from './tipo-documento.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pdfa-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-pdfa-strumento');
@@ -173,7 +175,10 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
     }
   });
   if (!docs.length) throw new Error('Nessun PDF valido');
+  const cambio = verify ? null : Flow.daCambiare('pdfa');
   const st = { part: 1, mode: 'auto', dpi: 200, keepValid: true, as: 'auto', out: { pdf: true, docx: false } };
+  if (!verify) ricorda('pdfa', st, ['part', 'mode', 'dpi', 'keepValid'], { fermo: !!cambio });
+  if (cambio) Object.assign(st, { part: cambio.parte || 1 }, cambio.opz);
   const analyses = new Map(),
     checks = new Map();
   const list = h('div', { class: 'filelist' });
@@ -310,7 +315,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
               h(
                 'span',
                 {},
-                `Con PDF/A-2b ${saved === bad.length ? (bad.length === 1 ? 'questa pagina resta' : 'queste pagine restano') : `${plural(saved, 'pagina resta', 'pagine restano')}`} testo vero, non immagine. `,
+                `Con PDF/A-2b ${saved === bad.length ? (bad.length === 1 ? 'questa pagina resta' : 'queste pagine restano') : `${plural(saved, 'pagina resta', 'pagine restano')}`} ` +
+                  `testo vero, non immagine. `,
               ),
               h('button', { class: 'linkbtn', onclick: () => partSeg.querySelectorAll('button')[1]?.click() }, 'Usa PDF/A-2b'),
             ),
@@ -400,7 +406,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
           h(
             'div',
             { class: 'muted small' },
-            'Di solito si verifica il profilo che il file dichiara nei suoi metadati. Se il file non dichiara nulla si verifica PDF/A-1b, il più richiesto da PEC, Agenzia delle Entrate e processo telematico.',
+            'Di solito si verifica il profilo che il file dichiara nei suoi metadati. Se il file non dichiara nulla si ' +
+              'verifica PDF/A-1b, il più richiesto da PEC, Agenzia delle Entrate e processo telematico.',
           ),
         ),
         sec(
@@ -495,7 +502,8 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
         h(
           'div',
           { class: 'muted small' },
-          'Automatica conserva testo e grafica originali delle pagine conformi e ricostruisce solo le altre. «Ricostruisci tutto» trasforma ogni pagina in immagine con testo ricercabile: massima compatibilità, file più pesanti.',
+          'Automatica conserva testo e grafica originali delle pagine conformi e ricostruisce solo le altre. ' +
+            '«Ricostruisci tutto» trasforma ogni pagina in immagine con testo ricercabile: massima compatibilità, file più pesanti.',
         ),
       ),
       sec(
@@ -572,6 +580,7 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
           if (!r.check.valid) notes.push(`${d.name}: ${r.check.issues.map(i => i.text.toLowerCase()).join('; ')}`);
         }
         const allOk = outs.every(o => !/residu/.test(o.info));
+        outs[0].passo = { fai: 'pdfa', parte: st.part, opz: { mode: st.mode, dpi: st.dpi, keepValid: st.keepValid } };
         showResult(outs, {
           title: outs.length > 1 ? 'PDF/A pronti' : 'PDF/A pronto',
           zipName: 'pdfa.zip',

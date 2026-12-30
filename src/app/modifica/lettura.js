@@ -19,15 +19,17 @@ export function modificaLettura(md) {
   // la modifica (commit); i tasti li gestisce lo strumento (mentre scrivi in una casella valgono quelli del testo)
   const snap = () => JSON.stringify(md.items);
   const applica = arr => {
-    arr.forEach((a, i) => {
-      md.items[i] = a;
-    });
+    // (una pagina aggiunta in fondo dopo quel passo resta vuota e si toglie; se il passo ha testo in una pagina tolta, torna)
+    for (let i = 0; i < md.items.length; i++) md.items[i] = arr[i] || [];
+    md.pagineMancanti?.(arr, applica);
+    md.pagineVuote?.();
     md.firme = new Map(md.items.flatMap(L => (L || []).filter(x => x.type !== 'cover').map(x => [x.id, firmaDi(x)])));
     md.selId = null;
     md.syncUi();
     md.render();
     md.drawProps();
     md.schedulePreview(md.viewer.page - 1);
+    md.aggiornaMiniature?.();
   };
 
   const firmaDi = it => JSON.stringify(md.FIRMA_K.map(k => it[k]));
@@ -52,11 +54,13 @@ export function modificaLettura(md) {
     }
     md.firme = nuove;
   }
-  function commit() {
+  // conPrima: fa parte del passo appena registrato (il testo che passa alla pagina dopo, insieme a quello scritto)
+  function commit(conPrima = false) {
     inCima();
-    if (md.storia.registra()) {
+    if (md.storia.registra(conPrima)) {
       md.syncUi();
       md.schedulePreview(md.viewer.page - 1);
+      md.aggiornaMiniature?.();
     }
   }
   function undo() {
@@ -241,8 +245,14 @@ export function modificaLettura(md) {
       weight = 400,
       style = 'normal';
     const G = F.kind === 'doc' ? (F.bold === !!r.b && F.italic === !!r.i ? F : altDoc(F, r.b, r.i)) : null;
-    if (G) family = `"${G.css}", ${FONT_CSS[G.fam]}`;
-    else {
+    if (G) {
+      family = `"${G.css}", ${FONT_CSS[G.fam]}`;
+      // un carattere non incluso nel PDF (es. Helvetica-Bold) non ha una faccia propria e si disegna con quello di riserva:
+      // serve il suo peso, sennò il grassetto esce normale e le parole si accavallano. Senza sintesi, una faccia del PDF
+      // (sempre «normale» per il browser) resta com'è.
+      weight = G.bold ? 700 : 400;
+      style = G.italic ? 'italic' : 'normal';
+    } else {
       family = FONT_CSS[F.fam] || FONT_CSS.helv;
       weight = r.b ? 700 : 400;
       style = r.i ? 'italic' : 'normal';
@@ -251,6 +261,7 @@ export function modificaLettura(md) {
       fontFamily: family,
       fontWeight: String(weight),
       fontStyle: style,
+      fontSynthesis: G ? 'none' : 'auto',
       fontSize: r.sz * (r.va ? 0.66 : 1) * z + 'px',
       color: r.c || r.oc || '#111111',
       backgroundColor: r.hl || 'transparent',
@@ -728,7 +739,7 @@ export function modificaLettura(md) {
           s.cover = { ...r, color: sampleArea(img, S, r.x, r.y, r.x + r.w, r.y + r.h).bg };
         }
       // testo aggiunto sopra una scansione: si modifica già, la scansione sotto si può riconoscere a parte
-      const mixed = !!words.length && (ocrLayer || (typeof PageText !== 'undefined' && (await PageText.kind(md.doc.pdfjs, pi + 1)).kind === 'mixed'));
+      const mixed = !!words.length && (ocrLayer || (typeof PageText !== 'undefined' && (await PageText.sopraScansione(md.doc.pdfjs, pi + 1))));
       const scan = mixed || (!words.length && (ocrLayer || (await FormDetect.pageIsImage(page).catch(() => false))));
       const data = { blocks, scan, mixed, img: null, tables, layer: ocrLayer };
       if (scan) md.detectImgs.set(pi, img); // la stessa immagine serve dopo la lettura: non si ridisegna
@@ -796,8 +807,7 @@ export function modificaLettura(md) {
     if (!b?.scan) return null;
     if (md.patchJobs.has(b.key)) return md.patchJobs.get(b.key);
     const job = (async () => {
-      if (!md.hiPage || md.hiPage.pi !== pi) md.hiPage = { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
-      const hi = await md.hiPage.pr;
+      const hi = await md.hiFor(pi);
       const p = await ScanEdit.patch(
         hi,
         b.srcs.map(s => ({ x0: s.x, x1: s.x + s.w, y0: s.base - s.size * 0.86, y1: s.base + s.size * 0.3, size: s.size })),
@@ -843,7 +853,7 @@ export function modificaLettura(md) {
         await ensurePatch(pi, b);
       }
     }
-    if (md.hiPage?.pi === pi && md.viewer.page - 1 !== pi) md.hiPage = null;
+    if (md.hiPage?.pi === pi && md.viewer.page - 1 !== pi) ((md.hiPage = md.hiPrima), (md.hiPrima = null));
   }
 
   const readKey = pi => md.docSig + ':' + pi;
@@ -865,6 +875,7 @@ export function modificaLettura(md) {
       pi,
       ocrPage(pi, { quiet: true })
         .catch(e => {
+          if (e?.cancel) return;
           console.warn('OCR', e);
           toast('Riconoscimento del testo non riuscito: riprova dal pulsante.', 'error');
         })
@@ -879,6 +890,7 @@ export function modificaLettura(md) {
     const ck = readKey(pi);
     if (ck && READ_CACHE.has(ck)) {
       md.pageData.set(pi, cloneRead(READ_CACHE.get(ck)));
+      md.letta(pi);
       md.pages.set(pi, Promise.resolve(md.pageData.get(pi)));
       md.cross.clear();
       if (md.viewer.page - 1 === pi) {
@@ -937,6 +949,7 @@ export function modificaLettura(md) {
         );
         if (typeof ExcelKit !== 'undefined' && ExcelKit.splitMerged) T = T.map(t => ExcelKit.splitMerged(t));
       } catch (e) {
+        if (e?.cancel) throw e; // strumento lasciato a metà: la pagina senza celle non si tiene
         console.warn('celle', e);
         T = [];
       }
@@ -1099,6 +1112,7 @@ export function modificaLettura(md) {
         if (c) READ_CACHE.set(readKey(pi), c);
       }
       md.pages.set(pi, Promise.resolve(md.pageData.get(pi)));
+      md.letta(pi);
       md.libs.delete(pi);
       md.cross.clear(); // (lettere nuove: le altre pagine possono trovarne qui)
     };

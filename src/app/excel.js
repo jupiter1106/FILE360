@@ -1,4 +1,5 @@
 import { clamp } from './avvio.js';
+import { dividiVoci, sciogliRiquadri } from './excel-voci.js';
 import { JSZip, PDFLib } from './librerie.js';
 /* Fogli Excel: scrittura (XlsxOut) e lettura delle tabelle dei PDF (ExcelKit) */
 /* =====================================================================
@@ -259,7 +260,8 @@ export const XlsxOut = (() => {
     zip.file(
       'xl/workbook.xml',
       HEAD +
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' +
+        ('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>') +
         names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
         '</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>',
     );
@@ -279,13 +281,22 @@ export const XlsxOut = (() => {
     zip.file(
       '_rels/.rels',
       HEAD +
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>',
+        ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" ' +
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ' +
+          'Target="xl/workbook.xml"/><Relationship Id="rId2" ' +
+          'Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ' +
+          'Target="docProps/core.xml"/><Relationship Id="rId3" ' +
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" ' +
+          'Target="docProps/app.xml"/></Relationships>'),
     );
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     zip.file(
       'docProps/core.xml',
       HEAD +
-        `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>${esc(creator)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,
+        (`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+          `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+          `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>${esc(creator)}</dc:creator><dcterms:created ` +
+          `xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`),
     );
     zip.file(
       'docProps/app.xml',
@@ -295,7 +306,9 @@ export const XlsxOut = (() => {
     zip.file(
       '[Content_Types].xml',
       HEAD +
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        ('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ' +
+          'ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ' +
+          'ContentType="application/xml"/>') +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
         names
           .map(
@@ -303,8 +316,13 @@ export const XlsxOut = (() => {
               `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
           )
           .join('') +
-        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' +
-        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>',
+        ('<Override PartName="/xl/styles.xml" ' +
+          'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override ' +
+          'PartName="/xl/sharedStrings.xml" ' +
+          'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>') +
+        ('<Override PartName="/docProps/core.xml" ' +
+          'ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ' +
+          'ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>'),
     );
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
   }
@@ -535,7 +553,8 @@ export const ExcelKit = (() => {
     }
   }
   /* una pagina (righe di testo e tabelle con griglia, in punti) → righe di celle per il foglio */
-  function pageGrid(layout, { loc = 'it', merge = true, content = 'all', types = true } = {}) {
+  function pageGrid(pagina, { loc = 'it', merge = true, content = 'all', types = true } = {}) {
+    const layout = sistema(pagina);
     const val = (s, bold) => {
       const p = types ? parseValue(s, loc) : { t: 's', v: String(s).trim() };
       if (bold) p.bold = true;
@@ -704,7 +723,7 @@ export const ExcelKit = (() => {
           if (k) k.n.add(x.c);
           else cl.push({ base: x.base, n: new Set([x.c]) });
         }
-        const multiCols = cs.filter(c => (c.rows || []).length >= 2).length;
+        const multiCols = cs.some(c => c.voce) ? 0 : cs.filter(c => (c.rows || []).length >= 2).length;
         bands.push(cl.length >= 2 && multiCols >= 2 && cl.filter(q => q.n.size >= 2).length >= 2 ? cl.map(q => q.base) : null);
       }
       const rowStart = [];
@@ -863,8 +882,9 @@ export const ExcelKit = (() => {
       return null;
     }
   }
-  function geoSheet(L, { loc = 'it', types = true, oneLine = false } = {}) {
-    const tables = (L.tables || []).filter(t => t.cells && t.cells.length).map(splitMerged);
+  function geoSheet(L0, { loc = 'it', types = true, oneLine = false } = {}) {
+    const L = sistema({ ...L0, tables: (L0.tables || []).filter(t => t.cells && t.cells.length).map(splitMerged) });
+    const tables = L.tables;
     if (!tables.length) return null;
     const val = (s, extra) => {
       const p = types ? parseValue(s, loc) : { t: 's', v: String(s).trim() };
@@ -929,6 +949,7 @@ export const ExcelKit = (() => {
     let cur = null,
       nTables = 0;
     const shapes = [];
+    let confuse = 0; // righe con più importi finiti nella stessa cella
     for (const it of items) {
       if (cur != null && it.y0 - cur > 2) {
         ensure(rows.length);
@@ -1013,6 +1034,7 @@ export const ExcelKit = (() => {
         ensure(r);
         const b = it.b;
         heights[r] = Math.max(b.y1 - b.y0, 6) * 1.12;
+        let confusa = false;
         for (const l of b.lines) {
           const size = Math.round((l.size || median(l.words.map(w => w.size || 10)) || 10) * 2) / 2;
           // pezzi della riga separati da spazi larghi (es. «TOTALE» e l'importo): ognuno nella colonna dove sta sulla pagina
@@ -1029,14 +1051,18 @@ export const ExcelKit = (() => {
               valign: 'bottom',
               ...(rightAligned ? { align: 'right' } : {}),
             });
-            if (rows[r][C] && rows[r][C].v !== '')
+            if (rows[r][C] && rows[r][C].v !== '') {
+              confusa ||= v.t !== 's';
               rows[r][C] = val(String(rows[r][C].shown || rows[r][C].v) + ' ' + sg.t, { font: 'Arial', size: clamp(size, 5, 36), valign: 'bottom' });
-            else rows[r][C] = v;
+            } else rows[r][C] = v;
           }
         }
+        if (confusa) confuse++;
       }
       cur = Math.max(cur ?? it.y1, it.y1);
     }
+    // accanto alle tabelle disegnate c'è un elenco senza linee, con colonne sue: il foglio si fa dall'allineamento del testo
+    if (confuse >= 3) return null;
     const widths = X.slice(1).map((x, i) => PT2CH(x - X[i]));
     return { rows, merges, heights, widths, shapes, nTables, geo: true, landscape: (L.w || 0) > (L.h || 0), colsPt: X };
   }
@@ -1074,6 +1100,12 @@ export const ExcelKit = (() => {
       for (const [r0, c0, r1, c1] of g.merges) if (map[r0] >= 0 && map[r1] >= 0) merges.push([map[r0], c0, map[r1], c1]);
     });
     return { rows, heights, merges, widths: ref.widths, landscape: ref.landscape, geo: true };
+  }
+  /* la pagina pronta per il foglio: riquadri che racchiudono un elenco sciolti, righe della griglia con più voci divise */
+  const isValue = t => isNumLike(t) || isDateLike(t) || /^[-–—]$/.test(t);
+  function sistema(layout) {
+    const L = sciogliRiquadri(layout, segments);
+    return L.tables?.length ? { ...L, tables: L.tables.map(t => dividiVoci(t, isValue)) } : L;
   }
   function texts(layout) {
     return [

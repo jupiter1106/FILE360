@@ -5,7 +5,7 @@ import { Prefs } from './home.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
-import { VERSIONI } from 'file360:versioni';
+import { GIORNI_BOLLINO, VERSIONI } from 'file360:versioni';
 /* ---------- Scoperta: far trovare tutto ciò che file360 sa fare ----------
    Niente tutorial e niente sezioni da andare a cercare. Tre segnali discreti, tutti calcolati su questo dispositivo:
    - i bollini «Nuovo» (strumento arrivato dopo la tua ultima visita, negli ultimi 30 giorni, mai aperto: sparisce al
@@ -21,7 +21,6 @@ import { VERSIONI } from 'file360:versioni';
    nessun dato esce dal dispositivo. */
 export const Scoperta = (() => {
   const KEY = 'file360.scoperta',
-    GIORNI = 30,
     GIORNO = 864e5;
   // strumenti che lavorano bene insieme: chi usa il primo spesso ha bisogno anche degli altri (vale nei due sensi)
   const INSIEME = {
@@ -165,11 +164,11 @@ export const Scoperta = (() => {
   };
 
   // date delle versioni: quando è arrivato ogni strumento e quando è cambiato (dalle note di rilascio)
-  const V = typeof VERSIONI !== 'undefined' ? VERSIONI : [];
+  const V = VERSIONI;
   const quando = x => (x.data ? new Date(x.data + 'T12:00:00').getTime() : 0);
   const ARRIVO = {};
   for (const x of V.slice().reverse()) for (const id of x.strumenti || []) if (quando(x)) ARRIVO[id] = x;
-  const recente = t => t && Date.now() - t < GIORNI * GIORNO;
+  const recente = t => t && Date.now() - t < GIORNI_BOLLINO * GIORNO;
   // l'ultima versione vista prima di questa visita (letta subito, prima che le novità la aggiornino)
   const VISTA0 = (() => {
     try {
@@ -185,15 +184,15 @@ export const Scoperta = (() => {
       i = b ? V.findIndex(y => y.v === b) : -1;
     return i < 0 || V.indexOf(x) < i;
   };
-  // i cambiamenti recenti di uno strumento (dal più nuovo): i punti che lo nominano, tranne la versione in cui è nato
+  // le versioni recenti che cambiano uno strumento (dalla più nuova): quelle con un punto che lo nomina, fino alla
+  // versione in cui è nato (esclusa). L'indice dice solo quali strumenti cita ogni versione: i punti sono nelle note
   function cambi(id) {
     const L = [];
     for (const x of V) {
       if (!dopoBase(x)) break;
       if (!recente(quando(x))) continue;
       if ((x.strumenti || []).includes(id)) break;
-      // l'indice delle versioni ha solo i punti che citano uno strumento: [posizione, tipo, strumenti]
-      for (const [i, tipo, ids] of x.cita) if (ids.includes(id)) L.push({ v: x.v, data: x.data, tipo, i });
+      if (x.cita.includes(id)) L.push({ v: x.v, data: x.data });
     }
     return L;
   }
@@ -327,10 +326,11 @@ export const Scoperta = (() => {
     // i testi dei punti arrivano con le note complete (NovitaCorpo, fuori dal nucleo): un attimo dopo il titolo
     carica('NovitaCorpo')
       .then(M => {
-        for (const p of c.slice(0, 3)) {
-          const t = M.NovitaCorpo.testo(p.v, p.i);
-          if (t) lista.append(h('li', {}, h('span', { class: 'sc-agg-k ' + p.tipo }, TIPO[p.tipo]), t));
-        }
+        const punti = M.NovitaCorpo.punti(
+          id,
+          c.map(x => x.v),
+        );
+        for (const [tipo, testo] of punti.slice(0, 3)) lista.append(h('li', {}, h('span', { class: 'sc-agg-k ' + tipo }, TIPO[tipo]), testo));
       })
       .catch(() => {});
     return el;
@@ -470,12 +470,18 @@ export const Scoperta = (() => {
         ),
       ),
     );
-    // al telefono è una striscia sottile in alto, appena sotto la barra: non copre il riquadro del file né i pulsanti
-    const barra = document.querySelector('.topbar');
-    // e scorre via con la pagina: scendendo tra gli strumenti non ti segue
-    el.style.setProperty('--sc-top', Math.max(0, Math.round((barra ? barra.getBoundingClientRect().bottom : 0) + scrollY)) + 'px');
     el._chiudi = chiudi;
     document.body.append(el);
+    // al telefono è una striscia sottile in fondo (il titolo della pagina resta leggibile): se scorri per leggere, si toglie
+    if (matchMedia('(max-width: 640px)').matches) {
+      const y0 = scrollY,
+        via = () => {
+          if (el.isConnected && Math.abs(scrollY - y0) < 80) return;
+          removeEventListener('scroll', via);
+          if (el.isConnected && !el.classList.contains('via')) chiudi();
+        };
+      addEventListener('scroll', via, { passive: true });
+    }
     return el;
   }
   // a ogni cambio di sezione: in uno strumento il suggerimento si chiude; altrove, dopo qualche secondo di calma (e poi

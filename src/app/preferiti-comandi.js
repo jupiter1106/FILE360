@@ -1,5 +1,5 @@
 import { Apri } from './apri.js';
-import { Moduli, Stato, carica, toast } from './avvio.js';
+import { Moduli, OPEN_MODALS, Stato, carica, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { Finestre } from './finestre.js';
@@ -81,15 +81,51 @@ export const Recents = (() => {
    cerca.js) arrivano alla prima ricerca; le scorciatoie da tastiera ci sono da subito. */
 export const Cmd = (() => {
   const corpo = () => carica('CmdPalette').then(m => m.CmdPalette);
+  // chi apre la ricerca appena entrato e scrive subito non perde le lettere: finché la finestra non è arrivata si tengono da
+  // parte, e «Invio» apre il primo risultato appena c'è
+  const inAttesa = q => {
+    let testo = q || '',
+      invio = false;
+    const tasti = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1) testo += e.key;
+      else if (e.key === 'Backspace') testo = testo.slice(0, -1);
+      else if (e.key === 'Enter') invio = true;
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    addEventListener('keydown', tasti, true);
+    return x => {
+      removeEventListener('keydown', tasti, true);
+      if (!x) return;
+      x.show(testo || q);
+      if (!invio) return;
+      // prima la finestra prende il fuoco, così chiudendosi lo restituisce allo strumento
+      const campo = document.querySelector('.cmd-input');
+      campo?.addEventListener('focus', () => setTimeout(() => campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))), {
+        once: true,
+      });
+    };
+  };
+  let arriva = false;
   const show = (q = null) => {
     const c = Moduli.CmdPalette;
     if (c) c.show(q);
-    else
+    else if (!arriva) {
+      arriva = true;
+      const apri = inAttesa(q);
       corpo()
-        .then(x => x.show(q))
-        .catch(e => Errors.show(e));
+        .then(apri, e => {
+          apri();
+          Errors.show(e);
+        })
+        .finally(() => {
+          arriva = false;
+        });
+    }
   };
-  // Scorciatoie globali: Ctrl/Cmd+K cerca, / apre la ricerca, Ctrl/Cmd+S scarica il PDF attivo.
+  // Scorciatoie globali: Ctrl/Cmd+K cerca, / apre la ricerca, Ctrl/Cmd+S scarica il PDF attivo, Ctrl/Cmd+P lo stampa.
   addEventListener('keydown', e => {
     const tag = ((e.target && e.target.tagName) || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
@@ -102,6 +138,14 @@ export const Cmd = (() => {
       if (typeof Flow !== 'undefined' && Flow.active()) {
         e.preventDefault();
         Flow.downloadCurrent();
+        return;
+      }
+    }
+    // stampa il documento che si vede (non la pagina di file360 che lo mostra); con una finestra aperta decide lei
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && !e.defaultPrevented && !OPEN_MODALS.size) {
+      if (Flow.active() && document.querySelector('.docbar:not(.sl-barra-file), .wb-doc')) {
+        e.preventDefault();
+        Flow.printCurrent();
         return;
       }
     }

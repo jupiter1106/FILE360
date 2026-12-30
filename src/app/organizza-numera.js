@@ -12,7 +12,7 @@ import {
   sec,
   workspace,
 } from './attrezzi-pdf.js';
-import { checkbox, clamp, loadLib, pdfSafe, saveDoc, seg, showResult, toast } from './avvio.js';
+import { carica, checkbox, clamp, loadLib, pdfSafe, saveDoc, seg, showResult, toast } from './avvio.js';
 import { Flow, docAttivo } from './documento-attivo.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { withBusy } from './lavori.js';
@@ -45,6 +45,7 @@ export const NUMERI = {
   rangeText: '',
   skipFirst: false,
 };
+const passaggi = () => carica('Passaggi').then(m => m.Passaggi);
 const mm = v => (v * 72) / 25.4;
 // le pagine da numerare; un intervallo sbagliato è un errore da mostrare
 function pagineDa(st, N) {
@@ -104,7 +105,8 @@ export async function startNumbers(stage, files) {
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
   // appena numerato: la pagina ha già i suoi numeri, l'anteprima non ne disegna altri sopra finché non lo chiedi
-  const gia = docAttivo.fromSession && Flow.current()?.tool === 'numeri';
+  const cambio = Flow.daCambiare('numeri'),
+    gia = !cambio && docAttivo.fromSession && Flow.fatto('numeri');
   const st = {
     ...NUMERI,
     num: !gia,
@@ -112,6 +114,7 @@ export async function startNumbers(stage, files) {
     // le pagine selezionate in «Pagine», se ce ne sono per questo documento
     range: Scelte.prendi(N) ? 'range' : 'all',
     rangeText: Scelte.testo(N) || `1-${N}`,
+    ...cambio?.opz,
   };
   const FORMATS = [
     ['{n}', '1'],
@@ -168,9 +171,12 @@ export async function startNumbers(stage, files) {
       ov.append(el);
     }
   }
-  const upd = () => {
+  // dove: il punto della pagina che cambia (0 in alto, 1 in fondo), da portare in vista sul telefono
+  const upd = dove => {
     viewer.refresh();
+    if (dove != null) viewer.mostra(dove);
   };
+  const posto = () => (st.pos[0] === 't' ? 0 : 1);
   const posGrid = () => {
     const g = h('div', { class: 'pos-grid' });
     const b = k =>
@@ -190,7 +196,7 @@ export async function startNumbers(stage, files) {
           onclick: () => {
             st.pos = k;
             g.replaceWith(posGrid());
-            upd();
+            upd(posto());
           },
         },
         h('i'),
@@ -208,7 +214,7 @@ export async function startNumbers(stage, files) {
       st[key],
       v => {
         st[key] = v;
-        upd();
+        upd(key === 'hAlign' ? 0 : 1);
       },
     );
   const customIn = h('input', {
@@ -218,7 +224,7 @@ export async function startNumbers(stage, files) {
     placeholder: 'es. {n} di {N} – {file}',
     oninput: () => {
       st.custom = customIn.value;
-      upd();
+      upd(posto());
     },
   });
   const fmtSel = h(
@@ -228,7 +234,7 @@ export async function startNumbers(stage, files) {
       onchange: () => {
         st.format = fmtSel.value;
         customIn.hidden = st.format !== 'custom';
-        upd();
+        upd(posto());
       },
     },
     FORMATS.map(([v, l]) => h('option', { value: v }, l)),
@@ -251,7 +257,7 @@ export async function startNumbers(stage, files) {
         min: 0,
         oninput: e => {
           st.start = parseInt(e.target.value) || 0;
-          upd();
+          upd(posto());
         },
       }),
     ),
@@ -264,7 +270,7 @@ export async function startNumbers(stage, files) {
       value: st.hText,
       oninput: e => {
         st.hText = e.target.value;
-        upd();
+        upd(0);
       },
     }),
     alignSeg('hAlign'),
@@ -277,7 +283,7 @@ export async function startNumbers(stage, files) {
       value: st.fText,
       oninput: e => {
         st.fText = e.target.value;
-        upd();
+        upd(1);
       },
     }),
     alignSeg('fAlign'),
@@ -311,7 +317,7 @@ export async function startNumbers(stage, files) {
     },
   });
 
-  workspace(
+  const ws = workspace(
     stage,
     h('div', { class: 'ws-main vw' }, viewer.el),
     [
@@ -320,7 +326,7 @@ export async function startNumbers(stage, files) {
             'div',
             { class: 'hint' },
             'I numeri sono già nel documento. ',
-            h('button', { type: 'button', class: 'linkish', onclick: () => Flow.resumeVersion(docAttivo.S.cur - 1) }, 'Toglili e rifalli'),
+            h('button', { type: 'button', class: 'linkish', onclick: () => passaggi().then(P => P.cambia(gia)) }, 'Cambiali'),
           )
         : null,
       sec(
@@ -328,7 +334,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi la numerazione', st.num, v => {
           st.num = v;
           numBox.hidden = !v;
-          upd();
+          upd(posto());
         }),
         numBox,
       ),
@@ -337,7 +343,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi un’intestazione in alto', st.header, v => {
           st.header = v;
           hBox.hidden = !v;
-          upd();
+          upd(0);
         }),
         hBox,
       ),
@@ -346,7 +352,7 @@ export async function startNumbers(stage, files) {
         checkbox('Aggiungi un testo in calce', st.footer, v => {
           st.footer = v;
           fBox.hidden = !v;
-          upd();
+          upd(1);
         }),
         fBox,
       ),
@@ -433,6 +439,8 @@ export async function startNumbers(stage, files) {
     [h('button', { class: 'btn primary big btn-run', onclick: run }, ic('check', 18), 'Applica la numerazione')],
   );
   onLeave(() => viewer.destroy());
+  viewer.ferma(ws);
+  viewer.mostra(st.num ? posto() : st.header ? 0 : 1);
   Flow.trackTool(() => JSON.stringify(st));
   requestAnimationFrame(() => viewer.render());
 
@@ -446,7 +454,7 @@ export async function startNumbers(stage, files) {
     await withBusy(
       'Applicazione in corso…',
       async () => {
-        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await numeraPdf(doc.bytes, st, doc.base) }]);
+        showResult([{ name: `${doc.base}-numerato.pdf`, bytes: await numeraPdf(doc.bytes, st, doc.base), passo: { fai: 'numeri', opz: { ...st } } }]);
       },
       { job: true },
     );

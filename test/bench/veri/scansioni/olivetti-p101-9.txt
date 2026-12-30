@@ -1,0 +1,13 @@
+Ing. C. Olivetti & C., S.p.A. - C.I.S.V. - Istruzioni Interne Riservate
+AC azzeramento di tutti i registri
+F selezione del registro F
+E selezione del registro E
+D selezione del registro D
+C selezione del registro C
+trasferimento dei dati numerici dal registro M ai vari registri
+AN annullatore dell'ultima istruzione
+/ splittaggio dei registri e indicatore dei salti condizionati
+B selezione del registro B
+impostazione della virgola nei numeri decimali
+impostazione dei numeri negativi
+III

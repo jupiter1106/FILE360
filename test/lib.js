@@ -56,7 +56,7 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text().slice(0, 300)); });
   await page.goto(appUrl());
   await page.waitForSelector('.tool-card, .hm-tool, .intent');
-  // la home completa «Tutti i servizi» nei momenti liberi subito dopo l'apertura: le prove partono a home completa
+  // «Tutti i servizi» arriva subito dopo l'apertura: le prove partono a home completa
   await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 20000 }).catch(() => { });
   return { ctx, page };
 }
@@ -65,11 +65,32 @@ async function openTool(page, id, files = FILE_FOR[id]) {
   await page.evaluate(i => { location.hash = i; }, id);
   await page.waitForSelector('.tool .dropzone, .tool .ws, .tool .stage > *');
   if (files && files.length) {
+    // la prima volta il codice dello strumento arriva dopo la sua cornice: si aspetta il riquadro dei file (o il lavoro già aperto)
+    await page.waitForSelector('.tool .dz-input, .tool .ws', { state: 'attached', timeout: 15000 }).catch(() => {});
     const inp = page.locator('.tool .dz-input').first();
     if (await inp.count()) await inp.setInputFiles(files.map(fx));
   }
 }
-const idle = async (page, ms = 20000) => { await page.waitForFunction(() => !document.querySelector('.scrim.busy'), null, { timeout: ms }).catch(() => {}); };
+// a riposo: nessun «sto lavorando» per 250 ms di fila (con la macchina carica il riquadro compare un attimo dopo il gesto: guardando
+// una volta sola si passava prima che il lavoro cominciasse)
+const idle = async (page, ms = 20000) => {
+  const fine = Date.now() + ms;
+  for (let libero = 0; Date.now() < fine; ) {
+    const occupato = await page.evaluate(() => !!document.querySelector('.scrim.busy')).catch(() => true);
+    if (occupato) libero = 0; else if (!libero) libero = Date.now(); else if (Date.now() - libero >= 250) return;
+    await new Promise(r => setTimeout(r, 60));
+  }
+};
+// aspetta che diventi vero ciò che si controlla (funzione della prova, anche asincrona) → l'ultimo valore. Al posto di «aspetta N ms e
+// guarda»: finisce appena è vero e, se la macchina è carica, dà il tempo che serve; chi chiama controlla il valore con ok()
+async function diventa(f, ms = 30000) {
+  const fine = Date.now() + ms;
+  for (; ;) {
+    const v = await Promise.resolve().then(f).catch(() => false);
+    if (v || Date.now() > fine) return v;
+    await new Promise(r => setTimeout(r, 100));
+  }
+}
 // attende che una condizione asincrona nella pagina sia vera (waitForFunction non aspetta le promesse: una promessa è sempre «vera»)
 async function finche(page, fn, arg, { timeout = 15000, ogni = 300 } = {}) {
   const fine = Date.now() + timeout;
@@ -79,4 +100,4 @@ async function finche(page, fn, arg, { timeout = 15000, ogni = 300 } = {}) {
     await new Promise(r => setTimeout(r, ogni));
   }
 }
-module.exports = { finche, closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };
+module.exports = { diventa, finche, closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };

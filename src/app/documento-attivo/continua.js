@@ -2,7 +2,7 @@ import { Stato, closeAllModals, osservaDoc, toast } from '../avvio.js';
 import { BAR, attivo } from '../documento-attivo.js';
 import { resume, showHistory } from './barra.js';
 import { accetta, compatibili } from './home.js';
-import { cur, go } from './versioni.js';
+import { cur, go, numero } from './versioni.js';
 import { h, ic } from '../fondamenta.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
 import { SEO, TOOLS } from '../strumenti-elenco.js';
@@ -10,7 +10,8 @@ import { SEO, TOOLS } from '../strumenti-elenco.js';
 /* —— risultato: cosa dice la finestra —— */
 export function resultNote(pushed) {
   if (!pushed || !attivo.S) return null;
-  const n = attivo.S.versions.length;
+  const n = numero(cur()),
+    prima = cur().padre;
   return h(
     'div',
     { class: 'flow-res' },
@@ -21,7 +22,7 @@ export function resultNote(pushed) {
       h('b', {}, `Documento aggiornato · versione ${n}`),
       h('div', { class: 'small muted' }, 'Puoi continuare con un altro strumento: lavora su questa versione. Tutte le versioni restano nel progetto.'),
     ),
-    n > 1
+    prima
       ? h(
           'div',
           { class: 'flow-res-a' },
@@ -29,15 +30,15 @@ export function resultNote(pushed) {
             'button',
             {
               class: 'btn sm flow-undo',
-              title: `Non ti piace? Torna a «${attivo.S.versions[n - 2].label}»`,
+              title: `Non ti piace? Torna a «${prima.label}»`,
               onclick: () => {
                 closeAllModals();
-                resume(n - 2);
-                toast(`Tornato alla versione ${n - 1} · ${attivo.S.versions[n - 2].label}`);
+                resume(attivo.S.versions.indexOf(prima));
+                toast(`Tornato a «${prima.label}»`);
               },
             },
             ic('undo', 15),
-            `Torna alla v${n - 1}`,
+            `Torna a «${prima.label}»`,
           ),
           n > 2
             ? h(
@@ -118,7 +119,7 @@ export function continua(closeModal, outputs = null) {
         'div',
         { class: 'cf-head' },
         h('h4', { id: 'cf-h' }, ic('layers', 16), 'Continua con questo file'),
-        h('span', { class: 'small muted' }, `il documento aggiornato, versione ${attivo.S.versions.length}`),
+        h('span', { class: 'small muted' }, `il documento aggiornato, versione ${numero(cur())}`),
       ),
       noto,
       h(

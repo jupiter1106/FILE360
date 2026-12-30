@@ -2,7 +2,7 @@ import { canvasToBytes, loadImage, plural, stripExt, toast } from '../avvio.js';
 import { FillKit } from '../fillkit.js';
 import { h, ic } from '../fondamenta.js';
 import { decodeImageFile } from '../immagini.js';
-import { Impose } from '../impagina.js';
+import { Impose } from '../impose.js';
 import { Busy, withBusy } from '../lavori.js';
 import { ScanEdit } from '../../pro/scan-edit.js';
 /* Modifica PDF: selezione multipla, ritaglia pagina, maniglie delle righe, scrittura dal vivo nelle scansioni, avvisi sulle lettere, tabelle, immagini e firma */
@@ -193,11 +193,11 @@ export function modificaSelezione(md) {
   function mDelete() {
     const pi = md.viewer.page - 1,
       its = mTake(pi);
-    for (const it of its) {
-      if (it.type === 'text' && it.srcs?.length) {
-        it.runs = [];
-        md.relayout(it);
-        compSoon(pi, its);
+    // (dall'alto in basso: ogni paragrafo svuotato fa risalire quelli sotto)
+    for (const it of [...its].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))) {
+      if (it.type === 'text' && (it.srcs?.length || it.flusso)) {
+        md.svuota(it);
+        if (it.srcs?.length) compSoon(pi, its);
       } else if (it.type === 'scanobj') it.del = true;
       else md.removeItem(it.id);
     }
@@ -528,15 +528,16 @@ export function modificaSelezione(md) {
           liveStop();
           return;
         } // un altro carattere: testo normale
-        const Lb0 = await md.libFor(L.pi);
+        const da = L.it.scan.pi0 ?? L.pi,
+          Lb0 = await md.libFor(da);
         if (md.live !== L) return;
         if (!Lb0) {
           liveStop();
           return;
         }
         const txt = liveText(L.el),
-          Lb = await md.withOthers(L.pi, Lb0, txt, false),
-          hi = await md.hiFor(L.pi);
+          Lb = await md.withOthers(da, Lb0, txt, false),
+          hi = await md.hiFor(da);
         if (md.live !== L) return;
         const sc = L.it.scan,
           R = await ScanEdit.rewrite(hi, Lb, sc.lines, txt, {
@@ -549,7 +550,8 @@ export function modificaSelezione(md) {
             raw: true,
             reflow: !!sc.reflow,
             sty: md.textOf(runs) === txt ? md.scanSty(cur) : null,
-            maxR: md.textRight(L.pi),
+            maxR: md.textRight(da),
+            sprite: da !== L.pi,
           });
         if (md.live !== L) return;
         if (!R) {
@@ -707,7 +709,8 @@ export function modificaSelezione(md) {
           : fb.length
             ? [
                 h('b', {}, 'Da controllare: '),
-                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} col carattere più simile, con lo spessore e la morbidezza della scansione.`,
+                `${fb.join(' ')} non ${fb.length === 1 ? 'compare' : 'compaiono'} in questa pagina: ${fb.length === 1 ? 'è ricostruita' : 'sono ricostruite'} ` +
+                  `col carattere più simile, con lo spessore e la morbidezza della scansione.`,
               ]
             : [
                 'Riscritto con le lettere vere della scansione: si notano solo le parole che hai cambiato.' +
@@ -720,6 +723,15 @@ export function modificaSelezione(md) {
   /* ---------- scrittura nel blocco ---------- */
   function startTextEdit(it, evt) {
     if (md.editing) finishEdit();
+    // mentre il testo sta passando alla pagina dopo, si comincia a scrivere appena ha finito (dove ora è il paragrafo)
+    if (md.flussoInCorso) {
+      const p = evt && { clientX: evt.clientX, clientY: evt.clientY };
+      md.flussoInCorso.then(() => {
+        const l = md.find(it.id);
+        if (l && l.pi === md.viewer.page - 1 && !md.editing) startTextEdit(l.it, p);
+      });
+      return;
+    }
     md.selId = it.id;
     md.activeId = it.id;
     md.goLive();
@@ -890,6 +902,8 @@ export function modificaSelezione(md) {
       if (t) document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n'));
     });
     el.addEventListener('drop', ev => ev.preventDefault());
+    // il testo sotto si sposta mentre scrivi, e se non sta più passa alla pagina dopo (flusso-indietro.js)
+    el.addEventListener('input', () => md.scorriVivo?.());
     el.addEventListener('blur', ev => {
       const to = ev.relatedTarget;
       if (to && (md.rib.contains(to) || md.propsEl.contains(to) || md.pop?.contains(to))) return;
@@ -910,7 +924,7 @@ export function modificaSelezione(md) {
   function finishEdit({ keep = false } = {}) {
     if (!md.editing) return;
     liveStop();
-    const { it, el, fondo0 } = md.editing;
+    const { it, el, fondo0, richiamati } = md.editing;
     md.editing = null;
     md.activeId = null;
     md.savedSel = null;
@@ -918,7 +932,8 @@ export function modificaSelezione(md) {
     const loc = md.find(it.id);
     if (loc) {
       md.relayout(it);
-      if (md.textOf(it.runs).trim()) md.faiScendere(it, fondo0);
+      // (anche un paragrafo svuotato: il testo sotto risale e quello passato alla pagina dopo torna su)
+      md.faiScendere(it, fondo0);
       if (it.srcs?.length && md.untouched(it) && !keep) {
         md.removeItem(it.id);
         md.selId = null;
@@ -927,6 +942,8 @@ export function modificaSelezione(md) {
         md.selId = null;
         md.commit();
       } else md.commit();
+      // (il testo tornato su mentre cancellavi può aver lasciato vuota una pagina aggiunta)
+      if (richiamati) md.pagineVuote?.();
       delete it._fresh;
       md.rememberStyle(it);
     }

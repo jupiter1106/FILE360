@@ -34,6 +34,7 @@ async function avvia(sito) {
       if (!compressi.has(f)) compressi.set(f, zlib.brotliCompressSync(corpo, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }));
       corpo = compressi.get(f); h['content-encoding'] = 'br';
     }
+    h['content-length'] = corpo.length;
     res.writeHead(200, h); res.end(corpo);
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));

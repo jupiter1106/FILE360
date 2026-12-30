@@ -1,6 +1,6 @@
 import { inParallel, parallelSlots, toHex } from '../attrezzi-pdf.js';
 import { carica, clamp, plural, toast } from '../avvio.js';
-import { h, ic } from '../fondamenta.js';
+import { IS_TOUCH, h, ic } from '../fondamenta.js';
 import { Busy } from '../lavori.js';
 import { librerie, pronte } from '../librerie.js';
 import { OCR_STATUS, TESS_OUT, canvasToTess, makeOcrWorker, pageHasImage } from '../ocr-motore.js';
@@ -10,6 +10,11 @@ import { PiiKit } from '../pii.js';
 export function oscuraPagine(os) {
   const pickOn = cat => {
     if (os.soloCat) return os.soloCat.includes(cat); // «oscura codici fiscali» da Ctrl+K
+    if (os.auto?.simili) {
+      // su un altro file: i tipi scelti e lasciati la prima volta; per quelli che là non c'erano decide il modello
+      const { si, no, solo } = os.st.trovati;
+      if (solo || si.includes(cat) || no.includes(cat)) return si.includes(cat);
+    }
     const m = os.MODELS[os.st.model]?.cats;
     return m ? m.includes(cat) : !PiiKit.SOFT.has(cat);
   };
@@ -272,10 +277,15 @@ export function oscuraPagine(os) {
   }
 
   function draw(pi, ov, z) {
-    ov.dataset.tool = 'draw';
     // anteprima dei risultati da confermare (tratteggiati)
     const cand = [...(os.pii ? os.pii.items : []), ...os.results].filter(r => r.on && r.page === pi + 1).flatMap(r => r.boxes);
     const W = os.st.pick === 'words' && !os.st.pan && !os.st.preview ? wordsFor(pi + 1) : null;
+    // al tocco si disegna con «Area libera» o dove non ci sono parole; sennò il dito in verticale scorre (a pagina ingrandita
+    // in ogni direzione) e di lato sceglie più parole
+    const parole = IS_TOUCH && !os.st.pan && (os.st.preview || (os.st.pick === 'words' && (!W || !!W.words.length)));
+    ov.dataset.tool = parole ? 'words' : 'draw';
+    ov.style.touchAction = parole && os.viewer.vw * z <= os.viewer.scroll.clientWidth ? 'pan-y' : '';
+    os.panBtn.hidden = parole;
     ov.classList.toggle('rwords', !!W);
     ov.replaceChildren(
       ...(W
@@ -344,14 +354,19 @@ export function oscuraPagine(os) {
     const light = all.filter(b => os.RK.fillOf(b, os.st.color) !== '#000000').length;
     os.countEl.textContent = tot
       ? `${plural(tot, 'area da oscurare', 'aree da oscurare')} su ${plural(pg, 'pagina', 'pagine')}${light && light < tot ? ` (${light} in chiaro su fondo scuro)` : ''}.`
-      : 'Nessuna area ancora: trova i dati sensibili, clicca le parole sulla pagina (trascina per sceglierne di più, doppio clic per la riga) o disegna un’area.';
+      : 'Nessuna area ancora: trova i dati sensibili, ' +
+        (IS_TOUCH
+          ? 'tocca le parole sulla pagina o, con «Area libera», disegna un’area.'
+          : 'clicca le parole sulla pagina (trascina per sceglierne di più, doppio clic per la riga) o disegna un’area.');
     updRun(tot);
+    os.storia.agg();
     os.viewer.thumbBtns.forEach((b, i) => (b.style.boxShadow = os.boxes[i].length ? 'inset 0 -3px 0 var(--accent)' : ''));
   }
 
   async function findPii() {
     const per = [];
     const ok = await os.busy('Ricerca dei dati sensibili…', async () => {
+      await os.fuori;
       const idxs = await indexAll();
       Busy.set(1, 'Riconoscimento dei dati…');
       const all = idxs.map(i => i.text).join('\n');
@@ -482,15 +497,13 @@ export function oscuraPagine(os) {
     else {
       const first = os.pii.items.filter(i => i.on).sort((x, y) => x.page - y.page || (x.boxes[0]?.y || 0) - (y.boxes[0]?.y || 0))[0];
       if (first) {
-        if (os.viewer.page !== first.page && os.viewer.go) os.viewer.go(first.page);
-        setTimeout(() => {
-          const c = [...document.querySelectorAll('.tool .rcand')].sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top)[0];
-          c?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        }, 120);
+        os.viewer.vedi(first.page, first.boxes[0]?.y || 0);
+        os.elenco(os.piiBox);
       }
     }
   }
   function drawPii() {
+    os.ferma?.();
     os.piiJump.hidden = !os.pii?.items.length;
     if (os.pii?.items.length) {
       const n = os.pii.items.filter(i => i.on).length;
@@ -540,6 +553,7 @@ export function oscuraPagine(os) {
           n = list.filter(i => i.on).length;
         const cb = h('input', {
           type: 'checkbox',
+          'aria-label': PiiKit.CATS[cat],
           checked: n > 0,
           onchange: () => {
             list.forEach(i => (i.on = cb.checked));
@@ -595,7 +609,7 @@ export function oscuraPagine(os) {
                   const pages = [...new Set(occ.map(i => i.page))];
                   return h(
                     'label',
-                    { class: 'result', onclick: () => os.viewer.go(pages[0]) },
+                    { class: 'result', onclick: () => os.viewer.vedi(occ[0].page, occ[0].boxes[0]?.y || 0) },
                     c2,
                     h(
                       'div',
@@ -627,6 +641,16 @@ export function oscuraPagine(os) {
   }
   async function addPii() {
     save();
+    // che cosa si è scelto e che cosa no: su un altro file si fa lo stesso (oscura/rifai.js)
+    if (!os.auto) {
+      const si = new Set(os.pii.items.filter(i => i.on).map(i => i.cat)),
+        { si: s = [], no: q = [] } = os.st.trovati || {};
+      os.st.trovati = {
+        si: [...new Set([...s, ...si])],
+        no: [...new Set([...q, ...os.pii.items.map(i => i.cat)])].filter(c => !si.has(c) && !s.includes(c)),
+        solo: !!os.soloCat,
+      };
+    }
     let n = 0;
     let k = 0;
     for (const it of os.pii.items)

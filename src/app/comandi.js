@@ -1,6 +1,6 @@
 import { Scelte } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, plural } from './avvio.js';
-import { esegui } from './comandi/esegui.js';
+import { esegui, rifai } from './comandi/esegui.js';
 import { LIMITI, LIVELLI } from './comprimi.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH } from './fondamenta.js';
@@ -11,7 +11,8 @@ import { PiiKit } from './pii.js';
    scritti come si direbbero a voce, e li fa subito sul documento.
      «ruota 3-5 a destra» · «elimina le pagine dalla 4 alla 6» · «sposta la 7 all'inizio» · «comprimi per PEC» ·
      «aggiungi numeri in basso a destra, senza copertina» · «filigrana BOZZA» · «oscura codici fiscali» ·
-     «rendi ricercabile e poi comprimi sotto 5 MB» · «estrai le prime 3» · «dividi ogni 10 pagine» · «vai a pagina 12»
+     «rendi ricercabile e poi comprimi sotto 5 MB» · «estrai le prime 3» · «dividi ogni 10 pagine» · «vai a pagina 12» ·
+     «firma l'ultima pagina» · «metti la password» · «togli la filigrana» · «unisci con un altro file»
    Qui si capisce la frase (capisci); comandi/esegui.js la esegue. Regola: non si tira a indovinare. Se nella frase resta
    una parola che non si è capita, non è un comando e la ricerca funziona come sempre. Ogni comando che cambia il documento
    è una versione nuova, con «Annulla».
@@ -136,6 +137,62 @@ function dette(spec) {
       return /[-,]/.test(spec.t) ? `le pagine ${spec.t.replace(/,/g, ', ')}` : `la pagina ${spec.t}`;
     default:
       return 'tutte le pagine';
+  }
+}
+
+// le pagine vere, a parole: «pagine 3-5 di 12», «tutte e 12 le pagine», «pagine 2, 4, 6, 8… (150 di 300)»
+function quali(l, N) {
+  if (l.length === N) return N === 1 ? 'l’unica pagina' : `tutte e ${N} le pagine`;
+  if (l.length === 1) return `pagina ${l[0]} di ${N}`;
+  const tratti = [];
+  for (const n of [...l].sort((a, b) => a - b))
+    if (tratti.at(-1)?.[1] === n - 1) tratti.at(-1)[1] = n;
+    else tratti.push([n, n]);
+  const detti = tratti.flatMap(([a, b]) => (b === a ? [a] : b === a + 1 ? [a, b] : [`${a}-${b}`]));
+  return detti.length > 6 ? `pagine ${detti.slice(0, 5).join(', ')}… (${l.length} di ${N})` : `pagine ${LISTA(detti)} di ${N}`;
+}
+/* che cosa tocca un passo in un documento di N pagine → { pagine: detto a parole ('' se non riguarda le pagine), n: quante
+   pagine avrà dopo }; se il passo non si può fare lancia l'errore da spiegare */
+function tocca(p, N, ctx, primo) {
+  const tante = N === 1 ? 'una pagina' : `${N} pagine`,
+    l = p.pagine || p.fai === 'ruota' ? risolvi(p.pagine, N, ctx) : null;
+  if (l && !l.length) throw new Error('Il documento non ha pagine così');
+  if (p.dove?.spec) risolvi(p.dove.spec, N, ctx);
+  // dopo un altro passo la pagina che si guarda può essere un’altra: niente numeri
+  const dove = l && (primo || p.pagine?.k !== 'questa') ? quali(l, N) : '';
+  switch (p.fai) {
+    case 'elimina':
+      if (l.length >= N) throw new Error('Il documento non può restare senza pagine');
+      return { pagine: `${dove}${dove && ', '}${N - l.length === 1 ? 'ne resta 1' : `ne restano ${N - l.length}`}`, n: N - l.length };
+    case 'tieni':
+      return { pagine: dove + (l.length < N ? `, via ${N - l.length === 1 ? 'l’altra' : `le altre ${N - l.length}`}` : ''), n: l.length };
+    case 'duplica':
+      return { pagine: dove, n: N + l.length };
+    case 'bianca':
+      return { pagine: `il documento avrà ${N + 1} pagine`, n: N + 1 };
+    case 'numeri': {
+      const da = p.opz.skipFirst ? 2 : 1;
+      if (da > N) throw new Error('Il documento ha una pagina sola: senza la prima non ne resta nessuna da numerare');
+      return { pagine: quali(risolvi({ k: 'da', a: da, b: Infinity }, N), N), n: N };
+    }
+    case 'filigrana':
+    case 'viaFiligrana':
+    case 'inverti':
+      return { pagine: quali(risolvi(null, N), N), n: N };
+    case 'dividi':
+      if (p.modo.dopo >= N) throw new Error(`Il documento ha ${plural(N, 'pagina', 'pagine')}`);
+      return { pagine: `${tante} in ${plural(p.modo.dopo ? 2 : p.modo.parti || Math.ceil(N / p.modo.ogni), 'file', 'file')}`, n: N };
+    case 'raddrizza':
+    case 'comprimi':
+    case 'ocr':
+    case 'pdfa':
+    case 'oscura':
+    case 'converti':
+      return { pagine: `tutto il documento, ${tante}`, n: N };
+    case 'ruota': // «tutte» lo dice già il titolo
+      return { pagine: l.length === N ? tante : dove, n: N };
+    default:
+      return { pagine: dove, n: N };
   }
 }
 
@@ -312,6 +369,98 @@ const REGOLE = [
     if (!modo || modo.ogni === 0 || modo.parti < 2) return null;
     return { titolo, icona: 'split', tool: 'dividi', sicuro: true, fai: 'dividi', modo, fuori: true };
   },
+  /* —— firma, password, altri file —— */
+  t => {
+    const m = t.match(/^(?:firma(?:re|lo)?|(?:metti|aggiungi|inserisci)(?:re)? (?:la |una |la mia )?firma)\b\s*(.*)$/);
+    if (!m) return null;
+    const p = pagine(m[1].replace(/\b(?:in fondo|alla fine)\b/, 'ultima').replace(/\bqui\b/, 'questa'));
+    if (p.spec?.k === 'tutte' || !vuoto(p.resto.replace(/\bcontratto|lettera\b/, ' '))) return null;
+    const dove = p.spec || { k: 'una', q: 'ultima' };
+    return {
+      titolo: `Firma ${dette(dove)}`,
+      desc: 'apro la pagina con la tua firma da mettere',
+      icona: 'sign',
+      tool: 'modifica',
+      sicuro: / /.test(t),
+      fai: 'firma',
+      pagine: dove,
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(
+      /^(?:(?:metti|aggiungi|imposta|inserisci)(?:re)? (?:la |una )?(?:password|protezione)|(?:proteggi|blocca)(?:lo)?(?: (?:il |questo )?(?:documento|file|pdf))? con (?:la |una )?password|proteggi(?:lo| (?:il |questo )(?:documento|file|pdf)))\b\s*(.*)$/,
+    );
+    if (!m || !vuoto(m[1])) return null;
+    return {
+      titolo: 'Proteggi con una password',
+      desc: 'apro lo strumento: scrivi lì la password',
+      icona: 'key',
+      tool: 'proteggi',
+      sicuro: true,
+      fai: 'password',
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:(?:togli|elimina|rimuovi|leva)(?:re|ere)? (?:la |le )?(?:password|protezione)|sblocca(?:re|lo)?)\b\s*(.*)$/);
+    if (!m || !vuoto(m[1])) return null;
+    return {
+      titolo: 'Togli la password',
+      desc: 'il documento si apre senza chiederla',
+      icona: 'key',
+      tool: 'proteggi',
+      sicuro: /password|protezione/.test(t),
+      fai: 'sblocca',
+      fuori: true,
+    };
+  },
+  t => {
+    const m = t.match(/^(?:togli|elimina|rimuovi|leva|cancella)(?:re|ere)? (?:la |le )?(?:filigran[ae]|watermark)\b\s*(.*)$/);
+    if (!m || !vuoto(pagine(m[1]).resto) || (pagine(m[1]).spec && pagine(m[1]).spec.k !== 'tutte')) return null;
+    return {
+      titolo: 'Togli la filigrana',
+      desc: 'il resto non cambia',
+      icona: 'eraser',
+      tool: 'filigrana',
+      sicuro: true,
+      fai: 'viaFiligrana',
+    };
+  },
+  t => {
+    // «un altro file», «altri pdf», «una scansione»: serve dire che il file è un altro, «unisci pdf» resta una ricerca
+    const m =
+      t.match(
+        /^(?:unisci|attacca|accoda)(?:re|lo)?(?: (?:il |questo )?(?:documento|file|pdf))? (?:(?:con|a|ad) )?(?:un altro|un'altra|altri|altre|un|una|dei|delle)(?: (?:file|pdf|document[oi]|foto|immagin[ei]|scansion[ei]))?\b\s*(.*)$/,
+      ) || t.match(/^(?:aggiungi|inserisci)(?:re)? (?:un altro|altri|un|dei) (?:file|pdf|document[oi])\b\s*(.*)$/);
+    if (!m) return null;
+    const inizio = /\b(?:all'inizio|in cima|davanti|prima di tutto)/.test(m[1]);
+    const p = pagine(m[1].replace(/\b(?:all'inizio|in cima|davanti|prima di tutto|in fondo|alla fine|dopo)\b/g, ' ').replace(/\bqui\b/, 'questa'));
+    if (p.spec?.k === 'tutte' || !vuoto(p.resto)) return null;
+    return {
+      titolo: `Unisci un altro file ${inizio ? 'all’inizio' : p.spec ? 'dopo ' + dette(p.spec) : 'in fondo'}`,
+      desc: 'PDF, foto, Word, Excel: lo scegli adesso',
+      icona: 'plus',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'unisci',
+      pagine: p.spec,
+      dove: inizio ? 'inizio' : null,
+      fuori: true,
+    };
+  },
+  t => {
+    if (!/^(?:affianca|metti accanto|apri accanto)(?:re)?(?: (?:un|una|un altro|altro|il|due|i due))?(?: (?:file|pdf|document[oi]))*$/.test(t)) return null;
+    return {
+      titolo: 'Affianca un altro documento',
+      desc: 'Sposti le pagine dall’uno all’altro: lo scegli adesso',
+      icona: 'columns',
+      tool: 'ordina',
+      sicuro: true,
+      fai: 'affianca',
+      fuori: true,
+    };
+  },
   /* —— tutto il documento —— */
   t => {
     const m = t.match(/^(?:comprim(?:i|ere)|alleggerisc(?:i|e)|alleggerire|rimpicciolisci|riduci(?: (?:il )?(?:peso|dimension[ei]))?)\b\s*(.*)$/);
@@ -403,7 +552,7 @@ const REGOLE = [
     if (testo === testo.toLowerCase() && testo.length <= 14) testo = testo.toUpperCase();
     return {
       titolo: `Filigrana «${testo}» ${{ diag: 'in diagonale', center: 'al centro', bottom: 'in basso', tile: 'ripetuta' }[layout]}`,
-      desc: 'su tutte le pagine, leggera',
+      desc: 'leggera',
       icona: 'type',
       tool: 'filigrana',
       sicuro: true,
@@ -520,8 +669,15 @@ const REGOLE = [
   t => {
     const AZIONI = [
       [/^(?:scarica|salva)(?:lo)?$/, 'Scarica il documento', 'download', 'scarica'],
+      [/^stampa(?:lo|re)?$/, 'Stampa il documento', 'print', 'stampa'],
       [/^(?:condividi|invia|manda)(?:lo)?$/, 'Condividi il documento', 'share', 'condividi'],
       [/^(?:annulla|torna indietro|indietro)$/, 'Annulla l’ultimo passaggio', 'undo', 'annulla'],
+      [
+        /^(?:rifai|ripeti|fai|applica)(?:lo|re)?(?: (?:gli )?(?:stessi )?passaggi)?(?: anche)? (?:su|con) (?:altri|un altro|piu)(?: documenti)?$|^(?:gli )?stessi passaggi(?: (?:su|con) altri)?$/,
+        'Rifai gli stessi passaggi su altri PDF',
+        'layers',
+        'altri',
+      ],
       [/^(?:versioni|cronologia|storia)$/, 'Vedi le versioni del documento', 'clock', 'versioni'],
       [/^(?:chiudi|chiudilo)$/, 'Chiudi il documento', 'x', 'chiudi'],
     ];
@@ -551,7 +707,7 @@ function uno(frase) {
    La «e» sta anche dentro un comando solo («ruota la 2 e la 4», «oscura nomi e indirizzi»): si divide subito solo se dopo
    c'è un verbo che apre un altro comando, altrimenti solo quando la frase intera non si capisce. Fra virgolette mai. */
 const VERBO =
-  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|condividi|invia|annulla|chiudi)/;
+  /^(?:ruota|gira|capovolg|raddrizza|elimina|cancella|togli|rimuov|leva|tieni|mantieni|estra|duplica|sposta|porta|metti|inverti|aggiungi|inserisci|dividi|separa|spezza|comprim|alleggeri|riduci|numera|oscura|censura|nascond|anonimizza|annerisci|rendi|converti|trasforma|esporta|salva|rinomina|vai|scarica|stampa|condividi|invia|annulla|chiudi|firma|proteggi|sblocca|unisci|attacca|accoda|i numeri|numeri (?:di pagina|in )|(?:la )?filigrana)/;
 function scomponi(frase) {
   const dopo = [...frase.matchAll(/\s*,\s*(?:e\s+)?|\s+ed?\s+/gi)]
     .filter(m => !((frase.slice(0, m.index).match(/["“”«»]/g) || []).length % 2))
@@ -573,7 +729,7 @@ function scomponi(frase) {
   return prova(dopo.filter(verbo)) || intera() || prova(dopo.filter(x => !verbo(x)));
 }
 /* «ruota la 2 a destra e poi comprimi per PEC» → un comando con i suoi passi; null se la frase non è un comando.
-   { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...] } */
+   { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...], toccate: [le pagine di ogni passo, a parole] } */
 export function capisci(frase, ctx = contesto()) {
   if (!Flow.active() || String(frase).trim().length < 3) return null;
   const passi = String(frase)
@@ -585,28 +741,31 @@ export function capisci(frase, ctx = contesto()) {
   // un passo che porta fuori dal documento (estrai, scarica, apri uno strumento) può stare solo in fondo
   if (passi.slice(0, -1).some(p => p.fuori)) return null;
   const primo = passi[0];
-  let ko = '',
-    quante = 0;
-  if (ctx.N && primo.pagine)
-    try {
-      quante = risolvi(primo.pagine, ctx.N, ctx).length;
-      if (!quante) ko = 'Il documento non ha pagine così';
-      if (primo.fai === 'elimina' && quante >= ctx.N) ko = 'Il documento non può restare senza pagine';
-      if (primo.dove?.spec) risolvi(primo.dove.spec, ctx.N, ctx);
-    } catch (e) {
-      ko = e.message;
-    }
+  let ko = '';
+  // passo per passo, le pagine che toccherà (dopo «elimina la 1» le pagine sono una di meno)
+  const toccate = passi.map(() => '');
+  if (ctx.N) {
+    let n = ctx.N;
+    for (const [i, p] of passi.entries())
+      try {
+        const x = tocca(p, n, ctx, !i);
+        toccate[i] = x.pagine;
+        n = x.n;
+      } catch (e) {
+        ko = i ? `Al passaggio ${i + 1}: ${dentro(e.message)}` : e.message;
+        break;
+      }
+  }
   if (primo.fai === 'annulla' && !(Flow.state()?.cur > 0)) ko = 'Non c’è niente da annullare';
-  if (ctx.N && primo.modo?.dopo >= ctx.N) ko = `Il documento ha ${plural(ctx.N, 'pagina', 'pagine')}`;
+  const uniti = (...x) => x.filter(Boolean).join(' · ');
   return {
     passi,
     ko,
+    toccate,
     titolo: passi.map((p, i) => (i ? dentro(p.titolo) : p.titolo)).join(', poi '),
     desc:
       ko ||
-      (passi.length > 1
-        ? `${passi.length} passaggi, uno dopo l’altro`
-        : primo.desc || (quante > 1 ? `${quante} pagine · subito` : primo.fuori ? 'subito' : 'subito, con Annulla')),
+      (passi.length > 1 ? `${passi.length} passaggi, uno dopo l’altro` : uniti(toccate[0], primo.desc) || (primo.fuori ? 'subito' : 'subito, con Annulla')),
     icona: primo.icona,
     tool: primo.tool,
     pesante: passi.some(p => p.pesante),
@@ -622,8 +781,9 @@ export function esempi(ctx = contesto()) {
     'oscura codici fiscali',
     'aggiungi numeri in basso a destra',
     'filigrana BOZZA',
+    'firma l’ultima pagina',
     N > 3 ? 'estrai le prime 3' : N > 1 ? 'estrai la prima pagina' : 'converti in Word',
   ];
   return IS_TOUCH && innerWidth < 760 ? tutti.slice(0, 4) : tutti; // sul telefono poche: sotto ci sono i recenti
 }
-export const Comandi = { capisci, esempi, esegui, contesto, risolvi };
+export const Comandi = { capisci, esempi, esegui, rifai, contesto, risolvi };

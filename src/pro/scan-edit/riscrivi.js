@@ -28,7 +28,13 @@ function refScale(L, info, lg) {
   return v;
 }
 
-export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 0, align = 'left', raw = false, sty = null, maxR = null, reflow = false }) {
+export async function rewrite(
+  hi,
+  L,
+  lines,
+  text,
+  { box, wrap, st, dx = 0, dy = 0, align = 'left', raw = false, sty = null, maxR = null, reflow = false, also = [], sprite = false },
+) {
   const s = hi.s,
     TEXT = String(text);
   const stats = { fallback: [], accents: [], styled: 0 };
@@ -408,7 +414,7 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
     P.stats = stats;
     return P;
   };
-  const moved = q => !q.t.o || q.t.o.li !== q.li || Math.abs(q.x - q.t.o.x0) > 0.05 || dx || dy;
+  const moved = q => sprite || !q.t.o || q.t.o.li !== q.li || Math.abs(q.x - q.t.o.x0) > 0.05 || dx || dy;
   const draw = place.filter(moved);
   const gone = old.filter(o => !o.kept || draw.some(q => q.t.o === o));
   if (!draw.length && !gone.length) return done(null);
@@ -427,7 +433,9 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
       b2 = baseAt(ln, (q.x + dx + q.w) * s) / s + dy;
     return { x0: q.x + dx - 0.5, x1: q.x + dx + q.w + 0.5 + (q.t.styled ? sz * 0.3 : 0), y0: Math.min(b1, b2) - sz * 0.95, y1: Math.max(b1, b2) + sz * 0.32 };
   });
-  const all = [...zones, ...boxes];
+  // sprite: le righe vanno su un'altra pagina (il testo passato alla pagina dopo): solo le lettere, su fondo trasparente;
+  // qui non c'è niente da cancellare (lo fa il pezzo rimasto nella pagina d'origine)
+  const all = sprite ? boxes : [...zones, ...boxes];
   // ritaglio stretto attorno a ciò che cambia: fuori resta la pagina com'è (niente ricampionamento delle righe vicine)
   const R = {
     x: Math.min(...all.map(z => z.x0)) - sz * 0.2,
@@ -435,7 +443,14 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
     x1: Math.max(...all.map(z => z.x1)) + sz * 0.2,
     y1: Math.max(...all.map(z => z.y1)) + sz * 0.06,
   };
-  const E = erase(hi, zones, R);
+  // (nel ritaglio anche le parole degli altri blocchi che si spostano: lì sotto sono già state tolte, non devono ricomparire)
+  const E = sprite
+    ? carta(
+        hi,
+        old.map(o => ({ x0: o.x0, x1: o.x1, y0: o.base - o.size, y1: o.base + o.size * 0.3 })),
+        R,
+      )
+    : erase(hi, [...zones, ...also.filter(z => z.x0 < R.x1 && z.x1 > R.x && z.y0 < R.y1 && z.y1 > R.y)], R);
   if (!E) return done(null);
   // inchiostro: quello delle parole originali
   const inkPx = [];
@@ -560,6 +575,37 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
         paperPx = gs.filter(v => v >= bg - 30),
         mean = paperPx.reduce((t, v) => t + v, 0) / Math.max(1, paperPx.length),
         sd = Math.sqrt(paperPx.reduce((t, v) => t + (v - mean) ** 2, 0) / Math.max(1, paperPx.length));
+      // le lettere intere: la sagoma letta può prenderne solo un pezzo (una «e» tagliata a metà); si aggiunge tutto
+      // l'inchiostro attaccato (le righe vicine, staccate dalla carta, restano fuori)
+      if (own) {
+        const G = grayOf(hi),
+          st = [];
+        for (let i = 0; i < own.length; i++) if (own[i] === 1 && G[(sy0 + Math.floor(i / SW)) * hi.w + sx0 + (i % SW)] < bg - 14) st.push(i);
+        while (st.length) {
+          const i = st.pop(),
+            x = i % SW,
+            y = (i - x) / SW;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx2 = -1; dx2 <= 1; dx2++) {
+              const X = x + dx2,
+                Y = y + dy;
+              if (X < 0 || Y < 0 || X >= SW || Y >= SH) continue;
+              const j = Y * SW + X;
+              if (own[j] || G[(sy0 + Y) * hi.w + sx0 + X] >= bg - 14) continue;
+              own[j] = 2;
+              st.push(j);
+            }
+        }
+        // (e il bordo sfumato attorno a quello aggiunto)
+        for (let i = 0; i < own.length; i++)
+          if (own[i] === 2)
+            for (let dy = -1; dy <= 1; dy++)
+              for (let dx2 = -1; dx2 <= 1; dx2++) {
+                const X = (i % SW) + dx2,
+                  Y = Math.floor(i / SW) + dy;
+                if (X >= 0 && Y >= 0 && X < SW && Y < SH && !own[Y * SW + X]) own[Y * SW + X] = 3;
+              }
+      }
       if (sd > 3.2 && bg - lo > 40) {
         const G = grayOf(hi);
         for (let y = sy0; y < sy1; y++) {
@@ -663,6 +709,77 @@ export async function rewrite(hi, L, lines, text, { box, wrap, st, dx = 0, dy = 
     if (st0?.u) bar(X, cont('u') ? x1 : X + q.w * s, base + size * 0.13 * s, sw, col0);
     if (st0?.s) bar(X, cont('s') ? x1 : X + q.w * s, base - size * 0.3 * s, sw, col0);
   }
-  opaqueWhereChanged(E, hi);
+  if (sprite) trasparente(E);
+  else opaqueWhereChanged(E, hi);
   return done(E);
+}
+
+/* un foglio della carta della scansione (quella attorno alle righe d'origine), grande come R: ci si scrivono le lettere */
+function carta(hi, zones, R) {
+  const s = hi.s,
+    X0 = Math.max(0, Math.floor(R.x * s)),
+    Y0 = Math.max(0, Math.floor(R.y * s)),
+    W = Math.min(hi.w, Math.ceil(R.x1 * s)) - X0,
+    H = Math.min(hi.h, Math.ceil(R.y1 * s)) - Y0;
+  if (W < 2 || H < 2) return null;
+  const G = grayOf(hi),
+    sx0 = Math.max(0, Math.floor(Math.min(...zones.map(z => z.x0)) * s)),
+    sx1 = Math.min(hi.w, Math.ceil(Math.max(...zones.map(z => z.x1)) * s)),
+    sy0 = Math.max(0, Math.floor(Math.min(...zones.map(z => z.y0)) * s)),
+    sy1 = Math.min(hi.h, Math.ceil(Math.max(...zones.map(z => z.y1)) * s)),
+    conta = new Uint32Array(256);
+  let n = 0;
+  for (let y = sy0; y < sy1; y += 2)
+    for (let x = sx0; x < sx1; x += 2) {
+      conta[G[y * hi.w + x]]++;
+      n++;
+    }
+  let pap = 245;
+  for (let v = 0, k = 0; v < 256; v++)
+    if ((k += conta[v]) >= n * 0.7) {
+      pap = v;
+      break;
+    }
+  const rgb = [0, 0, 0];
+  let m = 0;
+  for (let y = sy0; y < sy1; y += 2)
+    for (let x = sx0; x < sx1; x += 2) {
+      if (Math.abs(G[y * hi.w + x] - pap) > 3) continue;
+      const j = (y * hi.w + x) * 4;
+      for (let c = 0; c < 3; c++) rgb[c] += hi.rgba[j + c];
+      m++;
+    }
+  for (let c = 0; c < 3; c++) rgb[c] = m ? rgb[c] / m : pap;
+  const px = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    px[i * 4] = rgb[0];
+    px[i * 4 + 1] = rgb[1];
+    px[i * 4 + 2] = rgb[2];
+    px[i * 4 + 3] = 255;
+  }
+  return { px, W, H, X0, Y0, n: 1, pap, rgb };
+}
+// la carta diventa trasparente e l'inchiostro resta, con i bordi sfumati (come ScanEdit.inchiostro)
+function trasparente(E) {
+  const { px, W, H, pap, rgb } = E,
+    g = new Uint8Array(W * H),
+    conta = new Uint32Array(256);
+  for (let i = 0; i < W * H; i++) conta[(g[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8)]++;
+  let q = 0;
+  for (let v = 0, k = 0; v < 256; v++)
+    if ((k += conta[v]) >= W * H * 0.002) {
+      q = v;
+      break;
+    }
+  const lo = Math.min(pap - 40, q);
+  for (let i = 0; i < W * H; i++) {
+    const al = Math.max(0, Math.min(1, ((pap - g[i]) / Math.max(1, pap - lo)) * 1.15));
+    if (al < 0.12) {
+      for (let c = 0; c < 3; c++) px[i * 4 + c] = rgb[c];
+      px[i * 4 + 3] = 0;
+      continue;
+    }
+    for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.max(0, Math.min(255, Math.round((px[i * 4 + c] - (1 - al) * rgb[c]) / al)));
+    px[i * 4 + 3] = Math.round(al * 255);
+  }
 }

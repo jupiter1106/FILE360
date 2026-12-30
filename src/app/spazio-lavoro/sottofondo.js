@@ -1,9 +1,10 @@
-import { Moduli, OPEN_MODALS, Stato, download, fmtSize, modal, showResult, toast, toastActions } from '../avvio.js';
+import { Moduli, OPEN_MODALS, Stato, download, fmtSize, modal, showResult, stampa, toast, toastActions } from '../avvio.js';
 import { EDITS, Flow, Preview, docAttivo, takesPdf } from '../documento-attivo.js';
 import { h, ic } from '../fondamenta.js';
 import { Busy, Jobs } from '../lavori.js';
 import { handoff, nav } from '../navigazione.js';
 import { VEDI, corrente, nomeVersione, vedi, voceDi } from '../spazio-lavoro.js';
+import { annuncia } from './pila.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Spazio di lavoro, i lavori in sottofondo e i comandi (fase 4 della fusione).
    Un lavoro pesante (comprimere, OCR, PDF/A, Word…) gira mentre si continua a usare il documento: nel menu lo strumento
@@ -12,7 +13,7 @@ import { TOOLS } from '../strumenti-elenco.js';
 const cur = () => Flow.current();
 
 /* ---------- il documento a schermo riparte dall'ultima versione ---------- */
-function ridisegna(pagina) {
+export function ridisegna(pagina) {
   const V = Moduli.Viewer?.current;
   Flow.vediPagina(pagina || (V?.el?.isConnected ? V.page : 1));
   if (Stato.strumento && takesPdf(Stato.strumento)) handoff(Stato.strumento, Flow.sessionFiles(Stato.strumento));
@@ -22,19 +23,21 @@ function ridisegna(pagina) {
     nav(VEDI);
   }
 }
-export async function tornaA(v) {
+export async function tornaA(v, come = 'Tornato alla versione') {
   const i = docAttivo.S?.versions.indexOf(v) ?? -1;
   if (i < 0) return toast('Quella versione non è più nella cronologia', 'error');
   await Flow.resumeVersion(i);
-  if (corrente() === VEDI) vedi();
-  toast(`Tornato alla versione ${i + 1} · ${v.label}`);
+  if (come) annuncia(come === 'Ripetuto' ? `Ripetuto: «${v.label}»` : `${come} ${Flow.numero(v)} · ${v.label}`);
 }
-// «v3 · Compresso · −62%», con Anteprima, Scarica e Annulla (che torna a «prima»)
+// «v3 · Compresso · −62%», con Anteprima, Scarica, Stampa e Annulla (che torna a «prima»)
 export function avvisaVersione(prima, passi = 1, nota = '') {
   const v = cur(),
-    n = docAttivo.S.versions.length,
     peso = prima?.bytes.length || 0;
-  const meno = peso && v.bytes.length < peso * 0.95 ? ` · −${Math.min(99, Math.round((1 - v.bytes.length / peso) * 100))}%` : '';
+  // quanto pesa in meno: solo se si è compresso (togliendo pagine è ovvio)
+  const meno =
+    peso && docAttivo.S.versions.slice(-passi).some(x => x.tool === 'comprimi') && v.bytes.length < peso * 0.95
+      ? ` · −${Math.min(99, Math.round((1 - v.bytes.length / peso) * 100))}%`
+      : '';
   const fatti =
     passi > 1
       ? docAttivo.S.versions
@@ -42,13 +45,15 @@ export function avvisaVersione(prima, passi = 1, nota = '') {
           .map(x => x.label)
           .join(', ')
       : v.label;
-  toastActions(
-    `v${n} · ${fatti}${meno}${nota ? '. ' + nota : ''}`,
+  const dati = { bytes: v.bytes, name: nomeVersione(v) };
+  annuncia(
+    `v${Flow.numero(v)} · ${fatti}${meno}${nota ? '. ' + nota : ''}`,
     [
-      ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeVersione(v) })],
-      ['Scarica', () => download(v.bytes, nomeVersione(v), 'application/pdf')],
-      prima && prima !== v ? ['Annulla', () => tornaA(prima)] : null,
-    ].filter(Boolean),
+      { t: 'Anteprima', f: () => Preview.open(dati), sotto: true },
+      { t: 'Scarica', f: () => download(dati.bytes, dati.name, 'application/pdf'), icona: 'download' },
+      { t: 'Stampa', f: () => stampa(dati), icona: 'print' },
+      ...(prima && prima !== v ? [{ t: 'Annulla', f: () => tornaA(prima), icona: 'undo', gia: prima === v.padre }] : []),
+    ],
     nota ? 14000 : 8000,
   );
 }
@@ -60,7 +65,7 @@ export function usa({ versioni, vai, nota }) {
     return true;
   }
   const prima = cur();
-  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label));
+  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label, { passo: x.passo, stato: x.stato, comando: x.comando }));
   ridisegna(vai);
   setTimeout(() => docAttivo.S && avvisaVersione(prima, versioni.length, nota), 60);
   return true;
@@ -74,7 +79,9 @@ function versioniDi(J) {
   if (r.versioni) return r.versioni;
   const k = r.opts?.version ?? r.opts?.primary,
     o = k != null ? r.outputs[k] : r.outputs.length === 1 ? r.outputs[0] : null;
-  return o && /\.pdf$/i.test(o.name) && EDITS.has(J.tool) ? [{ bytes: o.bytes, tool: J.tool }] : null;
+  return o && /\.pdf$/i.test(o.name) && EDITS.has(J.tool)
+    ? [{ bytes: o.bytes, tool: J.tool, label: o.label, passo: o.passo, stato: o.stato === undefined ? J.doc.stato : o.stato }]
+    : null;
 }
 const nome = J => TOOLS[J.tool]?.short || J.title.replace(/…$/, '');
 const via = J => {
@@ -122,7 +129,7 @@ export function usaLavoro(J) {
       h(
         'p',
         { class: 'muted small', style: { margin: '4px 0 14px' } },
-        `«${nome(J)}» è partito dalla versione ${docAttivo.S.versions.indexOf(J.doc.v) + 1 || 'di prima'}: le modifiche fatte dopo non ci sono.`,
+        `«${nome(J)}» è partito dalla versione ${Flow.numero(J.doc.v) || 'di prima'}: le modifiche fatte dopo non ci sono.`,
       ),
       h(
         'div',

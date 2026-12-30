@@ -362,7 +362,8 @@ export function disegnaVista() {
       it.vuoto ? 'Il file è vuoto' : 'Nessuna anteprima per questo tipo di file',
       it.vuoto
         ? `«${it.file.name}» non contiene dati (0 byte).`
-        : `«${it.file.name}» (${fmtSize(it.file.size)}) non è un documento, un’immagine o un archivio che file360 sa mostrare. Puoi comunque metterlo in uno ZIP, proteggerlo con una password o mandarlo al telefono.`,
+        : `«${it.file.name}» (${fmtSize(it.file.size)}) non è un documento, un’immagine o un archivio che file360 sa ` +
+            `mostrare. Puoi comunque metterlo in uno ZIP, proteggerlo con una password o mandarlo al telefono.`,
       [lavora, orig],
     ),
   );

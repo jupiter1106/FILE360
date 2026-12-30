@@ -193,7 +193,7 @@ export const Jobs = {
       state: 'queued',
       cancelled: false,
       bg: !!opts.sfondo, // chiesto già in sottofondo (un comando di Ctrl+K): niente finestra
-      doc: Flow.active() ? { S: docAttivo.S, v: Flow.current(), firma: Flow.firma() } : null, // da dove parte: serve a usare il risultato
+      doc: Flow.active() ? { S: docAttivo.S, v: Flow.current(), firma: Flow.firma(), stato: Flow.statoOra() } : null, // da dove parte: serve a usare il risultato
       result: null,
       error: null,
       t0: 0,
@@ -517,7 +517,8 @@ export const Busy = {
     this._gen = v;
   },
   // attesa breve (aprire un file…): finestra semplice; se un lavoro è in secondo piano non ne prende il posto
-  show(title, { cancellable = false, onCancel = null } = {}) {
+  // dopo: millisecondi prima di farsi vedere (i lavori che di solito finiscono prima non fanno lampeggiare la finestra)
+  show(title, { cancellable = false, onCancel = null, dopo = 0 } = {}) {
     if (this.job) return this._retitle(title);
     this.hide();
     this._gen = Stato.gen;
@@ -534,6 +535,11 @@ export const Busy = {
         : null,
       null,
     );
+    if (dopo) {
+      const { el } = this;
+      el.hidden = true;
+      setTimeout(() => (el.hidden = false), dopo);
+    }
     this.quick = !!(Jobs.running && Jobs.running.bg);
     // attesa breve: la barra non resta ferma e vuota (dopo un attimo si vede che si sta lavorando)
     setTimeout(() => {
@@ -660,7 +666,9 @@ export const Busy = {
       if (hint) hint.hidden = false;
     }
   },
+  tappa: null, // chi lavora su più file: (frac, msg) → [frac, msg], da un file solo a tutto il giro (altri-file.js)
   set(frac, msg) {
+    if (this.tappa) [frac, msg] = this.tappa(frac, msg);
     const J = Jobs.running;
     if (J) {
       if (frac != null) {

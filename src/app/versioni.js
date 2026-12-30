@@ -15,13 +15,575 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.34.2',
-    nome: 'Menu che si allarga da solo',
-    data: '2026-12-23',
+    v: '2.66',
+    nome: 'Le pagine a portata di clic',
+    data: '2026-12-30',
     punti: [
+      ['nuovo', 'In Modifica giri la pagina che guardi o ne aggiungi una bianca con i pulsanti sotto il documento, senza passare dal menu.', 'modifica'],
       ['meglio', 'Quando il menu degli strumenti è ridotto alle icone, passaci sopra col mouse: si allarga coi nomi e, uscendo, torna piccolo.'],
       ['corretto', 'In Copia conforme le scelte di «Chi attesta» e «Dove» si vedono tutte: prima le ultime finivano fuori dallo schermo.', 'conforme'],
       ['corretto', 'In Copia conforme «Avv.» non compare più da solo: il titolo davanti al nome lo scegli o lo scrivi tu, oppure lo lasci vuoto.', 'conforme'],
+    ],
+  },
+  {
+    v: '2.65.2',
+    nome: 'Scansioni lette fino in fondo',
+    data: '2026-12-30',
+    punti: [
+      ['corretto', 'Una scansione con sopra solo una data o un numero di protocollo ora si legge e si modifica riga per riga.', 'modifica'],
+      [
+        'corretto',
+        'Cambiare una scelta o annullare mentre le scansioni si leggono non fa più comparire un errore e non blocca più la conversione.',
+        ['word', 'ocr'],
+      ],
+    ],
+  },
+  {
+    v: '2.65.1',
+    nome: 'Scansioni in Word più fedeli',
+    data: '2026-12-29',
+    punti: [
+      ['corretto', 'Da PDF a Word importi, date e firme sulla stessa riga restano incolonnati come nell’originale, senza attaccarsi al testo.', 'word'],
+      ['corretto', 'In Word le pagine in orizzontale dentro un documento verticale hanno il loro foglio e non escono più tagliate.', 'word'],
+      [
+        'meglio',
+        'Più scansioni diverse nello stesso PDF: in Word ognuna tiene il suo carattere, con grandezze, grassetti ed elenchi puntati più precisi.',
+        'word',
+      ],
+      ['meglio', 'Una tabella scansionata troppo fitta per essere letta bene resta un’immagine nel Word, invece di riempirsi di lettere sbagliate.', 'word'],
+    ],
+  },
+  {
+    v: '2.65',
+    nome: 'Più svelta sul telefono',
+    data: '2026-12-28',
+    punti: [
+      ['meglio', 'Sul telefono la ricerca nella pagina iniziale risponde più in fretta: mentre scrivi l’orbita in cima si ferma e riparte appena smetti.'],
+      ['meglio', 'Aprire uno strumento dalla pagina iniziale e tornarci è più rapido sui telefoni meno potenti.'],
+      ['meglio', 'Sui telefoni piccoli, come iPhone SE, la pagina iniziale è più corta: «I più usati» stanno su una riga che scorre di lato.'],
+    ],
+  },
+  {
+    v: '2.64.1',
+    nome: 'La testata si legge sempre',
+    data: '2026-12-28',
+    punti: [['corretto', 'Con il tema chiaro, aprendo un file dalla home, la barra in alto a volte restava con le scritte bianche e non si leggeva.']],
+  },
+  {
+    v: '2.64',
+    nome: 'Word uguale al PDF',
+    data: '2026-12-28',
+    punti: [
+      ['meglio', 'Da PDF a Word le pagine restano le stesse: niente più mezze pagine in fondo e numeri di pagina che scivolano in quella dopo.', 'word'],
+      ['meglio', 'In Word grafici e riquadri colorati sono come nel PDF: il grafico è un’immagine intera, il testo intorno resta modificabile.', 'word'],
+      ['meglio', 'Le tabelle con le sole righe orizzontali diventano tabelle vere di Word, con colonne ombreggiate, bordi e numeri incolonnati.', 'word'],
+      ['corretto', 'I documenti su due colonne vicine, come la Gazzetta Ufficiale, in Word si leggono nell’ordine giusto.', 'word'],
+    ],
+  },
+  {
+    v: '2.63',
+    nome: 'Niente si perde',
+    data: '2026-12-28',
+    punti: [
+      [
+        'corretto',
+        'I messaggi e i file della chat dello studio non si perdono più: file360 li rimanda da solo finché il collega non li ha ricevuti, anche se chiudi subito.',
+        'passa',
+      ],
+      ['nuovo', 'Nei Compiti vedi «In attesa di conferma» finché il computer del collega non ha ricevuto il compito.', 'compiti'],
+      ['meglio', 'Su un telefono lento la pagina di uno strumento aperta da un link è pronta prima: Comprimi in 2,9 secondi invece di 3,1.'],
+      ['corretto', 'Al telefono il «Lo sapevi?» sta in fondo e non copre più il titolo della pagina.'],
+    ],
+  },
+  {
+    v: '2.62',
+    nome: 'Il Word prima di convertirlo',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In PDF in Word vedi accanto alla pagina come verrà il documento: caratteri, tabelle e immagini al loro posto; cambia subito con le tue scelte.',
+        'word',
+      ],
+      [
+        'meglio',
+        'In Modifica sul telefono i comandi sono sempre in vista in cinque schede: ognuno a due tocchi al massimo, senza scorrere di lato, e la pagina è più larga.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica sul telefono, mentre scrivi, i comandi stanno appena sopra la tastiera e il testo che scrivi resta in vista.', 'modifica'],
+      ['meglio', 'Sul telefono, in PDF in Word e PDF in Excel, passi dalla pagina al risultato con due linguette, a tutto schermo.', ['word', 'excel']],
+      ['meglio', 'L’anteprima di un documento Word appena creato mostra i fogli veri, pagina per pagina.', 'word'],
+    ],
+  },
+  {
+    v: '2.61',
+    nome: 'Le pagine come sono',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Modificando un PDF le miniature mostrano le pagine come sono con le tue modifiche, e in alto vedi quante pagine avrà il documento.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'Mentre cancelli, o se togli un paragrafo con Canc, il testo passato alla pagina dopo torna su subito e continui a scrivere dov’eri.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'Le pagine aggiunte per il testo che scorre hanno anche i loghi dell’intestazione e la carta della scansione, e tornano riaprendo le modifiche.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.60',
+    nome: 'Fatto una volta, fatto su tutti',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Dai passaggi del documento premi «Rifai su altri PDF»: ne scegli fino a 20 e ognuno esce come se l’avessi fatto a mano, con le tue scelte.',
+        ['numeri', 'filigrana', 'comprimi', 'pdfa', 'ocr', 'impagina', 'migliora'],
+      ],
+      [
+        'nuovo',
+        'Anche Oscura si ripete su altri PDF: prima di scaricare guardi le pagine, e con un tocco lasci un dato visibile o copri una zona in più.',
+        'oscura',
+      ],
+      ['nuovo', 'Nei commenti un tocco segna «Risolto» e un filtro mostra solo quelli aperti. Lo stato resta nel PDF, come in Acrobat.', 'annota'],
+      ['meglio', 'Si vedono anche gli stati messi da altri: accettato, rifiutato, annullato, completato.', 'annota'],
+    ],
+  },
+  {
+    v: '2.59',
+    nome: 'I numeri tornano interi',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Convertendo una scansione in Excel, «Rivedi» ti mostra i numeri letti con poca sicurezza accanto al pezzo di pagina: la correzione va nella cella giusta.',
+        'excel',
+      ],
+      ['meglio', 'Nelle scansioni un importo o una data letti a pezzi, come «2 346 47», tornano interi da soli: «2.346,47».', ['ocr', 'word', 'excel']],
+      ['corretto', 'In Modifica la scritta che accompagna la lettura di una scansione si legge meglio.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.58.1',
+    nome: 'Animazioni intere',
+    data: '2026-12-28',
+    punti: [
+      ['corretto', 'Le animazioni degli strumenti nella pagina iniziale si vedono intere e centrate su ogni schermo: sul telefono erano tagliate ai lati.'],
+    ],
+  },
+  {
+    v: '2.58',
+    nome: 'Come l’avevi lasciato',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'Gli strumenti che convertono ricordano le tue scelte, anche quando riapri file360. In fondo alle opzioni «Torna alle scelte iniziali» le rimette com’erano.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'vettoriale'],
+      ],
+      [
+        'meglio',
+        'Sul telefono l’avanzamento della lettura anticipata sta nella riga delle scelte: con una scansione la fascia in basso resta bassa e vedi più pagina.',
+        ['ocr', 'word', 'excel'],
+      ],
+    ],
+  },
+  {
+    v: '2.57',
+    nome: 'I compiti arrivano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'corretto',
+        'I compiti dati a un collega non si perdono più: se il suo computer è spento, lento o senza rete, file360 li rimanda finché non li ha salvati.',
+        'compiti',
+      ],
+      ['corretto', 'Con file360 aperto in più finestre i Compiti restano uguali in tutte, e quelli eliminati non tornano.', 'compiti'],
+      ['meglio', 'file360 parte più leggero: su un telefono lento il primo strumento si apre un po’ prima.'],
+    ],
+  },
+  {
+    v: '2.56',
+    nome: 'Il testo torna su',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se accorci un paragrafo, il testo passato alla pagina dopo torna su, come in Word; una pagina aggiunta che resta vuota sparisce subito.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica il testo sotto si sposta mentre scrivi; a pagina piena le righe passano alla pagina dopo e continui a scrivere senza fermarti.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le pagine aggiunte in fondo hanno la stessa intestazione e lo stesso piè di pagina, e «Pagina 2 di 3» diventa «di 4» in tutte le pagine.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.55',
+    nome: 'Provato su documenti veri',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Nei bilanci e nei fogli delle banche ogni importo ha la sua riga e la sua colonna, anche quando la tabella ha poche linee disegnate.',
+        ['excel'],
+      ],
+      ['meglio', 'Nelle pagine a due colonne i paragrafi restano interi, senza frasi e parole spezzate a fine riga.', ['word']],
+      [
+        'meglio',
+        'I PDF con il testo già dentro e un logo o una figura non passano più dalla lettura delle scansioni: più veloci e senza errori di lettura.',
+        ['word', 'excel'],
+      ],
+      ['meglio', 'Le scansioni a due colonne si leggono una colonna alla volta, nell’ordine giusto.', ['ocr', 'word']],
+    ],
+  },
+  {
+    v: '2.54',
+    nome: 'I numeri si ricontrollano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'nuovo',
+        'In OCR «Rivedi» mostra anche i numeri letti male o a metà: importi, date, partite IVA e IBAN, ognuno con il suo pezzo di pagina accanto.',
+        'ocr',
+      ],
+      ['nuovo', 'In OCR, quando file360 ha un’idea di come va letto un numero dubbio, la propone: basta un tocco su «Forse» per usarla.', 'ocr'],
+      ['corretto', 'Sui telefoni più stretti i pulsanti in fondo al risultato e le parole da rivedere si vedono per intero.', 'ocr'],
+      ['meglio', 'Il testo letto e l’elenco delle versioni si usano anche con la tastiera e con il lettore di schermo.'],
+    ],
+  },
+  {
+    v: '2.53',
+    nome: 'La pagina in primo piano',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono, in Oscura, Migliora e Impagina la pagina è larga quasi quanto lo schermo e i comandi ci stanno tutti.',
+        ['oscura', 'migliora', 'impagina'],
+      ],
+      ['meglio', 'In Oscura, sul telefono, la pagina resta ferma in alto mentre scorri l’elenco dei dati trovati; se ne tocchi uno, vedi dov’è.', 'oscura'],
+      ['meglio', 'In Oscura, sul telefono, si scorre con il dito e si tocca una parola per coprirla: «Scorri» serve solo quando disegni un’area.', 'oscura'],
+      ['meglio', 'In Migliora e Impagina, sul telefono, il risultato resta in vista mentre cambi le opzioni.', ['migliora', 'impagina']],
+      ['corretto', 'In Oscura, «Annulla» si accende subito, già dopo la prima area.', 'oscura'],
+    ],
+  },
+  {
+    v: '2.52',
+    nome: 'I passaggi si aggiornano da soli',
+    data: '2026-12-28',
+    punti: [
+      ['nuovo', 'Se cambi o togli un passaggio precedente, «Impagina» si rifà da solo con le stesse scelte: nessuna domanda e niente da ripetere.', 'impagina'],
+      [
+        'nuovo',
+        'Anche «Oscura» si rifà da solo: se il dato coperto si è spostato, l’area lo segue. Poi ti mostra le pagine cambiate, una alla volta, per ricontrollarle.',
+        'oscura',
+      ],
+      [
+        'nuovo',
+        'Sul telefono un commento si apre in basso, accanto alla pagina: il punto commentato resta in vista mentre leggi, rispondi o scrivi, e le frecce passano agli altri.',
+        'annota',
+      ],
+      [
+        'corretto',
+        'Sul telefono la conferma dopo aver cambiato un passaggio si legge per intero, e il pulsante che salva i commenti non esce più dallo schermo.',
+      ],
+    ],
+  },
+  {
+    v: '2.51',
+    nome: '«Indietro» al suo posto',
+    data: '2026-12-28',
+    punti: [
+      [
+        'meglio',
+        'Sul telefono «Indietro» chiude prima quello che è aperto (opzioni, menu, ricerca, risultato, pagina ingrandita): il lavoro e le scelte restano dov’erano.',
+      ],
+      [
+        'nuovo',
+        'Sul telefono, sopra il pulsante per convertire, leggi le scelte attive, per esempio «Italiano · Accurata · tutte le pagine». Un tocco apre le opzioni.',
+        ['ocr', 'word', 'excel', 'immagini', 'immaginipdf', 'comprimi', 'pdfa', 'pdfppt', 'pdftesto', 'estrai', 'fatture'],
+      ],
+    ],
+  },
+  {
+    v: '2.50',
+    nome: 'Il testo scorre da solo',
+    data: '2026-12-27',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica il testo che non sta più nella pagina passa da solo alla pagina dopo, come in Word, anche con Invio: si continua a scrivere lì. «Annulla» lo riporta indietro.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica, quando anche l’ultima pagina è piena, se ne aggiunge una in fondo per il testo che continua; se poi resta vuota, non si salva.',
+        'modifica',
+      ],
+      [
+        'meglio',
+        'In Modifica le righe di una scansione passate alla pagina dopo si cambiano come le altre, con le lettere vere; anche un paragrafo già modificato si divide fra due pagine.',
+        'modifica',
+      ],
+      [
+        'corretto',
+        'In Modifica, nelle scansioni salvate non si vede più dove il testo è stato cancellato o spostato: niente ombre, fili ai bordi o lettere tagliate.',
+        'modifica',
+      ],
+    ],
+  },
+  {
+    v: '2.49.1',
+    nome: 'Niente si perde in silenzio',
+    data: '2026-12-27',
+    punti: [
+      [
+        'corretto',
+        'Se cambi un testo su una pagina che dopo hai oscurato, file360 ora ti chiede che cosa tenere: prima la pagina restava con il testo vecchio, senza dirlo.',
+        ['oscura', 'modifica'],
+      ],
+      ['corretto', 'In Commenti, un clic su un commento già nel PDF lo apre nell’elenco, pronto da modificare o a cui rispondere.', 'annota'],
+    ],
+  },
+  {
+    v: '2.49',
+    nome: 'Commenti completi, passaggi immediati',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'I commenti che ci sono già nel PDF, anche scritti da altri con Acrobat, si possono modificare, togliere e ricevere una risposta.', 'annota'],
+      ['nuovo', 'La risposta a un commento resta nel file: chi apre il PDF con Acrobat la legge sotto il commento.', 'annota'],
+      [
+        'meglio',
+        'La matita su un passaggio riapre lo strumento con tutto ciò che avevi scritto, scelto o disegnato: non si ricomincia mai da capo.',
+        ['modifica', 'moduli', 'annota', 'oscura', 'ocr', 'migliora', 'impagina', 'pdfa'],
+      ],
+      ['meglio', 'Passare da un passaggio all’altro è immediato, anche con centinaia di pagine: quelli vicini si preparano mentre guardi.'],
+      [
+        'corretto',
+        'Cambiando un passaggio fatto con OCR o Oscura, quelli che venivano dopo adesso si rifanno anche quando lo strumento crea più file.',
+        ['ocr', 'oscura'],
+      ],
+    ],
+  },
+  {
+    v: '2.48',
+    nome: 'Subito a schermo',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Nei file pesanti le modifiche si vedono quasi subito: ruoti, numeri o togli una pagina e il risultato è già lì.'],
+      ['meglio', 'Le pagine scansionate e le foto compaiono prima, in tutti gli strumenti.'],
+      [
+        'meglio',
+        'Sul telefono, in Numeri di pagina la pagina è larga quanto lo schermo e resta ferma in alto mentre scorri le opzioni: si sposta da sola sul punto che stai cambiando.',
+        'numeri',
+      ],
+      ['meglio', 'Sul telefono anche Filigrana ha l’anteprima grande e sempre in vista.', 'filigrana'],
+    ],
+  },
+  {
+    v: '2.47',
+    nome: 'Opzioni a portata di dito',
+    data: '2026-12-27',
+    punti: [
+      ['nuovo', 'Sul telefono «Opzioni», accanto al pulsante principale, porta su le scelte dello strumento: non scorri più tutte le pagine.'],
+      ['meglio', 'In Migliora i nomi «Originale» e «Migliorata» stanno sopra la pagina e non ne coprono più il testo.', 'migliora'],
+      ['meglio', 'In Estrai dati i pulsanti per copiare sono più grandi, comodi da toccare.', 'estrai'],
+      ['corretto', 'Dividendo un PDF sul telefono, il pulsante «Applica le modifiche» finiva fuori dallo schermo.', 'dividi'],
+      ['corretto', 'In Confronta, sui telefoni piccoli, i nomi dei file e lo stato della lettura si leggono.', 'confronta'],
+    ],
+  },
+  {
+    v: '2.46',
+    nome: 'Due letture sono meglio di una',
+    data: '2026-12-27',
+    punti: [
+      [
+        'meglio',
+        'Fax e scansioni sgranate si leggono meglio, soprattutto importi, date e codici: le parole incerte vengono rilette una seconda volta.',
+        ['ocr', 'word', 'excel', 'modifica'],
+      ],
+      ['meglio', 'La seconda lettura avviene sul tuo dispositivo: la prima volta si scaricano circa 9 MB, poi funziona anche senza rete.', 'ocr'],
+    ],
+  },
+  {
+    v: '2.45',
+    nome: 'Il testo continua nella pagina dopo',
+    data: '2026-12-26',
+    punti: [
+      [
+        'corretto',
+        'In Modifica «Porta il resto nella pagina dopo» sposta le righe in fondo alla pagina, come in Word: il testo resta nell’ordine giusto, sotto l’intestazione.',
+        'modifica',
+      ],
+      ['nuovo', 'In Modifica, se anche la pagina dopo si riempie, il testo continua da solo nelle pagine seguenti, con un clic solo.', 'modifica'],
+      ['nuovo', 'In Modifica un titolo che resterebbe solo in fondo alla pagina passa alla pagina dopo insieme al suo paragrafo.', 'modifica'],
+      ['nuovo', 'In Modifica anche le righe di una scansione passano alla pagina dopo, con le loro lettere vere.', 'modifica'],
+      ['corretto', 'In Modifica le righe di una scansione spostate molto più in basso non si sovrappongono più a quelle di prima.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.44',
+    nome: 'Più ordine, meno peso',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Nella home trovi per primi i tuoi strumenti: i preferiti e quelli che usi, sempre nello stesso posto.'],
+      ['meglio', 'Tornare alla home è più rapido e sul telefono consuma meno: si prepara solo quello che si vede.'],
+      ['meglio', 'Sui portatili, in PDF in Excel la pagina e il foglio si guardano uno alla volta, grandi, con due linguette.', 'excel'],
+      ['meglio', 'In Confronta puoi nascondere il pannello di destra e vedere le due versioni più grandi.', 'confronta'],
+      ['meglio', 'Sul telefono il nome dello strumento si legge sempre per intero, anche sugli schermi più piccoli.'],
+      ['corretto', 'In Confronta, sugli schermi piccoli, i nomi dei file e i pulsanti finivano tagliati a destra.', 'confronta'],
+      ['corretto', 'Aprendo la ricerca appena entrato e scrivendo subito, le prime lettere si perdevano: ora restano.'],
+    ],
+  },
+  {
+    v: '2.43',
+    nome: 'Tutto già aperto',
+    data: '2026-12-27',
+    punti: [
+      ['meglio', 'Passi da uno strumento all’altro senza aspettare: il documento si apre una volta sola, anche se è pesante.'],
+      ['meglio', 'Quando scrivi cosa fare e la frase è chiara, vedi solo il comando: spariscono gli strumenti che c’entrano poco.'],
+      ['nuovo', 'Il comando dice quali pagine toccherà, passo per passo, prima di farlo: «pagine 2 e 3 di 3, ne resta 1».'],
+      ['nuovo', 'Se preferisci decidere i dettagli, sotto al comando c’è il pulsante che apre lo strumento giusto.'],
+      ['corretto', 'Se il secondo passaggio di un comando non si può fare, te lo dice subito e non a metà del lavoro.'],
+    ],
+  },
+  {
+    v: '2.42',
+    nome: 'Prima e dopo, fianco a fianco',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer la pagina di prima e quella di dopo stanno una accanto all’altra: scorrono e si ingrandiscono insieme.'],
+      ['nuovo', 'Ogni passaggio ha la matita: anche pagine ruotate, tolte o aggiunte, commenti e impaginazione si riaprono com’erano e quelli dopo restano.'],
+      ['nuovo', 'I commenti diventano un passaggio del documento aperto: continui a lavorarci, li annulli o li cambi quando vuoi.', 'annota'],
+      ['meglio', 'Le conferme non coprono più il documento: compaiono nella riga dei passaggi, con «Scarica» e «Stampa».'],
+      ['meglio', 'Passare da un passaggio all’altro è più veloce e la pagina non sparisce mentre cambia.'],
+      ['corretto', 'Se un passaggio ha tolto delle pagine, ora le puoi rivedere.'],
+    ],
+  },
+  {
+    v: '2.41',
+    nome: 'Vedi che cosa è cambiato',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Scegli un passaggio e vedi quali pagine ha cambiato: sono segnate, con i punti diversi cerchiati.'],
+      ['nuovo', 'Con «Prima» e «Dopo» confronti la pagina com’era e com’è, senza aprire altre finestre.'],
+      ['nuovo', 'Sul telefono e sul tablet i passaggi stanno in una riga sopra il documento: li scorri col dito, li togli o li cambi.'],
+      ['meglio', 'Sul telefono «Annulla» e «Ripeti» sono sempre a un tocco, anche sugli schermi più piccoli.'],
+      ['meglio', 'Nei documenti lunghi togliere un passaggio è circa tre volte più veloce.'],
+    ],
+  },
+  {
+    v: '2.40',
+    nome: 'Il testo trova sempre posto',
+    data: '2026-12-26',
+    punti: [
+      [
+        'nuovo',
+        'In Modifica, se sotto non c’è posto nemmeno stringendo, «Porta il resto nella pagina dopo» sposta le ultime righe in cima alla pagina seguente.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica i paragrafi che scendono o risalgono si illuminano per un attimo: vedi subito cosa si è spostato.', 'modifica'],
+      ['corretto', 'In Modifica i titoli in grassetto di alcuni PDF si vedevano normali e con le parole attaccate mentre li modificavi.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.39',
+    nome: 'Subito pronto',
+    data: '2026-12-26',
+    punti: [
+      ['meglio', 'Comprimi si apre subito anche sui file grandi, e i pesi dei livelli arrivano ancora prima.', 'comprimi'],
+      ['meglio', 'I PDF con molte foto si comprimono più in fretta: le immagini si alleggeriscono insieme, non una alla volta.', 'comprimi'],
+      ['meglio', 'Sul telefono, quando scrivi cosa fare, trovi «Esegui» e «Chiudi» al posto dei tasti del computer.'],
+      ['meglio', 'Sul telefono «Applica» compare nella barra solo quando c’è qualcosa da applicare: il nome dello strumento si legge meglio.'],
+    ],
+  },
+  {
+    v: '2.38',
+    nome: 'Più spazio al documento',
+    data: '2026-12-26',
+    punti: [
+      ['nuovo', 'Sul computer il pannello di destra si chiude con un clic e la pagina si vede molto più grande; «Applica» passa nella barra in alto.'],
+      ['nuovo', 'Quando un lavoro produce più file, «Stampa tutto» li manda alla stampante con un clic solo.', ['ordina', 'dividi']],
+      ['meglio', 'Sui portatili le barre dei pulsanti si stringono da sole: nessun pulsante resta tagliato fuori dallo schermo.'],
+      ['meglio', '«Adatta», accanto allo zoom, passa dalla pagina intera a tutta la larghezza e viceversa.'],
+      ['corretto', 'Sul telefono, quando un lavoro produce più file, i loro nomi si leggono per intero.'],
+    ],
+  },
+  {
+    v: '2.37',
+    nome: 'Torna sui tuoi passi',
+    data: '2026-12-23',
+    punti: [
+      ['nuovo', 'Sotto il documento ci sono i passaggi che hai fatto: con un clic torni a uno qualunque, con Annulla e Ripeti vai avanti e indietro.'],
+      ['nuovo', 'Togli un passaggio in mezzo con la ✕: quelli dopo restano. Se due hanno cambiato lo stesso punto, scegli tu quale tenere.'],
+      ['nuovo', 'Cambia un passaggio già fatto con la matita: i numeri di pagina, la filigrana, il testo. Quelli dopo si rifanno da soli.'],
+      ['nuovo', 'In Pagine puoi affiancare un altro documento e trascinare le pagine dall’uno all’altro: «Applica» li salva tutti e due.', 'ordina'],
+      ['nuovo', 'I progetti ricordano anche i passaggi: riaprendo il documento puoi ancora toglierli o cambiarli.'],
+      ['meglio', 'Sul telefono «Annulla» è nella barra in alto e la barra delle pagine selezionate sta su una riga anche sugli schermi piccoli.'],
+      ['meglio', 'Le pagine e le parti che togli spariscono davvero dal file: non restano più nascoste dentro.'],
+    ],
+  },
+  {
+    v: '2.36',
+    nome: 'Più svelto, anche dal telefono',
+    data: '2026-12-23',
+    punti: [
+      ['meglio', 'In Comprimi i pesi dei livelli arrivano molto prima sui file pieni di foto e scansioni.', 'comprimi'],
+      ['meglio', 'Sul telefono Comprimi mostra subito i livelli con il loro peso; il confronto della pagina è sotto.', 'comprimi'],
+      ['nuovo', 'Sul telefono, con un documento aperto, tocca «Scrivi» in alto e di’ cosa fare: «comprimi per PEC», «ruota la 2 a destra».'],
+      ['nuovo', 'Scrivi «togli la filigrana» e sparisce da tutte le pagine, anche dopo altri passaggi: vale per quelle di file360 e di Acrobat.', 'filigrana'],
+      ['nuovo', 'Scrivi «firma l’ultima pagina», «metti la password» o «unisci con un altro file»: si apre già al punto giusto.'],
+    ],
+  },
+  {
+    v: '2.35',
+    nome: 'Il testo che torna al suo posto',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'In Modifica, quando accorci un paragrafo, quelli sotto che erano scesi risalgono, come in Word, ma mai più in alto di dov’erano.',
+        'modifica',
+      ],
+      ['nuovo', 'Se sotto manca poco posto, l’avviso di Modifica ha «Stringi per farlo stare»: le righe del paragrafo si avvicinano quanto basta.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.34.3',
+    nome: 'Stampa ovunque',
+    data: '2026-12-23',
+    punti: [
+      ['nuovo', 'Accanto a «Scarica» c’è sempre «Stampa»: nella barra del documento, nelle versioni, nell’anteprima e negli avvisi. Funziona anche Ctrl+P.'],
+      ['nuovo', 'In Pagine stampi solo le pagine che hai scelto, dal menu «Altro» o col tasto destro su una pagina.', 'ordina'],
+      ['nuovo', 'Con Ctrl+K puoi scrivere «stampa», anche insieme ad altri comandi: «numera e stampa».'],
+      ['nuovo', 'Puoi stampare le fatture elettroniche dalla loro anteprima, senza prima scaricarle.', 'fatture'],
+      ['corretto', 'Sul telefono il menu «Altro» di Pagine finiva dietro il pulsante in basso: ora si apre verso l’alto.', 'ordina'],
+    ],
+  },
+  {
+    v: '2.34.2',
+    nome: 'Le azioni anche col mouse',
+    data: '2026-12-23',
+    punti: [
+      [
+        'meglio',
+        'Sul computer, passando sopra una pagina compare il tasto «⋯» con le sue azioni: ruota, duplica, estrai, firma o modifica quella pagina.',
+        'ordina',
+      ],
     ],
   },
   {

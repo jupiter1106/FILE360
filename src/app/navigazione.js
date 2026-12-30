@@ -71,8 +71,9 @@ export function runCleanups() {
   // si lascia la home con l'orbita: la classe su body la toglie montaConStati quando la pagina cambia; per le viste che
   // riempiono #main da sé, al fotogramma dopo (mai prima del cambio: si ricalcolerebbe la home che sta per andare via)
   requestAnimationFrame(() => {
-    if (!document.querySelector('#main > .home.orb-home')) document.body.classList.remove('orb-home');
+    if (!document.querySelector('#main > .home.orb-home:not(.riposo)')) document.body.classList.remove('b-orb');
   });
+  Stato.disegno?.cancel();
   const c = cleanups;
   cleanups = [];
   // un lavoro di questo strumento è ancora in corso o in coda: le sue risorse restano finché non finisce
@@ -868,20 +869,29 @@ export function route() {
     (!document.activeElement ||
       document.activeElement === document.body ||
       !document.activeElement.isConnected ||
-      document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .home-tools, .wb-tools, .wb-fun'));
+      document.activeElement.closest('.cmd-overlay, .rail, .top-work, .intents, .wb-fun'));
+  const diPrima = document.querySelector('#main h1');
   if (typeof UX !== 'undefined' && route.started) UX.transition(show, id);
   else show();
-  if (kb && !OPEN_MODALS.size)
-    requestAnimationFrame(() => {
-      const t = document.querySelector('#main h1'),
-        ae = document.activeElement;
+  if (kb && !OPEN_MODALS.size) {
+    let giri = 0;
+    const alTitolo = () => {
+      const t = document.querySelector('#main h1');
+      // il passaggio animato può cambiare la schermata qualche fotogramma dopo: il titolo di prima sta per sparire col fuoco
+      if ((!t || t === diPrima) && giri++ < 60) return requestAnimationFrame(alTitolo);
+      const ae = document.activeElement;
       if (t && (!ae || ae === document.body || !ae.isConnected || ae.closest('.cmd-overlay'))) {
         t.tabIndex = -1;
+        // aprendo uno strumento per la prima volta la schermata si ridisegna quando arriva il suo codice: il fuoco segue il
+        // titolo nuovo, sennò finirebbe su niente
+        t.addEventListener('blur', () => requestAnimationFrame(() => t.isConnected || alTitolo()), { once: true });
         try {
           t.focus({ preventScroll: true });
         } catch {}
       }
-    });
+    };
+    requestAnimationFrame(alTitolo);
+  }
   route.started = true;
   // nel sito l'indirizzo è sempre quello della pagina dello strumento (anche arrivando da un vecchio link con #)
   if (PATH_MODE && !PAGES[id] && !visore && id !== 'documento') {

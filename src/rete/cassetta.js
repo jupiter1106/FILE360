@@ -24,7 +24,7 @@ import {
   unb64u,
 } from '../rete.js';
 import { avvisa } from './avvisi.js';
-import { MEM, STORIA, TESTO_MAX, chiave, compitiPronti, giaVisto, gruppo, nomeArrivato, nomeGruppo, registra, segna, storia } from './chat.js';
+import { MEM, STORIA, TESTO_MAX, chiave, gruppo, nomeArrivato, nomeGruppo, registra, riceviCompito, salvaPresto, segna, storia } from './chat.js';
 /* Rete dello studio: la cassetta (messaggi per chi ha file360 chiuso) e il ritiro */
 /* ---------- cassetta dello studio: per chi ha file360 chiuso ----------
      Se il sito ha lo spazio (Vercel Blob), un messaggio o un file per un computer spento non aspetta sul computer di
@@ -113,7 +113,8 @@ export const segnaLontano = (d, si = true) => (si ? lontani.set(d, Date.now() + 
 
 export async function viaCassetta(d, opz) {
   await deposita(d, opz);
-  // chi riceve è acceso: un messaggio breve (dal servizio di appuntamento, cifrato) gli dice di ritirare adesso
+  // chi riceve è acceso (o lo sembra spento perché è lento a rispondere): un messaggio breve, cifrato, dal servizio di
+  // appuntamento gli dice di ritirare adesso. Senza, un computer acceso guarderebbe la cassetta solo ogni ora
   try {
     const msg = await cifra({ k: 'ritira' }, aadMsg(ID.d, d));
     await chiama('manda', { a: d, msg, sveglia: true }, msg);
@@ -204,11 +205,10 @@ async function apriConsegna(v) {
     return;
   }
   if (m.cp) {
-    if (!(await giaVisto(m.id))) {
-      await compitiPronti();
-      evento('compito', { cp: m.cp, da: v.da, nome: mitt.nome || m.nome });
-    }
+    if (!(await riceviCompito(m.id, m.cp, v.da, mitt.nome || m.nome))) return; // non salvato: resta nella cassetta
     await via();
+    const ok = await cifra({ k: 'ok', id: m.id }, aadMsg(ID.d, v.da));
+    chiama('manda', { a: v.da, msg: ok }, ok).catch(() => {}); // se chi l'ha dato è spento lo rimanderà: qui si riconosce e si conferma
     return;
   }
   const g = chiave(m.g, v.da);
@@ -249,6 +249,7 @@ async function apriConsegna(v) {
       evento('arrivo', x);
     }
     if (!prima) evento('messaggio', { id: m.id, da: v.da, nome, testo: m.testo, g });
+    await salvaPresto(); // non salvato: resta nella cassetta, e si riprova
     if (!prima) avvisa(nome, m.testo || (files.length === 1 ? '📎 ' + files[0].name : files.length ? `📎 ${files.length} file` : ''), g);
   }
   await via();

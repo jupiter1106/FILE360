@@ -1,5 +1,6 @@
-import { download, fmtSize, iconBtn, modal, plural } from './avvio.js';
+import { download, fmtSize, iconBtn, modal, plural, stampa, stampabile } from './avvio.js';
 import { Preview } from './documento-attivo.js';
+import { apriFoglioWord, misuraFoglio, riquadroFoglio } from './foglio-word.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-anteprima.css';
@@ -82,10 +83,27 @@ export const PreviewCorpo = (() => {
     };
   }
 
+  async function foglioView(o, body, status) {
+    const f = await apriFoglioWord(o.bytes),
+      fogli = f.pagine.map(riquadroFoglio);
+    body.classList.add('pages');
+    body.append(...fogli);
+    const misura = () => fogli.forEach(x => misuraFoglio(x, Math.min(680, body.clientWidth - 2 * parseFloat(getComputedStyle(body).paddingLeft)))),
+      ro = new ResizeObserver(misura);
+    ro.observe(body);
+    status(plural(fogli.length, 'pagina', 'pagine'));
+    return () => {
+      ro.disconnect();
+      f.chiudi();
+    };
+  }
+
   /* —— Word: paragrafi, titoli, grassetti, elenchi, tabelle, immagini —— */
   async function docxView(o, body, status) {
     await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
+    // un Word fatto da file360: il foglio com'è davvero, lo stesso visto prima di convertire
+    if (/>file360</.test((await z.file('docProps/app.xml')?.async('string')) || '')) return foglioView(o, body, status);
     const docXml = await z.file('word/document.xml')?.async('string');
     if (!docXml) throw new Error('documento Word non leggibile');
     const rels = {},
@@ -420,6 +438,14 @@ export const PreviewCorpo = (() => {
           'div',
           { class: 'pvw-head' },
           h('div', { class: 'pvw-t' }, h('span', { class: 'sec-t' }, 'Anteprima'), h('h3', { title: o.name }, o.name), info),
+          stampabile(o)
+            ? h(
+                'button',
+                { class: 'btn pvw-st', title: 'Stampa (Ctrl+P)', 'aria-label': 'Stampa', onclick: () => stampa(o) },
+                ic('print', 17),
+                h('span', { class: 'pvw-dl' }, 'Stampa'),
+              )
+            : null,
           h('button', { class: 'btn primary', onclick: dl }, ic('download', 17), h('span', { class: 'pvw-dl' }, 'Scarica')),
           iconBtn('x', 'Chiudi l’anteprima', () => m.close()),
         ),
@@ -437,6 +463,13 @@ export const PreviewCorpo = (() => {
       },
     );
     m.box.classList.add('pvw');
+    // Ctrl+P stampa il file che si guarda, non la pagina di file360
+    if (stampabile(o))
+      m.box.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'p') return;
+        e.preventDefault();
+        stampa(o);
+      });
     const status = t => {
       info.textContent = t;
     };

@@ -1,14 +1,18 @@
 import { Apri } from './apri.js';
 import { openPdf } from './attrezzi-pdf.js';
-import { Stato, download, fmtSize, modal, osservaDoc, plural, stripExt, toast, toastActions } from './avvio.js';
+import { Stato, download, fmtSize, modal, osservaDoc, plural, siApre, stripExt, toast, toastActions } from './avvio.js';
 import { Flow, KIND_LABEL, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
 import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
-import { Favs } from './preferiti-comandi.js';
+import { Cmd, Favs } from './preferiti-comandi.js';
 import { canShareFiles } from './risultato.js';
-import { avvisaVersione, lavoroPronto, prontoPer, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { opzioni } from './spazio-lavoro/opzioni.js';
+import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
+import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
+import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { Viewer } from './visore.js';
 /* =====================================================================
@@ -17,7 +21,7 @@ import { Viewer } from './visore.js';
    Gli altri file (immagini, fatture, ZIP, Office…, o più file insieme) caricati in uno strumento hanno lo stesso menu, con
    gli strumenti adatti a loro: si passano così come sono allo strumento scelto (senza versioni, che sono dei PDF). A sinistra (sul telefono nel menu «Strumenti») ci sono tutti gli
    strumenti che lavorano su quel file, raggruppati; in alto la barra del documento con le azioni che restano sempre lì
-   (Applica, Scarica, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
+   (Applica, Scarica, Stampa, Condividi, Rinomina, Annulla, Versioni). Scegli uno strumento e cambia solo la parte centrale: menu e
    barra restano dove sono. Passando a un altro strumento le modifiche in corso si applicano da sole e diventano una nuova
    versione, quindi ogni strumento lavora su ciò che ha fatto il precedente. Dopo «Applica» niente finestra che ferma il
    lavoro: un avviso con Anteprima, Scarica e Annulla, e si continua dal menu.
@@ -64,7 +68,7 @@ function dentro(id) {
   return id === VEDI || idsMenu().includes(id);
 }
 
-export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${docAttivo.S.versions.indexOf(v) + 1}.pdf`);
+export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${Flow.numero(v)}.pdf`);
 export const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
 const titoloDi = id => (id === VEDI ? 'Visualizza' : voceDi(id) === PAGINE ? 'Pagine' : TOOLS[id]?.short || '');
 const norm = s =>
@@ -78,6 +82,7 @@ const norm = s =>
 let menuEl = null,
   menuChiave = '';
 
+const chiudiMenu = () => apriMenu(false);
 function apriMenu(on) {
   if (!menuEl) return;
   const view = menuEl.closest('.tool');
@@ -85,7 +90,8 @@ function apriMenu(on) {
   document.querySelectorAll('.sl-apri-menu').forEach(b => b.setAttribute('aria-expanded', String(on)));
   view?.querySelector('.sl-velo')?.remove();
   if (on && view) {
-    view.append(h('div', { class: 'sl-velo', 'aria-hidden': 'true', onclick: () => apriMenu(false) }));
+    view.append(h('div', { class: 'sl-velo', 'aria-hidden': 'true', onclick: chiudiMenu }));
+    siApre(chiudiMenu, () => menuEl.hasAttribute('data-aperto') && menuEl.isConnected);
     requestAnimationFrame(() => (menuEl.querySelector('.sl-voce[aria-current]') || menuEl.querySelector('.sl-voce'))?.focus({ preventScroll: false }));
   }
 }
@@ -440,9 +446,11 @@ async function chiudi() {
 
 // «Applica»: lo stesso pulsante principale dello strumento (Applica le modifiche, Comprimi, Converti…), da qui sempre a portata
 function pulsanteStrumento() {
-  const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')].filter(x => x.offsetParent || x.getClientRects().length).pop();
-  return b || null;
+  const b = [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn-run')];
+  // con il pannello di destra chiuso il pulsante c'è ma non si vede: lo preme «Applica» della barra
+  return b.filter(siVede).pop() || b.filter(x => !x.hidden && x.closest('.ws[data-solo] > .side')).pop() || null;
 }
+const siVede = x => !!(x.offsetParent || x.getClientRects().length);
 function altroPrimario() {
   return [...document.querySelectorAll('#main .tool[data-spazio] .stage .btn.primary')].some(x => x.getClientRects().length);
 }
@@ -454,6 +462,7 @@ async function applica() {
   }
   const b = pulsanteStrumento();
   if (b && !b.disabled) b.click();
+  else if (b && !siVede(b)) apriPannello();
   else toast(Stato.strumento ? 'Non ci sono modifiche da applicare' : 'Scegli uno strumento a sinistra: qui stai solo guardando il documento');
 }
 
@@ -472,20 +481,27 @@ function menuAltro() {
       ic(icn, 17),
       t,
     );
-  const v = cur();
+  const v = cur(),
+    prima = Flow.vicino(-1),
+    dopo = Flow.vicino(1),
+    scrivi = document.querySelector('.sl-barra .sl-comandi');
   m = modal(
     [
       h('h3', { class: 'db-m-name' }, v.name),
       h(
         'p',
         { class: 'muted small', style: { margin: '2px 0 12px' } },
-        `${many() ? `Versione ${docAttivo.S.cur + 1} di ${docAttivo.S.versions.length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
+        `${many() ? `Versione ${Flow.numero(v)} di ${Flow.pila().length} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''} · ${fmtSize(v.bytes.length)}`,
       ),
       h(
         'div',
         { class: 'pm-list' },
-        docAttivo.S.cur > 0 ? item('undo', `Annulla: torna a «${docAttivo.S.versions[docAttivo.S.cur - 1].label}»`, annulla) : null,
-        many() ? item('clock', 'Versioni del documento', () => showHistory()) : null,
+        // sui telefoni piccoli «Scrivi» non sta nella barra: è la prima voce qui (sul computer c'è la ricerca in alto)
+        innerWidth <= 640 && scrivi && !scrivi.offsetWidth ? item('spark', 'Scrivi cosa fare', () => Cmd.show()) : null,
+        prima ? item('undo', `Annulla: torna a «${prima.label}»`, annulla) : null,
+        dopo ? item('redo', `Ripeti: «${dopo.label}»`, ripeti) : null,
+        many() ? item('layers', 'Passaggi del documento: cambia, togli, riprendi', () => showHistory()) : null,
+        item('print', 'Stampa', Flow.printCurrent),
         item('share', 'Condividi', condividi),
         item('edit', 'Rinomina', rinomina),
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
@@ -498,12 +514,12 @@ function menuAltro() {
 }
 
 async function annulla() {
-  if (!docAttivo.S || docAttivo.S.cur < 1) return;
-  if (!(await primaApplica())) return;
-  const i = docAttivo.S.cur - 1;
-  await resume(i);
-  toast(`Tornato alla versione ${i + 1} · ${docAttivo.S.versions[i].label}`);
-  if (corrente() === VEDI) vedi();
+  if (!Flow.vicino(-1) || !(await primaApplica())) return;
+  await tornaA(Flow.vicino(-1));
+}
+async function ripeti() {
+  const v = Flow.vicino(1);
+  if (v) await tornaA(v, 'Ripetuto');
 }
 
 // i file caricati nello strumento (non il documento aperto): il pulsante del menu, il nome e la chiusura
@@ -575,10 +591,24 @@ function barra(id) {
   // compare per un attimo prima del primo controllo
   const applicaBtn = h(
     'button',
-    { type: 'button', class: 'btn sm primary sl-applica', title: 'Applica: le modifiche diventano una nuova versione', onclick: applica, hidden: id !== VEDI },
+    {
+      type: 'button',
+      class: 'btn sm primary sl-applica',
+      title: 'Applica: le modifiche diventano una nuova versione',
+      onclick: applica,
+      hidden: id !== VEDI,
+      disabled: true,
+    },
     ic('check', 15, 2.4),
     h('span', { class: 'db-l' }, 'Applica'),
   );
+  // la riga sotto il nome: versione e pagine (con quelle che avrà applicando le modifiche aperte nello strumento)
+  let info = null,
+    riga = null;
+  const pagineDopo = n0 => {
+    const n = Flow.pagineOra();
+    return n && n0 && n !== n0 ? `, ${n} con le modifiche` : '';
+  };
   const draw = () => {
     if (!docAttivo.S) {
       el.remove();
@@ -586,7 +616,9 @@ function barra(id) {
     }
     const v = cur(),
       n = docAttivo.S.versions.length,
-      c = docAttivo.S.cur;
+      prima = Flow.vicino(-1),
+      dopo = Flow.vicino(1),
+      passi = Flow.pila().length - 1;
     el.replaceChildren(
       ...[
         // arrivati dal visore dei file (Apri con file360, o un file non PDF della home): si torna lì con un clic
@@ -613,30 +645,44 @@ function barra(id) {
             'div',
             { class: 'db-name' },
             h('button', { type: 'button', class: 'sl-nome', title: `${v.name} · clic per rinominare`, onclick: rinomina }, v.name),
-            h('span', {}, `${n > 1 ? `v${c + 1} di ${n} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}`),
+            (info = h('span', {}, '')),
           ),
         ),
         h(
           'div',
-          { class: 'sl-storia' },
+          { class: 'sl-storia', dataset: prima ? { si: '' } : {} },
           h(
             'button',
             {
               type: 'button',
               class: 'btn sm ghost sl-annulla',
-              disabled: c < 1,
-              title: c > 0 ? `Annulla l’ultimo passaggio: torna a «${docAttivo.S.versions[c - 1].label}»` : 'Nessun passaggio da annullare',
+              disabled: !prima,
+              title: prima ? `Annulla l’ultimo passaggio: torna a «${prima.label}»` : 'Nessun passaggio da annullare',
               onclick: annulla,
             },
             ic('undo', 15),
             h('span', { class: 'db-l' }, 'Annulla'),
           ),
+          dopo
+            ? h(
+                'button',
+                { type: 'button', class: 'btn sm ghost sl-ripeti', title: `Ripeti: «${dopo.label}» (Ctrl+Maiusc+Z)`, 'aria-label': 'Ripeti', onclick: ripeti },
+                ic('redo', 15),
+                h('span', { class: 'db-l' }, 'Ripeti'),
+              )
+            : null,
           n > 1
             ? h(
                 'button',
-                { type: 'button', class: 'btn sm ghost sl-versioni', title: 'Tutte le versioni: riprendine una o scaricala', onclick: () => showHistory() },
-                ic('clock', 15),
-                h('span', { class: 'db-l' }, `Versioni (${n})`),
+                {
+                  type: 'button',
+                  class: 'btn sm ghost sl-versioni',
+                  title: 'I passaggi del documento: riprendine uno, cambialo, toglilo o scaricalo',
+                  'aria-label': 'Passaggi del documento',
+                  onclick: () => showHistory(),
+                },
+                ic('layers', 15),
+                h('span', { class: 'db-l' }, `Passaggi (${passi})`),
               )
             : null,
         ),
@@ -644,11 +690,30 @@ function barra(id) {
           'div',
           { class: 'db-acts' },
           applicaBtn,
+          // sul telefono Ctrl+K non c'è: i comandi scritti si aprono da qui (sul computer dalla ricerca in alto)
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn sm sl-comandi',
+              title: 'Scrivi cosa fare: «comprimi per PEC», «firma l’ultima pagina»',
+              'aria-label': 'Scrivi cosa fare',
+              onclick: () => Cmd.show(),
+            },
+            ic('spark', 15),
+            h('span', {}, 'Scrivi'),
+          ),
           h(
             'button',
             { type: 'button', class: 'btn sm db-dl', title: 'Scarica la versione attuale', 'aria-label': 'Scarica', onclick: scarica },
             ic('download', 15),
             h('span', { class: 'db-l' }, 'Scarica'),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'btn sm ghost db-st', title: 'Stampa la versione attuale (Ctrl+P)', 'aria-label': 'Stampa', onclick: Flow.printCurrent },
+            ic('print', 15),
+            h('span', { class: 'db-l' }, 'Stampa'),
           ),
           h(
             'button',
@@ -682,18 +747,24 @@ function barra(id) {
         ),
       ].filter(Boolean),
     );
+    riga = () =>
+      `${n > 1 ? `v${Flow.numero(v)} di ${passi + 1} · ${v.label}` : 'Originale'}${v.pages ? ' · ' + plural(v.pages, 'pagina', 'pagine') : ''}${pagineDopo(v.pages)}`;
+    info.textContent = riga();
     statoApplica();
   };
-  // «Applica» si accende quando nello strumento c'è qualcosa da applicare (controllato a riposo, mai durante il clic)
+  // «Applica» si accende quando nello strumento c'è qualcosa da applicare (controllato a riposo, mai durante il clic);
+  // le pagine che avrà il documento con le modifiche ancora da applicare (Modifica: il testo che scorre aggiunge pagine)
   let t = 0;
   const statoApplica = () => {
     clearTimeout(t);
     t = setTimeout(() => {
       if (!el.isConnected) return;
+      const r = riga?.();
+      if (r && info?.textContent !== r) info.textContent = r;
       const b = pulsanteStrumento(),
         d = !!Stato.strumento && dirty();
       // un solo pulsante principale: «Applica» si nasconde anche quando lo strumento ne mostra già uno (errore, scelta del file)
-      applicaBtn.hidden = !!b || altroPrimario();
+      applicaBtn.hidden = (!!b && siVede(b)) || altroPrimario();
       applicaBtn.disabled = !d && !(b && !b.disabled);
       applicaBtn.toggleAttribute('data-pronto', d);
       const testo = b ? b.textContent.trim() : '';
@@ -790,6 +861,51 @@ function monta(view, id, barSlot) {
       });
   }
   if (barSlot) barSlot.replaceChildren(...[barra(id)].filter(Boolean));
+  view.querySelector(':scope > .sl-pila')?.remove();
+  if (!aperti()) view.append(pila(v => (Stato.strumento || v === Flow.pila()[0] ? tornaA(v) : guarda(v, () => tornaA(v, null))), guarda, { annulla, ripeti }));
+}
+
+/* ---------- che cosa ha cambiato un passaggio (passaggi/confronto.js), sulle pagine di Visualizza ---------- */
+let vista = null; // Visualizza aperta: { v, viewer, via, passa }
+function guarda(v, come) {
+  docAttivo.S.guarda = v;
+  if (come) return come();
+  if (vista?.v === v) return confrontaQui();
+  if (document.querySelector('#main .sl-vedi')) return vedi();
+  return scegli(VEDI);
+}
+function confrontaQui() {
+  const x = vista,
+    S = docAttivo.S;
+  if (!x || x.via || !S?.guarda) return;
+  // si è andati su un altro passaggio
+  if (S.guarda !== x.v || !x.v.padre) return void (S.guarda = null);
+  x.via = () => {};
+  const mostra = P => {
+    if (vista !== x) return;
+    const ws = x.viewer.el.closest('.ws');
+    pannelloPerOra(ws, true);
+    x.via = P.confronta({
+      ...x,
+      chiuso: () => {
+        x.via = null;
+        S.guarda = null;
+        pannelloPerOra(ws, false);
+      },
+    });
+  };
+  if (conPassaggi) mostra(conPassaggi);
+  else passaggi().then(mostra);
+}
+// il modulo dei passaggi, quando ce n'è più d'uno: prepara i vicini mentre si guarda (passaggi/vicini.js)
+let conPassaggi = null;
+async function prontiVicini() {
+  const x = vista;
+  if (!x || !docAttivo.S || Flow.pila().length < 2) return;
+  conPassaggi ||= await passaggi();
+  if (vista !== x || !x.viewer.rendered) return;
+  x.viewer.tele ||= conPassaggi.teleDi(x.v);
+  conPassaggi.preparaVicini(x.viewer, x.v);
 }
 
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
@@ -798,6 +914,8 @@ export function vedi() {
     nav('');
     return;
   }
+  // il documento è già qui: cambia solo quello che si vede, senza ricominciare la schermata
+  if (vista?.S === docAttivo.S && !Stato.strumento && vista.viewer.el.isConnected) return vista.passa(cur());
   runCleanups();
   Stato.gen++;
   const g = Stato.gen;
@@ -806,7 +924,7 @@ export function vedi() {
   Stato.input = [];
   Flow.onOpen(null);
   markRail('');
-  const v = cur();
+  let v = cur();
   document.title = `${v.name} · file360`;
   const stage = h('div', { class: 'stage' });
   const barSlot = h('div', { class: 'docbar-slot' });
@@ -829,7 +947,7 @@ export function vedi() {
     stage,
   );
   monta(view, VEDI, barSlot);
-  $('#main').replaceChildren(view);
+  mettiInMain($('#main'), view);
   $('#main').scrollTop = 0;
   // il visore delle pagine e, accanto, cosa ho notato nel documento
   const corpo = h(
@@ -839,7 +957,7 @@ export function vedi() {
   );
   const noto = h('div', { class: 'sl-noto', 'aria-live': 'polite' });
   const riga = pagine =>
-    [pagine ? plural(pagine, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), many() ? `versione ${docAttivo.S.cur + 1} · ${v.label}` : 'originale']
+    [pagine ? plural(pagine, 'pagina', 'pagine') : null, fmtSize(v.bytes.length), many() ? `versione ${Flow.numero(v)} · ${v.label}` : 'originale']
       .filter(Boolean)
       .join(' · ');
   const infoP = h('p', { class: 'small sl-info' }, riga(v.pages));
@@ -859,10 +977,13 @@ export function vedi() {
       ),
     ),
   );
-  stage.replaceChildren(h('div', { class: 'ws' }, corpo, side));
+  const ws = h('div', { class: 'ws' }, corpo, side);
+  stage.replaceChildren(ws);
+  pannello(ws, VEDI);
+  if (docAttivo.S.guarda === v) pannelloPerOra(ws, true);
   let viewer = null,
     doc = null;
-  openPdf(new File([v.bytes], v.name, { type: 'application/pdf' }))
+  openPdf(Flow.fileAperto(v.bytes, v.name))
     .then(d => {
       if (g !== Stato.gen) {
         d.pdfjs.destroy?.();
@@ -874,34 +995,67 @@ export function vedi() {
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(viewer.el);
       viewer.render();
+      viewer.onChange = prontiVicini;
+      vista = { S: docAttivo.S, v, viewer, via: null, passa };
+      confrontaQui();
     })
     .catch(e => {
       if (g !== Stato.gen) return;
       corpo.removeAttribute('aria-busy');
       corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.'));
     });
-  const sub = osservaDoc(v.bytes, (f, DocInsight) => {
-    if (!noto.isConnected) return;
-    const adv = f.done ? DocInsight.advise(f).filter(a => TOOLS[a.tool] && dentro(a.tool)) : [];
-    noto.replaceChildren(
-      ...(!f.done
-        ? [h('div', { class: 'muted small' }, h('span', { class: 'jp-spin' }), ' Analisi del documento…')]
-        : adv.length
-          ? adv
-              .slice(0, 5)
-              .map(a =>
-                h(
-                  'div',
-                  { class: 'sl-noto-r', style: { '--hue': TOOLS[a.tool].hue } },
-                  h('span', { class: 'small' }, a.text),
-                  h('button', { type: 'button', class: 'btn sm', onclick: () => scegli(a.tool) }, a.cta, ic('arrow', 14)),
-                ),
-              )
-          : [h('p', { class: 'muted small' }, 'Nessun intervento necessario: scegli tu cosa fare.')]),
+  const osserva = () =>
+    osservaDoc(v.bytes, (f, DocInsight) => {
+      if (!noto.isConnected) return;
+      const adv = f.done ? DocInsight.advise(f).filter(a => TOOLS[a.tool] && dentro(a.tool)) : [];
+      noto.replaceChildren(
+        ...(!f.done
+          ? [h('div', { class: 'muted small' }, h('span', { class: 'jp-spin' }), ' Analisi del documento…')]
+          : adv.length
+            ? adv
+                .slice(0, 5)
+                .map(a =>
+                  h(
+                    'div',
+                    { class: 'sl-noto-r', style: { '--hue': TOOLS[a.tool].hue } },
+                    h('span', { class: 'small' }, a.text),
+                    h('button', { type: 'button', class: 'btn sm', onclick: () => scegli(a.tool) }, a.cta, ic('arrow', 14)),
+                  ),
+                )
+            : [h('p', { class: 'muted small' }, 'Nessun intervento necessario: scegli tu cosa fare.')]),
+      );
+    });
+  let sub = osserva();
+  // un altro passaggio dello stesso documento: finché non è aperto si vede quello di prima
+  function passa(nuova) {
+    const g = ++Stato.gen;
+    v = nuova;
+    conPassaggi?.fermaVicini();
+    document.title = `${v.name} · file360`;
+    infoP.textContent = riga(v.pages);
+    sub.off();
+    openPdf(Flow.fileAperto(v.bytes, v.name)).then(
+      d => {
+        if (g !== Stato.gen || !vista) return d.pdfjs.destroy?.();
+        const prima = doc;
+        vista.via?.(false);
+        doc = d;
+        infoP.textContent = riga(d.numPages);
+        vista = { ...vista, v, via: null };
+        viewer.tele = conPassaggi?.teleDi(v);
+        if (docAttivo.S.guarda !== v) pannelloPerOra(ws, false);
+        // l'analisi del documento aspetta che la pagina sia a schermo
+        viewer.cambia(d, confrontaQui).then(() => g === Stato.gen && vista && (sub = osserva()));
+        prima.pdfjs.destroy?.();
+      },
+      e => g === Stato.gen && corpo.replaceChildren(h('div', { class: 'hint warn' }, e?.message || 'Il documento non si è potuto aprire.')),
     );
-  });
+  }
   onLeave(() => {
     sub.off();
+    vista?.via?.();
+    vista = null;
+    conPassaggi?.lasciaVicini();
     try {
       viewer?.destroy();
     } catch {}
@@ -914,9 +1068,10 @@ export function vedi() {
 /* ---------- dopo «Applica»: nessuna finestra, si resta nello spazio di lavoro ---------- */
 function nuovaVersione() {
   if (!docAttivo.S) return;
+  // era un passaggio in mezzo da cambiare: si rifanno quelli dopo, poi si guarda il risultato
+  if (docAttivo.S.riportare) return passaggi().then(async P => (await P.riporta(), ridisegna()));
   const tool = Stato.strumento,
-    n = docAttivo.S.versions.length,
-    prima = n > 1 ? docAttivo.S.versions[n - 2] : null;
+    prima = cur().padre;
   // i ritocchi ripartono nello stesso strumento sulla nuova versione; le trasformazioni mostrano il risultato
   if (QUICK.has(tool)) reloader(true)?.();
   else
@@ -936,13 +1091,21 @@ export const SpazioLavoro = {
   monta,
   vedi,
   nuovaVersione,
+  // al telefono il pannello di destra sta sotto il documento: «Opzioni» lo porta su
+  pannello: ws => {
+    pannello(ws, voceDi(corrente()));
+    opzioni(ws, voceDi(corrente()));
+  },
   apriMenu,
   VEDI,
   _ids: idsMenu,
   // lavori in sottofondo e comandi (spazio-lavoro/sottofondo.js)
   condividi,
   usa,
+  ridisegna,
   tornaA,
+  annuncia,
+  avvisaVersione,
   lavoroPronto,
   usaLavoro,
   segnaLavori: () => segnaLavori(menuEl),

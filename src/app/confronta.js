@@ -561,6 +561,8 @@ export async function startConfronta(stage, files, tool) {
       const [bl, br] = r.el.querySelectorAll('.cf-move button');
       bl.disabled = i === 0;
       br.disabled = i === docs.length - 1;
+      bl.hidden = br.hidden = docs.length < 2; // un file solo non ha un prima e un dopo: il posto va al suo nome
+      r.el.toggleAttribute('data-letto', !!d._tok && !d._tok.error);
       if (d._tok)
         r.done(
           d._tok.error
@@ -576,7 +578,7 @@ export async function startConfronta(stage, files, tool) {
     rows.replaceChildren(...els, addSlot, picker);
     titleEl.textContent = docs.length < 2 ? 'In attesa della seconda versione' : `${plural(docs.length, 'versione', 'versioni')} a confronto`;
     pairsSec.hidden = docs.length <= 2;
-    runBtn.disabled = docs.length < 2;
+    runBtn.disabled = creaQui.disabled = docs.length < 2;
     runBtn.title = docs.length < 2 ? 'Carica almeno due versioni da confrontare' : '';
   };
   function move(i, d) {
@@ -777,13 +779,15 @@ export async function startConfronta(stage, files, tool) {
     const nums = L.filter(c => c.numbers);
     const pagesB = new Set(L.map(c => c.pageB));
     const FILTERS = [
-      ['all', `Tutte (${L.length})`],
-      ['numbers', `Importi, date e numeri (${nums.length})`],
-      ['mod', `Modifiche (${cnt('mod')})`],
-      ['add', `Aggiunte (${cnt('add')})`],
-      ['del', `Eliminazioni (${cnt('del')})`],
-      ...(cnt('visual') ? [['visual', `Grafiche (${cnt('visual')})`]] : []),
+      ['all', `Tutte (${L.length})`, 1],
+      ['numbers', `Importi, date e numeri (${nums.length})`, nums.length],
+      ['mod', `Modifiche (${cnt('mod')})`, cnt('mod')],
+      ['add', `Aggiunte (${cnt('add')})`, cnt('add')],
+      ['del', `Eliminazioni (${cnt('del')})`, cnt('del')],
+      ['visual', `Grafiche (${cnt('visual')})`, cnt('visual')],
     ];
+    // i filtri che non trovano niente non servono (quello scelto resta, così si può togliere)
+    const filtri = FILTERS.filter(([id, , n]) => n || id === st.filter);
     const shown = L.map((c, i) => [c, i]).filter(([c]) => st.filter === 'all' || (st.filter === 'numbers' ? c.numbers : c.type === st.filter));
     const head = h(
       'div',
@@ -809,7 +813,7 @@ export async function startConfronta(stage, files, tool) {
     const chips = h(
       'div',
       { class: 'chips cf-filters' },
-      FILTERS.map(([id, l]) =>
+      filtri.map(([id, l]) =>
         h(
           'button',
           {
@@ -855,9 +859,26 @@ export async function startConfronta(stage, files, tool) {
     const pv = h('div', { class: 'cf-pages' });
     view.replaceChildren(...[head, verdict, L.length ? chips : null, L.length ? h('div', { class: 'cf-body' }, list, pv) : null].filter(Boolean));
     const c = L[curChange] || L[shown[0]?.[1]];
-    if (c) showPages(r, ai, bi, c, pv);
+    if (!c) return;
+    showPages(r, ai, bi, c, pv);
+    // le pagine sono disegnate sulla larghezza che hanno: se il posto cambia (pannello di destra chiuso, finestra allargata)
+    // si ridisegnano, sennò resterebbero piccole o sfocate
+    let largo = 0,
+      attesa = 0;
+    misura?.disconnect();
+    misura = new ResizeObserver(([e]) => {
+      const w = e.contentRect.width;
+      if (largo && Math.abs(w - largo) > 24) {
+        clearTimeout(attesa);
+        attesa = setTimeout(() => pv.isConnected && showPages(r, ai, bi, c, pv), 160);
+      }
+      largo = w;
+    });
+    misura.observe(pv);
   }
-  let pageGen = 0;
+  let pageGen = 0,
+    misura = null;
+  onLeave(() => misura?.disconnect());
   async function showPages(r, ai, bi, c, box) {
     const g = ++pageGen;
     box.replaceChildren(h('div', { class: 'muted cf-wait' }, 'Pagine…'));
@@ -971,7 +992,10 @@ export async function startConfronta(stage, files, tool) {
     ),
   );
   const runBtn = h('button', { class: 'btn primary big btn-run', onclick: run }, ic('swap', 18), 'Crea il confronto');
-  const main = h('div', { class: 'ws-main cf' }, h('div', { class: 'toolbar' }, titleEl, pairTabs), rows, view);
+  // con il pannello di destra chiuso il pulsante principale è qui: la barra del documento, che lo accoglie negli altri
+  // strumenti, con più file aperti non c'è
+  const creaQui = h('button', { class: 'btn primary sm cf-crea', onclick: run }, ic('swap', 15), 'Crea il confronto');
+  const main = h('div', { class: 'ws-main cf-ws' }, h('div', { class: 'toolbar' }, titleEl, pairTabs, creaQui), rows, view);
   dropTarget(main);
   workspace(
     stage,

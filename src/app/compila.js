@@ -527,7 +527,8 @@ export async function startForms(stage, files) {
 
   workspace(stage, h('div', { class: 'ws-main vw' }, viewer.el), [sideBox], [runBtn]);
   cm.setMode('fill');
-  let typed = 0;
+  let typed = 0,
+    ripreso = false;
   stage.addEventListener('input', e => {
     if (!e.target.closest('.ws-side')) typed++;
   });
@@ -552,13 +553,10 @@ export async function startForms(stage, files) {
             align: f.align || 0,
             value: f.value,
           })),
-        exv: Object.fromEntries(
-          cm.fields
-            .filter(f => f.ex && !f.ro && (f.type === 'check' ? f.value : String(f.value ?? '') !== '') && f.value !== f.orig)
-            .map(f => [f.ex.name + '#' + f.ex.wi, f.value]),
-        ),
+        exv: Object.fromEntries(cm.fields.filter(f => f.ex && !f.ro && f.value !== f.orig).map(f => [f.ex.name + '#' + f.ex.wi, f.value])),
         objs: cm.objs,
         mode: st.mode,
+        viste: [...detected],
       }),
     restore: s => {
       const r = JSON.parse(s);
@@ -567,6 +565,10 @@ export async function startForms(stage, files) {
       cm.fields = cm.fields.filter(f => f.ex).concat((r.layout || []).filter(l => l.page < N).map(l => ({ ...l, id: ++cm.fid, src: 'mem' })));
       for (const f of cm.fields) if (f.ex && r.exv && f.ex.name + '#' + f.ex.wi in r.exv) f.value = r.exv[f.ex.name + '#' + f.ex.wi];
       cm.objs = r.objs || [];
+      cm.oid = Math.max(cm.oid, ...cm.objs.map(o => +/\d+$/.exec(o.id)?.[0] || 0));
+      // le pagine dove i campi si erano già cercati (e magari corretti) non si cercano di nuovo
+      ripreso = true;
+      (r.viste || []).forEach(p => p < N && detected.add(p));
       cm.setMode(r.mode === 'edit' ? 'edit' : 'fill');
       cm.recalc();
       cm.changed();
@@ -586,22 +588,23 @@ export async function startForms(stage, files) {
     const nWid = cm.fields.filter(f => f.ex).length;
     const poche = nWid > 3 * N ? [] : Array.from({ length: N }, (_, i) => i).filter(i => cm.fields.filter(f => f.ex && f.page === i).length <= 2);
     await tick();
-    const piu = poche.length ? await cm.detect(poche, false) : 0;
+    const cerca = poche.filter(i => !detected.has(i)),
+      piu = cerca.length ? await cm.detect(cerca, false) : 0;
     const nEx = plural(new Set(ex.fields.map(f => f.name)).size, 'campo', 'campi');
-    toast(
-      piu
-        ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
-        : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
-    );
+    if (!ripreso)
+      toast(
+        piu
+          ? `Modulo compilabile: ${nEx}, più ${plural(piu, 'spazio trovato', 'spazi trovati')} sulla pagina. Puoi compilarlo subito.`
+          : `Modulo compilabile: ${nEx}. Puoi compilarlo subito.`,
+      );
   } else {
     await tick();
-    const n = await cm.detect(
-      Array.from({ length: N }, (_, i) => i),
-      false,
-    );
+    const cerca = Array.from({ length: N }, (_, i) => i).filter(i => !detected.has(i)),
+      n = cerca.length ? await cm.detect(cerca, false) : 0;
     // prima si controllano gli spazi trovati (passo 1), poi si compila
     // si compila subito: i campi sono pronti; chi vuole aggiungere o togliere uno spazio usa «Correggi i campi»
-    if (n) {
+    if (ripreso) cm.changed();
+    else if (n) {
       cm.setMode('fill');
       toast(`${plural(n, 'campo pronto', 'campi pronti')}: clicca e scrivi. Manca qualcosa? «Correggi i campi».`);
     } else

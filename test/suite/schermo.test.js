@@ -132,7 +132,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await pb.keyboard.press('Escape'); await pb.waitForFunction(() => !document.querySelector('.sc[role=dialog]'), null, { timeout: 5000 });
     ok(await pa.locator('.sc-barra').count() === 1, 'chiudendo B, A ha smesso di condividere');
     await pb.waitForSelector('.ch-live-r button:has-text("Guarda")', { timeout: 10000 }); await pb.locator('.ch-live-r button', { hasText: 'Guarda' }).click();
-    await pb.waitForSelector('.sc[role=dialog]', { timeout: 15000 }); await video();
+    // rientrare rifà il collegamento diretto come «Chiedi lo schermo» accettato: stesso tempo massimo (con le altre prove
+    // in corso i 15 s non bastavano, il rientro arrivava dopo)
+    await pb.waitForSelector('.sc[role=dialog]', { timeout: 25000 }); await video();
   });
   await prova('A interrompe: B lo vede, la finestra si chiude da sola e la scheda sparisce dalla conversazione', async () => {
     await pa.locator('.sc-b-stop').click();

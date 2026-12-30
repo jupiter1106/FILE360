@@ -10,6 +10,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const contrasto = tema => async () => {
     const { page, ctx } = await L.open(b, 'desk1440', tema); await page.waitForTimeout(800);
     const r = await page.evaluate(async tema => {
+      await file360.carica('ORBITA_ILL');
       document.documentElement.dataset.theme = tema; document.querySelector('.nv-pop')?.remove(); file360.Prefs.set({ anim: 'off', asked: true });
       const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:1300px;z-index:9999;display:grid;grid-template-columns:repeat(4,300px);gap:6px;background:var(--bg)';
       document.querySelector('.home').append(box);
@@ -53,6 +54,45 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       return { n: P.length, fermo, nascoste, coricate, sovr };
     });
     ok(r.n >= 9 && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length, JSON.stringify(r)); await ctx.close();
+  });
+  // ogni scena sta intera nel suo riquadro, in tutto il ciclo, ed è centrata (28/12: sul telefono erano tagliate ai lati);
+  // il data-b di una scena cambiata si corregge con i numeri che questa prova stampa
+  for (const v of ['iphone13', 'iphoneSE', 'ipad', 'desk1440']) await prova(`scene intere e centrate nei riquadri di «Tutti i servizi» (${v})`, async () => {
+    const { page, ctx } = await L.open(b, v);
+    await page.addStyleTag({ content: '*{content-visibility:visible!important}.orb-il .o-ping{display:none!important}' });
+    const r = await page.evaluate(async () => {
+      await file360.carica('ORBITA_ILL'); document.querySelector('.nv-pop')?.remove();
+      document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')); await new Promise(r => setTimeout(r, 300));
+      document.querySelectorAll('.home [hidden]').forEach(e => { if (e.querySelector('.orb-il')) e.hidden = false; });
+      const scene = [...document.querySelectorAll('.orb-il')]; scene.forEach(file360.Orbita.riempi);
+      const pronta = e => !e.offsetWidth || e.style.getPropertyValue('--s');
+      for (let i = 0; i < 600 && !scene.every(pronta); i++) await new Promise(r => requestAnimationFrame(r));
+      const male = new Set(), viste = new Set(), moti = new Map(scene.map(e => [e, e.getAnimations({ subtree: true })]));
+      moti.forEach(l => l.forEach(a => a.pause()));
+      const dove = new Map();
+      for (let t = 0; t < 4400; t += 400) {
+        moti.forEach(l => l.forEach(a => { a.currentTime = 8800 + t; }));
+        for (const il of scene) {
+          const R = il.getBoundingClientRect(); if (!R.width) continue; viste.add(il.dataset.id);
+          const q = dove.get(il) || [1e9, 1e9, -1e9, -1e9]; dove.set(il, q);
+          const su = new Map([[il, [1, -1e9, -1e9, 1e9, 1e9]]]);
+          for (const x of il.querySelectorAll('*')) {
+            const [o, l, a, d, g] = su.get(x.parentElement), s = getComputedStyle(x), c = x.getBoundingClientRect(), op = o * s.opacity;
+            const n = [Math.max(l, c.left), Math.max(a, c.top), Math.min(d, c.right), Math.min(g, c.bottom)];
+            su.set(x, [op, ...(s.overflow === 'visible' ? [l, a, d, g] : n)]);
+            if (op < .1 || x.classList.contains('o-ic') || n[2] - n[0] < .5 || n[3] - n[1] < .5) continue;
+            q[0] = Math.min(q[0], n[0] - R.left); q[1] = Math.min(q[1], n[1] - R.top); q[2] = Math.max(q[2], n[2] - R.left); q[3] = Math.max(q[3], n[3] - R.top);
+          }
+        }
+      }
+      for (const [il, q] of dove) {
+        const s = +il.style.getPropertyValue('--s'), { width: w, height: h } = il.getBoundingClientRect();
+        const storta = Math.abs(q[0] + q[2] - w) / 2 > Math.max(6, w * .04), fuori = q[0] < 0 || q[1] < 0 || q[2] > w || q[3] > h;
+        if (!s || fuori || storta) male.add(`${il.dataset.id} ${q.map(Math.round)} in ${Math.round(w)}×${Math.round(h)}, scala ${s}`);
+      }
+      return { male: [...male], viste: viste.size };
+    });
+    ok(r.viste >= 51 && !r.male.length, r.viste + ' scene, ' + r.male.length + ' fuori posto: ' + r.male.slice(0, 5).join(' | ')); await ctx.close();
   });
   await b.close(); console.log(fallito ? `\n${fallito} FALLITI` : '\ntutti verdi'); process.exit(fallito ? 1 : 0);
 })();

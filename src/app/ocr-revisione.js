@@ -17,10 +17,13 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { numeriDubbi } from './ocr-dubbi.js';
 import { OCRLayout } from './ocr-layout.js';
 import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { OCRFix } from './ocr-regioni.js';
+import { pezziRiga } from './ocr-seconda-scelta.js';
+import { PiiKit } from './pii.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-revisione.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-revisione');
 /* OCR: memoria delle letture, revisione rapida delle parole incerte e OCR di un documento */
@@ -75,6 +78,7 @@ export function createOcrCache(doc) {
   return {
     has: (p, key) => done.has(id(p, key)) || flying.has(id(p, key)),
     isDone: (p, key) => done.has(id(p, key)),
+    letta: (p, st) => done.has(id(p, ocrRecKey(st))),
     count: key => [...done.keys()].filter(k => k.endsWith('|' + key)).length,
     // risultato di una pagina letta (o in lettura) con le stesse impostazioni; null se non c'è
     async take(p, st) {
@@ -247,7 +251,7 @@ const OcrLearn = {
   learn(pairs) {
     const m = this.load();
     for (const [from, to] of pairs) {
-      if (!from || !to || from === to || from.length > 40) continue;
+      if (!from || !to || from === to || from.length > 40 || /\d/.test(from)) continue; // un numero corretto vale solo lì
       m[from] = { to, n: (m[from]?.to === to ? m[from].n : 0) + 1 };
     }
     // al massimo 2000 correzioni ricordate (le più usate)
@@ -328,14 +332,44 @@ function ocrApplyFixes(data, p, { fixes = null, learned = null, fixLog = null } 
   return changed;
 }
 
-// le parole incerte delle pagine lette: poco sicure, o non parole del dizionario con sicurezza non piena
+// i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
+export function numeriDaRivedere(righe, p) {
+  const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
+  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
+  return numeriDubbi(
+    righe.flatMap(l => pezziRiga(l.words || [])),
+    controlli,
+  ).map(({ ws, proposta, perche }) => {
+    const l = di.get(ws[0]),
+      b = ws.map(w => w.bbox);
+    return {
+      p,
+      numero: true,
+      proposta,
+      perche,
+      key: ocrWordKey(p, ws[0]),
+      altre: ws.slice(1).map(w => ocrWordKey(p, w)),
+      text: ws.map(w => w.text.trim()).join(' '),
+      conf: Math.round(Math.min(...ws.map(w => w.confidence ?? 100))),
+      bbox: { x0: Math.min(...b.map(x => x.x0)), y0: Math.min(...b.map(x => x.y0)), x1: Math.max(...b.map(x => x.x1)), y1: Math.max(...b.map(x => x.y1)) },
+      line: l.bbox,
+      lineText: l.words.map(x => x.text).join(' '),
+    };
+  });
+}
+
+// le parole incerte delle pagine lette: poco sicure, o non parole del dizionario con sicurezza non piena; e i numeri dubbi
 export async function ocrUncertain(cache, st, pages, { max = 400 } = {}) {
   const out = [];
   for (const p of pages) {
     const rec = await cache.take(p, st);
     if (!rec) continue;
+    const numeri = st.langs.has('ita') ? numeriDaRivedere(rec.data.lines || [], p) : [],
+      gia = new Set(numeri.flatMap(x => [x.key, ...x.altre]));
+    out.push(...numeri);
     for (const l of rec.data.lines || [])
       for (const w of l.words || []) {
+        if (w.bbox && gia.has(ocrWordKey(p, w))) continue;
         const t = (w.text || '').trim(),
           c = w.confidence ?? 100,
           core = t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -347,6 +381,28 @@ export async function ocrUncertain(cache, st, pages, { max = 400 } = {}) {
   }
   return out.sort((a, b) => a.p - b.p || a.line.y0 - b.line.y0 || a.bbox.x0 - b.bbox.x0).slice(0, max);
 }
+
+// «7 parole», «12 numeri», «7 parole e 12 numeri»
+export const contaIncerte = L => {
+  const n = L.filter(x => x.numero).length,
+    w = L.length - n;
+  return [w && plural(w, 'parola', 'parole'), n && plural(n, 'numero', 'numeri')].filter(Boolean).join(' e ');
+};
+
+// nel risultato: quante parole e numeri conviene ricontrollare, con il pulsante che apre la revisione
+export const richiamoRevisione = (items, apri) =>
+  h(
+    'div',
+    { class: 'rv-cta' },
+    ic('eye', 18),
+    h(
+      'div',
+      { class: 'grow' },
+      h('b', {}, `${contaIncerte(items)} da controllare`),
+      h('div', { class: 'muted small' }, 'Per ognuno vedi il pezzo di pagina accanto a ciò che è stato letto.'),
+    ),
+    h('button', { class: 'btn sm primary rv-open', onclick: apri }, 'Rivedi'),
+  );
 
 // la finestra di revisione: ritaglio della pagina, parola modificabile, Invio per passare alla successiva
 export async function openOcrReview({ doc, st, cache, items, onApply }) {
@@ -393,6 +449,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     cx.strokeRect(it.bbox.x0 - x0 - 2, it.bbox.y0 - y0 - 2, it.bbox.x1 - it.bbox.x0 + 4, it.bbox.y1 - it.bbox.y0 + 4);
     return c;
   };
+  const soliNumeri = items.every(x => x.numero); // i numeri corretti non si ricordano: valgono solo lì
   const state = items.map(it => ({ ...it, value: it.text, seen: false, removed: false }));
   const prog = h('span', { class: 'muted small' });
   const applyBtn = h('button', { class: 'btn primary', onclick: () => apply() });
@@ -401,7 +458,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     const ch = state.filter(x => !x.removed && x.value.trim() && x.value !== x.text).length,
       rm = state.filter(x => x.removed).length,
       seen = state.filter(x => x.seen || x.removed).length;
-    prog.textContent = `${seen} di ${state.length} controllate · ${plural(ch, 'correzione', 'correzioni')}${rm ? ' · ' + plural(rm, 'eliminata', 'eliminate') : ''}`;
+    prog.textContent = `${seen} di ${state.length} ${soliNumeri ? 'controllati' : 'controllate'} · ${plural(ch, 'correzione', 'correzioni')}${rm ? ' · ' + (soliNumeri ? plural(rm, 'eliminato', 'eliminati') : plural(rm, 'eliminata', 'eliminate')) : ''}`;
     applyBtn.textContent =
       ch || rm
         ? 'Applica' +
@@ -429,8 +486,9 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     const inp = h('input', {
       class: 'input rv-in',
       value: it.text,
-      spellcheck: true,
+      spellcheck: !it.numero,
       lang: 'it',
+      'aria-label': `${it.numero ? 'Numero' : 'Parola'} ${i + 1} di ${state.length}, pagina ${it.p}`,
       oninput: () => {
         it.value = inp.value;
         card.classList.toggle('changed', it.value !== it.text);
@@ -475,6 +533,24 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
         del,
         h('span', { class: 'rv-meta muted small', title: 'Pagina e sicurezza della lettura' }, `p. ${it.p} · ${it.conf}%`),
       ),
+      it.proposta
+        ? h(
+            'button',
+            {
+              class: 'btn sm rv-forse',
+              type: 'button',
+              title: 'Usa questa lettura',
+              onclick: () => ((inp.value = it.proposta), inp.dispatchEvent(new Event('input')), inp.focus()),
+            },
+            `Forse: ${it.proposta}`,
+          )
+        : it.numero
+          ? h(
+              'div',
+              { class: 'muted small' },
+              it.perche === 'controllo' ? 'La cifra di controllo non torna: c’è un carattere sbagliato.' : 'Sembra incompleto: confrontalo con la pagina.',
+            )
+          : null,
     );
     setTimeout(() => setRemoved(it, card, false));
     return card;
@@ -491,7 +567,8 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
           h(
             'div',
             { class: 'muted small' },
-            `Solo le ${plural(state.length, 'parola', 'parole')} lette con poca sicurezza. Correggi dove serve e premi Invio per passare alla successiva; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie una parola dal testo estratto.`,
+            `Solo ${contaIncerte(state)} da controllare. Correggi dove serve e premi ` +
+              `Invio per passare ${soliNumeri ? 'al successivo' : 'alla successiva'}; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie ${soliNumeri ? 'un numero dal file' : 'una parola dal testo estratto'}.`,
           ),
         ),
         h(
@@ -503,14 +580,16 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             {
               class: 'btn sm ghost rv-del-all',
               type: 'button',
+              hidden: soliNumeri,
               onclick: () => {
                 state.forEach((it, i) => {
-                  if (!it.removed && it.value === it.text) setRemoved(it, cards[i], true);
+                  // un numero dubbio può essere giusto: si toglie solo a mano
+                  if (!it.numero && !it.removed && it.value === it.text) setRemoved(it, cards[i], true);
                 });
               },
             },
             ic('trash', 15),
-            'Elimina quelle non corrette',
+            state.some(x => x.numero) ? 'Elimina le parole non corrette' : 'Elimina quelle non corrette',
           ),
         ),
       ),
@@ -518,21 +597,23 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
       h(
         'div',
         { class: 'rv-foot' },
-        h(
-          'label',
-          { class: 'check' },
-          learnCb,
-          h(
-            'span',
-            {},
-            'Ricorda le correzioni per le prossime volte',
-            h(
-              'div',
-              { class: 'muted small' },
-              `Lo stesso errore di lettura si correggerà da solo${OcrLearn.count() ? ` (${OcrLearn.count()} già ricordate)` : ''}.`,
+        soliNumeri
+          ? h('span')
+          : h(
+              'label',
+              { class: 'check' },
+              learnCb,
+              h(
+                'span',
+                {},
+                'Ricorda le correzioni per le prossime volte',
+                h(
+                  'div',
+                  { class: 'muted small' },
+                  `Lo stesso errore di lettura si correggerà da solo${OcrLearn.count() ? ` (${OcrLearn.count()} già ricordate)` : ''}.`,
+                ),
+              ),
             ),
-          ),
-        ),
         h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Chiudi'), applyBtn),
       ),
     ],
@@ -545,11 +626,12 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
       pairs = [];
     for (const it of state) {
       if (it.removed) {
-        fixes.set(it.key, '');
+        for (const k of [it.key, ...(it.altre || [])]) fixes.set(k, '');
         continue;
       } // eliminata: fuori dal testo (non si impara)
       if (it.value.trim() && it.value !== it.text) {
         fixes.set(it.key, it.value.trim());
+        for (const k of it.altre || []) fixes.set(k, ''); // un numero spezzato: tutto nel primo pezzo
         pairs.push([it.text, it.value.trim()]);
       }
     }
@@ -561,10 +643,13 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
 }
 
 // le pagine da leggere con l'OCR (quelle con testo si saltano; per il Word le scansioni con testo già riconosciuto si rileggono;
-// le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già)
-export const pageMixed = async (doc, p) => {
-  const { PageText } = await carica('PageText');
-  return (await PageText.kind(doc.pdfjs, p)).kind === 'mixed';
+// le scansioni con del testo aggiunto dopo si leggono comunque, tenendo solo quello che il PDF non ha già).
+// estesa: per Word ed Excel conta solo una scansione che riempie la pagina. Un documento con il suo testo e un logo o una
+// figura con delle scritte si converte dal testo del PDF, che è esatto e immediato; la figura resta una figura
+export const pageMixed = async (doc, p, { estesa = false } = {}) => {
+  const { PageText } = await carica('PageText'),
+    k = await PageText.kind(doc.pdfjs, p);
+  return k.kind === 'mixed' && (!estesa || !!k.estesa);
 };
 
 export async function ocrTodo(doc, st, pages, hasText, wordMode) {
@@ -574,7 +659,7 @@ export async function ocrTodo(doc, st, pages, hasText, wordMode) {
   for (const p of pages) {
     if (st.skipText) {
       if (hasText[p - 1] == null) hasText[p - 1] = await pageHasText(doc.pdfjs, p);
-      if (hasText[p - 1] && (await pageMixed(doc, p))) {
+      if (hasText[p - 1] && (await pageMixed(doc, p, { estesa: wordMode }))) {
         todo.push(p);
         continue;
       }
@@ -609,7 +694,7 @@ export async function ocrDocument(doc, st, opts) {
 async function ocrDocumentOn(
   doc,
   st,
-  { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null },
+  { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null, soloWord = false },
 ) {
   const { DocxOut, PageText, TagPdf } = await carica('DocxOut', 'PageText', 'TagPdf'); // Word, testo già presente, tag di accessibilità
   const learned = OcrLearn.load();
@@ -645,14 +730,15 @@ async function ocrDocumentOn(
     texts = new Array(todo.length).fill('');
   let doneN = 0;
   const report = label => progress(frac.reduce((a, b) => a + b, 0) / todo.length, label);
-  const pdf = await loadLib(doc.bytes);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  // soloWord (l'anteprima di «PDF in Word»): niente PDF ricercabile, solo il documento Word
+  const pdf = soloWord ? null : await loadLib(doc.bytes);
+  const font = await pdf?.embedFont(StandardFonts.Helvetica);
   let words = 0,
     fixed = 0,
     next = 0;
   // PDF accessibile (taggato): quando tutte le pagine sono scansioni rilette e il file non aveva una sua struttura,
   // il testo riconosciuto diventa paragrafi taggati e l'immagine della pagina una decorazione
-  let tagIt = todo.length === N && (!reread.size || st.clean) && !pdf.catalog.get(PDFLib.PDFName.of('StructTreeRoot'));
+  let tagIt = !soloWord && todo.length === N && (!reread.size || st.clean) && !pdf.catalog.get(PDFLib.PDFName.of('StructTreeRoot'));
   const tagPages = [];
   const slot = async k => {
     for (;;) {
@@ -751,6 +837,11 @@ async function ocrDocumentOn(
         if (lay.images.length) await DocxOut.cropImages(lay.images, cc, r.scale);
         cc.width = cc.height = 0;
         wordPages.set(p, { w: prep.img.w / r.scale, h: prep.img.h / r.scale, lines: lay.lines, images: lay.images, tables: lay.tables });
+      }
+      if (soloWord) {
+        if (r.canvas) r.canvas.width = r.canvas.height = 0;
+        prep.release?.();
+        continue;
       }
       texts[i] = (data.text || '').trim();
       // target page: original page, or a cleaned replacement
@@ -918,6 +1009,7 @@ async function ocrDocumentOn(
       { font: st.wordFont, title: doc.base, overlap: st.overlap },
     );
   }
+  if (soloWord) return { todo, docx };
   progress(1, 'salvataggio…');
   const bytes = await saveDoc(pdf);
   return { todo, bytes, docx, text: fullText.trim(), words, fixed, fixLog, improved: doc.improved || [] };

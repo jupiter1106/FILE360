@@ -329,7 +329,9 @@ export const Segnala = (() => {
       h(
         'span',
         { class: 'sg-priv-t' },
-        'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.',
+        'Testo e allegati vengono cifrati qui nel browser: li può aprire solo chi sviluppa file360, e servono solo a ' +
+          'migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, ' +
+          'oscurali prima (con Oscura) o allega solo le pagine che servono.',
       ),
     );
     // gli allegati escono dal dispositivo solo con un sì esplicito, ogni volta (anche quelli aggiunti da file360)
@@ -384,7 +386,9 @@ export const Segnala = (() => {
     stato().then(st => {
       if (st.attivo && st.modo === 'foglio')
         avviso.querySelector('.sg-priv-t').textContent =
-          'Testo e allegati arrivano solo a chi sviluppa file360, in un foglio Google privato, e servono solo a migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, oscurali prima (con Oscura) o allega solo le pagine che servono.';
+          'Testo e allegati arrivano solo a chi sviluppa file360, in un foglio Google privato, e servono solo a ' +
+          'migliorarlo. Gli allegati lasciano il dispositivo solo con questo invio. Se il documento contiene dati di altre persone, ' +
+          'oscurali prima (con Oscura) o allega solo le pagine che servono.';
       if (st.attivo) return;
       bInvia.disabled = true;
       statoEl.textContent =
@@ -421,7 +425,8 @@ export const Segnala = (() => {
             h(
               'p',
               { class: 'muted' },
-              `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}${statoC?.modo === 'foglio' ? '' : ', cifrati'}` : ''}. Se hai lasciato un contatto, ti rispondiamo lì.`,
+              `Codice ${codice}${files.length ? ` · ${files.length === 1 ? '1 allegato' : files.length + ' allegati'}${statoC?.modo === 'foglio' ? '' : ', cifrati'}` : ''}. ` +
+                `Se hai lasciato un contatto, ti rispondiamo lì.`,
             ),
             h('button', { type: 'button', class: 'btn primary', onclick: () => mref.close() }, 'Chiudi'),
           ),
@@ -780,7 +785,8 @@ export const Segnala = (() => {
         'li',
         {},
         h('b', {}, 'Spazio per le segnalazioni. '),
-        'Su Vercel, nel progetto: Storage → Create → Blob, scegli «Private», poi Connect Project. Il piano gratuito (Hobby) lo include entro i suoi limiti; file360 accetta al massimo 25 MB per segnalazione e si ferma prima di riempirlo.',
+        'Su Vercel, nel progetto: Storage → Create → Blob, scegli «Private», poi Connect Project. Il piano gratuito ' +
+          '(Hobby) lo include entro i suoi limiti; file360 accetta al massimo 25 MB per segnalazione e si ferma prima di riempirlo.',
       ),
       h(
         'li',

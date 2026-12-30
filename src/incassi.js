@@ -28,9 +28,10 @@ export const Incassi = (() => {
       .trim();
   // parole che non distinguono una controparte (forma societaria, parole comuni nelle causali)
   const VUOTE = new Set(
-    'srl spa snc sas srls sapa societa soc coop cooperativa scarl ditta studio associato associati di del della dei e ed la il lo le gli and co ltd gmbh sa sl bv ag inc group gruppo servizi italia italiana'.split(
-      ' ',
-    ),
+    (
+      'srl spa snc sas srls sapa societa soc coop cooperativa scarl ditta studio associato associati di del della dei e ed ' +
+      'la il lo le gli and co ltd gmbh sa sl bv ag inc group gruppo servizi italia italiana'
+    ).split(' '),
   );
   const parole = nome =>
     norm(nome)
@@ -935,7 +936,10 @@ export async function startIncassi(stage, files = []) {
       h(
         'p',
         { class: 'small muted' },
-        'Una fattura è «saldata» quando nell’estratto conto c’è il movimento che la paga: stesso importo (o le sue rate) e il nome della controparte o il numero della fattura nella causale; anche un bonifico che paga più fatture, o una fattura pagata in più volte. Le fatture dopo l’ultimo movimento dell’estratto non si possono giudicare; le integrazioni di fatture estere senza scadenza restano «da verificare».',
+        'Una fattura è «saldata» quando nell’estratto conto c’è il movimento che la paga: stesso importo (o le sue rate) ' +
+          'e il nome della controparte o il numero della fattura nella causale; anche un bonifico che paga più fatture, o una ' +
+          'fattura pagata in più volte. Le fatture dopo l’ultimo movimento dell’estratto non si possono giudicare; le integrazioni ' +
+          'di fatture estere senza scadenza restano «da verificare».',
       ),
       h(
         'p',
@@ -954,7 +958,8 @@ export async function startIncassi(stage, files = []) {
           h(
             'p',
             {},
-            'Carica insieme le fatture (XML, P7M, lo ZIP del cassetto fiscale o i PDF della fattura elettronica) e l’estratto conto dello stesso periodo (PDF della banca, anche scansionato, o il CSV dell’home banking).',
+            'Carica insieme le fatture (XML, P7M, lo ZIP del cassetto fiscale o i PDF della fattura elettronica) e ' +
+              'l’estratto conto dello stesso periodo (PDF della banca, anche scansionato, o il CSV dell’home banking).',
           ),
         ),
       ];

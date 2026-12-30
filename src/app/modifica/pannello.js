@@ -202,8 +202,10 @@ export function modificaPannello(md) {
     const pi = md.viewer.page - 1,
       pd = md.pageData.get(pi);
     const help = {
-      edittext:
-        'Clicca nel testo e scrivi come in Word; tasto destro: la parola, poi il paragrafo. Le frecce passano tra i paragrafi. Sposti un paragrafo con la maniglia viola, più elementi con un rettangolo o Ctrl+clic. Esc conferma.',
+      edittext: matchMedia('(pointer:coarse)').matches
+        ? 'Tocca il testo e scrivi. Tieni premuta una parola per sceglierla. Sposti un paragrafo con la maniglia viola.'
+        : 'Clicca nel testo e scrivi come in Word; tasto destro: la parola, poi il paragrafo. Le frecce passano tra i ' +
+          'paragrafi. Sposti un paragrafo con la maniglia viola, più elementi con un rettangolo o Ctrl+clic. Esc conferma.',
       select: 'Clicca su un elemento per selezionarlo, trascinalo per spostarlo, usa il pallino per ridimensionarlo. Canc per eliminarlo.',
       text: 'Clicca dove vuoi scrivere, oppure trascina per creare una casella larga quanto vuoi (il testo va a capo da solo).',
       hl: 'Trascina sopra l’area da evidenziare.',
@@ -324,7 +326,9 @@ export function modificaPannello(md) {
             h(
               'div',
               { class: 'hint warn' },
-              `${[...new Set(r.missing)].join(' ')} non ${new Set(r.missing).size === 1 ? 'è presente' : 'sono presenti'} nel font incorporato nel PDF: per ${new Set(r.missing).size === 1 ? 'questo carattere' : 'questi caratteri'} è stato usato un carattere molto simile.`,
+              `${[...new Set(r.missing)].join(' ')} non ${new Set(r.missing).size === 1 ? 'è presente' : 'sono presenti'} ` +
+                `nel font incorporato nel PDF: per ${new Set(r.missing).size === 1 ? 'questo carattere' : 'questi caratteri'} è stato ` +
+                `usato un carattere molto simile.`,
               md.LF.state === 'unsupported'
                 ? null
                 : md.LF.state !== 'granted'
@@ -653,9 +657,10 @@ export function modificaPannello(md) {
   const deleteSelected = () => {
     const it = selected();
     if (!it) return;
-    if (it.type === 'text' && it.srcs?.length) {
-      it.runs = [];
-      md.relayout(it);
+    if (it.type === 'text' && (it.srcs?.length || it.flusso)) {
+      // (il testo sotto risale e quello passato alla pagina dopo torna su)
+      md.svuota(it);
+      if (!it.srcs?.length) md.selId = null;
     } else if (it.type === 'scanobj') {
       it.del = true;
     } else {
@@ -883,7 +888,7 @@ export function modificaPannello(md) {
     });
   }
   async function applyTextItems(pdfDoc, ti, pi, { onlyBaked = false } = {}) {
-    const list = md.items[pi].filter(x => x.type === 'text' && (!onlyBaked || md.baked(x)));
+    const list = md.ordineDisegno(md.items[pi].filter(x => x.type === 'text' && (!onlyBaked || md.baked(x))));
     for (const it of list) if (!it.layout) md.relayout(it);
     // testo di una scansione: al posto dei rettangoli, il ritaglio con le lettere tolte (uno per blocco)
     const blocks = list.map(it => {
@@ -947,6 +952,153 @@ export function modificaPannello(md) {
     for (const [, r] of res) fallbacks += r.failed?.length && !r._counted ? 0 : 0;
     return { res, under: res.under || new Set(), fallbacks: [...res.values()].reduce((n, r) => n + (r.failed?.length || 0), 0) };
   }
+  // la pagina i pronta da scrivere: le riscritture delle scansioni (con le lettere vere) e i ritagli degli oggetti
+  async function pronta(i) {
+    for (const it of md.items[i]) {
+      if (it.type === 'text' && it.scan) {
+        md.ensureComp(i, it);
+        try {
+          await md.comps.get(it.id)?.pr;
+        } catch {}
+      }
+      if (it.type === 'scanobj') {
+        md.objCut(i, it);
+        try {
+          await md.objCuts.get(it.key)?.pr;
+        } catch {}
+      }
+    }
+  }
+  // il testo della pagina i scritto nella pagina ti di out (prima si tolgono le linee della tabella spostate)
+  async function testoPagina(out, i, ti) {
+    const M = md.items[i].filter(x => x.type === 'mask' && x.orig);
+    if (M.length)
+      try {
+        PT.removeLines(
+          out,
+          ti,
+          await md.pageVT(i),
+          M.map(x => x.orig),
+        );
+      } catch (e) {
+        console.warn('linee della tabella', e);
+      }
+    return applyTextItems(out, ti, i);
+  }
+  // gli elementi che non sono testo (forme, immagini, evidenziature, firme…) della pagina i, ancora da disegnare
+  const altriDi = (i, under) => md.items[i].filter(x => x.type !== 'text' && x.type !== 'cover' && !under?.has(x.id));
+  // …disegnati nella pagina ti di out
+  async function altriPagina(out, i, ti, under, embeddedImgs = new Map()) {
+    const others = altriDi(i, under);
+    const page = out.getPage(ti),
+      T = pageTransform(page),
+      rot = degrees(T.rot);
+    const o = T(0, 0);
+    for (const it of others) {
+      if (it.type === 'white') {
+        const p = T(it.x, it.y + it.h);
+        page.drawRectangle({ x: p.x, y: p.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot });
+      } else if (it.type === 'mask') {
+        /* le linee vecchie sono già tolte dal contenuto (prima del testo) */
+      } else if (it.type === 'hl') {
+        const p = T(it.x, it.y + it.h);
+        page.drawRectangle({
+          x: p.x,
+          y: p.y,
+          width: it.w,
+          height: it.h,
+          color: hexToRgb(it.color),
+          opacity: 0.45,
+          blendMode: BlendMode.Multiply,
+          rotate: rot,
+        });
+      } else if (it.type === 'rect') {
+        const p = T(it.x, it.y + it.h);
+        page.drawRectangle({
+          x: p.x,
+          y: p.y,
+          width: it.w,
+          height: it.h,
+          rotate: rot,
+          borderColor: hexToRgb(it.color),
+          borderWidth: it.stroke,
+          color: it.fill ? hexToRgb(it.color) : undefined,
+        });
+      } else if (it.type === 'ellipse') {
+        const rx = it.w / 2,
+          ry = it.h / 2,
+          cx = it.x + rx,
+          cy = it.y + ry,
+          k = 0.5523;
+        const d = `M${cx - rx} ${cy} C${cx - rx} ${cy - ry * k} ${cx - rx * k} ${cy - ry} ${cx} ${cy - ry} C${cx + rx * k} ${cy - ry} ${cx + rx} ${cy - ry * k} ${cx + rx} ${cy} C${cx + rx} ${cy + ry * k} ${cx + rx * k} ${cy + ry} ${cx} ${cy + ry} C${cx - rx * k} ${cy + ry} ${cx - rx} ${cy + ry * k} ${cx - rx} ${cy} Z`;
+        page.drawSvgPath(d, {
+          x: o.x,
+          y: o.y,
+          rotate: rot,
+          borderColor: hexToRgb(it.color),
+          borderWidth: it.stroke,
+          color: it.fill ? hexToRgb(it.color) : undefined,
+        });
+      } else if (it.type === 'scanobj') {
+        const C = md.objCuts.get(it.key)?.P;
+        if (!C) continue;
+        if (C.erase && it.pi0 == null) {
+          const p = T(C.erase.x, C.erase.y + C.erase.h);
+          page.drawImage(await out.embedPng(C.erase.bytes), { x: p.x, y: p.y, width: C.erase.w, height: C.erase.h, rotate: rot });
+        }
+        if (!it.del && C.sprite) {
+          const sx = C.sprite.x - it.x0 + it.x,
+            sy = C.sprite.y - it.y0 + it.y,
+            p = T(sx, sy + C.sprite.h);
+          page.drawImage(await out.embedPng(C.sprite.bytes), { x: p.x, y: p.y, width: C.sprite.w, height: C.sprite.h, rotate: rot });
+        }
+      } else if (it.type === 'img') {
+        let emb = embeddedImgs.get(it.img);
+        if (!emb) {
+          const f = md.imgStore.get(it.img).file;
+          emb = /png/i.test(f.type) ? await out.embedPng(new Uint8Array(await f.arrayBuffer())) : await embedImageFile(out, f);
+          embeddedImgs.set(it.img, emb);
+        }
+        const p = T(it.x, it.y + it.h);
+        page.drawImage(emb, { x: p.x, y: p.y, width: it.w, height: it.h, rotate: rot });
+      } else if (it.type === 'pen' || it.type === 'line' || it.type === 'arrow') {
+        const pts =
+          it.type === 'pen'
+            ? it.points
+            : [
+                [it.x1, it.y1],
+                [it.x2, it.y2],
+              ];
+        const d = pts.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ') + (it.type === 'arrow' ? md.arrowHead(it) : '');
+        page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke, borderLineCap: LineCapStyle.Round });
+      } else if (it.type === 'grid') {
+        const d = md
+          .gridSegs(it)
+          .map(([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`)
+          .join(' ');
+        page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke });
+      }
+    }
+  }
+  // ritaglio: per ultimo, quando sulla pagina c'è già tutto. Utente → vista, dalla pagina com'è adesso (vale anche per una
+  // pagina ricostruita)
+  function taglioPagina(out, ti, c) {
+    const T = pageTransform(out.getPage(ti)),
+      o = T(0, 0),
+      ex = T(1, 0),
+      ey = T(0, 1);
+    const vt = PT.inv([ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y]);
+    return PT.cropPage(out, ti, vt, c);
+  }
+  /* una pagina sola com'è con le modifiche, scritta nella pagina ti di out (copia della pagina i del documento): per le
+     miniature. Come nel salvataggio, senza il testo invisibile delle scansioni (non si vede) */
+  async function paginaModificata(out, i, ti) {
+    await pronta(i);
+    const r = md.items[i].some(x => x.type === 'text') ? await testoPagina(out, i, ti) : null;
+    await altriPagina(out, i, ti, r?.under);
+    const c = md.items[i].find(x => x.type === 'crop');
+    if (c) taglioPagina(out, ti, c);
+  }
   async function run() {
     md.finishEdit();
     if (!md.items.some(a => a.length) && !md.readFixed.size) return toast('Non hai ancora fatto modifiche', 'error');
@@ -961,23 +1113,9 @@ export function modificaPannello(md) {
   }
   // il documento con le modifiche applicate (senza modifiche: quello di partenza)
   async function buildEdited() {
-    if (!md.items.some(a => a.length) && !md.readFixed.size) return { bytes: md.doc.bytes, note: null };
+    if (!md.items.some(a => a.length) && !md.readFixed.size && !md.aggiunte) return { bytes: md.doc.bytes, note: null };
     // le riscritture delle scansioni (con le lettere vere) devono essere pronte, anche nelle pagine non aperte
-    for (let i = 0; i < md.N; i++)
-      for (const it of md.items[i]) {
-        if (it.type === 'text' && it.scan) {
-          md.ensureComp(i, it);
-          try {
-            await md.comps.get(it.id)?.pr;
-          } catch {}
-        }
-        if (it.type === 'scanobj') {
-          md.objCut(i, it);
-          try {
-            await md.objCuts.get(it.key)?.pr;
-          } catch {}
-        }
-      }
+    for (let i = 0; i < md.N; i++) await pronta(i);
     {
       const out = await loadLib(md.doc.bytes);
       let natives = 0,
@@ -987,21 +1125,7 @@ export function modificaPannello(md) {
       for (let i = 0; i < md.N; i++) {
         if (!md.items[i].some(x => x.type === 'text')) continue;
         Busy.set((i / md.N) * 0.6, `Testo pagina ${i + 1}`);
-        {
-          const M = md.items[i].filter(x => x.type === 'mask' && x.orig);
-          if (M.length)
-            try {
-              PT.removeLines(
-                out,
-                i,
-                await md.pageVT(i),
-                M.map(x => x.orig),
-              );
-            } catch (e) {
-              console.warn('linee della tabella', e);
-            }
-        }
-        const r = await applyTextItems(out, i, i);
+        const r = await testoPagina(out, i, i);
         underDone.set(i, r.under);
         for (const [id, v] of r.res) {
           const it = md.items[i].find(x => x.id === id);
@@ -1063,100 +1187,10 @@ export function modificaPannello(md) {
         console.warn('testo ricercabile della scansione', e);
       }
       const embeddedImgs = new Map();
-      const pagesL = out.getPages();
       for (let i = 0; i < md.N; i++) {
-        const others = md.items[i].filter(x => x.type !== 'text' && x.type !== 'cover' && !underDone.get(i)?.has(x.id));
-        if (!others.length) continue;
+        if (!altriDi(i, underDone.get(i)).length) continue;
         Busy.set(0.6 + (i / md.N) * 0.35, `Pagina ${i + 1}`);
-        const page = pagesL[i],
-          T = pageTransform(page),
-          rot = degrees(T.rot);
-        const o = T(0, 0);
-        for (const it of others) {
-          if (it.type === 'white') {
-            const p = T(it.x, it.y + it.h);
-            page.drawRectangle({ x: p.x, y: p.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot });
-          } else if (it.type === 'mask') {
-            /* le linee vecchie sono già tolte dal contenuto (prima del testo) */
-          } else if (it.type === 'hl') {
-            const p = T(it.x, it.y + it.h);
-            page.drawRectangle({
-              x: p.x,
-              y: p.y,
-              width: it.w,
-              height: it.h,
-              color: hexToRgb(it.color),
-              opacity: 0.45,
-              blendMode: BlendMode.Multiply,
-              rotate: rot,
-            });
-          } else if (it.type === 'rect') {
-            const p = T(it.x, it.y + it.h);
-            page.drawRectangle({
-              x: p.x,
-              y: p.y,
-              width: it.w,
-              height: it.h,
-              rotate: rot,
-              borderColor: hexToRgb(it.color),
-              borderWidth: it.stroke,
-              color: it.fill ? hexToRgb(it.color) : undefined,
-            });
-          } else if (it.type === 'ellipse') {
-            const rx = it.w / 2,
-              ry = it.h / 2,
-              cx = it.x + rx,
-              cy = it.y + ry,
-              k = 0.5523;
-            const d = `M${cx - rx} ${cy} C${cx - rx} ${cy - ry * k} ${cx - rx * k} ${cy - ry} ${cx} ${cy - ry} C${cx + rx * k} ${cy - ry} ${cx + rx} ${cy - ry * k} ${cx + rx} ${cy} C${cx + rx} ${cy + ry * k} ${cx + rx * k} ${cy + ry} ${cx} ${cy + ry} C${cx - rx * k} ${cy + ry} ${cx - rx} ${cy + ry * k} ${cx - rx} ${cy} Z`;
-            page.drawSvgPath(d, {
-              x: o.x,
-              y: o.y,
-              rotate: rot,
-              borderColor: hexToRgb(it.color),
-              borderWidth: it.stroke,
-              color: it.fill ? hexToRgb(it.color) : undefined,
-            });
-          } else if (it.type === 'scanobj') {
-            const C = md.objCuts.get(it.key)?.P;
-            if (!C) continue;
-            if (C.erase) {
-              const p = T(C.erase.x, C.erase.y + C.erase.h);
-              page.drawImage(await out.embedPng(C.erase.bytes), { x: p.x, y: p.y, width: C.erase.w, height: C.erase.h, rotate: rot });
-            }
-            if (!it.del && C.sprite) {
-              const sx = C.sprite.x - it.x0 + it.x,
-                sy = C.sprite.y - it.y0 + it.y,
-                p = T(sx, sy + C.sprite.h);
-              page.drawImage(await out.embedPng(C.sprite.bytes), { x: p.x, y: p.y, width: C.sprite.w, height: C.sprite.h, rotate: rot });
-            }
-          } else if (it.type === 'img') {
-            let emb = embeddedImgs.get(it.img);
-            if (!emb) {
-              const f = md.imgStore.get(it.img).file;
-              emb = /png/i.test(f.type) ? await out.embedPng(new Uint8Array(await f.arrayBuffer())) : await embedImageFile(out, f);
-              embeddedImgs.set(it.img, emb);
-            }
-            const p = T(it.x, it.y + it.h);
-            page.drawImage(emb, { x: p.x, y: p.y, width: it.w, height: it.h, rotate: rot });
-          } else if (it.type === 'pen' || it.type === 'line' || it.type === 'arrow') {
-            const pts =
-              it.type === 'pen'
-                ? it.points
-                : [
-                    [it.x1, it.y1],
-                    [it.x2, it.y2],
-                  ];
-            const d = pts.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ') + (it.type === 'arrow' ? md.arrowHead(it) : '');
-            page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke, borderLineCap: LineCapStyle.Round });
-          } else if (it.type === 'grid') {
-            const d = md
-              .gridSegs(it)
-              .map(([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`)
-              .join(' ');
-            page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rot, borderColor: hexToRgb(it.color), borderWidth: it.stroke });
-          }
-        }
+        await altriPagina(out, i, i, underDone.get(i), embeddedImgs);
         await tick();
       }
       // ritaglio: per ultimo, quando sulla pagina c'è già tutto (anche ciò che è stato aggiunto)
@@ -1165,16 +1199,12 @@ export function modificaPannello(md) {
         const c = md.items[i].find(x => x.type === 'crop');
         if (!c) continue;
         Busy.set(0.96, `Ritaglio della pagina ${i + 1}`);
-        // utente → vista, dalla pagina com'è adesso (vale anche per una pagina ricostruita)
-        const T = pageTransform(pagesL[i]),
-          o = T(0, 0),
-          ex = T(1, 0),
-          ey = T(0, 1);
-        const vt = PT.inv([ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y]);
-        const r = PT.cropPage(out, i, vt, c);
+        const r = taglioPagina(out, i, c);
         tagli.pagine++;
         for (const k of ['lettere', 'disegni', 'immagini', 'commenti', 'aCavallo']) tagli[k] += r[k];
       }
+      // le pagine aggiunte in fondo per il testo che scorreva, rimaste vuote (solo intestazione e piè di pagina), non si salvano
+      for (let i = out.getPageCount() - 1; i >= md.N - (md.aggiunte || 0) && md.paginaVuota(i); i--) out.removePage(i);
       Busy.set(1, 'Salvataggio…');
       const bytes = await saveDoc(out);
       const blocksN = natives + covered;
@@ -1235,5 +1265,5 @@ export function modificaPannello(md) {
     showExtracted(res);
   }
 
-  Object.assign(md, { findReplace, selected, drawProps, keyh, unload, syncX, piecesOf, applyTextItems, run, extractPages });
+  Object.assign(md, { findReplace, selected, drawProps, keyh, unload, syncX, piecesOf, applyTextItems, paginaModificata, run, extractPages });
 }

@@ -1270,7 +1270,7 @@ export const FormDetect = (() => {
     }
     // scansione senza testo: le etichette si leggono con l'OCR (solo per dare i nomi ai campi)
     // (anche la scansione sotto del testo aggiunto dopo: si tiene solo quello che il PDF non ha già)
-    if (opt.ocr && (!items.length || (typeof PageText !== 'undefined' && (await PageText.kind(pdfjs, pageNo)).kind === 'mixed'))) {
+    if (opt.ocr && (!items.length || (typeof PageText !== 'undefined' && (await PageText.sopraScansione(pdfjs, pageNo))))) {
       try {
         const o = await opt.ocr(pageNo),
           had = items.map(o => ({ x0: o.b.x, y0: o.b.y, x1: o.b.x + o.b.w, y1: o.b.y + o.b.h }));

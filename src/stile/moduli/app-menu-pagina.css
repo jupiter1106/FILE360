@@ -13,3 +13,10 @@
 .ed-cm-pop.foglio .ed-cm-i{font-size:15px}
 @keyframes ed-cm-su{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.ed-cm-pop.foglio{animation:none}}
+/* il tasto «⋯» delle azioni sulla pagina: col mouse compare solo passando sulla pagina (o col fuoco da tastiera) */
+.v-altro{display:flex;align-items:center}
+.card-altro-t{position:absolute;left:6px;top:6px;z-index:2;border-radius:var(--r-full);background:color-mix(in oklch,var(--surface) 92%,transparent);box-shadow:var(--shadow-sm)}
+@media (pointer:fine){
+.v-altro,.card-altro{opacity:0;transition:opacity var(--d-1)}
+.viewer:hover .v-altro,.v-altro:focus-within,.card:hover .card-altro,.card:focus-within .card-altro{opacity:1}
+}

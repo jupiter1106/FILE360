@@ -259,7 +259,59 @@ export function modificaScansioni(md) {
      quelle cambiate si ricompongono con le lettere della pagina. Si calcola dopo ogni modifica (non mentre si scrive). */
   const styleKey = r => JSON.stringify(['f', 'b', 'i', 'u', 's', 'sz', 'c', 'hl', 'va'].map(k => r[k] ?? null));
 
-  const compSig = it => JSON.stringify([it.runs.map(r => [r.t, styleKey(r)]), +it.x.toFixed(2), +it.y.toFixed(2), it.scan?.reflow ? +it.w.toFixed(1) : 0]);
+  const compSig = it =>
+    JSON.stringify([
+      it.runs.map(r => [r.t, styleKey(r)]),
+      +it.x.toFixed(2),
+      +it.y.toFixed(2),
+      it.scan?.reflow ? +it.w.toFixed(1) : 0,
+      altriSpostati(it).map(o => [o.id, +o.x.toFixed(1), +o.y.toFixed(1), !!md.textOf(o.runs).trim()]),
+    ]);
+  /* gli altri blocchi della stessa scansione che si spostano (o si cancellano) vicino a questo: le loro parole sono già tolte
+     dalla pagina, e il ritaglio di questo blocco non deve riportarle (vedi `also` in ScanEdit.rewrite) */
+  const spostato = o => Math.abs(o.x - o.scan.x0) > 0.05 || Math.abs(o.y - o.scan.y0) > 0.05 || !md.textOf(o.runs).trim();
+  const fasciaOrig = o => {
+    const ws = o.scan.lines.flat();
+    return [Math.min(...ws.map(w => w.y0 ?? w.base - w.size)), Math.max(...ws.map(w => w.y1 ?? w.base + w.size * 0.3))];
+  };
+  function altriSpostati(it) {
+    // (le righe arrivate da un'altra pagina non sono di questa scansione: non tolgono e non riportano niente qui)
+    const pi = it.scan?.lines?.length && it.scan.pi0 == null ? md.find(it.id)?.pi : null;
+    if (pi == null) return [];
+    const [a, b] = fasciaOrig(it),
+      su = Math.min(a, it.y) - 20,
+      giu = Math.max(b, it.y + (it.h || 0)) + 20;
+    return md.items[pi].filter(o => {
+      if (o === it || o.type !== 'text' || !o.scan?.lines?.length || o.scan.pi0 != null || !spostato(o)) return false;
+      const [c, d] = fasciaOrig(o);
+      return c < giu && d > su;
+    });
+  }
+  const zoneDi = os =>
+    os.flatMap(o =>
+      o.scan.lines.flat().map(w => ({
+        x0: w.x0 - w.size * 0.2,
+        x1: w.x1 + w.size * 0.3,
+        y0: Math.min(w.y0 ?? Infinity, w.base - w.size * 0.86),
+        y1: Math.max(w.y1 ?? -Infinity, w.base + w.size * 0.3),
+        size: w.size,
+      })),
+    );
+  /* l'ordine in cui si disegnano i blocchi riscritti della scansione: dal basso in alto. Il ritaglio di un blocco sceso va
+     dalla sua riga di prima a quella nuova e copre il posto lasciato da quelli sotto; quelli sopra, disegnati dopo, ci
+     rimettono le loro righe scese lì. Quelli svuotati (passati a un'altra pagina) solo cancellano: vanno per primi */
+  function ordineDisegno(list) {
+    const pos = [],
+      sc = [];
+    list.forEach((o, k) => o.type === 'text' && o.scan && (pos.push(k), sc.push(o)));
+    if (sc.length < 2) return list;
+    const pieno = o => (md.textOf(o.runs).trim() ? 1 : 0);
+    // (le righe arrivate da un'altra pagina, su fondo trasparente, sopra tutto)
+    sc.sort((a, b) => pieno(a) - pieno(b) || (a.scan.pi0 != null) - (b.scan.pi0 != null) || b.y - a.y);
+    const out = [...list];
+    pos.forEach((k, n) => (out[k] = sc[n]));
+    return out;
+  }
   // la scansione si riscrive con le sue lettere anche cambiando colore, grassetto, corsivo, sottolineato, barrato,
   // evidenziato e dimensione; solo un altro carattere (o apice/pedice) passa al testo normale
   const scanOk = it => !!it.scan && it.runs.every(r => !r.t.trim() || ((!r.f || (it.scan.fs || [it.scan.st.f]).includes(r.f)) && !r.va));
@@ -292,16 +344,16 @@ export function modificaScansioni(md) {
 
   function spriteOf(pi, it) {
     if (!it.scan || !scanOk(it) || md.textOf(it.runs) !== it.scan.text0) return null;
-    return spriteGet(pi, it.scan.bk, it.scan.lines);
+    return spriteGet(pi, it.scan.bk, it.scan.lines, it.scan.pi0 ?? pi);
   }
-  function spriteGet(pi, bk, lines) {
+  function spriteGet(pi, bk, lines, da = pi) {
     const c = md.sprites.get(bk);
     if (c) return c.P;
     const job = { P: null };
     md.sprites.set(bk, job);
     (async () => {
-      const L = await libFor(pi),
-        hi = await hiFor(pi);
+      const L = await libFor(da),
+        hi = await hiFor(da);
       if (!L) return;
       job.P = await ScanEdit.sprite(hi, L, lines);
       if (job.P && md.viewer.page - 1 === pi && !md.editing && md.items[pi].some(i => i.scan?.bk === bk)) md.render();
@@ -310,8 +362,13 @@ export function modificaScansioni(md) {
   }
 
   const isDrag = id => !!md.dragXY && (md.dragXY.id === id || !!md.dragXY.ids?.has(id));
+  // la pagina ad alta risoluzione; la precedente resta a portata (le righe passate da una pagina all'altra usano tutte e due)
   async function hiFor(pi) {
-    if (!md.hiPage || md.hiPage.pi !== pi) md.hiPage = { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
+    if (md.hiPage?.pi !== pi) {
+      const prima = md.hiPage;
+      md.hiPage = md.hiPrima?.pi === pi ? md.hiPrima : { pi, pr: md.doc.pdfjs.getPage(pi + 1).then(pg => ScanEdit.hiRes(pg)) };
+      md.hiPrima = prima;
+    }
     return md.hiPage.pr;
   }
   // lettere della pagina (dalle parole lette; le parole ridistribuite a mano non insegnano lettere)
@@ -573,7 +630,8 @@ export function modificaScansioni(md) {
         h(
           'p',
           { class: 'small muted' },
-          'Sistema le parole lette male. La pagina non cambia di un pixel: cambia solo il testo che si cerca, si copia e resta nascosto nel PDF salvato. Svuota una riga per toglierla dal testo letto.',
+          'Sistema le parole lette male. La pagina non cambia di un pixel: cambia solo il testo che si cerca, si copia e ' +
+            'resta nascosto nel PDF salvato. Svuota una riga per toglierla dal testo letto.',
         ),
         h(
           'div',
@@ -617,8 +675,9 @@ export function modificaScansioni(md) {
     const job = { P: null };
     md.objCuts.set(it.key, job);
     job.pr = (async () => {
-      const hi = await hiFor(pi);
-      job.P = await ScanEdit.cutout(hi, { x: it.x0, y: it.y0, w: it.w, h: it.h });
+      // (le righe di una scansione portate da un'altra pagina si ritagliano dalla loro pagina: it.pi0)
+      const hi = await hiFor(it.pi0 ?? pi);
+      job.P = await (it.pi0 != null ? ScanEdit.inchiostro : ScanEdit.cutout)(hi, { x: it.x0, y: it.y0, w: it.w, h: it.h });
       if (md.viewer.page - 1 === pi && !md.editing) md.render();
       schedulePreview(pi);
     })().catch(e => console.warn('oggetto', e));
@@ -641,11 +700,13 @@ export function modificaScansioni(md) {
     if (c && c.sig === sig) return;
     const job = { sig, P: null };
     md.comps.set(it.id, job);
+    // (righe passate da un'altra pagina: lettere e pixel sono di quella, e si scrivono su fondo trasparente)
+    const da = it.scan.pi0 ?? pi;
     job.pr = (async () => {
-      const L0 = await libFor(pi);
+      const L0 = await libFor(da);
       if (!L0) return;
-      const L = await withOthers(pi, L0, md.textOf(it.runs)),
-        hi = await hiFor(pi);
+      const L = await withOthers(da, L0, md.textOf(it.runs)),
+        hi = await hiFor(da);
       const P = await ScanEdit.rewrite(hi, L, it.scan.lines, md.textOf(it.runs), {
         box: it.scan.box,
         wrap: it.scan.wrap,
@@ -654,8 +715,10 @@ export function modificaScansioni(md) {
         dx: it.x - it.scan.x0,
         dy: it.y - it.scan.y0,
         sty: scanSty(it),
-        maxR: textRight(pi),
+        maxR: textRight(da),
         reflow: !!it.scan.reflow,
+        also: da === pi ? zoneDi(altriSpostati(it)) : [],
+        sprite: da !== pi,
       });
       if (md.comps.get(it.id) !== job) {
         if (P) URL.revokeObjectURL(P.url);
@@ -750,6 +813,7 @@ export function modificaScansioni(md) {
     scanOk,
     scanSty,
     compOf,
+    ordineDisegno,
     spriteOf,
     spriteGet,
     isDrag,

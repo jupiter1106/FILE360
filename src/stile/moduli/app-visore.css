@@ -15,6 +15,16 @@
 }
 }
 @layer ds{
+/* poco posto anche sul computer (menu e pannello aperti su un portatile): visore.js, posto() */
+.viewer[data-senza-min]{grid-template-columns:minmax(0,1fr)}
+@media (min-width:981px){.viewer[data-corta] .v-scroll{padding-left:12px;padding-right:12px}}
+.viewer[data-senza-min] .v-thumbs,.viewer[data-corta] .v-zoom{display:none}
+.viewer[data-minima="pagine"] .v-float > :not(.v-nav),.viewer[data-minima="zoom"] .v-altro{display:none!important}
+.viewer[data-corta] .v-float{gap:0;padding:2px 4px}
+/* ruota e pagina bianca (Modifica): dove la barra è stretta restano nel menu «⋯» */
+.v-rapide{display:flex;align-items:center;gap:2px}
+.viewer[data-senza-rapide] .v-rapide{display:none}
+@media (max-width:760px){.v-rapide{display:none}}
 /* al telefono la barra della pagina ha anche il tasto «⋯» (azioni sulla pagina): senza la percentuale di zoom ci sta */
 @media (pointer:coarse) and (max-width:760px){
 .v-float{gap:0;padding:2px 4px}
@@ -28,5 +38,21 @@
 }
 @media (max-width:640px){
 .tool[data-ha~="docbar"] .v-scroll{padding-top:8px}
+}
+/* anteprima ferma su telefono e tablet (visore.js, ferma()): resta in vista e le opzioni scorrono sotto; sul telefono è larga
+   quanto lo schermo. Per restare ferma non deve avere intorno né un riquadro che scorre (#main) né una griglia che la chiude */
+@media (max-width:980px) and (min-height:500px){
+#main[data-ferma]{overflow:clip visible}
+.ws[data-ferma]{display:block;--ferma:clamp(46svh,(100vw - 640px)*99,58svh)}
+.tool .ws[data-ferma]:not([data-ferma="alta"]) > .ws-main{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;display:flex;flex-direction:column;height:var(--ferma);min-height:0;padding:0;overflow:hidden;box-shadow:0 1px 0 var(--line)}
+/* Migliora e Impagina: una riga di comandi o di spiegazione, poi la pagina; in Oscura il conto dei dati ha già l'elenco sotto */
+.ws[data-ferma=""] > .ws-main > .toolbar{flex-wrap:nowrap;margin:0;padding:4px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ws[data-ferma=""] > .ws-main > :is(.pii-jump,.mg-strip),.imp > .toolbar > :not(.hint){display:none}
+.ws[data-ferma] .side-scroll *{scroll-margin:calc(var(--ferma) + 20px) 0 96px}
+}
+@media (max-width:640px) and (min-height:500px){
+.tool .ws[data-ferma] .v-scroll{padding:8px 12px 56px}
+.ws[data-ferma]:not([data-zoom]) .v-float > .v-zoomctl,.ws[data-ferma]:not([data-zoom]) .v-float > .v-zoomctl + .v-altro > .vsep{display:none}
+.ws[data-ferma] .v-float{bottom:6px}
 }
 }

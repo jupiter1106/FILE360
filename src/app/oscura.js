@@ -10,18 +10,23 @@ import { pageHasImage } from './ocr-motore.js';
 import { REDACT_MODELS, RedactKit, startRedactMany } from './oscura-kit.js';
 import { oscuraPagine } from './oscura/pagine.js';
 import { oscuraRicerca } from './oscura/ricerca.js';
+import { oscuraRifai } from './oscura/rifai.js';
 import { statoOscura } from './oscura/stato.js';
 import { PiiKit } from './pii.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-oscura.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-oscura');
 /* Oscura: lo strumento */
+// le scelte che il passaggio ricorda, oltre alle aree
+// (trovati: quali tipi di dati fra quelli trovati si sono oscurati e quali no, { si, no, solo })
+const SCELTE = ['color', 'dpi', 'meta', 'clean', 'verify', 'report', 'model', 'trovati'];
 export async function startRedact(stage, files, _tool, auto = null) {
   // lo stato di questa apertura, condiviso con le parti della cartella oscura/ (stato.js e le fabbriche)
   const os = statoOscura();
   os.auto = auto;
   oscuraPagine(os);
   oscuraRicerca(os);
+  oscuraRifai(os);
 
   // l'elenco dei Comuni (riconoscere città e province) c'è sempre prima di cercare i dati: il risultato non dipende da quando lo si apre
   await carica('COMUNI_IT').catch(() => {});
@@ -42,6 +47,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
   const boxes = Array.from({ length: N }, () => []);
   os.boxes = boxes;
   os.bid = 0;
+  os.metti = aree => {
+    aree.forEach((l, i) => i < N && (boxes[i] = l));
+    os.bid = Math.max(0, ...boxes.flat().map(b => b.id || 0));
+  };
+  // com'è adesso, per riaprirlo o rifarlo
+  os.com = () => ({ aree: boxes, st: Object.fromEntries(SCELTE.map(k => [k, st[k]])) });
   const st = {
     color: 'match',
     dpi: 200,
@@ -57,6 +68,10 @@ export async function startRedact(stage, files, _tool, auto = null) {
     clean: true,
     ...(auto?.st || {}),
   };
+  // com'era il passaggio che si sta cambiando: { aree, st } (prima della 2.51 solo le aree)
+  const era = auto ? null : Flow.ripresa('oscura');
+  Object.assign(st, era?.st);
+  os.metti((Array.isArray(era) ? era : era?.aree) || []);
   os.st = st;
   const keyOf = t =>
     RK.normChars(String(t || ''))
@@ -69,13 +84,25 @@ export async function startRedact(stage, files, _tool, auto = null) {
      collegamento). I campi compilati diventano parte della pagina: si trovano e si oscurano come il resto del testo.
      Commenti e collegamenti con dati personali si tolgono dal file prodotto (opzione, attiva di base); allegati e
      segnalibri non vengono copiati; i metadati seguono la loro opzione. */
-  const outside = await busy('Controllo di commenti, campi e allegati…', async () => {
-    const o = { comments: [], links: [], fields: 0, attach: [], outline: [], meta: '', flattened: false, flatFail: false, hits: [] };
-    for (let p = 1; p <= N; p++) {
-      let anns = [];
-      try {
-        anns = await (await doc.pdfjs.getPage(p)).getAnnotations();
-      } catch {}
+  const outside = { comments: [], links: [], fields: 0, attach: [], outline: [], meta: '', flattened: false, flatFail: false, hits: [] };
+  os.outside = outside;
+  const leggiFuori = async () => {
+    const o = outside;
+    // le domande al motore partono a gruppi: una alla volta, ognuna aspetterebbe il disegno in corso
+    const note = [];
+    for (let da = 1; da <= N; da += 40)
+      note.push(
+        ...(await Promise.all(
+          Array.from({ length: Math.min(40, N - da + 1) }, (_, i) =>
+            doc.pdfjs
+              .getPage(da + i)
+              .then(g => g.getAnnotations())
+              .catch(() => []),
+          ),
+        )),
+      );
+    for (const [i, anns] of note.entries()) {
+      const p = i + 1;
       for (const a of anns) {
         if (a.subtype === 'Widget') {
           if (a.fieldType !== 'Sig' && a.fieldValue != null && String(a.fieldValue).trim() && String(a.fieldValue) !== 'Off') o.fields++;
@@ -164,9 +191,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
         o.flatFail = true;
       }
     }
-    return o;
-  });
-  os.outside = outside;
+  };
+  // un documento con campi si controlla prima di mostrarlo (i campi compilati diventano parte della pagina); gli altri si
+  // vedono subito e il controllo finisce intanto: chi cerca o oscura lo aspetta (os.fuori)
+  const campi = auto || (await doc.pdfjs.getFieldObjects().catch(() => 1));
+  if (campi) await busy('Controllo di commenti, campi e allegati…', leggiFuori);
+  os.fuori = campi ? null : leggiFuori();
   const outsideN = () => outside.comments.length + outside.links.length + outside.attach.length + outside.outline.length + outside.fields;
   // modelli: quali categorie si scelgono da sole dopo la ricerca (le altre restano nell'elenco, da spuntare)
   const MODELS = REDACT_MODELS;
@@ -206,11 +236,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
     viewer.refresh();
   });
   // al telefono l'elenco dei dati trovati è sotto la pagina: in cima, il conto e la scorciatoia per arrivarci
+  const inCima = el => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const piiJump = h('button', {
     class: 'btn sm pii-jump',
     hidden: true,
     onclick: () => {
-      piiBox.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      inCima(piiBox);
       const t = piiBox.querySelector('.pii-title');
       t?.focus({ preventScroll: true });
     },
@@ -222,11 +253,15 @@ export async function startRedact(stage, files, _tool, auto = null) {
     boxes[viewer.page - 1] = [];
     os.changed();
   });
-  const panBtn = toolBtn('hand', 'Scorri', 'Tocca per scorrere la pagina invece di disegnare', () => {
-    st.pan = !st.pan;
-    panBtn.classList.toggle('on', st.pan);
-    viewer.overlay.dataset.pan = st.pan ? '1' : '';
-  });
+  // al tocco: con «Parole» la pagina scorre da sola e un tocco sceglie; dove il dito disegna serve «Scorri» (os.draw lo mostra)
+  const panBtn = toolBtn('hand', 'Scorri', 'Tocca per scorrere la pagina invece di disegnare', () => scorri(!st.pan));
+  os.panBtn = panBtn;
+  const scorri = si => {
+    st.pan = si;
+    panBtn.classList.toggle('on', si);
+    viewer.overlay.dataset.pan = si ? '1' : '';
+    viewer.refresh();
+  };
   // scelta veloce: clic su una parola (o trascinando da una parola all'altra, doppio clic per la riga intera);
   // nello spazio vuoto si disegna un'area libera
   const pickSeg = seg(
@@ -237,17 +272,23 @@ export async function startRedact(stage, files, _tool, auto = null) {
     st.pick,
     v => {
       st.pick = v;
-      viewer.refresh();
+      scorri(false);
     },
   );
   pickSeg.classList.add('rpick');
   pickSeg.title = 'Parole: clic sulle parole da oscurare · Area libera: trascina un rettangolo';
+  // «Ripristina» al tocco sta con le aree, fra le opzioni: nella barra finiva fuori dallo schermo
+  let ripristina = null;
   const viewer = auto
     ? { refresh() {}, go() {}, render() {}, destroy() {}, page: 1, cur: 1, overlay: h('div'), el: h('div'), thumbBtns: [], toPt: () => ({ x: 0, y: 0 }) }
     : new Viewer(doc, {
         tools: (() => {
           const [u, r, t] = storia.bottoni();
-          return [pickSeg, IS_TOUCH ? panBtn : null, previewBtn, u, IS_TOUCH ? null : r, clearPageBtn, t].filter(Boolean);
+          if (!IS_TOUCH) return [pickSeg, previewBtn, u, r, clearPageBtn, t];
+          t.className = 'btn sm';
+          t.lastChild.remove();
+          ripristina = t;
+          return [pickSeg, panBtn, previewBtn, u, clearPageBtn];
         })(),
         onOverlay: os.draw,
         fit: IS_TOUCH ? 'page' : 'width',
@@ -303,10 +344,12 @@ export async function startRedact(stage, files, _tool, auto = null) {
           paint();
         }
       };
-      const up = async () => {
+      const up = async ev => {
         ov.removeEventListener('pointermove', mv);
         ov.removeEventListener('pointerup', up);
         ov.removeEventListener('pointercancel', up);
+        // il dito stava scorrendo la pagina: nessuna parola scelta
+        if (ev.type === 'pointercancel') return ov.querySelectorAll('.rword.pick').forEach(el => el.classList.remove('pick'));
         const [i0, i1] = [Math.min(a, b), Math.max(a, b)],
           pi = viewer.page - 1;
         // un clic su una parola già oscurata la toglie
@@ -351,6 +394,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
       ov.addEventListener('pointercancel', up);
       return;
     }
+    if (ov.dataset.tool === 'words') return; // al tocco, fuori dalle parole si scorre
     const p0 = viewer.toPt(e);
     const draft = h('div', { class: 'draft' });
     ov.append(draft);
@@ -425,7 +469,49 @@ export async function startRedact(stage, files, _tool, auto = null) {
   os.colorHint = colorHint;
   os.drawHint();
   if (auto) return os.redactAuto();
-  workspace(
+  const vediFuori = () =>
+    sec(
+      'Fuori dal testo delle pagine',
+      (() => {
+        const o = outside,
+          cats = where => [...new Set(o.hits.filter(x => x.where === where).map(x => PiiKit.CATS[x.cat] || x.cat))];
+        const li = (t, c) => h('li', {}, t, c && c.length ? h('span', { class: 'rd-out-pii' }, ' · dati personali: ' + c.join(', ')) : null);
+        const mail = o.links.filter(l => /^(mailto|tel|sms):/i.test(l.url)).length;
+        return h(
+          'ul',
+          { class: 'rd-out' },
+          o.fields
+            ? li(
+                o.flattened
+                  ? `${plural(o.fields, 'campo compilato', 'campi compilati')}: ora ${o.fields === 1 ? 'fa' : 'fanno'} parte della pagina, quindi si trovano e si oscurano come il resto del testo.`
+                  : `${plural(o.fields, 'campo compilato', 'campi compilati')}: non si possono rendere parte della pagina, quindi vengono tolti dal file oscurato.`,
+              )
+            : null,
+          o.comments.length ? li(`${plural(o.comments.length, 'commento o nota', 'commenti o note')}`, cats('commento')) : null,
+          o.links.length
+            ? li(`${plural(o.links.length, 'collegamento', 'collegamenti')}${mail ? ` (${mail} a e-mail o telefono)` : ''}`, cats('collegamento'))
+            : null,
+          o.attach.length ? li(`${plural(o.attach.length, 'allegato', 'allegati')}: non vengono copiati nel file oscurato`, cats('allegato')) : null,
+          o.outline.length ? li(`${plural(o.outline.length, 'segnalibro', 'segnalibri')}: non vengono copiati`, cats('segnalibro')) : null,
+        );
+      })(),
+      checkbox(
+        'Togli commenti e note, e i collegamenti a e-mail, telefono o con dati oscurati',
+        st.clean,
+        v => {
+          st.clean = v;
+          os.updRun();
+        },
+        'Restano i collegamenti tra le pagine e quelli ai siti senza dati personali.',
+      ),
+    );
+  const fuoriBox = outsideN() ? vediFuori() : h('div', { hidden: true });
+  os.fuori?.then(() => {
+    if (!outsideN()) return;
+    fuoriBox.replaceWith(vediFuori());
+    os.updRun();
+  });
+  const ws = workspace(
     stage,
     h('div', { class: 'ws-main vw' }, piiJump, viewer.el),
     [
@@ -434,7 +520,8 @@ export async function startRedact(stage, files, _tool, auto = null) {
         h(
           'p',
           { class: 'muted small', style: { margin: '0 0 8px' } },
-          'Nomi, codici fiscali, partite IVA, IBAN e carte, telefoni, email, indirizzi, nascita, documenti, targhe, utenze, IP, dati sanitari, giudiziari e particolari; importi e date da scegliere. Anche nelle scansioni e nelle pagine miste.',
+          'Nomi, codici fiscali, partite IVA, IBAN e carte, telefoni, email, indirizzi, nascita, documenti, targhe, ' +
+            'utenze, IP, dati sanitari, giudiziari e particolari; importi e date da scegliere. Anche nelle scansioni e nelle pagine miste.',
         ),
         h(
           'label',
@@ -468,7 +555,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         resHead,
         resList,
       ),
-      sec('Aree', countEl),
+      sec('Aree', countEl, ripristina),
       sec(
         'Colore delle aree',
         seg(
@@ -488,43 +575,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         colorHint,
         h('div', { class: 'muted small', style: { marginTop: '4px' } }, 'Puoi cambiare il colore di una singola area con il pallino sull’area.'),
       ),
-      outsideN()
-        ? sec(
-            'Fuori dal testo delle pagine',
-            (() => {
-              const o = outside,
-                cats = where => [...new Set(o.hits.filter(x => x.where === where).map(x => PiiKit.CATS[x.cat] || x.cat))];
-              const li = (t, c) => h('li', {}, t, c && c.length ? h('span', { class: 'rd-out-pii' }, ' · dati personali: ' + c.join(', ')) : null);
-              const mail = o.links.filter(l => /^(mailto|tel|sms):/i.test(l.url)).length;
-              return h(
-                'ul',
-                { class: 'rd-out' },
-                o.fields
-                  ? li(
-                      o.flattened
-                        ? `${plural(o.fields, 'campo compilato', 'campi compilati')}: ora ${o.fields === 1 ? 'fa' : 'fanno'} parte della pagina, quindi si trovano e si oscurano come il resto del testo.`
-                        : `${plural(o.fields, 'campo compilato', 'campi compilati')}: non si possono rendere parte della pagina, quindi vengono tolti dal file oscurato.`,
-                    )
-                  : null,
-                o.comments.length ? li(`${plural(o.comments.length, 'commento o nota', 'commenti o note')}`, cats('commento')) : null,
-                o.links.length
-                  ? li(`${plural(o.links.length, 'collegamento', 'collegamenti')}${mail ? ` (${mail} a e-mail o telefono)` : ''}`, cats('collegamento'))
-                  : null,
-                o.attach.length ? li(`${plural(o.attach.length, 'allegato', 'allegati')}: non vengono copiati nel file oscurato`, cats('allegato')) : null,
-                o.outline.length ? li(`${plural(o.outline.length, 'segnalibro', 'segnalibri')}: non vengono copiati`, cats('segnalibro')) : null,
-              );
-            })(),
-            checkbox(
-              'Togli commenti e note, e i collegamenti a e-mail, telefono o con dati oscurati',
-              st.clean,
-              v => {
-                st.clean = v;
-                os.updRun();
-              },
-              'Restano i collegamenti tra le pagine e quelli ai siti senza dati personali.',
-            ),
-          )
-        : null,
+      fuoriBox,
       sec(
         'Opzioni',
         h(
@@ -563,16 +614,24 @@ export async function startRedact(stage, files, _tool, auto = null) {
     ],
     [runBtn],
   );
+  // sul telefono la pagina è larga quanto lo schermo; trovato qualcosa, resta ferma in alto e sotto scorre l'elenco
+  viewer.ferma(ws);
+  ws.dataset.zoom = '';
+  os.ferma = () => (ws.dataset.ferma = os.pii?.items.length || os.results.length ? '' : 'alta');
+  os.ferma();
+  // l'elenco appena trovato sale sotto la pagina ferma (dopo che si è chiuso il pannello delle opzioni)
+  os.elenco = el =>
+    innerWidth <= 980 &&
+    innerHeight >= 500 &&
+    setTimeout(() => {
+      inCima(el);
+      el.querySelector('[tabindex]')?.focus({ preventScroll: true });
+    }, 60);
   os.changed();
-  Flow.trackTool(() => JSON.stringify(boxes.map(b => b.map(x => [x.x, x.y, x.w, x.h, x.color]))), {
-    save: () => JSON.stringify(boxes),
-    restore: s => {
-      JSON.parse(s).forEach((arr, i) => {
-        if (i < N) boxes[i] = arr;
-      });
-      os.bid = Math.max(os.bid, ...boxes.flat().map(b => b.id || 0));
-      os.changed();
-    },
+  // le scelte contano come modifica solo se c'è qualcosa da oscurare
+  const scelte = () => SCELTE.map(k => st[k]);
+  Flow.trackTool(() => JSON.stringify([boxes.map(b => b.map(x => [x.x, x.y, x.w, x.h, x.color])), boxes.some(b => b.length) ? scelte() : 0]), {
+    save: () => JSON.stringify(os.com()),
   });
   // «oscura codici fiscali», «oscura Mario Rossi» da Ctrl+K: si cerca subito, le aree si controllano e si confermano
   const trova = async ({ cats, testo }) => {

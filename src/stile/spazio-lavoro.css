@@ -1,11 +1,9 @@
-/* ===================================================================
-   Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
+/* Spazio di lavoro (src/app/spazio-lavoro.js): il documento aperto resta a schermo, gli strumenti stanno a lato.
    Computer: menu degli strumenti a sinistra (largo o solo icone), barra del documento in alto, strumento al centro.
    Tablet e telefono (≤ 980 px): il menu si apre da sinistra con «Strumenti» nella barra.
    File a sé (concordato con la fase 3): niente :has, gli stati sono attributi messi dal codice (data-spazio, data-aperto,
-   data-stretto, data-pronto).
-   =================================================================== */
-.tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);height:100%;min-height:0}
+   data-stretto, data-pronto). */
+.tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%;min-height:0}
 .tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
 .tool[data-spazio] > .docbar-slot{grid-row:1}
 .tool[data-spazio] > .toolhead{grid-row:2}
@@ -18,7 +16,7 @@
 .tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
 .tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
 .tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}
-.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo,.tool[data-spazio] .sl-ripete{display:none}
+.tool[data-spazio] > .toolhead .fam-tabs,.tool[data-spazio] > .toolhead > .btn.ghost:last-child,.tool[data-spazio] > .toolhead > .icon-btn:first-child,.sl-m-chiudi,.sl-voce[hidden],.sl-gruppo[hidden],.sl-menu[data-stretto] .sl-m-testa b,.sl-menu[data-stretto] .sl-m-n,.sl-menu[data-stretto] .sl-m-cerca,.sl-menu[data-stretto] .sl-g-t,.sl-menu[data-stretto] .sl-v-n,.sl-velo,.tool[data-spazio] .sl-ripete,.sl-scelte{display:none}
 
 /* —— il menu degli strumenti —— */
 .sl-menu{display:flex;flex-direction:column;width:236px;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-2) var(--e-out)}
@@ -68,9 +66,15 @@
 /* «Altre azioni» (azioni sulla pagina, conta parole, versioni, chiudi) anche sul computer: nella barra di sempre c'erano */
 .sl-barra .db-more{display:inline-grid;place-items:center}
 .sl-applica[data-pronto]{box-shadow:var(--shadow-accent)}
-.sl-apri-menu{display:none;flex:none;max-width:44vw}
+.sl-apri-menu,.sl-barra .sl-comandi{display:none;flex:none;max-width:44vw}
 .sl-am-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1360px){.sl-barra .sl-condividi .db-l,.sl-barra .sl-rinomina .db-l,.sl-barra .sl-storia .db-l{display:none}}
+
+/* il pannello di destra chiuso (computer): spazio-lavoro/pannello.js */
+@media (min-width:981px){
+  .tool .ws[data-solo]{grid-template-columns:minmax(0,1fr)}
+  .ws[data-solo] > .side{display:none}
+}
 
 /* —— Visualizza —— */
 .sl-pagine{display:flex;flex-direction:column;min-height:0;padding:0}
@@ -93,27 +97,62 @@
   .sl-menu[data-stretto] .sl-m-n{display:block}
   .sl-menu[data-stretto] .sl-voce{justify-content:flex-start;padding:4px 8px}
   .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:0;padding-top:0;border-top:0}
-  .sl-m-riduci{display:none}
+  .sl-m-riduci,.toolhead > .th-lato,.ws[data-scelte] .side-foot .spec-note{display:none}
   .sl-m-chiudi{display:inline-grid;place-items:center}
   .sl-voce{min-height:44px}
   .sl-m-cerca .input{min-height:44px;font-size:16px}
-  .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:color-mix(in oklch,var(--n-900) 45%,transparent);animation:ds-fade var(--d-2) var(--e-out) both}
-  .sl-apri-menu{display:inline-flex}
+  .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:rgb(15 23 42/.45);animation:ds-fade var(--d-2) var(--e-out) both}
+  .sl-apri-menu,.sl-barra .sl-comandi{display:inline-flex}
   .sl-barra .db-doc{flex:1 1 auto}
 }
 @media (max-width:640px){
   .docbar.sl-barra{padding:4px var(--s-2);min-height:52px;gap:6px}
-  .docbar.sl-barra .db-acts > .sl-applica{display:inline-flex}
+  /* «Applica» solo quando c'è qualcosa da applicare: in Visualizza occupava il posto del nome */
+  .docbar.sl-barra .db-acts > .sl-applica:enabled,.docbar.sl-barra .db-acts > .sl-comandi{display:inline-flex}
   .docbar.sl-barra .db-acts .db-l,.sl-storia{display:none}
-  .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px}
+  /* il nome dello strumento si legge sempre per intero: se è lungo va su due righe, non finisce coi puntini */
+  .sl-apri-menu{flex:1 1 auto;justify-content:flex-start;min-height:44px;padding:2px 10px;text-align:left}
+  .sl-am-l{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  .sl-barra .sl-comandi{min-height:44px}
   .tool[data-spazio] .sl-pagine{min-height:62vh}
   /* il documento arriva fino al pulsante fisso in basso: le opzioni dello strumento cominciano sotto, scorrendo, e non
      spuntano tagliate dietro il pulsante (app 48 + barra 52 + pulsante 66) */
-  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - env(safe-area-inset-bottom,0px))}
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 166px - var(--pila,0px) - var(--scelte,0px) - env(safe-area-inset-bottom,0px))}
+  .tool[data-pila]{--pila:53px}
   /* e il pulsante è pieno: sotto non si intravedono le opzioni */
   .tool[data-spazio] .side-foot{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* lo stesso sui tablet, dove c'è anche l'intestazione dello strumento: i comandi della pagina restano sopra il pulsante */
+@media (min-width:641px) and (max-width:980px){
+  .tool[data-spazio] .ws-main.vw{height:calc(100dvh - 251px - var(--pila,0px) - var(--scelte,0px) - env(safe-area-inset-bottom,0px))}
+  .tool[data-pila]{--pila:53px}
 }
 /* passaggio tra strumenti: ciò che si vedeva resta sopra la parte centrale finché il nuovo strumento è a schermo, poi sfuma */
 .tool[data-spazio] > .sl-fantasma{grid-row:4;z-index:2;align-self:start;height:var(--fh,100%);max-height:100%;overflow:hidden;pointer-events:none;background:var(--bg);opacity:1;transition:opacity .18s var(--e-out)}
 .tool[data-spazio] > .sl-fantasma[data-via]{opacity:0}
 @media (prefers-reduced-motion:reduce){.tool[data-spazio] > .sl-fantasma,.sl-menu,.tool[data-spazio]>.sl-menu,.tool[data-spazio]>.sl-menu[data-aperto]{transition:none}.sl-menu[data-stretto][data-sopra]{animation:none}}
+/* «Opzioni» accanto al pulsante principale (spazio-lavoro/opzioni.js): le opzioni salgono in un pannello dal basso */
+.sl-opz{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:64px;height:48px;display:grid;place-items:center;align-content:center;gap:2px;padding:0;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;line-height:1}
+.sl-iniziali{align-self:flex-start;margin:4px 0 12px}
+.sl-opz[aria-expanded="true"]{background:var(--sel-soft);border-color:var(--accent)}
+@media (min-width:641px){.sl-opz{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:980px){
+  /* qui la barra a sinistra del sito non c'è: il piede prende tutta la larghezza, anche sui tablet */
+  .tool[data-spazio] .side-foot{left:0}
+  .tool .ws[data-opz] .side-foot{padding-left:calc(max(12px,env(safe-area-inset-left,0px)) + 74px)}
+  .ws[data-opz-su] .side-foot{z-index:49;box-shadow:none}
+  .sl-scelte:not([hidden]){display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px;margin:-4px 0 -4px;padding:0;border:0;background:none;color:var(--ink-2);font-size:13px;font-weight:500}
+  .sl-scelte span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sl-scelte small:not([hidden]){display:flex;align-items:center;gap:4px;flex:none;margin-left:4px;font-size:12px;color:var(--muted)}
+  .ws[data-opz] .sl-scelte{margin-left:-74px}
+  .ws[data-scelte]{--scelte:30px;padding-bottom:32px}
+  .sl-opz-velo{position:fixed;inset:0;z-index:48;background:rgb(15 23 42/.32);animation:ds-fade var(--d-2) var(--e-out) both}
+  .tool .ws[data-opz-su] .side-scroll{position:fixed;z-index:49;left:var(--opz-l,0);right:0;bottom:var(--opz-b,66px);max-height:min(64dvh,560px);overflow-y:auto;overscroll-behavior:contain;padding-top:0;background:var(--surface);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow-lg);animation:sl-opz-su var(--d-2) var(--e-out)}
+  .sl-opz-t:not([hidden]){position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:52px;margin-inline:-4px;background:var(--surface);border-bottom:1px solid var(--line)}
+}
+@keyframes sl-opz-su{from{transform:translateY(24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tool .ws[data-opz-su] .side-scroll,.sl-opz-velo{animation:none}}
+/* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
+   menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
+@media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}
+@media (max-width:375px){.docbar.sl-barra .db-acts > .sl-comandi{display:none}.docbar.sl-barra,.docbar.sl-barra .db-acts{gap:4px}}

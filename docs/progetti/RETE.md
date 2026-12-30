@@ -23,6 +23,12 @@ trascinano i file sul suo riquadro. La rete si prepara una volta sola, con un co
      - «consegnato a 2 di 3»;
      - «nella cassetta dello studio»;
      - «in coda».
+   - **Un messaggio non si perde:** testo e file fino a 40 MB entrano in coda *prima* di partire (`src/rete/coda.js`) e ne
+     escono solo quando l'altro computer conferma di averli **salvati**. Se la conferma non arriva si rimandano, a intervalli
+     che crescono da 8 secondi a 5 minuti; chi riceve due volte lo stesso messaggio lo tiene una volta sola. Vale anche se
+     chi scrive chiude subito file360 (riparte alla riapertura) o ha più finestre aperte (ne manda una sola). In coda il
+     testo resta 60 giorni, i file 48 ore.
+   - **Compiti:** finché il computer del collega non ha confermato, sul compito si legge «In attesa di conferma».
    - **Fuori dalla chat:** un pulsante in basso a sinistra conta i messaggi da leggere.
    - **Dagli strumenti:** dal risultato di qualsiasi strumento c'è anche **Manda a…**.
 
@@ -43,7 +49,8 @@ Basta che file360 sia aperto, anche ridotto a icona: la rete parte da sola su og
   La coda dura 48 ore e i file partono da soli quando tutti e due hanno file360 aperto.
 - **Con file360 completamente chiuso** nessuna pagina web può scrivere sul disco: i file arrivano alla prima
   apertura di file360. Su un computer che ha file360 installato come app e il browser attivo in sottofondo, la
-  notifica può svegliarlo anche a pagina chiusa, ma solo con il servizio con database (Redis).
+  notifica può svegliarlo anche a pagina chiusa, ma solo con il servizio con database (Redis). Lo fa anche un compito, una
+  volta ogni 12 ore al massimo.
 
 ## Mostra lo schermo (assistenza tra colleghi)
 Nella conversazione con un collega, con un gruppo o con tutto lo studio ci sono due pulsanti.
@@ -167,6 +174,8 @@ consuma molto meno.
   - Firme sbagliate, chiavi altrui, richieste vecchie o alterate.
   - Limiti, posta scaduta, uscita dalla rete.
   - Notifica con firma VAPID valida, senza contenuto e solo verso i servizi ammessi.
+- `node test/suite/chat.test.js` e `node test/suite/compiti.test.js`: i guasti (l'altro non riesce a salvare, la conferma si
+  perde, chi scrive chiude subito, file interrotto, due finestre). Con `PONTE=1` la chat gira senza il servizio sul sito.
 - `node test/suite/rete.test.js`: due browser separati. Usa il sito compilato e la vera funzione Netlify, su un
   magazzino Blobs locale.
   - Codice sbagliato rifiutato.

@@ -1,6 +1,6 @@
 import { tick } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, pdfSafe, plural } from './avvio.js';
-import { JSZip, PDFDocument, pdfDocument, rgb } from './librerie.js';
+import { JSZip, PDFDocument, pdfCondiviso, rgb } from './librerie.js';
 import { Brand } from './marchio.js';
 import { PageOrient } from './ocr-motore.js';
 import { PiiKit } from './pii.js';
@@ -351,17 +351,31 @@ export const DocInsight = (() => {
   const cache = new WeakMap(); // bytes della versione → analisi (promessa)
   const SAMPLE = 60;
   const money = /(?:€\s?)?\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g;
-  // segni nel file grezzo (senza aprirlo): firme, cifratura, allegati, moduli
+  // segni nel file grezzo (senza aprirlo): firme, cifratura, moduli XFA. Si salta da una «/» all'altra: trasformare in testo un
+  // file da 18 MB fermava la pagina 0,15 secondi a ogni modifica, proprio mentre si aspettava di vederla
   function rawMarks(bytes) {
-    const lim = 48e6;
-    const head = bytes.length > lim ? bytes.subarray(0, lim / 2) : bytes;
-    const tail = bytes.length > lim ? bytes.subarray(bytes.length - lim / 2) : null;
-    const txt = new TextDecoder('latin1').decode(head) + (tail ? new TextDecoder('latin1').decode(tail) : '');
-    return {
-      sigs: (txt.match(/\/ByteRange\s*\[/g) || []).length,
-      encrypt: /\/Encrypt\s/.test(txt),
-      xfa: /\/XFA\s/.test(txt),
-    };
+    const r = { sigs: 0, encrypt: false, xfa: false },
+      spazio = c => c === 32 || (c >= 9 && c <= 13) || c === 160,
+      dice = (p, parola) => {
+        for (let k = 0; k < parola.length; k++) if (bytes[p + k] !== parola.charCodeAt(k)) return 0;
+        return p + parola.length;
+      };
+    for (let i = bytes.indexOf(47); i >= 0; i = bytes.indexOf(47, i + 1)) {
+      const c = bytes[i + 1];
+      if (c === 66) {
+        let q = dice(i + 1, 'ByteRange');
+        if (!q) continue;
+        while (spazio(bytes[q])) q++;
+        if (bytes[q] === 91) r.sigs++;
+      } else if (c === 69 && !r.encrypt) {
+        const q = dice(i + 1, 'Encrypt');
+        r.encrypt = !!q && spazio(bytes[q]);
+      } else if (c === 88 && !r.xfa) {
+        const q = dice(i + 1, 'XFA');
+        r.xfa = !!q && spazio(bytes[q]);
+      }
+    }
+    return r;
   }
   // pagine da guardare: tutte fino a 60, altrimenti le prime, le ultime e alcune in mezzo
   function sample(n) {
@@ -414,7 +428,7 @@ export const DocInsight = (() => {
     onUpdate(f);
     let doc;
     try {
-      doc = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+      doc = await pdfCondiviso(bytes);
     } catch (e) {
       if (e?.name === 'PasswordException') f.needsPassword = true;
       f.done = true;
@@ -865,7 +879,8 @@ export const Report = (() => {
         .split('\n')
         .map(
           (l, i) =>
-            `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}</w:rPr><w:t xml:space="preserve">${esc(l)}</w:t></w:r>`,
+            `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}</w:rPr><w:t ` +
+            `xml:space="preserve">${esc(l)}</w:t></w:r>`,
         )
         .join('');
     const para = (t, { style = null, b = false, color = null, size = null, keep = false } = {}) =>
@@ -881,7 +896,8 @@ export const Report = (() => {
         tot = fr.reduce((a, c) => a + c, 0);
       const tw = fr.map(f => Math.round((inner * f) / tot));
       const cell = (t, i, { b = false, shade = null, color = null } = {}) =>
-        `<w:tc><w:tcPr><w:tcW w:w="${tw[i]}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/>${align[i] === 'r' ? '<w:jc w:val="right"/>' : align[i] === 'c' ? '<w:jc w:val="center"/>' : ''}</w:pPr>${run(t, { b, color, size: 18 })}</w:p></w:tc>`;
+        `<w:tc><w:tcPr><w:tcW w:w="${tw[i]}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}</w:tcPr><w:p><w:pPr><w:spacing ` +
+        `w:before="20" w:after="20"/>${align[i] === 'r' ? '<w:jc w:val="right"/>' : align[i] === 'c' ? '<w:jc w:val="center"/>' : ''}</w:pPr>${run(t, { b, color, size: 18 })}</w:p></w:tc>`;
       const border = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="D9D7D2"/>`).join('')}</w:tblBorders>`;
       return (
         `<w:tbl><w:tblPr><w:tblW w:w="${inner}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${tw.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
@@ -910,34 +926,59 @@ export const Report = (() => {
         );
       else if (b.table) body += table(b.table.head || [], b.table.rows || [], b.table.widths, b.table.align, b.table.marks);
     }
-    const sect = `<w:sectPr><w:pgSz w:w="${pageW}" w:h="${pageH}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
+    const sect =
+      `<w:sectPr><w:pgSz w:w="${pageW}" w:h="${pageH}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" ` +
+      `w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
     const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     const styles =
-      `${head}<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="21"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+      `${head}<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" ` +
+      `w:cs="Calibri"/><w:sz w:val="21"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing ` +
+      `w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
       `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/><w:pBdr><w:top w:val="single" w:sz="24" w:space="6" w:color="E0453A"/></w:pBdr></w:pPr><w:rPr><w:b/><w:sz w:val="38"/><w:color w:val="17181C"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="27"/><w:color w:val="17181C"/></w:rPr></w:style>` +
-      `<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="180" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="3A3C42"/></w:rPr></w:style></w:styles>`;
+      (`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing ` +
+        `w:after="80"/><w:pBdr><w:top w:val="single" w:sz="24" w:space="6" w:color="E0453A"/></w:pBdr></w:pPr><w:rPr><w:b/><w:sz ` +
+        `w:val="38"/><w:color w:val="17181C"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next ` +
+        `w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl ` +
+        `w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="27"/><w:color w:val="17181C"/></w:rPr></w:style>`) +
+      (`<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next ` +
+        `w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="180" w:after="60"/><w:outlineLvl ` +
+        `w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="3A3C42"/></w:rPr></w:style></w:styles>`);
     const zip = new JSZip();
     zip.file(
       '[Content_Types].xml',
-      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ` +
+        `ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ` +
+        `ContentType="application/xml"/><Override PartName="/word/document.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override ` +
+        `PartName="/word/styles.xml" ` +
+        `ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override ` +
+        `PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     );
     zip.file(
       '_rels/.rels',
-      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+        `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ` +
+        `Target="word/document.xml"/><Relationship Id="rId2" ` +
+        `Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" ` +
+        `Target="docProps/core.xml"/></Relationships>`,
     );
     zip.file(
       'word/_rels/document.xml.rels',
-      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
+        `Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" ` +
+        `Target="styles.xml"/></Relationships>`,
     );
     zip.file('word/styles.xml', styles);
     zip.file('word/document.xml', `${head}<w:document ${W_NS}><w:body>${body}${sect}</w:body></w:document>`);
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     zip.file(
       'docProps/core.xml',
-      `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>file360</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
+      `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+        `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ` +
+        `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:creator>file360</dc:creator><dcterms:created ` +
+        `xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
     );
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }

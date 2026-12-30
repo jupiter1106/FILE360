@@ -759,7 +759,7 @@ export async function startProteggi(stage, files) {
           ),
         ),
         sec(
-          '',
+          'Limiti per chi lo apre',
           checkbox(
             'Limita cosa si può fare',
             st.limit,
@@ -791,7 +791,8 @@ export async function startProteggi(stage, files) {
             h(
               'div',
               { class: 'muted small', style: { marginTop: '6px' } },
-              'Se la lasci vuota ne viene creata una casuale. I limiti sono rispettati da Acrobat e dai principali lettori, ma non sono una protezione assoluta: per i dati riservati usa la password di apertura.',
+              'Se la lasci vuota ne viene creata una casuale. I limiti sono rispettati da Acrobat e dai principali ' +
+                'lettori, ma non sono una protezione assoluta: per i dati riservati usa la password di apertura.',
             ),
           ),
         );

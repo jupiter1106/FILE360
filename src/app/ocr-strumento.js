@@ -1,5 +1,6 @@
 import { Scelte, advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
+import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { imagesToPdfFile } from './immagini.js';
@@ -9,8 +10,10 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
-import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed } from './ocr-revisione.js';
+import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
+import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
+import { anteprimaWord } from './word-anteprima.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ocr-strumento.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ocr-strumento');
 /* Strumento OCR: un file e più file insieme */
@@ -24,6 +27,8 @@ const OCR_LANGS = [
   ['spa', 'Spagnolo'],
 ];
 
+// (non «improve»: migliorare le pagine dipende da come sono quelle del documento)
+const DA_RICORDARE = ['langs', 'quality', 'skipText', 'auto', 'clean', 'word', 'wordImages', 'wordFont', 'fix', 'overlap'];
 export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   if (files.length > 1) return startOcrMany(stage, files, { wordMode });
   let file = files[0];
@@ -49,18 +54,25 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     overlap: 'behind',
     improve: true,
   };
+  // le scelte del passaggio che si sta cambiando: { ...st, langs, migliora: pagine, corrette: [[posto, parola]] }
+  const { langs, migliora = [], corrette = [], ...scelte } = (!wordMode && Flow.ripresa('ocr')) || {};
+  ricorda(wordMode ? 'word' : 'ocr', st, DA_RICORDARE, { fermo: Object.keys(scelte).length > 0 });
+  Object.assign(st, scelte, langs?.length ? { langs: new Set(langs) } : {});
   const QUALITY = OCR_QUALITY;
   const hasText = new Array(N).fill(null);
   const cards = [];
   const grid = h('div', { class: 'cards' });
-  for (let p = 1; p <= N; p++) {
-    const c = pageCard(doc, p);
-    c.lbl = c.el.querySelector('.page-label');
-    cards.push(c);
-    grid.append(c.el);
+  // in «PDF in Word» al posto delle schede c'è la pagina con accanto il documento Word (word-anteprima.js)
+  if (!wordMode) {
+    for (let p = 1; p <= N; p++) {
+      const c = pageCard(doc, p);
+      c.lbl = c.el.querySelector('.page-label');
+      cards.push(c);
+      grid.append(c.el);
+    }
+    // tasto destro (o pressione lunga) su una pagina: le sue azioni (menu-pagina.js)
+    suSchede(grid, doc);
   }
-  // tasto destro (o pressione lunga) su una pagina: le sue azioni (menu-pagina.js)
-  suSchede(grid, doc);
   const textInfo = h('div', { class: 'hint' }, 'Analisi delle pagine in corso…'),
     mixed = [];
   (async () => {
@@ -73,7 +85,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         hasText[p - 1] = false;
       }
       if (hasText[p - 1] && (await pageMixed(doc, p).catch(() => false))) mixed.push(p);
-      cards[p - 1].lbl.replaceChildren(
+      cards[p - 1]?.lbl.replaceChildren(
         `Pagina ${p}`,
         h(
           'div',
@@ -84,7 +96,8 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     }
     const t = hasText.filter(Boolean).length - mixed.length,
       mx = mixed.length
-        ? ` ${plural(mixed.length, 'pagina è una scansione', 'pagine sono scansioni')} con del testo aggiunto dopo: ${mixed.length === 1 ? 'si legge' : 'si leggono'} comunque, senza ripetere il testo che c’è già.`
+        ? ` ${plural(mixed.length, 'pagina è una scansione', 'pagine sono scansioni')} con del testo aggiunto dopo: ${mixed.length === 1 ? 'si legge' : 'si leggono'} ` +
+          `comunque, senza ripetere il testo che c’è già.`
         : '';
     textInfo.textContent =
       (t === 0 && !mixed.length
@@ -126,6 +139,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       now = new Set(d.improved || []),
       changed = [...new Set([...was, ...now])].filter(p => was.has(p) !== now.has(p));
     src = d;
+    word?.dimentica();
     if (!changed.every(p => imp.held.has(p))) cache.clear();
     imp.held.clear();
     spec?.stop();
@@ -162,9 +176,11 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
             // sulle miniature: le pagine già lette
             cards.forEach((c, i) => c.el.classList.toggle('pre-read', !!key && cache.isDone(i + 1, key)));
             specEl.hidden = !target;
+            word?.aggiorna();
             if (!target) return;
             const all = ready >= target;
             specEl.className = 'spec-note' + (all ? ' ok' : '');
+            specEl.dataset.breve = all ? 'già lette' : `lette ${ready}/${target}`;
             specEl.replaceChildren(
               all ? ic('check', 14, 2.6) : h('span', { class: 'jp-spin' }),
               h(
@@ -183,7 +199,11 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     spec?.stop();
     cache.clear();
   });
-  const specUpdate = (o = {}) => spec?.update(st, o);
+  const word = wordMode ? anteprimaWord({ doc, st, hasText, cache, sorgente: ensureSource }) : null;
+  const specUpdate = (o = {}) => {
+    spec?.update(st, o);
+    word?.aggiorna();
+  };
   const chips = h('div', { class: 'chips' });
   const drawChips = () =>
     chips.replaceChildren(
@@ -214,14 +234,14 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   drawQ();
   const fontSel = h(
     'select',
-    { class: 'input', onchange: () => (st.wordFont = fontSel.value) },
+    { class: 'input', onchange: () => ((st.wordFont = fontSel.value), word?.aggiorna()) },
     [['auto', 'Come nell’originale (rilevato)'], ...['Times New Roman', 'Arial', 'Calibri', 'Garamond', 'Verdana', 'Courier New'].map(f => [f, f])].map(
       ([v, l]) => h('option', { value: v, selected: v === st.wordFont }, l),
     ),
   );
   const ovSel = h(
     'select',
-    { class: 'input', onchange: () => (st.overlap = ovSel.value) },
+    { class: 'input', onchange: () => ((st.overlap = ovSel.value), word?.aggiorna()) },
     [
       ['behind', 'Dietro al testo (consigliato)'],
       ['front', 'Davanti al testo'],
@@ -230,18 +250,22 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   );
   const wordOpts = h(
     'div',
-    { class: 'stack' },
+    { class: 'stack', hidden: !wordMode && !st.word },
     h('label', { class: 'field' }, 'Carattere', fontSel),
     checkbox('Includi immagini, loghi, firme e timbri', st.wordImages, v => {
       st.wordImages = v;
       ovField.hidden = !v;
+      word?.aggiorna();
     }),
     h('label', { class: 'field' }, 'Firme e timbri sopra al testo', ovSel),
   );
   const ovField = wordOpts.lastChild;
+  ovField.hidden = !st.wordImages;
   workspace(
     stage,
-    h('div', { class: 'ws-main' }, h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${doc.name} · ${plural(N, 'pagina', 'pagine')}`)), grid),
+    word
+      ? word.main
+      : h('div', { class: 'ws-main' }, h('div', { class: 'toolbar' }, h('div', { class: 'tb-title' }, `${doc.name} · ${plural(N, 'pagina', 'pagine')}`)), grid),
     [
       improveEl,
       sec('Lingua del documento', chips, h('div', { class: 'muted small' }, 'Puoi sceglierne più di una se il testo è misto.')),
@@ -336,8 +360,10 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         'div',
         { class: 'hint' },
         wordMode
-          ? 'Le pagine con testo vengono convertite direttamente; quelle scansionate vengono prima riconosciute con l’OCR. Intestazioni, loghi, firme e timbri diventano immagini separate che puoi spostare, ridimensionare o eliminare in Word.'
-          : 'Al PDF viene aggiunto uno strato di testo invisibile perfettamente allineato: potrai cercare, selezionare e copiare. Ottieni anche il testo (.txt) e, se vuoi, il documento Word (.docx) da modificare.',
+          ? 'Le pagine con testo vengono convertite direttamente; quelle scansionate vengono prima riconosciute con ' +
+              'l’OCR. Intestazioni, loghi, firme e timbri diventano immagini separate che puoi spostare, ridimensionare o eliminare in Word.'
+          : 'Al PDF viene aggiunto uno strato di testo invisibile perfettamente allineato: potrai cercare, selezionare e ' +
+              'copiare. Ottieni anche il testo (.txt) e, se vuoi, il documento Word (.docx) da modificare.',
       ),
     ],
     [
@@ -351,6 +377,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     ],
   );
   specUpdate({ delay: 700 });
+  word?.parti();
   // l'esito del controllo: pre-trattamento automatico (con l'opzione per toglierlo) o consiglio
   imp.check.then(a => {
     if (!a || Stato.gen !== gen0) return;
@@ -363,6 +390,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
       imp.pages.add(p);
       imp.held.add(p);
     });
+    // quelle migliorate a richiesta la volta prima
+    const chieste = migliora.filter(p => p <= N && !imp.pages.has(p));
+    chieste.forEach(p => imp.pages.add(p));
     const status = h('div', { class: 'muted small' });
     const go = () => {
       status.textContent = st.improve && imp.pages.size ? 'Preparazione delle pagine migliorate…' : '';
@@ -457,11 +487,16 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
     );
     improveEl.replaceChildren(sec('Prima dell’OCR', ...kids));
     improveEl.hidden = false;
-    if (a.auto.length) go();
+    if (a.auto.length || chieste.length) go();
   });
 
   // correzioni della revisione rapida (si sommano se si rivede più volte)
-  const allFixes = new Map();
+  const allFixes = new Map(corrette);
+  // cambiare una scelta non è una modifica al documento (l'OCR parte solo con il suo pulsante): si ricorda e basta
+  if (!wordMode)
+    Flow.trackTool(() => '', {
+      save: () => JSON.stringify({ ...st, langs: [...st.langs], migliora: st.improve ? [...imp.pages] : [], corrette: [...allFixes] }),
+    });
   async function run(fixes = null) {
     if (fixes) for (const [k, v] of fixes) allFixes.set(k, v);
     let pages;
@@ -511,40 +546,23 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
         }
         await stopAll();
         const { bytes, docx, text: fullText, words, fixed, fixLog, todo } = res;
-        const ta = h('textarea', { class: 'input ocr-text', readonly: true }, fullText || '(nessun testo riconosciuto)');
+        const ta = h('textarea', { class: 'input ocr-text', readonly: true, 'aria-label': 'Testo riconosciuto' }, fullText || '(nessun testo riconosciuto)');
         // revisione rapida: le parole incerte (escluse quelle già corrette a mano)
         const unc = (await ocrUncertain(cache, st, todo)).filter(x => !allFixes.has(x.key));
         const manual = fixLog.filter(x => x.manual).length,
           learnedN = fixLog.filter(x => x.learned).length;
         const reviewEl = unc.length
-          ? h(
-              'div',
-              { class: 'rv-cta' },
-              ic('eye', 18),
-              h(
-                'div',
-                { class: 'grow' },
-                h('b', {}, `${plural(unc.length, 'parola incerta', 'parole incerte')}`),
-                h('div', { class: 'muted small' }, 'Controllale in un minuto: vedi il pezzo di pagina accanto alla parola letta.'),
-              ),
-              h(
-                'button',
-                {
-                  class: 'btn sm primary rv-open',
-                  onclick: () =>
-                    openOcrReview({
-                      doc: source,
-                      st,
-                      cache,
-                      items: unc,
-                      onApply: fx => {
-                        closeAllModals();
-                        run(fx);
-                      },
-                    }),
+          ? richiamoRevisione(unc, () =>
+              openOcrReview({
+                doc: source,
+                st,
+                cache,
+                items: unc,
+                onApply: fx => {
+                  closeAllModals();
+                  run(fx);
                 },
-                'Rivedi',
-              ),
+              }),
             )
           : null;
         showResult(
@@ -576,6 +594,9 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
                 manual ? `${plural(manual, 'correzione tua applicata', 'correzioni tue applicate')}.` : '',
                 learnedN ? `${plural(learnedN, 'errore di lettura già corretto', 'errori di lettura già corretti')} con le correzioni ricordate.` : '',
                 docx?.stats?.tables ? `${plural(docx.stats.tables, 'tabella ricostruita', 'tabelle ricostruite')} nel Word.` : '',
+                docx?.stats?.kinds?.Tabella
+                  ? `${plural(docx.stats.kinds.Tabella, 'tabella troppo fitta per essere letta bene è rimasta', 'tabelle troppo fitte per essere lette bene sono rimaste')} un’immagine nel Word.`
+                  : '',
               ]
                 .filter(Boolean)
                 .join(' ') || null,
@@ -819,6 +840,7 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
     overlap: 'behind',
     improve: true,
   };
+  ricorda(wordMode ? 'word' : 'ocr', st, DA_RICORDARE);
   const rows = docs.map(d => batchRow(d.name, `${plural(d.numPages, 'pagina', 'pagine')} · ${fmtSize(d.size)}`, batchThumb(d)));
   const chips = h('div', { class: 'chips' });
   const drawChips = () =>
@@ -966,7 +988,8 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
           // le pagine sostituite dal pre-trattamento (foto ritagliate e schiarite, bordi scuri coperti di bianco): va detto
           note: batchNote(outs.length, errors, [
             impTot
-              ? `${plural(impTot, 'pagina migliorata', 'pagine migliorate')} prima del riconoscimento (foto ritagliate e schiarite, bordi scuri e pagina accanto coperti di bianco): nei file ottenuti ci sono le pagine migliorate.`
+              ? `${plural(impTot, 'pagina migliorata', 'pagine migliorate')} prima del riconoscimento (foto ritagliate e ` +
+                `schiarite, bordi scuri e pagina accanto coperti di bianco): nei file ottenuti ci sono le pagine migliorate.`
               : '',
             fixedTot ? `${plural(fixedTot, 'pagina raddrizzata', 'pagine raddrizzate')} automaticamente.` : '',
           ]),

@@ -14,6 +14,7 @@ export const statoOscura = () => ({
   keyOf: undefined,
   quietAdd: undefined,
   outside: undefined,
+  fuori: undefined, // promessa: controllo di commenti, collegamenti e allegati ancora in corso
   MODELS: undefined,
   pickOn: undefined,
   soloCat: null, // le categorie chieste da un comando di Ctrl+K
@@ -52,4 +53,9 @@ export const statoOscura = () => ({
   drawHint: undefined,
   run: undefined,
   redactAuto: undefined,
+  metti: undefined,
+  com: undefined,
+  rifai: undefined,
+  simili: undefined,
+  tenute: undefined,
 });

@@ -1,5 +1,22 @@
-import { Moduli, Stato, canvasToBytes, carica, closeAllModals, download, fmtSize, loadImage, modal, plural, seg, segnala, stripExt, toast } from './avvio.js';
-import { Ads, Flow, Preview } from './documento-attivo.js';
+import {
+  Moduli,
+  Stato,
+  canvasToBytes,
+  carica,
+  closeAllModals,
+  download,
+  fmtSize,
+  loadImage,
+  modal,
+  plural,
+  seg,
+  segnala,
+  stampa,
+  stampabile,
+  stripExt,
+  toast,
+} from './avvio.js';
+import { Ads, Flow, Preview, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, IS_SITE, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
@@ -157,14 +174,6 @@ export function reteBtn(outs, size) {
 
 /* «Stampa»: il file prodotto va alla stampante senza scaricarlo (PDF vettoriale sul computer, pagine come immagini
    sul telefono; le immagini una per foglio). Word, Excel, ZIP… non hanno il pulsante. */
-const stampabile = o =>
-  !!o?.bytes?.length &&
-  (/\.(pdf|png|jpe?g|webp|gif|svg)$/i.test(o.name || '') || /^(application\/pdf|image\/(png|jpeg|webp|gif|svg\+xml))$/.test(o.type || ''));
-const stampa = o =>
-  carica('stampaFile').then(
-    ({ stampaFile }) => stampaFile(o),
-    e => Errors.show(e),
-  );
 function stampaBtn(o, size) {
   if (!stampabile(o)) return null;
   return h(
@@ -175,15 +184,33 @@ function stampaBtn(o, size) {
   );
 }
 
+// «Stampa tutto»: più file prodotti insieme (un documento diviso) vanno alla stampante con un clic solo
+function stampaTuttoBtn(outs) {
+  const n = outs.filter(stampabile).length;
+  if (n < 2) return null;
+  const tutti = n === outs.length;
+  return h(
+    'button',
+    {
+      class: 'btn res-print res-print-all',
+      title: `Stampa ${tutti ? 'tutti' : ''} i ${n} file uno dietro l’altro (Ctrl+P)`.replace('  ', ' '),
+      onclick: () => stampa(outs),
+    },
+    ic('print', 16),
+    tutti ? 'Stampa tutto' : `Stampa i ${n} PDF e immagini`,
+  );
+}
+
 export function showResultNow(
   outputs,
-  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false } = {},
+  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false, _riportato = null } = {},
 ) {
   // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
-  const fr = typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false };
+  const fr =
+    _riportato || (typeof Flow !== 'undefined' && !_fromJob ? Flow.onResult(outputs, { primary: version ?? primary }) : { captured: false, pushed: false });
   if (fr.captured) return;
   // nel progetto: i risultati (il PDF che è diventato una nuova versione del documento c'è già, tra le versioni)
-  if (typeof Projects !== 'undefined')
+  if (typeof Projects !== 'undefined' && !_riportato)
     try {
       const vb = fr.pushed && Flow.exportSession()?.versions;
       const curLen = vb ? vb[vb.length - 1].bytes.length : -1;
@@ -208,6 +235,14 @@ export function showResultNow(
   ) {
     if (fr.pushed) SL.nuovaVersione();
     else toast('Il documento era già a posto: nessuna nuova versione');
+    return;
+  }
+  // si stava cambiando un passaggio: prima si rifanno quelli dopo, e la finestra mostra il documento finito
+  if (fr.pushed && docAttivo.S?.riportare) {
+    const poi = o => showResultNow(o, { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } });
+    carica('Passaggi')
+      .then(m => m.Passaggi.finestra(outputs, poi))
+      .catch(e => Errors.show(e));
     return;
   }
   // prima/dopo: il PDF prodotto confrontato con quello di partenza (strumenti che cambiano l'aspetto delle pagine)
@@ -236,7 +271,7 @@ export function showResultNow(
       : null;
   // ritocco del documento aperto: niente finestra, solo un avviso con «Scarica» e «Annulla»
   // ritocco del documento aperto: si vede sempre il risultato (anteprima e download); chiusa la finestra si continua sulla nuova versione
-  const reload = fr.quick || (reloadAfter && fr.pushed) ? Flow.reloader(reloadAfter) : null;
+  const reload = fr.quick || fr.riportato || (reloadAfter && fr.pushed) ? Flow.reloader(reloadAfter || fr.riportato) : null;
   if (fr.unchanged && !title) title = 'Il file era già a posto';
   const multi = outputs.length > 1 && primary == null;
   // nomi: quelli di sempre, oppure letti dal contenuto; ognuno si può correggere con un clic
@@ -337,7 +372,7 @@ export function showResultNow(
     !multi && typeof Preview !== 'undefined' && Preview.can(o0)
       ? h('button', { class: 'btn res-preview', onclick: () => Preview.open(o0) }, ic('eye', 16), 'Anteprima')
       : null,
-    !multi ? stampaBtn(o0, '') : null,
+    multi ? stampaTuttoBtn(outputs) : stampaBtn(o0, ''),
     !multi ? cmpBtn(o0, true) : null,
     reteBtn(multi ? outputs : [o0], ''),
     wordOut
@@ -412,7 +447,7 @@ export function showResultNow(
         { class: 'res-foot' },
         (() => {
           const st = fr.pushed && Flow.state ? Flow.state() : null;
-          if (!st || st.n < 2)
+          if (!st || st.prima < 0)
             return h('span', { class: 'muted' }, fr.pushed ? 'Chiudendo resti sul documento aggiornato.' : 'Puoi chiudere: il file resta nel progetto.');
           return h(
             'span',
@@ -423,12 +458,12 @@ export function showResultNow(
                 class: 'btn sm ghost flow-undo',
                 onclick: () => {
                   closeAllModals();
-                  Flow.resumeVersion(st.n - 2);
-                  toast(`Tornato alla versione ${st.n - 1}`);
+                  Flow.resumeVersion(st.prima);
+                  toast(`Tornato a «${st.labels[st.prima]}»`);
                 },
               },
               ic('undo', 15),
-              `Torna alla v${st.n - 1}`,
+              `Torna a «${st.labels[st.prima]}»`,
             ),
           );
         })(),
@@ -460,12 +495,12 @@ export function showResultNow(
     ],
     { width: 560, cls: 'res', onClose: () => reload && !navigating && reload() },
   ));
-  // Ctrl+P stampa il file prodotto, non la finestra di file360
-  if (!multi && stampabile(o0))
+  // Ctrl+P stampa il file prodotto (o tutti), non la finestra di file360
+  if (multi ? outputs.some(stampabile) : stampabile(o0))
     m.box.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        stampa(o0);
+        stampa(multi ? outputs : o0);
       }
     });
   if (stat && stat.celebrate) resConfetti(m.box);

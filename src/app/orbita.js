@@ -3,7 +3,7 @@ import { Flow } from './documento-attivo.js';
 import { IS_SITE, IS_TOUCH, h, ic } from './fondamenta.js';
 import { INTENTS, PROFILES, Prefs, dropOpens, favStar, foldText, homeSearch } from './home.js';
 import { nav, onLeave } from './navigazione.js';
-import { Cmd, Favs } from './preferiti-comandi.js';
+import { Cmd, Favs, Recents } from './preferiti-comandi.js';
 import { Scoperta } from './scoperta.js';
 import { urlFor } from './sito-pagine.js';
 import { TOOLS } from './strumenti-elenco.js';
@@ -163,25 +163,35 @@ export const Orbita = (() => {
   // con le animazioni spente ogni scena si ferma sul suo istante più chiaro (secondi dall'inizio del ciclo di 4,4 s):
   // scelti guardando ogni scena in sei istanti; quasi sempre 2,9 s, quando il risultato è completo e si legge tutto
   const FERMO = { ordina: 4.0 };
-  // ogni scena (260×120) si adatta allo spazio vero del suo riquadro, in larghezza E in altezza, con un margine:
-  // non va mai sotto il bordo del blocco, nemmeno con le parti che si muovono
-  const W = 260,
-    H = 120,
-    MARGINE = 28;
-  const scala = el => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 10 || r.height < 10) return;
-    const k = Math.max(0.6, Math.min(1.7, (r.width - MARGINE) / W, (r.height - MARGINE) / H));
-    el.style.setProperty('--s', k.toFixed(3));
+  // ogni scena è disegnata su 260×120, ma il disegno vero può essere più stretto o sporgere: data-b del .o-ic dice dove
+  // arriva in tutto il ciclo (sinistra, alto, destra, basso; lo controlla la prova «scene»). La scala lo fa stare intero nel
+  // riquadro, in larghezza E in altezza, e --x/--y lo centrano. Nessuna scala minima: sul telefono tagliava le scene
+  const MARGINE = 16;
+  // la misura arriva da ResizeObserver (borderBoxSize): getBoundingClientRect dopo una scrittura di --s faceva
+  // ricalcolare lo stile a ogni scena (12 volte di fila al ritorno alla home)
+  const scala = (el, b) => {
+    const w = b ? b.inlineSize : el.offsetWidth,
+      h = b ? b.blockSize : el.offsetHeight;
+    if (w < 10 || h < 10) return;
+    const [x0, y0, x1, y1] = (el.firstElementChild?.dataset.b || '0,0,260,120').split(',');
+    const v = Math.min(1.7, (w - MARGINE) / (x1 - x0), (h - MARGINE) / (y1 - y0)).toFixed(3);
+    if (el.style.getPropertyValue('--s') === v) return;
+    el.style.setProperty('--s', v);
+    el.style.setProperty('--x', 130 - (+x0 + +x1) / 2 + 'px');
+    el.style.setProperty('--y', 60 - (+y0 + +y1) / 2 + 'px');
   };
-  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target))) : null;
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => scala(e.target, e.borderBoxSize?.[0]))) : null;
   function riempi(el) {
     if (el.dataset.ill === '1') return;
     el.dataset.ill = '1';
     // le scene arrivano col loro modulo (dati, fuori dall'avvio): a pagina ferma sono già lì, si riempiono quando la scheda si avvicina
     const metti = ill => {
       const html = ill[el.dataset.id];
-      if (html) el.innerHTML = html;
+      if (!html) return;
+      el.innerHTML = html;
+      // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
+      if (ro) ro.observe(el);
+      else scala(el);
     }; // testo fisso del programma, nessun dato dell'utente
     if (Moduli.ORBITA_ILL) metti(Moduli.ORBITA_ILL);
     else
@@ -189,9 +199,6 @@ export const Orbita = (() => {
         .then(m => metti(m.ORBITA_ILL))
         .catch(() => {});
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's'); // il fotogramma da mostrare se le animazioni sono spente
-    // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
-    if (ro) ro.observe(el);
-    else scala(el);
   }
   function osserva(root) {
     const els = root.querySelectorAll('.orb-il:not([data-ill="1"])');
@@ -214,7 +221,7 @@ export const Orbita = (() => {
     els.forEach(el => io.observe(el));
     // le scene si muovono solo quando si vedono: fuori dallo schermo restano ferme (meno lavoro per il computer)
     vista = vista || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-vista', e.isIntersecting)), { rootMargin: '80px 0px' });
-    root.querySelectorAll('.orb-il, .orb-persp').forEach(el => vista.observe(el));
+    root.querySelectorAll('.orb-persp').forEach(el => vista.observe(el));
   }
 
   /* ---------- un riquadro ---------- */
@@ -392,19 +399,32 @@ export const Orbita = (() => {
     const giri = () => stage.getAnimations({ subtree: true }).filter(a => /orb-spin|orb-counter/.test(a.animationName || ''));
     let vel = 1,
       raf = 0,
-      inVista = true;
+      inVista = true,
+      fermo = false;
     // fuori dallo schermo l'orbita si ferma (nessun lavoro per ciò che non si vede) e riparte dov'era quando torna
     if (typeof IntersectionObserver !== 'undefined')
-      new IntersectionObserver(([e]) => {
+      (stage.io = new IntersectionObserver(([e]) => {
         inVista = e.isIntersecting;
         giri().forEach(a => {
-          if (!inVista) a.pause();
+          if (!inVista || fermo) a.pause();
           else if (vel > 0.002) {
             a.playbackRate = vel;
             a.play();
           }
         });
-      }).observe(stage);
+      })).observe(stage);
+    // ferma o fa ripartire i giri da fuori (la ricerca, mentre si scrive): il CSS non basta, perché dopo play() le
+    // animazioni non ascoltano più animation-play-state
+    stage.fermo = si => {
+      fermo = si;
+      giri().forEach(a => {
+        if (si) a.pause();
+        else if (inVista && vel > 0.002) {
+          a.playbackRate = vel;
+          a.play();
+        }
+      });
+    };
     function verso(meta, durata) {
       cancelAnimationFrame(raf);
       const da = vel,
@@ -414,7 +434,7 @@ export const Orbita = (() => {
         vel = meta;
         return;
       }
-      if (meta > 0 && inVista)
+      if (meta > 0 && inVista && !fermo)
         L.forEach(a => {
           if (a.playState === 'paused') {
             a.playbackRate = Math.max(vel, 0.001);
@@ -502,7 +522,7 @@ export const Orbita = (() => {
               document.getElementById('orb-top')?.scrollIntoView({ behavior: 'smooth' });
             },
           },
-          'I più usati',
+          titoloTop(primi().miei),
         ),
         h('span', { 'aria-hidden': 'true' }, '·'),
         h(
@@ -574,21 +594,34 @@ export const Orbita = (() => {
     );
   }
 
-  /* ---------- i più usati ---------- */
+  /* ---------- i più usati ----------
+     Chi torna trova per primi i suoi: i preferiti, poi quelli aperti di recente, e i più usati da tutti a riempire. L'ordine
+     dei recenti è quello fisso delle categorie, non quello d'uso: le schede non si spostano a ogni ritorno. */
+  const TUOI = 3; // da quanti strumenti suoi il titolo dice «I tuoi strumenti»
+  function primi() {
+    const pref = typeof Favs !== 'undefined' ? Favs.list().filter(esiste) : [];
+    const ordine = CAT.flatMap(c => c[5]);
+    const rec = (typeof Recents !== 'undefined' ? Recents.get() : []).filter(id => esiste(id) && !pref.includes(id));
+    const suoi = [...pref, ...rec.slice(0, Math.max(0, TOP.length - pref.length)).sort((a, b) => ordine.indexOf(a) - ordine.indexOf(b))];
+    const comuni = TOP.map(([id]) => id).filter(id => esiste(id) && !suoi.includes(id));
+    return { ids: [...suoi, ...comuni].slice(0, TOP.length), miei: suoi.length >= TUOI };
+  }
+  const titoloTop = miei => (miei ? 'I tuoi strumenti' : 'I più usati');
   function top() {
+    const { ids, miei } = primi();
     const box = h(
       'section',
-      { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h' },
+      { class: 'orb-sec', id: 'orb-top', 'aria-labelledby': 'orb-top-h', dataset: { ids: ids.join() + (miei ? '+' : '') } },
       h(
         'div',
         { class: 'orb-sec-h' },
-        h('h2', { id: 'orb-top-h' }, 'I più usati'),
+        h('h2', { id: 'orb-top-h' }, titoloTop(miei)),
         h('p', {}, 'Ogni riquadro mostra cosa succede al tuo file. Clicca per aprire lo strumento, oppure trascinaci sopra il file.'),
       ),
       h(
         'div',
         { class: 'orb-bento' },
-        TOP.filter(([id]) => esiste(id)).map(([id, sz]) => riquadro(id, sz)),
+        ids.map((id, i) => riquadro(id, TOP[i][1])),
       ),
     );
     return box;
@@ -608,10 +641,9 @@ export const Orbita = (() => {
     if (!VISTA.att) VISTA.att = atts[0]?.[0];
     const cats = CAT.map(c => [c, c[5].filter(esiste)]).filter(([, L]) => L.length);
     // una sezione per categoria e una per attività: si mostra quella scelta; con la ricerca, tutte quelle che trovano qualcosa.
-    // Le schede (il lavoro più grande della home) si costruiscono quando servono: subito quelle della sezione che si vede,
-    // le altre una sezione alla volta nei momenti liberi, oppure all'istante se si cambia sezione o si cerca. Solo alla prima
-    // apertura, quando la pagina sta ancora partendo: ai ritorni si costruisce tutto insieme (a pezzi lo stile della
-    // pagina andrebbe ricalcolato a ogni pezzo)
+    // Le schede (il lavoro più grande della home) si costruiscono quando servono: subito quelle della sezione che si vede, le
+    // altre quando la si sceglie (già col mouse sopra) o quando si cerca. Costruite tutte e nascoste, erano 2.600 elementi su
+    // 4.300 e a ogni ritorno alla home il browser ne ricalcolava lo stile
     const gruppi = [
       ...cats.map(([c, L]) => ({ k: 'cat:' + c[0], nome: c[1], L, lista: true })),
       ...atts.map(p => ({ k: 'att:' + p[0], nome: p[1], L: p[3].filter(esiste), lista: false })),
@@ -641,20 +673,6 @@ export const Orbita = (() => {
         });
       g.bento.append(g.frag);
       g.frag = null;
-    };
-    const libero = window.requestIdleCallback || (f => setTimeout(f, 60));
-    // nei momenti liberi una sezione alla volta; quando sono pronte tutte, entrano nella pagina in un passo solo
-    const avanti = () => {
-      if (!box.isConnected) return;
-      const g = gruppi.find(x => !x.fatto && !x.frag);
-      if (g) {
-        prepara(g);
-        libero(avanti, { timeout: 3000 });
-        return;
-      }
-      gruppi.forEach(riempiGruppo);
-      box.dataset.pieno = '1';
-      osserva(box);
     };
     const titolo = h('h3', {}),
       conta = h('span', {});
@@ -735,6 +753,7 @@ export const Orbita = (() => {
                     class: 'orb-cat' + (c[0] === VISTA.cat ? ' on' : ''),
                     style: { '--c': HUE[c[3]] },
                     'aria-selected': String(c[0] === VISTA.cat),
+                    onpointerenter: () => prepara(gruppi.find(g => g.k === 'cat:' + c[0])),
                     onclick: () => {
                       VISTA.cat = c[0];
                       mostra();
@@ -758,6 +777,7 @@ export const Orbita = (() => {
                     dataset: { k: 'a:' + p[0] },
                     class: 'orb-act' + (p[0] === VISTA.att ? ' on' : ''),
                     'aria-selected': String(p[0] === VISTA.att),
+                    onpointerenter: () => prepara(gruppi.find(g => g.k === 'att:' + p[0])),
                     onclick: () => {
                       VISTA.att = p[0];
                       mostra();
@@ -771,17 +791,12 @@ export const Orbita = (() => {
             ),
       );
       if (chi) box.querySelector(`[data-k="${chi}"]`)?.focus({ preventScroll: true });
-      osserva(box);
-    }
-    if (tutti.prima) {
-      gruppi.forEach(riempiGruppo);
-      box.dataset.pieno = '1';
+      if (box.isConnected) osserva(box);
     }
     mostra();
-    if (!tutti.prima) {
-      tutti.prima = true;
-      libero(avanti, { timeout: 3000 });
-    }
+    box.dataset.pieno = '1'; // pronta: lo aspettano le prove
+    // la pagina già scritta per i motori di ricerca (tools/prerender.js) porta i collegamenti a tutti gli strumenti
+    box.addEventListener('completa', () => gruppi.forEach(g => g.lista && riempiGruppo(g)));
     // ricerca dal vivo (la casella è nell'orbita): le parole restringono l'elenco su tutte le categorie
     queueMicrotask(() => {
       const input = document.querySelector('.orb-hero .home-search-input');
@@ -797,7 +812,21 @@ export const Orbita = (() => {
               () => {},
             );
       input?.addEventListener('focus', sinonimi, { once: true });
+      // mentre si scrive orbita e logo si fermano: ogni tasto ricalcola lo stile e con loro in moto Chrome ricalcolava
+      // anche le loro animazioni a ogni ricalcolo; ripartono un secondo dopo l'ultimo tasto
+      let ferma = 0;
+      const fermi = si => {
+        const persp = input.closest('.orb-hero')?.querySelector('.orb-persp');
+        [persp, document.querySelector('.topbar')].forEach(x => x?.classList.toggle('o-ferma', si));
+        persp?.fermo?.(si); // fermo è di .orb-persp (la «stage» di hero())
+      };
       input?.addEventListener('input', () => {
+        if (!ferma) fermi(true);
+        clearTimeout(ferma);
+        ferma = setTimeout(() => {
+          ferma = 0;
+          fermi(false);
+        }, 1000);
         const words = foldText(input.value)
           .split(/\s+/)
           .filter(w => w.length > 1);
@@ -815,15 +844,17 @@ export const Orbita = (() => {
         box.querySelectorAll('.tl-w').forEach(w => {
           const q = qDi(w),
             ok = words.every(x => q.includes(x));
-          w.hidden = !ok;
+          if (w.hidden === ok) w.hidden = !ok; // solo ciò che cambia: un attributo riscritto uguale ricalcola lo stesso
           if (ok) shown++;
         });
         box.querySelectorAll('.orb-grp').forEach(s => {
-          s.hidden = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])');
+          const via = !s.classList.contains('tcat') || !s.querySelector('.tl-w:not([hidden])');
+          if (s.hidden !== via) s.hidden = via;
         });
-        titolo.textContent = 'Risultati';
-        conta.textContent = plural(shown, 'servizio', 'servizi');
-        none.hidden = !!shown;
+        const quanti = plural(shown, 'servizio', 'servizi');
+        if (titolo.textContent !== 'Risultati') titolo.textContent = 'Risultati';
+        if (conta.textContent !== quanti) conta.textContent = quanti;
+        if (none.hidden !== !!shown) none.hidden = !!shown;
         if (!shown)
           none.replaceChildren(
             'Nessuno strumento con queste parole. ',
@@ -866,13 +897,22 @@ export const Orbita = (() => {
     };
     setTimeout(() => requestAnimationFrame(f), 1200);
   }
+  let gia = false;
   function home() {
     leggera();
-    // «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti l'apertura
-    // della home non diventa un'attesa lunga, e il primo schermo è identico
-    const posto = h('div', { class: 'orb-tutti-posto' });
+    // la prima volta «Tutti i servizi» (sotto la piega) si costruisce subito dopo, in un passo a sé: sui telefoni lenti
+    // l'apertura non diventa un'attesa lunga, e il primo schermo è identico. Ai ritorni entra insieme al resto: la pagina ha
+    // subito la sua altezza, il browser torna una volta sola al punto di prima e le scene in alto non si preparano per niente
+    const ritorno = gia;
+    gia = true;
+    const posto = ritorno ? tutti() : h('div', { class: 'orb-tutti-posto' });
     const parts = [hero(), rete(), top(), posto].filter(Boolean);
-    requestAnimationFrame(() => parts.forEach(p => p.isConnected && p !== posto && osserva(p)));
+    const guarda = () => parts.forEach(p => p.isConnected && osserva(p));
+    if (ritorno) {
+      requestAnimationFrame(() => requestAnimationFrame(guarda));
+      return parts;
+    }
+    requestAnimationFrame(guarda);
     setTimeout(() => {
       if (!posto.isConnected) return;
       const t = tutti();
@@ -885,30 +925,41 @@ export const Orbita = (() => {
   let barra = null;
   function scura(hero) {
     barra?.();
-    document.body.classList.add('orb-dark');
     // in cima la barra è trasparente sul cielo; scorrendo diventa di vetro; finito il cielo (non la sua sfumatura
     // verso la pagina) torna quella di sempre
+    // le classi stanno sulla barra: su <body> ricalcolavano lo stile di ogni link e pulsante della pagina
+    const tb = document.querySelector('.topbar');
+    if (!tb) return;
     let raf = 0;
     const misura = () => {
       raf = 0;
-      if (!hero.isConnected) return;
+      // la home tenuta da parte non si misura: chiederle lo stile la ricalcolava tutta, nascosta, appena aperto lo strumento
+      if (!hero.isConnected || hero.closest('.riposo')) return;
       const r = hero.getBoundingClientRect(),
         sfuma = parseFloat(getComputedStyle(hero, '::before').height) || 0;
-      document.body.classList.toggle('orb-cima', r.top > -6);
-      document.body.classList.toggle('orb-dark', r.bottom - sfuma * 0.6 > 70);
+      tb.classList.toggle('orb-cima', r.top > -6);
+      tb.classList.toggle('orb-via', tb.getBoundingClientRect().bottom < 0); // barra fuori dallo schermo: il logo si ferma
+      tb.classList.toggle('orb-dark', r.bottom - sfuma * 0.6 > 70);
     };
     const cima = () => {
       if (!raf) raf = requestAnimationFrame(misura);
     };
-    document.body.classList.add('orb-cima');
-    cima();
+    // tornando in mezzo alla pagina il cielo non c'è: metterlo e toglierlo subito ricalcolava due volte lo stile di tutto
+    if (hero.isConnected && hero.getBoundingClientRect().bottom <= 0) misura();
+    else {
+      tb.classList.add('orb-dark', 'orb-cima');
+      cima();
+    }
     document.addEventListener('scroll', cima, { capture: true, passive: true });
     addEventListener('resize', cima);
     // le transizioni della barra partono solo dopo il primo disegno: aprendo la home non c'è il lampo chiaro
-    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('orb-viva')));
+    let viva = requestAnimationFrame(() => (viva = requestAnimationFrame(() => tb.classList.add('orb-viva'))));
     const ro2 = 'ResizeObserver' in window ? new ResizeObserver(cima) : null;
     ro2?.observe(hero);
     barra = () => {
+      // la home resta nella pagina, nascosta: una misura già in coda ridarebbe alla barra le scritte bianche del cielo
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(viva);
       document.removeEventListener('scroll', cima, { capture: true });
       removeEventListener('resize', cima);
       ro2?.disconnect();
@@ -916,7 +967,7 @@ export const Orbita = (() => {
     onLeave(() => {
       barra?.();
       barra = null;
-      document.body.classList.remove('orb-dark', 'orb-cima', 'orb-viva');
+      tb.classList.remove('orb-dark', 'orb-cima', 'orb-viva', 'orb-via');
     });
   }
 
@@ -1108,5 +1159,35 @@ export const Orbita = (() => {
     onLeave(() => mo.disconnect());
     return work.parentNode === hero;
   }
-  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, vista: VISTA };
+  // la home va da parte (mettiInMain): nessun osservatore la guarda mentre è nascosta (le loro misure e getAnimations
+  // costringevano il browser a ricalcolarne lo stile, 1.100 elementi)
+  function riposa(casa) {
+    casa.querySelectorAll('.orb-il').forEach(el => {
+      io?.unobserve(el);
+      ro?.unobserve(el);
+    });
+    casa.querySelectorAll('.orb-persp').forEach(el => {
+      vista?.unobserve(el);
+      el.io?.unobserve(el);
+    });
+  }
+  // ritorno alla home tenuta da parte (showHome): si rifà solo «I più usati» se è cambiato (preferiti, aperti di recente) e
+  // si tolgono i bollini «Nuovo» degli strumenti visti nel frattempo
+  function ritorna(casa) {
+    requestAnimationFrame(() => {
+      osserva(casa);
+      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => ro?.observe(el));
+      casa.querySelectorAll('.orb-persp').forEach(el => el.io?.observe(el));
+    });
+    const vecchio = casa.querySelector('#orb-top'),
+      { ids, miei } = primi();
+    if (vecchio && vecchio.dataset.ids !== ids.join() + (miei ? '+' : '')) {
+      const n = top();
+      vecchio.replaceWith(n);
+      requestAnimationFrame(() => n.isConnected && osserva(n));
+    }
+    if (typeof Scoperta !== 'undefined')
+      casa.querySelectorAll('.nuovo-b').forEach(b => Scoperta.nuovo(b.dataset.id) || Scoperta.aggiornato(b.dataset.id) || b.remove());
+  }
+  return { home, hero, rete, top, tutti, riempi, scura, posa, funzioni, riposa, ritorna, vista: VISTA };
 })();

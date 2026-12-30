@@ -41,7 +41,9 @@ export const CAN_PICK_DIR = !IS_IOS && 'webkitdirectory' in document.createEleme
 export function ic(name, size = 20, sw = 1.9) {
   const s = document.createElement('span');
   s.className = 'ic';
-  s.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  s.innerHTML =
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
   return s;
 }
 /* lo stile di un modulo rimandato (src/stile/moduli/*.css, fase 3.3): la home non lo scarica né lo legge. Il modulo lo

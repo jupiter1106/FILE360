@@ -1,13 +1,12 @@
-import { HelpOnDemand, Stato, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
+import { HelpOnDemand, Moduli, carica, clamp, loadLib, modal, saveDoc, stripExt, toast } from './avvio.js';
 import { docAttivo } from './documento-attivo.js';
 import { codedError } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy } from './lavori.js';
-import { PDFDocument, pdfDocument, rgb } from './librerie.js';
-import { handoff, onLeave } from './navigazione.js';
+import { PDFDocument, pdfCondiviso, pdfDocument, rgb } from './librerie.js';
+import { onLeave } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { showResultNow } from './risultato.js';
-import { SEO, TOOLS } from './strumenti-elenco.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-attrezzi-pdf.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-attrezzi-pdf');
 /* file360 · attrezzi comuni degli strumenti PDF (apertura, intervalli di pagine, caratteri, linee di base, lavori in parallelo): arrivano con gli strumenti */
@@ -299,50 +298,12 @@ export function confirmDlg(msg, { ok = 'Continua', cancel = 'Annulla' } = {}) {
   });
 }
 
-/* «cosa fare dopo» quando il risultato non è il documento aperto: i passi più probabili, gli altri a richiesta */
-function resNext(pdfOut, onGo) {
-  const all = Object.entries(TOOLS)
-    .filter(([id, t]) => id !== Stato.strumento && t.pdfIn !== false && t.chain !== false)
-    .map(([id]) => id);
-  const rel = ((typeof SEO !== 'undefined' && SEO.P[Stato.strumento]?.rel) || []).filter(t => all.includes(t));
-  const first = [...new Set([...rel, ...['comprimi', 'unisci', 'modifica', 'pdfa', 'oscura', 'proteggi'].filter(t => all.includes(t))])].slice(0, 5),
-    rest = all.filter(t => !first.includes(t));
-  const chip = id =>
-    h(
-      'button',
-      {
-        class: 'chip',
-        style: { '--hue': TOOLS[id].hue },
-        onclick: () => {
-          onGo();
-          handoff(id, new File([pdfOut.bytes], pdfOut.name, { type: 'application/pdf' }));
-        },
-      },
-      ic(TOOLS[id].icon, 14),
-      TOOLS[id].short,
-    );
-  const box = h('div', { class: 'chips' }, first.map(chip));
-  if (rest.length)
-    box.append(
-      h(
-        'button',
-        {
-          class: 'chip more',
-          onclick: e => {
-            e.currentTarget.replaceWith(...rest.map(chip));
-          },
-        },
-        `Altri ${rest.length}…`,
-      ),
-    );
-  return h('div', { class: 'res-next' }, h('div', { class: 'sec-t' }, 'Cosa fare dopo'), box);
-}
-
 /* ---------- file loading ---------- */
 let DOC_SEQ = 0;
 
 export async function openPdf(file) {
-  let bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
+  const aperto = file._aperto; // il documento aperto: niente rilettura
+  let bytes = aperto || (file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer()));
   if (!bytes.length) throw codedError(`«${file.name}» è vuoto (0 byte): prova a salvarlo di nuovo sul computer.`, 'INVALID');
   // file firmato digitalmente (.p7m, .tsd, .m7m): si usa il PDF contenuto
   if (bytes[0] === 0x30 || !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) {
@@ -379,7 +340,7 @@ export async function openPdf(file) {
   }
   let pdfjs;
   try {
-    pdfjs = await pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    pdfjs = await (bytes === aperto ? pdfCondiviso(bytes) : pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise);
   } catch (e) {
     const n = e && e.name;
     if (n === 'PasswordException') throw codedError(`«${file.name}» è protetto da password: rimuovi prima la protezione.`, 'PASSWORD');
@@ -396,6 +357,7 @@ export async function openPdf(file) {
     console.error(e);
     throw new Error(`Impossibile leggere «${file.name}»: ${(e && e.message) || e}. Prova ad aprire file360 direttamente in Chrome, Edge o Firefox.`);
   }
+  if (bytes === aperto && file._strumento) onLeave(() => pdfjs.destroy());
   return { id: ++DOC_SEQ, file, name: file.name, base: stripExt(file.name), size: bytes.length, bytes, pdfjs, numPages: pdfjs.numPages };
 }
 
@@ -505,11 +467,17 @@ export function scorriAiBordi() {
     }
     return document.scrollingElement || document.documentElement;
   };
+  // l'anteprima ferma in alto (visore.js) copre la cima della finestra: il bordo è sotto di lei
+  const sotto = () => {
+    const a = document.querySelector('.side [data-sort]') && document.querySelector('.ws[data-ferma=""] > .ws-main');
+    const giu = a ? a.getBoundingClientRect().bottom : 0;
+    return giu < innerHeight * 0.75 ? giu : 0;
+  };
   const passo = () => {
     raf = 0;
     if (y == null || !sc) return;
     const radice = sc === document.scrollingElement || sc === document.documentElement;
-    const r = radice ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+    const r = radice ? { top: sotto(), bottom: innerHeight } : sc.getBoundingClientRect();
     const alto = Math.max(r.top, 0),
       basso = Math.min(r.bottom, innerHeight),
       zona = Math.max(24, Math.min(90, (basso - alto) / 4));
@@ -547,7 +515,7 @@ export function makeSortable(container, onChange, { tenuta = null } = {}) {
     const c = e.target.closest?.('[data-sort]');
     if (!c) return;
     dragEl = c;
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = 'copyMove';
     e.dataTransfer.setData('text/plain', c.dataset.sort);
     requestAnimationFrame(() => c.classList.add('dragging'));
     document.addEventListener('dragover', sopra, true);
@@ -702,10 +670,11 @@ export function storiaModifiche({ get, set, cosa = 'documento', tasti = true, pu
       ultimo = c;
       setTimeout(agg, 0);
     },
-    registra() {
+    // conPrima: il cambiamento fa parte del passo di prima (un solo Ctrl+Z annulla tutti e due)
+    registra(conPrima) {
       const c = cur();
       if (c === ultimo) return false;
-      hist.push(ultimo);
+      (conPrima && hist.length) || hist.push(ultimo);
       if (hist.length > 100) hist.shift();
       ultimo = c;
       fut.length = 0;
@@ -896,5 +865,7 @@ export function workspace(stage, mainEl, sideKids, footKids) {
   HelpOnDemand.watch(side.firstChild);
   const ws = h('div', { class: 'ws' }, mainEl, side);
   stage.replaceChildren(ws);
+  // sul computer il pannello si può chiudere, per vedere il documento più grande
+  Moduli.SpazioLavoro?.pannello(ws);
   return ws;
 }

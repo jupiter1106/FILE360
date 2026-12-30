@@ -11,7 +11,7 @@ import { Projects } from './progetti.js';
 import { Activity, Ricette } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
 import { seoHome, setMeta, siteFoot } from './sito-pagine.js';
-import { montaConStati } from './stati.js';
+import { aggiornaStati, montaConStati } from './stati.js';
 import { FISCAL_GROUP, GROUPS, TOOLS } from './strumenti-elenco.js';
 import { BgFlow } from '../ux.js';
 /* La home e il menu: colonna laterale, preferiti, ricerca, profili, pagine */
@@ -161,27 +161,12 @@ export function favStar(id) {
       onclick: e => {
         e.preventDefault();
         e.stopPropagation();
-        favToggle(id, { kb: e.detail === 0 });
+        const messo = Favs.toggle(id);
+        toastActions(messo ? `«${t.short}» aggiunto ai preferiti` : `«${t.short}» tolto dai preferiti`, [['Annulla', () => Favs.toggle(id)]], 5000);
       },
     },
     ic(on ? 'star' : 'star-o', 17),
   );
-}
-
-function favToggle(id, { kb = false } = {}) {
-  const t = TOOLS[id],
-    on = Favs.toggle(id);
-  toastActions(on ? `«${t.short}» aggiunto ai preferiti` : `«${t.short}» tolto dai preferiti`, [['Annulla', () => Favs.toggle(id)]], 5000);
-  // la scheda si è spostata: un lampo nella nuova posizione; con la tastiera il fuoco la segue
-  requestAnimationFrame(() => {
-    const w = [...document.querySelectorAll(`.card-w[data-id="${CSS.escape(id)}"]`)].find(x => x.offsetParent);
-    if (!w) return;
-    w.classList.remove('moved');
-    void w.offsetWidth;
-    w.classList.add('moved');
-    if (kb) w.querySelector('.fav-star')?.focus();
-  });
-  return on;
 }
 
 /* suggerimento immediato per i pulsanti con la sola icona (data-tip): compare subito, anche con la tastiera */
@@ -233,10 +218,6 @@ const Tip = (() => {
   addEventListener('scroll', hide, true);
   return { hide };
 })();
-
-export function starWrap(card, id) {
-  return h('div', { class: 'card-w', dataset: { id } }, card, favStar(id));
-}
 
 // un file trascinato sopra una scheda (o un compito): diventa il riquadro di caricamento di quello strumento
 export function dropOpens(card, id) {
@@ -290,14 +271,6 @@ export const INTENTS = [
   ['dividi', 'Dividere o estrarre pagine'],
   ['ruota', 'Ruotare le pagine'],
 ];
-
-export const CAT_STYLE = {
-  'Modifica e proteggi': ['#5A2BFF', 'Modifica e proteggi'],
-  'Pagine': ['#E8246A', 'Pagine'],
-  'Converti e ottimizza': ['#D98A00', 'Converti e ottimizza'],
-  'Analizza e confronta': ['#00A08A', 'Analizza e confronta'],
-  [FISCAL_GROUP]: ['#1F6FE0', 'Fisco e firme'],
-};
 
 export const foldText = x =>
   String(x || '')
@@ -541,14 +514,18 @@ export function showHome() {
   // chi torna (ha preferiti, strumenti usati o lavori salvati) vuole lavorare: la presentazione si fa piccola
   const back = (typeof Favs !== 'undefined' && Favs.list().length) || (typeof Recents !== 'undefined' && Recents.get().length);
   if (typeof Favs !== 'undefined') {
-    const marks = () =>
-      document.querySelectorAll('.home .tl-w').forEach(w => {
-        const on = Favs.has(w.dataset.id);
-        w.classList.toggle('fav', on);
-        w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id));
-      });
+    const marks = () => segnaPreferiti(main.querySelector(':scope > .home'));
     Favs.on(marks);
     onLeave(() => Favs.off(marks));
+  }
+  // la home lasciata prima è ancora in #main, nascosta (mettiInMain): si rimostra com'era e si rifà solo ciò che può
+  // essere cambiato (riquadro del file, «Il tuo lavoro», «I più usati»). Lo stile e l'impaginazione restano quelli di prima
+  const casa = main.querySelector(':scope > .home.orb-home.riposo');
+  if (casa) {
+    riprendi(main, casa, back);
+    main.scrollTop = 0;
+    if (typeof Counter !== 'undefined') Counter.show();
+    return;
   }
   // la home con l'orbita: una classe sulla pagina (e su body, in montaConStati) al posto di «:has(.orb-hero)», che a ogni
   // nodo inserito nella pagina faceva ricalcolare lo stile di tutta la home (valutazione del 17/12/2026, gruppo 3)
@@ -579,8 +556,57 @@ export function showHome() {
     requestAnimationFrame(() => {
       if (main.scrollTop) main.scrollTop = 0;
     });
+  const nuova = main.querySelector(':scope > .home');
+  if (nuova && typeof Favs !== 'undefined') nuova.dataset.favs = Favs.list().join();
+  if (nuova) nuova.riposa = () => Orbita.riposa(nuova);
   showHome.seen = true;
   if (typeof Counter !== 'undefined') Counter.show();
+}
+
+// le stelle dei preferiti nella home (anche in quella tenuta da parte: data-favs dice per quali preferiti è aggiornata)
+function segnaPreferiti(casa) {
+  if (!casa) return;
+  casa.dataset.favs = Favs.list().join();
+  casa.querySelectorAll('.tl-w').forEach(w => {
+    w.classList.toggle('fav', Favs.has(w.dataset.id));
+    w.querySelector('.fav-star')?.replaceWith(favStar(w.dataset.id));
+  });
+}
+function riprendi(main, casa, back) {
+  for (const c of [...main.childNodes]) if (c !== casa) c.remove();
+  casa.classList.remove('riposo');
+  // ripartono dal punto in cui erano, con l'ora d'inizio già scritta: play() le lasciava «in attesa» del primo disegno, e
+  // quelle delle scene fuori dallo schermo (che non si disegnano) restavano in attesa per sempre, con lo stile di tutte le
+  // animazioni rifatto a ogni fotogramma
+  const ora = document.timeline?.currentTime;
+  casa.ferme?.forEach(a => {
+    if (ora == null) a.play();
+    else a.startTime = ora - (a.currentTime || 0) / (a.playbackRate || 1);
+  });
+  // e niente entrata per ciò che si rifà («Il tuo lavoro», «I più usati»): il suo ritardo faceva lo stesso effetto
+  casa.classList.remove('enter');
+  // il riquadro toccato riprende le sue transizioni al primo movimento: subito, sotto il dito rimasto lì, ne partiva una
+  // di colori (non sulla scheda grafica) e tutte le scene si ricalcolavano a ogni fotogramma
+  const senza = casa.senza;
+  casa.senza = null;
+  if (senza?.length) addEventListener('pointermove', () => senza.forEach(x => x.style.removeProperty('transition')), { once: true, passive: true });
+  casa.ferme = null;
+  casa.removeAttribute('aria-hidden');
+  casa.classList.toggle('back', !!back);
+  document.body.classList.add('b-orb');
+  const hero = casa.querySelector('.orb-hero'),
+    work = casa.querySelector('.orb-work'),
+    wr = casa.querySelector('.work-row'),
+    nuova = wr && workRow();
+  if (nuova) wr.replaceWith(nuova);
+  if (work) {
+    work.append(Flow.homePanel());
+    if (hero) Orbita.posa(hero, work);
+  }
+  Orbita.ritorna(casa);
+  if (typeof Favs !== 'undefined' && casa.dataset.favs !== Favs.list().join()) segnaPreferiti(casa);
+  aggiornaStati();
+  if (hero) requestAnimationFrame(() => Orbita.scura(hero));
 }
 
 /* «Il tuo lavoro» in home: progetti, ricette e attività con quello che contengono, a un clic */

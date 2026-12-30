@@ -1,33 +1,61 @@
 import { Moduli, Stato, carica, isImage } from './avvio.js';
-import { bar, downloadCurrent, pageAction, pageMenu, quickToast, reloader, resume, showHistory, takeWantPage, vediPagina } from './documento-attivo/barra.js';
+import {
+  bar,
+  downloadCurrent,
+  pageAction,
+  pageMenu,
+  printCurrent,
+  quickToast,
+  reloader,
+  resume,
+  showHistory,
+  takeWantPage,
+  vediPagina,
+} from './documento-attivo/barra.js';
 import { continua, nextChips, resultNote } from './documento-attivo/continua.js';
 import { compatibili, homeAddFn, homePanel, suggest } from './documento-attivo/home.js';
 import {
   applyPending,
   beforeRoute,
   closeDoc,
+  concludi,
   confirmReplace,
+  countPages,
   cur,
+  daCambiare,
   dirty,
   draft,
   end,
   exportSession,
+  fatto,
+  fileAperto,
   firma,
   go,
   importSession,
   loaded,
   markClean,
+  mettiSu,
+  numero,
   onChange,
   onOpen,
   onResult,
+  pagineOra,
+  pila,
   preloadFor,
   push,
+  riapri,
+  ripresa,
   sessionFiles,
+  sessione,
+  siCambia,
+  statoOra,
+  suAltro,
   trackTool,
+  vicino,
 } from './documento-attivo/versioni.js';
 import { Errors } from './errori.js';
 import { IS_SITE, h } from './fondamenta.js';
-import { JSZip, librerie } from './librerie.js';
+import { JSZip, librerie, tieniAperti } from './librerie.js';
 import { TOOLS } from './strumenti-elenco.js';
 
 /* Anteprima di un risultato prima di scaricarlo — la facciata: «si può vedere?» si sa subito dall'estensione,
@@ -244,9 +272,10 @@ export const EDITS = new Set([
   'immagini',
   'impagina',
   'migliora',
+  'annota',
 ]);
 // strumenti di ritocco: dopo l'applicazione basta un avviso (niente finestra che blocca)
-export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota']);
+export const QUICK = new Set(['modifica', 'moduli', 'oscura', 'numeri', 'ordina', 'ruota', 'annota']);
 export const VLABEL = {
   modifica: 'Testo modificato',
   moduli: 'Modulo compilabile',
@@ -262,9 +291,11 @@ export const VLABEL = {
   immagini: 'Creato da immagini',
   impagina: 'Impaginato',
   migliora: 'Pagine migliorate',
+  annota: 'Commenti aggiunti',
 };
 export const MAX_VERSIONS = 30;
 export const attivo = {
+  affianco: null, // il documento affiancato in Pagine (come S)
   S: null, // { versions: [{ bytes, name, label, tool, at, pages }], cur }
   WB: [], // file caricati in home e non ancora aperti (più file, o file non PDF)
   track: null, // { sig, base } dello strumento aperto
@@ -283,12 +314,15 @@ export const attivo = {
 // lo stesso stato con un nome solo suo, per i moduli fuori dalla famiglia (il nome «attivo» c'è anche in rete.js)
 export const docAttivo = attivo;
 export const listeners = new Set();
-export const changed = () =>
+export const changed = () => {
+  const v = attivo.S?.versions[attivo.S.cur];
+  tieniAperti(v ? [v.bytes, v.testo] : []);
   listeners.forEach(f => {
     try {
       f();
     } catch {}
   });
+};
 
 export const kindOf = f => {
   if (f._kind) return f._kind;
@@ -355,7 +389,7 @@ export const KIND_COLOR = {
 export const takesPdf = id => TOOLS[id] && TOOLS[id].pdfIn !== false && !['xbrl', 'ricevute', 'fatture'].includes(id);
 
 // la versione prima dell'ultima (per confrontare il risultato con il documento di partenza)
-const prevBytes = () => (attivo.S && attivo.S.cur > 0 ? attivo.S.versions[attivo.S.cur - 1].bytes : null);
+const prevBytes = () => cur()?.padre?.bytes || null;
 function setWorkbench(files) {
   attivo.WB = [...files];
   changed();
@@ -366,6 +400,17 @@ export const Flow = {
   setWorkbench,
   showHistory: () => attivo.S && showHistory(),
   resumeVersion: i => attivo.S && resume(i),
+  pila,
+  vicino,
+  mettiSu,
+  numero,
+  countPages,
+  riapri,
+  ripresa,
+  daCambiare,
+  siCambia,
+  statoOra,
+  fatto,
   exportSession,
   importSession,
   draft,
@@ -378,6 +423,7 @@ export const Flow = {
   trackTool,
   dirty,
   firma,
+  pagineOra,
   markClean,
   onResult,
   go,
@@ -391,15 +437,20 @@ export const Flow = {
   quickToast,
   reloader,
   downloadCurrent,
+  printCurrent,
   takesPdf,
   kindOf,
   suggest,
   confirmReplace,
   closeDoc,
+  concludi,
+  sessione,
+  suAltro,
   pageAction,
   pageMenu,
   vediPagina,
   push,
+  fileAperto,
   sessionFiles,
   current: () => cur(),
   takeWantPage,
@@ -420,6 +471,9 @@ export const Flow = {
     attivo.S && {
       n: attivo.S.versions.length,
       cur: attivo.S.cur,
+      // dove portano «Annulla» e «Ripeti» (-1: da nessuna parte)
+      prima: attivo.S.versions.indexOf(vicino(-1)),
+      dopo: attivo.S.versions.indexOf(vicino(1)),
       labels: attivo.S.versions.map(v => v.label),
       tools: attivo.S.versions.map(v => v.tool),
       name: cur()?.name,

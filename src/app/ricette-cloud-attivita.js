@@ -82,7 +82,10 @@ export const Cloud = (() => {
         ['apiKey', 'Chiave API (Picker)'],
         ['appId', 'Numero del progetto (App ID)'],
       ],
-      help: 'Google Cloud Console › API e servizi: abilita Google Drive API e Google Picker API, crea un «ID client OAuth» di tipo applicazione web con l’origine JavaScript qui sotto e una chiave API. Il numero del progetto serve perché file360 possa leggere i file che scegli.',
+      help:
+        'Google Cloud Console › API e servizi: abilita Google Drive API e Google Picker API, crea un «ID client ' +
+        'OAuth» di tipo applicazione web con l’origine JavaScript qui sotto e una chiave API. Il numero del progetto serve perché ' +
+        'file360 possa leggere i file che scegli.',
     },
     dropbox: {
       name: 'Dropbox',
@@ -235,6 +238,8 @@ export const Activity = (() => {
     changed();
   }
   async function hashOutputs(e, outs) {
+    // l'impronta copia tutto il file: dopo, quando il risultato è già a schermo
+    await new Promise(r => setTimeout(r, 1000));
     for (const [i, o] of outs.entries()) {
       try {
         const b = o.bytes;

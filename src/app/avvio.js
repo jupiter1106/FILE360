@@ -5,7 +5,6 @@ import { Jobs } from './lavori.js';
 import { Blocchi, LIBRERIE_DEGLI_STRUMENTI, PDFDocument, librerie } from './librerie.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { Scoperta } from './scoperta.js';
-import { CARICA, DIPENDE, MODULI, SOTTOFONDO } from 'file360:moduli';
 /* ---------- un elemento facoltativo assente (null, undefined, false) non diventa mai la parola «null» nella pagina ----------
    append, replaceChildren e simili trasformano in testo tutto ciò che non è un nodo: in una lista di figli scritta con
    «condizione ? elemento : null» sarebbe comparso «null» sullo schermo. Qui quei valori si saltano, ovunque. */
@@ -27,8 +26,9 @@ for (const P of [Element.prototype, DocumentFragment.prototype, Document.prototy
    unico lo decomprime: la pagina non si ferma mai) e restituisce Moduli, i nomi a disposizione. Le librerie esterne
    arrivano invece con librerie(…) (src/app/librerie.js). carica.pronto(…) dice se si possono avere subito, carica.subito(…)
    li restituisce senza attese (solo se pronti). Moduli[nome] c'è se il suo modulo è già stato eseguito (per gli usi
-   facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo la scrive la build
-   (tools/build/bundle.js) a partire dagli export dei moduli rimandati. */
+   facoltativi: «se la rete dello studio è attiva…»), altrimenti undefined. La mappa nome → modulo («file360:moduli») la
+   scrive la build (tools/build/bundle.js) a partire dagli export dei moduli rimandati; è un pezzo a parte, che non pesa
+   sull'avvio: si chiede quando il nucleo è partito (registraNucleo) e arriva mentre si costruisce la home. */
 export const Moduli = {};
 // le esportazioni di un modulo eseguito entrano in Moduli (lette dal modulo a ogni accesso: sempre aggiornate)
 function registra(ns) {
@@ -44,8 +44,25 @@ function registra(ns) {
       });
 }
 const _moduli = new Map(),
-  _pronti = new Set();
+  _pronti = new Set(),
+  _inArrivo = new Set(); // ciò che qualcuno sta aspettando adesso (carica)
+const nonArriva = e => {
+  console.warn('modulo', e);
+  throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
+};
+let MAPPA = null, // { MODULI, CARICA, DIPENDE, SOTTOFONDO }, quando è arrivata
+  _mappa = null;
+const mappa = () =>
+  (_mappa ??= import('file360:moduli').then(
+    m => (MAPPA = m),
+    e => {
+      _mappa = null;
+      nonArriva(e);
+    },
+  ));
+// (solo a mappa arrivata)
 function modulo(i) {
+  const { CARICA, DIPENDE } = MAPPA;
   let p = _moduli.get(i);
   // con il modulo si sono eseguiti anche i rimandati che importa: entrano in Moduli insieme (import() già risolto, niente rete)
   if (!p)
@@ -59,20 +76,23 @@ function modulo(i) {
           }),
         e => {
           _moduli.delete(i);
-          console.warn('modulo', e);
-          throw new Error('Impossibile scaricare un componente necessario: controlla la connessione e riprova.');
+          nonArriva(e);
         },
       )),
     );
   return p;
 }
-export function carica(...nomi) {
-  return Promise.all(
-    nomi.map(n => (n in Moduli ? null : n in MODULI ? modulo(MODULI[n]) : Promise.reject(new Error(`carica: nessun modulo definisce «${n}»`)))),
-  ).then(() => {
-    mettiStili();
-    return Moduli;
-  });
+export async function carica(...nomi) {
+  const mancano = nomi.filter(n => !(n in Moduli));
+  if (mancano.length) {
+    const { MODULI } = await mappa();
+    for (const n of mancano) if (!(n in MODULI)) throw new Error(`carica: nessun modulo definisce «${n}»`);
+    const arrivo = Promise.all(mancano.map(n => modulo(MODULI[n])));
+    _inArrivo.add(arrivo);
+    await arrivo.finally(() => _inArrivo.delete(arrivo));
+  }
+  mettiStili();
+  return Moduli;
 }
 carica.pronto = (...nomi) => nomi.every(n => n in Moduli);
 carica.subito = (...nomi) => {
@@ -81,11 +101,11 @@ carica.subito = (...nomi) => {
 };
 // i moduli che si preparano da soli dopo l'avvio (strumenti PDF, servizi per professione, Office): prima di un lavoro lungo li si aspetta tutti
 // (con le librerie di base che quasi ogni lavoro usa, le stesse che openTool aspetta)
-carica.tutti = () =>
-  Promise.all([...SOTTOFONDO.map(modulo), librerie(...LIBRERIE_DEGLI_STRUMENTI)]).then(() => {
-    mettiStili();
-    return Moduli;
-  });
+carica.tutti = async () => {
+  await Promise.all([mappa().then(m => Promise.all(m.SOTTOFONDO.map(modulo))), librerie(...LIBRERIE_DEGLI_STRUMENTI)]);
+  mettiStili();
+  return Moduli;
+};
 // «Cosa ho notato» su un PDF: DocInsight arriva con carica() (motori di lettura, fuori dal nucleo); l'iscrizione parte appena
 // c'è e off() vale anche prima. paint riceve l'analisi e DocInsight (per advise/summary)
 export function osservaDoc(bytes, paint) {
@@ -103,7 +123,12 @@ export function osservaDoc(bytes, paint) {
     },
   };
 }
-carica.stato = () => ({ sottofondo: SOTTOFONDO.length, pronti: SOTTOFONDO.filter(i => _pronti.has(i)).length, moduli: _pronti.size });
+// quanti moduli del sottofondo sono pronti (sottofondo: null finché la mappa non è arrivata)
+carica.stato = () => ({
+  sottofondo: MAPPA?.SOTTOFONDO.length ?? null,
+  pronti: MAPPA?.SOTTOFONDO.filter(i => _pronti.has(i)).length || 0,
+  moduli: _pronti.size,
+});
 /* dopo l'avvio, nei momenti liberi, un modulo alla volta: chi apre uno strumento lo trova già pronto. Sul sito i loro file si
    scaricano qualche passo prima di eseguirli (modulepreload); a pagina caricata e senza fretta anche le librerie e i moduli
    degli strumenti (con «risparmio dati» acceso, solo quando servono). La rete non ferma mai la pagina.
@@ -121,9 +146,10 @@ carica.inSottofondo = () => {
   const AVANTI = 8,
     L = M?.sottofondo || [];
   let k = 0,
-    chiesti = 0;
+    chiesti = 0,
+    SOTTOFONDO = [];
   const avanti = () => {
-    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length)) * L.length) + AVANTI);
+    const fino = Math.min(L.length, Math.ceil(((k + 1) / Math.max(1, SOTTOFONDO.length || L.length)) * L.length) + AVANTI);
     if (fino > chiesti) precarica(L.slice(chiesti, (chiesti = fino)));
   };
   const aGruppi = urls => {
@@ -135,10 +161,12 @@ carica.inSottofondo = () => {
     };
     giro();
   };
-  avanti();
+  // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi. Insieme si dividerebbero la
+  // rete, e su un telefono lento lo strumento arriverebbe 300 ms dopo
+  if (!document.querySelector('#main .tool[aria-busy]')) avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
-    const via = () =>
+    const resto = () =>
       (window.requestIdleCallback || (f => setTimeout(f, 1500)))(
         () => {
           Blocchi.prefetch();
@@ -146,7 +174,7 @@ carica.inSottofondo = () => {
         },
         { timeout: 5000 },
       );
-    document.readyState === 'complete' ? via() : addEventListener('load', via, { once: true });
+    document.readyState === 'complete' ? resto() : addEventListener('load', resto, { once: true });
   };
   const passo = () => {
     if (k >= SOTTOFONDO.length) {
@@ -162,12 +190,23 @@ carica.inSottofondo = () => {
       () => setTimeout(passo, 5000),
     );
   };
-  setTimeout(passo, 50);
+  const via = () =>
+    mappa().then(
+      async m => {
+        if (document.querySelector('#main .tool[aria-busy]')) await Promise.allSettled(_inArrivo);
+        ({ SOTTOFONDO } = m);
+        avanti();
+        setTimeout(passo, 50);
+      },
+      () => setTimeout(via, 5000),
+    );
+  via();
 };
 // la partenza (src/main.js): i nomi del nucleo sono subito in Moduli; window.file360 è la superficie per le prove automatiche
 export function registraNucleo(nucleo) {
   nucleo.forEach(registra);
   window.file360 = Moduli;
+  mappa().catch(() => {}); // (se non arriva, la richiede chi ne ha bisogno)
 }
 
 // fotocamera: un pulsante che apre direttamente la fotocamera posteriore (telefoni e tablet)
@@ -351,8 +390,10 @@ export const READ_CACHE = new Map();
 (() => {
   let last = 0;
   const show = err => {
+    // («Transport destroyed»: una lettura rimasta indietro su un documento già chiuso, non serve più a nessuno)
     if (!err || err.cancel || /Abort/.test(err.name || '') || typeof err !== 'object') return;
-    if (/ResizeObserver|Script error|Load failed.*(favicon|cloud\.json)/i.test(String(err.message || ''))) return;
+    if (/ResizeObserver|Script error|Load failed.*(favicon|cloud\.json)|^(Transport|Worker was) (destroyed|terminated)/i.test(String(err.message || '')))
+      return;
     if (!document.querySelector('.tool') || Date.now() - last < 8000) return;
     last = Date.now();
     try {
@@ -364,6 +405,36 @@ export const READ_CACHE = new Map();
     if (e.error) show(e.error);
   });
 })();
+
+/* ---------- «Indietro» sul telefono ----------
+   Ciò che si apre sopra la pagina aggiunge un passo alla cronologia, con lo stesso indirizzo: «Indietro» torna su quel
+   passo e chiude solo l'ultima cosa aperta. Se era già stata chiusa in altro modo, il passo avanzato si salta. */
+let sopra = [],
+  era = [];
+const livello = () => history.state?.sopra || 0;
+const adesso = () => [location.href, history.length, livello()];
+export function siApre(chiudi, aperto) {
+  sopra = sopra.filter(x => x[0] !== chiudi && x[1]());
+  const n = sopra.push([chiudi, aperto]);
+  if (livello() < n && matchMedia('(max-width:980px),(pointer:coarse)').matches) {
+    history.scrollRestoration = 'manual'; // tornando su questo passo la pagina resta dov'è
+    history.pushState({ sopra: n }, '');
+    history.scrollRestoration = 'auto';
+  }
+  era = adesso();
+}
+era = adesso();
+window.addEventListener('popstate', e => {
+  const [url, lunga, n] = era;
+  era = adesso();
+  if (url !== era[0] || lunga !== era[1] || n <= era[2]) return;
+  e.stopImmediatePropagation();
+  sopra = sopra.filter(x => x[1]());
+  if (!sopra.length) return history.back();
+  do sopra.pop()[0]();
+  while (sopra.length > livello());
+  setTimeout(() => (history.scrollRestoration = 'auto'), 500);
+});
 
 /* ---------- modal ---------- */
 export const OPEN_MODALS = new Set();
@@ -475,6 +546,7 @@ export function modal(content, { onClose, width, cls = '', label = '' } = {}) {
     }
   }
   OPEN_MODALS.add(close);
+  siApre(close, () => !closed);
   document.addEventListener('keydown', key);
   const behind = [...document.querySelectorAll('.scrim.busy')];
   behind.forEach(x => {
@@ -525,6 +597,24 @@ export async function download(data, name, type = 'application/pdf') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+
+/* ---------- «Stampa», accanto a ogni «Scarica» ----------
+   Un file { bytes, name, type } va alla stampante senza scaricarlo (stampa.js arriva la prima volta che serve).
+   stampabile dice come: 'pdf', 'img' oppure null (Word, Excel, ZIP… non hanno il pulsante) */
+export function stampabile(o) {
+  if (!o?.bytes?.length) return null;
+  const n = o.name || '',
+    t = o.type || '';
+  if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
+  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(n) || /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(t)) return 'img';
+  return null;
+}
+// anche più file insieme (un elenco): uno dietro l'altro, con un solo invio alla stampante
+export const stampa = o =>
+  carica('stampaFile').then(
+    ({ stampaFile }) => stampaFile(o),
+    e => Errors.show(e),
+  );
 export async function copyText(text, fallbackEl) {
   try {
     await navigator.clipboard.writeText(text);
@@ -541,7 +631,7 @@ export async function copyText(text, fallbackEl) {
 //   gen: cresce a ogni cambio di pagina, così il lavoro di uno strumento lasciato non scrive su quello nuovo
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
 //   passaIngresso: l'indirizzo con cui si è arrivati a «Invia file» (QR dello studio, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
-export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null };
+export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null, disegno: null };
 export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined')
     try {
@@ -661,7 +751,16 @@ async function drawThumb(pdfjs, pageNo, canvas, maxW = 150, maxH = 180, extraRot
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  // cambiato strumento a metà: il disegno si ferma e il motore torna subito libero (il PDF resta aperto, è condiviso)
+  const disegno = (Stato.disegno = page.render({ canvasContext: ctx, viewport: vp }));
+  try {
+    await disegno.promise;
+  } catch (e) {
+    if (e?.name === 'RenderingCancelledException') return;
+    throw e;
+  } finally {
+    Stato.disegno = null;
+  }
   canvas.width = c.width;
   canvas.height = c.height;
   canvas.style.width = vp.width / DPR() + 'px';

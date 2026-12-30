@@ -26,11 +26,18 @@
 .cf-colh{margin-bottom:6px;font-size:13px}
 .cf-scroll{max-height:66vh;overflow:auto;border-radius:var(--r-xs);box-shadow:var(--shadow-sm);background:#fff}
 .cf-scroll canvas{display:block;max-width:100%;height:auto}
-@media (max-width:1100px){
-.cf-body{grid-template-columns:1fr}
+/* conta il posto che ha davvero il confronto (il menu a sinistra e il pannello a destra ne tolgono), non lo schermo: quando
+   non basta per elenco e pagine affiancati, l'elenco sta sopra, corto, e le due pagine si vedono subito sotto */
+.cf-ws .cf-crea{margin-left:auto}
+.ws:not([data-solo]) .cf-crea{display:none}
+.cf-ws{container-type:inline-size}
+@container (max-width:900px){
+.cf-body{grid-template-columns:minmax(0,1fr)}
+.cf-list{max-height:min(34vh,300px)}
 }
 }
 @layer ds{
 .cf-pg{text-align:right}
-@media (max-width:1100px){.cf-sum{grid-template-columns:repeat(3,1fr)}}
+@container (max-width:340px){.cf-files .fr-thumb{display:none}}
+@container (max-width:560px){[data-letto] .fr-st{display:none}.cf-files .filerow:not([data-letto]){flex-wrap:wrap}.cf-files .filerow .fr-st{flex:1 1 100%;max-width:none;text-align:left}.cf-sum{display:flex;flex-wrap:wrap}.cf-stat{flex-direction:row;align-items:baseline;gap:5px;padding:6px 10px}.cf-stat b{font-size:16px}}
 }

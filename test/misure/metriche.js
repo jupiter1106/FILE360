@@ -44,7 +44,7 @@ const M = {
   'codice.css_nel_js_kb': { nome: 'Stile scritto dentro il JS', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(1), obiettivo: 0, fase: 3 },
 
   /* —— stile —— */
-  'stile.kb_sorgente': { nome: 'Stile sorgente', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 655, fase: 3 },
+  'stile.kb_sorgente': { nome: 'Stile sorgente, senza commenti', unita: 'KB', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.03, abs: 8 }, obiettivo: 600, fase: 3 },
   'stile.regole': { nome: 'Regole CSS', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: { rel: 0.02, abs: 40 }, obiettivo: 4716, fase: 3 },
   'stile.has': { nome: 'Regole con :has()', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 30, fase: 3 },
   'stile.important': { nome: '!important', unita: '', meglio: 'meno', blocca: 'sempre', tolleranza: fisso(2), obiettivo: 97, fase: 3 },
@@ -69,7 +69,7 @@ const M = {
   'avvio.telefono_prima.tbt_ms': { nome: 'Telefono, prima visita: tempo bloccato (TBT)', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.5, 150), obiettivo: 150, fase: 2 },
   'avvio.telefono_prima.script_ms': { nome: 'Telefono, prima visita: JavaScript', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: null, fase: null },
   'avvio.telefono_prima.stile_ms': { nome: 'Telefono, prima visita: stile e impaginazione', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 100), obiettivo: null, fase: null },
-  'avvio.telefono_prima.scaricati_kb': { nome: 'Telefono, prima visita: scaricati in 6 s', unita: 'KB', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.1, 50), obiettivo: null, fase: null },
+  'avvio.telefono_prima.scaricati_kb': { nome: 'Telefono, prima visita: scaricati in 6 s (tutti)', unita: 'KB', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.1, 50), obiettivo: null, fase: null },
   'avvio.telefono_ritorno.fcp_ms': { nome: 'Telefono, ritorno: primo contenuto', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.25, 150), obiettivo: 600, fase: 1 },
   'avvio.telefono_ritorno.usabile_ms': { nome: 'Telefono, ritorno: home usabile', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.25, 150), obiettivo: 700, fase: 1 },
   'avvio.telefono_ritorno.blocco_max_ms': { nome: 'Telefono, ritorno: blocco più lungo', unita: 'ms', meglio: 'meno', blocca: 'locale', tolleranza: ms(0.3, 50), obiettivo: 100, fase: 2 },

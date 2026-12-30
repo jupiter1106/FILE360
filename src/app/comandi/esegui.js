@@ -1,24 +1,32 @@
-import { pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
+import { pdfCifrato, pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
 import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, toast } from '../avvio.js';
 import { contesto, risolvi } from '../comandi.js';
 import { comprimiSotto, notaPeso } from '../comprimi.js';
 import { Flow, changed, docAttivo } from '../documento-attivo.js';
+import { h } from '../fondamenta.js';
 import { Busy, withBusy } from '../lavori.js';
 import { degrees } from '../librerie.js';
-import { apriCon } from '../menu-pagina.js';
+import { apriCon, apriSu, comePagine, inserisci } from '../menu-pagina.js';
 import { nav } from '../navigazione.js';
+import { riordinaPagine, spazza } from '../pdf-pagine.js';
 /* Comandi di Ctrl+K: l'esecuzione. Ogni passo che cambia il documento prende i byte e restituisce { bytes, label, vai },
    senza toccare la pagina: così più passi si concatenano, e quelli pesanti girano in sottofondo mentre si lavora. */
 
-const base = () => stripExt(Flow.current().name);
+// il nome del documento: quello aperto, o quello del file su cui si rifanno i passaggi (altri-file.js)
+const nome = ctx => ctx?.nome || Flow.current()?.name || 'documento.pdf';
 const detteBrevi = l => (l.length === 1 ? `Pagina ${l[0]}` : plural(l.length, 'pagina', 'pagine'));
 const concorda = (l, una, tante) => (l.length === 1 ? una : tante);
 
-// riscrive l'ordine delle pagine dentro lo stesso documento (moduli, segnalibri e collegamenti restano)
-function riordina(pdf, ordine) {
-  const pp = pdf.getPages();
-  for (let i = pp.length - 1; i >= 0; i--) pdf.removePage(i);
-  ordine.forEach(i => pdf.addPage(pp[i]));
+const riordina = (pdf, ordine) =>
+  riordinaPagine(
+    pdf,
+    ordine.map(i => pdf.getPage(i)),
+  );
+// via dal file, non solo dall'elenco (l: numeri dal più grande)
+function togliPagine(pdf, l) {
+  const via = l.map(n => pdf.getPage(n - 1));
+  l.forEach(n => pdf.removePage(n - 1));
+  spazza(pdf, via);
 }
 const suPdf = fa => async (bytes, c, ctx) => {
   const pdf = await loadLib(bytes),
@@ -38,12 +46,15 @@ const PASSI = {
   elimina: suPdf((pdf, c, ctx, N) => {
     const l = risolvi(c.pagine, N, ctx).sort((a, b) => b - a);
     if (l.length >= N) throw new Error('Il documento non può restare senza pagine');
-    l.forEach(n => pdf.removePage(n - 1));
+    togliPagine(pdf, l);
     return { label: `${detteBrevi(l)} ${concorda(l, 'eliminata', 'eliminate')}`, vai: Math.min(l.at(-1), N - l.length) };
   }),
   tieni: suPdf((pdf, c, ctx, N) => {
     const l = new Set(risolvi(c.pagine, N, ctx));
-    for (let n = N; n > 0; n--) if (!l.has(n)) pdf.removePage(n - 1);
+    togliPagine(
+      pdf,
+      Array.from({ length: N }, (_, i) => N - i).filter(n => !l.has(n)),
+    );
     return { label: `Tenute solo ${plural(l.size, 'pagina', 'pagine')}`, vai: 1 };
   }),
   duplica: suPdf(async (pdf, c, ctx, N) => {
@@ -82,13 +93,20 @@ const PASSI = {
     pdf.insertPage(n, p.getRotation().angle % 180 ? [height, width] : [width, height]);
     return { label: 'Pagina bianca aggiunta', vai: n + 1 };
   }),
-  async numeri(bytes, c) {
+  async numeri(bytes, c, ctx) {
     const { numeraPdf } = await carica('numeraPdf');
-    return { bytes: await numeraPdf(bytes, c.opz, base()), tool: 'numeri' };
+    return { bytes: await numeraPdf(bytes, c.opz, stripExt(nome(ctx))), tool: 'numeri' };
   },
   async filigrana(bytes, c) {
     const { Filigrana } = await carica('Filigrana');
     return { bytes: (await Filigrana.apply(bytes, c.opz)).bytes, tool: 'filigrana' };
+  },
+  async viaFiligrana(bytes) {
+    const { Filigrana } = await carica('Filigrana');
+    const r = await Filigrana.togli(bytes);
+    return r.n
+      ? { bytes: r.bytes, tool: 'filigrana', label: `Filigrana tolta da ${plural(r.n, 'pagina', 'pagine')}` }
+      : { niente: 'Non trovo una filigrana che si possa togliere: se si vede, fa parte del disegno della pagina' };
   },
   async raddrizza(bytes, c, ctx, avanza) {
     const { Pipeline } = await carica('Pipeline');
@@ -99,10 +117,10 @@ const PASSI = {
   },
   async comprimi(bytes, c, ctx, avanza) {
     const { openPdf } = await carica('openPdf');
-    const d = await openPdf(new File([bytes], Flow.current()?.name || 'documento.pdf', { type: 'application/pdf' }));
+    const d = await openPdf(Flow.fileAperto(bytes, nome(ctx)));
     try {
       if (c.limite && d.size <= c.limite) return { niente: 'Pesa già meno del limite: puoi inviarlo così' };
-      const r = await comprimiSotto([d], c.limite, { da: c.da, avanza });
+      const r = await comprimiSotto([d], c.limite, { da: c.da, gray: c.gray, avanza });
       if (r.esiti[0].invariato) return { niente: 'Il file è già alleggerito al massimo per questo livello' };
       return { bytes: r.esiti[0].bytes, tool: 'comprimi', nota: r.oltre ? notaPeso(r, c.limite) : '' };
     } finally {
@@ -111,15 +129,26 @@ const PASSI = {
   },
   async ocr(bytes, c, ctx, avanza) {
     const { Pipeline } = await carica('Pipeline');
-    const r = await conMotore(w => Pipeline.ocr(bytes, Flow.current()?.name || 'documento.pdf', w, avanza));
+    const r = await conMotore(w => Pipeline.ocr(bytes, nome(ctx), w, avanza));
     return r.n ? { bytes: r.bytes, tool: 'ocr' } : { niente: 'Il testo c’è già in tutte le pagine: è già ricercabile' };
   },
   async pdfa(bytes, c, ctx, avanza) {
     const { Pipeline } = await carica('Pipeline');
-    const r = await Pipeline.pdfa(bytes, Flow.current()?.name || 'documento.pdf', c.parte, avanza);
+    const r = await Pipeline.pdfa(bytes, nome(ctx), c.parte, avanza, c.opz);
     return r.already ? { niente: 'È già un PDF/A valido' } : { bytes: r.bytes, tool: 'pdfa', label: `Convertito in PDF/A-${c.parte}` };
   },
 };
+/* i passi che si rifanno da capo se cambia ciò che c'era prima (passaggi.js); gli altri si riportano sul lavoro già fatto */
+const SI_RIFA = new Set(['numeri', 'filigrana', 'viaFiligrana', 'comprimi', 'pdfa']);
+export const rifai = (bytes, passo, nomeFile) => PASSI[passo.fai](bytes, passo, nomeFile ? { nome: nomeFile } : null, (f, m) => Busy.set(f, m));
+/* un comando sulle pagine, come lo si potrà rifare su un altro file: «le pari» restano le pari, «questa» e «le selezionate»
+   diventano i loro numeri. Copiare e spostare pagine vale solo per il documento in cui lo si è chiesto */
+const DI_NUOVO = new Set(['ruota', 'raddrizza', 'elimina', 'tieni', 'inverti', 'bianca']);
+function daRifare({ fai, titolo, pagine, gradi, dove }, ctx) {
+  if (!DI_NUOVO.has(fai)) return null;
+  const qui = ['questa', 'scelte'].includes(pagine?.k);
+  return { fai, titolo, gradi, dove, pagine: qui ? { k: 'lista', t: risolvi(pagine, Infinity, ctx).join() } : pagine };
+}
 // il motore dell'OCR parte solo se serve e si chiude alla fine
 async function conMotore(fa) {
   const { makeOcrWorker } = await carica('makeOcrWorker');
@@ -166,6 +195,49 @@ const FUORI = {
     if (outs)
       showResult(outs, { zipName: `${stripExt(v.name)}-diviso.zip`, title: 'Documento diviso', note: 'Il documento aperto resta com’è.', _fromJob: true });
   },
+  firma: (c, ctx) => apriSu('modifica', risolvi(c.pagine, ctx.N, ctx).at(-1), ctx.N, 'firma'),
+  async password() {
+    await Flow.go('proteggi');
+    // il cursore nel campo, finché ci resta: chiudendosi la ricerca restituisce il cursore a chi l'aveva prima
+    for (let i = 0, fermo = 0; i < 100 && fermo < 4 && (Stato.strumento === 'proteggi' || i < 40); i++) {
+      const campo = document.querySelector('.stage .pw-row input');
+      if (campo && document.activeElement === campo) fermo++;
+      else campo?.focus();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  },
+  sblocca: () =>
+    pdfCifrato(Flow.current().bytes)
+      ? Flow.go('proteggi')
+      : toast('Il documento aperto è già senza password: quello che scarichi o condividi da qui si apre senza chiederla'),
+  unisci(c, ctx) {
+    const dopo = c.dove === 'inizio' ? 0 : c.pagine ? risolvi(c.pagine, ctx.N, ctx).at(-1) : ctx.N;
+    const campo = h('input', {
+      type: 'file',
+      multiple: true,
+      hidden: true,
+      'aria-label': 'File da unire',
+      onchange: async () => {
+        const scelti = [...campo.files];
+        campo.remove();
+        if (!scelti.length) return;
+        const { pagine, fuori } = await comePagine(scelti);
+        if (fuori.length) toast(`«${fuori[0].name}» non può diventare pagine di un PDF`, 'error');
+        if (pagine.length) await inserisci(pagine, dopo);
+      },
+    });
+    campo.addEventListener('cancel', () => campo.remove());
+    document.body.append(campo);
+    campo.click();
+  },
+  async affianca() {
+    await Flow.go('ordina');
+    for (let i = 0; i < 60 && Stato.strumento === 'ordina'; i++) {
+      const b = document.querySelector('.stage .pg-affianca');
+      if (b) return b.click();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  },
   oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
   async converti(c) {
     await Flow.go(c.tool);
@@ -190,9 +262,11 @@ const FUORI = {
     nav('documento');
   },
   scarica: () => Flow.downloadCurrent(),
+  stampa: () => Flow.printCurrent(),
   condividi: () => carica('SpazioLavoro').then(m => m.SpazioLavoro.condividi()),
-  annulla: () => (docAttivo.S.cur > 0 ? tornaA(docAttivo.S.versions[docAttivo.S.cur - 1]) : toast('Non c’è niente da annullare')),
+  annulla: () => (Flow.vicino(-1) ? tornaA(Flow.vicino(-1)) : toast('Non c’è niente da annullare')),
   versioni: () => Flow.showHistory(),
+  altri: () => carica('altriFile').then(m => m.altriFile()),
   async chiudi() {
     if (!(await Flow.closeDoc())) return;
     docAttivo.skipGuard = true;
@@ -228,12 +302,20 @@ async function sulDocumento(cmd, passi) {
     let bytes = v.bytes;
     for (const [i, p] of passi.entries()) {
       Busy.check();
-      const r = await PASSI[p.fai](bytes, p, ctx, (f, m) => Busy.set(f == null ? null : (i + f) / passi.length, m));
+      const comando = SI_RIFA.has(p.fai) ? null : daRifare(p, ctx),
+        r = await PASSI[p.fai](bytes, p, ctx, (f, m) => Busy.set(f == null ? null : (i + f) / passi.length, m));
       if (r.nota || r.niente) note.push(r.nota || r.niente);
       if (r.niente) continue;
       bytes = r.bytes;
       if (r.vai) ctx.pagina = r.vai;
-      versioni.push({ bytes, tool: r.tool || p.tool, label: r.label });
+      versioni.push({
+        bytes,
+        tool: r.tool || p.tool,
+        label: r.label,
+        passo: SI_RIFA.has(p.fai) ? p : null,
+        comando,
+        stato: p.fai === 'ocr' ? { state: '{}', vivo: null } : null,
+      });
     }
     const nota = note.join('. ');
     if (!versioni.length) {

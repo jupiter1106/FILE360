@@ -1,0 +1,322 @@
+import { aggiungiStile, h } from './fondamenta.js';
+import { JSZip, librerie } from './librerie.js';
+import STILE_DEL_MODULO from '../stile/moduli/app-foglio-word.css';
+aggiungiStile(STILE_DEL_MODULO, 'app-foglio-word');
+/* Un documento Word creato da file360 (docx-out) disegnato come si vedrà in Word: foglio e margini veri, caratteri, corpi,
+   interlinee, rientri, elenchi, tabelle con i bordi, immagini e caselle di testo al loro posto. Lo usano l'anteprima di
+   «PDF in Word» prima di convertire (word-anteprima.js) e quella del risultato (anteprima.js). Le misure sono in punti: un
+   punto del documento è un pixel, poi il foglio si ingrandisce tutto insieme e gli a capo non cambiano. */
+const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+const figli = (n, nome) => (n ? [...n.children].filter(c => !nome || c.localName === nome) : []);
+const figlio = (n, nome) => figli(n, nome)[0];
+const tutti = (n, nome) => [...n.getElementsByTagNameNS('*', nome)];
+const val = (n, a = 'val') => n?.getAttribute('w:' + a);
+const pt = v => (v ? +v / 20 : 0);
+const px = v => v + 'px';
+const emu = v => +v / 12700;
+const RIPIEGO = f => (/times|georgia|garamond|cambria|book/i.test(f) ? 'serif' : /courier/i.test(f) ? 'monospace' : 'sans-serif');
+const caratteri = f => `"${f}"${/^calibri$/i.test(f) ? ',Carlito' : ''},${RIPIEGO(f)}`;
+const EVIDENZIA = { lightGray: '#c0c0c0', darkGray: '#808080', green: '#0f0', darkYellow: '#808000' };
+const GIUSTEZZA = { both: 'justify', center: 'center', right: 'right' };
+
+let pennello = null;
+function larghezzaMedia(testo, stile, f) {
+  pennello ||= document.createElement('canvas').getContext('2d');
+  pennello.font = `${stile.fontStyle || 'normal'} ${stile.fontWeight || 400} ${stile.fontSize} ${caratteri(f)}`;
+  return pennello.measureText(testo).width / testo.length;
+}
+
+export async function apriFoglioWord(bytes) {
+  await librerie('jszip');
+  const z = await JSZip.loadAsync(bytes),
+    leggi = async nome => {
+      const s = await z.file('word/' + nome)?.async('string');
+      return s ? xml(s) : null;
+    };
+  const [doc, stili, rels, numeri] = await Promise.all(['document.xml', 'styles.xml', '_rels/document.xml.rels', 'numbering.xml'].map(leggi));
+  const corpo = figlio(doc.documentElement, 'body'),
+    sezione = figlio(corpo, 'sectPr'),
+    foglio = figlio(sezione, 'pgSz'),
+    margini = figlio(sezione, 'pgMar'),
+    primaSezione = tutti(corpo, 'sectPr')[0],
+    primaDiversa = figlio(primaSezione, 'titlePg');
+  const misura = f => [pt(val(f, 'w')), pt(val(f, 'h'))],
+    lati = m => Object.fromEntries(['top', 'right', 'bottom', 'left'].map(l => [l, pt(val(m, l))]));
+  const [W, H] = misura(foglio);
+  const base = tutti(stili, 'docDefaults')[0],
+    font = val(tutti(base, 'rFonts')[0], 'ascii'),
+    corpoPt = +val(tutti(base, 'sz')[0]) / 2,
+    interlinea = +val(tutti(base, 'spacing')[0], 'line') / 240;
+  // immagini: indirizzi temporanei, da liberare con chiudi()
+  const dove = new Map(tutti(rels, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')])),
+    foto = new Map();
+  await Promise.all(
+    [...dove].map(async ([id, t]) => {
+      if (/^media\//.test(t)) foto.set(id, URL.createObjectURL(await z.file('word/' + t).async('blob')));
+    }),
+  );
+  const [testa, piede] = await Promise.all(
+    ['headerReference', 'footerReference'].map(n => {
+      const r = figli(sezione, n).find(x => val(x, 'type') === 'default');
+      return r && leggi(dove.get(r.getAttribute('r:id')));
+    }),
+  );
+  /* elenchi: il segno lo scrive Word contando i paragrafi con lo stesso numId */
+  const conti = new Map();
+  const segno = numPr => {
+    const id = val(figlio(numPr, 'numId')),
+      liv = val(figlio(numPr, 'ilvl')) || '0',
+      num = tutti(numeri, 'num').find(n => val(n, 'numId') === id),
+      astratto = tutti(numeri, 'abstractNum').find(n => val(n, 'abstractNumId') === val(figlio(num, 'abstractNumId'))),
+      lvl = figli(astratto, 'lvl').find(l => val(l, 'ilvl') === liv),
+      forma = val(figlio(lvl, 'numFmt')),
+      testo = val(figlio(lvl, 'lvlText'));
+    if (forma === 'bullet') return testo;
+    const inizio = figli(num, 'lvlOverride').find(o => val(o, 'ilvl') === liv),
+      n = conti.has(id) ? conti.get(id) + 1 : +(val(figlio(inizio, 'startOverride')) || 1);
+    conti.set(id, n);
+    const lettera = forma === 'lowerLetter' ? 96 : 64;
+    return testo.replace(/%\d/, forma === 'decimal' ? n : String.fromCharCode(lettera + n));
+  };
+  let pagina = 1,
+    quante = 1;
+  const immagine = (dis, st) => h('img', { src: foto.get(tutti(dis, 'blip')[0]?.getAttribute('r:embed')) || '', alt: '', style: st });
+  function disegno(dis) {
+    const est = tutti(dis, 'extent')[0],
+      w = emu(est.getAttribute('cx')),
+      alto = emu(est.getAttribute('cy')),
+      misura = { width: px(w), height: px(alto) },
+      ancora = figlio(dis, 'anchor');
+    if (!ancora) return immagine(dis, misura);
+    const [x, y] = ['positionH', 'positionV'].map(n => emu(tutti(ancora, n)[0].textContent)),
+      posto = { position: 'absolute', left: px(x), top: px(y), zIndex: ancora.getAttribute('behindDoc') === '1' ? -1 : 1, ...misura },
+      casella = tutti(ancora, 'txbxContent')[0];
+    if (!casella) return immagine(dis, posto);
+    const bp = tutti(ancora, 'bodyPr')[0],
+      [l, t, r, b] = ['lIns', 'tIns', 'rIns', 'bIns'].map(a => emu(bp.getAttribute(a) || 0)),
+      vert = bp.getAttribute('vert'),
+      dentro = blocchi(casella);
+    if (tutti(ancora, 'ln')[0]?.querySelector('solidFill')) posto.outline = '.75px solid #000';
+    if (vert === 'horz') return h('div', { style: { ...posto, padding: `${t}px ${r}px ${b}px ${l}px`, whiteSpace: 'nowrap' } }, dentro);
+    // testo ruotato: un riquadro coricato (base = altezza della casella), girato attorno a un angolo
+    const su = vert === 'vert270';
+    return h(
+      'div',
+      { style: posto },
+      h(
+        'div',
+        {
+          style: {
+            position: 'absolute',
+            left: su ? 0 : px(w),
+            top: su ? px(alto) : 0,
+            width: px(alto),
+            height: px(w),
+            padding: su ? `${l}px 0 0 ${b}px` : `${r}px 0 0 ${t}px`,
+            transformOrigin: '0 0',
+            transform: `rotate(${su ? -90 : 90}deg)`,
+            whiteSpace: 'nowrap',
+          },
+        },
+        dentro,
+      ),
+    );
+  }
+  function pezzo(r, campo) {
+    const pr = figlio(r, 'rPr'),
+      p = n => figlio(pr, n),
+      sz = val(p('sz')) / 2 || corpoPt,
+      f = val(p('rFonts'), 'ascii'),
+      stretto = +(val(p('w')) || 100),
+      ev = val(p('highlight')),
+      stile = {
+        fontSize: px(sz),
+        fontFamily: f ? caratteri(f) : '',
+        fontWeight: p('b') ? 700 : '',
+        fontStyle: p('i') ? 'italic' : '',
+        textDecoration: [p('u') && 'underline', p('strike') && 'line-through'].filter(Boolean).join(' '),
+        color: p('color') ? '#' + val(p('color')) : '',
+        background: ev ? EVIDENZIA[ev] || ev : p('shd') ? '#' + val(p('shd'), 'fill') : '',
+      };
+    let testo = '';
+    const fuori = [];
+    for (const c of r.children) {
+      if (c.localName === 't') testo += campo || c.textContent;
+      else if (c.localName === 'tab') testo += '\t';
+      else if (c.localName === 'br') testo += '\n';
+      else if (c.localName === 'drawing') fuori.push(disegno(c));
+      else if (c.localName === 'AlternateContent') fuori.push(disegno(tutti(c, 'drawing')[0]));
+    }
+    // spazio fra le lettere, più i caratteri stretti (w:w): si toglie a ogni lettera la sua parte della larghezza vera del testo
+    const aria = pt(val(p('spacing'))) + (stretto < 100 && testo ? (stretto / 100 - 1) * larghezzaMedia(testo, stile, f || font) : 0);
+    if (aria) stile.letterSpacing = px(aria);
+    return testo ? [h('span', { style: stile }, testo), ...fuori] : fuori;
+  }
+  function paragrafo(p) {
+    const pr = figlio(p, 'pPr'),
+      sp = figlio(pr, 'spacing'),
+      ind = figlio(pr, 'ind'),
+      num = figlio(pr, 'numPr'),
+      riga = val(sp, 'line'),
+      prima = pt(val(ind, 'firstLine')) - pt(val(ind, 'hanging')),
+      sz = val(tutti(pr || p, 'sz')[0]) / 2 || corpoPt;
+    const pezzi = figli(p).flatMap(c =>
+      c.localName === 'r'
+        ? pezzo(c)
+        : c.localName === 'hyperlink'
+          ? figli(c, 'r').flatMap(r => pezzo(r))
+          : c.localName === 'fldSimple'
+            ? figli(c).flatMap(r => pezzo(r, String(/NUMPAGES/.test(val(c, 'instr')) ? quante : pagina)))
+            : [],
+    );
+    // tabulazioni: ogni pezzo dopo la prima comincia (o finisce, se la fermata è a destra) alla sua fermata
+    const fermate = figli(figlio(pr, 'tabs'), 'tab').map(t => [val(t), pt(val(t, 'pos'))]);
+    if (fermate.length && pezzi.some(x => x.textContent === '\t')) {
+      const parti = [[]];
+      for (const x of pezzi)
+        if (x.textContent === '\t' && parti.length <= fermate.length) parti.push([]);
+        else parti.at(-1).push(x);
+      pezzi.splice(
+        0,
+        pezzi.length,
+        ...parti[0],
+        ...parti.slice(1).map((q, k) => {
+          const [verso, dove] = fermate[k],
+            st = { position: 'absolute', left: px(dove), top: px(pt(val(sp, 'before'))), textIndent: 0, whiteSpace: 'nowrap' };
+          return h('span', { style: verso === 'right' ? { ...st, transform: 'translateX(-100%)' } : st }, q);
+        }),
+      );
+      if (!parti[0].length) pezzi.unshift('\u200b');
+    }
+    if (num)
+      pezzi.unshift(h('span', { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz) } }, segno(num) + (prima ? '' : ' ')));
+    return h(
+      'p',
+      {
+        style: {
+          paddingTop: px(pt(val(sp, 'before'))),
+          paddingLeft: px(pt(val(ind, 'left'))),
+          paddingRight: px(pt(val(ind, 'right'))),
+          textIndent: px(prima),
+          textAlign: GIUSTEZZA[val(figlio(pr, 'jc'))] || '',
+          // giustificando, Word stringe un poco gli spazi pur di far stare un'altra parola nella riga
+          wordSpacing: val(figlio(pr, 'jc')) === 'both' ? '-.04em' : '',
+          lineHeight: val(sp, 'lineRule') === 'exact' ? px(pt(riga)) : riga ? 'normal' : interlinea * 1.17,
+          fontSize: px(sz),
+          ...(fermate.length && { position: 'relative' }),
+        },
+      },
+      pezzi.length ? pezzi : '\u200b',
+    );
+  }
+  function tabella(t) {
+    const pr = figlio(t, 'tblPr'),
+      colonne = figli(figlio(t, 'tblGrid')).map(c => pt(val(c, 'w'))),
+      aperte = new Map(); // colonna → la cella che continua nelle righe sotto (vMerge)
+    const righe = figli(t, 'tr').map(tr => {
+      let col = 0;
+      const alta = pt(val(tutti(figlio(tr, 'trPr'), 'trHeight')[0]));
+      const celle = figli(tr, 'tc').map(tc => {
+        const cp = figlio(tc, 'tcPr'),
+          largo = +(val(figlio(cp, 'gridSpan')) || 1),
+          unita = figlio(cp, 'vMerge'),
+          qui = col;
+        col += largo;
+        if (unita && !val(unita)) {
+          const sopra = aperte.get(qui);
+          if (sopra) sopra.rowSpan++;
+          return null;
+        }
+        const bordi = figlio(cp, 'tcBorders'),
+          fondo = val(figlio(cp, 'shd'), 'fill'),
+          stile = { background: fondo ? '#' + fondo : '', verticalAlign: val(figlio(cp, 'vAlign')) === 'center' ? 'middle' : val(figlio(cp, 'vAlign')) || '' };
+        for (const lato of ['Top', 'Right', 'Bottom', 'Left']) {
+          const b = figlio(bordi, lato.toLowerCase());
+          if (val(b) === 'single') stile['border' + lato] = `${Math.max(0.5, +val(b, 'sz') / 8)}px solid #000`;
+        }
+        const td = h('td', { colSpan: largo, style: stile }, blocchi(tc));
+        if (unita) aperte.set(qui, td);
+        return td;
+      });
+      return h('tr', { style: { height: px(alta) } }, celle);
+    });
+    return h(
+      'table',
+      { style: { width: px(colonne.reduce((a, b) => a + b, 0)), marginLeft: px(pt(val(figlio(pr, 'tblInd'), 'w'))) } },
+      h(
+        'colgroup',
+        {},
+        colonne.map(w => h('col', { style: { width: px(w) } })),
+      ),
+      h('tbody', {}, righe),
+    );
+  }
+  const blocchi = n => figli(n).flatMap(c => (c.localName === 'p' ? paragrafo(c) : c.localName === 'tbl' ? tabella(c) : []));
+  // una pagina del PDF = una pagina di Word: ogni salto apre un foglio nuovo
+  // una sezione nuova pure (pagine in orizzontale o di un'altra misura): le sue misure stanno in fondo alla sezione
+  const gruppi = [],
+    fogli = [];
+  let nuova = true;
+  const chiudiSezione = s => {
+    while (fogli.length < gruppi.length) fogli.push({ dim: misura(figlio(s, 'pgSz')), M: lati(figlio(s, 'pgMar')), s });
+  };
+  for (const c of figli(corpo)) {
+    if (c === sezione) continue;
+    const fine = figlio(figlio(c, 'pPr'), 'sectPr');
+    if (nuova || figlio(figlio(c, 'pPr'), 'pageBreakBefore')) gruppi.push([]);
+    nuova = !!fine;
+    gruppi.at(-1).push(c);
+    if (fine) chiudiSezione(fine);
+  }
+  chiudiSezione(sezione);
+  quante = gruppi.length;
+  const prima = +(val(figlio(primaSezione, 'pgNumType'), 'start') || 1);
+  const ripetuto = (x, lato, W, M) =>
+    x &&
+    h(
+      'div',
+      {
+        style: { position: 'absolute', [lato]: px(pt(val(margini, lato === 'top' ? 'header' : 'footer'))), left: px(M.left), width: px(W - M.left - M.right) },
+      },
+      blocchi(x.documentElement),
+    );
+  return {
+    W,
+    H,
+    font,
+    pagine: gruppi.map((g, i) => {
+      pagina = i + prima;
+      const {
+        dim: [W, H],
+        M,
+      } = fogli[i];
+      return h(
+        'div',
+        {
+          class: 'fw-pagina',
+          style: {
+            width: px(W),
+            minHeight: px(H),
+            padding: `${M.top}px ${M.right}px ${M.bottom}px ${M.left}px`,
+            fontFamily: caratteri(font),
+            fontSize: px(corpoPt),
+          },
+        },
+        // prima pagina diversa (titlePg): intestazione e piè di pagina cominciano dalla seconda
+        ...(i || !primaDiversa ? [ripetuto(testa, 'top', W, M), ripetuto(piede, 'bottom', W, M)] : []),
+        g.flatMap(c => (c.localName === 'tbl' ? tabella(c) : paragrafo(c))),
+      );
+    }),
+    chiudi: () => foto.forEach(u => URL.revokeObjectURL(u)),
+  };
+}
+/* il foglio alla misura giusta: la pagina (in punti) dentro un riquadro largo w pixel; se il testo è più lungo del foglio, il
+   riquadro lo segue */
+export const riquadroFoglio = pagina => h('div', { class: 'fw-foglio' }, pagina);
+export function misuraFoglio(riquadro, w) {
+  const p = riquadro.firstChild,
+    k = w / p.offsetWidth;
+  p.style.transform = `scale(${k})`;
+  riquadro.style.width = w + 'px';
+  riquadro.style.height = p.offsetHeight * k + 'px';
+}

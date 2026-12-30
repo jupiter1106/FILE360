@@ -98,8 +98,11 @@ export function modificaDisegno(md) {
   }
 
   /* ---------- disegno della sovrapposizione ---------- */
-  function render() {
-    if (md.editing) return;
+  /* `vivo`: mentre scrivi (il testo sotto si è spostato), si ridisegna tutto intorno al paragrafo che scrivi, che resta lui
+     (con il cursore e quello che hai scritto) */
+  let fatti = new WeakSet();
+  function render(vivo = false) {
+    if (md.editing && !vivo) return;
     const pi = md.viewer.page - 1,
       z = md.viewer.cur;
     md.ov.dataset.tool = md.mode;
@@ -140,7 +143,7 @@ export function modificaDisegno(md) {
     }
     if (!pd) md.ensurePage(pi);
     const sotto = ghost ? new Set(underOf(pi, md.items[pi].filter(md.baked)).map(x => x.id)) : null;
-    for (const it of md.items[pi]) {
+    for (const it of md.ordineDisegno(md.items[pi])) {
       if (sotto?.has(it.id) && it.id !== md.activeId) {
         const el = itemEl(it, z, false);
         if (el) {
@@ -150,11 +153,23 @@ export function modificaDisegno(md) {
         continue;
       } // già nell'anteprima, sotto il testo: resta solo da scegliere
       if (it.type === 'mask' && ghost) continue; // l'anteprima ha già le linee vecchie tolte
+      if (vivo && md.editing?.it === it) {
+        kids.push(md.editing.el);
+        continue;
+      }
       const el = itemEl(it, z, ghost && (md.baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== md.activeId && it.coverOf !== md.activeId);
       if (el) kids.push(...[].concat(el));
     }
     kids.push(...md.cropEls(pi, z));
-    md.ov.replaceChildren(...kids);
+    const tieni = vivo && md.editing?.el,
+      i = tieni ? kids.indexOf(tieni) : -1;
+    if (tieni && i >= 0 && tieni.parentNode === md.ov) {
+      for (const c of [...md.ov.children]) if (c !== tieni && fatti.has(c)) c.remove();
+      tieni.before(...kids.slice(0, i));
+      tieni.after(...kids.slice(i + 1));
+    } else if (tieni) return;
+    else md.ov.replaceChildren(...kids);
+    fatti = new WeakSet(kids);
     addGrip();
     md.hoverGrip();
     md.paintMulti();
@@ -276,11 +291,11 @@ export function modificaDisegno(md) {
         el = h('div', { class: 'it it-img', style: box(it.x, it.y, it.w, it.h) }, h('img', { src: md.imgStore.get(it.img)?.url, alt: '', draggable: false }));
         break;
       case 'scanobj': {
-        // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta)
-        if (ghost) return null;
+        // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta); l'anteprima della
+        // pagina non li ha, quindi si disegnano sempre
         const C = md.objCut(md.viewer.page - 1, it),
           out = [];
-        if (C?.erase)
+        if (C?.erase && it.pi0 == null)
           out.push(
             h('div', {
               class: 'it-objer',
@@ -338,7 +353,9 @@ export function modificaDisegno(md) {
         )
           .map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2))
           .join(' ');
-        el.innerHTML = `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><path d="${d}${it.type === 'arrow' ? arrowHead(it) : ''}" fill="none" stroke="${it.color}" stroke-width="${it.stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        el.innerHTML =
+          `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><path d="${d}${it.type === 'arrow' ? arrowHead(it) : ''}" ` +
+          `fill="none" stroke="${it.color}" stroke-width="${it.stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         break;
       }
     }
@@ -1086,6 +1103,7 @@ export function modificaDisegno(md) {
     bannerProgress,
     ocrAll,
     render,
+    renderVivo: () => render(true),
     addGrip,
     gridXs,
     gridYs,

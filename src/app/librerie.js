@@ -74,10 +74,19 @@ export let pdfjsLib = segnaposto('pdfjs'),
   heic2any = segnaposto('heic'),
   LEXICON_IT = segnaposto('lexicon'),
   BRAND_TTF = segnaposto('brandttf');
+/* pdf-lib si ferma ogni tanti oggetti per lasciar respirare la pagina, e ogni pausa costa almeno 4 ms: con i suoi valori (100
+   in lettura, 50 in scrittura) su un documento di 300 pagine le pause durano più del lavoro. Così ne restano poche */
+function menoPause(D) {
+  const { load, create } = D;
+  const svelto = d => Object.assign(d, { save: o => D.prototype.save.call(d, { objectsPerTick: 1000, ...o }) });
+  D.load = async (b, o) => svelto(await load.call(D, b, { parseSpeed: 1500, ...o }));
+  D.create = async o => svelto(await create.call(D, o));
+}
 // dove ogni libreria lascia i suoi nomi quando si esegue (i suoi script li mettono su window), e come diventano i nomi di qui
 const PRENDI = {
   pdflib: () => {
     PDFLib = window.PDFLib;
+    menoPause(PDFLib.PDFDocument);
     [
       PDFDocument,
       StandardFonts,
@@ -389,6 +398,62 @@ export const pdfDocument = src => ({
     .then(() => PDF_PORT_READY)
     .then(() => pdfjsLib.getDocument(PDF_SHARED_WORKER && !src.worker ? { ...src, worker: PDF_SHARED_WORKER } : src).promise),
 });
+
+/* Il documento aperto si apre una volta sola: Visualizza, il conteggio delle pagine e ogni strumento ricevono lo stesso PDF
+   già letto (stessi byte = stesso documento), invece di farlo rileggere da capo al motore, che è uno solo e intanto è
+   occupato a disegnare. Ognuno ha la sua copia leggera e la chiude quando vuole; il PDF vero si chiude quando non è più la
+   versione aperta (tieniAperti) e nessuno lo usa. Chi se ne dimentica non lo tiene aperto per sempre: vale anche la copia buttata. */
+const condivisi = new Map(); // byte → { vero, usi }
+let daTenere = new Set();
+const lascia = c => {
+  c.usi--;
+  liberaPdf();
+};
+const dimenticati = typeof FinalizationRegistry === 'undefined' ? null : new FinalizationRegistry(lascia);
+function liberaPdf() {
+  for (const [bytes, c] of condivisi)
+    if (!c.usi && !daTenere.has(bytes)) {
+      condivisi.delete(bytes);
+      c.vero.then(d => d.destroy()).catch(() => {});
+    }
+}
+export function tieniAperti(bytes) {
+  daTenere = new Set(bytes);
+  liberaPdf();
+}
+export async function pdfCondiviso(bytes) {
+  let c = condivisi.get(bytes);
+  if (!c) {
+    condivisi.set(bytes, (c = { usi: 0, vero: pdfDocument({ data: bytes.slice(), isEvalSupported: false }).promise }));
+    // le prime pagine si chiedono subito, prima dei disegni che occupano il motore: Pagine e gli altri le trovano già lette
+    c.vero
+      .then(d => {
+        for (let i = 1; i <= Math.min(d.numPages, 60); i++) d.getPage(i).catch(() => {});
+      })
+      .catch(() => {});
+  }
+  c.usi++;
+  let vero;
+  try {
+    vero = await c.vero;
+  } catch (e) {
+    if (condivisi.get(bytes) === c) condivisi.delete(bytes);
+    throw e;
+  }
+  let aperto = true;
+  const copia = Object.create(vero, {
+    destroy: {
+      value: async () => {
+        if (!aperto) return;
+        aperto = false;
+        dimenticati?.unregister(copia);
+        lascia(c);
+      },
+    },
+  });
+  dimenticati?.register(copia, c, copia);
+  return copia;
+}
 
 function setupPdfJs() {
   // il motore, già pronto nel worker: un solo motore condiviso, passato a ogni documento (chiudere un documento non lo spegne per gli altri)

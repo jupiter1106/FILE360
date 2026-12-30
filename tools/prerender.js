@@ -6,6 +6,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = path.resolve(process.argv[2]), SITE = (process.argv[3] || '').replace(/\/$/, '');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.gz': 'application/gzip', '.svg': 'image/svg+xml' };
+const MAPPA = require('../dist/moduli/manifesto.json').sito.mappa;   // il pezzo con la mappa nome → modulo (tools/build/bundle.js)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 (async () => {
   const base = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
@@ -31,17 +32,18 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(ORIGIN + '/' + rel);
     await page.waitForSelector(id ? '.tool .dz-input, .tool .dropzone, .tool .stage > *' : '.intent', { state: 'attached', timeout: 60000 });
-    // la home costruisce «Tutti i servizi» a pezzi nei momenti liberi: si scrive quando ci sono tutte le schede
-    if (!id) await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 });
+    // la home costruisce solo la categoria che si vede: nella pagina scritta servono i collegamenti a tutti gli strumenti
+    if (!id) { await page.waitForSelector('#orb-tutti[data-pieno]', { state: 'attached', timeout: 60000 }); await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa'))); }
     // i passi arrivano col loro modulo (negli strumenti che mostrano la sezione «Come funziona»)
     else await page.waitForFunction(() => { const o = document.querySelector('.seo-steps'); return !o || o.children.length > 0; }, null, { timeout: 60000 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
       const meta = sel => document.querySelector(sel)?.getAttribute('content') || '';
       const main = document.querySelector('#main').cloneNode(true);
-      main.querySelectorAll('canvas').forEach(c => c.remove());   // disegni e anteprime animate: li rifà il codice
+      main.querySelectorAll('canvas').forEach(c => c.remove());
+      main.querySelectorAll(':scope > .riposo').forEach(c => c.remove());   // la home tenuta da parte (nascosta) dopo l'apertura dello strumento   // disegni e anteprime animate: li rifà il codice
       return { title: document.title, desc: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href || '',
-        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('orb-home') };
+        ogt: meta('meta[property="og:title"]'), ogd: meta('meta[property="og:description"]'), main: main.innerHTML, corpo: document.body.classList.contains('b-orb') };
     });
     await ctx.close();
     if (errs.length) throw new Error(`errori in ${rel || '/'}: ${errs.join(' | ')}`);
@@ -53,7 +55,9 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
     if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) });
     const headAdd = `<link rel="canonical" href="${esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(r.ogt || r.title)}"><meta property="og:description" content="${esc(r.ogd || r.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:locale" content="it_IT"><meta name="twitter:card" content="summary">`
       + ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('');
-    if (r.corpo) html = html.replace('<body>', '<body class="orb-home">');   // la home con l'orbita (vedi showHome)
+    // la pagina di uno strumento ha bisogno subito della mappa dei moduli (la home la chiede dopo l'avvio): si scarica insieme al nucleo
+    if (rel && !r.corpo) html = html.replace('<link rel="modulepreload"', `<link rel="modulepreload" href="/assets/${MAPPA}">$&`);
+    if (r.corpo) html = html.replace('<body>', '<body class="b-orb">');   // la home con l'orbita (vedi showHome)
     html = html.replace('</head>', headAdd + '\n</head>').replace('<main class="main" id="main" tabindex="-1"></main>', `<main class="main" id="main" tabindex="-1">${fix(r.main)}</main>`);
     const dir = path.join(OUT, rel); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), html);
     return html;

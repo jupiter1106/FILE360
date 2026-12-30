@@ -4,8 +4,11 @@ import { IS_ARTIFACT, IS_SITE, SITE_BASE, h } from './fondamenta.js';
 import { ImgKit, makeImgKit } from './imgkit.js';
 import { Busy } from './lavori.js';
 import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
+import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
+import { altreLetture, unisciNumeri } from './ocr-dubbi.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
+import { prestito } from './ocr-prestito.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine, celle delle tabelle */
 /* ----------------------------- OCR --------------------------------- */
@@ -579,9 +582,11 @@ export async function ocrRecognizePage(worker, pdfjs, p, opts = {}) {
     t0 = Date.now();
   const job = (async () => {
     const pw = await PageWork.acquire().catch(() => null);
+    let lascia = null;
     try {
-      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log }, pw);
+      return await ocrRecognizeCore(worker, pdfjs, p, { ...opts, fixLog: log, tieni: w => (lascia = w.tieni?.()) }, pw);
     } finally {
+      lascia?.();
       pw?.release();
     }
   })();
@@ -601,7 +606,7 @@ async function ocrRecognizeCore(
   worker,
   pdfjs,
   p,
-  { dpi = 300, twoPass = false, auto = true, fix = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {} } = {},
+  { dpi = 300, twoPass = false, auto = true, fix = true, seconda = true, langs = new Set(['ita']), fixLog = [], onPhase = () => {}, tieni = () => {} } = {},
   pw = null,
 ) {
   await librerie('lexicon');
@@ -673,6 +678,7 @@ async function ocrRecognizeCore(
   TM.prep = Date.now();
   // il motore può essere ancora in avvio: intanto la pagina è stata disegnata e preparata
   worker = await Busy.until(worker);
+  tieni(worker); // resta di questa pagina fino in fondo, anche se chi l'ha chiesta intanto lo restituisce
   TM.engine = Date.now();
   Busy.check();
   onPhase('main');
@@ -760,6 +766,10 @@ async function ocrRecognizeCore(
     }
   }
   const straightened = !!(orient || prep.angle);
+  // testo su più colonne: le righe lette da una colonna all'altra si dividono, e le riletture non le riuniscono
+  const zone = trovaColonne(data, prep.img, prep.scanLines);
+  await rileggiMeta(data, zone, prep.img, rect => tessRead(worker, prep.img, rect));
+  separaColonne(data, zone);
   Busy.check();
   // riquadri con il testo ruotato e scrittura a mano (anche firme e segni nelle celle): le loro parole escono dalla lettura
   // (mai nel Word come testo, mai nel livello di testo del PDF); per le riletture quelle zone si sbiancano
@@ -869,7 +879,7 @@ async function ocrRecognizeCore(
   }
   // rilettura come riga unica delle righe spezzate o incerte (firme e timbri che attraversano il testo)
   try {
-    const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h).slice(0, 25);
+    const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h, l => colonnaRiga(zone, l)).slice(0, 25);
     if (fr.length) {
       await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '7' }));
       // quante lettere formano parole vere (dizionario) in una lettura
@@ -973,6 +983,7 @@ async function ocrRecognizeCore(
   data.scanLines = prep.scanLines || [];
   T.rot = Date.now();
 
+  ordinaColonne(data, zone);
   TM.beforeFix = Date.now();
   // correzione del testo (lessico italiano, errori tipici dell'OCR, contesto)
   if (fix && langs.has('ita')) {
@@ -983,7 +994,25 @@ async function ocrRecognizeCore(
     } catch (e) {
       console.warn(e);
     }
-  } else if (st) data.text = OCRFix.pageText(data.lines || []);
+  } else if (st || zone.length) data.text = OCRFix.pageText(data.lines || []);
+  // seconda lettura delle parole incerte con un altro motore (solo sul sito, alla precisione piena, provata sull'italiano)
+  if (seconda && dpi >= 300 && langs.has('ita')) {
+    try {
+      const { secondaLettura } = await carica('secondaLettura');
+      if (await secondaLettura(prep.img, data, { isWord: w => OCRFix.isWord(w), log: fixLog, page: p })) data.text = OCRFix.pageText(data.lines || []);
+    } catch (e) {
+      if (e?.cancel) throw e;
+      console.warn('seconda lettura', e);
+    }
+  }
+  // «2 346 47» torna «2.346,47»: dopo la seconda lettura, che dice quali pezzi non sono sicuri
+  if (fix && langs.has('ita')) {
+    const tolte = unisciNumeri(data.lines || [], { log: fixLog, page: p });
+    if (tolte.size) {
+      data.words = (data.words || []).filter(w => !tolte.has(w));
+      data.text = OCRFix.pageText(data.lines);
+    }
+  }
   // il testo dei riquadri ruotati, in coda alla pagina (nell'ordine di lettura)
   const rotText = (data.regions || [])
     .filter(g => g.type === 'rotated' && g.lines)
@@ -1272,6 +1301,7 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
         if (fix && langs.has('ita')) {
           try {
             OCRFix.correctLines(lines, { log: [], page: 0 });
+            unisciNumeri(lines);
           } catch (e) {
             console.warn(e);
           }
@@ -1313,6 +1343,7 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
             ];
             c.fromPage = true;
           }
+          altreLetture(c.lines, pw);
         }
         if (mk.marks.length) {
           c.marks = mk.marks;
@@ -1371,7 +1402,7 @@ function safeWorker(w) {
 
 /* motori OCR condivisi: chi esce da uno strumento non li spegne, li rimette a disposizione (con le impostazioni di base);
    lo strumento seguente li trova già avviati (si risparmia l'avvio, 1-2 s a motore). Spenti da soli dopo 3 minuti senza
-   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore. */
+   lavoro; al massimo 4 tenuti per tipo. Uno strumento alla volta per motore: ocr-prestito.js. */
 export const OcrPool = (() => {
   const idle = new Map(),
     stats = { reused: 0, created: 0 };
@@ -1404,29 +1435,7 @@ export const OcrPool = (() => {
     };
     l.push(e);
   }
-  function lease(w, key, dpi) {
-    let back = false;
-    return new Proxy(w, {
-      get(t, prop) {
-        if (prop === 'terminate')
-          return async () => {
-            if (back) return;
-            back = true;
-            try {
-              if (t._box) t._box.log = null;
-              await t.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1', user_defined_dpi: String(dpi), tessedit_char_whitelist: '' });
-              park(t, key, dpi);
-            } catch {
-              try {
-                await t.terminate();
-              } catch {}
-            }
-          };
-        const v = t[prop];
-        return typeof v === 'function' ? v.bind(t) : v;
-      },
-    });
-  }
+  const lease = (w, key, dpi) => prestito(w, dpi, () => park(w, key, dpi));
   return {
     take,
     lease,

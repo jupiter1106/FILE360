@@ -737,7 +737,8 @@ export const FirmaKit = (() => {
         r.warnings.push(
           tr.name
             ? `Il certificatore «${tr.name}» non era tra quelli qualificati al momento della firma (stato: ${tr.status || 'sconosciuto'}).`
-            : `Chi ha rilasciato il certificato («${r.issuer || 'sconosciuto'}») non è nell’elenco ufficiale dei certificatori qualificati (AgID): la firma è integra, ma non si può sapere chi l’abbia davvero rilasciata.${r.qualifiedClaim ? ' Il certificato si dichiara «qualificato», ma questo da solo non basta.' : ''}`,
+            : `Chi ha rilasciato il certificato («${r.issuer || 'sconosciuto'}») non è nell’elenco ufficiale dei ` +
+                `certificatori qualificati (AgID): la firma è integra, ma non si può sapere chi l’abbia davvero rilasciata.${r.qualifiedClaim ? ' Il certificato si dichiara «qualificato», ma questo da solo non basta.' : ''}`,
         );
       }
     }

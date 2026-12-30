@@ -5,13 +5,16 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, fx, closeAll, openTool, diventa } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
   const b = await chromium.launch();
   let fallito = 0;
-  const prova = async (nome, f) => { await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  // la prova di tempi («prestazioni: …») nella batteria gira a parte, da sola: con le altre in corso misurerebbe il carico
+  const aParte = nome => process.env.TEMPI_A_PARTE && nome.startsWith('prestazioni:');
+  const prova = async (nome, f) => { if (solo ? !nome.includes(solo) : aParte(nome)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${e.message.split('\n').join('\n     ')}`); } };
   const stato = p => p.evaluate(() => file360.Flow.state());
   const carica = async (p, f = 'contratto.pdf') => {
     await p.locator('.wb-input').setInputFiles(fx(f));
@@ -35,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!['ruota', 'unisci', 'dividi'].some(i => menu.includes(i)) && /Pagine/.test(await page.locator('.sl-voce[data-id="ordina"]').innerText()), 'Pagine non è una voce sola: ' + menu.join(','));
     ok(!menu.includes('fatture') && !menu.includes('xbrl'), 'nel menu strumenti che non leggono un PDF: ' + menu.join(','));
     ok(await page.locator('.sl-voce[data-id="documento"][aria-current="page"]').count() === 1, 'Visualizza non è segnata');
-    for (const s of ['.sl-applica', '.db-dl', '.sl-condividi', '.sl-rinomina', '.sl-annulla']) ok(await page.locator('.sl-barra ' + s).isVisible(), 'manca ' + s);
+    for (const s of ['.sl-applica', '.db-dl', '.db-st', '.sl-condividi', '.sl-rinomina', '.sl-annulla']) ok(await page.locator('.sl-barra ' + s).isVisible(), 'manca ' + s);
     const m = await page.locator('.sl-menu').boundingBox(), st = await page.locator('#main .stage').boundingBox();
     ok(m.x < 2 && m.width >= 200 && m.x + m.width <= st.x + 1, 'menu non a sinistra dello strumento: ' + JSON.stringify([m, st]));
     ok(await page.evaluate(() => document.querySelectorAll('.sl-vedi .v-th').length) === 3, 'miniature delle pagine');
@@ -48,9 +51,24 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  // la home resta nella pagina, nascosta: una sua misura ancora in coda ridava alla testata le scritte bianche del cielo
+  for (const v of ['desk1280', 'iphone13']) await prova(`tema chiaro (${v}): aprendo un file dalla home la testata torna leggibile, scritte scure su fondo chiaro`, async () => {
+    const { page } = await open(b, v);
+    await page.emulateMedia({ colorScheme: 'light' });
+    ok(await diventa(() => page.evaluate(() => document.querySelector('.topbar').classList.contains('orb-viva'))), 'home non pronta');
+    await page.evaluate(() => { const t = setInterval(() => dispatchEvent(new Event('resize')), 1); setTimeout(() => clearInterval(t), 4000); });
+    await carica(page);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const c = await page.evaluate(() => document.querySelector('.topbar').className);
+    ok(!/orb-/.test(c), 'la testata ha ancora i colori della home: ' + c);
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
   await prova('computer: si passa da uno strumento all’altro senza cambiare pagina, e ognuno lavora sul risultato del precedente', async () => {
     const { page } = await open(b, 'desk1440');
     await carica(page);
+    // (al fotogramma dopo il montaggio il menu porta in vista lo strumento scelto: si scorre dopo, come farebbe una persona)
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.evaluate(() => { const m = document.querySelector('.sl-menu'); m.__segno = 1; document.querySelector('.sl-m-lista').scrollTop = 120; });
     await scegli(page, 'ordina');
     ok(await page.evaluate(() => document.querySelector('.sl-menu').__segno === 1), 'il menu è stato ridisegnato');
@@ -73,7 +91,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => file360.Flow.state().n === 3, null, { timeout: 30000 });
     await page.waitForTimeout(400);
     ok(await senzaFinestra(page), 'Applica ha aperto la finestra del risultato');
-    ok(await page.locator('#toasts .toast.act').count() >= 1, 'nessun avviso con Anteprima e Scarica');
+    ok(await page.locator('.sl-pila-nota .btn', { hasText: 'Scarica' }).count() === 1 && !(await page.locator('#toasts .toast').count()), 'la conferma con Scarica e Stampa non è nella riga dei passaggi, o copre il documento');
     await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
     ok(await page.locator('.sl-voce[data-id="numeri"][aria-current="page"]').count() === 1, 'non è rimasto nei numeri di pagina');
     // «Annulla» torna alla versione prima
@@ -116,6 +134,133 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
+  // «Stampa» accanto a ogni «Scarica»: qui si contano i fogli mandati alla stampante (pagine come immagini, come sul telefono)
+  const contaFogli = p => p.evaluate(() => {
+    window.__f360StampaImmagini = true; window.__fogli = [];
+    window.print = () => { window.__fogli.push([...document.querySelectorAll('body.av-stampando .av-stampa img')].map(i => (i.naturalWidth > i.naturalHeight ? 'o' : 'v')).join('')); setTimeout(() => dispatchEvent(new Event('afterprint')), 30); };
+  });
+  const fogli = async (p, n) => { await p.waitForFunction(k => window.__fogli.length === k && !document.querySelector('.av-stampa'), n, { timeout: 30000 }); return p.evaluate(() => window.__fogli.at(-1)); };
+  await prova('Stampa accanto a Scarica: barra (con le modifiche in corso), Ctrl+P, avviso, versioni, anteprima, pagine scelte, menu della pagina, comando scritto', async () => {
+    const { page } = await open(b, 'desk1440');
+    const scaricati = []; page.on('download', d => scaricati.push(d.suggestedFilename()));
+    await carica(page); await contaFogli(page);
+    let k = 0, f;
+    await page.keyboard.press('Control+p'); f = await fogli(page, ++k); ok(f === 'vvv', 'Ctrl+P in Visualizza: ' + f);
+    // solo le pagine scelte, come si vedono: la 1 girata; il documento resta alla versione 1
+    await scegli(page, 'ordina');
+    await page.locator('.pg-cards .card[data-key]').first().click();
+    await page.getByRole('button', { name: 'Ruota a destra (le selezionate, o tutte)' }).click();
+    await page.locator('.pg-altro > button').click(); await page.locator('.pg-altro-m button', { hasText: 'Stampa' }).click();
+    f = await fogli(page, ++k); ok(f === 'o', 'pagina scelta: ' + f);
+    await page.locator('.pg-cards .card[data-key]').nth(1).click({ button: 'right' }); await page.locator('.ed-cm-i', { hasText: 'Stampa la pagina' }).click();
+    f = await fogli(page, ++k); ok(f === 'v', 'menu della pagina: ' + f);
+    ok((await stato(page)).n === 1, 'stampare le pagine scelte ha cambiato il documento');
+    // dalla barra: le modifiche in corso si applicano prima, come con «Scarica»
+    await page.click('.sl-barra .db-st'); f = await fogli(page, ++k); ok(f === 'ovv', 'barra: ' + f);
+    ok((await stato(page)).n === 2, 'versioni: ' + JSON.stringify(await stato(page)));
+    await page.click('.sl-versioni'); await page.locator('.ver-list [aria-label="Stampa questa versione"]').last().click();
+    f = await fogli(page, ++k); ok(f === 'vvv', 'versione 1 dalla cronologia: ' + f);
+    await page.locator('.ver-list [aria-label="Anteprima di questa versione"]').first().click();
+    await page.waitForSelector('.pvw canvas'); await page.keyboard.press('Control+p'); f = await fogli(page, ++k); ok(f === 'ovv', 'Ctrl+P nell’anteprima: ' + f);
+    await page.click('.pvw .pvw-st'); f = await fogli(page, ++k); ok(f === 'ovv', 'anteprima: ' + f);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.scrim'));
+    await scegli(page, 'numeri'); await page.click('.stage .btn-run');
+    await page.locator('.sl-pila-nota .btn', { hasText: 'Stampa' }).click(); f = await fogli(page, ++k); ok(f === 'ovv', 'avviso: ' + f);
+    await page.evaluate(() => file360.Comandi.esegui(file360.Comandi.capisci('ruota la 2 e stampa'))); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
+    ok(!scaricati.length, 'la stampa ha scaricato: ' + scaricati.join());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('Stampa tutto: un documento diviso in 3 file va alla stampante con un clic; moduli compilati, immagini e file con password insieme', async () => {
+    const { page } = await open(b, 'desk1440');
+    await carica(page); await contaFogli(page);
+    await scegli(page, 'ordina'); await page.waitForSelector('.pg-cards .card');
+    for (const i of [1, 2]) { await page.locator('.pg-cards .card').nth(i).hover(); await page.locator('.pg-cards .card').nth(i).locator('.pg-forbice').click(); }
+    await page.click('.pg-dividi'); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+    ok(await page.locator('.modal.res .res-dl').count() === 3, 'file prodotti: ' + await page.locator('.modal.res .res-dl').count());
+    ok((await page.locator('.res-print-all').innerText()).trim() === 'Stampa tutto', 'pulsante: ' + await page.locator('.res-print-all').innerText());
+    await page.click('.res-print-all'); let f = await fogli(page, 1); ok(f === 'vvv', 'Stampa tutto: ' + f);
+    await page.waitForSelector('.scrim:not(.busy) .modal.res'); await page.locator('.res-print-all').focus();
+    await page.keyboard.press('Control+p'); f = await fogli(page, 2); ok(f === 'vvv', 'Ctrl+P sul risultato: ' + f);
+    // un modulo compilato (il valore è solo nel campo), un'immagine larga e un file rovinato: escono i primi due, l'altro si dice
+    f = await page.evaluate(async () => {
+      const d = await PDFLib.PDFDocument.create(), p = d.addPage([400, 600]), t = d.getForm().createTextField('nome');
+      t.setText('MARIO ROSSI'); t.addToPage(p, { x: 20, y: 300, width: 300, height: 60 });
+      const c = Object.assign(document.createElement('canvas'), { width: 300, height: 100 }); c.getContext('2d').fillRect(0, 0, 300, 100);
+      const png = new Uint8Array(await (await new Promise(r => c.toBlob(r))).arrayBuffer());
+      const inchiostro = new Promise(r => { const prima = window.print; window.print = () => { const i = document.querySelector('.av-stampa img'), k = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), x = k.getContext('2d'); x.drawImage(i, 0, 0); const D = x.getImageData(0, 0, k.width, k.height).data; let n = 0; for (let q = 0; q < D.length; q += 4) if (D[q] < 90) n++; r(n); prima(); }; });
+      const rotto = PDFLib.PDFString ? new TextEncoder().encode('%PDF-1.4 rotto') : null;
+      file360.stampa([{ name: 'modulo.pdf', bytes: await d.save() }, { name: 'targa.png', bytes: png, type: 'image/png' }, { name: 'rotto.pdf', bytes: rotto }]);
+      return inchiostro;
+    });
+    ok(f > 300, 'il testo del modulo compilato non si stampa: ' + f + ' punti scuri');
+    f = await fogli(page, 3); ok(f === 'vo', 'modulo e immagine: ' + f);
+    ok(/Non stampato: rotto\.pdf/.test(await page.locator('#toasts').innerText()), 'non dice quale file è rimasto fuori: ' + await page.locator('#toasts').innerText());
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+
+  await prova('portatili: nessun pulsante tagliato a 1024, 1100, 1280 e 1366 px; il pannello di destra si chiude, la pagina cresce, «Applica» passa nella barra e la scelta si ricorda', async () => {
+    const fuori = (p, box, sel) => p.evaluate(([bx, s]) => { const m = document.querySelector('.stage ' + bx).getBoundingClientRect(); return [...document.querySelectorAll('.stage ' + s + ' button')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > m.right + 1 || r.left < m.left - 1); }).length; }, [box, sel]);
+    const larga = p => p.evaluate(() => Math.round(document.querySelector('.stage .v-canvas').getBoundingClientRect().width));
+    const cresce = (p, n) => p.waitForFunction(k => document.querySelector('.stage .v-canvas').getBoundingClientRect().width >= k, n, { timeout: 8000 });
+    for (const w of [1024, 1100, 1280, 1366]) {
+      const { page } = await open(b, 'desk1280', 'light', { viewport: { width: w, height: 768 } });
+      await carica(page); await page.waitForTimeout(300);
+      ok(await fuori(page, '.v-main', '.v-float') === 0, `barra della pagina tagliata a ${w}`);
+      // guardando il documento su uno schermo piccolo il pannello parte chiuso
+      ok(await page.locator('.sl-lato').isVisible() === w >= 1200, `pannello di Visualizza a ${w}`);
+      if (w < 1200) await cresce(page, 400);
+      else { const p0 = await larga(page); await page.click('.th-lato'); await cresce(page, p0 + 100); await page.click('.th-lato'); await page.locator('.sl-lato').waitFor(); }
+      await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.waitForTimeout(200);
+      ok(await fuori(page, '.ord-selbar', '.ord-selbar') === 0, `barra della selezione tagliata a ${w}`);
+      await scegli(page, 'numeri'); await page.waitForSelector('.v-canvas'); await page.waitForTimeout(400);
+      ok(await fuori(page, '.v-main', '.v-float') === 0, `barra della pagina tagliata in Numeri a ${w}`);
+      ok(await page.locator('.stage .side').isVisible(), 'in uno strumento il pannello parte chiuso');
+      if (w === 1024) {
+        await page.click('.th-lato'); await cresce(page, 400);
+        ok(await page.locator('.th-lato').getAttribute('aria-expanded') === 'false', 'aria-expanded');
+        // «Adatta» passa alla pagina intera e torna alla larghezza
+        const L = await larga(page), adatta = page.locator('.v-zoomctl .icon-btn').last();
+        await adatta.click(); await page.waitForFunction(l => document.querySelector('.stage .v-canvas').getBoundingClientRect().width < l - 100, L);
+        await adatta.click(); await cresce(page, L - 2);
+        // chiuso il pannello, si applica dalla barra
+        await page.waitForFunction(() => { const a = document.querySelector('.sl-applica'); return !a.hidden && !a.disabled; });
+        await page.click('.sl-applica'); await page.waitForFunction(() => file360.Flow.state().n === 2, null, { timeout: 30000 });
+        await page.waitForSelector('.stage .ws[data-solo]'); // e resta chiuso, in questo strumento
+        await scegli(page, 'filigrana'); ok(await page.locator('.stage .side').isVisible(), 'chiuso anche in Filigrana');
+      }
+      // gli strumenti con più pulsanti accanto alla pagina
+      for (const id of ['modifica', 'excel']) {
+        await scegli(page, id); await page.waitForSelector('.stage .v-canvas'); await page.waitForTimeout(500);
+        ok(await fuori(page, '.v-main', '.v-main') === 0, `pulsanti tagliati in ${id} a ${w}`);
+      }
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+      await page.close();
+    }
+  });
+
+  await prova('telefono: Stampa sta nella barra accanto a Scarica, senza uscire dallo schermo', async () => {
+    for (const v of ['iphone13', 'w320']) {
+      const { page } = await open(b, v);
+      await carica(page); await contaFogli(page);
+      const m = await page.evaluate(() => { const r = s => document.querySelector('.sl-barra ' + s).getBoundingClientRect(); const a = r('.db-dl'), c = r('.db-st'), z = r('.db-more'); return { accanto: c.left >= a.right && c.left - a.right < 12, alto: c.height, largo: c.width, fine: z.right, W: innerWidth, doc: document.documentElement.scrollWidth }; });
+      ok(m.accanto && m.alto >= 44 && m.largo >= 44 && m.fine <= m.W + 1 && m.doc <= m.W + 1, v + ': ' + JSON.stringify(m));
+      // il nome dello strumento si legge per intero, qualunque sia; «Scrivi» è un'icona o, sui telefoni piccoli, la prima voce di «⋯»
+      const tagliati = await page.evaluate(() => { const l = document.querySelector('.sl-am-l'), b = l.closest('button'), prima = l.textContent, no = [];
+        for (const t of [prima, ...Object.values(file360.TOOLS).map(x => x.short).filter(Boolean)]) { l.textContent = t; const r = document.createRange(); r.selectNodeContents(l); if (l.scrollWidth > l.clientWidth + 1 || new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 2 || b.offsetHeight > 50) no.push(t); }
+        l.textContent = prima; return { prima, no, righe: l.offsetHeight }; });
+      ok(tagliati.prima === 'Visualizza' && !tagliati.no.length && tagliati.righe < 24, v + ': nomi tagliati ' + JSON.stringify(tagliati));
+      if (v === 'w320') { await page.click('.sl-barra .db-more'); await page.locator('.pm-a', { hasText: 'Scrivi cosa fare' }).click(); await page.waitForSelector('.cmd-input'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.cmd-input')); }
+      else ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
+      await page.click('.sl-barra .db-st'); const f = await fogli(page, 1); ok(f === 'vvv', v + ': ' + f);
+      // il menu «Altro» di Pagine sale sopra la barra in basso, tutto visibile
+      await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.locator('.pg-altro > button').click();
+      const q = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), m = r('.pg-altro-m'); return { sotto: r('.ord-selbar').top - m.bottom, su: m.top, voce: [...document.querySelectorAll('.pg-altro-m button')].filter(b => b.offsetParent).at(-1).getBoundingClientRect().bottom - m.bottom }; });
+      ok(q.sotto >= -2 && q.su > 0 && q.voce <= 0, v + ', menu «Altro»: ' + JSON.stringify(q));
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    }
+  });
+
   await prova('un file non PDF caricato nella home si apre nel visore', async () => {
     const { page } = await open(b, 'desk1440');
     await page.locator('.wb-input').setInputFiles(fx('foto-documento.jpg'));
@@ -127,7 +272,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'iphone13');
     await carica(page);
     ok(await page.locator('.sl-apri-menu').isVisible(), 'manca «Strumenti»');
-    ok(await page.locator('.sl-barra .sl-applica').isVisible() && await page.locator('.sl-barra .db-dl').isVisible(), 'Applica e Scarica non a portata');
+    ok(await page.locator('.sl-barra .db-dl').isVisible(), 'Scarica non a portata');
+    // «Applica» sul telefono c'è solo quando c'è qualcosa da applicare: in Visualizza lascia il posto al nome
+    await page.waitForTimeout(300); ok(!await page.locator('.sl-barra .sl-applica').isVisible(), '«Applica» in Visualizza, dove non serve');
     await page.click('.sl-apri-menu');
     await page.waitForSelector('.sl-menu[data-aperto]');
     await page.waitForFunction(() => Math.abs(document.querySelector('.sl-menu').getBoundingClientRect().x) < 1, null, { timeout: 3000 }).catch(() => {});
@@ -151,8 +298,17 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     for (const id of ids) {
       await page.locator(`.sl-voce[data-id="${id}"]`).first().click();
       await page.waitForTimeout(1200);
-      const n = await page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(x => x.getClientRects().length).map(x => x.textContent.trim().slice(0, 20)));
-      if (n.length > 1) piu.push(id + ': ' + n.join(' / '));
+      // si conta a strumento fermo: lo stesso elenco per 1,2 s di fila (entro 15 s). Con le altre prove in corso lo
+      // strumento poteva essere ancora a metà (risultato in arrivo) e l'elenco di un istante ne aveva tre
+      const principali = () => page.evaluate(() => [...document.querySelectorAll('#main .btn.primary')].filter(x => x.getClientRects().length).map(x => x.textContent.trim().slice(0, 20)).join(' / '));
+      let n = await principali();
+      for (let k = 0, uguali = 0, fine = Date.now() + 15000; uguali < 3 && Date.now() < fine; k++) {
+        await page.waitForTimeout(400);
+        const ora = await principali();
+        uguali = ora === n ? uguali + 1 : 0;
+        n = ora;
+      }
+      if (n.split(' / ').length > 1) piu.push(id + ': ' + n);
     }
     ok(ids.length >= 30 && !piu.length, `${ids.length} strumenti; con più pulsanti principali: ${piu.join(' | ')}`);
     // il contratto non è un bilancio: l'errore spiegato all'utente in Analisi si registra anche in console, ed è giusto così
@@ -353,36 +509,162 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   });
 
   await prova('prestazioni: clic nel menu → strumento a schermo entro 100 ms (computer), nessuna interazione oltre 200 ms', async () => {
-    const { page } = await open(b, 'desk1280');
-    await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });
-    await carica(page);
-    // ogni strumento una volta (il codice arriva), poi i tempi veri
-    for (const id of ['ordina', 'numeri']) await scegli(page, id);
-    await scegli(page, 'documento');
-    const tempi = [];
-    for (const id of ['ordina', 'numeri', 'ordina', 'numeri']) {
-      // a pagina ferma, come chi guarda lo strumento prima di sceglierne un altro
-      await page.waitForTimeout(1200);
-      const t = await page.evaluate(async i => {
-        const b = document.querySelector(`.sl-voce[data-id="${i}"]`);
-        const t0 = performance.now();
-        b.click();
-        await new Promise(r => { const k = () => (document.querySelector('.sl-voce[aria-current]')?.dataset.id === i && document.querySelector('#main .tool[data-spazio] .stage') ? requestAnimationFrame(() => r()) : requestAnimationFrame(k)); k(); });
-        return performance.now() - t0;
-      }, id);
-      tempi.push(Math.round(t));
-      await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
+    // una misura su una build (questa o la base di confronto): clic → strumento a schermo e interazione più lenta
+    const misura = async build => {
+      const prima = process.env.OFFICINA;
+      if (build) process.env.OFFICINA = build;
+      let page;
+      try { ({ page } = await open(b, 'desk1280')); } finally { if (build) { if (prima === undefined) delete process.env.OFFICINA; else process.env.OFFICINA = prima; } }
+      await page.evaluate(() => { window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__ev.push([e.name, Math.round(e.duration)]))).observe({ type: 'event', durationThreshold: 16, buffered: true }); });
+      await carica(page);
+      // ogni strumento una volta (il codice arriva), poi i tempi veri
+      for (const id of ['ordina', 'numeri']) await scegli(page, id);
+      await scegli(page, 'documento');
+      const tempi = [];
+      for (const id of ['ordina', 'numeri', 'ordina', 'numeri']) {
+        // a pagina ferma, come chi guarda lo strumento prima di sceglierne un altro
+        await page.waitForTimeout(1200);
+        const t = await page.evaluate(async i => {
+          const b = document.querySelector(`.sl-voce[data-id="${i}"]`);
+          const t0 = performance.now();
+          b.click();
+          await new Promise(r => { const k = () => (document.querySelector('.sl-voce[aria-current]')?.dataset.id === i && document.querySelector('#main .tool[data-spazio] .stage') ? requestAnimationFrame(() => r()) : requestAnimationFrame(k)); k(); });
+          return performance.now() - t0;
+        }, id);
+        tempi.push(Math.round(t));
+        await page.waitForSelector('#main .tool[data-spazio] .stage .ws', { timeout: 20000 });
+      }
+      // le interazioni vere (mouse): menu, Visualizza, menu ridotto
+      for (const id of ['documento', 'numeri', 'documento']) await scegli(page, id);
+      await page.click('.sl-m-riduci'); await page.click('.sl-m-riduci');
+      await page.waitForTimeout(300);
+      const ev = await page.evaluate(() => window.__ev.filter(e => /click|pointer|key/.test(e[0])));
+      await page.context().close();
+      return { tempi, med: [...tempi].sort((a, b) => a - b)[Math.floor(tempi.length / 2)], peggio: Math.max(0, ...ev.map(e => e[1])), ev };
+    };
+    // con PERF_BASE (la build di main, tools/base-main.sh: la batteria la passa da sola) le due versioni si misurano
+    // alternate sulla stessa macchina e passa anche chi non è più lento di main (oltre il 15%): sotto carico i 100 ms
+    // fissi erano rossi anche su main (valutazione del 22/12/2026, gruppo B2)
+    const BASE = process.env.PERF_BASE || null;
+    const qui = await misura(null), base = BASE ? await misura(BASE) : null;
+    const meglio = (v, bv, soglia) => v < soglia || (bv != null && v <= bv * 1.15 + 10);
+    const main = base ? ` (main ${base.tempi.join(', ')} ms, interazione ${base.peggio} ms)` : '';
+    ok(meglio(qui.med, base?.med, 100), 'clic → strumento: ' + qui.tempi.join(', ') + ' ms' + main);
+    ok(meglio(qui.peggio, base?.peggio, 200), 'interazione più lenta ' + qui.peggio + ' ms: ' + JSON.stringify(qui.ev) + main);
+    return `(clic → strumento ${qui.tempi.join(', ')} ms; interazione più lenta ${qui.peggio} ms${main})`;
+  });
+
+  await prova('telefono: «Opzioni» porta su le scelte con un tocco, anche con 300 pagine; Esc e lo sfondo chiudono, il piede sta nello schermo', async () => {
+    const { page } = await open(b, 'w320');
+    await openTool(page, 'ocr', ['lungo-300.pdf']); const opz = page.locator('.sl-opz'); await opz.waitFor({ timeout: 30000 });
+    const lingua = page.locator('.side-scroll').getByText('Inglese', { exact: true }).first(), qui = () => lingua.evaluate(e => { const r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (e === x || e.contains(x) || x.contains(e)); });
+    ok(!(await qui()), 'le opzioni si vedono già: la prova non prova niente');
+    await opz.click(); await page.waitForTimeout(350); ok(await qui(), 'la lingua non è a portata di dito');
+    ok(await page.locator('.side-foot .btn-run').isVisible(), 'manca il pulsante principale');
+    await lingua.click(); ok(await page.locator('.ws[data-opz-su]').count() === 1, 'scegliendo si chiude');
+    await page.keyboard.press('Escape'); ok(await page.locator('.ws[data-opz-su]').count() === 0 && await opz.evaluate(e => e === document.activeElement), 'Esc non chiude o perde il fuoco');
+    await opz.click(); await page.mouse.click(160, 30); ok(await page.locator('.ws[data-opz-su], .sl-opz-velo').count() === 0 && !(await page.evaluate(() => document.querySelector('.ws-main').inert)), 'lo sfondo non chiude');
+    // Dividi ha due pulsanti finali: stanno interi accanto a «Opzioni»
+    await openTool(page, 'dividi', []); await page.waitForSelector('.pg-piede .sl-opz:visible');
+    ok(await page.evaluate(() => [...document.querySelectorAll('.pg-piede .btn')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)), 'pulsanti finali tagliati');
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+  });
+  const eq = (a, x, che = '') => ok(a === x, `${che} «${a}» invece di «${x}»`);
+  await prova('telefono: «Indietro» chiude solo l’ultima cosa aperta (opzioni, menu, ricerca, risultato, pagina ingrandita) e il lavoro resta', async () => {
+    const { page } = await open(b, 'android'), url = () => page.evaluate(() => location.hash);
+    const via = async (chi, quanti = 0) => { await page.goBack(); await page.waitForFunction(([c, n]) => [...document.querySelectorAll(c)].filter(x => x.checkVisibility()).length === n, [chi, quanti], { timeout: 5000 }); eq(await url(), '#ocr', 'dopo ' + chi); };
+    await openTool(page, 'ocr', ['contratto.pdf']); await page.locator('.sl-opz:visible').waitFor();
+    await page.click('.sl-opz'); await page.locator('.side .chip', { hasText: 'Inglese' }).click(); await via('.ws[data-opz-su]');
+    await page.click('.sl-apri-menu'); await via('.sl-menu[data-aperto]');
+    await page.click('#menu-btn'); await page.waitForSelector('.drawer.open'); await via('.drawer.open');
+    await page.click('.sl-comandi'); await page.waitForSelector('.cmd-overlay.open'); await via('.cmd-overlay');
+    await page.locator('[aria-label="Ingrandisci la pagina 1"]').click(); await via('.scrim');
+    await page.locator('.ws-main [aria-label="Azioni sulla pagina"]').first().click(); await via('.ed-cm-pop');
+    eq(await page.locator('.side .chip.on').allTextContents().then(x => x.join()), 'Italiano,Inglese', 'le scelte non sono rimaste');
+    // chiusa col suo pulsante: «Indietro» non va a vuoto, esce dallo strumento al primo colpo
+    await page.click('.sl-opz'); await page.keyboard.press('Escape'); await page.goBack();
+    await page.waitForFunction(() => location.hash !== '#ocr', null, { timeout: 5000 });
+    // il risultato con la sua anteprima sopra: una finestra alla volta, poi si è ancora nello strumento
+    await openTool(page, 'immagini', ['foto-documento.jpg']); await page.click('.side-foot .btn-run'); await page.locator('.scrim .res-preview').click({ timeout: 30000 });
+    const finestre = n => page.waitForFunction(k => document.querySelectorAll('.scrim:not(.busy)').length === k, n, { timeout: 5000 });
+    await finestre(2); await page.goBack(); await finestre(1); ok(await page.locator('.scrim .res-preview').count() === 1, 'si è chiuso il risultato, non l’anteprima');
+    await page.goBack(); await finestre(0); eq(await url(), '#immagini', 'dopo il risultato');
+  });
+  await prova('telefono: sopra il pulsante principale si leggono le scelte attive, vere e aggiornate, intere anche a 320 px', async () => {
+    const { page } = await open(b, 'w320'), riga = page.locator('.sl-scelte'), pronta = () => page.waitForFunction(() => document.querySelectorAll('.sl-scelte').length === 1 && !document.querySelector('.sl-scelte').hidden), testo = () => page.waitForTimeout(80).then(() => riga.textContent());
+    await openTool(page, 'word', ['contratto.pdf']); await pronta(); eq((await testo()).trim(), 'Italiano · Accurata · tutte le pagine');
+    await riga.click(); ok(await page.locator('.ws[data-opz-su]').count() === 1, 'la riga non apre le opzioni');
+    await page.locator('.side .chip', { hasText: 'Inglese' }).click(); eq((await testo()).trim(), 'Italiano, Inglese · Accurata · tutte le pagine');
+    await openTool(page, 'excel', ['contratto.pdf']); await pronta(); await page.waitForTimeout(600);
+    eq((await testo()).trim(), 'Foglio per pagina · tutte le pagine');
+    await openTool(page, 'comprimi', ['contratto.pdf']); await pronta(); eq((await testo()).trim(), 'Compressione consigliata');
+    for (const [id, f] of [['word', 'contratto.pdf'], ['immagini', 'foto-documento.jpg'], ['immaginipdf', 'contratto.pdf'], ['pdfa', 'contratto.pdf'], ['pdfppt', 'contratto.pdf']]) {
+      await openTool(page, id, [f]); await pronta(); await page.waitForTimeout(200);
+      ok(await riga.evaluate(e => e.firstChild.scrollWidth <= e.firstChild.clientWidth && e.getBoundingClientRect().right <= innerWidth), 'tagliata in ' + id);
     }
-    // le interazioni vere (mouse): menu, Visualizza, menu ridotto
-    for (const id of ['documento', 'numeri', 'documento']) await scegli(page, id);
-    await page.click('.sl-m-riduci'); await page.click('.sl-m-riduci');
-    await page.waitForTimeout(300);
-    const ev = await page.evaluate(() => window.__ev.filter(e => /click|pointer|key/.test(e[0])));
-    const peggio = Math.max(0, ...ev.map(e => e[1]));
-    const med = [...tempi].sort((a, b) => a - b)[Math.floor(tempi.length / 2)];
-    ok(med < 100, 'clic → strumento: ' + tempi.join(', ') + ' ms');
-    ok(peggio < 200, 'interazione più lenta ' + peggio + ' ms: ' + JSON.stringify(ev));
-    return `(clic → strumento ${tempi.join(', ')} ms; interazione più lenta ${peggio} ms)`;
+    const { page: d } = await open(b, 'desk1440'); await openTool(d, 'word', ['contratto.pdf']); ok(!(await d.locator('.sl-scelte').isVisible()), 'la riga sul computer, dove le opzioni sono accanto');
+  });
+  await prova('le scelte si ritrovano cambiando strumento e riaprendo file360; un tocco rimette quelle iniziali; niente del documento', async () => {
+    const { page } = await open(b, 'android'), voce = t => page.locator('.side-scroll .seg button, .side-scroll .chip, .side-scroll .level').filter({ hasText: t }).first();
+    // (cercata e toccata nello stesso istante: Comprimi ridisegna i livelli mentre stima i pesi)
+    const tocca = t => page.evaluate(x => [...document.querySelectorAll('.side-scroll .seg button, .side-scroll .chip, .side-scroll .level')].find(e => e.textContent.includes(x)).click(), t);
+    const accesa = t => voce(t).evaluate(e => e.matches('.on')), apri = async (id, f) => { await page.evaluate(() => document.querySelectorAll('.side-scroll').forEach(e => (e.dataset.vecchio = ''))); await openTool(page, id, [f]); await page.waitForFunction(() => { const l = [...document.querySelectorAll('.side-scroll')]; return l.length === 1 && !('vecchio' in l[0].dataset); }); };
+    const casi = [['ocr', 'contratto.pdf', 'Veloce', 'Accurata'], ['word', 'contratto.pdf', 'Massima', 'Accurata'], ['excel', 'contratto.pdf', 'Tutto in un foglio', 'Un foglio per pagina'], ['immagini', 'foto-documento.jpg', 'A3', 'A4'],
+      ['immaginipdf', 'contratto.pdf', 'PNG', 'JPG'], ['comprimi', 'contratto.pdf', 'Forte', 'Consigliata'], ['pdfa', 'contratto.pdf', 'PDF/A-2b', 'PDF/A-1b'], ['pdfppt', 'contratto.pdf', 'Pagine identiche', 'Testo modificabile']];
+    for (const [id, f, nuova, prima] of casi) {
+      await apri(id, f); ok(await accesa(prima), id + ': non parte da ' + prima); ok(await page.locator('.sl-iniziali').isHidden(), id + ': «Torna alle scelte iniziali» senza motivo');
+      await tocca(nuova);
+    }
+    await page.locator('.side-scroll').waitFor(); await page.reload();
+    for (const [id, f, nuova, prima] of casi) {
+      await apri(id, f); ok(await accesa(nuova), id + ': persa ' + nuova);
+      await page.locator('.sl-iniziali').evaluate(e => e.click()); await page.waitForFunction(t => [...document.querySelectorAll('.side-scroll .on')].some(e => e.textContent.includes(t)), prima, { timeout: 15000 });
+    }
+    eq(await page.evaluate(() => localStorage.getItem('file360.scelte')), '{}', 'restano scelte dopo averle azzerate');
+    // le pagine sono del documento; col peso da rispettare il livello lo trova lo strumento: non si ricordano
+    await apri('excel', 'contratto.pdf'); await tocca('Solo alcune'); await apri('comprimi', 'pesante.pdf'); await tocca('PEC'); await page.waitForTimeout(100);
+    eq(await page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('file360.scelte'))).map(([k, v]) => k + ':' + Object.keys(v)).join()), 'comprimi:limite', 'ricordate');
+  });
+  await prova('Immagini in PDF: tornare alle scelte iniziali non toglie le foto aggiunte', async () => {
+    const { page } = await open(b, 'desk1440'); await openTool(page, 'immagini', ['foto-documento.jpg', 'timbro.png']); const foto = page.locator('.stage .cards .card .badge'); await foto.nth(1).waitFor();
+    await page.setInputFiles('.ws-main input[type=file]', require('path').join(__dirname, '../fixtures/foto-documento.jpg')); await foto.nth(2).waitFor();
+    await page.locator('.side .seg button', { hasText: 'Verticale' }).click(); await page.locator('.sl-iniziali').click();
+    ok(await page.locator('.side .seg .on', { hasText: 'Automatico' }).count() === 1, 'orientamento non rimesso'); eq(await foto.count(), 3, 'foto');
+  });
+  await prova('telefono: la lettura anticipata di una scansione sta nella riga delle scelte e il piede resta basso', async () => {
+    const { page } = await open(b, 'w320'); await openTool(page, 'ocr', ['scansione.pdf']); await page.locator('.sl-scelte small:visible', { hasText: /lette/ }).waitFor({ timeout: 30000 });
+    const r = await page.evaluate(() => { const s = document.querySelector('.sl-scelte'), t = s.firstChild; return { piede: document.querySelector('.side-foot').offsetHeight / innerHeight, taglio: t.scrollWidth - t.clientWidth, avviso: document.querySelector('.spec-note').checkVisibility(), nome: s.getAttribute('aria-label') }; });
+    ok(r.piede <= 0.155 && r.taglio <= 0 && !r.avviso && /pagine/.test(r.nome.split('opzioni')[1]), JSON.stringify(r));
+    const { page: d } = await open(b, 'desk1440'); await openTool(d, 'ocr', ['scansione.pdf']); await d.locator('.spec-note:visible').waitFor({ timeout: 30000 });
+  });
+  await prova('computer: niente «Opzioni» in basso, il pannello è già accanto; telefono: dove le opzioni si vedono (Comprimi) il pulsante non serve', async () => {
+    const { page } = await open(b, 'desk1280'); await openTool(page, 'ocr', ['contratto.pdf']); await page.waitForSelector('.side-foot .btn-run'); await page.waitForTimeout(400);
+    ok(!(await page.locator('.sl-opz').isVisible()), '«Opzioni» sul computer');
+    const { page: t } = await open(b, 'iphone13'); await openTool(t, 'comprimi', ['contratto.pdf']); await t.waitForSelector('.side-foot .btn-run'); await t.waitForTimeout(400);
+    ok(!(await t.locator('.sl-opz').isVisible()), '«Opzioni» in Comprimi');
+  });
+
+  await prova('portatile: Confronta sta tutto nel suo posto; in PDF in Excel pagina e foglio si alternano con due linguette', async () => {
+    const { page } = await open(b, 'desk1280', 'light', { viewport: { width: 1024, height: 768 } });
+    const vai = async (id, f) => { await page.evaluate(i => { location.hash = i; }, id); const c = page.locator('.stage input[type=file]:not([capture])').first(); await c.waitFor({ state: 'attached' }); await c.setInputFiles(f.map(fx)); };
+    await vai('confronta', ['autentica-originale.pdf', 'autentica-modificata.pdf']);
+    await page.waitForSelector('.cf-pages canvas', { timeout: 30000 });
+    const fuori = () => page.evaluate(() => { const m = document.querySelector('.cf-ws'), r = m.getBoundingClientRect(); return [m.scrollWidth - m.clientWidth, ...[...m.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > r.right + 1 && !e.closest('.cf-scroll'); }).map(e => e.className)].filter(Boolean); });
+    ok(!(await fuori()).length, 'Confronta tagliata: ' + await fuori());
+    ok(await page.locator('.cf-filters .chip', { hasText: '(0)' }).count() === 0, 'filtri che non trovano niente');
+    // pannello chiuso: le pagine si ridisegnano più grandi e il pulsante principale passa in alto
+    const largo = () => page.evaluate(() => document.querySelector('.cf-pages canvas')?.clientWidth || 0), prima = await largo();
+    await page.click('.th-lato'); await page.waitForFunction(w => document.querySelector('.cf-pages canvas')?.clientWidth > w * 1.6, prima, { timeout: 5000 });
+    ok(await page.locator('.cf-crea').isVisible() && !(await fuori()).length, 'pannello chiuso: manca «Crea il confronto» o esce qualcosa');
+    await vai('excel', ['estratto-conto.pdf']); await page.waitForSelector('.xl-grid', { state: 'attached', timeout: 30000 });
+    const misure = () => page.evaluate(() => ['.stage .v-canvas', '.xl-right'].map(s => { const e = document.querySelector(s); return [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).visibility === 'visible']; }));
+    await page.waitForFunction(() => document.querySelector('.stage .v-canvas')?.getBoundingClientRect().width >= 330, null, { timeout: 5000 });
+    let m = await misure(); ok(m[0][1] && !m[1][1] && m[1][0] >= 330, 'linguetta della pagina: ' + JSON.stringify(m));
+    await page.locator('.xl-ling', { hasText: 'Foglio' }).click(); m = await misure(); ok(!m[0][1] && m[1][1], 'linguetta del foglio: ' + JSON.stringify(m));
+    // con più posto tornano affiancati
+    await page.click('.th-lato'); await page.waitForFunction(() => !document.querySelector('.xl-ling-r').offsetWidth);
+    m = await misure(); ok(m.every(x => x[0] >= 330 && x[1]), 'affiancati: ' + JSON.stringify(m));
+    ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });
 
   await prova('menu ridotto: col mouse sopra si allarga coi nomi, fuori torna piccolo; il documento e le icone non si muovono', async () => {

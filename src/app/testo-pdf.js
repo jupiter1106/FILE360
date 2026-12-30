@@ -1,17 +1,10 @@
-import { Flow } from './documento-attivo.js';
-import { aggiungiStile, h, ic } from './fondamenta.js';
-import { dropOpens, starWrap } from './home.js';
 import { PDFLib } from './librerie.js';
-import { Favs } from './preferiti-comandi.js';
-import { urlFor } from './sito-pagine.js';
-import { FAM_OF, FISCAL_GROUP, GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { applyBlocks } from './testo-pdf/blocchi.js';
 import { MAC, STDENC, WIN, glyphUni, makeFont, parseContent, parseTT } from './testo-pdf/contenuto.js';
 import { applyEdits, collectUsage, interpret, matchLine, pageContent, pageFonts } from './testo-pdf/righe.js';
 import { cropPage, removeLines } from './testo-pdf/tabelle-ritaglio.js';
-import STILE_DEL_MODULO from '../stile/moduli/app-testo-pdf.css';
-aggiungiStile(STILE_DEL_MODULO, 'app-testo-pdf');
-/* file360 · motore del testo PDF (PT) e schede degli strumenti fuori dalla home: arrivano con gli strumenti */
+
+/* file360 · motore del testo PDF (PT): arriva con gli strumenti */
 /* =====================================================================
    Motore testo PDF
    - lettura degli stream di contenuto (tokenizer + interprete testo)
@@ -114,93 +107,3 @@ export const PT = {
   inv,
   fmt,
 };
-
-const famHidden = id => FAM_OF[id] && FAM_OF[id].head !== id;
-
-function toolCard(id) {
-  const t = TOOLS[id];
-  const card = h(
-    'a',
-    {
-      class: 'tool-card',
-      href: urlFor(id),
-      draggable: 'false',
-      style: { '--hue': t.hue },
-      onclick: e => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-        e.preventDefault();
-        Flow.go(id);
-      },
-    },
-    h('span', { class: 'led', 'aria-hidden': 'true' }),
-    h('div', { class: 't-ic' }, ic(t.icon, 24)),
-    h('div', { class: 't-text' }, h('h3', {}, t.title), h('p', { title: t.desc }, SHORT_DESC[id] || t.desc)),
-    h('span', { class: 't-go' }, ic('arrow', 18)),
-    h('span', { class: 't-drop', 'aria-hidden': 'true' }, ic('upload', 26), h('b', {}, 'Rilascia qui'), h('span', {}, 'per aprirlo con ' + t.title)),
-  );
-  dropOpens(card, id);
-  return card;
-}
-
-/* ---------- professione e animazioni: chiesti solo al primo avvio, si cambiano dal menu ☰ ----------
-   La professione mette in cima gli strumenti di quel lavoro e riordina le categorie; nessuno strumento sparisce. */
-const UNIVERSAL = ['comprimi', 'unisci', 'dividi', 'modifica', 'immagini', 'word', 'ocr', 'conta'];
-
-/* le schede degli strumenti in home: prima i preferiti, poi gli altri gruppi (senza ripetere i preferiti) */
-function homeTools() {
-  const favs = typeof Favs !== 'undefined' ? Favs.list() : [];
-  const grid = ids =>
-    h(
-      'div',
-      { class: 'tools' + (ids.length === 6 ? ' c3' : '') + (ids.length === 1 ? ' solo' : '') },
-      ids.map(id => starWrap(toolCard(id), id)),
-    );
-  const out = [h('div', { class: 'home-sub' }, h('span', {}, favs.length ? 'I tuoi strumenti' : 'Oppure parti da uno strumento'))];
-  if (favs.length)
-    out.push(
-      h(
-        'section',
-        { class: 'tool-group favs' },
-        h(
-          'div',
-          { class: 'group-t' },
-          h('h2', { class: 'group-h' }, ic('star', 15), 'Preferiti'),
-          h('span', { class: 'group-sub' }, 'Tocca la stellina per toglierli'),
-        ),
-        grid(favs),
-      ),
-    );
-  else
-    out.push(
-      h(
-        'p',
-        { class: 'fav-hint' },
-        ic('star-o', 15),
-        h(
-          'span',
-          {},
-          'Tocca la ',
-          h('b', {}, 'stellina'),
-          ' in alto su una scheda: quello strumento va tra i preferiti, sempre in cima qui, nella barra e nella ricerca.',
-        ),
-      ),
-    );
-  GROUPS.forEach(([label, ids, sub]) => {
-    const rest = ids.filter(id => !favs.includes(id));
-    if (!rest.length) return;
-    out.push(
-      h(
-        'section',
-        { class: 'tool-group' + (label === FISCAL_GROUP ? ' fiscal' : '') },
-        h(
-          'div',
-          { class: 'group-t' },
-          h('h2', { class: 'group-h' }, label === FISCAL_GROUP ? ic('seal', 15) : null, label),
-          sub ? h('span', { class: 'group-sub' }, sub) : null,
-        ),
-        grid(rest),
-      ),
-    );
-  });
-  return out;
-}
