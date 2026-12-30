@@ -15,6 +15,15 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.66.1',
+    nome: 'Schede più larghe',
+    data: '2026-12-30',
+    punti: [
+      ['meglio', 'Sul telefono le schede degli strumenti sono più larghe: le animazioni si leggono e le descrizioni si vedono intere.'],
+      ['corretto', 'Nelle animazioni di Tesi e Fatture pagate le scritte non si coprono più e non vanno a capo.'],
+    ],
+  },
+  {
     v: '2.66',
     nome: 'Le pagine a portata di clic',
     data: '2026-12-30',
