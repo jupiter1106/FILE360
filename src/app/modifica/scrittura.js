@@ -493,8 +493,9 @@ export function modificaScrittura(md) {
     const altro = bloccoDi(b.x);
     if (!adatto(altro)) return true;
     const [primo, secondo] = indietro ? [altro, it] : [it, altro];
+    // (il paragrafo unito prende il posto di tutti e due: se è più corto, il testo sotto sale; se è più lungo, scende)
     const k = md.textOf(primo.runs).length,
-      fondoPrimo = primo.y + (primo.h || 0);
+      fondoPrimo = Math.max(primo.y + (primo.h || 0), secondo.y + (secondo.h || 0));
     primo.runs = [...primo.runs, ...secondo.runs.map(r => ({ ...r }))];
     secondo.runs = [];
     if (scan) {

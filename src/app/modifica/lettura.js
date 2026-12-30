@@ -742,6 +742,9 @@ export function modificaLettura(md) {
       const mixed = !!words.length && (ocrLayer || (typeof PageText !== 'undefined' && (await PageText.sopraScansione(md.doc.pdfjs, pi + 1))));
       const scan = mixed || (!words.length && (ocrLayer || (await FormDetect.pageIsImage(page).catch(() => false))));
       const data = { blocks, scan, mixed, img: null, tables, layer: ocrLayer };
+      // le immagini, le tabelle e i disegni fra i paragrafi: si spostano con il testo (oggetti.js)
+      // (non nelle pagine aggiunte in fondo: lì le immagini sono la carta o l'intestazione copiate)
+      data.ogg = scan || pi >= md.N - (md.aggiunte || 0) ? [] : await md.oggettiDelCorpo(pi, blocks, tables).catch(() => []);
       if (scan) md.detectImgs.set(pi, img); // la stessa immagine serve dopo la lettura: non si ridisegna
       md.pageData.set(pi, data);
       if (md.viewer.page - 1 === pi) {

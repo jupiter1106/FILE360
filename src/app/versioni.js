@@ -15,6 +15,17 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.67',
+    nome: 'Il testo che chiude il buco',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'In Modifica, se cancelli o accorci un paragrafo del PDF, il testo sotto sale a chiudere il buco, come in Word. Anche unendo due paragrafi con Backspace.', 'modifica'],
+      ['nuovo', 'In Modifica le immagini e le tabelle fra i paragrafi scendono e salgono con il testo e, se non ci stanno, passano intere alla pagina dopo.', 'modifica'],
+      ['meglio', 'In Modifica la pagina aggiunta in fondo ha anche le linee e le cornici dell’intestazione e del piè di pagina.', 'modifica'],
+      ['corretto', 'In Modifica, con un logo in alto, la pagina aggiunta non fa più ricomparire doppio il testo della pagina da cui è copiata.', 'modifica'],
+    ],
+  },
+  {
     v: '2.66',
     nome: 'Le pagine a portata di clic',
     data: '2026-12-30',
