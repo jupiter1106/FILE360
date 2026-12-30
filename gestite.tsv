@@ -11,8 +11,8 @@ WCZQB8	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.1
 LYLRJB	2026-12-16	pubblicata	https://github.com/jupiter1106/FILE360/pull/47 (2.16) e https://github.com/jupiter1106/FILE360/pull/48 (2.16.1); sostituiscono la PR 46
 RW5R_N	2026-12-17	pubblicata	https://github.com/jupiter1106/FILE360/pull/56 (2.18.1), unita il 17/12 con conferma del titolare; verifica_live sito allineato
 4ULBEF	2026-12-17	pubblicata	https://github.com/jupiter1106/FILE360/pull/56 (2.18.1)
-KUGH6G	2026-12-23	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/81 (2.34.2); batteria rossa solo per la prova di tempi in spazio (208 ms, soglia 200)
-_YMMPL	2026-12-23	pr-in-attesa	https://github.com/jupiter1106/FILE360/pull/81 (2.34.2); batteria rossa solo per la prova di tempi in spazio (208 ms, soglia 200)
+KUGH6G	2026-12-30	pubblicata	https://github.com/jupiter1106/FILE360/pull/81 (2.66), unita con conferma del titolare; batteria verde; verifica_live sito allineato
+_YMMPL	2026-12-30	pubblicata	https://github.com/jupiter1106/FILE360/pull/81 (2.66), unita con conferma del titolare; batteria verde; verifica_live sito allineato
 YBEX1R	2026-12-29	pubblicata	https://github.com/jupiter1106/FILE360/pull/122 (2.65.1); batteria verde, schermo verde solo da sola; verifica_live sito allineato
 RTPHGO	2026-12-30	pubblicata	https://github.com/jupiter1106/FILE360/pull/123 (2.65.2); batteria verde, chat-ponte e ui-3di4 verdi solo da sole; verifica_live sito allineato
-LGLH4I	2026-12-30	pubblicata	https://github.com/jupiter1106/FILE360/pull/123 (2.65.2); lettura della scansione corretta; ruota e pagina bianca esistono già nel menu della pagina
+LGLH4I	2026-12-30	pubblicata	https://github.com/jupiter1106/FILE360/pull/123 (2.65.2); lettura della scansione corretta; pulsanti ruota e pagina bianca a vista in https://github.com/jupiter1106/FILE360/pull/81 (2.66)
