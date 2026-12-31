@@ -517,7 +517,83 @@ export const RedactKit = (() => {
     while ((m = re.exec(idx.text))) for (const b of boxesOf(idx, m.index, m.index + m[0].length)) out.push({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h });
     return out;
   };
-  return { normChars, nativeIndex, ocrIndex, mergeIdx, invisibleText, wordsOf, boxesOf, queryRegex, fillOf, lum, textZones, ocrZones, boxesOfIdx };
+  /* —— parole coperte: dove compare una frase, che cosa sta sotto un'area —— */
+  const sopra = (q, r) => Math.max(0, Math.min(q.x + q.w, r.x + r.w) - Math.max(q.x, r.x)) * Math.max(0, Math.min(q.y + q.h, r.y + r.h) - Math.max(q.y, r.y));
+  const coperto = (q, aree) => aree.some(r => sopra(q, r) > q.w * q.h * 0.6);
+  const LETTERA = /[\p{L}\p{N}]/u;
+  const pulita = t => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  // solo lettere e cifre: per dire se due scritte sono la stessa
+  const keyOf = t =>
+    normChars(String(t || ''))
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+  // dove compare una frase nella pagina: un elenco di riquadri per ogni volta (parole intere)
+  function dove(idx, frase) {
+    const re = queryRegex(frase),
+      out = [];
+    let m;
+    while ((m = re.exec(idx.norm))) {
+      if (!m[0].length) re.lastIndex++;
+      const fine = m.index + m[0].length;
+      if ((LETTERA.test(m[0][0]) && LETTERA.test(idx.norm[m.index - 1] || '')) || (LETTERA.test(m[0].at(-1)) && LETTERA.test(idx.norm[fine] || ''))) continue;
+      const l = boxesOf(idx, m.index, fine);
+      if (l.length) out.push(l);
+    }
+    return out;
+  }
+  // le parole (wordsOf) che un'area copre, riga per riga
+  function frasiSotto(parole, area) {
+    const righe = [];
+    let prec = -2;
+    parole.forEach((w, i) => {
+      if (!w.boxes.every(q => coperto(q, [area]))) return;
+      if (prec === i - 1 && parole[prec].line === w.line) righe.at(-1).push(w.t);
+      else righe.push([w.t]);
+      prec = i;
+    });
+    return righe.map(l => l.join(' '));
+  }
+  // riquadri delle parole scelte: sulla stessa riga si uniscono in una barra sola (spazi compresi)
+  function joinBoxes(list) {
+    const out = [];
+    for (const b of list.slice().sort((p, q) => p.y - q.y || p.x - q.x)) {
+      const o = out.find(
+        q => Math.min(q.y + q.h, b.y + b.h) - Math.max(q.y, b.y) > Math.min(q.h, b.h) * 0.5 && b.x - (q.x + q.w) < Math.max(q.h, b.h) * 1.6 && b.x >= q.x - 1,
+      );
+      if (o) {
+        const x1 = Math.max(o.x + o.w, b.x + b.w),
+          y0 = Math.min(o.y, b.y),
+          y1 = Math.max(o.y + o.h, b.y + b.h);
+        o.w = x1 - o.x;
+        o.y = y0;
+        o.h = y1 - y0;
+        o.t = (o.t ? o.t + ' ' : '') + (b.t || '');
+      } else out.push({ ...b });
+    }
+    return out;
+  }
+  return {
+    keyOf,
+    sopra,
+    coperto,
+    pulita,
+    dove,
+    frasiSotto,
+    joinBoxes,
+    normChars,
+    nativeIndex,
+    ocrIndex,
+    mergeIdx,
+    invisibleText,
+    wordsOf,
+    boxesOf,
+    queryRegex,
+    fillOf,
+    lum,
+    textZones,
+    ocrZones,
+    boxesOfIdx,
+  };
 })();
 
 // modelli di Oscura: quali categorie si scelgono da sole dopo la ricerca (le altre restano nell'elenco, da spuntare)
