@@ -14,7 +14,9 @@ possibile» e proprietà sovrapposte come in css-storico.py.
 
 Uso: python3 tools/build/css-gemelle.py            (quante coppie unirebbe)
      python3 tools/build/css-gemelle.py --scrivi   (le unisce)
-     … --copertura /tmp/cop                         (stesso elemento = visto davvero nelle prove, vedi copertura())"""
+     … --copertura /tmp/cop                         (stesso elemento = classi viste insieme nelle prove, vedi copertura())
+     … --coppie elenco.json                         (scrive le coppie di selettori che bloccano, da far provare)
+     … --provate cartella elenco.json               (le coppie mai trovate insieme non bloccano: css-unisci.coppie_provate)"""
 import sys, pathlib, importlib.util, collections
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -85,20 +87,6 @@ def coppie_da_provare(uscita):
     print(f'coppie da provare: {len(tutte)} → {uscita}')
 
 
-def coppie_provate(cartella, elenco):
-    """dopo le prove: le coppie mai trovate insieme su un elemento non bloccano più (le altre seguono la stima larga)"""
-    import json
-    tutte = [tuple(x) for x in json.loads(pathlib.Path(elenco).read_text())]
-    insieme = set()
-    for f in pathlib.Path(cartella).glob('*.json'):
-        for x in json.loads(f.read_text()):
-            if x.startswith('@coppia '): insieme.add(int(x[8:]))
-    mai = {c for i, c in enumerate(tutte) if i not in insieme}
-    largo = u.stesso_elemento
-    u.stesso_elemento = lambda a, b: False if (a, b) in mai else largo(a, b)
-    return len(tutte), len(insieme)
-
-
 def scrivi(fatte):
     ts, td = (S / 'style.css').read_text(), (S / 'ds.css').read_text()
     # in ds.css dal fondo, per non spostare le posizioni ancora da usare
@@ -149,7 +137,9 @@ def main():
     u.INS = u.vicini()
     arg = lambda n: sys.argv[sys.argv.index(n) + 1]
     if '--coppie' in sys.argv: return coppie_da_provare(arg('--coppie'))
-    if '--provate' in sys.argv: print('coppie provate / trovate insieme: %d / %d' % coppie_provate(arg('--provate'), arg('--elenco')))
+    if '--provate' in sys.argv:
+        i = sys.argv.index('--provate')
+        print('coppie provate / trovate insieme / mai insieme (viste entrambe): %d / %d / %d' % u.coppie_provate(sys.argv[i + 1], sys.argv[i + 2]))
     elif '--copertura' in sys.argv: print('elementi visti nelle prove:', copertura(arg('--copertura')))
     fatte, no = trova()
     print(f'coppie gemelle unite: {len(fatte)}')
