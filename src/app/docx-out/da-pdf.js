@@ -4,7 +4,7 @@ import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine,
 import { cropImages } from './da-ocr.js';
 import { cambiFondo, filetti, tabelleLibere, tabelleRigate, tintaPiena, vestiCelle } from './tabelle-libere.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
-import { annotaColori, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri } from './zone.js';
+import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri } from './zone.js';
 import { pdfDocument, pdfjsLib } from '../librerie.js';
 import { OCRPrep } from '../ocr-preparazione.js';
 import { TextStyle } from '../text-style.js';
@@ -492,8 +492,9 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       for (const l of P)
         for (const w of l.words) {
           TextStyle.measureWord(img, rgba, w, l, l.xh);
-          suScuro(w, l, rgba, c.width, c.height);
-          coloreVero(w, { base: (w.base ?? l.base / s) * s }, colori);
+          const scritto = coloreScritto(w, { base: (w.base ?? l.base / s) * s }, colori);
+          suScuro(w, l, rgba, c.width, c.height, scritto);
+          coloreVero(w, scritto);
         }
       P.forEach((l, k) =>
         l.words.forEach((w, j) => Object.assign(lines[k].words[j], { u: w.u, st: w.st, color: w.color, esatto: w.esatto, hl: w.hl, fondo: w.fondo })),

@@ -329,13 +329,15 @@ export function annotaColori(ctx) {
   return visti;
 }
 /* il colore annotato vale più di quello misurato sui pixel: niente nero preso per chiaro né fondi inventati */
-export function coloreVero(w, l, visti) {
+export function coloreScritto(w, l, visti) {
   const b = Math.round(l.base);
-  let c = null;
   for (const y of [b, b - 1, b + 1, b - 2, b + 2]) {
-    c = visti.get(y)?.find(([x]) => x > w.x0 - 2 && x < w.x1 - 1)?.[1];
-    if (c) break;
+    const c = visti.get(y)?.find(([x]) => x > w.x0 - 2 && x < w.x1 - 1)?.[1];
+    if (c) return c;
   }
+  return null;
+}
+export function coloreVero(w, c) {
   if (!c) return;
   const [r, g, z] = [0, 2, 4].map(k => parseInt(c.slice(k, k + 2), 16)),
     lum = (r * 77 + g * 150 + z * 29) >> 8;
@@ -346,7 +348,7 @@ export function coloreVero(w, l, visti) {
   if (lum > 120) w.hl = null; // lettere chiare quasi quanto il fondo: i pixel «di fondo» erano loro
 }
 
-export function suScuro(w, l, rgba, W, H) {
+export function suScuro(w, l, rgba, W, H, scritto = null) {
   const x0 = Math.max(1, Math.floor(w.x0)),
     x1 = Math.min(W - 2, Math.ceil(w.x1)),
     alto = l.bottom - l.top,
@@ -362,7 +364,11 @@ export function suScuro(w, l, rgba, W, H) {
   // le lettere coprono meno di metà della parola: il punto di luminosità mediana è fondo
   for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) tutti.push(px(x, y));
   tutti.sort((a, b) => lum(a) - lum(b));
-  const fondo = tutti[tutti.length >> 1];
+  // lettere chiare e nere di corpo (neretti larghi) coprono anche più di metà: se il loro colore si conosce, si tolgono
+  const chiare = scritto ? lum([0, 2, 4].map(k => parseInt(scritto.slice(k, k + 2), 16))) : 0,
+    resto = chiare > 215 ? tutti.filter(p => lum(p) < chiare - 40) : tutti;
+  if (resto.length < tutti.length * 0.25) return;
+  const fondo = resto[resto.length >> 1];
   if (lum(fondo) > 165) return;
   let chiaro = null,
     d = 0;

@@ -189,8 +189,9 @@ export async function apriFoglioWord(bytes) {
       );
       if (!parti[0].length) pezzi.unshift('\u200b');
     }
+    const tinta = val(figlio(figlio(pr, 'rPr'), 'color')); // il segno dell'elenco ha il colore del segno di paragrafo
     if (num)
-      pezzi.unshift(h('span', { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz) } }, segno(num) + (prima ? '' : ' ')));
+      pezzi.unshift(h('span', { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz), color: tinta ? '#' + tinta : '' } }, segno(num) + (prima ? '' : ' ')));
     return h(
       'p',
       {

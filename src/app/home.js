@@ -540,7 +540,7 @@ export function showHome() {
         const [hero, ...resto] = Orbita.home();
         const work = h('div', { class: 'home-left orb-work' }, Flow.homePanel());
         const dentro = Orbita.posa(hero, work);
-        requestAnimationFrame(() => Orbita.scura(hero));
+        Orbita.scura(hero);
         return [hero, ...(dentro ? [] : [work]), ...resto];
       })(),
       workRow(),
@@ -606,7 +606,7 @@ function riprendi(main, casa, back) {
   Orbita.ritorna(casa);
   if (typeof Favs !== 'undefined' && casa.dataset.favs !== Favs.list().join()) segnaPreferiti(casa);
   aggiornaStati();
-  if (hero) requestAnimationFrame(() => Orbita.scura(hero));
+  if (hero) Orbita.scura(hero);
 }
 
 /* «Il tuo lavoro» in home: progetti, ricette e attività con quello che contengono, a un clic */
