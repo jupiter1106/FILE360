@@ -19,19 +19,11 @@ export const VERSIONI = [
     nome: 'Estratti conto e IBAN',
     data: '2026-12-31',
     punti: [
-      [
-        'nuovo',
-        'Estratti conto scansionati: «Rivedi» controlla il saldo riga per riga e i totali, e ti propone il numero che li fa tornare.',
-        ['ocr', 'excel'],
-      ],
-      ['meglio', 'Un IBAN letto a pezzi in una scansione torna intero da solo, quando le sue cifre di controllo lo confermano.', ['ocr', 'word', 'excel']],
-      ['meglio', 'Se in un IBAN scansionato c’è un errore, «Rivedi» te lo mostra tutto intero e, quando può, ti propone quello giusto.', ['ocr', 'excel']],
-      [
-        'corretto',
-        'Nelle scansioni fitte, come tabulati ed estratti conto, alcune righe si leggevano a pezzi e perdevano cifre. Ora si leggono intere.',
-        ['ocr', 'word', 'excel'],
-      ],
-      ['corretto', 'Su alcune fatture scansionate molto rovinate i numeri da rivedere potevano non comparire. Ora compaiono sempre.', ['ocr', 'excel']],
+      ['nuovo', 'Estratti conto scansionati: «Rivedi» controlla saldi e totali e propone il numero che li fa tornare.', ['ocr', 'excel']],
+      ['meglio', 'Un IBAN letto a pezzi torna intero da solo, se le cifre di controllo lo confermano.', ['ocr', 'word', 'excel']],
+      ['meglio', 'Se in un IBAN scansionato c’è un errore, «Rivedi» te lo mostra intero e, se può, propone quello giusto.', ['ocr', 'excel']],
+      ['corretto', 'Nelle scansioni fitte, come i tabulati, alcune righe perdevano cifre. Ora si leggono intere.', ['ocr', 'word', 'excel']],
+      ['corretto', 'Su alcune fatture scansionate molto rovinate i numeri da rivedere potevano non comparire.', ['ocr', 'excel']],
     ],
   },
   {
