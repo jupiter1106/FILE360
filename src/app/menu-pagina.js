@@ -219,6 +219,8 @@ export function menuPagina(p, x, y) {
     { class: 'rpop ed-cm-pop', role: 'menu', tabindex: '-1', style: { outline: '0' }, 'aria-label': 'Azioni sulla pagina' },
     h('div', { class: 'ed-cm' }, pulite),
   );
+  const sotto = document.elementFromPoint(x, y),
+    era = sotto?.getBoundingClientRect();
   // al telefono il menu sale dal basso, a tutta larghezza, sopra un velo: voci grandi, raggiungibili col pollice
   const foglio = TELEFONO.matches,
     velo = foglio ? h('div', { class: 'ed-cm-velo', onclick: () => chiudi() }) : null;
@@ -241,8 +243,11 @@ export function menuPagina(p, x, y) {
     if (!m.contains(e.target) && e.target !== velo) chiudi();
   };
   // scorrere la pagina chiude il menu; scorrere le voci del menu (al telefono, se non ci stanno) no
+  // (l'avviso di uno scorrimento già finito può arrivare a menu aperto: conta solo se si muove ciò che c'è sotto il puntatore)
   const scorre = e => {
-    if (!m.contains(e.target)) chiudi();
+    if (m.contains(e.target)) return;
+    const r = sotto?.isConnected && sotto.getBoundingClientRect();
+    if (!r || Math.abs(r.top - era.top) + Math.abs(r.left - era.left) > 3) chiudi();
   };
   const tasti = e => {
     if (e.key === 'Escape') {

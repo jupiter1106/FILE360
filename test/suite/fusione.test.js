@@ -17,7 +17,7 @@
 // mentre si usano altri strumenti, con un pallino nel menu, e il risultato entra nel documento.
 // Fase 5 (passaggi e due documenti affiancati): in passaggi.test.js.
 const fs = require('fs');
-const { diventa, chromium, open, openTool, fx, closeAll, idle } = require('../lib');
+const { quando, diventa, chromium, open, openTool, fx, closeAll, idle } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -251,8 +251,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await carica(page);
     await idle(page);
     // «⋯» nella barra del visore: compare passando sul visore e apre le azioni della pagina che si vede
-    await page.locator('.sl-vedi .v-scroll').hover(); await page.waitForTimeout(250);
-    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.sl-vedi .v-altro')).opacity) === '1', '«⋯» non compare sul visore');
+    await page.locator('.sl-vedi .v-scroll').hover(); ok(await diventa(async () => await page.evaluate(() => getComputedStyle(document.querySelector('.sl-vedi .v-altro')).opacity) === '1'), '«⋯» non compare sul visore');
     await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
     ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'il «⋯» del visore non apre il menu');
     await page.keyboard.press('Escape');
@@ -331,8 +330,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'iphone13');
     await carica(page); await idle(page);
     await page.locator('.sl-vedi .v-float').getByRole('button', { name: /^Azioni sulla pagina/ }).click();
-    await page.waitForTimeout(300); // il pannello sale in 0,18 s
-    const r = await page.evaluate(() => { const m = document.querySelector('.ed-cm-pop.foglio'); const q = m?.getBoundingClientRect(); return q && [Math.round(q.left), Math.round(q.right), Math.round(q.bottom), innerWidth, innerHeight]; });
+    // il pannello sale in 0,18 s
+    const r = await quando(() => page.evaluate(() => { const m = document.querySelector('.ed-cm-pop.foglio'); const q = m?.getBoundingClientRect(); return q && [Math.round(q.left), Math.round(q.right), Math.round(q.bottom), innerWidth, innerHeight]; }), r => r && r[0] === 0 && r[1] === r[3] && Math.abs(r[2] - r[4]) <= 1);
     ok(r && r[0] === 0 && r[1] === r[3] && Math.abs(r[2] - r[4]) <= 1, 'il menu non è un pannello in basso: ' + r);
     ok(/Pagina 1 di 3/.test(await page.locator('.ed-cm-pop').innerText()), 'intestazione: ' + await page.locator('.ed-cm-pop').innerText());
     await page.locator('.ed-cm-velo').click({ position: { x: 20, y: 20 } });
@@ -450,8 +449,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const mini = () => page.$$eval('.v-th .num-prev', x => x.map(e => { const r = e.getBoundingClientRect(), t = e.closest('.v-th').querySelector('canvas').getBoundingClientRect(); return e.textContent + ((r.top + r.height / 2 - t.top) / t.height > 0.5 ? ' giù' : ' su'); }));
     await page.waitForFunction(() => document.querySelectorAll('.v-th .num-prev').length === 3, null, { timeout: 20000 });
     ok((await mini()).join() === 'Pagina 1 di 3 giù,Pagina 2 di 3 giù,Pagina 3 di 3 giù', 'miniature: ' + await mini());
-    await page.locator('.pos-grid button').first().click(); await page.waitForTimeout(150);
-    ok((await mini()).every(t => / su$/.test(t)), 'in alto: ' + await mini());
+    await page.locator('.pos-grid button').first().click(); ok(await diventa(async () => (await mini()).every(t => / su$/.test(t))), 'in alto: ' + await mini());
     await page.click('.stage .btn-run'); await versioni(page, 2);
     await page.waitForSelector('text=I numeri sono già nel documento');
     // (il velo dello strumento di prima sfuma in un attimo)

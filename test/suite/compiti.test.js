@@ -3,7 +3,7 @@
 // modulo non si carica, la conferma si perde, chi manda si chiude subito, un computer lento sembra spento, due finestre aperte.
 // Serve dist/sito (python3 build.py --sito); il servizio è quello vero (test/rete_server.mjs).
 const { chromium } = require('playwright');
-const { finche } = require('../lib');
+const { diventa, finche } = require('../lib');
 const { spawn } = require('child_process');
 const path = require('path');
 const PORTA = 8900 + Math.floor(Math.random() * 60), BASE = `http://127.0.0.1:${PORTA}`;
@@ -158,7 +158,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     pa = await apri(ctxA); await accendi(pa); await compiti(pa);
     await finche(pa, d => file360.Rete.membri.some(m => m.d === d && file360.Rete.statoDi(m) === 'avviso'), dB, { timeout: 20000 });
     const id = await crea(pa, 'Sveglia Rosa', dB);
-    await pa.waitForTimeout(9000);
+    await diventa(() => sveglie > 0); await pa.waitForTimeout(9000);   // parte, e per 9 s non si ripete
     ok(sveglie === 1, 'avvisi mandati: ' + sveglie);
     ok(await inCoda(pa) === 1, 'il compito non è più in coda');
     await ctxA.unroute('**/api/rete/');

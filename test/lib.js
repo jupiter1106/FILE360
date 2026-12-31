@@ -91,6 +91,10 @@ async function diventa(f, ms = 30000) {
     await new Promise(r => setTimeout(r, 100));
   }
 }
+// lo stesso per un valore da controllare dopo: rilegge finché è quello giusto → l'ultima lettura, giusta o no
+async function quando(leggi, giusto, ms) {
+  let v; await diventa(async () => giusto(v = await leggi()), ms); return v;
+}
 // attende che una condizione asincrona nella pagina sia vera (waitForFunction non aspetta le promesse: una promessa è sempre «vera»)
 async function finche(page, fn, arg, { timeout = 15000, ogni = 300 } = {}) {
   const fine = Date.now() + timeout;
@@ -100,4 +104,4 @@ async function finche(page, fn, arg, { timeout = 15000, ogni = 300 } = {}) {
     await new Promise(r => setTimeout(r, ogni));
   }
 }
-module.exports = { diventa, finche, closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };
+module.exports = { diventa, quando, finche, closeAll, chromium, devices, VIEW, FILE_FOR, FIX, fx, APP, open, openTool, idle, routeOcr };

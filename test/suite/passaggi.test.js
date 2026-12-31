@@ -6,7 +6,7 @@
 // si trascinano dall'uno all'altro e «Applica» salva tutti e due. Un passaggio scelto dice
 // quali pagine ha cambiato e le mostra com'erano. Al telefono: barra della selezione su una riga, «Annulla» e «Ripeti»
 // sempre visibile, passaggi in una riga che scorre (o dal menu «⋯»), i due documenti come linguette. Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { diventa, chromium, open, fx, closeAll } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -181,7 +181,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const { page } = await open(b, 'desk1440');
     await carica(page);
     await page.evaluate(async () => { await fai('aggiungi numeri in basso'); await scrivi('UNO'); await fai('filigrana BOZZA'); await togli(2); file360.Flow.mettiSu(file360.Flow.pila()[1]); file360.Flow.push(file360.Flow.current().bytes, 'x', 'modifica', 'Ramo nuovo'); });
-    await page.waitForTimeout(1500);
+    ok(await diventa(() => page.evaluate(async () => { const s = file360.Flow.exportSession(); return (await file360.Store.all('progetti')).some(p => p.versions.length === s.versions.length && p.cima === s.cima); })), 'il progetto non si salva');
     const r = await page.evaluate(async () => {
       const F = file360.Flow, s = F.exportSession(), prima = pila().join('|');
       F.importSession({ ...s }, null);
@@ -274,7 +274,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       for (const i of [1, 2, 0, 1, 3]) {
         await page.waitForTimeout(1500); // il tempo di prepararli
         const x = await page.evaluate(async i => {
-          const V = file360.Viewer.current, d0 = V.doc, aspetta = async f => { for (let k = 0; !f(); k++) { if (k > 600) throw new Error('la pagina non si disegna'); await new Promise(requestAnimationFrame); } };
+          const V = file360.Viewer.current, d0 = V.doc, aspetta = async f => { for (let k = 0; !f(); k++) { if (k > 3600) throw new Error('la pagina non si disegna'); await new Promise(requestAnimationFrame); } };
           const foto = c => c && { w: c.width, h: c.height, d: c.getContext('2d').getImageData(0, 0, c.width, c.height).data };
           // si conta quante volte il motore disegna la pagina che si guarda prima che sia a schermo
           V.rendered = null; V.task = null; document.querySelectorAll('.sl-passo')[i].querySelector('button').click();

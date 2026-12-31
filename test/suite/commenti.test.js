@@ -3,7 +3,7 @@
 // risposta è legata al commento (IRT, come la scrive Acrobat), il testo con gli stili di prima non resta, un commento tolto se ne
 // va con finestrella, risposte e stati, quelli bloccati restano com'erano, e sulla pagina si vede il risultato. Anche su
 // pagine girate, e al telefono i pulsanti dei commenti stanno su una riga sola. Nessun errore in console.
-const { chromium, open, openTool, closeAll } = require('../lib');
+const { diventa, quando, chromium, open, openTool, closeAll } = require('../lib');
 const fs = require('fs'), os = require('os'), path = require('path');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const { PDFDocument, PDFHexString, PDFString, PDFName, degrees } = require('pdf-lib');
@@ -67,7 +67,7 @@ async function commentato(giro = 0) {
     // togli l'evidenziatura: sparisce subito dalla pagina, «Annulla» la rimette
     const y = await p.evaluate(() => file360.Viewer.current.vh - 773), giallo = await colore(p, 60, y, 200, 14); ok(giallo > 500, 'evidenziatura non disegnata: ' + giallo);
     await p.locator('.an-gia button[aria-label="Elimina: Evidenziato, pagina 1"]').click(); await p.waitForTimeout(700); ok((await colore(p, 60, y, 200, 14)) === 0, 'evidenziatura tolta ancora sulla pagina');
-    await p.keyboard.press('Escape'); await p.locator('.side button', { hasText: 'Annulla' }).first().click(); await p.waitForTimeout(700); ok((await colore(p, 60, y, 200, 14)) === giallo, '«Annulla» non la rimette');
+    await p.keyboard.press('Escape'); await p.locator('.side button', { hasText: 'Annulla' }).first().click(); ok(await diventa(async () => (await colore(p, 60, y, 200, 14)) === giallo), '«Annulla» non la rimette');
     await p.locator('.side button', { hasText: 'Ripeti' }).first().click(); await p.waitForTimeout(200);
     await applica(p);
     const { l } = await leggi(p), nota = l.find(x => /^Il prezzo/.test(x.testo)), risposta = l.find(x => x.testo === 'Va bene così'), lib = l.find(x => x.tipo === 'FreeText');
@@ -129,11 +129,10 @@ async function commentato(giro = 0) {
     for (const v of ['w320', 'iphone13']) {
       const p = await apri(v, 0, finta);
       const come = async (chi, su = 0) => {
-        await p.waitForTimeout(500);
-        const r = await p.evaluate(() => {
+        const r = await quando(() => p.evaluate(() => {
           const f = document.querySelector('.an-row.sel'), b = f?.getBoundingClientRect(), m = document.querySelector('.v-overlay .an-scelto, .v-overlay .sel')?.getBoundingClientRect(), c = document.activeElement.getBoundingClientRect();
           return f && m && { fisso: getComputedStyle(f).position, b: [b.left, b.top, b.right, b.bottom].map(Math.round), m: [m.top, m.bottom].map(Math.round), vista: visualViewport.height, w: innerWidth, sotto: document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)?.closest('.v-overlay') != null, campo: [c.top, c.bottom].map(Math.round), stretto: document.documentElement.scrollWidth <= innerWidth };
-        });
+        }), r => r && r.fisso === 'fixed' && r.b[0] === 0 && r.b[2] === r.w && r.b[3] <= r.vista && r.stretto && r.sotto && r.m[0] >= 0 && r.m[1] <= r.b[1]);
         ok(r && r.fisso === 'fixed' && r.b[0] === 0 && r.b[2] === r.w && r.b[3] <= r.vista && r.stretto, `${v}, ${chi}: pannello ${JSON.stringify(r)}`);
         ok(r.sotto && r.m[0] >= 0 && r.m[1] <= r.b[1], `${v}, ${chi}: il punto non si vede ${JSON.stringify(r)}`);
         if (su) ok(r.campo[0] >= r.b[1] && r.campo[1] <= r.vista, `${v}, ${chi}: il campo è coperto ${JSON.stringify(r)}`);
