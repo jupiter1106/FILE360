@@ -290,6 +290,18 @@ export function modificaDisegno(md) {
       case 'img':
         el = h('div', { class: 'it it-img', style: box(it.x, it.y, it.w, it.h) }, h('img', { src: md.imgStore.get(it.img)?.url, alt: '', draggable: false }));
         break;
+      case 'pdfobj': {
+        // un'immagine, una tabella o un disegno del documento spostato con il testo: il suo ritaglio della pagina originale
+        // (al posto di prima lo toglie l'anteprima della pagina, o lo copre la sua copertura)
+        if (it.del) return null;
+        const url = md.fotoOggetto(it);
+        el = h('div', {
+          class: 'it it-pdfobj',
+          title: it.tab ? 'Tabella del documento: scende e sale con il testo' : 'Immagine del documento: scende e sale con il testo',
+          style: { ...box(it.x, it.y, it.w, it.h), background: url ? `url("${url}") 0 0 / 100% 100% no-repeat` : '' },
+        });
+        break;
+      }
       case 'scanobj': {
         // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta); l'anteprima della
         // pagina non li ha, quindi si disegnano sempre
@@ -840,7 +852,10 @@ export function modificaDisegno(md) {
   }
   function syncUi() {
     const edited = md.items.flatMap(a => a.filter(i => i.type === 'text' && i.srcs?.length));
-    const added = md.items.reduce((s, a) => s + a.filter(i => i.type !== 'cover' && i.type !== 'crop' && !(i.type === 'text' && i.srcs?.length)).length, 0);
+    const added = md.items.reduce(
+      (s, a) => s + a.filter(i => i.type !== 'cover' && i.type !== 'crop' && i.type !== 'pdfobj' && !(i.type === 'text' && i.srcs?.length)).length,
+      0,
+    );
     const ritagli = md.items.filter(a => a.some(i => i.type === 'crop')).length;
     let nat = 0,
       cov = 0;

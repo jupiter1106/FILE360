@@ -422,14 +422,14 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 
 /* documento aperto, in home */
 .wb[data-ha~="wb-doc"],.wb[data-ha~="wb-head"]{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--shadow),var(--edge);padding:var(--s-6)}
-.wb-k{font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);color:var(--accent)}
+.wb-k{display:block;text-transform:uppercase;margin-bottom:4px;font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);color:var(--accent)}
 .wb-doc h2,.wb-head h2,.dropzone h2{font:var(--t-heading);letter-spacing:var(--tr-tight)}
 .wb-thumbw{border-radius:var(--r);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)}
 .wb-ins{border-radius:var(--r);border:1px solid var(--line)}
 .wb-ins-row{border-radius:var(--r-sm)}
 
 /* perché / domande / piede */
-.seo-home{margin-top:var(--s-16)}
+.seo-home{display:grid;gap:44px;margin-top:var(--s-16)}
 .why{border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow-xs)}
 .faq summary{font:600 14px/20px var(--font)}
 
@@ -442,7 +442,7 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 .dropzone:hover .dz-ic,.dropzone.over .dz-ic{transform:translateY(-4px)}
 .dz-note{color:var(--ok);font:600 13px/16px var(--font)}
 /* pannello delle opzioni e pulsante principale */
-.sec-t{font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);color:var(--muted)}
+.sec-t{text-transform:uppercase;font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);color:var(--muted)}
 .side{background:var(--surface);border-left:1px solid var(--line)}
 .side-foot{background:color-mix(in oklch,var(--surface) 82%,transparent);backdrop-filter:var(--blur);border-top:1px solid var(--line)}
 .btn-run{min-height:52px;border-radius:var(--r);font:700 16px/20px var(--font)}
@@ -462,7 +462,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .busy-row{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s-3);margin-top:var(--s-2);min-height:20px}
 .busy-pct{font:700 13px/20px var(--font);color:var(--ink)}
 .busy-eta{font-size:13px;min-height:18px;font:var(--t-caption);color:var(--muted);margin:0;text-align:right}
-.busy-acts{margin-top:var(--s-4);gap:var(--s-2)}
+.busy-acts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:var(--s-4);gap:var(--s-2)}
 
 /* ---------- 8. Risultato: il momento in cui il lavoro è fatto ---------- */
 .modal.res{padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:min(92dvh,860px);isolation:isolate}
@@ -485,9 +485,9 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .res-cta .btn.primary{min-height:52px;font:700 16px/20px var(--font)}
 .res-more .btn{flex:1 1 auto;margin:0!important;width:auto!important;min-height:40px;font:600 14px/16px var(--font);padding:0 var(--s-3);border-radius:var(--r-sm)}
 .res-scroll > *{flex:none}
-.res-list{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;max-height:none;margin:0;gap:0}
+.res-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;max-height:none;margin:0;gap:0}
 .res-row{border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--surface)}
-.flow-res{border-radius:var(--r);border:1px solid var(--line);background:var(--surface-2);margin:0}
+.flow-res{padding:11px 12px;display:flex;gap:10px;align-items:flex-start;color:var(--ink);border-radius:var(--r);border:1px solid var(--line);background:var(--surface-2);margin:0}
 /* coriandoli: pochi, di carta, solo per i traguardi veri */
 .confetti i{position:absolute;width:7px;height:11px;border-radius:var(--r-xs);background:var(--c);opacity:0;animation:ds-confetti 1.25s var(--e-out) var(--dl,0ms) both}
 @keyframes ds-confetti{0%{opacity:1;transform:translate(0,40px) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
@@ -792,7 +792,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 @keyframes lg-giro{to{transform:rotate(360deg)}}
 /* attesa: il satellite gira sull'orbita */
 .brand-spin .orbit{position:absolute;left:0;top:0;width:64px;height:64px;transform-origin:0 0;pointer-events:none}
-.brand-spin{--lg-t:1.4s}
+.brand-spin{position:relative;display:inline-block;vertical-align:top;--lg-t:1.4s}
 .brand-spin .sat{position:absolute;left:-4.6px;top:-4.6px;width:9.2px;height:9.2px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px var(--surface)}
 @media (prefers-reduced-motion:reduce){.brand-spin{--lg-t:5s}}
 /* il contenitore principale riceve il fuoco solo per i lettori di schermo dopo un cambio di pagina: nessun riquadro intorno */

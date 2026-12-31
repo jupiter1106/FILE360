@@ -1,5 +1,6 @@
-import { download, fmtSize, iconBtn, modal, plural, stampa, stampabile } from './avvio.js';
+import { carica, download, fmtSize, iconBtn, modal, plural, stampa, stampabile } from './avvio.js';
 import { Preview } from './documento-attivo.js';
+import { apriFoglioPowerPoint } from './foglio-powerpoint.js';
 import { apriFoglioWord, misuraFoglio, riquadroFoglio } from './foglio-word.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { JSZip, librerie, pdfDocument } from './librerie.js';
@@ -83,19 +84,36 @@ export const PreviewCorpo = (() => {
     };
   }
 
-  async function foglioView(o, body, status) {
-    const f = await apriFoglioWord(o.bytes),
-      fogli = f.pagine.map(riquadroFoglio);
+  function aFogli(f, fogli, body, status, nomi) {
     body.classList.add('pages');
     body.append(...fogli);
     const misura = () => fogli.forEach(x => misuraFoglio(x, Math.min(680, body.clientWidth - 2 * parseFloat(getComputedStyle(body).paddingLeft)))),
       ro = new ResizeObserver(misura);
     ro.observe(body);
-    status(plural(fogli.length, 'pagina', 'pagine'));
+    status(plural(fogli.length, ...nomi));
     return () => {
       ro.disconnect();
       f.chiudi();
     };
+  }
+
+  /* —— PowerPoint: le diapositive com'è fatto il file di file360; una presentazione arrivata da fuori passa dalla conversione in PDF —— */
+  async function pptxView(o, body, status) {
+    await librerie('jszip');
+    const z = await JSZip.loadAsync(o.bytes);
+    if (/creator>file360</.test((await z.file('docProps/core.xml')?.async('string')) || '')) {
+      const f = await apriFoglioPowerPoint(o.bytes);
+      return aFogli(
+        f,
+        f.diapositive.map(d => d.riquadro),
+        body,
+        status,
+        ['diapositiva', 'diapositive'],
+      );
+    }
+    const { OfficePdf } = await carica('OfficePdf'),
+      r = await OfficePdf.convert(new File([o.bytes], o.name), {}, status);
+    return pdfView({ bytes: r.bytes }, body, status);
   }
 
   /* —— Word: paragrafi, titoli, grassetti, elenchi, tabelle, immagini —— */
@@ -103,7 +121,10 @@ export const PreviewCorpo = (() => {
     await librerie('jszip');
     const z = await JSZip.loadAsync(o.bytes);
     // un Word fatto da file360: il foglio com'è davvero, lo stesso visto prima di convertire
-    if (/>file360</.test((await z.file('docProps/app.xml')?.async('string')) || '')) return foglioView(o, body, status);
+    if (/>file360</.test((await z.file('docProps/app.xml')?.async('string')) || '')) {
+      const f = await apriFoglioWord(o.bytes);
+      return aFogli(f, f.pagine.map(riquadroFoglio), body, status, ['pagina', 'pagine']);
+    }
     const docXml = await z.file('word/document.xml')?.async('string');
     if (!docXml) throw new Error('documento Word non leggibile');
     const rels = {},
@@ -477,6 +498,7 @@ export const PreviewCorpo = (() => {
       if (k === 'pdf') cleanup = await pdfView(o, body, status);
       else if (k === 'img') cleanup = imgView(o, body, status);
       else if (k === 'docx') cleanup = await docxView(o, body, status);
+      else if (k === 'pptx') cleanup = await pptxView(o, body, status);
       else if (k === 'xlsx') await xlsxView(o, body, status);
       else if (k === 'csv') csvView(o, body, status);
       else if (k === 'text') textView(o, body, status);

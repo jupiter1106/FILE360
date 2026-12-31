@@ -2,7 +2,7 @@ import { PDFLib } from './librerie.js';
 import { applyBlocks } from './testo-pdf/blocchi.js';
 import { MAC, STDENC, WIN, glyphUni, makeFont, parseContent, parseTT } from './testo-pdf/contenuto.js';
 import { applyEdits, collectUsage, interpret, matchLine, pageContent, pageFonts } from './testo-pdf/righe.js';
-import { cropPage, removeLines } from './testo-pdf/tabelle-ritaglio.js';
+import { cropPage, removeInside, removeLines, removeText } from './testo-pdf/tabelle-ritaglio.js';
 
 /* file360 · motore del testo PDF (PT): arriva con gli strumenti */
 /* =====================================================================
@@ -83,6 +83,8 @@ export function streamBytes(s) {
 export const PT = {
   cropPage,
   removeLines,
+  removeInside,
+  removeText,
   glyphUni,
   ENCODINGS: { WinAnsiEncoding: WIN, MacRomanEncoding: MAC, StandardEncoding: STDENC },
   parseContent,

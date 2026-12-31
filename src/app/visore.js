@@ -23,6 +23,8 @@ export function anteprimaFerma(ws) {
     delete main.dataset.ferma;
   };
 }
+// telefono di traverso: la pagina intera sarebbe larga un sesto dello schermo, si parte dalla larghezza
+const diTraverso = () => innerWidth <= 980 && innerHeight <= 480;
 // il telefono in verticale: l'anteprima è larga quanto lo schermo (le stesse misure dello stile)
 export const anteprimaLarga = () => innerWidth <= 640 && innerHeight >= 500;
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
@@ -233,7 +235,7 @@ export class Viewer {
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
   larga(due = !!this.accanto, solo = this.solo()) {
     if (due && !this.modo) return false;
-    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.qui() || solo;
+    return this.modo ? this.modo === 'larga' : this.fitMode === 'width' || this.qui() || solo || diTraverso();
   }
   solo() {
     return innerWidth > 980 && !!this.el.closest('.ws[data-solo]');

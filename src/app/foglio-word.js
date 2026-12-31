@@ -6,16 +6,16 @@ aggiungiStile(STILE_DEL_MODULO, 'app-foglio-word');
    interlinee, rientri, elenchi, tabelle con i bordi, immagini e caselle di testo al loro posto. Lo usano l'anteprima di
    «PDF in Word» prima di convertire (word-anteprima.js) e quella del risultato (anteprima.js). Le misure sono in punti: un
    punto del documento è un pixel, poi il foglio si ingrandisce tutto insieme e gli a capo non cambiano. */
-const xml = s => new DOMParser().parseFromString(s, 'application/xml');
-const figli = (n, nome) => (n ? [...n.children].filter(c => !nome || c.localName === nome) : []);
-const figlio = (n, nome) => figli(n, nome)[0];
-const tutti = (n, nome) => [...n.getElementsByTagNameNS('*', nome)];
+export const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+export const figli = (n, nome) => (n ? [...n.children].filter(c => !nome || c.localName === nome) : []);
+export const figlio = (n, nome) => figli(n, nome)[0];
+export const tutti = (n, nome) => [...n.getElementsByTagNameNS('*', nome)];
 const val = (n, a = 'val') => n?.getAttribute('w:' + a);
 const pt = v => (v ? +v / 20 : 0);
 const px = v => v + 'px';
-const emu = v => +v / 12700;
+export const emu = v => +v / 12700;
 const RIPIEGO = f => (/times|georgia|garamond|cambria|book/i.test(f) ? 'serif' : /courier/i.test(f) ? 'monospace' : 'sans-serif');
-const caratteri = f => `"${f}"${/^calibri$/i.test(f) ? ',Carlito' : ''},${RIPIEGO(f)}`;
+export const caratteri = f => `"${f}"${/^calibri$/i.test(f) ? ',Carlito' : ''},${RIPIEGO(f)}`;
 const EVIDENZIA = { lightGray: '#c0c0c0', darkGray: '#808080', green: '#0f0', darkYellow: '#808000' };
 const GIUSTEZZA = { both: 'justify', center: 'center', right: 'right' };
 

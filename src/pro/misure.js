@@ -2,7 +2,7 @@ import { askText } from '../app/assistente.js';
 import { openPdf, sec, storiaModifiche, workspace } from '../app/attrezzi-pdf.js';
 import { checkbox, iconBtn, pdfSafe, plural, saveDoc, seg, showResult, toast } from '../app/avvio.js';
 import { XlsxOut } from '../app/excel.js';
-import { aggiungiStile, h, ic } from '../app/fondamenta.js';
+import { IS_TOUCH, aggiungiStile, h, ic } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFDocument, PDFLib, StandardFonts, pdfjsLib } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
@@ -103,7 +103,8 @@ export async function startMisure(stage, files) {
     }
     return { v: 0, txt: '' };
   }
-  const NEED = { dist: 2, angle: 3, cal: 2 };
+  const NEED = { dist: 2, angle: 3, cal: 2 },
+    MINIMO = { path: 2, area: 3 }; // punti che bastano per finire
   // aggancio agli spigoli del disegno vettoriale (estremi delle linee, angoli dei rettangoli): misure esatte anche senza ingrandire
   st.snap = true;
   const snapCache = new Map();
@@ -203,7 +204,7 @@ export async function startMisure(stage, files) {
   const viewer = new Viewer(doc, {
     tools: toolsBar(),
     onOverlay: drawOverlay,
-    fit: 'page',
+    fit: innerWidth <= 640 ? 'width' : 'page',
     beforeChange: () => {
       draft = null;
     },
@@ -245,16 +246,18 @@ export async function startMisure(stage, files) {
   }
   const hintEl = h('div', { class: 'ms-hint' });
   function hint() {
+    const [t, fine] = IS_TOUCH ? ['Tocca', 'ritocca l’ultimo'] : ['Clicca', 'doppio clic o Invio'];
     hintEl.textContent =
       {
-        dist: 'Clicca i due estremi della misura.',
-        path: 'Clicca i punti del percorso; doppio clic o Invio per finire.',
-        area: 'Clicca gli spigoli della superficie; doppio clic o Invio per chiuderla.',
-        angle: 'Clicca un punto, il vertice e il secondo punto.',
-        cal: 'Clicca i due estremi di una quota che conosci, poi scrivi quanto misura.',
-      }[st.tool] + ' Il quadratino indica l’aggancio a uno spigolo. Maiusc: linee dritte. Esc: annulla.';
+        dist: `${t} i due estremi della misura.`,
+        path: `${t} i punti del percorso; ${fine} per finire.`,
+        area: `${t} gli spigoli della superficie; ${fine} per chiuderla.`,
+        angle: `${t} un punto, il vertice e il secondo punto.`,
+        cal: `${t} i due estremi di una quota che conosci, poi scrivi quanto misura.`,
+      }[st.tool] + (IS_TOUCH ? '' : ' Il quadratino indica l’aggancio a uno spigolo. Maiusc: linee dritte. Esc: annulla.');
   }
   hint();
+  viewer.scroll.before(hintEl);
   function snap(prev, q, e, p = viewer.page) {
     if (st.snap && !e.altKey) {
       const c = nearest(p, q, 9 / viewer.cur);
@@ -322,13 +325,15 @@ export async function startMisure(stage, files) {
         return;
       }
       const q = { x: q0.x, y: q0.y };
+      // un altro tocco sull'ultimo punto finisce percorso e superficie: col dito non ci sono Invio né doppio clic
+      if (MINIMO[draft.kind] <= draft.pts.length && dist(q, draft.pts.at(-1)) < (IS_TOUCH ? 14 : 4) / k) return finish();
       draft.pts.push(q);
       if (NEED[draft.kind] && draft.pts.length >= NEED[draft.kind]) finish();
       else viewer.refresh();
     };
     svg.ondblclick = e => {
       e.preventDefault();
-      if (draft && ((draft.kind === 'path' && draft.pts.length >= 2) || (draft.kind === 'area' && draft.pts.length >= 3))) {
+      if (MINIMO[draft?.kind] <= draft?.pts.length) {
         draft.pts = draft.pts.filter((q, i, a) => i === 0 || dist(q, a[i - 1]) > 0.5);
         finish();
       }
@@ -372,7 +377,7 @@ export async function startMisure(stage, files) {
       viewer.refresh();
       e.preventDefault();
     }
-    if (e.key === 'Enter' && draft && ((draft.kind === 'path' && draft.pts.length >= 2) || (draft.kind === 'area' && draft.pts.length >= 3))) {
+    if (e.key === 'Enter' && MINIMO[draft?.kind] <= draft?.pts.length) {
       finish();
       e.preventDefault();
     }
@@ -509,7 +514,7 @@ export async function startMisure(stage, files) {
   const st2 = { pdf: true, xlsx: true };
   workspace(
     stage,
-    h('div', { class: 'ws-main vw' }, viewer.el, hintEl),
+    h('div', { class: 'ws-main vw' }, viewer.el),
     [
       sec('Scala', scaleBox),
       sec(

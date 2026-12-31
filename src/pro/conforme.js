@@ -175,7 +175,7 @@ export async function startConforme(stage, files) {
     return el;
   };
   const footer = () => [st.luogo && st.data ? `${st.luogo}, ${st.data}` : st.data, st.nome].filter(Boolean);
-  const viewer = new Viewer(doc, { onOverlay: drawPreview, fit: 'page' });
+  const viewer = new Viewer(doc, { onOverlay: drawPreview, fit: innerWidth <= 640 ? 'width' : 'page' });
   onLeave(() => viewer.destroy());
   function drawPreview(idx, ov, k) {
     ov.replaceChildren();
