@@ -630,7 +630,9 @@ export function modificaPannello(md) {
             { class: 'hint' },
             it.del
               ? 'Tolta dalla pagina: il testo sotto è salito al suo posto.'
-              : 'Scende e sale con il testo, e se non ci sta passa intera alla pagina dopo. Trascinala per spostarla.',
+              : it.tab
+                ? 'Scende e sale con il testo, e se non ci sta passa intera alla pagina dopo. Le celle si scrivono come il testo. Trascinala fra due paragrafi per spostarla.'
+                : 'Scende e sale con il testo, e se non ci sta passa intera alla pagina dopo. Trascinala fra due paragrafi per spostarla, o dall’angolo per ingrandirla.',
           ),
           it.del
             ? null
@@ -1024,8 +1026,14 @@ export function modificaPannello(md) {
         console.warn('linee della tabella', e);
       }
     await md.togliDalPosto(out, ti, i);
-    return applyTextItems(out, ti, i);
+    // (le tabelle e le immagini spostate con il testo, prima del testo: il testo delle celle resta sopra)
+    const sotto = await md.oggettiSotto(out, ti, i, cacheOggetti(out)),
+      r = await applyTextItems(out, ti, i);
+    sotto.forEach(id => r.under.add(id));
+    return r;
   }
+  const oggettiPer = new WeakMap(),
+    cacheOggetti = out => (oggettiPer.has(out) || oggettiPer.set(out, new Map()), oggettiPer.get(out));
   // gli elementi che non sono testo (forme, immagini, evidenziature, firme…) della pagina i, ancora da disegnare
   const altriDi = (i, under, its = md.items[i]) => its.filter(x => x.type !== 'text' && x.type !== 'cover' && !under?.has(x.id));
   // …disegnati nella pagina ti di out
@@ -1080,7 +1088,7 @@ export function modificaPannello(md) {
           borderWidth: it.stroke,
           color: it.fill ? hexToRgb(it.color) : undefined,
         });
-      } else if (it.type === 'pdfobj') await md.disegnaOggetto(out, page, T, rot, it, embeddedImgs);
+      } else if (it.type === 'pdfobj') await md.disegnaOggetto(out, page, T, rot, it, cacheOggetti(out));
       else if (it.type === 'scanobj') {
         const C = md.objCuts.get(it.key)?.P;
         if (!C) continue;

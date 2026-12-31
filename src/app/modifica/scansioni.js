@@ -739,6 +739,7 @@ export function modificaScansioni(md) {
     JSON.stringify([
       md.items[pi].filter(baked).map(i => [i.id, i.x, i.y, i.layout, i.srcs?.length, md.patches.has(i.blockKey), compOf(i)?.url || null]),
       md.oggettiDa(pi).map(i => i.key),
+      md.items[pi].filter(i => i.type === 'pdfobj' && !i.del).map(i => [i.key, i.x, i.y, i.w, i.h]),
       md
         .underOf(md.items[pi], md.items[pi].filter(baked))
         .map(o => [o.id, o.x, o.y, o.w, o.h, o.x1, o.y1, o.x2, o.y2, o.color, o.fill, o.stroke, o.points?.length]),
@@ -750,7 +751,7 @@ export function modificaScansioni(md) {
   }
   async function buildPreview(pi) {
     // (anche un'immagine o una tabella partita da qui: al suo posto di prima l'anteprima ha il vuoto)
-    const has = md.items[pi].some(baked) || md.oggettiDa(pi).length > 0;
+    const has = md.items[pi].some(baked) || md.oggettiDa(pi).length > 0 || md.items[pi].some(i => i.type === 'pdfobj' && !i.del);
     const cur = md.previews.get(pi);
     if (!has) {
       if (cur) {
@@ -784,6 +785,8 @@ export function modificaScansioni(md) {
         }
     }
     await md.togliDalPosto(tmp, 0, pi);
+    // (le immagini e le tabelle spostate con il testo sono nell'anteprima, sotto il testo delle loro celle)
+    await md.oggettiSotto(tmp, 0, pi);
     const out = await md.applyTextItems(tmp, 0, pi, { onlyBaked: true });
     const bytes = await tmp.save();
     if (gen !== md.pvGen || textSig(pi) !== sig) return;
