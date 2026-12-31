@@ -48,8 +48,9 @@ export async function fondoSenzaScritte(pg, v, c, righe) {
   return null;
 }
 
-/* le scritte del modulo in blocchi: pezzi di riga vicini, poi le righe una sotto l'altra della stessa etichetta. In ordine di lettura */
-export function scritteModulo(righe) {
+/* le scritte del modulo in blocchi: pezzi di riga vicini, poi le righe una sotto l'altra della stessa etichetta. In ordine di lettura.
+   In un opuscolo («prosa») un blocco è un capoverso: una parola in grassetto non lo divide e il testo va a capo da sé */
+export function scritteModulo(righe, { prosa = false } = {}) {
   const pezzi = [];
   for (const l of righe) {
     let cur = null;
@@ -81,7 +82,7 @@ export function scritteModulo(righe) {
         salto > p.size * 0.7 &&
         salto < p.size * 1.45 &&
         Math.abs(u.size - p.size) < 0.6 &&
-        u.b === p.b &&
+        (prosa || u.b === p.b) &&
         (Math.abs(u.x0 - p.x0) < 2.5 || Math.abs(u.x0 + u.x1 - p.x0 - p.x1) < 5)
       );
     });
@@ -105,7 +106,7 @@ export function scritteModulo(righe) {
     fascia.push(b);
   }
   out.push(...fascia.sort((p, q) => p.x0 - q.x0));
-  return out.map(b => ({ ...b, fisso: true, kind: 'Scritta del modulo' }));
+  return out.map(b => ({ ...b, prosa, fisso: true, kind: 'Scritta del modulo' }));
 }
 
 /* ogni scritta larga come nel PDF anche se qui il suo carattere non c'è */

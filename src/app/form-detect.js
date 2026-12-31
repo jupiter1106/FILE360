@@ -266,14 +266,23 @@ export const FormDetect = (() => {
       let img = 0,
         text = 0,
         path = 0,
+        sopra = 0,
+        sotto = 0,
         invisible = false;
       ops.fnArray.forEach((fn, i) => {
-        if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject) img++;
-        else if (fn === O.showText || fn === O.showSpacedText) text++;
-        else if (fn === O.constructPath) path++;
+        if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject) {
+          img++;
+          sotto += sopra;
+          sopra = 0;
+        } else if (fn === O.showText || fn === O.showSpacedText) {
+          text++;
+          sopra += (ops.argsArray[i]?.[0] || []).filter(g => g?.unicode?.trim()).length;
+        } else if (fn === O.constructPath) path++;
         else if (fn === O.setTextRenderingMode && (ops.argsArray[i]?.[0] & 3) === 3) invisible = true; // testo invisibile = strato OCR
       });
       if (!(img > 0 && img <= 3 && path < 20 && (text < 400 || invisible))) return false;
+      // la copertina di un opuscolo: le scritte vere stanno sopra la foto (quelle lette da una scansione stanno sotto, o sono invisibili)
+      if (!invisible && sopra >= 60 && sotto < sopra * 0.2) return false;
       // un logo o una riga colorata sopra un testo scritto al computer non fanno una scansione: l'immagine deve riempire la pagina
       return PageText.imageZones(ops, pg.getViewport({ scale: 1 })).area >= 0.35;
     } catch {

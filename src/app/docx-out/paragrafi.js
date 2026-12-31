@@ -1050,20 +1050,32 @@ export function sideBoxXml(im, ctx) {
   const ds = [];
   for (let k = 1; k < rows.length; k++) ds.push(rows[k].base - rows[k - 1].base);
   const h = Math.max(size * 1.0, median(ds.filter(d => d > 0)) || size * 1.17);
-  const body = rows
-    .map((r, k) => {
-      const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
-      ctx.scale = r.scale;
-      const testo = runsXml([r], r.size || size, ctx);
+  const largo = (im.x1 - im.x0) * 1.25 + 8;
+  // un capoverso di un opuscolo va a capo da sé: la riga sotto continua quella sopra se lì la sua prima parola non ci stava
+  const gruppi = [];
+  for (const [k, r] of rows.entries()) {
+    const p = rows[k - 1];
+    if (im.prosa && p && Math.abs(r.x0 - p.x0) < 2.5 && p.x1 + (r.words[0].x1 - r.words[0].x0) + size * 0.25 > im.x1 - 1) gruppi.at(-1).push(r);
+    else gruppi.push([r]);
+  }
+  const body = gruppi
+    .map(g => {
+      const r = g[0],
+        k = rows.indexOf(r),
+        gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0,
+        sx = r.x0 - im.x0 > 1 ? ` w:left="${tw(r.x0 - im.x0)}"` : '',
+        dx = g.length > 1 ? ` w:right="${tw(largo - (im.x1 - im.x0) - size * 0.4)}"` : '';
+      ctx.scale = g.length > 1 ? Math.min(...g.map(q => q.scale || 100)) % 100 : r.scale;
+      const testo = runsXml(g, r.size || size, ctx);
       ctx.scale = 0;
-      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${testo}</w:p>`;
+      return `<w:p><w:pPr>${g.length > 1 ? '' : tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${sx || dx ? `<w:ind${sx}${dx}/>` : ''}</w:pPr>${testo}</w:p>`;
     })
     .join('');
   const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));
   return shapeXml(ctx, {
     x0: im.x0 + (ctx.dx || 0),
     y0: im.top,
-    w: (im.x1 - im.x0) * 1.25 + 8,
+    w: largo,
     h: Math.max(im.bottom - im.top, tI + rows.length * h + 2),
     ins: [0, tI, 0, 0],
     body,

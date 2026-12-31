@@ -589,7 +589,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
                 : null;
         }
     // opuscolo: buona parte del testo sta su una foto o su un fondo pieno, e nel flusso di Word uscirebbe dal suo sfondo
-    const opuscolo = scure >= 15 && scure > P.reduce((n, l) => n + l.words.length, 0) * 0.35 && !T.some(t => t.cells.filter(piena).length > t.cells.length * 0.5);
+    const opuscolo =
+      scure >= 15 && scure > P.reduce((n, l) => n + l.words.length, 0) * 0.35 && !T.some(t => t.cells.filter(piena).length > t.cells.length * 0.5);
     // opuscolo o modulo fitto di caselle: la pagina com'è, con le scritte sopra
     if (!scanned && images && (opuscolo || eModulo(T))) {
       const fondo = await fondoSenzaScritte(pg, v, c, P);
@@ -605,7 +606,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
           kind: opuscolo ? 'Sfondo della pagina' : 'Caselle del modulo',
         };
         await cropImages([figura], fondo, s);
-        imgs = [figura, ...scritteModulo(lines)];
+        imgs = [figura, ...scritteModulo(lines, { prosa: opuscolo })];
         for (const w of lines.flatMap(l => l.words)) w.hl = null;
         lines = [];
         fondo.width = fondo.height = 0;
