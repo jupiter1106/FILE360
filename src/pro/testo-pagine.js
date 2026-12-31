@@ -204,5 +204,14 @@ export const PageText = (() => {
     const k = await kind(pdfjs, p);
     return k.kind === 'mixed' || (k.kind === 'none' && k.chars > 0 && (k.letters >= 30 || !!k.estesa));
   }
-  return { kind, boxes, covered, letters, sopraScansione, imageZones };
+  // che cosa resta da leggere con l'OCR: 'tutta' (nessun testo, ma la pagina disegna qualcosa), 'mista' (testo più una scansione)
+  // o niente: pagina con il suo testo, anche di tre parole (la copertina di una presentazione), o pagina bianca
+  async function daLeggere(pdfjs, p) {
+    const k = await kind(pdfjs, p);
+    if (k.kind !== 'none' || k.chars) return (await sopraScansione(pdfjs, p)) ? 'mista' : '';
+    const O = pdfjsLib.OPS,
+      { fnArray } = await (await pdfjs.getPage(p)).getOperatorList();
+    return fnArray.some(f => f === O.constructPath || f === O.shadingFill || (f >= O.paintFormXObjectBegin && f !== O.paintFormXObjectEnd)) ? 'tutta' : '';
+  }
+  return { kind, boxes, covered, letters, sopraScansione, imageZones, daLeggere };
 })();

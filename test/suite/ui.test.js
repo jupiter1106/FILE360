@@ -3133,6 +3133,67 @@ test('PDF in Word al telefono: pagina e documento con due linguette; una scansio
   ok(/Delega per il ritiro di documenti/.test(r.t) && /Marta Ventura/.test(r.t), 'testo: ' + r.t.slice(0, 200)); ok(r.img.length === 2 && r.img.every(x => x[0]) && r.img.some(x => x[1] > 0.55), 'immagini: ' + JSON.stringify(r.img)); ok(r.largo >= 0.9 && r.w === 320, 'larghezza: ' + r.largo + ' ' + r.w);
   ok(!(await page.locator('.scrim').count()) && !page.errs.length, page.errs.join(' | '));
 });
+// ---------- PDF in PowerPoint: la diapositiva prima di convertire ----------
+const diapositivaPronta = page => page.waitForFunction(() => document.querySelector('.xl-right .fp-casella, .xl-right .fw-foglio img') && !document.querySelector('.xl-right [aria-busy]'), null, { timeout: 90000 });
+test('PDF in PowerPoint: accanto alla pagina c’è la diapositiva vera; cambia con pagina e scelte; a file pronto si vede la stessa', async b => {
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'pdfppt', ['contratto.pdf']); await diapositivaPronta(page);
+  const caselle = q => page.evaluate(q => [...document.querySelectorAll(q + ' .fp-casella')].map(e => e.textContent.trim()), q);
+  const prima = await caselle('.xl-right'); ok(prima[0] === 'Contratto di fornitura n. 145/2026' && prima.length >= 5, 'caselle: ' + prima.slice(0, 3));
+  const posto = await page.evaluate(() => { const f = document.querySelector('.xl-right .fw-foglio').getBoundingClientRect(), p = document.querySelector('.xl-left .v-page').getBoundingClientRect(); return [Math.abs(f.width - p.width), Math.abs(f.height - p.height)]; }); ok(posto.every(x => x < 2), 'pagina e diapositiva non sono grandi uguali: ' + posto);
+  await page.locator('.xl-left [aria-label^="Pagina successiva"]').click(); await page.waitForFunction(() => /Pagina 2 di 3/.test(document.querySelector('.xl-right .fw-foglio')?.textContent), null, { timeout: 15000 });
+  await page.locator('.tool .seg button', { hasText: 'Pagine identiche' }).click(); ok(await diventa(async () => !(await caselle('.xl-right')).length && /un’immagine/.test(await page.locator('.xl-right .xl-head').innerText())), '«Pagine identiche» mostra ancora le caselle');
+  await page.locator('.tool .seg button', { hasText: 'Testo modificabile' }).click(); ok(await diventa(async () => (await caselle('.xl-right')).length > 4), 'tornando a «Testo modificabile» mancano le caselle');
+  await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 }); await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fp-casella');
+  ok(await page.locator('.pvw .fw-foglio').count() === 3 && JSON.stringify(await caselle('.pvw .fw-foglio:nth-of-type(1)')) === JSON.stringify(prima), 'il file pronto è diverso da quello visto prima'); ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in PowerPoint: una pagina con poche parole (la copertina) non si legge con l’OCR e il testo non è doppio; il file si apre appena entrati', async b => {
+  const { page } = await open(b, 'desk1440'); const pdf = await page.evaluate(async () => { const L = await file360.librerie('pdflib'), d = await L.PDFDocument.create(), p = d.addPage([842, 595]); p.drawRectangle({ x: 60, y: 60, width: 700, height: 200, color: L.rgb(0.9, 0.8, 1) }); p.drawText('Grazie a tutti', { x: 80, y: 400, size: 40 }); d.addPage([595, 842]); return Array.from(await d.save()); });
+  await openTool(page, 'pdfppt', []); await page.locator('.tool .dz-input, .stage input[type=file]').first().setInputFiles({ name: 'copertina.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) }); await diapositivaPronta(page);
+  ok(await page.locator('.xl-right .fp-casella').allTextContents().then(t => t.map(x => x.trim()).join() === 'Grazie a tutti'), 'caselle: ' + await page.locator('.xl-right .fp-casella').allTextContents());
+  await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const { page: nuova } = await open(b, 'desk1440'); await nuova.locator('.wb-input').setInputFiles({ name: 'copertina.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: require('fs').readFileSync(await dl.path()) });
+  await nuova.waitForFunction(() => /Salva come PDF|Non riesco/.test(document.querySelector('#main').innerText), null, { timeout: 30000 }); ok(!/Non riesco/.test(await nuova.locator('#main').innerText()), 'la presentazione non si apre');
+});
+test('PDF in PowerPoint al telefono (320 px): una scansione si legge a richiesta e la diapositiva riempie la larghezza', async b => {
+  const { page } = await open(b, 'w320'); await openTool(page, 'pdfppt', ['delega-scansione.pdf']); await page.waitForSelector('.xl-ling[aria-selected="true"]'); await page.locator('.xl-ling', { hasText: 'Diapositiva' }).tap();
+  await page.waitForSelector('.wa-avviso .btn'); ok(!(await page.locator('.fp-casella').count()), 'letta senza chiederlo'); await page.locator('.wa-avviso .btn').tap(); await diapositivaPronta(page);
+  const r = await page.evaluate(() => ({ t: document.querySelector('.xl-right .fw-foglio').textContent, largo: document.querySelector('.xl-right .fw-foglio').getBoundingClientRect().width / innerWidth, w: document.documentElement.scrollWidth }));
+  ok(/Delega per il ritiro di documenti/.test(r.t) && r.largo >= 0.9 && r.w === 320, JSON.stringify(r)); ok(!page.errs.length, page.errs.join(' | '));
+});
+// ---------- telefono di traverso ----------
+const TRAVERSO = ['modifica', 'word', 'excel', 'pdfppt', 'oscura', 'numeri', 'filigrana', 'annota', 'moduli', 'firme', 'conforme', 'misure'];
+const traverso = (W, H) => async b => {
+  const { page } = await open(b, 'iphone13'); await page.setViewportSize({ width: W, height: H }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
+  for (const id of TRAVERSO) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => document.querySelector('.ws-main.vw .v-canvas')?.offsetWidth > 200 && location.hash.includes(i), id, { timeout: 20000 }).catch(() => male.push(id + ': pagina non pronta'));
+    await page.waitForSelector('.sl-fantasma', { state: 'detached' }); // la vista di prima, finché il nuovo strumento non è a schermo
+    const vede = () => page.evaluate(() => {
+      const q = s => [...document.querySelectorAll(s)].find(e => e.offsetWidth)?.getBoundingClientRect(), c = q('.ws-main.vw .v-canvas'), s = q('.ws-main.vw .v-scroll'), f = q('.tool .side-foot');
+      const fuori = [...document.querySelectorAll('.docbar button, .v-bar button, .side-foot button, .v-float button, .xl-ling')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(e => e.getAttribute('aria-label') || e.textContent.trim());
+      return { alta: (Math.min(c.bottom, s.bottom, f.top) - Math.max(c.top, s.top)) / innerHeight, fuori, scorre: document.documentElement.scrollWidth - innerWidth };
+    });
+    let r; await diventa(async () => { r = await vede(); return r.alta >= 0.5 && !r.fuori.length; }); if (r.alta < 0.5 || r.fuori.length || r.scorre > 0) male.push(`${id}: ${Math.round(r.alta * 100)}% ${r.fuori.join(', ')} ${r.scorre}`);
+    // le opzioni salgono dal basso, a portata di mano
+    const opz = page.locator('.tool .sl-opz'); if (!(await opz.isVisible())) { male.push(id + ': manca «Opzioni»'); continue; }
+    await opz.tap(); if (!(await diventa(() => page.evaluate(() => document.querySelector('.ws[data-opz-su] .side-scroll')?.getBoundingClientRect().height > 100)))) male.push(id + ': le opzioni non si aprono'); await page.keyboard.press('Escape');
+  }
+  ok(!male.length, male.join(' | '));
+  await page.locator('.db-more').tap(); await page.locator('.pm-a', { hasText: 'Menu di file360' }).tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('telefono di traverso (667×375): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(667, 375));
+test('telefono di traverso (568×320): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(568, 320));
+test('telefono di traverso (844×390): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(844, 390));
+test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Misure il suggerimento non la copre e un tocco sull’ultimo punto finisce il percorso', async b => {
+  for (const v of ['iphone13', 'w320']) {
+    const { page } = await open(b, v); await openTool(page, 'conforme', ['contratto.pdf']); const larga = () => page.evaluate(() => (document.querySelector('.v-canvas')?.getBoundingClientRect().width || 0) / innerWidth);
+    ok(await diventa(async () => await larga() >= 0.9), v + ' conforme: ' + await larga()); await page.evaluate(() => file360.Flow.go('misure')); await page.waitForSelector('.ms-svg'); ok(await diventa(async () => await larga() >= 0.9), v + ' misure: ' + await larga());
+    const r = await page.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect(); return { copre: y('.ms-hint').bottom > y('.v-scroll').top + 1, righe: new Set([...document.querySelectorAll('.ms-tools .tbtn')].map(e => Math.round(e.getBoundingClientRect().top))).size, tagliati: [...document.querySelectorAll('.ms-tools .tbtn')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).length }; });
+    ok(!r.copre && r.righe === 1 && !r.tagliati, v + ' ' + JSON.stringify(r)); await page.locator('.ms-tools .tbtn', { hasText: 'Percorso' }).tap(); const c = await page.locator('.ms-svg').boundingBox();
+    for (const [x, y] of [[60, 60], [160, 60], [160, 160], [160, 160]]) { await page.touchscreen.tap(c.x + x, c.y + y); await page.waitForTimeout(400); }
+    ok(await diventa(() => page.evaluate(() => document.querySelectorAll('.ms-m:not(.draft)').length === 1 && document.querySelectorAll('.ms-m circle').length === 3)), v + ': il percorso non è finito'); ok(!page.errs.length, page.errs.join(' | '));
+  }
+});
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

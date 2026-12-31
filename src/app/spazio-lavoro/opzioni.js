@@ -67,7 +67,7 @@ export function opzioni(ws, id) {
   const guarda = () => {
     if (!ws.isConnected) return;
     const stretto = innerWidth <= 980,
-      ferma = ws.dataset.ferma === '';
+      ferma = ws.dataset.ferma === '' && innerHeight >= 500; // (di traverso l'anteprima non è ferma: visore.js)
     // (Oscura: trovato qualcosa, la pagina resta ferma in alto e l'elenco le sta sotto)
     if (aperto()) return stretto && !ferma ? undefined : apri(false);
     const r = foglio.getBoundingClientRect(),
