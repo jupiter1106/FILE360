@@ -376,7 +376,7 @@ export async function startExcel(stage, files) {
     const tb = h(
       'table',
       { class: 'xl-grid' },
-      h('thead', {}, h('tr', {}, h('th', { class: 'xl-rn' }), ...Array.from({ length: nC }, (_, c) => h('th', {}, XlsxOut.colName(c))))),
+      h('thead', {}, h('tr', {}, h('td', { class: 'xl-rn' }), ...Array.from({ length: nC }, (_, c) => h('th', {}, XlsxOut.colName(c))))),
       h(
         'tbody',
         {},
@@ -440,7 +440,7 @@ export async function startExcel(stage, files) {
       'table',
       { class: 'xl-grid geo' },
       h('colgroup', {}, h('col', { style: { width: '34px' } }), ...g.widths.map(w => h('col', { style: { width: px(w) * k + 'px' } }))),
-      h('thead', {}, h('tr', {}, h('th', { class: 'xl-rn' }), ...Array.from({ length: nC }, (_, c) => h('th', {}, XlsxOut.colName(c))))),
+      h('thead', {}, h('tr', {}, h('td', { class: 'xl-rn' }), ...Array.from({ length: nC }, (_, c) => h('th', {}, XlsxOut.colName(c))))),
       h(
         'tbody',
         {},

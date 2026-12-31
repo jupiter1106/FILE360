@@ -506,6 +506,8 @@ function menuAltro() {
         item('edit', 'Rinomina', rinomina),
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
         item('count', 'Conta parole e caratteri', () => contaParole(cur())),
+        // telefono di traverso: la barra del sito lascia il posto alla pagina, il suo menu si apre da qui
+        $('.topbar').offsetHeight ? null : item('menu', 'Menu di file360: home, ricerca, tema', () => $('#menu-btn').click()),
         item('x', 'Chiudi il documento', chiudi, 'danger'),
       ),
     ],
