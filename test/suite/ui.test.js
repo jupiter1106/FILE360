@@ -2204,7 +2204,7 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   const stato = () => page.evaluate(() => {
     const md = window.__ed.md, pagine = md.items.map((L, pi) => {
       const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key));
-      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && md.textOf(i.runs).trim())).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, y: i.y, bot: i.y + i.h })),
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && !i.in && md.textOf(i.runs).trim())).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, y: i.y, bot: i.y + i.h })),
         ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && b.kind !== 'cell' && b.y < md.viewer.vh * 0.9 && b.y > md.viewer.vh * 0.05).map(b => ({ k: b.key, y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
         ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1 }))].sort((a, b) => a.y - b.y);
     });
@@ -2221,8 +2221,8 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   ok(Math.abs(y1('IMG') - y0('0:3')) < 1.5, 'l’immagine sotto non ha preso il posto del paragrafo tolto: ' + JSON.stringify([y0('0:3'), yImg0, y1('IMG')]));
   ok(Math.abs(y1('0:4') - (y0('0:4') - su)) < 1.5 && Math.abs(y1('TAB') - (yTab0 - su)) < 1.5, 'il testo e la tabella sotto non sono saliti con l’immagine: ' + JSON.stringify([su, y0('0:4'), y1('0:4'), yTab0, y1('TAB')]));
   ok(!sovrapposti(s1).length, 'dopo Canc qualcosa si sovrappone: ' + sovrapposti(s1));
-  // (a schermo: il ritaglio dell'immagine al posto nuovo)
-  await page.waitForFunction(() => [...document.querySelectorAll('.v-overlay .it-pdfobj')].length === 2 && [...document.querySelectorAll('.v-overlay .it-pdfobj')].every(e => /url\(/.test(e.style.background)), null, { timeout: 10000 });
+  // (a schermo: il ritaglio dell'immagine al posto nuovo, o l'anteprima della pagina che lo ha già, sotto il testo delle celle)
+  await page.waitForFunction(() => [...document.querySelectorAll('.v-overlay .it-pdfobj')].length === 2 && (window.__ed.md.ghostPage(0) || [...document.querySelectorAll('.v-overlay .it-pdfobj')].every(e => /url\(/.test(e.style.background))), null, { timeout: 10000 });
   await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
   const s2 = await stato();
   ok(Math.abs(s2.pagine[0].find(x => x.k === 'IMG').y - yImg0) < 0.5 && Math.abs(s2.pagine[0].find(x => x.k === 'TAB').y - yTab0) < 0.5, 'Ctrl+Z non rimette l’immagine e la tabella: ' + JSON.stringify(s2.pagine[0]));
@@ -2264,6 +2264,100 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   ok(salvato[0].img0 === 0 && salvato[1].img >= 1, 'l’immagine salvata non è passata alla pagina 2: ' + JSON.stringify(salvato.map(x => [x.img0, x.img])));
   ok(salvato[2].testa > 80 && salvato[2].piede > 80, 'nella pagina aggiunta mancano la linea dell’intestazione o la cornice del piè di pagina: ' + JSON.stringify(salvato.map(x => [x.testa, x.piede])));
   ok((salvato[2].t.match(/Pagina 3/g) || []).length === 1 && !/Pagina 2/.test(salvato[2].t), 'nella pagina aggiunta il piè di pagina è doppio o sbagliato: ' + salvato[2].t.slice(-120));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+// l'accordo con l'immagine e la tabella aperto in Modifica: dove sono i paragrafi, l'immagine e la tabella di ogni pagina
+async function apriOggetti(b) {
+  const file = await pdfConOggetti();
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []);
+  await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(file);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 2; i++) await window.__ed.md.ensurePage(i); window.__ed.md.render(); });
+  const fermo = () => page.waitForFunction(() => !window.__ed.md.flussoInCorso && !window.__ed.md.tasti, null, { timeout: 15000 });
+  const stato = () => page.evaluate(() => {
+    const md = window.__ed.md, testo = i => md.textOf(i.runs || []).trim();
+    return md.items.map((L, pi) => {
+      const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key)), fuori = md.flusso.ripetuti(pi);
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && !i.in && !i.numera && testo(i) && !fuori.has(i.blockKey))).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, t: i.type === 'text' ? testo(i) : '', id: i.id, y: i.y, bot: i.y + i.h, h: i.h })),
+        ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && !fuori.has(b.key) && b.kind !== 'cell' && b.srcs?.length).map(b => ({ k: b.key, t: md.textOf(b.runs).trim(), y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
+        ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1, h: o.y1 - o.y0 }))].filter(x => x.k).sort((a, b) => a.y - b.y);
+    });
+  });
+  const sovrapposti = s => s.flatMap((L, pi) => L.filter((x, k) => k && x.y < L[k - 1].bot - 0.5).map(x => `pagina ${pi + 1}: ${x.k} (${Math.round(x.y)} < ${Math.round(L[k - 1].bot)})`));
+  // un punto della pagina (in punti) sullo schermo
+  const schermo = (x, y) => page.evaluate(([x, y]) => { const md = window.__ed.md, r = md.ov.getBoundingClientRect(); return [r.left + x * md.viewer.cur, r.top + y * md.viewer.cur]; }, [x, y]);
+  const trascina = async (da, a) => { await page.mouse.move(...da); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(da[0] + ((a[0] - da[0]) * i) / 8, da[1] + ((a[1] - da[1]) * i) / 8); await page.mouse.up(); await page.waitForTimeout(400); await fermo(); };
+  return { page, fermo, stato, sovrapposti, schermo, trascina };
+}
+test('Modifica › come in Word: un clic sceglie un’immagine del documento, trascinata va fra due paragrafi e ingrandita sposta il testo; le celle di una tabella spostata si scrivono', async b => {
+  const { page, fermo, stato, sovrapposti, schermo, trascina } = await apriOggetti(b);
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const s0 = (await stato())[0], i0 = s0.findIndex(x => x.k === 'IMG'), IMG0 = s0[i0], Pb = s0[i0 + 1], t0 = s0.findIndex(x => x.k === 'TAB'), TAB0 = s0[t0], Pc = s0[t0 + 1];
+  ok(i0 > 0 && t0 === i0 + 2 && Pc, 'l’ordine dei pezzi della pagina non è quello atteso: ' + JSON.stringify(s0.map(x => x.k)));
+  // 1) un clic sull'immagine la sceglie (con la maniglia per ingrandirla)
+  ok(await page.locator('.v-overlay .ob-pdf').count() === 1, 'l’immagine del documento non si può cliccare');
+  const c0 = await schermo(90, IMG0.y + IMG0.h / 2);
+  await page.mouse.click(...c0); await page.waitForTimeout(300);
+  ok(await page.locator('.v-overlay .it-pdfobj.sel .handle').count() === 1, 'il clic non ha scelto l’immagine (o manca la maniglia)');
+  // 2) trascinata sotto la tabella: il suo posto si chiude, va fra la tabella e il paragrafo dopo, che scende
+  await trascina(c0, await schermo(90, (TAB0.bot + (Pc.y + Pc.bot) / 2) / 2 + 2));
+  const s1 = (await stato())[0], y1 = k => s1.find(x => x.k === k), ord = s1.map(x => x.k);
+  ok(ord.indexOf('IMG') === ord.indexOf('TAB') + 1 && ord.indexOf(Pb.k) === i0, 'l’immagine trascinata non è andata fra la tabella e il paragrafo dopo: ' + JSON.stringify(ord));
+  ok(Math.abs(y1(Pb.k).y - IMG0.y) < 1.5, 'il paragrafo sotto non ha preso il posto dell’immagine: ' + JSON.stringify([IMG0.y, y1(Pb.k).y]));
+  ok(y1('IMG').y >= y1('TAB').bot && y1(Pc.k).y >= y1('IMG').bot + 2, 'l’immagine non sta fra la tabella e il paragrafo dopo: ' + JSON.stringify(s1.map(x => [x.k, Math.round(x.y), Math.round(x.bot)])));
+  ok(!sovrapposti([s1]).length, 'dopo lo spostamento qualcosa si sovrappone: ' + sovrapposti([s1]));
+  // 3) ingrandita dall'angolo (le proporzioni restano): il paragrafo sotto scende quanto lei è cresciuta
+  const h = page.locator('.v-overlay .it-pdfobj.sel .handle'); await h.waitFor({ timeout: 5000 });
+  await h.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  const hb = await h.boundingBox(), hc = [hb.x + hb.width / 2, hb.y + hb.height / 2];
+  await trascina(hc, [hc[0] + 30, hc[1] + 10]);
+  const s2 = (await stato())[0], I2 = s2.find(x => x.k === 'IMG'), I1 = y1('IMG'), cresce = I2.h - I1.h;
+  ok(cresce > 8 && Math.abs(s2.find(x => x.k === Pc.k).y - y1(Pc.k).y - cresce) < 1.5, 'ingrandendo l’immagine il testo sotto non è sceso quanto lei: ' + JSON.stringify([I1.h, I2.h, y1(Pc.k).y, s2.find(x => x.k === Pc.k).y]));
+  ok(!sovrapposti([s2]).length, 'dopo l’ingrandimento qualcosa si sovrappone: ' + sovrapposti([s2]));
+  await page.screenshot({ path: '/tmp/oggetti-pagina1.png' });
+  // 4) la tabella si sposta con il testo (Canc sul paragrafo sopra di lei) e le sue celle si scrivono ancora, cella per cella
+  await page.evaluate(k => { const md = window.__ed.md, A = md.items[0].find(i => i.type === 'text' && i.blockKey === k) || md.convertBlock(0, k); md.setMode('select'); md.selId = A.id; md.render(); document.activeElement?.blur?.(); }, Pb.k);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(500); await fermo();
+  const cella = () => page.evaluate(() => { const md = window.__ed.md, c = md.items[0].find(i => i.in && /Servizio A/.test(md.textOf(i.runs))), t = md.find(c?.in)?.it; return c && t && { id: c.id, t: md.textOf(c.runs), dy: c.y - t.y, dx: c.x - t.x, x: c.x, y: c.y, tab: [t.x, t.y, t.w, t.h] }; });
+  const k1 = await cella();
+  ok(k1 && k1.dy > 0 && k1.dy < 54 && k1.dx >= 0, 'la cella non sta dentro la tabella spostata: ' + JSON.stringify(k1));
+  await page.evaluate(() => { const md = window.__ed.md; md.setMode('edittext'); md.render(); });
+  const ce = page.locator(`.v-overlay .it[data-id="${k1.id}"]`); await ce.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  const cb = await ce.boundingBox();
+  await page.mouse.click(cb.x + Math.min(20, cb.width / 2), cb.y + cb.height / 2); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' bis', { delay: 10 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  const k2 = await cella();
+  ok(k2?.t === 'Servizio A bis' && Math.abs(k2.dy - k1.dy) < 0.5, 'la cella della tabella spostata non si scrive come il testo: ' + JSON.stringify([k1, k2]));
+  // salvato: il testo della cella cambiato, una volta sola e dentro la tabella
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const salvato = await page.evaluate(async a => {
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, p = await d.getPage(1), vp = p.getViewport({ scale: 1 });
+    return (await p.getTextContent()).items.filter(x => /Servizio/.test(x.str)).map(x => ({ s: x.str, y: vp.height - x.transform[5] }));
+  }, [...require('fs').readFileSync(await dl.path())]);
+  ok(salvato.filter(x => x.s === 'Servizio A bis').length === 1 && salvato.filter(x => /^Servizio A$/.test(x.s)).length === 0, 'nel PDF salvato la cella non è quella scritta (o c’è anche quella di prima): ' + JSON.stringify(salvato));
+  ok(salvato.every(x => x.y > k2.tab[1] && x.y < k2.tab[1] + k2.tab[3]), 'nel PDF salvato le celle non sono dentro la tabella: ' + JSON.stringify([salvato, k2.tab]));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › come in Word: togliendo un’immagine il testo della pagina dopo sale a riempire il fondo della pagina (il titolo con il suo testo) e Ctrl+Z lo rimette', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const s0 = await stato(), IMG0 = s0[0].find(x => x.k === 'IMG'), fondo0 = Math.max(...s0[0].map(x => x.bot)), titolo = s0[1][0];
+  ok(/^Art\. 3/.test(titolo?.t), 'la pagina 2 non comincia con il titolo: ' + JSON.stringify(s0[1].map(x => x.t)));
+  await page.mouse.click(...(await schermo(90, IMG0.y + IMG0.h / 2))); await page.waitForTimeout(300);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(600); await fermo(); await page.waitForTimeout(300); await fermo();
+  const s1 = await stato(), fondo1 = Math.max(...s1[0].map(x => x.bot)), su = s1[0].findIndex(x => /^Art\. 3/.test(x.t));
+  ok(su > 0 && s1[0].length > su + 1, 'il titolo della pagina 2 (con il suo testo) non è salito in fondo alla pagina 1: ' + JSON.stringify(s1[0].map(x => x.t.slice(0, 20))));
+  ok(fondo1 <= fondo0 + 8, 'il testo salito va oltre il fondo della pagina com’era: ' + JSON.stringify([fondo0, fondo1]));
+  ok(s1[1].length && Math.abs(s1[1][0].y - titolo.y) < 2, 'nella pagina 2 il testo rimasto non è salito in cima: ' + JSON.stringify([titolo.y, s1[1].map(x => [x.t.slice(0, 20), Math.round(x.y)])]));
+  ok(!sovrapposti(s1).length, 'dopo il riempimento qualcosa si sovrappone: ' + sovrapposti(s1));
+  // (il testo salito è tutto: quello della pagina 2 di prima, senza doppioni)
+  const tutto = s => s.flatMap(L => L.map(x => x.t)).join(' ').replace(/\s+/g, '').length;
+  ok(tutto(s1) === tutto(s0), 'del testo si è perso o è doppio: ' + JSON.stringify([tutto(s0), tutto(s1)]));
+  await page.screenshot({ path: '/tmp/riempi-pagina1.png' });
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(700); await fermo();
+  const s2 = await stato();
+  ok(/^Art\. 3/.test(s2[1][0]?.t) && !s2[0].some(x => /^Art\. 3/.test(x.t)) && s2[0].some(x => x.k === 'IMG'), 'Ctrl+Z non rimette l’immagine e il titolo nella pagina 2: ' + JSON.stringify([s2[0].map(x => x.k), s2[1].map(x => x.t.slice(0, 20))]));
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › le miniature e la barra mostrano le pagine come sono con le modifiche; la pagina aggiunta ha il logo dell’intestazione e torna riaprendo con la matita', async b => {

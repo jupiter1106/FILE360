@@ -94,13 +94,26 @@ export function modificaGesti(md) {
       }
       // spazio vuoto: rettangolo di selezione
       const inGrid = items[pi].some(g => g.type === 'grid' && p.x > g.x && p.x < g.x + g.w && p.y > g.y && p.y < g.y + g.h);
-      if (!ref && !lnEl && !inGrid && !e.target.closest('.mv-grip, .handle, .it')) {
+      if (!ref && !lnEl && !inGrid && !e.target.closest('.mv-grip, .handle, .it, .ob')) {
         e.preventDefault();
         md.marquee(e, p, mod);
         return;
       }
     }
     // timbro, firma o logo della scansione: si prende subito e si trascina (un clic lo seleziona)
+    // un'immagine o un disegno del documento: diventa un elemento scelto, che si trascina fra i paragrafi (come in Word)
+    const ogEl = e.target.closest('.ob-pdf');
+    if (ogEl) {
+      e.preventDefault();
+      const o = (pageData.get(pi)?.ogg || []).find(q => q.key === ogEl.dataset.ogg),
+        t = o && md.prendiOggetto(pi, o);
+      if (!t) return;
+      md.selId = t.id;
+      md.render();
+      md.drawProps();
+      md.startMove(t, p, e);
+      return;
+    }
     const obEl = md.mode === 'edittext' && e.target.closest('.ob');
     if (obEl) {
       e.preventDefault();

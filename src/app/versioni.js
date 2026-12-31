@@ -15,6 +15,28 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.76',
+    nome: 'Come in Word, anche fra le pagine',
+    data: '2026-12-31',
+    punti: [
+      [
+        'meglio',
+        'In Modifica le celle di una tabella spostata con il testo restano modificabili: clicchi in una cella e scrivi, anche dopo che è passata alla pagina dopo.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica, se togli testo o un’immagine, il testo della pagina dopo sale a riempire il fondo della pagina, come in Word. Un titolo sale solo con il suo testo.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica un clic su un’immagine del PDF la sceglie: trascinala fra due paragrafi, ingrandiscila dall’angolo o toglila con Canc. Il testo intorno si sistema.',
+        'modifica',
+      ],
+    ],
+  },
+  {
     v: '2.75',
     nome: 'I conti tornano',
     data: '2026-12-31',

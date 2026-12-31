@@ -1,12 +1,15 @@
+import { pageTransform } from '../attrezzi-pdf.js';
 import { renderPageCanvas } from '../avvio.js';
-import { pdfjsLib } from '../librerie.js';
+import { PDFDocument, degrees, pdfDocument, pdfjsLib } from '../librerie.js';
 import { PT } from '../testo-pdf.js';
 /* ---------- Modifica PDF: le immagini, le tabelle e i disegni del corpo della pagina (come in Word) ----------
    Un'immagine, una tabella o un disegno (una linea, un riquadro) che sta fra i paragrafi si sposta con il testo: scende
    quando il testo sopra si allunga, sale quando si accorcia e, se non sta più, passa alla pagina dopo intero. Al primo
    spostamento diventa un elemento della pagina («pdfobj»): al suo posto di prima i suoi disegni e le sue immagini si
-   tolgono dal PDF (PT.removeInside), il testo delle celle si toglie come quello di un paragrafo cancellato, e al posto
-   nuovo si disegna il suo ritaglio della pagina originale (testo delle celle compreso: si cerca e si copia ancora).
+   tolgono dal PDF (PT.removeInside) e al posto nuovo si disegna il suo ritaglio della pagina originale SENZA testo. Il
+   testo delle celle di una tabella resta testo modificabile, cella per cella: segue la sua tabella (seguiCelle), anche
+   nella pagina dopo. Un clic su un'immagine o un disegno del documento lo sceglie (gesti.js): si sposta fra i paragrafi,
+   si ingrandisce o si toglie, e il testo intorno si sistema (flusso.js).
    Le linee e le cornici dell'intestazione e del piè di pagina servono anche alle pagine aggiunte (flusso-pagine.js). */
 
 export function modificaOggetti(md) {
@@ -147,7 +150,7 @@ export function modificaOggetti(md) {
     y1: Math.max(...L.map(a => a.y1)),
   });
 
-  // l'oggetto `o` della pagina pi diventa un elemento che si sposta (il testo delle sue celle si toglie: è nel ritaglio)
+  // l'oggetto `o` della pagina pi diventa un elemento che si sposta (il testo delle sue celle resta testo: lo segue)
   function prendiOggetto(pi, o) {
     const gia = md.items.flat().find(x => x.type === 'pdfobj' && x.key === o.key);
     if (gia) return gia;
@@ -168,19 +171,104 @@ export function modificaOggetti(md) {
         h: hh,
         flusso: true,
       };
+    const L = md.items[pi],
+      celle = [];
     for (const k of o.testi) {
-      const t = md.items[pi].find(x => x.blockKey === k && x.type === 'text') || md.convertBlock(pi, k);
+      const t = L.find(x => x.blockKey === k && x.type === 'text') || md.convertBlock(pi, k);
       if (!t) continue;
-      t.runs = [];
       t.in = it.id;
-      delete t.inGrid;
-      delete t.cell;
-      md.relayout(t);
+      t.inDx = t.x - o.x0;
+      t.inDy = t.y - o.y0;
+      celle.push(t);
     }
+    // (le celle sopra la tabella: si tolgono e si rimettono dopo di lei)
+    for (const t of celle) L.splice(L.indexOf(t), 1);
     // a schermo, finché l'anteprima della pagina non è pronta, il posto di prima si copre
-    md.items[pi].push({ id: md.nid(), type: 'cover', coverOf: it.id, x: o.x0 - 0.5, y: o.y0 - 0.5, w: w + 1, h: hh + 1, color: '#fff' }, it);
+    L.push({ id: md.nid(), type: 'cover', coverOf: it.id, x: o.x0 - 0.5, y: o.y0 - 0.5, w: w + 1, h: hh + 1, color: '#fff' }, it, ...celle);
     fotoDi(it);
     return it;
+  }
+
+  /* il testo delle celle segue la sua tabella: stessa distanza dal suo angolo, e nella stessa pagina. Una cella del PDF
+     che cambia pagina lascia al suo posto di prima il suo vuoto (toglie il testo originale) e ne passa una copia */
+  function seguiCelle() {
+    const tab = new Map();
+    md.items.forEach((L, pi) => L.forEach(x => x.type === 'pdfobj' && x.tab && tab.set(x.id, { it: x, pi })));
+    if (!tab.size) return;
+    md.items.forEach((L, pi) => {
+      for (const c of [...L]) {
+        const T = c.in && c.type === 'text' && tab.get(c.in);
+        if (!T) continue;
+        const { it } = T,
+          x = it.x + c.inDx * (it.w / it.src.w),
+          y = it.y + c.inDy * (it.h / it.src.h);
+        let d = c;
+        if (T.pi !== pi) {
+          if (c.srcs?.length) {
+            d = { ...JSON.parse(JSON.stringify(c)), id: md.nid() };
+            for (const k of ['srcs', 'blockKey', 'orig', 'o', 'layout']) delete d[k];
+            d.copiaDi = c.id;
+            c.runs = [];
+            c.vuotaDi = c.in;
+            delete c.in;
+            md.relayout(c);
+          } else L.splice(L.indexOf(c), 1);
+          // (una copia che torna dove c'è la cella da cui è nata: torna a essere lei)
+          const casa = d.copiaDi && md.items[T.pi].find(q => q.id === d.copiaDi);
+          if (casa) {
+            casa.runs = d.runs;
+            casa.in = casa.vuotaDi;
+            delete casa.vuotaDi;
+            d = casa;
+            md.items[T.pi].splice(md.items[T.pi].indexOf(casa), 1);
+          }
+          md.items[T.pi].push(d);
+        }
+        if (Math.abs(d.x - x) > 0.01 || Math.abs(d.y - y) > 0.01 || d !== c) {
+          d.x = x;
+          d.y = y;
+          md.relayout(d);
+        }
+      }
+    });
+    // (le celle sopra la loro tabella: chi sposta il testo può aver messo lei in fondo all'elenco)
+    for (const L of md.items) {
+      const pos = new Map(L.map((x, k) => [x.id, k])),
+        sotto = L.filter(c => c.in && pos.has(c.in) && pos.get(c.id) < pos.get(c.in));
+      for (const c of sotto) L.push(...L.splice(L.indexOf(c), 1));
+    }
+  }
+
+  // la tabella tolta: il testo delle sue celle se ne va con lei
+  function svuotaCelle(it) {
+    for (const L of md.items)
+      for (const c of L)
+        if (c.type === 'text' && c.in === it.id) {
+          c.runs = [];
+          md.relayout(c);
+        }
+  }
+
+  /* la pagina originale pi senza testo (il testo delle celle resta testo vero, scritto a parte): una copia da cui si
+     ritagliano gli oggetti, a schermo (pdf.js) e nel PDF salvato (pdf-lib) */
+  const senza = new Map();
+  function senzaTesto(pi) {
+    if (!senza.has(pi))
+      senza.set(
+        pi,
+        (async () => {
+          const lib = await md.getSrcLib(),
+            tmp = await PDFDocument.create(),
+            [cp] = await tmp.copyPages(lib, [pi]);
+          tmp.addPage(cp);
+          PT.removeText(tmp, 0);
+          return { lib: tmp, js: null, bytes: await tmp.save() };
+        })().catch(e => {
+          senza.delete(pi);
+          throw e;
+        }),
+      );
+    return senza.get(pi);
   }
 
   // il ritaglio della pagina originale che si vede al posto nuovo (pronto dopo un attimo: poi si ridisegna)
@@ -191,7 +279,14 @@ export function modificaOggetti(md) {
     foto.set(it.key, v);
     (async () => {
       if (!pagine.has(it.pi0)) {
-        pagine.set(it.pi0, renderPageCanvas(md.doc.pdfjs, it.pi0 + 1, 144));
+        pagine.set(
+          it.pi0,
+          (async () => {
+            const S = await senzaTesto(it.pi0);
+            S.js ??= await pdfDocument({ data: S.bytes.slice(), isEvalSupported: false }).promise;
+            return renderPageCanvas(S.js, 1, 144);
+          })(),
+        );
         setTimeout(() => pagine.delete(it.pi0), 4000);
       }
       const { canvas: c } = await pagine.get(it.pi0),
@@ -232,13 +327,43 @@ export function modificaOggetti(md) {
     if (it.del) return;
     let e = cache.get('o:' + it.key);
     if (!e) {
-      const src = await md.getSrcLib();
-      e = await out.embedPage(src.getPage(it.pi0), it.pdf);
+      const { lib } = await senzaTesto(it.pi0);
+      e = await out.embedPage(lib.getPage(0), it.pdf);
       cache.set('o:' + it.key, e);
     }
     const p = T(it.x, it.y + it.h);
     page.drawPage(e, { x: p.x, y: p.y, width: it.w, height: it.h, rotate: rot });
   }
 
-  Object.assign(md, { disegni, oggettiDelCorpo, prendiOggetto, fotoOggetto: fotoDi, oggettiDa, togliDalPosto, disegnaOggetto });
+  // gli oggetti della pagina pi al loro posto nuovo, disegnati PRIMA del testo (anteprima e salvataggio): il testo delle
+  // celle e quello che ci passa sopra restano sopra di loro. Gli id disegnati
+  async function oggettiSotto(doc, ti, pi, cache = new Map()) {
+    const L = (md.items[pi] || []).filter(x => x.type === 'pdfobj' && !x.del);
+    if (!L.length) return [];
+    const page = doc.getPage(ti),
+      T = pageTransform(page),
+      rot = degrees(T.rot),
+      fatti = [];
+    for (const it of L)
+      try {
+        await disegnaOggetto(doc, page, T, rot, it, cache);
+        fatti.push(it.id);
+      } catch (e) {
+        console.warn('oggetto al posto nuovo', e);
+      }
+    return fatti;
+  }
+
+  Object.assign(md, {
+    disegni,
+    oggettiDelCorpo,
+    prendiOggetto,
+    seguiCelle,
+    svuotaCelle,
+    fotoOggetto: fotoDi,
+    oggettiDa,
+    togliDalPosto,
+    disegnaOggetto,
+    oggettiSotto,
+  });
 }
