@@ -269,3 +269,132 @@ export function cropPage(pdfDoc, pageIndex, vt, r) {
   for (const k of ['BleedBox', 'TrimBox', 'ArtBox']) page.node.delete(N(k));
   return stat;
 }
+
+/* ---------- immagini, disegni e tabelle tolti dal loro posto ----------
+     Quando un'immagine (o una tabella, o un disegno) del corpo della pagina scende con il testo, al suo posto di prima si
+     tolgono dal contenuto i disegni e le immagini che stanno tutti dentro il suo riquadro (rects, nelle coordinate
+     dell'editor); il resto della pagina resta com'è. La copia al posto nuovo la disegna Modifica (embedPage). */
+export function removeInside(pdfDoc, pageIndex, vt, rects) {
+  if (!rects?.length) return 0;
+  const page = pdfDoc.getPage(pageIndex),
+    ctx = pdfDoc.context,
+    bytes = pageContent(page),
+    ops = parseContent(bytes),
+    xo = look(ctx, look(ctx, page.node.Resources?.())?.get?.(N('XObject')));
+  const PATH = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're']),
+    PAINT = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']),
+    dentro = b => rects.some(r => b.x0 >= r.x0 - 3 && b.x1 <= r.x1 + 3 && b.y0 >= r.y0 - 3 && b.y1 <= r.y1 + 3),
+    bbox = pts => ({
+      x0: Math.min(...pts.map(p => p[0])),
+      x1: Math.max(...pts.map(p => p[0])),
+      y0: Math.min(...pts.map(p => p[1])),
+      y1: Math.max(...pts.map(p => p[1])),
+    });
+  // il riquadro di un XObject: un'immagine è il quadrato unitario, un modulo il suo BBox (con la sua Matrix)
+  const riquadro = (nome, M) => {
+    let q = [0, 0, 1, 1],
+      m = [1, 0, 0, 1, 0, 0];
+    const x = nome && xo instanceof PDFLib.PDFDict ? look(ctx, xo.get(N(nome))) : null;
+    if (x && nm(x.dict?.get(N('Subtype'))) === 'Form') {
+      q = arr(ctx, x.dict.get(N('BBox')))?.map(num) || q;
+      m = arr(ctx, x.dict.get(N('Matrix')))?.map(num) || m;
+    }
+    const T = mul(m, M);
+    return bbox(
+      [
+        [q[0], q[1]],
+        [q[2], q[1]],
+        [q[0], q[3]],
+        [q[2], q[3]],
+      ].map(([a, b]) => apply(T, a, b)),
+    );
+  };
+  let ctm = [1, 0, 0, 1, 0, 0],
+    path = [],
+    pts = [],
+    clip = false;
+  const st = [],
+    drop = new Set();
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i],
+      v = o.args.map(x => (x && x.t === '#' ? x.v : NaN));
+    if (o.op === 'q') st.push(ctm);
+    else if (o.op === 'Q') {
+      if (st.length) ctm = st.pop();
+    } else if (o.op === 'cm' && v.length === 6 && v.every(isFinite)) ctm = mul(v, ctm);
+    else if (PATH.has(o.op)) {
+      path.push(i);
+      const M = mul(ctm, vt);
+      if (o.op === 're' && v.length === 4)
+        for (const [x, y] of [
+          [v[0], v[1]],
+          [v[0] + v[2], v[1] + v[3]],
+        ])
+          pts.push(apply(M, x, y));
+      else for (let k = 0; k + 1 < v.length; k += 2) if (isFinite(v[k]) && isFinite(v[k + 1])) pts.push(apply(M, v[k], v[k + 1]));
+    } else if (o.op === 'W' || o.op === 'W*') clip = true;
+    else if (PAINT.has(o.op)) {
+      // (un percorso che ritaglia resta: toglierlo cambierebbe quello che c'è dopo)
+      if (pts.length && !clip && dentro(bbox(pts))) {
+        for (const k of path) drop.add(k);
+        drop.add(i);
+      }
+      path = [];
+      pts = [];
+      clip = false;
+    } else if ((o.op === 'Do' || o.op === 'BI') && dentro(riquadro(o.op === 'Do' ? o.args[0]?.v : null, mul(ctm, vt)))) drop.add(i);
+  }
+  if (!drop.size) return 0;
+  const pieces = [];
+  let pos = 0;
+  ops.forEach((o, idx) => {
+    if (drop.has(idx)) {
+      pieces.push(bytes.subarray(pos, o.start), asciiBytes('\n'));
+      pos = o.end;
+    }
+  });
+  pieces.push(bytes.subarray(pos));
+  let len = 0;
+  pieces.forEach(p => (len += p.length));
+  const out = new Uint8Array(len);
+  let k = 0;
+  pieces.forEach(p => {
+    out.set(p, k);
+    k += p.length;
+  });
+  page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+  return drop.size;
+}
+
+/* ---------- la pagina senza il suo testo ----------
+     Per copiare nelle pagine aggiunte le linee e le cornici dell'intestazione e del piè di pagina senza il testo che c'è
+     dentro (quello si copia a parte, con i numeri di pagina aggiornati): si tolgono i blocchi BT … ET del contenuto. */
+export function removeText(pdfDoc, pageIndex) {
+  const page = pdfDoc.getPage(pageIndex),
+    ctx = pdfDoc.context,
+    bytes = pageContent(page),
+    ops = parseContent(bytes),
+    pieces = [];
+  let pos = 0,
+    da = -1;
+  for (const o of ops) {
+    if (o.op === 'BT' && da < 0) da = o.start;
+    else if (o.op === 'ET' && da >= 0) {
+      pieces.push(bytes.subarray(pos, da), asciiBytes('\n'));
+      pos = o.end;
+      da = -1;
+    }
+  }
+  if (!pieces.length) return 0;
+  pieces.push(bytes.subarray(pos));
+  let len = 0;
+  pieces.forEach(p => (len += p.length));
+  const out = new Uint8Array(len);
+  let k = 0;
+  pieces.forEach(p => {
+    out.set(p, k);
+    k += p.length;
+  });
+  page.node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(out))]));
+  return pieces.length;
+}

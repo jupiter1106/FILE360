@@ -4,8 +4,9 @@ import { toast, toastActions } from '../avvio.js';
    colonna sotto di lui scendono quanto serve perché non si sovrappongano, tenendo gli spazi che c'erano tra loro. Ci si
    ferma al primo che ha già posto (gli altri sotto non si toccano). I blocchi del PDF ancora intatti diventano elementi
    modificabili solo se devono muoversi; celle di tabella, testi vuoti e coperture non si spostano mai.
-   Quando invece il paragrafo si accorcia, quelli scesi per fargli posto risalgono, mai più in alto di dov'erano nel PDF
-   (yDoc). Se sotto non c'è posto, l'avviso offre «Stringi per farlo stare» (interlinea più stretta, al massimo del 15%) e
+   Quando invece il paragrafo si accorcia, quelli scesi per fargli posto risalgono dov'erano nel PDF (yDoc); se diventa più
+   corto di com'era (o si cancella) il testo sotto sale a chiudere il buco, come in Word. Le immagini, le tabelle e i disegni
+   fra i paragrafi scendono e salgono con il testo, e passano interi alla pagina dopo (oggetti.js). Se sotto non c'è posto, l'avviso offre «Stringi per farlo stare» (interlinea più stretta, al massimo del 15%) e
    «Porta il resto nella pagina dopo»: come in Word passano le righe in fondo alla pagina, in cima a quella dopo (sotto
    l'intestazione che si ripete), e se anche lì non c'è posto si continua da soli (vedi porta). L'intestazione e il piè di
    pagina che si ripetono in ogni pagina non scorrono mai. I paragrafi spostati si illuminano per un attimo.
@@ -19,22 +20,38 @@ export function modificaFlusso(md) {
     const items = md.items[pi] || [],
       fuori = ripetuti(pi),
       convertiti = new Set(items.filter(i => i.type === 'text' && i.blockKey).map(i => i.blockKey)),
+      { mobili, celle } = oggettiDi(pi),
       out = [];
     for (const i of items) {
       // (le copie dell'intestazione e del piè di pagina nelle pagine aggiunte, e i numeri di pagina aggiornati, non scorrono)
       if (escludi.has(i.id) || i.numera) continue;
-      if (i.type === 'scanobj' && i.flusso && !i.del) out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
+      // (le immagini, le tabelle e i disegni del corpo scendono e salgono con il testo: oggetti.js)
+      if (((i.type === 'scanobj' && i.flusso) || i.type === 'pdfobj') && !i.del) out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
       if (i.type !== 'text' || i.kind === 'cell' || i.inGrid || fuori.has(i.blockKey)) continue;
       if (!md.textOf(i.runs).trim()) continue;
       if (!i.layout) md.relayout(i);
       out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
     }
     for (const b of md.pageData.get(pi)?.blocks || []) {
-      if (convertiti.has(b.key) || fuori.has(b.key) || b.kind === 'cell' || !b.srcs?.length) continue;
+      if (convertiti.has(b.key) || fuori.has(b.key) || b.kind === 'cell' || celle.has(b.key) || !b.srcs?.length) continue;
       out.push({ top: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)), x0: b.box.x, x1: b.box.x + b.box.w, key: b.key });
     }
+    for (const o of mobili) out.push({ top: o.y0, bot: o.y1, x0: o.x0, x1: o.x1, ogg: o });
     return out;
   }
+  /* gli oggetti del corpo della pagina ancora al loro posto che possono muoversi, il testo delle tabelle (si muove con loro)
+     e le tabelle che restano ferme (una già diventata tabella di file360, o legata a un modulo grande): lì il testo si ferma */
+  function oggettiDi(pi) {
+    const ogg = md.pageData.get(pi)?.ogg || [],
+      presi = new Set(md.oggettiDa?.(pi).map(x => x.key)),
+      griglie = (md.items[pi] || []).filter(g => g.type === 'grid' && g.orig),
+      ferma = o => o.fisso || griglie.some(g => g.orig.x0 < o.x1 && g.orig.x1 > o.x0 && g.orig.y0 < o.y1 && g.orig.y1 > o.y0),
+      mobili = ogg.filter(o => !presi.has(o.key) && !ferma(o)),
+      mosse = ogg.filter(o => o.tab && !ferma(o));
+    return { mobili, celle: new Set(ogg.flatMap(o => (ferma(o) ? [] : o.testi))), mosse };
+  }
+  // un elemento della colonna, pronto da spostare: il paragrafo del PDF diventa modificabile, l'oggetto un elemento
+  const afferra = (pi, t) => t.it || (t.key != null ? md.convertBlock(pi, t.key) : t.ogg ? md.prendiOggetto(pi, t.ogg) : null);
 
   /* la colonna sotto il gruppo (in ordine) e fin dove può scendere: il fondo della pagina, il piè di pagina o la prima
      tabella sotto, nella stessa colonna */
@@ -51,7 +68,10 @@ export function modificaFlusso(md) {
       .sort((a, b) => a.top - b.top);
     const fuori = ripetuti(pi),
       piedi = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y > fondoPrima && nella(b.box.x, b.box.x + b.box.w)),
-      tabelle = (md.pageData.get(pi)?.tables || []).filter(g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga),
+      { mosse } = oggettiDi(pi),
+      tabelle = (md.pageData.get(pi)?.tables || []).filter(
+        g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga && !mosse.some(o => o.x0 <= g.x0 + 1 && o.x1 >= g.x1 - 1 && o.y0 <= g.y0 + 1 && o.y1 >= g.y1 - 1),
+      ),
       copie = (md.items[pi] || []).filter(i => i.numera && i.y > (md.viewer.vh || 842) / 2 && i.y > fondoPrima && nella(i.x, i.x + i.w)),
       limite = Math.min((md.viewer.vh || Infinity) - 4, ...tabelle.map(g => g.y0 - 1), ...piedi.map(b => b.y - riga), ...copie.map(i => i.y - riga));
     // (tabella: il limite non è il fondo della pagina, il testo sopra di lei non può saltarla)
@@ -71,7 +91,14 @@ export function modificaFlusso(md) {
     if (Math.abs(fondoOra - fondoPrima) <= 0.5) return 0;
     const { colonna, limite } = colonnaSotto(pi, gruppo, fondoPrima, inCima);
     if (fondoOra < fondoPrima) {
-      const n = faiRisalire(colonna, fondoPrima - fondoOra);
+      // un paragrafo tolto (non mentre scrivi): il testo sotto prende il suo posto, e lo spazio sotto di lui se ne va con lui
+      let d = fondoPrima - fondoOra;
+      const primo = colonna[0],
+        cima = Math.min(...gruppo.map(g => g.y)),
+        tra = primo ? primo.top - fondoPrima : 0;
+      if (!aiuto.vivo && gruppo.every(g => g.type === 'text' && !md.textOf(g.runs).trim()) && primo && primo.top < limite)
+        d = fondoPrima - cima + (tra > 0 && tra < (it.lh || 12) * 3 ? tra : 0);
+      const n = faiRisalire(colonna, d, pi, limite);
       // (come in Word il testo passato alla pagina dopo torna su, se ora c'è posto; non mentre scrivi: lo fa quando hai finito)
       if (!aiuto.vivo) md.tornaSu?.(pi);
       return n;
@@ -104,7 +131,7 @@ export function modificaFlusso(md) {
     if (!piano.length) return 0;
     const mossi = [];
     for (const [t, serve] of piano) {
-      const x = t.it || md.convertBlock(pi, t.key);
+      const x = afferra(pi, t);
       if (!x) continue;
       x.yDoc ??= x.y;
       x.y += serve;
@@ -112,6 +139,19 @@ export function modificaFlusso(md) {
     }
     lampo(mossi);
     return piano.length;
+  }
+
+  /* un'immagine, una tabella o un disegno del corpo tolto: come in Word il testo sotto sale al suo posto */
+  function togliOggetto(it) {
+    const loc = md.find(it.id);
+    if (!loc) return;
+    const fondo = it.y + it.h,
+      { colonna, limite } = colonnaSotto(loc.pi, [it], fondo, false),
+      primo = colonna[0];
+    it.del = true;
+    if (!primo || primo.top >= limite) return;
+    faiRisalire(colonna, primo.top - it.y, loc.pi, limite);
+    md.tornaSu?.(loc.pi);
   }
 
   /* un bordo azzurro che si spegne in 0,7 s sui paragrafi appena spostati (dopo il ridisegno, che li ricrea) */
@@ -126,10 +166,12 @@ export function modificaFlusso(md) {
     }, 40);
   }
 
-  /* il paragrafo si è accorciato di `d`: chi era sceso risale, in ordine e mai più degli altri sopra (gli spazi restano) */
-  function faiRisalire(colonna, d) {
+  /* il paragrafo si è accorciato di `d`: chi era sceso risale, in ordine e mai più degli altri sopra (gli spazi restano).
+     Nella pagina `pi` (fino a `limite`) poi, come in Word, quello che resta di `d` chiude il buco: tutto il testo sotto sale
+     insieme, anche quello mai spostato del PDF, con le immagini e le tabelle fra i paragrafi */
+  function faiRisalire(colonna, d, pi = null, limite = Infinity) {
     let su = d;
-    const mossi = [];
+    const mossi = new Set();
     aiuto.salita = 0;
     for (const t of colonna) {
       const x = t.it;
@@ -137,11 +179,24 @@ export function modificaFlusso(md) {
       if (su <= 0.5) break;
       x.y -= su;
       if (x.y <= x.yDoc + 0.5) delete x.yDoc;
-      if (!mossi.length) aiuto.salita = su;
-      mossi.push(x);
+      if (!mossi.size) aiuto.salita = su;
+      mossi.add(x);
     }
-    lampo(mossi);
-    return mossi.length;
+    const resto = d - aiuto.salita;
+    if (pi != null && resto > 0.5 && colonna.length) {
+      // (quelli appena risaliti sono già nella colonna: salgono ancora, tutti della stessa misura)
+      for (const t of colonna) {
+        if (t.top >= limite) break;
+        const x = afferra(pi, t);
+        if (!x) break;
+        x.y -= resto;
+        if (x.yDoc != null && x.y <= x.yDoc + 0.5) delete x.yDoc;
+        mossi.add(x);
+      }
+      if (mossi.size) aiuto.salita += resto;
+    }
+    lampo([...mossi]);
+    return mossi.size;
   }
 
   /* sotto manca `troppo`: come in Word il testo passa da solo alla pagina dopo (e se serve se ne aggiunge una in fondo).
@@ -375,7 +430,7 @@ export function modificaFlusso(md) {
     const via = [];
     const prendi = e => {
       if (e.x) return e.x;
-      e.x = e.t.it || md.convertBlock(pi, e.t.key);
+      e.x = afferra(pi, e.t);
       if (e.x) ((e.top = e.x.y + e.serve), (e.bot = e.top + e.x.h));
       return e.x;
     };
@@ -544,5 +599,5 @@ export function modificaFlusso(md) {
     salita: 0,
     esito: null,
   };
-  Object.assign(md, { faiScendere, flusso: aiuto });
+  Object.assign(md, { faiScendere, togliOggetto, prendi: afferra, flusso: aiuto });
 }

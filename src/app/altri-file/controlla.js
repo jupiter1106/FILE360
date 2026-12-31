@@ -1,12 +1,13 @@
-import { iconBtn, modal, renderPageCanvas } from '../avvio.js';
+import { carica, iconBtn, modal, plural, renderPageCanvas } from '../avvio.js';
 import { Errors } from '../errori.js';
 import { h, ic } from '../fondamenta.js';
 import { pdfDocument } from '../librerie.js';
 import { PiiKit } from '../pii.js';
 /* Stessi passaggi su altri file › le pagine oscurate, da guardare prima di scaricare: su un altro documento i dati possono stare
    altrove. Si vede la pagina con i dati ancora leggibili e, colorate, le zone che spariscono: un tocco ne toglie o ne rimette una,
-   «Aggiungi una zona» ne disegna una nuova. I file cambiati si oscurano di nuovo (passi.js, correggi).
-   file: quelli appena oscurati. true: guardati tutti; false: si è lasciato perdere */
+   «Aggiungi una zona» ne disegna una nuova. Una parola coperta (o lasciata) in un punto si copre (o si lascia) con un tocco in tutti
+   i file. I file si oscurano dopo, con le zone di qui (passi.js, oscura).
+   file: quelli da oscurare. true: guardati tutti; false: si è lasciato perdere */
 export async function controlla(file) {
   // le pagine con delle zone; se in un file non c'è niente, tutte: magari i dati ci sono e non li ho riconosciuti
   const voci = file.flatMap(f => {
@@ -20,6 +21,24 @@ export async function controlla(file) {
     if (await lascia()) return false;
   }
 }
+/* la stessa scritta altrove. testo(f, i): le parole di una pagina, da ciò che si è già letto (null: scansione non letta) */
+async function altrove(file, RK, testo, frasi) {
+  const punti = [];
+  let nonLette = 0;
+  for (const f of file)
+    for (const [i, l] of f.oscurato.aree.entries()) {
+      const idx = await testo(f, i);
+      if (!idx) nonLette++;
+      else for (const t of frasi) for (const q of RK.dove(idx, t)) if (!q.every(b => RK.coperto(b, l))) punti.push({ f, i, t, q });
+    }
+  return { punti, nonLette };
+}
+const viaDi = ({ oscurato: o }, i) => {
+  o.tolte ||= new Map();
+  return o.tolte.get(i) || o.tolte.set(i, new Set()).get(i);
+};
+const nuovoId = aree => Math.max(0, ...aree.flat().map(b => b.id || 0)) + 1;
+const corta = t => (t.length > 40 ? t.slice(0, 38) + '…' : t);
 const lascia = () =>
   new Promise(res => {
     let via = false;
@@ -68,6 +87,11 @@ function finestra(file, voci) {
           background: 'var(--bg)',
         },
       }),
+      // sotto la pagina: la scritta appena coperta (o lasciata) c'è anche altrove
+      ovunque = h('div', {
+        role: 'status',
+        style: { position: 'absolute', insetInline: '8px', bottom: '8px', display: 'flex', justifyContent: 'center', pointerEvents: 'none' },
+      }),
       indietro = iconBtn('left', 'Pagina prima', () => vai(n - 1)),
       nuova = h(
         'button',
@@ -83,7 +107,7 @@ function finestra(file, voci) {
           dove,
           che,
           avviso,
-          foglio,
+          h('div', { style: { position: 'relative' } }, foglio, ovunque),
           h(
             'div',
             { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: '12px', gap: '8px' } },
@@ -104,43 +128,188 @@ function finestra(file, voci) {
       for (const f of file) f.oscurato.visto = true;
       m.close();
     };
+    // la prossima da guardare: dopo questa, o prima se una pagina già vista ha zone nuove
+    const manca = () => {
+      const dopo = voci.findIndex((v, k) => k > n && !v.vista);
+      return dopo < 0 ? voci.findIndex((v, k) => k !== n && !v.vista) : dopo;
+    };
     const avanti = () => {
+      const k = manca();
       voci[n].vista = true;
-      n + 1 < voci.length ? vai(n + 1) : fine();
+      k < 0 ? fine() : vai(k);
     };
     const vai = k => {
       if (k < 0 || k >= voci.length) return;
       n = k;
+      proponi(null);
       modo(false);
       mostra();
     };
     function modo(si) {
       disegna = si;
+      if (si) proponi(null); // la pagina libera, per disegnare anche in fondo
       nuova.setAttribute('aria-pressed', String(si));
       nuova.classList.toggle('on', si);
       nuova.lastChild.textContent = si ? 'Trascina sulla pagina' : 'Aggiungi una zona';
       const p = foglio.firstChild;
       if (p?.style) Object.assign(p.style, { touchAction: si ? 'none' : '', cursor: si ? 'crosshair' : '' });
     }
-    const segna = () => {
-      const { f, i } = voci[n];
-      (f.oscurato.corretto ||= new Set()).add(i);
+    const segna = () => (voci[n].f.oscurato.daFare = true);
+    const pulsanti = () => {
+      const restano = voci.filter((v, k) => k !== n && !v.vista).length;
+      dove.textContent = `${voci[n].f.nome} · pagina ${voci[n].i + 1}` + (voci.length > 1 ? ` (${n + 1} di ${voci.length})` : '');
+      indietro.disabled = !n;
+      tutte.hidden = !restano;
+      bene.lastChild.textContent = 'Va bene' + (restano && innerWidth > 640 ? ', la prossima' : '');
     };
-    async function mostra() {
+    /* —— la stessa scritta negli altri punti —— */
+    let proposta = 0;
+    // la striscia sta dalla parte opposta alla zona, per non coprirla
+    const lontanaDa = (b, k) => {
+      const giu = b.y * k - foglio.scrollTop > foglio.clientHeight / 2;
+      Object.assign(ovunque.style, giu ? { top: '8px', bottom: 'auto' } : { top: 'auto', bottom: '8px' });
+    };
+    const kit = carica('RedactKit').then(m => m.RedactKit),
+      testo = async (f, i) => {
+        const l = f.oscurato.letti,
+          idx = await (l.get(i + 1) || kit.then(async RK => RK.nativeIndex(await apri(f), i + 1)));
+        return idx.text.trim() ? idx : null;
+      };
+    function proponi(che, nome, azione) {
+      proposta++;
+      ovunque.replaceChildren(
+        ...(che
+          ? [
+              h(
+                'div',
+                {
+                  class: 'rc-ovunque',
+                  style: {
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px 12px',
+                    maxWidth: '100%',
+                    padding: '8px 8px 8px 14px',
+                    border: '1px solid var(--line)',
+                    borderRadius: '12px',
+                    background: 'var(--surface)',
+                    boxShadow: 'var(--shadow-lg)',
+                    pointerEvents: 'auto',
+                    overflowWrap: 'anywhere',
+                  },
+                },
+                h('span', { class: 'small', style: { flex: '0 1 auto' } }, che),
+                h(
+                  'span',
+                  { style: { display: 'flex', gap: '4px' } },
+                  h('button', { type: 'button', class: 'btn', onclick: azione }, nome),
+                  iconBtn('x', 'Chiudi', () => proponi(null)),
+                ),
+              ),
+            ]
+          : []),
+      );
+    }
+    // cambia le zone di più pagine in una volta; le pagine cambiate si guardano (di nuovo)
+    function cambia(detto, fa) {
+      const prima = new Map(),
+        qui = voci[n],
+        tocca = (f, i) => {
+          const k = `${file.indexOf(f)}|${i}`;
+          if (!prima.has(k)) prima.set(k, { f, i, l: [...f.oscurato.aree[i]], via: [...viaDi(f, i)] });
+          f.oscurato.daFare = true;
+        },
+        voceDi = ({ f, i }) => voci.find(v => v.f === f && v.i === i);
+      fa(tocca);
+      for (const x of prima.values()) {
+        const v = voceDi(x);
+        if (!v) voci.push({ f: x.f, i: x.i, con: 1 });
+        else if (v !== qui) v.vista = false;
+        for (const w of voci) if (w.f === x.f) w.con ||= 1;
+      }
+      const inFila = () => {
+        voci.sort((a, b) => file.indexOf(a.f) - file.indexOf(b.f) || a.i - b.i);
+        n = voci.indexOf(qui);
+        mostra(true);
+      };
+      inFila();
+      proponi(detto, 'Annulla', () => {
+        for (const { f, i, l, via } of prima.values()) {
+          f.oscurato.aree[i] = l;
+          f.oscurato.tolte.set(i, new Set(via));
+        }
+        inFila();
+        proponi(null);
+      });
+    }
+    // coperta qui: si copre anche dove si legge ancora
+    async function copriOvunque(frasi) {
+      proponi(null);
+      const giro = proposta,
+        RK = await kit,
+        l = [...new Set(frasi.map(RK.pulita))].filter(t => RK.keyOf(t).length >= 3);
+      if (!l.length || l.length > 3) return;
+      const { punti, nonLette } = await altrove(file, RK, testo, l);
+      if (giro !== proposta || !foglio.isConnected || !punti.length) return;
+      const quali = l.map(t => `«${corta(t)}»`).join(' e '),
+        dove = new Set(punti.map(x => x.f)).size,
+        si = l.length > 1 ? 'si leggono' : 'si legge';
+      proponi(
+        `${quali} ${si} ancora in ${plural(punti.length, 'punto', 'punti')}${file.length > 1 ? ` di ${dove === 1 ? 'un file' : `${dove} file`}` : ''}.` +
+          (nonLette ? ` ${nonLette === 1 ? 'Una pagina scansionata non è stata letta' : `${nonLette} pagine scansionate non sono state lette`}.` : ''),
+        'Copri ovunque',
+        () =>
+          cambia(`${quali}: ${punti.length === 1 ? 'coperto anche l’altro punto' : `coperti altri ${punti.length} punti`}.`, tocca => {
+            for (const { f, i, t, q } of punti) {
+              tocca(f, i);
+              const { aree } = f.oscurato,
+                via = viaDi(f, i);
+              // una zona tolta prima torna com'era
+              for (const b of [...via]) if (q.some(x => RK.coperto(x, [b]))) (via.delete(b), aree[i].push(b));
+              if (!q.every(x => RK.coperto(x, aree[i])))
+                for (const [j, x] of RK.joinBoxes(q).entries()) aree[i].push({ id: nuovoId(aree), color: 'auto', ...x, t: j ? undefined : t });
+            }
+          }),
+      );
+    }
+    // lasciata qui: si lascia anche dove è ancora coperta
+    async function lasciaOvunque(t) {
+      proponi(null);
+      const giro = proposta,
+        { keyOf } = await kit,
+        k = keyOf(t),
+        punti = file.flatMap(f => f.oscurato.aree.flatMap((l, i) => l.filter(b => b.t && keyOf(b.t) === k).map(b => ({ f, i, b }))));
+      if (giro !== proposta || k.length < 3 || !punti.length) return;
+      proponi(`«${corta(t)}» è coperto in ${punti.length === 1 ? 'un altro punto' : `altri ${punti.length} punti`}.`, 'Lascia ovunque', () =>
+        cambia(`«${corta(t)}»: resta leggibile in ${punti.length === 1 ? 'un altro punto' : `altri ${punti.length} punti`}.`, tocca => {
+          for (const { f, i, b } of punti) {
+            tocca(f, i);
+            const { aree } = f.oscurato,
+              l = aree[i],
+              // un dato su due righe ha più riquadri: la scritta sta sul primo
+              da = l.indexOf(b),
+              n = l.slice(da + 1).findIndex(x => x.t || x.manual || x.cat !== b.cat),
+              suoi = new Set(l.slice(da, n < 0 ? undefined : da + 1 + n));
+            aree[i] = l.filter(x => !suoi.has(x));
+            suoi.forEach(x => viaDi(f, i).add(x));
+          }
+        }),
+      );
+    }
+    async function mostra(fermo) {
       const { f, i, con } = voci[n],
         g = ++giro,
         { aree } = f.oscurato,
         stesse = voci.filter(v => v.f === f),
         altre = aree.length - stesse.length;
-      dove.textContent = `${f.nome} · pagina ${i + 1}` + (voci.length > 1 ? ` (${n + 1} di ${voci.length})` : '');
+      pulsanti();
       che.textContent = con
         ? `Le zone colorate spariscono dal PDF: tocca quelle da lasciare.${altre ? ` ${altre === 1 ? 'Un’altra pagina non ha' : `Altre ${altre} pagine non hanno`} dati trovati.` : ''}`
         : 'In questo file non ho trovato niente da oscurare: se vedi un dato, aggiungi una zona.';
       avviso.hidden = !f.oscurato.avviso || stesse[0].i !== i;
       avviso.textContent = f.oscurato.avviso;
-      indietro.disabled = !n;
-      tutte.hidden = voci.length - n < 2;
-      bene.lastChild.textContent = 'Va bene' + (n + 1 < voci.length && innerWidth > 640 ? ', la prossima' : '');
       const d = await apri(f),
         p = await d.getPage(i + 1),
         vp = p.getViewport({ scale: 1 }),
@@ -151,15 +320,14 @@ function finestra(file, voci) {
       Object.assign(r.canvas.style, { display: 'block', width: L + 'px', height: 'auto' });
       const k = L / vp.width,
         // le zone tolte restano segnate, per rimetterle
-        tolte = (f.oscurato.tolte ||= new Map()),
-        via = tolte.get(i) || tolte.set(i, new Set()).get(i),
+        via = viaDi(f, i),
         strato = h('div', { style: { position: 'absolute', inset: 0 } }),
         pagina = h('div', { style: { position: 'relative', width: L + 'px' } }, r.canvas, strato);
       const zone = () =>
         strato.replaceChildren(
           ...[...aree[i], ...via].map(b => {
             const si = !via.has(b),
-              nome = b.cat ? PiiKit.CATS[b.cat] || b.cat : b.t || 'zona';
+              nome = [b.cat && (PiiKit.CATS[b.cat] || b.cat), b.t && `«${corta(b.t)}»`].filter(Boolean).join(' ') || 'zona';
             return h('button', {
               type: 'button',
               class: 'rc-area',
@@ -178,6 +346,8 @@ function finestra(file, voci) {
                 const quale = [...strato.children].indexOf(document.activeElement);
                 zone();
                 strato.children[Math.max(0, quale)]?.focus({ preventScroll: true });
+                lontanaDa(b, k);
+                if (b.t) (si ? lasciaOvunque(b.t) : copriOvunque([b.t])).catch(e => console.warn('altrove', e));
               },
               style: {
                 position: 'absolute',
@@ -206,7 +376,8 @@ function finestra(file, voci) {
           e.preventDefault();
           e.stopPropagation();
           const q = strato.getBoundingClientRect(),
-            punto = x => [Math.max(0, Math.min(q.width, x.clientX - q.left)), Math.max(0, Math.min(q.height, x.clientY - q.top))],
+            z1 = q.width / L || 1, // sul computer le finestre sono ingrandite (zoom): si torna alle misure del foglio
+            punto = x => [Math.max(0, Math.min(q.width, x.clientX - q.left)) / z1, Math.max(0, Math.min(q.height, x.clientY - q.top)) / z1],
             [x0, y0] = punto(e),
             segno = h('div', { style: { position: 'absolute', border: '2px dashed #0E7A6E', background: 'rgba(14,147,132,.2)', pointerEvents: 'none' } });
           let z = null;
@@ -222,10 +393,15 @@ function finestra(file, voci) {
             strato.removeEventListener('pointermove', muovi);
             segno.remove();
             if (x.type === 'pointerup' && z?.w > 4 && z.h > 4) {
-              const id = Math.max(0, ...aree.flat().map(b => b.id || 0)) + 1;
-              aree[i].push({ id, color: 'auto', manual: true, x: z.x / k, y: z.y / k, w: z.w / k, h: z.h / k });
+              const b = { id: nuovoId(aree), color: 'auto', manual: true, x: z.x / k, y: z.y / k, w: z.w / k, h: z.h / k };
+              aree[i].push(b);
               segna();
               modo(false);
+              lontanaDa(b, k);
+              // le parole che ci stanno sotto
+              Promise.all([kit, testo(f, i)])
+                .then(([RK, idx]) => idx && copriOvunque(RK.frasiSotto(RK.wordsOf(idx), b)))
+                .catch(e => console.warn('altrove', e));
             }
             zone();
           };
@@ -234,7 +410,9 @@ function finestra(file, voci) {
         },
         true,
       );
+      const { scrollTop, scrollLeft } = foglio;
       foglio.replaceChildren(pagina);
+      if (fermo) return Object.assign(foglio, { scrollTop, scrollLeft });
       const [x, y] = ['x', 'y'].map(c => Math.min(...aree[i].map(b => b[c])) * k);
       foglio.scrollTop = aree[i].length ? Math.max(0, y - foglio.clientHeight / 3) : 0;
       foglio.scrollLeft = aree[i].length ? Math.max(0, x - 40) : 0;

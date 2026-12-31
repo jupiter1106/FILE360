@@ -20,7 +20,7 @@ Le foto reali (private) non fanno parte della consegna.
 indirizzi (`veri/elenco.json`) e le trascrizioni delle scansioni; i documenti si scaricano in `~/.cache/file360-veri`.
 La batteria rifà tutto a ogni versione e diventa rossa se una media scende di oltre 1 punto, o una prova di oltre 6.
 
-| Misura (media) | 2.51 | 2.55 | 2.64 | 2.68 |
+| Misura (media) | 2.51 | 2.55 | 2.64 | 2.71 |
 |---|---|---|---|---|
 | Excel: numeri da soli nella loro cella | 66,8% | 93,7% | 93,7% | 93,7% |
 | Excel: numeri vicini rimasti nella stessa riga / colonna | 66,8% / 64,3% | 97,8% / 93,0% | 97,8% / 93,0% | 97,8% / 93,0% |
@@ -30,7 +30,7 @@ La batteria rifà tutto a ogni versione e diventa rossa se una media scende di o
 | OCR: parole giuste / parole di troppo | 91,7% / 11,8% | 93,9% / 9,1% | 93,9% / 9,1% | 93,6% / 4,8% |
 | OCR: ordine di lettura | 81,9% | 87,9% | 87,9% | 88,3% |
 
-(*) Dalla 2.68 non conta come spezzato un a capo che c'è anche nel PDF (la parola dopo sarebbe stata nella riga, o sotto c'è una riga
+(*) Dalla 2.71 non conta come spezzato un a capo che c'è anche nel PDF (la parola dopo sarebbe stata nella riga, o sotto c'è una riga
 vuota): con questa misura la 2.64 era al 2,8%, non al 5,5%. Le parole di troppo dell'OCR scendono togliendo macchie, timbri e bordi letti
 come lettere (`src/app/ocr-rumore.js`).
 
