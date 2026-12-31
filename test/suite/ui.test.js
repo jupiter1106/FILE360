@@ -2805,6 +2805,7 @@ test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone i
     await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-conto');
     const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-forse')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse').textContent, c.querySelector('.rv-conto')?.textContent || ''].join(' | ')));
     for (const x of ['2.819,70 | Forse: 2.619,70 | Così il conto torna: 2.769,70 − 150,00 = 2.619,70', '68,90 | Forse: 63,90 | Così il conto torna: 2.992,25 − 63,90 = 2.928,35', 'IT60 X054 2811 1010 0000 0128 456 | Forse: IT60 X054 2811 1010 0000 0123 456 | ']) ok(carte.includes(x), `${id}: manca «${x}» fra ${carte.join(' // ')}`);
+    ok(await page.evaluate(() => [...document.querySelectorAll('.rv-in,.rv-forse')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': l’IBAN o la proposta non si vedono interi');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
     ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
   }
