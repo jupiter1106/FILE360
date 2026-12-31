@@ -343,7 +343,7 @@ function spiegaDubbio({ perche, proposta, conto }) {
 // i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
 export function numeriDaRivedere(righe, p) {
   const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
-  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
+  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid };
   const dubbi = numeriDubbi(
     righe.flatMap(l => pezziRiga(l.words || [])),
     controlli,

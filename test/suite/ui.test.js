@@ -2771,6 +2771,44 @@ test('OCR e PDF in Excel › una fattura scansionata con due conti sbagliati: «
     ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
   }
 });
+test('OCR › estratti conto e IBAN: saldo riga per riga, totali e cifre di controllo; niente avvisi dove tutto torna', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const { sistemaNumeri } = await file360.carica('sistemaNumeri'), { numeriDaRivedere } = await file360.carica('numeriDaRivedere');
+    // colonne separate da «|»: la prima comincia a sinistra, le altre finiscono a destra sempre nello stesso punto
+    const riga = (t, y) => { const words = []; t.split('|').forEach((pezzo, i) => { const P = pezzo.trim().split(/\s+/).filter(Boolean), W = P.map(x => x.length * 14), tot = W.reduce((a, x) => a + x + 14, -14); let x = i ? 700 + i * 300 - tot : 100; P.forEach((text, j) => { words.push({ text, confidence: 95, bbox: { x0: x, y0: y, x1: x + W[j], y1: y + 28 } }); x += W[j] + 14; }); }); return { words, bbox: { x0: 100, y0: y, x1: 1800, y1: y + 28 } }; };
+    const pagina = L => L.map((t, i) => riga(t, 100 + i * 50)), prova = L => { const R = pagina(L); sistemaNumeri(R, {}); return { testo: R.map(l => l.words.map(w => w.text).join(' ')), dubbi: numeriDaRivedere(R, 1).map(d => [d.text, d.proposta, d.conto || '']) }; };
+    const C = ['Descrizione | Dare | Avere | Saldo', 'Saldo iniziale ||| 1.000,00', 'Bonifico | 250,00 || 750,00', 'Stipendio || 1.500,00 | 2.250,00', 'Prelievo | 100,00 || 2.150,00', 'Giroconto || 35,40 | 2.185,40', 'Totali | 350,00 | 1.535,40', 'Saldo finale ||| 2.185,40'], con = (L, i, t) => L.map((x, j) => (j === i ? t : x));
+    const S = ['Descrizione | Dare | Avere', 'Saldo iniziale || 1.000,00', 'Bonifico | 250,00', 'Stipendio || 1.500,00', 'Prelievo | 100,00', 'Giroconto || 35,40', 'Totali | 350,00 | 1.535,40', 'Saldo finale || 2.185,40'];
+    const I = t => { const x = prova(['Pagare entro il mese', t]); return [x.testo[1], ...x.dubbi.map(d => d.slice(0, 2))]; };
+    return {
+      giusto: prova(C).dubbi, saldo: prova(con(C, 3, 'Stipendio || 1.500,00 | 2.260,00')).dubbi, movimento: prova(con(C, 4, 'Prelievo | 180,00 || 2.150,00')).dubbi, totale: prova(con(C, 6, 'Totali | 850,00 | 1.535,40')).dubbi, recenti: prova([C[0], C[5], con(C, 4, 'Prelievo | 180,00 || 2.150,00')[4], C[3], C[2], C[1]]).dubbi,
+      senza: prova(S).dubbi, somma: prova(con(S, 4, 'Prelievo | 160,00')).dubbi, finale: prova(con(S, 7, 'Saldo finale || 2.135,40')).dubbi,
+      bilancio: prova(['Voce | 2024 | 2025 | 2026', 'Entrate | 613.451,41 | 0,00 | 0,00', 'Uscite | 613.451,41 | 0,00 | 0,00', 'Prestiti | 0,00 | 12,00 | 0,00', 'Equilibrio | 0,00 | 0,00 | 613.451,41']).dubbi, ibanInTabella: prova([...C, 'Gamma Srl IBAN IT60 X 05428 11101 000000123456']).dubbi,
+      intero: I('IBAN IT60 X054 2811 1010 0000 0123 456'), spezzato: I('IBAN IT60X0542811 101000000123456 grazie'), lettera: I('IBAN IT6O X054 2811 1010 0000 0I23 456.'), cifra: I('IBAN IT60 X 05428 11101 000000128456'), manca: I('versare su IT60 X054 2811 1010 0000 0123 45'), estero: I('IBAN DE89 3704 0044 0532 0130 00'), esteroNo: I('IBAN DE89 3704 0044 0532 0180 00'), anni: I('Anni 2019 2020 2021 2022 2023 2024 2025'),
+    };
+  });
+  const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`);
+  for (const k of ['giusto', 'senza', 'bilancio', 'ibanInTabella']) e(k, []);
+  e('saldo', [['2.260,00', '2.250,00', '750,00 + 1.500,00 = 2.250,00']]); e('movimento', [['180,00', '100,00', '2.250,00 − 100,00 = 2.150,00']]); e('recenti', [['180,00', '100,00', '2.250,00 − 100,00 = 2.150,00']]); e('totale', [['850,00', '350,00', 'la somma dei movimenti è 350,00']]);
+  e('somma', [['160,00', '100,00', 'la somma dei movimenti è 350,00']]); e('finale', [['2.135,40', '2.185,40', '1.000,00 − 350,00 + 1.535,40 = 2.185,40']]);
+  e('intero', ['IBAN IT60 X054 2811 1010 0000 0123 456']); e('spezzato', ['IBAN IT60X0542811101000000123456 grazie']); e('lettera', ['IBAN IT60 X054 2811 1010 0000 0123 456.']); e('estero', ['IBAN DE89 3704 0044 0532 0130 00']); e('anni', ['Anni 2019 2020 2021 2022 2023 2024 2025']);
+  e('cifra', ['IBAN IT60 X 05428 11101 000000128456', ['IT60 X 05428 11101 000000128456', 'IT60 X 05428 11101 000000123456']]); ok(r.manca[1]?.[0] === 'IT60 X054 2811 1010 0000 0123 45', 'manca: ' + JSON.stringify(r.manca)); e('esteroNo', ['IBAN DE89 3704 0044 0532 0180 00', ['DE89 3704 0044 0532 0180 00', null]]);
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {
+  // nella pagina il terzo saldo è 2.819,70 (è 2.619,70), «Pagamento con carta» 68,90 (è 63,90) e il secondo IBAN ha un 8 al posto di un 3
+  for (const [id, dev] of [['ocr', 'w320'], ['excel', 'desk1440']]) {
+    const { page } = await open(b, dev), F = require('path').join(__dirname, '..', 'bench', 'tools', 'estratto-conto.pdf');
+    await page.evaluate(i => { location.hash = i; }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
+    await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
+    await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-conto');
+    const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-forse')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse').textContent, c.querySelector('.rv-conto')?.textContent || ''].join(' | ')));
+    for (const x of ['2.819,70 | Forse: 2.619,70 | Così il conto torna: 2.769,70 − 150,00 = 2.619,70', '68,90 | Forse: 63,90 | Così il conto torna: 2.992,25 − 63,90 = 2.928,35', 'IT60 X054 2811 1010 0000 0128 456 | Forse: IT60 X054 2811 1010 0000 0123 456 | ']) ok(carte.includes(x), `${id}: manca «${x}» fra ${carte.join(' // ')}`);
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
+    ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
+  }
+});
 test('PDF in Excel › una scansione: i numeri dubbi si rivedono e la correzione finisce nella sua cella, senza rileggere la pagina', async b => {
   for (const dev of ['w320', 'desk1440']) {
     const { page } = await open(b, dev), F = require('path').join(__dirname, '..', 'bench', 'tools', 'seconda-fax-conto.pdf');

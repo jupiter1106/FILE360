@@ -883,11 +883,12 @@ async function ocrRecognizeCore(
     const fr = DocxOut.fragmentBands(data, prep.img.w, prep.img.h, l => colonnaRiga(zone, l)).slice(0, 25);
     if (fr.length) {
       await Busy.until(worker.setParameters({ tessedit_pageseg_mode: '7' }));
-      // quante lettere formano parole vere (dizionario) in una lettura
+      // quante lettere formano parole vere (dizionario) in una lettura, o numeri, date e importi interi: «03.07.2026» vale più di «03. 07 .2026»
+      const INTERO = /^(\d+|\d{1,3}(\.\d{3})*,\d{2}|\d{1,2}[./]\d{1,2}[./](\d{2}|\d{4}))$/;
       const good = list =>
         list.reduce((t, w) => {
           const c = (w.text || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-          return t + (c && (/^\d+$/.test(c) || (langs.has('ita') && OCRFix.isWord(c))) ? c.length : 0);
+          return t + (c && (INTERO.test(c) || (langs.has('ita') && OCRFix.isWord(c))) ? c.length : 0);
         }, 0);
       let blurN = 0;
       for (const b of fr) {
@@ -931,7 +932,15 @@ async function ocrRecognizeCore(
             better = true;
           }
         }
-        if (better && got.ws.length >= b.n * 0.6) {
+        // la riga intera ha meno parole dei suoi pezzi («03. 07 .2026» → «03.07.2026»), ma non meno lettere
+        const lettere = L => L.reduce((t, w) => t + (w.text.match(/[\p{L}\p{N}]/gu) || []).length, 0),
+          tutta = got && lettere(got.ws) >= lettere(b.old.flatMap(l => l.words || [])) * 0.95;
+        // in cinque pezzi o più, o con meno cifre della riga intera, qualcosa si è perso: basta che la riga intera sia quasi altrettanto sicura
+        const vecchie = b.old.flatMap(l => l.words || []),
+          cifre = L => lettere(L.map(w => ({ text: w.text.replace(/\D/g, '') })));
+        better ||=
+          tutta && (b.old.length > 4 || (b.frag && cifre(got.ws) > cifre(vecchie) && lettere(got.ws) - lettere(vecchie) < 4)) && got.conf >= b.conf - 15;
+        if (better && (tutta || got.ws.length >= b.n * 0.6)) {
           data.lines = data.lines.filter(l => !b.old.includes(l));
           data.lines.push(got.ln);
         }

@@ -1,12 +1,13 @@
+import { ibanDaUnire, ibanDubbi } from './ocr-iban.js';
 import { pezziRiga } from './ocr-seconda-scelta.js';
 /* file360 · Numeri dubbi dell'OCR: quali importi, date e codici letti conviene ricontrollare a occhio (solo testo, nessun
    motore). Un numero sbagliato non si vede, a differenza di una parola che non esiste. Tre segnali, scelti misurando pagine
    rovinate dal testo noto (test/bench/seconda_bench.js); la sola sicurezza del motore non basta, segnalerebbe metà delle cifre:
    - le due letture non sono d'accordo (parola.altra, da ocr-seconda.js);
    - la forma non torna: importo con il punto al posto della virgola, data o importo spezzato in due o rimasto a metà;
-   - la cifra di controllo di partita IVA, codice fiscale o IBAN non torna. */
+   - la cifra di controllo di partita IVA, codice fiscale o IBAN (ocr-iban.js) non torna. */
 const nudo = s => s.replace(/^["'«(\[{|]+|["'»)\]};:%€|]+$/g, '');
-const cifre = s => /\d/.test(s);
+export const cifre = s => /\d/.test(s);
 const debole = w => (w.confidence ?? 0) < 91 || !!w.altra;
 const DATA = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/;
 const GIORNO2 = /^\d{2}\/\d{2}\/\d{4}$/;
@@ -31,7 +32,10 @@ function dataUnita(a, b) {
 /* due o più pezzi vicini che insieme fanno un importo («2 481,40», «6.008. 70», «4,500 00», «2 346 47»), sennò null.
    soli = nella cella non c'è altro: basta un pezzo intero e due cifre («986 42») */
 export function importoUnito(T, soli = false) {
-  const N = T.map(nudo);
+  const N = T.map(nudo),
+    // «526, 14-»: certe banche scrivono il segno in fondo
+    coda = /\d-$/.test(N[N.length - 1]) && !/^[+-]/.test(N[0]) ? '-' : '';
+  if (coda) N.push(N.pop().slice(0, -1));
   if (!N.every(t => /^[+-]?\d[\d.,]*$/.test(t))) return null;
   const g = N.join(' ')
       .split(/[.,\s]+/)
@@ -40,22 +44,31 @@ export function importoUnito(T, soli = false) {
   if (!g.length || !/^\d{2}$/.test(fine) || !/^[+-]?\d{1,3}$/.test(g[0]) || !g.slice(1).every(x => /^\d{3}$/.test(x))) return null;
   // «6 70»: due numeri qualunque, se niente li lega
   if (g.length === 1 && !soli && !/[.,]$/.test(N[0])) return null;
-  return `${g.join('.')},${fine}`;
+  return `${g.join('.')},${fine}${coda}`;
+}
+/* l'altra lettura come proposta: un importo ha la virgola come gli altri della pagina, e una lettera fra le cifre non si propone */
+function altraForma(altra, letto, virgole) {
+  const a = nudo(altra.trim());
+  if (/^[+-]?[\d.,]+[.,]\d+$/.test(letto) && !/^[+-]?[\d.,]+$/.test(a)) return null;
+  return virgole && PUNTO.test(a) && /[.,]\d{2}$/.test(letto) ? a.replace(/\.(\d{2})$/, ',$1') : altra;
 }
 // un pezzo di data o d'importo rimasto senza il resto
 const monco = t => /^\d{1,2}\/$|^\/\d|^\d{1,2}\/\d{1,2}\/\d{0,3}$|^[.,]\d|^\d{8}$/.test(t);
 
-/* righe = [[pezzo (cella o colonna) = [parola…]]…]. controlli = {piva, cf, iban}: true se la cifra di controllo torna.
+/* righe = [[pezzo (cella o colonna) = [parola…]]…]. controlli = {piva, cf}: true se la cifra di controllo torna.
    Restituisce [{ws: parole coinvolte, proposta: come potrebbe essere giusto, o null, perche}] */
-export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = () => true } = {}) {
+export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) {
   const tutte = pezzi.flat().map(w => nudo(w.text.trim()));
   const virgole = tutte.filter(t => /^[+-]?[\d.]+,\d{2}$/.test(t)).length,
     date = tutte.filter(t => GIORNO2.test(t)).length;
   const out = [];
+  const { giusti, dubbi } = ibanDubbi(pezzi),
+    diIban = new Set([...giusti, ...dubbi.flatMap(d => d.ws)]);
+  out.push(...dubbi.map(d => ({ ...d, perche: 'controllo' })));
   for (const ws of pezzi) {
     const T = ws.map(w => w.text.trim()),
       N = T.map(nudo),
-      preso = new Set();
+      preso = new Set(ws.flatMap((w, i) => (diIban.has(w) ? [i] : [])));
     const metti = (da, a, proposta, perche) => {
       for (let i = da; i <= a; i++) if (preso.has(i)) return;
       for (let i = da; i <= a; i++) preso.add(i);
@@ -69,16 +82,7 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
         .replace(/\p{M}/gu, '');
     // cifre di controllo
     T.forEach((t, i) => {
-      if (/^IBAN\b/i.test(t) || /^[I1l]T\d\d/.test(N[i])) {
-        let j = /^IBAN\b/i.test(t) ? i + 1 : i,
-          s = '';
-        const da = j;
-        while (j < T.length && s.length < 27 && /^[A-Z0-9]+$/i.test(N[j])) s += N[j++];
-        // un pezzo che comincia come un IBAN ed è troppo corto non può tornare: il resto è rimasto staccato
-        if (j > da && (s.length > 14 || /^[I1l]T\d\d[A-Z]\d{5}/i.test(s)) && s.length < 32 && !preso.has(da) && !iban(s.toUpperCase()))
-          metti(da, j - 1, null, 'controllo');
-        else if (j > da && s.length > 14) for (let k = da; k < j; k++) preso.add(k); // torna: niente altri dubbi
-      } else if (/^\d{11}$/.test(N[i]) && /IVA|fiscale|C\.?F/i.test(prima(i)) && !preso.has(i)) {
+      if (/^\d{11}$/.test(N[i]) && /IVA|fiscale|C\.?F/i.test(prima(i)) && !preso.has(i)) {
         if (piva(N[i])) preso.add(i);
         else metti(i, i, ws[i].altra && piva(nudo(ws[i].altra)) ? ws[i].altra : null, 'controllo');
       } else if (/^[A-Z0-9]{16}$/.test(N[i]) && /^[A-Z]{4}/.test(N[i]) && cifre(N[i]) && !preso.has(i)) {
@@ -150,7 +154,7 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
       // «12026» accanto a una data: la barra letta come un 1
       if (debole(w) && /^\d(19|20)\d{2}$/.test(t) && (date > 2 || (i && cifre(N[i - 1]))))
         return metti(i && cifre(N[i - 1]) && !preso.has(i - 1) ? i - 1 : i, i, null, 'forma');
-      if (w.altra) return metti(i, i, w.altra, 'letture');
+      if (w.altra) return metti(i, i, altraForma(w.altra, t, virgole > 2), 'letture');
       if (PUNTO.test(t) && virgole > 2 && daImporto(ws, i)) return metti(i, i, T[i].replace(/\.(\d{2})(?=\D*$)/, ',$1'), 'forma');
       // quasi illeggibile, e non ha la forma di un importo o di una data (quelli, di solito, sono giusti)
       if ((w.confidence ?? 0) < ILLEGGIBILE && !IN_FORMA.test(t)) return metti(i, i, null, 'forma');
@@ -190,7 +194,7 @@ export function numeriDaUnire(pezzi) {
       if (T.join('').replace(/\D/g, '') !== proposta.replace(/\D/g, '')) return false;
       const d = proposta.split('/');
       if (d.length === 3) return GIORNO2.test(proposta) && GIUSTA(...d);
-      if (!/^[+-]?\d{1,3}(\.\d{3})*,\d{2}$/.test(proposta)) return false;
+      if (!/^[+-]?\d{1,3}(\.\d{3})*,\d{2}-?$/.test(proposta)) return false;
       // «art. 2, 10»: in mezzo a una frase servono le migliaia o tre cifre prima della virgola
       return /\.\d{3},/.test(proposta) || /^[+-]?\d{3},$/.test(T[0]) || riga.length === ws.length;
     })
@@ -247,6 +251,7 @@ export function sistemaNumeri(righe, { log = [], page = 0, virgole = true } = {}
       cambiati++;
     }
   };
+  applica(ibanDaUnire(pezzi()));
   applica(numeriDaUnire(pezzi()));
   if (virgole) applica(numeriConVirgola(pezzi()));
   if (cambiati)
