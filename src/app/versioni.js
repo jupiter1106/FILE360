@@ -15,6 +15,16 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.72',
+    nome: 'La pagina iniziale più leggera',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'La ricerca nella pagina iniziale risponde più svelta mentre scrivi, anche sui telefoni meno potenti.'],
+      ['meglio', 'Tornando alla pagina iniziale dopo il primo strumento non c’è più un attimo di attesa.'],
+      ['meglio', 'Sul telefono la pagina iniziale è più corta: «I più usati» stanno su una riga che scorri di lato.'],
+    ],
+  },
+  {
     v: '2.71',
     nome: 'La diapositiva prima di convertire',
     data: '2026-12-31',
