@@ -2,8 +2,8 @@
 """vercel.json dalla cartella del sito compilato: le stesse intestazioni di sicurezza e gli stessi rinvii scritti dalla
 build in dist/sito/_headers e dist/sito/_redirects. Il sito compilato non sta in git (valutazione del 17/12/2026, gruppo
 4.1): Vercel lo compila da sé con tools/vercel-build.sh e pubblica dist/sito. vercel.json resta in git perché Vercel lo
-legge prima della build: la CSP porta le impronte degli script in linea, che cambiano con i nomi dei moduli, quindi va
-rigenerato a ogni build che cambia il codice. Se non è allineato, `--controlla` (in vercel-build.sh e nei controlli di
+legge prima della build. La CSP porta le impronte degli script in linea, che sono sempre uguali (gli indirizzi dei file
+stanno in un blocco di dati, tools/sitegen.py): va rigenerato solo se cambiano quegli script, la CSP o i rinvii. Se non è allineato, `--controlla` (in vercel-build.sh e nei controlli di
 GitHub) fa fallire la build e resta pubblicata la versione precedente.
 Uso: python3 tools/vercel_json.py [cartella del sito, predefinita: dist/sito] [--controlla]"""
 import json, pathlib, sys

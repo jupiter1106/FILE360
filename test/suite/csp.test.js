@@ -33,6 +33,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     }
     ok(slugs.length >= 40 && !bad.length, `${slugs.length} pagine; senza contenuto: ${bad.join(', ')}`);
   });
+  await step('gli script scritti nella pagina non contengono indirizzi di file: la CSP di vercel.json non cambia a ogni modifica del codice', async () => {
+    const t = await (await fetch(`http://127.0.0.1:${PORT}/`)).text();
+    const script = [...t.matchAll(/<script(?![^>]*(?:src=|application\/))[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    ok(script.length && script.length <= 3 && !script.some(s => /assets\//.test(s)), script.map(s => s.slice(0, 80)).join(' | '));
+    ok(JSON.parse(t.match(/<script type="application\/json" id="indirizzi">([\s\S]*?)<\/script>/)[1]).OFFICINA_MODULI.sottofondo.length > 50, 'mancano gli indirizzi');
+  });
   await step('sitemap per i motori di ricerca: ogni pagina del sito con il suo indirizzo, e robots.txt la indica', async () => {
     const dir = path.join(__dirname, '..', '..', 'dist', 'sito');
     const sm = await (await fetch(`http://127.0.0.1:${PORT}/sitemap.xml`)).text(), rb = await (await fetch(`http://127.0.0.1:${PORT}/robots.txt`)).text();
