@@ -2,7 +2,8 @@
    Quando accorci un paragrafo (o lo cancelli) e in fondo alla pagina si fa posto, il testo che era passato alla pagina dopo
    torna su: prima le parole del paragrafo diviso, che si riuniscono al suo inizio (anche solo in parte, a fine parola, ma
    mai una riga sola in cima alla pagina dopo), poi i paragrafi interi. Nella pagina dopo il resto risale al suo posto, e
-   così via nelle pagine dopo; una pagina aggiunta che resta vuota si toglie (flusso-pagine.js).
+   così via nelle pagine dopo; una pagina aggiunta che resta vuota si toglie (flusso-pagine.js). Poi, come in Word, sale
+   anche il testo che era già nella pagina dopo, a riempire il posto che si è fatto in fondo (riempi).
    Mentre scrivi, il testo sotto scende (o risale) subito, senza aspettare che lasci il paragrafo. Se il paragrafo non sta
    più nella pagina, le sue ultime righe passano alla pagina dopo e il cursore resta dov'era nel testo: se è finito nella
    pagina dopo, si continua a scrivere lì (i tasti premuti nel frattempo non si perdono). */
@@ -13,7 +14,19 @@ export function modificaIndietro(md) {
 
   /* ---------- il testo torna su ---------- */
   function tornaSu(pi) {
-    if (!md.items[pi + 1]?.some(x => x.flusso && x.nato <= pi)) return;
+    // (anche senza testo passato di qui, quello della pagina dopo può salire a riempire il fondo: riempi; si guarda prima,
+    // senza toccare niente, perché mentre il testo scorre chi scrive aspetta)
+    if (pi + 1 >= md.items.length) return;
+    if (!md.items[pi + 1].some(x => x.flusso && x.nato <= pi)) {
+      if (!md.pageData.has(pi + 1)) {
+        // (la pagina dopo non ancora letta: si legge e si riprova, quando hai finito di scrivere)
+        md.ensurePage(pi + 1)
+          .then(() => !md.editing && md.pageData.has(pi + 1) && tornaSu(pi))
+          .catch(() => null);
+        return;
+      }
+      if (!riempi(pi, true)) return;
+    }
     // (mentre il testo sta scorrendo si aspetta che finisca)
     if (md.flussoInCorso) return void md.flussoInCorso.then(() => tornaSu(pi));
     const lavoro = (async () => {
@@ -40,7 +53,14 @@ export function modificaIndietro(md) {
     let n = 0;
     for (let giri = 0; giri < 60; giri++) {
       const f = md.items[q].filter(x => x.flusso && x.nato <= p && (x.type !== 'text' || md.textOf(x.runs).trim())).sort((a, b) => a.y - b.y)[0];
-      if (!f) break;
+      if (!f) {
+        // tornato tutto quello passato di qui: sale il testo che era già nella pagina dopo (non mentre scrivi)
+        const r = F().vivo ? null : riempi(p);
+        if (!r) break;
+        n++;
+        if (r === 'parte') break;
+        continue;
+      }
       const x0 = f.x,
         x1 = f.x + f.w;
       // sopra di lui, nella pagina dopo, non c'è altro testo della colonna (sennò l'ordine di lettura cambierebbe)
@@ -105,6 +125,123 @@ export function modificaIndietro(md) {
       if (esito === 'parte') break;
     }
     return n;
+  }
+
+  /* come in Word, il testo della pagina dopo sale a riempire il fondo di questa, dove togliendo o accorciando si è fatto posto:
+     un paragrafo intero, o le prime righe di quello che non ci sta tutto (mai una riga sola, né in fondo né in cima alla pagina
+     dopo; un titolo sale solo con almeno due righe del suo testo). Solo se la pagina com'era era piena (lì sotto il primo pezzo
+     della pagina dopo non ci stava: una pagina corta di proposito, come la fine di un capitolo, resta corta), fino a dove arriva
+     di solito il testo nelle pagine del documento (il margine in basso), nella stessa colonna, mai con le
+     scansioni, le immagini o le tabelle in cima alla pagina dopo. Quello che sale è un seguito: se il testo sopra torna a
+     crescere, ripassa alla pagina dopo. Risultato: 'tutto', 'parte' o null (con `prova`: 'si' se qualcosa salirebbe) */
+  function riempi(p, prova = false) {
+    const q = p + 1,
+      A = md.pageData.get(p),
+      B = md.pageData.get(q);
+    if (!A || !B || A.scan || B.scan) return null;
+    const t = F()
+      .testiDellaPagina(q, new Set())
+      .sort((a, b) => a.top - b.top)[0];
+    if (!t || t.ogg || (t.it && (t.it.type !== 'text' || t.it.scan))) return null;
+    const qui = F()
+        .testiDellaPagina(p, new Set())
+        .filter(u => dentro(u, t.x0, t.x1))
+        .sort((a, b) => a.bot - b.bot),
+      ultimo = qui.at(-1);
+    // (la stessa colonna: il paragrafo in fondo qui e quello in cima là cominciano allo stesso margine)
+    if (!ultimo || ultimo.ogg || ultimo.it?.type === 'pdfobj' || Math.abs(ultimo.x0 - t.x0) > 24) return null;
+    // dove arriva di solito il testo nelle pagine del documento (il margine in basso) e dove arrivava qui
+    const fondoDi = r => {
+        const D = md.pageData.get(r),
+          fuori = F().ripetuti(r),
+          bs = (D?.blocks || []).filter(b => !fuori.has(b.key) && b.kind !== 'cell' && b.srcs?.length);
+        return D && !D.scan && bs.length ? Math.max(...bs.map(b => Math.max(...b.srcs.map(q => q.base + q.size * 0.3)))) : -Infinity;
+      },
+      fondoOrig = fondoDi(p),
+      tipico = Math.max(...[...md.pageData.keys()].filter(r => r < md.N - (md.aggiunte || 0)).map(fondoDi));
+    if (!isFinite(fondoOrig)) return null;
+    const lh0 = ultimo.it?.lh || 12,
+      { limite } = F().colonnaSotto(p, [{ x: t.x0, w: t.x1 - t.x0, y: ultimo.bot, h: 0, lh: lh0 }], ultimo.bot, false),
+      fino = Math.min(limite, tipico + lh0 * 0.5),
+      B0 = t.key != null ? B.blocks.find(b => b.key === t.key) : null,
+      cosa = t.it || { type: 'text', runs: B0?.runs || [], lh: B0?.lh || 12, h: t.bot - t.top },
+      lhq = cosa.lh || 12,
+      spazio = F().spazioTra(p, lhq),
+      // (il primo pezzo della pagina dopo: un titolo con due righe del suo testo, o due righe)
+      pezzo0 = F().eTitolo(cosa) ? cosa.h + spazio + lhq * 2 : Math.min(cosa.h, lhq * 2);
+    // la pagina com'era era piena: lì sotto il primo pezzo della pagina dopo non ci stava (sennò la pagina finiva lì di proposito)
+    if (fondoOrig + spazio + pezzo0 <= fino + 0.5 || limite - fondoOrig > (md.viewer.vh || 842) * 0.3) return null;
+    const y = ultimo.bot + spazio;
+    if (y + pezzo0 > fino + 0.5) return null;
+    // (solo per sapere se qualcosa salirebbe: niente si tocca)
+    if (prova) return 'si';
+    const x = md.prendi(q, t);
+    if (!x || x.type !== 'text') return null;
+    const lh = x.lh || 12,
+      y0 = x.y,
+      h0 = x.h,
+      alto = runs => md.computeLayout({ ...x, runs }).h;
+    // (un titolo resta con il suo testo)
+    if (F().eTitolo(x) && y + x.h + spazio + lh * 2 > fino + 0.5) return null;
+    let k = 0;
+    if (y + x.h > fino + 0.5) {
+      k = F().dove(x, fino - y);
+      if (k && x.h - alto(F().taglia(x.runs, k)[0]) < lh * 1.5) {
+        const k2 = F().dove(x, alto(F().taglia(x.runs, k)[0]) - lh);
+        k = k2;
+      }
+      if (!k || alto(F().taglia(x.runs, k)[0]) < lh * 1.5) return null;
+    }
+    const [su, giu] = k ? F().taglia(x.runs, k) : [x.runs.map(r => ({ ...r })), []];
+    while (giu.length && !giu[0].t.trimStart()) giu.shift();
+    if (giu.length) giu[0] = { ...giu[0], t: giu[0].t.trimStart() };
+    if (k && !giu.length) return null;
+    const pezzo = (runs, extra) => ({
+      id: md.nid(),
+      type: 'text',
+      kind: 'box',
+      x: x.x,
+      y: 0,
+      w: x.w,
+      wrap: x.wrap,
+      lh: x.lh,
+      align: x.align,
+      flusso: true,
+      nato: p,
+      runs,
+      def: { ...(x.def || md.propsOf(runs[0] || {})) },
+      ...extra,
+    });
+    // quello che sale: un pezzo nuovo (il paragrafo del PDF resta, vuoto, a togliere il testo di prima)
+    const sale = pezzo(su, x.indent ? { indent: x.indent } : {});
+    sale.y = y;
+    md.relayout(sale);
+    md.items[p].push(sale);
+    let resto = null;
+    if (!k) {
+      if (x.srcs?.length) x.runs = [];
+      else md.items[q] = md.items[q].filter(i => i !== x);
+    } else if (x.srcs?.length) {
+      x.runs = [];
+      resto = pezzo(giu, { segue: sale.id });
+      resto.y = y0;
+      md.items[q].push(resto);
+    } else {
+      resto = x;
+      x.runs = giu;
+      x.segue = sale.id;
+      x.nato = p;
+      delete x.indent;
+    }
+    if (x.srcs?.length) md.relayout(x);
+    if (resto) md.relayout(resto);
+    F().lampo([sale]);
+    // nella pagina dopo il resto sale a chiudere il buco
+    const via = resto ? { id: resto.id, x: resto.x, w: resto.w, y: resto.y, h: resto.h, lh } : { id: '-', x: x.x, w: x.w, y: y0, h: h0, lh },
+      { colonna, limite: lq } = F().colonnaSotto(q, [via], y0 + h0, false),
+      primo = colonna[0];
+    if (primo && primo.top < lq) F().faiRisalire(colonna, resto ? h0 - resto.h : primo.top - y0, q, lq);
+    return k ? 'parte' : 'tutto';
   }
 
   /* il seguito `f` torna in fondo a `x`: tutto se ci sta, sennò le parole che stanno (testo; una scansione torna solo intera) */

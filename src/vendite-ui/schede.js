@@ -265,7 +265,7 @@ export function venditeSchede(vd) {
         h(
           'div',
           { class: 'vd-empty' },
-          h('h3', {}, vd.invs.length ? 'Nessuna fattura dell’azienda' : 'Nessuna fattura letta'),
+          h('h3', { 'aria-level': '2' }, vd.invs.length ? 'Nessuna fattura dell’azienda' : 'Nessuna fattura letta'),
           h(
             'p',
             {},
@@ -561,7 +561,7 @@ export function venditeSchede(vd) {
         h(
           'div',
           { class: 'vd-empty' },
-          h('h3', {}, 'Nessuna fattura di acquisto'),
+          h('h3', { 'aria-level': '2' }, 'Nessuna fattura di acquisto'),
           h(
             'p',
             {},

@@ -954,7 +954,7 @@ export async function startIncassi(stage, files = []) {
         h(
           'div',
           { class: 'vd-empty' },
-          h('h3', {}, !movimenti.length ? 'Manca l’estratto conto' : 'Mancano le fatture'),
+          h('h3', { 'aria-level': '2' }, !movimenti.length ? 'Manca l’estratto conto' : 'Mancano le fatture'),
           h(
             'p',
             {},
@@ -1246,6 +1246,8 @@ export async function startIncassi(stage, files = []) {
     [h('button', { class: 'btn primary big btn-run', onclick: excel }, ic('download', 18), 'Scarica l’abbinamento in Excel')],
   );
   ws.classList.add('vd-ws');
+  // il pannello scorre e può non avere niente da toccare: chi usa la tastiera deve poterlo scorrere
+  Object.entries({ tabindex: '0', role: 'region', 'aria-label': 'Dettagli' }).forEach(([k, v]) => ws.querySelector('.side-scroll').setAttribute(k, v));
   if (errori.length && !invs.length && !movimenti.length) toast(`${errori.length} file non letti: ${errori[0][1]}`, 'error');
   draw();
   drawSide();

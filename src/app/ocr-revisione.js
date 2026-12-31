@@ -576,7 +576,8 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             'div',
             { class: 'muted small' },
             `Solo ${contaIncerte(state)} da controllare. Correggi dove serve e premi ` +
-              `Invio per passare ${soliNumeri ? 'al successivo' : 'alla successiva'}; Esc rimette la lettura. «Elimina» (o Ctrl+Canc) toglie ${soliNumeri ? 'un numero dal file' : 'una parola dal testo estratto'}.`,
+              (`Invio per passare ${soliNumeri ? 'al successivo' : 'alla successiva'}; Esc rimette la lettura. «Elimina» ` +
+                `(o Ctrl+Canc) toglie ${soliNumeri ? 'un numero dal file' : 'una parola dal testo estratto'}.`),
           ),
         ),
         h(
@@ -699,10 +700,28 @@ export async function ocrDocument(doc, st, opts) {
   return ocrDocumentOn(doc, st, opts);
 }
 
+// dai punti della pagina raddrizzata per la lettura a quelli della pagina com'è nel PDF
+const suPagina = (prep, data, k) => {
+  const Mi = OCRPrep.inv(prep.M);
+  return (x, y) => OCRPrep.apply(Mi, ...(data.warp ? OCRLayout.unwarp(data.warp, x * k, y * k) : [x * k, y * k])).map(v => v / k);
+};
+
 async function ocrDocumentOn(
   doc,
   st,
-  { wordMode = false, word = false, pages = null, hasText = null, getWorker, parallel = 1, progress = () => {}, cache = null, fixes = null, soloWord = false },
+  {
+    wordMode = false,
+    word = false,
+    pages = null,
+    hasText = null,
+    getWorker,
+    parallel = 1,
+    progress = () => {},
+    cache = null,
+    fixes = null,
+    soloWord = false,
+    soloPagine = false,
+  },
 ) {
   const { DocxOut, PageText, TagPdf } = await carica('DocxOut', 'PageText', 'TagPdf'); // Word, testo già presente, tag di accessibilità
   const learned = OcrLearn.load();
@@ -714,7 +733,7 @@ async function ocrDocumentOn(
   const { todo, reread } = await ocrTodo(doc, st, pages, hasText, wordMode);
   const wordPages = new Map();
   if (!todo.length) {
-    if (!word) return { todo, nothing: true };
+    if (!word || soloPagine) return { todo, nothing: true, pagine: wordPages };
     // solo conversione in Word: il PDF ha già il testo
     // più pagine insieme: lettura del PDF (nel motore in background) e impaginazione si sovrappongono
     let done = 0;
@@ -844,7 +863,14 @@ async function ocrDocumentOn(
         lay.classify(p - 1);
         if (lay.images.length) await DocxOut.cropImages(lay.images, cc, r.scale);
         cc.width = cc.height = 0;
-        wordPages.set(p, { w: prep.img.w / r.scale, h: prep.img.h / r.scale, lines: lay.lines, images: lay.images, tables: lay.tables });
+        wordPages.set(p, {
+          w: prep.img.w / r.scale,
+          h: prep.img.h / r.scale,
+          lines: lay.lines,
+          images: lay.images,
+          tables: lay.tables,
+          su: soloPagine && suPagina(prep, data, r.scale),
+        });
       }
       if (soloWord) {
         if (r.canvas) r.canvas.width = r.canvas.height = 0;
@@ -1004,6 +1030,8 @@ async function ocrDocumentOn(
   if (!tagIt) for (const tp of tagPages) if (!tp.done) tp.page.pushOperators(...tp.head, ...tp.groups.flat(), ...tp.tail);
   const fullText = todo.map((p, i) => `\n\n===== Pagina ${p} =====\n\n` + texts[i]).join('');
   if (P > 1) fixLog.sort((a, b) => (a.page || 0) - (b.page || 0));
+  // soloPagine (raccogli/scansioni.js): le pagine lette, con righe e tabelle al loro posto, senza scrivere documenti
+  if (soloPagine) return { todo, pagine: wordPages };
   let docx = null;
   if (word) {
     const rest = pages.filter(p => !wordPages.has(p));

@@ -21,6 +21,27 @@ function noteInFondo(col) {
   return k > ps.length / 2 && ps.length - k <= 14 ? ps.slice(k) : [];
 }
 
+/* due colonne con le righe ad altezze diverse (titoli in mezzo al testo, come negli articoli e nelle dispense): nessuna riga
+   attraversa le due colonne e lo spazio fra loro non si vede guardando una riga alla volta. Vale solo per testo vero da
+   tutte e due le parti: righe lunghe quasi quanto la colonna, una accanto all'altra */
+function righeSfalsate(lines, a, z, step) {
+  const prosa = ls => {
+    if (ls.length < 8) return false;
+    const w = Math.max(...ls.map(l => l.x1)) - Math.min(...ls.map(l => l.x0));
+    return median(ls.map(l => l.x1 - l.x0)) > w * 0.7 && median(ls.map(l => l.words.length)) >= 4;
+  };
+  let best = null;
+  for (let x = a; x <= z; x += step) {
+    const L = lines.filter(l => l.x1 <= x),
+      R = lines.filter(l => l.x0 >= x),
+      cross = lines.filter(l => l.words.some(w => w.x0 < x && w.x1 > x)).length;
+    if (L.length < 8 || R.length < 8 || cross > lines.length * 0.2) continue;
+    const accanto = L.filter(l => R.some(r => r.top < l.bottom && r.bottom > l.top)).length,
+      sc = accanto - cross * 2;
+    if (accanto >= Math.min(L.length, R.length) * 0.6 && (!best || sc > best.sc)) best = { x, sc, L, R };
+  }
+  return best && prosa(best.L) && prosa(best.R) ? best : null;
+}
 /* testo su due colonne: si trova lo spazio verticale vuoto fra le colonne, ogni riga si divide in parte sinistra e destra
      e, in ogni fascia a due colonne, si legge prima tutta la colonna di sinistra e poi quella di destra (prima le righe
      delle due colonne finivano alternate nello stesso paragrafo). Ogni colonna si riporta sulla larghezza della pagina:
@@ -60,7 +81,8 @@ function splitColumns(lines) {
     const sc = gap - cross * 2;
     if (!best || sc > best.sc) best = { x, sc, gap, cross };
   }
-  if (!best || best.gap < 6 || best.gap < lines.length * 0.3) return lines;
+  if (!best || best.gap < 6 || best.gap < lines.length * 0.3) best = righeSfalsate(lines, a, z, step);
+  if (!best) return lines;
   const gx = best.x;
   // righe divise (le parole a cavallo dello spazio fanno la riga «piena»: titoli e testo su tutta la larghezza; piena anche se in quel
   // punto c'è solo il normale spazio fra due parole)
@@ -1050,20 +1072,32 @@ export function sideBoxXml(im, ctx) {
   const ds = [];
   for (let k = 1; k < rows.length; k++) ds.push(rows[k].base - rows[k - 1].base);
   const h = Math.max(size * 1.0, median(ds.filter(d => d > 0)) || size * 1.17);
-  const body = rows
-    .map((r, k) => {
-      const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
-      ctx.scale = r.scale;
-      const testo = runsXml([r], r.size || size, ctx);
+  const largo = (im.x1 - im.x0) * 1.25 + 8;
+  // un capoverso di un opuscolo va a capo da sé: la riga sotto continua quella sopra se lì la sua prima parola non ci stava
+  const gruppi = [];
+  for (const [k, r] of rows.entries()) {
+    const p = rows[k - 1];
+    if (im.prosa && p && Math.abs(r.x0 - p.x0) < 2.5 && p.x1 + (r.words[0].x1 - r.words[0].x0) + size * 0.25 > im.x1 - 1) gruppi.at(-1).push(r);
+    else gruppi.push([r]);
+  }
+  const body = gruppi
+    .map(g => {
+      const r = g[0],
+        k = rows.indexOf(r),
+        gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0,
+        sx = r.x0 - im.x0 > 1 ? ` w:left="${tw(r.x0 - im.x0)}"` : '',
+        dx = g.length > 1 ? ` w:right="${tw(largo - (im.x1 - im.x0) - size * 0.4)}"` : '';
+      ctx.scale = g.length > 1 ? Math.min(...g.map(q => q.scale || 100)) % 100 : r.scale;
+      const testo = runsXml(g, r.size || size, ctx);
       ctx.scale = 0;
-      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${testo}</w:p>`;
+      return `<w:p><w:pPr>${g.length > 1 ? '' : tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${sx || dx ? `<w:ind${sx}${dx}/>` : ''}</w:pPr>${testo}</w:p>`;
     })
     .join('');
   const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));
   return shapeXml(ctx, {
     x0: im.x0 + (ctx.dx || 0),
     y0: im.top,
-    w: (im.x1 - im.x0) * 1.25 + 8,
+    w: largo,
     h: Math.max(im.bottom - im.top, tI + rows.length * h + 2),
     ins: [0, tI, 0, 0],
     body,

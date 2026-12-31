@@ -34,8 +34,8 @@ export const ORBITA_ILL = {
     `style="flex:1;margin:0"></i></span><span class="o-a o-up" ` +
     `style="--d:.75s;display:flex;gap:5px;align-items:center;margin-bottom:5px"><i ` +
     `style="width:4px;height:4px;border-radius:50%;background:var(--txt)"></i><i class="o-ln" ` +
-    `style="width:70%;margin:0"></i></span><b class="o-a o-up" style="--d:.9s;display:block;font:700 8.5px/11px 'Instrument ` +
-    `Sans';margin:6px 0 4px">1. Stato dei lavori<span class="o-car"></span></b><span class="o-a o-up" ` +
+    `style="width:70%;margin:0"></i></span><b class="o-a o-up" style="--d:.9s;display:block;font:700 10px/12px 'Instrument ` +
+    `Sans';margin:6px 0 4px">1. Stato lavori<span class="o-car"></span></b><span class="o-a o-up" ` +
     `style="--d:1.05s;display:grid;grid-template-columns:repeat(3,1fr);gap:2px"><i style="height:9px;background:oklch(.9 .05 ` +
     `258);border-radius:2px"></i><i style="height:9px;background:oklch(.9 .05 258);border-radius:2px"></i><i ` +
     `style="height:9px;background:oklch(.9 .05 258);border-radius:2px"></i><i style="height:9px;background:oklch(.95 .01 ` +
@@ -183,6 +183,16 @@ export const ORBITA_ILL = {
     `campi</span><span class="o-mo o-a o-up" style="left:164px;top:52px;--d:.6s">trovati da soli</span><span class="o-mo o-a ` +
     `o-up" style="left:164px;top:66px;--d:.7s">anche sulle</span><span class="o-mo o-a o-up" ` +
     `style="left:164px;top:80px;--d:.8s">scansioni</span></div>`,
+  raccogli:
+    `<div class="o-ic" data-b="2,4,262,120"><div class="o-pa" style="left:4px;top:8px;width:104px;height:108px;padding:11px 10px"><i class="o-ln o-d" ` +
+    `style="width:56%"></i><i class="o-ln"></i><span class="o-hl" style="--d:.2s;display:block;height:9px;margin:0 0 5px;border-radius:2px"></span><i class="o-ln" ` +
+    `style="width:84%"></i><i class="o-ln"></i><span class="o-hl" style="--d:.9s;display:block;height:9px;margin:0 0 5px;border-radius:2px;width:78%"></span><i ` +
+    `class="o-ln"></i><i class="o-ln" style="width:62%"></i></div><div class="o-flow" style="left:114px;top:58px;width:34px"><i style="--d:0s"></i><i ` +
+    `style="--d:.6s"></i><i style="--d:1.2s"></i></div><div class="o-pa" style="left:154px;top:8px;width:104px;height:108px;padding:11px 10px"><b ` +
+    `style="display:block;font:700 9px/12px 'Unbounded';color:oklch(.45 .12 70);margin-bottom:6px">I miei appunti</b><span class="o-gt o-a o-up" ` +
+    `style="--d:.7s;display:block;font-size:9px;line-height:12px;margin-bottom:6px">Il deposito è di tre mesi. <span class="o-mo">p. 2</span></span><span ` +
+    `class="o-gt o-a o-up" style="--d:1.4s;display:block;font-size:9px;line-height:12px">Disdetta: sei mesi prima. <span class="o-mo">p. ` +
+    `5</span></span></div></div>`,
   annota:
     `<div class="o-ic" data-b="2,-9,262,116"><div class="o-pa" style="left:2px;top:8px;width:196px;height:108px;padding:14px 14px"><p ` +
     `class="o-gt" style="margin:0;font-size:10.5px;line-height:18px">Il conduttore si impegna a <span class="o-hl" ` +
@@ -367,20 +377,20 @@ export const ORBITA_ILL = {
     `caratteri</span><span class="o-ch o-a o-up" style="--d:1.15s">4,2 cartelle</span></div></div>`,
   tesi:
     `<div class="o-ic" data-b="14,-3,259,122"><div class="o-pa" style="left:14px;top:6px;width:96px;height:112px;padding:14px ` +
-    `10px;text-align:center"><span class="o-mo" style="display:block;font-size:8px">UNIVERSITÀ</span><i ` +
+    `10px;text-align:center"><span class="o-mo" style="display:block;font-size:10px">UNIVERSITÀ</span><i ` +
     `class="o-ln o-d" style="width:80%;margin:14px auto 6px"></i><i class="o-ln" style="width:60%;margin:0 auto ` +
-    `18px"></i><span class="o-mo" style="display:block;font-size:8px">Candidata</span></div><div class="o-pa o-a ` +
+    `18px"></i><span class="o-mo" style="display:block;font-size:10px">Candidata</span></div><div class="o-pa o-a ` +
     `o-pp" style="left:126px;top:6px;width:124px;height:112px;padding:12px 12px;--d:.2s"><b style="display:block;font:700 ` +
     `10px/13px 'Unbounded';margin-bottom:8px">Indice</b><span class="o-a o-up" ` +
-    `style="--d:.5s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>1. ` +
+    `style="--d:.5s;display:flex;justify-content:space-between;font:600 9.7px/16px 'IBM Plex Mono'"><span>1. ` +
     `Introduzione</span><span>3</span></span><span class="o-a o-up" ` +
-    `style="--d:.65s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>2. ` +
+    `style="--d:.65s;display:flex;justify-content:space-between;font:600 9.7px/16px 'IBM Plex Mono'"><span>2. ` +
     `Metodo</span><span>11</span></span><span class="o-a o-up" ` +
-    `style="--d:.8s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>3. ` +
+    `style="--d:.8s;display:flex;justify-content:space-between;font:600 9.7px/16px 'IBM Plex Mono'"><span>3. ` +
     `Risultati</span><span>27</span></span></div><i class="o-okd o-a o-pp" style="left:240px;top:-2px;--d:1.1s"></i></div>`,
   fatture:
     `<div class="o-ic" data-b="0,0,260,122"><div class="o-code o-a o-fo" ` +
-    `style="left:2px;top:14px;width:98px;height:92px">&lt;<b>Numero</b>&gt;124\n&lt;<b>Data</b>&gt;2026-03-04\n&lt;<b>Cliente</b>&gt;Studio\n ` +
+    `style="left:2px;top:14px;width:103px;height:92px;font-size:9.5px">&lt;<b>Numero</b>&gt;124\n&lt;<b>Data</b>&gt;2026-03-04\n&lt;<b>Cliente</b>&gt;Studio\n ` +
     `Verdi\n&lt;<b>Totale</b>&gt;1220.00</div><span class="o-fb o-xml" style="left:0;top:6px">XML · P7M</span><div ` +
     `class="o-flow" style="left:106px;top:60px;width:26px"><i></i></div><div class="o-pa o-a o-pp" ` +
     `style="left:138px;top:4px;width:118px;height:114px;padding:11px 11px;--d:.3s"><span ` +
@@ -446,16 +456,16 @@ export const ORBITA_ILL = {
     `style="flex:1;height:22%;background:oklch(.62 .15 155);border-radius:3px;--d:.9s"></i><i class="o-a o-gy" ` +
     `style="flex:1;height:48%;background:oklch(.66 .18 25);border-radius:3px;--d:1s"></i></span></div></div>`,
   firme:
-    `<div class="o-ic" data-b="14,-14,240,130"><div class="o-pa o-a o-fly" style="left:28px;top:4px;width:72px;height:92px;padding:11px ` +
+    `<div class="o-ic" data-b="14,-12,251,125"><div class="o-pa o-a o-fly" style="left:28px;top:4px;width:72px;height:92px;padding:11px ` +
     `9px;--fy:28px;--fo:0;--d:.1s"><i class="o-ln o-d" style="width:66%"></i><i class="o-ln"></i><i class="o-ln"></i><span ` +
     `class="o-hw" style="display:block;font-size:14px;margin-top:4px">L. Conti</span></div><div ` +
     `style="left:14px;top:62px;width:100px;height:56px;border-radius:8px;background:oklch(.93 .04 80);border:1px solid ` +
     `oklch(.84 .05 80);box-shadow:0 10px 18px -12px rgb(0 0 0/.4)"></div><span class="o-mo" ` +
-    `style="left:22px;top:96px;color:oklch(.45 .06 70)">atto.pdf.p7m</span><div class="o-stamp o-a o-stp" ` +
-    `style="left:140px;top:6px;--c:oklch(.5 .14 ` +
+    `style="left:22px;top:96px;font-size:11px;color:oklch(.45 .06 70)">atto.pdf.p7m</span><div class="o-stamp o-a o-stp" ` +
+    `style="left:140px;top:8px;font-size:11px;--c:oklch(.5 .14 ` +
     `155);border-radius:50%;width:70px;height:70px;display:grid;place-items:center;padding:0;box-sizing:border-box;--d:.5s">✓<br>FIRMA<br>VALIDA</div><span ` +
-    `class="o-mo o-a o-up" style="left:132px;top:96px;--d:1s">2 firmatari</span><span class="o-mo o-a o-up" ` +
-    `style="left:132px;top:109px;--d:1.1s">revoca controllata</span></div>`,
+    `class="o-mo o-a o-up" style="left:132px;top:90px;font-size:11px;--d:1s">2 firmatari</span><span class="o-mo o-a o-up" ` +
+    `style="left:132px;top:104px;font-size:11px;--d:1.1s">revoca controllata</span></div>`,
   conforme:
     `<div class="o-ic" data-b="40,4,244,118"><div class="o-pa" style="left:40px;top:4px;width:120px;height:114px;padding:12px 12px"><i ` +
     `class="o-ln o-d" style="width:56%"></i><i class="o-ln"></i><i class="o-ln"></i><i class="o-ln" style="width:80%"></i><i ` +
@@ -467,14 +477,14 @@ export const ORBITA_ILL = {
     `<div class="o-ic" data-b="4,10,294,121"><div class="o-pa" style="left:4px;top:10px;width:96px;height:104px;padding:11px 10px"><b ` +
     `style="display:block;font:700 9.5px/12px 'Unbounded'">Fattura 124</b><i class="o-ln" style="margin-top:8px"></i><i ` +
     `class="o-ln" style="width:70%"></i><span style="display:block;margin-top:14px;font:700 11px/14px 'IBM Plex Mono'">€ ` +
-    `1.220,00</span><span class="o-mo" style="font-size:8.5px">IBAN IT60 X054…</span></div><i class="o-qr o-a o-pp" ` +
+    `1.220,00</span><span class="o-mo" style="font-size:9.5px">IT60 X0542…</span></div><i class="o-qr o-a o-pp" ` +
     `style="left:128px;top:34px;--d:.2s"></i><i class="o-phn o-a o-fly" ` +
     `style="left:196px;top:30px;--fx:50px;--fo:0;--d:.5s"></i><i class="o-a o-scan" ` +
     `style="left:124px;top:34px;width:58px;height:2px;background:oklch(.62 .15 155);box-shadow:0 0 10px oklch(.62 .15 ` +
     `155);--sy:50px;--d:1s"></i><span class="o-mo o-a o-up" style="left:120px;top:100px;--d:1.2s">la banca legge importo e IBAN</span></div>`,
   contratto:
     `<div class="o-ic" data-b="4,2,298,118"><div class="o-pa" style="left:4px;top:2px;width:120px;height:116px;padding:12px 12px"><b ` +
-    `style="display:block;font:700 8.5px/11px 'Unbounded';text-align:center;margin-bottom:8px">CONTRATTO DI ` +
+    `style="display:block;font:700 9.4px/12px 'Unbounded';text-align:center;margin-bottom:8px">CONTRATTO DI ` +
     `LOCAZIONE</b><span class="o-a o-up" style="display:block;--d:.2s"><i class="o-ln o-d" style="width:40%"></i><i ` +
     `class="o-ln"></i></span><span class="o-a o-up" style="display:block;--d:.4s"><i class="o-ln o-d" ` +
     `style="width:46%"></i><i class="o-ln"></i></span><span class="o-a o-up" style="display:block;--d:.6s"><i class="o-ln ` +
@@ -505,7 +515,7 @@ export const ORBITA_ILL = {
     `la firma,</span><span class="o-mo o-a o-up" style="left:168px;top:68px;--d:1.1s">il 12/03 alle 18:40</span></div>`,
   daticontratto:
     `<div class="o-ic" data-b="2,8,286,121"><div class="o-pa" style="left:2px;top:8px;width:120px;height:110px;padding:12px ` +
-    `12px"><p class="o-gt" style="margin:0;font-size:8.5px;line-height:14px"><b>Art. 2 · Durata</b><br>dal 1° gennaio 2027 ` +
+    `12px"><p class="o-gt" style="margin:0;font-size:9px;line-height:14px"><b>Art. 2 · Durata</b><br>dal 1° gennaio 2027 ` +
     `<span class="o-mark" style="--d:.2s">al 31 dicembre 2028</span>, rinnovo tacito di anno in anno…</p></div><span ` +
     `class="o-ch o-a o-fly" style="left:134px;top:8px;--fx:-70px;--fo:0;--d:.3s">Alfa S.r.l. · P.IVA ✓</span><span ` +
     `class="o-ch o-a o-fly" style="left:134px;top:38px;--fx:-70px;--fo:0;--d:.5s">€ 24.000,00 / anno</span><span class="o-ch ` +

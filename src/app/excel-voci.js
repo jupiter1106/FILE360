@@ -153,13 +153,21 @@ export function dividiVoci(t, numero) {
 }
 
 /* tabelle che non sono tabelle: tornano testo libero, da incolonnare con il resto. Un riquadro (una colonna sola) con dentro un
-   elenco «voce … valore»; la riga evidenziata (il totale su fondo scuro) di un elenco scritto senza linee. */
+   elenco «voce … valore»; la riga evidenziata (il totale su fondo scuro) di un elenco scritto senza linee; una griglia con meno
+   linee che colonne, dove quasi ogni riga di una cella ha più numeri affiancati; il tratteggio di un disegno, tutto caselle vuote. */
 export function sciogliRiquadri(L, pezzi) {
   const colonne = (words, size) => pezzi({ words, size }).length;
   const elenco = (L.lines || []).filter(l => l.words?.length && colonne(l.words, l.size) >= 3);
   const via = (L.tables || []).filter(t => {
-    if (t.R <= 2 && t.C > 1) return elenco.filter(l => l.x1 > t.x0 && l.x0 < t.x1 && l.base > t.y0 - 60 && l.base < t.y1 + 60).length >= 4;
-    if (t.C !== 1) return false;
+    if (t.R <= 2 && t.C > 1 && elenco.filter(l => l.x1 > t.x0 && l.x0 < t.x1 && l.base > t.y0 - 60 && l.base < t.y1 + 60).length >= 4) return true;
+    if (t.C !== 1) {
+      if (t.C >= 8 && t.cells.length >= 60 && t.cells.filter(c => righeDi(c).length).length < t.cells.length * 0.05) return true;
+      const numeri = t.cells
+        .flatMap(righeDi)
+        .map(l => pezzi({ words: l.src.words, size: l.size }).filter(p => p.num).length)
+        .filter(Boolean);
+      return numeri.filter(n => n >= 2).length >= Math.max(3, numeri.length * 0.5);
+    }
     const ls = t.cells.flatMap(righeDi);
     return ls.length >= 4 && ls.filter(l => colonne(l.src.words, l.size) >= 2).length >= ls.length * 0.5;
   });
