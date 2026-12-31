@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.72',
+    v: '2.73',
     nome: 'Pronti al primo tocco',
     data: '2026-12-31',
     punti: [
@@ -26,6 +26,16 @@ export const VERSIONI = [
       ],
       ['corretto', 'Mentre la pagina di uno strumento finisce di caricarsi non si vedono più scritte sovrapposte e niente si sposta.'],
       ['corretto', 'Su un computer lento il menu del tasto destro sulle pagine non si chiude più da solo appena aperto.', 'ordina'],
+    ],
+  },
+  {
+    v: '2.72',
+    nome: 'La pagina iniziale più leggera',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'La ricerca nella pagina iniziale risponde più svelta mentre scrivi, anche sui telefoni meno potenti.'],
+      ['meglio', 'Tornando alla pagina iniziale dopo il primo strumento non c’è più un attimo di attesa.'],
+      ['meglio', 'Sul telefono la pagina iniziale è più corta: «I più usati» stanno su una riga che scorri di lato.'],
     ],
   },
   {
