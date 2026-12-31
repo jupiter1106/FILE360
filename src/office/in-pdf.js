@@ -4,7 +4,7 @@ import { DocStruct } from '../app/docstruct.js';
 import { Errors, codedError } from '../app/errori.js';
 import { h, ic } from '../app/fondamenta.js';
 import { Busy, withBusy } from '../app/lavori.js';
-import { JSZip, PDFLib } from '../app/librerie.js';
+import { JSZip, PDFLib, librerie } from '../app/librerie.js';
 import { DocxIn, TextIn, XlsxIn } from './leggi.js';
 import { FlowPdf, TagPdf } from './tag-pdf.js';
 /* Office in PDF: PowerPoint e strumento di conversione */
@@ -713,6 +713,8 @@ export const OfficePdf = (() => {
         `«${file.name}»: formato non supportato. Si convertono Word (.docx), Excel (.xlsx), PowerPoint (.pptx), testo, Markdown, CSV e pagine HTML.`,
         'FORMAT',
       );
+    // chi apre una presentazione appena entrato arriva qui prima che le librerie siano scese da sole
+    await librerie('pdflib', 'jszip');
     const bytes = new Uint8Array(await file.arrayBuffer());
     const title = stripExt(file.name);
     let pages = 0,

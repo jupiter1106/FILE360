@@ -4,7 +4,7 @@
 .xl-left{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}
 .xl-left > .viewer{flex:1;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0;height:auto}
 .xl-left .v-thumbs,.xl-ling-r{display:none}
-.xl-right{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+.xl-right{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
 .xl-empty{padding:28px 20px;text-align:center;font-size:14px}
 .ws-main.xl-split[data-stretto]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 [data-stretto] > .xl-ling-r{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--surface)}

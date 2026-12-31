@@ -156,3 +156,30 @@
    menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
 @media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}
 @media (max-width:375px){.docbar.sl-barra .db-acts > .sl-comandi{display:none}.docbar.sl-barra,.docbar.sl-barra .db-acts{gap:4px}}
+/* telefono di traverso (alto meno di 480 px): almeno metà dell'altezza è della pagina. La barra del sito e l'intestazione dello
+   strumento lasciano il posto (il menu di file360 è nel «⋯», menuAltro), il piede sta in una riga: opzioni, scelte, pulsante.
+   Dai 560 px di larghezza: un telefono in piedi con la tastiera aperta non c'entra */
+@media (min-width:560px) and (max-width:980px) and (max-height:480px){
+  /* via anche ciò che c'è già altrove; nel lavoro in corso la figura, che spingeva «Annulla» fuori dallo schermo */
+  body[data-hb~="tool-docbar"] .topbar,.ra-foot,.vd-foot,.tool[data-spazio]>.toolhead>:not(.th-text),.docbar.sl-barra .db-acts>:is(.sl-condividi,.sl-rinomina),.busy-card.with-ld>:first-child,.tool [data-stretto]>.xl-right>.xl-head>b{display:none}
+  .sl-pila{display:none!important} /* i passaggi restano in alto e nel «⋯»; la conferma arriva come avviso */
+  .tool[data-spazio] > .toolhead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
+  .tool[data-spazio] :is(.ws-main.vw,.sl-pagine){height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));min-height:0}
+  .docbar.sl-barra,.tool[data-spazio][data-ha~="docbar"] .ws-main:not(.ed-main) .v-bar{min-height:48px;padding-block:2px}
+  .tool .v-bar :is(.tbtn:not(.only),.rbtab){min-height:44px;padding-block:2px}
+  .tool .v-bar .seg button{min-height:40px;padding-block:0;white-space:nowrap}
+  .tool .v-bar,.tool .v-bar .v-tools{flex-wrap:nowrap}
+  .tool .v-bar :is(.mode-seg,.mode-seg button){flex:none}
+  .ribbon.tabbed :is(.rcol:not(.rcol-car),.rg-uso .rg-row){grid-template-columns:repeat(auto-fit,minmax(60px,1fr))}
+  .tool .v-scroll{padding-top:6px}
+  .tool .v-float{bottom:4px;gap:0;padding:0 4px}
+  .tool .v-float .icon-btn{height:36px;min-height:36px}
+  .tool[data-spazio][data-ha~="docbar"] .side-foot{display:flex;flex-direction:row;align-items:center;gap:8px;padding-block:4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .tool .ws[data-opz] .side-foot{padding-left:max(12px,env(safe-area-inset-left,0px))}
+  .tool[data-spazio][data-ha~="docbar"] .side-foot > .btn{flex:1 1 0;min-width:0;min-height:44px;height:44px}
+  .side-foot > .sl-opz:not([hidden]){position:static;order:-1;flex:none;height:44px}
+  .tool .ws .side-foot > .sl-scelte{flex:0 1 auto;max-width:46%;min-height:44px;margin:0}
+  /* pagina e risultato: le linguette e i comandi del risultato stanno nella stessa riga */
+  [data-stretto] > .xl-ling-r{padding-right:200px}
+  .tool [data-stretto] > .xl-right > .xl-head{position:absolute;right:0;bottom:100%;width:200px;min-height:44px;padding-block:0;border:0}
+}
