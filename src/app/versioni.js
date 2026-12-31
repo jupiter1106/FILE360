@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.72',
+    v: '2.73',
     nome: 'I conti tornano',
     data: '2026-12-31',
     punti: [
@@ -31,6 +31,16 @@ export const VERSIONI = [
       ],
       ['nuovo', '«Rivedi» controlla anche imponibile, IVA e totale di una fattura scansionata e ti avvisa se uno dei tre non corrisponde.', ['ocr', 'excel']],
       ['corretto', 'Sul telefono il lettore di schermo legge la riga delle scelte con le stesse parole che si vedono.', ['ocr', 'word', 'excel']],
+    ],
+  },
+  {
+    v: '2.72',
+    nome: 'La pagina iniziale più leggera',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'La ricerca nella pagina iniziale risponde più svelta mentre scrivi, anche sui telefoni meno potenti.'],
+      ['meglio', 'Tornando alla pagina iniziale dopo il primo strumento non c’è più un attimo di attesa.'],
+      ['meglio', 'Sul telefono la pagina iniziale è più corta: «I più usati» stanno su una riga che scorri di lato.'],
     ],
   },
   {
