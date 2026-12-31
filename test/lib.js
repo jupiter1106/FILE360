@@ -1,6 +1,7 @@
 // Utilità comuni ai test: apertura dell'app, caricamento file, attese.
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const fs = require('fs');
 const FIX = path.join(__dirname, 'fixtures');
 // la build da provare si legge al momento dell'uso (OFFICINA può essere impostata dopo il caricamento di questo file)
 // OFFICINA può essere anche l'indirizzo del sito (http://…): le stesse prove sul sito servito con le sue intestazioni
@@ -39,6 +40,30 @@ async function routeOcr(ctx) {
     console.log('OCR: file non trovato per', u); return route.abort();
   });
 }
+// COPERTURA_CSS=cartella: durante le prove la pagina segna quali selettori dello stile trovano almeno un elemento (senza gli
+// stati del mouse e gli pseudo-elementi); all'uscita l'elenco va in cartella/<pid>.json (tools/build/css-copertura.py)
+const USATI = new Set();
+async function copertura(ctx) {
+  if (!copertura.pronta) {
+    copertura.pronta = true;
+    process.on('exit', () => { try { fs.mkdirSync(process.env.COPERTURA_CSS, { recursive: true }); fs.writeFileSync(path.join(process.env.COPERTURA_CSS, process.pid + '.json'), JSON.stringify([...USATI])); } catch { } });
+  }
+  await ctx.exposeBinding('__cssUsati', (_, l) => { for (const x of l) USATI.add(x); });
+  await ctx.addInitScript(() => {
+    const visti = new Set(), dinamici = /::?(hover|focus-visible|focus-within|focus|active|visited|before|after|placeholder|marker|selection|backdrop|first-line|first-letter|-webkit-[\w-]+|-moz-[\w-]+)(?![\w-])/g;
+    const giro = () => {
+      const nuovi = [];
+      const scorri = rr => { for (const r of rr) { if (r.cssRules && !(r instanceof CSSStyleRule)) { scorri(r.cssRules); continue; } if (!(r instanceof CSSStyleRule)) continue;
+        for (const sel of r.selectorText.split(/,(?![^()]*\))/)) { const k = sel.trim(); if (visti.has(k)) continue; let ok; try { ok = !!document.querySelector(k.replace(dinamici, '') || '*'); } catch { ok = true; } if (ok) { visti.add(k); nuovi.push(k); } }
+        if (r.cssRules && r.cssRules.length) scorri(r.cssRules); } };
+      try { for (const f of [...document.styleSheets, ...(document.adoptedStyleSheets || [])]) { try { scorri(f.cssRules); } catch { } } } catch { }
+      // e le classi che stanno insieme sullo stesso elemento (css-gemelle.py: due regole possono toccare lo stesso elemento?)
+      for (const e of document.querySelectorAll('[class]')) { const c = e.tagName.toLowerCase() + ' ' + [...e.classList].sort().join(' '); if (!visti.has(c)) { visti.add(c); nuovi.push('@el ' + c); } }
+      if (nuovi.length) window.__cssUsati(nuovi).catch(() => { });
+    };
+    setInterval(giro, 700);
+  });
+}
 // contesti aperti: chi esegue i test li chiude tra un test e l'altro (ogni pagina aperta anima lo sfondo)
 const OPEN = [];
 async function closeAll() { const l = OPEN.splice(0); await Promise.all(l.map(c => c.close().catch(() => { }))); }
@@ -50,6 +75,7 @@ async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   // chi ne imposta uno locale (le prove di «Dal telefono» e della rete in modalità ponte)
   await ctx.addInitScript(() => { if (!('FILE360_RETE_PONTI' in window)) window.FILE360_RETE_PONTI = []; });
   if (extra.ocr !== false) await routeOcr(ctx);
+  if (process.env.COPERTURA_CSS) await copertura(ctx);
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message));
