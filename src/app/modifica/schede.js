@@ -1,9 +1,10 @@
 import { siApre, toast } from '../avvio.js';
 import { h, ic } from '../fondamenta.js';
 import { onLeave } from '../navigazione.js';
+import { TABLET } from '../visore.js';
 /* Modifica PDF: i gruppi di comandi della barra, a schede.
    Sul computer: una riga con annulla, strumenti e schede, una riga con i comandi della scheda scelta (come in Word).
-   Su telefono e tablet: una riga sola, tutta in vista, senza niente da scorrere di lato. Ogni scheda apre i suoi comandi
+   Su telefono e tablet (anche di traverso): una riga sola, tutta in vista, senza niente da scorrere di lato. Ogni scheda apre i suoi comandi
    sotto la riga: al massimo due tocchi per ognuno. Mentre si scrive con la tastiera aperta la riga le sta sopra. */
 const NOME = {
   edittext: 'Modifica',
@@ -26,7 +27,7 @@ export function modificaSchede(md) {
     const { rib } = md,
       [annulla, strumenti, ...altri] = [...rib.children],
       gruppi = [strumenti, ...altri],
-      stretto = matchMedia('(max-width:980px)'),
+      stretto = matchMedia('(max-width:980px),' + TABLET),
       minimo = matchMedia('(max-width:359px)');
     let cur = 1, // la scheda scelta sul computer
       su = -1; // quella aperta sul telefono

@@ -24,7 +24,7 @@
 }
 @layer ds{
 /* portatili col pannello aperto (visore.js, posto): gli strumenti con la sola icona, il nome resta nel suggerimento */
-@media (min-width:981px){
+@media (min-width:981px) and (pointer:fine),(min-width:1401px){
 .viewer[data-corta] .rb.lbl[data-mode] > span:last-child,.ribbon.tabbed .rg-l,.rbtab svg{display:none}
 .viewer[data-corta] .rbtab{padding-inline:8px}
 .viewer[data-corta] .v-bar{padding-inline:6px}
@@ -34,7 +34,7 @@
 .it-white{background:#fff}
 .rg-l{font-size:12px;color:var(--muted);text-align:center;font-weight:600;letter-spacing:.02em;margin-top:1px}
 /* telefono e tablet (modifica/schede.js): una riga di schede tutta in vista, i comandi della scheda aperta sotto */
-@media (max-width:980px){
+@media (max-width:980px),(min-width:981px) and (max-width:1400px) and (pointer:coarse){
 .tool .ed-main .v-bar{padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ribbon.tabbed{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0}
 .ribbon.tabbed .rg{padding:0;border:0;justify-content:center}
@@ -64,7 +64,7 @@
 [data-tasti] .rbtabs,[data-tasti] .rg:first-child{order:1}
 }
 @media (max-width:640px){.ribbon .rcol.rcol-car{grid-template-columns:repeat(8,minmax(0,1fr))}}
-@media (min-width:981px){
+@media (min-width:981px) and (pointer:fine),(min-width:1401px){
 .ribbon.tabbed{align-items:center;row-gap:6px;column-gap:4px}
 .ribbon.tabbed .rg{justify-content:center}
 .rbtab{min-height:30px;padding:0 11px;border-radius:var(--r-full);border:0;background:transparent;font:600 13px/1 var(--font);color:var(--muted);cursor:pointer;white-space:nowrap}

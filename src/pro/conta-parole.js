@@ -214,7 +214,7 @@ export async function startConta(stage, files) {
       localStorage.setItem('file360.conta', JSON.stringify({ strip: st.strip, limit: st.limit, unit: st.unit }));
     } catch {}
   };
-  const main = h('div', { class: 'ws-main wc-main' }),
+  const main = h('div', { class: 'ws-main wc-main', tabindex: '0', role: 'region', 'aria-label': 'Conteggio delle parole' }),
     side = h('div', { class: 'stack' });
   const docs = [];
   const limitBox = () => {

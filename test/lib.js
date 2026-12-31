@@ -22,7 +22,7 @@ const FILE_FOR = {
   immaginipdf: ['contratto.pdf'], impagina: ['contratto.pdf'], proteggi: ['contratto.pdf'], migliora: ['foto-documento.jpg'], comprimi: ['pesante.pdf'],
   modifica: ['contratto.pdf'], ruota: ['contratto.pdf'], ordina: ['contratto.pdf'], numeri: ['contratto.pdf'], ocr: ['scansione.pdf'], word: ['contratto.pdf'],
   pdfa: ['contratto.pdf'], verificapdfa: ['contratto.pdf'], moduli: ['modulo.pdf'], firme: ['delibera.pdf.p7m'], excel: ['contratto.pdf'],
-  fatture: ['IT01234567890_FPR01.xml'], estrai: ['contratto.pdf'], confronta: ['contratto.pdf', 'appunti-2.pdf'], oscura: ['contratto.pdf'],
+  raccogli: ['studio.pdf'], fatture: ['IT01234567890_FPR01.xml'], estrai: ['contratto.pdf'], confronta: ['contratto.pdf', 'appunti-2.pdf'], oscura: ['contratto.pdf'],
 };
 const fx = n => path.join(FIX, n);
 // Il motore OCR (Tesseract) e i modelli di lingua l'app li prende dalla rete al primo uso: nei test arrivano dai

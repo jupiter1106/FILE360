@@ -525,8 +525,18 @@ export function modificaScrittura(md) {
     md.faiScendere(primo, fondoPrimo);
     md.commit();
     md.selId = primo.id;
-    md.startTextEdit(primo);
-    if (md.editing?.it === primo) seleziona(md.editing.el, k, k);
+    const riapri = () => {
+      if (md.editing || !md.find(primo.id)) return;
+      md.selId = primo.id;
+      md.startTextEdit(primo);
+      if (md.editing?.it === primo) seleziona(md.editing.el, k, k);
+    };
+    // (se intanto il testo della pagina dopo sale a riempire il fondo, si riprende a scrivere quando ha finito, nello stesso punto)
+    if (!md.flussoInCorso) riapri();
+    else {
+      tieniTasti();
+      md.flussoInCorso.then(riapri).then(ridaiTasti);
+    }
     return true;
   }
   /* ---------- Invio divide il paragrafo in due (come in Word); Maiusc+Invio va a capo nello stesso ---------- */

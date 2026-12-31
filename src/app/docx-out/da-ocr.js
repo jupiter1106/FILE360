@@ -304,8 +304,8 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
     const sizePx = rh && rh > 3 ? rh / 0.92 : (lb.y1 - lb.y0) / 1.0;
     const bl = line.baseline;
     const baseAt = x => (bl && bl.x1 !== bl.x0 ? bl.y0 + ((x - bl.x0) * (bl.y1 - bl.y0)) / (bl.x1 - bl.x0) : lb.y1 - (lb.y1 - lb.y0) * 0.2);
-    const lw = ws.map(w => {
-      let t = fixDigits(w.text.trim());
+    const lw = ws.map((w, i) => {
+      let t = fixDigits(w.text.trim(), ws[i - 1]?.text.trim());
       if (!inTable(w.bbox)) t = t.replace(/^[|¦]+|[|¦]+$/g, '') || t;
       const o = { t, x0: w.bbox.x0, x1: w.bbox.x1, y0: w.bbox.y0, y1: w.bbox.y1, conf: w.confidence ?? 100, glue: !!w.glue };
       words.push(o);

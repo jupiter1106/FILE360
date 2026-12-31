@@ -434,6 +434,8 @@ export const Autentica = (() => {
       .replace(/[-,_ ]?(Bold|Italic|Oblique|Regular|Roman|Book|Medium|Light|Semi ?bold|Demi|Black|Heavy|Condensed|Narrow|It|Bd|BdIt)+$/i, '')
       .replace(/(PSMT|MT|PS)$/, '')
       .toLowerCase();
+  // nome intero senza il prefisso: grassetto e tondo dello stesso carattere sono sempre due caratteri a parte, in ogni PDF
+  const senzaPrefisso = n => String(n || '').replace(/^[A-Z]{6}\+/, '');
   const sottoinsieme = n => (/^([A-Z]{6})\+/.exec(String(n || '')) || [])[1] || '';
 
   // segni sulla pagina: caratteri estranei in una riga, righe fuori posto, testo invisibile o bianco, coperture sulle scansioni
@@ -471,8 +473,8 @@ export const Autentica = (() => {
         const stessaFam = famiglia(c.font) === famiglia(princ),
           sub = sottoinsieme(c.font) && sottoinsieme(princ) && sottoinsieme(c.font) !== sottoinsieme(princ);
         const raro = (uso.get(c.font) || 0) <= 2;
-        // stesso carattere ma da un sottoinsieme diverso: l'ha scritto un altro programma
-        if (stessaFam && sub)
+        // stesso carattere, stesso stile, ma da un sottoinsieme diverso: l'ha scritto un altro programma
+        if (stessaFam && sub && senzaPrefisso(c.font) === senzaPrefisso(princ))
           out.push({
             sev: 'forte',
             tipo: 'carattere',
@@ -991,7 +993,7 @@ export async function startAutentica(stage, files = []) {
         h(
           'div',
           { class: 'vd-empty' },
-          h('h3', {}, 'Carica un PDF'),
+          h('h3', { 'aria-level': '2' }, 'Carica un PDF'),
           h('p', {}, 'Trascina il PDF da verificare: una fattura, un contratto, un certificato, un estratto conto ricevuti da altri.'),
         ),
       );
@@ -999,7 +1001,9 @@ export async function startAutentica(stage, files = []) {
       return;
     }
     if (it.errore) {
-      main.replaceChildren(h('div', { class: 'vd-empty' }, h('h3', {}, it.file.name), h('p', {}, 'Non è stato possibile verificarlo: ' + it.errore)));
+      main.replaceChildren(
+        h('div', { class: 'vd-empty' }, h('h3', { 'aria-level': '2' }, it.file.name), h('p', {}, 'Non è stato possibile verificarlo: ' + it.errore)),
+      );
       disegnaSide();
       return;
     }

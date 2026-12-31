@@ -2,9 +2,11 @@ import { charOffsets, guessFont } from '../attrezzi-pdf.js';
 import { clamp } from '../avvio.js';
 import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine, median, tableAt } from '../docx-out.js';
 import { cropImages } from './da-ocr.js';
+import { disegnaPagina } from './disegno.js';
+import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
 import { cambiFondo, filetti, tabelleLibere, tabelleRigate, tintaPiena, vestiCelle } from './tabelle-libere.js';
-import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri } from './zone.js';
+import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri, zoneFoto } from './zone.js';
 import { pdfDocument, pdfjsLib } from '../librerie.js';
 import { OCRPrep } from '../ocr-preparazione.js';
 import { TextStyle } from '../text-style.js';
@@ -28,6 +30,28 @@ function senzaLettere(img, righe, s) {
       const colore = median(bordo);
       for (let y = y0; y <= y1; y++) g.fill(colore, y * W + x0, y * W + x1 + 1);
     }
+  return g;
+}
+/* scritte su fasce scure o su una foto: coprirle parola per parola lascia pezzi di lettere che sembrano caselle, serve la pagina ridisegnata
+   senza scritte */
+const suFondo = (img, righe) =>
+  righe.reduce((n, l) => {
+    // il tono attorno alla parola: la riga di pixel appena sopra le lettere e quella appena sotto
+    const alto = (l.bottom - l.top) * 0.9,
+      Y = [l.base - alto, l.base + alto * 0.28].map(Math.round).filter(y => y >= 0 && y < img.h);
+    return (
+      n +
+      l.words.filter(p => {
+        const v = [];
+        for (const y of Y) for (let x = Math.max(0, Math.round(p.x0)); x < Math.min(img.w, p.x1); x += 2) v.push(img.g[y * img.w + x]);
+        return v.length && median(v) < 190;
+      }).length
+    );
+  }, 0);
+function grigio(c) {
+  const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
+    g = new Uint8Array(c.width * c.height);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
   return g;
 }
 /* riquadri colorati con del testo dentro: il testo è già nel documento Word, l'immagine dello sfondo non deve ripeterlo.
@@ -250,10 +274,12 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   const tc = await pg.getTextContent();
   let fontOf = () => ({});
   var scanned = false,
-    plain = false;
+    plain = false,
+    foto = [];
   try {
     const ops = await pg.getOperatorList(),
       O = pdfjsLib.OPS;
+    foto = zoneFoto(ops, vp);
     let nImg = 0,
       nPath = 0,
       invisible = false,
@@ -375,7 +401,9 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
             wx1 = t.x0 + (t.x1 - t.x0) * (offs[m.index + m[0].length] ?? 1);
           const st = { b: !!t.fi.b, i: !!t.fi.i, font: t.fi.fam || null, size: Math.round(t.size * 2) / 2 };
           // continua la parola dell'elemento precedente se attaccata (cambio di stile a metà parola)
-          if (m.index === 0 && prev && prev === words[words.length - 1] && wx0 - prev.x1 < t.size * 0.12 && !/\s$/.test(lastStr)) {
+          const attaccata = m.index === 0 && prev && prev === words[words.length - 1] && wx0 - prev.x1 < t.size * 0.12 && !/\s$/.test(lastStr);
+          // (un capolettera sta accanto a righe che cominciano con altre parole)
+          if (attaccata && !(prev.t.length === 1 && prev.size > t.size * 1.9)) {
             if (prev.b === st.b && prev.i === st.i) {
               prev.t += m[0];
               prev.x1 = wx1;
@@ -423,7 +451,12 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   } catch {}
   let imgs = [],
     tables = [],
-    modulo = false;
+    modulo = false,
+    margine = [];
+  const aMargine = () => {
+    margine = colonnina(lines);
+    capolettera(lines);
+  };
   const vboxes = pdfVertBoxes(vitems);
   // pagina scansionata con testo già riconosciuto (OCR): stile e immagini si ricavano dall'immagine
   const garbage = w => !/[\p{L}]{2,}|\p{N}{2,}/u.test(w.t) || (w.t.length <= 3 && !/^[\p{L}]+[.,;:]?$|^\p{N}+[.,;:)]?$/u.test(w.t));
@@ -444,8 +477,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
-    const colori = scanned ? null : annotaColori(ctx);
-    await pg.render({ canvasContext: ctx, viewport: v }).promise;
+    const { visti: colori, prepara } = scanned ? { visti: null, prepara: () => {} } : annotaColori();
+    await disegnaPagina(pg, ctx, v, prepara);
     if (Math.abs(ang) > 0.0008) {
       // stessa rotazione applicata al testo
       const c2 = h_canvas(c.width, c.height),
@@ -502,17 +535,31 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     }
     const Lpx = lines.map((l, k) => ({ ...P[k], words: P[k].words.map((w, j) => ({ ...lines[k].words[j], x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 })) }));
     // tabelle (dalle linee disegnate)
-    const senza = scanned ? null : senzaLettere(img, P, s);
-    const T = detectTables(senza || img.g, img.w, img.h, s, thr);
+    let senza = scanned ? null : senzaLettere(img, P, s);
+    const scure = senza ? suFondo(img, P) : 0;
+    if (scure >= 3) {
+      const f = await fondoSenzaScritte(pg, v, c, P);
+      if (f) {
+        senza = grigio(f);
+        f.width = f.height = 0;
+      }
+    }
+    const piena = q => Lpx.some(l => l.base > q.y0 && l.base < q.y1 + 2 && l.words.some(w => (w.x0 + w.x1) / 2 > q.x0 && (w.x0 + w.x1) / 2 < q.x1));
+    // le linee di una foto (una facciata, un muletto) non sono una griglia: dentro un'immagine vale solo se le celle hanno parole
+    const inFoto = t =>
+      foto.some(z => {
+        const a = Math.min(z.x1 * s, t.x1) - Math.max(z.x0 * s, t.x0),
+          b = Math.min(z.y1 * s, t.y1) - Math.max(z.y0 * s, t.y0);
+        return a > 0 && b > 0 && a * b > (t.x1 - t.x0) * (t.y1 - t.y0) * 0.7;
+      }) && t.cells.filter(piena).length < t.cells.length * 0.5;
+    const T = detectTables(senza || img.g, img.w, img.h, s, thr).filter(t => scanned || !inFoto(t));
     // tabelle nascoste dai fondi colorati: valgono se hanno più celle di quelle già trovate nello stesso posto
     const nude = senza && senzaTinte(senza, img.w, img.h, s);
     if (nude)
       for (const t of detectTables(nude, img.w, img.h, s, thr)) {
         const sotto = T.filter(q => q.x0 < t.x1 && q.x1 > t.x0 && q.y0 < t.y1 && q.y1 > t.y0);
         // una foto con righe e colonne (una facciata, una scaffalatura) non è una tabella: le sue «celle» sono vuote
-        const piene = t.cells.filter(q =>
-          Lpx.some(l => l.base > q.y0 && l.base < q.y1 + 2 && l.words.some(w => (w.x0 + w.x1) / 2 > q.x0 && (w.x0 + w.x1) / 2 < q.x1)),
-        );
+        const piene = t.cells.filter(piena);
         if (piene.length < t.cells.length * 0.5) continue;
         if (t.cells.length < 4 || sotto.reduce((n, q) => n + q.cells.length, 0) * 1.2 >= t.cells.length) continue;
         for (const q of sotto) T.splice(T.indexOf(q), 1);
@@ -549,8 +596,11 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
                     .toUpperCase()
                 : null;
         }
-    // modulo fitto di caselle: la pagina com'è, con le scritte sopra
-    if (!scanned && images && eModulo(T)) {
+    // opuscolo: buona parte del testo sta su una foto o su un fondo pieno, e nel flusso di Word uscirebbe dal suo sfondo
+    const opuscolo =
+      scure >= 15 && scure > P.reduce((n, l) => n + l.words.length, 0) * 0.35 && !T.some(t => t.cells.filter(piena).length > t.cells.length * 0.5);
+    // opuscolo o modulo fitto di caselle: la pagina com'è, con le scritte sopra
+    if (!scanned && images && (opuscolo || eModulo(T))) {
       const fondo = await fondoSenzaScritte(pg, v, c, P);
       if (fondo) {
         const figura = {
@@ -561,10 +611,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
           crop: [0, 0, c.width, c.height],
           fisso: true,
           fondo: true,
-          kind: 'Caselle del modulo',
+          kind: opuscolo ? 'Sfondo della pagina' : 'Caselle del modulo',
         };
         await cropImages([figura], fondo, s);
-        imgs = [figura, ...scritteModulo(lines)];
+        imgs = [figura, ...scritteModulo(lines, { prosa: opuscolo })];
         for (const w of lines.flatMap(l => l.words)) w.hl = null;
         lines = [];
         fondo.width = fondo.height = 0;
@@ -581,6 +631,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       words: l.words.map(w => ({ ...w, x0: pt(w.x0), x1: pt(w.x1) })),
     });
     if (!modulo) lines = free.map(inPunti);
+    if (!modulo && !scanned && images) aMargine();
     tables = (modulo ? [] : T).map(t => ({
       ...t,
       xs: t.xs.map(pt),
@@ -667,6 +718,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     c.width = c.height = 0;
   }
   pg.cleanup();
+  if (plain && images) aMargine();
+  if (margine.length) imgs.push(...scritteModulo(margine, { prosa: true }));
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
   return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, esatto: !scanned };
 }

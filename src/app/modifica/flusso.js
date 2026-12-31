@@ -27,7 +27,8 @@ export function modificaFlusso(md) {
       if (escludi.has(i.id) || i.numera) continue;
       // (le immagini, le tabelle e i disegni del corpo scendono e salgono con il testo: oggetti.js)
       if (((i.type === 'scanobj' && i.flusso) || i.type === 'pdfobj') && !i.del) out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
-      if (i.type !== 'text' || i.kind === 'cell' || i.inGrid || fuori.has(i.blockKey)) continue;
+      // (il testo delle celle di una tabella spostata segue lei: oggetti.js seguiCelle)
+      if (i.type !== 'text' || i.kind === 'cell' || i.inGrid || i.in || fuori.has(i.blockKey)) continue;
       if (!md.textOf(i.runs).trim()) continue;
       if (!i.layout) md.relayout(i);
       out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
@@ -84,7 +85,7 @@ export function modificaFlusso(md) {
   function faiScendere(it, fondoPrima, insieme = [], inCima = false, pieno = trabocca, tieniSpazi = false) {
     const loc = md.find(it.id);
     // solo i paragrafi del documento (e i loro pezzi) spingono: una casella aggiunta sta libera sopra la pagina
-    if (!loc || it.kind === 'cell' || it.inGrid || !(it.srcs?.length || it.flusso || it.scan)) return 0;
+    if (!loc || it.kind === 'cell' || it.inGrid || it.in || !(it.srcs?.length || it.flusso || it.scan)) return 0;
     const pi = loc.pi,
       gruppo = [it, ...insieme],
       fondoOra = Math.max(...gruppo.map(g => g.y + g.h));
@@ -149,9 +150,49 @@ export function modificaFlusso(md) {
       { colonna, limite } = colonnaSotto(loc.pi, [it], fondo, false),
       primo = colonna[0];
     it.del = true;
+    if (it.tab) md.svuotaCelle(it);
     if (!primo || primo.top >= limite) return;
     faiRisalire(colonna, primo.top - it.y, loc.pi, limite);
     md.tornaSu?.(loc.pi);
+  }
+
+  /* un'immagine o una tabella del documento trascinata altrove (come in Word, nel testo): lascia il suo posto (il testo sotto
+     sale a chiudere il buco) e va prima del paragrafo della colonna che stava sotto il suo centro dove l'hai lasciata,
+     facendo scendere lui e quelli sotto (se non c'è posto, come sempre, passano alla pagina dopo). `da`: dov'era */
+  function riposiziona(it, da) {
+    const loc = md.find(it.id);
+    if (!loc) return;
+    const pi = loc.pi,
+      x = it.x,
+      y = it.y,
+      nella = t => t.x0 < x + it.w - 1 && t.x1 > x + 1,
+      stessa = (a, b) =>
+        (a.it && a.it === b.it) || (a.key != null && (b.key === a.key || b.it?.blockKey === a.key)) || (a.ogg && (b.ogg === a.ogg || b.it?.key === a.ogg.key)),
+      colonna = () =>
+        testiDellaPagina(pi, new Set([it.id]))
+          .filter(nella)
+          .sort((a, b) => a.top - b.top);
+    // (il paragrafo prima del quale va, nella pagina com'era quando l'hai lasciata)
+    const dopo0 = colonna().find(t => (t.top + t.bot) / 2 > y + it.h / 2);
+    it.x = da.x;
+    it.y = da.y;
+    {
+      const { colonna: sotto, limite } = colonnaSotto(pi, [it], it.y + it.h, false),
+        primo = sotto[0];
+      if (primo && primo.top < limite) faiRisalire(sotto, primo.top - it.y, pi, limite);
+    }
+    it.x = x;
+    const ora = colonna(),
+      sp = spazioTra(pi, 12),
+      dopo = dopo0 && ora.find(t => stessa(dopo0, t));
+    if (!dopo) {
+      // (in fondo alla colonna, sotto l'ultimo paragrafo; fuori dal testo resta dove l'hai lasciata)
+      const u = dopo0 ? null : ora.at(-1);
+      it.y = u ? u.bot + sp : y;
+      return;
+    }
+    it.y = dopo.top;
+    faiScendere(it, it.y - sp, [], true);
   }
 
   /* un bordo azzurro che si spegne in 0,7 s sui paragrafi appena spostati (dopo il ridisegno, che li ricrea) */
@@ -588,6 +629,7 @@ export function modificaFlusso(md) {
     ripetuti,
     norma,
     cimaDi,
+    eTitolo,
     dove,
     taglia,
     lampo,
@@ -599,5 +641,5 @@ export function modificaFlusso(md) {
     salita: 0,
     esito: null,
   };
-  Object.assign(md, { faiScendere, togliOggetto, prendi: afferra, flusso: aiuto });
+  Object.assign(md, { faiScendere, togliOggetto, riposiziona, prendi: afferra, flusso: aiuto });
 }

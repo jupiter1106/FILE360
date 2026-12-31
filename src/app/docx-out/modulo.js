@@ -1,5 +1,6 @@
 import { clamp } from '../avvio.js';
 import { h_canvas, median, textW } from '../docx-out.js';
+import { disegnaPagina } from './disegno.js';
 /* DocxOut: moduli fitti di caselle (il 730, l'F24). Rifatti con decine di tabelle crescono, finiscono su due pagine e perdono le
    caselle; qui la pagina resta com'è: caselle, linee e colori fanno da sfondo e ogni scritta è testo vero, al suo posto. */
 
@@ -16,15 +17,16 @@ export async function fondoSenzaScritte(pg, v, c, righe) {
     ctx = f.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, f.width, f.height);
-  for (const nome of ['fillText', 'strokeText']) {
-    const vero = ctx[nome];
-    ctx[nome] = function (...a) {
-      const m = this.getTransform(),
-        dritta = Math.min(Math.abs(m.a), Math.abs(m.b)) < Math.max(Math.abs(m.a), Math.abs(m.b)) * 0.05;
-      if (!dritta) vero.apply(this, a);
-    };
-  }
-  await pg.render({ canvasContext: ctx, viewport: v }).promise;
+  await disegnaPagina(pg, ctx, v, k => {
+    for (const nome of ['fillText', 'strokeText']) {
+      const vero = k[nome];
+      k[nome] = function (...a) {
+        const m = this.getTransform(),
+          dritta = Math.min(Math.abs(m.a), Math.abs(m.b)) < Math.max(Math.abs(m.a), Math.abs(m.b)) * 0.05;
+        if (!dritta) vero.apply(this, a);
+      };
+    }
+  });
   const A = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
     B = ctx.getImageData(0, 0, c.width, c.height).data;
   let uguali = 0,
@@ -46,8 +48,9 @@ export async function fondoSenzaScritte(pg, v, c, righe) {
   return null;
 }
 
-/* le scritte del modulo in blocchi: pezzi di riga vicini, poi le righe una sotto l'altra della stessa etichetta. In ordine di lettura */
-export function scritteModulo(righe) {
+/* le scritte del modulo in blocchi: pezzi di riga vicini, poi le righe una sotto l'altra della stessa etichetta. In ordine di lettura.
+   In un opuscolo («prosa») un blocco è un capoverso: una parola in grassetto non lo divide e il testo va a capo da sé */
+export function scritteModulo(righe, { prosa = false } = {}) {
   const pezzi = [];
   for (const l of righe) {
     let cur = null;
@@ -79,7 +82,7 @@ export function scritteModulo(righe) {
         salto > p.size * 0.7 &&
         salto < p.size * 1.45 &&
         Math.abs(u.size - p.size) < 0.6 &&
-        u.b === p.b &&
+        (prosa || u.b === p.b) &&
         (Math.abs(u.x0 - p.x0) < 2.5 || Math.abs(u.x0 + u.x1 - p.x0 - p.x1) < 5)
       );
     });
@@ -103,7 +106,7 @@ export function scritteModulo(righe) {
     fascia.push(b);
   }
   out.push(...fascia.sort((p, q) => p.x0 - q.x0));
-  return out.map(b => ({ ...b, fisso: true, kind: 'Scritta del modulo' }));
+  return out.map(b => ({ ...b, prosa, fisso: true, kind: 'Scritta del modulo' }));
 }
 
 /* ogni scritta larga come nel PDF anche se qui il suo carattere non c'è */

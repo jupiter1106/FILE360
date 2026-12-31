@@ -496,14 +496,14 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
+test('home Orbita: tutti i servizi (52, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
   // si costruisce solo ciò che si vede: le altre categorie quando si scelgono (o tutte, per la pagina scritta per i motori di ricerca)
   const nodi = await page.evaluate(() => document.querySelectorAll('*').length); ok(nodi <= 2000, 'elementi nella home: ' + nodi);
   await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
     return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
-  ok(r.n === 51 && r.uniq === 51 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+  ok(r.n === 52 && r.uniq === 52 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
   await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
@@ -539,7 +539,8 @@ test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli us
   await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
   // la home tenuta da parte torna con i gruppi già costruiti (qui «Converti» e «Pagine»): gli altri restano da fare
   const n = await page.evaluate(() => document.querySelectorAll('*').length);
-  ok(n <= 2100 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
+  // il limite segue l'elenco: con «Evidenzia e raccogli» la home ha 58 elementi in più (scheda, scena, voce di menu)
+  ok(n <= 2160 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
@@ -2204,7 +2205,7 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   const stato = () => page.evaluate(() => {
     const md = window.__ed.md, pagine = md.items.map((L, pi) => {
       const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key));
-      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && md.textOf(i.runs).trim())).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, y: i.y, bot: i.y + i.h })),
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && !i.in && md.textOf(i.runs).trim())).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, y: i.y, bot: i.y + i.h })),
         ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && b.kind !== 'cell' && b.y < md.viewer.vh * 0.9 && b.y > md.viewer.vh * 0.05).map(b => ({ k: b.key, y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
         ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1 }))].sort((a, b) => a.y - b.y);
     });
@@ -2221,8 +2222,8 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   ok(Math.abs(y1('IMG') - y0('0:3')) < 1.5, 'l’immagine sotto non ha preso il posto del paragrafo tolto: ' + JSON.stringify([y0('0:3'), yImg0, y1('IMG')]));
   ok(Math.abs(y1('0:4') - (y0('0:4') - su)) < 1.5 && Math.abs(y1('TAB') - (yTab0 - su)) < 1.5, 'il testo e la tabella sotto non sono saliti con l’immagine: ' + JSON.stringify([su, y0('0:4'), y1('0:4'), yTab0, y1('TAB')]));
   ok(!sovrapposti(s1).length, 'dopo Canc qualcosa si sovrappone: ' + sovrapposti(s1));
-  // (a schermo: il ritaglio dell'immagine al posto nuovo)
-  await page.waitForFunction(() => [...document.querySelectorAll('.v-overlay .it-pdfobj')].length === 2 && [...document.querySelectorAll('.v-overlay .it-pdfobj')].every(e => /url\(/.test(e.style.background)), null, { timeout: 10000 });
+  // (a schermo: il ritaglio dell'immagine al posto nuovo, o l'anteprima della pagina che lo ha già, sotto il testo delle celle)
+  await page.waitForFunction(() => [...document.querySelectorAll('.v-overlay .it-pdfobj')].length === 2 && (window.__ed.md.ghostPage(0) || [...document.querySelectorAll('.v-overlay .it-pdfobj')].every(e => /url\(/.test(e.style.background))), null, { timeout: 10000 });
   await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
   const s2 = await stato();
   ok(Math.abs(s2.pagine[0].find(x => x.k === 'IMG').y - yImg0) < 0.5 && Math.abs(s2.pagine[0].find(x => x.k === 'TAB').y - yTab0) < 0.5, 'Ctrl+Z non rimette l’immagine e la tabella: ' + JSON.stringify(s2.pagine[0]));
@@ -2264,6 +2265,99 @@ test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo s
   ok(salvato[0].img0 === 0 && salvato[1].img >= 1, 'l’immagine salvata non è passata alla pagina 2: ' + JSON.stringify(salvato.map(x => [x.img0, x.img])));
   ok(salvato[2].testa > 80 && salvato[2].piede > 80, 'nella pagina aggiunta mancano la linea dell’intestazione o la cornice del piè di pagina: ' + JSON.stringify(salvato.map(x => [x.testa, x.piede])));
   ok((salvato[2].t.match(/Pagina 3/g) || []).length === 1 && !/Pagina 2/.test(salvato[2].t), 'nella pagina aggiunta il piè di pagina è doppio o sbagliato: ' + salvato[2].t.slice(-120));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+// l'accordo con l'immagine e la tabella aperto in Modifica: dove sono i paragrafi, l'immagine e la tabella di ogni pagina
+async function apriOggetti(b) {
+  const file = await pdfConOggetti();
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []);
+  await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(file);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 2; i++) await window.__ed.md.ensurePage(i); window.__ed.md.render(); });
+  const fermo = () => page.waitForFunction(() => !window.__ed.md.flussoInCorso && !window.__ed.md.tasti, null, { timeout: 15000 });
+  const stato = () => page.evaluate(() => {
+    const md = window.__ed.md, testo = i => md.textOf(i.runs || []).trim();
+    return md.items.map((L, pi) => {
+      const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key)), fuori = md.flusso.ripetuti(pi);
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && !i.in && !i.numera && testo(i) && !fuori.has(i.blockKey))).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, t: i.type === 'text' ? testo(i) : '', id: i.id, y: i.y, bot: i.y + i.h, h: i.h })),
+        ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && !fuori.has(b.key) && b.kind !== 'cell' && b.srcs?.length).map(b => ({ k: b.key, t: md.textOf(b.runs).trim(), y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
+        ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1, h: o.y1 - o.y0 }))].filter(x => x.k).sort((a, b) => a.y - b.y);
+    });
+  });
+  const sovrapposti = s => s.flatMap((L, pi) => L.filter((x, k) => k && x.y < L[k - 1].bot - 0.5).map(x => `pagina ${pi + 1}: ${x.k} (${Math.round(x.y)} < ${Math.round(L[k - 1].bot)})`));
+  // un punto della pagina (in punti) sullo schermo
+  const schermo = (x, y) => page.evaluate(([x, y]) => { const md = window.__ed.md, r = md.ov.getBoundingClientRect(); return [r.left + x * md.viewer.cur, r.top + y * md.viewer.cur]; }, [x, y]);
+  const trascina = async (da, a) => { await page.mouse.move(...da); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(da[0] + ((a[0] - da[0]) * i) / 8, da[1] + ((a[1] - da[1]) * i) / 8); await page.mouse.up(); await page.waitForTimeout(400); await fermo(); };
+  return { page, fermo, stato, sovrapposti, schermo, trascina };
+}
+test('Modifica › come in Word: un clic sceglie un’immagine del documento, trascinata va fra due paragrafi e ingrandita sposta il testo; le celle di una tabella spostata si scrivono', async b => {
+  const { page, fermo, stato, sovrapposti, schermo, trascina } = await apriOggetti(b);
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const s0 = (await stato())[0], i0 = s0.findIndex(x => x.k === 'IMG'), IMG0 = s0[i0], Pb = s0[i0 + 1], t0 = s0.findIndex(x => x.k === 'TAB'), TAB0 = s0[t0], Pc = s0[t0 + 1];
+  ok(i0 > 0 && t0 === i0 + 2 && Pc, 'l’ordine dei pezzi della pagina non è quello atteso: ' + JSON.stringify(s0.map(x => x.k)));
+  // 1) un clic sull'immagine la sceglie (con la maniglia per ingrandirla)
+  ok(await page.locator('.v-overlay .ob-pdf').count() === 1, 'l’immagine del documento non si può cliccare');
+  const c0 = await schermo(90, IMG0.y + IMG0.h / 2);
+  await page.mouse.click(...c0); await page.waitForTimeout(300);
+  ok(await page.locator('.v-overlay .it-pdfobj.sel .handle').count() === 1, 'il clic non ha scelto l’immagine (o manca la maniglia)');
+  // 2) trascinata sotto la tabella: il suo posto si chiude, va fra la tabella e il paragrafo dopo, che scende
+  await trascina(c0, await schermo(90, (TAB0.bot + (Pc.y + Pc.bot) / 2) / 2 + 2));
+  const s1 = (await stato())[0], y1 = k => s1.find(x => x.k === k), ord = s1.map(x => x.k);
+  ok(ord.indexOf('IMG') === ord.indexOf('TAB') + 1 && ord.indexOf(Pb.k) === i0, 'l’immagine trascinata non è andata fra la tabella e il paragrafo dopo: ' + JSON.stringify(ord));
+  ok(Math.abs(y1(Pb.k).y - IMG0.y) < 1.5, 'il paragrafo sotto non ha preso il posto dell’immagine: ' + JSON.stringify([IMG0.y, y1(Pb.k).y]));
+  ok(y1('IMG').y >= y1('TAB').bot && y1(Pc.k).y >= y1('IMG').bot + 2, 'l’immagine non sta fra la tabella e il paragrafo dopo: ' + JSON.stringify(s1.map(x => [x.k, Math.round(x.y), Math.round(x.bot)])));
+  ok(!sovrapposti([s1]).length, 'dopo lo spostamento qualcosa si sovrappone: ' + sovrapposti([s1]));
+  // 3) ingrandita dall'angolo (le proporzioni restano): il paragrafo sotto scende quanto lei è cresciuta
+  // (in vista e riletto dopo: un ridisegno può sostituire l'elemento)
+  const riquadro = async sel => { await page.waitForSelector(sel, { timeout: 5000 }); await page.evaluate(sel => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel); await page.waitForTimeout(300); return page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel); };
+  const hb = await riquadro('.v-overlay .it-pdfobj.sel .handle'), hc = [hb.x + hb.width / 2, hb.y + hb.height / 2];
+  await trascina(hc, [hc[0] + 30, hc[1] + 10]);
+  const s2 = (await stato())[0], I2 = s2.find(x => x.k === 'IMG'), I1 = y1('IMG'), cresce = I2.h - I1.h;
+  ok(cresce > 8 && Math.abs(s2.find(x => x.k === Pc.k).y - y1(Pc.k).y - cresce) < 1.5, 'ingrandendo l’immagine il testo sotto non è sceso quanto lei: ' + JSON.stringify([I1.h, I2.h, y1(Pc.k).y, s2.find(x => x.k === Pc.k).y]));
+  ok(!sovrapposti([s2]).length, 'dopo l’ingrandimento qualcosa si sovrappone: ' + sovrapposti([s2]));
+  await page.screenshot({ path: '/tmp/oggetti-pagina1.png' });
+  // 4) la tabella si sposta con il testo (Canc sul paragrafo sopra di lei) e le sue celle si scrivono ancora, cella per cella
+  await page.evaluate(k => { const md = window.__ed.md, A = md.items[0].find(i => i.type === 'text' && i.blockKey === k) || md.convertBlock(0, k); md.setMode('select'); md.selId = A.id; md.render(); document.activeElement?.blur?.(); }, Pb.k);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(500); await fermo();
+  const cella = () => page.evaluate(() => { const md = window.__ed.md, c = md.items[0].find(i => i.in && /Servizio A/.test(md.textOf(i.runs))), t = md.find(c?.in)?.it; return c && t && { id: c.id, t: md.textOf(c.runs), dy: c.y - t.y, dx: c.x - t.x, x: c.x, y: c.y, tab: [t.x, t.y, t.w, t.h] }; });
+  const k1 = await cella();
+  ok(k1 && k1.dy > 0 && k1.dy < 54 && k1.dx >= 0, 'la cella non sta dentro la tabella spostata: ' + JSON.stringify(k1));
+  await page.evaluate(() => { const md = window.__ed.md; md.setMode('edittext'); md.render(); });
+  const cb = await riquadro(`.v-overlay .it[data-id="${k1.id}"]`);
+  await page.mouse.click(cb.x + Math.min(20, cb.width / 2), cb.y + cb.height / 2); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' bis', { delay: 10 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  const k2 = await cella();
+  ok(k2?.t === 'Servizio A bis' && Math.abs(k2.dy - k1.dy) < 0.5, 'la cella della tabella spostata non si scrive come il testo: ' + JSON.stringify([k1, k2]));
+  // salvato: il testo della cella cambiato, una volta sola e dentro la tabella
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const salvato = await page.evaluate(async a => {
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, p = await d.getPage(1), vp = p.getViewport({ scale: 1 });
+    return (await p.getTextContent()).items.filter(x => /Servizio/.test(x.str)).map(x => ({ s: x.str, y: vp.height - x.transform[5] }));
+  }, [...require('fs').readFileSync(await dl.path())]);
+  ok(salvato.filter(x => x.s === 'Servizio A bis').length === 1 && salvato.filter(x => /^Servizio A$/.test(x.s)).length === 0, 'nel PDF salvato la cella non è quella scritta (o c’è anche quella di prima): ' + JSON.stringify(salvato));
+  ok(salvato.every(x => x.y > k2.tab[1] && x.y < k2.tab[1] + k2.tab[3]), 'nel PDF salvato le celle non sono dentro la tabella: ' + JSON.stringify([salvato, k2.tab]));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › come in Word: togliendo un’immagine il testo della pagina dopo sale a riempire il fondo della pagina (il titolo con il suo testo) e Ctrl+Z lo rimette', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const s0 = await stato(), IMG0 = s0[0].find(x => x.k === 'IMG'), fondo0 = Math.max(...s0[0].map(x => x.bot)), titolo = s0[1][0];
+  ok(/^Art\. 3/.test(titolo?.t), 'la pagina 2 non comincia con il titolo: ' + JSON.stringify(s0[1].map(x => x.t)));
+  await page.mouse.click(...(await schermo(90, IMG0.y + IMG0.h / 2))); await page.waitForTimeout(300);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(600); await fermo(); await page.waitForTimeout(300); await fermo();
+  const s1 = await stato(), fondo1 = Math.max(...s1[0].map(x => x.bot)), su = s1[0].findIndex(x => /^Art\. 3/.test(x.t));
+  ok(su > 0 && s1[0].length > su + 1, 'il titolo della pagina 2 (con il suo testo) non è salito in fondo alla pagina 1: ' + JSON.stringify(s1[0].map(x => x.t.slice(0, 20))));
+  ok(fondo1 <= fondo0 + 8, 'il testo salito va oltre il fondo della pagina com’era: ' + JSON.stringify([fondo0, fondo1]));
+  ok(s1[1].length && Math.abs(s1[1][0].y - titolo.y) < 2, 'nella pagina 2 il testo rimasto non è salito in cima: ' + JSON.stringify([titolo.y, s1[1].map(x => [x.t.slice(0, 20), Math.round(x.y)])]));
+  ok(!sovrapposti(s1).length, 'dopo il riempimento qualcosa si sovrappone: ' + sovrapposti(s1));
+  // (il testo salito è tutto: quello della pagina 2 di prima, senza doppioni)
+  const tutto = s => s.flatMap(L => L.map(x => x.t)).join(' ').replace(/\s+/g, '').length;
+  ok(tutto(s1) === tutto(s0), 'del testo si è perso o è doppio: ' + JSON.stringify([tutto(s0), tutto(s1)]));
+  await page.screenshot({ path: '/tmp/riempi-pagina1.png' });
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(700); await fermo();
+  const s2 = await stato();
+  ok(/^Art\. 3/.test(s2[1][0]?.t) && !s2[0].some(x => /^Art\. 3/.test(x.t)) && s2[0].some(x => x.k === 'IMG'), 'Ctrl+Z non rimette l’immagine e il titolo nella pagina 2: ' + JSON.stringify([s2[0].map(x => x.k), s2[1].map(x => x.t.slice(0, 20))]));
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('Modifica › le miniature e la barra mostrano le pagine come sono con le modifiche; la pagina aggiunta ha il logo dell’intestazione e torna riaprendo con la matita', async b => {
@@ -2731,6 +2825,7 @@ test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» pr
     const F = ['Descrizione | Quantità | Prezzo | Importo', 'Tubo | 3 | 12,50 | 37,50', 'Vernice | 12 | 8,30 | 99,60', 'Lampada | 7 | 21,40 | 149,80', 'Filtro | 24 | 5,15 | 123,60'], con = (i, t) => F.map((x, j) => (j === i ? t : x));
     return {
       si: virgole(['Tubo | 125.50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Filtro | 48,00', 'Cemento | 2.310.40']), no: virgole(['Tubo | 125,50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12']), inglese: virgole(['Pipe | 125.50', 'Paint | 1.23', 'Lamp | 99.10', 'Costo | 48,00']),
+      lire: virgole([...['4.200.000', '918.300', '1.250.000', '77.410', '6.310.905', '504.110', '31.880', '2.000.000'].map(x => 'Somma | ' + x), 'Partite | 6. 680.024', 'Fondo | 504, 859,545', '5. 186 abitanti nel comune']), decimali: virgole(['Sale | 1,250', 'Olio | 3. 125', ...F]).slice(0, 2),
       giusta: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 500,81']), importo: conti(con(2, 'Vernice | 12 | 8,30 | 39,60')), prezzo: conti(con(3, 'Lampada | 7 | 27,40 | 149,80')), totale: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 560,81']),
       sconto: conti(['Tubo | 3 | 12,50 | 33,75', 'Vernice | 12 | 8,30 | 89,64', 'Lampada | 7 | 21,40 | 134,82', 'Filtro | 24 | 5,15 | 111,24']), bollo: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Bollo ||| 2,00', 'Totale ||| 502,81']), altro: conti(['12/03/2026 | 243 | 9 | 125,72', '13/03/2026 | 260 | 2 | 27,13', '14/03/2026 | 165 | 3 | 69,88', '15/03/2026 | 88 | 1 | 163,69']),
     };
@@ -2739,6 +2834,7 @@ test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» pr
   e(r.si, ['Tubo 125,50', 'Vernice 1.234,50', 'Lampada 99,10', 'Filtro 48,00', 'Cemento 2.310,40'], 'la virgola non torna da sola');
   e(r.no.slice(3), ['Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12'], 'orari e paragrafi cambiati');
   e(r.inglese.slice(0, 3), ['Pipe 125.50', 'Paint 1.23', 'Lamp 99.10'], 'una pagina scritta con i punti è cambiata');
+  e(r.lire.slice(-3), ['Partite 6.680.024', 'Fondo 504.859.545', '5. 186 abitanti nel comune'], 'importi interi in lire'); e(r.decimali, ['Sale 1,250', 'Olio 3. 125'], 'decimali presi per migliaia');
   e(r.giusta, [], 'conti giusti segnalati'); e(r.importo, [['39,60', '99,60']], 'importo sbagliato'); e(r.prezzo, [['27,40', '21,40']], 'prezzo sbagliato'); e(r.totale, [['560,81', '500,81']], 'totale sbagliato');
   e(r.sconto, [], 'con uno sconto'); e(r.altro, [], 'colonne che non si moltiplicano'); e(r.bollo, [], 'con un bollo in mezzo');
   ok(page.errs.length === 0, page.errs.join(' | '));
@@ -2767,6 +2863,45 @@ test('OCR e PDF in Excel › una fattura scansionata con due conti sbagliati: «
     const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-conto')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse')?.textContent, c.querySelector('.rv-conto').textContent].join(' | ')));
     ok(carte.join(' // ') === '39,60 | Forse: 99,60 | Così il conto torna: 12 × 8,30 = 99,60 // 1.081,14 | Forse: 1.031,14 | Così il conto torna: 845,20 + 185,94 = 1.031,14', `${id}: ${carte.join(' // ')}`);
     const c = page.locator('.rv-card', { has: page.locator('.rv-forse') }).first(); await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === '99,60', id + ': la proposta non entra nel campo');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
+    ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
+  }
+});
+test('OCR › estratti conto e IBAN: saldo riga per riga, totali e cifre di controllo; niente avvisi dove tutto torna', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const { sistemaNumeri } = await file360.carica('sistemaNumeri'), { numeriDaRivedere } = await file360.carica('numeriDaRivedere');
+    // colonne separate da «|»: la prima comincia a sinistra, le altre finiscono a destra sempre nello stesso punto
+    const riga = (t, y) => { const words = []; t.split('|').forEach((pezzo, i) => { const P = pezzo.trim().split(/\s+/).filter(Boolean), W = P.map(x => x.length * 14), tot = W.reduce((a, x) => a + x + 14, -14); let x = i ? 700 + i * 300 - tot : 100; P.forEach((text, j) => { words.push({ text, confidence: 95, bbox: { x0: x, y0: y, x1: x + W[j], y1: y + 28 } }); x += W[j] + 14; }); }); return { words, bbox: { x0: 100, y0: y, x1: 1800, y1: y + 28 } }; };
+    const pagina = L => L.map((t, i) => riga(t, 100 + i * 50)), prova = L => { const R = pagina(L); sistemaNumeri(R, {}); return { testo: R.map(l => l.words.map(w => w.text).join(' ')), dubbi: numeriDaRivedere(R, 1).map(d => [d.text, d.proposta, d.conto || '']) }; };
+    const C = ['Descrizione | Dare | Avere | Saldo', 'Saldo iniziale ||| 1.000,00', 'Bonifico | 250,00 || 750,00', 'Stipendio || 1.500,00 | 2.250,00', 'Prelievo | 100,00 || 2.150,00', 'Giroconto || 35,40 | 2.185,40', 'Totali | 350,00 | 1.535,40', 'Saldo finale ||| 2.185,40'], con = (L, i, t) => L.map((x, j) => (j === i ? t : x));
+    const S = ['Descrizione | Dare | Avere', 'Saldo iniziale || 1.000,00', 'Bonifico | 250,00', 'Stipendio || 1.500,00', 'Prelievo | 100,00', 'Giroconto || 35,40', 'Totali | 350,00 | 1.535,40', 'Saldo finale || 2.185,40'];
+    const I = t => { const x = prova(['Pagare entro il mese', t]); return [x.testo[1], ...x.dubbi.map(d => d.slice(0, 2))]; };
+    return {
+      giusto: prova(C).dubbi, saldo: prova(con(C, 3, 'Stipendio || 1.500,00 | 2.260,00')).dubbi, movimento: prova(con(C, 4, 'Prelievo | 180,00 || 2.150,00')).dubbi, totale: prova(con(C, 6, 'Totali | 850,00 | 1.535,40')).dubbi, recenti: prova([C[0], C[5], con(C, 4, 'Prelievo | 180,00 || 2.150,00')[4], C[3], C[2], C[1]]).dubbi,
+      senza: prova(S).dubbi, somma: prova(con(S, 4, 'Prelievo | 160,00')).dubbi, finale: prova(con(S, 7, 'Saldo finale || 2.135,40')).dubbi,
+      bilancio: prova(['Voce | 2024 | 2025 | 2026', 'Entrate | 613.451,41 | 0,00 | 0,00', 'Uscite | 613.451,41 | 0,00 | 0,00', 'Prestiti | 0,00 | 12,00 | 0,00', 'Equilibrio | 0,00 | 0,00 | 613.451,41']).dubbi, ibanInTabella: prova([...C, 'Gamma Srl IBAN IT60 X 05428 11101 000000123456']).dubbi,
+      intero: I('IBAN IT60 X054 2811 1010 0000 0123 456'), spezzato: I('IBAN IT60X0542811 101000000123456 grazie'), lettera: I('IBAN IT6O X054 2811 1010 0000 0I23 456.'), cifra: I('IBAN IT60 X 05428 11101 000000128456'), manca: I('versare su IT60 X054 2811 1010 0000 0123 45'), estero: I('IBAN DE89 3704 0044 0532 0130 00'), esteroNo: I('IBAN DE89 3704 0044 0532 0180 00'), anni: I('Anni 2019 2020 2021 2022 2023 2024 2025'),
+    };
+  });
+  const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`);
+  for (const k of ['giusto', 'senza', 'bilancio', 'ibanInTabella']) e(k, []);
+  e('saldo', [['2.260,00', '2.250,00', '750,00 + 1.500,00 = 2.250,00']]); e('movimento', [['180,00', '100,00', '2.250,00 − 100,00 = 2.150,00']]); e('recenti', [['180,00', '100,00', '2.250,00 − 100,00 = 2.150,00']]); e('totale', [['850,00', '350,00', 'la somma dei movimenti è 350,00']]);
+  e('somma', [['160,00', '100,00', 'la somma dei movimenti è 350,00']]); e('finale', [['2.135,40', '2.185,40', '1.000,00 − 350,00 + 1.535,40 = 2.185,40']]);
+  e('intero', ['IBAN IT60 X054 2811 1010 0000 0123 456']); e('spezzato', ['IBAN IT60X0542811101000000123456 grazie']); e('lettera', ['IBAN IT60 X054 2811 1010 0000 0123 456.']); e('estero', ['IBAN DE89 3704 0044 0532 0130 00']); e('anni', ['Anni 2019 2020 2021 2022 2023 2024 2025']);
+  e('cifra', ['IBAN IT60 X 05428 11101 000000128456', ['IT60 X 05428 11101 000000128456', 'IT60 X 05428 11101 000000123456']]); ok(r.manca[1]?.[0] === 'IT60 X054 2811 1010 0000 0123 45', 'manca: ' + JSON.stringify(r.manca)); e('esteroNo', ['IBAN DE89 3704 0044 0532 0180 00', ['DE89 3704 0044 0532 0180 00', null]]);
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {
+  // nella pagina il terzo saldo è 2.819,70 (è 2.619,70), «Pagamento con carta» 68,90 (è 63,90) e il secondo IBAN ha un 8 al posto di un 3
+  for (const [id, dev] of [['ocr', 'w320'], ['excel', 'desk1440']]) {
+    const { page } = await open(b, dev), F = require('path').join(__dirname, '..', 'bench', 'tools', 'estratto-conto.pdf');
+    await page.evaluate(i => { location.hash = i; }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
+    await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
+    await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-conto');
+    const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-forse')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse').textContent, c.querySelector('.rv-conto')?.textContent || ''].join(' | ')));
+    for (const x of ['2.819,70 | Forse: 2.619,70 | Così il conto torna: 2.769,70 − 150,00 = 2.619,70', '68,90 | Forse: 63,90 | Così il conto torna: 2.992,25 − 63,90 = 2.928,35', 'IT60 X054 2811 1010 0000 0128 456 | Forse: IT60 X054 2811 1010 0000 0123 456 | ']) ok(carte.includes(x), `${id}: manca «${x}» fra ${carte.join(' // ')}`);
+    ok(await page.evaluate(() => [...document.querySelectorAll('.rv-in,.rv-forse')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': l’IBAN o la proposta non si vedono interi');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
     ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
   }
@@ -3125,6 +3260,38 @@ test('Dalla home, uno strumento aperto subito: la barra in alto non resta con le
 });
 // ---------- PDF in Word: il documento prima di convertire ----------
 const foglioPronto = page => page.waitForFunction(() => document.querySelector('.xl-right .fw-pagina') && !document.querySelector('.xl-right [aria-busy]'), null, { timeout: 90000 });
+test('PDF in Word: l’opuscolo con le scritte chiare su un fondo pieno o su una foto resta com’è, senza tabelle inventate; nella rivista la colonnina a margine e il capolettera non entrano nelle frasi', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), bianco = rgb(1, 1, 1);
+  const a = d.addPage([595, 842]); a.drawRectangle({ x: 0, y: 0, width: 300, height: 842, color: rgb(0.93, 0.11, 0.14) }); a.drawText('Buone prassi', { x: 40, y: 740, size: 26, font: f, color: bianco });
+  const chiaro = ['Le problematiche che derivano da pratiche', 'scorrette nella movimentazione dei carichi', 'si sviluppano gradualmente nel tempo e', 'non vengono classificate come infortuni.']; chiaro.forEach((t, i) => a.drawText(t, { x: 40, y: 700 - i * 13, size: 10.5, font: f, color: bianco }));
+  ['Questi problemi non si limitano al lavoro', 'ma compromettono la vita quotidiana.'].forEach((t, i) => a.drawText(t, { x: 340, y: 700 - i * 13, size: 10.5, font: f }));
+  const r = d.addPage([595, 842]); r.drawText('D', { x: 150, y: 676, size: 40, font: f });
+  const corpo = ['engue è una malattia infettiva di origine virale tipica delle zone', 'tropicali trasmessa dalla zanzara, e la sua incidenza è cresciuta', 'notevolmente nell’ultimo ventennio passando da cinquecentomila casi']; corpo.forEach((t, i) => r.drawText(t, { x: 180, y: 700 - i * 12, size: 10.5, font: f }));
+  for (let i = 3; i < 26; i++) r.drawText('a quasi sette milioni, secondo i dati raccolti dai medici di famiglia nella nota ' + i, { x: 150, y: 700 - i * 12, size: 10.5, font: f });
+  for (let i = 0; i < 16; i++) r.drawText('margine stretto ' + i, { x: 40, y: 690 - i * 11, size: 7, font: f });
+  const { page } = await open(b, 'desk1280'), w = await inWord(page, Buffer.from(await d.save())), t = w.testo(w.xml);
+  ok(!/<w:tbl>/.test(w.xml), 'una tabella inventata'); ok(/Sfondo della pagina/.test(w.xml), 'l’opuscolo ha perso il suo sfondo');
+  ok(/pratiche scorrette nella movimentazione dei carichi si sviluppano/.test(t), 'il capoverso dell’opuscolo è spezzato: ' + t.slice(0, 400));
+  ok(/Dengue è una malattia/.test(t), 'il capolettera è staccato'); const c = w.par.find(p => /Dengue è una malattia/.test(p.t)); ok(c && !/margine/.test(c.t) && /margine stretto 15/.test(t), 'la colonnina a margine è finita nel testo: ' + c?.t.slice(0, 300));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Excel: intestazioni chiare su fasce scure, codici di dieci cifre, prezzi e ore col punto, griglia con meno linee che colonne', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), scuro = rgb(0.13, 0.13, 0.2);
+  const a = d.addPage([595, 842]), X = [40, 260, 350, 450, 530]; a.drawRectangle({ x: 36, y: 700, width: 530, height: 40, color: scuro }); ['Articolo', 'Codice', 'Prezzo', 'Tubo'].forEach((t, i) => a.drawText(t, { x: X[i], y: 715, size: 8, font: f, color: rgb(1, 1, 1) }));
+  a.drawRectangle({ x: 36, y: 670, width: 530, height: 26, color: rgb(0.43, 0.43, 0.43) }); ['Pannello piano in rotoli realizzato in polistirene espanso con grafite e accoppiato a una pellicola che riflette il calore', 'con funzione di freno al vapore, adatto al riscaldamento a pavimento'].forEach((t, i) => a.drawText(t, { x: 40, y: 686 - i * 10, size: 8, font: f, color: rgb(1, 1, 1) }));
+  [['Isolante 23 mm', '7747215718', '33.52', '1.050'], ['Isolante 38 mm', '7747215719', '37.52', '2.400'], ['Tubo multistrato', '7738331790', '28.69', '1.300'], ['Tubo reticolato', '7738331791', '25.77', '3.150']].forEach((L, i) => L.forEach((t, k) => a.drawText(t, { x: X[k], y: 650 - i * 16, size: 8, font: f })));
+  const o = d.addPage([595, 842]); [['501', '5.05', '12.34', '152.949'], ['502', '6.26', '19.10', '66.983'], ['503', '6.05', '9.00', '163.784'], ['505', '6.37', '14.33', '67.768'], ['507', '7.48', '15.20', '52.948']].forEach((L, i) => L.forEach((t, k) => o.drawText(t, { x: 60 + k * 110, y: 700 - i * 18, size: 9, font: f })));
+  const g = d.addPage([595, 842]); for (const y of [720, 700, 560]) g.drawLine({ start: { x: 50, y }, end: { x: 540, y }, thickness: 0.8 }); for (const x of [50, 200, 540]) g.drawLine({ start: { x, y: 560 }, end: { x, y: 720 }, thickness: 0.8 });
+  for (let i = 0; i < 7; i++) ['Provincia ' + 'ABCDEFG'[i], String(120 + i * 7), String(2300 + i * 11), String(45100 + i * 13)].forEach((t, k) => g.drawText(t, { x: [56, 240, 340, 440][k], y: 686 - i * 18, size: 9, font: f }));
+  const { page } = await open(b, 'desk1280'), R = await page.evaluate(async b64 => {
+    const { openPdf } = await file360.carica('openPdf'), { excelEngine } = await file360.carica('excelEngine'), D = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'p.pdf', { type: 'application/pdf' })), E = excelEngine(D, {}), out = [];
+    for (const p of [1, 2, 3]) { const L = await E.layoutOf(p); out.push(E.gridOf(L, { merge: true, content: 'all', types: true, geo: true }).rows.map(r => Array.from(r, c => (c && c.v !== '' ? c.v : null)).filter(v => v != null))); }
+    return out;
+  }, Buffer.from(await d.save()).toString('base64'));
+  const ha = (P, r, m) => ok(R[P].some(q => JSON.stringify(q) === JSON.stringify(r)), `${m}: ${JSON.stringify(R[P])}`);
+  ha(0, ['Articolo', 'Codice', 'Prezzo', 'Tubo'], 'intestazione'); ha(0, ['Isolante 23 mm', 7747215718, 33.52, 1050], 'codice o prezzo'); ha(1, [501, '5.05', '12.34', 152949], 'ore e migliaia'); ha(2, ['Provincia C', 134, 2322, 45126], 'numeri nella stessa cella');
+  ok(!page.errs.length, page.errs.join(' | '));
+});
 test('PDF in Word: accanto alla pagina c’è il documento Word vero, grande uguale; cambia con le scelte e con la pagina; convertito, il testo è lo stesso', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'word', ['contratto.pdf']); await foglioPronto(page);
   const testo = s => page.evaluate(q => document.querySelector(q).textContent.replace(/[\s\u200b]+/g, ' ').trim(), s), largo = () => page.evaluate(() => ['.xl-left .v-page', '.xl-right .fw-foglio'].map(s => document.querySelector(s).getBoundingClientRect().width));
@@ -3214,6 +3381,39 @@ test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Mi
     ok(await diventa(() => page.evaluate(() => document.querySelectorAll('.ms-m:not(.draft)').length === 1 && document.querySelectorAll('.ms-m circle').length === 3)), v + ': il percorso non è finito'); ok(!page.errs.length, page.errs.join(' | '));
   }
 });
+// tablet di traverso, da toccare: la pagina ha almeno il 35% dello schermo e comincia entro 240 px, e nessun comando resta fuori
+const tablet = (w, h) => async b => {
+  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
+  for (const id of ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'firme', 'conforme', 'misure']) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id); await page.waitForTimeout(300); const misura = () => page.evaluate(() => {
+      const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect()), c = q('.tool .ws-main canvas').sort((x, y) => y.width * y.height - x.width * x.height)[0], v = q('.tool .ws-main .v-scroll')[0]; if (!c || !v) return { area: 0, da: 999, fuori: [] };
+      const su = Math.max(c.top, v.top), giu = Math.min(c.bottom, v.bottom, innerHeight), lar = Math.min(c.right, v.right) - Math.max(c.left, v.left); const scorre = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX + getComputedStyle(x).overflowY)) return true; return false; };
+      const fuori = [...document.querySelectorAll('.tool button, .tool select, .tool input')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1); }).map(e => (e.title || e.innerText || e.className).slice(0, 30));
+      return { area: Math.round((giu - su) * lar / innerWidth / innerHeight * 100), da: Math.round(su), fuori }; });
+    let m; if (!(await diventa(async () => (m = await misura(), m.area >= 35 && m.da <= 240 && !m.fuori.length)))) male.push(id + ' ' + JSON.stringify(m));
+  }
+  ok(!male.length, male.join(' | ')); await page.evaluate(() => file360.Flow.go('annota')); const num = page.locator('.tool .v-pageno[role="button"]').filter({ visible: true }); ok(await diventa(async () => await num.count() === 1), 'il numero della pagina non si può toccare'); ok(await num.getAttribute('aria-expanded') === 'false', 'le miniature partono chiuse');
+  await num.tap(); ok(await diventa(() => page.locator('.tool .v-thumbs').isVisible()), 'toccando il numero della pagina le miniature non si aprono'); await num.tap(); ok(await diventa(async () => !(await page.locator('.tool .v-thumbs').isVisible())), 'le miniature non si richiudono');
+  await page.locator('.db-more').tap(); ok(await diventa(async () => /preferiti/i.test(await page.locator('.pm-list').innerText()) && /Segnala un problema/.test(await page.locator('.pm-list').innerText())), 'in «⋯» mancano i preferiti o la segnalazione'); await page.keyboard.press('Escape');
+  await page.locator('.topbar .menu-btn').tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('tablet di traverso (1024×768): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1024, 768));
+test('tablet di traverso (1180×820): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1180, 820));
+// accessibilità: ogni sezione con un documento aperto, chiaro e scuro, senza neanche una segnalazione di axe
+const accessibile = (v, w, h, k) => async b => {
+  const { page } = await open(b, v); await page.setViewportSize({ width: w, height: h }); await page.locator('.wb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.sl-vedi .v-canvas'); await page.evaluate(() => file360.Flow.go('visore')); await page.addScriptTag({ content: require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') });
+  const tutte = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-tool],[data-id]')].map(e => e.dataset.tool || e.dataset.id))]); ok(tutte.length >= 57, 'sezioni trovate: ' + tutte.length); const male = [];
+  const guarda = () => page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(x => x.id + ' ' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', '))));
+  for (const id of tutte.filter((_, i) => i % 2 === k)) {
+    await page.evaluate(i => { if (['ricette', 'attivita', 'progetti', 'compiti'].includes(i)) location.hash = '#' + i; else return file360.Flow.go(i); }, id).catch(() => 0); await page.waitForTimeout(600);
+    for (const t of ['light', 'dark']) { await page.evaluate(x => { document.documentElement.dataset.theme = x; }, t); let r; if (!(await diventa(async () => !(r = await guarda()).length, 5000))) male.push(`«${id}» ${t}: ${r.join('; ')}`); }
+  }
+  ok(!male.length, male.join(' | ').slice(0, 1500));
+};
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('iphone13', 390, 664, 0));
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('iphone13', 390, 664, 1));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('ipad', 1024, 768, 0));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('ipad', 1024, 768, 1));
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

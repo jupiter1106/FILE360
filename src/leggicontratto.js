@@ -779,7 +779,7 @@ export async function startLeggiContratto(stage, files = []) {
     chi = 'tutti',
     sel = null,
     info = '';
-  const main = h('div', { class: 'ws-main lc-main' }),
+  const main = h('div', { class: 'ws-main lc-main', tabindex: '0', role: 'region', 'aria-label': 'Lettura del contratto' }),
     side = h('div', { class: 'lc-side' });
   const SEV = { forte: ['bad', 'da cambiare'], medio: ['warn', 'da guardare'], info: ['', 'da sapere'] };
   const chip = (cls, t) => h('span', { class: 'au-chip ' + cls }, t);
@@ -825,7 +825,7 @@ export async function startLeggiContratto(stage, files = []) {
         if (!segnate.has(f.i) || ['forte', 'medio', 'info'].indexOf(x.sev) < ['forte', 'medio', 'info'].indexOf(segnate.get(f.i).sev)) segnate.set(f.i, x);
     return h(
       'div',
-      { class: 'lc-testo' },
+      { class: 'lc-testo', tabindex: '0', role: 'region', 'aria-label': 'Testo del contratto' },
       R.articoli.map(a =>
         h(
           'section',

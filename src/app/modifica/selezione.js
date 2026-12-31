@@ -14,7 +14,8 @@ export function modificaSelezione(md) {
   function refOfEl(el) {
     if (!el) return null;
     if (el.classList.contains('ln')) return 'b:' + el.dataset.key;
-    if (el.classList.contains('ob')) return 'o:' + el.dataset.key;
+    // (un'immagine del documento non si sceglie insieme ad altro: si prende da sola, gesti.js)
+    if (el.classList.contains('ob')) return el.dataset.ogg ? null : 'o:' + el.dataset.key;
     if (el.classList.contains('it') && el.dataset.id) {
       const r = md.find(el.dataset.id)?.it;
       if (r && r.type !== 'cover' && !r.inGrid) return 'i:' + r.id;

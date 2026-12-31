@@ -38,7 +38,24 @@ export function paroleFinte(img, data, { isWord = () => false } = {}) {
     const [su, giu] = lineaVerticale(img, w.bbox, Math.round(tipica * 1.6));
     return Math.min(su, giu) > 0.55 || (c < 85 && Math.max(su, giu) > 0.85);
   };
+  /* «3 .986,56», «0 3.07.2026»: la prima cifra di un numero, staccata dal resto. Nelle pagine fitte con i caratteri tutti larghi uguali le
+     cifre stanno in colonna una sotto l'altra e sembrano una linea; un filetto si legge «1», di rado altro */
+  const testa = w =>
+    /^-?\d$/.test(w.text.trim()) &&
+    alta(w) < tipica * 1.35 &&
+    alta(w) > tipica * 0.65 &&
+    tutte.some(d => {
+      const t = d.text.trim(),
+        gap = d.bbox.x0 - w.bbox.x1;
+      return (
+        gap > -tipica * 0.3 &&
+        gap < tipica * 0.9 &&
+        Math.abs(d.bbox.y1 - w.bbox.y1) < tipica * 0.4 &&
+        (/^[.,]\d/.test(t) || (!/[17]/.test(w.text) && /^\d/.test(t)))
+      );
+    });
   for (const w of tutte) {
+    if (testa(w)) continue;
     const c = w.confidence ?? 0,
       t = solo(w.text),
       n = (w.text.match(LETTERE) || []).length,

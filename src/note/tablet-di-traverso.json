@@ -1,0 +1,32 @@
+{
+  "nome": "Il tablet si apre",
+  "quando": "2026-12-31T23:43:50+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Con il tablet di traverso la pagina occupa circa metà dello schermo: prima, in Modifica e Oscura, ne aveva meno di un quinto.",
+      [
+        "modifica",
+        "oscura",
+        "misure"
+      ]
+    ],
+    [
+      "nuovo",
+      "Sul tablet tocca il numero della pagina per vedere tutte le pagine in piccolo, e toccalo di nuovo per nasconderle.",
+      [
+        "annota",
+        "firme"
+      ]
+    ],
+    [
+      "meglio",
+      "Sul tablet Modifica ha i comandi in cinque schede, come sul telefono. Preferiti e segnalazioni sono nel menu «⋯».",
+      "modifica"
+    ],
+    [
+      "meglio",
+      "Chi usa il lettore di schermo o la tastiera trova titoli in ordine e può scorrere ogni riquadro, in tutte le sezioni."
+    ]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "nome": "Schede allineate",
+  "quando": "2026-12-31T23:19:57+01:00",
+  "piccola": true,
+  "punti": [
+    ["corretto", "Chi guarda lo schermo di un collega e chiude la finestra può sempre rientrare da «Guarda»."],
+    [
+      "meglio",
+      "Sul telefono le schede degli strumenti sono tutte allineate e le scritte delle animazioni si leggono anche su iPhone SE."
+    ]
+  ]
+}

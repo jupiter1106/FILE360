@@ -555,7 +555,7 @@ export const Busy = {
     this.barEl = h('i');
     this.msgEl = h('div', { class: 'busy-msg' }, ' ');
     this.etaEl = h('div', { class: 'busy-eta', 'aria-live': 'off' });
-    this.titleEl = h('h3', {}, title);
+    this.titleEl = h('h3', { 'aria-level': '2' }, title);
     this.bgBtn = onBg
       ? h(
           'button',
