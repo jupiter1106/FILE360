@@ -213,14 +213,14 @@ export function contaRighe(p, { avail, font, forceFont, piu = 1 }) {
 
 /* celle: a capo contati con il carattere del Word, interlinea esatta che sta nella riga della tabella; una riga sola appena più larga
    della cella si stringe invece di andare a capo. Restituisce l'altezza della tabella con il corpo moltiplicato per k */
-export function altezzaTabella(t, k, { font, forceFont }) {
+export function altezzaTabella(t, k, { font, forceFont, pari = () => 1 }) {
   const rh = t.ys.slice(1).map((v, i) => v - t.ys[i]);
   for (const c of t.cells) {
     if (!c.paras?.length) continue;
     let righe = 0,
       fisso = 0;
     for (const cp of c.paras) {
-      const dentro = Math.max(6, c.x1 - c.x0 - 5.7 - (cp.bordo || 0) - (cp.inizio || 0)),
+      const dentro = Math.max(6, c.x1 - c.x0 - 5.7 - (cp.bordo || 0) - (cp.inizio || 0) - (cp.marker ? cp.rows[0].words[1].x0 - cp.rows[0].words[0].x0 : 0)),
         sz = cp.size * k,
         figure = cp.rows.flatMap(r => r.words.filter(w => w.img).map(w => w.img));
       const largo = cp.rows.map(r =>
@@ -230,13 +230,14 @@ export function altezzaTabella(t, k, { font, forceFont }) {
         ),
       );
       const piu = cp.rows.some(r => r.words.some(w => w.t && !carattereQui(forceFont || w.font || font))) ? 1.08 : 1;
-      cp.scale = 0;
+      const suo = pari(cp.rows[0].words.find(w => w.font)?.font);
+      cp.scale = suo < 0.97 ? Math.max(75, Math.floor(suo * 99)) : 0;
       let n = 1,
         x = 0;
       const lunga = w => (w.img ? w.img.x1 - w.img.x0 + 3 : textW(w.t || '', forceFont || w.font || font, (w.size || cp.size) * k, w.b, w.i) * piu),
         parola = Math.max(0, ...cp.rows.flatMap(r => r.words.filter(w => w.t).map(lunga)));
       // una parola più larga della cella si stringe: spezzata a metà non si legge
-      if (cp.rows.length > 1 && parola > dentro) cp.scale = Math.max(66, Math.floor((98 * dentro) / parola));
+      if (cp.rows.length > 1 && parola * (cp.scale / 100 || 1) > dentro) cp.scale = Math.max(66, Math.floor((98 * dentro) / parola));
       const stretta = cp.scale ? cp.scale / 100 : 1;
       cp.rows.forEach((r, i) => {
         const poi = cp.rows[i + 1]?.words[0];
@@ -249,7 +250,7 @@ export function altezzaTabella(t, k, { font, forceFont }) {
       });
       if (cp.rows.length === 1 && !figure.length) {
         const nat = largo[0] * piu;
-        if (nat > dentro) {
+        if (nat * stretta > dentro) {
           const s = Math.floor((98 * dentro) / nat);
           if (s >= 66) cp.scale = s;
           else n = Math.ceil(nat / dentro);

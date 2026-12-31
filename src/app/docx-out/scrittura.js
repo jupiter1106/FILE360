@@ -1,7 +1,23 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
+import { stringiScritte } from './modulo.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
-import { boxXml, fermate, layoutPage, paraXml, pezziColonna, picXml, rPr, shapeXml, sideBoxXml, snapColor, snapSizes, tw } from './paragrafi.js';
+import {
+  boxXml,
+  fermate,
+  layoutPage,
+  paraXml,
+  pezziColonna,
+  picXml,
+  rPr,
+  scritteXml,
+  seguitoDiPagina,
+  shapeXml,
+  sideBoxXml,
+  snapColor,
+  snapSizes,
+  tw,
+} from './paragrafi.js';
 import { tabelleLibere } from './tabelle-libere.js';
 import { JSZip, librerie } from '../librerie.js';
 import { TextStyle } from '../text-style.js';
@@ -64,7 +80,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   // corpo dalla larghezza delle parole: con il carattere giusto, una parola di 5-6 lettere misura il corpo meglio dell'altezza
   // delle lettere (pochi pixel). Vale solo se le due misure concordano (entro il 12%): con un carattere sbagliato resta l'altezza.
   for (const pg of pages)
-    for (const l of pg.lines) {
+    for (const l of pg.esatto ? [] : pg.lines) {
       const est = [];
       for (const w of l.words) {
         if (!w.font || !w.size || w.x1 == null || !/^\p{L}{4,}$/u.test(w.t || '')) continue;
@@ -134,7 +150,10 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   formati.forEach(fianchi);
   // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
   const stile = (w, size) =>
-    rPr({ b: w.b, i: w.i, color: snapColor(w.color), font: w.font || null, size: w.size || size }, { font: docFont, forceFont: font !== 'auto' ? font : null });
+    rPr(
+      { b: w.b, i: w.i, color: w.esatto ? w.color : snapColor(w.color), font: w.font || null, size: w.size || size },
+      { font: docFont, forceFont: font !== 'auto' ? font : null },
+    );
   const testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null,
     piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
   for (const o of formati) {
@@ -149,6 +168,18 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   const lineFactor = /times|georgia|garamond|cambria|book/i.test(docFont) ? 1.15 : /calibri/i.test(docFont) ? 1.22 : /courier/i.test(docFont) ? 1.13 : 1.15;
   const ctx = { media: [], imgN: 0, font: docFont, forceFont: font !== 'auto' ? font : null, lineFactor, kinds: {}, overlap, body, links: [] };
   const textW_ = W => textW(W.t, ctx.forceFont || W.font || docFont, W.size, W.b, W.i);
+  // quanto è largo nel PDF un carattere rispetto a quello con cui si scriverà
+  const proporzioni = new Map();
+  const proporzione = f => {
+    if (!f || proporzioni.has(f)) return proporzioni.get(f) ?? 1;
+    const q = [];
+    for (const pg of pages)
+      if (pg.esatto)
+        for (const l of pg.lines)
+          for (const w of l.words) if (w.font === f && !w.b && !w.i && q.length < 400 && /^\p{L}{5,}$/u.test(w.t || '')) q.push((w.x1 - w.x0) / textW_(w));
+    proporzioni.set(f, q.length >= 10 ? median(q) : 1);
+    return proporzioni.get(f);
+  };
   const xml = [];
   // interlinea, larghezza dei caratteri e numero di righe di un paragrafo largo `avail`
   const preparaTesto = (p, lay, avail) => {
@@ -185,6 +216,9 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       const room = k < p.rows.length - 1 ? r.x1 - r.x0 : Math.max(r.x1 - r.x0, avail - p.ind - (k === 0 ? p.first || 0 : 0));
       if (nat > 0) worst = Math.min(worst, room / nat);
     });
+    // il carattere qui manca e il suo sostituto è più largo: tutti i paragrafi si stringono allo stesso modo, non solo quelli pieni
+    const pari = proporzione(p.rows.flatMap(r => r.words).find(w => w.t && w.font)?.font);
+    if (pari < 0.97 && worst < 1.02) worst = clamp(worst, Math.max(0.75, pari - 0.04), pari);
     if (worst < 0.995) {
       const n = Math.max(1, median(p.rows.map(r => r.words.reduce((t, w) => t + (w.t ? w.t.length + 1 : 0), 0))));
       const lack = (1 - worst) * median(p.rows.map(r => r.x1 - r.x0)); // pt da recuperare sulla riga
@@ -256,7 +290,9 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     const avail = pw - mL - mR;
     // una pagina sorgente = una pagina Word: ogni pagina parte con un paragrafo di 1 pt che porta il salto pagina
     // e tiene ancorate (alla pagina, posizione originale) immagini e caselle di testo
-    const porta = pi > 0 || lay.floats.length || !lay.paras.length,
+    // se comincia con il seguito di una frase della pagina prima, il paragrafo resta uno solo: il salto pagina gli sta dentro
+    const seguito = pi > apre && seguitoDiPagina(lays[pi - 1].lay, lay) ? lays[pi - 1].lay.paras.at(-1) : null,
+      porta = !seguito && (pi > 0 || lay.floats.length || !lay.paras.length),
       y0 = mT + (porta ? 1 : 0);
     const destra = pw - mR - lay.R > 14 ? pw - mR - lay.R : 0;
     lay.paras.forEach(p => {
@@ -280,10 +316,11 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
           p.destra = 0;
           p.finoA = pw - mR;
         }
-        preparaTesto(p, lay, avail - destra);
+        if (seguito && p === lay.paras[0]) Object.assign(p, { ind: seguito.ind, first: 0, destra: seguito.destra, tabs: null, seguito });
+        preparaTesto(p, lay, avail - (p.destra || 0));
       } else if (p.kind === 'table') {
         // altezza prevista: righe della griglia, o il testo delle celle se è più alto
-        p.tHof = k => altezzaTabella(p.t, k, { font: docFont, forceFont: ctx.forceFont });
+        p.tHof = k => altezzaTabella(p.t, k, { font: docFont, forceFont: ctx.forceFont, pari: proporzione });
         p.tScale = 1;
         p.tH = p.tHof(1);
       }
@@ -300,15 +337,16 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       for (const p of lay.paras) {
         if (p.kind === 'text') {
           const sz = p.size || body;
-          p.lineH = Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
+          p.lineH = p.seguito ? p.seguito.lineH : Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
           // due colonne lette una dopo l'altra: le posizioni del PDF non valgono più, resta lo spazio fra un paragrafo e l'altro
           const inColonna = p.rows[0].colRemap && prec?.rows?.[0].colRemap;
-          p.before = inColonna ? Math.min(p.stacco || 0, p.lineH) * f : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
+          p.before = p.seguito ? 0 : inColonna ? Math.min(p.stacco || 0, p.lineH) * f : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
           y += p.before + p.righe * p.lineH;
           inPiu += (p.righeMax - p.righe) * p.lineH;
         } else if (p.kind === 'table') {
           p.before = Math.max(0, at(p.t.y0) - y);
-          y += p.before + p.tH + 6;
+          p.ultima = p === lay.paras.at(-1); // in fondo alla pagina il paragrafo dopo la tabella non deve prendere posto
+          y += p.before + p.tH + (p.ultima ? 1 : 6);
         } else if (p.kind === 'img') {
           const im = p.images[0];
           p.before = Math.max(0, at(im.top) - y);
@@ -326,6 +364,19 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         p.tScale = +(p.tScale - 0.05).toFixed(2);
         p.tH = p.tHof(p.tScale);
       }
+    // due colonne lette una dopo l'altra riempiono la pagina più di prima: il testo si rimpicciolisce appena (fino all'88%)
+    for (let k = 1; plan() > limit && k > 0.88 && !tabs.length;) {
+      const poi = k - 0.02;
+      for (const p of lay.paras)
+        if (p.kind === 'text') {
+          for (const w of p.rows.flatMap(r => r.words)) if (w.size) w.size *= poi / k;
+          p.size *= poi / k;
+          p.scale = p.condense = 0;
+          preparaTesto(p, lay, avail - (p.destra || 0));
+          p.lineH0 = Math.min(p.lineH0, p.size * 1.15);
+        }
+      k = poi;
+    }
     // infine le figure nel flusso: un poco più piccole (fino al 75%) piuttosto che da sole nella pagina dopo
     const figure = lay.paras.filter(p => p.fermo != null);
     while (figure.length && plan() > limit && (figure[0].quanto || 1) > 0.76) for (const p of figure) p.quanto = (p.quanto || 1) - 0.03;
@@ -334,20 +385,28 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         const im = p.images[0];
         p.images = [{ ...im, x1: im.x0 + (im.x1 - im.x0) * p.quanto, bottom: im.top + (im.bottom - im.top) * p.quanto }];
       }
-    if (porta) {
+    if (porta || seguito) {
       const fl = lay.floats
         .map(im => {
-          const dy = im.fisso || im.box ? 0 : at(im.rif ?? im.top) - (im.rif ?? im.top);
+          // (quello che sta sotto a tutto il testo resta in fondo alla pagina)
+          const dy = im.fisso || im.box || im.top > lay.bottom ? 0 : at(im.rif ?? im.top) - (im.rif ?? im.top);
           if (im.riquadro) return riquadroXml(im, dy);
           const g = { ...im, top: im.top + dy, bottom: im.bottom + dy, rows0: im.top };
+          if (im.kind === 'Scritta del modulo') stringiScritte(im, docFont, ctx.forceFont);
           return im.box ? boxXml(g, ctx) : im.side ? sideBoxXml(g, ctx) : picXml(g, { x: g.x0 + (ctx.dx || 0), y: g.top }, ctx);
         })
         .join('');
-      xml.push(
-        `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
-      );
+      if (seguito) {
+        const unito = xml.pop(),
+          stacco = /[-\u00AD]$/.test(seguito.rows.at(-1).words.at(-1).t || '') ? '' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>';
+        xml.push(`${unito.slice(0, -'</w:p>'.length)}${stacco}<w:r><w:br w:type="page"/></w:r>${fl}${scritteXml(lay.paras[0], ctx)}</w:p>`);
+      } else
+        xml.push(
+          `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
+        );
     }
     for (const p of lay.paras) {
+      if (p.seguito) continue; // già scritto, in fondo alla pagina prima
       if (p.kind === 'table' && p.before > 1)
         xml.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(p.before)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`);
       xml.push(paraXml(p, ctx));
@@ -625,9 +684,10 @@ function tablePara(t) {
       prev = null;
     for (const r of rows) {
       const size = median(r.words.map(w => w.size || 10)) || 10;
-      if (cur && prev && r.base - prev.base < size * 1.8) cur.rows.push(r);
+      const voce = !!r.words[0].bullet && r.words.length > 1;
+      if (cur && prev && !voce && r.base - prev.base < size * 1.8) cur.rows.push(r);
       else {
-        cur = { rows: [r], size };
+        cur = { rows: [r], size, marker: voce };
         c.paras.push(cur);
       }
       prev = r;

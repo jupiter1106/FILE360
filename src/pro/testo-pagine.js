@@ -213,5 +213,5 @@ export const PageText = (() => {
       { fnArray } = await (await pdfjs.getPage(p)).getOperatorList();
     return fnArray.some(f => f === O.constructPath || f === O.shadingFill || (f >= O.paintFormXObjectBegin && f !== O.paintFormXObjectEnd)) ? 'tutta' : '';
   }
-  return { kind, boxes, covered, letters, sopraScansione, daLeggere };
+  return { kind, boxes, covered, letters, sopraScansione, imageZones, daLeggere };
 })();

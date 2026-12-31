@@ -69,6 +69,24 @@ def pagine(pdf):
     return out
 
 
+def a_capo_voluto(pg, a, b):
+    """chi ha scritto è andato a capo apposta? Nel PDF la riga che finisce come `a` è corta (la prima parola di `b` ci sarebbe stata), o
+    sotto c'è una riga vuota"""
+    fine, inizio = a.split()[-2:], b.split()[0]
+    pulite = lambda ws: [w.strip('.,;:()[]«»"“”') for w in ws]
+    trovate = [(q, r) for q in pg for bl in q['blocchi'] for r in bl if pulite([w[0] for w in r[-2:]]) == pulite(fine)]
+    if not trovate:
+        return False
+    for q, r in trovate:
+        x0, y, x1, alta = r[0][1], r[-1][2], r[-1][3], r[-1][4] - r[-1][2]
+        vicine = [z for bl in q['blocchi'] for z in bl if abs(z[0][2] - y) < alta * 10 and min(z[-1][3], x1) - max(z[0][1], x0) > (x1 - x0) * 0.5]
+        lettera = (x1 - x0) / max(1, len(' '.join(w[0] for w in r)))
+        sotto = min((z[0][2] - y for z in vicine if z[0][2] - y > alta * 0.5), default=0)
+        if x1 + lettera * (len(inizio) + 2) > max(z[-1][3] for z in vicine) and sotto < alta * 1.7:
+            return False
+    return True
+
+
 def coppie(seqs):
     return [(a, b) for s in seqs for a, b in zip(s, s[1:])]
 
@@ -110,7 +128,8 @@ PAGINA = '\x01'  # il posto del numero di pagina in un'intestazione o in un piè
 
 
 def testo_docx(f):
-    """capoversi del documento: (testo, dentro una tabella?), con intestazioni e piè di pagina"""
+    """capoversi del documento: (testo, dentro una tabella?, file, comincia da sé?), con intestazioni e piè di pagina.
+    Comincia da sé una voce di elenco (il segno lo scrive Word) o una riga aperta da una figura: non è il seguito della riga prima"""
     out = []
     with zipfile.ZipFile(f) as z:
         nomi = ['word/document.xml'] + sorted(n for n in z.namelist() if re.match(r'word/(header|footer|footnotes|endnotes)\d*\.xml', n))
@@ -121,10 +140,12 @@ def testo_docx(f):
                 if e.tag.endswith('}Fallback'):
                     return
                 if e.tag == W + 'p':
-                    t = []
+                    t, da_se = [], [e.find(W + 'pPr/' + W + 'numPr') is not None]
 
                     def pezzi(x):
                         for c in x:
+                            if c.tag in (W + 'drawing', W + 'pict') and not ''.join(t).strip():
+                                da_se[0] = da_se[0] or c.find('.//' + W + 'txbxContent') is None
                             if c.tag in (W + 'p', W + 'tbl'):
                                 visita(c, tab)
                             elif c.tag.endswith('}Fallback'):
@@ -141,7 +162,7 @@ def testo_docx(f):
                                 pezzi(c)
 
                     pezzi(e)
-                    out.append((''.join(t), tab, n))
+                    out.append((''.join(t), tab, n, da_se[0]))
                     return
                 for c in e:
                     visita(c, tab or e.tag == W + 'tbl')
@@ -161,10 +182,11 @@ def misura_word(p, f, pdf, pdf_word):
     with zipfile.ZipFile(f) as z:
         doc = z.read('word/document.xml').decode()
     primo = int((re.search(r'<w:pgNumType w:start="(\d+)"', doc) or [0, 1])[1])
-    ripetuti = ' '.join(t for t, _, n in cap if n != 'word/document.xml')
-    lette = parole(' '.join([t for t, _, n in cap if n == 'word/document.xml'] + [ripetuti.replace(PAGINA, str(primo + i)) for i in range('<w:titlePg/>' in doc, len(pg))]))
-    corpo = [t.strip() for t, tab, n in cap if not tab and n == 'word/document.xml' and len(t.split()) >= 3]
-    rotti = sum(1 for a, b in zip(corpo, corpo[1:]) if len(a.split()) >= 5 and not re.search(r'[.:;!?»")\]]$', a) and re.match(r'[a-zà-ù]', b))
+    ripetuti = ' '.join(t for t, _, n, _ in cap if n != 'word/document.xml')
+    lette = parole(' '.join([t for t, _, n, _ in cap if n == 'word/document.xml'] + [ripetuti.replace(PAGINA, str(primo + i)) for i in range('<w:titlePg/>' in doc, len(pg))]))
+    corpo = [(t.strip(), da_se) for t, tab, n, da_se in cap if not tab and n == 'word/document.xml' and len(t.split()) >= 3]
+    rotti = sum(1 for (a, _), (b, da_se) in zip(corpo, corpo[1:]) if not da_se and len(a.split()) >= 5 and not re.search(r'[.:;!?»")\]]$', a) and re.match(r'[a-zà-ù]', b)
+                and not a_capo_voluto(pg, a, b))
     m = {'parole': quota(vere, lette), 'inutili': 1 - quota(lette, vere), 'ordine': quota(coppie(seqs), coppie([lette])), 'spezzati': rotti / max(1, len(corpo))}
     if pdf_word and pdf_word.exists():
         n = subprocess.run(['pdfinfo', str(pdf_word)], capture_output=True, text=True).stdout

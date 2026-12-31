@@ -342,10 +342,10 @@ export const ExcelKit = (() => {
     const s = [...a].sort((x, y) => x - y);
     return s[s.length >> 1];
   };
-  const NUM_LIKE = /^[-+−–(]?\s?(?:€\s?)?[\d][\d.,' ]*\d?(?:\s?%)?\)?-?$|^[-+−–(]?\d+[.,]?\d*\)?-?$/;
+  const NUM_LIKE = /^[-+−–(]?\s?(?:[€£$]\s?)?[\d][\d.,' ]*\d?(?:\s?%)?\)?-?$|^[-+−–(]?\d+[.,]?\d*\)?-?$/;
   const isNumLike = t => {
     t = String(t).trim();
-    return /\d/.test(t) && NUM_LIKE.test(t) && !/[a-z]/i.test(t.replace(/€/g, ''));
+    return /\d/.test(t) && NUM_LIKE.test(t) && !/[a-z]/i.test(t.replace(/[€£$]/g, ''));
   };
   const DATE = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})$/;
   const isDateLike = t => DATE.test(String(t).trim());
@@ -395,7 +395,7 @@ export const ExcelKit = (() => {
         return { t: 'd', v: serial(y, m, d), fmt: dm[3].length === 2 ? 'dd/mm/yy' : 'dd/mm/yyyy', shown: raw };
       return txt;
     }
-    let t = raw.replace(/^(?:€|eur|euro)\s*/i, '').replace(/\s*(?:€|eur|euro)$/i, '');
+    let t = raw.replace(/^(?:[€£$]|eur|euro)\s*/i, '').replace(/\s*(?:[€£$]|eur|euro)$/i, '');
     let neg = false;
     if (/^\(.*\)$/.test(t)) {
       neg = true;
@@ -405,7 +405,7 @@ export const ExcelKit = (() => {
       neg = !neg;
       t = t.replace(/^[-−–]\s?/, '');
     } else if (/^\+\s?/.test(t)) t = t.replace(/^\+\s?/, '');
-    t = t.replace(/^(?:€|eur)\s*/i, '');
+    t = t.replace(/^(?:[€£$]|eur)\s*/i, '');
     if (/\s?[-−–]$/.test(t)) {
       neg = !neg;
       t = t.replace(/\s?[-−–]$/, '');
@@ -435,7 +435,9 @@ export const ExcelKit = (() => {
       v = v / 100;
       fmt = '0' + (fp ? '.' + '0'.repeat(Math.min(fp.length, 6)) : '') + '%';
     }
-    if (/€|\beur(o)?\b/i.test(raw) && !pct) fmt = (fmt || '#,##0') + ' "€"';
+    // la valuta resta nel formato della cella (le lire dei documenti vecchi sono scritte «£»)
+    const valuta = /€|\beur(o)?\b/i.test(raw) ? '€' : (/[£$]/.exec(raw) || [''])[0];
+    if (valuta && !pct) fmt = `${fmt || '#,##0'} "${valuta}"`;
     if (neg && fmt) fmt = `${fmt};-${fmt}`;
     return { t: 'n', v: Math.round(v * 1e10) / 1e10, fmt, shown: raw };
   }

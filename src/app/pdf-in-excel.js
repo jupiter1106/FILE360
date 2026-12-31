@@ -215,8 +215,8 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
           .map(p => gridOf(layouts.get(p), { ...st, content: 'tables', geo: false }, locale))
           .filter(g => g.nTables && g.rows.some(r => r.some(Boolean)));
         if (tg.length) {
-          // solo righe di tabella: almeno due celle, nessuna frase lunga (quella è testo), in sequenze di almeno due righe
-          const prose = c => c && c.t === 's' && (String(c.v).length > 40 || String(c.v).trim().split(/\s+/).length >= 6);
+          // solo righe di tabella: almeno due celle, nessuna frase lunga (quella è testo; «da € 18.809 a € 25.044» no), in sequenze di almeno due righe
+          const prose = c => c && c.t === 's' && (String(c.v).length > 40 || (String(c.v).match(/\p{L}{2,}/gu) || []).length >= 6);
           const rowOk = r => r.filter(Boolean).length >= 2 && !r.some(prose);
           const onlyTables = rows => {
             const out = [];

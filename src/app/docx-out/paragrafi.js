@@ -4,6 +4,23 @@ import { OCRFix } from '../ocr-regioni.js';
 /* DocxOut: da righe a paragrafi, colori di Word, caselle di testo, dimensioni */
 /* ---------- da righe a paragrafi ---------- */
 // line: { x0, x1, top, bottom, base, size, words: [{ t, x0, x1, b, i, u, st, color, hl, font, size, glue }] }   (pt)
+/* la riga di una colonna ha il suo corpo e la sua linea di base: nella riga intera contavano anche quelli dell'altra colonna */
+function altezze(ws, l) {
+  const base = median(ws.map(w => w.base).filter(v => v != null)),
+    size = median(ws.map(w => w.size).filter(Boolean));
+  return base == null || !size ? {} : { base, size, top: l.top + base - l.base, bottom: l.bottom + base - l.base };
+}
+
+/* note a piè di colonna: le ultime righe, più piccole del testo e staccate da quello che sta sopra */
+function noteInFondo(col) {
+  const corpo = median(col.map(p => p.size)),
+    ps = [...col].sort((a, b) => a.top - b.top);
+  let k = ps.length;
+  while (k > 0 && ps[k - 1].size < corpo * 0.97) k--;
+  while (k < ps.length && k > 0 && ps[k].top - ps[k - 1].bottom < ps[k].size * 0.5) k++;
+  return k > ps.length / 2 && ps.length - k <= 14 ? ps.slice(k) : [];
+}
+
 /* testo su due colonne: si trova lo spazio verticale vuoto fra le colonne, ogni riga si divide in parte sinistra e destra
      e, in ogni fascia a due colonne, si legge prima tutta la colonna di sinistra e poi quella di destra (prima le righe
      delle due colonne finivano alternate nello stesso paragrafo). Ogni colonna si riporta sulla larghezza della pagina:
@@ -30,7 +47,8 @@ function splitColumns(lines) {
       }
       const L = l.words.filter(w => w.x1 <= x),
         R = l.words.filter(w => w.x0 >= x);
-      if (!L.length || !R.length) continue;
+      // (il numero di un elenco davanti alla sua riga non è una colonna)
+      if (!L.length || !R.length || (L.length === 1 && NUMERO.test(L[0].t || ''))) continue;
       const da = Math.min(...R.map(w => w.x0)),
         largo = da - Math.max(...L.map(w => w.x1));
       if (largo > l.size * 1.2) gap++;
@@ -64,9 +82,17 @@ function splitColumns(lines) {
       [L, 0],
       [R, 1],
     ])
-      if (ws.length) parts.push({ ...l, words: ws, x0: Math.min(...ws.map(w => w.x0)), x1: Math.max(...ws.map(w => w.x1)), col: c });
+      if (ws.length) parts.push({ ...l, ...altezze(ws, l), words: ws, x0: Math.min(...ws.map(w => w.x0)), x1: Math.max(...ws.map(w => w.x1)), col: c });
   }
   parts.sort((p, q) => p.top - q.top || p.x0 - q.x0);
+  // testo vero su due colonne (righe lunghe quasi quanto la colonna): uno spazio bianco alla stessa altezza a sinistra e a destra non
+  // è una fascia nuova, si continua a leggere la colonna. Nei moduli e nelle firme invece ogni gruppo di righe si legge da sé
+  const scritta = c => {
+    const ps = parts.filter(p => p.col === c),
+      w = ps.length && Math.max(...ps.map(p => p.x1)) - Math.min(...ps.map(p => p.x0));
+    return ps.length >= 8 && median(ps.map(p => p.x1 - p.x0)) > w * 0.7 && median(ps.map(p => p.words.length)) >= 4;
+  };
+  const prosa = scritta(0) && scritta(1);
   // fasce: righe di colonna consecutive (una riga piena chiude la fascia)
   const out = [];
   let band = [];
@@ -88,8 +114,26 @@ function splitColumns(lines) {
           f = x => full0 + (x - c0) * k;
         return { ...p, x0: f(p.x0), x1: f(p.x1), words: p.words.map(w => ({ ...w, x0: f(w.x0), x1: f(w.x1) })), colRemap: true, colK: k };
       };
-      for (const p of left) out.push({ ...remap(p, cL0, cL1), ord: p.top });
-      for (const p of right) out.push({ ...remap(p, cR0, cR1), ord: bBot + 0.001 * (p.top - bTop + 1) });
+      // le note in fondo a una colonna vanno dopo tutto il testo: la frase che passa all'altra colonna resta intera
+      const noteS = prosa ? noteInFondo(left) : [],
+        noteD = noteS.length ? noteInFondo(right) : [];
+      const metti = (ps, c0, c1, giro) => {
+        for (const p of ps) out.push({ ...remap(p, c0, c1), ord: giro ? bBot + 0.2 * giro + 1e-4 * (p.top - bTop) : p.top });
+      };
+      metti(
+        left.filter(p => !noteS.includes(p)),
+        cL0,
+        cL1,
+        0,
+      );
+      metti(
+        right.filter(p => !noteD.includes(p)),
+        cR0,
+        cR1,
+        1,
+      );
+      metti(noteS, cL0, cL1, 2);
+      metti(noteD, cR0, cR1, 3);
     } else for (const p of band) out.push(p.col == null ? p : { ...p, col: null });
     band = [];
   };
@@ -100,33 +144,44 @@ function splitColumns(lines) {
       continue;
     }
     const last = band[band.length - 1];
-    if (last && p.top - Math.max(...band.map(q => q.bottom)) > Math.min(p.size, last.size) * 1.8) flush();
+    if (last && !prosa && p.top - Math.max(...band.map(q => q.bottom)) > Math.min(p.size, last.size) * 1.8) flush();
     band.push(p);
   }
   flush();
   return out;
 }
 
-/* richiami di nota e apici («(3)») letti come righe a sé: tornano nella riga in cui stanno */
+/* richiami di nota e apici («(3)», «m²») letti come righe a sé: tornano nella riga in cui stanno, scritti come apici */
 function apici(lines) {
-  const piccola = l => l.words.length === 1 && !l.words[0].img && (l.words[0].t || '').length <= 5;
+  const corpo = median(lines.map(l => l.size)) || 10;
+  const piccola = l => l.words.every(w => !w.img && (w.t || '').length <= 5) && (l.words.length === 1 || l.size < corpo * 0.8);
   const out = lines.filter(l => !piccola(l));
   for (const l of lines.filter(piccola)) {
-    const w = l.words[0];
-    const o = out.find(
-      o =>
-        w.x1 > o.x0 - o.size &&
-        w.x0 < o.x1 + o.size &&
-        l.base < o.base + o.size * 0.3 &&
-        l.base > o.base - o.size * 0.7 &&
-        !o.words.some(q => Math.min(q.x1, w.x1) - Math.max(q.x0, w.x0) > 1.5),
-    );
-    if (!o) {
-      out.push(l);
-      continue;
+    const resto = [];
+    for (const w of l.words) {
+      const o = out.find(
+        o =>
+          w.x1 > o.x0 - o.size &&
+          w.x0 < o.x1 + o.size &&
+          l.base < o.base + o.size * 0.3 &&
+          l.base > o.base - o.size * 0.7 &&
+          !o.words.some(q => Math.min(q.x1, w.x1) - Math.max(q.x0, w.x0) > 1.5),
+      );
+      if (!o) {
+        resto.push(w);
+        continue;
+      }
+      const words = [...o.words, w].sort((a, b) => a.x0 - b.x0),
+        k = words.indexOf(w),
+        prima = words[k - 1],
+        dopo = words[k + 1],
+        stretto = o.size * 0.16;
+      if ((w.size || l.size) < o.size * 0.8 && l.base < o.base - o.size * 0.15) Object.assign(w, { apice: true, size: prima?.size || dopo?.size || o.size });
+      if (prima && w.x0 - prima.x1 < stretto) prima.glue = true;
+      if (dopo && dopo.x0 - w.x1 < stretto) w.glue = true;
+      out[out.indexOf(o)] = { ...o, words, x0: Math.min(o.x0, w.x0), x1: Math.max(o.x1, w.x1) };
     }
-    const words = [...o.words, w].sort((a, b) => a.x0 - b.x0);
-    out[out.indexOf(o)] = { ...o, words, x0: Math.min(o.x0, w.x0), x1: Math.max(o.x1, w.x1) };
+    if (resto.length) out.push(resto.length === l.words.length ? l : { ...l, words: resto, x0: resto[0].x0, x1: resto.at(-1).x1 });
   }
   return out;
 }
@@ -321,7 +376,10 @@ export function layoutPage(lines, images, tables, opts = {}) {
     if (d > body * 0.9 && d < body * 2.4) pitches.push(d);
   }
   const pitch = median(pitches) || body * 1.3;
+  // una figura subito a sinistra, sulla stessa riga («[casella] per i campi digitabili»): il testo comincia lì, non è centrato
+  const accanto = r => floats.some(im => !im.side && im.x1 <= r.x0 + 2 && r.x0 - im.x1 < body * 3 && im.top < r.base && im.bottom > r.top);
   const alignOf = r => {
+    if (accanto(r)) return 'left';
     const cx = (r.x0 + r.x1) / 2,
       mid = (L + R) / 2;
     if (r.x0 > L + BW * 0.06 && r.x1 < R - BW * 0.06 && Math.abs(cx - mid) < BW * 0.05) return 'center';
@@ -371,14 +429,15 @@ export function layoutPage(lines, images, tables, opts = {}) {
     const r = it.r;
     const gap = prevBase == null ? null : r.base - prevBase;
     const last = cur && cur.rows[cur.rows.length - 1];
+    const cambio = !!last?.colRemap && last.col === 0 && r.col === 1; // la frase passa in cima alla colonna di destra
     // il corpo rientrato di un elenco («(4) …») può sembrare centrato: conta il rientro del paragrafo in corso
     const rientro = cur?.align === 'left' && (cur.textStart ?? cur.rows[1]?.x0);
-    const al = rientro && Math.abs(r.x0 - rientro) < BW * 0.015 && gap <= pitch * 1.3 ? 'left' : alignOf(r);
+    const al = rientro && Math.abs(r.x0 - rientro) < BW * 0.015 && (cambio || gap <= pitch * 1.3) ? 'left' : alignOf(r);
     // bordo destro della colonna in quel punto: la riga più lunga lì intorno
     const seguito =
       last &&
       pezziColonna(r).length < 2 &&
-      Math.abs(gap - pitch) < pitch * 0.35 &&
+      (cambio || Math.abs(gap - pitch) < pitch * 0.35) &&
       continua(last, r, Math.max(...rows.filter(q => Math.abs(q.base - r.base) < pitch * 6 && !!q.colRemap === !!r.colRemap).map(q => Math.min(q.x1, R))), BW);
     const join =
       cur &&
@@ -386,11 +445,20 @@ export function layoutPage(lines, images, tables, opts = {}) {
       cur.align !== 'right' &&
       al === 'left' &&
       gap != null &&
-      gap <= pitch * 1.3 &&
-      gap > 0 &&
+      (cambio ? seguito : gap <= pitch * 1.3 && gap > 0) &&
       (seguito || last.x1 >= R - BW * 0.14 * (last.colK || 1)) &&
       Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
       !startsBullet(r) &&
+      // sotto una voce di elenco finita, una riga che torna al margine è un paragrafo nuovo
+      !(cur.textStart != null && r.x0 < cur.textStart - r.size * 0.5 && /[.:;]$/.test(last.words.at(-1)?.t || '')) &&
+      // frase finita al margine e maiuscola rientrata: comincia un altro capoverso, anche se la riga di sopra era piena
+      !(
+        cur.rows.length > 1 &&
+        r.x0 - last.x0 > r.size * 0.8 &&
+        r.x0 - last.x0 < BW * 0.15 &&
+        /[.:;!?][»”")]*$/.test(last.words.at(-1)?.t || '') &&
+        /^[«“"(]*\p{Lu}/u.test(r.words[0]?.t || '')
+      ) &&
       pezziColonna(r).length < 2 &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
@@ -424,7 +492,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
       p.ind = Math.max(0, second - L);
       p.first = rs[0].x0 - L - p.ind;
       const ds = [];
-      for (let i = 1; i < rs.length; i++) ds.push(rs[i].base - rs[i - 1].base);
+      for (let i = 1; i < rs.length; i++) if (rs[i].base > rs[i - 1].base) ds.push(rs[i].base - rs[i - 1].base);
       p.pitch = median(ds);
     } else {
       p.ind = p.align === 'left' ? Math.max(0, rs[0].x0 - L) : 0;
@@ -516,8 +584,13 @@ export function snapColor(h) {
   return best;
 }
 
-function snapHL(h) {
+function snapHL(h, esatto) {
   if (!h) return null;
+  // colore letto dal file: un evidenziatore di Word solo se è proprio quello
+  if (esatto) {
+    const pari = Object.entries(HL).find(([, c]) => dist(h, c) < 40);
+    return pari ? { name: pari[0] } : { fill: h };
+  }
   // la carta stampata o scansionata schiarisce: si confronta la tinta, non la luminosità
   const [r, g, b] = rgbOf(h),
     mx = Math.max(r, g, b) || 1,
@@ -557,11 +630,12 @@ export function rPr(f, ctx) {
     (f.hl?.name ? `<w:highlight w:val="${f.hl.name}"/>` : '') +
     (f.u ? '<w:u w:val="single"/>' : '') +
     (f.hl && !f.hl.name ? `<w:shd w:val="clear" w:color="auto" w:fill="${f.hl.fill}"/>` : '') +
+    (f.apice ? '<w:vertAlign w:val="superscript"/>' : '') +
     '</w:rPr>'
   );
 }
 
-const keyOf = f => [f.b, f.i, f.u, f.st, f.color, f.hl?.name || f.hl?.fill, f.font, f.size, f.link || ''].join('|');
+const keyOf = f => [f.b, f.i, f.u, f.st, f.color, f.hl?.name || f.hl?.fill, f.font, f.size, f.link || '', !!f.apice].join('|');
 
 function runsXml(rows, size, ctx) {
   const out = [];
@@ -592,11 +666,12 @@ function runsXml(rows, size, ctx) {
     i: !!w.i,
     u: !!w.u,
     st: !!w.st,
-    color: snapColor(w.color),
-    hl: snapHL(w.hl),
+    color: w.esatto ? w.color : snapColor(w.color),
+    hl: snapHL(w.hl, w.esatto),
     font: w.font || null,
     size: w.size || size,
     link: w.link || null,
+    apice: !!w.apice,
   });
   const sameHL = (a, b) => a && b && (a.name || a.fill) === (b.name || b.fill);
   const between = (a, b) => ({
@@ -693,7 +768,8 @@ export function paraXml(p, ctx) {
       `<w:ind w:left="${tw(p.ind || 0)}"${p.destra ? ` w:right="${tw(p.destra)}"` : ''}${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
     );
   if (p.align && p.align !== 'left') ppr.push(`<w:jc w:val="${p.align}"/>`);
-  if (p.size) ppr.push(`<w:rPr><w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
+  const segno = p.list && p.marker?.color ? `<w:color w:val="${p.marker.color}"/>` : ''; // il segno dell'elenco prende il colore da qui
+  if (p.size) ppr.push(`<w:rPr>${segno}<w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
   if (p.kind === 'img') return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${p.images.map(im => picXml(im, null, ctx)).join('')}</w:p>`;
   {
     const ws = p.rows.flatMap(r => r.words.filter(w => w.t)),
@@ -717,11 +793,34 @@ export function paraXml(p, ctx) {
       ctx.headings = (ctx.headings || 0) + 1;
     }
   }
+  return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${scritteXml(p, ctx)}</w:p>`;
+}
+/* il testo di un paragrafo, con i suoi caratteri stretti */
+export function scritteXml(p, ctx) {
   ctx.scale = p.scale;
   ctx.condense = p.condense;
   const runs = runsXml(p.list ? [{ ...p.rows[0], words: p.rows[0].words.slice(1) }, ...p.rows.slice(1)] : p.rows, p.size, ctx);
   ctx.scale = ctx.condense = 0;
-  return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${runs}</w:p>`;
+  return runs;
+}
+
+/* il primo paragrafo di una pagina (lay) è il seguito dell'ultimo della pagina prima? Stesso corpo, riga prima piena fino al bordo e
+   frase non chiusa */
+export function seguitoDiPagina(prima, lay) {
+  const a = prima.paras.at(-1),
+    b = lay.paras[0];
+  if (a?.kind !== 'text' || b?.kind !== 'text' || b.marker || !['left', 'both'].includes(a.align) || !['left', 'both'].includes(b.align)) return false;
+  const u = a.rows.at(-1),
+    r = { ...b.rows[0], x0: b.rows[0].x0 - lay.L + prima.L },
+    BW = prima.R - prima.L,
+    fine = u.words.at(-1),
+    neretto = p => p.rows.every(q => q.words.every(w => !w.t || w.b));
+  if (Math.abs(a.size - b.size) > Math.max(1, a.size * 0.1) || pezziColonna(u).length > 1 || pezziColonna(r).length > 1 || neretto(a) !== neretto(b))
+    return false;
+  // la pagina dopo comincia subito col testo (non sotto un titolo o una figura)
+  if (b.rows[0].top - lay.top > a.size) return false;
+  const piena = a.rows.length > 1 && u.x1 > prima.R - BW * 0.02 && fine?.t && !/[.:;!?]$/.test(fine.t) && r.x0 < prima.L + BW * 0.25 && b.first <= 0;
+  return piena || continua(u, r, prima.R, BW);
 }
 
 /* cella senza testo: il paragrafo vuoto non è più alto della sua riga (quello predefinito la farebbe crescere) */
@@ -732,7 +831,13 @@ const vuota = alta => {
 function cellaXml(cp, ctx) {
   const jc = cp.align !== 'left' ? `<w:jc w:val="${cp.align}"/>` : '',
     passo = cp.passo ? `w:line="${tw(cp.passo)}" w:lineRule="exact"` : 'w:line="240" w:lineRule="auto"';
-  const rientri = cp.bordo > 0.5 || cp.inizio > 0.5 ? `<w:ind w:left="${tw(cp.inizio || 0)}" w:right="${tw(cp.bordo || 0)}"/>` : '';
+  // voce di elenco nella cella: il segno sporge, il testo resta incolonnato
+  const sporge = cp.marker ? clamp(cp.rows[0].words[1].x0 - cp.rows[0].words[0].x0, 6, 30) : 0;
+  const rientri = sporge
+    ? `<w:ind w:left="${tw((cp.inizio || 0) + sporge)}" w:hanging="${tw(sporge)}"/>`
+    : cp.bordo > 0.5 || cp.inizio > 0.5
+      ? `<w:ind w:left="${tw(cp.inizio || 0)}" w:right="${tw(cp.bordo || 0)}"/>`
+      : '';
   ctx.scale = cp.scale;
   const runs = runsXml(cp.rows, cp.size, ctx);
   ctx.scale = 0;
@@ -800,7 +905,7 @@ function tableXml(p, ctx) {
     `w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="57" ` +
     `w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook ` +
     `w:val="0000"/></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${tw(w)}"/>`).join('')}</w:tblGrid>${rowsXml.join('')}</w:tbl>` +
-    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/><w:rPr><w:sz w:val="4"/></w:rPr></w:pPr></w:p>`
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${p.ultima ? 20 : 120}" w:lineRule="exact"/><w:rPr><w:sz w:val="${p.ultima ? 2 : 4}"/></w:rPr></w:pPr></w:p>`
   );
 }
 
@@ -821,7 +926,7 @@ export function picXml(im, floatAt, ctx) {
     `prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
   if (!floatAt)
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>${graphic}</wp:inline></w:drawing></w:r>`;
-  const behind = ctx.overlap !== 'front' ? 1 : 0;
+  const behind = im.fondo || ctx.overlap !== 'front' ? 1 : 0;
   return (
     `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251658240 + id}" behindDoc="${behind}" ` +
     (`locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH ` +
@@ -948,7 +1053,10 @@ export function sideBoxXml(im, ctx) {
   const body = rows
     .map((r, k) => {
       const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
-      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
+      ctx.scale = r.scale;
+      const testo = runsXml([r], r.size || size, ctx);
+      ctx.scale = 0;
+      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${testo}</w:p>`;
     })
     .join('');
   const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));
@@ -965,7 +1073,8 @@ export function sideBoxXml(im, ctx) {
 }
 
 /* dimensioni: le misure vicine si raccolgono attorno ai valori davvero usati nel documento */
-export function snapSizes(pages) {
+export function snapSizes(tutte) {
+  const pages = tutte.filter(pg => !pg.esatto); // nei PDF digitali il corpo è quello scritto nel file
   const all = [];
   for (const pg of pages) for (const l of pg.lines) for (const w of l.words) if (w.size && w.t) all.push([w.size, w.t.length]);
   for (const t of pages.flatMap(p => p.tables || []))
