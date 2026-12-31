@@ -340,15 +340,151 @@
   "inutili": 0.0283
  },
  "ocr-bdi-storiche-10": {
-  "parole": 0.9793,
-  "numeri": 0.9815,
-  "ordine": 0.6112,
-  "inutili": 0.0105
+  "parole": 0.9822,
+  "numeri": 0.9848,
+  "ordine": 0.6161,
+  "inutili": 0.0075
  },
  "ocr-iglesias-allegato-9": {
-  "parole": 0.8734,
-  "numeri": 0.7,
+  "parole": 0.8929,
+  "numeri": 0.775,
   "ordine": 0.8805,
-  "inutili": 0.1209
+  "inutili": 0.1013
+ },
+ "word-consulta-179-1-3": {
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 1.0,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-verti-casa-3-5": {
+  "parole": 1.0,
+  "inutili": 0.0012,
+  "ordine": 1.0,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-simg-2024-9-11": {
+  "parole": 0.978,
+  "inutili": 0.0151,
+  "ordine": 0.9649,
+  "spezzati": 0.0545,
+  "pagine": 0
+ },
+ "word-unipa-tesi-14-16": {
+  "parole": 0.9866,
+  "inutili": 0.0264,
+  "ordine": 0.9779,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-trento-bib-7-9": {
+  "parole": 1.0,
+  "inutili": 0.0047,
+  "ordine": 1.0,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-duferco-bolletta-1-3": {
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 0.9922,
+  "spezzati": 0.0862,
+  "pagine": 0
+ },
+ "word-axpo-contratto-1-3": {
+  "parole": 0.9989,
+  "inutili": 0.0006,
+  "ordine": 0.9636,
+  "spezzati": 0.3333,
+  "pagine": 0
+ },
+ "word-torino-bct-3-5": {
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 0.9968,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-univr-bando-1-3": {
+  "parole": 0.9977,
+  "inutili": 0.0,
+  "ordine": 0.9977,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-ccnl-conflavoro-60-62": {
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 0.989,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "word-umana-sicurezza-8-10": {
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 1.0,
+  "spezzati": 0.0,
+  "pagine": 0
+ },
+ "excel-mit-esercizio-1-2": {
+  "parole": 0.9991,
+  "numeri": 1.0,
+  "di_tipo_numero": 1.0,
+  "riga": 1.0,
+  "colonna": 1.0
+ },
+ "excel-buderus-radianti-3-5": {
+  "parole": 0.9678,
+  "numeri": 1.0,
+  "di_tipo_numero": 1.0,
+  "riga": 1.0,
+  "colonna": 1.0
+ },
+ "excel-pisa-bilancio-31-33": {
+  "parole": 1.0,
+  "numeri": 1.0,
+  "di_tipo_numero": 1.0,
+  "riga": 1.0,
+  "colonna": 1.0
+ },
+ "excel-inps-adi-6-7": {
+  "parole": 1.0,
+  "numeri": 1.0,
+  "di_tipo_numero": 1.0,
+  "riga": 1.0,
+  "colonna": 1.0
+ },
+ "excel-rimini-tari-1-3": {
+  "parole": 0.9923,
+  "numeri": 1.0,
+  "di_tipo_numero": 1.0,
+  "riga": 1.0,
+  "colonna": 1.0
+ },
+ "ocr-vda-1972-11": {
+  "parole": 0.9563,
+  "numeri": 0.9528,
+  "ordine": 0.858,
+  "inutili": 0.0682
+ },
+ "ocr-guzzi-65-12": {
+  "parole": 0.9266,
+  "numeri": 0.9266,
+  "ordine": 0.8333,
+  "inutili": 0.0194
+ },
+ "ocr-sperimentare-68-15": {
+  "parole": 0.863,
+  "numeri": 0.863,
+  "ordine": 0.664,
+  "inutili": 0.0754
+ },
+ "ocr-arezzo-cg-22": {
+  "parole": 0.9889,
+  "numeri": 0.9889,
+  "ordine": 0.9774,
+  "inutili": 0.0111
  }
 }
