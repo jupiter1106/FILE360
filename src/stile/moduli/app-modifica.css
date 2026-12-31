@@ -85,7 +85,7 @@
 .ed-tg{align-items:center!important}
 .ed-ocr-prog{display:grid;gap:6px;margin-top:8px}
 .it-text.scan-comp, .it-text.scan-comp *{color:transparent !important;text-decoration-color:transparent !important}
-.ln-grip,.v-overlay .it-obj{cursor:grab}
+.ln-grip,.v-overlay .it-obj,.v-overlay .it-pdfobj{cursor:grab}
 .it-text.scan-live, .it-text.scan-live *{color:transparent !important;caret-color:transparent !important;text-decoration-color:transparent !important}
 .it-text.scan-live ::selection, .it-text.scan-live::selection{background:transparent !important;color:transparent !important}
 .sc-live-cv{position:absolute;pointer-events:none;z-index:4;image-rendering:auto}
