@@ -15,6 +15,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.76',
+    nome: 'Ricette da ritoccare e da portare con te',
+    data: '2026-12-31',
+    punti: [
+      [
+        'nuovo',
+        'In ogni ricetta con le tue scelte c’è una matita su ogni passaggio: lo riapre su un PDF che scegli tu, lo ritocchi e torna nella ricetta. I passaggi si aggiungono e si spostano.',
+        ['ricette'],
+      ],
+      [
+        'nuovo',
+        'Una ricetta si salva in un file e si apre su un altro computer, dove dà gli stessi PDF. Prima di salvarla vedi quali parole tue contiene.',
+        ['ricette'],
+      ],
+      ['nuovo', 'Scegli tu il nome dei PDF che escono, con l’esempio in vista, e la ricetta se lo ricorda. Vale anche per «Rifai su altri PDF».', ['ricette']],
+    ],
+    prova: ['ricette'],
+  },
+  {
     v: '2.75',
     nome: 'I conti tornano',
     data: '2026-12-31',

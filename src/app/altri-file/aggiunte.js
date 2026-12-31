@@ -41,20 +41,27 @@ export function conAggiunte(v) {
   };
 }
 
+// per ognuna delle M pagine, i gruppi che ci vanno (k: il loro numero)
+function pianoDi({ N, gruppi }, M) {
+  const con = new Set(gruppi.map(g => g.i));
+  return Array.from({ length: M }, (_, j) => {
+    const l = [];
+    for (const i of daQuali(j, N, M, con)) {
+      const nuovi = gruppi.flatMap((g, k) => (g.i === i ? [{ ...g, k }] : []));
+      // due pagine di allora sulla stessa: lo stesso logo una volta sola
+      l.push(...nuovi.filter(g => !l.some(x => insieme(x, g))));
+    }
+    return l;
+  });
+}
+// quanto si sposta un gruppo su una pagina larga W e alta H
+const sposta = (g, W, H) => [vicino(g.x0, g.x1, g.W, W), vicino(g.y0, g.y1, g.H, H)];
+
 export const aggiunte = ({ pdf, N, gruppi }) => ({
   async fai(f) {
     const doc = await loadLib(f.bytes),
       pagine = doc.getPages(),
-      con = new Set(gruppi.map(g => g.i)),
-      piano = pagine.map((_, j) => {
-        const l = [];
-        for (const i of daQuali(j, N, pagine.length, con)) {
-          const nuovi = gruppi.flatMap((g, k) => (g.i === i ? [{ ...g, k }] : []));
-          // due pagine di allora sulla stessa: lo stesso logo una volta sola
-          l.push(...nuovi.filter(g => !l.some(x => insieme(x, g))));
-        }
-        return l;
-      });
+      piano = pianoDi({ N, gruppi }, pagine.length);
     if (!piano.some(l => l.length)) return { niente: 'non ha le pagine con le aggiunte' };
     const fogli = await doc.embedPdf(
       pdf,
@@ -64,10 +71,54 @@ export const aggiunte = ({ pdf, N, gruppi }) => ({
       const page = pagine[j],
         T = pageTransform(page);
       for (const g of l) {
-        const p = T(vicino(g.x0, g.x1, g.W, T.dw), vicino(g.y0, g.y1, g.H, T.dh) + g.H);
+        const [dx, dy] = sposta(g, T.dw, T.dh),
+          p = T(dx, dy + g.H);
         page.drawPage(fogli[g.k], { x: p.x, y: p.y, rotate: degrees(T.rot) });
       }
     });
     return { bytes: await saveDoc(doc) };
   },
 });
+
+/* gli stessi elementi come li tiene Modifica, sulle pagine di un altro documento: con la matita si riaprono e si spostano.
+   null: la ricetta è di prima della 2.76, che teneva solo il disegno */
+export async function elementiSu({ its, img, N, gruppi }, bytes) {
+  if (!its) return null;
+  const pagine = (await loadLib(bytes)).getPages().map(p => pageTransform(p)),
+    l = JSON.parse(its),
+    vivo = new Map();
+  for (const [id, { bytes: b, type, name }] of Object.entries(img)) {
+    const file = new File([b], name, { type });
+    vivo.set(id, { file, url: await urlDi(file) });
+  }
+  let n = Math.max(0, ...l.flat().map(it => +/\d+$/.exec(it.id)?.[0] || 0));
+  const stato = pianoDi({ N, gruppi }, pagine.length).map((gg, j) =>
+    gg.flatMap(g => {
+      const [dx, dy] = sposta(g, pagine[j].dw, pagine[j].dh),
+        ids = new Map(l[g.k].map(it => [it.id, `${it.id.replace(/\d+$/, '')}${++n}`]));
+      return l[g.k].map(it => {
+        const x = { ...it, id: ids.get(it.id) };
+        for (const k of ['inGrid', 'coverOf']) if (ids.has(it[k])) x[k] = ids.get(it[k]);
+        if (it.points) x.points = it.points.map(([a, b]) => [a + dx, b + dy]);
+        for (const [k, d] of [
+          ['x', dx],
+          ['x1', dx],
+          ['x2', dx],
+          ['y', dy],
+          ['y1', dy],
+          ['y2', dy],
+        ])
+          if (typeof it[k] === 'number') x[k] = it[k] + d;
+        return x;
+      });
+    }),
+  );
+  return { state: JSON.stringify(stato), vivo: vivo.size ? vivo : null };
+}
+const urlDi = file =>
+  new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(file);
+  });
