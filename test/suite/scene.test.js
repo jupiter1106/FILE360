@@ -55,6 +55,26 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     });
     ok(r.n >= 9 && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length, JSON.stringify(r)); await ctx.close();
   });
+  // sul telefono le schede sono tutte uguali: stesso spazio fra descrizione e scena, e nessuna scritta delle scene sotto i 7 px
+  for (const v of ['iphone13', 'iphoneSE']) await prova(`telefono (${v}): stesso spazio fra testo e scena in ogni scheda, scritte delle scene di almeno 7 px`, async () => {
+    const { page, ctx } = await L.open(b, v);
+    await page.addStyleTag({ content: '*{content-visibility:visible!important}.orb-il *{animation:none!important}' });
+    const r = await page.evaluate(async () => {
+      await file360.carica('ORBITA_ILL'); document.querySelector('.nv-pop')?.remove();
+      document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')); await new Promise(r => setTimeout(r, 300));
+      document.querySelectorAll('.home [hidden]').forEach(e => { if (e.querySelector('.orb-il')) e.hidden = false; });
+      const scene = [...document.querySelectorAll('.orb-bx .orb-il')].filter(e => e.offsetWidth); scene.forEach(file360.Orbita.riempi);
+      for (let i = 0; i < 600 && !scene.every(e => e.style.getPropertyValue('--s')); i++) await new Promise(r => requestAnimationFrame(r));
+      const spazi = new Set(), piccole = new Set();
+      for (const il of scene) {
+        const R = document.createRange(); R.selectNodeContents(il.closest('.orb-bx').querySelector('.orb-bd'));
+        spazi.add(Math.round(il.getBoundingClientRect().top - R.getBoundingClientRect().bottom));
+        for (const e of il.querySelectorAll('*')) if ([...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) { const f = parseFloat(getComputedStyle(e).fontSize) * il.style.getPropertyValue('--s'); if (f < 7) piccole.add(`${il.dataset.id} ${f.toFixed(2)} px «${e.textContent.trim().slice(0, 16)}»`); }
+      }
+      return { n: scene.length, spazi: [...spazi], piccole: [...piccole] };
+    });
+    ok(r.n >= 51 && r.spazi.length === 1 && r.spazi[0] >= 4 && !r.piccole.length, JSON.stringify(r)); await ctx.close();
+  });
   // ogni scena sta intera nel suo riquadro, in tutto il ciclo, ed è centrata (28/12: sul telefono erano tagliate ai lati);
   // il data-b di una scena cambiata si corregge con i numeri che questa prova stampa
   for (const v of ['iphone13', 'iphoneSE', 'ipad', 'desk1440']) await prova(`scene intere e centrate nei riquadri di «Tutti i servizi» (${v})`, async () => {

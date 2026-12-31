@@ -129,7 +129,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await video(); ok(await pb.locator('.sc[role=dialog]').count() === 1, 'si è aperta una seconda finestra');
   });
   await prova('B chiude e rientra da «Guarda» mentre A continua a mostrare lo schermo', async () => {
+    await pb.evaluate(() => { window._vecchio = file360.Rete.schermi.find(x => x.dir === 'in'); });
     await pb.keyboard.press('Escape'); await pb.waitForFunction(() => !document.querySelector('.sc[role=dialog]'), null, { timeout: 5000 });
+    // un «fine» rimasto in coda sul collegamento appena chiuso non deve cancellare l'invito (31/12: «Guarda» non rientrava più)
+    ok(await pb.evaluate(() => { window._vecchio.dc.onmessage({ data: '{"k":"fine"}' }); return file360.Rete.inviti.length; }) === 1, 'il «fine» arrivato dopo la chiusura ha cancellato l\'invito');
     ok(await pa.locator('.sc-barra').count() === 1, 'chiudendo B, A ha smesso di condividere');
     await pb.waitForSelector('.ch-live-r button:has-text("Guarda")', { timeout: 10000 }); await pb.locator('.ch-live-r button', { hasText: 'Guarda' }).click();
     // rientrare rifà il collegamento diretto come «Chiedi lo schermo» accettato: stesso tempo massimo (con le altre prove
