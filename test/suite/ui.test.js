@@ -2307,9 +2307,9 @@ test('Modifica › come in Word: un clic sceglie un’immagine del documento, tr
   ok(y1('IMG').y >= y1('TAB').bot && y1(Pc.k).y >= y1('IMG').bot + 2, 'l’immagine non sta fra la tabella e il paragrafo dopo: ' + JSON.stringify(s1.map(x => [x.k, Math.round(x.y), Math.round(x.bot)])));
   ok(!sovrapposti([s1]).length, 'dopo lo spostamento qualcosa si sovrappone: ' + sovrapposti([s1]));
   // 3) ingrandita dall'angolo (le proporzioni restano): il paragrafo sotto scende quanto lei è cresciuta
-  const h = page.locator('.v-overlay .it-pdfobj.sel .handle'); await h.waitFor({ timeout: 5000 });
-  await h.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
-  const hb = await h.boundingBox(), hc = [hb.x + hb.width / 2, hb.y + hb.height / 2];
+  // (in vista e riletto dopo: un ridisegno può sostituire l'elemento)
+  const riquadro = async sel => { await page.waitForSelector(sel, { timeout: 5000 }); await page.evaluate(sel => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel); await page.waitForTimeout(300); return page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel); };
+  const hb = await riquadro('.v-overlay .it-pdfobj.sel .handle'), hc = [hb.x + hb.width / 2, hb.y + hb.height / 2];
   await trascina(hc, [hc[0] + 30, hc[1] + 10]);
   const s2 = (await stato())[0], I2 = s2.find(x => x.k === 'IMG'), I1 = y1('IMG'), cresce = I2.h - I1.h;
   ok(cresce > 8 && Math.abs(s2.find(x => x.k === Pc.k).y - y1(Pc.k).y - cresce) < 1.5, 'ingrandendo l’immagine il testo sotto non è sceso quanto lei: ' + JSON.stringify([I1.h, I2.h, y1(Pc.k).y, s2.find(x => x.k === Pc.k).y]));
@@ -2322,8 +2322,7 @@ test('Modifica › come in Word: un clic sceglie un’immagine del documento, tr
   const k1 = await cella();
   ok(k1 && k1.dy > 0 && k1.dy < 54 && k1.dx >= 0, 'la cella non sta dentro la tabella spostata: ' + JSON.stringify(k1));
   await page.evaluate(() => { const md = window.__ed.md; md.setMode('edittext'); md.render(); });
-  const ce = page.locator(`.v-overlay .it[data-id="${k1.id}"]`); await ce.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
-  const cb = await ce.boundingBox();
+  const cb = await riquadro(`.v-overlay .it[data-id="${k1.id}"]`);
   await page.mouse.click(cb.x + Math.min(20, cb.width / 2), cb.y + cb.height / 2); await page.waitForTimeout(300);
   await page.keyboard.press('End'); await page.keyboard.type(' bis', { delay: 10 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
   const k2 = await cella();
