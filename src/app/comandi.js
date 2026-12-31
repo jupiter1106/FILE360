@@ -1,6 +1,7 @@
 import { Scelte } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, plural } from './avvio.js';
 import { esegui, rifai } from './comandi/esegui.js';
+import { ultimi } from './comandi/ultimi.js';
 import { LIMITI, LIVELLI } from './comprimi.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH } from './fondamenta.js';
@@ -772,9 +773,10 @@ export function capisci(frase, ctx = contesto()) {
     sicuro: passi.length > 1 || primo.sicuro,
   };
 }
-/* qualche frase da provare, adatta al documento */
-export function esempi(ctx = contesto()) {
-  const N = ctx.N;
+/* qualche frase da provare, adatta al documento; gia: gli strumenti degli ultimi lavori, che prendono il posto di altrettante
+   frasi (per prime quelle che fanno la stessa cosa) */
+export function esempi(gia = []) {
+  const N = contesto().N;
   const tutti = [
     N > 4 ? 'ruota 3-5 a destra' : N > 1 ? 'ruota la 2 a destra' : 'ruota a destra',
     'comprimi per PEC',
@@ -784,6 +786,8 @@ export function esempi(ctx = contesto()) {
     'firma l’ultima pagina',
     N > 3 ? 'estrai le prime 3' : N > 1 ? 'estrai la prima pagina' : 'converti in Word',
   ];
-  return IS_TOUCH && innerWidth < 760 ? tutti.slice(0, 4) : tutti; // sul telefono poche: sotto ci sono i recenti
+  const quante = (IS_TOUCH && innerWidth < 760 ? 4 : tutti.length) - gia.length; // sul telefono poche: sotto ci sono i recenti
+  const doppia = f => gia.includes(capisci(f)?.tool);
+  return [...tutti.filter(f => !doppia(f)), ...tutti.filter(doppia)].slice(0, quante);
 }
-export const Comandi = { capisci, esempi, esegui, rifai, contesto, risolvi };
+export const Comandi = { capisci, esempi, ultimi, esegui, rifai, contesto, risolvi };
