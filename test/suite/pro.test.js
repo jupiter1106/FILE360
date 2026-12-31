@@ -209,7 +209,7 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   await page.locator('.dr-set .dr-row').click(); await page.waitForSelector('.ob-p');
   await page.locator('.ob-p', { hasText: 'Studente' }).click(); await page.waitForTimeout(500);
   const r = await page.evaluate(() => ({ att: document.querySelector('.orb-act.on')?.textContent || '', you: [...document.querySelectorAll('.orb-att:not([hidden]) .orb-pop')].map(a => a.dataset.id).join(), all: document.querySelectorAll('#orb-top .orb-pop').length }));
-  ok(/Studente/.test(r.att) && r.you === 'tesi,conta,migliora,comprimi,pdfa,impagina' && r.all === 8, JSON.stringify(r));
+  ok(/Studente/.test(r.att) && r.you === 'raccogli,tesi,conta,migliora,comprimi,pdfa,impagina' && r.all === 8, JSON.stringify(r));
   await page.reload(); await page.waitForSelector('.intent'); await page.waitForTimeout(900);
   ok(await page.locator('.ob').count() === 0 && await page.evaluate(() => document.documentElement.dataset.anim) === 'off', 'la scelta non resta');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');

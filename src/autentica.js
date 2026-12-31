@@ -434,6 +434,8 @@ export const Autentica = (() => {
       .replace(/[-,_ ]?(Bold|Italic|Oblique|Regular|Roman|Book|Medium|Light|Semi ?bold|Demi|Black|Heavy|Condensed|Narrow|It|Bd|BdIt)+$/i, '')
       .replace(/(PSMT|MT|PS)$/, '')
       .toLowerCase();
+  // nome intero senza il prefisso: grassetto e tondo dello stesso carattere sono sempre due caratteri a parte, in ogni PDF
+  const senzaPrefisso = n => String(n || '').replace(/^[A-Z]{6}\+/, '');
   const sottoinsieme = n => (/^([A-Z]{6})\+/.exec(String(n || '')) || [])[1] || '';
 
   // segni sulla pagina: caratteri estranei in una riga, righe fuori posto, testo invisibile o bianco, coperture sulle scansioni
@@ -471,8 +473,8 @@ export const Autentica = (() => {
         const stessaFam = famiglia(c.font) === famiglia(princ),
           sub = sottoinsieme(c.font) && sottoinsieme(princ) && sottoinsieme(c.font) !== sottoinsieme(princ);
         const raro = (uso.get(c.font) || 0) <= 2;
-        // stesso carattere ma da un sottoinsieme diverso: l'ha scritto un altro programma
-        if (stessaFam && sub)
+        // stesso carattere, stesso stile, ma da un sottoinsieme diverso: l'ha scritto un altro programma
+        if (stessaFam && sub && senzaPrefisso(c.font) === senzaPrefisso(princ))
           out.push({
             sev: 'forte',
             tipo: 'carattere',
