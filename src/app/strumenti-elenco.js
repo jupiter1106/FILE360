@@ -101,6 +101,7 @@ export const SEO = (() => {
     pdftesto: 'pdf-in-testo',
     pdfppt: 'pdf-in-powerpoint',
     annota: 'commentare-pdf',
+    raccogli: 'evidenziare-pdf-e-riassumere',
     contratto: 'contratto-affitto-comodato',
     passa: 'passa-file',
     leggicontratto: 'analisi-contratto-clausole',
@@ -599,6 +600,21 @@ export const TOOLS = {
     desc: 'Parti, durata, scadenze, rinnovo, recesso, importi, penali e foro di un contratto, ognuno con la sua frase.',
     avvio: 'startDatiContratto',
   },
+  raccogli: {
+    title: 'Evidenzia e raccogli',
+    short: 'Evidenzia e raccogli',
+    icon: 'highlightdoc',
+    hue: '#A15C00',
+    accept: '.pdf,.docx,.xlsx,.xlsm,.pptx,.odt,.ods,.rtf,.txt,.md,.csv,.html,.htm,application/pdf,text/plain,image/*',
+    multiple: true,
+    anyFile: true,
+    dzTitle: 'Trascina qui i documenti da studiare',
+    dzText: 'PDF, scansioni, Word, Excel, PowerPoint o foto. Restano sul tuo dispositivo.',
+    desc:
+      'Evidenzia frasi, paragrafi, tabelle e figure: accanto si forma un documento nuovo con le sole cose che ti servono, da modificare ' +
+      'come in Word mentre lo guardi. Con la pagina di origine di ogni parte, il ripasso e le citazioni.',
+    avvio: 'startRaccogli',
+  },
   autentica: {
     title: 'Il PDF è stato modificato?',
     short: 'PDF modificato?',
@@ -836,6 +852,7 @@ export const SHORT_DESC = {
   filigrana: 'Scritta o logo su tutte le pagine',
   pdftesto: 'Testo e pagina web dal PDF',
   annota: 'Evidenzia, note e commenti',
+  raccogli: 'Un documento con le sole parti evidenziate',
   pdfppt: 'Una diapositiva per pagina',
   unisci: 'Più PDF e immagini in un solo documento',
   immagini: 'Foto e scansioni in un PDF ordinato',
@@ -872,7 +889,7 @@ export const GROUPS = [
   ['Modifica e proteggi', ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'proteggi']],
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi', 'impagina']],
   ['Converti e ottimizza', ['word', 'excel', 'officepdf', 'ocr', 'migliora', 'pdfa', 'verificapdfa', 'comprimi', 'immagini', 'immaginipdf', 'vettoriale']],
-  ['Analizza e confronta', ['analisi', 'estrai', 'confronta', 'autentica', 'rilevaai', 'misure', 'conta']],
+  ['Analizza e confronta', ['analisi', 'raccogli', 'estrai', 'confronta', 'autentica', 'rilevaai', 'misure', 'conta']],
   [
     FISCAL_GROUP,
     ['fatture', 'vendite', 'incassi', 'firme', 'xbrl', 'contratto', 'leggicontratto', 'daticontratto'],

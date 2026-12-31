@@ -15,7 +15,7 @@ import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA
 import { ultimoLavoro } from './spazio-lavoro/ultimo.js';
 import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
-import { Viewer } from './visore.js';
+import { TABLET, Viewer } from './visore.js';
 /* =====================================================================
    Spazio di lavoro: il documento aperto resta a schermo e gli strumenti stanno a lato.
    Carichi un PDF nella home e si apre in visualizzazione; lo carichi nella pagina di uno strumento e resti lì, con il menu.
@@ -317,14 +317,14 @@ function segna(id) {
 }
 
 // gli strumenti che lavorano sulla pagina intera (miniature, documento e pannello): sul computer il menu si riduce alle
-// icone finché si sta lì, così il documento ha più spazio. Non cambia la scelta salvata con «Riduci»
+// icone finché si sta lì, così il documento ha più spazio (sul tablet sempre). Non cambia la scelta salvata con «Riduci»
 const LARGHI = new Set(['modifica', 'annota', 'moduli', 'oscura']);
 function stretto(id) {
   let salvato = false;
   try {
     salvato = localStorage.getItem(CHIAVE_STRETTO) === '1';
   } catch {}
-  return salvato || LARGHI.has(id);
+  return salvato || LARGHI.has(id) || matchMedia(TABLET).matches;
 }
 
 function menu(id) {
@@ -485,7 +485,9 @@ function menuAltro() {
   const v = cur(),
     prima = Flow.vicino(-1),
     dopo = Flow.vicino(1),
-    scrivi = document.querySelector('.sl-barra .sl-comandi');
+    scrivi = document.querySelector('.sl-barra .sl-comandi'),
+    // la stella e «Segnala» dell'intestazione, dove questa è nascosta (telefono) o ha solo il nome (tablet di traverso)
+    testa = [...document.querySelectorAll('#main .toolhead > :is(.th-fav,.th-sg)')].filter(b => !b.getClientRects().length);
   m = modal(
     [
       h('h3', { class: 'db-m-name' }, v.name),
@@ -509,6 +511,7 @@ function menuAltro() {
         item('count', 'Conta parole e caratteri', () => contaParole(cur())),
         // telefono di traverso: la barra del sito lascia il posto alla pagina, il suo menu si apre da qui
         $('.topbar').offsetHeight ? null : item('menu', 'Menu di file360: home, ricerca, tema', () => $('#menu-btn').click()),
+        ...testa.map(b => item(b.matches('.th-fav') ? 'star' : 'comment', b.title.split(' (')[0], () => b.click())),
         item('x', 'Chiudi il documento', chiudi, 'danger'),
       ),
     ],
@@ -1100,6 +1103,8 @@ export const SpazioLavoro = {
     pannello(ws, voceDi(corrente()));
     opzioni(ws, voceDi(corrente()));
   },
+  // chiuso finché serve il posto (due documenti affiancati), senza che diventi una scelta
+  pannelloPerOra,
   apriMenu,
   VEDI,
   _ids: idsMenu,

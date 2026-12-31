@@ -496,14 +496,14 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
+test('home Orbita: tutti i servizi (52, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
   // si costruisce solo ciò che si vede: le altre categorie quando si scelgono (o tutte, per la pagina scritta per i motori di ricerca)
   const nodi = await page.evaluate(() => document.querySelectorAll('*').length); ok(nodi <= 2000, 'elementi nella home: ' + nodi);
   await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
     return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
-  ok(r.n === 51 && r.uniq === 51 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+  ok(r.n === 52 && r.uniq === 52 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
   await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
@@ -539,7 +539,8 @@ test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli us
   await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
   // la home tenuta da parte torna con i gruppi già costruiti (qui «Converti» e «Pagine»): gli altri restano da fare
   const n = await page.evaluate(() => document.querySelectorAll('*').length);
-  ok(n <= 2100 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
+  // il limite segue l'elenco: con «Evidenzia e raccogli» la home ha 58 elementi in più (scheda, scena, voce di menu)
+  ok(n <= 2160 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
@@ -3248,6 +3249,39 @@ test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Mi
     ok(await diventa(() => page.evaluate(() => document.querySelectorAll('.ms-m:not(.draft)').length === 1 && document.querySelectorAll('.ms-m circle').length === 3)), v + ': il percorso non è finito'); ok(!page.errs.length, page.errs.join(' | '));
   }
 });
+// tablet di traverso, da toccare: la pagina ha almeno il 35% dello schermo e comincia entro 240 px, e nessun comando resta fuori
+const tablet = (w, h) => async b => {
+  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
+  for (const id of ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'firme', 'conforme', 'misure']) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id); await page.waitForTimeout(300); const misura = () => page.evaluate(() => {
+      const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect()), c = q('.tool .ws-main canvas').sort((x, y) => y.width * y.height - x.width * x.height)[0], v = q('.tool .ws-main .v-scroll')[0]; if (!c || !v) return { area: 0, da: 999, fuori: [] };
+      const su = Math.max(c.top, v.top), giu = Math.min(c.bottom, v.bottom, innerHeight), lar = Math.min(c.right, v.right) - Math.max(c.left, v.left); const scorre = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX + getComputedStyle(x).overflowY)) return true; return false; };
+      const fuori = [...document.querySelectorAll('.tool button, .tool select, .tool input')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1); }).map(e => (e.title || e.innerText || e.className).slice(0, 30));
+      return { area: Math.round((giu - su) * lar / innerWidth / innerHeight * 100), da: Math.round(su), fuori }; });
+    let m; if (!(await diventa(async () => (m = await misura(), m.area >= 35 && m.da <= 240 && !m.fuori.length)))) male.push(id + ' ' + JSON.stringify(m));
+  }
+  ok(!male.length, male.join(' | ')); await page.evaluate(() => file360.Flow.go('annota')); const num = page.locator('.tool .v-pageno[role="button"]').filter({ visible: true }); ok(await diventa(async () => await num.count() === 1), 'il numero della pagina non si può toccare'); ok(await num.getAttribute('aria-expanded') === 'false', 'le miniature partono chiuse');
+  await num.tap(); ok(await diventa(() => page.locator('.tool .v-thumbs').isVisible()), 'toccando il numero della pagina le miniature non si aprono'); await num.tap(); ok(await diventa(async () => !(await page.locator('.tool .v-thumbs').isVisible())), 'le miniature non si richiudono');
+  await page.locator('.db-more').tap(); ok(await diventa(async () => /preferiti/i.test(await page.locator('.pm-list').innerText()) && /Segnala un problema/.test(await page.locator('.pm-list').innerText())), 'in «⋯» mancano i preferiti o la segnalazione'); await page.keyboard.press('Escape');
+  await page.locator('.topbar .menu-btn').tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('tablet di traverso (1024×768): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1024, 768));
+test('tablet di traverso (1180×820): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1180, 820));
+// accessibilità: ogni sezione con un documento aperto, chiaro e scuro, senza neanche una segnalazione di axe
+const accessibile = (v, w, h, k) => async b => {
+  const { page } = await open(b, v); await page.setViewportSize({ width: w, height: h }); await page.locator('.wb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.sl-vedi .v-canvas'); await page.evaluate(() => file360.Flow.go('visore')); await page.addScriptTag({ content: require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') });
+  const tutte = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-tool],[data-id]')].map(e => e.dataset.tool || e.dataset.id))]); ok(tutte.length >= 57, 'sezioni trovate: ' + tutte.length); const male = [];
+  const guarda = () => page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(x => x.id + ' ' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', '))));
+  for (const id of tutte.filter((_, i) => i % 2 === k)) {
+    await page.evaluate(i => { if (['ricette', 'attivita', 'progetti', 'compiti'].includes(i)) location.hash = '#' + i; else return file360.Flow.go(i); }, id).catch(() => 0); await page.waitForTimeout(600);
+    for (const t of ['light', 'dark']) { await page.evaluate(x => { document.documentElement.dataset.theme = x; }, t); let r; if (!(await diventa(async () => !(r = await guarda()).length, 5000))) male.push(`«${id}» ${t}: ${r.join('; ')}`); }
+  }
+  ok(!male.length, male.join(' | ').slice(0, 1500));
+};
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('iphone13', 390, 664, 0));
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('iphone13', 390, 664, 1));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('ipad', 1024, 768, 0));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('ipad', 1024, 768, 1));
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

@@ -24,7 +24,11 @@ export function anteprimaFerma(ws) {
   };
 }
 // telefono di traverso: la pagina intera sarebbe larga un sesto dello schermo, si parte dalla larghezza
-const diTraverso = () => innerWidth <= 980 && innerHeight <= 480;
+const diTraverso = () => (innerWidth <= 980 && innerHeight <= 480) || tablet();
+/* tablet di traverso: si tocca con le dita e lo schermo è largo come un portatile piccolo. La barra del sito, il titolo e i
+   comandi dello strumento si stringono (spazio-lavoro.css) e la pagina parte larga, senza miniature. Il computer non c'entra */
+export const TABLET = '(min-width:981px) and (max-width:1400px) and (pointer:coarse)';
+const tablet = () => matchMedia(TABLET).matches;
 // il telefono in verticale: l'anteprima è larga quanto lo schermo (le stesse misure dello stile)
 export const anteprimaLarga = () => innerWidth <= 640 && innerHeight >= 500;
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
@@ -70,7 +74,9 @@ export class Viewer {
     this.overlay = h('div', { class: 'v-overlay' });
     this.pageEl = h('div', { class: 'v-page' }, this.canvas, this.overlay);
     this.scroll = h('div', { class: 'v-scroll', tabindex: '0', role: 'region', 'aria-label': 'Pagina del documento' }, this.pageEl);
-    this.pageLabel = h('span', { class: 'v-pageno' });
+    // sul tablet di traverso le miniature si aprono e si chiudono toccando il numero della pagina
+    const tocca = e => tablet() && (e.type === 'click' || e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), this.conMiniature());
+    this.pageLabel = h('span', { class: 'v-pageno', onclick: tocca, onkeydown: tocca });
     this.zoomLabel = h('span', { class: 'v-zoom' });
     this.prevBtn = iconBtn('left', 'Pagina precedente (PagSu)', () => this.go(this.page - 1));
     this.nextBtn = iconBtn('right', 'Pagina successiva (PagGiù)', () => this.go(this.page + 1));
@@ -225,12 +231,22 @@ export class Viewer {
   posto() {
     const w = this.el.clientWidth;
     if (!w) return;
-    const senza = w < 450;
+    const tab = tablet(),
+      senza = w < 450 || (tab && !this.minime),
+      n = this.pageLabel;
+    n.style.lineHeight = tab ? '44px' : '';
+    for (const [k, v] of Object.entries({ role: 'button', tabindex: '0', title: 'Mostra o nascondi le pagine in piccolo', 'aria-expanded': String(!senza) }))
+      tab ? n.setAttribute(k, v) : n.removeAttribute(k);
     this.el.toggleAttribute('data-senza-min', senza);
     const resta = senza || !this.thumbs.offsetWidth ? w : w - this.thumbs.offsetWidth;
     this.el.toggleAttribute('data-corta', resta < 410);
     this.el.toggleAttribute('data-senza-rapide', resta < 550);
     this.el.dataset.minima = resta < 265 ? 'pagine' : resta < 320 ? 'zoom' : '';
+  }
+  conMiniature() {
+    this.minime = !this.minime;
+    this.posto();
+    this.render();
   }
   // la pagina riempie la larghezza se lo strumento lo chiede o se il pannello di destra è chiuso (spazio-lavoro/pannello.js)
   larga(due = !!this.accanto, solo = this.solo()) {
