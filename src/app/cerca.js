@@ -1,4 +1,5 @@
 import { Moduli, carica, siApre, toast } from './avvio.js';
+import { normalize, oneEditAway, stem, words } from './cerca/parole.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
@@ -903,58 +904,13 @@ export const CmdPalette = (() => {
     el = null,
     items = [],
     idx = 0,
+    mosso = false, // si è scelto con le frecce: ridisegnando resta la stessa voce
+    voci = {}, // le voci che non sono strumenti: ultimi lavori, frasi da provare, «Scegli tu» → { testo, icona, fai }
     q = '';
   let inputEl = null,
     statusEl = null,
     clearEl = null,
     returnFocus = null;
-  const STOP = new Set(
-    (
-      'a ad al alla alle allo ai agli all agli con da dal dalla dalle dei degli del della delle di e ed il lo la i gli le ' +
-      'un uno una per tra fra in su sul sulla sulle negli nelle nei degli delle che come cosa nel nello se due tre piu ogni ' +
-      'questo questa quello quella non ho posso puo dove quando fare fai voglio vorrei devo mi mio mia miei tue tuoi tuo file ' +
-      'files documento documenti pdf strumento strumenti'
-    ).split(' '),
-  );
-  const normalize = value =>
-    String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('it-IT')
-      .replace(/\bpdf\s*[\/-]\s*a\b|\bpdf\s*a(?=\s*(?:[123]\s*[abu]?\b|$))/g, 'pdfa')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim();
-  // radice delle parole italiane (leggera): «eliminare», «elimina», «eliminazione» → «elimin»; «separare», «separa» → «separ»
-  const stem = w => {
-    if (w.length < 5) return w;
-    const r = w.replace(/(azioni|azione|amento|imento|mente|ando|endo|ato|ata|ati|ate|ito|ita|iti|ite|uto|are|ere|ire|isci|isce|iamo|ione|ioni)$/, '');
-    const t = (r.length >= 4 ? r : w).replace(/[aeiou]$/, '');
-    return t.length >= 4 ? t : w;
-  };
-  const words = value =>
-    normalize(value)
-      .split(/\s+/)
-      .filter(x => x && !STOP.has(x));
-  const oneEditAway = (a, b) => {
-    if (Math.abs(a.length - b.length) > 1 || a === b) return false;
-    let i = 0,
-      j = 0,
-      edits = 0;
-    while (i < a.length && j < b.length) {
-      if (a[i] === b[j]) {
-        i++;
-        j++;
-        continue;
-      }
-      if (++edits > 1) return false;
-      if (a.length === b.length) {
-        i++;
-        j++;
-      } else if (a.length > b.length) i++;
-      else j++;
-    }
-    return edits + (i < a.length || j < b.length ? 1 : 0) <= 1;
-  };
 
   const setExpanded = value => {
     const b = document.querySelector('#search-btn');
@@ -1101,6 +1057,7 @@ export const CmdPalette = (() => {
   };
 
   const pick = id => {
+    if (voci[id]) return voci[id].fai();
     if (id === 'cmd:0') {
       const c = comando;
       if (c.ko) return toast(c.ko, 'error');
@@ -1132,7 +1089,7 @@ export const CmdPalette = (() => {
 
   const setQuery = value => {
     q = String(value || '');
-    idx = 0;
+    mosso = false;
     if (inputEl) {
       inputEl.value = q;
       inputEl.focus();
@@ -1144,6 +1101,8 @@ export const CmdPalette = (() => {
     if (!el) return;
     const listEl = el.querySelector('.cmd-list');
     const query = q.trim();
+    const era = mosso ? items[idx] : null;
+    voci = {};
     const ordered = !query
       ? (() => {
           const favs = Favs.list();
@@ -1167,24 +1126,73 @@ export const CmdPalette = (() => {
     if (leggiComando())
       if (comando.sicuro) items = ['cmd:0'];
       else ordered.splice(1, 0, 'cmd:0');
-    if (idx >= items.length) idx = Math.max(0, items.length - 1);
+    /* sopra gli strumenti, con un documento aperto: i lavori già fatti (al posto di altrettante frasi) e le frasi da provare.
+       Sono voci dell'elenco come le altre: ci arrivano le frecce, Invio e il lettore di schermo */
+    const metti = (tipo, l) => l.map((x, i) => ((voci[`${tipo}:${i}`] = x), `${tipo}:${i}`));
+    let lavori = [],
+      frasi = [];
+    if (!query && Flow.active() && Moduli.Comandi) {
+      const suoi = Moduli.Comandi.ultimi(() => close({ restoreFocus: false }));
+      lavori = metti('lavoro', suoi);
+      frasi = metti(
+        'frase',
+        Moduli.Comandi.esempi(suoi.map(x => x.id)).map(x => ({ testo: x, fai: () => setQuery(x) })),
+      );
+    }
+    // chi vuole scegliere da sé (un’altra posizione, un altro livello) apre lo strumento di quel comando
+    const suo = items[0] === 'cmd:0' && comando.passi.length === 1 && !comando.passi[0].fuori && comando.tool;
+    const scegliTu = suo ? metti('scegli', [{ testo: `Scegli tu in «${TOOLS[suo].short || TOOLS[suo].title}»`, fai: () => pick(suo) }]) : [];
+    const quanti = items.length;
+    if (!quanti)
+      frasi = metti(
+        'frase',
+        ['peso', 'scansione', 'firma', 'fattura', 'IBAN', 'bilancio'].map(x => ({ testo: x, fai: () => setQuery(x) })),
+      );
+    items = [...lavori, ...frasi, ...items, ...scegliTu];
+    // si parte dal primo lavoro da rifare, altrimenti dal primo strumento: una frase d'esempio si sceglie, non parte da sola
+    const prima = !lavori.length && quanti ? frasi.length : 0;
+    if (!mosso || !items.includes(era)) idx = prima;
+    else idx = items.indexOf(era);
+    const opzione = id => {
+      const i = items.indexOf(id);
+      return {
+        id: 'cmd-option-' + id,
+        type: 'button',
+        role: 'option',
+        'aria-selected': String(i === idx),
+        'aria-posinset': i + 1,
+        'aria-setsize': items.length,
+        tabindex: -1,
+        onclick: () => pick(id),
+      };
+    };
+    const etichette = (titolo, ids, classe = '', stile = null) =>
+      h(
+        'div',
+        { class: 'cmd-empty-tags' + classe, role: 'group', 'aria-label': titolo, style: stile },
+        ids.map(id => h('button', { ...opzione(id), class: id === items[idx] ? 'on' : null, title: voci[id].title }, voci[id].icona, voci[id].testo)),
+      );
+    const indica = () => {
+      const on = items[idx] && listEl.querySelector('#' + CSS.escape('cmd-option-' + items[idx]));
+      if (on) inputEl?.setAttribute('aria-activedescendant', on.id);
+      else inputEl?.removeAttribute('aria-activedescendant');
+      // in cima si vede anche il titolo del gruppo
+      if (!mosso || idx < lavori.length + frasi.length) listEl.scrollTop = 0;
+      else on?.scrollIntoView({ block: 'nearest' });
+    };
     if (clearEl) clearEl.hidden = !query;
 
-    if (!items.length) {
+    if (!quanti) {
       listEl.replaceChildren(
         h(
           'div',
-          { class: 'cmd-empty' },
+          { class: 'cmd-empty', role: 'presentation' },
           h('b', {}, 'Non ho trovato uno strumento con queste parole.'),
           'Prova un termine più semplice oppure scegli uno di questi esempi:',
         ),
-        h(
-          'div',
-          { class: 'cmd-empty-tags' },
-          ...['peso', 'scansione', 'firma', 'fattura', 'IBAN', 'bilancio'].map(term => h('button', { type: 'button', onclick: () => setQuery(term) }, term)),
-        ),
+        etichette('Esempi', frasi, '', { justifyContent: 'center' }),
       );
-      if (inputEl) inputEl.removeAttribute('aria-activedescendant');
+      indica();
       if (statusEl) statusEl.textContent = 'Nessun risultato';
       return;
     }
@@ -1198,25 +1206,17 @@ export const CmdPalette = (() => {
       if (!query) group.append(h('div', { class: 'cmd-group', role: 'presentation' }, label));
       usable.forEach(id => {
         seen.add(id);
-        const i = items.indexOf(id);
         const t = info(id);
         if (!t) return;
         const isTool = !!TOOLS[id];
-        const isOn = i === idx;
+        const isOn = id === items[idx];
         const option = h(
           'button',
           {
-            id: 'cmd-option-' + id,
+            ...opzione(id),
             class: 'cmd-item' + (isOn ? ' on' : ''),
-            type: 'button',
             style: { '--hue': t.hue },
-            role: 'option',
-            'aria-selected': String(isOn),
             'aria-disabled': id === 'cmd:0' && comando.ko ? 'true' : null,
-            'aria-posinset': i + 1,
-            'aria-setsize': items.length,
-            tabindex: -1,
-            onclick: () => pick(id),
           },
           h('span', { class: 't-ic', 'aria-hidden': 'true' }, ic(t.icon, 18)),
           id === 'cmd:0' && comando.passi.length > 1 && !comando.ko
@@ -1276,38 +1276,22 @@ export const CmdPalette = (() => {
         'Il tuo lavoro',
         extraIds().filter(x => x.startsWith('page:')),
       );
-    } else section(items[0] === 'cmd:0' ? 'Comando' : 'Risultati', items);
-    // chi vuole scegliere da sé (un’altra posizione, un altro livello) apre lo strumento di quel comando
-    const suo = items[0] === 'cmd:0' && comando.passi.length === 1 && !comando.passi[0].fuori && comando.tool;
-    if (suo)
-      nodes.push(
-        h(
-          'div',
-          { class: 'cmd-empty-tags', style: { justifyContent: 'flex-start', padding: '4px 12px 12px 56px' } },
-          h('button', { type: 'button', onclick: () => pick(suo) }, `Scegli tu in «${TOOLS[suo].short || TOOLS[suo].title}»`),
-        ),
+    } else
+      section(
+        items[0] === 'cmd:0' ? 'Comando' : 'Risultati',
+        items.filter(id => !voci[id]),
       );
-    // le frasi da provare: un clic la scrive, Invio la esegue
-    if (!query && Flow.active() && Moduli.Comandi) {
-      // i lavori già fatti prendono il posto di altrettante frasi
-      const suoi = Moduli.Comandi.ultimi(() => close({ restoreFocus: false }));
+    if (suo) nodes.push(etichette('Altre scelte', scegliTu, '', { paddingLeft: '56px' }));
+    if (frasi.length)
       nodes.unshift(
-        ...(suoi?.nodi || []),
-        h('div', { class: 'cmd-group' }, `Scrivi cosa fare su «${Flow.current().name}»`),
-        h(
-          'div',
-          { class: 'cmd-empty-tags', style: { justifyContent: 'flex-start', paddingBottom: '10px' } },
-          Moduli.Comandi.esempi(suoi?.quali).map(x => h('button', { type: 'button', onclick: () => setQuery(x) }, x)),
-        ),
+        ...(lavori.length
+          ? [h('div', { class: 'cmd-group', role: 'presentation' }, `Rifai su «${Flow.current().name}»`), etichette('Rifai', lavori, ' cmd-ultimi')]
+          : []),
+        h('div', { class: 'cmd-group', role: 'presentation' }, `Scrivi cosa fare su «${Flow.current().name}»`),
+        etichette('Scrivi cosa fare', frasi, ' cmd-frasi'),
       );
-    }
 
     listEl.replaceChildren(...nodes);
-    const activeId = items[idx] ? 'cmd-option-' + items[idx] : null;
-    if (inputEl) {
-      if (activeId && listEl.querySelector('#' + CSS.escape(activeId))) inputEl.setAttribute('aria-activedescendant', activeId);
-      else inputEl.removeAttribute('aria-activedescendant');
-    }
     if (statusEl)
       statusEl.textContent =
         items[0] === 'cmd:0'
@@ -1315,11 +1299,9 @@ export const CmdPalette = (() => {
             ? 'Così non si può fare'
             : 'Comando capito'
           : query
-            ? `${items.length} ${items.length === 1 ? 'risultato' : 'risultati'}`
-            : `${items.length} strumenti · preferiti e recenti in cima`;
-    const on = listEl.querySelector('.cmd-item.on');
-    if (!idx) listEl.scrollTop = 0;
-    else if (on) on.scrollIntoView({ block: 'nearest' });
+            ? `${quanti} ${quanti === 1 ? 'risultato' : 'risultati'}`
+            : `${quanti} strumenti · preferiti e recenti in cima`;
+    indica();
   };
 
   const onKey = e => {
@@ -1331,7 +1313,7 @@ export const CmdPalette = (() => {
       return;
     }
     if (e.key === 'Tab') {
-      const focusables = [...el.querySelectorAll('input:not([disabled]),button:not([disabled]):not([hidden])')].filter(
+      const focusables = [...el.querySelectorAll('input:not([disabled]),button:not([disabled],[hidden],[tabindex="-1"])')].filter(
         x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden',
       );
       if (!focusables.length) return;
@@ -1350,12 +1332,14 @@ export const CmdPalette = (() => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (items.length) idx = Math.min(items.length - 1, idx + 1);
+      mosso = true;
       render();
       return;
     }
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (items.length) idx = Math.max(0, idx - 1);
+      mosso = true;
       render();
       return;
     }
@@ -1377,7 +1361,7 @@ export const CmdPalette = (() => {
     }
     open = true;
     q = initialQuery == null ? '' : String(initialQuery);
-    idx = 0;
+    mosso = false;
     returnFocus = document.activeElement;
     const isMac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '');
     const inp = h('input', {
@@ -1442,7 +1426,7 @@ export const CmdPalette = (() => {
     document.body.append(el);
     inp.addEventListener('input', () => {
       q = inp.value;
-      idx = 0;
+      mosso = false;
       render();
     });
     el.addEventListener('mousedown', e => {
