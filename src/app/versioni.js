@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.76',
+    v: '2.77',
     nome: 'Estratti conto e IBAN',
     data: '2026-12-31',
     punti: [
@@ -32,6 +32,19 @@ export const VERSIONI = [
         ['ocr', 'word', 'excel'],
       ],
       ['corretto', 'Su alcune fatture scansionate molto rovinate i numeri da rivedere potevano non comparire. Ora compaiono sempre.', ['ocr', 'excel']],
+    ],
+  },
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
     ],
   },
   {
