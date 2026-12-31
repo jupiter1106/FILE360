@@ -646,7 +646,8 @@ export const ExcelKit = (() => {
         const l = it.l;
         gapRow(l.top, l.size);
         rows.push(
-          l.segs.length >= 2 && l.segs.some(s => s.num)
+          // (tre pezzi staccati senza numeri: l'intestazione di una tabella, divisa da una descrizione su tutta la larghezza)
+          l.segs.length >= 3 || (l.segs.length === 2 && l.segs.some(s => s.num))
             ? l.segs.map(s => val(s.t, s.b))
             : [
                 val(

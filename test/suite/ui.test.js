@@ -2731,6 +2731,7 @@ test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» pr
     const F = ['Descrizione | Quantità | Prezzo | Importo', 'Tubo | 3 | 12,50 | 37,50', 'Vernice | 12 | 8,30 | 99,60', 'Lampada | 7 | 21,40 | 149,80', 'Filtro | 24 | 5,15 | 123,60'], con = (i, t) => F.map((x, j) => (j === i ? t : x));
     return {
       si: virgole(['Tubo | 125.50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Filtro | 48,00', 'Cemento | 2.310.40']), no: virgole(['Tubo | 125,50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12']), inglese: virgole(['Pipe | 125.50', 'Paint | 1.23', 'Lamp | 99.10', 'Costo | 48,00']),
+      lire: virgole([...['4.200.000', '918.300', '1.250.000', '77.410', '6.310.905', '504.110', '31.880', '2.000.000'].map(x => 'Somma | ' + x), 'Partite | 6. 680.024', 'Fondo | 504, 859,545', '5. 186 abitanti nel comune']), decimali: virgole(['Sale | 1,250', 'Olio | 3. 125', ...F]).slice(0, 2),
       giusta: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 500,81']), importo: conti(con(2, 'Vernice | 12 | 8,30 | 39,60')), prezzo: conti(con(3, 'Lampada | 7 | 27,40 | 149,80')), totale: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 560,81']),
       sconto: conti(['Tubo | 3 | 12,50 | 33,75', 'Vernice | 12 | 8,30 | 89,64', 'Lampada | 7 | 21,40 | 134,82', 'Filtro | 24 | 5,15 | 111,24']), bollo: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Bollo ||| 2,00', 'Totale ||| 502,81']), altro: conti(['12/03/2026 | 243 | 9 | 125,72', '13/03/2026 | 260 | 2 | 27,13', '14/03/2026 | 165 | 3 | 69,88', '15/03/2026 | 88 | 1 | 163,69']),
     };
@@ -2739,6 +2740,7 @@ test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» pr
   e(r.si, ['Tubo 125,50', 'Vernice 1.234,50', 'Lampada 99,10', 'Filtro 48,00', 'Cemento 2.310,40'], 'la virgola non torna da sola');
   e(r.no.slice(3), ['Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12'], 'orari e paragrafi cambiati');
   e(r.inglese.slice(0, 3), ['Pipe 125.50', 'Paint 1.23', 'Lamp 99.10'], 'una pagina scritta con i punti è cambiata');
+  e(r.lire.slice(-3), ['Partite 6.680.024', 'Fondo 504.859.545', '5. 186 abitanti nel comune'], 'importi interi in lire'); e(r.decimali, ['Sale 1,250', 'Olio 3. 125'], 'decimali presi per migliaia');
   e(r.giusta, [], 'conti giusti segnalati'); e(r.importo, [['39,60', '99,60']], 'importo sbagliato'); e(r.prezzo, [['27,40', '21,40']], 'prezzo sbagliato'); e(r.totale, [['560,81', '500,81']], 'totale sbagliato');
   e(r.sconto, [], 'con uno sconto'); e(r.altro, [], 'colonne che non si moltiplicano'); e(r.bollo, [], 'con un bollo in mezzo');
   ok(page.errs.length === 0, page.errs.join(' | '));
@@ -3125,6 +3127,38 @@ test('Dalla home, uno strumento aperto subito: la barra in alto non resta con le
 });
 // ---------- PDF in Word: il documento prima di convertire ----------
 const foglioPronto = page => page.waitForFunction(() => document.querySelector('.xl-right .fw-pagina') && !document.querySelector('.xl-right [aria-busy]'), null, { timeout: 90000 });
+test('PDF in Word: l’opuscolo con le scritte chiare su un fondo pieno o su una foto resta com’è, senza tabelle inventate; nella rivista la colonnina a margine e il capolettera non entrano nelle frasi', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), bianco = rgb(1, 1, 1);
+  const a = d.addPage([595, 842]); a.drawRectangle({ x: 0, y: 0, width: 300, height: 842, color: rgb(0.93, 0.11, 0.14) }); a.drawText('Buone prassi', { x: 40, y: 740, size: 26, font: f, color: bianco });
+  const chiaro = ['Le problematiche che derivano da pratiche', 'scorrette nella movimentazione dei carichi', 'si sviluppano gradualmente nel tempo e', 'non vengono classificate come infortuni.']; chiaro.forEach((t, i) => a.drawText(t, { x: 40, y: 700 - i * 13, size: 10.5, font: f, color: bianco }));
+  ['Questi problemi non si limitano al lavoro', 'ma compromettono la vita quotidiana.'].forEach((t, i) => a.drawText(t, { x: 340, y: 700 - i * 13, size: 10.5, font: f }));
+  const r = d.addPage([595, 842]); r.drawText('D', { x: 150, y: 676, size: 40, font: f });
+  const corpo = ['engue è una malattia infettiva di origine virale tipica delle zone', 'tropicali trasmessa dalla zanzara, e la sua incidenza è cresciuta', 'notevolmente nell’ultimo ventennio passando da cinquecentomila casi']; corpo.forEach((t, i) => r.drawText(t, { x: 180, y: 700 - i * 12, size: 10.5, font: f }));
+  for (let i = 3; i < 26; i++) r.drawText('a quasi sette milioni, secondo i dati raccolti dai medici di famiglia nella nota ' + i, { x: 150, y: 700 - i * 12, size: 10.5, font: f });
+  for (let i = 0; i < 16; i++) r.drawText('margine stretto ' + i, { x: 40, y: 690 - i * 11, size: 7, font: f });
+  const { page } = await open(b, 'desk1280'), w = await inWord(page, Buffer.from(await d.save())), t = w.testo(w.xml);
+  ok(!/<w:tbl>/.test(w.xml), 'una tabella inventata'); ok(/Sfondo della pagina/.test(w.xml), 'l’opuscolo ha perso il suo sfondo');
+  ok(/pratiche scorrette nella movimentazione dei carichi si sviluppano/.test(t), 'il capoverso dell’opuscolo è spezzato: ' + t.slice(0, 400));
+  ok(/Dengue è una malattia/.test(t), 'il capolettera è staccato'); const c = w.par.find(p => /Dengue è una malattia/.test(p.t)); ok(c && !/margine/.test(c.t) && /margine stretto 15/.test(t), 'la colonnina a margine è finita nel testo: ' + c?.t.slice(0, 300));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Excel: intestazioni chiare su fasce scure, codici di dieci cifre, prezzi e ore col punto, griglia con meno linee che colonne', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), scuro = rgb(0.13, 0.13, 0.2);
+  const a = d.addPage([595, 842]), X = [40, 260, 350, 450, 530]; a.drawRectangle({ x: 36, y: 700, width: 530, height: 40, color: scuro }); ['Articolo', 'Codice', 'Prezzo', 'Tubo'].forEach((t, i) => a.drawText(t, { x: X[i], y: 715, size: 8, font: f, color: rgb(1, 1, 1) }));
+  a.drawRectangle({ x: 36, y: 670, width: 530, height: 26, color: rgb(0.43, 0.43, 0.43) }); ['Pannello piano in rotoli realizzato in polistirene espanso con grafite e accoppiato a una pellicola che riflette il calore', 'con funzione di freno al vapore, adatto al riscaldamento a pavimento'].forEach((t, i) => a.drawText(t, { x: 40, y: 686 - i * 10, size: 8, font: f, color: rgb(1, 1, 1) }));
+  [['Isolante 23 mm', '7747215718', '33.52', '1.050'], ['Isolante 38 mm', '7747215719', '37.52', '2.400'], ['Tubo multistrato', '7738331790', '28.69', '1.300'], ['Tubo reticolato', '7738331791', '25.77', '3.150']].forEach((L, i) => L.forEach((t, k) => a.drawText(t, { x: X[k], y: 650 - i * 16, size: 8, font: f })));
+  const o = d.addPage([595, 842]); [['501', '5.05', '12.34', '152.949'], ['502', '6.26', '19.10', '66.983'], ['503', '6.05', '9.00', '163.784'], ['505', '6.37', '14.33', '67.768'], ['507', '7.48', '15.20', '52.948']].forEach((L, i) => L.forEach((t, k) => o.drawText(t, { x: 60 + k * 110, y: 700 - i * 18, size: 9, font: f })));
+  const g = d.addPage([595, 842]); for (const y of [720, 700, 560]) g.drawLine({ start: { x: 50, y }, end: { x: 540, y }, thickness: 0.8 }); for (const x of [50, 200, 540]) g.drawLine({ start: { x, y: 560 }, end: { x, y: 720 }, thickness: 0.8 });
+  for (let i = 0; i < 7; i++) ['Provincia ' + 'ABCDEFG'[i], String(120 + i * 7), String(2300 + i * 11), String(45100 + i * 13)].forEach((t, k) => g.drawText(t, { x: [56, 240, 340, 440][k], y: 686 - i * 18, size: 9, font: f }));
+  const { page } = await open(b, 'desk1280'), R = await page.evaluate(async b64 => {
+    const { openPdf } = await file360.carica('openPdf'), { excelEngine } = await file360.carica('excelEngine'), D = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'p.pdf', { type: 'application/pdf' })), E = excelEngine(D, {}), out = [];
+    for (const p of [1, 2, 3]) { const L = await E.layoutOf(p); out.push(E.gridOf(L, { merge: true, content: 'all', types: true, geo: true }).rows.map(r => Array.from(r, c => (c && c.v !== '' ? c.v : null)).filter(v => v != null))); }
+    return out;
+  }, Buffer.from(await d.save()).toString('base64'));
+  const ha = (P, r, m) => ok(R[P].some(q => JSON.stringify(q) === JSON.stringify(r)), `${m}: ${JSON.stringify(R[P])}`);
+  ha(0, ['Articolo', 'Codice', 'Prezzo', 'Tubo'], 'intestazione'); ha(0, ['Isolante 23 mm', 7747215718, 33.52, 1050], 'codice o prezzo'); ha(1, [501, '5.05', '12.34', 152949], 'ore e migliaia'); ha(2, ['Provincia C', 134, 2322, 45126], 'numeri nella stessa cella');
+  ok(!page.errs.length, page.errs.join(' | '));
+});
 test('PDF in Word: accanto alla pagina c’è il documento Word vero, grande uguale; cambia con le scelte e con la pagina; convertito, il testo è lo stesso', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'word', ['contratto.pdf']); await foglioPronto(page);
   const testo = s => page.evaluate(q => document.querySelector(q).textContent.replace(/[\s\u200b]+/g, ' ').trim(), s), largo = () => page.evaluate(() => ['.xl-left .v-page', '.xl-right .fw-foglio'].map(s => document.querySelector(s).getBoundingClientRect().width));

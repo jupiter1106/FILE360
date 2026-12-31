@@ -159,7 +159,7 @@ export function sciogliRiquadri(L, pezzi) {
   const colonne = (words, size) => pezzi({ words, size }).length;
   const elenco = (L.lines || []).filter(l => l.words?.length && colonne(l.words, l.size) >= 3);
   const via = (L.tables || []).filter(t => {
-    if (t.R <= 2 && t.C > 1) return elenco.filter(l => l.x1 > t.x0 && l.x0 < t.x1 && l.base > t.y0 - 60 && l.base < t.y1 + 60).length >= 4;
+    if (t.R <= 2 && t.C > 1 && elenco.filter(l => l.x1 > t.x0 && l.x0 < t.x1 && l.base > t.y0 - 60 && l.base < t.y1 + 60).length >= 4) return true;
     if (t.C !== 1) {
       if (t.C >= 8 && t.cells.length >= 60 && t.cells.filter(c => righeDi(c).length).length < t.cells.length * 0.05) return true;
       const numeri = t.cells
