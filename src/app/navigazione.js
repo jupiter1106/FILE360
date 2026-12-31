@@ -385,6 +385,10 @@ export function openTool(id, preload, { fresh = false, atteso = false } = {}) {
     if (!files._fromSession && typeof Counter !== 'undefined') Counter.files(files);
     if (files.length && typeof Scoperta !== 'undefined') Scoperta.file(id);
     if (seoBox) seoBox.remove();
+    // il file scelto passa davanti a ciò che si prepara in sottofondo, e il motore PDF si chiede subito
+    let pronto;
+    carica.precedenza(new Promise(r => (pronto = r)));
+    if (files.some(f => isPdf(f))) PdfJs.prepara().catch(() => {});
     try {
       // ogni strumento lavora con le librerie di base pronte (scrivere PDF, ZIP e Office, decomprimere): il suo codice può
       // usarle anche in funzioni sincrone. Di solito sono già pronte (warmLibs le prepara appena lo strumento è a schermo)
@@ -527,6 +531,8 @@ export function openTool(id, preload, { fresh = false, atteso = false } = {}) {
           ),
         );
       }
+    } finally {
+      pronto();
     }
   };
   if (preload) {
@@ -611,7 +617,7 @@ function prewarm(t) {
   const id = Object.keys(TOOLS).find(k => TOOLS[k] === t) || '';
   setTimeout(() => {
     try {
-      if (!t || t.pdfIn !== false) PdfJs.pronta().catch(() => {});
+      if (!t || t.pdfIn !== false) carica.precedenza(PdfJs.prepara());
       warmLibs(id, true);
     } catch (e) {
       console.warn(e);

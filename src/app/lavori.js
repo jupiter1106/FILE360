@@ -743,12 +743,14 @@ export const Busy = {
 
 export async function withBusy(title, fn, opts = {}) {
   opts = opts || {};
-  // ogni operazione parte con tutto il codice pronto: i moduli preparati nei momenti liberi (carica.inSottofondo) non devono mancare a metà lavoro
-  try {
-    await carica.tutti();
-  } catch (e) {
-    console.warn('moduli', e);
-  }
+  // ogni operazione parte con tutto il codice pronto: i moduli preparati nei momenti liberi (carica.inSottofondo) non devono mancare a metà lavoro.
+  // Aprire un file no (apre: true): openPdf chiede da sé ciò che gli serve, e su rete lenta aspettare 60 moduli costava 6 secondi
+  if (!opts.apre)
+    try {
+      await carica.tutti();
+    } catch (e) {
+      console.warn('moduli', e);
+    }
   if (opts.cancellable || opts.job) return Jobs.run(title, fn, opts);
   // attesa breve: niente coda
   if (typeof Activity !== 'undefined' && !Busy.el) Activity.mark();

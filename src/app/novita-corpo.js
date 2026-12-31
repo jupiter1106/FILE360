@@ -2,11 +2,13 @@ import { iconBtn, modal, plural } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { PAGES, aggiungiStile, h, ic } from './fondamenta.js';
 import { nav } from './navigazione.js';
+import { PRIMA } from './novita-corpo/prima.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { VERSIONI } from './versioni.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-novita-corpo.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-novita-corpo');
 /* file360 · Novità: la scheda delle novità e la cronologia delle versioni (nel nucleo restano VERSIONI e la facciata Novita) */
+const TUTTE = [...VERSIONI, ...PRIMA];
 export const NovitaCorpo = (() => {
   const quando = x => (x.data ? new Date(x.data + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : x.quando);
   // i punti di una versione divisi per tipo: prima ciò che è nuovo, poi ciò che è migliorato, poi ciò che è corretto
@@ -48,11 +50,11 @@ export const NovitaCorpo = (() => {
         'div',
         { class: 'nv' },
         h('h3', {}, 'Cronologia delle versioni'),
-        h('p', { class: 'muted small' }, `Da Officina PDF alla ${VERSIONI[0].v}, «${VERSIONI[0].nome}».`),
+        h('p', { class: 'muted small' }, `Da Officina PDF alla ${TUTTE[0].v}, «${TUTTE[0].nome}».`),
         h(
           'div',
           { class: 'nv-lista', tabindex: '0', role: 'region', 'aria-label': 'Versioni, dalla più recente' },
-          VERSIONI.map((x, i) => voce(x, i === 0)),
+          TUTTE.map((x, i) => voce(x, i === 0)),
         ),
         h('div', { class: 'row nv-az' }, h('button', { type: 'button', class: 'btn primary', 'data-autofocus': '', onclick: () => mref.close() }, 'Chiudi')),
       ),
@@ -90,8 +92,8 @@ export const NovitaCorpo = (() => {
   // Recupera tutti gli aggiornamenti persi dall'ultima visita, non solo l'ultimo
   // (vista: il numero dell'ultima versione vista; senza, o se non è nelle note, si mostra solo la più recente)
   function mostra(vista) {
-    const i = VERSIONI.findIndex(y => y.v === vista),
-      lista = VERSIONI.slice(0, Math.max(1, i)),
+    const i = TUTTE.findIndex(y => y.v === vista),
+      lista = TUTTE.slice(0, Math.max(1, i)),
       x = lista[0];
     document.querySelector('.nv-pop')?.remove();
     const chiudi = () => {
@@ -148,7 +150,7 @@ export const NovitaCorpo = (() => {
     });
   }
   // i punti che citano uno strumento nelle versioni date, come [tipo, testo]: per la riga «Aggiornato» sotto il suo titolo
-  const punti = (id, versioni) => VERSIONI.filter(y => versioni.includes(y.v)).flatMap(y => y.punti.filter(p => [].concat(p[2] || []).includes(id)));
+  const punti = (id, versioni) => TUTTE.filter(y => versioni.includes(y.v)).flatMap(y => y.punti.filter(p => [].concat(p[2] || []).includes(id)));
   // le note complete (le prove le controllano; il nucleo ha solo l'indice)
-  return { mostra, cronologia, punti, versioni: VERSIONI };
+  return { mostra, cronologia, punti, versioni: TUTTE };
 })();

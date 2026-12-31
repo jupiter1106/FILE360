@@ -271,7 +271,7 @@ export async function startForms(stage, files) {
       () => toastActions('Il tuo profilo e i valori ricordati sono protetti: sbloccali per compilare più in fretta', [['Sblocca', () => Privacy.open()]], 9000),
       600,
     );
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   cm.doc = doc;
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   await FillKit.ready();
@@ -317,7 +317,7 @@ export async function startForms(stage, files) {
   });
   cm.storia = storia;
 
-  const ex = await withBusy('Lettura del documento…', async () => readExistingFields(await loadLib(doc.bytes)));
+  const ex = await withBusy('Lettura del documento…', async () => readExistingFields(await loadLib(doc.bytes)), { apre: true });
   cm.ex = ex;
   ex.fields.forEach(f => {
     f.id = ++cm.fid;
