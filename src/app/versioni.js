@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.76',
+    v: '2.77',
     nome: 'Evidenzia e raccogli',
     data: '2026-12-31',
     strumenti: ['raccogli'],
@@ -33,6 +33,19 @@ export const VERSIONI = [
         'Per studiare: tutte le frasi con una parola in un colpo, date e importi proposti, ripasso con le parole coperte, schede per Anki, citazioni e bibliografia.',
         'raccogli',
       ],
+    ],
+  },
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
     ],
   },
   {

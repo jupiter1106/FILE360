@@ -539,7 +539,8 @@ test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli us
   await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
   // la home tenuta da parte torna con i gruppi già costruiti (qui «Converti» e «Pagine»): gli altri restano da fare
   const n = await page.evaluate(() => document.querySelectorAll('*').length);
-  ok(n <= 2100 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
+  // il limite segue l'elenco: con «Evidenzia e raccogli» la home ha 58 elementi in più (scheda, scena, voce di menu)
+  ok(n <= 2160 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
