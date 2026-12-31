@@ -1,4 +1,5 @@
 import { median } from '../docx-out.js';
+import { pdfjsLib } from '../librerie.js';
 /* DocxOut: grafici e riquadri colorati di una pagina con testo. Un grafico (assi, barre, linee con le loro etichette) diventa una
    sola immagine con le scritte dentro; un riquadro colorato accanto ad altro testo diventa una casella col suo testo. Misure in pixel. */
 
@@ -314,19 +315,22 @@ export function senzaTinte(g, W, H, s) {
 }
 
 /* il colore vero delle scritte: si annota mentre la pagina si disegna (posizione e colore di ogni lettera) */
-export function annotaColori(ctx) {
+export function annotaColori() {
   const visti = new Map(); // riga di pixel → [x, colore]
-  const vero = ctx.fillText;
-  ctx.fillText = function (t, x, y, ...a) {
-    if (typeof this.fillStyle === 'string' && /^#[0-9a-f]{6}$/.test(this.fillStyle)) {
-      const m = this.getTransform(),
-        yy = Math.round(m.b * x + m.d * y + m.f);
-      if (!visti.has(yy)) visti.set(yy, []);
-      visti.get(yy).push([m.a * x + m.c * y + m.e, this.fillStyle.slice(1).toUpperCase()]);
-    }
-    return vero.call(this, t, x, y, ...a);
+  const prepara = (ctx, posto) => {
+    const vero = ctx.fillText;
+    ctx.fillText = function (t, x, y, ...a) {
+      if (typeof this.fillStyle === 'string' && /^#[0-9a-f]{6}$/.test(this.fillStyle)) {
+        const m = this.getTransform(),
+          [dx, dy] = posto(),
+          yy = Math.round(m.b * x + m.d * y + m.f + dy);
+        if (!visti.has(yy)) visti.set(yy, []);
+        visti.get(yy).push([m.a * x + m.c * y + m.e + dx, this.fillStyle.slice(1).toUpperCase()]);
+      }
+      return vero.call(this, t, x, y, ...a);
+    };
   };
-  return visti;
+  return { visti, prepara };
 }
 /* il colore annotato vale più di quello misurato sui pixel: niente nero preso per chiaro né fondi inventati */
 export function coloreScritto(w, l, visti) {
@@ -387,4 +391,28 @@ export function suScuro(w, l, rgba, W, H, scritto = null) {
       .join('')
       .toUpperCase();
   Object.assign(w, { color: lum(chiaro) > 235 ? 'FFFFFF' : hex(chiaro), u: false, st: false, hl: null, fondo: hex(fondo) });
+}
+
+/* dove la pagina ha delle immagini (pt), dall'elenco dei disegni; i filetti e i fregi sottili fatti con un'immagine no */
+export function zoneFoto(ops, vp) {
+  const O = pdfjsLib.OPS,
+    mul = pdfjsLib.Util.transform,
+    IMG = new Set([O.paintImageXObject, O.paintJpegXObject, O.paintInlineImageXObject].filter(v => v !== undefined)),
+    pila = [],
+    out = [];
+  let m = vp.transform;
+  ops.fnArray.forEach((fn, i) => {
+    const a = ops.argsArray[i];
+    if (fn === O.save) pila.push(m);
+    else if (fn === O.restore || fn === O.paintFormXObjectEnd) m = pila.pop() || m;
+    else if (fn === O.transform) m = mul(m, a);
+    else if (fn === O.paintFormXObjectBegin) {
+      pila.push(m);
+      if (a?.[0]) m = mul(m, a[0]);
+    } else if (IMG.has(fn)) {
+      const [x0, y0, x1, y1] = pdfjsLib.Util.getAxialAlignedBoundingBox([0, 0, 1, 1], m);
+      if (x1 - x0 > 30 && y1 - y0 > 30) out.push({ x0, x1, y0, y1 });
+    }
+  });
+  return out;
 }
