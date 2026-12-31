@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.76',
+    v: '2.77',
     nome: 'Alla prova del nuovo',
     data: '2026-12-31',
     punti: [
@@ -25,6 +25,19 @@ export const VERSIONI = [
       ['meglio', 'PDF in Excel: listini con fasce scure e tabelle con poche linee vanno ognuno nelle sue colonne, un numero per cella.', 'excel'],
       ['corretto', 'PDF in Excel: «52.948» resta cinquantaduemila anche se nella pagina ci sono ore scritte «6.48»; i codici lunghi restano esatti.', 'excel'],
       ['meglio', 'Scansioni di bilanci in lire: gli importi letti a pezzi («6. 680.024») tornano un numero solo.', ['ocr', 'word', 'excel']],
+    ],
+  },
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
     ],
   },
   {
