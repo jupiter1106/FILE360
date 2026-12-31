@@ -227,6 +227,40 @@ export function numeriConVirgola(pezzi, contesto = []) {
   return out;
 }
 
+/* Pagine con importi interi (bilanci in lire): «6. 680.024», «504, 859,545», «80.000, 000» → «6.680.024», «504.859.545»,
+   «80.000.000». Vale solo se nella pagina gli importi con le migliaia sono tanti e quasi nessuno ha i centesimi: altrove «1,250» può
+   essere un decimale. Restituisce [{ws, testo}] */
+const MIGLIAIA = /^[+-]?\d{1,3}(\.\d{3})+$/;
+export function migliaiaIntere(pezzi, contesto = []) {
+  const tutte = [...pezzi.flat(), ...contesto].map(w => nudo(w.text.trim())),
+    interi = tutte.filter(t => MIGLIAIA.test(t)).length,
+    centesimi = tutte.filter(t => /,\d{1,2}$/.test(t)).length;
+  if (interi < 8 || centesimi > interi * 0.1) return [];
+  const out = [];
+  for (const ws of pezzi)
+    for (let i = 0; i < ws.length; i++) {
+      const presi = [ws[i]];
+      // il pezzo prima finisce con il punto (o la virgola), quello dopo comincia con tre cifre
+      while (i + 1 < ws.length) {
+        const a = ws[i],
+          b = ws[i + 1],
+          alta = Math.max(a.bbox.y1 - a.bbox.y0, b.bbox.y1 - b.bbox.y0, 1);
+        if (b.bbox.x0 - a.bbox.x1 > alta * VICINI) break;
+        if (!/^[(+-]?\d{1,3}([.,]\d{3})*[.,]$/.test(a.text.trim()) || !/^\d{3}([.,]\d{3})*[.,]?\D?$/.test(b.text.trim())) break;
+        presi.push(b);
+        i++;
+      }
+      const unito = presi.map(w => w.text.trim()).join(''),
+        n = nudo(unito).replace(/[.,]$/, '');
+      if (!/^[+-]?\d{1,3}([.,]\d{3})+$/.test(n) || (presi.length === 1 && !n.includes(','))) continue;
+      // «5. 186 abitanti» a inizio riga: è il numero di un elenco
+      if (presi.length > 1 && presi[0] === ws[0] && ws.length > presi.length && /^\d{1,2}\.$/.test(presi[0].text.trim())) continue;
+      if (presi.some(w => w.altra && !unito.replace(/\D/g, '').includes(w.altra.replace(/\D/g, '')))) continue;
+      out.push({ ws: presi, testo: unito.replace(/[.,](?=\d{3})/g, '.') });
+    }
+  return out;
+}
+
 /* sistema sul posto i numeri delle righe lette ([{text, words}]): riunisce quelli spezzati (il primo pezzo diventa il numero
    intero, gli altri escono dalla riga) e mette la virgola dei centesimi. log = elenco delle correzioni automatiche.
    Restituisce {tolte: le parole uscite, cambiati: quanti numeri} */
@@ -248,6 +282,7 @@ export function sistemaNumeri(righe, { log = [], page = 0, virgole = true } = {}
     }
   };
   applica(numeriDaUnire(pezzi()));
+  if (virgole) applica(migliaiaIntere(pezzi()));
   if (virgole) applica(numeriConVirgola(pezzi()));
   if (cambiati)
     for (const l of righe) {

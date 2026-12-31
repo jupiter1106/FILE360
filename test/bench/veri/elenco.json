@@ -151,6 +151,86 @@
   "commodore-listino-1989": {
    "url": "https://archive.org/download/commodore-listino-1989/Commodore%20-%20Listino%201989.pdf",
    "sha256": "d3f218225558d8731e5e6d4e2a3e1633425043b2b445b1fa1eba64492d8292c4"
+  },
+  "consulta-179": {
+   "url": "https://www.cortecostituzionale.it/stampa-pdf-pronuncia/2025/179",
+   "sha256": "9ec533f15a0b5c51bfbb164ae1a4f2a7c1c3d0c0b1ac61dd64d69428f8c93266"
+  },
+  "verti-casa": {
+   "url": "https://www.verti.it/media/SET-INFORMATIVO-CASA-E-FAMIGLIA-05-_07_2025.pdf",
+   "sha256": "0c9446a52e76c10057bb7734677f828b515408e1900967ddecdd38e1e896497e"
+  },
+  "simg-2024": {
+   "url": "https://www.simg.it/Riviste/rivista_simg/2024/03_2024/completa.pdf",
+   "sha256": "35c0ec045a6b210b495aa3e21873643074ce41916725258d0d971f12c8d57e8c"
+  },
+  "unipa-tesi": {
+   "url": "https://www.unipa.it/dipartimenti/di.gi./cds/giurisprudenza2370/.content/documenti/Guida-redazione-tesi---DEFINITIVO-10.02.2026.pdf",
+   "sha256": "e76645fcb12edfb4e3fcb65a586a11222149f2822b4ef252ef36c1aa068a45a4"
+  },
+  "trento-bib": {
+   "url": "https://bibcom.trento.it/content/download/21496/263451/file/Carta_qualit%C3%A0_Biblioteca_07_web.pdf",
+   "sha256": "91486215758781436d83162f994cce646832b8150b11364ebfd1f947a72a46c9"
+  },
+  "duferco-bolletta": {
+   "url": "https://dufercoenergia.com/wp-content/uploads/2024/06/guida-alla-bolletta.pdf",
+   "sha256": "574475e6d734e2d195228b3219d211db5739440f587baa9ce33f111e1dcf86f2"
+  },
+  "axpo-contratto": {
+   "url": "https://www.axpo.com/content/dam/axpo19/italy/moduli-e-normative-2025/Scegli%20Sereno%202.0.pdf",
+   "sha256": "f788aae68dec2279621367dafd091090c16f7f82fe93a71fd5622fb1311199c2"
+  },
+  "torino-bct": {
+   "url": "https://bct.comune.torino.it/sites/default/files/articoli/2025-11/2025_CdS_Biblioteca_a.pdf",
+   "sha256": "ed024f3dd62ea926ab11b0e248c4c9e1f428427f08955e0097e820e5b49b8739"
+  },
+  "univr-bando": {
+   "url": "https://docs.univr.it/documenti/Concorso/bando/bando638972.pdf",
+   "sha256": "2206df2fee0c96545d1e265188a23857b7f5d35c3a7fabb8a7cb64b94c7f9869"
+  },
+  "ccnl-conflavoro": {
+   "url": "https://www.unibg.it/sites/default/files/media/documents/2025-05-14/ccnl_commercio_terziario_conflavoro.pdf",
+   "sha256": "adf2d175d46a90003acb317554477b0e21bd7be1fd8d1e2f317adf1987714eab"
+  },
+  "umana-sicurezza": {
+   "url": "https://www.umana.it/inc/uploads/2025/09/UMANA-Sicurezza-sul-Lavoro-2025.pdf",
+   "sha256": "88f7169f161eea8657b16f052c51ca8ea6d8842b996a669347466f6f5ef23ad1"
+  },
+  "mit-esercizio": {
+   "url": "https://mit.gov.it/nfsmitgov/files/media/documentazione/2026-12/Programma%20di%20esercizio%20CdS%202026%20cambio%20orario%2013%20dicembre%202026.pdf",
+   "sha256": "ef29b3dfadf7fa1b9582dbe2b77a1e7841f764a601c9da99862c0ac5f009364f"
+  },
+  "buderus-radianti": {
+   "url": "https://www.buderus.com/it/media/country_pool/documents/listino-2026/lr_14_buderus_sistemi_radianti2026.pdf",
+   "sha256": "f9bc9015ff8fd6e6257d53b923eadaa1acb4b0ad88f6bc934d62c4c25cf3ad89"
+  },
+  "pisa-bilancio": {
+   "url": "https://www.comune.pisa.it/content/download/25417/604595/file/Bilancio%202024.pdf",
+   "sha256": "75c004c942035cf8544af2d3a38a080e09d7eb0edde7398066450116e2889acb"
+  },
+  "inps-adi": {
+   "url": "https://www.inps.it/content/dam/inps-site/pdf/dati-analisi-bilanci/osservatori-statistici/osservatorio-adi-sfl/Appendice%20Statistica%20ADI%20SFL%20Gennaio%202026.pdf",
+   "sha256": "c6fb5072eadb60a37e41981c0b9b80d14e91aea50a786b99f1e601a1ff2046f6"
+  },
+  "rimini-tari": {
+   "url": "https://www.comune.rimini.it/system/files/2025-05/TariffeTari2025.pdf",
+   "sha256": "b5b588c58d880dcf6a9b2b85bc69a29071ead9b2bfb0398173949d9fab050698"
+  },
+  "vda-1972": {
+   "url": "https://www.regione.vda.it/finanze/bilancio/archivio/1971-1977/CONTO-CONSUNTIVO-1972.pdf",
+   "sha256": "093d42984aec4899fb7a3507a5a2d3e430062e4fb06c26d786db241ec956bfc9"
+  },
+  "guzzi-65": {
+   "url": "https://thisoldtractor.com/mg_manuals/use_and_maintenance_manual_motoleggera_65cc_15ed.pdf",
+   "sha256": "066b15327c69875bac2950e3520ef96d330ac0bfc6d03d46ffb6f62578f69e29"
+  },
+  "sperimentare-68": {
+   "url": "https://www.worldradiohistory.com/INTERNATIONAL/Sperimentare/Sperimentare-1968-12-supplemento.pdf",
+   "sha256": "f9cdaba105938e1e5ac31b015a8cf3efd2f81feaa11bb25d9b51332e8876bd2f"
+  },
+  "arezzo-cg": {
+   "url": "https://www.comune.arezzo.it/sites/default/files/7._inventario_cg_1929-1954.pdf",
+   "sha256": "f60d207d7ffdd969cde8a8806fe49a3a890e9e545f86f0b364b522208513d200"
   }
  },
  "prove": [
@@ -478,6 +558,130 @@
    "pagine": "9",
    "come": "fotocopia",
    "descrizione": "Equilibri di bilancio, fotocopia"
+  },
+  {
+   "strumento": "word",
+   "documento": "consulta-179",
+   "pagine": "1-3",
+   "descrizione": "Sentenza della Corte costituzionale 179/2025"
+  },
+  {
+   "strumento": "word",
+   "documento": "verti-casa",
+   "pagine": "3-5",
+   "descrizione": "Polizza casa, documento informativo con icone e riquadri"
+  },
+  {
+   "strumento": "word",
+   "documento": "simg-2024",
+   "pagine": "9-11",
+   "descrizione": "Rivista di medicina, colonne, figura e tabella"
+  },
+  {
+   "strumento": "word",
+   "documento": "unipa-tesi",
+   "pagine": "14-16",
+   "descrizione": "Guida alla tesi, Università di Palermo"
+  },
+  {
+   "strumento": "word",
+   "documento": "trento-bib",
+   "pagine": "7-9",
+   "descrizione": "Carta dei servizi della biblioteca di Trento, libretto"
+  },
+  {
+   "strumento": "word",
+   "documento": "duferco-bolletta",
+   "pagine": "1-3",
+   "descrizione": "Guida alla bolletta, pagine grafiche a colori"
+  },
+  {
+   "strumento": "word",
+   "documento": "axpo-contratto",
+   "pagine": "1-3",
+   "descrizione": "Glossario della bolletta in tabella, Axpo"
+  },
+  {
+   "strumento": "word",
+   "documento": "torino-bct",
+   "pagine": "3-5",
+   "descrizione": "Carta dei servizi delle biblioteche di Torino, elenchi"
+  },
+  {
+   "strumento": "word",
+   "documento": "univr-bando",
+   "pagine": "1-3",
+   "descrizione": "Bando di concorso, Università di Verona"
+  },
+  {
+   "strumento": "word",
+   "documento": "ccnl-conflavoro",
+   "pagine": "60-62",
+   "descrizione": "Contratto collettivo, elenchi e tabella"
+  },
+  {
+   "strumento": "word",
+   "documento": "umana-sicurezza",
+   "pagine": "8-10",
+   "descrizione": "Opuscolo sulla sicurezza, pagine colorate"
+  },
+  {
+   "strumento": "excel",
+   "documento": "mit-esercizio",
+   "pagine": "1-2",
+   "descrizione": "Programma dei treni, tabella larga e fitta"
+  },
+  {
+   "strumento": "excel",
+   "documento": "buderus-radianti",
+   "pagine": "3-5",
+   "descrizione": "Listino prezzi con immagini, Buderus"
+  },
+  {
+   "strumento": "excel",
+   "documento": "pisa-bilancio",
+   "pagine": "31-33",
+   "descrizione": "Stato patrimoniale, Comune di Pisa"
+  },
+  {
+   "strumento": "excel",
+   "documento": "inps-adi",
+   "pagine": "6-7",
+   "descrizione": "Beneficiari per regione e provincia, INPS"
+  },
+  {
+   "strumento": "excel",
+   "documento": "rimini-tari",
+   "pagine": "1-3",
+   "descrizione": "Tariffe dei rifiuti, Comune di Rimini"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "vda-1972",
+   "pagine": "11",
+   "come": "scansione",
+   "descrizione": "Conto consuntivo del 1972, tabella a macchina"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "guzzi-65",
+   "pagine": "12",
+   "come": "scansione",
+   "descrizione": "Libretto di una motoleggera, anni Quaranta"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "sperimentare-68",
+   "pagine": "15",
+   "come": "scansione",
+   "descrizione": "Catalogo di autoradio del 1968, a colori"
+  },
+  {
+   "strumento": "ocr",
+   "documento": "arezzo-cg",
+   "pagine": "22",
+   "come": "scansione",
+   "descrizione": "Inventario d'archivio, Comune di Arezzo, pagina fitta"
   }
  ]
 }

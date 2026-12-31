@@ -353,16 +353,22 @@ export const ExcelKit = (() => {
   /* formato dei numeri del documento: «1.234,56» (italiano) o «1,234.56» (inglese) */
   function detectLocale(texts) {
     let it = 0,
-      en = 0;
+      en = 0,
+      punti = 0, // «52.948»: migliaia all'italiana, se niente dice che i punti sono decimali
+      tre = false;
     for (const t of texts) {
       for (const m of String(t).matchAll(/\d[\d.,]*\d/g)) {
         const s = m[0];
+        if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) punti++;
+        else if (/^(0|\d{4,})\.\d{3}$|^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) tre = true;
         if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) it += 3;
         else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) en += 3;
         else if (/^\d+,\d{1,2}$/.test(s)) it++;
         else if (/^\d+\.\d{1,2}$/.test(s) && !DATE.test(s)) en++;
       }
     }
+    // le ore scritte col punto («6.48») non fanno inglese un documento con le migliaia all'italiana
+    if (punti >= 3 && !tre) return 'it';
     return en > it * 1.5 && en >= 3 ? 'en' : 'it';
   }
   const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000;
@@ -439,7 +445,7 @@ export const ExcelKit = (() => {
     const valuta = /€|\beur(o)?\b/i.test(raw) ? '€' : (/[£$]/.exec(raw) || [''])[0];
     if (valuta && !pct) fmt = `${fmt || '#,##0'} "${valuta}"`;
     if (neg && fmt) fmt = `${fmt};-${fmt}`;
-    return { t: 'n', v: Math.round(v * 1e10) / 1e10, fmt, shown: raw };
+    return { t: 'n', v: Number(v.toPrecision(15)), fmt, shown: raw };
   }
 
   const joinWords = ws => ws.reduce((s, w, i) => s + (i && !w.glue ? ' ' : '') + w.t, '');
@@ -554,6 +560,21 @@ export const ExcelKit = (() => {
         }
     }
   }
+  /* prezzi col punto («33.52») in un documento all'italiana: una colonna di soli valori così, dove almeno uno non può essere un'ora
+     («33.52» sì, «17.40» no), sono decimali. La prima colonna resta com'è: lì stanno i numeri dei paragrafi («4.61») */
+  function decimaliColPunto(rows, r0, r1) {
+    const nC = Math.max(0, ...rows.slice(r0, r1).map(r => r.length));
+    for (let c = 1; c < nC; c++) {
+      const col = rows
+        .slice(r0, r1)
+        .map(r => r[c])
+        .filter(x => x && /^\d[\d.,]*$/.test(String(x.shown ?? x.v)));
+      const punti = col.filter(x => x.t === 's' && /^\d+\.\d{2}$/.test(x.v));
+      if (punti.length < 2 || punti.length < col.length) continue;
+      if (!punti.some(x => +x.v.split('.')[0] > 24 || +x.v.split('.')[1] > 59)) continue;
+      for (const x of punti) Object.assign(x, { t: 'n', shown: x.v, v: Number(x.v), fmt: '#,##0.00' });
+    }
+  }
   /* una pagina (righe di testo e tabelle con griglia, in punti) → righe di celle per il foglio */
   function pageGrid(pagina, { loc = 'it', merge = true, content = 'all', types = true } = {}) {
     const layout = sistema(pagina);
@@ -625,7 +646,8 @@ export const ExcelKit = (() => {
         const l = it.l;
         gapRow(l.top, l.size);
         rows.push(
-          l.segs.length >= 2 && l.segs.some(s => s.num)
+          // (tre pezzi staccati senza numeri: l'intestazione di una tabella, divisa da una descrizione su tutta la larghezza)
+          l.segs.length >= 3 || (l.segs.length === 2 && l.segs.some(s => s.num))
             ? l.segs.map(s => val(s.t, s.b))
             : [
                 val(
@@ -696,6 +718,7 @@ export const ExcelKit = (() => {
           rows.push(r.cells.map(c => (c ? val(c.t, header || c.words.every(w => w.b)) : null)));
         });
         codeColumns(rows, r0, rows.length);
+        if (types && loc === 'it') decimaliColPunto(rows, r0, rows.length);
         shapes.push({
           kind: 'block',
           x0: Math.min(...cols.map(c => c.x0)),
@@ -763,6 +786,7 @@ export const ExcelKit = (() => {
       }
       grid.forEach(r => rows.push(r.map(c => (c && c.t ? val(c.t, c.b) : null))));
       codeColumns(rows, base0, rows.length);
+      if (types && loc === 'it') decimaliColPunto(rows, base0, rows.length);
       shapes.push({ kind: 'table', x0: t.x0, x1: t.x1, y0: t.y0, y1: t.y1, cols: t.xs.slice(1, -1) });
       nTables++;
       lastBottom = t.y1;
@@ -1066,6 +1090,7 @@ export const ExcelKit = (() => {
     // accanto alle tabelle disegnate c'è un elenco senza linee, con colonne sue: il foglio si fa dall'allineamento del testo
     if (confuse >= 3) return null;
     const widths = X.slice(1).map((x, i) => PT2CH(x - X[i]));
+    if (types && loc === 'it') decimaliColPunto(rows, 0, rows.length);
     return { rows, merges, heights, widths, shapes, nTables, geo: true, landscape: (L.w || 0) > (L.h || 0), colsPt: X };
   }
   /* più pagine con la stessa tabella in un solo foglio: colonne allineate, intestazione ripetuta una volta */

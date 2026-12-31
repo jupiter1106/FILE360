@@ -37,5 +37,23 @@ come lettere (`src/app/ocr-rumore.js`).
 Dalla 2.64 intestazioni e piè di pagina si contano in ogni pagina in cui si vedono (nel file sono scritti una volta sola) e le scritte
 dentro i grafici, che nel Word stanno nell'immagine, non si cercano nel testo (`grafici` in `veri/elenco.json`).
 
+### Venti documenti mai visti (31 dicembre 2026)
+
+Da allora i documenti sono 58 e le prove 72: venti nuovi, scelti prima di misurare e mai usati per scrivere il codice (Corte
+costituzionale, INPS, MIT, Comuni, assicurazioni, bollette, un listino, una rivista medica, scansioni degli anni Sessanta e Settanta).
+«Prima» è la 2.75 com'era online: dice quanto vale file360 su un documento qualunque. «Dopo» è la versione «Alla prova del nuovo», corretta guardando quei documenti.
+
+| Misura (media) | 38 vecchi | 20 nuovi, prima | 20 nuovi, dopo |
+|---|---|---|---|
+| Excel: numeri da soli nella loro cella | 93,7% | 63,2% | 100% |
+| Excel: numeri vicini rimasti nella stessa riga / colonna | 97,8% / 93,0% | 50,7% / 63,4% | 100% / 100% |
+| Word: parole ritrovate / ordine | 99,4% / 98,6% | 99,0% / 97,1% | 99,6% / 98,9% |
+| Word: capoversi spezzati a metà frase | 0,7% | 10,6% | 4,3% |
+| Word: documenti con pagine in più del PDF (pagine in più) | 0 su 26 | 3 su 11 (7) | 0 su 11 |
+| OCR: parole giuste / parole di troppo | 93,8% / 4,6% | 92,6% / 5,8% | 93,4% / 4,4% |
+| OCR: numeri giusti / ordine di lettura | 81,2% / 88,3% | 90,7% / 82,4% | 93,3% / 83,3% |
+
+Un orario scritto col punto («17.40») fra migliaia scritte «52.948» è giusto anche come testo, non come numero (`misura.py`).
+
 Come rifarle: `node test/bench/veri_bench.js --controlla`. Dopo un miglioramento voluto il riferimento si aggiorna con
 `python3 test/bench/veri/misura.py ~/.cache/file360-veri/esiti --riferimento`.
