@@ -103,6 +103,8 @@ export function modificaDisegno(md) {
   let fatti = new WeakSet();
   function render(vivo = false) {
     if (md.editing && !vivo) return;
+    // (il testo delle celle di una tabella spostata va dove è andata lei)
+    md.seguiCelle?.();
     const pi = md.viewer.page - 1,
       z = md.viewer.cur;
     md.ov.dataset.tool = md.mode;
@@ -141,6 +143,20 @@ export function modificaDisegno(md) {
             }),
           );
     }
+    if ((md.mode === 'edittext' || md.mode === 'select') && pd?.ogg?.length) {
+      // le immagini e i disegni del documento ancora al loro posto: un clic li sceglie, trascinandoli si spostano nel testo
+      const presi = new Set(md.oggettiDa(pi).map(x => x.key));
+      for (const o of pd.ogg)
+        if (!presi.has(o.key) && !o.fisso && !o.tab)
+          kids.unshift(
+            h('div', {
+              class: 'ob ob-pdf',
+              dataset: { ogg: o.key },
+              title: 'Immagine del documento: trascinala fra due paragrafi per spostarla, oppure cliccala e premi Canc per toglierla',
+              style: { left: o.x0 * z + 'px', top: o.y0 * z + 'px', width: (o.x1 - o.x0) * z + 'px', height: (o.y1 - o.y0) * z + 'px' },
+            }),
+          );
+    }
     if (!pd) md.ensurePage(pi);
     const sotto = ghost ? new Set(underOf(md.items[pi], md.items[pi].filter(md.baked)).map(x => x.id)) : null;
     for (const it of md.ordineDisegno(md.items[pi])) {
@@ -157,7 +173,11 @@ export function modificaDisegno(md) {
         kids.push(md.editing.el);
         continue;
       }
-      const el = itemEl(it, z, ghost && (md.baked(it) || it.type === 'cover' || it.type === 'scanobj') && it.id !== md.activeId && it.coverOf !== md.activeId);
+      const el = itemEl(
+        it,
+        z,
+        ghost && (md.baked(it) || it.type === 'cover' || it.type === 'scanobj' || it.type === 'pdfobj') && it.id !== md.activeId && it.coverOf !== md.activeId,
+      );
       if (el) kids.push(...[].concat(el));
     }
     kids.push(...md.cropEls(pi, z));
@@ -294,7 +314,8 @@ export function modificaDisegno(md) {
         // un'immagine, una tabella o un disegno del documento spostato con il testo: il suo ritaglio della pagina originale
         // (al posto di prima lo toglie l'anteprima della pagina, o lo copre la sua copertura)
         if (it.del) return null;
-        const url = md.fotoOggetto(it);
+        // (nell'anteprima pronta c'è già, disegnato sotto il testo: qui resta da scegliere e da trascinare)
+        const url = ghost ? null : md.fotoOggetto(it);
         el = h('div', {
           class: 'it it-pdfobj',
           title: it.tab ? 'Tabella del documento: scende e sale con il testo' : 'Immagine del documento: scende e sale con il testo',
@@ -374,7 +395,8 @@ export function modificaDisegno(md) {
     el.dataset.id = it.id;
     if (it.id === md.selId) {
       el.classList.add('sel');
-      if (!['text', 'cover', 'line', 'arrow'].includes(it.type)) el.append(h('div', { class: 'handle' }));
+      // (una tabella del documento non si ingrandisce: il testo delle sue celle non la seguirebbe)
+      if (!['text', 'cover', 'line', 'arrow'].includes(it.type) && !(it.type === 'pdfobj' && it.tab)) el.append(h('div', { class: 'handle' }));
     }
     return el;
   }
@@ -1059,6 +1081,8 @@ export function modificaDisegno(md) {
         if (moved) {
           moveBy(it, d[0], d[1], orig);
           if (it.type === 'text' && it.scan) md.ensureComp(md.viewer.page - 1, it);
+          // (un'immagine o una tabella del documento, come in Word, va fra due paragrafi: il testo si sistema)
+          if (it.type === 'pdfobj') md.riposiziona(it, orig);
           md.commit();
         } else if (thenEdit && md.editing?.it !== it) md.startTextEdit(it, e);
         if (!md.editing) {
@@ -1075,7 +1099,7 @@ export function modificaDisegno(md) {
     goLive();
     const b0 = { ...(it.type === 'pen' ? shapeBox(it) : it) },
       orig = JSON.parse(JSON.stringify(it));
-    const ratio = it.type === 'img' ? orig.h / orig.w : null;
+    const ratio = it.type === 'img' || it.type === 'pdfobj' ? orig.h / orig.w : null;
     dragLoop(
       e,
       (p, ev) => {
@@ -1106,6 +1130,8 @@ export function modificaDisegno(md) {
           md.relayout(it);
           if (it.scan) md.ensureComp(md.viewer.page - 1, it);
         }
+        // (un'immagine del documento più alta o più bassa: il testo sotto scende o sale)
+        if (it.type === 'pdfobj' && Math.abs(it.h - orig.h) > 0.5) md.faiScendere(it, orig.y + orig.h);
         md.commit();
         render();
         endLive();
