@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.72',
+    v: '2.73',
     nome: 'Word come l’originale',
     data: '2026-12-31',
     punti: [
@@ -26,6 +26,16 @@ export const VERSIONI = [
       ['meglio', 'In Excel gli importi in euro, lire o dollari tengono la loro valuta e restano numeri da sommare.', 'excel'],
       ['corretto', 'Una pagina scritta al computer con un logo non viene più riletta come una scansione: il testo in Word è quello esatto.', 'word'],
       ['corretto', 'Aprendo uno strumento appena caricata la pagina, le scritte della barra in alto si leggono sempre.'],
+    ],
+  },
+  {
+    v: '2.72',
+    nome: 'La pagina iniziale più leggera',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'La ricerca nella pagina iniziale risponde più svelta mentre scrivi, anche sui telefoni meno potenti.'],
+      ['meglio', 'Tornando alla pagina iniziale dopo il primo strumento non c’è più un attimo di attesa.'],
+      ['meglio', 'Sul telefono la pagina iniziale è più corta: «I più usati» stanno su una riga che scorri di lato.'],
     ],
   },
   {

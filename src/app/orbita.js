@@ -817,9 +817,17 @@ export const Orbita = (() => {
       let ferma = 0;
       const fermi = si => {
         const persp = input.closest('.orb-hero')?.querySelector('.orb-persp');
-        [persp, document.querySelector('.topbar')].forEach(x => x?.classList.toggle('o-ferma', si));
+        // sul logo e non su tutta la barra: «.barra.x .logo-live *» ricalcolava ogni elemento della barra a ogni cambio
+        // (classe diversa da quella dell'orbita: con lo stesso nome, la regola del logo con «*» ricalcolava tutta l'orbita)
+        persp?.classList.toggle('o-ferma', si);
+        document.querySelector('.topbar .logo-live')?.classList.toggle('l-ferma', si);
         persp?.fermo?.(si); // fermo è di .orb-persp (la «stage» di hero())
       };
+      // l'elenco si restringe subito al primo tasto e poi al massimo ogni 150 ms, più una volta alla fine: chi scrive veloce
+      // non rifà gruppi e schede a ogni lettera (ogni passata ricalcola lo stile dei risultati), chi scrive piano li vede
+      // cambiare a ogni tasto come prima
+      let ultimo = -1e9,
+        dopo = 0;
       input?.addEventListener('input', () => {
         if (!ferma) fermi(true);
         clearTimeout(ferma);
@@ -827,12 +835,21 @@ export const Orbita = (() => {
           ferma = 0;
           fermi(false);
         }, 1000);
+        clearTimeout(dopo);
+        const ora = performance.now();
+        if (ora - ultimo > 150) filtra(ora);
+        else dopo = setTimeout(() => filtra(performance.now()), 120);
+      });
+      const filtra = ora => {
+        ultimo = ora;
         const words = foldText(input.value)
           .split(/\s+/)
           .filter(w => w.length > 1);
         if (words.length && !Moduli.CMD_SYNONYMS) sinonimi();
         const qDi = w => w.dataset.q || (Moduli.CMD_SYNONYMS ? (w.dataset.q = qOf(w.dataset.id)) : qOf(w.dataset.id));
         if (!words.length) {
+          // la prima lettera non cerca ancora (servono due lettere): se non si stava cercando non c'è niente da rifare
+          if (!box.classList.contains('cerca')) return;
           box.classList.remove('cerca');
           none.hidden = true;
           mostra();
@@ -861,7 +878,7 @@ export const Orbita = (() => {
             h('button', { type: 'button', class: 'linklike', onclick: () => Cmd.show(input.value) }, 'Cerca anche nelle funzioni', ic('arrow', 14)),
           );
         osserva(box);
-      });
+      };
     });
     return box;
   }
@@ -933,7 +950,8 @@ export const Orbita = (() => {
       cancelAnimationFrame(parte);
       barra?.();
       barra = null;
-      document.querySelector('.topbar')?.classList.remove('orb-dark', 'orb-cima', 'orb-viva', 'orb-via');
+      document.querySelector('.topbar')?.classList.remove('orb-dark', 'orb-cima', 'orb-viva');
+      document.querySelector('.topbar .logo-live')?.classList.remove('orb-via');
     });
   }
   function cielo(hero) {
@@ -950,7 +968,7 @@ export const Orbita = (() => {
       const r = hero.getBoundingClientRect(),
         sfuma = parseFloat(getComputedStyle(hero, '::before').height) || 0;
       tb.classList.toggle('orb-cima', r.top > -6);
-      tb.classList.toggle('orb-via', tb.getBoundingClientRect().bottom < 0); // barra fuori dallo schermo: il logo si ferma
+      tb.querySelector('.logo-live')?.classList.toggle('orb-via', tb.getBoundingClientRect().bottom < 0); // barra fuori dallo schermo: il logo si ferma
       tb.classList.toggle('orb-dark', r.bottom - sfuma * 0.6 > 70);
     };
     const cima = () => {

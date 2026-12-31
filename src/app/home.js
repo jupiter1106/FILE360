@@ -533,7 +533,7 @@ export function showHome() {
     main,
     h(
       'div',
-      { class: 'home orb-home' + (back ? ' back' : '') + (showHome.seen ? '' : ' enter') },
+      { class: 'home orb-home' + (back ? ' back' : '') },
       // Orbita: in alto il file e gli strumenti che gli girano intorno; il riquadro del file (documento aperto, preferiti,
       // lavori da riprendere) subito sotto; poi i più usati e tutti i servizi, per categoria o per attività
       ...(() => {
@@ -557,6 +557,10 @@ export function showHome() {
       if (main.scrollTop) main.scrollTop = 0;
     });
   const nuova = main.querySelector(':scope > .home');
+  // la prima volta le parti della home salgono una dopo l'altra: la classe sta su ciascuna parte e non sulla home, perché
+  // togliere dalla home una classe con regole «.home.x > :nth-child(…)» faceva ricalcolare tutta la home (1.181 elementi,
+  // circa 110 ms al primo ritorno); ciò che si rifà dopo («Il tuo lavoro», «I più usati») nasce senza e non sale
+  if (nuova && !showHome.seen) for (const c of nuova.children) c.classList.add('ds-in');
   if (nuova && typeof Favs !== 'undefined') nuova.dataset.favs = Favs.list().join();
   if (nuova) nuova.riposa = () => Orbita.riposa(nuova);
   showHome.seen = true;
@@ -583,8 +587,6 @@ function riprendi(main, casa, back) {
     if (ora == null) a.play();
     else a.startTime = ora - (a.currentTime || 0) / (a.playbackRate || 1);
   });
-  // e niente entrata per ciò che si rifà («Il tuo lavoro», «I più usati»): il suo ritardo faceva lo stesso effetto
-  casa.classList.remove('enter');
   // il riquadro toccato riprende le sue transizioni al primo movimento: subito, sotto il dito rimasto lì, ne partiva una
   // di colori (non sulla scheda grafica) e tutte le scene si ricalcolavano a ogni fotogramma
   const senza = casa.senza;
