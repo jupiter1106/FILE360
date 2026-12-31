@@ -107,7 +107,7 @@ export async function start(file, label = 'Originale') {
 
 // passo: come rifarlo su un'altra base; stato: com'era lo strumento quando si è applicato (per cambiarlo); comando: l'azione
 // sulle pagine chiesta a parole («ruota le pari»), per rifarla su altri file
-export function push(bytes, name, tool, label, { passo = null, stato = null, comando = null } = {}) {
+export function push(bytes, name, tool, label, { passo = null, stato = null, comando = null, aggiunte = null } = {}) {
   if (!attivo.S) {
     start(Object.assign(bytes, { name }), label || VLABEL[tool] || 'Documento');
     return;
@@ -118,6 +118,7 @@ export function push(bytes, name, tool, label, { passo = null, stato = null, com
       passo,
       stato,
       comando,
+      aggiunte, // logo, timbro e testi messi con Modifica, per ripeterli su altri file (altri-file/aggiunte.js)
       bytes,
       name: attivo.S.versions[0]?.name || name,
       label: label || VLABEL[tool] || TOOLS[tool]?.short || 'Modifica',
@@ -319,6 +320,7 @@ export const exportSession = () => {
       // le immagini aggiunte vivono solo finché la pagina è aperta, e uno stato enorme non vale il posto che occupa
       stato: v.stato && !v.stato.vivo && v.stato.state.length < 3e5 ? v.stato : null,
       comando: v.comando,
+      aggiunte: v.aggiunte,
       controlla: v.controlla,
     })),
     cur: S.cur,
@@ -327,7 +329,7 @@ export const exportSession = () => {
 };
 
 export function importSession(o, draftIn) {
-  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, comando, controlla }) => ({
+  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, comando, aggiunte, controlla }) => ({
       bytes,
       name,
       label,
@@ -338,6 +340,7 @@ export function importSession(o, draftIn) {
       passo,
       stato,
       comando,
+      aggiunte,
       controlla, // pagine oscurate di nuovo da ricontrollare (passaggi/ricontrolla.js)
     })),
     ultima = versions.length - 1;
@@ -473,7 +476,11 @@ export function onResult(outputs, opts) {
   }
   if (one && EDITS.has(Stato.strumento)) {
     if (attivo.S && attivo.fromSession)
-      push(one.bytes, one.name, Stato.strumento, one.label, { passo: one.passo, stato: one.stato === undefined ? statoOra() : one.stato });
+      push(one.bytes, one.name, Stato.strumento, one.label, {
+        passo: one.passo,
+        stato: one.stato === undefined ? statoOra() : one.stato,
+        aggiunte: one.aggiunte,
+      });
     else {
       start(Object.assign(new Uint8Array(one.bytes), { name: one.name }), VLABEL[Stato.strumento] || 'Documento');
       attivo.fromSession = true;

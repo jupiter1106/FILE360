@@ -739,7 +739,9 @@ export function modificaScansioni(md) {
     JSON.stringify([
       md.items[pi].filter(baked).map(i => [i.id, i.x, i.y, i.layout, i.srcs?.length, md.patches.has(i.blockKey), compOf(i)?.url || null]),
       md.oggettiDa(pi).map(i => i.key),
-      md.underOf(pi, md.items[pi].filter(baked)).map(o => [o.id, o.x, o.y, o.w, o.h, o.x1, o.y1, o.x2, o.y2, o.color, o.fill, o.stroke, o.points?.length]),
+      md
+        .underOf(md.items[pi], md.items[pi].filter(baked))
+        .map(o => [o.id, o.x, o.y, o.w, o.h, o.x1, o.y1, o.x2, o.y2, o.color, o.fill, o.stroke, o.points?.length]),
     ]);
 
   function schedulePreview(pi) {

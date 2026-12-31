@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.68',
+    v: '2.70',
     nome: 'Il testo che chiude il buco',
     data: '2026-12-31',
     punti: [
@@ -31,6 +31,19 @@ export const VERSIONI = [
       ],
       ['meglio', 'In Modifica la pagina aggiunta in fondo ha anche le linee e le cornici dell’intestazione e del piè di pagina.', 'modifica'],
       ['corretto', 'In Modifica, con un logo in alto, la pagina aggiunta non fa più ricomparire doppio il testo della pagina da cui è copiata.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.69',
+    nome: 'Le tue scelte, anche domani',
+    data: '2026-12-30',
+    prova: ['ricette'],
+    punti: [
+      ['nuovo', 'I passaggi fatti su un documento si salvano come ricetta con le tue scelte: un altro giorno li applichi a 20 PDF senza riaprire il primo.'],
+      ['nuovo', 'Logo, timbro, firma e scritte aggiunti con Modifica escono nello stesso punto sugli altri PDF, con «Rifai su altri PDF».', 'modifica'],
+      ['nuovo', 'Oscura su tanti file: una parola coperta a mano si copre con un tocco in tutti, e un dato lasciato leggibile si lascia in tutti.', 'oscura'],
+      ['meglio', 'Con 20 file da oscurare le pagine da ricontrollare arrivano in pochi secondi; la rilettura di sicurezza si fa subito dopo.', 'oscura'],
+      ['corretto', 'Nel controllo delle pagine oscurate, sul computer, una zona disegnata a mano ora resta esattamente dove la disegni.', 'oscura'],
     ],
   },
   {

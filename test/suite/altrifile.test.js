@@ -104,7 +104,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await p.evaluate(async () => { const F = file360.Flow; F.push(await con(F.current().bytes, [['X', 50, 50]]), 'x', 'modifica'); await F.current().letta; });
     let M = await apriAltri(p); ok(/valgono solo per questo documento/.test(await M.innerText()) && !(await M.getByRole('button', { name: 'Scegli i PDF' }).count()), await M.innerText()); await M.getByRole('button', { name: 'Ho capito' }).click();
     await p.evaluate(() => fai(['numera']));
-    M = await apriAltri(p); ok(/Non si ripetono[\s\S]*Testo modificato: testo, firme/.test(await M.innerText()), await M.innerText());
+    M = await apriAltri(p); ok(/Non si ripetono[\s\S]*Testo modificato: i testi cambiati sono/.test(await M.innerText()), await M.innerText());
     const buono = fs.readFileSync(fx('contratto-lavoro.pdf')), file = Array.from({ length: 21 }, (_, i) => ({ name: i === 3 ? 'guasto.pdf' : 'copia.pdf', mimeType: 'application/pdf', buffer: i === 3 ? Buffer.from('non è un pdf') : buono }));
     await scegli(p, file); await p.locator('.modal.res').waitFor({ timeout: 60000 });
     const R = await p.locator('.modal.res').innerText(), nomi = await p.locator('.modal.res .rn b').allInnerTexts();
@@ -140,6 +140,118 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const out = await scaricati(q), t = await q.evaluate(async a => (await letto(new Uint8Array(a))).t, out[0].bytes);
     ok(/NREPLA90B15F205T/.test(t.join()) && !/VRDMRT|Verdini|Quaranti|1234567/.test(t.join()) && /Pagina 1 di 3/.test(t[0]), 'testo: ' + t.join(' | ').slice(-400));
     ok(!q.errs.length, q.errs.join('\n'));
+  });
+
+  await prova('ovunque: una scritta coperta a mano si copre in tutti i file, un dato lasciato si lascia in tutti', async () => {
+    const R = [['Progetto Falco, referente QRNZNE80A01H501U', 60, 46, 0], ['Consegna del Progetto Falco entro marzo', 60, 62, 1]];
+    const p = await apri();
+    const a = await conDati(p, 'contratto.pdf', R), c = await conDati(p, 'cedolini.pdf', R);
+    await p.evaluate(() => fai(['numera'])).catch(() => 0);
+    await p.evaluate(async () => { const F = file360.Flow, st = { color: 'auto', dpi: 150, meta: true, clean: true, verify: true, report: false, model: 'gdpr', trovati: { si: ['cf'], no: [], solo: true } }; F.push(F.current().bytes, 'x', 'oscura', 'Dati oscurati', { stato: { state: JSON.stringify({ aree: [[], [], []], st }), vivo: null } }); await F.current().letta; });
+    await p.evaluate(async () => { (await file360.carica('altriFile')).altriFile(); }); await finestra(p).waitFor();
+    await scegli(p, [{ name: 'a.pdf', mimeType: 'application/pdf', buffer: a }, { name: 'c.pdf', mimeType: 'application/pdf', buffer: c }]);
+    const M = p.locator('.modal', { hasText: 'Ricontrolla prima di scaricare' }), O = M.locator('.rc-ovunque'); await M.locator('.rc-area').first().waitFor({ timeout: 60000 });
+    const pagine = async () => +(await M.locator('p[role=status]').innerText()).match(/di (\d+)/)[1], n0 = await pagine();
+    // il codice fiscale si lascia, dappertutto; poi si annulla e si rifà
+    const cf = M.locator('.rc-area[aria-label*="QRNZNE"]').first(), cop = () => M.locator('.rc-area[aria-pressed=true]').count();
+    await cf.click(); await O.getByRole('button', { name: 'Lascia ovunque' }).click(); ok(/resta leggibile/.test(await O.innerText()), await O.innerText()); await O.getByRole('button', { name: 'Annulla' }).click();
+    ok((await O.count()) === 0 && (await cop()) >= 0, 'annullato');
+    await cf.click(); await O.getByRole('button', { name: 'Copri ovunque' }).waitFor({ state: 'detached' }); await cf.click(); await O.getByRole('button', { name: 'Lascia ovunque' }).click(); await O.getByRole('button', { name: 'Annulla' }).waitFor(); await p.waitForTimeout(500);
+    // «Progetto Falco» si copre trascinando sopra la scritta
+    const k = (await M.locator('.rc-foglio canvas').boundingBox()), q = await p.evaluate(async a => { const { RedactKit: R } = await file360.carica('RedactKit'), d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), i = await R.nativeIndex(d, 1), [b] = R.joinBoxes(R.dove(i, 'Progetto Falco')[0]); return { ...b, W: pg.getViewport({ scale: 1 }).width }; }, [...a]);
+    const z = k.width / q.W; await M.locator('.rc-foglio').evaluate((e, y) => (e.scrollTop = y), 1e5); await p.waitForTimeout(300); const k2 = await M.locator('.rc-foglio canvas').boundingBox();
+    await M.getByRole('button', { name: 'Aggiungi una zona' }).click();
+    await p.mouse.move(k2.x + q.x * z - 2, k2.y + q.y * z - 2); await p.mouse.down(); await p.mouse.move(k2.x + (q.x + q.w) * z + 2, k2.y + (q.y + q.h) * z + 2, { steps: 4 }); await p.mouse.up();
+    await O.getByRole('button', { name: 'Copri ovunque' }).waitFor(); ok(/«Progetto Falco» si legge ancora in \d+ punti di 2 file/.test(await O.innerText()), await O.innerText());
+    if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/ovunque.png` });
+    await O.getByRole('button', { name: 'Copri ovunque' }).click(); ok((await pagine()) > n0, `pagine da guardare: ${n0} e ${await pagine()}`);
+    await M.getByRole('button', { name: 'Vanno bene tutte' }).click();
+    for (const o of await scaricati(p)) { const t = (await p.evaluate(async a => (await letto(new Uint8Array(a))).t, o.bytes)).join(' '); ok(!/Falco/.test(t) && /QRNZNE80A01H501U/.test(t) && /Consegna.*marzo/.test(t), `${o.nome}: ${[/Falco/, /QRNZNE80A01H501U/, /Consegna/, /marzo/].map(x => (t.match(x) ? t.slice(t.search(x) - 60, t.search(x) + 60) : '-')).join(' | ')}`); }
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('ricetta: i passaggi con le proprie scelte si salvano e un altro giorno si applicano, come fatti a mano', async () => {
+    const lavora = async p => {
+      await strumento(p, 'numeri'); await p.locator('.stage label', { hasText: 'Intestazione' }).first().locator('input').setChecked(true, { force: true }); await applica(p);
+      await p.evaluate(() => fai(['filigrana RISERVATO', 'elimina l’ultima pagina']));
+    };
+    const [p, q] = await Promise.all([apri(), apri('tesi.pdf')]);
+    await Promise.all([lavora(p), lavora(q)]);
+    await p.evaluate(() => file360.Flow.showHistory()); await p.locator('.modal').getByRole('button', { name: 'Salvali come ricetta' }).click();
+    const M = p.locator('.modal', { hasText: 'Salva come ricetta' }); await M.waitFor();
+    ok(/^Numerazione aggiunta, filigrana/.test(await M.getByLabel('Nome della ricetta').inputValue()), 'nome proposto: ' + (await M.getByLabel('Nome della ricetta').inputValue()));
+    if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/ricetta-salva.png` });
+    await M.getByLabel('Nome della ricetta').fill('Bozze per il cliente'); await M.getByRole('button', { name: 'Salva la ricetta' }).click(); await M.waitFor({ state: 'detached' });
+    // un altro giorno: pagina nuova, il primo documento non c'è
+    const url = p.url().split('#')[0]; await p.goto('about:blank'); await p.goto(url + '#ricette'); const R = p.locator('.rc-card', { hasText: 'Bozze per il cliente' }); await R.waitFor({ timeout: 30000 });
+    ok((await R.locator('.rc-chip').count()) === 3 && /Mai eseguita · con le tue scelte/.test(await R.innerText()), await R.innerText());
+    if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/ricetta-pagina.png` });
+    const esegui = async (carta, file) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), carta.locator('.rc-files').click()]); await c.setFiles(file.map(fx)); return scaricati(p); };
+    await p.addScriptTag({ content: '0' }).catch(() => {});
+    const out = await esegui(R, ['tesi.pdf', 'cedolini.pdf']);
+    ok(out.map(o => o.nome).join() === 'tesi-modificato.pdf,cedolini-modificato.pdf', out.map(o => o.nome).join());
+    ok(/Passaggi della ricetta «Bozze per il cliente»/.test(await p.locator('.modal.res').innerText()), 'nota'); await p.keyboard.press('Escape');
+    const r = await confronta(q, out[0].bytes, await adesso(q)); ok(r.testo && r.punti === 0 && /tesi/.test(r.t[0]), `${r.punti} punti, testo ${r.testo}: ${r.t[0].slice(0, 80)} | ${r.tb[0].slice(0, 80)}`);
+    ok(/Eseguita 1 volta/.test(await R.innerText()), 'contata');
+    // copia, senza un passaggio: l'altra resta com'è
+    await R.getByRole('button', { name: 'Duplica' }).click(); const C = p.locator('.rc-card', { hasText: '(copia)' }); await C.waitFor(); await C.getByRole('button', { name: 'Modifica' }).click();
+    const E = p.locator('.modal', { hasText: 'Modifica la ricetta' }); if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/ricetta-modifica.png` });
+    await E.getByRole('button', { name: 'Togli il passaggio: Filigrana aggiunta' }).click(); await E.locator('.rc-name').fill('Senza filigrana'); await E.getByRole('button', { name: 'Salva la ricetta' }).click();
+    const S = p.locator('.rc-card', { hasText: 'Senza filigrana' }); await S.waitFor(); ok((await S.locator('.rc-chip').count()) === 2 && (await R.locator('.rc-chip').count()) === 3, 'passaggi');
+    const [o] = await esegui(S, ['tesi.pdf']); const t = (await q.evaluate(async a => (await letto(new Uint8Array(a))).t, o.bytes)).join(' '); ok(!/RISERVATO/.test(t) && /tesi/.test(t), t.slice(0, 200)); await p.keyboard.press('Escape');
+    await S.getByRole('button', { name: 'Elimina' }).click(); await S.waitFor({ state: 'detached' });
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  // logo, scritta su un riquadro bianco, timbro con cornice, firma in fondo all'ultima pagina, una linea a pagina 2
+  const LOGO = 'data:image/png;base64,' + fs.readFileSync(fx('timbro.png')).toString('base64');
+  const T = (id, x, y, t, sz = 11, m = {}) => ({ id, type: 'text', kind: 'box', x, y, w: 160, wrap: false, lh: sz * 1.2, align: 'left', indent: 0, runs: [{ t, f: 'helv', sz, c: '#1F4E9E', ...m }], def: { f: 'helv', sz, c: '#1F4E9E' } });
+  const MESSI = [
+    [{ id: 'a1', type: 'img', img: 'imgL', x: 40, y: 20, w: 60, h: 60 }, { id: 'a2', type: 'white', x: 380, y: 28, w: 170, h: 24 }, T('a3', 384, 32, 'Studio Verdi & Associati', 12, { b: true })],
+    [{ id: 'b1', type: 'line', x1: 60, y1: 800, x2: 535, y2: 800, color: '#C2410C', stroke: 1.5 }],
+    [T('c1', 330, 700, 'Il rappresentante'), { id: 'c2', type: 'img', img: 'imgL', x: 340, y: 722, w: 90, h: 70 }, { id: 'c3', type: 'rect', x: 330, y: 718, w: 120, h: 80, color: '#0E7A6E', stroke: 1 }],
+  ];
+  const mette = async (p, l) => {
+    await strumento(p, 'modifica');
+    await p.evaluate(async ([l, url]) => { const file = new File([await (await fetch(url)).blob()], 'timbro.png', { type: 'image/png' }); await file360.docAttivo.track.restore(JSON.stringify(l), new Map([['imgL', { url, file }]])); }, [l, LOGO]);
+    await p.waitForTimeout(500); await applica(p);
+  };
+  const testoDi = (p, b) => p.evaluate(async a => (await letto(new Uint8Array(a))).t, b);
+  await prova('aggiunte: logo, scritte, timbro e linea escono nello stesso punto, come messi a mano', async () => {
+    const [p, q] = await Promise.all([apri(), apri('cedolini.pdf')]);
+    // sul primo anche un'evidenziazione, che è di quel testo e non si ripete
+    await Promise.all([mette(p, [[...MESSI[0], { id: 'h1', type: 'hl', x: 60, y: 200, w: 200, h: 14, color: '#FFE066' }], ...MESSI.slice(1)]), mette(q, MESSI)]);
+    const A = await p.evaluate(async () => { const a = file360.Flow.current().aggiunte; return { t: (await letto(a.pdf)).t.join(' '), kb: a.pdf.length / 1024, n: a.gruppi.length, conta: a.conta }; });
+    ok(A.n === 4 && A.conta.immagini === 2 && A.conta.testi === 2 && A.conta.disegni === 2 && A.t.replace(/\s+/g, ' ').trim().split(' ').length === 6, JSON.stringify(A));
+    const M = await apriAltri(p), testo = await M.innerText();
+    ok(/Aggiunte con Modifica: 2 immagini, 2 testi, 2 disegni\s+nello stesso punto, su tutte le pagine; i testi cambiati e le evidenziazioni restano fuori/.test(testo), testo);
+    if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/aggiunte.png` });
+    // un file con le pagine girate, uno di due pagine e uno su un foglio grande
+    const gira = Buffer.from(await p.evaluate(async a => { const d = await file360.loadLib(new Uint8Array(a)); d.getPages().forEach((x, i) => x.setRotation({ type: 'degrees', angle: [90, 180, 270][i % 3] })); return [...(await d.save())]; }, [...fs.readFileSync(fx('tesi.pdf'))]));
+    await scegli(p, [['cedolini.pdf'], ['girato.pdf', gira], ['lungo-300.pdf'], ['tavola-a1.pdf']].map(([name, buffer]) => ({ name, mimeType: 'application/pdf', buffer: buffer || fs.readFileSync(fx(name)) })));
+    const [o, g, l, t1] = await scaricati(p), r = await confronta(p, o.bytes, await adesso(q));
+    ok(r.punti >= 0 && r.punti <= 12 && [0, 1, 2].every(i => r.t[i].replace(/\s/g, '').length === r.tb[i].replace(/\s/g, '').length), `${r.punti} punti: ${r.t[0].slice(-80)} | ${r.tb[0].slice(-80)}`);
+    // girate: scritte dritte, nel punto in cui le si vede
+    const dove = await p.evaluate(async ([g, l, t1]) => { const f = async (a, n, s) => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, N = d.numPages, p = await d.getPage(n < 0 ? N : n), v = p.getViewport({ scale: 1 }), i = (await p.getTextContent()).items.find(x => x.str.includes(s)); if (!i) return null; const [x, y] = v.convertToViewportPoint(i.transform[4], i.transform[5]), [x2, y2] = v.convertToViewportPoint(i.transform[4] + i.transform[0], i.transform[5] + i.transform[1]); return { x, y, dritto: Math.abs(y2 - y) < 0.01 && x2 > x, W: v.width, H: v.height, N }; }; return { g: await f(g, 1, 'Studio Verdi'), l: await f(l, -1, 'rappresentante'), l2: await f(l, 150, 'rappresentante'), t: await f(t1, 1, 'Studio Verdi') }; }, [g.bytes, l.bytes, t1.bytes]);
+    ok(dove.g?.dritto && Math.abs(dove.g.W - dove.g.x - (595.28 - 384)) < 2, 'girato: ' + JSON.stringify(dove.g));
+    ok(dove.l && !dove.l2 && dove.l.N === 300, '300 pagine: ' + JSON.stringify([dove.l, dove.l2]));
+    // in alto a destra resta in alto a destra
+    ok(dove.t && Math.abs(dove.t.W - dove.t.x - (595.28 - 384)) < 2 && dove.t.y < 60, 'tavola: ' + JSON.stringify(dove.t));
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+  await prova('aggiunte salvate: nel progetto e in una ricetta, anche riaprendo', async () => {
+    const p = await apri(); await mette(p, MESSI);
+    await p.evaluate(async () => (await file360.carica('altriFile')).altriFile({ ricetta: true })); const M = p.locator('.modal', { hasText: 'Salva come ricetta' }); await M.getByLabel('Nome della ricetta').fill('Carta intestata'); await M.getByRole('button', { name: 'Salva la ricetta' }).click(); await M.waitFor({ state: 'detached' });
+    await p.waitForTimeout(1500); const url = p.url().split('#')[0]; await p.goto('about:blank'); await p.goto(url + '#ricette');
+    const R = p.locator('.rc-card', { hasText: 'Carta intestata' }); const [c] = await Promise.all([p.waitForEvent('filechooser'), R.locator('.rc-files').click()]); await c.setFiles([fx('cedolini.pdf'), fx('timbro.png')]);
+    const out = await scaricati(p); const q = await apri('cedolini.pdf'); await mette(q, MESSI);
+    const r = await confronta(q, out[0].bytes, await adesso(q)); ok(r.punti >= 0 && r.punti <= 12, `${r.punti} punti`);
+    // una foto: una pagina sola, col logo e la firma
+    ok(out.length === 2 && /Studio Verdi/.test((await testoDi(q, out[1].bytes)).join()) , out.map(o => o.nome).join()); await p.keyboard.press('Escape');
+    // il progetto riaperto si ricorda le aggiunte
+    const n = await p.evaluate(async () => { const l = await file360.Projects.list(); await file360.Projects.openProject(l.at(-1).id); return file360.Flow.pila().map(v => v.aggiunte?.pdf?.length || 0); });
+    ok(n.length === 2 && n[1] > 1000, 'progetto: ' + n.join());
+    ok(!p.errs.length, p.errs.join('\n'));
   });
 
   await prova('telefono: finestra e controllo stanno anche a 320 px', async () => {
