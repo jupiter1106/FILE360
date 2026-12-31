@@ -3,7 +3,7 @@
    Prima ogni lavoro aggiungeva la sua voce in cima a src/app/versioni.js e sceglieva il numero: due lavori paralleli si
    scontravano sempre lì, e chi pubblicava per secondo rinumerava e rifaceva la build. Ora ognuno scrive un file suo (nessun
    conflitto) e i numeri vengono dall'ordine di «quando»: la prima nota dopo l'ultima versione scritta a mano (CHIUSA) è la
-   minore dopo, e così via; con "piccola": true sale solo il terzo numero (2.77 → 2.77.1).
+   minore dopo, e così via; con "piccola": true sale solo il terzo numero (2.78 → 2.78.1).
      node tools/build/note.js                    l'elenco delle note con il numero che avranno
      node tools/build/note.js nuova <nome-file>  una nota da riempire
      node tools/build/note.js pronta <nome-file> la data di adesso: subito prima di unire
@@ -11,7 +11,7 @@
    Le regole per scrivere i punti: src/note/LEGGIMI.md. */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const RADICE = path.resolve(__dirname, '..', '..'), NOTE = path.join(RADICE, 'src/note'), STORIA = path.join(RADICE, 'src/app/versioni.js');
-const CHIUSA = '2.76'; // l'ultima versione scritta in src/app/versioni.js: da qui in poi le note stanno in src/note/
+const CHIUSA = '2.77'; // l'ultima versione scritta in src/app/versioni.js: da qui in poi le note stanno in src/note/
 const TIPI = ['nuovo', 'meglio', 'corretto'], QUANDO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/, NOME = /^[a-z0-9-]+\.json$/;
 
 // adesso, con l'ora italiana scritta per intero («2026-12-31T22:10:05+01:00»)
