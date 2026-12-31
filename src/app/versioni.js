@@ -15,12 +15,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.75.1',
+    v: '2.76.1',
     nome: 'Schede allineate',
     data: '2026-12-31',
     punti: [
       ['corretto', 'Chi guarda lo schermo di un collega e chiude la finestra può sempre rientrare da «Guarda».'],
       ['meglio', 'Sul telefono le schede degli strumenti sono tutte allineate e le scritte delle animazioni si leggono anche su iPhone SE.'],
+    ],
+  },
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
     ],
   },
   {

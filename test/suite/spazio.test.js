@@ -245,13 +245,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await carica(page); await contaFogli(page);
       const m = await page.evaluate(() => { const r = s => document.querySelector('.sl-barra ' + s).getBoundingClientRect(); const a = r('.db-dl'), c = r('.db-st'), z = r('.db-more'); return { accanto: c.left >= a.right && c.left - a.right < 12, alto: c.height, largo: c.width, fine: z.right, W: innerWidth, doc: document.documentElement.scrollWidth }; });
       ok(m.accanto && m.alto >= 44 && m.largo >= 44 && m.fine <= m.W + 1 && m.doc <= m.W + 1, v + ': ' + JSON.stringify(m));
-      // il nome dello strumento si legge per intero, qualunque sia; «Scrivi» è un'icona o, sui telefoni piccoli, la prima voce di «⋯»
+      // il nome dello strumento si legge per intero, qualunque sia; «Scrivi» è un'icona; sui telefoni piccoli, quando c'è «Applica», la prima voce di «⋯»
       const tagliati = await page.evaluate(() => { const l = document.querySelector('.sl-am-l'), b = l.closest('button'), prima = l.textContent, no = [];
         for (const t of [prima, ...Object.values(file360.TOOLS).map(x => x.short).filter(Boolean)]) { l.textContent = t; const r = document.createRange(); r.selectNodeContents(l); if (l.scrollWidth > l.clientWidth + 1 || new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 2 || b.offsetHeight > 50) no.push(t); }
         l.textContent = prima; return { prima, no, righe: l.offsetHeight }; });
       ok(tagliati.prima === 'Visualizza' && !tagliati.no.length && tagliati.righe < 24, v + ': nomi tagliati ' + JSON.stringify(tagliati));
-      if (v === 'w320') { await page.click('.sl-barra .db-more'); await page.locator('.pm-a', { hasText: 'Scrivi cosa fare' }).click(); await page.waitForSelector('.cmd-input'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.cmd-input')); }
-      else ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
+      ok(await page.evaluate(() => { const c = document.querySelector('.sl-barra .sl-comandi'); return c.getBoundingClientRect().width >= 44 && c.querySelector('svg').getBoundingClientRect().width >= 12; }), v + ': «Scrivi» senza icona');
+      if (v === 'w320') { ok(await page.evaluate(() => { document.querySelector('.sl-applica').disabled = false; const via = !document.querySelector('.sl-comandi').offsetWidth; document.querySelector('.sl-barra .db-more').click(); return via; }), 'con «Applica» resta anche «Scrivi»'); await page.locator('.pm-a', { hasText: 'Scrivi cosa fare' }).click(); await page.waitForSelector('.cmd-input'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.cmd-input')); }
       await page.click('.sl-barra .db-st'); const f = await fogli(page, 1); ok(f === 'vvv', v + ': ' + f);
       // il menu «Altro» di Pagine sale sopra la barra in basso, tutto visibile
       await scegli(page, 'ordina'); await page.locator('.pg-cards .card[data-key]').first().click(); await page.locator('.pg-altro > button').click();
@@ -669,7 +669,26 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.evaluate(() => localStorage.removeItem('file360.scelte')); await page.reload(); await carica();
     const voci = page.locator('.cmd-ultimi button'); eq((await voci.allTextContents()).join(' | '), 'Word, in italiano e inglese | PDF in immagini, PNG', 'voci'); eq(await page.locator('.cmd-empty-tags button').count(), 4, 'voci e frasi');
     ok(await voci.first().evaluate(e => { const r = e.getBoundingClientRect(), s = e.closest('.cmd-list').getBoundingClientRect(); return r.bottom <= s.bottom && r.right <= innerWidth && r.height >= 24; }), 'non si vede senza scorrere');
-    await voci.first().click(); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); ok(await page.locator('.chip.on', { hasText: 'Inglese' }).count() === 1, 'scelte del lavoro non rimesse');
+    // frecce e Invio: prima i lavori, poi le frasi (che si scrivono, non partono), poi gli strumenti; l'elenco contiene solo voci
+    const qui = () => page.evaluate(() => { const e = document.getElementById(document.querySelector('.cmd-input').getAttribute('aria-activedescendant')); return e?.getAttribute('aria-selected') + ' ' + e?.innerText; });
+    eq(await qui(), 'true Word, in italiano e inglese', 'prima voce'); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true PDF in immagini, PNG', 'freccia');
+    const frase = await page.locator('.cmd-frasi button').first().innerText(); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true ' + frase, 'frase');
+    eq(await page.evaluate(() => [...document.querySelectorAll('.cmd-list button')].filter(e => e.getAttribute('role') !== 'option' && !e.matches('[aria-hidden]')).length), 0, 'pulsanti che non sono voci');
+    await page.keyboard.press('Enter'); eq(await page.inputValue('.cmd-input'), frase, 'la frase si scrive'); await page.fill('.cmd-input', '');
+    await voci.first().waitFor(); await page.keyboard.press('Enter'); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); ok(await page.locator('.chip.on', { hasText: 'Inglese' }).count() === 1, 'scelte del lavoro non rimesse');
+  });
+  await prova('«Rifai»: accanto al PDF appena aperto, un tocco e l’ultimo lavoro riparte con le sue scelte; non per chi non ha lavori né dopo averlo fatto', async () => {
+    for (const v of ['desk1440', 'w320']) {
+      const { page } = await open(b, v), rifai = page.locator('.sl-rifai');
+      await carica(page); eq(await rifai.count(), 0, v + ': chi non ha lavori');
+      await page.evaluate(() => localStorage.setItem('file360.lavori', '[{"id":"proteggi","scelte":{}},{"id":"word","scelte":{"langs":["eng","ita"]}},{"id":"comprimi","scelte":{}}]')); await page.reload();
+      await carica(page); await page.locator('.sl-rifai', { hasText: 'Rifai: Word, in italiano e inglese' }).waitFor();
+      const m = await rifai.evaluate(e => { const r = e.getBoundingClientRect(), t = e.lastElementChild; return { r: [r.left, r.top, r.right, r.bottom], dentro: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, alto: r.height, taglio: t.scrollWidth - t.clientWidth, sotto: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button') === e }; });
+      ok(m.dentro && m.sotto && m.taglio <= 0 && m.alto >= (v === 'w320' ? 44 : 24), v + ': ' + JSON.stringify(m));
+      await rifai.click(); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); eq(await page.locator('.chip.on', { hasText: 'Inglese' }).count(), 1, v + ': scelte');
+      await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = '#documento'; }); await page.locator('.tool h1', { hasText: 'Il tuo documento' }).waitFor({ state: 'attached' }); eq(await rifai.count(), 0, v + ': già fatto qui');
+      ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
+    }
   });
   await prova('Immagini in PDF: tornare alle scelte iniziali non toglie le foto aggiunte', async () => {
     const { page } = await open(b, 'desk1440'); await openTool(page, 'immagini', ['foto-documento.jpg', 'timbro.png']); const foto = page.locator('.stage .cards .card .badge'); await foto.nth(1).waitFor();
