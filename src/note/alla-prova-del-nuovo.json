@@ -1,6 +1,6 @@
 {
   "nome": "Alla prova del nuovo",
-  "quando": "2027-01-01T00:00:23+01:00",
+  "quando": "2027-01-01T00:10:40+01:00",
   "punti": [
     ["meglio", "PDF in Word: opuscoli e copertine con il testo sopra una foto o un colore pieno restano com’erano, e il testo si modifica.", "word"],
     ["meglio", "PDF in Word: negli articoli di rivista le note a margine e la lettera iniziale grande non finiscono più in mezzo alle frasi.", "word"],
