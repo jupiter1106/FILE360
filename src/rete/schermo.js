@@ -98,8 +98,10 @@ export async function mostraSchermo(dests, stream, opz = {}) {
   return tx;
 }
 
-async function offri(tx, d, auto = false) {
-  const m = membri.find(x => x.d === d);
+// nome: c'è quando il collega ha appena chiesto lui di (ri)collegarsi. Se in quell'istante manca dall'elenco dei presenti gli si
+// risponde lo stesso, altrimenti resterebbe ad aspettare fino alla scadenza dell'invito
+async function offri(tx, d, auto = false, nome = '') {
+  const m = membri.find(x => x.d === d) || (nome && { nome });
   if (!m || !trasmissioni.has(tx.tid)) return null;
   for (const y of [...schermi.values()]) if (y.tid === tx.tid && y.d === d) chiudiCollegamento(y, 'sostituito');
   const s = idSess(),
@@ -207,7 +209,7 @@ export function posteSchermo(m, da, nome, t) {
       if (!membri.some(x => x.d === da)) return;
       tx.dests.push(da);
     }
-    return offri(tx, da, true);
+    return offri(tx, da, true, nome);
   }
   if (m.k === 'schermo-richiesta') {
     // un collega chiede di vedere il mio schermo
