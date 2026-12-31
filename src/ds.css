@@ -1750,8 +1750,10 @@ body .topbar.orb-dark .top-work a,body .topbar.orb-dark .top-work button{color:r
 /* telefono: un solo anello, solo icone, lento e calmo; le funzioni in orbita non si toccano */
 @media (max-width:720px){
   .orb-ring.r1{--dur:140s}
-  .orb-pill{pointer-events:none;width:34px;height:34px;padding:0;justify-content:center;gap:0;font-size:0;box-shadow:none;-webkit-backdrop-filter:none;background:radial-gradient(circle,color-mix(in srgb,var(--c) 40%,transparent),transparent 72%);border-color:transparent}
+  .orb-pill{pointer-events:none;width:68px;height:34px;padding:0;justify-content:center;gap:0;font-size:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;background:radial-gradient(circle 24px,color-mix(in srgb,var(--c) 40%,transparent),transparent 72%);border-color:transparent}
   .orb-pill i{width:26px;height:26px;opacity:1;filter:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 28%,transparent)}
+  /* il nome sta dentro la larghezza della pillola (68 px, il cerchio resta di 34): fuori, a sinistra, nel 3D veniva tagliato */
+  .orb-pill::after{content:attr(data-n);position:absolute;top:calc(100% - 2px);left:0;right:0;text-align:center;font:600 10px/12px var(--font);letter-spacing:.01em;color:#fff;white-space:nowrap;text-shadow:0 1px 3px rgba(20,10,60,.7)}
   .orb-find{margin-top:0}
 }
 @media (hover:none) and (min-width:721px){.orb-pill{pointer-events:none}}
@@ -1984,8 +1986,9 @@ body .topbar.orb-dark.orb-cima{background:transparent;backdrop-filter:none;-webk
 /* le sezioni lontane si disegnano quando ci si avvicina */
 /* (content-visibility tolta: sui telefoni stretti stimava male le altezze) */
 .orb-bx,.wb-f{contain:layout paint}
-/* le funzioni in orbita: vetro senza sfocatura ricalcolata a ogni fotogramma (sul cielo uniforme non si nota) */
-.orb-pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,#fff 13%,transparent)}
+/* le funzioni in orbita: vetro senza sfocatura ricalcolata a ogni fotogramma (sul cielo uniforme non si nota); sul telefono
+   sono icone con il nome sotto, senza vetro (regola nel blocco del telefono) */
+@media (min-width:721px){.orb-pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,#fff 13%,transparent)}}
 /* le nuvole del cielo: sfocate una volta, poi solo spostate dalla scheda grafica */
 /* modalità leggera (si attiva da sola): nuvole ferme e niente ombre grandi sulle funzioni in orbita */
 html[data-leggero='1'] .orb-blob{animation:none;will-change:auto}

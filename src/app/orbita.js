@@ -119,6 +119,8 @@ export const Orbita = (() => {
     firme: 'Firme P7M',
     passa: 'Invia file',
   };
+  // sul telefono le icone dell'orbita hanno sotto una parola sola (valutazione del 31/12, gruppo C)
+  const PAROLA = { modifica: 'Modifica', moduli: 'Compila', oscura: 'Oscura', unisci: 'Unisci', word: 'Word', pdfa: 'PDF/A', ocr: 'OCR' };
   const HUE = {
     gold: 'oklch(.68 .16 62)',
     violet: 'oklch(.56 .25 285)',
@@ -297,8 +299,10 @@ export const Orbita = (() => {
     });
     // posizione ferma (animazioni spente): le funzioni stanno sull'arco davanti e ai lati, mai dietro al disco, e la
     // disposizione è speculare. Sul computer l'anello interno tiene 8 funzioni in quattro coppie; la nona scende
-    // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 9 icone simmetriche.
-    const L1 = RING1.filter(esiste),
+    // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 6 icone simmetriche.
+    // sul telefono (un solo anello) sei funzioni invece di nove: ognuna ha sotto il suo nome, e nove nomi si coprivano ai lati
+    const tel = typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+    const L1 = RING1.filter(esiste).slice(0, tel ? 6 : undefined),
       L2 = RING2.filter(esiste),
       giro = (da, arco, n, k) => (da + (arco / n) * (k + 0.5)) % 360;
     const POS = {},
@@ -338,7 +342,7 @@ export const Orbita = (() => {
               class: 'orb-pill',
               href: urlFor(id),
               draggable: 'false',
-              dataset: { id },
+              dataset: { id, n: PAROLA[id] || (CORTO[id] || T[id][0]).split(' ')[0] },
               style: { '--c': HUE[c[3]] },
               title: 'Apri ' + T[id][0],
               onclick: vai(id),
@@ -390,7 +394,7 @@ export const Orbita = (() => {
         { class: 'orb-stage' },
         h('div', { class: 'orb-track t1' }),
         h('div', { class: 'orb-track t2' }),
-        ringPill(ring(RING1, 'r1')),
+        ringPill(ring(L1, 'r1')),
         ringPill(ring(RING2, 'r2')),
         disc,
       ),
