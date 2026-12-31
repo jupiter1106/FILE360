@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.67',
+    v: '2.68',
     nome: 'Il testo che chiude il buco',
     data: '2026-12-31',
     punti: [
@@ -31,6 +31,23 @@ export const VERSIONI = [
       ],
       ['meglio', 'In Modifica la pagina aggiunta in fondo ha anche le linee e le cornici dell’intestazione e del piè di pagina.', 'modifica'],
       ['corretto', 'In Modifica, con un logo in alto, la pagina aggiunta non fa più ricomparire doppio il testo della pagina da cui è copiata.', 'modifica'],
+    ],
+  },
+  {
+    v: '2.67',
+    nome: 'Di nuovo, con un tocco',
+    data: '2026-12-30',
+    punti: [
+      [
+        'nuovo',
+        'In «Scrivi cosa fare» trovi i tuoi ultimi lavori, come «Word, in inglese» o «Comprimi, per PEC»: un tocco e ripartono sul documento aperto.',
+        ['word', 'excel', 'ocr', 'comprimi', 'immaginipdf', 'pdfa', 'numeri', 'impagina', 'migliora'],
+      ],
+      [
+        'nuovo',
+        'Anche Numeri, Impagina, Migliora, Proteggi, Oscura, Confronta e Dividi si riaprono con le tue ultime scelte. Password e testi non si salvano mai.',
+        ['numeri', 'impagina', 'migliora', 'proteggi', 'oscura', 'confronta', 'dividi'],
+      ],
     ],
   },
   {

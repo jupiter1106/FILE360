@@ -13,6 +13,7 @@ import { oscuraRicerca } from './oscura/ricerca.js';
 import { oscuraRifai } from './oscura/rifai.js';
 import { statoOscura } from './oscura/stato.js';
 import { PiiKit } from './pii.js';
+import { ricorda, rifacibile } from './scelte-ricordate.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-oscura.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-oscura');
@@ -68,6 +69,18 @@ export async function startRedact(stage, files, _tool, auto = null) {
     clean: true,
     ...(auto?.st || {}),
   };
+  // (metadati, commenti, verifica e maiuscole no: sceglierli per un documento non deve togliere protezione a quelli che verranno)
+  if (!auto)
+    ricorda('oscura', st, ['color', 'dpi', 'model', 'report'], {
+      rimetti() {
+        if (modSel.value !== st.model) {
+          modSel.value = st.model;
+          cambiaModello();
+        }
+        os.drawHint();
+        os.changed();
+      },
+    });
   // com'era il passaggio che si sta cambiando: { aree, st } (prima della 2.51 solo le aree)
   const era = auto ? null : Flow.ripresa('oscura');
   Object.assign(st, era?.st);
@@ -511,6 +524,20 @@ export async function startRedact(stage, files, _tool, auto = null) {
     fuoriBox.replaceWith(vediFuori());
     os.updRun();
   });
+  const cambiaModello = () => {
+    os.soloCat = null;
+    st.model = modSel.value;
+    if (os.pii) {
+      os.pii.items.forEach(i => (i.on = os.pickOn(i.cat)));
+      os.drawPii();
+      viewer.refresh();
+    }
+  };
+  const modSel = h(
+    'select',
+    { class: 'input rd-model', onchange: cambiaModello },
+    ...Object.entries(MODELS).map(([k, m]) => h('option', { value: k, selected: k === st.model }, m.label)),
+  );
   const ws = workspace(
     stage,
     h('div', { class: 'ws-main vw' }, piiJump, viewer.el),
@@ -523,27 +550,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
           'Nomi, codici fiscali, partite IVA, IBAN e carte, telefoni, email, indirizzi, nascita, documenti, targhe, ' +
             'utenze, IP, dati sanitari, giudiziari e particolari; importi e date da scegliere. Anche nelle scansioni e nelle pagine miste.',
         ),
-        h(
-          'label',
-          { class: 'field' },
-          'Modello',
-          h(
-            'select',
-            {
-              class: 'input rd-model',
-              onchange: e => {
-                os.soloCat = null;
-                st.model = e.target.value;
-                if (os.pii) {
-                  os.pii.items.forEach(i => (i.on = os.pickOn(i.cat)));
-                  os.drawPii();
-                  viewer.refresh();
-                }
-              },
-            },
-            ...Object.entries(MODELS).map(([k, m]) => h('option', { value: k, selected: k === st.model }, m.label)),
-          ),
-        ),
+        h('label', { class: 'field' }, 'Modello', modSel),
         h('button', { class: 'btn find-pii', style: { width: '100%' }, onclick: os.findPii }, ic('search', 16), 'Trova i dati sensibili'),
         piiBox,
       ),
@@ -556,54 +563,58 @@ export async function startRedact(stage, files, _tool, auto = null) {
         resList,
       ),
       sec('Aree', countEl, ripristina),
-      sec(
-        'Colore delle aree',
-        seg(
-          [
-            ['match', 'Sfondo'],
-            ['auto', 'Auto'],
-            ['#000000', 'Nero'],
-            ['#FFFFFF', 'Bianco'],
-          ],
-          st.color,
-          v => {
-            st.color = v;
-            os.drawHint();
-            os.changed();
-          },
-        ),
-        colorHint,
-        h('div', { class: 'muted small', style: { marginTop: '4px' } }, 'Puoi cambiare il colore di una singola area con il pallino sull’area.'),
-      ),
-      fuoriBox,
-      sec(
-        'Opzioni',
-        h(
-          'label',
-          { class: 'field' },
-          'Qualità delle pagine oscurate',
+      rifacibile(() =>
+        sec(
+          'Colore delle aree',
           seg(
             [
-              [150, '150 dpi'],
-              [200, '200 dpi'],
-              [300, '300 dpi'],
+              ['match', 'Sfondo'],
+              ['auto', 'Auto'],
+              ['#000000', 'Nero'],
+              ['#FFFFFF', 'Bianco'],
             ],
-            st.dpi,
-            v => (st.dpi = v),
+            st.color,
+            v => {
+              st.color = v;
+              os.drawHint();
+              os.changed();
+            },
           ),
+          colorHint,
+          h('div', { class: 'muted small', style: { marginTop: '4px' } }, 'Puoi cambiare il colore di una singola area con il pallino sull’area.'),
         ),
-        checkbox('Rimuovi i metadati del documento', st.meta, v => (st.meta = v), 'Autore, titolo, software e date di creazione.'),
-        checkbox(
-          'Verifica il risultato rileggendolo',
-          st.verify,
-          v => (st.verify = v),
-          'Le pagine oscurate si rileggono come farebbe chiunque: se un dato oscurato si legge ancora, te lo dico.',
-        ),
-        checkbox(
-          'Rapporto di oscuramento',
-          st.report,
-          v => (st.report = v),
-          'Un PDF a parte con che cosa è stato tolto (categorie e pagine, mai i dati), le impronte del file prima e dopo e l’esito della verifica: per dimostrarlo.',
+      ),
+      fuoriBox,
+      rifacibile(() =>
+        sec(
+          'Opzioni',
+          h(
+            'label',
+            { class: 'field' },
+            'Qualità delle pagine oscurate',
+            seg(
+              [
+                [150, '150 dpi'],
+                [200, '200 dpi'],
+                [300, '300 dpi'],
+              ],
+              st.dpi,
+              v => (st.dpi = v),
+            ),
+          ),
+          checkbox('Rimuovi i metadati del documento', st.meta, v => (st.meta = v), 'Autore, titolo, software e date di creazione.'),
+          checkbox(
+            'Verifica il risultato rileggendolo',
+            st.verify,
+            v => (st.verify = v),
+            'Le pagine oscurate si rileggono come farebbe chiunque: se un dato oscurato si legge ancora, te lo dico.',
+          ),
+          checkbox(
+            'Rapporto di oscuramento',
+            st.report,
+            v => (st.report = v),
+            'Un PDF a parte con che cosa è stato tolto (categorie e pagine, mai i dati), le impronte del file prima e dopo e l’esito della verifica: per dimostrarlo.',
+          ),
         ),
       ),
       h(
