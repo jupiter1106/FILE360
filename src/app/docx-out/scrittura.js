@@ -339,7 +339,9 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
           const sz = p.size || body;
           p.lineH = p.seguito ? p.seguito.lineH : Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
           // due colonne lette una dopo l'altra: le posizioni del PDF non valgono più, resta lo spazio fra un paragrafo e l'altro
-          const inColonna = p.rows[0].colRemap && prec?.rows?.[0].colRemap;
+          // (ma sopra un riquadro a tutta larghezza, come il riassunto di un articolo, il testo non sale)
+          const sopra = prec?.rows?.at(-1).base,
+            inColonna = p.rows[0].colRemap && prec?.rows?.[0].colRemap && !lay.floats.some(im => im.riquadro && im.top > sopra && im.bottom < p.rows[0].base);
           p.before = p.seguito ? 0 : inColonna ? Math.min(p.stacco || 0, p.lineH) * f : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
           y += p.before + p.righe * p.lineH;
           inPiu += (p.righeMax - p.righe) * p.lineH;

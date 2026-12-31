@@ -3,6 +3,7 @@ import { clamp } from '../avvio.js';
 import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine, median, tableAt } from '../docx-out.js';
 import { cropImages } from './da-ocr.js';
 import { disegnaPagina } from './disegno.js';
+import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
 import { cambiFondo, filetti, tabelleLibere, tabelleRigate, tintaPiena, vestiCelle } from './tabelle-libere.js';
 import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri, zoneFoto } from './zone.js';
@@ -400,7 +401,9 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
             wx1 = t.x0 + (t.x1 - t.x0) * (offs[m.index + m[0].length] ?? 1);
           const st = { b: !!t.fi.b, i: !!t.fi.i, font: t.fi.fam || null, size: Math.round(t.size * 2) / 2 };
           // continua la parola dell'elemento precedente se attaccata (cambio di stile a metà parola)
-          if (m.index === 0 && prev && prev === words[words.length - 1] && wx0 - prev.x1 < t.size * 0.12 && !/\s$/.test(lastStr)) {
+          const attaccata = m.index === 0 && prev && prev === words[words.length - 1] && wx0 - prev.x1 < t.size * 0.12 && !/\s$/.test(lastStr);
+          // (un capolettera sta accanto a righe che cominciano con altre parole)
+          if (attaccata && !(prev.t.length === 1 && prev.size > t.size * 1.9)) {
             if (prev.b === st.b && prev.i === st.i) {
               prev.t += m[0];
               prev.x1 = wx1;
@@ -448,7 +451,12 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   } catch {}
   let imgs = [],
     tables = [],
-    modulo = false;
+    modulo = false,
+    margine = [];
+  const aMargine = () => {
+    margine = colonnina(lines);
+    capolettera(lines);
+  };
   const vboxes = pdfVertBoxes(vitems);
   // pagina scansionata con testo già riconosciuto (OCR): stile e immagini si ricavano dall'immagine
   const garbage = w => !/[\p{L}]{2,}|\p{N}{2,}/u.test(w.t) || (w.t.length <= 3 && !/^[\p{L}]+[.,;:]?$|^\p{N}+[.,;:)]?$/u.test(w.t));
@@ -623,6 +631,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       words: l.words.map(w => ({ ...w, x0: pt(w.x0), x1: pt(w.x1) })),
     });
     if (!modulo) lines = free.map(inPunti);
+    if (!modulo && !scanned && images) aMargine();
     tables = (modulo ? [] : T).map(t => ({
       ...t,
       xs: t.xs.map(pt),
@@ -709,6 +718,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     c.width = c.height = 0;
   }
   pg.cleanup();
+  if (plain && images) aMargine();
+  if (margine.length) imgs.push(...scritteModulo(margine, { prosa: true }));
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
   return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, esatto: !scanned };
 }
