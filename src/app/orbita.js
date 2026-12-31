@@ -1037,7 +1037,7 @@ export const Orbita = (() => {
       h(
         'section',
         { class: 'wb-f-g', dataset: { k }, style: { '--c': HUE[hue] }, 'aria-label': nome },
-        testa ? h('h4', {}, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
+        testa ? h('h4', { 'aria-level': '3' }, h('i', { 'aria-hidden': 'true' }), nome, h('span', {}, String(L.length))) : null,
         h('div', { class: 'wb-f-gl' }, L.map(tile)),
       );
     const lista = h('div', { class: 'wb-f-l' });
@@ -1079,7 +1079,7 @@ export const Orbita = (() => {
           ? h(
               'section',
               { class: 'wb-f-g wb-f-altri', 'aria-label': 'Altri servizi' },
-              h('h4', {}, 'Altri servizi, con un altro tipo di file'),
+              h('h4', { 'aria-level': '3' }, 'Altri servizi, con un altro tipo di file'),
               h('div', { class: 'wb-f-xl' }, fuori.map(altro)),
             )
           : null,
@@ -1162,7 +1162,7 @@ export const Orbita = (() => {
       h(
         'div',
         { class: 'wb-fun-h' },
-        h('h3', { id: 'wb-fun-h' }, `Con ${cosa} puoi`),
+        h('h3', { id: 'wb-fun-h', 'aria-level': '2' }, `Con ${cosa} puoi`),
         h('span', {}, ok.size === 1 ? '1 funzione' : `${ok.size} funzioni`),
         h('label', { class: 'wb-f-qw' }, ic('search', 18), campo),
       ),

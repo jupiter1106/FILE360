@@ -3215,6 +3215,39 @@ test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Mi
     ok(await diventa(() => page.evaluate(() => document.querySelectorAll('.ms-m:not(.draft)').length === 1 && document.querySelectorAll('.ms-m circle').length === 3)), v + ': il percorso non è finito'); ok(!page.errs.length, page.errs.join(' | '));
   }
 });
+// tablet di traverso, da toccare: la pagina ha almeno il 35% dello schermo e comincia entro 240 px, e nessun comando resta fuori
+const tablet = (w, h) => async b => {
+  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
+  for (const id of ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'firme', 'conforme', 'misure']) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id); await page.waitForTimeout(300); const misura = () => page.evaluate(() => {
+      const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect()), c = q('.tool .ws-main canvas').sort((x, y) => y.width * y.height - x.width * x.height)[0], v = q('.tool .ws-main .v-scroll')[0]; if (!c || !v) return { area: 0, da: 999, fuori: [] };
+      const su = Math.max(c.top, v.top), giu = Math.min(c.bottom, v.bottom, innerHeight), lar = Math.min(c.right, v.right) - Math.max(c.left, v.left); const scorre = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX + getComputedStyle(x).overflowY)) return true; return false; };
+      const fuori = [...document.querySelectorAll('.tool button, .tool select, .tool input')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1); }).map(e => (e.title || e.innerText || e.className).slice(0, 30));
+      return { area: Math.round((giu - su) * lar / innerWidth / innerHeight * 100), da: Math.round(su), fuori }; });
+    let m; if (!(await diventa(async () => (m = await misura(), m.area >= 35 && m.da <= 240 && !m.fuori.length)))) male.push(id + ' ' + JSON.stringify(m));
+  }
+  ok(!male.length, male.join(' | ')); await page.evaluate(() => file360.Flow.go('annota')); const num = page.locator('.tool .v-pageno[role="button"]').filter({ visible: true }); ok(await diventa(async () => await num.count() === 1), 'il numero della pagina non si può toccare'); ok(await num.getAttribute('aria-expanded') === 'false', 'le miniature partono chiuse');
+  await num.tap(); ok(await diventa(() => page.locator('.tool .v-thumbs').isVisible()), 'toccando il numero della pagina le miniature non si aprono'); await num.tap(); ok(await diventa(async () => !(await page.locator('.tool .v-thumbs').isVisible())), 'le miniature non si richiudono');
+  await page.locator('.db-more').tap(); ok(await diventa(async () => /preferiti/i.test(await page.locator('.pm-list').innerText()) && /Segnala un problema/.test(await page.locator('.pm-list').innerText())), 'in «⋯» mancano i preferiti o la segnalazione'); await page.keyboard.press('Escape');
+  await page.locator('.topbar .menu-btn').tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('tablet di traverso (1024×768): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1024, 768));
+test('tablet di traverso (1180×820): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1180, 820));
+// accessibilità: ogni sezione con un documento aperto, chiaro e scuro, senza neanche una segnalazione di axe
+const accessibile = (v, w, h, k) => async b => {
+  const { page } = await open(b, v); await page.setViewportSize({ width: w, height: h }); await page.locator('.wb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.sl-vedi .v-canvas'); await page.evaluate(() => file360.Flow.go('visore')); await page.addScriptTag({ content: require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') });
+  const tutte = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-tool],[data-id]')].map(e => e.dataset.tool || e.dataset.id))]); ok(tutte.length >= 57, 'sezioni trovate: ' + tutte.length); const male = [];
+  const guarda = () => page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(x => x.id + ' ' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', '))));
+  for (const id of tutte.filter((_, i) => i % 2 === k)) {
+    await page.evaluate(i => { if (['ricette', 'attivita', 'progetti', 'compiti'].includes(i)) location.hash = '#' + i; else return file360.Flow.go(i); }, id).catch(() => 0); await page.waitForTimeout(600);
+    for (const t of ['light', 'dark']) { await page.evaluate(x => { document.documentElement.dataset.theme = x; }, t); let r; if (!(await diventa(async () => !(r = await guarda()).length, 5000))) male.push(`«${id}» ${t}: ${r.join('; ')}`); }
+  }
+  ok(!male.length, male.join(' | ').slice(0, 1500));
+};
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('iphone13', 390, 664, 0));
+test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('iphone13', 390, 664, 1));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('ipad', 1024, 768, 0));
+test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('ipad', 1024, 768, 1));
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

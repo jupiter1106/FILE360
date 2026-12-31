@@ -32,6 +32,7 @@ const TABELLA = [
   ['side-foot', 'body', '.side-foot'],
   ['sigc', '.ws', '.sigc'],
   ['tool-docbar', 'body', '.tool .docbar'],
+  ['spazio-docbar', 'body', '.tool[data-spazio] .docbar'],
   ['tool-v-float', 'body', '.tool .v-float'],
   ['v-tools-in', '.v-tools', '.v-tools-in'],
   ['wb-doc', '.wb', '.wb-doc'],
