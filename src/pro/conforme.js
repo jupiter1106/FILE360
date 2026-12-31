@@ -92,7 +92,7 @@ function wrapPdf(font, text, size, width) {
 }
 
 export async function startConforme(stage, files) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   if (!doc) throw new Error('Impossibile aprire il file');
   const N = doc.numPages,
     hash = await sha256Hex(doc.bytes);

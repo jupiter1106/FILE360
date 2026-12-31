@@ -194,7 +194,7 @@ const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', s
 const QUANTI = 60; // commenti già nel file che si vedono subito nell'elenco
 
 export async function startAnnota(stage, files) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   let author = '';
   try {

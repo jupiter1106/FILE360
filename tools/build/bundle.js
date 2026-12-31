@@ -100,16 +100,16 @@ const ordineSottofondo = () => {
   return L.sort((a, b) => pos(a) - pos(b) || a - b);
 };
 
-// l'indice delle versioni per il nucleo («file360:versioni»): di ogni versione di src/app/versioni.js solo numero, data,
-// strumenti nuovi e strumenti citati nei punti (bollini «Nuovo»/«Aggiornato»); il nome solo della più recente (menu, piè di
-// pagina). Le note complete restano in versioni.js, modulo rimandato che arriva con la scheda delle novità (NovitaCorpo).
+// l'indice delle versioni per il nucleo («file360:versioni»): di ogni versione (src/note/ e src/app/versioni.js, messe
+// insieme e numerate da note.js) solo numero, data, strumenti nuovi e strumenti citati nei punti (bollini «Nuovo» e
+// «Aggiornato»); il nome solo della più recente (menu, piè di pagina). Le note complete restano in versioni.js, modulo rimandato che arriva con la scheda delle novità (NovitaCorpo).
 // Un bollino dura GIORNI_BOLLINO giorni: le versioni che alla data dell'ultimo rilascio sono già più vecchie non possono più darne e
 // restano fuori, così l'indice non cresce a ogni rilascio
 const GIORNI_BOLLINO = 30;
+let NOTE_DI_VERSIONE;
+try { NOTE_DI_VERSIONE = require('./note.js').versioni(); } catch (e) { console.error('ERRORE: ' + e.message); process.exit(1); }
 function indiceVersioni() {
-  const t = fs.readFileSync(path.join(SRC, 'app/versioni.js'), 'utf8');
-  if (!/^export const VERSIONI = \[/m.test(t) || /^(import|export(?! const VERSIONI ))/m.test(t)) { console.error('ERRORE: app/versioni.js deve contenere solo «export const VERSIONI = [...]»'); process.exit(1); }
-  const V = Function(t.replace(/^export const VERSIONI =/m, 'return'))();
+  const V = NOTE_DI_VERSIONE;
   const dal = new Date(Date.parse(V[0].data) - GIORNI_BOLLINO * 864e5).toISOString().slice(0, 10);
   // in forma corta: [numero, data, strumenti nuovi, strumenti citati], gli strumenti separati da virgola
   const L = V.filter(x => x.data && x.data >= dal).map(x => [x.v, x.data, (x.strumenti || []).join(), [...new Set(x.punti.flatMap(p => p[2] || []))].join()]);
@@ -123,12 +123,14 @@ const virtuale = {
       const { nome, L } = indiceVersioni();
       return {
         resolveDir: SRC, loader: 'js',
-        contents: '// generato da tools/build/bundle.js da app/versioni.js: l\'indice delle versioni recenti, senza le note\n' +
+        contents: '// generato da tools/build/bundle.js dalle note di versione: l\'indice delle versioni recenti, senza le note\n' +
           `export const GIORNI_BOLLINO = ${GIORNI_BOLLINO};\nconst lista = s => (s ? s.split(',') : []);\n` +
           `export const VERSIONI = ${JSON.stringify(L)}.map(([v, data, nuovi, cita]) => ({ v, data, strumenti: lista(nuovi), cita: lista(cita) }));\n` +
           `VERSIONI[0].nome = ${JSON.stringify(nome)};\n`,
       };
     });
+    // la storia scritta a mano con davanti le note dei lavori (src/note/), già numerate
+    b.onLoad({ filter: /[\\/]app[\\/]versioni\.js$/ }, () => ({ loader: 'js', contents: 'export const VERSIONI = ' + JSON.stringify(NOTE_DI_VERSIONE) + ';\n' }));
     b.onLoad({ filter: /^file360:moduli$/, namespace: 'file360' }, () => ({
       resolveDir: SRC, loader: 'js',
       // (un pezzo a parte, fuori dal codice d'avvio: avvio.js lo chiede con import() appena la pagina è partita)

@@ -1,32 +1,12 @@
 /* ---------- Novità e cronologia delle versioni ----------
-   (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni» che
-   tools/build/bundle.js ricava da qui, senza i testi: il file deve contenere solo «export const VERSIONI = [...]».)
+   (Modulo rimandato: arriva con la scheda delle novità. Nel codice d'avvio entra solo l'indice «file360:versioni», senza i
+   testi, che tools/build/bundle.js ricava da qui e da src/note/.)
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
-   Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita. Per un aggiornamento nuovo basta
-   aggiungere una voce IN CIMA a VERSIONI: il resto è automatico. Le versioni di novembre 2026 e di prima, che non danno più
-   bollini, stanno in novita-corpo/prima.js: quando questo file si avvicina alle 1.500 righe si spostano là le più vecchie.
-   COME SI SCRIVE UNA NOTA (vale per ogni versione futura; la prova novita.test.js lo controlla):
-   - ogni punto è [tipo, testo, strumento]: tipo 'nuovo' (prima non c'era), 'meglio' (c'era e ora funziona meglio)
-     o 'corretto' (non funzionava come doveva); strumento è l'id dello strumento (o un elenco), se il punto ne riguarda uno;
-   - una frase semplice, al massimo 180 caratteri, che dice cosa puoi fare ora, non come è fatto dentro;
-   - niente parole tecniche che chi usa file360 non conosce.
-   «strumenti»: gli strumenti nuovi della versione (bollino «Nuovo» per 30 giorni e pulsante «Apri» nelle novità);
-   «prova»: dove si provano le funzioni nuove. Gli strumenti citati nei punti (di ogni tipo) arrivati dopo l'ultima
-   visita, negli ultimi 30 giorni, prendono il bollino «Aggiornato» e, all'apertura, una riga che spiega cosa è cambiato:
-   per questo il testo di ogni punto deve stare in piedi da solo. */
+   Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita.
+   QUESTO FILE È CHIUSO ALLA 2.77: le note dopo stanno in src/note/, un file per lavoro, e il numero lo dà la build
+   (regole e comandi in src/note/LEGGIMI.md). Una voce aggiunta qui ferma la build. Le versioni
+   di novembre 2026 e di prima, che non danno più bollini, stanno in novita-corpo/prima.js. */
 export const VERSIONI = [
-  {
-    v: '2.78',
-    nome: 'Estratti conto e IBAN',
-    data: '2026-12-31',
-    punti: [
-      ['nuovo', 'Estratti conto scansionati: «Rivedi» controlla saldi e totali e propone il numero che li fa tornare.', ['ocr', 'excel']],
-      ['meglio', 'Un IBAN letto a pezzi torna intero da solo, se le cifre di controllo lo confermano.', ['ocr', 'word', 'excel']],
-      ['meglio', 'Se in un IBAN scansionato c’è un errore, «Rivedi» te lo mostra intero e, se può, propone quello giusto.', ['ocr', 'excel']],
-      ['corretto', 'Nelle scansioni fitte, come i tabulati, alcune righe perdevano cifre. Ora si leggono intere.', ['ocr', 'word', 'excel']],
-      ['corretto', 'Su alcune fatture scansionate molto rovinate i numeri da rivedere potevano non comparire.', ['ocr', 'excel']],
-    ],
-  },
   {
     v: '2.77',
     nome: 'Ricette da ritoccare e da portare con te',

@@ -58,10 +58,11 @@ Il sito compilato non sta in git: lo compila Vercel a ogni pubblicazione (`tools
 `tools/requisiti-build.txt`, `python3 build.py --sito`, controllo di `vercel.json`, mappa scaricata in `dist/sito/mappa`)
 e pubblica `dist/sito`. La build è riproducibile: lo stesso commit dà gli stessi file qui e su Vercel.
 
-1. Batteria completa verde.
-2. `python3 tools/vercel_json.py` e `vercel.json` nel commit: Vercel lo legge prima di compilare e la CSP porta le
-   impronte degli script in linea, che cambiano con i nomi dei moduli. Se è vecchio, la build di Vercel e il controllo
-   su GitHub falliscono (`--controlla`) e resta online la versione precedente.
+1. La nota di versione in un file suo, `src/note/<lavoro>.json`: il numero lo dà la build (`src/note/LEGGIMI.md`).
+   Subito prima di unire, `node tools/build/note.js pronta <lavoro>` e `node tools/build/note.js --controlla`.
+2. Batteria completa verde. `vercel.json` cambia solo se cambiano la CSP, i rinvii o gli script in linea: allora
+   `python3 tools/vercel_json.py` e nel commit, perché Vercel lo legge prima di compilare. Se è vecchio, la build di
+   Vercel e il controllo su GitHub falliscono (`--controlla`) e resta online la versione precedente.
 3. Richiesta di unione verso `main`. Ogni ramo ha già un'anteprima di Vercel compilata nello stesso modo (stato del
    commit su GitHub): se l'anteprima è verde, anche la pubblicazione lo sarà. Se la build o la mappa non arrivano
    intere, la build fallisce e resta online la versione precedente.
