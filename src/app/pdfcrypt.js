@@ -4,6 +4,7 @@ import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, PDFLib } from './librerie.js';
 import { batchRow } from './ocr-strumento.js';
+import { ricorda } from './scelte-ricordate.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pdfcrypt.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-pdfcrypt');
 /* PdfCrypt: proteggere e sbloccare i PDF con password */
@@ -611,6 +612,8 @@ export async function startProteggi(stage, files) {
     owner: '',
     perms: { print: true, hq: true, copy: false, modify: false, annot: true, fill: true, assemble: false },
   };
+  // solo i limiti: le password non si salvano mai
+  ricorda('proteggi', st, ['limit', 'perms'], { rimetti: () => draw(), quando: () => st.mode === 'protect' });
   const rows = items.map(x => {
     const i = x.info;
     const chip = i.error

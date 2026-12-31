@@ -42,6 +42,7 @@ import { affiancaPagine } from './pagine/affianca.js';
 import { COLORI } from './pagine/colori.js';
 import { dividiPagine } from './pagine/dividi.js';
 import { versoPagine } from './pagine/verso.js';
+import { ricorda } from './scelte-ricordate.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-pagine.css';
@@ -571,7 +572,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
       if (i && sel.has(e.key) && !sel.has(entries[i - 1].key)) tagli.add(e.key);
       if (i && !sel.has(e.key) && sel.has(entries[i - 1].key)) tagli.add(e.key);
     });
-    dv.modo = 'mano';
+    D.aMano();
     disegnaDividi();
     render();
   });
@@ -1312,6 +1313,24 @@ export async function startPagine(stage, files, tool, opt = {}) {
     unisci: 'Le pagine di tutti i file, nell’ordine in cui le vuoi: trascinale, o aggiungi altri file',
     dividi: 'Le forbici fra due pagine dividono il documento: ogni colore è un file',
   };
+  if (fuoco === 'dividi') {
+    grid.classList.add('pg-taglia');
+    // si comincia da due metà (le forbici in mezzo) o dal modo dell'ultima volta, oppure «Per documento» se richiesto
+    if (opt.auto && entries.length > 1) dv.modo = 'auto';
+    else if (entries.length > 1) {
+      dv.modo = 'files';
+      dv.files = 2;
+      ricorda('dividi', dv, ['modo', 'every', 'files', 'by', 'dropBlank'], {
+        // (intervalli e testo da cercare sono di questo documento)
+        salta: k => (k === 'modo' && (dv.modo === 'ranges' || !dv.scelto)) || (k === 'by' && dv.by === 'text'),
+        rimetti() {
+          disegnaDividi();
+          genera();
+        },
+        dove: D.dove,
+      });
+    }
+  }
   workspace(
     stage,
     h(
@@ -1340,15 +1359,6 @@ export async function startPagine(stage, files, tool, opt = {}) {
   if (titolo) titolo.textContent = fuoco === 'ordina' ? 'Pagine' : `Pagine · ${TOOLS[fuoco]?.short || ''}`;
   // sul telefono i pulsanti finali stanno affiancati: più spazio per le pagine
   stage.querySelector('.side-foot')?.classList.add('pg-piede');
-  if (fuoco === 'dividi') {
-    grid.classList.add('pg-taglia');
-    // come sempre: si comincia da due metà (le forbici in mezzo), oppure «Per documento» se richiesto
-    if (opt.auto && entries.length > 1) dv.modo = 'auto';
-    else if (entries.length > 1) {
-      dv.modo = 'files';
-      dv.files = 2;
-    }
-  }
   A.monta();
   // le pagine selezionate in un altro strumento (o qui, prima di cambiarlo) per il documento così com'è
   for (const p of Scelte.prendi(entries.length) || []) if (entries[p - 1]) sel.add(entries[p - 1].key);

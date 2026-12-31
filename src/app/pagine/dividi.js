@@ -25,10 +25,15 @@ export function dividiPagine(C) {
     });
     return g;
   }
+  // le forbici a mano valgono per questo documento: il modo scelto prima resta quello della prossima volta
+  function aMano() {
+    dv.modo = 'mano';
+    dv.scelto = false;
+  }
   function taglia(k) {
     storia.prima();
     tagli.has(k) ? tagli.delete(k) : tagli.add(k);
-    dv.modo = 'mano';
+    aMano();
     disegnaDividi();
     C.render();
   }
@@ -146,6 +151,7 @@ export function dividiPagine(C) {
     return `${doc.base}-${label}`;
   }
   const dvOpz = h('div', { class: 'pg-dv-opz' }),
+    dvIniziali = h('div'), // «Torna alle scelte iniziali»
     dvErr = h('div', { class: 'err-text' }),
     dvSomma = h('div', { class: 'muted small', style: { marginTop: '8px' }, 'aria-live': 'polite' }),
     namesBox = h('div', { class: 'split-names', style: { marginTop: '10px' } });
@@ -157,7 +163,7 @@ export function dividiPagine(C) {
       hidden: true,
       onclick: () => {
         metti([]);
-        dv.modo = 'mano';
+        aMano();
         disegnaDividi();
       },
     },
@@ -300,6 +306,7 @@ export function dividiPagine(C) {
       dv.modo,
       v => {
         dv.modo = v;
+        dv.scelto = true;
         grid.classList.add('pg-taglia');
         disegnaDividi();
         if (v !== 'mano') genera();
@@ -386,12 +393,14 @@ export function dividiPagine(C) {
     dv,
     gruppi,
     taglia,
+    aMano,
     genera,
     disegnaDividi,
     aggiornaDividi,
     dividiBtn,
     dvSenza,
-    parti: [dvOpz, dvErr, dvSomma, dvSenza, namesBox],
+    dove: dvIniziali,
+    parti: [dvOpz, dvIniziali, dvErr, dvSomma, dvSenza, namesBox],
     iniziale() {
       senzaStoria = true;
       genera();
