@@ -1,6 +1,6 @@
 import { Store } from './archivio.js';
 import { Stato, carica, isImage, isPdf, plural, stripExt, toast, toastActions } from './avvio.js';
-import { Flow } from './documento-attivo.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { PAGES, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -53,7 +53,12 @@ export const Projects = (() => {
     for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return btoa(s);
   };
-  const conPdf = (a, f) => (a ? { ...a, pdf: f(a.pdf) } : null);
+  const conPdf = (a, f) =>
+    a
+      ? { ...a, pdf: f(a.pdf), ...(a.img ? { img: Object.fromEntries(Object.entries(a.img).map(([id, x]) => [id, { ...x, bytes: f(x.bytes) }])) } : {}) }
+      : null;
+  // le immagini servono solo a ritoccarle: se pesano, restano fuori
+  const leggere = a => (Object.values(a.img || {}).reduce((n, x) => n + x.bytes.length, a.pdf.length) < 2e6 ? a : { ...a, its: null, img: null });
   const keysOf = p => [...(p.versions || []), ...(p.files || []), ...(p.results || [])].map(x => x.key).filter(Boolean);
   // file che nessun progetto usa più: via
   async function gc() {
@@ -146,7 +151,7 @@ export const Projects = (() => {
   // risultati prodotti: si ritrovano nel progetto (gli ultimi MAX_RESULTS)
   async function addResults(outputs, tool) {
     const outs = (outputs || []).filter(o => o && o.bytes && o.bytes.length < 300e6);
-    if (!outs.length) return;
+    if (!outs.length || docAttivo.S?.ricetta) return;
     const p = ensure(Stato.input[0]?.name || outs[0].name);
     for (const o of outs) {
       try {
@@ -207,7 +212,7 @@ export const Projects = (() => {
         passo: v.passo,
         stato: v.stato,
         comando: v.comando,
-        aggiunte: v.aggiunte?.pdf.length < 2e6 ? conPdf(v.aggiunte, inTesto) : null,
+        aggiunte: v.aggiunte?.pdf.length < 2e6 ? conPdf(leggere(v.aggiunte), inTesto) : null,
       });
     p.cur = s.cur;
     p.cima = s.cima;
@@ -231,6 +236,8 @@ export const Projects = (() => {
     return () => {
       clearTimeout(t);
       t = setTimeout(() => {
+        // un PDF aperto per ritoccare una ricetta non è un lavoro da tenere: il progetto resta quello di prima
+        if (docAttivo.S?.ricetta) return;
         saving = (saving || Promise.resolve())
           .then(saveDoc)
           .then(saveDraft)

@@ -1,18 +1,22 @@
 import { controlla } from './altri-file/controlla.js';
-import { nuoviMotori, preparaPassi, pronto, senzaDati } from './altri-file/passi.js';
-import { Store } from './archivio.js';
-import { inParallel, openPdf, parallelSlots, tick } from './attrezzi-pdf.js';
+import { finestraRicetta } from './altri-file/editor.js';
+import { esporta, importa } from './altri-file/in-file.js';
+import { DI_SOLITO, campoNomi, nomiDeiFile } from './altri-file/nomi.js';
+import { aprine, nuoviMotori, preparaPassi, pronto } from './altri-file/passi.js';
+import { torna } from './altri-file/ritocca.js';
+import { Salvate, daTenere, nomiDi } from './altri-file/salvate.js';
+import { inParallel, parallelSlots, tick } from './attrezzi-pdf.js';
 import { OPEN_MODALS, Stato, carica, checkbox, modal, plural, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
-import { uniqueNames } from './ocr-strumento.js';
 /* =====================================================================
    Gli stessi passaggi su altri PDF: dai passaggi del documento aperto si scelgono fino a 20 file, e ognuno esce come se lo si
    fosse fatto a mano, con le stesse scelte. I file scelti e il documento aperto non cambiano.
    Gli stessi passaggi si salvano come ricetta, per rifarli un altro giorno senza riaprire il primo documento.
-   passi.js: che cosa si può ripetere e come; controlla.js: le pagine oscurate da guardare prima di scaricare.
+   passi.js: che cosa si può ripetere e come; controlla.js: le pagine oscurate da guardare prima di scaricare; nomi.js: come si
+   chiamano i file; salvate.js, editor.js, ritocca.js, in-file.js: le ricette (tenute, cambiate, portate su un altro computer).
    ===================================================================== */
 export const MASSIMO = 20;
 
@@ -26,12 +30,7 @@ async function apriTutti(scelti) {
       for (const [i, f] of scelti.entries()) {
         Busy.set(i / scelti.length, f.name);
         try {
-          const d = await openPdf(f);
-          d.pdfjs.destroy();
-          // ciò che è scritto nei campi del modulo sta nella pagina, come per gli strumenti
-          const { campiInTesto } = await carica('campiInTesto'),
-            r = await campiInTesto(d.bytes).catch(() => null);
-          file.push({ nome: d.name || f.name, base: stripExt(f.name), bytes: r?.bytes || d.bytes, k: 0, fatti: [], note: [], oscurato: null });
+          file.push(await aprine(f));
         } catch (e) {
           errori.push(`${f.name} (${e.message})`);
         }
@@ -136,7 +135,7 @@ async function quandoLibero() {
   while (OPEN_MODALS.size || Busy.el) await new Promise(r => setTimeout(r, 400));
 }
 
-/* passi.nome: il documento su cui sono stati fatti, o passi.ricetta: il nome della ricetta. scrivi(outs) → che cosa dire: i file
+/* passi.nome: il documento su cui sono stati fatti, o passi.ricetta: il nome della ricetta; passi.nomi: come si chiamano i file. scrivi(outs) → che cosa dire: i file
    vanno anche nella cartella da cui vengono */
 export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
   const troppi = scelti.length - MASSIMO,
@@ -155,7 +154,7 @@ export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
     Errors.show(new Error(`Nessun file elaborato: ${errori.join('; ')}`));
     return null;
   }
-  const nomi = uniqueNames(buoni.map(f => `${f.base}${f.fatti.length ? '-modificato' : ''}.pdf`)),
+  const nomi = await nomiDeiFile(buoni, passi.nomi, passi.ricetta),
     outs = buoni.map((f, i) => ({
       name: nomi[i],
       bytes: f.bytes,
@@ -182,41 +181,30 @@ export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
   return outs;
 }
 
-/* ---------- ricette con le proprie scelte: i passaggi, con i loro dati, in questo browser ---------- */
-const chiave = id => 'ricetta:' + id;
-async function salva(nome, passi) {
+/* ---------- ricette con le proprie scelte ---------- */
+// → la ricetta salvata. r: quella che c'era, se si cambia
+export async function salvaRicetta(r, l) {
   const { RicetteCorpo: R } = await carica('RicetteCorpo'),
-    l = passi.map(({ tipo, label, tool, che, dati }) => ({ tipo, label, tool, che, dati: tipo === 'oscura' ? senzaDati(dati) : dati })),
-    r = R.save({ name: nome, steps: [], fatti: l.map(({ label, tool, che }) => ({ label, tool, che })) });
+    c = R.save({ steps: [], ...r, nomi: r.nomi === DI_SOLITO ? undefined : r.nomi, fatti: nomiDi(l) });
   try {
-    await Store.put('ripresa', l, chiave(r.id));
+    await Salvate.metti(c.id, l);
   } catch (e) {
-    R.remove(r.id);
+    r.id ? R.save(r) : R.remove(c.id);
     throw e;
   }
-  Store.persist();
-  return r;
+  return c;
 }
-export const Salvate = {
-  chiave,
-  leggi: id => Store.get('ripresa', chiave(id)),
-  // quali: i passaggi che restano (numeri d'ordine)
-  tieni: async (id, quali) => {
-    const l = await Salvate.leggi(id);
-    await Store.put(
-      'ripresa',
-      quali.map(i => l[i]),
-      chiave(id),
-    );
-  },
-  copia: async (da, a) => Store.put('ripresa', await Salvate.leggi(da), chiave(a)),
-  via: id => Store.del('ripresa', chiave(id)),
-  async esegui(r, file, opz) {
-    const l = await Salvate.leggi(r.id);
-    if (!l?.length) throw new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
-    return rifaiSu(file, Object.assign(l.map(pronto), { ricetta: r.name }), opz);
-  },
-};
+export async function eseguiRicetta(r, file, opz) {
+  const l = await Salvate.leggi(r.id);
+  if (!l?.length) throw new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
+  return rifaiSu(file, Object.assign(l.map(pronto), { ricetta: r.name, nomi: r.nomi }), opz);
+}
+// per la pagina delle ricette e per la riga dei passaggi
+export const copiaRicetta = (da, a) => Salvate.copia(da, a);
+export const editorFatti = (r, bozza) => finestraRicetta(r, bozza);
+export const ritorno = metti => torna(metti);
+export const inFile = r => esporta(r);
+export const apriRicetta = file => importa(file);
 
 /* la finestra: che cosa si ripete, che cosa no e perché, poi i file (scelti o trascinati) o il nome della ricetta.
    ricetta: si apre per salvare */
@@ -235,7 +223,7 @@ export async function altriFile({ ricetta = false } = {}) {
       if (!passi.length || !scelti.length) return;
       if (!l.length) return toast('Servono file PDF', 'error');
       m.close();
-      rifaiSu(l, Object.assign(passi, { nome: Flow.current().name })).catch(e => Errors.show(e));
+      rifaiSu(l, Object.assign(passi, { nome: Flow.current().name, nomi: nomi.valore() })).catch(e => Errors.show(e));
     };
   // il nome proposto dice i passaggi; se lo si scrive, resta quello
   let scritto = false;
@@ -249,6 +237,7 @@ export async function altriFile({ ricetta = false } = {}) {
       h('label', { style: { display: 'grid', gap: '6px', fontWeight: 600 } }, 'Nome della ricetta', nome),
       parole,
     ),
+    nomi = campoNomi('', stripExt(Flow.current().name), () => (ricetta ? nome.value.trim() : '')),
     trascina = IS_TOUCH ? null : h('span', { class: 'muted small', style: { marginRight: 'auto' } }, 'Puoi anche trascinarli qui'),
     inRicetta = h('button', { type: 'button', class: 'btn', onclick: () => (ricetta ? salvala() : modo(true)) }, ic('recipe', 16), h('span'));
   async function salvala() {
@@ -257,7 +246,7 @@ export async function altriFile({ ricetta = false } = {}) {
     if (inRicetta.disabled) return;
     inRicetta.disabled = true;
     try {
-      const r = await salva(n, tenuti());
+      const r = await salvaRicetta({ name: n, nomi: nomi.valore() }, tenuti().map(daTenere));
       m.close();
       toast(`Ricetta «${r.name}» salvata: la trovi in «Ricette», pronta per altri file`);
     } catch (e) {
@@ -331,6 +320,7 @@ export async function altriFile({ ricetta = false } = {}) {
           )
         : null,
       nomeBox,
+      si.length ? h('div', { style: { marginTop: '16px' } }, nomi.el) : null,
       campo,
       h(
         'div',
