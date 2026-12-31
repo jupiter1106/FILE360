@@ -15,6 +15,15 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.75.1',
+    nome: 'Schede allineate',
+    data: '2026-12-31',
+    punti: [
+      ['corretto', 'Chi guarda lo schermo di un collega e chiude la finestra può sempre rientrare da «Guarda».'],
+      ['meglio', 'Sul telefono le schede degli strumenti sono tutte allineate e le scritte delle animazioni si leggono anche su iPhone SE.'],
+    ],
+  },
+  {
     v: '2.75',
     nome: 'I conti tornano',
     data: '2026-12-31',

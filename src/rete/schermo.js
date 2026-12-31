@@ -58,11 +58,13 @@ const segnoA = (x, v) => {
   } catch {}
 };
 
-function chiudiCollegamento(x, perche) {
+function chiudiCollegamento(x, perche, risposta = false) {
   if (!x || x.stato === 'finito') return;
   x.stato = 'finito';
   x.perche = perche;
-  segnoA(x, { k: 'fine' });
+  // «fine» a chi guarda vuol dire «non mostro più»: non si manda quando il collegamento lascia il posto a uno nuovo, né in
+  // risposta al «fine» dell'altro (gli cancellava l'invito, e da «Guarda» non si rientrava più)
+  if (perche !== 'sostituito' && !risposta) segnoA(x, { k: 'fine' });
   try {
     x.pc?.close();
   } catch {}
@@ -114,7 +116,7 @@ async function offri(tx, d, auto = false) {
     dc.onmessage = e => {
       try {
         const v = JSON.parse(e.data);
-        if (v.k === 'fine') return chiudiCollegamento(x, 'chiuso');
+        if (v.k === 'fine') return chiudiCollegamento(x, 'chiuso', true);
         evento('schermo-segno', { s, d, nome: m.nome, ...v });
       } catch {}
     };
@@ -278,11 +280,12 @@ export async function guardaSchermo(tid) {
     const pc = (x.pc = nuovoPc()),
       dc = (x.dc = canaleSchermo(pc));
     dc.onmessage = e => {
+      if (x.stato === 'finito' || x.pc !== pc) return; // messaggi rimasti in coda di un collegamento già chiuso
       try {
         const v = JSON.parse(e.data);
         if (v.k === 'fine') {
           inviti.delete(tid);
-          return chiudiCollegamento(x, 'fermato');
+          return chiudiCollegamento(x, 'fermato', true);
         }
         if (v.k === 'pausa') {
           x.pausa = !!v.v;
