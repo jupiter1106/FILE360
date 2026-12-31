@@ -384,7 +384,7 @@ export const PdfJs = {
       _motore ||= fetch(window.OFFICINA_PDFWORKER)
         .then(r => r.blob())
         .catch(() => (_motore = null));
-    return librerie('pdfjs');
+    return PdfJs.pronta();
   },
 };
 
