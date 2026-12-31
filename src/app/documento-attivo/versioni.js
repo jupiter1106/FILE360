@@ -576,6 +576,8 @@ export function confirmReplace() {
 }
 
 export async function closeDoc() {
+  // il PDF su cui si ritocca una ricetta: si torna a lei, com'era
+  if (attivo.S?.ricetta) return (await carica('ritorno')).ritorno(false).then(() => false);
   if (!(await confirmReplace())) return false;
   const altro = attivo.affianco;
   attivo.affianco = null;

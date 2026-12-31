@@ -1,13 +1,13 @@
 import { Stato } from '../avvio.js';
 import { LIMITI } from '../comprimi.js';
-import { Flow, takesPdf } from '../documento-attivo.js';
-import { IS_TOUCH, h, ic } from '../fondamenta.js';
+import { Flow } from '../documento-attivo.js';
+import { IS_TOUCH, ic } from '../fondamenta.js';
 import { Busy } from '../lavori.js';
 import { handoff } from '../navigazione.js';
 import { rimettiScelte, ultimiLavori } from '../scelte-ricordate.js';
 import { TOOLS } from '../strumenti-elenco.js';
 /* Gli ultimi lavori in «Scrivi cosa fare»: «Word, in inglese», «Comprimi, per PEC». Un tocco apre lo strumento con quelle
-   scelte e lo fa partire sul documento aperto. Solo strumenti che non chiedono altro (niente password, aree, altri file). */
+   scelte e lo fa partire sul documento aperto. Quali strumenti: RIPARTONO, in scelte-ricordate.js. */
 
 const LINGUE = { ita: 'in italiano', eng: 'in inglese', fra: 'in francese', deu: 'in tedesco', spa: 'in spagnolo' };
 const lingue = l => {
@@ -31,11 +31,6 @@ const DIRE = {
   pdfa: s => [s.part && `${s.part}b`],
   pdfppt: s => [s.mode === 'image' && 'pagine identiche'],
   pdftesto: s => [s.txt === false && 'solo HTML', s.html === false && 'solo TXT'],
-  estrai: () => [],
-  estrattoconto: () => [],
-  visure: () => [],
-  f24: () => [],
-  laboratorio: () => [],
   numeri: s => [s.pos && `${POSTI[s.pos[0]]} ${POSTI[s.pos[1]]}`],
   impagina: s => [
     { uniform: 'stesso formato', booklet: 'libretto', margins: 'margini', split: 'pagine doppie', poster: 'su più fogli' }[s.mode],
@@ -44,8 +39,8 @@ const DIRE = {
   ],
   migliora: s => [{ gray: 'in grigio', bw: 'bianco e nero', orig: 'colori originali' }[s.mode]],
 };
-function nome({ id, scelte }) {
-  const dette = DIRE[id](scelte).filter(Boolean);
+export function nomeLavoro({ id, scelte }) {
+  const dette = (DIRE[id]?.(scelte) || []).filter(Boolean);
   if (!dette.length && Object.keys(scelte).length) dette.push('con le tue scelte');
   return [TOOLS[id].short || TOOLS[id].title, ...dette].join(', ');
 }
@@ -68,29 +63,19 @@ export async function apriEParti(id, { daCapo = false } = {}) {
   }
 }
 
-const vale = l => DIRE[l.id] && TOOLS[l.id] && takesPdf(l.id) && !(l.id === 'numeri' && Flow.fatto('numeri'));
-/* il gruppo da mettere in cima alla ricerca (null se non c'è ancora un lavoro da rifare) */
-export function ultimi(chiudi) {
-  const l = ultimiLavori()
-    .filter(vale)
-    .slice(0, IS_TOUCH && innerWidth < 760 ? 3 : 5);
-  if (!l.length) return null;
-  const rifai = x => {
-    chiudi();
-    rimettiScelte(x.id, x.scelte);
-    return apriEParti(x.id, { daCapo: true });
-  };
-  return {
-    quali: l.map(x => x.id),
-    nodi: [
-      h('div', { class: 'cmd-group' }, `Rifai su «${Flow.current().name}»`),
-      h(
-        'div',
-        { class: 'cmd-empty-tags cmd-ultimi' },
-        l.map(x =>
-          h('button', { type: 'button', title: 'Parte subito, con le scelte dell’ultima volta', onclick: () => rifai(x) }, ic(TOOLS[x.id].icon, 14), nome(x)),
-        ),
-      ),
-    ],
-  };
+/* rifà un lavoro sul documento aperto, con le sue scelte (dalla ricerca o dal pulsante «Rifai» accanto al documento) */
+export function rifaiLavoro({ id, scelte }) {
+  rimettiScelte(id, scelte);
+  return apriEParti(id, { daCapo: true });
 }
+/* le voci da mettere in cima alla ricerca (nessuna se non c'è ancora un lavoro da rifare) */
+export const ultimi = chiudi =>
+  ultimiLavori()
+    .slice(0, IS_TOUCH && innerWidth < 760 ? 3 : 5)
+    .map(x => ({
+      id: x.id,
+      testo: nomeLavoro(x),
+      icona: ic(TOOLS[x.id].icon, 14),
+      title: 'Parte subito, con le scelte dell’ultima volta',
+      fai: () => (chiudi(), rifaiLavoro(x)),
+    }));

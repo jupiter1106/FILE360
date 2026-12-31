@@ -296,7 +296,6 @@ export const RicetteCorpo = (() => {
     for (const k of ['dir:', 'ricetta:']) Store.del('ripresa', k + id).catch(() => {});
   }
   // una ricetta fatta dai passaggi di un documento (altri-file.js): le scelte sono con lei, qui solo i nomi
-  const Salvate = () => carica('Salvate').then(m => m.Salvate);
   const stepsText = r => r.fatti?.map(p => p.label).join(' → ') || r.steps.map(s => S[s.id]?.label || s.id).join(' → ');
 
   /* —— esecuzione —— */
@@ -700,7 +699,7 @@ export const RicetteCorpo = (() => {
   // le foto diventano PDF, come nelle altre ricette
   async function eseguiFatti(r, files, scrivi) {
     try {
-      const S1 = await Salvate(),
+      const { eseguiRicetta } = await carica('eseguiRicetta'),
         pdf = [];
       if (files.some(isImage))
         await withBusy('Preparo i file…', async () => {
@@ -716,7 +715,7 @@ export const RicetteCorpo = (() => {
           }
         });
       else pdf.push(...files);
-      if (pdf.length && (await S1.esegui(r, pdf, { scrivi }))) contata(r.id);
+      if (pdf.length && (await eseguiRicetta(r, pdf, { scrivi }))) contata(r.id);
     } catch (e) {
       Errors.show(e);
     }
@@ -747,85 +746,8 @@ export const RicetteCorpo = (() => {
   }
 
   /* —— editor —— */
-  // le scelte si cambiano rifacendo i passaggi su un documento: qui il nome e i passaggi da togliere
-  function editorFatti(r, onSaved) {
-    let l = r.fatti.map((p, i) => ({ ...p, i }));
-    const nome = h('input', { class: 'input rc-name', value: r.name, maxlength: 60 }),
-      passi = h('div', { class: 'rc-steps' }),
-      disegna = () =>
-        passi.replaceChildren(
-          ...l.map((p, k) =>
-            h(
-              'div',
-              { class: 'rc-step' },
-              h(
-                'div',
-                { class: 'rc-sh' },
-                h('span', { class: 'as-n' }, k + 1),
-                h('span', { class: 'as-si' }, ic(TOOLS[p.tool]?.icon || 'file', 16)),
-                h('span', { class: 'rc-ct' }, h('b', {}, p.label), p.che ? h('span', { class: 'muted small' }, p.che) : null),
-                h(
-                  'span',
-                  { class: 'rc-sa', style: { marginLeft: 'auto' } },
-                  l.length > 1
-                    ? iconBtn('x', `Togli il passaggio: ${p.label}`, () => {
-                        l = l.filter(x => x !== p);
-                        disegna();
-                      })
-                    : null,
-                ),
-              ),
-            ),
-          ),
-        );
-    const m = modal(
-      [
-        h('h3', {}, 'Modifica la ricetta'),
-        h('label', { style: { display: 'grid', gap: '6px', fontWeight: 600 } }, 'Nome', nome),
-        h('div', { class: 'sec-t', style: { marginTop: '16px' } }, 'Passaggi'),
-        passi,
-        h('p', { class: 'muted small' }, 'Per cambiare le scelte di un passaggio, rifallo su un documento e salva di nuovo la ricetta.'),
-        h(
-          'div',
-          { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '14px' } },
-          h('button', { class: 'btn', onclick: () => m.close() }, 'Annulla'),
-          h(
-            'button',
-            {
-              class: 'btn primary rc-save',
-              onclick: async () => {
-                const n = nome.value.trim();
-                if (!n) {
-                  nome.focus();
-                  return toast('Dai un nome alla ricetta', 'error');
-                }
-                try {
-                  if (l.length < r.fatti.length)
-                    await (
-                      await Salvate()
-                    ).tieni(
-                      r.id,
-                      l.map(p => p.i),
-                    );
-                  const saved = save({ ...r, name: n, fatti: l.map(({ i, ...p }) => p) });
-                  m.close();
-                  toast(`Ricetta «${saved.name}» salvata`);
-                  onSaved?.(saved);
-                } catch (e) {
-                  Errors.show(e);
-                }
-              },
-            },
-            'Salva la ricetta',
-          ),
-        ),
-      ],
-      { width: 560 },
-    );
-    disegna();
-  }
   function editor(r0, onSaved) {
-    if (r0?.fatti) return editorFatti(r0, onSaved);
+    if (r0?.fatti) return carica('editorFatti').then(m => m.editorFatti(r0));
     const r = r0 ? JSON.parse(JSON.stringify(r0)) : { name: '', steps: [] };
     r.steps = r.steps.filter(s => S[s.id]).map(s => ({ id: s.id, p: { ...S[s.id].def, ...(s.p || {}) } }));
     const nameIn = h('input', {
@@ -1132,12 +1054,33 @@ export const RicetteCorpo = (() => {
       };
       dirIn.click();
     }
+    // una ricetta fatta altrove (altri-file/in-file.js). Sui telefoni un tipo di file sconosciuto resterebbe grigio: si vedono tutti
+    const apriFile = async l => {
+      const { apriRicetta } = await carica('apriRicetta');
+      for (const f of l) await apriRicetta(f);
+    };
+    const ricIn = h('input', {
+      type: 'file',
+      hidden: true,
+      multiple: true,
+      accept: IS_TOUCH ? null : '.ricetta',
+      onchange: () => {
+        const l = [...ricIn.files];
+        ricIn.value = '';
+        apriFile(l);
+      },
+    });
     const listEl = h('div', { class: 'rc-list' });
     const tpl = h('div', { class: 'rc-tpl' });
     /* file (o cartelle) trascinati sopra una ricetta: si esegue su quelli, come con «Esegui su file» */
     const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-    const dropFiles = async e =>
-      (await filesFromDrop(e.dataTransfer)).filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
+    const RICETTA = /\.ricetta$/i;
+    const dropFiles = async e => {
+      const l = await filesFromDrop(e.dataTransfer),
+        ric = l.filter(x => RICETTA.test(x.name));
+      if (ric.length) return (apriFile(ric), null);
+      return l.filter(x => ACCEPT.test(x.name) && !/(^|\/)(Officina|file360) - /.test(x.webkitRelativePath || x._path || ''));
+    };
     function dropRun(r, card) {
       card.addEventListener('dragenter', e => {
         if (hasFiles(e)) {
@@ -1163,6 +1106,7 @@ export const RicetteCorpo = (() => {
         e.preventDefault();
         card.classList.remove('dropping'); // la pagina vede defaultPrevented e non fa altro
         const f = await dropFiles(e);
+        if (!f) return;
         if (!f.length) return toast('Fra i file trascinati non ci sono PDF o immagini', 'error');
         execute(r, f);
       });
@@ -1250,16 +1194,20 @@ export const RicetteCorpo = (() => {
                           'Dal cloud',
                         )
                       : null,
-                    h('span', { style: { flex: 1 } }),
-                    iconBtn('edit', 'Modifica', () => editor(r, draw)),
-                    iconBtn('copy', 'Duplica', async () => {
-                      const c = save({ ...r, id: null, name: r.name + ' (copia)', runs: 0, last: null });
-                      if (r.fatti) await (await Salvate()).copia(r.id, c.id).catch(e => Errors.show(e));
-                    }),
-                    iconBtn('trash', 'Elimina', () => {
-                      remove(r.id);
-                      toast(`Ricetta «${r.name}» eliminata`);
-                    }),
+                    h(
+                      'span',
+                      { style: { display: 'flex', gap: '4px', marginLeft: 'auto' } },
+                      iconBtn('edit', 'Modifica', () => editor(r, draw)),
+                      iconBtn('share', 'Salva in un file, per un altro computer', () => carica('inFile').then(m => m.inFile(r)), 'icon-btn rc-file'),
+                      iconBtn('copy', 'Duplica', async () => {
+                        const c = save({ ...r, id: null, name: r.name + ' (copia)', runs: 0, last: null });
+                        if (r.fatti) await (await carica('copiaRicetta')).copiaRicetta(r.id, c.id).catch(e => Errors.show(e));
+                      }),
+                      iconBtn('trash', 'Elimina', () => {
+                        remove(r.id);
+                        toast(`Ricetta «${r.name}» eliminata`);
+                      }),
+                    ),
                   ),
                 ),
               ),
@@ -1321,9 +1269,10 @@ export const RicetteCorpo = (() => {
           page.classList.remove('rc-dragging');
           if (e.defaultPrevented) return;
           e.preventDefault();
-          const all = list();
+          const all = list(),
+            f = await dropFiles(e);
+          if (!f) return;
           if (all.length === 1) {
-            const f = await dropFiles(e);
             if (f.length) execute(all[0], f);
             else toast('Fra i file trascinati non ci sono PDF o immagini', 'error');
           } else toast(all.length ? 'Rilascia i file sopra la ricetta da eseguire' : 'Crea prima una ricetta, poi trascina i file sopra di essa', 'error');
@@ -1333,6 +1282,12 @@ export const RicetteCorpo = (() => {
         'div',
         { class: 'act-bar' },
         h('button', { class: 'btn primary rc-new', onclick: () => editor(null, draw) }, ic('plus', 16), 'Nuova ricetta'),
+        h(
+          'button',
+          { class: 'btn rc-apri', title: 'Un file .ricetta salvato su un altro computer', onclick: () => ricIn.click() },
+          ic('folder', 16),
+          'Apri una ricetta',
+        ),
         h(
           'span',
           { class: 'muted small' },
@@ -1347,6 +1302,7 @@ export const RicetteCorpo = (() => {
       tpl,
       filesIn,
       dirIn,
+      ricIn,
     );
     body.replaceChildren(page);
     draw();

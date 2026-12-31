@@ -9,7 +9,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   const b = await chromium.launch();
   let fallito = 0;
   const solo = process.argv[2]; // una parola del nome: solo quelle prove
-  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, 6).join('\n     ')}`); } };
+  const prova = async (nome, f) => { if (solo && !nome.includes(solo)) return; await closeAll(); const t0 = Date.now(); try { const r = await f(); console.log(`  ✓ ${nome}${r ? ' ' + r : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); } catch (e) { fallito++; console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, process.env.LUNGO ? 90 : 6).join('\n     ')}`); } };
   const apri = async (f = 'contratto.pdf', dove = 'desk1440') => {
     const { page: p } = await open(b, dove);
     p.setDefaultTimeout(30000);
@@ -252,6 +252,135 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const n = await p.evaluate(async () => { const l = await file360.Projects.list(); await file360.Projects.openProject(l.at(-1).id); return file360.Flow.pila().map(v => v.aggiunte?.pdf?.length || 0); });
     ok(n.length === 2 && n[1] > 1000, 'progetto: ' + n.join());
     ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  // una ricetta fatta dai passaggi del documento aperto
+  const inRicetta = async (p, nome, nomi) => {
+    await p.evaluate(async () => (await file360.carica('altriFile')).altriFile({ ricetta: true }));
+    const M = p.locator('.modal', { hasText: 'Salva come ricetta' }); await M.getByLabel('Nome della ricetta').fill(nome); if (nomi) await M.getByLabel('Nome dei PDF').fill(nomi);
+    const es = await M.locator('.rc-nomi-es').innerText(); await M.getByRole('button', { name: 'Salva la ricetta' }).click(); await M.waitFor({ state: 'detached' });
+    return es;
+  };
+  const altroGiorno = async p => { await p.waitForTimeout(900); const url = p.url().split('#')[0]; await p.goto('about:blank'); await p.goto(url + '#ricette'); await p.locator('.rc-new').waitFor({ timeout: 30000 }); };
+  const carta = (p, nome) => p.locator('.rc-card', { hasText: nome });
+  const modifica = async (p, nome) => { await carta(p, nome).getByRole('button', { name: 'Modifica', exact: true }).click(); const E = p.locator('.modal', { hasText: 'Modifica la ricetta' }); await E.waitFor(); return E; };
+  const editor = p => p.locator('.modal', { hasText: 'Modifica la ricetta' });
+  const suPdf = async (p, f) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.modal').getByRole('button', { name: 'Scegli il PDF' }).click()]); await c.setFiles(fx(f)); };
+  const aperto = async p => { await p.waitForFunction(() => file360.docAttivo.S?.rifare?.aperto && document.querySelector('.stage .btn-run'), null, { timeout: 60000 }); await p.waitForTimeout(700); };
+  const rimetti = async p => { await p.locator('.sl-pila').getByRole('button', { name: 'Metti nella ricetta' }).click(); await editor(p).waitFor({ timeout: 60000 }); };
+  const usala = async (p, nome, file) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), carta(p, nome).locator('.rc-files').click()]); await c.setFiles(file.map(fx)); const o = await scaricati(p); await p.keyboard.press('Escape'); return o; };
+  // i passaggi dell'ultima ricetta salvata, coi loro dati
+  const tenuta = p => p.evaluate(async () => {
+    const { RicetteCorpo: R } = await file360.carica('RicetteCorpo'), aspetta = q => new Promise((k, no) => { q.onsuccess = () => k(q.result); q.onerror = () => no(q.error); });
+    for (const { name } of await indexedDB.databases()) { const d = await aspetta(indexedDB.open(name)); try { if (d.objectStoreNames.contains('ripresa')) return await aspetta(d.transaction('ripresa').objectStore('ripresa').get('ricetta:' + R.list()[0].id)); } finally { d.close(); } }
+  });
+  const foto = (p, n) => process.env.FOTO && p.screenshot({ path: `${process.env.FOTO}/${n}.png` });
+  const oggi = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+
+  await prova('ritocca: la matita riapre un passaggio della ricetta con le sue scelte; si aggiunge, si sposta e i nomi sono quelli scelti', async () => {
+    const [p, q] = await Promise.all([apri(), apri('cedolini.pdf')]);
+    await p.evaluate(() => fai(['numera in alto a destra', 'filigrana RISERVATO']));
+    const es = await inRicetta(p, 'Bozze', '{nome} bozza {data}'); ok(es === `Per esempio: contratto bozza ${oggi()}.pdf`, es);
+    const prog = () => p.evaluate(async () => (await file360.Projects.list()).map(x => x.id + (x.versions?.length ?? '')).sort().join());
+    await altroGiorno(p); const primaP = await prog();
+    let E = await modifica(p, 'Bozze'); await foto(p, 'ritocca-editor');
+    await E.getByRole('button', { name: 'Ritocca: Filigrana aggiunta' }).click(); await foto(p, 'ritocca-scegli'); await suPdf(p, 'tesi.pdf'); await aperto(p); await foto(p, 'ritocca-strumento');
+    // i passaggi di prima ci sono già
+    ok(/Pagina 1 di 6/.test(await p.evaluate(async () => { const d = await file360.pdfDocument({ data: file360.docAttivo.S.versions[0].bytes.slice() }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); })), 'i numeri della ricetta mancano');
+    const campo = p.locator('.stage input:not([type]):visible, .stage input[type=text]:visible, .stage textarea:visible'); let trovato = null; for (const c of await campo.all()) if ((await c.inputValue()) === 'RISERVATO') trovato = c; ok(trovato, 'la scritta della ricetta non è nel campo');
+    await trovato.fill('COPIA'); await p.waitForTimeout(400); await rimetti(p);
+    E = editor(p); ok((await E.locator('.rc-step').count()) === 2 && (await E.getByLabel('Nome dei PDF').inputValue()) === '{nome} bozza {data}', await E.innerText());
+    // un passaggio in più, poi al primo posto
+    await E.getByRole('button', { name: 'Aggiungi un passaggio' }).click(); await p.locator('.modal').getByRole('button', { name: /^Usa «tesi/ }).click();
+    await p.locator('.sl-pila').getByRole('button', { name: 'Metti nella ricetta' }).waitFor(); await p.waitForFunction(() => file360.Flow.current()?.pages); await p.waitForTimeout(600);
+    await p.evaluate(async () => { const { Comandi } = await file360.carica('Comandi'); for (const c of ['elimina la 1', 'duplica la 2']) { await Comandi.esegui(Comandi.capisci(c)); await file360.Flow.current().letta; } }); await p.waitForTimeout(500); await foto(p, 'ritocca-aggiungi'); await rimetti(p);
+    ok(/Fuori dalla ricetta: .*le pagine copiate sono di questo documento/.test(await p.locator('#toasts').innerText()), 'ciò che non si ripete va detto');
+    E = editor(p); const nomi = () => E.locator('.rc-step b').allInnerTexts(); ok((await nomi()).length === 3 && /elimina/i.test((await nomi())[2]), (await nomi()).join('|')); await foto(p, 'ritocca-tre');
+    for (let i = 0; i < 2; i++) await E.locator('.rc-step', { hasText: /elimina/i }).getByRole('button', { name: /^Sposta su/ }).click();
+    ok(/elimina/i.test((await nomi())[0]), (await nomi()).join('|'));
+    await E.getByRole('button', { name: 'Salva la ricetta' }).click(); await E.waitFor({ state: 'detached' });
+    ok((await carta(p, 'Bozze').locator('.rc-chip').count()) === 3 && (await p.locator('.rc-card').count()) === 1, 'una ricetta, tre passaggi'); ok((await prog()) === primaP, 'il PDF di prova è finito fra i progetti: ' + (await prog()));
+    const [o] = await usala(p, 'Bozze', ['cedolini.pdf']); ok(o.nome === `cedolini bozza ${oggi()}.pdf`, o.nome);
+    await q.evaluate(() => fai(['elimina la 1', 'numera in alto a destra', 'filigrana COPIA']));
+    const r = await confronta(q, o.bytes, await adesso(q)); ok(r.punti === 0 && r.testo, `${r.punti} punti: ${r.t[0].slice(0, 90)} | ${r.tb[0].slice(0, 90)}`);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('ritocca ogni strumento: riaperto e applicato senza cambiare niente, il passaggio della ricetta resta quello', async () => {
+    const pratica = await conDati(await apri('tesi.pdf'), 'tesi.pdf', RIGA);
+    const CASI = {
+      numeri: ['contratto.pdf', 'tesi.pdf', async p => { await strumento(p, 'numeri'); await p.locator('.stage label', { hasText: 'Intestazione' }).first().locator('input').setChecked(true, { force: true }); await applica(p); }],
+      comprimi: ['delega-scansione.pdf', 'lettera-scansione.pdf', p => p.evaluate(() => fai(['comprimi']))],
+      pdfa: ['contratto.pdf', 'tesi.pdf', p => p.evaluate(() => fai(['converti in pdf/a']))],
+      impagina: ['contratto.pdf', 'tesi.pdf', async p => { await strumento(p, 'impagina'); await p.evaluate(() => file360.docAttivo.track.restore(JSON.stringify({ mode: 'nup', n: 2, margin: 5, border: true }))); await p.waitForTimeout(500); await applica(p); }],
+      migliora: ['delega-scansione.pdf', 'lettera-scansione.pdf', async p => { await strumento(p, 'migliora'); await p.locator('.stage [data-mode=bw]').click(); await p.waitForTimeout(500); await applica(p, 90000); }],
+      ocr: ['delega-scansione.pdf', 'lettera-scansione.pdf', async p => { await strumento(p, 'ocr'); await p.waitForTimeout(1500); await applica(p, 120000); }],
+      pagine: ['contratto.pdf', 'tesi.pdf', p => p.evaluate(() => fai(['elimina l’ultima pagina']))],
+      girate: ['contratto.pdf', 'tesi.pdf', p => p.evaluate(() => fai(['ruota le pagine pari a destra']))],
+      aggiunte: ['contratto.pdf', 'cedolini.pdf', p => mette(p, MESSI)],
+      oscura: [{ name: 'pratica.pdf', mimeType: 'application/pdf', buffer: pratica }, 'cedolini.pdf', async p => { await strumento(p, 'oscura'); await p.locator('.stage .btn-run').click(); await p.locator('.stage .add-pii').waitFor(); await p.waitForTimeout(400); await p.locator('.stage .add-pii').click(); await p.waitForTimeout(500); await applica(p); }],
+    };
+    const tempi = [], solo1 = process.argv[3];
+    const uno = async nome => {
+      const [da, prova, crea] = CASI[nome], p = await apri(da); await crea(p);
+      await p.evaluate(async () => { const m = await file360.carica('altriFile', 'editorFatti'); await m.altriFile({ ricetta: true }); });
+      const M = p.locator('.modal', { hasText: 'Salva come ricetta' }); await M.getByLabel('Nome della ricetta').fill('Una'); await M.getByRole('button', { name: 'Salva la ricetta' }).click(); await M.waitFor({ state: 'detached' });
+      // com'è salvata: i dati, senza ciò che cambia da solo
+      const dati = async () => JSON.stringify(await tenuta(p), (k, v) => (v instanceof Uint8Array ? 'byte' : ['N', 'conta', 'nome', 'titolo', 'desc', 'icona', 'sicuro', 'pesante', 'id', 'coverOf', 'inGrid', 'rangeText'].includes(k) || (k === 'pagine' && Array.isArray(v)) ? undefined : k === 'its' ? JSON.parse(v) : typeof v === 'number' ? Math.round(v) : v));
+      const prima = await dati(); await p.evaluate(() => file360.nav('ricette'));
+      const E = await modifica(p, 'Una'); await E.getByRole('button', { name: /^Ritocca: / }).click(); await suPdf(p, prova); await aperto(p); await foto(p, `ritocca-${nome}`);
+      const n = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(n => file360.Flow.state().n > n, n, { timeout: 90000 }); await p.waitForTimeout(500);
+      const X = p.locator('.modal.res'); if (await X.count()) { await X.getByRole('button', { name: 'Torna al documento' }).click(); await p.waitForTimeout(300); }
+      await foto(p, `ritocca-${nome}-fatto`); await rimetti(p); const T = editor(p); ok((await T.locator('.rc-step').count()) === 1, `${nome}: ${await T.innerText()}`); await T.getByRole('button', { name: 'Salva la ricetta' }).click(); await T.waitFor({ state: 'detached' });
+      const dopo = await dati(); ok({ pdfa: /"fai":"pdfa","parte":1/, comprimi: /"fai":"comprimi","da":1,"gray":false,"limite":0/ }[nome]?.test(dopo) ?? dopo === prima, `${nome}\n${prima.slice(0, 1500)}\n${dopo.slice(0, 1500)}`);
+      // il documento di prima è di nuovo aperto
+      ok((await p.evaluate(() => file360.Flow.pila().length)) === 2, `${nome}: il documento aperto non è tornato`); ok(!p.errs.length, `${nome}: ${p.errs.join('\n')}`); await p.context().close();
+    };
+    const l = Object.keys(CASI).filter(n => !solo1 || n === solo1), male = [];
+    await Promise.all([0, 1, 2].map(async () => { while (l.length) { const n = l.shift(); await uno(n).catch(e => male.push(`${n}: ${e.message}`)); } })); void tempi;
+    ok(!male.length, male.join('\n\n'));
+  });
+
+  await prova('ritocca Oscura: una parola in più; quelle e le zone che il PDF di prova non ha restano nella ricetta', async () => {
+    const p = await apri();
+    await p.evaluate(async () => {
+      const F = file360.Flow, st = { color: 'auto', dpi: 150, meta: true, clean: true, verify: false, report: false, model: 'gdpr', trovati: { si: ['cf'], no: [], solo: false } };
+      const aree = Array.from({ length: 5 }, () => []); aree[0] = [{ id: 1, x: 60, y: 100, w: 80, h: 14, t: 'Progetto Falco' }, { id: 2, x: 60, y: 200, w: 60, h: 14, t: 'marzo' }]; aree[4] = [{ id: 3, x: 40, y: 40, w: 100, h: 50 }];
+      F.push(F.current().bytes, 'x', 'oscura', 'Dati oscurati', { stato: { state: JSON.stringify({ aree, st }), vivo: null } }); await F.current().letta;
+    });
+    await inRicetta(p, 'Pratiche'); await p.evaluate(() => file360.nav('ricette'));
+    const E = await modifica(p, 'Pratiche'); await E.getByRole('button', { name: /^Ritocca: / }).click(); await suPdf(p, 'cedolini.pdf'); await aperto(p); await foto(p, 'ritocca-oscura-parole');
+    const c = p.locator('.stage input[placeholder^="Parola, nome"]'); await c.fill('Netto in busta'); await c.press('Enter'); await p.locator('.add-results').click(); await p.waitForTimeout(500); await rimetti(p); await editor(p).getByRole('button', { name: 'Salva la ricetta' }).click(); await editor(p).waitFor({ state: 'detached' });
+    const d = await tenuta(p), zone = d[0].dati.aree;
+    ok(['Progetto Falco', 'marzo', 'Netto in busta'].every(t => d[0].dati.parole.some(x => x.toLowerCase() === t.toLowerCase())) && d[0].dati.parole.length === 3, d[0].dati.parole.join('|'));
+    ok(zone.length === 5 && zone[4].length === 1 && zone[4][0].w === 100 && !zone.flat().some(b => b.cat), JSON.stringify(zone).slice(0, 600));
+    ok(!/NREPLA|NERI|FITTIZIA/.test(JSON.stringify(d)), 'nella ricetta ci sono dati del PDF di prova'); ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('in un file: su un altro computer dà gli stessi PDF; prima si vedono le parole che contiene, un file guasto o cattivo non entra', async () => {
+    const p = await apri(); await mette(p, MESSI); await strumento(p, 'filigrana');
+    const img = p.locator('.stage').getByText('Immagine', { exact: true }).first(); await img.click(); await p.locator('.stage input[type=file]').first().setInputFiles(fx('timbro.png')); await p.waitForTimeout(600); await applica(p);
+    await p.evaluate(() => fai(['numera in alto a destra'])); await inRicetta(p, 'Studio Verdi: buste', '{nome} per lo studio');
+    await p.evaluate(() => file360.nav('ricette')); await carta(p, 'buste').getByRole('button', { name: /^Salva in un file/ }).click();
+    const M = p.locator('.modal', { hasText: 'in un file' }); await M.waitFor(); await p.waitForTimeout(300); await foto(p, 'in-file');
+    const t = await M.innerText(); ok(/«Studio Verdi & Associati»/.test(t) && /«Il rappresentante»/.test(t) && /2 immagini/.test(t) && /1 immagine · Filigrana/.test(t) && /«\{nome\} per lo studio»/.test(t), t);
+    const [dl] = await Promise.all([p.waitForEvent('download'), M.getByRole('button', { name: 'Salva il file' }).click()]); ok(dl.suggestedFilename() === 'Studio Verdi- buste.ricetta', dl.suggestedFilename());
+    const testo = fs.readFileSync(await dl.path(), 'utf8'), dentro = JSON.parse(testo); ok(!/contratto/i.test(JSON.stringify(dentro, (k, v) => (k === '$byte' || k === '$file' ? 0 : v))), 'nel file c’è il nome del documento');
+    // un altro computer
+    const q = await apri('cedolini.pdf', 'iphone13'); const f = (name, x) => ({ name, mimeType: '', buffer: Buffer.from(x) });
+    await q.evaluate(() => file360.nav('ricette')); const apre = async (...l) => { const [c] = await Promise.all([q.waitForEvent('filechooser'), q.locator('.rc-apri').click()]); await c.setFiles(l); };
+    await apre(f('Studio.ricetta', testo)); await carta(q, 'Studio Verdi').waitFor(); await foto(q, 'in-file-telefono');
+    const [a] = await usala(p, 'buste', ['cedolini.pdf']); const [b1] = await usala(q, 'buste', ['cedolini.pdf']); ok(a.nome === 'cedolini per lo studio.pdf' && b1.nome === a.nome, a.nome + '|' + b1.nome);
+    const r = await confronta(p, a.bytes, b1.bytes); ok(r.punti === 0 && r.testo && /Studio Verdi/.test(r.t[0]), `${r.punti} punti: ${r.t[0].slice(0, 200)}`);
+    // due volte la stessa: un altro nome. Guasti e cattivi: niente
+    await apre(f('Studio.ricetta', testo)); await carta(q, 'buste (2)').waitFor();
+    const male = [['rotta', testo.slice(0, 900)], ['vuota', '{}'], ['html', testo.replace(/#C2410C/g, 'red\\\\\\"/><script>x</script>')], ['azione', JSON.stringify({ ...dentro, passi: [{ tipo: 'scelte', label: 'x', tool: 'numeri', che: '', dati: { passo: { fai: 'constructor' } } }] })], ['tipo', JSON.stringify({ ...dentro, passi: [{ tipo: '__proto__', label: 'x', tool: 'numeri', dati: {} }] })], ['nuova', JSON.stringify({ ...dentro, v: 9 })]];
+    for (const [n, x] of male) { if (n === 'html') ok(x !== testo, 'colore da cambiare'); await apre(f(`${n}.ricetta`, x)); await q.getByText(n === 'nuova' ? /versione più nuova/ : /non è una ricetta di file360/).first().waitFor(); await q.waitForTimeout(200); await q.locator('#toasts').evaluate(e => e.replaceChildren()); }
+    ok((await q.locator('.rc-card').count()) === 2, 'ricette ' + (await q.locator('.rc-card').count()));
+    // una ricetta fatta coi passaggi di sempre, lasciata sulla home
+    await q.evaluate(() => file360.nav('ricette')); const u = f('PEC.ricetta', JSON.stringify({ file360: 'ricetta', v: 1, name: 'Per la PEC', steps: [{ id: 'orient', p: {} }, { id: 'pdfa', p: { part: 2, altro: 'x' } }] }));
+    await q.evaluate(() => file360.Flow.close()); await q.evaluate(() => file360.nav('')); await q.locator('.wb-input').first().setInputFiles(u); await carta(q, 'Per la PEC').waitFor(); ok((await carta(q, 'Per la PEC').locator('.rc-chip').count()) === 2, 'passaggi');
+    ok(!p.errs.length && !q.errs.filter(e => !/ricetta|JSON/.test(e)).length, [...p.errs, ...q.errs].join('\n'));
   });
 
   await prova('telefono: finestra e controllo stanno anche a 320 px', async () => {
