@@ -126,7 +126,7 @@ export const Filigrana = (() => {
 
 export async function startFiligrana(stage, files) {
   const file = files[0];
-  const doc = await withBusy('Apertura del documento…', () => openPdf(file));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(file), { apre: true });
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
   let saved = {};

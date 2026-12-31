@@ -47,6 +47,9 @@ jobs:
         run: |
           node tools/build/formatta.js --controlla
           node tools/build/moduli-es.js
+          # le note di versione (src/note/) non cambiano i numeri già pubblicati
+          git fetch --quiet --depth 1 origin main:refs/remotes/origin/main
+          node tools/build/note.js --controlla
 
       - name: Build del sito
         shell: bash
