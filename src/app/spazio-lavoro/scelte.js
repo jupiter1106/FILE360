@@ -74,7 +74,7 @@ export function rigaScelte(ws, id, foglio, piede, apri) {
     // la lettura anticipata delle scansioni sta qui, in due parole: il suo avviso alzava il piede di 74 px
     nota.replaceChildren(...(breve ? [lettura.matches('.ok') ? ic('check', 14, 2.6) : h('span', { class: 'jp-spin' }), breve] : []));
     nota.hidden = !breve;
-    riga.setAttribute('aria-label', `Scelte attive: ${t}. Apri le opzioni${breve ? `. ${lettura.textContent}` : ''}`);
+    riga.setAttribute('aria-label', `Scelte attive: ${t}${breve ? ` ${breve}` : ''}. Apri le opzioni${breve ? `. ${lettura.textContent}` : ''}`);
   };
   const poi = () => (atteso ||= requestAnimationFrame(scrivi));
   // le scelte cambiano con un tocco (anche sulle pagine), scrivendo o quando lo strumento ridisegna le sue opzioni

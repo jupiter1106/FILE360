@@ -15,6 +15,25 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.67',
+    nome: 'I conti tornano',
+    data: '2026-12-31',
+    punti: [
+      [
+        'meglio',
+        'Nelle scansioni in italiano gli importi letti con il punto («777.36») prendono da soli la virgola. Orari e paragrafi restano come sono.',
+        ['ocr', 'word', 'excel'],
+      ],
+      [
+        'nuovo',
+        '«Rivedi» segnala quando quantità per prezzo non fa l’importo, anche con lo sconto, e ti propone il numero che fa tornare il conto.',
+        ['ocr', 'excel'],
+      ],
+      ['nuovo', '«Rivedi» controlla anche imponibile, IVA e totale di una fattura scansionata e ti avvisa se uno dei tre non corrisponde.', ['ocr', 'excel']],
+      ['corretto', 'Sul telefono il lettore di schermo legge la riga delle scelte con le stesse parole che si vedono.', ['ocr', 'word', 'excel']],
+    ],
+  },
+  {
     v: '2.66',
     nome: 'Le pagine a portata di clic',
     data: '2026-12-30',

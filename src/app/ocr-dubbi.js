@@ -24,7 +24,7 @@ function dataUnita(a, b) {
   if (DATA.test(s) && !DATA.test(y) && !DATA.test(x)) return s;
   if (DATA.test(s) && /^\d$/.test(x) && /^\d\//.test(y)) return s;
   // manca solo la barra: «19/03 2026»
-  if (/^\d{1,2}\/\d{1,2}$/.test(x) && /^(19|20)\d{2}$/.test(y)) return `${x}/${y}`;
+  if (/^\d{1,2}\/\d{1,2}[.,]?$/.test(x) && /^(19|20)\d{2}$/.test(y)) return `${x.replace(/[.,]$/, '')}/${y}`;
   if (/^\d{1,5}\/(19|20)\d{2}$/.test(s) && (x.endsWith('/') || y.startsWith('/'))) return s;
   return null;
 }
@@ -74,7 +74,9 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
           s = '';
         const da = j;
         while (j < T.length && s.length < 27 && /^[A-Z0-9]+$/i.test(N[j])) s += N[j++];
-        if (j > da && s.length > 14 && s.length < 32 && !preso.has(da) && !iban(s.toUpperCase())) metti(da, j - 1, null, 'controllo');
+        // un pezzo che comincia come un IBAN ed è troppo corto non può tornare: il resto è rimasto staccato
+        if (j > da && (s.length > 14 || /^[I1l]T\d\d[A-Z]\d{5}/i.test(s)) && s.length < 32 && !preso.has(da) && !iban(s.toUpperCase()))
+          metti(da, j - 1, null, 'controllo');
         else if (j > da && s.length > 14) for (let k = da; k < j; k++) preso.add(k); // torna: niente altri dubbi
       } else if (/^\d{11}$/.test(N[i]) && /IVA|fiscale|C\.?F/i.test(prima(i)) && !preso.has(i)) {
         if (piva(N[i])) preso.add(i);
@@ -149,14 +151,28 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true, iban = 
       if (debole(w) && /^\d(19|20)\d{2}$/.test(t) && (date > 2 || (i && cifre(N[i - 1]))))
         return metti(i && cifre(N[i - 1]) && !preso.has(i - 1) ? i - 1 : i, i, null, 'forma');
       if (w.altra) return metti(i, i, w.altra, 'letture');
-      if (PUNTO.test(t) && virgole > 2 && !/\b(ore|alle|dalle|h|ATECO|codice|art\.?|n\.?)\s*$/i.test(prima(i)))
-        return metti(i, i, T[i].replace(/\.(\d{2})(?=\D*$)/, ',$1'), 'forma');
+      if (PUNTO.test(t) && virgole > 2 && daImporto(ws, i)) return metti(i, i, T[i].replace(/\.(\d{2})(?=\D*$)/, ',$1'), 'forma');
       // quasi illeggibile, e non ha la forma di un importo o di una data (quelli, di solito, sono giusti)
       if ((w.confidence ?? 0) < ILLEGGIBILE && !IN_FORMA.test(t)) return metti(i, i, null, 'forma');
       if (letta && (monco(t) || (date > 2 && /^\d\/\d{2}\/\d{4}$/.test(t)))) return metti(i, i, null, 'forma');
     });
   }
   return out;
+}
+
+/* «777.36» ha il posto di un importo? In mezzo a una frase no: sono ore, capitoli e versioni («dalle 8.30 alle 17.45», «1.10
+   Oggetto», «versione 2.45»). Sì accanto a «euro», dopo «Totale», o da solo in una cella o in una colonna */
+const NOME_IMPORTO = /\b(total[ei]|imponibile|importo|prezzo|costo|saldo|iva|\d%)\s*:?\s*$/i;
+function daImporto(ws, i) {
+  const vicino = (da, a) =>
+      ws
+        .slice(Math.max(0, da), a)
+        .map(w => w.text)
+        .join(' '),
+    prima = vicino(i - 2, i),
+    dopo = vicino(i + 1, i + 2);
+  if (/(€|\beuro|\bEUR)\s*$/i.test(prima) || /^(€|euro\b|EUR\b)/i.test(dopo) || /€/.test(ws[i].text)) return true;
+  return NOME_IMPORTO.test(prima) || !ws.some((w, j) => j !== i && /\p{L}{2}/u.test(w.text));
 }
 
 /* I numeri che la lettura ha spezzato e che si possono riunire da soli: importi interi con i centesimi («2 346 47» →
@@ -186,26 +202,85 @@ export function numeriDaUnire(pezzi) {
     });
 }
 
-/* riunisce sul posto i numeri spezzati nelle righe lette ([{text, words}]): il primo pezzo diventa il numero intero, gli altri
-   escono dalla riga. log = elenco delle correzioni automatiche. Restituisce le parole tolte */
-export function unisciNumeri(righe, { log = [], page = 0 } = {}) {
-  const tolte = new Set();
-  for (const { ws, testo } of numeriDaUnire(righe.flatMap(l => pezziRiga(l.words || [])))) {
-    const b = ws.map(w => w.bbox);
-    log.push({ page, from: ws.map(w => w.text.trim()).join(' '), to: testo });
-    Object.assign(ws[0], {
-      text: testo,
-      confidence: Math.min(...ws.map(w => w.confidence)),
-      bbox: { x0: ws[0].bbox.x0, y0: Math.min(...b.map(x => x.y0)), x1: ws[ws.length - 1].bbox.x1, y1: Math.max(...b.map(x => x.y1)) },
+/* Il punto letto al posto della virgola: «777.36» in una pagina dove gli altri importi hanno la virgola. Vale solo dove è un
+   importo e non un'ora o un capitolo (daImporto): accanto a «euro» o a «Totale», o da solo, se è lungo o in colonna con altri
+   importi. contesto = altre parole della stessa pagina. Restituisce [{ws, testo}] */
+const IMPORTO = /^[+-]?\d{1,3}(\.\d{3})*,\d{2}$/;
+export function numeriConVirgola(pezzi, contesto = []) {
+  const altri = [...pezzi.flat(), ...contesto],
+    con = altri.filter(w => IMPORTO.test(nudo(w.text.trim()))),
+    senza = pezzi.flat().filter(w => PUNTO.test(nudo(w.text.trim())));
+  if (con.length < 3 || con.length < senza.length) return [];
+  const out = [];
+  for (const ws of pezzi)
+    ws.forEach((w, i) => {
+      const t = w.text.trim(),
+        n = nudo(t);
+      if (!PUNTO.test(n) || (w.altra && w.altra.replace(/\D/g, '') !== n.replace(/\D/g, ''))) return;
+      const alta = w.bbox.y1 - w.bbox.y0,
+        // in colonna: lo stesso bordo destro di almeno due importi con la virgola
+        incolonnato = con.filter(x => Math.abs(x.bbox.x1 - w.bbox.x1) < alta * 0.8).length > 1,
+        lungo = /\.\d{3}\.|^[+-]?\d{3}\./.test(n);
+      if (!daImporto(ws, i) || !(incolonnato || lungo || ws.length > 1)) return;
+      out.push({ ws: [w], testo: t.replace(/\.(\d{2})(?=\D*$)/, ',$1') });
     });
-    ws.slice(1).forEach(w => tolte.add(w));
-  }
-  if (tolte.size)
+  return out;
+}
+
+/* sistema sul posto i numeri delle righe lette ([{text, words}]): riunisce quelli spezzati (il primo pezzo diventa il numero
+   intero, gli altri escono dalla riga) e mette la virgola dei centesimi. log = elenco delle correzioni automatiche.
+   Restituisce {tolte: le parole uscite, cambiati: quanti numeri} */
+export function sistemaNumeri(righe, { log = [], page = 0, virgole = true } = {}) {
+  const tolte = new Set(),
+    pezzi = () => righe.flatMap(l => pezziRiga((l.words || []).filter(w => !tolte.has(w))));
+  let cambiati = 0;
+  const applica = trovati => {
+    for (const { ws, testo } of trovati) {
+      const b = ws.map(w => w.bbox);
+      log.push({ page, from: ws.map(w => w.text.trim()).join(' '), to: testo });
+      Object.assign(ws[0], {
+        text: testo,
+        confidence: Math.min(...ws.map(w => w.confidence)),
+        bbox: { x0: ws[0].bbox.x0, y0: Math.min(...b.map(x => x.y0)), x1: ws[ws.length - 1].bbox.x1, y1: Math.max(...b.map(x => x.y1)) },
+      });
+      ws.slice(1).forEach(w => tolte.add(w));
+      cambiati++;
+    }
+  };
+  applica(numeriDaUnire(pezzi()));
+  if (virgole) applica(numeriConVirgola(pezzi()));
+  if (cambiati)
     for (const l of righe) {
       l.words = (l.words || []).filter(w => !tolte.has(w));
       l.text = l.words.map(w => w.text).join(' ');
     }
-  return tolte;
+  return { tolte, cambiati };
+}
+
+/* la virgola dei centesimi nelle celle rilette (c.lines), con il resto della pagina come termine di confronto */
+export function virgoleNelleCelle(tabelle, parolePagina) {
+  const di = new Map(),
+    pezzi = tabelle.flatMap(t =>
+      t.cells.flatMap(c =>
+        (c.lines || []).map(l =>
+          l.words
+            .filter(w => !w.mark)
+            .map(w => {
+              const x = { text: w.t, confidence: w.conf, altra: w.altra, bbox: w };
+              di.set(x, { w, l });
+              return x;
+            }),
+        ),
+      ),
+    );
+  for (const { ws, testo } of numeriConVirgola(
+    pezzi,
+    parolePagina.filter(w => w.bbox),
+  )) {
+    const { w, l } = di.get(ws[0]);
+    w.t = testo;
+    l.text = l.words.map(x => x.t).join(' ');
+  }
 }
 
 /* i numeri di una cella letti in un altro modo nella pagina intera: si ricorda l'altra lettura, per «Rivedi» in Excel.

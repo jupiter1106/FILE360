@@ -2,7 +2,7 @@
 // scansione pulita (pagine inventate, testo noto: tools/seconda-attese.json) si confronta la prima lettura da sola con le due
 // insieme. Soglie: sui fax le parole giuste salgono di almeno 2 punti e i numeri di almeno 5; la scansione pulita non peggiora.
 // I numeri rimasti sbagliati si devono trovare in «Rivedi» (almeno 8 su 10 sui due fax, contando quelli riuniti da soli), senza avvisi sulla scansione pulita (ocr-dubbi.js).
-// I numeri spezzati si riuniscono da soli e in Excel (excel-dubbi.js) i numeri dubbi sono gli stessi, con la correzione nella cella.
+// I numeri spezzati si riuniscono da soli, quelli letti con il punto («777.36») prendono la virgola e in Excel (excel-dubbi.js) i numeri dubbi sono gli stessi, con la correzione nella cella.
 // Poi: senza il secondo motore (rete assente) si legge come prima, senza errori. Uso: node test/bench/seconda_bench.js
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const PORT = 8300 + Math.floor(Math.random() * 50); process.env.OFFICINA = `http://127.0.0.1:${PORT}/`;
@@ -16,7 +16,7 @@ const leggi = (page, k, seconda) => page.evaluate(async ([b64, k, seconda]) => {
   const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], k + '.pdf', { type: 'application/pdf' })), w = await makeOcrWorker(langs, 300), log = [], t = performance.now();
   const r = await ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 300, langs, fixLog: log, seconda, shared: false }), ms = performance.now() - t; w.terminate();
   const { ocrUncertain } = await file360.carica('ocrUncertain'), dubbi = (await ocrUncertain({ take: async () => r }, { langs }, [1])).filter(x => x.numero);
-  return { testo: r.data.text, ms, cambi: log.length, uniti: log.filter(x => /\d \d|\d[.,/] \d|\d [.,/]\d/.test(x.from) && x.from.replace(/\D/g, '') === x.to.replace(/\D/g, '')).map(x => [x.from, x.to]), dubbi: dubbi.map(x => x.text) };
+  return { testo: r.data.text, ms, cambi: log.length, uniti: log.filter(x => /\d \d|\d[.,/] \d|\d [.,/]\d/.test(x.from) && x.from.replace(/\D/g, '') === x.to.replace(/\D/g, '')).map(x => [x.from, x.to]), virgole: log.filter(x => /\.\d\d$/.test(x.from) && !/\s/.test(x.from) && x.to === x.from.replace(/\.(\d\d)$/, ',$1')).map(x => x.to), dubbi: dubbi.map(x => x.text) };
 }, [fs.readFileSync(T(`seconda-${k}.pdf`)).toString('base64'), k, seconda]);
 // la stessa pagina in Excel: valori delle celle, numeri da rivedere e, dopo una correzione, le celle cambiate
 const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
@@ -35,7 +35,7 @@ const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
   const b = await chromium.launch(); let rosso = 0; const ok = (c, m) => { if (!c) rosso++; console.log(`  ${c ? '✓' : '✗'} ${m}`); };
   try {
     const { ctx, page } = await open(b, 'desk1280');
-    const tot = { sbagliati: 0, presi: 0 };
+    const tot = { sbagliati: 0, presi: 0, virgole: [] };
     for (const k of Object.keys(E)) {
       const vero = norm(E[k]), una = await leggi(page, k, false), due = await leggi(page, k, true);
       const p = [una, due].map(r => quota(vero, norm(r.testo))), n = [una, due].map(r => quota(num(vero), num(norm(r.testo))));
@@ -45,7 +45,7 @@ const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
       const resto = new Map(); for (const x of num(vero)) resto.set(x, (resto.get(x) || 0) + 1);
       const giusto = x => resto.get(x) > 0 && !!resto.set(x, resto.get(x) - 1), L = num(norm(due.testo)).map(x => [x, giusto(x)]), segnati = num(norm(due.dubbi.join(' ')));
       const sbagliati = L.filter(x => !x[1]).map(x => x[0]), presi = sbagliati.filter(x => segnati.includes(x)).length, inutili = due.dubbi.filter(d => num(norm(d)).every(x => !sbagliati.includes(x))).length;
-      if (fax) { tot.sbagliati += sbagliati.length + due.uniti.length; tot.presi += presi + due.uniti.length; }
+      if (fax) { tot.sbagliati += sbagliati.length + due.uniti.length + due.virgole.length; tot.presi += presi + due.uniti.length + due.virgole.length; tot.virgole.push(...due.virgole.map(v => [v, num(vero).includes(v)])); }
       ok(fax ? inutili <= 2 : !due.dubbi.length, `${k}: numeri sbagliati segnalati ${presi} su ${sbagliati.length}, avvisi inutili ${inutili}`);
       // i numeri spezzati riuniti da soli: giusti, e nessuno che era già giusto
       const buoni = due.uniti.filter(([, a]) => num(vero).includes(num([a])[0])).length;
@@ -55,6 +55,7 @@ const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
       ok(fax && due.dubbi.length ? x.dubbi.length >= due.dubbi.length * 0.8 && cambiate.length === 1 && cambiate[0][1] === '7654.32' && x.resto === x.dubbi.length - 1 : x.dubbi.length <= 1, `${k} in Excel: ${x.dubbi.length} numeri da controllare (OCR ${due.dubbi.length}), celle cambiate dalla correzione ${cambiate.length} ${JSON.stringify(cambiate.slice(0, 3))}`);
     }
     ok(tot.presi >= tot.sbagliati * 0.8, `numeri letti male sui fax: ${tot.presi} su ${tot.sbagliati} riuniti da soli o segnalati`);
+    ok(tot.virgole.length >= 6 && tot.virgole.filter(v => v[1]).length >= tot.virgole.length * 0.9, `virgola al posto del punto: ${tot.virgole.filter(v => v[1]).length} giuste su ${tot.virgole.length}`);
     await ctx.close();
     const altro = await open(b, 'desk1280'); await altro.ctx.route('**/tess/seconda-1/**', r => r.abort());
     const senza = await leggi(altro.page, 'fax-contratto', true), prima = await leggi(altro.page, 'fax-contratto', false);
