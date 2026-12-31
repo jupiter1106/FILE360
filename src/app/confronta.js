@@ -9,6 +9,7 @@ import { acceptFiles, onLeave } from './navigazione.js';
 import { makeOcrWorker, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { batchOpenPdfs, batchRow, batchThumb } from './ocr-strumento.js';
+import { ricorda, rifacibile } from './scelte-ricordate.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { Report } from './tipo-documento.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-confronta.css';
@@ -478,6 +479,13 @@ export async function startConfronta(stage, files, tool) {
   byDate();
   let moved = false;
   const st = { pairs: 'prev', ignoreCase: false, ignorePunct: false, out: { annot: true, pdf: true, docx: false, xlsx: false }, filter: 'all' };
+  ricorda('confronta', st, ['pairs', 'ignoreCase', 'ignorePunct', 'out'], {
+    rimetti() {
+      curPair = 0;
+      curChange = -1;
+      refresh();
+    },
+  });
   const rows = h('div', { class: 'filelist cf-files' });
   const titleEl = h('div', { class: 'tb-title' });
   const picker = h('input', {
@@ -977,18 +985,20 @@ export async function startConfronta(stage, files, tool) {
 
   const pairsSec = sec(
     'Confronta',
-    seg(
-      [
-        ['prev', 'Ognuna con la precedente'],
-        ['first', 'Tutte con la prima'],
-      ],
-      st.pairs,
-      v => {
-        st.pairs = v;
-        curPair = 0;
-        curChange = -1;
-        refresh();
-      },
+    rifacibile(() =>
+      seg(
+        [
+          ['prev', 'Ognuna con la precedente'],
+          ['first', 'Tutte con la prima'],
+        ],
+        st.pairs,
+        v => {
+          st.pairs = v;
+          curPair = 0;
+          curChange = -1;
+          refresh();
+        },
+      ),
     ),
   );
   const runBtn = h('button', { class: 'btn primary big btn-run', onclick: run }, ic('swap', 18), 'Crea il confronto');
@@ -1002,30 +1012,34 @@ export async function startConfronta(stage, files, tool) {
     main,
     [
       pairsSec,
-      sec(
-        'Cosa ignorare',
-        checkbox('Maiuscole e minuscole', st.ignoreCase, v => {
-          st.ignoreCase = v;
-          curChange = -1;
-          refresh();
-        }),
-        checkbox('Punteggiatura', st.ignorePunct, v => {
-          st.ignorePunct = v;
-          curChange = -1;
-          refresh();
-        }),
-      ),
-      sec(
-        'Cosa ottenere',
-        checkbox(
-          'PDF con le modifiche evidenziate',
-          st.out.annot,
-          v => (st.out.annot = v),
-          'La versione nuova con evidenziatore e note: in verde le aggiunte, in arancio le modifiche (con il testo di prima), in rosso dove è stato tolto qualcosa.',
+      rifacibile(() =>
+        sec(
+          'Cosa ignorare',
+          checkbox('Maiuscole e minuscole', st.ignoreCase, v => {
+            st.ignoreCase = v;
+            curChange = -1;
+            refresh();
+          }),
+          checkbox('Punteggiatura', st.ignorePunct, v => {
+            st.ignorePunct = v;
+            curChange = -1;
+            refresh();
+          }),
         ),
-        checkbox('Rapporto in PDF', st.out.pdf, v => (st.out.pdf = v)),
-        checkbox('Rapporto in Word', st.out.docx, v => (st.out.docx = v)),
-        checkbox('Elenco in Excel', st.out.xlsx, v => (st.out.xlsx = v)),
+      ),
+      rifacibile(() =>
+        sec(
+          'Cosa ottenere',
+          checkbox(
+            'PDF con le modifiche evidenziate',
+            st.out.annot,
+            v => (st.out.annot = v),
+            'La versione nuova con evidenziatore e note: in verde le aggiunte, in arancio le modifiche (con il testo di prima), in rosso dove è stato tolto qualcosa.',
+          ),
+          checkbox('Rapporto in PDF', st.out.pdf, v => (st.out.pdf = v)),
+          checkbox('Rapporto in Word', st.out.docx, v => (st.out.docx = v)),
+          checkbox('Elenco in Excel', st.out.xlsx, v => (st.out.xlsx = v)),
+        ),
       ),
     ],
     [runBtn],
