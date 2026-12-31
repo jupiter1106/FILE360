@@ -343,7 +343,7 @@ function spiegaDubbio({ perche, proposta, conto }) {
 // i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
 export function numeriDaRivedere(righe, p) {
   const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
-  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
+  const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid };
   const dubbi = numeriDubbi(
     righe.flatMap(l => pezziRiga(l.words || [])),
     controlli,
@@ -497,6 +497,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
     const inp = h('input', {
       class: 'input rv-in',
       value: it.text,
+      style: it.text.length > 16 ? 'flex:1 0 100%;padding-inline:6px;letter-spacing:-.07em' : null, // un IBAN si vede intero: il campo prende tutta la riga
       spellcheck: !it.numero,
       lang: 'it',
       'aria-label': `${it.numero ? 'Numero' : 'Parola'} ${i + 1} di ${state.length}, pagina ${it.p}`,
@@ -550,6 +551,7 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             {
               class: 'btn sm rv-forse',
               type: 'button',
+              style: it.proposta.length > 16 ? 'white-space:normal;height:auto' : null,
               title: 'Usa questa lettura',
               onclick: () => ((inp.value = it.proposta), inp.dispatchEvent(new Event('input')), inp.focus()),
             },

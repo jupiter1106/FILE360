@@ -1,0 +1,48 @@
+{
+  "nome": "Estratti conto e IBAN",
+  "quando": "2027-01-01T00:27:14+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "Estratti conto scansionati: «Rivedi» controlla saldi e totali e propone il numero che li fa tornare.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "Un IBAN letto a pezzi torna intero da solo, se le cifre di controllo lo confermano.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "Se in un IBAN scansionato c’è un errore, «Rivedi» te lo mostra intero e, se può, propone quello giusto.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ],
+    [
+      "corretto",
+      "Nelle scansioni fitte, come i tabulati, alcune righe perdevano cifre. Ora si leggono intere.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "corretto",
+      "Su alcune fatture scansionate molto rovinate i numeri da rivedere potevano non comparire.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ]
+  ]
+}

@@ -64,8 +64,9 @@ export const textW = (t, font, size, b, i) => {
 };
 export const capOf = f => (/times|georgia|garamond|book|cambria/i.test(f || '') ? 0.66 : /courier/i.test(f || '') ? 0.57 : 0.72);
 // zero letto «@», «O» o «Ø» dentro un numero (protocolli, date, importi): solo nei pezzi fatti quasi tutti di cifre, mai negli indirizzi e-mail
-export const fixDigits = t =>
-  /\p{L}@|@\p{L}|www\.|\.(it|com|eu|org)\b/iu.test(t)
+// (la lettera di controllo di un IBAN può essere davvero una O: «IT97O02008…», «IT97 O020»; prima = la parola precedente)
+export const fixDigits = (t, prima = '') =>
+  /\p{L}@|@\p{L}|www\.|\.(it|com|eu|org)\b/iu.test(t) || /^IT\d{2}O\d{9,}/.test(t) || (/^O\d{3}$/.test(t) && /^IT\d{2}$/.test(prima))
     ? t
     : t
         .replace(/#+(?=\s*[€$£]|\s*\d)|(?<=[€$£])#+/g, '') // «Max #€.2.500,00»: il cancelletto accanto alla valuta o alle cifre è sporco
@@ -328,7 +329,7 @@ function rereadWords(C, pageWords, s, tabSize) {
       }
       const st = best && bd < (w.y1 - w.y0) * 3 ? best : {};
       out.push({
-        t: fixDigits(String(w.t).trim()),
+        t: fixDigits(String(w.t).trim(), ws[ws.indexOf(w) - 1]?.t),
         x0: w.x0,
         x1: w.x1,
         y0: w.y0,
