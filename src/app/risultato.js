@@ -223,11 +223,11 @@ export function showResultNow(
     }
   // spazio di lavoro: la nuova versione non ferma il lavoro con una finestra; un avviso (Anteprima, Scarica, Annulla) e si
   // continua dal menu degli strumenti. Lo stesso se il documento era già a posto. Il primo risultato nella pagina di uno
-  // strumento resta nella finestra di sempre (Flow.primaFinestra)
+  // strumento resta nella finestra di sempre (Flow.primaFinestra). Ritoccando una ricetta il file è di prova: mai la finestra
   const SL = Moduli.SpazioLavoro;
   if (
     (fr.pushed || fr.unchanged) &&
-    outputs.length === 1 &&
+    (outputs.length === 1 || docAttivo.S?.ricetta) &&
     !Flow.primaFinestra() &&
     SL &&
     SL.dentro(Stato.strumento) &&
