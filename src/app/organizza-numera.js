@@ -104,7 +104,7 @@ export async function numeraPdf(bytes, st, base = '') {
 }
 
 export async function startNumbers(stage, files) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
   // appena numerato: la pagina ha già i suoi numeri, l'anteprima non ne disegna altri sopra finché non lo chiedi

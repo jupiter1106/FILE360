@@ -653,7 +653,8 @@ const FirmeUI = (() => {
     const ov = overall(items);
     const isPdfContent = res.type.ext === 'pdf';
     let doc = null;
-    if (isPdfContent) doc = await withBusy('Apertura del documento…', () => openPdf(new File([res.content], res.name, { type: 'application/pdf' })));
+    if (isPdfContent)
+      doc = await withBusy('Apertura del documento…', () => openPdf(new File([res.content], res.name, { type: 'application/pdf' })), { apre: true });
     const st = { appendReport: false, stamp: false };
     const meta = {
       fileName: file.name,

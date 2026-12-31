@@ -374,7 +374,19 @@ export function inlineText(name) {
 /* ---------- pdf.js ----------
    Il motore che legge e disegna i PDF (370 KB) non serve per mostrare la home: arriva con librerie('pdfjs') (aprire un PDF,
    una miniatura). Sui computer si prepara da solo in un momento libero dopo l'avvio; sui telefoni solo quando serve. */
-export const PdfJs = { pronta: () => librerie('pdfjs') };
+let _motore = null;
+export const PdfJs = {
+  pronta: () => librerie('pdfjs'),
+  // sta per aprirsi un PDF: insieme alla libreria si chiede il file del motore, che altrimenti partirebbe solo dopo averla eseguita
+  // (sul telefono lento 6 secondi più tardi). Il worker poi lo trova nella cache; se manca la rete ci riprova lui
+  prepara() {
+    if (window.OFFICINA_PDFWORKER && !_fatte.has('pdfjs'))
+      _motore ||= fetch(window.OFFICINA_PDFWORKER)
+        .then(r => r.blob())
+        .catch(() => (_motore = null));
+    return PdfJs.pronta();
+  },
+};
 
 /* The pdf.js engine runs in a background worker (fast); if the browser blocks workers it runs in this page instead. */
 let PDFJS_MAIN = (() => {
@@ -394,7 +406,8 @@ export let PDF_MAIN_THREAD = false,
 // apertura di un PDF con pdf.js, dopo che il suo motore in background è pronto (stessa forma di getDocument: { promise })
 // il motore si prepara prima di leggere PDF_PORT_READY: alla prima apertura l'attesa del worker è compresa
 export const pdfDocument = src => ({
-  promise: PdfJs.pronta()
+  promise: PdfJs.prepara()
+    .then(() => _motore) // (il worker creato prima che il suo file sia arrivato lo scaricherebbe una seconda volta)
     .then(() => PDF_PORT_READY)
     .then(() => pdfjsLib.getDocument(PDF_SHARED_WORKER && !src.worker ? { ...src, worker: PDF_SHARED_WORKER } : src).promise),
 });
