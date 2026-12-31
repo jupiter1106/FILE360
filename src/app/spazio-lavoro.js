@@ -12,6 +12,7 @@ import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
 import { annuncia, passaggi, pila } from './spazio-lavoro/pila.js';
 import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA, usa, usaLavoro } from './spazio-lavoro/sottofondo.js';
+import { ultimoLavoro } from './spazio-lavoro/ultimo.js';
 import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
 import { TABLET, Viewer } from './visore.js';
@@ -498,7 +499,7 @@ function menuAltro() {
       h(
         'div',
         { class: 'pm-list' },
-        // sui telefoni piccoli «Scrivi» non sta nella barra: è la prima voce qui (sul computer c'è la ricerca in alto)
+        // sui telefoni piccoli, con «Applica» nella barra, «Scrivi» non ci sta: è la prima voce qui (sul computer c'è la ricerca in alto)
         innerWidth <= 640 && scrivi && !scrivi.offsetWidth ? item('spark', 'Scrivi cosa fare', () => Cmd.show()) : null,
         prima ? item('undo', `Annulla: torna a «${prima.label}»`, annulla) : null,
         dopo ? item('redo', `Ripeti: «${dopo.label}»`, ripeti) : null,
@@ -952,6 +953,7 @@ export function vedi() {
     stage,
   );
   monta(view, VEDI, barSlot);
+  ultimoLavoro(view);
   mettiInMain($('#main'), view);
   $('#main').scrollTop = 0;
   // il visore delle pagine e, accanto, cosa ho notato nel documento

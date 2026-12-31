@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.76',
+    v: '2.77',
     nome: 'Il tablet si apre',
     data: '2026-12-31',
     punti: [
@@ -27,6 +27,19 @@ export const VERSIONI = [
       ['nuovo', 'Sul tablet tocca il numero della pagina per vedere tutte le pagine in piccolo, e toccalo di nuovo per nasconderle.', ['annota', 'firme']],
       ['meglio', 'Sul tablet Modifica ha i comandi in cinque schede, come sul telefono. Preferiti e segnalazioni sono nel menu «⋯».', 'modifica'],
       ['meglio', 'Chi usa il lettore di schermo o la tastiera trova titoli in ordine e può scorrere ogni riquadro, in tutte le sezioni.'],
+    ],
+  },
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
     ],
   },
   {
