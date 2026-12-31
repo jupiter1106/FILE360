@@ -449,6 +449,8 @@ export function layoutPage(lines, images, tables, opts = {}) {
       (seguito || last.x1 >= R - BW * 0.14 * (last.colK || 1)) &&
       Math.abs(r.size - last.size) <= Math.max(1.2, last.size * 0.15) &&
       !startsBullet(r) &&
+      // sotto una voce di elenco finita, una riga che torna al margine è un paragrafo nuovo
+      !(cur.textStart != null && r.x0 < cur.textStart - r.size * 0.5 && /[.:;]$/.test(last.words.at(-1)?.t || '')) &&
       pezziColonna(r).length < 2 &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||
@@ -574,8 +576,13 @@ export function snapColor(h) {
   return best;
 }
 
-function snapHL(h) {
+function snapHL(h, esatto) {
   if (!h) return null;
+  // colore letto dal file: un evidenziatore di Word solo se è proprio quello
+  if (esatto) {
+    const pari = Object.entries(HL).find(([, c]) => dist(h, c) < 40);
+    return pari ? { name: pari[0] } : { fill: h };
+  }
   // la carta stampata o scansionata schiarisce: si confronta la tinta, non la luminosità
   const [r, g, b] = rgbOf(h),
     mx = Math.max(r, g, b) || 1,
@@ -651,8 +658,8 @@ function runsXml(rows, size, ctx) {
     i: !!w.i,
     u: !!w.u,
     st: !!w.st,
-    color: snapColor(w.color),
-    hl: snapHL(w.hl),
+    color: w.esatto ? w.color : snapColor(w.color),
+    hl: snapHL(w.hl, w.esatto),
     font: w.font || null,
     size: w.size || size,
     link: w.link || null,
@@ -753,7 +760,8 @@ export function paraXml(p, ctx) {
       `<w:ind w:left="${tw(p.ind || 0)}"${p.destra ? ` w:right="${tw(p.destra)}"` : ''}${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
     );
   if (p.align && p.align !== 'left') ppr.push(`<w:jc w:val="${p.align}"/>`);
-  if (p.size) ppr.push(`<w:rPr><w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
+  const segno = p.list && p.marker?.color ? `<w:color w:val="${p.marker.color}"/>` : ''; // il segno dell'elenco prende il colore da qui
+  if (p.size) ppr.push(`<w:rPr>${segno}<w:sz w:val="${hs(p.size)}"/><w:szCs w:val="${hs(p.size)}"/></w:rPr>`);
   if (p.kind === 'img') return `<w:p><w:pPr>${ppr.join('')}</w:pPr>${p.images.map(im => picXml(im, null, ctx)).join('')}</w:p>`;
   {
     const ws = p.rows.flatMap(r => r.words.filter(w => w.t)),
@@ -799,7 +807,8 @@ export function seguitoDiPagina(prima, lay) {
     BW = prima.R - prima.L,
     fine = u.words.at(-1),
     neretto = p => p.rows.every(q => q.words.every(w => !w.t || w.b));
-  if (Math.abs(a.size - b.size) > Math.max(1, a.size * 0.1) || pezziColonna(u).length > 1 || pezziColonna(r).length > 1 || neretto(a) !== neretto(b)) return false;
+  if (Math.abs(a.size - b.size) > Math.max(1, a.size * 0.1) || pezziColonna(u).length > 1 || pezziColonna(r).length > 1 || neretto(a) !== neretto(b))
+    return false;
   // la pagina dopo comincia subito col testo (non sotto un titolo o una figura)
   if (b.rows[0].top - lay.top > a.size) return false;
   const piena = a.rows.length > 1 && u.x1 > prima.R - BW * 0.02 && fine?.t && !/[.:;!?]$/.test(fine.t) && r.x0 < prima.L + BW * 0.25 && b.first <= 0;
@@ -818,7 +827,9 @@ function cellaXml(cp, ctx) {
   const sporge = cp.marker ? clamp(cp.rows[0].words[1].x0 - cp.rows[0].words[0].x0, 6, 30) : 0;
   const rientri = sporge
     ? `<w:ind w:left="${tw((cp.inizio || 0) + sporge)}" w:hanging="${tw(sporge)}"/>`
-    : cp.bordo > 0.5 || cp.inizio > 0.5 ? `<w:ind w:left="${tw(cp.inizio || 0)}" w:right="${tw(cp.bordo || 0)}"/>` : '';
+    : cp.bordo > 0.5 || cp.inizio > 0.5
+      ? `<w:ind w:left="${tw(cp.inizio || 0)}" w:right="${tw(cp.bordo || 0)}"/>`
+      : '';
   ctx.scale = cp.scale;
   const runs = runsXml(cp.rows, cp.size, ctx);
   ctx.scale = 0;
@@ -886,7 +897,7 @@ function tableXml(p, ctx) {
     `w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="57" ` +
     `w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook ` +
     `w:val="0000"/></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${tw(w)}"/>`).join('')}</w:tblGrid>${rowsXml.join('')}</w:tbl>` +
-    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/><w:rPr><w:sz w:val="4"/></w:rPr></w:pPr></w:p>`
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${p.ultima ? 20 : 120}" w:lineRule="exact"/><w:rPr><w:sz w:val="${p.ultima ? 2 : 4}"/></w:rPr></w:pPr></w:p>`
   );
 }
 
@@ -907,7 +918,7 @@ export function picXml(im, floatAt, ctx) {
     `prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
   if (!floatAt)
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>${graphic}</wp:inline></w:drawing></w:r>`;
-  const behind = ctx.overlap !== 'front' ? 1 : 0;
+  const behind = im.fondo || ctx.overlap !== 'front' ? 1 : 0;
   return (
     `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251658240 + id}" behindDoc="${behind}" ` +
     (`locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH ` +
@@ -1034,7 +1045,10 @@ export function sideBoxXml(im, ctx) {
   const body = rows
     .map((r, k) => {
       const gap = k ? Math.max(0, rows[k].base - rows[k - 1].base - h) : 0;
-      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${runsXml([r], r.size || size, ctx)}</w:p>`;
+      ctx.scale = r.scale;
+      const testo = runsXml([r], r.size || size, ctx);
+      ctx.scale = 0;
+      return `<w:p><w:pPr>${tabsXml(fermate(r, im.x0))}<w:spacing w:before="${tw(gap)}" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${r.x0 - im.x0 > 1 ? `<w:ind w:left="${tw(r.x0 - im.x0)}"/>` : ''}</w:pPr>${testo}</w:p>`;
     })
     .join('');
   const tI = Math.max(0, rows[0].base - 0.8 * h - (im.rows0 ?? im.top));

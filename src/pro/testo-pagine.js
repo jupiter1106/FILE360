@@ -204,5 +204,5 @@ export const PageText = (() => {
     const k = await kind(pdfjs, p);
     return k.kind === 'mixed' || (k.kind === 'none' && k.chars > 0 && (k.letters >= 30 || !!k.estesa));
   }
-  return { kind, boxes, covered, letters, sopraScansione };
+  return { kind, boxes, covered, letters, sopraScansione, imageZones };
 })();
