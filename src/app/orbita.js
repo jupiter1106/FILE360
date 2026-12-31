@@ -253,10 +253,15 @@ export const Orbita = (() => {
         es =>
           es.forEach(e => {
             const el = e.target;
-            if (!e.isIntersecting) return viste.delete(el), el.classList.add('o-fuori');
+            if (!e.isIntersecting) {
+              viste.delete(el);
+              el.classList.add('o-fuori');
+              return;
+            }
             viste.add(el);
-            if (performance.now() - ultimo < 240) el.classList.add('o-fuori'), t || (t = setTimeout(parti, 250));
-            else el.classList.remove('o-fuori');
+            if (performance.now() - ultimo >= 240) return el.classList.remove('o-fuori');
+            el.classList.add('o-fuori');
+            t = t || setTimeout(parti, 250);
           }),
         { rootMargin: '40px 0px' },
       );
