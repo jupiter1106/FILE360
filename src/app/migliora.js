@@ -7,6 +7,7 @@ import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
 import { ScanWork, immaginePagina, miglioraPagine, opzioniPagina } from './migliora-motore.js';
 import { onLeave } from './navigazione.js';
+import { ricorda, rifacibile } from './scelte-ricordate.js';
 import { anteprimaFerma } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-migliora.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-migliora');
@@ -156,6 +157,14 @@ export async function startMigliora(stage, files) {
   if (!pages.length) throw new Error('Nessuna pagina da migliorare');
   const photos = pages.some(p => p.kind === 'img');
   const st = { mode: 'color', crop: photos, deskew: true, orient: photos, size: 'a4', quality: 'light', output: 'one' };
+  // le foto partono da scelte diverse da quelle dei PDF (si ritagliano e si girano): ognuna ricorda le sue
+  const tanti = pages.length > 1 || files.length > 1;
+  ricorda(photos ? 'migliora-foto' : 'migliora', st, ['mode', 'crop', 'deskew', 'orient', 'size', 'quality', ...(tanti ? ['output'] : [])], {
+    rimetti() {
+      drawModes();
+      changed();
+    },
+  });
   // com'era il passaggio che si sta cambiando: { ...st, pagine: [{ rot, crop }] }
   const { pagine = [], ...scelte } = Flow.ripresa('migliora') || {};
   Object.assign(st, scelte);
@@ -555,63 +564,71 @@ export async function startMigliora(stage, files) {
     ),
     [
       sec('Risultato', levelsEl),
-      sec(
-        'Correzioni',
-        checkbox(
-          'Ritaglia il foglio e correggi la prospettiva',
-          st.crop,
-          v => {
-            st.crop = v;
+      rifacibile(() =>
+        sec(
+          'Correzioni',
+          checkbox(
+            'Ritaglia il foglio e correggi la prospettiva',
+            st.crop,
+            v => {
+              st.crop = v;
+              changed();
+            },
+            'Per le foto: trova i bordi del documento e lo raddrizza.',
+          ),
+          checkbox('Raddrizza il testo inclinato', st.deskew, v => {
+            st.deskew = v;
             changed();
-          },
-          'Per le foto: trova i bordi del documento e lo raddrizza.',
-        ),
-        checkbox('Raddrizza il testo inclinato', st.deskew, v => {
-          st.deskew = v;
-          changed();
-        }),
-        checkbox(
-          'Gira le pagine nel verso giusto',
-          st.orient,
-          v => {
-            st.orient = v;
-          },
-          'Per le foto fatte di lato o capovolte: legge il testo e gira la pagina nel PDF.',
+          }),
+          checkbox(
+            'Gira le pagine nel verso giusto',
+            st.orient,
+            v => {
+              st.orient = v;
+            },
+            'Per le foto fatte di lato o capovolte: legge il testo e gira la pagina nel PDF.',
+          ),
         ),
       ),
-      sec(
-        'Pagina',
-        seg(
-          [
-            ['a4', 'A4'],
-            ['fit', 'Come l’immagine'],
-          ],
-          st.size,
-          v => (st.size = v),
+      rifacibile(() =>
+        sec(
+          'Pagina',
+          seg(
+            [
+              ['a4', 'A4'],
+              ['fit', 'Come l’immagine'],
+            ],
+            st.size,
+            v => (st.size = v),
+          ),
         ),
       ),
-      sec(
-        'Peso del file',
-        seg(
-          [
-            ['light', 'Leggero'],
-            ['high', 'Alta qualità'],
-          ],
-          st.quality,
-          v => (st.quality = v),
+      rifacibile(() =>
+        sec(
+          'Peso del file',
+          seg(
+            [
+              ['light', 'Leggero'],
+              ['high', 'Alta qualità'],
+            ],
+            st.quality,
+            v => (st.quality = v),
+          ),
         ),
       ),
-      pages.length > 1 || files.length > 1
-        ? sec(
-            'File',
-            seg(
-              [
-                ['one', 'Un solo PDF'],
-                ['each', 'Un PDF per file'],
-                ['img', 'Immagini'],
-              ],
-              st.output,
-              v => (st.output = v),
+      tanti
+        ? rifacibile(() =>
+            sec(
+              'File',
+              seg(
+                [
+                  ['one', 'Un solo PDF'],
+                  ['each', 'Un PDF per file'],
+                  ['img', 'Immagini'],
+                ],
+                st.output,
+                v => (st.output = v),
+              ),
             ),
           )
         : null,

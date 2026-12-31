@@ -6,6 +6,7 @@ import { fogli, impaginaPdf, marginiBianchi, misurePagine, servonoMargini, suffi
 import { MMPT, PAPER } from './impose.js';
 import { Busy, withBusy } from './lavori.js';
 import { handoff, onLeave } from './navigazione.js';
+import { ricorda } from './scelte-ricordate.js';
 import { TOOLS } from './strumenti-elenco.js';
 import { pageCard } from './strumenti-pagine.js';
 import { anteprimaFerma, anteprimaLarga } from './visore.js';
@@ -17,6 +18,10 @@ aggiungiStile(STILE_DEL_MODULO, 'app-impagina');
    Un solo «piano» (fogli con le pagine al loro posto) disegna l'anteprima e produce il PDF:
    quello che si vede è quello che si ottiene.
    ===================================================================== */
+const FOGLI = { uniform: ['a4', 'a3', 'a5', 'letter', 'common'], nup: ['a4', 'a3', 'letter'], booklet: ['a4', 'a3'], poster: ['a4', 'a3'] };
+// (non il punto in cui dividere le pagine doppie: dipende da com'è la scansione)
+const DA_RICORDARE_IMP =
+  'paper orient fit grow keepSame margini n order border sig gutter toFold mType bind duplex pad cropSame pscale pct overlap marks'.split(' ');
 export async function startImpagina(stage, files, tool, opt = {}) {
   const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
@@ -58,8 +63,24 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     st.mode = 'poster';
     st.margin = 6;
   }
-  const MARGIN_DEF = { uniform: 0, nup: 5, booklet: 5, margins: 0, poster: 6 };
-  st.margin = MARGIN_DEF[st.mode] ?? 0;
+  // ogni modo ha il suo margine
+  st.margini = { uniform: 0, nup: 5, booklet: 5, margins: 0, poster: 6 };
+  // il modo si ricorda solo se non lo suggerisce il documento (formati misti, pagine doppie, tavole grandi)
+  const suggerito = st.mode !== 'nup';
+  ricorda('impagina', st, [...(suggerito ? [] : ['mode']), ...DA_RICORDARE_IMP], {
+    rimetti() {
+      nelModo();
+      drawModes();
+      drawOpts();
+      refresh();
+    },
+  });
+  // il margine e il formato del foglio giusti per il modo scelto
+  function nelModo() {
+    st.margin = st.margini[st.mode] ?? 0;
+    if (!FOGLI[st.mode]?.includes(st.paper)) st.paper = 'a4';
+  }
+  nelModo();
   let crops = null,
     cropsBusy = false;
   const MODES = [
@@ -86,7 +107,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
             onclick: () => {
               if (st.mode === id) return;
               st.mode = id;
-              st.margin = MARGIN_DEF[id] ?? 0;
+              nelModo();
               drawModes();
               drawOpts();
               refresh();
@@ -121,6 +142,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
           const v = parseFloat(e.target.value);
           if (!isNaN(v)) {
             st[key] = clamp(v, min, max);
+            if (key === 'margin') st.margini[st.mode] = st.margin;
             refresh();
           }
         },
@@ -139,7 +161,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
     const o = [];
     if (st.mode === 'uniform') {
       o.push(
-        sec('Formato', paperSeg(['a4', 'a3', 'a5', 'letter', 'common'])),
+        sec('Formato', paperSeg(FOGLI.uniform)),
         sec(
           'Orientamento',
           seg(
@@ -215,7 +237,7 @@ export async function startImpagina(stage, files, tool, opt = {}) {
             },
           ),
         ),
-        sec('Foglio', paperSeg(['a4', 'a3', 'letter'])),
+        sec('Foglio', paperSeg(FOGLI.nup)),
         sec(
           'Ordine',
           seg(
