@@ -72,7 +72,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       ok(await p2.evaluate(() => window.__cornice), 'la cornice non risponde subito');
       await p2.waitForSelector('#main .tool[data-arriva] .dropzone', { timeout: 5000 });
       await p2.locator('#main .dz-input').setInputFiles(fx('contratto.pdf')); via(); await p2.waitForSelector('#main .ws', { timeout: 60000 });
-    } finally { via(); await c2.close(); }
+    } finally { via(); await c2.unrouteAll({ behavior: 'ignoreErrors' }); await c2.close(); } // (una risposta ancora in arrivo non deve far cadere la prova)
   });
   await step('pagina di uno strumento da un link: arrivato il codice nulla si sposta e l’animazione parte', async () => {
     await conCodiceFermo('modificare-pdf', async (p2, via) => {
