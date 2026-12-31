@@ -47,6 +47,19 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       via(); await p2.waitForSelector('#main .ws .v-canvas', { timeout: 60000 });
     });
   });
+  await step('scheda toccata dalla home con il codice fermo in rete: prima la cornice, poi il riquadro del file senza aspettarlo', async () => {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p2 = await c2.newPage();
+    let via; const attesa = new Promise(r => { via = r; });
+    await c2.route('**/assets/m-*', async r => { const a = await r.fetch(); if (/ as startImpagina\b/.test(await a.text())) await attesa; return r.fulfill({ response: a }); });
+    try {
+      await p2.goto(base, { waitUntil: 'commit' }); await p2.waitForSelector('.intent'); await finche(p2, () => window.file360?.openTool && document.querySelector('.app'));
+      ok(!(await p2.evaluate(() => 'startImpagina' in window.file360)), 'il codice non è fermo: la prova non prova nulla');
+      await p2.evaluate(() => { window.file360.openTool('impagina'); window.__cornice = !!document.querySelector('#main .tool[aria-busy]'); });
+      ok(await p2.evaluate(() => window.__cornice), 'la cornice non risponde subito');
+      await p2.waitForSelector('#main .tool[data-arriva] .dropzone', { timeout: 5000 });
+      await p2.locator('#main .dz-input').setInputFiles(fx('contratto.pdf')); via(); await p2.waitForSelector('#main .ws', { timeout: 60000 });
+    } finally { via(); await c2.close(); }
+  });
   await step('pagina di uno strumento da un link: arrivato il codice nulla si sposta e l’animazione parte', async () => {
     await conCodiceFermo('modificare-pdf', async (p2, via) => {
       const pos = () => p2.evaluate(() => ['.dropzone', '.pv', '.seo-tool'].map(q => { const r = document.querySelector('#main ' + q).getBoundingClientRect(); return [r.top, r.height].map(Math.round).join('+'); }).join(' '));

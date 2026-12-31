@@ -1925,6 +1925,9 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   const n3 = s.t.length; await page.keyboard.press('Control+Home'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300); s = await st();
   ok(s && s.k === keys[2] && (await lunghezza(keys[3])) === 0 && s.t.length > n3, 'Backspace all’inizio non unisce i paragrafi: ' + JSON.stringify(s && [s.k, s.t.length, n3]));
   ok(s.t.slice(s.a).startsWith('Il presente'), 'il cursore non sta dove si uniscono: ' + s.t.slice(s.a, s.a + 15));
+  // (il paragrafo unito prende il posto di tutti e due: il testo sotto sale a chiudere il buco, come in Word)
+  const buco = await page.evaluate(k => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === k && i.type === 'text'), c = md.flusso.colonnaSotto(0, [A], A.y + A.h, false).colonna[0]; return { fondo: A.y + A.h, sotto: c?.top, lh: A.lh }; }, keys[2]);
+  ok(buco.sotto >= buco.fondo - 0.5 && buco.sotto - buco.fondo < buco.lh * 2, 'unendo due paragrafi il testo sotto non ha chiuso il buco (o si sovrappone): ' + JSON.stringify(buco));
   await page.keyboard.press('Control+End'); await page.keyboard.press('Delete'); await page.waitForTimeout(300); s = await st();
   ok(s && s.k === keys[2] && (await lunghezza(keys[4])) === 0, 'Canc alla fine non unisce il paragrafo sotto');
   // Maiusc+Invio va a capo nello stesso paragrafo; Invio lo divide in due (il secondo sotto, con lo spazio tra i paragrafi)
@@ -1944,7 +1947,7 @@ test('Modifica come Word: clic = cursore fra le lettere, trascinare seleziona (i
   await page.keyboard.press('Escape'); await page.waitForTimeout(250); ok(await page.locator('.it-text.editing').count() === 0, 'Esc non conferma');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('Modifica › il testo sotto risale quando il paragrafo si accorcia (mai sopra dov’era); se sotto manca poco posto «Stringi per farlo stare» lo fa stare', async b => {
+test('Modifica › il testo sotto risale quando il paragrafo si accorcia (torna dov’era); se sotto manca poco posto «Stringi per farlo stare» lo fa stare', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', ['contratto.pdf']);
   await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
   const keys = await page.evaluate(() => window.__ed.pageData.get(0).blocks.filter(b => !b.scan && b.kind !== 'cell' && b.lines.length >= 2).sort((a, b) => a.y - b.y).map(b => b.key));
@@ -2152,6 +2155,117 @@ test('Modifica › cancellando, il testo passato alla pagina dopo torna su mentr
   ok(c3.N === 4 && c3.giu === c1.giu, 'Ctrl+Z dopo Canc non rimette il testo nelle pagine dopo: ' + JSON.stringify([c1, c3]));
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+// un PDF con intestazione (linea blu), piè di pagina (cornice blu) e, nel corpo della pagina 1, un'immagine e una tabella fra i paragrafi
+async function pdfConOggetti() {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), fs = require('fs'), os = require('os'), path = require('path');
+  const doc = await PDFDocument.create(), F = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold), png = await doc.embedPng(fs.readFileSync(fx('timbro.png')));
+  const frase = 'Il presente accordo regola i rapporti fra le parti per la fornitura dei servizi descritti negli allegati, con le modalità e nei tempi indicati qui di seguito.';
+  const para = (p, y, n) => {
+    const parole = (frase + ' ' + frase + ' ' + frase).split(' ');
+    let riga = '', k = 0;
+    for (const w of parole) {
+      if ((riga + ' ' + w).length > 88) { p.drawText(riga.trim(), { x: 60, y, size: 11, font: F }); y -= 14; riga = ''; if (++k >= n) return y - 8; }
+      riga += ' ' + w;
+    }
+    p.drawText(riga.trim(), { x: 60, y, size: 11, font: F }); return y - 22;
+  };
+  for (let n = 1; n <= 2; n++) {
+    const p = doc.addPage([595, 842]);
+    p.drawText('Studio Rossi & Associati', { x: 60, y: 800, size: 12, font: B });
+    p.drawLine({ start: { x: 60, y: 792 }, end: { x: 535, y: 792 }, thickness: 1, color: rgb(0.2, 0.3, 0.6) });
+    p.drawRectangle({ x: 60, y: 30, width: 475, height: 26, borderColor: rgb(0.2, 0.3, 0.6), borderWidth: 1 });
+    p.drawText('Via Roma 1, Milano - Pagina ' + n, { x: 70, y: 39, size: 9, font: F });
+    let y = 760;
+    p.drawText(n === 1 ? 'Art. 1 - Oggetto' : 'Art. 3 - Corrispettivo', { x: 60, y, size: 11, font: B }); y -= 18;
+    if (n === 2) { y = para(p, y, 4); para(p, y, 3); continue; }
+    y = para(p, y, 4); y = para(p, y, 3);
+    p.drawImage(png, { x: 60, y: y - 70, width: 120, height: 70 }); y -= 84;
+    y = para(p, y, 3);
+    const top = y + 4, celle = [['Voce', 'Quantità', 'Prezzo'], ['Servizio A', '2', '100,00'], ['Servizio B', '1', '250,00']];
+    for (let r = 0; r <= 3; r++) p.drawLine({ start: { x: 60, y: top - r * 18 }, end: { x: 535, y: top - r * 18 }, thickness: 0.8 });
+    for (const c of [0, 160, 320, 475]) p.drawLine({ start: { x: 60 + c, y: top }, end: { x: 60 + c, y: top - 54 }, thickness: 0.8 });
+    celle.forEach((r, i) => r.forEach((t, j) => p.drawText(t, { x: 65 + [0, 160, 320][j], y: top - i * 18 - 13, size: 10, font: F })));
+    y = top - 74;
+    y = para(p, y, 4);
+    p.drawText('Art. 2 - Durata', { x: 60, y, size: 11, font: B }); y -= 18;
+    for (const k of [4, 4, 3, 4]) y = para(p, y, k);
+  }
+  const file = path.join(os.tmpdir(), 'accordo-oggetti.pdf'); fs.writeFileSync(file, await doc.save());
+  return file;
+}
+test('Modifica › come in Word: togliendo o accorciando un paragrafo il testo sotto sale a chiudere il buco; immagini e tabelle scendono, salgono e passano alla pagina dopo con il testo; la pagina aggiunta ha le linee dell’intestazione', async b => {
+  const file = await pdfConOggetti(), fs = require('fs');
+  const { page } = await open(b, 'desk1440'); await openTool(page, 'modifica', []);
+  await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(file);
+  await page.waitForSelector('.v-overlay .ln', { timeout: 30000 }); await page.waitForTimeout(800);
+  await page.evaluate(async () => { for (let i = 0; i < 2; i++) await window.__ed.md.ensurePage(i); });
+  const fermo = () => page.waitForFunction(() => !window.__ed.md.flussoInCorso && !window.__ed.md.tasti, null, { timeout: 15000 });
+  // dove sono i paragrafi (per chiave del PDF) e gli oggetti, e se qualcosa si sovrappone
+  const stato = () => page.evaluate(() => {
+    const md = window.__ed.md, pagine = md.items.map((L, pi) => {
+      const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key));
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && md.textOf(i.runs).trim())).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, y: i.y, bot: i.y + i.h })),
+        ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && b.kind !== 'cell' && b.y < md.viewer.vh * 0.9 && b.y > md.viewer.vh * 0.05).map(b => ({ k: b.key, y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
+        ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1 }))].sort((a, b) => a.y - b.y);
+    });
+    return { N: md.N, pagine, ogg: md.pageData.get(0).ogg.map(o => ({ tab: !!o.tab, y: o.y0, fisso: !!o.fisso })) };
+  });
+  const sovrapposti = s => s.pagine.flatMap((L, pi) => L.filter((x, k) => k && x.y < L[k - 1].bot - 0.5).map(x => `pagina ${pi + 1}: ${x.k}`));
+  const s0 = await stato(), y0 = k => s0.pagine[0].find(x => x.k === k)?.y;
+  ok(s0.ogg.length === 2 && s0.ogg.some(o => o.tab) && s0.ogg.some(o => !o.tab) && s0.ogg.every(o => !o.fisso), 'l’immagine e la tabella del corpo non sono riconosciute: ' + JSON.stringify(s0.ogg));
+  const yImg0 = s0.pagine[0].find(x => x.k === 'IMG').y, yTab0 = s0.pagine[0].find(x => x.k === 'TAB').y;
+  // 1) Canc su un paragrafo scelto: l'immagine sotto prende il suo posto, e tutto il resto (testo e tabella) sale della stessa misura
+  await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:3'); md.setMode('select'); md.selId = A.id; md.render(); document.activeElement?.blur?.(); }); await page.waitForTimeout(300);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(500); await fermo(); await page.waitForTimeout(300);
+  const s1 = await stato(), su = yImg0 - y0('0:3'), y1 = k => s1.pagine[0].find(x => x.k === k)?.y;
+  ok(Math.abs(y1('IMG') - y0('0:3')) < 1.5, 'l’immagine sotto non ha preso il posto del paragrafo tolto: ' + JSON.stringify([y0('0:3'), yImg0, y1('IMG')]));
+  ok(Math.abs(y1('0:4') - (y0('0:4') - su)) < 1.5 && Math.abs(y1('TAB') - (yTab0 - su)) < 1.5, 'il testo e la tabella sotto non sono saliti con l’immagine: ' + JSON.stringify([su, y0('0:4'), y1('0:4'), yTab0, y1('TAB')]));
+  ok(!sovrapposti(s1).length, 'dopo Canc qualcosa si sovrappone: ' + sovrapposti(s1));
+  // (a schermo: il ritaglio dell'immagine al posto nuovo)
+  await page.waitForFunction(() => [...document.querySelectorAll('.v-overlay .it-pdfobj')].length === 2 && [...document.querySelectorAll('.v-overlay .it-pdfobj')].every(e => /url\(/.test(e.style.background)), null, { timeout: 10000 });
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
+  const s2 = await stato();
+  ok(Math.abs(s2.pagine[0].find(x => x.k === 'IMG').y - yImg0) < 0.5 && Math.abs(s2.pagine[0].find(x => x.k === 'TAB').y - yTab0) < 0.5, 'Ctrl+Z non rimette l’immagine e la tabella: ' + JSON.stringify(s2.pagine[0]));
+  // 2) accorciando di una riga un paragrafo mai toccato, quello sotto (mai spostato) sale di una riga
+  await page.evaluate(() => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === '0:2') || md.convertBlock(0, '0:2'); md.setMode('edittext'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Home'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500); await fermo();
+  const s3 = await stato(), y3 = k => s3.pagine[0].find(x => x.k === k)?.y;
+  ok(Math.abs(y0('0:3') - y3('0:3') - 14) < 2 && Math.abs(yImg0 - s3.pagine[0].find(x => x.k === 'IMG').y - 14) < 2, 'accorciando di una riga il testo sotto non è salito di una riga: ' + JSON.stringify([y0('0:3'), y3('0:3'), yImg0]));
+  ok(!sovrapposti(s3).length, 'dopo l’accorciamento qualcosa si sovrappone: ' + sovrapposti(s3));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
+  // 3) tante righe nel primo paragrafo: l'immagine e la tabella scendono e passano intere alla pagina 2; se ne aggiunge una terza
+  await page.evaluate(() => { const md = window.__ed.md, A = md.items[0].find(i => i.blockKey === '0:2') || md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+End');
+  for (let i = 0; i < 75; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('riga ' + i, { delay: 5 }); }
+  await page.waitForTimeout(600); await page.keyboard.press('Escape');
+  await page.waitForTimeout(500); await fermo(); await page.waitForFunction(() => window.__ed.md.N === 3, null, { timeout: 15000 }).catch(() => {}); await fermo(); await page.waitForTimeout(500);
+  const s4 = await stato(), dove = k => s4.pagine.findIndex(L => L.some(x => x.k === k));
+  ok(s4.N === 3 && dove('IMG') === 1 && dove('TAB') === 1, 'l’immagine e la tabella non sono passate alla pagina 2: ' + JSON.stringify([s4.N, dove('IMG'), dove('TAB')]));
+  ok(!sovrapposti(s4).length, 'dopo il passaggio qualcosa si sovrappone: ' + sovrapposti(s4));
+  // salvato: immagine e tabella (con il suo testo, che si cerca ancora) nella pagina 2, non più nella 1; nella pagina aggiunta la
+  // linea dell'intestazione e la cornice del piè di pagina (con «Pagina 3» una volta sola)
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const salvato = await page.evaluate(async a => {
+    const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, O = file360.pdfjsLib?.OPS || window.pdfjsLib.OPS, out = [];
+    for (let i = 1; i <= d.numPages; i++) {
+      const p = await d.getPage(i), t = (await p.getTextContent()).items.map(x => x.str).join(' '), ops = await p.getOperatorList(),
+        vp = p.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, blu = (x, y) => { const k = (Math.round(y) * c.width + Math.round(x)) * 4; return px[k + 2] > 150 && px[k + 2] - px[k] > 35; };
+      const riga = y => { let n = 0; for (let x = 70; x < 525; x += 5) n += [-1, 0, 1].some(d => blu(x, y + d)) ? 1 : 0; return n; };
+      out.push({ t, img: ops.fnArray.filter(f => f === O.paintImageXObject || f === O.paintJpegXObject).length + ops.fnArray.filter(f => f === O.paintFormXObjectBegin).length, img0: ops.fnArray.filter(f => f === O.paintImageXObject || f === O.paintJpegXObject).length, testa: riga(50), piede: riga(786) });
+    }
+    return out;
+  }, [...fs.readFileSync(await dl.path())]);
+  ok(salvato.length === 3, 'il PDF salvato non ha 3 pagine: ' + salvato.length);
+  ok(!/Servizio A/.test(salvato[0].t) && /Servizio A/.test(salvato[1].t), 'la tabella salvata non è nella pagina 2 (o è rimasta anche nella 1): ' + JSON.stringify(salvato.map(x => x.t.slice(0, 80))));
+  ok(salvato[0].img0 === 0 && salvato[1].img >= 1, 'l’immagine salvata non è passata alla pagina 2: ' + JSON.stringify(salvato.map(x => [x.img0, x.img])));
+  ok(salvato[2].testa > 80 && salvato[2].piede > 80, 'nella pagina aggiunta mancano la linea dell’intestazione o la cornice del piè di pagina: ' + JSON.stringify(salvato.map(x => [x.testa, x.piede])));
+  ok((salvato[2].t.match(/Pagina 3/g) || []).length === 1 && !/Pagina 2/.test(salvato[2].t), 'nella pagina aggiunta il piè di pagina è doppio o sbagliato: ' + salvato[2].t.slice(-120));
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('Modifica › le miniature e la barra mostrano le pagine come sono con le modifiche; la pagina aggiunta ha il logo dell’intestazione e torna riaprendo con la matita', async b => {
   const { PDFDocument } = require('pdf-lib'), fs = require('fs'), os = require('os'), path = require('path');
   // il contratto con un logo in alto a destra in ogni pagina
@@ -2165,8 +2279,11 @@ test('Modifica › le miniature e la barra mostrano le pagine come sono con le m
   // quanto è scura una miniatura nella fascia del testo (0 = bianca)
   const pixel = n => page.evaluate(n => { const c = document.querySelectorAll('.v-th canvas')[n]; return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; }, n);
   const diversi = (a, b) => { let k = 0; for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) > 40) k++; return k; },
-    scuri = a => { let k = 0; for (let i = Math.floor(a.length * 0.3 / 4) * 4; i < a.length * 0.9; i += 4) if (a[i] < 200) k++; return k; };
+    scuri = (a, da = 0.3, a1 = 0.9) => { let k = 0; for (let i = Math.floor(a.length * da / 4) * 4; i < a.length * a1; i += 4) if (a[i] < 200) k++; return k; };
   const m1 = await pixel(0);
+  // tutto il testo del documento (paragrafi e blocchi mai toccati, senza le copie dell'intestazione)
+  const tuttoIlTesto = () => page.evaluate(() => { const md = window.__ed.md; return md.items.map((L, pi) => { const conv = new Set(L.map(i => i.blockKey).filter(Boolean)); return [...L.filter(i => i.type === 'text' && !i.numera).map(i => md.textOf(i.runs)), ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key)).map(b => md.textOf(b.runs))].filter(t => !/^\s*Pagina \d+ di \d+\s*$/.test(t)).join(' '); }).join(' ').replace(/\s+/g, '').length; });
+  const t0 = await tuttoIlTesto();
   await page.evaluate(() => { const md = window.__ed.md, A = md.convertBlock(0, '0:2'); md.selId = A.id; md.startTextEdit(A); }); await page.waitForTimeout(250);
   await page.keyboard.press('Control+End'); await page.keyboard.insertText(' ' + Array.from({ length: 16 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join(' ')); await page.keyboard.press('Escape');
   await page.waitForTimeout(500); await page.waitForFunction(() => !window.__ed.md.flussoInCorso, null, { timeout: 15000 });
@@ -2174,9 +2291,13 @@ test('Modifica › le miniature e la barra mostrano le pagine come sono con le m
   await page.evaluate(() => { const t = document.querySelector('.v-thumbs'); t.scrollTop = 1e4; });
   await page.waitForFunction(() => document.querySelectorAll('.v-th[data-modificata]').length === 4, null, { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(1500);
+  // (il logo copiato nella pagina aggiunta non si porta dietro il testo invisibile della pagina da cui viene)
+  const t1 = await tuttoIlTesto(), agg = Array.from({ length: 16 }, (_, i) => `Riga aggiunta numero ${i + 1} con parole in più per allungare il paragrafo di una riga intera.`).join('').replace(/\s+/g, '').length;
+  ok(Math.abs(t1 - t0 - agg) < 8, 'il testo del documento non è quello di prima più quello scritto (doppio o perso): ' + JSON.stringify([t0, agg, t1]));
   const segnate = await page.evaluate(() => [...document.querySelectorAll('.v-th')].map(b => b.hasAttribute('data-modificata')));
   ok(segnate.length === 4 && segnate.every(Boolean), 'le miniature delle pagine cambiate non sono state rifatte: ' + JSON.stringify(segnate));
-  const d1 = diversi(m1, await pixel(0)), m4 = scuri(await pixel(3));
+  // (nella pagina aggiunta c'è solo l'ultimo paragrafo, sotto l'intestazione)
+  const d1 = diversi(m1, await pixel(0)), m4 = scuri(await pixel(3), 0.12, 0.22);
   ok(d1 > 150 && m4 > 60, 'le miniature non mostrano il testo come è adesso: ' + JSON.stringify({ d1, m4 }));
   // la barra: quante pagine ha il documento con le modifiche
   ok(await page.waitForFunction(() => /3 pagine, 4 con le modifiche/.test(document.querySelector('.db-name span')?.textContent), null, { timeout: 5000 }).then(() => true, () => false), 'la barra non dice le pagine con le modifiche: ' + await page.locator('.db-name span').innerText());

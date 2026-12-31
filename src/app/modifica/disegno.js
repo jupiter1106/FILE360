@@ -142,7 +142,7 @@ export function modificaDisegno(md) {
           );
     }
     if (!pd) md.ensurePage(pi);
-    const sotto = ghost ? new Set(underOf(pi, md.items[pi].filter(md.baked)).map(x => x.id)) : null;
+    const sotto = ghost ? new Set(underOf(md.items[pi], md.items[pi].filter(md.baked)).map(x => x.id)) : null;
     for (const it of md.ordineDisegno(md.items[pi])) {
       if (sotto?.has(it.id) && it.id !== md.activeId) {
         const el = itemEl(it, z, false);
@@ -290,6 +290,18 @@ export function modificaDisegno(md) {
       case 'img':
         el = h('div', { class: 'it it-img', style: box(it.x, it.y, it.w, it.h) }, h('img', { src: md.imgStore.get(it.img)?.url, alt: '', draggable: false }));
         break;
+      case 'pdfobj': {
+        // un'immagine, una tabella o un disegno del documento spostato con il testo: il suo ritaglio della pagina originale
+        // (al posto di prima lo toglie l'anteprima della pagina, o lo copre la sua copertura)
+        if (it.del) return null;
+        const url = md.fotoOggetto(it);
+        el = h('div', {
+          class: 'it it-pdfobj',
+          title: it.tab ? 'Tabella del documento: scende e sale con il testo' : 'Immagine del documento: scende e sale con il testo',
+          style: { ...box(it.x, it.y, it.w, it.h), background: url ? `url("${url}") 0 0 / 100% 100% no-repeat` : '' },
+        });
+        break;
+      }
       case 'scanobj': {
         // la carta senza l'oggetto (resta ferma) e l'oggetto con il suo inchiostro vero (si sposta); l'anteprima della
         // pagina non li ha, quindi si disegnano sempre
@@ -764,9 +776,8 @@ export function modificaDisegno(md) {
     const b = it.type === 'pen' || it.type === 'line' || it.type === 'arrow' ? shapeBox(it) : { x: it.x, y: it.y, w: it.w, h: it.h };
     return b && Number.isFinite(b.x) ? { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h } : null;
   }
-  function underOf(pi, texts) {
-    const L = md.items[pi],
-      idx = new Map(L.map((x, k) => [x.id, k])),
+  function underOf(L, texts) {
+    const idx = new Map(L.map((x, k) => [x.id, k])),
       tb = texts.map(t => [idx.get(t.id) ?? -1, boxOfItem(t), t.id]).filter(v => v[1]);
     const over = new Set();
     const list = L.filter((o, k) => {
@@ -841,7 +852,10 @@ export function modificaDisegno(md) {
   }
   function syncUi() {
     const edited = md.items.flatMap(a => a.filter(i => i.type === 'text' && i.srcs?.length));
-    const added = md.items.reduce((s, a) => s + a.filter(i => i.type !== 'cover' && i.type !== 'crop' && !(i.type === 'text' && i.srcs?.length)).length, 0);
+    const added = md.items.reduce(
+      (s, a) => s + a.filter(i => i.type !== 'cover' && i.type !== 'crop' && i.type !== 'pdfobj' && !(i.type === 'text' && i.srcs?.length)).length,
+      0,
+    );
     const ritagli = md.items.filter(a => a.some(i => i.type === 'crop')).length;
     let nat = 0,
       cov = 0;
@@ -1112,6 +1126,7 @@ export function modificaDisegno(md) {
     barraTabella,
     arrowHead,
     underOf,
+    boxOfItem,
     underOps,
     setMode,
     syncUi,

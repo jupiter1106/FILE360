@@ -199,6 +199,7 @@ export function modificaSelezione(md) {
         md.svuota(it);
         if (it.srcs?.length) compSoon(pi, its);
       } else if (it.type === 'scanobj') it.del = true;
+      else if (it.type === 'pdfobj') md.togliOggetto(it);
       else md.removeItem(it.id);
     }
     mSet([]);

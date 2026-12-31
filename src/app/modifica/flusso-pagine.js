@@ -1,5 +1,6 @@
 import { canvasToBytes, renderPageCanvas, toast } from '../avvio.js';
-import { PDFDocument, pdfDocument, pdfjsLib, rgb } from '../librerie.js';
+import { PDFDocument, pdfDocument, rgb } from '../librerie.js';
+import { PT } from '../testo-pdf.js';
 /* ---------- Modifica PDF: le pagine aggiunte in fondo per il testo che scorre (come in Word) ----------
    Quando l'ultima pagina è piena se ne aggiunge una uguale, con la stessa intestazione e lo stesso piè di pagina dell'ultima
    pagina del documento; «Pagina 3 di 3» diventa «Pagina 4 di 4» e nelle altre pagine «di 3» diventa «di 4». Se il testo torna
@@ -67,46 +68,36 @@ export function modificaPagine(md) {
       console.warn('immagini della pagina nuova', e);
     }
   }
-  // dove sono le immagini di una pagina (in punti, dall'alto) e la sua vista
-  async function riquadri(pi) {
-    const page = await md.doc.pdfjs.getPage(pi + 1),
-      vp = page.getViewport({ scale: 1 }),
-      ops = await page.getOperatorList(),
-      O = pdfjsLib.OPS,
-      mul = pdfjsLib.Util.transform,
-      stack = [],
-      out = [];
-    let m = vp.transform;
-    ops.fnArray.forEach((fn, i) => {
-      const a = ops.argsArray[i];
-      if (fn === O.save) stack.push(m);
-      else if (fn === O.restore || fn === O.paintFormXObjectEnd) m = stack.pop() || m;
-      else if (fn === O.transform) m = mul(m, a);
-      else if (fn === O.paintFormXObjectBegin) {
-        stack.push(m);
-        if (a?.[0]) m = mul(m, a[0]);
-      } else if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) {
-        const [x0, y0, x1, y1] = pdfjsLib.Util.getAxialAlignedBoundingBox([0, 0, 1, 1], m);
-        if (x1 - x0 > 2 && y1 - y0 > 2) out.push({ x0, y0, x1, y1 });
-      }
-    });
-    return { vp, out };
-  }
-  // le immagini in alto o in basso, che si ripetono uguali nella pagina prima (se c'è) e non stanno sotto il testo
+  /* le immagini, le linee e le cornici in alto o in basso, che si ripetono uguali nella pagina prima (se c'è): si copiano
+     dalla pagina senza il suo testo (quello dell'intestazione e del piè di pagina si copia a parte, con i numeri giusti) */
   async function immagini(lib, nuova, orig, src) {
-    const { vp, out } = await riquadri(src);
-    if (!out.length) return;
-    const prima = src > 0 ? (await riquadri(src - 1)).out : null,
+    const { vp, out } = await md.disegni(src);
+    if (!vp || !out.length) return;
+    const prima = src > 0 ? (await md.disegni(src - 1)).out : null,
       H = vp.height,
-      vicino = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.y0 - b.y0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y1 - b.y1) < 4,
+      vicino = (a, b) => a.k === b.k && Math.abs(a.x0 - b.x0) + Math.abs(a.y0 - b.y0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y1 - b.y1) < 4,
       testi = (md.pageData.get(src)?.blocks || []).map(b => b.box).filter(Boolean),
       sotto = a => testi.some(t => Math.min(a.x1, t.x + t.w) - Math.max(a.x0, t.x) > 1 && Math.min(a.y1, t.y + t.h) - Math.max(a.y0, t.y) > 1);
-    for (const a of out) {
-      if (!(a.y1 <= H * 0.22 || a.y0 >= H * 0.82) || (prima && !prima.some(b => vicino(a, b))) || sotto(a)) continue;
-      const [l, b] = vp.convertToPdfPoint(a.x0, a.y1),
-        [r, t] = vp.convertToPdfPoint(a.x1, a.y0),
+    // (un modulo, con il suo testo dentro, no: il testo dell'intestazione si copia già a parte)
+    const scelte = out.filter(
+      a =>
+        a.k !== 'modulo' &&
+        (a.y1 <= H * 0.22 || a.y0 >= H * 0.82) &&
+        (a.x1 - a.x0) * (a.y1 - a.y0) < vp.width * H * 0.3 &&
+        (prima ? prima.some(b => vicino(a, b)) : !sotto(a)),
+    );
+    if (!scelte.length) return;
+    // la pagina d'origine senza testo: una copia (fuori dalle pagine del documento) da cui si ritagliano i pezzi
+    const tmp = await PDFDocument.create(),
+      [cp] = await tmp.copyPages(lib, [src]);
+    tmp.addPage(cp);
+    PT.removeText(tmp, 0);
+    const [senza] = await lib.copyPages(tmp, [0]);
+    for (const a of scelte) {
+      const [l, b] = vp.convertToPdfPoint(a.x0 - 0.5, a.y1 + 0.5),
+        [r, t] = vp.convertToPdfPoint(a.x1 + 0.5, a.y0 - 0.5),
         box = { left: Math.min(l, r), bottom: Math.min(b, t), right: Math.max(l, r), top: Math.max(b, t) },
-        e = await lib.embedPage(orig, box);
+        e = await lib.embedPage(senza, box);
       nuova.drawPage(e, { x: box.left, y: box.bottom, width: box.right - box.left, height: box.top - box.bottom });
     }
   }

@@ -203,8 +203,12 @@ export function openTool(id, preload, { fresh = false, atteso = false } = {}) {
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => {
       if (Stato.gen !== g) return;
-      if (colRiquadro()) openTool(id, preload, { fresh, atteso: true });
-      else $('#main .tool-attesa')?.removeAttribute('hidden');
+      $('#main .tool-attesa')?.removeAttribute('hidden');
+      // (se manca la rete lo dice già l'attesa del codice, qui sotto)
+      carica(...CON_LO_STRUMENTO).then(
+        () => Stato.gen === g && colRiquadro() && openTool(id, preload, { fresh, atteso: true }),
+        () => {},
+      );
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
     carica(...codice).then(

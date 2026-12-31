@@ -47,6 +47,13 @@ export const Projects = (() => {
     keyOf.set(u, k);
     return u;
   }
+  // le aggiunte da ripetere su altri file stanno nel progetto come testo, se non pesano troppo
+  const inTesto = u => {
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const conPdf = (a, f) => (a ? { ...a, pdf: f(a.pdf) } : null);
   const keysOf = p => [...(p.versions || []), ...(p.files || []), ...(p.results || [])].map(x => x.key).filter(Boolean);
   // file che nessun progetto usa più: via
   async function gc() {
@@ -200,6 +207,7 @@ export const Projects = (() => {
         passo: v.passo,
         stato: v.stato,
         comando: v.comando,
+        aggiunte: v.aggiunte?.pdf.length < 2e6 ? conPdf(v.aggiunte, inTesto) : null,
       });
     p.cur = s.cur;
     p.cima = s.cima;
@@ -324,7 +332,7 @@ export const Projects = (() => {
       for (const [i, v] of p.versions.entries()) {
         Busy.set(i / Math.max(1, p.versions.length + p.files.length));
         const b = await getBytes(v.key);
-        if (b) versions.push({ ...v, bytes: b, era: i });
+        if (b) versions.push({ ...v, bytes: b, era: i, aggiunte: conPdf(v.aggiunte, t => Uint8Array.from(atob(t), c => c.charCodeAt(0))) });
       }
       // se una versione non si è letta, chi è nato da lei nasce da quella prima
       const posto = n => versions.findLastIndex(x => x.era <= n);
