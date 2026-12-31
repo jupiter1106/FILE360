@@ -454,7 +454,7 @@ export async function startTesi(stage, files) {
     );
   }
   if (files.length) {
-    doc = await withBusy('Apertura della tesi…', () => openPdf(files[0]));
+    doc = await withBusy('Apertura della tesi…', () => openPdf(files[0]), { apre: true });
   }
   const main = h('div', { class: 'ws-main ts-main' });
   const drawMain = () => main.replaceChildren(st.mode === 'model' ? prev : checkBox);

@@ -139,6 +139,14 @@ function precarica(urls) {
     if (!document.querySelector(`link[rel="modulepreload"][href="${u}"]`))
       document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: u }));
 }
+// mentre si apre un file scelto la rete è sua (motore PDF, librerie, codice dello strumento): i moduli e le librerie che si
+// preparano in sottofondo ripartono dopo. Su un telefono lento si dividevano la rete e il documento arrivava 4 secondi dopo
+const _precede = new Set();
+carica.precedenza = lavoro => {
+  const p = Promise.race([Promise.resolve(lavoro).catch(() => {}), new Promise(r => setTimeout(r, 30000))]).finally(() => _precede.delete(p));
+  _precede.add(p);
+};
+const inCoda = f => (_precede.size ? Promise.all(_precede).then(() => inCoda(f)) : f());
 const strumentoInArrivo = () => document.querySelector('#main .tool:is([aria-busy],[data-arriva])');
 carica.inSottofondo = () => {
   const M = window.OFFICINA_MODULI,
@@ -158,9 +166,9 @@ carica.inSottofondo = () => {
     const giro = () => {
       if (!resto.length) return;
       precarica(resto.splice(0, AVANTI));
-      libero(giro);
+      libero(() => inCoda(giro));
     };
-    giro();
+    inCoda(giro);
   };
   // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi. Insieme si dividerebbero la
   // rete, e su un telefono lento lo strumento arriverebbe 300 ms dopo
@@ -170,7 +178,7 @@ carica.inSottofondo = () => {
     const resto = () =>
       (window.requestIdleCallback || (f => setTimeout(f, 1500)))(
         () => {
-          Blocchi.prefetch();
+          inCoda(() => Blocchi.prefetch());
           aGruppi(M?.strumenti);
         },
         { timeout: 5000 },
@@ -186,7 +194,7 @@ carica.inSottofondo = () => {
     modulo(SOTTOFONDO[k]).then(
       () => {
         k++;
-        libero(passo);
+        libero(() => inCoda(passo));
       },
       () => setTimeout(passo, 5000),
     );
@@ -196,8 +204,10 @@ carica.inSottofondo = () => {
       async m => {
         if (strumentoInArrivo()) await Promise.allSettled(_inArrivo);
         ({ SOTTOFONDO } = m);
-        avanti();
-        setTimeout(passo, 50);
+        inCoda(() => {
+          avanti();
+          setTimeout(passo, 50);
+        });
       },
       () => setTimeout(via, 5000),
     );
