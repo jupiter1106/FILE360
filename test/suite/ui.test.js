@@ -252,7 +252,9 @@ test('home: la stellina mette lo strumento tra i preferiti, che compaiono sopra 
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.home-favs').count() === 0, 'sezione preferiti visibile senza preferiti');
   await page.locator('.orb-cat', { hasText: 'Pagine' }).click();
-  await page.locator('.tl-w[data-id="unisci"] .fav-star').click({ force: true });
+  // senza «force» il clic aspetta che la scheda abbia finito di entrare: prima, a macchina carica, cadeva accanto
+  await page.locator('.tl-w[data-id="unisci"]').hover();
+  await page.locator('.tl-w[data-id="unisci"] .fav-star').click();
   ok(await diventa(async () => await page.locator('.home-favs .hf-t[data-id="unisci"]').count() === 1, 10000), 'il preferito non compare sopra il riquadro');
   ok(await page.locator('.home-favs').count() === 1, 'sezione dei preferiti doppia');
   await page.reload(); await page.waitForSelector('.intent');
@@ -369,8 +371,12 @@ test('telefono: la home sta in 6 schermate su iPhone 13 e in 7 su iPhone SE, anc
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => ({ schermate: document.scrollingElement.scrollHeight / innerHeight, invito: Math.round(document.querySelector('.inst-tip')?.getBoundingClientRect().height || 0), lato: document.documentElement.scrollWidth > innerWidth + 1,
       scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
+    // le descrizioni delle schede (tutte, anche dei gruppi non scelti) si leggono intere, senza «…»
+    r.tronche = await page.evaluate(async () => { document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')); await new Promise(x => setTimeout(x, 300));
+      document.querySelectorAll('.home [hidden]').forEach(e => { if (e.querySelector('.orb-bd')) e.hidden = false; });
+      return [...document.querySelectorAll('.orb-bento .orb-bd')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent); });
     if (process.env.VEDI) console.log(dev, JSON.stringify(r));
-    ok(r.schermate <= max && r.invito > 0 && !r.lato && r.scorrono.every(Boolean), dev + ' ' + JSON.stringify(r));
+    ok(r.schermate <= max && r.invito > 0 && !r.lato && r.scorrono.every(Boolean) && !r.tronche.length, dev + ' ' + JSON.stringify(r));
     await page.context().close();
   }
 });

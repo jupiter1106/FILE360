@@ -663,7 +663,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await carica(); eq([await page.locator('.cmd-ultimi').count(), await page.locator('.cmd-empty-tags button').count()].join(), '0,4', 'chi non ha lavori'); await page.locator('.cmd-close').click();
     for (const [id, scelta] of [['immaginipdf', 'PNG'], ['word', 'Inglese']]) {
       await openTool(page, id, ['contratto.pdf']); await page.waitForFunction(x => { const e = [...document.querySelectorAll('.side-scroll :is(.seg button, .chip)')].find(y => y.textContent.includes(x)); e?.click(); return !!e; }, scelta);
-      await page.waitForTimeout(50); await page.locator('.btn-run:visible').click(); await page.waitForFunction(x => (localStorage.getItem('file360.lavori') || '').includes(x), id, { timeout: 60000 });
+      await page.waitForTimeout(50); await page.waitForFunction(() => [...document.querySelectorAll('.btn-run')].filter(e => e.checkVisibility()).length === 1); /* lo strumento di prima resta un attimo mentre entra il nuovo */ await page.locator('.btn-run:visible').click(); await page.waitForFunction(x => (localStorage.getItem('file360.lavori') || '').includes(x), id, { timeout: 60000 });
     }
     eq(await page.evaluate(() => localStorage.getItem('file360.lavori')), '[{"id":"word","scelte":{"langs":["eng","ita"]}},{"id":"immaginipdf","scelte":{"fmt":"png"}}]', 'salvati');
     await page.evaluate(() => localStorage.removeItem('file360.scelte')); await page.reload(); await carica();

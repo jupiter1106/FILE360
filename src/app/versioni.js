@@ -29,6 +29,15 @@ export const VERSIONI = [
     ],
   },
   {
+    v: '2.67.1',
+    nome: 'Schede più larghe',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'Sul telefono le schede degli strumenti sono più larghe: le animazioni si leggono e le descrizioni si vedono intere.'],
+      ['corretto', 'Nelle animazioni di Tesi e Fatture pagate le scritte non si coprono più e non vanno a capo.'],
+    ],
+  },
+  {
     v: '2.67',
     nome: 'Di nuovo, con un tocco',
     data: '2026-12-30',
