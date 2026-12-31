@@ -38,7 +38,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
   // auto: il motore lavora senza interfaccia (per «più file») e restituisce il risultato invece di mostrarlo
   const busy = (t, fn, o) => (auto ? fn() : withBusy(t, fn, o));
   os.busy = busy;
-  const doc = await busy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await busy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   os.doc = doc;
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
