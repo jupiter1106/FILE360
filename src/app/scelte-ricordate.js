@@ -1,5 +1,5 @@
 import { Stato, toast } from './avvio.js';
-import { docAttivo } from './documento-attivo.js';
+import { Flow, docAttivo, takesPdf } from './documento-attivo.js';
 import { h, ic } from './fondamenta.js';
 import { openTool } from './navigazione.js';
 
@@ -100,33 +100,46 @@ for (const ev of ['click', 'input', 'change']) document.addEventListener(ev, gua
    fare» (comandi/ultimi.js). Le scelte sono quelle di quando si è premuto il pulsante: un lavoro può finire molto dopo */
 const LAVORI = 'file360.lavori',
   MASSIMO = 8;
+// gli strumenti che ripartono da soli: non chiedono altro (niente password, aree, altri file)
+const RIPARTONO = new Set(
+  'word ocr excel immaginipdf comprimi pdfa pdfppt pdftesto estrai estrattoconto visure f24 laboratorio numeri impagina migliora'.split(' '),
+);
 const partiti = new Map();
+let fattoSu = null; // il documento su cui è appena stato fatto l'ultimo lavoro
 document.addEventListener(
   'click',
   e => {
     const v = viva;
     if (v?.gen !== Stato.gen || v.fermo || v.id !== Stato.strumento || !e.target.closest?.('.btn-run')) return;
-    partiti.set(v.id, tutte()[v.id] || {});
+    partiti.set(v.id, { scelte: tutte()[v.id] || {}, doc: docAttivo.S });
   },
   true,
 );
-export function ultimiLavori() {
+const salvati = () => {
   try {
     const l = JSON.parse(localStorage.getItem(LAVORI));
-    return Array.isArray(l) ? l.filter(x => typeof x?.id === 'string' && oggetto(x.scelte)) : [];
+    return Array.isArray(l) ? l.filter(x => RIPARTONO.has(x?.id) && oggetto(x.scelte)) : [];
   } catch {
     return [];
   }
-}
+};
+// i lavori che si possono rifare sul documento aperto, dal più recente
+export const ultimiLavori = () => salvati().filter(x => takesPdf(x.id) && !(x.id === 'numeri' && Flow.fatto('numeri')));
 export function lavoroFatto(id) {
-  const scelte = partiti.get(id);
-  if (!scelte) return;
+  const { scelte, doc } = partiti.get(id) || {};
   partiti.delete(id);
+  if (!scelte || !RIPARTONO.has(id)) return;
+  fattoSu = doc;
   try {
-    const altri = ultimiLavori().filter(x => x.id !== id || !uguali(x.scelte, scelte));
+    const altri = salvati().filter(x => x.id !== id || !uguali(x.scelte, scelte));
     localStorage.setItem(LAVORI, JSON.stringify([{ id, scelte }, ...altri].slice(0, MASSIMO)));
   } catch {}
 }
+// quello da proporre accanto al documento appena aperto: non se è già stato cambiato, o se è già stato fatto proprio qui
+export const daRifare = () => {
+  const { S } = docAttivo;
+  return !S || S.versions.length > 1 || fattoSu === S ? null : ultimiLavori()[0];
+};
 export const rimettiScelte = scrivi;
 
 function azzera(v) {

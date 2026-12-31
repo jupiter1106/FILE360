@@ -81,7 +81,7 @@ export const aggiunte = ({ pdf, N, gruppi }) => ({
 });
 
 /* gli stessi elementi come li tiene Modifica, sulle pagine di un altro documento: con la matita si riaprono e si spostano.
-   null: la ricetta è di prima della 2.76, che teneva solo il disegno */
+   null: la ricetta è di prima della 2.77, che teneva solo il disegno */
 export async function elementiSu({ its, img, N, gruppi }, bytes) {
   if (!its) return null;
   const pagine = (await loadLib(bytes)).getPages().map(p => pageTransform(p)),
