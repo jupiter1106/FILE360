@@ -24,6 +24,7 @@ export function pannello(ws, id) {
   const testa = ws.closest('.tool[data-spazio]')?.querySelector(':scope > .toolhead');
   if (!testa) return;
   testa.querySelector('.th-lato')?.remove();
+  delete testa.dataset.lato;
   // solo dove accanto c'è il documento (dove il pannello è tutto lo strumento, come Proteggi, chiuderlo non serve)
   if (!ws.querySelector(':scope > .side') || !ws.querySelector('.viewer, .sl-pagine, .ord-selbar, .cf-view')) return;
   const chiudi = on => {
@@ -47,6 +48,7 @@ export function pannello(ws, id) {
   });
   chiudi(!!(scelte()[id] ?? chiusoDiSuo(id)));
   chiudono.set(ws, chiudi);
+  testa.dataset.lato = ''; // (sul tablet la barra del documento gli lascia il posto)
   // «Altro file», in fondo alla riga, nello spazio di lavoro è nascosto da una regola che lo vuole ultimo
   const ultimo = testa.lastElementChild;
   if (ultimo?.matches('.btn.ghost')) ultimo.before(b);

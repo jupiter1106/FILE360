@@ -4,7 +4,7 @@
 .av-bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--line);padding:var(--s-2) var(--s-4)}
 .av-r1{display:flex;align-items:center;gap:var(--s-3);min-height:44px}
 .av-r1 > .wb-ext,.av-lav,.av-dl{flex:none}
-.av-tt{min-width:0;flex:1;display:flex;flex-direction:column}
+.av-tt,.av-zn{min-width:0;flex:1;display:flex;flex-direction:column}
 .av-tt h1{font:var(--t-label);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-meta{font:var(--t-caption);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-zoom{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;flex:none}
@@ -51,7 +51,7 @@
 .av-zl-l li + li{border-top:1px solid var(--line)}
 .av-zv{display:flex;align-items:center;gap:var(--s-3);width:100%;padding:var(--s-2) var(--s-4);text-align:left;color:var(--ink)}
 .av-zv:hover{background:var(--surface-2)}
-.av-zn{flex:1;min-width:0;display:flex;flex-direction:column}
+
 .av-zn b,.av-gn{font:var(--t-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-pg .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:1}
 .av-pg .textLayer span.markedContent{top:0;height:0}

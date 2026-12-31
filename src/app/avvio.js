@@ -469,6 +469,7 @@ export function modal(content, { onClose, width, cls = '', label = '' } = {}) {
   const title = box.querySelector('h3');
   if (title) {
     if (!title.id) title.id = 'dlg-t' + ++MODAL_SEQ;
+    title.setAttribute('aria-level', '2'); // sotto il titolo della pagina, senza saltare un livello
     box.setAttribute('aria-labelledby', title.id);
   } else if (label) box.setAttribute('aria-label', label);
   const scrim = h(

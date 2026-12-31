@@ -993,7 +993,7 @@ export async function startAutentica(stage, files = []) {
         h(
           'div',
           { class: 'vd-empty' },
-          h('h3', {}, 'Carica un PDF'),
+          h('h3', { 'aria-level': '2' }, 'Carica un PDF'),
           h('p', {}, 'Trascina il PDF da verificare: una fattura, un contratto, un certificato, un estratto conto ricevuti da altri.'),
         ),
       );
@@ -1001,7 +1001,9 @@ export async function startAutentica(stage, files = []) {
       return;
     }
     if (it.errore) {
-      main.replaceChildren(h('div', { class: 'vd-empty' }, h('h3', {}, it.file.name), h('p', {}, 'Non è stato possibile verificarlo: ' + it.errore)));
+      main.replaceChildren(
+        h('div', { class: 'vd-empty' }, h('h3', { 'aria-level': '2' }, it.file.name), h('p', {}, 'Non è stato possibile verificarlo: ' + it.errore)),
+      );
       disegnaSide();
       return;
     }
