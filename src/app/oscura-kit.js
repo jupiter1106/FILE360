@@ -8,6 +8,7 @@ import { TESS_OUT, canvasToTess, ocrRecognizePage } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { itemCharBox } from './ocr-strumento.js';
 import { startRedact } from './oscura.js';
+import { ricorda, rifacibile } from './scelte-ricordate.js';
 /* Oscura: motore (RedactKit) e più file insieme */
 /* =====================================================================
    Oscura PDF — aree disegnate a mano, ricerca di parole e riconoscimento
@@ -535,6 +536,7 @@ export const REDACT_MODELS = (() => {
    per rivederlo a mano. —— */
 export async function startRedactMany(stage, files) {
   const st = { model: 'gdpr', color: 'match', clean: true, meta: true, verify: true };
+  ricorda('oscura', st, ['model', 'color'], { rimetti() {} }); // le stesse di un file solo
   const rows = files.map(f => ({ f, state: 'wait', res: null, err: null }));
   const list = h('div', { class: 'filelist rd-many' });
   const wordsIn = h('textarea', {
@@ -597,10 +599,12 @@ export async function startRedactMany(stage, files) {
           'label',
           { class: 'field' },
           'Modello',
-          h(
-            'select',
-            { class: 'input rd-model', onchange: e => (st.model = e.target.value) },
-            ...Object.entries(REDACT_MODELS).map(([k, m]) => h('option', { value: k, selected: k === st.model }, m.label)),
+          rifacibile(() =>
+            h(
+              'select',
+              { class: 'input rd-model', onchange: e => (st.model = e.target.value) },
+              ...Object.entries(REDACT_MODELS).map(([k, m]) => h('option', { value: k, selected: k === st.model }, m.label)),
+            ),
           ),
         ),
         h(
@@ -612,15 +616,17 @@ export async function startRedactMany(stage, files) {
       ),
       sec(
         'Colore delle aree',
-        seg(
-          [
-            ['match', 'Sfondo'],
-            ['auto', 'Auto'],
-            ['#000000', 'Nero'],
-            ['#FFFFFF', 'Bianco'],
-          ],
-          st.color,
-          v => (st.color = v),
+        rifacibile(() =>
+          seg(
+            [
+              ['match', 'Sfondo'],
+              ['auto', 'Auto'],
+              ['#000000', 'Nero'],
+              ['#FFFFFF', 'Bianco'],
+            ],
+            st.color,
+            v => (st.color = v),
+          ),
         ),
       ),
       sec(
