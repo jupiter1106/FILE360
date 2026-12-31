@@ -499,6 +499,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         l.words.forEach((w, j) => Object.assign(lines[k].words[j], { u: w.u, st: w.st, color: w.color, esatto: w.esatto, hl: w.hl, fondo: w.fondo })),
       );
     }
+    const Lpx = lines.map((l, k) => ({ ...P[k], words: P[k].words.map((w, j) => ({ ...lines[k].words[j], x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 })) }));
     // tabelle (dalle linee disegnate)
     const senza = scanned ? null : senzaLettere(img, P, s);
     const T = detectTables(senza || img.g, img.w, img.h, s, thr);
@@ -507,11 +508,15 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     if (nude)
       for (const t of detectTables(nude, img.w, img.h, s, thr)) {
         const sotto = T.filter(q => q.x0 < t.x1 && q.x1 > t.x0 && q.y0 < t.y1 && q.y1 > t.y0);
+        // una foto con righe e colonne (una facciata, una scaffalatura) non è una tabella: le sue «celle» sono vuote
+        const piene = t.cells.filter(q =>
+          Lpx.some(l => l.base > q.y0 && l.base < q.y1 + 2 && l.words.some(w => (w.x0 + w.x1) / 2 > q.x0 && (w.x0 + w.x1) / 2 < q.x1)),
+        );
+        if (piene.length < t.cells.length * 0.5) continue;
         if (t.cells.length < 4 || sotto.reduce((n, q) => n + q.cells.length, 0) * 1.2 >= t.cells.length) continue;
         for (const q of sotto) T.splice(T.indexOf(q), 1);
         T.push(t);
       }
-    const Lpx = lines.map((l, k) => ({ ...P[k], words: P[k].words.map((w, j) => ({ ...lines[k].words[j], x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 })) }));
     // grafici: una sola immagine con le scritte dentro. Le loro parole escono dal testo, le griglie trovate fra le linee degli assi pure
     const zv = vboxes.map(b => ({ x0: b.x0 * s, x1: b.x1 * s, y0: b.y0 * s, y1: b.y1 * s, b })),
       grafici = senza && images ? trovaGrafici(img, senza, rgba, s, Lpx, T, zv) : [],

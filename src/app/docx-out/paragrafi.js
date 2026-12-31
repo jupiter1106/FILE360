@@ -451,6 +451,14 @@ export function layoutPage(lines, images, tables, opts = {}) {
       !startsBullet(r) &&
       // sotto una voce di elenco finita, una riga che torna al margine è un paragrafo nuovo
       !(cur.textStart != null && r.x0 < cur.textStart - r.size * 0.5 && /[.:;]$/.test(last.words.at(-1)?.t || '')) &&
+      // frase finita al margine e maiuscola rientrata: comincia un altro capoverso, anche se la riga di sopra era piena
+      !(
+        cur.rows.length > 1 &&
+        r.x0 - last.x0 > r.size * 0.8 &&
+        r.x0 - last.x0 < BW * 0.15 &&
+        /[.:;!?][»”")]*$/.test(last.words.at(-1)?.t || '') &&
+        /^[«“"(]*\p{Lu}/u.test(r.words[0]?.t || '')
+      ) &&
       pezziColonna(r).length < 2 &&
       (r.x0 <= cur.rows[0].x0 + BW * 0.04 ||
         (cur.textStart != null && Math.abs(r.x0 - cur.textStart) < BW * 0.03) ||

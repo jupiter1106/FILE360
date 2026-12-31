@@ -53,7 +53,13 @@ export function scritteModulo(righe) {
     let cur = null;
     for (const w of [...l.words].sort((a, b) => a.x0 - b.x0)) {
       const u = cur?.words.at(-1);
-      if (u && w.x0 - u.x1 < Math.min(w.size, u.size) * 0.9 && Math.abs(w.size - u.size) < 2.5) cur.words.push(w);
+      if (
+        u &&
+        w.x0 - u.x1 < Math.min(w.size, u.size) * (Math.abs(w.size - u.size) > 0.8 ? 0.5 : 0.9) &&
+        Math.abs(w.size - u.size) < 2.5 &&
+        Math.abs((w.base ?? l.base) - cur.base) < 1.5
+      )
+        cur.words.push(w);
       else pezzi.push((cur = { base: w.base ?? l.base, words: [w] }));
     }
   }
