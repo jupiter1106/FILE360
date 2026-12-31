@@ -218,7 +218,11 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
         if (tg.length) {
           // solo righe di tabella: almeno due celle, nessuna frase lunga (quella è testo; «da € 18.809 a € 25.044» no), in sequenze di almeno due righe
           const prose = c => c && c.t === 's' && (String(c.v).length > 40 || (String(c.v).match(/\p{L}{2,}/gu) || []).length >= 6);
-          const rowOk = r => r.filter(Boolean).length >= 2 && !r.some(prose);
+          // una cella lunga (note, fermate di un treno) sta bene in una riga con altre celle piene
+          const rowOk = r => {
+            const n = r.filter(Boolean).length;
+            return n >= 2 && r.filter(prose).length <= (n >= 4 ? n / 3 : 0);
+          };
           const onlyTables = rows => {
             const out = [];
             let run = [];

@@ -11,7 +11,8 @@ import { TextStyle } from '../text-style.js';
 /* DocxOut: il Word da pagine con testo (pdf.js), testo ruotato, righe saltate dall'OCR, parole lette due volte */
 /* ---------- sorgente 2: pagina che contiene già testo (pdf.js) ---------- */
 /* l'immagine della pagina senza le lettere: le aste di I, l, T e degli 1 incolonnati sembrano linee verticali di una tabella.
-   Si copre il corpo della parola (dalla riga di base in su, le linee sotto il testo restano) col colore che ha intorno. */
+   Si copre il corpo della parola (dalla riga di base in su, le linee sotto il testo restano) col colore che ha intorno; su una fascia
+   scura col colore della fascia, e si tolgono anche i resti chiari delle lettere: sembravano altrettante caselle. */
 function senzaLettere(img, righe, s) {
   const { w: W, h: H } = img,
     g = img.g.slice();
@@ -25,10 +26,42 @@ function senzaLettere(img, righe, s) {
       if (x1 <= x0 || y1 <= y0) continue;
       const bordo = [];
       for (let y = y0; y <= y1; y++) bordo.push(img.g[y * W + x0 - 1], img.g[y * W + x1 + 1]);
-      const colore = median(bordo);
+      const fascia = tonoScuro(img.g, W, x0, y0, x1, y1),
+        colore = fascia ?? median(bordo);
       for (let y = y0; y <= y1; y++) g.fill(colore, y * W + x0, y * W + x1 + 1);
+      if (fascia == null) continue;
+      const m = Math.round(sz * 0.35);
+      for (let y = Math.max(0, y0 - m); y <= Math.min(H - 1, y1 + m); y++)
+        for (let x = Math.max(0, x0 - m); x <= Math.min(W - 1, x1 + m); x++) if (g[y * W + x] > fascia && dentroFascia(img.g, W, H, x, y, fascia, m)) g[y * W + x] = fascia;
     }
   return g;
+}
+/* il tono di una fascia scura sotto una scritta chiara: il grigio più presente nel rettangolo, se è scuro e le lettere sono più chiare */
+function tonoScuro(g, W, x0, y0, x1, y1) {
+  const n = new Uint32Array(256);
+  let tot = 0,
+    chiari = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      n[g[y * W + x]]++;
+      tot++;
+    }
+  const t = n.indexOf(Math.max(...n));
+  for (let v = t + 60; v < 256; v++) chiari += n[v];
+  return t < 190 && n[t] >= tot * 0.3 && chiari > tot * 0.05 ? t : null;
+}
+/* un punto chiaro è un resto di lettera se la fascia continua sopra e sotto di lui; il bianco fuori dalla fascia e i filetti chiari no */
+function dentroFascia(g, W, H, x, y, tono, m) {
+  const c = (dx, dy) => {
+    for (let k = 1; k <= m * 4; k++) {
+      const a = x + dx * k,
+        b = y + dy * k;
+      if (a < 0 || b < 0 || a >= W || b >= H) return false;
+      if (Math.abs(g[b * W + a] - tono) < 6) return true;
+    }
+    return false;
+  };
+  return c(0, -1) && c(0, 1) && c(-1, 0) && c(1, 0);
 }
 /* riquadri colorati con del testo dentro: il testo è già nel documento Word, l'immagine dello sfondo non deve ripeterlo.
    Sotto una tabella scritta (righe di numeri) lo sfondo si toglie del tutto. I grafici non passano di qui. */

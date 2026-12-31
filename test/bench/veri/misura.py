@@ -266,11 +266,13 @@ def misura_excel(p, f, pdf):
         vicino = lambda a, b: abs((a[2] + a[4]) / 2 - (b[2] + b[4]) / 2) < 3
         incol = lambda a, b: min(abs(a[3] - b[3]), abs(a[1] - b[1]), abs(a[1] + a[3] - b[1] - b[3]) / 2) < 2
         tab = [(v, x) for v, x in num if sum(1 for u, y in num if y is not x and incol(x, y) and abs(y[2] - x[2]) < 90) >= 2]
+        # «17.40» fra migliaia scritte «52.948» è un'ora: giusta anche come testo
+        ora = lambda t: sum(bool(re.fullmatch(r'[1-9]\d{0,2}(\.\d{3})+', y[0])) for y in w) >= 3 and re.fullmatch(r'([01]?\d|2[0-3])\.[0-5]\d', t)
         for v, x in tab:
             tot['n'] += 1
             if len(dove.get(v, [])) == 1:
                 tot['n_ok'] += 1
-                tot['n_num'] += dove[v][0][1]
+                tot['n_num'] += dove[v][0][1] or bool(ora(x[0]))
                 pos[v] = dove[v][0][0]
         for i, (v, x) in enumerate(tab):
             for u, y in tab[i + 1:]:
