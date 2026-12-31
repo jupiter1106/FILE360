@@ -183,3 +183,18 @@
   [data-stretto] > .xl-ling-r{padding-right:200px}
   .tool [data-stretto] > .xl-right > .xl-head{position:absolute;right:0;bottom:100%;width:200px;min-height:44px;padding-block:0;border:0}
 }
+/* tablet di traverso (visore.js, TABLET): almeno un terzo dello schermo è della pagina. Della barra del sito resta il menu, sopra
+   le icone degli strumenti; il nome dello strumento sta nella riga del documento; le miniature lasciano il posto alla pagina */
+@media (min-width:981px) and (max-width:1400px) and (pointer:coarse){
+  body[data-hb~="spazio-docbar"] .app{grid-template-rows:0 minmax(0,1fr)}
+  body[data-hb~="spazio-docbar"] .topbar{width:64px;height:56px;padding:0 10px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:6}
+  body[data-hb~="spazio-docbar"] .topbar > :not(.menu-btn),.tool[data-spazio][data-ha~="docbar"] > .toolhead > :is(.t-ic,.th-fav,.th-sg,.th-visore),.th-lato .th-l{display:none}
+  .tool[data-spazio][data-ha~="docbar"]{grid-template-columns:auto auto minmax(0,1fr)}
+  .tool[data-spazio][data-ha~="docbar"] > *{grid-column:2 / -1}
+  .tool[data-spazio][data-ha~="docbar"] > .sl-menu{grid-column:1;padding-top:52px}
+  .tool[data-spazio][data-ha~="docbar"] > .toolhead{grid-area:1/2;padding-right:0;background:color-mix(in oklch,var(--surface) 70%,var(--bg))}
+  .tool[data-spazio][data-ha~="docbar"] > .docbar-slot{grid-column:3}
+  .toolhead > .th-lato{position:absolute;top:6px;right:var(--s-3)}
+  .toolhead[data-lato] ~ .docbar-slot .sl-barra{padding-right:64px}
+  .tool .v-scroll{padding-top:12px}
+}

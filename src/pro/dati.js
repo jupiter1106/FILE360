@@ -290,12 +290,12 @@ export async function startDati(stage, files, tool) {
       );
     if (r.kind === 'camerale') {
       parts.push(table('camerale', r.rows, d, { title: 'Visura camerale' }));
-      if (r.people.length) parts.push(h('h4', { class: 'dr-sub' }, 'Persone e cariche'), table('_people', [], d), peopleTable(r.people, d));
+      if (r.people.length) parts.push(h('h4', { class: 'dr-sub', 'aria-level': '2' }, 'Persone e cariche'), table('_people', [], d), peopleTable(r.people, d));
     } else if (r.kind === 'catasto') {
       parts.push(table('catasto', r.rows, d, { title: 'Visura catastale' }));
       if (r.owners.length)
         parts.push(
-          h('h4', { class: 'dr-sub' }, 'Intestati'),
+          h('h4', { class: 'dr-sub', 'aria-level': '2' }, 'Intestati'),
           peopleTable(
             r.owners.map(o => ({ ...o, role: [o.diritto, o.quota].filter(Boolean).join(' ') })),
             d,
@@ -412,7 +412,7 @@ export async function startDati(stage, files, tool) {
     stage,
     h(
       'div',
-      { class: 'ws-main' },
+      { class: 'ws-main', tabindex: '0', role: 'region', 'aria-label': 'Dati letti dai documenti' },
       many
         ? h(
             'div',

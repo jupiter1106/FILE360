@@ -356,13 +356,13 @@ export async function startPdfa(stage, files, tool, { verify = false } = {}) {
       const ok = !r.length;
       cells.push(
         h(
-          'figure',
+          'div',
           {
             class: 'pa-pg ' + (ok ? 'ok' : 'warn'),
             title: ok ? `Pagina ${i}: testo e grafica originali` : `Pagina ${i}: ricostruita come immagine con testo ricercabile — ${r.join('; ')}`,
           },
           h('div', { class: 'pa-pg-im' }, lazyThumb(d.pdfjs, i, h('canvas'), 96, 124)),
-          h('figcaption', {}, h('b', {}, String(i)), h('span', {}, ok ? 'originale' : 'ricostruita')),
+          h('div', { class: 'pa-pg-n' }, h('b', {}, String(i)), h('span', {}, ok ? 'originale' : 'ricostruita')),
         ),
       );
     }

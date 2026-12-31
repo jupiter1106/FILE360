@@ -168,7 +168,7 @@ export function homePanel() {
             'div',
             { class: 'wb-docinfo' },
             h('span', { class: 'wb-k' }, 'Documento aperto'),
-            h('h2', { title: v.name }, v.name),
+            h('h2', { title: v.name, 'aria-level': '1' }, v.name),
             h(
               'p',
               { class: 'muted small' },

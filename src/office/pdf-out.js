@@ -935,7 +935,7 @@ export async function startPdfTesto(stage, files) {
     prev.replaceChildren(
       ...pages.flatMap(pg => [
         h('div', { class: 'pt-pg muted small' }, `Pagina ${pg.p}${pg.ocr ? ' · letta dalla scansione' : ''}`),
-        ...PdfOut.blocksOf(pg).map(b => h(b.head ? 'h3' : 'p', {}, b.text)),
+        ...PdfOut.blocksOf(pg).map(b => (b.head ? h('h3', { 'aria-level': '2' }, b.text) : h('p', {}, b.text))),
       ]),
     );
     return pages;
