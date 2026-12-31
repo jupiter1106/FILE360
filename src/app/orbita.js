@@ -31,7 +31,7 @@ export const Orbita = (() => {
     ['veloce', 'Lavora più veloce', 'FLUSSI', 'sky', 'spark', ['assistente', 'passa', 'dividizip']],
   ];
   const T = {
-    comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali. Il testo resta selezionabile.'],
+    comprimi: ['Comprimi PDF', 'Il peso giusto per PEC, email e portali.'],
     word: ['PDF in Word', 'Titoli, elenchi e tabelle veri, da modificare subito.'],
     excel: ['PDF in Excel', 'Tabelle con numeri veri, anche da una scansione.'],
     ocr: ['PDF OCR', 'La scansione diventa testo da cercare e copiare.'],
@@ -43,7 +43,7 @@ export const Orbita = (() => {
     immaginipdf: ['PDF in immagini', 'Ogni pagina in JPG o PNG, fino a 600 dpi.'],
     officepdf: ['Word, Excel, PowerPoint in PDF', 'Documenti Office in PDF accessibile.'],
     vettoriale: ['Immagine in SVG', 'Timbri, loghi e firme nitidi a ogni dimensione.'],
-    modifica: ['Modifica PDF', 'Clicchi sulla parola e scrivi: carattere, colore e spessore restano quelli della pagina. Anche sulle scansioni.'],
+    modifica: ['Modifica PDF', 'Clicchi sulla parola e scrivi, anche sulle scansioni.'],
     moduli: ['Compila PDF', 'Gli spazi da riempire li trova da solo.'],
     oscura: ['Oscura PDF', 'Nomi, codici fiscali e IBAN tolti dal file.'],
     annota: ['Commenti e note', 'Evidenzia, sottolinea, barra, lascia note.'],
@@ -76,7 +76,7 @@ export const Orbita = (() => {
     daticontratto: ['Dati del contratto', 'Parti, date, importi, scadenze.'],
     confronta: ['Confronta PDF', 'Cosa è cambiato tra due versioni.'],
     autentica: ['PDF modificato?', 'Controlla se è stato cambiato dopo la firma.'],
-    dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche sotto i 30 MB e con password; estrai i file.'],
+    dividizip: ['ZIP: crea, dividi, estrai', 'Cartelle in ZIP, anche divise e con password.'],
     rilevaai: ['Testo scritto con l’AI?', 'Prove nel file e indizi di stile.'],
     verificapdfa: ['Verifica PDF/A', 'È davvero valido per la conservazione?'],
     misure: ['Misure in scala', 'Distanze e superfici sulle tavole.'],

@@ -18,6 +18,7 @@ import { aggiungiStile, h, ic } from './fondamenta.js';
 import { withBusy } from './lavori.js';
 import { degrees } from './librerie.js';
 import { onLeave } from './navigazione.js';
+import { ricorda, rifacibile } from './scelte-ricordate.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-organizza-numera.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-organizza-numera');
@@ -45,6 +46,8 @@ export const NUMERI = {
   rangeText: '',
   skipFirst: false,
 };
+// (non i testi scritti a mano, né da che numero e su quali pagine: cambiano da un documento all'altro)
+const DA_RICORDARE_NUM = ['pos', 'format', 'hAlign', 'fAlign', 'font', 'size', 'color', 'bold', 'margin'];
 const passaggi = () => carica('Passaggi').then(m => m.Passaggi);
 const mm = v => (v * 72) / 25.4;
 // le pagine da numerare; un intervallo sbagliato è un errore da mostrare
@@ -114,8 +117,16 @@ export async function startNumbers(stage, files) {
     // le pagine selezionate in «Pagine», se ce ne sono per questo documento
     range: Scelte.prendi(N) ? 'range' : 'all',
     rangeText: Scelte.testo(N) || `1-${N}`,
-    ...cambio?.opz,
   };
+  ricorda('numeri', st, DA_RICORDARE_NUM, {
+    salta: k => k === 'format' && st.format === 'custom',
+    rimetti() {
+      fmtSel.value = st.format;
+      customIn.hidden = st.format !== 'custom';
+      upd(posto());
+    },
+  });
+  Object.assign(st, cambio?.opz);
   const FORMATS = [
     ['{n}', '1'],
     ['Pagina {n}', 'Pagina 1'],
@@ -195,7 +206,7 @@ export async function startNumbers(stage, files) {
           style: { justifyItems: k[1] === 'l' ? 'start' : k[1] === 'r' ? 'end' : 'center', padding: '0 8px' },
           onclick: () => {
             st.pos = k;
-            g.replaceWith(posGrid());
+            g.replaceChildren(...posGrid().children);
             upd(posto());
           },
         },
@@ -220,7 +231,7 @@ export async function startNumbers(stage, files) {
   const customIn = h('input', {
     class: 'input',
     value: st.custom,
-    hidden: true,
+    hidden: st.format !== 'custom',
     placeholder: 'es. {n} di {N} – {file}',
     oninput: () => {
       st.custom = customIn.value;
@@ -243,7 +254,7 @@ export async function startNumbers(stage, files) {
   const numBox = h(
     'div',
     { class: 'sec', hidden: !st.num },
-    posGrid(),
+    rifacibile(posGrid),
     h('label', { class: 'field' }, 'Formato', fmtSel),
     customIn,
     h(
@@ -273,7 +284,7 @@ export async function startNumbers(stage, files) {
         upd(0);
       },
     }),
-    alignSeg('hAlign'),
+    rifacibile(() => alignSeg('hAlign')),
   );
   const fBox = h(
     'div',
@@ -286,7 +297,7 @@ export async function startNumbers(stage, files) {
         upd(1);
       },
     }),
-    alignSeg('fAlign'),
+    rifacibile(() => alignSeg('fAlign')),
   );
   const rangeIn = h('input', {
     class: 'input',
@@ -297,25 +308,72 @@ export async function startNumbers(stage, files) {
       upd();
     },
   });
-  const fontSel = h(
-    'select',
-    {
-      class: 'select',
-      onchange: e => {
-        st.font = e.target.value;
+  const aspetto = () => {
+    const fontSel = h(
+      'select',
+      {
+        class: 'select',
+        onchange: e => {
+          st.font = e.target.value;
+          upd();
+        },
+      },
+      Object.entries(FONT_LABEL).map(([v, l]) => h('option', { value: v, selected: v === st.font }, l)),
+    );
+    const colorIn = h('input', {
+      type: 'color',
+      value: st.color,
+      oninput: e => {
+        st.color = e.target.value;
         upd();
       },
-    },
-    Object.entries(FONT_LABEL).map(([v, l]) => h('option', { value: v }, l)),
-  );
-  const colorIn = h('input', {
-    type: 'color',
-    value: st.color,
-    oninput: e => {
-      st.color = e.target.value;
-      upd();
-    },
-  });
+    });
+    return sec(
+      'Aspetto',
+      h('label', { class: 'field' }, 'Carattere', fontSel),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'label',
+          { class: 'field grow' },
+          'Dimensione',
+          h('input', {
+            class: 'input',
+            type: 'number',
+            min: 5,
+            max: 48,
+            value: st.size,
+            oninput: e => {
+              st.size = clamp(+e.target.value || 10, 4, 72);
+              upd();
+            },
+          }),
+        ),
+        h(
+          'label',
+          { class: 'field grow' },
+          'Margine (mm)',
+          h('input', {
+            class: 'input',
+            type: 'number',
+            min: 2,
+            max: 60,
+            value: st.margin,
+            oninput: e => {
+              st.margin = clamp(+e.target.value || 12, 0, 100);
+              upd();
+            },
+          }),
+        ),
+        h('label', { class: 'field' }, 'Colore', colorIn),
+      ),
+      checkbox('Grassetto', st.bold, v => {
+        st.bold = v;
+        upd();
+      }),
+    );
+  };
 
   const ws = workspace(
     stage,
@@ -369,51 +427,7 @@ export async function startNumbers(stage, files) {
         h('span', { class: 'kbd' }, '{file}'),
         ' nome file.',
       ),
-      sec(
-        'Aspetto',
-        h('label', { class: 'field' }, 'Carattere', fontSel),
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'label',
-            { class: 'field grow' },
-            'Dimensione',
-            h('input', {
-              class: 'input',
-              type: 'number',
-              min: 5,
-              max: 48,
-              value: st.size,
-              oninput: e => {
-                st.size = clamp(+e.target.value || 10, 4, 72);
-                upd();
-              },
-            }),
-          ),
-          h(
-            'label',
-            { class: 'field grow' },
-            'Margine (mm)',
-            h('input', {
-              class: 'input',
-              type: 'number',
-              min: 2,
-              max: 60,
-              value: st.margin,
-              oninput: e => {
-                st.margin = clamp(+e.target.value || 12, 0, 100);
-                upd();
-              },
-            }),
-          ),
-          h('label', { class: 'field' }, 'Colore', colorIn),
-        ),
-        checkbox('Grassetto', st.bold, v => {
-          st.bold = v;
-          upd();
-        }),
-      ),
+      rifacibile(aspetto),
       sec(
         'Pagine',
         seg(

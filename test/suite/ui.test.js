@@ -372,8 +372,12 @@ test('telefono: la home sta in 5,5 schermate su iPhone 13 e in 7 su iPhone SE, a
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => ({ schermate: document.scrollingElement.scrollHeight / innerHeight, invito: Math.round(document.querySelector('.inst-tip')?.getBoundingClientRect().height || 0), lato: document.documentElement.scrollWidth > innerWidth + 1,
       scorrono: ['#orb-top .orb-bento', '.seo-why', '.work-row .wr-l'].map(s => { const e = document.querySelector(s); return !!e && e.scrollWidth > e.clientWidth; }) }));
+    // le descrizioni delle schede (tutte, anche dei gruppi non scelti) si leggono intere, senza «…»
+    r.tronche = await page.evaluate(async () => { document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')); await new Promise(x => setTimeout(x, 300));
+      document.querySelectorAll('.home [hidden]').forEach(e => { if (e.querySelector('.orb-bd')) e.hidden = false; });
+      return [...document.querySelectorAll('.orb-bento .orb-bd')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent); });
     if (process.env.VEDI) console.log(dev, JSON.stringify(r));
-    ok(r.schermate <= max && r.invito > 0 && !r.lato && r.scorrono.every(Boolean), dev + ' ' + JSON.stringify(r));
+    ok(r.schermate <= max && r.invito > 0 && !r.lato && r.scorrono.every(Boolean) && !r.tronche.length, dev + ' ' + JSON.stringify(r));
     await page.context().close();
   }
 });

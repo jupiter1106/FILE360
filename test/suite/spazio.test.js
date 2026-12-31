@@ -625,6 +625,52 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await apri('excel', 'contratto.pdf'); await tocca('Solo alcune'); await apri('comprimi', 'pesante.pdf'); await tocca('PEC'); await page.waitForTimeout(100);
     eq(await page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('file360.scelte'))).map(([k, v]) => k + ':' + Object.keys(v)).join()), 'comprimi:limite', 'ricordate');
   });
+  await prova('anche Numeri, Impagina, Migliora, Proteggi, Oscura, Confronta e Dividi si riaprono come li avevi lasciati; password, testi e protezioni no', async () => {
+    const TUTTE = '.side-scroll :is(.seg button, .level, .pos-grid button, input, select)';
+    const stato = page => page.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.type === 'checkbox' || e.offsetParent).map(e => e.type === 'checkbox' ? +e.checked : e.matches('select, input') ? e.value : +e.classList.contains('on')).join(), TUTTE);
+    const casi = {
+      numeri: [['[title="In alto a destra"]'], ['select:has([value="times"])', 'times'], ['.check:has-text("Grassetto") input']],
+      impagina: [['.level[data-mode="booklet"]'], ['.seg button:has-text("Fascicoli da 5")']],
+      migliora: [['.level[data-mode="bw"]'], ['.seg button:has-text("Alta qualità")']],
+      proteggi: [['.check:has-text("Limita cosa") input'], ['.sec:has-text("Consentito") .check:nth-of-type(3) input']],
+      oscura: [['.seg button:has-text("Nero")'], ['.seg button:has-text("300 dpi")'], ['select.rd-model', 'id']],
+      confronta: [['.check:has-text("Punteggiatura") input'], ['.check:has-text("Elenco in Excel") input']],
+      dividi: [['.pg-dv-opz .seg button:has-text("Ogni N")']],
+    };
+    await Promise.all([Object.keys(casi).slice(0, 4), Object.keys(casi).slice(4)].map(async ids => {
+      const { page } = await open(b, 'desk1440');
+      const apri = async id => {
+        await openTool(page, id, id === 'confronta' ? ['contratto.pdf', 'scansione.pdf'] : ['contratto.pdf']);
+        let prima; ok(await diventa(async () => { const x = await stato(page), uguale = !!x && x === prima; prima = x; return uguale; }), id + ': opzioni ancora in arrivo'); return prima;
+      };
+      for (const id of ids) {
+        await page.reload(); const iniziali = await apri(id);
+        for (const [q, v] of casi[id]) { const el = page.locator('.side-scroll').locator(q).first(); await (v ? el.selectOption(v) : el.evaluate(e => e.click())); }
+        await page.waitForTimeout(100); const scelte = await stato(page); ok(scelte !== iniziali, id + ': niente di cambiato');
+        await page.reload(); eq(await apri(id), scelte, id + ' riaperto');
+        await page.locator('.sl-iniziali').evaluate(e => e.click()); ok(await diventa(async () => (await stato(page)) === iniziali), id + ': scelte iniziali non rimesse');
+      }
+      eq(await page.evaluate(() => localStorage.getItem('file360.scelte')), '{}', 'restano scelte dopo averle azzerate');
+    }));
+    const { page } = await open(b, 'desk1440'); await openTool(page, 'proteggi', ['contratto.pdf']);
+    for (const c of [0, 1]) await page.locator('.pw-row input').nth(c).fill('Segreta-2026');
+    await openTool(page, 'numeri', ['contratto.pdf']); await page.locator('.side-scroll select').first().selectOption('custom'); await page.getByPlaceholder('es. {n} di {N}').fill('Pratica Rossi {n}');
+    await openTool(page, 'oscura', ['contratto.pdf']); for (const t of ['Rimuovi i metadati', 'Verifica il risultato']) await page.locator('.side-scroll .check', { hasText: t }).locator('input').evaluate(e => e.click());
+    await page.waitForTimeout(100); eq(await page.evaluate(() => localStorage.getItem('file360.scelte') || '{}'), '{}', 'salvato qualcosa che non si deve');
+  });
+  await prova('«Scrivi cosa fare»: gli ultimi lavori al posto delle frasi, un tocco e ripartono con le loro scelte', async () => {
+    const { page } = await open(b, 'iphone13'), carica = async () => { await page.locator('input[type=file]').first().setInputFiles(require('path').join(__dirname, '../fixtures/contratto.pdf')); await page.locator('.sl-comandi').click(); await page.locator('.cmd-empty-tags button').first().waitFor(); };
+    await carica(); eq([await page.locator('.cmd-ultimi').count(), await page.locator('.cmd-empty-tags button').count()].join(), '0,4', 'chi non ha lavori'); await page.locator('.cmd-close').click();
+    for (const [id, scelta] of [['immaginipdf', 'PNG'], ['word', 'Inglese']]) {
+      await openTool(page, id, ['contratto.pdf']); await page.waitForFunction(x => { const e = [...document.querySelectorAll('.side-scroll :is(.seg button, .chip)')].find(y => y.textContent.includes(x)); e?.click(); return !!e; }, scelta);
+      await page.waitForTimeout(50); await page.waitForFunction(() => [...document.querySelectorAll('.btn-run')].filter(e => e.checkVisibility()).length === 1); /* lo strumento di prima resta un attimo mentre entra il nuovo */ await page.locator('.btn-run:visible').click(); await page.waitForFunction(x => (localStorage.getItem('file360.lavori') || '').includes(x), id, { timeout: 60000 });
+    }
+    eq(await page.evaluate(() => localStorage.getItem('file360.lavori')), '[{"id":"word","scelte":{"langs":["eng","ita"]}},{"id":"immaginipdf","scelte":{"fmt":"png"}}]', 'salvati');
+    await page.evaluate(() => localStorage.removeItem('file360.scelte')); await page.reload(); await carica();
+    const voci = page.locator('.cmd-ultimi button'); eq((await voci.allTextContents()).join(' | '), 'Word, in italiano e inglese | PDF in immagini, PNG', 'voci'); eq(await page.locator('.cmd-empty-tags button').count(), 4, 'voci e frasi');
+    ok(await voci.first().evaluate(e => { const r = e.getBoundingClientRect(), s = e.closest('.cmd-list').getBoundingClientRect(); return r.bottom <= s.bottom && r.right <= innerWidth && r.height >= 24; }), 'non si vede senza scorrere');
+    await voci.first().click(); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); ok(await page.locator('.chip.on', { hasText: 'Inglese' }).count() === 1, 'scelte del lavoro non rimesse');
+  });
   await prova('Immagini in PDF: tornare alle scelte iniziali non toglie le foto aggiunte', async () => {
     const { page } = await open(b, 'desk1440'); await openTool(page, 'immagini', ['foto-documento.jpg', 'timbro.png']); const foto = page.locator('.stage .cards .card .badge'); await foto.nth(1).waitFor();
     await page.setInputFiles('.ws-main input[type=file]', require('path').join(__dirname, '../fixtures/foto-documento.jpg')); await foto.nth(2).waitFor();
