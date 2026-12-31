@@ -161,7 +161,9 @@ export const Orbita = (() => {
 
   /* ---------- le illustrazioni: entrano quando il riquadro si avvicina ---------- */
   let io = null,
-    vista = null;
+    vista = null,
+    fuori = null;
+  const osservate = new WeakSet();
   // con le animazioni spente ogni scena si ferma sul suo istante più chiaro (secondi dall'inizio del ciclo di 4,4 s):
   // scelti guardando ogni scena in sei istanti; quasi sempre 2,9 s, quando il risultato è completo e si legge tutto
   const FERMO = { ordina: 4.0 };
@@ -224,6 +226,35 @@ export const Orbita = (() => {
     // le scene si muovono solo quando si vedono: fuori dallo schermo restano ferme (meno lavoro per il computer)
     vista = vista || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-vista', e.isIntersecting)), { rootMargin: '80px 0px' });
     root.querySelectorAll('.orb-persp').forEach(el => vista.observe(el));
+    // anche le scene dei riquadri: una scena fuori dallo schermo che si muove (dentro content-visibility, che non la
+    // disegna) costringe Chrome a ricalcolare a ogni fotogramma tutte le animazioni della pagina, anche mentre si scorre.
+    // Classe o-fuori e non in-vista: chi la riceve fa ricalcolare tutta la sua scena, e solo quella
+    // Mentre si scorre, una scena che entra resta ferma e parte quando ci si ferma (250 ms senza scorrere): farle partire
+    // tutte durante lo scorrimento faceva ricalcolare lo stile di ogni loro pezzo a ogni fotogramma
+    if (!fuori) {
+      let ultimo = 0,
+        t = 0;
+      const viste = new Set();
+      const parti = () => {
+        t = 0;
+        if (performance.now() - ultimo < 240) return void (t = setTimeout(parti, 250));
+        viste.forEach(el => el.classList.remove('o-fuori'));
+      };
+      addEventListener('scroll', () => (ultimo = performance.now()), { passive: true, capture: true });
+      fuori = new IntersectionObserver(
+        es =>
+          es.forEach(e => {
+            const el = e.target;
+            if (!e.isIntersecting) return viste.delete(el), el.classList.add('o-fuori');
+            viste.add(el);
+            if (performance.now() - ultimo < 240) el.classList.add('o-fuori'), t || (t = setTimeout(parti, 250));
+            else el.classList.remove('o-fuori');
+          }),
+        { rootMargin: '40px 0px' },
+      );
+    }
+    // ferme fin dall'inizio: content-visibility le disegna prima che l'osservatore dica che si vedono
+    root.querySelectorAll('.orb-il').forEach(el => osservate.has(el) || (osservate.add(el), el.classList.add('o-fuori'), fuori.observe(el)));
   }
 
   /* ---------- un riquadro ---------- */
@@ -1194,6 +1225,7 @@ export const Orbita = (() => {
     casa.querySelectorAll('.orb-il').forEach(el => {
       io?.unobserve(el);
       ro?.unobserve(el);
+      fuori?.unobserve(el); // e le scene restano come sono: cambiarle adesso rifaceva lo stile di tutte all'apertura
     });
     casa.querySelectorAll('.orb-persp').forEach(el => {
       vista?.unobserve(el);
@@ -1205,7 +1237,7 @@ export const Orbita = (() => {
   function ritorna(casa) {
     requestAnimationFrame(() => {
       osserva(casa);
-      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => ro?.observe(el));
+      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => (ro?.observe(el), fuori?.observe(el)));
       casa.querySelectorAll('.orb-persp').forEach(el => el.io?.observe(el));
     });
     const vecchio = casa.querySelector('#orb-top'),

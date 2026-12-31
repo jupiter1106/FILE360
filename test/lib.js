@@ -41,7 +41,7 @@ async function routeOcr(ctx) {
   });
 }
 // COPERTURA_CSS=cartella: durante le prove la pagina segna quali selettori dello stile trovano almeno un elemento (senza gli
-// stati del mouse e gli pseudo-elementi); all'uscita l'elenco va in cartella/<pid>.json (tools/build/css-copertura.py)
+// stati del mouse e gli pseudo-elementi); all'uscita l'elenco va in cartella/<pid>.json (tools/build/css-gemelle.py)
 const USATI = new Set();
 async function copertura(ctx) {
   if (!copertura.pronta) {
@@ -49,7 +49,9 @@ async function copertura(ctx) {
     process.on('exit', () => { try { fs.mkdirSync(process.env.COPERTURA_CSS, { recursive: true }); fs.writeFileSync(path.join(process.env.COPERTURA_CSS, process.pid + '.json'), JSON.stringify([...USATI])); } catch { } });
   }
   await ctx.exposeBinding('__cssUsati', (_, l) => { for (const x of l) USATI.add(x); });
-  await ctx.addInitScript(() => {
+  // COPERTURA_COPPIE=elenco.json (css-gemelle.py --coppie): per ogni coppia di selettori, se trovano mai lo stesso elemento
+  const coppie = process.env.COPERTURA_COPPIE ? JSON.parse(fs.readFileSync(process.env.COPERTURA_COPPIE, 'utf8')) : [];
+  await ctx.addInitScript(coppie => {
     const visti = new Set(), dinamici = /::?(hover|focus-visible|focus-within|focus|active|visited|before|after|placeholder|marker|selection|backdrop|first-line|first-letter|-webkit-[\w-]+|-moz-[\w-]+)(?![\w-])/g;
     const giro = () => {
       const nuovi = [];
@@ -59,10 +61,12 @@ async function copertura(ctx) {
       try { for (const f of [...document.styleSheets, ...(document.adoptedStyleSheets || [])]) { try { scorri(f.cssRules); } catch { } } } catch { }
       // e le classi che stanno insieme sullo stesso elemento (css-gemelle.py: due regole possono toccare lo stesso elemento?)
       for (const e of document.querySelectorAll('[class]')) { const c = e.tagName.toLowerCase() + ' ' + [...e.classList].sort().join(' '); if (!visti.has(c)) { visti.add(c); nuovi.push('@el ' + c); } }
+      const qsa = new Map(), tutti = k => { if (!qsa.has(k)) { let l = []; try { l = [...document.querySelectorAll(k.replace(dinamici, '') || '*')]; } catch { } qsa.set(k, l); } return qsa.get(k); };
+      coppie.forEach(([a, b], i) => { const k = '@coppia ' + i; if (visti.has(k)) return; const B = new Set(tutti(b)); if (B.size && tutti(a).some(e => B.has(e))) { visti.add(k); nuovi.push(k); } });
       if (nuovi.length) window.__cssUsati(nuovi).catch(() => { });
     };
-    setInterval(giro, 700);
-  });
+    setInterval(giro, coppie.length ? 1500 : 700);
+  }, coppie);
 }
 // contesti aperti: chi esegue i test li chiude tra un test e l'altro (ogni pagina aperta anima lo sfondo)
 const OPEN = [];
