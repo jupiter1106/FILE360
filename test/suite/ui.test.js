@@ -496,14 +496,14 @@ test('telefono: l’avviso non copre il pulsante principale; in Firme l’esito 
   await openTool(page, 'firme', ['delibera.pdf.p7m']); await idle(page); await page.waitForSelector('.tool .ws'); await page.waitForTimeout(500);
   const top = await page.evaluate(() => { const s = document.querySelector('.side .sigc, .side'); return s.getBoundingClientRect().top; }); ok(top < 700, `esito della verifica a ${Math.round(top)} px`);
 });
-test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
+test('home Orbita: tutti i servizi (52, il numero scritto in home è quello vero) in 7 categorie (una alla volta), la guida e il riquadro del file nel primo schermo; l’orbita apre gli strumenti', async b => {
   const { page } = await open(b, 'desk1280');
   // si costruisce solo ciò che si vede: le altre categorie quando si scelgono (o tutte, per la pagina scritta per i motori di ricerca)
   const nodi = await page.evaluate(() => document.querySelectorAll('*').length); ok(nodi <= 2000, 'elementi nella home: ' + nodi);
   await page.evaluate(() => document.querySelector('#orb-tutti').dispatchEvent(new Event('completa')));
   const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('.intent.tl')].map(a => a.dataset.id); const g = document.querySelector('.intent.guide').getBoundingClientRect(), d = document.querySelector('.orb-pick').getBoundingClientRect();
     return { n: ids.length, uniq: new Set(ids).size, cats: document.querySelectorAll('.tcat').length, visibili: document.querySelectorAll('.tcat:not([hidden])').length, firma: ids.includes('firme') && !ids.includes('firma'), scritto: [document.querySelector('.orb-sub').textContent, document.querySelector('.orb-jump').textContent].map(t => +(t.match(/(\d+) (?:strumenti|servizi)/) || [])[1]), guide: g.bottom <= innerHeight, disco: d.bottom <= innerHeight }; });
-  ok(r.n === 51 && r.uniq === 51 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
+  ok(r.n === 52 && r.uniq === 52 && r.scritto.every(x => x === r.n) && r.cats === 7 && r.visibili === 1 && r.firma && r.guide && r.disco, JSON.stringify(r));
   await page.locator('.orb-cat', { hasText: 'Fisco e studio' }).click();
   ok(await page.locator('.tcat:not([hidden]) .tl-w[data-id="fatture"]').count() === 1, 'la categoria scelta non mostra i suoi servizi');
   await page.locator('.orb-mode button', { hasText: 'Per attività' }).click(); await page.locator('.orb-act', { hasText: 'Avvocato' }).click();
@@ -539,7 +539,8 @@ test('home: chi torna trova per primi i suoi strumenti (preferiti, poi quelli us
   await page.goBack(); await page.waitForSelector('.tcat:not([hidden]) .intent[data-id="numeri"]');
   // la home tenuta da parte torna con i gruppi già costruiti (qui «Converti» e «Pagine»): gli altri restano da fare
   const n = await page.evaluate(() => document.querySelectorAll('*').length);
-  ok(n <= 2100 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
+  // il limite segue l'elenco: con «Evidenzia e raccogli» la home ha 58 elementi in più (scheda, scena, voce di menu)
+  ok(n <= 2160 && !page.errs.length, `al ritorno: ${n} elementi ` + page.errs.join('\n'));
 });
 test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca completa', async b => {
   const { page } = await open(b, 'desk1280');
