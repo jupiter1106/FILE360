@@ -154,17 +154,18 @@ const nonArrivato = (e, riprova) => [
   h('span', {}, e.message || 'Impossibile scaricare lo strumento.'),
   h('button', { type: 'button', class: 'btn primary', onclick: riprova }, 'Riprova'),
 ];
-export function openTool(id, preload, { fresh = false } = {}) {
+export function openTool(id, preload, { fresh = false, atteso = false } = {}) {
   const fn = TOOLS[id]?.avvio,
     codice = [fn, ...conLoStrumento(preload)],
     inArrivo = !carica.pronto(...codice),
     disegnata = inArrivo ? giaDisegnata(id) : null;
   // il codice dello strumento non è ancora arrivato (sito, prima visita, rete lenta) e la pagina non si ferma mai ad aspettare
-  // la rete. Senza un file da aprire si mostra subito il riquadro per sceglierlo, che non ha bisogno di quel codice: lo
-  // aspetta il lavoro (begin). Altrimenti la cornice, e lo strumento appena il codice c'è. Le librerie di base
-  // (LIBRERIE_DEGLI_STRUMENTI) non ritardano il disegno: si preparano mentre lo strumento è a schermo, le aspetta begin
-  const riquadroSubito = !preload && !TOOLS[id].resume && !Flow.active() && (disegnata || carica.pronto(...CON_LO_STRUMENTO));
-  if (inArrivo && !riquadroSubito) {
+  // la rete. Senza un file da aprire si mostra prima il riquadro per sceglierlo, che non ha bisogno di quel codice: lo
+  // aspetta il lavoro (begin). Da un link subito; toccando una scheda dopo 200 ms (atteso): di solito il codice arriva prima, e
+  // la cornice, più leggera, risponde al tocco 90 ms prima. Altrimenti la cornice, e lo strumento appena il codice c'è. Le
+  // librerie di base (LIBRERIE_DEGLI_STRUMENTI) non ritardano il disegno: si preparano mentre lo strumento è a schermo
+  const colRiquadro = () => !preload && !TOOLS[id].resume && !Flow.active() && (disegnata || carica.pronto(...CON_LO_STRUMENTO));
+  if (inArrivo && !((disegnata || atteso) && colRiquadro())) {
     const g = ++Stato.gen,
       t = TOOLS[id];
     runCleanups();
@@ -201,7 +202,9 @@ export function openTool(id, preload, { fresh = false } = {}) {
     montaConStati($('#main'), attesa);
     // l'attesa si vede solo se dura: di solito il modulo è pronto in poche decine di millisecondi e lo spinner sarebbe un lampo
     setTimeout(() => {
-      if (Stato.gen === g) $('#main .tool-attesa')?.removeAttribute('hidden');
+      if (Stato.gen !== g) return;
+      if (colRiquadro()) openTool(id, preload, { fresh, atteso: true });
+      else $('#main .tool-attesa')?.removeAttribute('hidden');
     }, 200);
     // senza rete il codice non arriva: al posto dell'attesa infinita, il motivo e «Riprova» (la Home resta in alto a sinistra)
     carica(...codice).then(
