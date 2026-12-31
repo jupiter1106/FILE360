@@ -19,11 +19,7 @@ export const VERSIONI = [
     nome: 'Il tablet si apre',
     data: '2026-12-31',
     punti: [
-      [
-        'meglio',
-        'Con il tablet di traverso la pagina occupa circa metà dello schermo: prima, in Modifica e Oscura, ne aveva meno di un quinto.',
-        ['modifica', 'annota', 'oscura', 'misure'],
-      ],
+      ['meglio', 'Con il tablet di traverso la pagina occupa circa metà dello schermo; prima, in Oscura, solo un ottavo.', ['modifica', 'oscura']],
       ['nuovo', 'Sul tablet tocca il numero della pagina per vedere tutte le pagine in piccolo, e toccalo di nuovo per nasconderle.', ['annota', 'firme']],
       ['meglio', 'Sul tablet Modifica ha i comandi in cinque schede, come sul telefono. Preferiti e segnalazioni sono nel menu «⋯».', 'modifica'],
       ['meglio', 'Chi usa il lettore di schermo o la tastiera trova titoli in ordine e può scorrere ogni riquadro, in tutte le sezioni.'],
