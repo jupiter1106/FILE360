@@ -92,7 +92,15 @@ export function modificaAggiunte(md) {
         ))
           out.addPage(cp);
     }
+    const img = {};
+    for (const it of trovati.flatMap(g => g.its))
+      if (it.type === 'img') {
+        const { file } = md.imgStore.get(it.img);
+        img[it.img] ||= { type: file.type, name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+      }
     return {
+      its: JSON.stringify(trovati.map(g => g.its)),
+      img,
       pdf: await saveDoc(out),
       N,
       gruppi: trovati.map(({ i, x0, y0, x1, y1 }) => ({ i, W: misure[i].dw, H: misure[i].dh, x0, y0, x1, y1 })),

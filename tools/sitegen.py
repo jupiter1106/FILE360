@@ -136,14 +136,18 @@ def make_site(ROOT: pathlib.Path, html: str, out: pathlib.Path, csp_parts, site_
 
     # 3. configurazione del sito: prima di ogni altro script (scritta nella pagina, con la sua impronta)
     # la proposta di installazione può arrivare prima del codice dell'app: la si tiene per il pulsante «Installa l'app»
+    # gli indirizzi dei file, che cambiano a ogni compilazione, stanno in un blocco di dati (la CSP non lo guarda): lo script è
+    # sempre uguale, e così la sua impronta. Prima ogni modifica al codice cambiava vercel.json, e due lavori paralleli si scontravano lì
     cfg = ("window.OFFICINA_ENV='site';window.OFFICINA_BASE=location.origin+'/';window.OFFICINA_PWA=1;"
            "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e});"
-           f"window.OFFICINA_PDFWORKER={json.dumps(pdfworker)};window.OFFICINA_LIBS={json.dumps(libs)};window.OFFICINA_DATA={json.dumps(data)};"
-           f"window.OFFICINA_MODULI={json.dumps({'sottofondo': [url_m(n) for n in man['sottofondo']], 'strumenti': [url_m(n) for n in man['strumenti']]}, separators=(',', ':'))};"
-           + (f"window.OFFICINA_SITE={json.dumps(site_url.rstrip('/') + '/')};" if site_url else '')
-           + (f"window.OFFICINA_MAPPA={json.dumps(mappa)};" if mappa else ''))
+           "Object.assign(window,JSON.parse(document.getElementById('indirizzi').textContent));")
+    indirizzi = {'OFFICINA_PDFWORKER': pdfworker, 'OFFICINA_LIBS': libs, 'OFFICINA_DATA': data,
+                 'OFFICINA_MODULI': {'sottofondo': [url_m(n) for n in man['sottofondo']], 'strumenti': [url_m(n) for n in man['strumenti']]}}
+    if site_url: indirizzi['OFFICINA_SITE'] = site_url.rstrip('/') + '/'
+    if mappa: indirizzi['OFFICINA_MAPPA'] = mappa
+    dati_cfg = json.dumps(indirizzi, separators=(',', ':')).replace('<', '\\u003c')
     hashes.append(sha256_b64(cfg))
-    head_extra = (f'<script>{cfg}</script>\n<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#5B2EFF">'
+    head_extra = (f'<script type="application/json" id="indirizzi">{dati_cfg}</script><script>{cfg}</script>\n<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#5B2EFF">'
                   '<link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="icon" href="/icons/icon-192.png" type="image/png">\n')
     html = re.sub(r'(<meta charset="utf-8"\s*/?>)', lambda m: m.group(1) + '\n' + head_extra, html, count=1)
     html = html.replace('<link rel="icon" href="data:,">', '')

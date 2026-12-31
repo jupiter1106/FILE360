@@ -33,6 +33,8 @@ let avviso = null, // { testo, azioni, icona, v, fine }: resta anche se intanto 
    Senza azioni la dice solo a chi usa un lettore di schermo: gli altri vedono il passaggio acceso. Se la riga non si vede
    (una finestra aperta, un file che non è un PDF) la conferma torna in basso, come tutti gli avvisi. */
 export function annuncia(testo, azioni = [], ms = 8000, icona = 'check') {
+  // ritoccando una ricetta il PDF è di prova: niente da scaricare, e il posto serve a «Metti nella ricetta»
+  if (docAttivo.S?.ricetta) azioni = [];
   if (!viva?.el.getClientRects().length || OPEN_MODALS.size)
     return azioni.length
       ? toastActions(
@@ -74,6 +76,9 @@ export function pila(vaiA, guarda, storia) {
       },
       'Rifai su altri PDF',
     ),
+    // si sta ritoccando una ricetta (altri-file/ritocca.js): da qui si torna a lei
+    torna = si => () => carica('ritorno').then(m => m.ritorno(si)),
+    diRicetta = h('span', { class: 'sl-pila-ric', style: { display: 'none', flex: 'none', alignItems: 'center', gap: '6px' } }),
     el = h(
       'div',
       {
@@ -87,6 +92,7 @@ export function pila(vaiA, guarda, storia) {
       conferma,
       tutti,
       altri,
+      diRicetta,
     );
   /* un passaggio tagliato dal bordo sfuma, e i suoi pulsanti a metà non si vedono: si scorre, o ci si arriva col Tab */
   const bordi = () => {
@@ -188,10 +194,10 @@ export function pila(vaiA, guarda, storia) {
       cambio = S.rifare?.di;
     const firma =
       l.map(v => `${S.versions.indexOf(v)}${v.label}${Flow.siCambia(v)}${v.controlla || ''}`).join('|') +
-      `#${n}#${cambio?.label}#${largo.matches}${stretto.matches}`;
+      `#${n}#${cambio?.label}#${!!S.ricetta}#${largo.matches}${stretto.matches}`;
     if (firma === visto) return;
     visto = firma;
-    const si = l.length > 1,
+    const si = l.length > 1 || !!S.ricetta,
       tel = stretto.matches;
     Object.assign(el.style, {
       display: si ? 'flex' : 'none',
@@ -204,7 +210,7 @@ export function pila(vaiA, guarda, storia) {
       [largo.matches ? 'borderBottom' : 'borderTop']: '0',
     });
     el.closest('.tool')?.toggleAttribute('data-pila', si);
-    fermi.style.display = tel ? 'flex' : 'none';
+    fermi.style.display = tel && !S.ricetta ? 'flex' : 'none';
     fermi.replaceChildren(
       ...(si && tel
         ? [bottone('undo', 'Annulla', storia.annulla, null, 44), n < l.length - 1 ? bottone('redo', 'Ripeti', storia.ripeti, null, 44) : null].filter(Boolean)
@@ -263,7 +269,9 @@ export function pila(vaiA, guarda, storia) {
               i && Flow.siCambia(v) && cambio !== v ? bottone('edit', `Cambia «${v.label}»`, () => passaggi().then(P => P.cambia(v))) : null,
               i
                 ? cambio === v
-                  ? bottone('undo', 'Lascia com’era', () => passaggi().then(P => P.lascia()))
+                  ? S.ricetta
+                    ? null
+                    : bottone('undo', 'Lascia com’era', () => passaggi().then(P => P.lascia()))
                   : bottone(
                       'x',
                       `Togli «${v.label}»`,
@@ -277,6 +285,13 @@ export function pila(vaiA, guarda, storia) {
         .filter(Boolean),
     );
     (tel ? lista : el).append(tutti, altri);
+    if (S.ricetta) for (const x of [tutti, altri]) x.remove();
+    diRicetta.style.display = S.ricetta ? 'flex' : 'none';
+    diRicetta.replaceChildren(
+      tel ? bottone('x', 'Lascia com’era', torna(false), null, 44) : h('button', { type: 'button', class: 'btn sm', onclick: torna(false) }, 'Lascia com’era'),
+      h('button', { type: 'button', class: 'btn sm primary', onclick: torna(true) }, 'Metti nella ricetta'),
+    );
+    el.append(diRicetta);
     nota();
   };
   viva = { el, nota };

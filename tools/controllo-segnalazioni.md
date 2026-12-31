@@ -50,9 +50,9 @@ Per la pubblicazione ha scelto «Pubblica sempre»: se tutte le prove passano, s
       - «verdi solo da sole» nella riga finale vuol dire che una prova è caduta mentre le altre giravano ed è passata rifatta da sola. Conta come verde, ma riportalo nel registro.
       - Se è rossa per colpa della correzione, sistemala e ripeti, al massimo due volte.
       - Se resta rossa, non pubblicare. Apri la PR senza unirla, scrivi nel registro l'esito `pr-in-attesa` e avvisa.
-   2. Aggiungi un punto in `src/app/versioni.js` (in cima a VERSIONI), nella versione corrente o in una nuova versione di correzione (per esempio 2.7.1), con una frase semplice su cosa ora funziona.
+   2. Scrivi la nota di versione in un file nuovo di `src/note/` (`node tools/build/note.js nuova <nome-file>`, con `"piccola": true` per una correzione; regole in `src/note/LEGGIMI.md`), con una frase semplice su cosa ora funziona.
    3. Dopo `python3 build.py --sito`, rigenera `python3 tools/vercel_json.py` (il sito compilato non va più in git: lo compila Vercel).
-      - Nel commit va `vercel.json`: se è vecchio la build di Vercel fallisce e resta online la versione precedente.
+      - Se `python3 tools/vercel_json.py` cambia `vercel.json` (succede solo toccando la CSP, i rinvii o gli script in linea) va nel commit: se è vecchio la build di Vercel fallisce.
    4. Fai commit e push del ramo, apri la PR verso `main` e uniscila.
       - Alla fine del corpo della PR metti la riga «🤖 Generated with [Claude Code](https://claude.com/claude-code)».
       - Nel corpo non mettere mai testi o dati delle segnalazioni.

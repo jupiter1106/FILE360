@@ -1,6 +1,6 @@
 {
  "data": "2026-12-31",
- "commit": "2.77",
+ "commit": "nota evidenzia-raccogli",
  "motivo": "Strumento nuovo «Evidenzia e raccogli»: la pagina da evidenziare, il documento accanto, il ripasso e la finestra delle frasi hanno 130 regole loro, che arrivano solo con lo strumento (main ne aveva 4.580, l’obiettivo della fase 3 resta 4.716). Solo «stile.regole»: 4.492 → 4.710",
  "macchina": "4 processori, linux",
  "giri": 0,

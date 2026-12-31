@@ -23,10 +23,10 @@ const FOGLI = { uniform: ['a4', 'a3', 'a5', 'letter', 'common'], nup: ['a4', 'a3
 const DA_RICORDARE_IMP =
   'paper orient fit grow keepSame margini n order border sig gutter toFold mType bind duplex pad cropSame pscale pct overlap marks'.split(' ');
 export async function startImpagina(stage, files, tool, opt = {}) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages;
-  const sizes = await withBusy('Lettura delle pagine…', () => misurePagine(doc.bytes));
+  const sizes = await withBusy('Lettura delle pagine…', () => misurePagine(doc.bytes), { apre: true });
   const mixed = new Set(sizes.map(s => Math.round(Math.min(s.w, s.h) / 6) + 'x' + Math.round(Math.max(s.w, s.h) / 6))).size > 1;
   const doubles = sizes.filter(s => s.w > s.h * 1.1).length;
   // il modo più probabile, dal documento: formati misti → uniforma; scansioni a doppia pagina → dividi

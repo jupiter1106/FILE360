@@ -1,4 +1,4 @@
-import { aggiunte, conAggiunte } from './aggiunte.js';
+import { aggiunte, conAggiunte, elementiSu } from './aggiunte.js';
 import { openPdf, parallelSlots, parseRanges, rangesText } from '../attrezzi-pdf.js';
 import { carica, fmtSize, plural, stripExt } from '../avvio.js';
 import { Busy } from '../lavori.js';
@@ -11,6 +11,14 @@ import { OCR_QUALITY, makeOcrWorker } from '../ocr-motore.js';
 
 const comandi = () => carica('Comandi').then(m => m.Comandi);
 const fileDi = f => new File([f.bytes], f.nome, { type: 'application/pdf' });
+// un file scelto, aperto: { nome, base, bytes, … }, com'è per gli strumenti: ciò che è scritto nei campi del modulo sta nella pagina
+export async function aprine(file) {
+  const d = await openPdf(file);
+  d.pdfjs.destroy();
+  const { campiInTesto } = await carica('campiInTesto'),
+    r = await campiInTesto(d.bytes).catch(() => null);
+  return { nome: d.name || file.name, base: stripExt(file.name), bytes: r?.bytes || d.bytes, k: 0, fatti: [], note: [], oscurato: null };
+}
 async function conPdf(f, fa) {
   const d = await openPdf(fileDi(f));
   try {
@@ -56,7 +64,7 @@ const pagineDette = (testo, N) => {
   const l = pagineSu(testo, N, 1e6);
   return l === '1-1000000' ? '' : l === '1000000' ? 'solo l’ultima pagina' : `pagine ${l.replace(/, 1000000$/, ' e ultima').replace(/-1000000$/, '-fine')}`;
 };
-const quante = f => conPdf(f, d => d.numPages);
+export const quante = f => conPdf(f, d => d.numPages);
 const NON_CI_SONO = 'non ha le pagine scelte';
 
 /* ---------- numeri, filigrana, compressione, PDF/A: si rifanno come nella pila ---------- */
@@ -70,21 +78,57 @@ function conScelte(v, N) {
     dati: { passo, N, nome: stripExt(v.name) },
   };
 }
-const scelte = ({ passo, N, nome }) => ({
+// le stesse scelte su un file di M pagine; null: non ha quelle pagine
+export function passoSu({ passo, N, nome }, f, M) {
+  const o = passo.opz,
+    campo = campoPagine(o),
+    opz = {};
+  if (campo && !(opz[campo] = pagineSu(o[campo], N, M))) return null;
+  // il nome del documento in testa alle pagine è quello di ogni file
+  if (o?.header && o.hText === nome) opz.hText = f.base;
+  return Object.keys(opz).length ? { ...passo, opz: { ...o, ...opz } } : passo;
+}
+const scelte = dati => ({
   async fai(f) {
-    const o = passo.opz,
-      campo = campoPagine(o);
-    let p = passo;
-    if (campo) {
-      const l = pagineSu(o[campo], N, await quante(f));
-      if (!l) return { niente: NON_CI_SONO };
-      p = { ...p, opz: { ...o, [campo]: l } };
-    }
-    // il nome del documento in testa alle pagine è quello di ogni file
-    if (o?.header && o.hText === nome) p = { ...p, opz: { ...p.opz, hText: f.base } };
-    return (await comandi()).rifai(f.bytes, p, f.nome);
+    const p = passoSu(dati, f, campoPagine(dati.passo.opz) ? await quante(f) : 0);
+    return p ? (await comandi()).rifai(f.bytes, p, f.nome) : { niente: NON_CI_SONO };
   },
 });
+/* quante pagine deve avere un documento perché ritoccandolo il passaggio resti quello (ritocca.js): ci devono essere tutte le
+   pagine su cui lavora, e una in più dove «pagina 3» non va confusa con «l'ultima». coda: «dalla 5 in poi» conta come una */
+function bastano(l, N, coda) {
+  const s = new Set(l);
+  let a = N + 1;
+  while (s.has(a - 1)) a--;
+  if (a === 1) return N > 1 ? 2 : 1;
+  const ultima = a <= N,
+    prima = coda && ultima ? a : N;
+  return Math.max(...l.filter(n => n < prima).map(n => n + 1), coda && a < N ? a + 1 : 1, ultima ? 2 : 1);
+}
+const numeri = (t, N) => {
+  try {
+    return parseRanges(t, N).flat();
+  } catch {
+    return [];
+  }
+};
+const SERVONO = {
+  scelte({ passo, N }) {
+    const campo = campoPagine(passo.opz);
+    if (passo.pagine?.k === 'lista') return Math.max(...(passo.pagine.t.match(/\d+/g) || [1]).map(Number));
+    return campo ? bastano(numeri(passo.opz[campo], N), N, true) : 1;
+  },
+  ocr: ({ st, N }) => (st.range === 'range' ? bastano(numeri(st.rangeText, N), N, true) : 1),
+  impagina: ({ st, N }) => (st.seq ? N : 1),
+  pagine: ({ prime, coda, girate }) => Math.max(1, ...prime, ...girate.map(([n]) => n)) + coda + (prime.length || coda ? 1 : 0),
+  aggiunte: ({ gruppi, N }) =>
+    bastano(
+      gruppi.map(g => g.i + 1),
+      N,
+      false,
+    ),
+};
+export const pagineCheServono = p => SERVONO[p.tipo]?.(p.dati) || 1;
 
 /* ---------- OCR, Impagina, Migliora ---------- */
 const conOcr = (v, N) => {
@@ -115,13 +159,13 @@ const ocr = ({ st: s, N }) => {
   };
 };
 const conImpagina = (v, N) => ({ tipo: 'impagina', che: '', dati: { st: JSON.parse(v.stato.state), N } });
+// le pagine tolte o spostate dentro «Impagina», e poi quelle che qui non c'erano
+export const impaginaSu = ({ st: { seq, ...st }, N }, M) =>
+  seq ? { ...st, seq: [...seq.filter(p => p < M), ...Array.from({ length: Math.max(0, M - N) }, (_, i) => N + i)] } : st;
 const impagina = ({ st: { seq, ...st }, N }) => ({
   async fai(f) {
     const { rifaiImpagina } = await carica('rifaiImpagina'),
-      // le pagine tolte o spostate dentro «Impagina», e poi quelle che qui non c'erano
-      M = await quante(f),
-      l = seq && [...seq.filter(p => p < M), ...Array.from({ length: Math.max(0, M - N) }, (_, i) => N + i)],
-      r = await rifaiImpagina(f.bytes, l ? { ...st, seq: l } : st, { avanza: x => Busy.set(x) });
+      r = await rifaiImpagina(f.bytes, impaginaSu({ st: { seq, ...st }, N }, await quante(f)), { avanza: x => Busy.set(x) });
     return r.bytes ? { bytes: r.bytes } : { niente: 'le pagine erano già così' };
   },
 });
@@ -259,7 +303,26 @@ const pagine = ({ prime, coda, uguale, girate, contrario }) => ({
 const FAI = { scelte, ocr, impagina, migliora, oscura, pagine, aggiunte };
 // un passaggio con le sue funzioni, appena preparato o ripreso da una ricetta
 export const pronto = p => ({ ...p, ...FAI[p.tipo](p.dati, p) });
+export const TIPI = Object.keys(FAI);
 const CON_STATO = { ocr: conOcr, impagina: conImpagina, migliora: conMigliora, oscura: conOscura };
+/* un passaggio di una ricetta come se lo si fosse fatto adesso su f, che ha M pagine: quello che serve alla matita per riaprirlo
+   → { passo } | { stato } | { comando } | {} (le pagine: si guarda che cosa è cambiato) */
+export async function comeFatto({ tipo, label, dati }, f, M) {
+  const stato = s => ({ stato: { state: JSON.stringify(s), vivo: null } });
+  if (tipo === 'scelte') {
+    const { fai } = dati.passo;
+    if (fai === 'ocr') return stato({});
+    return ['numeri', 'filigrana', 'viaFiligrana', 'comprimi', 'pdfa'].includes(fai)
+      ? { passo: passoSu(dati, f, M) }
+      : { comando: { titolo: label, ...dati.passo } };
+  }
+  if (tipo === 'ocr') return stato({ ...dati.st, rangeText: dati.st.range === 'range' ? pagineSu(dati.st.rangeText, dati.N, M) : `1-${M}` });
+  if (tipo === 'impagina') return stato(impaginaSu(dati, M));
+  if (tipo === 'migliora') return stato(dati.st);
+  if (tipo === 'oscura') return stato({ aree: f.oscurato.aree, st: f.oscurato.st });
+  if (tipo === 'aggiunte') return { stato: await elementiSu(dati, f.bytes) };
+  return {};
+}
 const PERCHE = {
   modifica: 'i testi cambiati sono di questo documento (si ripete ciò che aggiungi: logo, timbro, scritte)',
   moduli: 'i campi stanno in un punto di questo documento',
@@ -283,7 +346,7 @@ export async function preparaPassi(l) {
     } catch (e) {
       console.warn('passaggio da ripetere', v.label, e);
     }
-    if (p?.tipo) si.push(pronto({ label: v.label, tool: v.tool, ...p }));
+    if (p?.tipo) si.push(Object.assign(pronto({ label: v.label, tool: v.tool, ...p }), { di: v }));
     else no.push({ label: v.label, perche: p?.perche || PERCHE[v.tool] || 'non ricordo più le scelte: rifallo e riprova' });
   }
   return { si, no };

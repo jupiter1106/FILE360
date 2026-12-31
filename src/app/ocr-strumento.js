@@ -34,7 +34,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
   let file = files[0];
   if (isImage(file)) file = await withBusy('Preparazione dell’immagine…', () => imagesToPdfFile([file], stripExt(file.name) + '.pdf'));
   if (!file) throw new Error('Immagine non leggibile');
-  const doc = await withBusy('Apertura del documento…', () => openPdf(file));
+  const doc = await withBusy('Apertura del documento…', () => openPdf(file), { apre: true });
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const N = doc.numPages,
     LANGS = OCR_LANGS;
@@ -798,19 +798,23 @@ export function batchMain(rows, title) {
 // apre i PDF (e le foto, ognuna come PDF a sé); i file illeggibili vengono segnalati e saltati
 export async function batchOpenPdfs(files) {
   const docs = [];
-  await withBusy('Apertura dei file…', async () => {
-    for (const [i, f0] of files.entries()) {
-      Busy.set(i / files.length, f0.name);
-      try {
-        const f = isImage(f0) ? await imagesToPdfFile([f0], stripExt(f0.name) + '.pdf') : f0;
-        const d = await openPdf(f);
-        if (d) docs.push(d);
-        else toast(`${f0.name}: impossibile aprire il file`, 'error');
-      } catch (e) {
-        toast(`${f0.name}: ${e.message}`, 'error');
+  await withBusy(
+    'Apertura dei file…',
+    async () => {
+      for (const [i, f0] of files.entries()) {
+        Busy.set(i / files.length, f0.name);
+        try {
+          const f = isImage(f0) ? await imagesToPdfFile([f0], stripExt(f0.name) + '.pdf') : f0;
+          const d = await openPdf(f);
+          if (d) docs.push(d);
+          else toast(`${f0.name}: impossibile aprire il file`, 'error');
+        } catch (e) {
+          toast(`${f0.name}: ${e.message}`, 'error');
+        }
       }
-    }
-  });
+    },
+    { apre: true },
+  );
   if (!docs.length) throw new Error('Nessun file leggibile');
   return docs;
 }

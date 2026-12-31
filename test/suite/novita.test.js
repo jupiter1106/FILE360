@@ -23,6 +23,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.evaluate(() => file360.Novita.controlla()); await page.waitForTimeout(400);
     ok(!(await page.locator('.nv-pop').count()), 'le novità si ripresentano'); await ctx.close();
   });
+  await prova('note di lavori diversi: il numero lo dà la data, e chi arriva con una data vecchia viene fermato', async () => {
+    const N = require('../../tools/build/note.js'), nota = (file, ora, altro) => ({ file, nome: file, quando: `2027-01-02T${ora}:00+01:00`, punti: [], ...altro });
+    const a = nota('a.json', '10:00'), c = nota('c.json', '11:00', { piccola: true }), d = nota('d.json', '12:00'), num = L => N.numera(L, '2.75').map(n => n.file[0] + n.v).join(' ');
+    ok(num([d, c, a]) === 'a2.76 c2.76.1 d2.77' && num([d, a, c]) === num([a, c, d]), num([d, c, a]));
+    ok(!N.spostate([a, c, d], [a, c]).length && N.spostate([a, c, d], [d]).length === 1, 'numeri già pubblicati');
+    ok(/T\d\d:\d\d:\d\d\+01:00$/.test(N.adesso(new Date('2026-12-31T23:30:00Z'))) && N.adesso(new Date('2026-07-01T23:30:00Z')) === '2026-07-02T01:30:00+02:00', N.adesso());
+    let e = ''; try { N.leggi('x.json', '{"v":"2.80","nome":"x","quando":"2027-01-02T10:00:00+01:00","punti":[["nuovo","y"]]}'); } catch (x) { e = x.message; }
+    ok(/il numero lo dà la build/.test(e), 'numero scritto a mano accettato');
+  });
   await prova('note di rilascio: ogni punto è [nuovo|meglio|corretto, frase ≤180 caratteri, strumento esistente]', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(800);
     const err = await page.evaluate(async () => {

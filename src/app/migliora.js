@@ -137,23 +137,27 @@ function bitmapCanvas(bmp) {
 
 export async function startMigliora(stage, files) {
   /* le pagine: foto (una per file, o più per HEIC/TIFF) e pagine dei PDF */
-  const pages = await withBusy('Lettura dei file…', async () => {
-    const out = [];
-    for (const [i, f] of files.entries()) {
-      Busy.set(i / files.length, f.name);
-      const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-      if (isPdf) {
-        const d = await openPdf(f);
-        for (let p = 1; p <= d.numPages; p++) out.push({ kind: 'pdf', doc: d, p, name: `${d.name} · p. ${p}`, file: d.base, rot: 0, crop: null });
-      } else {
-        const frames = await decodeImageFile(f);
-        frames.forEach((fr, k) =>
-          out.push({ kind: 'img', fr, name: frames.length > 1 ? `${f.name} · ${k + 1}` : f.name, file: stripExt(f.name), rot: 0, crop: null }),
-        );
+  const pages = await withBusy(
+    'Lettura dei file…',
+    async () => {
+      const out = [];
+      for (const [i, f] of files.entries()) {
+        Busy.set(i / files.length, f.name);
+        const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+        if (isPdf) {
+          const d = await openPdf(f);
+          for (let p = 1; p <= d.numPages; p++) out.push({ kind: 'pdf', doc: d, p, name: `${d.name} · p. ${p}`, file: d.base, rot: 0, crop: null });
+        } else {
+          const frames = await decodeImageFile(f);
+          frames.forEach((fr, k) =>
+            out.push({ kind: 'img', fr, name: frames.length > 1 ? `${f.name} · ${k + 1}` : f.name, file: stripExt(f.name), rot: 0, crop: null }),
+          );
+        }
       }
-    }
-    return out;
-  });
+      return out;
+    },
+    { apre: true },
+  );
   if (!pages.length) throw new Error('Nessuna pagina da migliorare');
   const photos = pages.some(p => p.kind === 'img');
   const st = { mode: 'color', crop: photos, deskew: true, orient: photos, size: 'a4', quality: 'light', output: 'one' };

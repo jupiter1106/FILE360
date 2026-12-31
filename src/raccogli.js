@@ -93,22 +93,28 @@ export async function startRaccogli(stage, files) {
     if (!S.docs.includes(d)) S.docs.push(d);
     return d;
   }
-  const primo = await withBusy(files.length > 1 ? 'Apertura dei documenti…' : 'Apertura del documento…', async () => {
-    const falliti = [];
-    for (const [i, f] of files.entries()) {
-      if (files.length > 1) Busy.set(i / files.length, f.name);
-      try {
-        await apriFile(f);
-      } catch (e) {
-        if (files.length === 1) throw e;
-        console.warn(e);
-        falliti.push(f.name);
+  // un PDF si apre senza aspettare il codice degli altri strumenti; gli altri formati passano prima dalla conversione
+  const soloPdf = l => ({ apre: l.every(f => /\.pdf$/i.test(f.name)) });
+  const primo = await withBusy(
+    files.length > 1 ? 'Apertura dei documenti…' : 'Apertura del documento…',
+    async () => {
+      const falliti = [];
+      for (const [i, f] of files.entries()) {
+        if (files.length > 1) Busy.set(i / files.length, f.name);
+        try {
+          await apriFile(f);
+        } catch (e) {
+          if (files.length === 1) throw e;
+          console.warn(e);
+          falliti.push(f.name);
+        }
       }
-    }
-    if (falliti.length && S.docs.length) toast(`Non sono riuscito ad aprire: ${falliti.join(', ')}`, 'error');
-    if (!S.docs.length) throw new Error('Nessuno di questi file si può aprire qui.');
-    return S.docs[0];
-  });
+      if (falliti.length && S.docs.length) toast(`Non sono riuscito ad aprire: ${falliti.join(', ')}`, 'error');
+      if (!S.docs.length) throw new Error('Nessuno di questi file si può aprire qui.');
+      return S.docs[0];
+    },
+    soloPdf(files),
+  );
   if (!primo) throw withBusy.last || new Error('Impossibile aprire il file');
   S.d = primo.id;
 
@@ -891,10 +897,14 @@ export async function startRaccogli(stage, files) {
   async function aggiungi(l) {
     if (!l.length) return;
     let ultimo = null;
-    await withBusy(l.length > 1 ? 'Apertura dei file…' : 'Apertura del file…', async () => {
-      for (const f of l) ultimo = await apriFile(f);
-      return true;
-    });
+    await withBusy(
+      l.length > 1 ? 'Apertura dei file…' : 'Apertura del file…',
+      async () => {
+        for (const f of l) ultimo = await apriFile(f);
+        return true;
+      },
+      soloPdf(l),
+    );
     if (!ultimo || !vivo) return;
     pannello.compilaCitazione(ultimo);
     ultimo.L.indice.attesa.then(() => vivo && aggiorna());
