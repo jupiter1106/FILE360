@@ -16,6 +16,7 @@ import { modificaFlusso } from './modifica/flusso.js';
 import { modificaGesti } from './modifica/gesti.js';
 import { modificaLettura } from './modifica/lettura.js';
 import { modificaMiniature } from './modifica/miniature.js';
+import { modificaOggetti } from './modifica/oggetti.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaRipresa } from './modifica/ripresa.js';
 import { modificaScansioni } from './modifica/scansioni.js';
@@ -47,6 +48,7 @@ export async function startEdit(stage, files) {
   modificaSelezione(md);
   modificaScrittura(md);
   modificaGesti(md);
+  modificaOggetti(md);
   modificaFlusso(md);
   modificaPagine(md);
   modificaIndietro(md);

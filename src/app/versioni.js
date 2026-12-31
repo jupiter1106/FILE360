@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.70',
+    v: '2.71',
     nome: 'La diapositiva prima di convertire',
     data: '2026-12-31',
     punti: [
@@ -35,6 +35,25 @@ export const VERSIONI = [
       ],
       ['corretto', 'Nelle presentazioni i numeri delle tabelle strette non vanno più a capo e il testo delle copertine non è più doppio.', 'pdfppt'],
       ['corretto', 'Le presentazioni PowerPoint fatte con altri programmi si aprono anche appena entri nel sito.'],
+    ],
+  },
+  {
+    v: '2.70',
+    nome: 'Il testo che chiude il buco',
+    data: '2026-12-31',
+    punti: [
+      [
+        'meglio',
+        'In Modifica, se cancelli o accorci un paragrafo del PDF, il testo sotto sale a chiudere il buco, come in Word. Anche unendo due paragrafi con Backspace.',
+        'modifica',
+      ],
+      [
+        'nuovo',
+        'In Modifica le immagini e le tabelle fra i paragrafi scendono e salgono con il testo e, se non ci stanno, passano intere alla pagina dopo.',
+        'modifica',
+      ],
+      ['meglio', 'In Modifica la pagina aggiunta in fondo ha anche le linee e le cornici dell’intestazione e del piè di pagina.', 'modifica'],
+      ['corretto', 'In Modifica, con un logo in alto, la pagina aggiunta non fa più ricomparire doppio il testo della pagina da cui è copiata.', 'modifica'],
     ],
   },
   {

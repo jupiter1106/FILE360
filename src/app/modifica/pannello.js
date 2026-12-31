@@ -621,7 +621,35 @@ export function modificaPannello(md) {
             ),
           ),
         );
-      else if (it && it.type !== 'cover') {
+      else if (it?.type === 'pdfobj') {
+        const cosa = it.tab ? 'Tabella' : 'Immagine';
+        kids.push(
+          h('div', { class: 'sec-t' }, cosa + ' del documento'),
+          h(
+            'div',
+            { class: 'hint' },
+            it.del
+              ? 'Tolta dalla pagina: il testo sotto è salito al suo posto.'
+              : 'Scende e sale con il testo, e se non ci sta passa intera alla pagina dopo. Trascinala per spostarla.',
+          ),
+          it.del
+            ? null
+            : h(
+                'button',
+                {
+                  class: 'btn sm',
+                  onclick: () => {
+                    md.togliOggetto(it);
+                    md.commit();
+                    md.render();
+                    drawProps();
+                  },
+                },
+                ic('trash', 15),
+                'Togli dalla pagina',
+              ),
+        );
+      } else if (it && it.type !== 'cover') {
         // un'immagine si ritaglia (sempre dall'originale) e torna intera
         if (it.type === 'img')
           kids.push(
@@ -663,6 +691,9 @@ export function modificaPannello(md) {
       if (!it.srcs?.length) md.selId = null;
     } else if (it.type === 'scanobj') {
       it.del = true;
+    } else if (it.type === 'pdfobj') {
+      // (il testo sotto sale al suo posto)
+      md.togliOggetto(it);
     } else {
       md.removeItem(it.id);
       md.selId = null;
@@ -671,7 +702,7 @@ export function modificaPannello(md) {
     md.render();
     drawProps();
   };
-  const copiabile = it => !!it && !['scanobj', 'crop', 'mask', 'cover'].includes(it.type) && !(it.type === 'text' && it.srcs?.length);
+  const copiabile = it => !!it && !['scanobj', 'pdfobj', 'crop', 'mask', 'cover'].includes(it.type) && !(it.type === 'text' && it.srcs?.length);
   function incollaElemento(src, img) {
     const pi = md.viewer.page - 1,
       it = JSON.parse(JSON.stringify(src));
@@ -992,6 +1023,7 @@ export function modificaPannello(md) {
       } catch (e) {
         console.warn('linee della tabella', e);
       }
+    await md.togliDalPosto(out, ti, i);
     return applyTextItems(out, ti, i);
   }
   // gli elementi che non sono testo (forme, immagini, evidenziature, firme…) della pagina i, ancora da disegnare
@@ -1048,7 +1080,8 @@ export function modificaPannello(md) {
           borderWidth: it.stroke,
           color: it.fill ? hexToRgb(it.color) : undefined,
         });
-      } else if (it.type === 'scanobj') {
+      } else if (it.type === 'pdfobj') await md.disegnaOggetto(out, page, T, rot, it, embeddedImgs);
+      else if (it.type === 'scanobj') {
         const C = md.objCuts.get(it.key)?.P;
         if (!C) continue;
         if (C.erase && it.pi0 == null) {
