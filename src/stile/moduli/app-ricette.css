@@ -30,13 +30,12 @@
 .chip.rc-t{display:flex;flex-direction:column;gap:5px;white-space:normal;text-align:left;}
 .rc-t-h{display:flex;align-items:center;gap:7px}
 .rc-t-h b{flex:1}
-.rc-t-use{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700}
 .rc-t-s{font-weight:500;line-height:1.4}
 }
 @layer ds{
 .rc-tpl{margin-top:18px}
 .rc-step{border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--surface-2)}
-.rc-t-use{color:var(--sel)}
+.rc-t-use{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--sel)}
 .rc-drop{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-2);border-radius:inherit;border:2px dashed var(--hue-ink,var(--accent));background:color-mix(in oklch,var(--surface) 88%,transparent);color:var(--ink);font-size:16px;pointer-events:none}
 .rc-card.dropping .rc-drop{display:flex}
 .rc-dragging .rc-card{border-color:var(--accent-line);box-shadow:0 0 0 3px color-mix(in oklch,var(--accent) 14%,transparent)}
