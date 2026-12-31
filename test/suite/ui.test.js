@@ -2634,7 +2634,7 @@ test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» pr
   e(r.sconto, [], 'con uno sconto'); e(r.altro, [], 'colonne che non si moltiplicano'); e(r.bollo, [], 'con un bollo in mezzo');
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('OCR › revisione: i numeri dubbi si vedono con la lettura proposta; quelli spezzati tornano interi da soli; una correzione entra nel testo e non si impara', async b => {
+test('OCR › revisione: i numeri dubbi si vedono; quelli spezzati tornano interi da soli; una correzione entra nel testo e non si impara', async b => {
   const { page } = await open(b, 'w320'); const F = require('path').join(__dirname, '..', 'bench', 'tools', 'seconda-fax-conto.pdf');
   await page.evaluate(() => { location.hash = 'ocr'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
   await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
@@ -2642,12 +2642,25 @@ test('OCR › revisione: i numeri dubbi si vedono con la lettura proposta; quell
   ok(!tagliati.length, 'pulsanti tagliati a 320 px: ' + tagliati); ok(await page.locator('.modal.res textarea[aria-label]').count() === 1, 'il testo letto non ha un nome');
   ok(/numeri? da controllare/.test(await page.locator('.rv-cta').innerText()), 'i numeri dubbi non si contano');
   await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card');
-  const c = page.locator('.rv-card', { has: page.locator('.rv-forse') }).first(), da = await c.locator('.rv-in').inputValue(), a = (await c.locator('.rv-forse').innerText()).replace('Forse: ', '');
-  await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === a, 'la proposta non entra nel campo'); const fatto = [da, '7.654.321,09']; await c.locator('.rv-in').fill(fatto[1]);
+  const quale = await page.evaluate(() => [...document.querySelectorAll('.rv-card .rv-in')].findIndex(e => /\d/.test(e.value) && !/[a-z]/i.test(e.value))), c = page.locator('.rv-card').nth(quale), fatto = [await c.locator('.rv-in').inputValue(), '7.654.321,09']; await c.locator('.rv-in').fill(fatto[1]);
   await page.locator('.modal .btn.primary').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 }); await page.waitForTimeout(400);
   const testo = await page.locator('.modal.res textarea').inputValue(); ok(testo.includes(fatto[1]), `«${fatto[0]}» → «${fatto[1]}» non è nel testo`);
   ok(!/\d \d{3} \d\d\b|\d\.\d{3}, \d\d\b/.test(testo), 'un importo è rimasto spezzato: ' + (testo.match(/.*(\d \d{3} \d\d\b|\d\.\d{3}, \d\d\b).*/) || [''])[0]);
   ok(!/\d/.test(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('officina.ocr.impara') || '{}')).join(''))), 'un numero corretto è stato imparato'); ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR e PDF in Excel › una fattura scansionata con due conti sbagliati: «Rivedi» propone il numero giusto, spiega il conto e la proposta entra', async b => {
+  // nella pagina «12 × 8,30» fa 39,60 (è 99,60) e il totale è 1.081,14 (è 1.031,14): il resto torna
+  for (const [id, dev] of [['ocr', 'w320'], ['excel', 'desk1440']]) {
+    const { page } = await open(b, dev), F = require('path').join(__dirname, '..', 'bench', 'tools', 'fattura-conti.pdf');
+    await page.evaluate(i => { location.hash = i; }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
+    await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
+    await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-conto');
+    const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-conto')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse')?.textContent, c.querySelector('.rv-conto').textContent].join(' | ')));
+    ok(carte.join(' // ') === '39,60 | Forse: 99,60 | Così il conto torna: 12 × 8,30 = 99,60 // 1.081,14 | Forse: 1.031,14 | Così il conto torna: 845,20 + 185,94 = 1.031,14', `${id}: ${carte.join(' // ')}`);
+    const c = page.locator('.rv-card', { has: page.locator('.rv-forse') }).first(); await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === '99,60', id + ': la proposta non entra nel campo');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
+    ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
+  }
 });
 test('PDF in Excel › una scansione: i numeri dubbi si rivedono e la correzione finisce nella sua cella, senza rileggere la pagina', async b => {
   for (const dev of ['w320', 'desk1440']) {

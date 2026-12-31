@@ -13,6 +13,8 @@ const centesimi = v => Math.round(v * 100 + (v < 0 ? -1e-6 : 1e-6)) / 100;
 const uguali = (a, b, tol = 0.011) => Math.abs(a - b) < tol;
 const scrivi = (v, dec = 2) => v.toLocaleString('it-IT', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' });
 
+// il prezzo vero può avere più decimali di quelli scritti: il prodotto si scosta di mezzo centesimo per pezzo
+const scarto = (prodotto, letto, pezzi) => !uguali(centesimi(prodotto), letto, 0.005) && Math.abs(prodotto - letto) <= 0.0051 * Math.abs(pezzi) + 0.005;
 // quante cifre cambiano fra due numeri scritti (Levenshtein sulle sole cifre)
 function distanza(a, b) {
   a = cifre(a);
@@ -118,11 +120,13 @@ function terna(righe, col) {
           vere = 0;
         for (const r of righe) {
           const [A, B, C] = [col[a], col[b], col[c]].map(k => nella(r, k));
-          if (A?.v == null || B?.v == null || C?.v == null || !C.importo) continue;
-          tot++;
-          if (uguali(centesimi(A.v * B.v * resta(r, B, C)), C.v)) {
+          if (!A || !B || !C) continue;
+          // anche un numero scritto male («1313.67») conta, se con le sue cifre il prodotto torna
+          const [x, y, z] = [largo(A, true), largo(B), largo(C)];
+          if (A.v != null && B.v != null && C.importo) tot++;
+          if (x > 0 && y > 0 && cifre(C.t).length > 2 && uguali(centesimi(x * y * resta(r, B, C)), z)) {
             giuste++;
-            if (A.v !== 1 && B.v !== 1) vere++; // «1 × 50 = 50» non dimostra niente
+            if (x !== 1 && y !== 1) vere++; // «1 × 50 = 50» non dimostra niente
           }
         }
         if (vere >= 2 && giuste >= 3 && giuste >= tot * 0.3 && (!best || giuste > best.giuste)) best = { A: col[a], B: col[b], C: col[c], giuste };
@@ -184,6 +188,11 @@ export function controllaConti(parole, dubbi) {
   // i prezzi hanno tutti due decimali? allora uno che ne ha di meno è monco
   T.importi = righe.filter(r => nella(r, T.B)?.importo).length > righe.filter(r => nella(r, T.B)?.v != null).length * 0.7;
   T.interi = righe.every(r => !(nella(r, T.A)?.v % 1));
+  // «3 × 146,51 = 439,52»: un centesimo in meno è un arrotondamento se capita in più righe, sennò è una cifra letta male
+  const vicine = righe
+    .map(r => [T.A, T.B, T.C].map(c => nella(r, c)))
+    .filter(([A, B, C]) => A?.v != null && B?.importo && C?.importo && scarto(A.v * B.v, C.v, A.v));
+  T.tonda = vicine.length > 1 || T.giuste < 5;
   const inizio = righe.findIndex(r => nella(r, T.B)?.importo);
   const fine = righe.findLastIndex(r => [T.A, T.B, T.C].every(c => nella(r, c)?.v != null));
   const piede = righe.slice(fine + 1, fine + 9).find(r => TOTALE.test(r.testo) && r.numeri.length),
@@ -194,7 +203,10 @@ export function controllaConti(parole, dubbi) {
     ultima = -1;
   righe.forEach((r, i) => {
     let [A, B, C] = [T.A, T.B, T.C].map(k => nella(r, k));
-    const torna = () => A?.v != null && B?.v != null && C?.v != null && uguali(centesimi(A.v * B.v * resta(r, B, C)), C.v);
+    const torna = () => {
+      const g = resta(r, B, C);
+      return A?.v != null && B?.v != null && C?.v != null && uguali(centesimi(A.v * B.v * g), C.v, g < 1 || T.tonda ? 0.011 : 0.005);
+    };
     if (!torna()) [A, B, C] = [T.A, T.B, T.C].map(k => sotto(r, k, alta));
     const f = resta(r, B, C),
       scritto = (x, y, z, segno = '=') => `${x} × ${y}${f < 1 ? ` − ${String(centesimi((1 - f) * 100)).replace('.', ',')}%` : ''} ${segno} ${z}`;
@@ -245,7 +257,7 @@ export function controllaConti(parole, dubbi) {
     }
     // una colonna in mezzo (sconto) o un prezzo arrotondato: il prodotto può non tornare per un buon motivo
     const inMezzo = r.numeri.some(n => ![A, B, C].includes(n) && n.x0 > A.x1 && n.x1 < C.x0) || (f === 1 && /\d\s*%/.test(r.testo));
-    const quasi = B.importo && C.importo ? Math.abs((A.v ?? a) * B.v * f - C.v) <= 0.0051 * Math.abs(A.v ?? a) : false;
+    const quasi = B.importo && C.importo && T.interi && scarto(a * B.v * f, C.v, a) && (T.tonda || f < 1);
     // uno sconto che non si è letto: l'importo è una percentuale tonda del prodotto, o le altre righe della tabella ce l'hanno
     const parte = Math.round((c / a / b) * 100),
       sconto =
@@ -278,7 +290,7 @@ export function controllaConti(parole, dubbi) {
   return [...dubbi.filter(d => !tolti.has(d)), ...nuovi];
 }
 
-const SPORCO = /^[^\d€+(){}|-].*\d|\d[^\d.,;:€%(){}|]+$/;
+const SPORCO = /^[^\d€+()|-].*\d|\d[^\d.,;:€%()|]+$/;
 const TOTALE = /\b(totale?|imponibile|sub-?totale|I\.?V\.?A\.?|imposta)\b/i;
 
 /* sotto la tabella: imponibile, IVA (con la percentuale scritta accanto) e totale. L'imponibile giusto è quello che va d'accordo con

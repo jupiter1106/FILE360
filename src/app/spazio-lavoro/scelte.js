@@ -60,7 +60,7 @@ export function rigaScelte(ws, id, foglio, piede, apri) {
   if (!RIGA[id]) return;
   const testo = h('span', {}),
     nota = h('small', { hidden: true });
-  const riga = h('button', { type: 'button', class: 'sl-scelte', hidden: true, onclick: apri }, testo, nota, ic('right', 14));
+  const riga = h('button', { type: 'button', class: 'sl-scelte', hidden: true, onclick: apri }, testo, ' ', nota, ic('right', 14));
   let atteso = 0;
   const scrivi = () => {
     atteso = 0;
