@@ -1,5 +1,5 @@
 // Comportamenti dell'interfaccia: verificano ciò che la persona vede e può fare, non la forma del codice.
-const { diventa, chromium, open, openTool, idle, fx, finche } = require('../lib');
+const { quando, diventa, chromium, open, openTool, idle, fx, finche } = require('../lib');
 const T = []; const test = (name, fn) => T.push([name, fn]);
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
 const runTo = async (page, sel = '.scrim:not(.busy) .modal.res') => { await page.locator('.tool .btn-run').last().click(); await page.waitForSelector(sel, { timeout: 60000 }); await page.waitForTimeout(300); };
@@ -95,8 +95,7 @@ test('modifica come Word: copia formato (anche doppio clic), stili, scorciatoie 
   await page.locator('.rbtab', { hasText: 'Testo' }).click(); await page.locator('.rb[aria-label^="Copia formato"]').click();
   ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 1, 'il pennello non si accende');
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
-  await page.locator('.v-overlay .it', { hasText: 'Destinazione' }).click(); await page.waitForTimeout(300);
-  ok(await page.locator('.rb[aria-label^="Copia formato"].on').count() === 0, 'il pennello resta acceso dopo un uso');
+  await page.locator('.v-overlay .it', { hasText: 'Destinazione' }).click(); ok(await diventa(async () => await page.locator('.rb[aria-label^="Copia formato"].on').count() === 0), 'il pennello resta acceso dopo un uso');
   const d1 = await stile('Destinazione'); ok(d1.w === '700' && Math.abs(d1.sz - o.sz) < 0.6 && d1.al === 'center', 'copia formato non applicato: ' + JSON.stringify(d1));
   // Ctrl+Maiusc+C / Ctrl+Maiusc+V
   await page.keyboard.press('Escape'); await page.locator('.v-overlay .it', { hasText: 'Origine' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Control+Shift+KeyC');
@@ -164,11 +163,9 @@ test('Modifica › Da un altro file: una parte di un PDF come testo vero, un’i
   const w0 = await larga();
   await page.locator('.ed-crop').click(); await page.waitForSelector('.df-modal .df-tela'); await page.waitForTimeout(300);
   await trascina(0.02, 0.02, 0.5, 0.5);
-  await page.locator('.df-modal .btn.primary', { hasText: 'Ritaglia' }).click(); await page.waitForTimeout(600);
-  const w1 = await larga();
+  await page.locator('.df-modal .btn.primary', { hasText: 'Ritaglia' }).click(); const w1 = await quando(() => larga(), w1 => Math.abs(w1 / w0 - 0.48) < 0.06);
   ok(Math.abs(w1 / w0 - 0.48) < 0.06, `ritaglio: larga ${Math.round(w1)} su ${Math.round(w0)}`);
-  await page.locator('.ed-uncrop').click(); await page.waitForTimeout(600);
-  ok(Math.abs((await larga()) - w0) < 2, '«Immagine intera» non la riporta com’era');
+  await page.locator('.ed-uncrop').click(); ok(await diventa(async () => Math.abs((await larga()) - w0) < 2), '«Immagine intera» non la riporta com’era');
   await page.keyboard.press('Control+z'); await page.waitForTimeout(600);
   ok(Math.abs((await larga()) / w0 - 0.48) < 0.06, 'Ctrl+Z non torna al ritaglio');
   // 3. una scansione: il testo letto con l'OCR
@@ -255,7 +252,9 @@ test('home: la stellina mette lo strumento tra i preferiti, che compaiono sopra 
   const { page } = await open(b, 'desk1280');
   ok(await page.locator('.home-favs').count() === 0, 'sezione preferiti visibile senza preferiti');
   await page.locator('.orb-cat', { hasText: 'Pagine' }).click();
-  await page.locator('.tl-w[data-id="unisci"] .fav-star').click({ force: true });
+  // senza «force» il clic aspetta che la scheda abbia finito di entrare: prima, a macchina carica, cadeva accanto
+  await page.locator('.tl-w[data-id="unisci"]').hover();
+  await page.locator('.tl-w[data-id="unisci"] .fav-star').click();
   ok(await diventa(async () => await page.locator('.home-favs .hf-t[data-id="unisci"]').count() === 1, 10000), 'il preferito non compare sopra il riquadro');
   ok(await page.locator('.home-favs').count() === 1, 'sezione dei preferiti doppia');
   await page.reload(); await page.waitForSelector('.intent');
@@ -521,8 +520,7 @@ test('home Orbita: tutti i servizi (51, il numero scritto in home è quello vero
   // la frenata è dolce: dopo un quarto di secondo l'orbita gira ancora, più piano; poi si ferma
   const meta = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playbackRate);
   ok(meta > 0 && meta < .9, 'l\'orbita non rallenta gradualmente: ' + meta);
-  await page.waitForTimeout(800);
-  const fermo = await page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState);
+  const fermo = await quando(() => page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.playState), fermo => fermo === 'paused');
   ok(fermo === 'paused', 'al passaggio del mouse l\'orbita non si ferma: ' + fermo);
   await page.mouse.click(pt.x, pt.y); await page.waitForSelector('.tool .dropzone');
   ok(await page.evaluate(() => location.hash) === '#comprimi', 'la funzione in orbita non apre lo strumento');
@@ -991,18 +989,15 @@ test('Contratto: dal codice fiscale anche luogo e provincia di nascita; il Comun
 test('Contratto: un clic su un dato mancante nell’anteprima porta al suo campo; al telefono «Anteprima» e «Dati» sono a un tocco', async b => {
   { const { page } = await open(b, 'desk1440'); await ctOpen(page);
     for (const [i, path] of [[0, 'A.0.nome'], [3, 'A.0.dataN']]) {
-      await page.locator('.ct-paper mark.paper-ph').nth(i).click(); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === path, `il segnaposto ${i} non porta a ${path}`);
+      await page.locator('.ct-paper mark.paper-ph').nth(i).click(); ok(await diventa(async () => await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === path), `il segnaposto ${i} non porta a ${path}`);
     }
-    await page.locator('.ct-paper mark.paper-ph', { hasText: 'importo' }).first().click(); await page.waitForTimeout(400);
-    ok(await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === 'can.mensile', 'l’importo non porta al canone');
+    await page.locator('.ct-paper mark.paper-ph', { hasText: 'importo' }).first().click(); ok(await diventa(async () => await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === 'can.mensile'), 'l’importo non porta al canone');
     await page.evaluate(() => { try { localStorage.removeItem('officina-contratto'); } catch { } }); }
   { const { page } = await open(b, 'iphone13'); await ctOpen(page);
     ok(!(await page.locator('.ct-paper').isVisible()) && await page.locator('[data-ct-vista="anteprima"]').isVisible(), 'al telefono la scheda Anteprima non c’è o il contratto è già sotto i dati');
     await page.locator('[data-ct-vista="anteprima"]').click(); await page.waitForTimeout(300);
     ok(await page.evaluate(() => { const r = document.querySelector('.ct-paper').getBoundingClientRect(); return r.top < innerHeight && r.width > 300; }), 'l’anteprima non si vede dopo il tocco');
-    await page.locator('.ct-paper mark.paper-ph').first().click(); await page.waitForTimeout(500);
-    ok(await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === 'A.0.nome' && await page.locator('[data-ct-vista="dati"][aria-pressed="true"]').count() === 1, 'dal segnaposto non torna ai dati');
+    await page.locator('.ct-paper mark.paper-ph').first().click(); ok(await diventa(async () => await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path) === 'A.0.nome' && await page.locator('[data-ct-vista="dati"][aria-pressed="true"]').count() === 1), 'dal segnaposto non torna ai dati');
     await page.evaluate(() => { try { localStorage.removeItem('officina-contratto'); } catch { } }); }
 });
 test('Contratto: durata e deposito anche fuori dai limiti di legge con un clic consapevole; intestazione, parti e titoli si riscrivono; con «Sig.ra» il testo è al femminile', async b => {
@@ -1040,8 +1035,7 @@ test('Contratto: si scaricano il PDF, il Word e il promemoria; con dati mancanti
   const { page } = await open(b, 'desk1280'); await ctOpen(page);
   await page.locator('.tool .btn-run').click(); await page.waitForSelector('.modal .ct-dlg');
   ok(/Mancano \d+ dati obbligatori/.test(await page.locator('.modal .ct-dlg').innerText()), 'nessun avviso per i dati mancanti');
-  await page.locator('.modal button', { hasText: 'Completa i dati' }).click(); await page.waitForTimeout(400);
-  ok(await page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path === 'A.0.nome'), 'il fuoco non va al primo dato mancante');
+  await page.locator('.modal button', { hasText: 'Completa i dati' }).click(); ok(await diventa(async () => page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path === 'A.0.nome')), 'il fuoco non va al primo dato mancante');
   // la bozza con i dati mancanti si scarica davvero
   await page.locator('.tool .btn-run').click(); await page.waitForSelector('.modal .ct-dlg'); await page.locator('.modal button', { hasText: 'Scarica la bozza' }).click();
   await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 60000 });
@@ -1054,20 +1048,16 @@ test('Contratto: si scaricano il PDF, il Word e il promemoria; con dati mancanti
 });
 test('Testo scritto con l’AI?: un testo incollato da una chat mostra le prove e le evidenzia nel testo', async b => {
   const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = '#rilevaai'; }); await page.waitForSelector('.dz-nofile'); await page.click('.dz-nofile'); await page.waitForSelector('.ra-ta');
-  await page.fill('.ra-ta', 'Ieri sono andata al mare con mia sorella, faceva freddo ma ci siamo divertite lo stesso... poi pizza e a casa perchè era tardi.'); await page.waitForTimeout(500);
-  ok(/Nessuna prova trovata/.test(await page.locator('.ra-verd').innerText()), 'un testo spontaneo ha prodotto prove');
-  await page.fill('.ra-ta', 'Certo! Ecco una versione migliorata del tuo tema.\n\n## Introduzione\nLa scuola è **fondamentale** per la crescita.\n\nSpero che questo ti sia utile! Fammi sapere se vuoi altre modifiche.'); await page.waitForTimeout(600);
-  ok(/Tracce di copia da una chat AI/.test(await page.locator('.ra-verd').innerText()), 'nessuna traccia nel testo copiato da una chat');
+  await page.fill('.ra-ta', 'Ieri sono andata al mare con mia sorella, faceva freddo ma ci siamo divertite lo stesso... poi pizza e a casa perchè era tardi.'); ok(await diventa(async () => /Nessuna prova trovata/.test(await page.locator('.ra-verd').innerText())), 'un testo spontaneo ha prodotto prove');
+  await page.fill('.ra-ta', 'Certo! Ecco una versione migliorata del tuo tema.\n\n## Introduzione\nLa scuola è **fondamentale** per la crescita.\n\nSpero che questo ti sia utile! Fammi sapere se vuoi altre modifiche.'); ok(await diventa(async () => /Tracce di copia da una chat AI/.test(await page.locator('.ra-verd').innerText())), 'nessuna traccia nel testo copiato da una chat');
   ok(await page.locator('.ra-text .ra-chat').count() >= 2 && await page.locator('.ra-text .ra-markdown').count() >= 1, 'le tracce non sono evidenziate nel testo');
 });
 test('Testo scritto con l’AI?: lo stile di Claude è riconosciuto e i passaggi evidenziati; un testo umano no', async b => {
   const fs = require('fs'), path = require('path'); const F = f => fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'ai', f), 'utf8');
   const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = '#rilevaai'; }); await page.waitForSelector('.dz-nofile'); await page.click('.dz-nofile'); await page.waitForSelector('.ra-ta');
-  await page.fill('.ra-ta', F('claude-sonnet.txt')); await page.waitForTimeout(700);
-  ok(/Stile molto simile a quello di Claude/.test(await page.locator('.ra-verd').innerText()), 'testo di Claude non riconosciuto');
+  await page.fill('.ra-ta', F('claude-sonnet.txt')); ok(await diventa(async () => /Stile molto simile a quello di Claude/.test(await page.locator('.ra-verd').innerText())), 'testo di Claude non riconosciuto');
   ok(await page.locator('.ra-text .ra-pass').count() >= 1 && /Nelle prove su testi mai visti/.test(await page.locator('.ra-side').innerText()), 'passaggi o misure non mostrati');
-  await page.fill('.ra-ta', F('costituzione.txt')); await page.waitForTimeout(700);
-  ok(/Nessuna prova trovata/.test(await page.locator('.ra-verd').innerText()) && await page.locator('.ra-text .ra-pass').count() === 0, 'testo umano segnalato');
+  await page.fill('.ra-ta', F('costituzione.txt')); ok(await diventa(async () => /Nessuna prova trovata/.test(await page.locator('.ra-verd').innerText()) && await page.locator('.ra-text .ra-pass').count() === 0), 'testo umano segnalato');
 });
 test('Testo scritto con l’AI?: più file insieme, esito per ciascuno, passaggi in comune tra compiti, rapporto', async b => {
   const { page } = await open(b, 'desk1280'); await openTool(page, 'rilevaai', ['ai/compito-a.docx', 'ai/compito-b.docx', 'ai/umano.docx', 'ai/ai-docxjs.docx']);
@@ -1089,8 +1079,7 @@ test('menu: ogni voce ha un nome visibile e le azioni funzionano (Cerca apre la 
   await page.click('#menu-btn'); await page.waitForSelector('.drawer.open'); await page.waitForTimeout(300);
   const mute = await page.evaluate(() => [...document.querySelectorAll('.drawer button, .drawer a')].filter(x => x.offsetParent && !(x.innerText.trim() || x.getAttribute('aria-label'))).length);
   ok(mute === 0, mute + ' voci senza nome');
-  await page.locator('.drawer .dr-row', { hasText: 'Cerca uno strumento' }).click(); await page.waitForTimeout(400);
-  ok(await page.evaluate(() => !!document.querySelector('#cmd-dialog:not([hidden]), .cmd, .scrim .cmd-input, .cmd-input')), 'la ricerca non si apre');
+  await page.locator('.drawer .dr-row', { hasText: 'Cerca uno strumento' }).click(); ok(await diventa(async () => page.evaluate(() => !!document.querySelector('#cmd-dialog:not([hidden]), .cmd, .scrim .cmd-input, .cmd-input'))), 'la ricerca non si apre');
 });
 test('nessun errore JavaScript nel giro completo (home → 6 strumenti → pagine di lavoro)', async b => {
   const { page } = await open(b, 'desk1280');
@@ -1129,8 +1118,7 @@ test('telefono: le barre di comandi di Oscura e Compila hanno una parola sotto o
 });
 test('Oscura al telefono: dopo la ricerca la pagina resta ferma in alto coi dati in vista e l’elenco le sale sotto, col fuoco sul titolo', async b => {
   const { page } = await open(b, 'iphoneSE'); await openTool(page, 'oscura', ['contratto.pdf']); await idle(page); await page.waitForTimeout(600);
-  await page.click('.btn-run'); await page.waitForSelector('.pii-title', { timeout: 30000 }); await page.waitForTimeout(900);
-  const r = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), m = q('.ws-main.vw'), c = q('.rcand'), t = q('.pii-title'), f = q('.side-foot'); return { testo: document.querySelector('.pii-title').textContent, ferma: Math.abs(m.top) < 2, dato: c.top > q('.v-bar').bottom && c.bottom < q('.v-float').top, elenco: t.top >= m.bottom && t.bottom < f.top, fuoco: document.activeElement.classList.contains('pii-title') }; });
+  await page.click('.btn-run'); await page.waitForSelector('.pii-title', { timeout: 30000 }); const r = await quando(() => page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), m = q('.ws-main.vw'), c = q('.rcand'), t = q('.pii-title'), f = q('.side-foot'); return { testo: document.querySelector('.pii-title').textContent, ferma: Math.abs(m.top) < 2, dato: c.top > q('.v-bar').bottom && c.bottom < q('.v-float').top, elenco: t.top >= m.bottom && t.bottom < f.top, fuoco: document.activeElement.classList.contains('pii-title') }; }), r => /dati? trovat/.test(r.testo) && r.ferma && r.dato && r.elenco && r.fuoco);
   ok(/dati? trovat/.test(r.testo) && r.ferma && r.dato && r.elenco && r.fuoco, JSON.stringify(r));
 });
 test('Oscura col telefono in orizzontale: il conto dei dati trovati è sopra la pagina e porta all’elenco', async b => {
@@ -1138,8 +1126,7 @@ test('Oscura col telefono in orizzontale: il conto dei dati trovati è sopra la 
   await page.click('.btn-run'); await page.waitForSelector('.pii-jump:not([hidden])', { timeout: 30000 }); await page.waitForTimeout(400);
   const r = await page.evaluate(() => { const j = document.querySelector('.pii-jump'), v = document.querySelector('.ws-main.vw .viewer'); return { txt: j.textContent, above: j.getBoundingClientRect().bottom <= v.getBoundingClientRect().top + 1 }; });
   ok(/dati? trovat/.test(r.txt) && r.above, JSON.stringify(r));
-  await page.click('.pii-jump'); await page.waitForTimeout(900);
-  ok(await page.evaluate(() => { const r = document.querySelector('.pii').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'elenco non in vista');
+  await page.click('.pii-jump'); ok(await diventa(async () => page.evaluate(() => { const r = document.querySelector('.pii').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })), 'elenco non in vista');
 });
 test('Compila sul computer: l’aiuto lungo è chiuso e si apre a richiesta', async b => {
   const { page } = await open(b, 'desk1440'); await openTool(page, 'moduli', ['modulo.pdf']); await idle(page);
@@ -1273,8 +1260,7 @@ test('apertura animata: dura poco meno di 3 s e finisce da sola, poi la pagina �
   const page = await ctx.newPage(); await page.goto(require('../lib').APP); await page.waitForSelector('#intro', { state: 'attached' });
   ok(await page.locator('#intro .in-word').count() === 1, 'manca il nome');
   await page.waitForTimeout(1200); ok(await page.locator('#intro').count() === 1, 'l’apertura finisce troppo presto');
-  await page.waitForTimeout(2600);
-  ok(await page.locator('#intro').count() === 0, 'l’apertura non finisce da sola');
+  ok(await diventa(async () => await page.locator('#intro').count() === 0), 'l’apertura non finisce da sola');
   ok(await page.evaluate(() => getComputedStyle(document.querySelector('.app')).opacity) === '1', 'pagina nascosta');
   await page.reload(); await page.waitForTimeout(400);
   ok(await page.locator('#intro').count() === 0, 'l’apertura si ripete nella stessa sessione');
@@ -1812,8 +1798,7 @@ test('Oscura: clic sulle parole (trascinando più parole, di nuovo per toglierle
   await page.waitForSelector('.v-overlay .rword', { timeout: 30000 });
   const ws = await page.evaluate(() => [...document.querySelectorAll('.v-overlay .rword')].map(e => { const r = e.getBoundingClientRect(); return { w: +e.dataset.w, x: r.x, y: r.y, wd: r.width, h: r.height }; }).filter(r => r.y > 150 && r.y < 800).sort((a, b) => a.w - b.w));
   ok(ws.length > 20, 'parole cliccabili: ' + ws.length);
-  const a = ws[5]; await page.mouse.click(a.x + a.wd / 2, a.y + a.h / 2); await page.waitForTimeout(500);
-  ok(await page.locator('.v-overlay .rbox').count() === 1, 'il clic sulla parola non la oscura');
+  const a = ws[5]; await page.mouse.click(a.x + a.wd / 2, a.y + a.h / 2); ok(await diventa(async () => await page.locator('.v-overlay .rbox').count() === 1), 'il clic sulla parola non la oscura');
   // trascinando da una parola alle due successive: una sola barra sulla riga
   const p1 = ws.find(r => r.w === a.w + 3), p3 = ws.find(r => r.w === a.w + 5);
   await page.mouse.move(p1.x + 2, p1.y + p1.h / 2); await page.mouse.down(); await page.mouse.move(p3.x + p3.wd / 2, p3.y + p3.h / 2, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
@@ -1864,7 +1849,8 @@ test('Privacy: il bollino apre il centro privacy; frase segreta (cifrati a ripos
   ok(!ids.includes('pvecchio') && ids.includes('pnuovo'), 'scadenza: ' + JSON.stringify(ids));
   // nessuna traccia: alla riapertura non resta niente (tranne la scelta stessa)
   await page.evaluate(() => file360.Privacy.setCfg({ ...file360.Privacy.cfg(), temp: true }));
-  await page.reload(); await page.waitForSelector('.intent, .tool-card'); await page.waitForTimeout(2500);
+  await page.reload(); await page.waitForSelector('.intent, .tool-card');
+  await diventa(() => page.evaluate(async () => localStorage.getItem('officina-favs') === null && !(await file360.Store.all('progetti')).length)); await page.waitForTimeout(2500);   // vuoto, e niente si riscrive da solo
   const left = await page.evaluate(async () => ({ favs: localStorage.getItem('officina-favs'), prog: (await file360.Store.all('progetti')).length }));
   ok(left.favs === null && left.prog === 0, 'nessuna traccia: ' + JSON.stringify(left));
   // cancella tutto
@@ -1969,9 +1955,8 @@ test('Modifica › il testo sotto risale quando il paragrafo si accorcia (torna 
   const entra = async k => { const l = page.locator(`.v-overlay .ln[data-key="${k}"], .v-overlay .it-text[data-id="${await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.id || '', k)}"]`).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(250); const r = await l.boundingBox(); await page.mouse.click(r.x + 30, r.y + 6); await page.waitForTimeout(250); };
   // una riga in più nel primo paragrafo: il secondo scende; tolta la riga, risale esattamente dov'era
   const y1 = await yDi(keys[1]);
-  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-  // il paragrafo spostato si illumina per un attimo
-  ok(await page.evaluate(k => { const id = window.__ed.items[0].find(i => i.blockKey === k)?.id; return document.getAnimations().some(a => a.effect?.target?.dataset?.id === id); }, keys[1]), 'il paragrafo spostato non si illumina'); await page.waitForTimeout(250);
+  await entra(keys[0]); await page.keyboard.press('Control+End'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('X'); await page.keyboard.press('Escape'); // il paragrafo spostato si illumina per un attimo
+  ok(await diventa(async () => page.evaluate(k => { const id = window.__ed.items[0].find(i => i.blockKey === k)?.id; return document.getAnimations().some(a => a.effect?.target?.dataset?.id === id); }, keys[1])), 'il paragrafo spostato non si illumina'); await page.waitForTimeout(250);
   const y1giu = await yDi(keys[1]); ok(y1giu > y1 + 5, 'il paragrafo sotto non è sceso: ' + [y1, y1giu]);
   // (convertito in elemento modificabile, il paragrafo si allinea sulla prima riga: la sua posizione «com’era» è quella)
   const y1doc = await page.evaluate(k => window.__ed.items[0].find(i => i.blockKey === k)?.yDoc, keys[1]); ok(Math.abs(y1doc - y1) < 1.5, 'posizione di partenza: ' + [y1, y1doc]);
@@ -2102,8 +2087,7 @@ test('Modifica › mentre scrivi il testo sotto scende subito, e quando la pagin
   const y0 = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.key === '0:3'); return b.y; });
   // una riga e mezza in più: il paragrafo sotto scende mentre si scrive ancora
   await page.keyboard.type(' Una frase scritta adesso, lettera per lettera, che allunga il paragrafo di più di una riga intera.', { delay: 4 });
-  await page.waitForTimeout(400);
-  const su = await page.evaluate(() => { const md = window.__ed.md, x = md.items[0].find(i => i.blockKey === '0:3'); return { scrivendo: !!md.editing, y: x?.y, vede: !!(x && document.querySelector(`.v-overlay .it[data-id="${x.id}"]`)) }; });
+  const su = await quando(() => page.evaluate(() => { const md = window.__ed.md, x = md.items[0].find(i => i.blockKey === '0:3'); return { scrivendo: !!md.editing, y: x?.y, vede: !!(x && document.querySelector(`.v-overlay .it[data-id="${x.id}"]`)) }; }), su => su.scrivendo && su.y > y0 + 5 && su.vede);
   ok(su.scrivendo && su.y > y0 + 5 && su.vede, 'il paragrafo sotto non è sceso mentre si scriveva: ' + JSON.stringify({ ...su, y0 }));
   // tanto testo: la pagina si riempie, le righe passano alla pagina dopo e si continua a scrivere
   const frasi = Array.from({ length: 9 }, (_, i) => `Frase ${i + 1} scritta senza fermarsi, con abbastanza parole da occupare quasi una riga intera.`);
@@ -2859,8 +2843,7 @@ test('Analisi delle vendite: mappa stradale dall’Italia al civico con la carte
     // clienti e fornitori insieme, poi solo i fornitori; provincia al passaggio; giro dei principali; niente rilievo
     const tipi = () => page.evaluate(() => { const m = document.querySelector('.vd-gl')._mappa.map; return [...new Set(m.querySourceFeatures('clienti').map(f => f.properties.t).filter(Boolean))].sort().join(); });
     ok(await tipi() === 'c,f', 'sulla mappa non ci sono clienti e fornitori insieme: ' + await tipi());
-    await page.locator('.vd-glbar .seg button', { hasText: 'Fornitori' }).click(); await page.waitForTimeout(600);
-    ok(await tipi() === 'f', 'il filtro dei fornitori non funziona: ' + await tipi());
+    await page.locator('.vd-glbar .seg button', { hasText: 'Fornitori' }).click(); ok(await diventa(async () => await tipi() === 'f'), 'il filtro dei fornitori non funziona: ' + await tipi());
     ok(await page.evaluate(() => !document.querySelector('.vd-gl')._mappa.map.getLayer('rilievo')) && !(await page.locator('text=Rilievo').count()), 'il rilievo c’è ancora');
     await page.locator('.vd-glbar .seg button', { hasText: 'Tutti' }).click(); await page.locator('.vd-glbar button', { hasText: 'Tutta l’area' }).click(); await page.waitForTimeout(1200);
     await page.locator('.vd-glbar .vd-glgiro').click();

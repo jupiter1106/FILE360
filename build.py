@@ -4,7 +4,7 @@
 import pathlib, sys, re, gzip, base64, subprocess
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
-CSS_FILES = ['style.css']        # il CSS storico: entra nel livello «legacy»
+CSS_FILES = ['caratteri.css', 'style.css']        # i caratteri e il CSS storico: entrano nel livello «legacy»
 DS_FILES = ['ds-hue.css', 'ds.css', 'stile/spazio-lavoro.css']   # il design system (con lo spazio di lavoro): livello «ds», dopo «legacy», quindi vince sempre sullo storico
 # Strati CSS (fase 3.1): l'ordine delle precedenze è scritto in testa al foglio, non conquistato con !important o con
 # selettori più lunghi. Ogni foglio dice il suo livello: lo stile dei moduli (src/stile/moduli), quello dei moduli che lo
@@ -121,6 +121,9 @@ def cartella_zip(out):
     (out / 'windows').mkdir(exist_ok=True); (out / 'windows' / 'file360-tasto-destro.cmd').write_bytes(cmd.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
     return ['/cartella/', tema, css, jsu]
 def rd(n): return (S / n).read_text(encoding='utf-8')
+def caratteri(css):
+    """i caratteri citati come file (src/caratteri.css, fonts/) scritti nello stile: la pagina unica non ha altri file accanto"""
+    return re.sub(r'url\(\.\./(fonts/[^)]+\.woff2)\)', lambda m: 'url(data:font/woff2;base64,' + base64.b64encode((ROOT / m[1]).read_bytes()).decode() + ')', css)
 # chiavi dei servizi cloud dalle variabili d'ambiente (es. su Vercel: Settings › Environment Variables).
 # Sono chiavi pubbliche per natura (ID client OAuth, chiave API limitata al sito): nessun segreto.
 CLOUD_ENV = {'gdrive': {'clientId': 'FILE360_GDRIVE_CLIENT_ID', 'apiKey': 'FILE360_GDRIVE_API_KEY', 'appId': 'FILE360_GDRIVE_APP_ID'},
@@ -184,7 +187,7 @@ def mappa_lib():
         if bad in code: sys.exit(f'ERRORE: la sequenza {bad!r} compare nella libreria della mappa')
     return a_pezzi('<script type="text/x-officina-later" data-lib="mappa" data-gz="1"', base64.b64encode(gzip.compress(code.encode("utf-8"), 9, mtime=0)).decode(), 'lib-mappa')
 def build():
-    css = '\n'.join(rd(f) for f in CSS_FILES)
+    css = '\n'.join(caratteri(rd(f)) for f in CSS_FILES)
     if DS_FILES:
         css = STRATI + '\n@layer legacy{\n' + css + '\n}\n@layer ds{\n' + '\n'.join(rd(f) for f in DS_FILES) + '\n}\n'
     # il codice: i moduli ES di src/ uniti da esbuild (tools/build/bundle.js). Nel file unico il nucleo è scritto nella pagina
