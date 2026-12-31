@@ -26,6 +26,7 @@ function casella(sp) {
   const box = h('div', {
     class: 'fp-casella',
     style: {
+      position: 'absolute',
       left: emu(num(dove, 'x')) + 'px',
       top: emu(num(dove, 'y')) + 'px',
       width: emu(num(lati, 'cx')) + 'px',
@@ -38,7 +39,12 @@ function casella(sp) {
       fissa = num(tutti(figlio(pPr, 'lnSpc') || pPr, 'spcPts')[0], 'val') / 100,
       interlinea = figlio(pPr, 'lnSpc') ? fissa : 0;
     const riga = h('p', {
-      style: { textAlign: ALLINEA[pPr?.getAttribute('algn')] || 'left', whiteSpace: intera ? 'pre' : '', textIndent: emu(num(pPr, 'indent')) + 'px' },
+      style: {
+        position: 'relative',
+        textAlign: ALLINEA[pPr?.getAttribute('algn')] || 'left',
+        whiteSpace: intera ? 'pre' : '',
+        textIndent: emu(num(pPr, 'indent')) + 'px',
+      },
     });
     let alto = 0,
       basso = 0,

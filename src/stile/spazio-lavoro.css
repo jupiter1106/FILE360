@@ -181,6 +181,5 @@
   .tool .ws .side-foot > .sl-scelte{flex:0 1 auto;max-width:46%;min-height:44px;margin:0}
   /* pagina e risultato: le linguette e i comandi del risultato stanno nella stessa riga */
   [data-stretto] > .xl-ling-r{padding-right:200px}
-  .tool [data-stretto] > .xl-right{position:relative}
   .tool [data-stretto] > .xl-right > .xl-head{position:absolute;right:0;bottom:100%;width:200px;min-height:44px;padding-block:0;border:0}
 }

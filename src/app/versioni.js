@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.67',
+    v: '2.68',
     nome: 'La diapositiva prima di convertire',
     data: '2026-12-31',
     punti: [
