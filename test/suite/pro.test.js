@@ -1,5 +1,5 @@
 // Servizi per professione: verificano ciò che la persona ottiene (dati letti, controlli, file prodotti), su file di prova inventati.
-const { chromium, open, openTool, idle, closeAll, APP } = require('../lib');
+const { diventa, chromium, open, openTool, idle, closeAll, APP } = require('../lib');
 const fs = require('fs');
 const T = []; const test = (name, fn) => T.push([name, fn]);
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
@@ -193,7 +193,7 @@ test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu
   ok(!/che lavoro fai/i.test(await page.locator('#main').innerText()), 'la home chiede ancora che lavoro fai');
   ok(await page.evaluate(() => typeof file360.ICONS.pdf === 'string' && file360.ICONS.pdf.length > 20), 'manca l’icona di «Word, Excel, PowerPoint in PDF»');
   const orb = () => page.evaluate(() => document.querySelector('.orb-ring').getAnimations()[0]?.currentTime || 0);
-  const o1 = await orb(); await page.waitForTimeout(800); ok(Math.abs(await orb() - o1) > 100, 'l’orbita della home non gira');
+  const o1 = await orb(); ok(await diventa(async () => Math.abs(await orb() - o1) > 100), 'l’orbita della home non gira');
   await page.click('#menu-btn'); await page.waitForSelector('.dr-set');
   ok((await page.locator('.dr-anim .dr-chip').allInnerTexts()).join() === 'Sì,No', 'le animazioni non sono una scelta sì/no');
   const prima = await page.evaluate(() => ({ tela: !!document.querySelector('canvas.bg-flow'), logo: !!document.querySelector('.logo-live') }));

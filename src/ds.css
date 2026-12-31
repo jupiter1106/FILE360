@@ -383,7 +383,7 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 .wb-drop:hover{border-color:var(--accent);box-shadow:var(--shadow-lg),var(--edge)}
 .wb.over .wb-drop,.wb-drop.over{border-color:var(--accent);border-style:solid;transform:scale(1.01);box-shadow:0 0 0 6px color-mix(in oklch,var(--accent) 16%,transparent),var(--shadow-lg)}
 .wb-drop .dz-ic{width:56px;height:56px;margin-bottom:var(--s-1);transition:transform var(--d-3) var(--e-spring)}
-.wb-drop:hover .dz-ic,.wb.over .dz-ic{transform:translateY(-4px)}
+.wb-drop:hover .dz-ic,.wb.over .dz-ic,.dropzone:hover .dz-ic,.dropzone.over .dz-ic{transform:translateY(-4px)}
 .wb-drop p{font:var(--t-small);font-size:14px;color:var(--muted);max-width:46ch;margin:0}
 .wb-drop .btn.primary{margin-top:var(--s-3);min-height:48px;padding:0 var(--s-6);font:700 16px/20px var(--font);border-radius:var(--r)}
 .wb-drop .dz-note{margin-top:var(--s-3);font:600 13px/16px var(--font);color:var(--ok);display:inline-flex;gap:6px;align-items:center}
@@ -439,7 +439,6 @@ label.field{font:600 13px/20px var(--font);color:var(--ink-2)}
 .dropzone.over{border-style:solid;border-color:var(--hue-ink);transform:scale(1.01);box-shadow:0 0 0 6px color-mix(in oklch,var(--hue-ink) 16%,transparent),var(--shadow-lg);background:var(--hue-soft)}
 .dropzone p{font:var(--t-small);font-size:14px;color:var(--muted)}
 .dz-ic{border-radius:var(--r-lg);box-shadow:inset 0 0 0 1px var(--hue-line);transition:transform var(--d-3) var(--e-spring)}
-.dropzone:hover .dz-ic,.dropzone.over .dz-ic{transform:translateY(-4px)}
 .dz-note{color:var(--ok);font:600 13px/16px var(--font)}
 /* pannello delle opzioni e pulsante principale */
 .sec-t{text-transform:uppercase;font:700 12px/16px var(--font);letter-spacing:var(--tr-caps);color:var(--muted)}

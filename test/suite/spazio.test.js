@@ -5,7 +5,7 @@
 // sole e il nuovo strumento lavora sulla versione appena fatta; «Applica» non apre finestre. «Annulla», il tasto indietro
 // del browser, «Rinomina» e il menu sul telefono funzionano. Un file non PDF si apre nel visore. Clic nel menu → strumento
 // a schermo entro 100 ms (computer); nessuna interazione oltre 200 ms (INP). Nessun errore in console.
-const { chromium, open, fx, closeAll, openTool, diventa } = require('../lib');
+const { quando, chromium, open, fx, closeAll, openTool, diventa } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
@@ -724,13 +724,11 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     });
     const prima = await misura(); ok(prima.menu < 90 && !prima.nome, 'il menu non parte ridotto: ' + JSON.stringify(prima));
     const sopra = () => page.mouse.move(prima.ic[0] + 10, prima.ic[1] + 10);
-    await sopra(); await page.waitForTimeout(600);
-    const dentro = await misura();
+    await sopra(); const dentro = await quando(() => misura(), dentro => dentro.menu > 200 && dentro.nome && dentro.stage === prima.stage);
     ok(dentro.menu > 200 && dentro.nome, 'col mouse sopra non si allarga: ' + JSON.stringify(dentro));
     ok(dentro.stage === prima.stage, 'il documento si sposta: ' + prima.stage + ' → ' + dentro.stage);
     for (const k of ['ic', 'rid']) ok(Math.abs(dentro[k][0] - prima[k][0]) <= 2 && Math.abs(dentro[k][1] - prima[k][1]) <= 1, `${k} si sposta sotto il mouse: ${prima[k]} → ${dentro[k]}`);
-    await page.mouse.move(900, 500); await page.waitForTimeout(400);
-    ok((await misura()).menu < 90, 'uscendo col mouse non torna piccolo');
+    await page.mouse.move(900, 500); ok(await diventa(async () => (await misura()).menu < 90), 'uscendo col mouse non torna piccolo');
     // scelto uno strumento dal menu allargato, uscendo torna piccolo anche nella schermata nuova
     await sopra(); await page.waitForTimeout(400); await scegli(page, 'annota');
     await page.mouse.move(900, 500); await page.waitForTimeout(500);

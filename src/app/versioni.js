@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.74',
+    v: '2.75',
     nome: 'I conti tornano',
     data: '2026-12-31',
     punti: [
@@ -31,6 +31,20 @@ export const VERSIONI = [
       ],
       ['nuovo', '«Rivedi» controlla anche imponibile, IVA e totale di una fattura scansionata e ti avvisa se uno dei tre non corrisponde.', ['ocr', 'excel']],
       ['corretto', 'Sul telefono il lettore di schermo legge la riga delle scelte con le stesse parole che si vedono.', ['ocr', 'word', 'excel']],
+    ],
+  },
+  {
+    v: '2.74',
+    nome: 'Pronti al primo tocco',
+    data: '2026-12-31',
+    punti: [
+      [
+        'meglio',
+        'Aprendo uno strumento da un link scegli il file quasi subito: su un telefono lento Modifica è pronta in 2 secondi, non più in 5.',
+        ['modifica', 'word'],
+      ],
+      ['corretto', 'Mentre la pagina di uno strumento finisce di caricarsi non si vedono più scritte sovrapposte e niente si sposta.'],
+      ['corretto', 'Su un computer lento il menu del tasto destro sulle pagine non si chiude più da solo appena aperto.', 'ordina'],
     ],
   },
   {

@@ -23,10 +23,56 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     const suoi = { fondo: await p2.evaluate(() => window.OFFICINA_MODULI.sottofondo) };
     // i file dei moduli (non del nucleo) si fermano: finché lo strumento aspetta i suoi, nessun altro deve partire
     await c2.route('**/assets/m-parte.*', async r => { const u = new URL(r.request().url()).pathname; if (suoi.fondo.includes(u)) { chiesti.push(u); await attesa; } return r.continue(); });
-    await p2.goto(base + 'comprimere-pdf/'); await finche(p2, () => window.file360 && document.querySelector('#main .tool[aria-busy]')); await p2.waitForTimeout(1500);
-    const prima = chiesti.length; libera(); await p2.waitForSelector('#main .tool:not([aria-busy]) .dz-input', { state: 'attached' });
+    await p2.goto(base + 'comprimere-pdf/'); await finche(p2, () => window.file360 && document.querySelector('#main .tool[data-arriva]')); await p2.waitForTimeout(1500);
+    const prima = chiesti.length; libera(); await p2.waitForSelector('#main .tool:not([data-arriva]) .dz-input', { state: 'attached' });
     await finche(p2, () => { const s = file360.carica.stato(); return s.sottofondo && s.pronti === s.sottofondo; }, null, { timeout: 30000 });
     await c2.close(); ok(prima > 0 && prima <= 10, `con lo strumento in attesa si chiedono ${prima} file del sottofondo`);
+  });
+  // la pagina di uno strumento aperta da un link con il codice dello strumento fermo in rete: «fermi» lo tiene, «via» lo lascia passare
+  const conCodiceFermo = async (slug, dai) => {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p2 = await c2.newPage();
+    await p2.goto(base); await p2.waitForSelector('.intent'); const fondo = await p2.evaluate(() => window.OFFICINA_MODULI.sottofondo);
+    let via; const attesa = new Promise(r => { via = r; });
+    await c2.route('**/assets/m-*', async r => { if (fondo.includes(new URL(r.request().url()).pathname) && await attesa === 'cade') return r.abort(); return r.continue(); });
+    await p2.addInitScript(() => { window.__salti = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { window.__salti += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    await p2.goto(base + slug + '/'); await finche(p2, () => window.file360?.Stato?.strumento && document.querySelector('#main .tool[data-arriva]'));
+    try { await dai(p2, via); } finally { via(); await c2.close(); }
+  };
+  await step('pagina di uno strumento da un link: il riquadro del file è pronto prima del codice, e il file scelto intanto si apre', async () => {
+    await conCodiceFermo('modificare-pdf', async (p2, via) => {
+      const r = await p2.evaluate(() => ({ h1: document.querySelector('#main h1').textContent, passi: document.querySelectorAll('.seo-steps li').length, titolo: document.title, cornice: document.querySelector('.dz-wrap .pv-stage')?.offsetHeight || 0 }));
+      ok(/Modifica/.test(r.h1) && r.passi > 1 && r.cornice > 100, 'pagina incompleta: ' + JSON.stringify(r));
+      await p2.locator('#main .dz-input').setInputFiles(fx('contratto.pdf')); await p2.waitForSelector('.scrim.busy', { timeout: 10000 });
+      ok(!(await p2.locator('#main .ws').count()), 'lo strumento è partito senza il suo codice');
+      via(); await p2.waitForSelector('#main .ws .v-canvas', { timeout: 60000 });
+    });
+  });
+  await step('scheda toccata dalla home con il codice fermo in rete: prima la cornice, poi il riquadro del file senza aspettarlo', async () => {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p2 = await c2.newPage();
+    let via; const attesa = new Promise(r => { via = r; });
+    await c2.route('**/assets/m-*', async r => { const a = await r.fetch(); if (/ as startImpagina\b/.test(await a.text())) await attesa; return r.fulfill({ response: a }); });
+    try {
+      await p2.goto(base, { waitUntil: 'commit' }); await p2.waitForSelector('.intent'); await finche(p2, () => window.file360?.openTool && document.querySelector('.app'));
+      ok(!(await p2.evaluate(() => 'startImpagina' in window.file360)), 'il codice non è fermo: la prova non prova nulla');
+      await p2.evaluate(() => { window.file360.openTool('impagina'); window.__cornice = !!document.querySelector('#main .tool[aria-busy]'); });
+      ok(await p2.evaluate(() => window.__cornice), 'la cornice non risponde subito');
+      await p2.waitForSelector('#main .tool[data-arriva] .dropzone', { timeout: 5000 });
+      await p2.locator('#main .dz-input').setInputFiles(fx('contratto.pdf')); via(); await p2.waitForSelector('#main .ws', { timeout: 60000 });
+    } finally { via(); await c2.close(); }
+  });
+  await step('pagina di uno strumento da un link: arrivato il codice nulla si sposta e l’animazione parte', async () => {
+    await conCodiceFermo('modificare-pdf', async (p2, via) => {
+      const pos = () => p2.evaluate(() => ['.dropzone', '.pv', '.seo-tool'].map(q => { const r = document.querySelector('#main ' + q).getBoundingClientRect(); return [r.top, r.height].map(Math.round).join('+'); }).join(' '));
+      const prima = await pos(); via(); await p2.waitForSelector('.dz-wrap .pv-scene [data-a]', { state: 'attached' }); await p2.waitForSelector('#main .tool:not([data-arriva])');
+      const dopo = await pos(), salti = await p2.evaluate(() => window.__salti);
+      ok(prima === dopo && salti < 0.01, `da ${prima} a ${dopo}, spostamenti ${salti}`);
+    });
+  });
+  await step('pagina di uno strumento da un link: se il codice non arriva lo dice subito, con «Riprova»', async () => {
+    await conCodiceFermo('pdf-in-word', async (p2, via) => {
+      via('cade'); await p2.waitForSelector('#main .tool-attesa .btn', { timeout: 20000 });
+      ok(/connessione/.test(await p2.locator('#main .tool-attesa').innerText()), await p2.locator('#main .tool-attesa').innerText());
+    });
   });
   await step('il service worker si attiva e controlla la pagina', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.intent, .tool-card');

@@ -1,6 +1,6 @@
 // Novità e cronologia delle versioni: chi usava già file360 vede le novità una volta; chi arriva ora no;
 // la cronologia si apre dal piè di pagina, dal menu laterale e da #novita, con tutte le versioni da Officina PDF in poi.
-const L = require('../lib');
+const L = require('../lib'); const { diventa } = L;
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
   const b = await L.chromium.launch(); let fallito = 0;
@@ -57,8 +57,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(t.includes(atteso + ' aggiornamenti dalla tua ultima visita'), 'titolo: ' + t.slice(0, 80));
     ok(n === Math.min(6, atteso), 'versioni elencate ' + n + ' su ' + atteso);
     const apri = page.locator('.nv-pop .nv-vai', { hasText: 'Apri ZIP' }); ok(await apri.count(), 'manca «Apri ZIP»');
-    await apri.click(); await page.waitForSelector('.tool .toolhead', { timeout: 8000 }); await page.waitForTimeout(600);
-    ok(await page.evaluate(() => file360.routeId() === 'dividizip' && !document.querySelector('.nv-pop')), 'non apre lo strumento'); await ctx.close();
+    await apri.click(); await page.waitForSelector('.tool .toolhead', { timeout: 8000 }); ok(await diventa(async () => page.evaluate(() => file360.routeId() === 'dividizip' && !document.querySelector('.nv-pop'))), 'non apre lo strumento'); await ctx.close();
   });
   await prova('la cronologia divide ogni versione in Nuovo, Migliorato e Corretto', async () => {
     const { page, ctx } = await L.open(b, 'desk1440'); await page.waitForTimeout(800);

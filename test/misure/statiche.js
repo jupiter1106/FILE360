@@ -80,7 +80,7 @@ function codice() {
 function stile() {
   // tutto lo stile scritto a mano: i fogli della pagina e quelli che arrivano con i moduli (src/stile, fasi 3.3 e 3.7)
   const S = path.join(ROOT, 'src'), giu = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? giu(path.join(d, e.name)) : e.name.endsWith('.css') ? [path.join(d, e.name)] : []) : [];
-  const file = [...['style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f)), ...giu(path.join(S, 'stile')).sort()];
+  const file = [...['caratteri.css', 'style.css', 'ds-hue.css', 'ds.css'].map(n => path.join(S, n)).filter(f => fs.existsSync(f)), ...giu(path.join(S, 'stile')).sort()];
   // i commenti non contano: spiegano lo stile e non si scaricano (la build li toglie); senza, spiegare una regola costava
   // margine. I caratteri scritti nello stile (url(data:…)) contano nel peso, non nelle regole
   const righe = file.map(f => leggi(f).replace(/\/\*[\s\S]*?\*\//g, ''));

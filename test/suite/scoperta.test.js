@@ -1,7 +1,7 @@
 // Scoperta: bollini «Nuovo» e «Aggiornato» (solo per ciò che è arrivato dopo la tua ultima visita), la riga che spiega
 // cosa è cambiato (una volta sola), il «Lo sapevi?» in home (a intervalli regolari, mai durante il lavoro, solo su strumenti
 // mai usati o lasciati a metà, in ogni sezione che non sia uno strumento, spegnibile e riaccendibile).
-const L = require('../lib');
+const L = require('../lib'); const { diventa, quando } = L;
 const ok = (c, m) => { if (!c) throw new Error(m); };
 (async () => {
   const b = await L.chromium.launch(); let fallito = 0;
@@ -92,8 +92,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.clock.fastForward('01:30'); await page.waitForSelector('.sc-pop', { timeout: 3000 });
     const k2 = await page.locator('.sc-pop').getAttribute('data-id');
     ok(k2 && k2 !== k1, 'dopo 10 minuti in home, da solo, un suggerimento diverso: ' + k1 + ' → ' + k2);
-    await page.locator('.sc-pop button.primary').click(); await page.waitForTimeout(600);
-    ok(!(await page.locator('.sc-pop').count()) && await page.evaluate(id => location.hash === '#' + id, k2), 'non porta allo strumento ' + k2);
+    await page.locator('.sc-pop button.primary').click(); ok(await diventa(async () => !(await page.locator('.sc-pop').count()) && await page.evaluate(id => location.hash === '#' + id, k2)), 'non porta allo strumento ' + k2);
     ok(!errori.length, errori[0]); await ctx.close();
   });
 
@@ -141,12 +140,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!(await x.page.locator('.sc-pop').count()), 'suggerimento con uno strumento aperto');
     await torna(x.page); await x.page.evaluate(() => file360.Scoperta.forse(10)); await x.page.waitForSelector('.sc-pop');
     // cambiare pagina lo chiude
-    await x.page.evaluate(() => { location.hash = 'unisci'; }); await x.page.waitForTimeout(400);
-    ok(!(await x.page.locator('.sc-pop').count()), 'il suggerimento resta cambiando pagina');
+    await x.page.evaluate(() => { location.hash = 'unisci'; }); ok(await diventa(async () => !(await x.page.locator('.sc-pop').count())), 'il suggerimento resta cambiando pagina');
     await torna(x.page);
     await x.page.evaluate(() => file360.Scoperta.mostra()); await x.page.waitForSelector('.sc-pop');
-    await x.page.locator('.sc-pop button', { hasText: 'Non mostrarli più' }).click(); await x.page.waitForTimeout(300);
-    const s = await x.page.evaluate(() => JSON.parse(localStorage.getItem('file360.scoperta')));
+    await x.page.locator('.sc-pop button', { hasText: 'Non mostrarli più' }).click(); const s = await quando(() => x.page.evaluate(() => JSON.parse(localStorage.getItem('file360.scoperta'))), async s => s.basta === true && !(await x.page.locator('.sc-pop').count()));
     ok(s.basta === true && !(await x.page.locator('.sc-pop').count()), 'non si spegne');
     await x.page.clock.fastForward('31:00'); await x.page.waitForTimeout(400);
     ok(!(await x.page.locator('.sc-pop').count()), 'torna dopo «Non mostrarli più»');
@@ -173,21 +170,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('al telefono è una striscia sottile in fondo, che non copre il riquadro del file e se ne va appena scorri la pagina', async () => {
     for (const dev of ['iphone13', 'iphoneSE']) {
       const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, dev);
-      await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
-      const r = await page.evaluate(() => {
+      await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); const r = await quando(() => page.evaluate(() => {
         const p = document.querySelector('.sc-pop').getBoundingClientRect(), k = document.querySelector('.orb-pick').getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
         return { top: p.top, bottom: p.bottom, h: p.height, l: p.left, r: p.right, w: innerWidth, alto: innerHeight, sotto: p.top >= t.bottom - 1, copre: !(p.bottom <= k.top || p.top >= k.bottom), b: [...document.querySelectorAll('.sc-pop button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)), testo: document.querySelector('.sc-pop-b').innerText };
-      });
+      }), r => r.sotto && r.alto - r.bottom >= 0 && r.alto - r.bottom < 40 && r.h <= 76 && r.l >= 0 && r.r <= r.w && !r.copre && r.b.length === 2 && r.b.every(x => x >= 40) && / · /.test(r.testo) && r.testo.length > 20);
       ok(r.sotto && r.alto - r.bottom >= 0 && r.alto - r.bottom < 40 && r.h <= 76 && r.l >= 0 && r.r <= r.w, dev + ': non è una striscia in fondo ' + JSON.stringify(r));
       ok(!r.copre, dev + ': copre «Scegli il file»');
       ok(r.b.length === 2 && r.b.every(x => x >= 40), dev + ': pulsanti ' + r.b);
       ok(/ · /.test(r.testo) && r.testo.length > 20, dev + ': manca il nome dello strumento');
-      await page.mouse.wheel(0, 900); await page.waitForTimeout(500);
-      ok(!(await page.locator('.sc-pop').count()), dev + ': la striscia segue lo scorrimento');
+      await page.mouse.wheel(0, 900); ok(await diventa(async () => !(await page.locator('.sc-pop').count())), dev + ': la striscia segue lo scorrimento');
       // toccare la frase apre lo strumento
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await page.evaluate(() => file360.Scoperta.mostra()); await page.waitForSelector('.sc-pop'); await page.waitForTimeout(500);
-      const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-b').click(); await page.waitForTimeout(600);
-      ok(await page.evaluate(id => location.hash === '#' + id && !document.querySelector('.sc-pop'), k), dev + ': toccare la striscia non apre ' + k);
+      const k = await page.locator('.sc-pop').getAttribute('data-id'); await page.locator('.sc-pop-b').click(); ok(await diventa(async () => page.evaluate(id => location.hash === '#' + id && !document.querySelector('.sc-pop'), k)), dev + ': toccare la striscia non apre ' + k);
       await ctx.close();
     }
   });
@@ -200,15 +194,14 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     for (const id of pagine) {
       await page.evaluate(i => { location.hash = i; }, id); await page.waitForTimeout(500);
       await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 }).catch(() => { });
-      ok(await page.locator('.sc-pop').count(), 'non compare in #' + id); await page.waitForTimeout(600);   // fine dell'entrata
-      const r = await page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(), t = document.querySelector('#main .toolhead').getBoundingClientRect(); return p.top >= t.bottom && p.bottom <= innerHeight; });
+      ok(await page.locator('.sc-pop').count(), 'non compare in #' + id); // fine dell'entrata
+      const r = await quando(() => page.evaluate(() => { const p = document.querySelector('.sc-pop').getBoundingClientRect(), t = document.querySelector('#main .toolhead').getBoundingClientRect(); return p.top >= t.bottom && p.bottom <= innerHeight; }), r => r);
       ok(r, 'in #' + id + ' copre il titolo');
       await page.locator('.sc-pop .icon-btn').click(); await page.waitForTimeout(400);
     }
     // negli strumenti no: entrandoci si chiude, e passato l'intervallo non torna
     await torna(page); await page.clock.fastForward('31:00'); await page.waitForSelector('.sc-pop', { timeout: 4000 });
-    await page.evaluate(() => { location.hash = 'unisci'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead'); await page.waitForTimeout(500);
-    ok(!(await page.locator('.sc-pop').count()), 'resta aperto entrando in uno strumento');
+    await page.evaluate(() => { location.hash = 'unisci'; }); await page.waitForSelector('.tool:not([aria-busy]) .toolhead'); ok(await diventa(async () => !(await page.locator('.sc-pop').count())), 'resta aperto entrando in uno strumento');
     await page.clock.fastForward('31:00'); await page.waitForTimeout(500);
     ok(!(await page.locator('.sc-pop').count()), 'compare dentro uno strumento dopo l’intervallo');
     await ctx.close();

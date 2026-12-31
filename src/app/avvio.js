@@ -139,6 +139,7 @@ function precarica(urls) {
     if (!document.querySelector(`link[rel="modulepreload"][href="${u}"]`))
       document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: u }));
 }
+const strumentoInArrivo = () => document.querySelector('#main .tool:is([aria-busy],[data-arriva])');
 carica.inSottofondo = () => {
   const M = window.OFFICINA_MODULI,
     libero = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
@@ -163,7 +164,7 @@ carica.inSottofondo = () => {
   };
   // con la pagina aperta su uno strumento che aspetta il suo codice: prima i suoi file, poi questi. Insieme si dividerebbero la
   // rete, e su un telefono lento lo strumento arriverebbe 300 ms dopo
-  if (!document.querySelector('#main .tool[aria-busy]')) avanti();
+  if (!strumentoInArrivo()) avanti();
   const poi = () => {
     if (!IS_SITE || navigator.connection?.saveData) return;
     const resto = () =>
@@ -193,7 +194,7 @@ carica.inSottofondo = () => {
   const via = () =>
     mappa().then(
       async m => {
-        if (document.querySelector('#main .tool[aria-busy]')) await Promise.allSettled(_inArrivo);
+        if (strumentoInArrivo()) await Promise.allSettled(_inArrivo);
         ({ SOTTOFONDO } = m);
         avanti();
         setTimeout(passo, 50);
