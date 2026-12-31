@@ -273,7 +273,9 @@ export const FormDetect = (() => {
         else if (fn === O.constructPath) path++;
         else if (fn === O.setTextRenderingMode && (ops.argsArray[i]?.[0] & 3) === 3) invisible = true; // testo invisibile = strato OCR
       });
-      return img > 0 && img <= 3 && path < 20 && (text < 400 || invisible);
+      if (!(img > 0 && img <= 3 && path < 20 && (text < 400 || invisible))) return false;
+      // un logo o una riga colorata sopra un testo scritto al computer non fanno una scansione: l'immagine deve riempire la pagina
+      return PageText.imageZones(ops, pg.getViewport({ scale: 1 })).area >= 0.35;
     } catch {
       return false;
     }

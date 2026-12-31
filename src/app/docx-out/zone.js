@@ -275,7 +275,80 @@ export function staccaZona(righe, z) {
 
 /* parole chiare su un fondo scuro o colorato: il colore è quello delle lettere, non del fondo; il fondo diventa l'evidenziazione se
    dietro non resta un'immagine. Senza, il testo bianco usciva rosso su rosso, sottolineato e barrato */
-export function suScuro(w, l, rgba, W, H) {
+/* le celle con un fondo di mezzo tono (l'intestazione arancione di una tabella) coprono le linee che hanno attorno: qui il fondo
+   diventa bianco e restano le linee, più scure. null se nella pagina non ce n'è */
+export function senzaTinte(g, W, H, s) {
+  const R = Math.max(4, Math.round(2.2 * s)),
+    P = W + 1,
+    somma = new Uint32Array(P * (H + 1));
+  for (let y = 0; y < H; y++)
+    for (let x = 0, riga = 0; x < W; x++) {
+      riga += g[y * W + x] < 200 ? 1 : 0;
+      somma[(y + 1) * P + x + 1] = somma[y * P + x + 1] + riga;
+    }
+  const scuri = (x0, y0, x1, y1) => somma[y1 * P + x1] - somma[y0 * P + x1] - somma[y1 * P + x0] + somma[y0 * P + x0];
+  // toni pieni: dove tutto attorno è scuro allo stesso modo
+  const toni = new Uint32Array(256);
+  let n = 0;
+  for (let y = R; y < H - R; y += 3)
+    for (let x = R; x < W - R; x += 3) {
+      const v = g[y * W + x];
+      if (v < 200 && v > 90 && scuri(x - R, y - R, x + R + 1, y + R + 1) === (2 * R + 1) ** 2) {
+        toni[v]++;
+        n++;
+      }
+    }
+  if (n < 150) return null;
+  const pieni = [...toni.keys()].filter(v => toni[v] > n * 0.04);
+  if (!pieni.length) return null;
+  const via = new Uint8Array(256);
+  for (const t of pieni) for (let v = t - 14; v < 256; v++) via[v] = 1;
+  const out = g.slice();
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (g[i] < 200 && via[g[i]] && scuri(Math.max(0, x - R), Math.max(0, y - R), Math.min(W, x + R + 1), Math.min(H, y + R + 1)) > (2 * R + 1) ** 2 * 0.3)
+        out[i] = 255;
+    }
+  return out;
+}
+
+/* il colore vero delle scritte: si annota mentre la pagina si disegna (posizione e colore di ogni lettera) */
+export function annotaColori(ctx) {
+  const visti = new Map(); // riga di pixel → [x, colore]
+  const vero = ctx.fillText;
+  ctx.fillText = function (t, x, y, ...a) {
+    if (typeof this.fillStyle === 'string' && /^#[0-9a-f]{6}$/.test(this.fillStyle)) {
+      const m = this.getTransform(),
+        yy = Math.round(m.b * x + m.d * y + m.f);
+      if (!visti.has(yy)) visti.set(yy, []);
+      visti.get(yy).push([m.a * x + m.c * y + m.e, this.fillStyle.slice(1).toUpperCase()]);
+    }
+    return vero.call(this, t, x, y, ...a);
+  };
+  return visti;
+}
+/* il colore annotato vale più di quello misurato sui pixel: niente nero preso per chiaro né fondi inventati */
+export function coloreScritto(w, l, visti) {
+  const b = Math.round(l.base);
+  for (const y of [b, b - 1, b + 1, b - 2, b + 2]) {
+    const c = visti.get(y)?.find(([x]) => x > w.x0 - 2 && x < w.x1 - 1)?.[1];
+    if (c) return c;
+  }
+  return null;
+}
+export function coloreVero(w, c) {
+  if (!c) return;
+  const [r, g, z] = [0, 2, 4].map(k => parseInt(c.slice(k, k + 2), 16)),
+    lum = (r * 77 + g * 150 + z * 29) >> 8;
+  if (lum > 215) return; // chiaro: decide suScuro, che conosce il fondo
+  w.fondo = undefined;
+  w.color = Math.max(r, g, z) - Math.min(r, g, z) > 45 || lum > 90 ? c : null;
+  w.esatto = true;
+  if (lum > 120) w.hl = null; // lettere chiare quasi quanto il fondo: i pixel «di fondo» erano loro
+}
+
+export function suScuro(w, l, rgba, W, H, scritto = null) {
   const x0 = Math.max(1, Math.floor(w.x0)),
     x1 = Math.min(W - 2, Math.ceil(w.x1)),
     alto = l.bottom - l.top,
@@ -291,7 +364,11 @@ export function suScuro(w, l, rgba, W, H) {
   // le lettere coprono meno di metà della parola: il punto di luminosità mediana è fondo
   for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) tutti.push(px(x, y));
   tutti.sort((a, b) => lum(a) - lum(b));
-  const fondo = tutti[tutti.length >> 1];
+  // lettere chiare e nere di corpo (neretti larghi) coprono anche più di metà: se il loro colore si conosce, si tolgono
+  const chiare = scritto ? lum([0, 2, 4].map(k => parseInt(scritto.slice(k, k + 2), 16))) : 0,
+    resto = chiare > 215 ? tutti.filter(p => lum(p) < chiare - 40) : tutti;
+  if (resto.length < tutti.length * 0.25) return;
+  const fondo = resto[resto.length >> 1];
   if (lum(fondo) > 165) return;
   let chiaro = null,
     d = 0;

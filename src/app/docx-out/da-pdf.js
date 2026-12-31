@@ -2,9 +2,10 @@ import { charOffsets, guessFont } from '../attrezzi-pdf.js';
 import { clamp } from '../avvio.js';
 import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine, median, tableAt } from '../docx-out.js';
 import { cropImages } from './da-ocr.js';
-import { cambiFondo, filetti, tabelleLibere, tabelleRigate, vestiCelle } from './tabelle-libere.js';
-import { staccaZona, suScuro, trovaGrafici, trovaRiquadri } from './zone.js';
-import { pdfjsLib } from '../librerie.js';
+import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
+import { cambiFondo, filetti, tabelleLibere, tabelleRigate, tintaPiena, vestiCelle } from './tabelle-libere.js';
+import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri } from './zone.js';
+import { pdfDocument, pdfjsLib } from '../librerie.js';
 import { OCRPrep } from '../ocr-preparazione.js';
 import { TextStyle } from '../text-style.js';
 /* DocxOut: il Word da pagine con testo (pdf.js), testo ruotato, righe saltate dall'OCR, parole lette due volte */
@@ -81,8 +82,64 @@ const FONT_MAP = [
   [/wingdings/i, 'Wingdings'],
 ];
 
-export function fontInfo(f) {
-  const raw = (f?.name || f?.loadedName || '').replace(/^[A-Z]{6}\+/, '');
+/* carattere incorporato senza un nome che dica qualcosa («CIDFont+F1», «F3»): famiglia e stile stanno nel file del carattere,
+   nella sua tabella dei nomi e nell'intestazione */
+export function nomeNelFile(dati) {
+  try {
+    const v = new DataView(dati.buffer, dati.byteOffset, dati.byteLength),
+      T = {};
+    for (let i = 0, n = v.getUint16(4); i < n; i++) {
+      const o = 12 + 16 * i;
+      T[String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))] = v.getUint32(o + 8);
+    }
+    const stile = T.head ? v.getUint16(T.head + 44) : 0;
+    let nome = '';
+    if (T.name) {
+      const inizio = T.name + v.getUint16(T.name + 4);
+      for (let i = 0, n = v.getUint16(T.name + 2); i < n && !nome; i++) {
+        const o = T.name + 6 + 12 * i;
+        if (v.getUint16(o + 6) !== 1) continue; // 1 = famiglia
+        const largo = v.getUint16(o) !== 1, // due byte per lettera, tranne nei nomi per Macintosh
+          lungo = v.getUint16(o + 8),
+          da = inizio + v.getUint16(o + 10);
+        for (let k = largo ? 1 : 0; k < lungo; k += largo ? 2 : 1) nome += String.fromCharCode(v.getUint8(da + k));
+      }
+    }
+    return { nome: nome.trim(), b: !!(stile & 1), i: !!(stile & 2) };
+  } catch {
+    return null;
+  }
+}
+/* pdf.js butta il file del carattere appena l'ha caricato: per i caratteri senza nome la pagina si riapre una volta tenendolo */
+const letti = new WeakMap(); // documento → nome nel PDF → { nome, b, i }
+async function caratteriVeri(pdfjs, pageNo, nomi) {
+  let M = letti.get(pdfjs);
+  if (!M) letti.set(pdfjs, (M = new Map()));
+  if (nomi.every(n => M.has(n))) return M;
+  let doc = null;
+  try {
+    doc = await pdfDocument({ data: await pdfjs.getData(), fontExtraProperties: true }).promise;
+    const pg = await doc.getPage(pageNo);
+    await pg.getOperatorList();
+    for (const id of new Set((await pg.getTextContent()).items.map(it => it.fontName))) {
+      if (!pg.commonObjs.has(id)) continue;
+      const f = pg.commonObjs.get(id);
+      if (f?.data) M.set(f.name, nomeNelFile(f.data));
+    }
+  } catch (e) {
+    console.warn('caratteri del PDF', e);
+  }
+  for (const n of nomi) if (!M.has(n)) M.set(n, null);
+  doc?.destroy?.();
+  return M;
+}
+const SENZA_NOME = /^(CIDFont\+)?[A-Z]{1,2}\d+(_\d+)?$|^CIDFont/;
+
+export function fontInfo(f, veri) {
+  let raw = (f?.name || f?.loadedName || '').replace(/^[A-Z]{6}\+/, '');
+  const dentro = veri?.get(f?.name) || null;
+  if (dentro?.nome && !SENZA_NOME.test(dentro.nome) && !/^g_d/.test(dentro.nome))
+    raw = `${dentro.nome}${dentro.b || dentro.i ? '-' : ''}${dentro.b ? 'Bold' : ''}${dentro.i ? 'Italic' : ''}`;
   const flat = raw.replace(/[-_,\s]/g, '');
   let fam = null;
   for (const [re, name] of FONT_MAP)
@@ -95,9 +152,9 @@ export function fontInfo(f) {
     fam = base.replace(/([a-z])([A-Z])/g, '$1 $2').trim() || null;
   }
   const style = raw.slice(raw.search(/[-,]/) + 1);
-  const b = /bold|black|heavy|semibold|demi/i.test(style) || /bold|black|heavy/i.test(raw) || f?.bold === true || f?.black === true;
-  const i = /italic|oblique|kursiv|inclined/i.test(raw) || f?.italic === true;
-  return { fam, b, i };
+  const b = /bold|black|heavy|semibold|demi/i.test(style) || /bold|black|heavy/i.test(raw) || f?.bold === true || f?.black === true || !!dentro?.b;
+  const i = /italic|oblique|kursiv|inclined/i.test(raw) || f?.italic === true || !!dentro?.i;
+  return { fam, b, i, segni: /wingdings ?2/i.test(raw) ? SEGNI_2 : /wingdings/i.test(raw) ? SEGNI_1 : null };
 }
 
 /* testo dei PDF digitali ruotato di 90°/270°: righe (stessa x della linea di base) e riquadri (righe vicine), in pt */
@@ -182,6 +239,11 @@ const SEGNI = {
   '\uF0E0': '→',
   '\uF02D': '-',
 };
+/* gli stessi segni quando il file li dà con la lettera della tastiera che li disegna («n» in Wingdings è ■) */
+const daLettere = (a, b) => Object.fromEntries([...a].map((c, i) => [c, [...b][i]]));
+const SEGNI_1 = daLettere('§nloq¨üØvàxþýŸwu¡', '▪■●□□□✓➢❖→☒☑☒•◆◆○');
+const SEGNI_2 = daLettere('ò¡¢£RSPO\uF0F2\uF0A1\uF0A2\uF0A3\uF052\uF053\uF050\uF04F', '▪■■□☑☒✓✗▪■■□☑☒✓✗');
+const PUNTO = /[▪■●➢❖→•◆○]/;
 export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   const pg = await pdfjs.getPage(pageNo);
   const vp = pg.getViewport({ scale: 1 });
@@ -220,12 +282,16 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     });
     scanned = nImg >= 1 && nImg <= 3 && nPath < 30 && invisible;
     plain = !nImg && !nPath && !other && !window.__noPlain; // (__noPlain: solo per il banco, confronto col disegno della pagina)
-    const cache = new Map();
+    const cache = new Map(),
+      nomi = [...new Set(tc.items.map(it => it.fontName))]
+        .map(n => (pg.commonObjs.has(n) ? pg.commonObjs.get(n)?.name : null))
+        .filter(n => n && SENZA_NOME.test(n.replace(/^[A-Z]{6}\+/, ''))),
+      veri = nomi.length && !scanned ? await caratteriVeri(pdfjs, pageNo, nomi) : null;
     fontOf = fn => {
       if (cache.has(fn)) return cache.get(fn);
       let r = {};
       try {
-        r = fontInfo(pg.commonObjs.get(fn));
+        r = fontInfo(pg.commonObjs.get(fn), veri);
       } catch {}
       cache.set(fn, r);
       return r;
@@ -276,12 +342,18 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   }
   items.sort((a, b) => a.base - b.base || a.x0 - b.x0);
   const rows = [];
+  // un apice sta nella riga del testo che tocca, non in quella dell'altra colonna che ha per caso la sua altezza
+  const lontano = (o, t) => t.size < o.size * 0.8 && !o.items.some(q => Math.max(q.x0 - t.x1, t.x0 - q.x1) < o.size * 2);
   for (const t of items) {
-    const r = rows.find(
+    const adatte = rows.filter(
       o =>
         Math.abs(o.base - t.base) < Math.min(o.size, t.size) * 0.45 &&
+        !lontano(o, t) &&
         !o.items.some(q => Math.min(q.x1, t.x1) - Math.max(q.x0, t.x0) > Math.min(q.x1 - q.x0, t.x1 - t.x0) * 0.5),
     );
+    // (con due colonne le righe possibili sono due: vale quella che tocca)
+    const via = o => Math.min(...o.items.map(q => Math.max(q.x0 - t.x1, t.x0 - q.x1, 0)));
+    const r = adatte.length > 1 ? adatte.reduce((a, b) => (via(b) < via(a) ? b : a)) : adatte[0];
     if (r) {
       r.items.push(t);
       r.x0 = Math.min(r.x0, t.x0);
@@ -311,7 +383,17 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
             }
             prev.glue = true;
           }
-          words.push({ t: SEGNI[m[0]] || m[0], x0: wx0, x1: wx1, u: false, ...st });
+          const segno = t.fi.segni?.[m[0]] || SEGNI[m[0]];
+          if (segno) st.font = null;
+          words.push({
+            t: segno || m[0],
+            x0: wx0,
+            x1: wx1,
+            base: t.base,
+            u: false,
+            ...st,
+            ...(!words.length && PUNTO.test(segno || '') && r.items.length > 1 && { bullet: true }),
+          });
         }
         lastStr = t.str;
       }
@@ -340,7 +422,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         }
   } catch {}
   let imgs = [],
-    tables = [];
+    tables = [],
+    modulo = false;
   const vboxes = pdfVertBoxes(vitems);
   // pagina scansionata con testo già riconosciuto (OCR): stile e immagini si ricavano dall'immagine
   const garbage = w => !/[\p{L}]{2,}|\p{N}{2,}/u.test(w.t) || (w.t.length <= 3 && !/^[\p{L}]+[.,;:]?$|^\p{N}+[.,;:)]?$/u.test(w.t));
@@ -361,6 +444,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
+    const colori = scanned ? null : annotaColori(ctx);
     await pg.render({ canvasContext: ctx, viewport: v }).promise;
     if (Math.abs(ang) > 0.0008) {
       // stessa rotazione applicata al testo
@@ -408,14 +492,32 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       for (const l of P)
         for (const w of l.words) {
           TextStyle.measureWord(img, rgba, w, l, l.xh);
-          suScuro(w, l, rgba, c.width, c.height);
+          const scritto = coloreScritto(w, { base: (w.base ?? l.base / s) * s }, colori);
+          suScuro(w, l, rgba, c.width, c.height, scritto);
+          coloreVero(w, scritto);
         }
-      P.forEach((l, k) => l.words.forEach((w, j) => Object.assign(lines[k].words[j], { u: w.u, st: w.st, color: w.color, hl: w.hl, fondo: w.fondo })));
+      P.forEach((l, k) =>
+        l.words.forEach((w, j) => Object.assign(lines[k].words[j], { u: w.u, st: w.st, color: w.color, esatto: w.esatto, hl: w.hl, fondo: w.fondo })),
+      );
     }
+    const Lpx = lines.map((l, k) => ({ ...P[k], words: P[k].words.map((w, j) => ({ ...lines[k].words[j], x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 })) }));
     // tabelle (dalle linee disegnate)
     const senza = scanned ? null : senzaLettere(img, P, s);
     const T = detectTables(senza || img.g, img.w, img.h, s, thr);
-    const Lpx = lines.map((l, k) => ({ ...P[k], words: P[k].words.map((w, j) => ({ ...lines[k].words[j], x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1 })) }));
+    // tabelle nascoste dai fondi colorati: valgono se hanno più celle di quelle già trovate nello stesso posto
+    const nude = senza && senzaTinte(senza, img.w, img.h, s);
+    if (nude)
+      for (const t of detectTables(nude, img.w, img.h, s, thr)) {
+        const sotto = T.filter(q => q.x0 < t.x1 && q.x1 > t.x0 && q.y0 < t.y1 && q.y1 > t.y0);
+        // una foto con righe e colonne (una facciata, una scaffalatura) non è una tabella: le sue «celle» sono vuote
+        const piene = t.cells.filter(q =>
+          Lpx.some(l => l.base > q.y0 && l.base < q.y1 + 2 && l.words.some(w => (w.x0 + w.x1) / 2 > q.x0 && (w.x0 + w.x1) / 2 < q.x1)),
+        );
+        if (piene.length < t.cells.length * 0.5) continue;
+        if (t.cells.length < 4 || sotto.reduce((n, q) => n + q.cells.length, 0) * 1.2 >= t.cells.length) continue;
+        for (const q of sotto) T.splice(T.indexOf(q), 1);
+        T.push(t);
+      }
     // grafici: una sola immagine con le scritte dentro. Le loro parole escono dal testo, le griglie trovate fra le linee degli assi pure
     const zv = vboxes.map(b => ({ x0: b.x0 * s, x1: b.x1 * s, y0: b.y0 * s, y1: b.y1 * s, b })),
       grafici = senza && images ? trovaGrafici(img, senza, rgba, s, Lpx, T, zv) : [],
@@ -433,6 +535,42 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     const vive = Lpx.filter(l => l.words.length);
     const free = fillTables(T, vive, s, img, rgba, { marks: scanned });
     const pt = v => v / s;
+    // pagina nata al computer: il fondo della cella è il suo colore più presente, anche quando è scuro
+    if (!scanned)
+      for (const t of T)
+        for (const q of t.cells) {
+          const col = tintaPiena(rgba, c.width, c.height, q.x0 + 2 * s, q.y0 + 2 * s, q.x1 - 2 * s, q.y1 - 2 * s);
+          if (col)
+            q.fill =
+              Math.min(...col) < 246
+                ? col
+                    .map(v => v.toString(16).padStart(2, '0'))
+                    .join('')
+                    .toUpperCase()
+                : null;
+        }
+    // modulo fitto di caselle: la pagina com'è, con le scritte sopra
+    if (!scanned && images && eModulo(T)) {
+      const fondo = await fondoSenzaScritte(pg, v, c, P);
+      if (fondo) {
+        const figura = {
+          x0: 0,
+          x1: vp.width,
+          top: 0,
+          bottom: vp.height,
+          crop: [0, 0, c.width, c.height],
+          fisso: true,
+          fondo: true,
+          kind: 'Caselle del modulo',
+        };
+        await cropImages([figura], fondo, s);
+        imgs = [figura, ...scritteModulo(lines)];
+        for (const w of lines.flatMap(l => l.words)) w.hl = null;
+        lines = [];
+        fondo.width = fondo.height = 0;
+        modulo = true;
+      }
+    }
     const inPunti = l => ({
       x0: pt(Math.min(...l.words.map(w => w.x0))),
       x1: pt(Math.max(...l.words.map(w => w.x1))),
@@ -442,8 +580,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       size: l.size,
       words: l.words.map(w => ({ ...w, x0: pt(w.x0), x1: pt(w.x1) })),
     });
-    lines = free.map(inPunti);
-    tables = T.map(t => ({
+    if (!modulo) lines = free.map(inPunti);
+    tables = (modulo ? [] : T).map(t => ({
       ...t,
       xs: t.xs.map(pt),
       ys: t.ys.map(pt),
@@ -467,9 +605,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       for (const c of t.cells)
         if (c.fill)
           for (const w of c.rows.flatMap(r => r.words))
-            if (w.hl && w.hl !== w.fondo && [0, 2, 4].every(k => Math.abs(parseInt(w.hl.slice(k, k + 2), 16) - parseInt(c.fill.slice(k, k + 2), 16)) < 24))
-              w.hl = null;
-    if (images) {
+            if (w.hl && [0, 2, 4].every(k => Math.abs(parseInt(w.hl.slice(k, k + 2), 16) - parseInt(c.fill.slice(k, k + 2), 16)) < 24)) w.hl = null;
+    if (images && !modulo) {
       // tabelle senza griglia: riconosciute qui, dove si vedono filetti e fondi, che così diventano bordi e colori delle celle
       if (senza) {
         const F = filetti(senza, c.width, c.height, s),
@@ -531,7 +668,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   }
   pg.cleanup();
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
-  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables };
+  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, esatto: !scanned };
 }
 
 /* righe di testo che l'OCR ha saltato (es. vicino a timbri e firme): fasce con molto inchiostro non coperto da parole */

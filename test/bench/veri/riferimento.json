@@ -3,22 +3,22 @@
   "parole": 0.9762,
   "inutili": 0.0,
   "ordine": 0.9734,
-  "spezzati": 0.0345,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-eurlex-dir-1-3": {
   "parole": 0.9866,
   "inutili": 0.0265,
-  "ordine": 0.9698,
-  "spezzati": 0.2,
+  "ordine": 0.9727,
+  "spezzati": 0.087,
   "pagine": 0
  },
  "word-gu-2026-12-04-8-10": {
-  "parole": 0.9788,
-  "inutili": 0.0105,
-  "ordine": 0.9766,
-  "spezzati": 0.037,
-  "pagine": 1
+  "parole": 0.9777,
+  "inutili": 0.011,
+  "ordine": 0.9754,
+  "spezzati": 0.0,
+  "pagine": 0
  },
  "word-unibg-locaz-1-3": {
   "parole": 0.9992,
@@ -31,13 +31,13 @@
   "parole": 0.986,
   "inutili": 0.0,
   "ordine": 0.9888,
-  "spezzati": 0.0333,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-alcamo-polmort-2-4": {
-  "parole": 0.9893,
+  "parole": 0.9839,
   "inutili": 0.0,
-  "ordine": 0.9891,
+  "ordine": 0.9789,
   "spezzati": 0.0,
   "pagine": 0
  },
@@ -45,14 +45,14 @@
   "parole": 0.9679,
   "inutili": 0.0,
   "ordine": 0.9415,
-  "spezzati": 0.0149,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-acque-capitolato-5-7": {
   "parole": 0.996,
   "inutili": 0.0,
   "ordine": 0.9973,
-  "spezzati": 0.2623,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-ponsacco-cap-1-3": {
@@ -66,7 +66,7 @@
   "parole": 1.0,
   "inutili": 0.0,
   "ordine": 1.0,
-  "spezzati": 0.0962,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-santarpino-nta-1-3": {
@@ -87,56 +87,56 @@
   "parole": 1.0,
   "inutili": 0.0,
   "ordine": 1.0,
-  "spezzati": 0.0455,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-lazio-cas-2-4": {
   "parole": 1.0,
   "inutili": 0.0,
   "ordine": 1.0,
-  "spezzati": 0.0345,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-ae-730-istr-4-6": {
-  "parole": 0.999,
-  "inutili": 0.002,
-  "ordine": 0.9958,
-  "spezzati": 0.0723,
+  "parole": 0.9997,
+  "inutili": 0.0,
+  "ordine": 1.0,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-ae-730-mod-1-2": {
-  "parole": 0.959,
-  "inutili": 0.0,
-  "ordine": 0.8508,
-  "spezzati": 0.0571,
-  "pagine": 2
+  "parole": 0.9982,
+  "inutili": 0.0009,
+  "ordine": 0.9247,
+  "spezzati": 0.0096,
+  "pagine": 0
  },
  "word-confind-bilancio-7-9": {
   "parole": 1.0,
-  "inutili": 0.0018,
+  "inutili": 0.0,
   "ordine": 1.0,
-  "spezzati": 0.0385,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-aifa-manuale-3-5": {
-  "parole": 0.9979,
-  "inutili": 0.0144,
-  "ordine": 0.979,
-  "spezzati": 0.1852,
+  "parole": 1.0,
+  "inutili": 0.0,
+  "ordine": 0.993,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-bdi-note-1-3": {
   "parole": 0.9995,
   "inutili": 0.0,
   "ordine": 0.9995,
-  "spezzati": 0.0909,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-bpm-foglio-1-3": {
   "parole": 1.0,
   "inutili": 0.0,
   "ordine": 1.0,
-  "spezzati": 0.1395,
+  "spezzati": 0.0,
   "pagine": 0
  },
  "word-inps-circ6-7-9": {
@@ -154,9 +154,9 @@
   "pagine": 0
  },
  "word-cdp-cs-1-2": {
-  "parole": 1.0,
-  "inutili": 0.0,
-  "ordine": 1.0,
+  "parole": 0.996,
+  "inutili": 0.002,
+  "ordine": 0.9938,
   "spezzati": 0.0,
   "pagine": 0
  },
@@ -189,7 +189,7 @@
   "colonna": 0.9986
  },
  "excel-poste-foglio-2_7": {
-  "parole": 0.9783,
+  "parole": 0.9837,
   "numeri": 0.6,
   "di_tipo_numero": 1.0,
   "riga": null,
@@ -217,21 +217,21 @@
   "colonna": 1.0
  },
  "excel-iglesias-allegato-4_9-10": {
-  "parole": 0.9753,
+  "parole": 0.9869,
   "numeri": 0.8,
   "di_tipo_numero": 1.0,
   "riga": 0.8,
   "colonna": 0.7838
  },
  "excel-verona-nota-7-9": {
-  "parole": 0.9958,
+  "parole": 1.0,
   "numeri": 0.9643,
   "di_tipo_numero": 1.0,
   "riga": 1.0,
   "colonna": 1.0
  },
  "excel-londa-nota-8-9_11": {
-  "parole": 0.9951,
+  "parole": 1.0,
   "numeri": 0.9412,
   "di_tipo_numero": 1.0,
   "riga": 1.0,
@@ -282,38 +282,38 @@
  "ocr-camera-1968-3": {
   "parole": 0.9649,
   "numeri": 0.9167,
-  "ordine": 0.9365,
-  "inutili": 0.0351
+  "ordine": 0.9379,
+  "inutili": 0.0338
  },
  "ocr-camera-1968-10": {
   "parole": 0.9847,
   "numeri": 0.8571,
-  "ordine": 0.9706,
-  "inutili": 0.0153
+  "ordine": 0.9721,
+  "inutili": 0.0138
  },
  "ocr-olivetti-p101-9": {
-  "parole": 0.8082,
+  "parole": 0.7945,
   "numeri": 0.0,
   "ordine": 0.6806,
-  "inutili": 0.1918
+  "inutili": 0.0938
  },
  "ocr-olivetti-p101-14": {
-  "parole": 0.9595,
+  "parole": 0.9459,
   "numeri": 0.8,
-  "ordine": 0.9209,
-  "inutili": 0.1839
+  "ordine": 0.9281,
+  "inutili": 0.0667
  },
  "ocr-commodore-listino-1989-8": {
   "parole": 0.9249,
   "numeri": 0.9249,
   "ordine": 0.8343,
-  "inutili": 0.0948
+  "inutili": 0.0637
  },
  "ocr-istat-prezzi-4": {
   "parole": 0.9112,
   "numeri": 0.7619,
-  "ordine": 0.958,
-  "inutili": 0.0731
+  "ordine": 0.9608,
+  "inutili": 0.0586
  },
  "ocr-gu-2026-12-04-8": {
   "parole": 0.9403,
@@ -325,19 +325,19 @@
   "parole": 0.9505,
   "numeri": 0.9854,
   "ordine": 0.9274,
-  "inutili": 0.017
+  "inutili": 0.0114
  },
  "ocr-poste-foglio-2": {
   "parole": 0.9956,
   "numeri": 0.8667,
   "ordine": 0.9975,
-  "inutili": 0.0448
+  "inutili": 0.0324
  },
  "ocr-unibg-locaz-2": {
-  "parole": 0.9761,
+  "parole": 0.9717,
   "numeri": 0.973,
-  "ordine": 0.9354,
-  "inutili": 0.1512
+  "ordine": 0.9522,
+  "inutili": 0.0283
  },
  "ocr-bdi-storiche-10": {
   "parole": 0.9793,
@@ -346,9 +346,9 @@
   "inutili": 0.0105
  },
  "ocr-iglesias-allegato-9": {
-  "parole": 0.8701,
-  "numeri": 0.675,
-  "ordine": 0.8673,
-  "inutili": 0.2321
+  "parole": 0.8734,
+  "numeri": 0.7,
+  "ordine": 0.8805,
+  "inutili": 0.1209
  }
 }

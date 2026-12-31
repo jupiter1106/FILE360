@@ -136,6 +136,7 @@ export async function apriFoglioWord(bytes) {
         fontStyle: p('i') ? 'italic' : '',
         textDecoration: [p('u') && 'underline', p('strike') && 'line-through'].filter(Boolean).join(' '),
         color: p('color') ? '#' + val(p('color')) : '',
+        ...(val(p('vertAlign')) === 'superscript' && { fontSize: px(sz * 0.65), verticalAlign: px(sz * 0.33), lineHeight: 0 }),
         background: ev ? EVIDENZIA[ev] || ev : p('shd') ? '#' + val(p('shd'), 'fill') : '',
       };
     let testo = '';
@@ -188,8 +189,15 @@ export async function apriFoglioWord(bytes) {
       );
       if (!parti[0].length) pezzi.unshift('\u200b');
     }
+    const tinta = val(figlio(figlio(pr, 'rPr'), 'color')); // il segno dell'elenco ha il colore del segno di paragrafo
     if (num)
-      pezzi.unshift(h('span', { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz) } }, segno(num) + (prima ? '' : ' ')));
+      pezzi.unshift(
+        h(
+          'span',
+          { style: { display: 'inline-block', minWidth: px(-prima), textIndent: 0, fontSize: px(sz), color: tinta ? '#' + tinta : '' } },
+          segno(num) + (prima ? '' : ' '),
+        ),
+      );
     return h(
       'p',
       {
@@ -252,6 +260,27 @@ export async function apriFoglioWord(bytes) {
     );
   }
   const blocchi = n => figli(n).flatMap(c => (c.localName === 'p' ? paragrafo(c) : c.localName === 'tbl' ? tabella(c) : []));
+  // un paragrafo che passa alla pagina dopo ha il salto dentro: a video sono due pezzi, il secondo senza rientro né numero
+  const spezzaPagina = p => {
+    const k = p.localName === 'p' ? figli(p).findIndex(r => tutti(r, 'br').some(b => val(b) === 'page' || val(b, 'type') === 'page')) : -1;
+    if (k < 0) return [p];
+    const prima = p.cloneNode(true),
+      dopo = p.cloneNode(true),
+      pr = figlio(dopo, 'pPr');
+    figli(prima)
+      .slice(k)
+      .forEach(x => x.remove());
+    figli(dopo)
+      .slice(0, k + 1)
+      .forEach(x => x !== pr && x.remove());
+    for (const n of ['numPr', 'pageBreakBefore']) figlio(pr, n)?.remove();
+    const NS = p.namespaceURI,
+      ind = figlio(pr, 'ind');
+    for (const a of ['firstLine', 'hanging']) ind?.removeAttributeNS(NS, a);
+    figlio(pr, 'spacing')?.setAttributeNS(NS, 'w:before', '0');
+    pr.prepend(p.ownerDocument.createElementNS(NS, 'w:pageBreakBefore'));
+    return [prima, ...spezzaPagina(dopo)];
+  };
   // una pagina del PDF = una pagina di Word: ogni salto apre un foglio nuovo
   // una sezione nuova pure (pagine in orizzontale o di un'altra misura): le sue misure stanno in fondo alla sezione
   const gruppi = [],
@@ -260,7 +289,7 @@ export async function apriFoglioWord(bytes) {
   const chiudiSezione = s => {
     while (fogli.length < gruppi.length) fogli.push({ dim: misura(figlio(s, 'pgSz')), M: lati(figlio(s, 'pgMar')), s });
   };
-  for (const c of figli(corpo)) {
+  for (const c of figli(corpo).flatMap(spezzaPagina)) {
     if (c === sezione) continue;
     const fine = figlio(figlio(c, 'pPr'), 'sectPr');
     if (nuova || figlio(figlio(c, 'pPr'), 'pageBreakBefore')) gruppi.push([]);

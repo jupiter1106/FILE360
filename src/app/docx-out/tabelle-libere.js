@@ -418,6 +418,23 @@ export function cambiFondo(rgba, W, H, s) {
   };
 }
 
+/* il colore più presente in un rettangolo (pixel), se ne copre quasi metà: il fondo di una cella, anche scuro */
+export function tintaPiena(rgba, W, H, x0, y0, x1, y1) {
+  const n = new Map();
+  let tot = 0;
+  for (let y = Math.max(0, Math.ceil(y0)); y < Math.min(H, y1); y += 2)
+    for (let x = Math.max(0, Math.ceil(x0)); x < Math.min(W, x1); x += 3) {
+      const o = (y * W + x) * 4,
+        k = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3),
+        v = n.get(k) || { n: 0, o };
+      v.n++;
+      n.set(k, v);
+      tot++;
+    }
+  const top = [...n.values()].sort((a, b) => b.n - a.n)[0];
+  return top && top.n >= tot * 0.45 ? [rgba[top.o], rgba[top.o + 1], rgba[top.o + 2]] : null;
+}
+
 /* bordi e fondi delle celle come nel disegno: il filetto più vicino al confine, il colore più comune dentro la cella */
 export function vestiCelle(tavole, tutti, g, rgba, W, H, s) {
   // linea verticale su un lato della cella: una colonna di pixel scura per quasi tutta l'altezza
@@ -442,20 +459,8 @@ export function vestiCelle(tavole, tutti, g, rgba, W, H, s) {
       c.br = lato(c.x1, c);
       c.bt = copre(F, c.y0, c.x0, c.x1, tol) > 0.6;
       c.bb = copre(F, c.y1, c.x0, c.x1, tol) > 0.6;
-      const n = new Map();
-      let tot = 0;
-      for (let y = Math.max(0, Math.ceil((c.y0 + 1.5) * s)); y < Math.min(H, (c.y1 - 1.5) * s); y += 2)
-        for (let x = Math.max(0, Math.ceil((c.x0 + 1.5) * s)); x < Math.min(W, (c.x1 - 1.5) * s); x += 3) {
-          const o = (y * W + x) * 4,
-            k = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3),
-            v = n.get(k) || { n: 0, o };
-          v.n++;
-          n.set(k, v);
-          tot++;
-        }
-      const top = [...n.values()].sort((a, b) => b.n - a.n)[0];
-      if (!top || top.n < tot * 0.45) continue;
-      const col = [rgba[top.o], rgba[top.o + 1], rgba[top.o + 2]];
+      const col = tintaPiena(rgba, W, H, (c.x0 + 1.5) * s, (c.y0 + 1.5) * s, (c.x1 - 1.5) * s, (c.y1 - 1.5) * s);
+      if (!col) continue;
       // su un fondo scuro i lati non si distinguono dal fondo
       if (Math.max(...col) < 190) c.bl = c.br = false;
       if (Math.min(...col) < 246)

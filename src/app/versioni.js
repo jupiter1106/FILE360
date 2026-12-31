@@ -15,6 +15,20 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.73',
+    nome: 'Word come l’originale',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'Un modulo fitto di caselle, come il 730, in Word resta sulle sue pagine: caselle al loro posto e scritte modificabili.', 'word'],
+      ['meglio', 'In Word le frasi che passano alla pagina o alla colonna dopo restano intere, e gli elenchi sono elenchi veri.', 'word'],
+      ['meglio', 'In Word grassetti, colori delle scritte e fondi delle tabelle sono quelli del PDF, anche quando il carattere non ha un nome.', 'word'],
+      ['meglio', 'Nelle fotocopie sporche macchie, timbri e bordi non diventano più parole senza senso.', ['ocr', 'word']],
+      ['meglio', 'In Excel gli importi in euro, lire o dollari tengono la loro valuta e restano numeri da sommare.', 'excel'],
+      ['corretto', 'Una pagina scritta al computer con un logo non viene più riletta come una scansione: il testo in Word è quello esatto.', 'word'],
+      ['corretto', 'Aprendo uno strumento appena caricata la pagina, le scritte della barra in alto si leggono sempre.'],
+    ],
+  },
+  {
     v: '2.72',
     nome: 'La pagina iniziale più leggera',
     data: '2026-12-31',
