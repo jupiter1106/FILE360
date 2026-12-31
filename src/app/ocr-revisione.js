@@ -17,9 +17,11 @@ import {
   setTextRenderingMode,
   showText,
 } from './librerie.js';
+import { ocrTableCells } from './ocr-celle.js';
+import { controllaConti } from './ocr-conti.js';
 import { numeriDubbi } from './ocr-dubbi.js';
 import { OCRLayout } from './ocr-layout.js';
-import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, ocrTableCells, pageHasText } from './ocr-motore.js';
+import { OCR_QUALITY, OCR_STATUS, makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
 import { OCRPrep } from './ocr-preparazione.js';
 import { OCRFix } from './ocr-regioni.js';
 import { pezziRiga } from './ocr-seconda-scelta.js';
@@ -332,14 +334,22 @@ function ocrApplyFixes(data, p, { fixes = null, learned = null, fixLog = null } 
   return changed;
 }
 
+// perché un numero è fra quelli da rivedere, quando non basta l'altra lettura
+function spiegaDubbio({ perche, proposta, conto }) {
+  if (conto) return proposta ? `Così il conto torna: ${conto}` : `Il conto non torna: ${conto}`;
+  return perche === 'controllo' ? 'La cifra di controllo non torna: c’è un carattere sbagliato.' : 'Sembra incompleto: confrontalo con la pagina.';
+}
+
 // i numeri da ricontrollare di una pagina letta, uno per riquadro della revisione (anche quando la lettura li ha spezzati in più pezzi)
 export function numeriDaRivedere(righe, p) {
   const di = new Map(righe.flatMap(l => (l.words || []).map(w => [w, l])));
   const controlli = { piva: PiiKit.pivaValid, cf: PiiKit.cfValid, iban: PiiKit.ibanValid };
-  return numeriDubbi(
+  const dubbi = numeriDubbi(
     righe.flatMap(l => pezziRiga(l.words || [])),
     controlli,
-  ).map(({ ws, proposta, perche }) => {
+  );
+  const parole = righe.flatMap(l => (l.words || []).filter(w => w.bbox));
+  return controllaConti(parole, dubbi).map(({ ws, proposta, perche, conto }) => {
     const l = di.get(ws[0]),
       b = ws.map(w => w.bbox);
     return {
@@ -347,6 +357,7 @@ export function numeriDaRivedere(righe, p) {
       numero: true,
       proposta,
       perche,
+      conto,
       key: ocrWordKey(p, ws[0]),
       altre: ws.slice(1).map(w => ocrWordKey(p, w)),
       text: ws.map(w => w.text.trim()).join(' '),
@@ -544,13 +555,8 @@ export async function openOcrReview({ doc, st, cache, items, onApply }) {
             },
             `Forse: ${it.proposta}`,
           )
-        : it.numero
-          ? h(
-              'div',
-              { class: 'muted small' },
-              it.perche === 'controllo' ? 'La cifra di controllo non torna: c’è un carattere sbagliato.' : 'Sembra incompleto: confrontalo con la pagina.',
-            )
-          : null,
+        : null,
+      it.numero && (it.conto || !it.proposta) ? h('div', { class: 'muted small rv-conto' }, spiegaDubbio(it)) : null,
     );
     setTimeout(() => setRemoved(it, card, false));
     return card;

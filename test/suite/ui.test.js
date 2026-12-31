@@ -2719,7 +2719,31 @@ test('OCR › revisione: una parola incerta si elimina e sparisce dal testo estr
   ok(n(after) === n(before) - 1, `«${word}»: prima ${n(before)}, dopo ${n(after)}`);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('OCR › revisione: i numeri dubbi si vedono con la lettura proposta; quelli spezzati tornano interi da soli; una correzione entra nel testo e non si impara', async b => {
+test('OCR › numeri: la virgola torna da sola solo negli importi; «Rivedi» propone il numero che fa tornare il conto, senza avvisi dove il conto è un altro', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const { sistemaNumeri } = await file360.carica('sistemaNumeri'), { controllaConti } = await file360.carica('controllaConti');
+    // una riga di testo = parole staccate da «|» (colonne: bordo destro fisso) o da spazi
+    const riga = (t, y) => { const words = []; t.split('|').forEach((pezzo, i) => { const P = pezzo.trim().split(/\s+/), W = P.map(x => x.length * 14), tot = W.reduce((a, x) => a + x + 14, -14); let x = i ? 600 + i * 300 - tot : 100; P.forEach((text, j) => { words.push({ text, confidence: 95, bbox: { x0: x, y0: y, x1: x + W[j], y1: y + 28 } }); x += W[j] + 14; }); }); return { words, bbox: { x0: 100, y0: y, x1: 1800, y1: y + 28 } }; };
+    const pagina = L => L.map((t, i) => riga(t, 100 + i * 50));
+    const testo = R => R.map(l => l.words.map(w => w.text).join(' ')), virgole = L => { const R = pagina(L); sistemaNumeri(R, {}); return testo(R); };
+    const conti = L => { const R = pagina(L), d = controllaConti(R.flatMap(l => l.words), []); return d.map(x => [x.ws.map(w => w.text).join(' '), x.proposta]); };
+    const F = ['Descrizione | Quantità | Prezzo | Importo', 'Tubo | 3 | 12,50 | 37,50', 'Vernice | 12 | 8,30 | 99,60', 'Lampada | 7 | 21,40 | 149,80', 'Filtro | 24 | 5,15 | 123,60'], con = (i, t) => F.map((x, j) => (j === i ? t : x));
+    return {
+      si: virgole(['Tubo | 125.50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Filtro | 48,00', 'Cemento | 2.310.40']), no: virgole(['Tubo | 125,50', 'Vernice | 1.234,50', 'Lampada | 99,10', 'Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12']), inglese: virgole(['Pipe | 125.50', 'Paint | 1.23', 'Lamp | 99.10', 'Costo | 48,00']),
+      giusta: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 500,81']), importo: conti(con(2, 'Vernice | 12 | 8,30 | 39,60')), prezzo: conti(con(3, 'Lampada | 7 | 27,40 | 149,80')), totale: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Totale ||| 560,81']),
+      sconto: conti(['Tubo | 3 | 12,50 | 33,75', 'Vernice | 12 | 8,30 | 89,64', 'Lampada | 7 | 21,40 | 134,82', 'Filtro | 24 | 5,15 | 111,24']), bollo: conti([...F, 'Imponibile ||| 410,50', 'IVA 22% ||| 90,31', 'Bollo ||| 2,00', 'Totale ||| 502,81']), altro: conti(['12/03/2026 | 243 | 9 | 125,72', '13/03/2026 | 260 | 2 | 27,13', '14/03/2026 | 165 | 3 | 69,88', '15/03/2026 | 88 | 1 | 163,69']),
+    };
+  });
+  const e = (a, d, m) => ok(JSON.stringify(a) === JSON.stringify(d), `${m}: ${JSON.stringify(a)}`);
+  e(r.si, ['Tubo 125,50', 'Vernice 1.234,50', 'Lampada 99,10', 'Filtro 48,00', 'Cemento 2.310,40'], 'la virgola non torna da sola');
+  e(r.no.slice(3), ['Ritiro alle ore 14.30 del giorno', 'art. 12.10 e versione 3.25', 'punto 7.12'], 'orari e paragrafi cambiati');
+  e(r.inglese.slice(0, 3), ['Pipe 125.50', 'Paint 1.23', 'Lamp 99.10'], 'una pagina scritta con i punti è cambiata');
+  e(r.giusta, [], 'conti giusti segnalati'); e(r.importo, [['39,60', '99,60']], 'importo sbagliato'); e(r.prezzo, [['27,40', '21,40']], 'prezzo sbagliato'); e(r.totale, [['560,81', '500,81']], 'totale sbagliato');
+  e(r.sconto, [], 'con uno sconto'); e(r.altro, [], 'colonne che non si moltiplicano'); e(r.bollo, [], 'con un bollo in mezzo');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR › revisione: i numeri dubbi si vedono; quelli spezzati tornano interi da soli; una correzione entra nel testo e non si impara', async b => {
   const { page } = await open(b, 'w320'); const F = require('path').join(__dirname, '..', 'bench', 'tools', 'seconda-fax-conto.pdf');
   await page.evaluate(() => { location.hash = 'ocr'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
   await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
@@ -2727,12 +2751,25 @@ test('OCR › revisione: i numeri dubbi si vedono con la lettura proposta; quell
   ok(!tagliati.length, 'pulsanti tagliati a 320 px: ' + tagliati); ok(await page.locator('.modal.res textarea[aria-label]').count() === 1, 'il testo letto non ha un nome');
   ok(/numeri? da controllare/.test(await page.locator('.rv-cta').innerText()), 'i numeri dubbi non si contano');
   await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card');
-  const c = page.locator('.rv-card', { has: page.locator('.rv-forse') }).first(), da = await c.locator('.rv-in').inputValue(), a = (await c.locator('.rv-forse').innerText()).replace('Forse: ', '');
-  await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === a, 'la proposta non entra nel campo'); const fatto = [da, '7.654.321,09']; await c.locator('.rv-in').fill(fatto[1]);
+  const quale = await page.evaluate(() => [...document.querySelectorAll('.rv-card .rv-in')].findIndex(e => /\d/.test(e.value) && !/[a-z]/i.test(e.value))), c = page.locator('.rv-card').nth(quale), fatto = [await c.locator('.rv-in').inputValue(), '7.654.321,09']; await c.locator('.rv-in').fill(fatto[1]);
   await page.locator('.modal .btn.primary').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 }); await page.waitForTimeout(400);
   const testo = await page.locator('.modal.res textarea').inputValue(); ok(testo.includes(fatto[1]), `«${fatto[0]}» → «${fatto[1]}» non è nel testo`);
   ok(!/\d \d{3} \d\d\b|\d\.\d{3}, \d\d\b/.test(testo), 'un importo è rimasto spezzato: ' + (testo.match(/.*(\d \d{3} \d\d\b|\d\.\d{3}, \d\d\b).*/) || [''])[0]);
   ok(!/\d/.test(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('officina.ocr.impara') || '{}')).join(''))), 'un numero corretto è stato imparato'); ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR e PDF in Excel › una fattura scansionata con due conti sbagliati: «Rivedi» propone il numero giusto, spiega il conto e la proposta entra', async b => {
+  // nella pagina «12 × 8,30» fa 39,60 (è 99,60) e il totale è 1.081,14 (è 1.031,14): il resto torna
+  for (const [id, dev] of [['ocr', 'w320'], ['excel', 'desk1440']]) {
+    const { page } = await open(b, dev), F = require('path').join(__dirname, '..', 'bench', 'tools', 'fattura-conti.pdf');
+    await page.evaluate(i => { location.hash = i; }, id); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.locator('.tool .dz-input').first().setInputFiles(F);
+    await page.waitForSelector('.tool .btn-run'); await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 200000 });
+    await page.locator('.rv-open').click(); await page.waitForSelector('.rv-card .rv-conto');
+    const carte = await page.evaluate(() => [...document.querySelectorAll('.rv-card')].filter(c => c.querySelector('.rv-conto')).map(c => [c.querySelector('.rv-in').value, c.querySelector('.rv-forse')?.textContent, c.querySelector('.rv-conto').textContent].join(' | ')));
+    ok(carte.join(' // ') === '39,60 | Forse: 99,60 | Così il conto torna: 12 × 8,30 = 99,60 // 1.081,14 | Forse: 1.031,14 | Così il conto torna: 845,20 + 185,94 = 1.031,14', `${id}: ${carte.join(' // ')}`);
+    const c = page.locator('.rv-card', { has: page.locator('.rv-forse') }).first(); await c.locator('.rv-forse').click(); ok(await c.locator('.rv-in').inputValue() === '99,60', id + ': la proposta non entra nel campo');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rv-card')].every(x => x.scrollWidth <= x.clientWidth + 1)), id + ': la scheda esce dallo schermo');
+    ok(page.errs.length === 0, page.errs.join(' | ')); await page.close();
+  }
 });
 test('PDF in Excel › una scansione: i numeri dubbi si rivedono e la correzione finisce nella sua cella, senza rileggere la pagina', async b => {
   for (const dev of ['w320', 'desk1440']) {
@@ -2751,7 +2788,7 @@ test('PDF in Excel › una scansione: i numeri dubbi si rivedono e la correzione
     ok(!(await page.locator('.rv-foot .check').count()), dev + ': i numeri non si imparano, la spunta non serve');
     const quale = await page.evaluate(() => [...document.querySelectorAll('.rv-card .rv-in')].findIndex(e => !/[a-z]/i.test(e.value))), carta = page.locator('.rv-card').nth(quale), da = await carta.locator('.rv-in').inputValue(); await carta.locator('.rv-in').fill('7.654,32'); await page.locator('.modal .btn.primary').last().click();
     await page.waitForFunction(() => /1 correzione tua applicata/.test(document.querySelector('.scrim:not(.busy) .modal.res')?.innerText || ''), null, { timeout: 15000 }); // rilegge la pagina? ci vorrebbe di più
-    ok((await quanti()) === n - 1, dev + ': il numero corretto è ancora da controllare');
+    ok(((await page.locator('.rv-cta b').count()) ? await quanti() : 0) === n - 1, dev + ': il numero corretto è ancora da controllare');
     const dopo = await celle(), cambiate = [...new Set([...Object.keys(prima), ...Object.keys(dopo)])].filter(k => prima[k] !== dopo[k]);
     ok(cambiate.length === 1 && String(dopo[cambiate[0]]) === '7654.32', `${dev}: «${da}» → celle cambiate ${cambiate.map(k => `${k}: ${prima[k]} → ${dopo[k]}`)}`); ok(page.errs.length === 0, page.errs.join(' | '));
     await page.close();
