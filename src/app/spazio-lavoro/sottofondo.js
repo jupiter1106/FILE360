@@ -65,7 +65,7 @@ export function usa({ versioni, vai, nota }) {
     return true;
   }
   const prima = cur();
-  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label, { passo: x.passo, stato: x.stato, comando: x.comando }));
+  versioni.forEach(x => Flow.push(x.bytes, prima.name, x.tool, x.label, { passo: x.passo, stato: x.stato, comando: x.comando, aggiunte: x.aggiunte }));
   ridisegna(vai);
   setTimeout(() => docAttivo.S && avvisaVersione(prima, versioni.length, nota), 60);
   return true;
@@ -80,7 +80,7 @@ function versioniDi(J) {
   const k = r.opts?.version ?? r.opts?.primary,
     o = k != null ? r.outputs[k] : r.outputs.length === 1 ? r.outputs[0] : null;
   return o && /\.pdf$/i.test(o.name) && EDITS.has(J.tool)
-    ? [{ bytes: o.bytes, tool: J.tool, label: o.label, passo: o.passo, stato: o.stato === undefined ? J.doc.stato : o.stato }]
+    ? [{ bytes: o.bytes, tool: J.tool, label: o.label, passo: o.passo, stato: o.stato === undefined ? J.doc.stato : o.stato, aggiunte: o.aggiunte }]
     : null;
 }
 const nome = J => TOOLS[J.tool]?.short || J.title.replace(/…$/, '');

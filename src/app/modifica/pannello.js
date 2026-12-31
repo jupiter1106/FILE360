@@ -621,7 +621,35 @@ export function modificaPannello(md) {
             ),
           ),
         );
-      else if (it && it.type !== 'cover') {
+      else if (it?.type === 'pdfobj') {
+        const cosa = it.tab ? 'Tabella' : 'Immagine';
+        kids.push(
+          h('div', { class: 'sec-t' }, cosa + ' del documento'),
+          h(
+            'div',
+            { class: 'hint' },
+            it.del
+              ? 'Tolta dalla pagina: il testo sotto è salito al suo posto.'
+              : 'Scende e sale con il testo, e se non ci sta passa intera alla pagina dopo. Trascinala per spostarla.',
+          ),
+          it.del
+            ? null
+            : h(
+                'button',
+                {
+                  class: 'btn sm',
+                  onclick: () => {
+                    md.togliOggetto(it);
+                    md.commit();
+                    md.render();
+                    drawProps();
+                  },
+                },
+                ic('trash', 15),
+                'Togli dalla pagina',
+              ),
+        );
+      } else if (it && it.type !== 'cover') {
         // un'immagine si ritaglia (sempre dall'originale) e torna intera
         if (it.type === 'img')
           kids.push(
@@ -663,6 +691,9 @@ export function modificaPannello(md) {
       if (!it.srcs?.length) md.selId = null;
     } else if (it.type === 'scanobj') {
       it.del = true;
+    } else if (it.type === 'pdfobj') {
+      // (il testo sotto sale al suo posto)
+      md.togliOggetto(it);
     } else {
       md.removeItem(it.id);
       md.selId = null;
@@ -671,7 +702,7 @@ export function modificaPannello(md) {
     md.render();
     drawProps();
   };
-  const copiabile = it => !!it && !['scanobj', 'crop', 'mask', 'cover'].includes(it.type) && !(it.type === 'text' && it.srcs?.length);
+  const copiabile = it => !!it && !['scanobj', 'pdfobj', 'crop', 'mask', 'cover'].includes(it.type) && !(it.type === 'text' && it.srcs?.length);
   function incollaElemento(src, img) {
     const pi = md.viewer.page - 1,
       it = JSON.parse(JSON.stringify(src));
@@ -887,8 +918,9 @@ export function modificaPannello(md) {
       };
     });
   }
-  async function applyTextItems(pdfDoc, ti, pi, { onlyBaked = false } = {}) {
-    const list = md.ordineDisegno(md.items[pi].filter(x => x.type === 'text' && (!onlyBaked || md.baked(x))));
+  // its: solo questi elementi della pagina; vt: come si vede la pagina ti, se non è quella del documento (aggiunte.js)
+  async function applyTextItems(pdfDoc, ti, pi, { onlyBaked = false, its = md.items[pi], vt = null } = {}) {
+    const list = md.ordineDisegno(its.filter(x => x.type === 'text' && (!onlyBaked || md.baked(x))));
     for (const it of list) if (!it.layout) md.relayout(it);
     // testo di una scansione: al posto dei rettangoli, il ritaglio con le lettere tolte (uno per blocco)
     const blocks = list.map(it => {
@@ -916,10 +948,18 @@ export function modificaPannello(md) {
     });
     let res = new Map(),
       fallbacks = 0;
-    const under = md.underOf(pi, list);
+    const under = md.underOf(its, list);
     for (const b of blocks) if (under.over.has(b.id)) b.moved = true;
     try {
-      res = await PT.applyBlocks(pdfDoc, ti, blocks, await md.pageVT(pi), await md.getUsage(), md.LF.list ? md.localFontBytes : null, md.underOps(under));
+      res = await PT.applyBlocks(
+        pdfDoc,
+        ti,
+        blocks,
+        vt || (await md.pageVT(pi)),
+        await md.getUsage(),
+        md.LF.list ? md.localFontBytes : null,
+        md.underOps(under),
+      );
       res.under = new Set(under.map(x => x.id));
     } catch (e) {
       console.error('scrittura nel PDF non riuscita, uso il metodo semplice', e);
@@ -983,13 +1023,14 @@ export function modificaPannello(md) {
       } catch (e) {
         console.warn('linee della tabella', e);
       }
+    await md.togliDalPosto(out, ti, i);
     return applyTextItems(out, ti, i);
   }
   // gli elementi che non sono testo (forme, immagini, evidenziature, firme…) della pagina i, ancora da disegnare
-  const altriDi = (i, under) => md.items[i].filter(x => x.type !== 'text' && x.type !== 'cover' && !under?.has(x.id));
+  const altriDi = (i, under, its = md.items[i]) => its.filter(x => x.type !== 'text' && x.type !== 'cover' && !under?.has(x.id));
   // …disegnati nella pagina ti di out
-  async function altriPagina(out, i, ti, under, embeddedImgs = new Map()) {
-    const others = altriDi(i, under);
+  async function altriPagina(out, i, ti, under, embeddedImgs = new Map(), its = undefined) {
+    const others = altriDi(i, under, its);
     const page = out.getPage(ti),
       T = pageTransform(page),
       rot = degrees(T.rot);
@@ -1039,7 +1080,8 @@ export function modificaPannello(md) {
           borderWidth: it.stroke,
           color: it.fill ? hexToRgb(it.color) : undefined,
         });
-      } else if (it.type === 'scanobj') {
+      } else if (it.type === 'pdfobj') await md.disegnaOggetto(out, page, T, rot, it, embeddedImgs);
+      else if (it.type === 'scanobj') {
         const C = md.objCuts.get(it.key)?.P;
         if (!C) continue;
         if (C.erase && it.pi0 == null) {
@@ -1106,7 +1148,9 @@ export function modificaPannello(md) {
       'Salvataggio delle modifiche…',
       async () => {
         const { bytes, note } = await buildEdited();
-        showResult([{ name: ensurePdf(md.nameIn.value), bytes }], note ? { note } : {});
+        // per ripeterle su altri PDF; se non riesce, il documento salvato è buono lo stesso
+        const aggiunte = await md.aggiunteFatte().catch(e => (console.warn('aggiunte da ripetere', e), null));
+        showResult([{ name: ensurePdf(md.nameIn.value), bytes, aggiunte }], note ? { note } : {});
       },
       { job: true },
     );
@@ -1265,5 +1309,5 @@ export function modificaPannello(md) {
     showExtracted(res);
   }
 
-  Object.assign(md, { findReplace, selected, drawProps, keyh, unload, syncX, piecesOf, applyTextItems, paginaModificata, run, extractPages });
+  Object.assign(md, { findReplace, selected, drawProps, keyh, unload, syncX, piecesOf, applyTextItems, altriPagina, paginaModificata, run, extractPages });
 }

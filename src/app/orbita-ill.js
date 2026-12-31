@@ -367,9 +367,9 @@ export const ORBITA_ILL = {
     `caratteri</span><span class="o-ch o-a o-up" style="--d:1.15s">4,2 cartelle</span></div></div>`,
   tesi:
     `<div class="o-ic" data-b="14,-3,259,122"><div class="o-pa" style="left:14px;top:6px;width:96px;height:112px;padding:14px ` +
-    `10px;text-align:center"><span class="o-mo" style="display:block;font-size:8px">UNIVERSITÀ DEGLI STUDI</span><i ` +
+    `10px;text-align:center"><span class="o-mo" style="display:block;font-size:8px">UNIVERSITÀ</span><i ` +
     `class="o-ln o-d" style="width:80%;margin:14px auto 6px"></i><i class="o-ln" style="width:60%;margin:0 auto ` +
-    `18px"></i><span class="o-mo" style="display:block;font-size:8px">Relatore · Candidata</span></div><div class="o-pa o-a ` +
+    `18px"></i><span class="o-mo" style="display:block;font-size:8px">Candidata</span></div><div class="o-pa o-a ` +
     `o-pp" style="left:126px;top:6px;width:124px;height:112px;padding:12px 12px;--d:.2s"><b style="display:block;font:700 ` +
     `10px/13px 'Unbounded';margin-bottom:8px">Indice</b><span class="o-a o-up" ` +
     `style="--d:.5s;display:flex;justify-content:space-between;font:600 9.5px/16px 'IBM Plex Mono'"><span>1. ` +
@@ -410,14 +410,14 @@ export const ORBITA_ILL = {
     `2px;background:linear-gradient(oklch(.72 .22 340),oklch(.58 .26 300));--d:.4s"></i></div><span class="o-ch o-ok o-a ` +
     `o-pp" style="left:150px;top:100px;--d:1s">+18% sul 2025</span></div>`,
   incassi:
-    `<div class="o-ic" data-b="6,4,258,121"><div style="left:6px;top:4px;width:248px;display:flex;flex-direction:column;gap:8px"><span ` +
-    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 118 · ` +
-    `2.440,00</span><i class="o-a o-gx" style="width:30px;height:2px;background:oklch(.62 .15 155);--d:.3s"></i><span ` +
+    `<div class="o-ic" data-b="6,3,258,121"><div style="left:6px;top:4px;width:248px;display:flex;flex-direction:column;gap:8px"><span ` +
+    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">N. 118 · ` +
+    `2.440,00</span><i class="o-a o-gx" style="width:20px;height:2px;background:oklch(.62 .15 155);--d:.3s"></i><span ` +
     `class="o-ch o-ok o-a o-pp" style="position:relative;--d:.5s">pagata 06/03</span></span><span ` +
-    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 121 · ` +
-    `980,00</span><i class="o-a o-gx" style="width:30px;height:2px;background:oklch(.62 .15 155);--d:.5s"></i><span ` +
+    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">N. 121 · ` +
+    `980,00</span><i class="o-a o-gx" style="width:20px;height:2px;background:oklch(.62 .15 155);--d:.5s"></i><span ` +
     `class="o-ch o-ok o-a o-pp" style="position:relative;--d:.7s">pagata 11/03</span></span><span ` +
-    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">Fatt. 124 · ` +
+    `style="display:flex;align-items:center;gap:8px;font:600 10.5px/14px 'IBM Plex Mono'"><span style="flex:1">N. 124 · ` +
     `1.220,00</span><span class="o-ch o-wa o-a o-pp" style="position:relative;--d:.9s">da ` +
     `sollecitare</span></span></div><span class="o-mo o-a o-up" style="left:6px;top:100px;--d:1.2s">estratto conto ↔ fatture, ` +
     `riga per riga</span></div>`,
