@@ -1,3 +1,4 @@
+import { aggiunte, conAggiunte } from './aggiunte.js';
 import { openPdf, parallelSlots, parseRanges, rangesText } from '../attrezzi-pdf.js';
 import { carica, fmtSize, plural, stripExt } from '../avvio.js';
 import { Busy } from '../lavori.js';
@@ -5,7 +6,8 @@ import { pdfDocument } from '../librerie.js';
 import { OCR_QUALITY, makeOcrWorker } from '../ocr-motore.js';
 /* Stessi passaggi su altri file › che cosa si può ripetere. Un passaggio si ripete se dipende dalle scelte e non dal contenuto di
    questo documento: numeri, filigrana, compressione, PDF/A, OCR, Impagina, Migliora, Oscura, pagine girate o tolte.
-   Ognuno: { v, che: due parole su come si ripete, fai(f, motori) → { bytes } | { niente: perché non serviva } } */
+   Ognuno: { tipo, label, tool, che: due parole su come si ripete, dati: le scelte }. I dati si possono salvare (ricette, salvate.js);
+   il lavoro lo fanno le funzioni di FAI, una per tipo: { fai(f, motori) → { bytes } | { niente: perché non serviva } } */
 
 const comandi = () => carica('Comandi').then(m => m.Comandi);
 const fileDi = f => new File([f.bytes], f.nome, { type: 'application/pdf' });
@@ -58,34 +60,45 @@ const quante = f => conPdf(f, d => d.numPages);
 const NON_CI_SONO = 'non ha le pagine scelte';
 
 /* ---------- numeri, filigrana, compressione, PDF/A: si rifanno come nella pila ---------- */
+const campoPagine = o => o && ('rangeText' in o ? o.range === 'range' && 'rangeText' : o.pages === 'range' && 'range');
 function conScelte(v, N) {
   const { passo } = v,
-    o = passo.opz,
-    campo = o && ('rangeText' in o ? o.range === 'range' && 'rangeText' : o.pages === 'range' && 'range'),
-    nomeQui = stripExt(v.name);
+    campo = campoPagine(passo.opz);
   return {
-    che: campo ? pagineDette(o[campo], N) : passo.limite ? `ognuno sotto ${fmtSize(passo.limite)}, se si può` : '',
-    async fai(f) {
-      let p = passo;
-      if (campo) {
-        const l = pagineSu(o[campo], N, await quante(f));
-        if (!l) return { niente: NON_CI_SONO };
-        p = { ...p, opz: { ...o, [campo]: l } };
-      }
-      // il nome del documento in testa alle pagine è quello di ogni file
-      if (o?.header && o.hText === nomeQui) p = { ...p, opz: { ...p.opz, hText: f.base } };
-      return (await comandi()).rifai(f.bytes, p, f.nome);
-    },
+    tipo: 'scelte',
+    che: campo ? pagineDette(passo.opz[campo], N) : passo.limite ? `ognuno sotto ${fmtSize(passo.limite)}, se si può` : '',
+    dati: { passo, N, nome: stripExt(v.name) },
   };
 }
+const scelte = ({ passo, N, nome }) => ({
+  async fai(f) {
+    const o = passo.opz,
+      campo = campoPagine(o);
+    let p = passo;
+    if (campo) {
+      const l = pagineSu(o[campo], N, await quante(f));
+      if (!l) return { niente: NON_CI_SONO };
+      p = { ...p, opz: { ...o, [campo]: l } };
+    }
+    // il nome del documento in testa alle pagine è quello di ogni file
+    if (o?.header && o.hText === nome) p = { ...p, opz: { ...p.opz, hText: f.base } };
+    return (await comandi()).rifai(f.bytes, p, f.nome);
+  },
+});
 
 /* ---------- OCR, Impagina, Migliora ---------- */
-const ocr = (v, N) => {
+const conOcr = (v, N) => {
   const { langs, migliora, corrette, ...s } = JSON.parse(v.stato.state);
-  if (!s.quality) return { che: '', fai: async f => (await comandi()).rifai(f.bytes, { fai: 'ocr' }, f.nome) }; // chiesto da Ctrl+K
-  const st = { ...s, langs: new Set(langs?.length ? langs : ['ita']), word: false };
+  if (!s.quality) return { tipo: 'scelte', che: '', dati: { passo: { fai: 'ocr' }, N } }; // chiesto da Ctrl+K
   return {
+    tipo: 'ocr',
     che: s.range === 'range' ? pagineDette(s.rangeText, N) : '',
+    dati: { st: { ...s, langs: langs?.length ? langs : ['ita'], word: false }, N },
+  };
+};
+const ocr = ({ st: s, N }) => {
+  const st = { ...s, langs: new Set(s.langs) };
+  return {
     fai: (f, motori) =>
       conPdf(f, async d => {
         const { ocrDocument } = await carica('ocrDocument'),
@@ -101,104 +114,100 @@ const ocr = (v, N) => {
       }),
   };
 };
-const impagina = (v, N) => {
-  const { seq, ...st } = JSON.parse(v.stato.state);
-  return {
-    che: '',
-    async fai(f) {
-      const { rifaiImpagina } = await carica('rifaiImpagina'),
-        // le pagine tolte o spostate dentro «Impagina», e poi quelle che qui non c'erano
-        M = await quante(f),
-        l = seq && [...seq.filter(p => p < M), ...Array.from({ length: Math.max(0, M - N) }, (_, i) => N + i)],
-        r = await rifaiImpagina(f.bytes, l ? { ...st, seq: l } : st, { avanza: x => Busy.set(x) });
-      return r.bytes ? { bytes: r.bytes } : { niente: 'le pagine erano già così' };
-    },
-  };
-};
-const migliora = v => {
+const conImpagina = (v, N) => ({ tipo: 'impagina', che: '', dati: { st: JSON.parse(v.stato.state), N } });
+const impagina = ({ st: { seq, ...st }, N }) => ({
+  async fai(f) {
+    const { rifaiImpagina } = await carica('rifaiImpagina'),
+      // le pagine tolte o spostate dentro «Impagina», e poi quelle che qui non c'erano
+      M = await quante(f),
+      l = seq && [...seq.filter(p => p < M), ...Array.from({ length: Math.max(0, M - N) }, (_, i) => N + i)],
+      r = await rifaiImpagina(f.bytes, l ? { ...st, seq: l } : st, { avanza: x => Busy.set(x) });
+    return r.bytes ? { bytes: r.bytes } : { niente: 'le pagine erano già così' };
+  },
+});
+const conMigliora = v => {
   const st = JSON.parse(v.stato.state);
-  return {
-    che: st.pagine?.some(p => p?.crop) ? 'ritaglio automatico: quello fatto a mano vale solo qui' : '',
-    async fai(f) {
-      const { ScanWork, rifaiMigliora } = await carica('rifaiMigliora', 'ScanWork');
-      try {
-        return await conPdf(f, async d => {
-          const r = await rifaiMigliora(d, st);
-          return r.bytes ? r : { niente: 'niente da migliorare: le pagine sono già nitide' };
-        });
-      } finally {
-        ScanWork.close();
-      }
-    },
-  };
+  return { tipo: 'migliora', che: st.pagine?.some(p => p?.crop) ? 'ritaglio automatico: quello fatto a mano vale solo qui' : '', dati: { st } };
 };
+const migliora = ({ st }) => ({
+  async fai(f) {
+    const { ScanWork, rifaiMigliora } = await carica('rifaiMigliora', 'ScanWork');
+    try {
+      return await conPdf(f, async d => {
+        const r = await rifaiMigliora(d, st);
+        return r.bytes ? r : { niente: 'niente da migliorare: le pagine sono già nitide' };
+      });
+    } finally {
+      ScanWork.close();
+    }
+  },
+});
 
 /* ---------- Oscura: gli stessi tipi di dati e le stesse parole, poi si ricontrolla ---------- */
-function oscura(v) {
+function conOscura(v) {
   const { aree, st } = JSON.parse(v.stato.state);
-  // il documento di allora: serve a sapere che parole stavano sotto le aree disegnate a mano
-  let era = null;
-  const allora = async i => {
-    const { RedactKit } = await carica('RedactKit');
-    era ||= (async () => {
-      const { padre } = v;
-      await padre.letta;
-      return pdfDocument({ data: (padre.testo || padre.bytes).slice(), isEvalSupported: false }).promise;
-    })();
-    const idx = await RedactKit.nativeIndex(await era, i + 1);
-    return idx.text.trim() ? idx : null;
-  };
+  if (!st) return null; // fatto prima che il passaggio ricordasse le scelte
   // con le pagine girate dopo, i punti della pagina non sono più quelli: valgono i tipi di dati e le parole
-  const punti = v.stato.vista ? aree.map((l, i) => (v.stato.vista[i] ? l.filter(b => b.cat) : l)) : aree;
-  const oscurato = (f, r, prima) =>
-    (f.oscurato = {
-      prima, // il file prima di oscurare, con i dati che si vedono
-      aree: r.com.aree,
-      st: r.com.st,
-      fatto: r.outs[0]?.bytes || null,
-      avviso: r.warn ? r.note : '',
-      visto: false,
-      corretto: false,
-    });
+  const punti = v.stato.vista ? aree.map((l, i) => (v.stato.vista[i] ? l.filter(b => b.cat) : l)) : aree,
+    parole = [...new Set(punti.flat().flatMap(b => (b.t && !b.cat ? [b.t] : [])))];
+  let era = null;
   return {
+    tipo: 'oscura',
     che: 'gli stessi tipi di dati e le stesse parole; ricontrolli le pagine prima di scaricare',
-    async fai(f) {
-      const { startRedact } = await carica('startRedact'),
-        r = await startRedact(null, [fileDi(f)], null, { st: structuredClone(st), simili: { aree: structuredClone(punti), allora } });
-      oscurato(f, r, f.bytes);
-      return r.none ? { niente: 'nessun dato da oscurare' } : { bytes: r.outs[0].bytes };
-    },
-    // le aree cambiate nella finestra di controllo: solo quelle pagine
-    async correggi(f) {
-      const { startRedact } = await carica('startRedact'),
-        { prima, aree, st: scelte, fatto, corretto } = f.oscurato,
-        ok = new Map(fatto ? aree.flatMap((l, i) => (l.length && !corretto.has(i) ? [[i, i]] : [])) : []);
-      if (aree.some(l => l.length)) {
-        const r = await startRedact(null, [new File([prima], f.nome, { type: 'application/pdf' })], null, {
-          st: structuredClone(scelte),
-          rifai: { aree: structuredClone(aree), tenute: ok, fatto, allora: null },
-        });
-        f.bytes = r.outs[0].bytes;
-        f.oscurato.avviso = r.warn ? r.note : '';
-      } else {
-        f.bytes = prima;
-        f.oscurato.avviso = '';
-      }
-      f.oscurato.corretto = false;
+    dati: { aree: punti, st, parole },
+    // il documento di allora: serve a sapere che parole stavano sotto le aree disegnate a mano. Non si salva
+    async allora(i) {
+      const { RedactKit } = await carica('RedactKit');
+      era ||= (async () => {
+        const { padre } = v;
+        await padre.letta;
+        return pdfDocument({ data: (padre.testo || padre.bytes).slice(), isEvalSupported: false }).promise;
+      })();
+      const idx = await RedactKit.nativeIndex(await era, i + 1);
+      return idx.text.trim() ? idx : null;
     },
   };
 }
+// da salvare: i tipi di dati, le parole scelte a una a una e i punti disegnati; i dati riconosciuti in questo documento no
+export function senzaDati({ aree, st, parole }) {
+  const cats = [...new Set(aree.flat().flatMap(b => b.cat || []))];
+  return { parole, st: { ...st, trovati: st.trovati || { si: cats, no: [], solo: !cats.length } }, aree: aree.map(l => l.filter(b => !b.cat)) };
+}
+const oscura = ({ aree, st }, { allora = async () => null }) => ({
+  // si trova soltanto che cosa coprire: le pagine si guardano subito, si oscura e si rilegge dopo (oscura)
+  async fai(f) {
+    const { startRedact } = await carica('startRedact'),
+      { com, letti, fuori } = await startRedact(null, [fileDi(f)], null, { st: structuredClone(st), simili: { aree: structuredClone(aree), allora } });
+    // prima: il file con i dati che si vedono
+    f.oscurato = { ...com, prima: f.bytes, letti, fuori, avviso: '', visto: false, daFare: true };
+    return {};
+  },
+  // le zone sono quelle della finestra di controllo: si tolgono dal file, e il risultato si rilegge
+  async oscura(f) {
+    const { startRedact } = await carica('startRedact'),
+      o = f.oscurato;
+    if (o.fuori || o.aree.some(l => l.length)) {
+      const r = await startRedact(null, [new File([o.prima], f.nome, { type: 'application/pdf' })], null, {
+        st: structuredClone(o.st),
+        rifai: { aree: structuredClone(o.aree), tenute: new Map(), fatto: null, allora: null, letti: o.letti },
+      });
+      f.bytes = r.outs[0].bytes;
+      o.avviso = r.warn ? r.note : '';
+    } else {
+      f.bytes = o.prima;
+      o.avviso = '';
+    }
+    o.daFare = false;
+  },
+});
 
 /* ---------- pagine girate, tolte, al contrario ---------- */
 const lista = t => ({ k: 'lista', t: t.replaceAll(' ', '') });
 const pagineN = l => (l.includes('-') || l.includes(',') ? `le pagine ${l}` : `la pagina ${l}`);
-async function pagine(v, N) {
+async function conPagine(v, N) {
   if (v.comando) {
-    const { titolo, ...c } = v.comando;
-    return {
-      che: titolo,
-      fai: async f => (await comandi()).rifai(f.bytes, c, f.nome),
-    };
+    const { titolo, ...passo } = v.comando;
+    return { tipo: 'scelte', label: titolo, che: '', dati: { passo, N } }; // «Elimina l’ultima pagina», non «Pagina 3 eliminata»
   }
   const { Passaggi } = await carica('Passaggi'),
     { era, giri } = await Passaggi.cosaCambia(v);
@@ -217,6 +226,7 @@ async function pagine(v, N) {
   if (!tolte.length && !contrario && !uguale && !girate.length) return { perche: 'non ha cambiato le pagine' };
   const verso = g => (g === 90 ? 'a destra' : g === 270 ? 'a sinistra' : 'sottosopra');
   return {
+    tipo: 'pagine',
     che: [
       prime.length ? `via ${pagineN(rangesText(prime))}` : '',
       coda ? `via ${coda === 1 ? 'l’ultima pagina' : `le ultime ${coda} pagine`}` : '',
@@ -226,32 +236,38 @@ async function pagine(v, N) {
     ]
       .filter(Boolean)
       .join(', '),
-    async fai(f) {
-      const { rifai } = await comandi(),
-        M = await quante(f),
-        via = new Set([...prime, ...Array.from({ length: coda }, (_, i) => M - i)].filter(n => n > 0 && n <= M));
-      if (via.size >= M) return { niente: `ha solo ${plural(M, 'pagina', 'pagine')}: non ne ho tolte` };
-      let { bytes } = f;
-      const fa = async c => (bytes = (await rifai(bytes, c, f.nome)).bytes);
-      // prima si girano, coi numeri di partenza
-      if (uguale) await fa({ fai: 'ruota', gradi: uguale, pagine: { k: 'tutte' } });
-      for (const [n, gradi] of girate) if (n <= M) await fa({ fai: 'ruota', gradi, pagine: lista(String(n)) });
-      if (contrario) await fa({ fai: 'inverti' });
-      if (via.size) await fa({ fai: 'elimina', pagine: lista([...via].join()) });
-      return bytes === f.bytes ? { niente: NON_CI_SONO } : { bytes };
-    },
+    dati: { prime, coda, uguale, girate, contrario },
   };
 }
+const pagine = ({ prime, coda, uguale, girate, contrario }) => ({
+  async fai(f) {
+    const { rifai } = await comandi(),
+      M = await quante(f),
+      via = new Set([...prime, ...Array.from({ length: coda }, (_, i) => M - i)].filter(n => n > 0 && n <= M));
+    if (via.size >= M) return { niente: `ha solo ${plural(M, 'pagina', 'pagine')}: non ne ho tolte` };
+    let { bytes } = f;
+    const fa = async c => (bytes = (await rifai(bytes, c, f.nome)).bytes);
+    // prima si girano, coi numeri di partenza
+    if (uguale) await fa({ fai: 'ruota', gradi: uguale, pagine: { k: 'tutte' } });
+    for (const [n, gradi] of girate) if (n <= M) await fa({ fai: 'ruota', gradi, pagine: lista(String(n)) });
+    if (contrario) await fa({ fai: 'inverti' });
+    if (via.size) await fa({ fai: 'elimina', pagine: lista([...via].join()) });
+    return bytes === f.bytes ? { niente: NON_CI_SONO } : { bytes };
+  },
+});
 
-const CON_STATO = { ocr, impagina, migliora, oscura };
+const FAI = { scelte, ocr, impagina, migliora, oscura, pagine, aggiunte };
+// un passaggio con le sue funzioni, appena preparato o ripreso da una ricetta
+export const pronto = p => ({ ...p, ...FAI[p.tipo](p.dati, p) });
+const CON_STATO = { ocr: conOcr, impagina: conImpagina, migliora: conMigliora, oscura: conOscura };
 const PERCHE = {
-  modifica: 'testo, firme e immagini stanno in un punto di questo documento',
+  modifica: 'i testi cambiati sono di questo documento (si ripete ciò che aggiungi: logo, timbro, scritte)',
   moduli: 'i campi stanno in un punto di questo documento',
   annota: 'i commenti sono di questo documento',
   immagini: 'viene da queste immagini',
   filigrana: 'l’immagine non c’è più: rimettila e riprova',
 };
-/* l: la pila dei passaggi (il primo è l'originale) → { si: [passi da ripetere], no: [{ v, perche }] } */
+/* l: la pila dei passaggi (il primo è l'originale) → { si: [passi da ripetere], no: [{ label, perche }] } */
 export async function preparaPassi(l) {
   const si = [],
     no = [];
@@ -261,17 +277,14 @@ export async function preparaPassi(l) {
     let p = null;
     try {
       if (v.passo) p = conScelte(v, N);
-      else if (v.comando || ['ordina', 'ruota', 'unisci', 'dividi'].includes(v.tool)) p = await pagine(v, N);
-      else if (CON_STATO[v.tool] && v.stato?.state) {
-        const st = JSON.parse(v.stato.state);
-        // Oscura fatto prima che il passaggio ricordasse le scelte
-        if (v.tool !== 'oscura' || st.st) p = CON_STATO[v.tool](v, N);
-      }
+      else if (v.aggiunte) p = conAggiunte(v);
+      else if (v.comando || ['ordina', 'ruota', 'unisci', 'dividi'].includes(v.tool)) p = await conPagine(v, N);
+      else if (CON_STATO[v.tool] && v.stato?.state) p = CON_STATO[v.tool](v, N);
     } catch (e) {
       console.warn('passaggio da ripetere', v.label, e);
     }
-    if (p?.fai) si.push({ v, ...p });
-    else no.push({ v, perche: p?.perche || PERCHE[v.tool] || 'non ricordo più le scelte: rifallo e riprova' });
+    if (p?.tipo) si.push(pronto({ label: v.label, tool: v.tool, ...p }));
+    else no.push({ label: v.label, perche: p?.perche || PERCHE[v.tool] || 'non ricordo più le scelte: rifallo e riprova' });
   }
   return { si, no };
 }

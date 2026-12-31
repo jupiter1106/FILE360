@@ -142,7 +142,7 @@ export function modificaDisegno(md) {
           );
     }
     if (!pd) md.ensurePage(pi);
-    const sotto = ghost ? new Set(underOf(pi, md.items[pi].filter(md.baked)).map(x => x.id)) : null;
+    const sotto = ghost ? new Set(underOf(md.items[pi], md.items[pi].filter(md.baked)).map(x => x.id)) : null;
     for (const it of md.ordineDisegno(md.items[pi])) {
       if (sotto?.has(it.id) && it.id !== md.activeId) {
         const el = itemEl(it, z, false);
@@ -764,9 +764,8 @@ export function modificaDisegno(md) {
     const b = it.type === 'pen' || it.type === 'line' || it.type === 'arrow' ? shapeBox(it) : { x: it.x, y: it.y, w: it.w, h: it.h };
     return b && Number.isFinite(b.x) ? { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h } : null;
   }
-  function underOf(pi, texts) {
-    const L = md.items[pi],
-      idx = new Map(L.map((x, k) => [x.id, k])),
+  function underOf(L, texts) {
+    const idx = new Map(L.map((x, k) => [x.id, k])),
       tb = texts.map(t => [idx.get(t.id) ?? -1, boxOfItem(t), t.id]).filter(v => v[1]);
     const over = new Set();
     const list = L.filter((o, k) => {
@@ -1112,6 +1111,7 @@ export function modificaDisegno(md) {
     barraTabella,
     arrowHead,
     underOf,
+    boxOfItem,
     underOps,
     setMode,
     syncUi,

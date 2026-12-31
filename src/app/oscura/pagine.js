@@ -256,26 +256,6 @@ export function oscuraPagine(os) {
       });
     return null;
   }
-  // riquadri delle parole scelte: sulla stessa riga si uniscono in una barra sola (spazi compresi)
-  function joinBoxes(list) {
-    const out = [];
-    for (const b of list.slice().sort((p, q) => p.y - q.y || p.x - q.x)) {
-      const o = out.find(
-        q => Math.min(q.y + q.h, b.y + b.h) - Math.max(q.y, b.y) > Math.min(q.h, b.h) * 0.5 && b.x - (q.x + q.w) < Math.max(q.h, b.h) * 1.6 && b.x >= q.x - 1,
-      );
-      if (o) {
-        const x1 = Math.max(o.x + o.w, b.x + b.w),
-          y0 = Math.min(o.y, b.y),
-          y1 = Math.max(o.y + o.h, b.y + b.h);
-        o.w = x1 - o.x;
-        o.y = y0;
-        o.h = y1 - y0;
-        o.t = (o.t ? o.t + ' ' : '') + (b.t || '');
-      } else out.push({ ...b });
-    }
-    return out;
-  }
-
   function draw(pi, ov, z) {
     // anteprima dei risultati da confermare (tratteggiati)
     const cand = [...(os.pii ? os.pii.items : []), ...os.results].filter(r => r.on && r.page === pi + 1).flatMap(r => r.boxes);
@@ -669,5 +649,20 @@ export function oscuraPagine(os) {
     if (first >= 0 && !os.boxes[os.viewer.page - 1].length) os.viewer.go(first + 1);
   }
 
-  Object.assign(os, { pickOn, save, getWorker, indexOf, indexAll, addBoxes, joinBoxes, draw, pendingN, updRun, changed, findPii, drawPii, addPii });
+  Object.assign(os, {
+    pickOn,
+    save,
+    getWorker,
+    indexOf,
+    indexAll,
+    addBoxes,
+    joinBoxes: l => os.RK.joinBoxes(l),
+    draw,
+    pendingN,
+    updRun,
+    changed,
+    findPii,
+    drawPii,
+    addPii,
+  });
 }
