@@ -269,6 +269,7 @@ export const Activity = (() => {
     };
     await save(e);
     if (outcome === 'completato' && tool && typeof Scoperta !== 'undefined') Scoperta.fatto(tool); // strumento usato fino in fondo
+    if (outcome === 'completato') Moduli.lavoroFatto?.(tool);
     if (outputs.length) hashOutputs(e, outputs);
     return e;
   }
