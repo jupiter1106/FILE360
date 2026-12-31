@@ -546,7 +546,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
   .wb-drop p{font:var(--t-small)}
   .wb-drop .btn.primary{width:100%;min-height:52px}
   .wb-drop .btn{width:100%}
-  .intents{margin-top:var(--s-6)}
+  .intents,.work-row,.seo-home{margin-top:var(--s-6)}
   .home-search-wrap{max-width:none;margin:0;flex-basis:100%}
   .home-search{height:48px;min-height:48px}
   .intent{padding:6px 10px 6px 6px;font:600 14px/17px var(--font);gap:8px}
@@ -2257,7 +2257,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 /* telefono: «I più usati» su una riga sola che scorre di lato e sezioni un po' più vicine (iPhone 13 entro 5,5 schermate, SE
    entro 7); sui telefoni bassi
    (iPhone SE) anche l'invito per l'app più stretto (valutazioni del 28/12) */
-@media (max-width:640px){#orb-top .orb-bento{grid-template-rows:auto}.orb-net,.orb-sec{padding-top:var(--s-6)}.work-row,.seo-home{margin-top:var(--s-6)}.home .site-foot{margin-top:var(--s-8)}}
+@media (max-width:640px){#orb-top .orb-bento{grid-template-rows:auto}.orb-net,.orb-sec{padding-top:var(--s-6)}.home .site-foot,.seo-home{margin-top:var(--s-8)}}
 @media (max-width:640px) and (max-height:620px){.inst-tip{padding:8px 10px;gap:6px}}
 /* ---------- Invia file: il QR dello studio ---------- */
 /* barra degli strumenti del visore che scorre di lato (telefono e tablet): l'ultimo comando visibile sfuma, così si capisce
@@ -2279,5 +2279,4 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
      la home sul telefono resta entro 6 schermate (seconda valutazione del 17/12, gruppo C) */
   .seo-why,.work-row .wr-l{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;gap:var(--s-2)}
   .orb-bento>*,.seo-why .why,.work-row .wr-l>.wk{flex:0 0 84%;scroll-snap-align:start}
-  .seo-home{margin-top:var(--s-8)}
 }
