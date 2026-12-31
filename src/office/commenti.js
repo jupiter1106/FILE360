@@ -18,7 +18,7 @@ aggiungiStile(STILE_DEL_MODULO, 'office-commenti');
    data, colore e il suo aspetto disegnato (/AP), così appare uguale in ogni programma. Si può scaricare anche il
    riepilogo dei commenti, con il testo evidenziato accanto. I commenti che il file ha già stanno nello stesso elenco: si
    cambiano, si tolgono e ricevono risposta (commenti/esistenti.js). */
-const Annota = pigro(() => {
+export const Annota = pigro(() => {
   const { PDFName, PDFString } = PDFLib;
   const N = s => PDFName.of(s);
   const COL = { note: '#F7C843', highlight: '#FFE14D', underline: '#2E90FA', strike: '#E0453A', box: '#E0453A' };
@@ -914,7 +914,8 @@ export async function startAnnota(stage, files) {
       h(
         'div',
         { class: 'hint' },
-        'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi. I commenti già nel file si modificano, si tolgono, ricevono risposta e si segnano come risolti da qui.',
+        'Evidenzia, Sottolinea e Barra seguono le righe del testo che trascini; Nota mette un commento dove tocchi. I ' +
+          'commenti già nel file si modificano, si tolgono, ricevono risposta e si segnano come risolti da qui.',
       ),
     ],
     [runBtn],

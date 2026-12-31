@@ -183,6 +183,16 @@ export const ORBITA_ILL = {
     `campi</span><span class="o-mo o-a o-up" style="left:164px;top:52px;--d:.6s">trovati da soli</span><span class="o-mo o-a ` +
     `o-up" style="left:164px;top:66px;--d:.7s">anche sulle</span><span class="o-mo o-a o-up" ` +
     `style="left:164px;top:80px;--d:.8s">scansioni</span></div>`,
+  raccogli:
+    `<div class="o-ic" data-b="2,4,262,120"><div class="o-pa" style="left:4px;top:8px;width:104px;height:108px;padding:11px 10px"><i class="o-ln o-d" ` +
+    `style="width:56%"></i><i class="o-ln"></i><span class="o-hl" style="--d:.2s;display:block;height:9px;margin:0 0 5px;border-radius:2px"></span><i class="o-ln" ` +
+    `style="width:84%"></i><i class="o-ln"></i><span class="o-hl" style="--d:.9s;display:block;height:9px;margin:0 0 5px;border-radius:2px;width:78%"></span><i ` +
+    `class="o-ln"></i><i class="o-ln" style="width:62%"></i></div><div class="o-flow" style="left:114px;top:58px;width:34px"><i style="--d:0s"></i><i ` +
+    `style="--d:.6s"></i><i style="--d:1.2s"></i></div><div class="o-pa" style="left:154px;top:8px;width:104px;height:108px;padding:11px 10px"><b ` +
+    `style="display:block;font:700 9px/12px 'Unbounded';color:oklch(.45 .12 70);margin-bottom:6px">I miei appunti</b><span class="o-gt o-a o-up" ` +
+    `style="--d:.7s;display:block;font-size:9px;line-height:12px;margin-bottom:6px">Il deposito è di tre mesi. <span class="o-mo">p. 2</span></span><span ` +
+    `class="o-gt o-a o-up" style="--d:1.4s;display:block;font-size:9px;line-height:12px">Disdetta: sei mesi prima. <span class="o-mo">p. ` +
+    `5</span></span></div></div>`,
   annota:
     `<div class="o-ic" data-b="2,-9,262,116"><div class="o-pa" style="left:2px;top:8px;width:196px;height:108px;padding:14px 14px"><p ` +
     `class="o-gt" style="margin:0;font-size:10.5px;line-height:18px">Il conduttore si impegna a <span class="o-hl" ` +

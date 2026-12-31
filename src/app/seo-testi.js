@@ -1061,6 +1061,45 @@ export const SEO_TESTI = {
       ['Il PDF viene caricato su un server?', 'No: la presentazione si crea nel browser.'],
     ],
   },
+  raccogli: {
+    title: 'Evidenziare un PDF e raccogliere in un documento solo le parti importanti',
+    desc: 'Evidenzia frasi, tabelle e figure di un PDF, di un Word o di una scansione: accanto nasce un documento con le sole parti che ti servono. Gratis, senza upload.',
+    h1: 'Evidenzia e raccogli',
+    h2: 'Come trasformare le parti evidenziate in un documento',
+    rel: ['annota', 'word', 'tesi'],
+    steps: [
+      'Apri uno o più documenti: PDF, scansioni, Word, Excel, PowerPoint o foto.',
+      'Clicca i paragrafi, le tabelle e le figure che ti servono, trascina sulle parole o ritaglia un riquadro: tutto si scrive nel documento accanto.',
+      'Correggi e aggiungi le tue note nel documento, come in Word, poi scaricalo in Word o in PDF.',
+    ],
+    faq: [
+      [
+        'Posso modificare il documento mentre evidenzio?',
+        'Sì: accanto alla pagina c’è un foglio vero, con titoli, grassetto, elenchi e tabelle. Ciò che scrivi non viene toccato da ciò che evidenzi dopo.',
+      ],
+      [
+        'Devo vedere per forza il documento mentre si forma?',
+        'No: lo puoi nascondere e continuare a evidenziare a tutta pagina. Un contatore dice quante parti hai raccolto, e lo apri quando hai finito.',
+      ],
+      [
+        'Funziona con le scansioni e con le foto?',
+        'Sì: le parole vengono riconosciute sul tuo dispositivo e quelle dubbie restano segnate. Con «Ritaglia» prendi un pezzo di pagina com’è.',
+      ],
+      [
+        'So da che pagina viene ogni parte?',
+        'Sì: accanto a ogni parte c’è la pagina di origine, e un clic la riapre lì. Se preferisci puoi avere autore, anno e pagina, con la bibliografia.',
+      ],
+      [
+        'Avevo già evidenziato il PDF con Acrobat: devo rifare tutto?',
+        'No: se il file contiene già evidenziature, un pulsante le raccoglie tutte nel documento, con le loro note.',
+      ],
+      [
+        'Mi aiuta anche a studiare?',
+        'Sì: «Ripassa» copre le parole che scegli nelle tue parti e ti interroga, e puoi esportare le schede per Anki, l’app gratuita per memorizzare.',
+      ],
+      ['I miei documenti vengono caricati su un server?', 'No: lettura, riconoscimento e scrittura avvengono nel browser, sul tuo dispositivo.'],
+    ],
+  },
   annota: {
     title: 'Commentare un PDF: evidenzia, note e commenti, gratis',
     desc: 'Evidenzia, sottolinea e barra il testo di un PDF, aggiungi note e commenti con il tuo nome: si leggono in Acrobat, Anteprima e nei browser. Senza upload.',

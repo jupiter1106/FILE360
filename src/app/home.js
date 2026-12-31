@@ -374,7 +374,7 @@ export const PROFILES = [
     'avvocato',
     'Avvocato',
     'sign',
-    ['conforme', 'leggicontratto', 'daticontratto', 'firme', 'autentica', 'unisci', 'numeri', 'confronta', 'oscura', 'pdfa'],
+    ['conforme', 'leggicontratto', 'daticontratto', 'firme', 'raccogli', 'autentica', 'unisci', 'numeri', 'confronta', 'oscura', 'pdfa'],
     [
       'Attestazione di conformità per il deposito: «Copia conforme»; «Firme» verifica le firme dei .p7m ricevuti.',
       'Allegati numerati con «Numeri di pagina», atti uniti con «Unisci».',
@@ -418,15 +418,16 @@ export const PROFILES = [
     'insegnante',
     'Insegnante',
     'bulb',
-    ['conta', 'immagini', 'migliora', 'impagina', 'word', 'oscura'],
+    ['raccogli', 'conta', 'immagini', 'migliora', 'impagina', 'word', 'oscura'],
     ['Le foto delle verifiche diventano un PDF pulito con «Immagini in PDF» e «Migliora».', '«Impagina» stampa 2 o 4 pagine per foglio, o un libretto.'],
   ],
   [
     'studente',
     'Studente',
     'cap',
-    ['tesi', 'conta', 'migliora', 'comprimi', 'pdfa', 'impagina'],
+    ['raccogli', 'tesi', 'conta', 'migliora', 'comprimi', 'pdfa', 'impagina'],
     [
+      '«Evidenzia e raccogli» trasforma ciò che evidenzi in un documento da ripassare, con le pagine di origine.',
       '«Tesi» prepara il modello Word con frontespizio e indice, e controlla il PDF finale.',
       '«Conta parole» ti dice battute e cartelle, anche con un limite da rispettare.',
     ],

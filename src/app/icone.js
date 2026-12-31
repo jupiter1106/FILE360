@@ -100,6 +100,8 @@ export const ICONS = {
   contractcheck:
     '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v4a1 1 0 0 0 1 1h4v3"/><path d="M8.5 9h3M8.5 12.5h5M8.5 16h2.5"/><circle cx="17" cy="17" r="3.5"/><path d="m19.6 19.6 2 2"/>',
   contractdata: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M14 3v5h5v2.5M8.5 9h3M8.5 12.5h2.5M14 14h7v7h-7zm0 3.5h7m-3.5-3.5v7"/>',
+  highlightdoc:
+    '<path d="M11 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l4 4v3"/><path d="M7.5 9h4M7.5 13h3"/><path d="m13.5 19.5 5.6-5.6a1.4 1.4 0 0 1 2 2l-5.6 5.6h-2zM7.5 17h2"/>',
   fingerprint:
     '<path d="M12 4a7 7 0 0 0-7 7v2"/><path d="M19 11a7 7 0 0 0-11.5-5.4"/><path d="M8.5 13v-2a3.5 3.5 0 0 1 7 0v3c0 ' +
     '2.5-.6 4.6-1.6 6.4"/><path d="M12 11v3c0 2.6-.9 5-2.4 6.8"/><path d="M19 13.5c0 1.6-.3 3.2-.8 4.6"/><path d="M5 ' +

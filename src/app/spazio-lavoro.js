@@ -1098,6 +1098,8 @@ export const SpazioLavoro = {
     pannello(ws, voceDi(corrente()));
     opzioni(ws, voceDi(corrente()));
   },
+  // chiuso finché serve il posto (due documenti affiancati), senza che diventi una scelta
+  pannelloPerOra,
   apriMenu,
   VEDI,
   _ids: idsMenu,

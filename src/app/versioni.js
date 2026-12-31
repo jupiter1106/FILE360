@@ -15,6 +15,27 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
+    v: '2.76',
+    nome: 'Evidenzia e raccogli',
+    data: '2026-12-31',
+    strumenti: ['raccogli'],
+    prova: ['raccogli'],
+    punti: [
+      ['nuovo', '«Evidenzia e raccogli»: clicchi paragrafi, tabelle e figure e accanto nasce un documento con le sole parti che ti servono.', 'raccogli'],
+      ['nuovo', 'Il documento accanto si scrive e si corregge come in Word mentre evidenzi, oppure lo nascondi e lo apri alla fine.', 'raccogli'],
+      [
+        'nuovo',
+        'Ogni parte ricorda la pagina da cui viene: un clic la riapre. Funziona con PDF, scansioni, foto, Word, Excel e PowerPoint, anche più file insieme.',
+        'raccogli',
+      ],
+      [
+        'nuovo',
+        'Per studiare: tutte le frasi con una parola in un colpo, date e importi proposti, ripasso con le parole coperte, schede per Anki, citazioni e bibliografia.',
+        'raccogli',
+      ],
+    ],
+  },
+  {
     v: '2.75',
     nome: 'I conti tornano',
     data: '2026-12-31',
