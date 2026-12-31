@@ -15,7 +15,7 @@
    per questo il testo di ogni punto deve stare in piedi da solo. */
 export const VERSIONI = [
   {
-    v: '2.67',
+    v: '2.69',
     nome: 'Le tue scelte, anche domani',
     data: '2026-12-30',
     prova: ['ricette'],
@@ -25,6 +25,32 @@ export const VERSIONI = [
       ['nuovo', 'Oscura su tanti file: una parola coperta a mano si copre con un tocco in tutti, e un dato lasciato leggibile si lascia in tutti.', 'oscura'],
       ['meglio', 'Con 20 file da oscurare le pagine da ricontrollare arrivano in pochi secondi; la rilettura di sicurezza si fa subito dopo.', 'oscura'],
       ['corretto', 'Nel controllo delle pagine oscurate, sul computer, una zona disegnata a mano ora resta esattamente dove la disegni.', 'oscura'],
+    ],
+  },
+  {
+    v: '2.67.1',
+    nome: 'Schede più larghe',
+    data: '2026-12-31',
+    punti: [
+      ['meglio', 'Sul telefono le schede degli strumenti sono più larghe: le animazioni si leggono e le descrizioni si vedono intere.'],
+      ['corretto', 'Nelle animazioni di Tesi e Fatture pagate le scritte non si coprono più e non vanno a capo.'],
+    ],
+  },
+  {
+    v: '2.67',
+    nome: 'Di nuovo, con un tocco',
+    data: '2026-12-30',
+    punti: [
+      [
+        'nuovo',
+        'In «Scrivi cosa fare» trovi i tuoi ultimi lavori, come «Word, in inglese» o «Comprimi, per PEC»: un tocco e ripartono sul documento aperto.',
+        ['word', 'excel', 'ocr', 'comprimi', 'immaginipdf', 'pdfa', 'numeri', 'impagina', 'migliora'],
+      ],
+      [
+        'nuovo',
+        'Anche Numeri, Impagina, Migliora, Proteggi, Oscura, Confronta e Dividi si riaprono con le tue ultime scelte. Password e testi non si salvano mai.',
+        ['numeri', 'impagina', 'migliora', 'proteggi', 'oscura', 'confronta', 'dividi'],
+      ],
     ],
   },
   {

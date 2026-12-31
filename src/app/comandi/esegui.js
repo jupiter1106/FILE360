@@ -1,6 +1,7 @@
 import { pdfCifrato, pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
 import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, toast } from '../avvio.js';
 import { contesto, risolvi } from '../comandi.js';
+import { apriEParti } from './ultimi.js';
 import { comprimiSotto, notaPeso } from '../comprimi.js';
 import { Flow, changed, docAttivo } from '../documento-attivo.js';
 import { h } from '../fondamenta.js';
@@ -239,15 +240,7 @@ const FUORI = {
     }
   },
   oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
-  async converti(c) {
-    await Flow.go(c.tool);
-    // lo strumento legge il documento, poi parte da solo
-    for (let i = 0; i < 100 && Stato.strumento === c.tool; i++) {
-      const b = document.querySelector('.stage .btn-run');
-      if (b && !b.disabled && !Busy.el) return b.click();
-      await new Promise(r => setTimeout(r, 100));
-    }
-  },
+  converti: c => apriEParti(c.tool),
   rinomina(c) {
     docAttivo.S.versions.forEach(x => (x.name = c.nome + '.pdf'));
     changed();
