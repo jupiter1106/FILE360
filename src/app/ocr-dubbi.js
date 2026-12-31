@@ -227,7 +227,7 @@ export function numeriConVirgola(pezzi, contesto = []) {
   return out;
 }
 
-/* Pagine con importi interi (bilanci in lire, 2.77): «6. 680.024», «504, 859,545», «80.000, 000» → «6.680.024», «504.859.545»,
+/* Pagine con importi interi (bilanci in lire, 2.78): «6. 680.024», «504, 859,545», «80.000, 000» → «6.680.024», «504.859.545»,
    «80.000.000». Vale solo se nella pagina gli importi con le migliaia sono tanti e quasi nessuno ha i centesimi: altrove «1,250» può
    essere un decimale. Restituisce [{ws, testo}] */
 const MIGLIAIA = /^[+-]?\d{1,3}(\.\d{3})+$/;

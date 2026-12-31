@@ -1,6 +1,6 @@
 import { clamp } from '../avvio.js';
-import { disegnaPagina } from './disegno.js';
 import { h_canvas, median, textW } from '../docx-out.js';
+import { disegnaPagina } from './disegno.js';
 /* DocxOut: moduli fitti di caselle (il 730, l'F24). Rifatti con decine di tabelle crescono, finiscono su due pagine e perdono le
    caselle; qui la pagina resta com'è: caselle, linee e colori fanno da sfondo e ogni scritta è testo vero, al suo posto. */
 

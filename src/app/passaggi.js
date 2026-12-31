@@ -294,7 +294,7 @@ async function cambia(v) {
   handoff(v.tool, Flow.sessionFiles(v.tool));
   dillo(
     `${stato || v.passo ? `Cambi «${v.label}»: ritocca` : `«${v.label}» si rifà da capo: scegli`} e applica${dopo.length ? `, rifaccio io ${dopo.length === 1 ? 'il passaggio dopo' : `i ${dopo.length} passaggi dopo`}` : ''}`,
-    [{ t: 'Lascia com’era', f: lascia }],
+    S().ricetta ? [] : [{ t: 'Lascia com’era', f: lascia }], // (in una ricetta c'è già nella riga: altri-file/ritocca.js)
     350,
     'edit',
   );

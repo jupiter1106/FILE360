@@ -37,11 +37,11 @@ come lettere (`src/app/ocr-rumore.js`).
 Dalla 2.64 intestazioni e piè di pagina si contano in ogni pagina in cui si vedono (nel file sono scritti una volta sola) e le scritte
 dentro i grafici, che nel Word stanno nell'immagine, non si cercano nel testo (`grafici` in `veri/elenco.json`).
 
-### Venti documenti mai visti (2.77)
+### Venti documenti mai visti (2.78)
 
-Dalla 2.77 i documenti sono 58 e le prove 72: venti nuovi, scelti prima di misurare e mai usati per scrivere il codice (Corte
+Dalla 2.78 i documenti sono 58 e le prove 72: venti nuovi, scelti prima di misurare e mai usati per scrivere il codice (Corte
 costituzionale, INPS, MIT, Comuni, assicurazioni, bollette, un listino, una rivista medica, scansioni degli anni Sessanta e Settanta).
-«Prima» è la 2.75 com'era online: dice quanto vale file360 su un documento qualunque. «Dopo» è la 2.77, corretta guardando quei documenti.
+«Prima» è la 2.75 com'era online: dice quanto vale file360 su un documento qualunque. «Dopo» è la 2.78, corretta guardando quei documenti.
 
 | Misura (media) | 38 vecchi | 20 nuovi, prima | 20 nuovi, dopo |
 |---|---|---|---|
