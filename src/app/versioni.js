@@ -3,9 +3,22 @@
    testi, che tools/build/bundle.js ricava da qui e da src/note/.)
    A ogni aggiornamento, chi usava già file360 vede cosa è cambiato dalla sua ultima visita. La cronologia completa (da
    Officina PDF in poi) si apre dal piè di pagina o con l'indirizzo #novita.
-   QUESTO FILE È CHIUSO ALLA 2.75: le note dopo stanno in src/note/, un file per lavoro, e il numero lo dà la build
+   QUESTO FILE È CHIUSO ALLA 2.76: le note dopo stanno in src/note/, un file per lavoro, e il numero lo dà la build
    (regole e comandi in src/note/LEGGIMI.md). Una voce aggiunta qui ferma la build. */
 export const VERSIONI = [
+  {
+    v: '2.76',
+    nome: 'Rifai, con un tocco',
+    data: '2026-12-31',
+    punti: [
+      ['nuovo', 'Appena apri un PDF trovi accanto il pulsante «Rifai» con il tuo ultimo lavoro, per esempio «Rifai: Word, in inglese»: un tocco e parte.'],
+      [
+        'meglio',
+        'In «Scrivi cosa fare» le frecce e Invio arrivano anche ai tuoi ultimi lavori e alle frasi d’esempio. Funziona anche con il lettore di schermo.',
+      ],
+      ['meglio', 'Il pulsante «Scrivi cosa fare» ora si vede anche sui telefoni più piccoli.'],
+    ],
+  },
   {
     v: '2.75',
     nome: 'I conti tornano',

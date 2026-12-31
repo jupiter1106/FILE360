@@ -1,7 +1,7 @@
 import { Scelte } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, plural } from './avvio.js';
 import { esegui, rifai } from './comandi/esegui.js';
-import { ultimi } from './comandi/ultimi.js';
+import { nomeLavoro, rifaiLavoro, ultimi } from './comandi/ultimi.js';
 import { LIMITI, LIVELLI } from './comprimi.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH } from './fondamenta.js';
@@ -790,4 +790,4 @@ export function esempi(gia = []) {
   const doppia = f => gia.includes(capisci(f)?.tool);
   return [...tutti.filter(f => !doppia(f)), ...tutti.filter(doppia)].slice(0, quante);
 }
-export const Comandi = { capisci, esempi, ultimi, esegui, rifai, contesto, risolvi };
+export const Comandi = { capisci, esempi, ultimi, nomeLavoro, rifaiLavoro, esegui, rifai, contesto, risolvi };

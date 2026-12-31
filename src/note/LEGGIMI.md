@@ -9,7 +9,7 @@ Così due lavori paralleli si uniscono senza conflitti e senza rinumerare.
    `git fetch origin main` e `node tools/build/note.js --controlla`. Se nel frattempo è uscita un'altra versione basta
    ripetere: cambia solo l'ora della nota, le prove già verdi restano valide.
 
-Una correzione piccola (2.76 → 2.76.1) porta `"piccola": true`. Le versioni fino alla 2.75 restano in
+Una correzione piccola (2.77 → 2.77.1) porta `"piccola": true`. Le versioni fino alla 2.76 restano in
 `src/app/versioni.js`, che è chiuso: se si aggiunge una voce lì la build si ferma e lo dice.
 
 ## Come si scrivono i punti (lo controlla `test/suite/novita.test.js`)
