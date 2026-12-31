@@ -2992,25 +2992,27 @@ test('PDF in PowerPoint al telefono (320 px): una scansione si legge a richiesta
 });
 // ---------- telefono di traverso ----------
 const TRAVERSO = ['modifica', 'word', 'excel', 'pdfppt', 'oscura', 'numeri', 'filigrana', 'annota', 'moduli', 'firme', 'conforme', 'misure'];
-for (const [W, H] of [[667, 375], [568, 320], [844, 390]])
-  test(`telefono di traverso (${W}×${H}): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo`, async b => {
-    const { page } = await open(b, 'iphone13'); await page.setViewportSize({ width: W, height: H }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
-    for (const id of TRAVERSO) {
-      await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => document.querySelector('.ws-main.vw .v-canvas')?.offsetWidth > 200 && location.hash.includes(i), id, { timeout: 20000 }).catch(() => male.push(id + ': pagina non pronta'));
-      await page.waitForSelector('.sl-fantasma', { state: 'detached' }); // la vista di prima, finché il nuovo strumento non è a schermo
-      const vede = () => page.evaluate(() => {
-        const q = s => [...document.querySelectorAll(s)].find(e => e.offsetWidth)?.getBoundingClientRect(), c = q('.ws-main.vw .v-canvas'), s = q('.ws-main.vw .v-scroll'), f = q('.tool .side-foot');
-        const fuori = [...document.querySelectorAll('.docbar button, .v-bar button, .side-foot button, .v-float button, .xl-ling')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(e => e.getAttribute('aria-label') || e.textContent.trim());
-        return { alta: (Math.min(c.bottom, s.bottom, f.top) - Math.max(c.top, s.top)) / innerHeight, fuori, scorre: document.documentElement.scrollWidth - innerWidth };
-      });
-      let r; await diventa(async () => { r = await vede(); return r.alta >= 0.5 && !r.fuori.length; }); if (r.alta < 0.5 || r.fuori.length || r.scorre > 0) male.push(`${id}: ${Math.round(r.alta * 100)}% ${r.fuori.join(', ')} ${r.scorre}`);
-      // le opzioni salgono dal basso, a portata di mano
-      const opz = page.locator('.tool .sl-opz'); if (!(await opz.isVisible())) { male.push(id + ': manca «Opzioni»'); continue; }
-      await opz.tap(); if (!(await diventa(() => page.evaluate(() => document.querySelector('.ws[data-opz-su] .side-scroll')?.getBoundingClientRect().height > 100)))) male.push(id + ': le opzioni non si aprono'); await page.keyboard.press('Escape');
-    }
-    ok(!male.length, male.join(' | '));
-    await page.locator('.db-more').tap(); await page.locator('.pm-a', { hasText: 'Menu di file360' }).tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
-  });
+const traverso = (W, H) => async b => {
+  const { page } = await open(b, 'iphone13'); await page.setViewportSize({ width: W, height: H }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
+  for (const id of TRAVERSO) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => document.querySelector('.ws-main.vw .v-canvas')?.offsetWidth > 200 && location.hash.includes(i), id, { timeout: 20000 }).catch(() => male.push(id + ': pagina non pronta'));
+    await page.waitForSelector('.sl-fantasma', { state: 'detached' }); // la vista di prima, finché il nuovo strumento non è a schermo
+    const vede = () => page.evaluate(() => {
+      const q = s => [...document.querySelectorAll(s)].find(e => e.offsetWidth)?.getBoundingClientRect(), c = q('.ws-main.vw .v-canvas'), s = q('.ws-main.vw .v-scroll'), f = q('.tool .side-foot');
+      const fuori = [...document.querySelectorAll('.docbar button, .v-bar button, .side-foot button, .v-float button, .xl-ling')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(e => e.getAttribute('aria-label') || e.textContent.trim());
+      return { alta: (Math.min(c.bottom, s.bottom, f.top) - Math.max(c.top, s.top)) / innerHeight, fuori, scorre: document.documentElement.scrollWidth - innerWidth };
+    });
+    let r; await diventa(async () => { r = await vede(); return r.alta >= 0.5 && !r.fuori.length; }); if (r.alta < 0.5 || r.fuori.length || r.scorre > 0) male.push(`${id}: ${Math.round(r.alta * 100)}% ${r.fuori.join(', ')} ${r.scorre}`);
+    // le opzioni salgono dal basso, a portata di mano
+    const opz = page.locator('.tool .sl-opz'); if (!(await opz.isVisible())) { male.push(id + ': manca «Opzioni»'); continue; }
+    await opz.tap(); if (!(await diventa(() => page.evaluate(() => document.querySelector('.ws[data-opz-su] .side-scroll')?.getBoundingClientRect().height > 100)))) male.push(id + ': le opzioni non si aprono'); await page.keyboard.press('Escape');
+  }
+  ok(!male.length, male.join(' | '));
+  await page.locator('.db-more').tap(); await page.locator('.pm-a', { hasText: 'Menu di file360' }).tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('telefono di traverso (667×375): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(667, 375));
+test('telefono di traverso (568×320): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(568, 320));
+test('telefono di traverso (844×390): la pagina ha almeno metà dell’altezza e ogni comando è nello schermo', traverso(844, 390));
 test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Misure il suggerimento non la copre e un tocco sull’ultimo punto finisce il percorso', async b => {
   for (const v of ['iphone13', 'w320']) {
     const { page } = await open(b, v); await openTool(page, 'conforme', ['contratto.pdf']); const larga = () => page.evaluate(() => (document.querySelector('.v-canvas')?.getBoundingClientRect().width || 0) / innerWidth);

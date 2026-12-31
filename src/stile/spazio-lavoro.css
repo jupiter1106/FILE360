@@ -163,7 +163,7 @@
   /* via anche ciò che c'è già altrove; nel lavoro in corso la figura, che spingeva «Annulla» fuori dallo schermo */
   body[data-hb~="tool-docbar"] .topbar,.ra-foot,.vd-foot,.tool[data-spazio]>.toolhead>:not(.th-text),.docbar.sl-barra .db-acts>:is(.sl-condividi,.sl-rinomina),.busy-card.with-ld>:first-child,.tool [data-stretto]>.xl-right>.xl-head>b{display:none}
   .sl-pila{display:none!important} /* i passaggi restano in alto e nel «⋯»; la conferma arriva come avviso */
-  .tool[data-spazio] > .toolhead{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
+  .tool[data-spazio] > .toolhead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
   .tool[data-spazio] :is(.ws-main.vw,.sl-pagine){height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));min-height:0}
   .docbar.sl-barra,.tool[data-spazio][data-ha~="docbar"] .ws-main:not(.ed-main) .v-bar{min-height:48px;padding-block:2px}
   .tool .v-bar :is(.tbtn:not(.only),.rbtab){min-height:44px;padding-block:2px}
