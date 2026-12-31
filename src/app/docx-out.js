@@ -448,7 +448,7 @@ export function fillTables(tables, lines, s, img, rgba, { marks = false, cellTex
         }
       }
       // primo «pezzo» corto della cella, senza minuscole né cifre, attaccato al bordo sinistro: è il filetto della cella letto come lettere
-      if (c.words.length >= 2) {
+      if (marks && c.words.length >= 2) {
         const first = [...c.words].sort((a, b) => a.base - b.base || a.x0 - b.x0)[0],
           t0 = String(first.t || '').trim();
         if (/^[^\p{Ll}\d]{1,4}$/u.test(t0) && !/^[IVX]+[.)]?$/.test(t0) && (first.conf ?? 0) < 80 && first.x0 - c.x0 < (first.y1 - first.y0) * 1.2)

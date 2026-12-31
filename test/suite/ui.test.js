@@ -3094,6 +3094,52 @@ test('Modifica al telefono: mentre scrivi i comandi stanno sopra la tastiera e i
   await page.locator('.rb[aria-label^=Grassetto]').tap(); await page.keyboard.type('CIAO'); ok(/CIAO/.test(await page.locator('.v-overlay [contenteditable="true"]').innerText()), 'dopo il grassetto non si scrive più');
   await page.evaluate(() => __tastiera(0)); await diventa(() => page.evaluate(() => document.querySelector('.v-bar').getBoundingClientRect().top < innerHeight / 2)); ok(!page.errs.length, page.errs.join(' | '));
 });
+// un PDF creato qui, convertito in Word e scaricato: il corpo del documento (XML) e i suoi paragrafi
+const inWord = async (page, buffer) => {
+  await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'prova.pdf', mimeType: 'application/pdf', buffer }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]), buf = require('fs').readFileSync(await dl.path()); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const xml = await page.evaluate(async b64 => (await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))).file('word/document.xml').async('string'), buf.toString('base64'));
+  const testo = x => [...x.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(m => m[1]).join('');
+  return { xml, testo, par: [...xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, '').matchAll(/<w:p>[\s\S]*?<\/w:p>/g)].map(m => ({ x: m[0], t: testo(m[0]).trim() })).filter(p => p.t) };
+};
+const RIGHE = ['Il servizio comprende la raccolta dei documenti presso gli uffici, la loro', 'verifica e la consegna entro i termini indicati, senza altri oneri a carico', 'dei richiedenti, salvo quanto previsto per le pratiche urgenti e per quelle'];
+test('PDF in Word: la frase continua nella pagina dopo in un solo paragrafo, il capoverso rientrato resta a parte, l’elenco tiene il segno e il suo colore, la tabella colorata ha fondo e scritte come nel PDF', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), g = await d.embedFont(StandardFonts.HelveticaBold), arancio = rgb(0.93, 0.46, 0.29), P = [0, 1].map(() => d.addPage([595, 842]));
+  // ogni riga piena arriva al margine destro (430 punti)
+  const riga = (p, s, x, y, largo = 370 - (x - 60)) => { const ws = s.split(' '), sp = (largo - ws.reduce((a, w) => a + f.widthOfTextAtSize(w, 11), 0)) / (ws.length - 1); let q = x; for (const w of ws) { p.drawText(w, { x: q, y, size: 11, font: f }); q += f.widthOfTextAtSize(w, 11) + sp; } };
+  let y = 780; const giu = () => (y -= 14) + 14;
+  riga(P[0], RIGHE[0], 84, giu()); riga(P[0], RIGHE[1], 60, giu()); riga(P[0], 'dei richiedenti, salvo quanto previsto per le sole pratiche molto urgenti.', 60, giu());
+  riga(P[0], 'Secondo capoverso rientrato, che comincia sotto una riga piena e che', 84, giu()); riga(P[0], RIGHE[1], 60, giu()); P[0].drawText('dei richiedenti.', { x: 60, y: giu(), size: 11, font: f }); y -= 14;
+  for (const v of ['la prima voce', 'la seconda voce', 'la terza voce']) { P[0].drawText('•', { x: 60, y, size: 11, font: f, color: arancio }); P[0].drawText(v + ' dell’elenco colorato;', { x: 74, y: giu(), size: 11, font: f }); } y -= 20;
+  P[0].drawRectangle({ x: 60, y: y - 24, width: 370, height: 24, color: arancio }); for (let i = 0; i < 4; i++) for (const x of [60, 245]) P[0].drawRectangle({ x, y: y - 24 * (i + 1), width: 185, height: 24, borderColor: rgb(0, 0, 0), borderWidth: 0.8 });
+  ['TIPO DI REDDITO', 'CONDIZIONI'].forEach((s, i) => P[0].drawText(s, { x: 70 + i * 185, y: y - 16, size: 11, font: g, color: rgb(1, 1, 1) })); for (let i = 1; i < 4; i++) for (const k of [0, 1]) P[0].drawText(`cella ${i} ${k}`, { x: 70 + k * 185, y: y - 24 * i - 16, size: 11, font: f });
+  y -= 130; while (y > 90) { riga(P[0], RIGHE[y % 3], 60, y); y -= 14; } P[0].drawText('1', { x: 300, y: 30, size: 9, font: f });
+  y = 780; riga(P[1], 'che arrivano dopo la chiusura degli sportelli e che si lavorano il giorno', 60, giu()); P[1].drawText('seguente.', { x: 60, y: giu(), size: 11, font: f }); y -= 20; P[1].drawText('Ultimo capoverso della seconda pagina.', { x: 60, y, size: 11, font: f }); P[1].drawText('2', { x: 300, y: 30, size: 9, font: f });
+  const { page } = await open(b, 'desk1280'), r = await inWord(page, Buffer.from(await d.save()));
+  const unito = r.par.find(p => /che arrivano dopo la chiusura/.test(p.t)); ok(unito && /salvo quanto|senza altri|raccolta dei/.test(unito.t) && /<w:br w:type="page"\/>/.test(unito.x), 'la frase fra due pagine è spezzata: ' + unito?.t.slice(0, 80));
+  ok(r.par.some(p => /^Secondo capoverso rientrato/.test(p.t)), 'il capoverso rientrato è attaccato a quello di sopra');
+  const voci = r.par.filter(p => /^la (prima|seconda|terza) voce/.test(p.t)); ok(voci.length === 3 && voci.every(v => /<w:numPr>/.test(v.x) && /<w:rPr><w:color w:val="ED754A"\/>/.test(v.x)), 'elenco: ' + voci.map(v => v.x.slice(0, 300)).join('\n'));
+  const tab = (r.xml.match(/<w:tbl>[\s\S]*?<\/w:tbl>/) || [''])[0], testa = (tab.match(/<w:tr>[\s\S]*?<\/w:tr>/) || [''])[0]; ok((testa.match(/w:fill="ED754A"/g) || []).length === 2 && (testa.match(/<w:color w:val="FFFFFF"\/>/g) || []).length === 2 && /TIPO DI REDDITO/.test(r.testo(testa)), 'riga colorata: ' + testa.slice(0, 900));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Word: un modulo fitto di caselle resta una pagina sola, con le caselle nello sfondo e ogni scritta modificabile al suo posto', async b => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), p = d.addPage([595, 842]);
+  for (let q = 0; q < 6; q++) { const y0 = 790 - q * 125; p.drawText('QUADRO ' + 'ABCDEF'[q], { x: 40, y: y0 + 6, size: 11, font: f }); for (let i = 0; i < 5; i++) for (let k = 0; k < 6; k++) { p.drawRectangle({ x: 40 + k * 86, y: y0 - 20 * (i + 1), width: 86, height: 20, borderColor: rgb(0.8, 0.3, 0.1), borderWidth: 0.7 }); if (!i) p.drawText(`Casella ${q + 1}${k + 1}`, { x: 46 + k * 86, y: y0 - 14, size: 7, font: f }); } }
+  const { page } = await open(b, 'desk1280'), r = await inWord(page, Buffer.from(await d.save()));
+  ok(!/<w:tbl>/.test(r.xml) && /Caselle del modulo/.test(r.xml), 'il modulo non è rimasto una pagina com’era'); ok(!/w:type="page"|<w:pageBreakBefore/.test(r.xml), 'più di una pagina');
+  const t = r.testo(r.xml); for (let q = 1; q <= 6; q++) ok(t.includes('QUADRO ' + 'ABCDEF'[q - 1]) && t.includes(`Casella ${q}6`), 'manca una scritta del quadro ' + q);
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('Dalla home, uno strumento aperto subito: la barra in alto non resta con le scritte bianche del cielo su una pagina chiara', async b => {
+  const { page } = await open(b, 'desk1440'); await page.waitForSelector('.orb-hero');
+  // si torna alla home e, nello stesso istante, si apre uno strumento: prima che la home sia disegnata
+  await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.evaluate(() => { file360.showHome(); file360.openTool('word'); }); await page.waitForSelector('.tool .dz-input', { state: 'attached' }); await page.waitForTimeout(600);
+  ok(!(await page.evaluate(() => /orb-(dark|cima|viva)/.test(document.querySelector('.topbar').className))), 'la barra è rimasta scura: ' + await page.evaluate(() => document.querySelector('.topbar').className));
+  await page.evaluate(() => file360.showHome()); await diventa(() => page.evaluate(() => document.querySelector('.topbar').classList.contains('orb-dark'))); ok(await page.evaluate(() => document.querySelector('.topbar').classList.contains('orb-dark')), 'nella home la barra non prende il cielo');
+});
 // ---------- PDF in Word: il documento prima di convertire ----------
 const foglioPronto = page => page.waitForFunction(() => document.querySelector('.xl-right .fw-pagina') && !document.querySelector('.xl-right [aria-busy]'), null, { timeout: 90000 });
 test('PDF in Word: accanto alla pagina c’è il documento Word vero, grande uguale; cambia con le scelte e con la pagina; convertito, il testo è lo stesso', async b => {

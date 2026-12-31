@@ -10,6 +10,7 @@ import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { prestito } from './ocr-prestito.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
+import { togliRumore } from './ocr-rumore.js';
 /* Motore OCR: Tesseract nei worker, lettura condivisa, verso delle pagine (le celle delle tabelle: ocr-celle.js) */
 /* ----------------------------- OCR --------------------------------- */
 const TESS_PATHS = IS_SITE
@@ -1005,6 +1006,8 @@ async function ocrRecognizeCore(
       console.warn('seconda lettura', e);
     }
   }
+  // macchie, timbri e bordi letti come lettere: via, prima che i numeri si uniscano (la lista delle parole vere è quella italiana)
+  if (langs.has('ita') && togliRumore(prep.img, data, { isWord: w => OCRFix.isWord(w) })) data.text = OCRFix.pageText(data.lines);
   // «2 346 47» e «777.36» tornano «2.346,47» e «777,36»: dopo la seconda lettura, che dice quali pezzi non sono sicuri
   if (fix && langs.has('ita')) {
     const r = sistemaNumeri(data.lines || [], { log: fixLog, page: p });

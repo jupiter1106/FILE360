@@ -940,8 +940,21 @@ export const Orbita = (() => {
   }
   // la barra in alto prende il colore dell'orbita finché l'orbita è sullo schermo
   let barra = null;
+  // si chiama appena la home è pronta, il cielo si misura al fotogramma dopo: chi intanto apre uno strumento ha già lasciato
+  // la home, e la barra non deve prendere le scritte bianche del cielo su una pagina chiara
   function scura(hero) {
     barra?.();
+    barra = null;
+    const parte = requestAnimationFrame(() => cielo(hero));
+    onLeave(() => {
+      cancelAnimationFrame(parte);
+      barra?.();
+      barra = null;
+      document.querySelector('.topbar')?.classList.remove('orb-dark', 'orb-cima', 'orb-viva');
+      document.querySelector('.topbar .logo-live')?.classList.remove('orb-via');
+    });
+  }
+  function cielo(hero) {
     // in cima la barra è trasparente sul cielo; scorrendo diventa di vetro; finito il cielo (non la sua sfumatura
     // verso la pagina) torna quella di sempre
     // le classi stanno sulla barra: su <body> ricalcolavano lo stile di ogni link e pulsante della pagina
@@ -981,12 +994,6 @@ export const Orbita = (() => {
       removeEventListener('resize', cima);
       ro2?.disconnect();
     };
-    onLeave(() => {
-      barra?.();
-      barra = null;
-      tb.classList.remove('orb-dark', 'orb-cima', 'orb-viva');
-      tb.querySelector('.logo-live')?.classList.remove('orb-via');
-    });
   }
 
   /* ---------- il file è sul disco: tutte le funzioni che lo accettano, per categoria ---------- */
