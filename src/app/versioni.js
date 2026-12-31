@@ -8,19 +8,6 @@
    di novembre 2026 e di prima, che non danno più bollini, stanno in novita-corpo/prima.js. */
 export const VERSIONI = [
   {
-    v: '2.78',
-    nome: 'Alla prova del nuovo',
-    data: '2026-12-31',
-    punti: [
-      ['meglio', 'PDF in Word: opuscoli e copertine con il testo sopra una foto o un colore pieno restano com’erano, e il testo si modifica.', 'word'],
-      ['meglio', 'PDF in Word: negli articoli di rivista le note a margine e la lettera iniziale grande non finiscono più in mezzo alle frasi.', 'word'],
-      ['corretto', 'PDF in Word: le foto non diventano più tabelle piene di righe, e il documento non si allunga di pagine in più.', 'word'],
-      ['meglio', 'PDF in Excel: listini con fasce scure e tabelle con poche linee vanno ognuno nelle sue colonne, un numero per cella.', 'excel'],
-      ['corretto', 'PDF in Excel: «52.948» resta cinquantaduemila anche se nella pagina ci sono ore scritte «6.48»; i codici lunghi restano esatti.', 'excel'],
-      ['meglio', 'Scansioni di bilanci in lire: gli importi letti a pezzi («6. 680.024») tornano un numero solo.', ['ocr', 'word', 'excel']],
-    ],
-  },
-  {
     v: '2.77',
     nome: 'Ricette da ritoccare e da portare con te',
     data: '2026-12-31',
