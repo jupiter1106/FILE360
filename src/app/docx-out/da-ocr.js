@@ -779,7 +779,8 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
 }
 
 /* ritaglia le immagini (JPEG se a colori/foto, PNG trasparente se a tratto) a ~200 dpi */
-export async function cropImages(imgs, canvas, s) {
+/* esatte = ritagli di una pagina nata al computer: i colori restano quelli, anche i fondi chiari che su una scansione sarebbero carta sporca */
+export async function cropImages(imgs, canvas, s, { esatte = false } = {}) {
   for (const im of imgs) {
     if (!im.crop) continue; // caselle di testo: niente da ritagliare
     const [x, y, w, h] = im.crop;
@@ -818,6 +819,13 @@ export async function cropImages(imgs, canvas, s) {
     if (!photo) {
       // tratto su sfondo trasparente: firme e timbri si sovrappongono al testo come sulla carta
       for (let i = 0; i < d.length; i += 4) {
+        if (esatte) {
+          // il bianco diventa trasparente e il resto quanto basta perché sulla carta si riveda lo stesso colore
+          const a = 255 - Math.min(d[i], d[i + 1], d[i + 2]);
+          if (a) for (let k = 0; k < 3; k++) d[i + k] = Math.round(((d[i + k] - 255 + a) * 255) / a);
+          d[i + 3] = a;
+          continue;
+        }
         const l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
         d[i + 3] = l >= 235 ? 0 : l > 175 ? Math.round(((235 - l) / 60) * 255) : 255;
       }
