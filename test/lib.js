@@ -3,14 +3,27 @@ const { chromium, devices } = require('playwright');
 const path = require('path');
 // SENZA_SOTTOFONDO=1: il codice degli altri strumenti non si prepara mai da solo; le prove verdi dicono che ogni strumento chiede da sé tutto
 // ciò che usa (le operazioni non aspettano più i moduli del sottofondo, withBusy in src/app/lavori.js)
-if (process.env.SENZA_SOTTOFONDO) {
-  const lancia = chromium.launch.bind(chromium);
-  chromium.launch = async o => {
-    const b = await lancia(o), nuovo = b.newContext.bind(b);
-    b.newContext = async x => { const c = await nuovo(x); await c.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; }); return c; };
-    return b;
+// Le animazioni senza fine (orbita della home, logo, scene) qui le disegna il processore: una home aperta ne occupa da sola più di uno, e con più
+// prove insieme la macchina non fa altro. Si fermano in tutte le prove, salvo in quelle che le guardano, dove sta fermo solo il logo
+// ({ logo: true } lo lascia girare). Le animazioni che finiscono restano: il programma ne aspetta la fine.
+const GUARDANO = new Set(['ui.test.js', 'pro.test.js', 'scene.test.js', 'scoperta.test.js']);
+const calma = () => setInterval(() => {
+  for (const a of document.getAnimations()) if (a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity) a.pause();
+}, 500);
+const logoFermo = () => {
+  const s = new CSSStyleSheet(); s.replaceSync('.logo-live *{animation-play-state:paused!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+};
+const lancia = chromium.launch.bind(chromium);
+chromium.launch = async o => {
+  const b = await lancia(o), nuovo = b.newContext.bind(b), tutto = GUARDANO.has(path.basename(process.argv[1] || ''));
+  b.newContext = async ({ logo, ...x } = {}) => {
+    const c = await nuovo(x);
+    if (process.env.SENZA_SOTTOFONDO) await c.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; });
+    if (!tutto) await c.addInitScript(calma); else if (!logo) await c.addInitScript(logoFermo);
+    return c;
   };
-}
+  return b;
+};
 const FIX = path.join(__dirname, 'fixtures');
 // la build da provare si legge al momento dell'uso (OFFICINA può essere impostata dopo il caricamento di questo file)
 // OFFICINA può essere anche l'indirizzo del sito (http://…): le stesse prove sul sito servito con le sue intestazioni
@@ -54,14 +67,11 @@ const OPEN = [];
 async function closeAll() { const l = OPEN.splice(0); await Promise.all(l.map(c => c.close().catch(() => { }))); }
 async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   const { defaultBrowserType, ...opts } = VIEW[view];
-  const { ocr, logo, ...ex2 } = extra; const ctx = await browser.newContext({ ...opts, colorScheme: scheme, acceptDownloads: true, ...ex2 });
+  const { ocr, ...ex2 } = extra; const ctx = await browser.newContext({ ...opts, colorScheme: scheme, acceptDownloads: true, ...ex2 });
   OPEN.push(ctx);
   // i servizi MQTT pubblici (presentazione dei telefoni, ponte della rete) non si raggiungono dalle prove: nessuno, salvo
   // chi ne imposta uno locale (le prove di «Dal telefono» e della rete in modalità ponte)
   await ctx.addInitScript(() => { if (!('FILE360_RETE_PONTI' in window)) window.FILE360_RETE_PONTI = []; });
-  // il logo che gira da solo, disegnato dal processore (qui non c'è scheda grafica), occupava tre quarti di un processore per ogni pagina aperta:
-  // nelle prove sta fermo, salvo in quelle che lo guardano ({ logo: true })
-  if (!logo) await ctx.addInitScript(() => { const s = new CSSStyleSheet(); s.replaceSync('.logo-live *{animation-play-state:paused!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
   if (extra.ocr !== false) await routeOcr(ctx);
   const page = await ctx.newPage();
   page.errs = [];

@@ -190,7 +190,12 @@ def main():
         elif x == '--mirata': mirate, a = a, []
         else: out = pathlib.Path(x)
     out.mkdir(parents=True, exist_ok=True)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    def ferma(*_):   # subito: le prove in corso si chiudono con noi e non ne partono altre
+        for p in list(ATTIVI):
+            try: os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError: pass
+        os._exit(143)
+    signal.signal(signal.SIGTERM, ferma); signal.signal(signal.SIGINT, ferma)
     rosse, sole, tempi = [], [], {}
     verdi = Verdi(da_capo)
     t_inizio = time.time()

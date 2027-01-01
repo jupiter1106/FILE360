@@ -4,7 +4,7 @@
 // rifà da solo, e si può chiedere a un collega di mostrare il suo schermo. Due browser veri, sito servito con la funzione
 // /api/rete vera. Lo schermo di chi condivide è simulato (una tela animata): nelle prove automatiche il browser non può far
 // scegliere uno schermo vero; tutto il resto (inviti cifrati, collegamento diretto, video, segni) è quello vero.
-const { chromium } = require('playwright');
+const { chromium } = require('../lib');
 const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs');
 const PORTA = 8590 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;
