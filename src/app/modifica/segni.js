@@ -122,10 +122,113 @@ export function modificaSegni(md) {
     return { T, pi: p };
   }
 
+  /* un evidenziato disegnato sopra testo modificabile diventa evidenziazione delle sue parole (come in Word): il colore resta
+     sulle parole anche quando vanno a capo altrove o passano alla pagina dopo. Sul testo del PDF ancora intatto resta un segno
+     che segue la sua riga, finché quel paragrafo non diventa modificabile (un clic, o il testo sopra che lo sposta). */
+  const sopra = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+  function coloraRuns(runs, tratti, c) {
+    const out = [];
+    let pos = 0;
+    for (const r of runs) {
+      const a0 = pos,
+        n = r.t.length;
+      pos += n;
+      const tagli = new Set([0, n]);
+      for (const [a, b] of tratti) for (const v of [a, b]) if (v > a0 && v < a0 + n) tagli.add(v - a0);
+      const ts = [...tagli].sort((x, y) => x - y);
+      for (let k = 0; k < ts.length - 1; k++) {
+        const t = r.t.slice(ts[k], ts[k + 1]),
+          dentro = tratti.some(([a, b]) => a0 + ts[k] >= a && a0 + ts[k] < b),
+          q = dentro ? { ...r, t, hl: c } : { ...r, t },
+          u = out.at(-1);
+        // (pezzi vicini con lo stesso stile tornano uno solo)
+        if (u && md.STYLE_KEYS.every(s => (u[s] ?? null) === (q[s] ?? null))) u.t += t;
+        else out.push(q);
+      }
+    }
+    return out;
+  }
+  function inParole(pi, m) {
+    if (m.type !== 'hl' || !(m.w > 0 && m.h > 0)) return false;
+    const L = md.items[pi] || [],
+      X0 = m.x,
+      X1 = m.x + m.w,
+      Y0 = m.y,
+      Y1 = m.y + m.h;
+    // sopra un paragrafo del PDF ancora intatto: resta un segno (per ora)
+    const usati = new Set(L.filter(i => i.type === 'text' && i.blockKey).map(i => i.blockKey));
+    for (const b of md.pageData.get(pi)?.blocks || [])
+      if (!usati.has(b.key) && b.srcs?.length && sopra(X0, X1, b.x, b.x + b.w) > 2 && sopra(Y0, Y1, b.y, b.y + b.h) > 2) return false;
+    const presi = [];
+    let bx0 = Infinity,
+      by0 = Infinity,
+      bx1 = -Infinity,
+      by1 = -Infinity;
+    for (const it of L) {
+      if (it.type !== 'text' || it.numera || !md.textOf(it.runs).trim()) continue;
+      if (!it.layout) md.relayout(it);
+      const pz = it.layout?.pieces || [],
+        sel = [];
+      pz.forEach((p, k) => {
+        if (!p.t?.trim()) return;
+        const sz = p.p?.sz || 10,
+          top = it.y + p.base - sz * 0.8,
+          bot = it.y + p.base + sz * 0.22,
+          l = it.x + p.x,
+          r = l + p.w;
+        if (sopra(Y0, Y1, top, bot) < (bot - top) * 0.5 || sopra(X0, X1, l, r) < p.w * 0.5) return;
+        sel.push(k);
+        [bx0, by0, bx1, by1] = [Math.min(bx0, l), Math.min(by0, top), Math.max(bx1, r), Math.max(by1, bot)];
+      });
+      if (!sel.length) continue;
+      // (il paragrafo che stai scrivendo si colora quando hai finito)
+      if (md.editing?.it === it) return false;
+      presi.push({ it, pz, sel });
+    }
+    // solo se il segno sta davvero sul testo (non un evidenziato su un'immagine con due parole sotto un angolo)
+    if (!presi.length || (bx1 - bx0) * (by1 - by0) < m.w * m.h * 0.55) return false;
+    for (const { it, pz, sel } of presi) {
+      // dove sta ogni parola nel testo (senza i trattini morbidi, che l'impaginazione toglie)
+      const full = md.textOf(it.runs),
+        idx = [];
+      let piano = '';
+      for (let k = 0; k < full.length; k++) if (full[k] !== '\u00ad') ((piano += full[k]), idx.push(k));
+      let pos = 0,
+        prec = null;
+      const tratti = [];
+      pz.forEach((p, k) => {
+        if (!p.t?.trim()) return;
+        let t = p.t,
+          a = piano.indexOf(t, pos);
+        if (a < 0 && /-$/.test(t)) ((t = t.slice(0, -1)), (a = piano.indexOf(t, pos)));
+        if (a < 0) return;
+        pos = a + t.length;
+        if (sel.includes(k)) {
+          // due parole prese una dopo l'altra sulla stessa riga: anche lo spazio fra loro
+          const unisci = prec && prec.k === k - 1 && Math.abs(pz[prec.k].base - p.base) < 0.6;
+          if (unisci) tratti.at(-1)[1] = pos;
+          else tratti.push([a, pos]);
+          prec = { k };
+        } else prec = null;
+      });
+      if (!tratti.length) continue;
+      it.runs = coloraRuns(
+        it.runs,
+        tratti.map(([a, b]) => [idx[a], idx[b - 1] + 1]),
+        m.color,
+      );
+      md.relayout(it);
+    }
+    L.splice(L.indexOf(m), 1);
+    if (md.selId === m.id) md.selId = null;
+    return true;
+  }
+
   function seguiSegni() {
     md.items.forEach((L, pi) => {
       for (const m of [...L]) {
         if (!SEGNI.has(m.type)) continue;
+        if (m.type === 'hl' && inParole(pi, m)) continue;
         const A = angolo(m);
         if (!A) continue;
         // (mai legato, o spostato da te: si lega di nuovo dove sta)
@@ -153,5 +256,5 @@ export function modificaSegni(md) {
     });
   }
 
-  Object.assign(md, { seguiSegni });
+  Object.assign(md, { seguiSegni, inParole });
 }

@@ -1,4 +1,6 @@
+import { hexToRgb, pageTransform } from '../attrezzi-pdf.js';
 import { toast } from '../avvio.js';
+import { degrees } from '../librerie.js';
 /* ---------- Modifica PDF: le righe delle tabelle crescono con il testo (come in Word) ----------
    Scrivendo in una cella di una tabella, quando il testo non ci sta più la sua riga si allunga (mentre scrivi), le righe
    sotto scendono e il testo della pagina sotto la tabella scende con lei; cancellando, la riga torna alta com'era (mai
@@ -144,5 +146,89 @@ export function modificaCelle(md) {
     if (vivo) md.renderVivo();
   }
 
-  Object.assign(md, { adattaRighe, spingiSotto, cellaCresce, seguiGriglie });
+  /* ---------- gli sfondi colorati delle celle ----------
+     Una tabella del PDF diventata di file360 prende con sé gli sfondi delle sue celle (g.fondi: «riga:colonna» → colore):
+     si disegnano nella cella dove è adesso, così scendono con la loro riga quando una riga sopra cresce o si aggiunge.
+     Al loro posto di prima si tolgono dal PDF (PT.removeLines con orig.fondi). */
+  // il riquadro della cella r:c (una cella unita: tutta)
+  function riquadroCella(g, r, c) {
+    const xs = md.gridXs(g),
+      ys = md.gridYs(g),
+      m = md.mergeAt(g, r, c),
+      r0 = m ? m.r0 : r,
+      c0 = m ? m.c0 : c,
+      r1 = m ? m.r1 : r + 1,
+      c1 = m ? m.c1 : c + 1;
+    return { x0: xs[c0], y0: ys[r0], x1: xs[c1], y1: ys[r1] };
+  }
+  /* gli sfondi della griglia g appena nata da una tabella del PDF, letti dai disegni della pagina pi (spostati di dx, dy se
+     la tabella era già stata spostata). I riquadri presi, com'erano nella pagina */
+  function fondiTabella(pi, g, dx = 0, dy = 0) {
+    const D = md.disegniPronti?.(pi);
+    if (!D) return [];
+    const bianco = c => /^#(f[a-f0-9]){3}$/i.test(c),
+      piene = D.out.filter(a => a.piena && !bianco(a.piena)).map(a => ({ a, x0: a.x0 + dx, y0: a.y0 + dy, x1: a.x1 + dx, y1: a.y1 + dy })),
+      fondi = {},
+      presi = new Set();
+    for (let r = 0; r < g.rows; r++)
+      for (let c = 0; c < g.cols; c++) {
+        const m = md.mergeAt(g, r, c);
+        if (m && (m.r0 !== r || m.c0 !== c)) continue;
+        const q = riquadroCella(g, r, c),
+          cx = (q.x0 + q.x1) / 2,
+          cy = (q.y0 + q.y1) / 2,
+          A = (q.x1 - q.x0) * (q.y1 - q.y0);
+        // il riempimento più piccolo che contiene il centro della cella e la copre quasi tutta (e non esce dalla tabella)
+        const f = piene
+          .filter(
+            b => cx >= b.x0 && cx <= b.x1 && cy >= b.y0 && cy <= b.y1 && b.x0 >= g.x - 2 && b.x1 <= g.x + g.w + 2 && b.y0 >= g.y - 2 && b.y1 <= g.y + g.h + 2,
+          )
+          .map(b => ({ b, ok: (Math.min(b.x1, q.x1) - Math.max(b.x0, q.x0)) * (Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0)) }))
+          .filter(v => v.ok >= A * 0.8)
+          .sort((u, v) => (u.b.x1 - u.b.x0) * (u.b.y1 - u.b.y0) - (v.b.x1 - v.b.x0) * (v.b.y1 - v.b.y0))[0];
+        if (!f) continue;
+        fondi[`${r}:${c}`] = f.b.a.piena;
+        presi.add(f.b.a);
+      }
+    if (Object.keys(fondi).length) g.fondi = fondi;
+    return [...presi].map(a => ({ x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 }));
+  }
+  // i riquadri colorati delle celle di g: [{ x0, y0, x1, y1, color }]
+  const fondiDi = g =>
+    Object.entries(g.fondi || {}).flatMap(([k, color]) => {
+      const [r, c] = k.split(':').map(Number);
+      return r < g.rows && c < g.cols ? [{ ...riquadroCella(g, r, c), color }] : [];
+    });
+  // gli sfondi delle celle nella pagina ti di doc (anteprima e salvataggio), PRIMA del testo
+  function fondiSotto(doc, ti, pi) {
+    const G = (md.items[pi] || []).filter(g => g.type === 'grid' && g.fondi);
+    if (!G.length) return;
+    const page = doc.getPage(ti),
+      T = pageTransform(page),
+      rot = degrees(T.rot);
+    for (const g of G)
+      for (const f of fondiDi(g)) {
+        const p = T(f.x0, f.y1);
+        page.drawRectangle({ x: p.x, y: p.y, width: f.x1 - f.x0, height: f.y1 - f.y0, color: hexToRgb(f.color), rotate: rot });
+      }
+  }
+  /* i colori seguono le loro celle quando righe o colonne si aggiungono o si tolgono: sposta(r, c) → [r, c] nuovi, o null
+     (la cella è tolta); copia: [da, a] righe il cui colore va anche alla riga nuova (come in Word) */
+  function spostaFondi(g, sposta, copia = null) {
+    if (!g.fondi) return;
+    const nuovi = {};
+    for (const [k, v] of Object.entries(g.fondi)) {
+      const [r, c] = k.split(':').map(Number),
+        q = sposta(r, c);
+      if (q) nuovi[`${q[0]}:${q[1]}`] = v;
+    }
+    if (copia)
+      for (const [k, v] of Object.entries(nuovi)) {
+        const [r, c] = k.split(':').map(Number);
+        if (r === copia[0]) nuovi[`${copia[1]}:${c}`] ??= v;
+      }
+    g.fondi = nuovi;
+  }
+
+  Object.assign(md, { adattaRighe, spingiSotto, cellaCresce, seguiGriglie, fondiTabella, fondiDi, fondiSotto, spostaFondi });
 }
