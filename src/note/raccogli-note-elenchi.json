@@ -1,0 +1,12 @@
+{
+  "nome": "Evidenzia e raccogli, più fedele",
+  "quando": "2027-01-01T08:30:02+01:00",
+  "punti": [
+    ["nuovo", "La nota a piè di pagina arriva insieme alla sua frase, subito sotto e in piccolo. Se non ti servono, le spegni dalle opzioni.", "raccogli"],
+    ["meglio", "Il PDF scaricato è come il foglio che vedi: i colori a sinistra di ogni parte e i bordi chiari delle tabelle.", "raccogli"],
+    ["meglio", "Nelle scansioni, mentre leggi una pagina si prepara quella dopo: girando pagina le parole sono già pronte.", "raccogli"],
+    ["corretto", "Gli elenchi con i pallini disegnati restano elenchi, qui e nei PDF trasformati in Word.", ["raccogli", "word"]],
+    ["corretto", "Anche le scritte in verticale, come i timbri di protocollo a margine, si evidenziano con un clic.", "raccogli"],
+    ["corretto", "Certi moduli con molti spazi nelle righe bloccavano la pagina all’apertura: ora si aprono.", "raccogli"]
+  ]
+}
