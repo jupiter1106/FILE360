@@ -640,7 +640,7 @@ export const Orbita = (() => {
     segnoFila(box, ids.length);
     return box;
   }
-  // telefono: un puntino per scheda sotto la fila che scorre di lato, quello allungato dice a che punto sei. Sta nello spazio
+  // telefono: un puntino per scheda (o per colonna) sotto la fila che scorre di lato, quello allungato dice a che punto sei. Sta nello spazio
   // vuoto sotto la sezione (non allunga la home); chi usa il lettore di schermo ha già l'elenco intero
   function segnoFila(box, n) {
     const fila = box.querySelector('.orb-bento'),
@@ -710,6 +710,8 @@ export const Orbita = (() => {
         });
       g.bento.append(g.frag);
       g.frag = null;
+      // sul telefono le schede stanno su due righe: un puntino per colonna
+      if (g.L.length > 2) segnoFila(g.sec, Math.ceil(g.L.length / 2));
     };
     const titolo = h('h3', {}),
       conta = h('span', {});

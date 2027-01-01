@@ -88,6 +88,18 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await vai(1, 7); await vai(0, 0); await ctx.close();
     const { page: d, ctx: c2 } = await L.open(b, 'desk1440'); ok(await d.evaluate(() => document.querySelector('.orb-punti').offsetHeight) === 0, 'puntini sul computer'); await c2.close();
   });
+  await prova('telefono: «Tutti i servizi» ha un puntino per colonna in ogni categoria e segue lo scorrimento; il primo pulsante è in linea col titolo', async () => {
+    const { page, ctx } = await L.open(b, 'iphoneSE');
+    const leggi = () => page.evaluate(() => { const r = e => e.getBoundingClientRect(), g = document.querySelector('.orb-grp:not([hidden])'), f = g.querySelector('.orb-bento'), p = g.querySelector('.orb-punti'); return { k: g.dataset.k, colonne: new Set([...f.children].map(c => Math.round(r(c).left))).size, posti: Math.round((r(p).width - 6) / 12), scorre: f.scrollWidth > f.clientWidth + 4, rientro: Math.round(r(document.querySelector('.orb-cat')).left - r(document.querySelector('#intents-h')).left) }; });
+    const cat = await page.$$eval('.orb-cat', x => x.map(y => y.dataset.k)); ok(cat.length === 7, 'categorie: ' + cat.length);
+    for (const k of cat.reverse()) { // l'ultima è «Converti», la prima della fila
+      await page.evaluate(k => document.querySelector(`.orb-cat[data-k="${k}"]`).click(), k);
+      const r = await leggi(); ok(r.k === k.replace('c:', 'cat:') && r.posti === r.colonne && r.scorre && r.rientro === 0, JSON.stringify(r));
+    }
+    await page.evaluate(() => { const f = document.querySelector('.orb-grp:not([hidden]) .orb-bento'); f.scrollLeft = f.scrollWidth; });
+    await page.waitForFunction(() => document.querySelector('.orb-grp:not([hidden]) .orb-qui').style.transform === 'translateX(60px)', null, { timeout: 5000 });
+    await ctx.close();
+  });
   // ogni scena sta intera nel suo riquadro, in tutto il ciclo, ed è centrata (28/12: sul telefono erano tagliate ai lati);
   // il data-b di una scena cambiata si corregge con i numeri che questa prova stampa
   for (const v of ['iphone13', 'iphoneSE', 'ipad', 'desk1440']) await prova(`scene intere e centrate nei riquadri di «Tutti i servizi» (${v})`, async () => {
