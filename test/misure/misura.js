@@ -77,7 +77,7 @@ async function nelBrowser() {
     if (DUBBI && sb) {
       const r = mediane(giri), rb = mediane(giriBase);
       // da rifare: gli scenari non misurati e quelli con una misura che blocca oltre metà della sua tolleranza
-      const incerti = new Set(Object.keys(r).filter(k => M[k]?.blocca === 'locale' && k in rb && margine(k, r[k], rb[k]) > 0.5).map(k => da.get(k)));
+      const incerti = new Set(Object.keys(r).filter(k => M[k]?.blocca && k in rb && margine(k, r[k], rb[k]) > 0.5).map(k => da.get(k)));
       const scen = scenari.filter(([, nome]) => incerti.has(nome) || ![...da.values()].includes(nome));
       if (scen.length) log(`  da ricontrollare: ${scen.map(s => s[1]).join(', ')}`);
       // gli scenari brevi si rifanno quattro volte tanto: «computer: home usabile» salta fra 150 e 330 ms anche a codice uguale
