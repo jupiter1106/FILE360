@@ -129,6 +129,38 @@ test('più file in un documento, ognuno col suo nome; citazioni con autore e ann
   await p.locator('.rg-foglio .rg-fonte').last().click(); ok(await diventa(async () => (await p.locator('.xl-left .xl-head b').innerText()) === 'contratto', 5000), 'il clic sulla fonte non torna al suo file'); pulita(p);
 });
 
+test('PDF scaricato uguale al foglio: le righe dei quattro colori a sinistra, la tabella con i bordi chiari', async b => {
+  const p = await apri(b); for (const [i, re] of [/dei laghi/, /sole fornisce/, /vento sposta/, /Tabella/].entries()) { await p.locator('.rg-penna').nth(i).click(); await clic(p, re); }
+  const { f } = await scarica(p, 'Scarica in PDF');
+  // la pagina disegnata: quanti punti hanno ogni colore nel margine a sinistra, e il grigio dei bordi; niente linee nere lunghe
+  const r = await p.evaluate(async d => {
+    const pdf = await window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(d), c => c.charCodeAt(0)), isEvalSupported: false }).promise, pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise; const px = g.getImageData(0, 0, c.width, c.height).data;
+    const vicino = (i, [r, v, b], k = 12) => Math.abs(px[i] - r) < k && Math.abs(px[i + 1] - v) < k && Math.abs(px[i + 2] - b) < k, colori = [[255, 225, 77], [156, 203, 255], [255, 163, 187], [155, 227, 165]], n = [0, 0, 0, 0]; let grigie = 0, nere = 0;
+    for (let y = 0; y < c.height; y++) { let gr = 0, ne = 0; for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (x < 160) colori.forEach((q, k) => vicino(i, q) && n[k]++); if (vicino(i, [174, 180, 192], 40)) gr++; if (px[i] < 60 && px[i + 1] < 60 && px[i + 2] < 60) ne++; } if (gr > c.width * .5) grigie++; if (ne > c.width * .5) nere++; }
+    return { n, grigie, nere };
+  }, fs.readFileSync(f).toString('base64'));
+  ok(r.n.every(x => x > 60) && r.grigie >= 4 && !r.nere, JSON.stringify(r)); pulita(p);
+});
+
+test('elenchi con i pallini disegnati, note con la loro frase, scritte verticali', async b => {
+  const p = await apri(b, ['elenchi-note.pdf']); await clic(p, /erosione/); await clic(p, /compattazione/); await clic(p, /strato vivo/); await clic(p, /Prot\. Ingresso/, 4, 90);
+  let l = await foglio(p); const pos = re => l.findIndex(x => re.test(x.t)), voci = l.filter(x => x.tag === 'UL');
+  ok(voci.length === 2 && /^l’erosione .* più fertile;$/.test(voci[0].t), 'le voci: ' + JSON.stringify(l)); ok(/centinaia di anni\.1 Contiene/.test(l[pos(/strato vivo/)].t), 'il richiamo della nota'); const n = pos(/^1 Per un centimetro di suolo .* roccia di partenza\.$/);
+  ok(n === pos(/strato vivo/) + 1 && !l[n].f && await p.locator('.rg-foglio > [data-nota]').count() === 1, 'la nota non sta sotto la sua frase: ' + JSON.stringify(l)); ok(pos(/^Prot\. Ingresso N\. 0015414 del 17\/10\/2019 - Ufficio prove$/) >= 0, 'la scritta verticale: ' + JSON.stringify(l));
+  const s = await p.evaluate(() => [...document.querySelectorAll('.rg-segno')].map(e => e.getBoundingClientRect()).filter(r => r.height > r.width * 6).length); ok(s === 1, 'il colore sulla scritta verticale: ' + s); ok(/^4 parti$/.test(await p.locator('.rg-conto-testa').innerText()), 'la nota conta da sola');
+  // il colore cambia insieme, un «Annulla» solo toglie frase e nota, e si possono spegnere
+  const r = await trova(p, /strato vivo/); await p.mouse.click(r.x + 40, r.y + 8); await p.locator('.rg-menu button[aria-label="Da chiarire"]').click(); ok(await diventa(async () => await p.locator('.rg-foglio > [data-c="2"]').count() === 2, 4000), 'il colore della nota');
+  await p.keyboard.press('Control+z'); ok(await diventa(async () => await p.locator('.rg-foglio > [data-c="2"]').count() === 0, 4000), 'annulla il colore');
+  await pannello(p); const c = p.locator('label', { hasText: 'Note a piè di pagina' }).locator('input'); await c.evaluate(e => e.click()); ok(await diventa(async () => await p.locator('.rg-foglio > [data-nota]').count() === 0, 4000), 'note spente'); await c.evaluate(e => e.click()); ok(await diventa(async () => await p.locator('.rg-foglio > [data-nota]').count() === 1, 4000), 'note riaccese'); pulita(p);
+});
+
+test('scansioni: mentre si legge una pagina si prepara quella dopo', async b => {
+  const p = await apri(b, ['fascicolo-scansione.pdf']);
+  ok(await diventa(() => p.locator('.rg-main[data-pronta="2"]').count(), 60000), 'la pagina 2 non si prepara'); const prima = await p.evaluate(() => { const l = document.querySelectorAll('.rg-blocco'); l.forEach(e => (e.dataset.vecchio = '')); return l.length; });
+  await p.getByRole('button', { name: /pagina successiva/i }).first().click(); ok(prima > 0 && await diventa(() => p.locator('.rg-blocco:not([data-vecchio])').count(), 1500), 'girando pagina le parole non ci sono subito'); pulita(p);
+});
+
 test('scansioni e foto: le parole si riconoscono e il colore cade sulla riga giusta', async b => {
   const p = await apri(b, ['foto-documento.jpg']); await clic(p, /Verbale di assemblea/); const s = await p.locator('.rg-segno').first().boundingBox(), v = await p.locator('.v-page').boundingBox();
   ok((await testi(p)).some(t => /^Verbale di assemblea ordinaria$/.test(t)), JSON.stringify(await testi(p))); ok(s.height < v.height * .05 && s.width > v.width * .3 && s.y > v.y && s.y < v.y + v.height * .25, JSON.stringify([s, v])); pulita(p);

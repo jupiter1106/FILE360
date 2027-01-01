@@ -162,7 +162,7 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
       return tabella(tab, c) + para(x, { stile: x ? 'Didascalia' : 'Dopo' });
     }
     if (!n.textContent.trim() && !n.querySelector('img')) return para('');
-    const stile = { H1: 'Heading1', H2: 'Heading2', H3: 'Heading3', H4: 'Heading3', BLOCKQUOTE: 'Citazione' }[t] || '';
+    const stile = { H1: 'Heading1', H2: 'Heading2', H3: 'Heading3', H4: 'Heading3', BLOCKQUOTE: 'Citazione' }[t] || (n.dataset.nota != null ? 'Nota' : '');
     return para(scritte(n), { stile, c, piu: n.dataset.bib != null ? { altro: '<w:ind w:left="425" w:hanging="425"/>' } : {} });
   };
   const corpo = [...radice.childNodes].map(blocco).join('') || para('');
@@ -190,6 +190,7 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
     titoloStile(3, 12.5, 220, 80) +
     stile('Elenco', 'List Paragraph', { p: '<w:spacing w:after="60"/><w:contextualSpacing/>' }) +
     stile('Citazione', 'Quote', { p: '<w:ind w:left="567" w:right="567"/>', r: '<w:i/><w:iCs/>' }) +
+    stile('Nota', 'footnote text', { p: '<w:spacing w:after="100" w:line="247" w:lineRule="auto"/>', r: `<w:color w:val="3F4756"/>${misura(9.5)}` }) +
     stile('Figura', 'Figura', { p: '<w:spacing w:before="80" w:after="80" w:line="240" w:lineRule="auto"/>' }) +
     stile('Didascalia', 'caption', { p: '<w:spacing w:before="40" w:after="180" w:line="240" w:lineRule="auto"/>', r: misura(9.5) }) +
     stile('Cella', 'Testo della tabella', { p: '<w:spacing w:before="70" w:after="70" w:line="240" w:lineRule="auto"/>', r: misura(10.5) }) +

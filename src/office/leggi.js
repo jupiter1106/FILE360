@@ -519,7 +519,14 @@ export const DocxIn = (() => {
           const imgs = block.runs.filter(r => r.img);
           if (imgs.length && block.runs.every(r => r.img || !String(r.t ?? '').trim())) {
             imgs.forEach((r, k) =>
-              out.push({ type: 'img', ...r.img, alt: r.img.alt || 'Immagine', align: block.align, after: k === imgs.length - 1 ? block.after : 2, barra: block.barra }),
+              out.push({
+                type: 'img',
+                ...r.img,
+                alt: r.img.alt || 'Immagine',
+                align: block.align,
+                after: k === imgs.length - 1 ? block.after : 2,
+                barra: block.barra,
+              }),
             );
           } else out.push(block);
           if (pageAfter && !inCell) out.push({ type: 'break' });

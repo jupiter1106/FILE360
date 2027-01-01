@@ -65,7 +65,10 @@ export function creaUscite({ S, foglio, figure, nome, aggiorna }) {
     }
     showResultNow([o], { ...opz, noNext: true, _fromJob: true });
   };
-  const quante = () => `${S.it.length === 1 ? '1 parte raccolta' : S.it.length + ' parti raccolte'}`;
+  const quante = () => {
+    const n = S.it.filter(x => !x.nota).length;
+    return n === 1 ? '1 parte raccolta' : n + ' parti raccolte';
+  };
   return {
     async word() {
       const bytes = await withBusy('Preparo il documento Word…', word);
