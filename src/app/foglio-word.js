@@ -238,7 +238,7 @@ export async function apriFoglioWord(bytes) {
         style: {
           paddingTop: px(pt(val(sp, 'before'))),
           paddingLeft: px(pt(val(ind, 'left'))),
-          paddingRight: px(pt(val(ind, 'right'))),
+          [pt(val(ind, 'right')) < 0 ? 'marginRight' : 'paddingRight']: px(pt(val(ind, 'right'))),
           textIndent: px(prima),
           textAlign: GIUSTEZZA[val(figlio(pr, 'jc'))] || '',
           // giustificando, Word stringe un poco gli spazi pur di far stare un'altra parola nella riga

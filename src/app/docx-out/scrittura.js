@@ -162,7 +162,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       { b: w.b, i: w.i, color: w.esatto ? w.color : snapColor(w.color), font: w.font || null, size: w.size || size },
       { font: docFont, forceFont: font !== 'auto' ? font : null },
     );
-  let testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null;
+  let testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale, stile) : null;
   // linee di tutte le pagine senza un'intestazione di testo: ne fa le veci un paragrafo di un punto
   if (fisse.length)
     testa ||= {
@@ -170,7 +170,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       distanza: 8,
       fine: 9,
     };
-  const piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
+  const piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale, stile) : null;
   for (const o of formati) {
     const testi = o.lays.filter(x => x.lay.paras.length);
     o.mT = clamp(Math.max(Math.min(...testi.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, o.h / 4);
@@ -301,7 +301,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     if (k < 0 || alto > 40) xml.push(segnaposto(1, alto ? '<w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>' : ''));
     const v = xml.at(-1),
       q = v.indexOf('</w:pPr>', v.startsWith('<w:tbl>') ? v.lastIndexOf('</w:tbl>') : 0),
-      [lato, m] = (k < 0 || alto > 40) ? ['before', alto - 1] : ['after', alto],
+      [lato, m] = k < 0 || alto > 40 ? ['before', alto - 1] : ['after', alto],
       r = v.lastIndexOf(`w:${lato}="0"`, q);
     xml[xml.length - 1] = `${alto > 1 ? `${v.slice(0, r)}w:${lato}="${tw(m)}"${v.slice(r + lato.length + 6, q)}` : v.slice(0, q)}${fine}${v.slice(q)}`;
     sezione = { foglio, colonne, continua, prima: false };

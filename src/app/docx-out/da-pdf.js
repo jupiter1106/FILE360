@@ -1,11 +1,11 @@
 import { charOffsets, guessFont } from '../attrezzi-pdf.js';
 import { clamp } from '../avvio.js';
 import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine, median, tableAt } from '../docx-out.js';
+import { corsieDi } from './colonne.js';
 import { cropImages } from './da-ocr.js';
 import { disegnaPagina } from './disegno.js';
 import { coloraBordi, doveParole, giaDisegnato, tabelleColorate, trovaFondi } from './fondi.js';
 import { lineeLibere, trovaLinee } from './linee.js';
-import { corsieDi } from './colonne.js';
 import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
 import { pallini } from './pallini.js';

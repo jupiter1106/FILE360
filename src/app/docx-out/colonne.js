@@ -114,7 +114,13 @@ function colonneDi(cose) {
       const k = corsie.findIndex((c, i) => {
         const D = cols[i + 1].lines,
           xs = D.map(l => l.x0),
-          stretta = pct(xs, 0.1) - pct(cols[i].lines.map(l => l.x1), 0.9) < median(D.map(l => l.size));
+          stretta =
+            pct(xs, 0.1) -
+              pct(
+                cols[i].lines.map(l => l.x1),
+                0.9,
+              ) <
+            median(D.map(l => l.size));
         return stretta && (D.length < 8 || xs.filter(x => Math.abs(x - median(xs)) < 1.5).length < D.length * 0.5);
       });
       if (k >= 0) {

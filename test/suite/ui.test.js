@@ -3462,6 +3462,20 @@ test('PDF in Word: l’opuscolo con le scritte chiare su un fondo pieno o su una
   ok(/Dengue è una malattia/.test(t), 'il capolettera è staccato'); const c = w.par.find(p => /Dengue è una malattia/.test(p.t)); ok(c && !/margine/.test(c.t) && /margine stretto 15/.test(t), 'la colonnina a margine è finita nel testo: ' + c?.t.slice(0, 300));
   ok(!page.errs.length, page.errs.join(' | '));
 });
+test('PDF in Word: il testo a colonne resta a colonne (titolo a tutta larghezza, due colonne, poi tre), la frase che passa di colonna e di pagina è una sola, e l’anteprima lo fa vedere così', async b => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.TimesRoman), P = [0, 1].map(() => d.addPage([595, 842])), parole = 'la raccolta del latte e dei formaggi si controlla ogni anno con prove fatte nei laboratori delle province che tengono il registro e mandano i dati agli uffici'.split(' ');
+  let n = 0, prossima = null; // parole numerate qua e là: si riconosce l'ordine di lettura
+  const colonna = (p, x, largo, y, righe) => { for (let i = 0; i < righe; i++) { const ws = prossima || []; prossima = null; for (;;) { const w = n % 9 ? parole[n % parole.length] : 'n' + n; n++; if (ws.concat(w).reduce((a, q) => a + f.widthOfTextAtSize(q, 10) + 2.5, -2.5) > largo) { prossima = [w]; break; } ws.push(w); } const sp = (largo - ws.reduce((a, w) => a + f.widthOfTextAtSize(w, 10), 0)) / (ws.length - 1); let q = x; for (const w of ws) { p.drawText(w, { x: q, y: y - i * 12, size: 10, font: f }); q += f.widthOfTextAtSize(w, 10) + sp; } } };
+  P[0].drawText('Piano dei controlli sul latte e sui formaggi della regione', { x: 50, y: 770, size: 18, font: f }); colonna(P[0], 50, 235, 730, 50); colonna(P[0], 310, 235, 730, 50);
+  for (const x of [50, 220, 390]) colonna(P[1], x, 155, 780, 40);
+  const { page } = await open(b, 'desk1280'), w = await inWord(page, Buffer.from(await d.save())), cols = [...w.xml.matchAll(/<w:cols [^>]*w:num="(\d)"/g)].map(m => +m[1]), numeri = [...w.testo(w.xml).matchAll(/n(\d+)/g)].map(m => +m[1]);
+  ok(cols.join() === '2,3', 'colonne delle sezioni: ' + cols); ok(!/<w:tbl>/.test(w.xml), 'una tabella inventata'); ok((w.xml.match(/w:br w:type="column"/g) || []).length === 3, 'interruzioni di colonna');
+  ok(numeri.length > 80 && numeri.every((v, i) => !i || v === numeri[i - 1] + 9), 'le righe delle colonne sono mescolate: ' + numeri.slice(0, 40)); ok(w.par.length === 3, 'le frasi che cambiano colonna sono spezzate: ' + w.par.length);
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => { const q = p.getBoundingClientRect(), k = p.offsetWidth / q.width; return { lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1, x: [...p.querySelectorAll('.fw-colonne > div')].map(c => Math.round((c.getBoundingClientRect().left - q.left) * k)) }; }));
+  ok(v.length === 2 && v.every(q => !q.lunga) && v[0].x.every((x, i) => Math.abs(x - [50, 310][i]) < 6) && v[1].x.every((x, i) => Math.abs(x - [50, 220, 390][i]) < 6) && v[1].x.length === 3, 'anteprima: ' + JSON.stringify(v));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
 test('PDF in Excel: intestazioni chiare su fasce scure, codici di dieci cifre, prezzi e ore col punto, griglia con meno linee che colonne', async b => {
   const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), scuro = rgb(0.13, 0.13, 0.2);
   const a = d.addPage([595, 842]), X = [40, 260, 350, 450, 530]; a.drawRectangle({ x: 36, y: 700, width: 530, height: 40, color: scuro }); ['Articolo', 'Codice', 'Prezzo', 'Tubo'].forEach((t, i) => a.drawText(t, { x: X[i], y: 715, size: 8, font: f, color: rgb(1, 1, 1) }));

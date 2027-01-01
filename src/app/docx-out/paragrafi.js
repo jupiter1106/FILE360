@@ -314,7 +314,10 @@ export function layoutPage(lines, images, tables, opts = {}) {
         rows.splice(rows.indexOf(r), 1);
         side.push(r);
       }
-  const { L, R } = opts.campo || bordiTesto(rows);
+  let { L, R } = opts.campo || bordiTesto(rows);
+  // una tabella con appena un titolo: il foglio è largo quanto la tabella, non quanto il titolo
+  if (!opts.campo && tables.length && rows.reduce((n, r) => n + r.words.length, 0) < 40)
+    [L, R] = [Math.min(L, ...tables.map(t => t.x0)), Math.max(R, ...tables.map(t => t.x1))];
   const BW = Math.max(50, R - L);
   // immagini e caselle di testo: ancorate alla pagina nella posizione originale (il testo che scorre è rimesso al suo posto
   // dagli spazi prima dei paragrafi, così nessuna delle due cose sposta l'altra); con «in linea» le immagini entrano nel flusso

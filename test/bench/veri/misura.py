@@ -5,7 +5,8 @@ La verità è il testo del PDF letto da un altro programma (pdftotext, con le po
 controllata a occhio in scansioni/ (.impronte: solo l'impronta di ogni parola, per i documenti senza licenza libera).
   OCR     parole e numeri giusti; ordine = coppie di parole vicine rimaste vicine (cala se le colonne si mescolano)
   Word    parole ritrovate, parole in più, ordine, capoversi spezzati, pagine (aperte con LibreOffice) contro l'originale;
-          linee e tinte = linee disegnate e fondi colorati rimasti al loro posto (aspetto.py, sulle pagine disegnate)
+          linee e tinte = linee disegnate e fondi colorati rimasti al loro posto (aspetto.py, sulle pagine disegnate);
+          posto = parole rimaste nella stessa pagina e nello stesso punto
   Excel   parole ritrovate; numeri soli in una cella e di tipo numero; riga e colonna = numeri vicini rimasti nella stessa riga/colonna
 Uso: python3 test/bench/veri/misura.py [cartella degli esiti] [--contro altra-cartella] [--controlla]
 """
@@ -290,7 +291,7 @@ def misura_excel(p, f, pdf):
     return {'parole': q('p_ok', 'p'), 'numeri': q('n_ok', 'n'), 'di_tipo_numero': q('n_num', 'n_ok'), 'riga': q('r_ok', 'r'), 'colonna': q('c_ok', 'c')}
 
 
-PRINCIPALI = {'ocr': ['parole', 'numeri', 'ordine', 'inutili'], 'word': ['parole', 'inutili', 'ordine', 'spezzati', 'pagine', 'linee', 'tinte'], 'excel': ['parole', 'numeri', 'di_tipo_numero', 'riga', 'colonna']}
+PRINCIPALI = {'ocr': ['parole', 'numeri', 'ordine', 'inutili'], 'word': ['parole', 'inutili', 'ordine', 'spezzati', 'pagine', 'linee', 'tinte', 'posto'], 'excel': ['parole', 'numeri', 'di_tipo_numero', 'riga', 'colonna']}
 nome_prova = lambda p: f"{p['strumento']}-{p['documento']}-{p['pagine'].replace(',', '_')}"
 
 

@@ -128,7 +128,7 @@ export function piediIsolati(pg) {
 
 /* intestazione o piè: righe con interlinea esatta alla distanza dal bordo misurata nel PDF. Restituisce { xml, distanza, alto } */
 const ALTA = 1.2;
-export function correnteXml(righe, side, ph, mL, stile) {
+export function correnteXml(righe, side, ph, { mL, mR }, stile) {
   const passo = r => r.size * ALTA,
     cima = r => r.base - 0.8 * passo(r);
   let y = null;
@@ -158,7 +158,11 @@ export function correnteXml(righe, side, ph, mL, stile) {
       const mid = (r.x0 + r.x1) / 2,
         w = r.pagina.w;
       const jc = stop.length ? '' : Math.abs(mid - w / 2) < w * 0.06 ? 'center' : r.x0 > w * 0.55 ? 'right' : '';
-      const ind = !jc && r.x0 - mL > 3 ? `<w:ind w:left="${tw(r.x0 - mL)}"/>` : '';
+      // a destra o al centro del foglio, non della colonna di testo (i margini possono essere diversi fra loro)
+      const fuori = jc === 'right' ? r.x1 - (w - mR) : jc ? 2 * mid - (mL + w - mR) : 0,
+        sx = jc === 'center' ? Math.max(0, fuori) : !jc ? r.x0 - mL : 0,
+        dx = jc === 'right' ? -fuori : Math.max(0, -fuori);
+      const ind = sx > 3 || Math.abs(dx) > 3 ? `<w:ind w:left="${tw(sx)}" w:right="${tw(dx)}"/>` : '';
       const tabs = stop.length ? `<w:tabs>${stop.map(([v, x]) => `<w:tab w:val="${v}" w:pos="${tw(Math.max(1, x))}"/>`).join('')}</w:tabs>` : '';
       return `<w:p><w:pPr>${tabs}<w:spacing w:before="${tw(prima)}" w:after="0" w:line="${tw(passo(r))}" w:lineRule="exact"/>${ind}${jc ? `<w:jc w:val="${jc}"/>` : ''}<w:rPr><w:sz w:val="${hs(r.size)}"/></w:rPr></w:pPr>${runs}</w:p>`;
     })

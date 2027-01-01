@@ -1,0 +1,21 @@
+{
+  "nome": "Colonne vere in Word",
+  "quando": "2027-01-01T22:59:31+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Da PDF in Word, le pagine a colonne restano a colonne: due o tre, col titolo sopra, e le righe non si mescolano più",
+      "word"
+    ],
+    [
+      "meglio",
+      "La frase che passa da una colonna all’altra, o alla pagina dopo, resta una frase sola: aggiungi una riga e il testo scorre",
+      "word"
+    ],
+    [
+      "corretto",
+      "Una pagina con la sola tabella non spinge più le ultime righe in una pagina in più",
+      "word"
+    ]
+  ]
+}
