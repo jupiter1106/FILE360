@@ -35,25 +35,28 @@ function fileFor(it, id) {
 /* «Rifai» sul file aperto: il lavoro fissato, poi l'ultimo che lavora proprio su questo tipo di file (una fattura: «Fatture»),
    poi l'ultimo che va bene per il PDF che si vede. Niente se è già stato fatto qui */
 export function rifaiQui(it) {
-  const adatto = id => compatibili(it).includes(id),
-    suo = new Set(Flow.compatibili([it.file])),
+  const { adatto, suo, files } = suQuesto(it),
     primo = () => {
       const l = ultimiLavori(adatto);
-      return l.find(x => x.fissato) || l.find(x => suo.has(x.id)) || l[0];
+      return l.find(x => x.fissato) || l.find(x => suo(x.id)) || l[0];
     };
   if (it.stato !== 'pronto' || !primo() || [it.file, it.dentro, it._pdfFile].some(f => f && giaFatto(f))) return null;
   return {
     id: primo().id,
-    el: pulsanteRifai({
-      primo,
-      adatto,
-      file(id) {
-        salvaPos();
-        return fileFor(it, id);
-      },
-    }),
+    el: pulsanteRifai({ primo, adatto, files }),
   };
 }
+// il file che si guarda, per «Rifai» e per la ricerca (comandi/su-file.js); tutti insieme nella galleria
+const suQuesto = it => ({
+  n: 1,
+  adatto: id => compatibili(it).includes(id),
+  suo: id => Flow.compatibili([it.file]).includes(id),
+  files(id) {
+    salvaPos();
+    return [id ? fileFor(it, id) : it.file];
+  },
+});
+export const suFileAperto = () => (visore.tutti && items.length > 1 ? items.map(x => x.file) : items.length ? suQuesto(items[visore.cur]) : null);
 
 export function usa(id, tutti = false) {
   const it = items[visore.cur];
