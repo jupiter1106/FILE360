@@ -1,0 +1,18 @@
+{
+  "nome": "La home più scorrevole",
+  "quando": "2027-01-01T04:29:18+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Sul telefono, intorno al pulsante per scegliere il file, ogni funzione ha il suo nome sotto l'icona: si capisce subito cosa fa."
+    ],
+    [
+      "meglio",
+      "Sul telefono la pagina iniziale scorre più leggera: le animazioni dei riquadri partono quando ti fermi a guardarle."
+    ],
+    [
+      "corretto",
+      "Sul telefono un riquadro toccato non resta più sollevato quando torni alla pagina iniziale."
+    ]
+  ]
+}
