@@ -164,20 +164,16 @@ function pdfaReportBlocks(items) {
 
 export async function startPdfa(stage, files, tool, { verify = false } = {}) {
   const docs = [];
-  await withBusy(
-    'Apertura dei file…',
-    async () => {
-      for (const [i, f] of files.entries()) {
-        Busy.set(i / files.length, f.name);
-        try {
-          docs.push(await openPdf(f));
-        } catch (e) {
-          Errors.show(e, { file: f, skipped: files.length > 1 });
-        }
+  await withBusy('Apertura dei file…', async () => {
+    for (const [i, f] of files.entries()) {
+      Busy.set(i / files.length, f.name);
+      try {
+        docs.push(await openPdf(f));
+      } catch (e) {
+        Errors.show(e, { file: f, skipped: files.length > 1 });
       }
-    },
-    { apre: true },
-  );
+    }
+  });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = verify ? null : Flow.daCambiare('pdfa');
   const st = { part: 1, mode: 'auto', dpi: 200, keepValid: true, as: 'auto', out: { pdf: true, docx: false } };

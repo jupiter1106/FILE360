@@ -586,25 +586,21 @@ export async function unlockForOpen(bytes, name) {
 
 /* ----------------------------- lo strumento ------------------------------ */
 export async function startProteggi(stage, files) {
-  const items = await withBusy(
-    'Lettura dei file…',
-    async () => {
-      const out = [];
-      for (const [i, f] of files.entries()) {
-        Busy.set(i / files.length, f.name);
-        const bytes = new Uint8Array(await f.arrayBuffer());
-        let info;
-        try {
-          info = await PdfCrypt.inspect(bytes);
-        } catch (e) {
-          info = { error: e.message };
-        }
-        out.push({ file: f, name: f.name, base: stripExt(f.name), bytes, info });
+  const items = await withBusy('Lettura dei file…', async () => {
+    const out = [];
+    for (const [i, f] of files.entries()) {
+      Busy.set(i / files.length, f.name);
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let info;
+      try {
+        info = await PdfCrypt.inspect(bytes);
+      } catch (e) {
+        info = { error: e.message };
       }
-      return out;
-    },
-    { apre: true },
-  );
+      out.push({ file: f, name: f.name, base: stripExt(f.name), bytes, info });
+    }
+    return out;
+  });
   const anyLocked = items.some(x => x.info.encrypted),
     needPw = items.some(x => x.info.needsPassword);
   const st = {

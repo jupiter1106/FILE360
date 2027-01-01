@@ -58,7 +58,7 @@ export async function startEdit(stage, files) {
   modificaRipresa(md);
   modificaAggiunte(md);
 
-  let doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
+  let doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   // campi del modulo compilati (per esempio con Compila): il loro testo diventa testo della pagina, così si modifica
   if (await campiPieni(doc.pdfjs)) {
@@ -70,7 +70,7 @@ export async function startEdit(stage, files) {
     }
     if (r) {
       doc.pdfjs.destroy?.();
-      doc = await withBusy('Apertura del documento…', () => openPdf(new File([r.bytes], doc.name, { type: 'application/pdf' })), { apre: true });
+      doc = await withBusy('Apertura del documento…', () => openPdf(new File([r.bytes], doc.name, { type: 'application/pdf' })));
       if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
       toast(
         r.n === 1

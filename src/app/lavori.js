@@ -2,6 +2,7 @@ import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural,
 import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, h, ic } from './fondamenta.js';
+import { LIBRERIE_DEGLI_STRUMENTI, librerie } from './librerie.js';
 import { Brand } from './marchio.js';
 import { cleanups, nav, routeId } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
@@ -743,14 +744,19 @@ export const Busy = {
 
 export async function withBusy(title, fn, opts = {}) {
   opts = opts || {};
-  // ogni operazione parte con tutto il codice pronto: i moduli preparati nei momenti liberi (carica.inSottofondo) non devono mancare a metà lavoro.
-  // Aprire un file no (apre: true): openPdf chiede da sé ciò che gli serve, e su rete lenta aspettare 60 moduli costava 6 secondi
-  if (!opts.apre)
-    try {
-      await carica.tutti();
-    } catch (e) {
-      console.warn('moduli', e);
-    }
+  // le librerie di base (PDF, ZIP) si usano anche in funzioni sincrone: si aspettano qui. Il resto lo chiede chi lo usa: gli import
+  // arrivano con il modulo, i nomi degli altri con carica(). Prima si aspettavano tutti i moduli del sottofondo (oltre 100): su un
+  // telefono lento il risultato arrivava 7 secondi dopo. Intanto il sottofondo sta fermo: la rete è di chi lavora
+  let fine;
+  carica.precedenza(new Promise(r => (fine = r)));
+  try {
+    await librerie(...LIBRERIE_DEGLI_STRUMENTI).catch(e => console.warn('librerie', e));
+    return await esegui(title, fn, opts);
+  } finally {
+    fine();
+  }
+}
+async function esegui(title, fn, opts) {
   if (opts.cancellable || opts.job) return Jobs.run(title, fn, opts);
   // attesa breve: niente coda
   if (typeof Activity !== 'undefined' && !Busy.el) Activity.mark();

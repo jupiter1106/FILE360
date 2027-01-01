@@ -1,6 +1,16 @@
 // Utilità comuni ai test: apertura dell'app, caricamento file, attese.
 const { chromium, devices } = require('playwright');
 const path = require('path');
+// SENZA_SOTTOFONDO=1: il codice degli altri strumenti non si prepara mai da solo; le prove verdi dicono che ogni strumento chiede da sé tutto
+// ciò che usa (le operazioni non aspettano più i moduli del sottofondo, withBusy in src/app/lavori.js)
+if (process.env.SENZA_SOTTOFONDO) {
+  const lancia = chromium.launch.bind(chromium);
+  chromium.launch = async o => {
+    const b = await lancia(o), nuovo = b.newContext.bind(b);
+    b.newContext = async x => { const c = await nuovo(x); await c.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; }); return c; };
+    return b;
+  };
+}
 const FIX = path.join(__dirname, 'fixtures');
 // la build da provare si legge al momento dell'uso (OFFICINA può essere impostata dopo il caricamento di questo file)
 // OFFICINA può essere anche l'indirizzo del sito (http://…): le stesse prove sul sito servito con le sue intestazioni
