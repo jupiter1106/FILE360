@@ -247,7 +247,6 @@ export function creaPagina({ viewer, S, parti, modello, prendi, menu, ritaglia }
     },
     cambiata() {
       sopra = -1;
-      chiaveBlocchi = '';
     },
   };
 }
