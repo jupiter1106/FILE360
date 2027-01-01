@@ -145,6 +145,7 @@ export function creaPannello({ S, A }) {
       checkbox('Titoli dei capitoli da soli', S.opz.titoli, v => A.opzione('titoli', v)),
       checkbox('Pagina accanto a ogni parte', S.opz.fonti, v => A.opzione('fonti', v)),
       checkbox('Riga del colore a sinistra', S.opz.bordi, v => A.opzione('bordi', v)),
+      checkbox('Note a piè di pagina con la loro frase', S.opz.note, v => A.opzione('note', v)),
       checkbox('Segna i tagli con […]', S.opz.tagli, v => A.opzione('tagli', v)),
     );
 
@@ -205,7 +206,7 @@ export function creaPannello({ S, A }) {
           { type: 'button', class: 'rg-doc', 'aria-pressed': String(d.id === S.d), disabled: !d.doc, onclick: () => A.apri(d.id) },
           ic('file', 16),
           h('span', {}, d.nome),
-          h('span', { class: 'muted small' }, d.doc ? plural(S.it.filter(x => x.d === d.id).length, 'parte', 'parti') : 'da riaprire'),
+          h('span', { class: 'muted small' }, d.doc ? plural(S.it.filter(x => x.d === d.id && !x.nota).length, 'parte', 'parti') : 'da riaprire'),
         ),
       ),
       h('button', { type: 'button', class: 'btn sm', onclick: () => A.aggiungiFile() }, ic('plus', 15), 'Aggiungi un file'),

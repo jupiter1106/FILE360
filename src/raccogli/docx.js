@@ -71,9 +71,11 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
   };
   const testoFonte = n => (/^\(/.test(n.textContent.trim()) ? n.textContent.trim() : `(${n.textContent.trim()})`);
   // il colore della parte: una riga sottile a sinistra, che resta anche stampando in bianco e nero (più chiara o più scura)
-  const bordo = c => (bordi && c != null ? `<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="${tinta(c)}"/></w:pBdr>` : '');
-  const para = (corpo, { stile = '', piu = '', c = null } = {}) =>
-    `<w:p><w:pPr>${stile ? `<w:pStyle w:val="${stile}"/>` : ''}${piu.keep || ''}${piu.num || ''}${bordo(c)}${piu.altro || ''}</w:pPr>${corpo}</w:p>`;
+  // negli elenchi rientrati la distanza cresce, così le righe colorate stanno tutte una sotto l'altra
+  const bordo = (c, liv = 0) =>
+    bordi && c != null ? `<w:pBdr><w:left w:val="single" w:sz="24" w:space="${Math.min(31, 8 + liv * 21)}" w:color="${tinta(c)}"/></w:pBdr>` : '';
+  const para = (corpo, { stile = '', piu = '', c = null, liv = 0 } = {}) =>
+    `<w:p><w:pPr>${stile ? `<w:pStyle w:val="${stile}"/>` : ''}${piu.keep || ''}${piu.num || ''}${bordo(c, liv)}${piu.altro || ''}</w:pPr>${corpo}</w:p>`;
   const BLOCCHI = /^(P|H[1-4]|UL|OL|FIGURE|TABLE|BLOCKQUOTE|DIV|FIGCAPTION|LI)$/;
   const elenco = (n, liv, c) => {
     const num = n.tagName === 'OL' ? liste.push(+n.getAttribute('start') || 1) + 1 : 1;
@@ -86,12 +88,13 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
             stile: 'Elenco',
             piu: { num: `<w:numPr><w:ilvl w:val="${Math.min(liv, 2)}"/><w:numId w:val="${num}"/></w:numPr>` },
             c,
+            liv,
           }) + dentro.map(x => elenco(x, liv + 1, c)).join('')
         );
       })
       .join('');
   };
-  const tabella = t => {
+  const tabella = (t, c = null) => {
     const righe = [...t.rows],
       occupate = []; // celle unite in verticale: colonna → { fino, larga }
     const N = Math.max(1, ...righe.slice(0, 1).map(r => [...r.cells].reduce((n, c) => n + c.colSpan, 0)), ...righe.map(r => r.cells.length)),
@@ -126,7 +129,10 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
         return `<w:tr><w:trPr><w:cantSplit/>${testata ? '<w:tblHeader/>' : ''}</w:trPr>${x}</w:tr>`;
       })
       .join('');
-    const lato = n => `<w:${n} w:val="single" w:sz="4" w:space="0" w:color="AEB4C0"/>`;
+    const lato = n =>
+      n === 'left' && bordi && c != null
+        ? `<w:left w:val="single" w:sz="24" w:space="0" w:color="${tinta(c)}"/>`
+        : `<w:${n} w:val="single" w:sz="4" w:space="0" w:color="AEB4C0"/>`;
     return (
       `<w:tbl><w:tblPr><w:tblW w:w="${w * N}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(lato).join('')}</w:tblBorders>` +
       `<w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
@@ -139,7 +145,7 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
     const t = n.tagName,
       c = n.dataset.c != null && n.dataset.id ? +n.dataset.c : null;
     if (t === 'UL' || t === 'OL') return elenco(n, 0, c);
-    if (t === 'TABLE') return tabella(n) + para('', { stile: 'Dopo' });
+    if (t === 'TABLE') return tabella(n, c) + para('', { stile: 'Dopo' });
     if (t === 'FIGURE' || (t === 'DIV' && [...n.children].some(x => BLOCCHI.test(x.tagName)))) {
       const tab = n.querySelector('table'),
         resto = [...n.childNodes].filter(x => !(x.nodeType === 1 && (x === tab || x.contains(tab)))),
@@ -153,10 +159,10 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
         );
       }
       const x = righe.map(q => scritte(q)).join(' ');
-      return tabella(tab) + para(x, { stile: x ? 'Didascalia' : 'Dopo' });
+      return tabella(tab, c) + para(x, { stile: x ? 'Didascalia' : 'Dopo' });
     }
     if (!n.textContent.trim() && !n.querySelector('img')) return para('');
-    const stile = { H1: 'Heading1', H2: 'Heading2', H3: 'Heading3', H4: 'Heading3', BLOCKQUOTE: 'Citazione' }[t] || '';
+    const stile = { H1: 'Heading1', H2: 'Heading2', H3: 'Heading3', H4: 'Heading3', BLOCKQUOTE: 'Citazione' }[t] || (n.dataset.nota != null ? 'Nota' : '');
     return para(scritte(n), { stile, c, piu: n.dataset.bib != null ? { altro: '<w:ind w:left="425" w:hanging="425"/>' } : {} });
   };
   const corpo = [...radice.childNodes].map(blocco).join('') || para('');
@@ -184,9 +190,10 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
     titoloStile(3, 12.5, 220, 80) +
     stile('Elenco', 'List Paragraph', { p: '<w:spacing w:after="60"/><w:contextualSpacing/>' }) +
     stile('Citazione', 'Quote', { p: '<w:ind w:left="567" w:right="567"/>', r: '<w:i/><w:iCs/>' }) +
+    stile('Nota', 'footnote text', { p: '<w:spacing w:after="100" w:line="247" w:lineRule="auto"/>', r: `<w:color w:val="3F4756"/>${misura(9.5)}` }) +
     stile('Figura', 'Figura', { p: '<w:spacing w:before="80" w:after="80" w:line="240" w:lineRule="auto"/>' }) +
     stile('Didascalia', 'caption', { p: '<w:spacing w:before="40" w:after="180" w:line="240" w:lineRule="auto"/>', r: misura(9.5) }) +
-    stile('Cella', 'Testo della tabella', { p: '<w:spacing w:before="30" w:after="30" w:line="240" w:lineRule="auto"/>', r: misura(10.5) }) +
+    stile('Cella', 'Testo della tabella', { p: '<w:spacing w:before="70" w:after="70" w:line="240" w:lineRule="auto"/>', r: misura(10.5) }) +
     stile('Dopo', 'Dopo la tabella', { p: '<w:spacing w:after="60" w:line="120" w:lineRule="exact"/>', q: false }) +
     stile('Pie', 'footer', { p: '<w:spacing w:after="0"/><w:jc w:val="right"/>', r: `<w:color w:val="667085"/>${misura(9)}`, q: false }) +
     '</w:styles>';
@@ -195,7 +202,7 @@ export async function docxDi(radice, { figure, titolo = '', fonti = true, bordi 
       .map(
         l =>
           `<w:lvl w:ilvl="${l}"><w:start w:val="${l ? 1 : inizio}"/><w:numFmt w:val="${tipo ? ['decimal', 'lowerLetter', 'lowerRoman'][l] : 'bullet'}"/><w:lvlText ` +
-          `w:val="${tipo ? `%${l + 1}.` : ['•', '–', '•'][l]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${425 * (l + 1)}" w:hanging="340"/></w:pPr></w:lvl>`,
+          `w:val="${tipo ? `%${l + 1}.` : ['•', '–', '•'][l]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${425 * (l + 1)}" w:hanging="425"/></w:pPr></w:lvl>`,
       )
       .join('');
   const astratto = (id, tipo, inizio) =>
