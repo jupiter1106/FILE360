@@ -1,0 +1,33 @@
+{
+  "nome": "«Rifai» scelto da te",
+  "quando": "2027-01-01T03:30:59+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "«Rifai» compare anche quando apri una foto o una fattura elettronica: l’ultimo lavoro adatto a quel file parte con un tocco.",
+      [
+        "ocr",
+        "immagini",
+        "migliora",
+        "fatture"
+      ]
+    ],
+    [
+      "nuovo",
+      "Con la freccia accanto a «Rifai» fissi il lavoro che fai sempre: resta la prima proposta anche dopo averne fatti altri."
+    ],
+    [
+      "nuovo",
+      "Nello stesso elenco togli i lavori che non ti servono: tornano solo se li rifai."
+    ],
+    [
+      "meglio",
+      "Fatture ricorda tutte le tue scelte e con un tocco torna a quelle iniziali, senza perdere le fatture in elenco.",
+      "fatture"
+    ],
+    [
+      "corretto",
+      "Aprendo una fattura o un foglio sul telefono il nome del file spariva dietro ai pulsanti. Ora si legge."
+    ]
+  ]
+}
