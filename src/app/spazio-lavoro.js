@@ -16,7 +16,7 @@ import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA
 import { ultimoLavoro } from './spazio-lavoro/ultimo.js';
 import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
-import { TABLET, Viewer } from './visore.js';
+import { TABLET, Viewer, conFrecce } from './visore.js';
 /* =====================================================================
    Spazio di lavoro: il documento aperto resta a schermo e gli strumenti stanno a lato.
    Carichi un PDF nella home e si apre in visualizzazione; lo carichi nella pagina di uno strumento e resti lì, con il menu.
@@ -194,6 +194,7 @@ function costruisciMenu(ids, conVedi) {
       });
       lista.querySelectorAll('.sl-gruppo').forEach(g => (g.hidden = ![...g.querySelectorAll('.sl-voce')].some(b => !b.hidden)));
       vuoto.hidden = n > 0;
+      tappa(nav0);
     },
     onkeydown: e => {
       if (e.key === 'Enter') lista.querySelector('.sl-voce:not([hidden])')?.click();
@@ -230,6 +231,7 @@ function costruisciMenu(ids, conVedi) {
           apriMenu(false);
           document.querySelector('.sl-apri-menu')?.focus();
         }
+        conTasti(e, nav0);
       },
     },
     h(
@@ -297,6 +299,24 @@ function allargaColMouse(nav) {
   nav.addEventListener('pointerleave', fuori);
 }
 
+/* con la tastiera il menu è una tappa sola: Tab ci entra (sullo strumento aperto) e ne esce, dentro si va con le frecce, Inizio
+   e Fine. Anche dal campo di ricerca la freccia in giù porta alla prima voce */
+const vociIn = nav => [...nav.querySelectorAll('.sl-voce')].filter(b => !b.hidden && !b.closest('[hidden]'));
+function tappa(nav, scelta) {
+  const L = vociIn(nav),
+    si = scelta || L.find(b => b.ariaCurrent) || L[0];
+  nav.querySelectorAll('.sl-voce').forEach(b => (b.tabIndex = b === si ? 0 : -1));
+}
+function conTasti(e, nav) {
+  const L = vociIn(nav),
+    i = L.indexOf(e.target);
+  if (i < 0 && !(e.key === 'ArrowDown' && e.target.matches('.sl-m-input'))) return;
+  const v = L[conFrecce(e, i, L.length)];
+  if (!v) return;
+  tappa(nav, v);
+  v.focus();
+}
+
 function segna(id) {
   if (!menuEl) return;
   const vid = menuEl.querySelector(`.sl-voce[data-id="${voceDi(id)}"]`) ? voceDi(id) : id;
@@ -305,6 +325,7 @@ function segna(id) {
     if (on) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  tappa(menuEl);
   const on = menuEl.querySelector('.sl-voce[aria-current]');
   // lo strumento scelto resta visibile nel menu, senza far saltare la pagina
   if (on)

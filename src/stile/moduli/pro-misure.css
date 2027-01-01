@@ -18,7 +18,7 @@
 .ms-name{min-height:34px;font-size:13px}
 .ms-snap{fill:none;stroke:#00A86B}
 /* telefono: i cinque strumenti in una riga e il suggerimento in una striscia, non sopra la pagina */
-@media (max-width:640px),(max-width:980px) and (max-height:480px),(min-width:981px) and (max-width:1400px) and (pointer:coarse){
+@media (max-width:640px),(max-width:980px) and (max-height:480px),(max-width:980px) and (pointer:coarse),(min-width:981px) and (max-width:1400px) and (pointer:coarse){
 .ms-tools{flex:0 1 350px;flex-wrap:nowrap;gap:0}
 .ms-tools .tbtn{flex:1 1 auto;min-width:0;padding-inline:0;gap:2px;font-size:12px;justify-content:center}
 .ms-hint{position:static;transform:none;max-width:none;padding:4px 12px;border-width:0 0 1px;border-radius:0;box-shadow:none}
