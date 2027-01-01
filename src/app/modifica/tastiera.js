@@ -26,8 +26,7 @@ export function modificaTastiera(md) {
     for (const it of testi) {
       const t = md.textOf(it.runs).trim();
       if (!t) continue;
-      if (!it.layout) md.relayout(it);
-      const q = [it.x, it.y, it.x + (it.w || 0), it.y + (it.h || 0)],
+      const q = [it.x, it.y, it.x + (it.w || 0), it.y + (it.h || it.lh || 12)],
         cella = it.kind === 'cell' || it.inGrid || it.in;
       lista.push({ id: idDi(it), q, t, nome: cella ? 'Cella' : 'Paragrafo', gruppo: it.inGrid || it.in || (cella ? tabella(q) : null), it });
     }
@@ -42,7 +41,7 @@ export function modificaTastiera(md) {
     return it;
   }
   function crea() {
-    md.tasti = paragrafiConTasti(md.viewer, {
+    md.paragrafi = paragrafiConTasti(md.viewer, {
       leggi,
       fa: 'modifica',
       invio(x) {
@@ -67,7 +66,7 @@ export function modificaTastiera(md) {
   }
   // finito di scrivere con Esc, chi lavora con la tastiera resta sul paragrafo
   function torna(it) {
-    if (md.daTasti) md.tasti.vai(idDi(it));
+    if (md.daTasti) md.paragrafi.vai(idDi(it));
   }
   Object.assign(md, { creaTasti: crea, tornaAlParagrafo: torna });
 }

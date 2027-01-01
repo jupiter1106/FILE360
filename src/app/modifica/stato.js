@@ -310,7 +310,7 @@ export const statoModifica = () => ({
   extractPages: undefined,
   riprendi: undefined,
   letta: undefined,
-  tasti: undefined, // i paragrafi scelti con la tastiera (tastiera.js)
+  paragrafi: undefined, // i paragrafi scelti con la tastiera (tastiera.js)
   daTasti: false,
   creaTasti: undefined,
   tornaAlParagrafo: undefined,
