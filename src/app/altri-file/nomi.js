@@ -15,13 +15,13 @@ const scrivi = async (modello, o) => (await carica('RicetteCorpo')).RicetteCorpo
 // {contenuto}: il nome che propone il documento stesso (data, mittente, numero)
 const contenuto = async (m, bytes) => (bytes && /\{contenuto\}/.test(m) ? AutoName.propose(bytes).catch(() => '') : '');
 
-// i nomi dei file usciti: { base, fatti }; uno in cui non è cambiato niente tiene il suo, se il nome non l'ha scelto chi li fa
-export async function nomiDeiFile(file, modello, ricetta = '') {
+// i nomi dei file usciti: { base, fatti }, numerati dopo «da»; uno in cui non è cambiato niente tiene il suo, se il nome non l'ha scelto chi li fa
+export async function nomiDeiFile(file, modello, ricetta = '', da = 0) {
   const m = modello?.trim() || DI_SOLITO,
     l = [];
   for (const [i, f] of file.entries())
     l.push(
-      `${m === DI_SOLITO ? f.base + (f.fatti.length ? '-modificato' : '') : await scrivi(m, { nome: f.base, ricetta, n: i + 1, contenuto: await contenuto(m, f.bytes) })}.pdf`,
+      `${m === DI_SOLITO ? f.base + (f.fatti.length ? '-modificato' : '') : await scrivi(m, { nome: f.base, ricetta, n: da + i + 1, contenuto: await contenuto(m, f.bytes) })}.pdf`,
     );
   return uniqueNames(l);
 }

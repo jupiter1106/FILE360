@@ -359,6 +359,10 @@ export function initApp() {
   }
   // app installata: le finestre aperte si conoscono (elenco dei file aperti, passaggio dall'una all'altra, titolo col file)
   Finestre.avvia();
+  // le cartelle che una ricetta tiene d'occhio (altri-file/veglia.js)
+  try {
+    if (localStorage.getItem('file360.veglia')) setTimeout(() => carica('vegliaRiprendi').then(m => m.vegliaRiprendi()), 2500);
+  } catch {}
   // «Apri con file360» dal computer (app installata): ogni file si apre nel visore, il file al centro
   if ('launchQueue' in window)
     launchQueue.setConsumer(async p => {

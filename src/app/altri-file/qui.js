@@ -1,8 +1,7 @@
 import { controlla } from './controlla.js';
 import { DI_SOLITO, nomiDeiFile } from './nomi.js';
-import { conRisposte, conValori, primaDiPartire, ricettaRisposta } from './parole.js';
-import { classici, comeFatto, nuoviMotori, pronto } from './passi.js';
-import { Salvate } from './salvate.js';
+import { passiCon, primaDiPartire } from './parole.js';
+import { comeFatto, nuoviMotori } from './passi.js';
 import { Stato, carica, modal, plural, stripExt, toast } from '../avvio.js';
 import { Flow, docAttivo } from '../documento-attivo.js';
 import { Errors } from '../errori.js';
@@ -14,7 +13,6 @@ import { Ricette } from '../ricette-cloud-attivita.js';
    Ognuno si ritocca con la matita o si toglie con la ×, e «Annulla» li toglie tutti insieme. A Oscura ci si ferma: si guardano
    le pagine, poi si va avanti. Se si annulla a metà, il documento torna com'era. */
 const spazio = () => carica('SpazioLavoro').then(m => m.SpazioLavoro);
-const persa = r => new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
 
 export async function suQuesto(r) {
   if (!Flow.active()) return;
@@ -23,13 +21,9 @@ export async function suQuesto(r) {
   try {
     const R = await Ricette.corpo();
     r = R.get(r.id) || r;
-    const l = r.fatti ? await Salvate.leggi(r.id) : null;
-    if (r.fatti && !l?.length) throw persa(r);
     const risposta = await primaDiPartire(r, { vai: 'Applica al documento' });
     if (!risposta) return;
-    const { passi, fuori, nomi } = l
-      ? { passi: (await conRisposte(l, risposta.risposte)).map(pronto), fuori: [], nomi: conValori(r.nomi, risposta.risposte) }
-      : await classici(ricettaRisposta(r, risposta.risposte));
+    const { passi, fuori, nomi } = await passiCon(r, risposta.risposte);
     if (!passi.length) return toast(`«${r.name}» non si può applicare a un documento aperto: ${fuori.join('; ')}`, 'error');
     await applica(r, passi, fuori, nomi);
   } catch (e) {

@@ -1,4 +1,6 @@
 import { parole } from './in-file.js';
+import { classici, pronto } from './passi.js';
+import { Salvate } from './salvate.js';
 import { carica, iconBtn, modal, toast } from '../avvio.js';
 import { h, ic } from '../fondamenta.js';
 /* Ricette › una parola da chiedere ogni volta: il nome del cliente nella filigrana, nell'intestazione e nel nome del file. Nella
@@ -71,6 +73,13 @@ export async function conRisposte(l, risposte) {
     out.push(n);
   }
   return out;
+}
+/* una ricetta, di tutti e due i tipi, pronta da fare con queste risposte → { passi, fuori: ciò che non si può fare e perché, nomi } */
+export async function passiCon(r, risposte) {
+  if (!r.fatti) return classici(ricettaRisposta(r, risposte));
+  const l = await Salvate.leggi(r.id);
+  if (!l?.length) throw new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
+  return { passi: (await conRisposte(l, risposte)).map(pronto), fuori: [], nomi: conValori(r.nomi, risposte) };
 }
 // una ricetta fatta nell'editor delle ricette: i passaggi e i nomi
 export const ricettaRisposta = (r, risposte) =>

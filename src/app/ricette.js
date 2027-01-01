@@ -37,6 +37,14 @@ export const RicetteCorpo = (() => {
         f();
       } catch {}
     });
+  // c'è una cartella tenuta d'occhio (altri-file/veglia.js)
+  const conOcchio = () => {
+    try {
+      return !!localStorage.getItem('file360.veglia');
+    } catch {
+      return false;
+    }
+  };
   const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   /* —— i passaggi possibili —— */
   const BOLLO = 'Imposta di bollo assolta in modo virtuale ai sensi del D.M. 17 giugno 2014 - euro 2,00';
@@ -155,6 +163,7 @@ export const RicetteCorpo = (() => {
   }
   function remove(id) {
     store(list().filter(r => r.id !== id));
+    if (conOcchio()) carica('vegliaFerma').then(m => m.vegliaFerma(id));
     for (const k of ['dir:', 'ricetta:']) Store.del('ripresa', k + id).catch(() => {});
   }
   // una ricetta fatta dai passaggi di un documento (altri-file.js): le scelte sono con lei, qui solo i nomi
@@ -869,6 +878,7 @@ export const RicetteCorpo = (() => {
     async function draw() {
       const all = list(),
         qui = Flow.active() && !docAttivo.S.ricetta ? Flow.current().name : '';
+      const righe = conOcchio() ? await carica('vegliaRiga').then(m => all.map(r => m.vegliaRiga(r))) : [];
       const dirs = await Promise.all(all.map(r => (canDir() ? savedDir(r.id) : null)));
       listEl.replaceChildren(
         ...(all.length
@@ -910,6 +920,7 @@ export const RicetteCorpo = (() => {
                       ),
                     ),
                   ),
+                  righe[i] || null,
                   h(
                     'div',
                     { class: 'rc-acts' },
@@ -951,6 +962,18 @@ export const RicetteCorpo = (() => {
                           { class: 'btn sm rc-dir', onclick: () => chooseDir(r) },
                           ic('folder', 15),
                           dirs[i] ? 'Altra cartella' : 'Esegui su una cartella',
+                        )
+                      : null,
+                    canDir() && !(righe[i] && !righe[i].hidden)
+                      ? h(
+                          'button',
+                          {
+                            class: 'btn sm rc-occhio',
+                            title: 'Ogni PDF nuovo in quella cartella si lavora da solo, finché file360 è aperto',
+                            onclick: () => carica('vegliaComincia').then(m => m.vegliaComincia(r)),
+                          },
+                          ic('eye', 15),
+                          'Tieni d’occhio una cartella',
                         )
                       : null,
                     typeof Cloud !== 'undefined'
@@ -1082,5 +1105,5 @@ export const RicetteCorpo = (() => {
     listeners.add(draw);
     onLeave(() => listeners.delete(draw));
   }
-  return { list, get, save, remove, segna, contata, run, execute, editor, stepsText, render, STEPS: S, TEMPLATES, fill };
+  return { list, get, save, remove, ridisegna: changed, segna, contata, run, execute, editor, stepsText, render, STEPS: S, TEMPLATES, fill };
 })();

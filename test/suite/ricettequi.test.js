@@ -2,7 +2,9 @@
 // d'occhio (veglia.js): i passaggi entrano uno per uno e si tolgono insieme, la risposta arriva in tutti i punti, i PDF nuovi si
 // lavorano da soli senza toccare gli originali. Nessun errore in console.
 const { chromium, open, fx, closeAll } = require('../lib');
-const fs = require('fs');
+const fs = require('fs'),
+  path = require('path'),
+  { spawn } = require('child_process');
 const ok = (c, m) => {
   if (!c) throw new Error(m);
 };
@@ -242,6 +244,149 @@ const ok = (c, m) => {
     ok(!p.errs.length, p.errs.join('\n'));
   });
 
+  // dal sito vero (servito qui), con una cartella vera del browser al posto di quella scelta con la finestra
+  let sito = null;
+  const apriSito = async () => {
+    const PORTA = 9130 + Math.floor(Math.random() * 60);
+    if (!sito) {
+      const srv = spawn('node', [path.join(__dirname, '..', 'rete_server.mjs'), String(PORTA)], { stdio: ['ignore', 'pipe', 'inherit'] });
+      await new Promise((r, j) => {
+        srv.stdout.on('data', d => /pronto/.test(d) && r());
+        setTimeout(() => j(new Error('server non partito')), 20000);
+      });
+      sito = { srv, url: `http://127.0.0.1:${PORTA}/` };
+    }
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'it-IT', timezoneId: 'Europe/Rome' });
+    await ctx.addInitScript(() => {
+      window.cart = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Fatture', { create: true });
+      window.showDirectoryPicker = window.cart;
+    });
+    const p = await ctx.newPage();
+    p.errs = [];
+    p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
+    p.on('pageerror', e => p.errs.push(e.message));
+    p.setDefaultTimeout(20000);
+    ultima = p;
+    await p.goto(sito.url);
+    await p.locator('.wb-input').waitFor({ state: 'attached' });
+    await aiuti(p);
+    return p;
+  };
+  const deposita = (p, nome, f) =>
+    p.evaluate(
+      async ([nome, a]) => {
+        const w = await (await (await cart()).getFileHandle(nome, { create: true })).createWritable();
+        await w.write(new Uint8Array(a));
+        await w.close();
+      },
+      [nome, [...(Buffer.isBuffer(f) ? f : fs.readFileSync(fx(f)))]],
+    );
+  const dentro = p =>
+    p.evaluate(async () => {
+      const o = {};
+      for await (const [n, x] of (await cart()).entries()) o[n] = (await x.getFile()).size;
+      return o;
+    });
+  const leggi = (p, nome) => p.evaluate(async n => (await testo(await (await (await (await cart()).getFileHandle(n)).getFile()).arrayBuffer())).join(' '), nome);
+  const arriva = (p, nome) =>
+    p.waitForFunction(
+      async n => {
+        for await (const [k, x] of (await cart()).entries()) if (k === n && (await x.getFile()).size) return true;
+        return false;
+      },
+      nome,
+      { timeout: 30000, polling: 500 },
+    );
+
+  await prova('cartella: ogni PDF nuovo si lavora da solo e si salva accanto, gli originali restano, e riaprendo si riprende', async () => {
+    const p = await apriSito();
+    await p.evaluate(async () => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo');
+      R.save({ name: 'Archivio', chiedi: [{ parola: 'Rossi', nome: 'Cliente' }], steps: [
+        { id: 'watermark', p: { ...R.STEPS.watermark.def, text: 'Copia per Rossi' } },
+        { id: 'name', p: { pattern: '{nome} - Rossi {n}' } },
+      ] });
+      R.save({ name: 'Con password', steps: [{ id: 'protect', p: {} }] });
+      file360.nav('ricette');
+    });
+    await deposita(p, 'vecchia.pdf', 'contratto.pdf');
+    await p.locator('.rc-card', { hasText: 'Con password' }).locator('.rc-occhio').click();
+    await p.locator('#toasts', { hasText: 'non può lavorare da sola' }).waitFor();
+    const C = p.locator('.rc-card', { hasText: 'Archivio' });
+    await C.locator('.rc-occhio').click();
+    const M = p.locator('.modal', { hasText: 'Tengo d’occhio «Fatture»' });
+    await M.waitFor();
+    await foto(p, 'cartella-finestra');
+    ok(/il PDF che c’è già/.test(await M.innerText()) && !(await M.locator('input').isChecked()), await M.innerText());
+    await M.getByRole('button', { name: 'Comincia' }).click();
+    await p.locator('.modal').getByLabel('Cliente').fill('Bianchi');
+    await p.locator('.modal').getByRole('button', { name: 'Comincia' }).click();
+    await C.locator('.rc-veglia').waitFor();
+    await foto(p, 'cartella-attesa');
+    // due nuovi, uno con una password, uno rotto e uno che non è un PDF
+    await deposita(p, 'luce.pdf', 'tesi.pdf');
+    const prima = await dentro(p);
+    await deposita(p, 'guasto.pdf', Buffer.from('non è un pdf'));
+    await deposita(p, 'nota.txt', Buffer.from('ciao'));
+    await arriva(p, 'luce - Bianchi 1.pdf');
+    await deposita(p, 'gas.pdf', 'contratto.pdf');
+    await arriva(p, 'gas - Bianchi 2.pdf');
+    await p.waitForTimeout(9000); // due giri in più: i risultati non si rilavorano
+    const d = await dentro(p);
+    ok(Object.keys(d).sort().join('|') === 'gas - Bianchi 2.pdf|gas.pdf|guasto.pdf|luce - Bianchi 1.pdf|luce.pdf|nota.txt|vecchia.pdf', Object.keys(d).sort().join('|'));
+    ok(d['luce.pdf'] === prima['luce.pdf'] && d['vecchia.pdf'] === prima['vecchia.pdf'], 'originali toccati');
+    ok(/Copia per Bianchi/.test(await leggi(p, 'luce - Bianchi 1.pdf')) && !/Copia per/.test(await leggi(p, 'luce.pdf')), 'filigrana');
+    const T = await C.locator('.rc-veglia').innerText();
+    ok(/2 PDF fatti · «Bianchi»/.test(T) && /«guasto\.pdf» non riuscito: non si riesce ad aprire/.test(T), T);
+    await foto(p, 'cartella-fatti');
+    // riaprendo la pagina si riprende, con quelli arrivati intanto
+    await p.reload();
+    await aiuti(p);
+    await p.evaluate(() => file360.nav('ricette'));
+    await deposita(p, 'acqua.pdf', 'tesi.pdf');
+    await arriva(p, 'acqua - Bianchi 3.pdf');
+    // ferma: non si tocca più niente
+    await C.getByRole('button', { name: 'Ferma' }).click();
+    await C.locator('.rc-occhio').waitFor();
+    await deposita(p, 'dopo.pdf', 'tesi.pdf');
+    await p.waitForTimeout(9000);
+    ok(!Object.keys(await dentro(p)).some(n => /^dopo -/.test(n)), 'dopo «Ferma» lavora ancora');
+    ok(!p.errs.filter(e => !/guasto|InvalidPDF|Invalid PDF|cartella tenuta/.test(e)).length, p.errs.join('\n'));
+  });
+
+  await prova('cartella Oscura: i PDF nuovi aspettano, e si oscurano solo dopo averli guardati', async () => {
+    const p = await apriSito();
+    await metti(p, 'tesi.pdf');
+    await p.evaluate(async () => {
+      const F = file360.Flow,
+        st = { color: 'auto', dpi: 150, meta: true, clean: true, verify: false, report: false, model: 'gdpr', trovati: { si: [], no: [], solo: false } };
+      F.push(F.current().bytes, 'x', 'oscura', 'Dati oscurati', { stato: { state: JSON.stringify({ aree: [[{ id: 1, x: 60, y: 100, w: 80, h: 14, t: 'laurea' }]], st }), vivo: null } });
+      await F.current().letta;
+    });
+    await salva(p, 'Oscurata');
+    await p.evaluate(() => file360.nav('ricette'));
+    await p.locator('.rc-card .rc-occhio').click();
+    await p.locator('.modal').getByRole('button', { name: 'Comincia' }).click();
+    const C = p.locator('.rc-card .rc-veglia');
+    await C.waitFor();
+    await deposita(p, 'domanda.pdf', (await pdfCon([['Domanda di laurea del 2026']])).buffer);
+    const B = C.getByRole('button', { name: 'Controlla 1 PDF' });
+    await B.waitFor({ timeout: 30000 });
+    await foto(p, 'cartella-oscura');
+    ok(Object.keys(await dentro(p)).join() === 'domanda.pdf', 'scritto senza il via libera');
+    await B.click();
+    const M = p.locator('.modal', { has: p.locator('.rc-foglio') });
+    await M.locator('.rc-area').first().waitFor({ timeout: 30000 });
+    await M.locator('.btn.primary').click();
+    await p.locator('.modal.res').waitFor({ timeout: 30000 });
+    await foto(p, 'cartella-oscura-fatta');
+    ok(/accanto agli originali/.test(await p.locator('.modal.res').innerText()), await p.locator('.modal.res').innerText());
+    const t = await leggi(p, 'domanda-modificato.pdf');
+    ok(/Domanda/.test(t) && !/laurea/.test(t) && /laurea/.test(await leggi(p, 'domanda.pdf')), t);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  sito?.srv.kill();
   await closeAll();
   await b.close();
   process.exit(fallito ? 1 : 0);
