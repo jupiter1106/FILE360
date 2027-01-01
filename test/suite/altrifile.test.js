@@ -1,7 +1,7 @@
 // Stessi passaggi su altri PDF (src/app/altri-file.js): dai passaggi del documento si scelgono altri file e ognuno esce come se lo
 // si fosse fatto a mano (confronto col lavoro fatto davvero a mano sullo stesso file). Le scelte sono quelle di chi li ha fatti,
 // ciò che vale solo per questo documento è detto, in Oscura le pagine si ricontrollano prima di scaricare. Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, fx, closeAll, diventa } = require('../lib');
 const fs = require('fs');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await p.waitForFunction(i => file360.Stato?.strumento === i || document.querySelector(`.sl-voce[data-id="${i}"]`)?.getAttribute('aria-current') === 'page', id, { timeout: 30000 });
     await p.waitForSelector('#main .tool[data-spazio] .stage .ws .btn-run'); await p.waitForTimeout(600);
   };
-  const applica = async (p, ms = 60000) => { const s = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(s => file360.Flow.state().n > s, s, { timeout: ms }); await p.waitForTimeout(400); const X = p.locator('.modal.res'); if (await X.count()) { await X.getByRole('button', { name: 'Torna al documento' }).click(); await p.waitForTimeout(400); } await p.evaluate(() => file360.Flow.current().letta); };
+  const applica = async (p, ms = 180000) => { const s = await p.evaluate(() => file360.Flow.state().n); await p.click('.stage .btn-run'); await p.waitForFunction(s => file360.Flow.state().n > s, s, { timeout: ms }); await p.waitForTimeout(400); const X = p.locator('.modal.res'); if (await X.count()) { await X.getByRole('button', { name: 'Torna al documento' }).click(); await p.waitForTimeout(400); } await p.evaluate(() => file360.Flow.current().letta); };
   const finestra = p => p.locator('.modal', { hasText: 'Stessi passaggi su altri PDF' });
   // dai passaggi del documento, come chi lo usa
   const apriAltri = async p => {
@@ -242,7 +242,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   await prova('aggiunte salvate: nel progetto e in una ricetta, anche riaprendo', async () => {
     const p = await apri(); await mette(p, MESSI);
     await p.evaluate(async () => (await file360.carica('altriFile')).altriFile({ ricetta: true })); const M = p.locator('.modal', { hasText: 'Salva come ricetta' }); await M.getByLabel('Nome della ricetta').fill('Carta intestata'); await M.getByRole('button', { name: 'Salva la ricetta' }).click(); await M.waitFor({ state: 'detached' });
-    await p.waitForTimeout(1500); const url = p.url().split('#')[0]; await p.goto('about:blank'); await p.goto(url + '#ricette');
+    ok(await diventa(() => p.evaluate(async () => (await file360.Projects.list()).at(-1)?.versions?.length === 2), 15000), 'il progetto non si salva'); const url = p.url().split('#')[0]; await p.goto('about:blank'); await p.goto(url + '#ricette');
     const R = p.locator('.rc-card', { hasText: 'Carta intestata' }); const [c] = await Promise.all([p.waitForEvent('filechooser'), R.locator('.rc-files').click()]); await c.setFiles([fx('cedolini.pdf'), fx('timbro.png')]);
     const out = await scaricati(p); const q = await apri('cedolini.pdf'); await mette(q, MESSI);
     const r = await confronta(q, out[0].bytes, await adesso(q)); ok(r.punti >= 0 && r.punti <= 12, `${r.punti} punti`);

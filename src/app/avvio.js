@@ -149,6 +149,7 @@ carica.precedenza = lavoro => {
 const inCoda = f => (_precede.size ? Promise.all(_precede).then(() => inCoda(f)) : f());
 const strumentoInArrivo = () => document.querySelector('#main .tool:is([aria-busy],[data-arriva])');
 carica.inSottofondo = () => {
+  if (window.FILE360_SENZA_SOTTOFONDO) return; // le prove con SENZA_SOTTOFONDO=1: ogni strumento deve chiedere da sé tutto ciò che usa
   const M = window.OFFICINA_MODULI,
     libero = f => (window.requestIdleCallback || (g => setTimeout(g, 16)))(f, { timeout: 400 });
   // i file del sottofondo: sempre AVANTI passi davanti al modulo che si esegue; quelli degli strumenti a gruppi, nei momenti liberi

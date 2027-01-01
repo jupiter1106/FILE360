@@ -1,7 +1,7 @@
 // Segnalazioni e idee: chi usa il sito scrive e allega file (anche grandi, a pezzi); sul servizio arrivano solo dati
 // cifrati; chi sviluppa li legge, scarica gli allegati identici e li cancella. Gira con la VERA funzione Vercel
 // (api/segnala.mjs) e un finto Vercel Blob che risponde come quello vero (test/rete_server.mjs).
-const { chromium } = require('playwright');
+const { chromium } = require('../lib');
 const { spawn } = require('child_process');
 const path = require('path'), crypto = require('crypto'), fs = require('fs'), os = require('os');
 const PORTA = 8990 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORTA}`;

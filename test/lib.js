@@ -2,6 +2,29 @@
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
+// SENZA_SOTTOFONDO=1: il codice degli altri strumenti non si prepara mai da solo; le prove verdi dicono che ogni strumento chiede da sé tutto
+// ciò che usa (le operazioni non aspettano più i moduli del sottofondo, withBusy in src/app/lavori.js)
+// Le animazioni senza fine (orbita della home, logo, scene) qui le disegna il processore: una home aperta ne occupa da sola più di uno, e con più
+// prove insieme la macchina non fa altro. Si fermano in tutte le prove, salvo nelle suite che le guardano, dove sta fermo solo il logo
+// ({ logo: true }: in questa pagina gira tutto). Le animazioni che finiscono restano: il programma ne aspetta la fine.
+const GUARDANO = new Set(['pro.test.js', 'scene.test.js', 'scoperta.test.js']);
+const calma = () => setInterval(() => {
+  for (const a of document.getAnimations()) if (a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity) a.pause();
+}, 500);
+const logoFermo = () => {
+  const s = new CSSStyleSheet(); s.replaceSync('.logo-live *{animation-play-state:paused!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+};
+const lancia = chromium.launch.bind(chromium);
+chromium.launch = async o => {
+  const b = await lancia(o), nuovo = b.newContext.bind(b), tutto = GUARDANO.has(path.basename(process.argv[1] || ''));
+  b.newContext = async ({ logo, ...x } = {}) => {
+    const c = await nuovo(x);
+    if (process.env.SENZA_SOTTOFONDO) await c.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; });
+    if (!logo) await c.addInitScript(tutto ? logoFermo : calma);
+    return c;
+  };
+  return b;
+};
 const FIX = path.join(__dirname, 'fixtures');
 // la build da provare si legge al momento dell'uso (OFFICINA può essere impostata dopo il caricamento di questo file)
 // OFFICINA può essere anche l'indirizzo del sito (http://…): le stesse prove sul sito servito con le sue intestazioni

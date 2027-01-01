@@ -201,6 +201,7 @@ export async function startEstrai(stage, files) {
             pages.push({ p, text, items });
             r.prog(p / d.numPages);
           }
+          await carica('COMUNI_IT').catch(() => {}); // città e province: il risultato non dipende da quando si apre lo strumento
           results[i] = { ...KeyData.extractLayout(pages), ocr };
           const s = results[i].summary;
           r.subEl.textContent =

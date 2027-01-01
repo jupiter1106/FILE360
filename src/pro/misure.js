@@ -13,7 +13,7 @@ aggiungiStile(STILE_DEL_MODULO, 'pro-misure');
 /* Misure in scala e tavole su più fogli */
 /* ---------- misure in scala: distanze, percorsi, superfici e angoli sulle tavole ---------- */
 export async function startMisure(stage, files) {
-  const doc = await withBusy('Apertura della tavola…', () => openPdf(files[0]), { apre: true });
+  const doc = await withBusy('Apertura della tavola…', () => openPdf(files[0]));
   if (!doc) throw new Error('Impossibile aprire il file');
   const N = doc.numPages,
     PT_MM = 25.4 / 72;

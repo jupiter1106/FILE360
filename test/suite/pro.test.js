@@ -187,7 +187,7 @@ test('OCR: codici e importi corretti (O→0, l→1, 1T→IT, H5O1) senza toccare
   ok(r.length === 0, r.join('; '));
 });
 test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu; la home mette in cima gli strumenti del mestiere', async b => {
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, logo: true });
   const page = await ctx.newPage(); await page.goto(APP); await page.waitForSelector('.intent'); await page.waitForTimeout(4000);
   ok(await page.locator('.ob, .modal').count() === 0, 'all’avvio compare ancora una domanda');
   ok(!/che lavoro fai/i.test(await page.locator('#main').innerText()), 'la home chiede ancora che lavoro fai');
