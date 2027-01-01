@@ -684,9 +684,20 @@ async function ciaoOra() {
 /* ---------- WebRTC tra i due computer ---------- */
 export const nuovoPc = () => new RTCPeerConnection({ iceServers: [] }); // solo la rete dello studio: nessun server esterno
 export const canale = pc => pc.createDataChannel('file360', { negotiated: true, id: 0, ordered: true });
-export const raccogli = pc =>
+// gli indirizzi a cui il computer si raggiunge. Il browser spesso non dice mai «finito»: si aspettavano sempre 3 secondi.
+// quiete: ms senza indirizzi nuovi, dopo il primo, che bastano per partire (le schede di rete rispondono in pochi ms)
+export const raccogli = (pc, quiete = 0) =>
   new Promise(r => {
     if (pc.iceGatheringState === 'complete') return r();
+    if (quiete) {
+      let t;
+      const dopo = () => {
+        clearTimeout(t);
+        t = setTimeout(r, quiete);
+      };
+      pc.addEventListener('icecandidate', dopo);
+      if (/^a=candidate:/m.test(pc.localDescription?.sdp || '')) dopo();
+    }
     const f = () => {
       if (pc.iceGatheringState === 'complete') {
         pc.removeEventListener('icegatheringstatechange', f);
