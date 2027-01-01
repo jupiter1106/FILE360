@@ -160,6 +160,36 @@ function puntoElenco(l, img, s, words) {
   l.x0 = Math.min(l.x0, bx0);
 }
 
+/* una copertina: la pagina è quasi tutta foto o colore e ha solo un titolo. Ritagliarne i pezzi la distrugge (le ombre di una foto sembrano
+   tabelle): entra intera, e le parole lette diventano la sua descrizione. null se la pagina non è così */
+export function copertina(data, rgba, W, H, s) {
+  const lette = (data.lines || []).flatMap(l => (l.words || []).filter(w => (w.confidence ?? 100) >= 60 && /\p{L}{2}/u.test(w.text || '')));
+  if (lette.length > 60) return null;
+  const passo = Math.max(2, Math.round(s * 3));
+  let n = 0,
+    piene = 0;
+  for (let y = passo; y < H; y += passo)
+    for (let x = passo; x < W; x += passo) {
+      const i = (y * W + x) * 4,
+        min = Math.min(rgba[i], rgba[i + 1], rgba[i + 2]);
+      n++;
+      piene += min < 150 || Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) - min > 70;
+    }
+  if (piene < n * 0.55) return null;
+  const figura = {
+    x0: 0,
+    x1: W / s,
+    top: 0,
+    bottom: H / s,
+    crop: [0, 0, W, H],
+    fisso: true,
+    fondo: true,
+    kind: 'Copertina',
+    testo: lette.map(w => w.text.trim()).join(' '),
+  };
+  return { lines: [], tables: [], images: [figura], immaginiTabella: 0, classify() {} };
+}
+
 export function fromOcr(data, img, s, rgba, { images = true, cellText = null } = {}) {
   // la striscia della pagina accanto (tolta dalla lettura dall'analisi della pagina) non entra nel Word nemmeno come immagine
   const strips = Array.isArray(data.regions) ? data.regions.filter(r => r && r.type === 'strip' && r.bbox) : [];
@@ -780,7 +810,7 @@ export function fromOcr(data, img, s, rgba, { images = true, cellText = null } =
 
 /* ritaglia le immagini (JPEG se a colori/foto, PNG trasparente se a tratto) a ~200 dpi */
 /* esatte = ritagli di una pagina nata al computer: i colori restano quelli, anche i fondi chiari che su una scansione sarebbero carta sporca */
-export async function cropImages(imgs, canvas, s, { esatte = false } = {}) {
+export async function cropImages(imgs, canvas, s, { esatte = false, pulita = null } = {}) {
   for (const im of imgs) {
     if (!im.crop) continue; // caselle di testo: niente da ritagliare
     const [x, y, w, h] = im.crop;
@@ -790,8 +820,8 @@ export async function cropImages(imgs, canvas, s, { esatte = false } = {}) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height);
-    if (im.erase?.length) {
+    ctx.drawImage(im.erase?.length && pulita ? pulita : canvas, x, y, w, h, 0, 0, c.width, c.height);
+    if (im.erase?.length && !pulita) {
       for (const [ex, ey, ew, eh, colore] of im.erase) {
         ctx.fillStyle = colore || '#fff';
         ctx.fillRect((ex - x) * k, (ey - y) * k, ew * k, eh * k);

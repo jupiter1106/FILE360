@@ -83,6 +83,25 @@ function sfondi(imgs, righe, rgba, W, H) {
     return true;
   });
 }
+/* una foto dai bordi chiari viene trovata solo in parte: il ritaglio prende tutto il rettangolo della foto, se anche lì è colorata */
+function intera(imgs, z, rgba, W, H, s) {
+  const area = q => Math.max(0, q.x1 - q.x0) * Math.max(0, q.bottom - q.top),
+    Z = { x0: Math.max(0, z.x0), x1: Math.min(W / s, z.x1), top: Math.max(0, z.y0), bottom: Math.min(H / s, z.y1) },
+    im = imgs.find(q => q.crop && q.x0 > Z.x0 - 4 && q.x1 < Z.x1 + 4 && q.top > Z.top - 4 && q.bottom < Z.bottom + 4 && area(q) > area(Z) * 0.6);
+  if (!im || area(im) > area(Z) * 0.97) return;
+  let n = 0,
+    vuoti = 0;
+  for (let y = Z.top + 2; y < Z.bottom - 2; y += 3)
+    for (let x = Z.x0 + 2; x < Z.x1 - 2; x += 3) {
+      if (x > im.x0 && x < im.x1 && y > im.top && y < im.bottom) continue;
+      const i = (Math.floor(y * s) * W + Math.floor(x * s)) * 4;
+      n++;
+      vuoti += Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) > 248;
+    }
+  if (vuoti > n * 0.1) return;
+  const [x, y] = [Z.x0 * s, Z.top * s].map(Math.round);
+  Object.assign(im, Z, { crop: [x, y, Math.min(W, Math.round(Z.x1 * s)) - x, Math.min(H, Math.round(Z.bottom * s)) - y] });
+}
 const FONT_MAP = [
   [/times|tnr|liberationserif|nimbusrom|tinos/i, 'Times New Roman'],
   [/arial|helvetica|liberationsans|nimbussans|arimo/i, 'Arial'],
@@ -229,6 +248,7 @@ function pdfVertBoxes(vitems) {
     return {
       vert: g.up ? 'vert270' : 'vert',
       size,
+      stile: (({ b, i, fam }) => ({ b, i, font: fam || null }))(rs[0].items[0].fi || {}),
       frame: false,
       x0,
       x1,
@@ -337,7 +357,15 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     if (Math.abs(tx[1]) > Math.abs(tx[0]) * 0.2) {
       // testo ruotato: a 90°/270° diventa una casella di testo verticale, inclinato si tralascia
       if (Math.abs(tx[0]) < Math.abs(tx[1]) * 0.2)
-        vitems.push({ str: it.str, x: tx[4], y: tx[5], len: Math.abs(it.width * (vp.scale || 1)), size, up: tx[1] < 0 });
+        vitems.push({
+          str: it.str,
+          x: tx[4],
+          y: tx[5],
+          len: Math.abs(it.width * (vp.scale || 1)),
+          size,
+          up: tx[1] < 0,
+          fi: scanned ? {} : fontOf(it.fontName),
+        });
       else plain = false; // testo inclinato: resta come immagine, serve il disegno della pagina
       continue;
     }
@@ -501,6 +529,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     }
     const rgba = ctx.getImageData(0, 0, c.width, c.height).data,
       g = new Uint8Array(c.width * c.height);
+    if (!scanned) for (const b of vboxes) b.stile = { ...b.stile, color: coloreScritta(rgba, c.width, c.height, b, s) };
     for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
     let img = { w: c.width, h: c.height, g },
       thr = 200;
@@ -545,11 +574,12 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     // tabelle (dalle linee disegnate)
     let senza = scanned ? null : senzaLettere(img, P, s);
     const scure = senza ? suFondo(img, P) : 0;
+    let pulita = null; // la pagina senza scritte: le foto si ritagliano da lì, senza rettangoli al posto delle parole
     if (scure >= 3) {
       const f = await fondoSenzaScritte(pg, v, c, P);
       if (f) {
         senza = grigio(f);
-        f.width = f.height = 0;
+        pulita = f;
       }
     }
     const piena = q => Lpx.some(l => l.base > q.y0 && l.base < q.y1 + 2 && l.words.some(w => (w.x0 + w.x1) / 2 > q.x0 && (w.x0 + w.x1) / 2 < q.x1));
@@ -708,6 +738,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         kind: classify(r, s, pageNo - 1, img.g, c.width),
       }));
       if (!scanned) {
+        for (const z of foto) intera(imgs, z, rgba, c.width, c.height, s);
         imgs = sfondi(imgs, [...Lpx, ...riquadri.flatMap(z => z.righe)], rgba, c.width, c.height);
         for (const z of grafici)
           imgs.push({ x0: pt(z.x0), x1: pt(z.x1), top: pt(z.y0), bottom: pt(z.y1), crop: [z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0], kind: 'Grafico' });
@@ -732,9 +763,27 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         for (const l of [...lines, ...tables.flatMap(t => t.cells.flatMap(q => (q.fill ? [] : q.rows)))])
           for (const w of l.words) if (w.fondo && !coperta((w.x0 + w.x1) / 2, l.base - 2)) w.hl = w.fondo;
         // una riga chiara tutta sopra un'immagine (l'etichetta con la data) si legge solo lì: casella ancorata al suo posto
-        for (const l of lines.filter(l => l.words.length && l.words.every(w => w.fondo && !w.hl))) {
-          lines.splice(lines.indexOf(l), 1);
-          imgs.push({ x0: l.x0, x1: l.x1, top: l.top, bottom: l.bottom, side: [l], kind: 'Testo su immagine' });
+        const chiara = (w, l) => !w.hl && (w.fondo || (w.color === 'FFFFFF' && coperta((w.x0 + w.x1) / 2, l.base - 2)));
+        for (const l of [...lines]) {
+          // nella riga ci può essere anche il testo della colonna accanto: si prende il gruppo di parole chiare, staccato dal resto
+          const ws = [...l.words].sort((p, q) => p.x0 - q.x0),
+            a = ws.findIndex(w => chiara(w, l)),
+            z = ws.findLastIndex(w => chiara(w, l)),
+            lontane = (p, q) => !p || !q || q.x0 - p.x1 > l.size;
+          if (a < 0 || !ws.slice(a, z + 1).every(w => chiara(w, l)) || !lontane(ws[a - 1], ws[a]) || !lontane(ws[z], ws[z + 1])) continue;
+          const words = ws.slice(a, z + 1),
+            r = { ...l, words, x0: words[0].x0, x1: words.at(-1).x1 };
+          l.words = l.words.filter(w => !words.includes(w));
+          const basi = l.words.map(w => w.base).filter(v => v != null),
+            giu = basi.length ? median(basi) - l.base : 0;
+          if (l.words.length)
+            Object.assign(l, {
+              ...{ x0: Math.min(...l.words.map(w => w.x0)), x1: Math.max(...l.words.map(w => w.x1)) },
+              ...{ size: median(l.words.map(w => w.size)) || l.size, base: l.base + giu, top: l.top + giu, bottom: l.bottom + giu },
+            });
+          else lines.splice(lines.indexOf(l), 1);
+          const sotto = imgs.find(im => im.crop && r.x0 > im.x0 - 2 && r.x1 < im.x1 + 2 && r.base > im.top && r.base < im.bottom);
+          imgs.push({ x0: r.x0, x1: r.x1, top: r.top, bottom: r.bottom, side: [r], kind: 'Testo su immagine', rif: sotto && (sotto.rif ?? sotto.top) });
         }
       }
       if (senza) {
@@ -745,8 +794,9 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         linee = lineeLibere(tutte, lines, [...occupate, ...fondi]);
         coloraBordi(tables, tutte);
       }
-      await cropImages(imgs, c, s, { esatte: !scanned });
+      await cropImages(imgs, c, s, { esatte: !scanned, pulita });
     }
+    if (pulita) pulita.width = pulita.height = 0;
     c.width = c.height = 0;
   }
   pg.cleanup();
@@ -754,6 +804,30 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   if (margine.length) imgs.push(...scritteModulo(margine, { prosa: true }));
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
   return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, linee, fondi, esatto: !scanned };
+}
+
+/* il colore delle lettere di un riquadro di testo verticale: quello più lontano dal fondo (null: nero) */
+function coloreScritta(rgba, W, H, b, s) {
+  const conti = new Map();
+  for (let y = Math.max(0, Math.round(b.y0 * s)); y < Math.min(H, b.y1 * s); y++)
+    for (let x = Math.max(0, Math.round(b.x0 * s)); x < Math.min(W, b.x1 * s); x++) {
+      const i = (y * W + x) * 4,
+        k = ((rgba[i] >> 3) << 10) | ((rgba[i + 1] >> 3) << 5) | (rgba[i + 2] >> 3),
+        c = conti.get(k) || [0, rgba[i], rgba[i + 1], rgba[i + 2]];
+      c[0]++;
+      conti.set(k, c);
+    }
+  const v = [...conti.values()].sort((p, q) => q[0] - p[0]),
+    fondo = v[0],
+    lontano = c => Math.hypot(c[1] - fondo[1], c[2] - fondo[2], c[3] - fondo[3]),
+    lettere = v.filter(c => c[0] > v[0][0] * 0.01 && lontano(c) > 24).sort((p, q) => lontano(q) * Math.sqrt(q[0]) - lontano(p) * Math.sqrt(p[0]))[0];
+  return lettere && Math.max(...lettere.slice(1)) > 70
+    ? lettere
+        .slice(1)
+        .map(n => n.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()
+    : null;
 }
 
 /* righe di testo che l'OCR ha saltato (es. vicino a timbri e firme): fasce con molto inchiostro non coperto da parole */

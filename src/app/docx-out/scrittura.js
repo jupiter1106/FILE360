@@ -2,7 +2,7 @@ import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
 import { colsXml, corsieDi, layoutColonne, misureColonne, pariRientro, segnaposto } from './colonne.js';
 import { ombreDaFondi } from './fondi.js';
-import { bordiDaLinee, lineeCorrenti, segnoXml, spazioBordo } from './linee.js';
+import { bordiDaLinee, filettiDelleNote, filettoXml, lineeCorrenti, segnoXml, spazioBordo } from './linee.js';
 import { stringiScritte } from './modulo.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
 import {
@@ -152,8 +152,10 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     const testi = o.lays.filter(x => x.lay.paras.length),
       totale = testi.reduce((t, x) => t + chars(x), 0),
       piene = testi.filter(x => chars(x) > (totale / testi.length) * 0.4);
-    o.mL = clamp(Math.min(wmed(testi, x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12), 28, o.w / 3);
-    o.mR = clamp(o.w - Math.max(wmed(testi, x => x.lay.R) || o.w - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12), 28, o.w / 3);
+    // le pagine a colonne non hanno rientri verso l'esterno: il margine è quello della colonna più a sinistra (o più a destra)
+    const aColonne = k => testi.filter(x => x.lay.fasce).map(x => x.lay[k]);
+    o.mL = clamp(Math.min(wmed(testi, x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12, ...aColonne('L')), 28, o.w / 3);
+    o.mR = clamp(o.w - Math.max(wmed(testi, x => x.lay.R) || o.w - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12, ...aColonne('R')), 28, o.w / 3);
   };
   formati.forEach(fianchi);
   // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
@@ -399,9 +401,11 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       if (!z.lay.paras.length) continue;
       const { x0, x1 } = postoDi(z.lay.paras[0]),
         campo = { mL: x0, mR: pw - x1, pw },
-        qui = l => !z.fascia?.colonne || (l.x0 > x0 - 4 && l.x1 < x1 + 4);
+        qui = l =>
+          !z.fascia?.colonne ||
+          ((!z.i || l.x0 > x0 - 4) && (z.i === z.fascia.zone.length - 1 || l.x1 < x1 + 4) && (l.x0 + l.x1) / 2 > x0 && (l.x0 + l.x1) / 2 < x1);
       ombre = [...ombre.filter(l => !qui(l)), ...ombreDaFondi(ombre.filter(qui), z.lay.paras, campo)];
-      bordi = [...bordi.filter(l => !qui(l)), ...bordiDaLinee(bordi.filter(qui), z.lay.paras, campo)];
+      bordi = [...bordi.filter(l => !qui(l)), ...filettiDelleNote(bordiDaLinee(bordi.filter(qui), z.lay.paras, campo), z.lay.paras, lay.paras, lay.body)];
     }
     const sciolte = [...ombre, ...bordi];
     for (const p of lay.paras)
@@ -411,7 +415,11 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       }
     // posizioni verticali: ogni paragrafo riparte dalla sua posizione originale (lo spazio prima recupera gli scarti);
     // se la pagina non ci starebbe, si stringono un poco posizioni e interlinee (una pagina sorgente = una pagina Word)
-    const limit = ph - mB - 2;
+    // in fondo al testo può esserci una figura larga, o una linea: il testo finisce lì
+    const sotto = [...lay.floats.filter(im => !im.box && !im.side && im.x1 - im.x0 > pw * 0.3), ...sciolte.filter(l => !l.ritta && l.x1 - l.x0 > pw * 0.3)]
+      .map(o => o.top ?? o.y0)
+      .filter(v => v > lay.bottom - 1 && v < ph * 0.95);
+    const limit = Math.min(ph - mB - 2, ...sotto);
     let f = 1;
     const at = v => (v > mT ? mT + (v - mT) * f : v);
     const altezza = (paras, da) => {
@@ -421,6 +429,10 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       for (const p of paras) {
         if (p.kind === 'text') {
           const sz = p.size || body;
+          if (p.filetto) {
+            p.filetto.prima = Math.max(0, at(p.filetto.y0) - 1 - y);
+            y += p.filetto.prima + 1 + p.filetto.spessa;
+          }
           p.lineH = p.seguito ? p.seguito.lineH : Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
           // due colonne lette una dopo l'altra: le posizioni del PDF non valgono più, resta lo spazio fra un paragrafo e l'altro
           // (ma sopra un riquadro a tutta larghezza, come il riassunto di un articolo, il testo non sale)
@@ -431,6 +443,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
             : inColonna
               ? Math.min(p.stacco || 0, p.lineH) * f
               : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - spazioBordo(p, 'sopra', f) - y);
+          p.inizia = y + p.before;
           y += p.before + p.righe * p.lineH + spazioBordo(p, 'sopra', f) + spazioBordo(p, 'sotto', f);
           inPiu += (p.righeMax - p.righe) * p.lineH;
         } else if (p.kind === 'table') {
@@ -454,7 +467,8 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         piu = 0; // le righe che potrebbero venire in più spingono giù anche le fasce sotto
       for (const fa of lay.fasce) {
         const primi = fa.zone.map(z => z.lay.paras[0]).filter(p => p && !p.seguito),
-          cima = p => (p.kind === 'text' ? at(p.rows[0].base) - 0.8 * p.lineH0 * Math.max(f, 0.85) : at(p.t ? p.t.y0 : p.images[0].top));
+          cima = p =>
+            p.filetto ? at(p.filetto.y0) - 1 : p.kind === 'text' ? at(p.rows[0].base) - 0.8 * p.lineH0 * Math.max(f, 0.85) : at(p.t ? p.t.y0 : p.images[0].top);
         fa.stacco = fa.misure && (fa !== prima || giu) ? Math.min(...primi.map(cima)) - y : 0;
         if (fa.stacco < 3) fa.stacco = 0;
         const ys = fa.zone.map((z, i) => altezza(z.lay.paras, y + fa.stacco + (i && !z.lay.paras[0]?.seguito ? 1 : 0)));
@@ -493,18 +507,28 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         const im = p.images[0];
         p.images = [{ ...im, x1: im.x0 + (im.x1 - im.x0) * p.quanto, bottom: im.top + (im.bottom - im.top) * p.quanto }];
       }
+    // un segno appena sopra un paragrafo (il filetto delle note, letto come immagine) si sposta quanto lui
+    const conIlTesto = o => {
+      const p = lay.paras.find(
+        p => p.kind === 'text' && !p.seguito && p.rows[0].base > o.bottom - 3 && p.rows[0].base < o.bottom + 24 && p.rows[0].x0 < o.x1 && p.rows[0].x1 > o.x0,
+      );
+      return p && o.bottom - o.top < 20 ? p.inizia - (p.rows[0].base - 0.8 * p.lineH) : at(o.top) - o.top;
+    };
     if (porta || seguito) {
       const fl = lay.floats
         .map(im => {
           // (quello che sta sotto a tutto il testo resta in fondo alla pagina)
-          const dy = im.fisso || im.box || im.top > lay.bottom ? 0 : at(im.rif ?? im.top) - (im.rif ?? im.top);
+          const dy = im.fisso || im.box || im.top > lay.bottom ? 0 : im.rif != null ? at(im.rif) - im.rif : lay.fasce ? conIlTesto(im) : at(im.top) - im.top;
           if (im.riquadro) return riquadroXml(im, dy);
           const g = { ...im, top: im.top + dy, bottom: im.bottom + dy, rows0: im.top };
-          if (im.kind === 'Scritta del modulo') stringiScritte(im, docFont, ctx.forceFont);
+          if (im.kind === 'Scritta del modulo' || im.kind === 'Testo su immagine') stringiScritte(im, docFont, ctx.forceFont);
           return im.box ? boxXml(g, ctx) : im.side ? sideBoxXml(g, ctx) : picXml(g, { x: g.x0 + (ctx.dx || 0), y: g.top }, ctx);
         })
         .join('');
-      const segni = sciolte.map(l => segnoXml(ctx, l, l.y0 > lay.bottom ? 0 : at(l.y0) - l.y0)).join('');
+      // il filetto sopra le note a fondo pagina resta fermo con loro
+      const ferma = l =>
+        l.y0 > lay.bottom || lay.floats.some(im => im.fisso && im.side && im.top > l.y0 - 2 && im.top < l.y0 + 24 && im.x0 < l.x1 && im.x1 > l.x0);
+      const segni = sciolte.map(l => segnoXml(ctx, l, ferma(l) ? 0 : at(l.y0) - l.y0)).join('');
       if (seguito) scriviSeguito(lay.paras[0], 'page', segni + fl);
       else xml.push(segnaposto(1, segni + fl, stessa ? '<w:pageBreakBefore/>' : ''));
     }
@@ -512,6 +536,10 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       if (p === lay.paras[0] && seguito) return; // già scritto, in fondo alla pagina prima
       if (p.seguito) return scriviSeguito(p, 'column');
       if (p.kind === 'table' && p.before > 1) xml.push(segnaposto(p.before));
+      if (p.filetto) {
+        const { x0, x1 } = postoDi(p);
+        xml.push(filettoXml(p, { mL: x0, mR: pw - x1, pw }, ctx));
+      }
       xml.push(paraXml(p, ctx));
     };
     if (!lay.fasce) lay.paras.forEach(scrivi);

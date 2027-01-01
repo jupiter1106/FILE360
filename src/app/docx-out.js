@@ -1,5 +1,5 @@
 import { clamp } from './avvio.js';
-import { cropImages, fromOcr } from './docx-out/da-ocr.js';
+import { copertina, cropImages, fromOcr } from './docx-out/da-ocr.js';
 import { dedupe, fontInfo, fragmentBands, fromPdfPage } from './docx-out/da-pdf.js';
 import { layoutPage, spezzata } from './docx-out/paragrafi.js';
 import { build } from './docx-out/scrittura.js';
@@ -479,6 +479,7 @@ export function fillTables(tables, lines, s, img, rgba, { marks = false, cellTex
 export const DocxOut = {
   build,
   cellNeedsReread,
+  copertina,
   fromOcr,
   fromPdfPage,
   cropImages,

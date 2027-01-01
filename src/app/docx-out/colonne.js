@@ -173,6 +173,14 @@ export const corsieDi = pg =>
     .filter(f => f.colonne)
     .flatMap(f => f.colonne.slice(1).map(c => ({ x: c.da, y0: f.cose[0].top, y1: Math.max(...f.cose.map(o => o.bottom)) })));
 
+/* la colonna comincia dove cominciano almeno due righe: i numeri dei capoversi, sporgenti, sono pochi ma ne fanno parte */
+function bordiColonna(lines) {
+  const b = bordiTesto(lines),
+    xs = lines.map(l => l.x0).sort((p, q) => p - q),
+    k = xs.findIndex((x, i) => xs[i + 1] - x < 2);
+  return k >= 0 && xs[k] < b.L ? { ...b, L: xs[k] } : b;
+}
+
 /* la pagina a colonne, già in paragrafi: come layoutPage, ma ogni paragrafo sa in che colonna sta (p.zona). null se non ha colonne */
 export function layoutColonne(pg, tables, opts) {
   const images = pg.images || [],
@@ -185,7 +193,7 @@ export function layoutColonne(pg, tables, opts) {
       tab = f.cose.filter(o => o.t).map(o => o.t),
       sta = c => o => (o.x0 + o.x1) / 2 > c.da && (o.x0 + o.x1) / 2 < c.a,
       cols = f.colonne || [{ da: -Infinity, a: Infinity, lines: f.cose.filter(o => o.l).map(o => o.l) }];
-    f.zone = cols.map((c, i) => ({ fascia: f, i, lines: c.lines, figure: figure.filter(sta(c)), tables: tab.filter(sta(c)), bordi: bordiTesto(c.lines) }));
+    f.zone = cols.map((c, i) => ({ fascia: f, i, lines: c.lines, figure: figure.filter(sta(c)), tables: tab.filter(sta(c)), bordi: bordiColonna(c.lines) }));
     zone.push(...f.zone);
   }
   for (const im of images) if (im.libera && !im.riquadro && !zone.some(z => z.figure.includes(im))) sparse.push(im);

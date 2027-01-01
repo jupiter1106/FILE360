@@ -373,17 +373,20 @@ export function suScuro(w, l, rgba, W, H, scritto = null) {
     resto = chiare > 215 ? tutti.filter(p => lum(p) < chiare - 40) : tutti;
   if (resto.length < tutti.length * 0.25) return;
   const fondo = resto[resto.length >> 1];
-  if (lum(fondo) > 165) return;
+  // scritte chiare su una foto chiara: se il PDF dice che sono bianche, lo sono anche quando il fondo è appena più scuro
+  if (lum(fondo) > (chiare > 215 ? 238 : 165)) return;
   let chiaro = null,
     d = 0;
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
-      const p = px(x, y);
-      if (lum(p) - lum(fondo) > d) {
-        d = lum(p) - lum(fondo);
-        chiaro = p;
+  if (chiare > 215) [chiaro, d] = [[0, 2, 4].map(k => parseInt(scritto.slice(k, k + 2), 16)), 255];
+  else
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const p = px(x, y);
+        if (lum(p) - lum(fondo) > d) {
+          d = lum(p) - lum(fondo);
+          chiaro = p;
+        }
       }
-    }
   if (d < 60) return;
   const hex = p =>
     p

@@ -843,9 +843,10 @@ async function ocrDocumentOn(
         }
         await tick();
         // tabelle con la griglia: ogni cella si rilegge da sola (come per Excel); il Word sceglie cella per cella la lettura migliore
+        const coperta = st.wordImages ? DocxOut.copertina(data, rgba, cc.width, cc.height, r.scale) : null;
         let cellText = null;
         try {
-          if (DocxOut.detectTables(prep.img.g, prep.img.w, prep.img.h, r.scale, 150).length) {
+          if (!coperta && DocxOut.detectTables(prep.img.g, prep.img.w, prep.img.h, r.scale, 150).length) {
             if (!workers[k]) {
               workers[k] = getWorker(k);
               workers[k].catch(() => {});
@@ -863,7 +864,7 @@ async function ocrDocumentOn(
           console.warn('rilettura delle celle', e);
         }
         await tick(); // due passi corti invece di uno lungo: si legge in anticipo mentre la persona lavora
-        const lay = DocxOut.fromOcr(data, prep.img, r.scale, rgba, { images: st.wordImages, cellText });
+        const lay = coperta || DocxOut.fromOcr(data, prep.img, r.scale, rgba, { images: st.wordImages, cellText });
         lay.classify(p - 1);
         if (lay.images.length) await DocxOut.cropImages(lay.images, cc, r.scale);
         cc.width = cc.height = 0;

@@ -1,5 +1,5 @@
 {
-  "nome": "Colonne vere in Word",
+  "nome": "Colonne e copertine vere in Word",
   "quando": "2027-01-01T22:59:31+01:00",
   "punti": [
     [
@@ -10,6 +10,16 @@
     [
       "meglio",
       "La frase che passa da una colonna all’altra, o alla pagina dopo, resta una frase sola: aggiungi una riga e il testo scorre",
+      "word"
+    ],
+    [
+      "meglio",
+      "Le copertine con una grande foto entrano intere, e le scritte bianche sulle foto restano bianche, al loro posto",
+      "word"
+    ],
+    [
+      "corretto",
+      "Il testo in verticale tiene il suo colore e il suo carattere",
       "word"
     ],
     [
