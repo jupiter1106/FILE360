@@ -26,7 +26,7 @@ import { TextStyle } from '../text-style.js';
 /* DocxOut: scrittura del .docx (pagine, elenchi, tabelle, regioni speciali, testo verticale) */
 /* pages: [{ w, h, lines, images, tables }]  →  Uint8Array (.docx) */
 export async function build(pages, { font = 'auto', title = '', overlap = 'behind' } = {}) {
-  await librerie('lexicon').catch(() => {}); // riunisce le parole spezzate a fine riga; senza, restano come sono
+  await librerie('parole').catch(() => {}); // riunisce le parole spezzate a fine riga; senza, restano come sono
   for (const pg of pages)
     try {
       tabelleLibere(pg);

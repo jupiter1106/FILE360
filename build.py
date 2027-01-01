@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ricostruisce dist/file360.html dalle parti in src/.
    CSS_FILES sono concatenati nell'ordine indicato; il codice sono i moduli ES di src/ (src/main.js), uniti da tools/build/bundle.js."""
-import pathlib, sys, re, gzip, base64, subprocess
+import pathlib, sys, re, gzip, base64, subprocess, zlib
 ROOT = pathlib.Path(__file__).resolve().parent
 S = ROOT / 'src'
 CSS_FILES = ['caratteri.css', 'style.css']        # i caratteri e il CSS storico: entrano nel livello «legacy»
@@ -55,11 +55,29 @@ def libreria_gz(nome, code):
     """libreria compressa dentro la pagina (gzip + base64), eseguita la prima volta che serve (need in src/app/librerie.js)"""
     b = code.encode('utf-8')
     return f'<script type="text/x-officina-gz" id="lazy-{nome}" data-size="{len(b)}">' + base64.b64encode(gzip.compress(b, 9, mtime=0)).decode() + '</script>'
+def parole_comuni():
+    """le parole comuni del lessico (costo sotto 700), per riunire quelle spezzate a fine riga nel Word senza scaricare tutto il lessico
+    (src/app/docx-out/parole.js). In ordine; di ognuna si scrive quante lettere ha in comune con la precedente (A = 0, B = 1, …) e il resto"""
+    b64 = re.search(r'freq:\s*"([^"]+)"', rd('dati/lessico-it.js')).group(1)
+    viste, comuni = set(), []
+    for riga in zlib.decompress(base64.b64decode(b64), 47).decode('utf-8').split('\n'):
+        costo, _, resto = riga.partition(' ')
+        for w in resto.split(' '):
+            if not w or w in viste: continue
+            viste.add(w)
+            if float(costo) < 700: comuni.append(w)
+    comuni.sort(); prec, fuori = '', []
+    for w in comuni:
+        if not w.isalpha() or w != w.lower(): sys.exit(f'ERRORE: parola non prevista nel lessico: {w!r}')
+        k = 0
+        while k < 25 and k < len(w) and k < len(prec) and w[k] == prec[k]: k += 1
+        fuori.append(chr(65 + k) + w[k:]); prec = w
+    return 'window.PAROLE_IT="' + ''.join(fuori) + '";'
 def librerie_html():
     """le librerie nella testa della pagina (poi build() rimanda quelle che la home non usa) e quelle compresse nel corpo"""
     testa = '\n'.join(f'<script>{libreria(n)}</script>' for n in ('pdflib', 'pdfjs', 'jszip', 'tesseract', 'pako'))
     corpo = '\n'.join([libreria_gz(n, libreria(n)) for n in ('heic', 'forge', 'utif', 'fontkit')]
-                      + [libreria_gz('lexicon', rd('dati/lessico-it.js')), libreria_gz('pdfworker', libreria('pdfworker')),
+                      + [libreria_gz('lexicon', rd('dati/lessico-it.js')), libreria_gz('parole', parole_comuni()), libreria_gz('pdfworker', libreria('pdfworker')),
                          '<script>' + rd('dati/caratteri-marchio.js') + '</script>'])
     return testa, corpo
 # «Apri con file360» (app installata sul computer): i tipi di file che il sistema propone di aprire con file360.

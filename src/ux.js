@@ -502,9 +502,10 @@ export const BgFlow = (() => {
       start();
       apply();
     },
-    stop: () => {
+    // ferma lo sfondo sull'immagine che c'è e lo fa ripartire (quiete.js)
+    pausa: si => {
       cancelAnimationFrame(raf);
-      raf = 0;
+      raf = si || !cv || still ? 0 : requestAnimationFrame(loop);
     },
     apply,
   };
@@ -570,6 +571,8 @@ export function parti() {
         console.warn(e);
       }
     }, 1200);
+    // pagina lasciata ferma: dopo qualche secondo si fermano anche le animazioni
+    setTimeout(() => carica('Quiete').catch(() => {}), 5000);
     // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
     setTimeout(() => {
       try {

@@ -466,6 +466,7 @@ export const Orbita = (() => {
       };
       raf = requestAnimationFrame(passo);
     }
+    stage.verso = verso; // quiete.js: la pagina lasciata ferma
     const suPill = e => !!e.target.closest?.('.orb-pill'),
       versoPill = e => !!e.relatedTarget?.closest?.('.orb-pill');
     stage.addEventListener('pointerover', e => {
