@@ -26,7 +26,9 @@ export function modificaFlusso(md) {
       // (le copie dell'intestazione e del piè di pagina nelle pagine aggiunte, e i numeri di pagina aggiornati, non scorrono)
       if (escludi.has(i.id) || i.numera) continue;
       // (le immagini, le tabelle e i disegni del corpo scendono e salgono con il testo: oggetti.js)
-      if (((i.type === 'scanobj' && i.flusso) || i.type === 'pdfobj') && !i.del) out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
+      // (e una tabella del PDF diventata di file360, con il testo delle sue celle: celle.js)
+      if ((((i.type === 'scanobj' && i.flusso) || i.type === 'pdfobj') && !i.del) || (i.type === 'grid' && i.daPdf))
+        out.push({ top: i.y, bot: i.y + i.h, x0: i.x, x1: i.x + i.w, it: i });
       // (il testo delle celle di una tabella spostata segue lei: oggetti.js seguiCelle)
       if (i.type !== 'text' || i.kind === 'cell' || i.inGrid || i.in || fuori.has(i.blockKey)) continue;
       if (!md.textOf(i.runs).trim()) continue;
@@ -70,8 +72,11 @@ export function modificaFlusso(md) {
     const fuori = ripetuti(pi),
       piedi = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y > fondoPrima && nella(b.box.x, b.box.x + b.box.w)),
       { mosse } = oggettiDi(pi),
+      // (una tabella diventata di file360 scorre con il testo: non è più un limite)
+      griglie = (md.items[pi] || []).filter(g => g.type === 'grid' && g.daPdf && g.orig).map(g => g.orig),
+      copre = (o, g) => o.x0 <= g.x0 + 1 && o.x1 >= g.x1 - 1 && o.y0 <= g.y0 + 1 && o.y1 >= g.y1 - 1,
       tabelle = (md.pageData.get(pi)?.tables || []).filter(
-        g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga && !mosse.some(o => o.x0 <= g.x0 + 1 && o.x1 >= g.x1 - 1 && o.y0 <= g.y0 + 1 && o.y1 >= g.y1 - 1),
+        g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga && !mosse.some(o => copre(o, g)) && !griglie.some(o => copre(o, g)),
       ),
       copie = (md.items[pi] || []).filter(i => i.numera && i.y > (md.viewer.vh || 842) / 2 && i.y > fondoPrima && nella(i.x, i.x + i.w)),
       limite = Math.min((md.viewer.vh || Infinity) - 4, ...tabelle.map(g => g.y0 - 1), ...piedi.map(b => b.y - riga), ...copie.map(i => i.y - riga));
@@ -84,8 +89,10 @@ export function modificaFlusso(md) {
      paragrafi non si stringono mai (il testo portato da un'altra pagina continua in quella dopo, come in Word) */
   function faiScendere(it, fondoPrima, insieme = [], inCima = false, pieno = trabocca, tieniSpazi = false) {
     const loc = md.find(it.id);
-    // solo i paragrafi del documento (e i loro pezzi) spingono: una casella aggiunta sta libera sopra la pagina
-    if (!loc || it.kind === 'cell' || it.inGrid || it.in || !(it.srcs?.length || it.flusso || it.scan)) return 0;
+    // solo i paragrafi del documento (e i loro pezzi) spingono: una casella aggiunta sta libera sopra la pagina (e una
+    // tabella del PDF che si allunga: celle.js)
+    const tabella = it.type === 'grid' && it.daPdf;
+    if (!loc || (!tabella && (it.kind === 'cell' || it.inGrid || it.in || !(it.srcs?.length || it.flusso || it.scan)))) return 0;
     const pi = loc.pi,
       gruppo = [it, ...insieme],
       fondoOra = Math.max(...gruppo.map(g => g.y + g.h));
@@ -479,6 +486,8 @@ export function modificaFlusso(md) {
       const e = seq[j];
       if (e.bot <= limite + 0.5 || (!e.serve && !gruppo.includes(e.x))) break;
       if (!prendi(e)) break;
+      // (una tabella di file360 non passa alla pagina dopo: le sue linee e il testo delle celle restano in questa)
+      if (e.x.type === 'grid') return { no: 'Sotto non c’è più posto e la tabella non può passare alla pagina dopo: accorcia il testo o spostane una parte.' };
       if (e.bot <= limite + 0.5) break;
       const k = quantoResta(e, limite);
       via.unshift({ e, j, k });

@@ -324,6 +324,8 @@ export function modificaIndietro(md) {
     if (!E || E.fermo || md.flussoInCorso || md.tasti || md.live) return;
     const it = E.it,
       loc = md.find(it.id);
+    // (una cella di tabella: la sua riga si allunga, celle.js)
+    if (loc && !it.scan && (it.kind === 'cell' || it.inGrid || it.in)) return md.cellaCresce(E, true);
     // (le scansioni si riscrivono dal vivo con le loro lettere: il testo sotto si sposta quando hai finito)
     if (!loc || it.scan || it.kind === 'cell' || it.inGrid || !(it.srcs?.length || it.flusso)) return;
     const runs = md.readRuns(E.el, it.def),

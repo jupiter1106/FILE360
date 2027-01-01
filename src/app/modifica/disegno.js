@@ -105,6 +105,9 @@ export function modificaDisegno(md) {
     if (md.editing && !vivo) return;
     // (il testo delle celle di una tabella spostata va dove è andata lei)
     md.seguiCelle?.();
+    md.seguiGriglie();
+    // (e i segni disegnati sul testo vanno dove è andata la loro riga: segni.js)
+    md.seguiSegni();
     const pi = md.viewer.page - 1,
       z = md.viewer.cur;
     md.ov.dataset.tool = md.mode;
@@ -448,14 +451,35 @@ export function modificaDisegno(md) {
       return { pi, g, r, c };
     }
     if (it.type === 'grid') return { pi, g: it, r: 0, c: 0 };
-    if (it.type === 'text' && it.kind === 'cell' && it.blockKey) {
-      const b = md.pageData.get(pi)?.blocks.find(x => x.key === it.blockKey);
-      const cx = b?.cell ? (b.cell.x0 + b.cell.x1) / 2 : it.x + 2,
-        cy = b?.cell ? (b.cell.y0 + b.cell.y1) / 2 : it.y + 2;
-      const T = pdfTableOf(pi, cx, cy);
-      return T ? { pi, T, it, cx, cy } : null;
+    const P = cellaPdf(pi, it);
+    return P ? { pi, T: P.T, o: P.o, it, cx: P.cx, cy: P.cy } : null;
+  }
+  /* la tabella del PDF e la cella in cui sta il testo `it` (una cella non ancora diventata tabella di file360): { T, o, c, cx,
+     cy, fondo }. Se la tabella è stata spostata (o: l'oggetto del documento, oggetti.js) il centro della cella (cx, cy) e il
+     suo fondo sono dove è lei adesso */
+  function cellaPdf(pi, it) {
+    if (!it || it.type !== 'text' || it.inGrid) return null;
+    if (it.in) {
+      const o = md.find(it.in)?.it;
+      if (!o || o.type !== 'pdfobj' || !o.tab || o.del) return null;
+      const s = o.src,
+        T = (md.pageData.get(o.pi0)?.tables || []).find(t => t.x0 >= s.x - 3 && t.x1 <= s.x + s.w + 3 && t.y0 >= s.y - 3 && t.y1 <= s.y + s.h + 3);
+      const ox = s.x + it.inDx + 1,
+        oy = s.y + it.inDy + (it.lh || 10) / 2,
+        c = T?.cells.find(c => ox >= c.x0 && ox < c.x1 && oy >= c.y0 && oy < c.y1);
+      if (!c) return null;
+      const dx = o.x - s.x,
+        dy = o.y - s.y;
+      return { T, o, c, cx: (c.x0 + c.x1) / 2 + dx, cy: (c.y0 + c.y1) / 2 + dy, fondo: c.y1 + dy };
     }
-    return null;
+    if (it.kind !== 'cell' || !it.blockKey) return null;
+    const b = md.pageData.get(pi)?.blocks.find(x => x.key === it.blockKey),
+      c = b?.cell;
+    if (!c) return null;
+    const cx = (c.x0 + c.x1) / 2,
+      cy = (c.y0 + c.y1) / 2,
+      T = pdfTableOf(pi, cx, cy);
+    return T ? { T, o: null, c, cx, cy, fondo: c.y1 } : null;
   }
   const raggruppa = (vals, tol = 1.6) => {
     const v = [...vals].sort((a, b) => a - b),
@@ -470,9 +494,13 @@ export function modificaDisegno(md) {
     }
     return out.map(o => o.v);
   };
-  function tabellaDaPdf(pi, T) {
-    const xs = raggruppa(T.cells.flatMap(c => [c.x0, c.x1])),
-      ys = raggruppa(T.cells.flatMap(c => [c.y0, c.y1]));
+  // `o`: la tabella era già stata spostata (un oggetto del documento, oggetti.js): la griglia va dove è lei adesso, il testo
+  // delle sue celle (legato a lei con `in`) passa alla griglia e l'oggetto non si disegna più (il suo posto di prima resta vuoto)
+  function tabellaDaPdf(pi, T, o = null) {
+    const dx = o ? o.x - o.src.x : 0,
+      dy = o ? o.y - o.src.y : 0;
+    const xs = raggruppa(T.cells.flatMap(c => [c.x0, c.x1])).map(x => x + dx),
+      ys = raggruppa(T.cells.flatMap(c => [c.y0, c.y1])).map(y => y + dy);
     const near = (arr, v) => arr.reduce((bi, x, i) => (Math.abs(x - v) < Math.abs(arr[bi] - v) ? i : bi), 0);
     const C = xs.length - 1,
       R = ys.length - 1;
@@ -481,10 +509,10 @@ export function modificaDisegno(md) {
       H = ys[R] - ys[0];
     const merge = [];
     for (const c of T.cells) {
-      const c0 = near(xs, c.x0),
-        c1 = near(xs, c.x1),
-        r0 = near(ys, c.y0),
-        r1 = near(ys, c.y1);
+      const c0 = near(xs, c.x0 + dx),
+        c1 = near(xs, c.x1 + dx),
+        r0 = near(ys, c.y0 + dy),
+        r1 = near(ys, c.y1 + dy);
       if (c1 - c0 > 1 || r1 - r0 > 1) merge.push({ r0, r1, c0, c1 });
     }
     const g = {
@@ -503,6 +531,34 @@ export function modificaDisegno(md) {
       stroke: 0.6,
       daPdf: true,
     };
+    const cellaDi = (t, cx, cy) => {
+      let r = ys.findIndex((y, k) => k < R && cy >= y && cy < ys[k + 1]),
+        c = xs.findIndex((x, k) => k < C && cx >= x && cx < xs[k + 1]);
+      if (r < 0 || c < 0) return;
+      const m = merge.find(m => r >= m.r0 && r < m.r1 && c >= m.c0 && c < m.c1);
+      if (m) {
+        r = m.r0;
+        c = m.c0;
+      }
+      t.inGrid = g.id;
+      t.cell = `${r}:${c}`;
+    };
+    if (o) {
+      const L = md.items[pi];
+      for (const t of L.filter(x => x.type === 'text' && x.in === o.id)) {
+        // (la cella in cui stava il testo nella tabella com'era, spostata dove è ora)
+        const ox = o.src.x + t.inDx + 1,
+          oy = o.src.y + t.inDy + (t.lh || 10) / 2,
+          c = T.cells.find(c => ox >= c.x0 && ox < c.x1 && oy >= c.y0 && oy < c.y1);
+        delete t.in;
+        delete t.inDx;
+        delete t.inDy;
+        if (c) cellaDi(t, (c.x0 + c.x1) / 2 + dx, (c.y0 + c.y1) / 2 + dy);
+      }
+      o.del = true;
+      L.splice(Math.max(0, L.indexOf(o)), 0, g);
+      return g;
+    }
     // le linee della tabella originale si tolgono dal contenuto della pagina (vedi PT.removeLines); qui a schermo,
     // finché l'anteprima non è pronta, le copre una maschera sottile
     g.orig = { x0: xs[0], y0: ys[0], x1: xs[C], y1: ys[R] };
@@ -515,16 +571,7 @@ export function modificaDisegno(md) {
         cy = (b.cell.y0 + b.cell.y1) / 2;
       if (cx < xs[0] || cx > xs[C] || cy < ys[0] || cy > ys[R]) continue;
       const t = md.items[pi].find(x => x.blockKey === b.key && x.type === 'text') || md.convertBlock(pi, b.key);
-      if (!t) continue;
-      let r = ys.findIndex((y, k) => k < R && cy >= y && cy < ys[k + 1]),
-        c = xs.findIndex((x, k) => k < C && cx >= x && cx < xs[k + 1]);
-      const m = merge.find(m => r >= m.r0 && r < m.r1 && c >= m.c0 && c < m.c1);
-      if (m) {
-        r = m.r0;
-        c = m.c0;
-      }
-      t.inGrid = g.id;
-      t.cell = `${r}:${c}`;
+      if (t) cellaDi(t, cx, cy);
     }
     // sotto: la copertura dell'originale; poi la griglia; il testo sopra
     md.items[pi].unshift(white, g);
@@ -545,7 +592,7 @@ export function modificaDisegno(md) {
     if (!ctx) return;
     const pi = ctx.pi;
     if (ctx.T) {
-      const g = tabellaDaPdf(pi, ctx.T);
+      const g = tabellaDaPdf(pi, ctx.T, ctx.o);
       if (!g) return toast('Questa tabella non si riesce a modificare', 'error');
       const xs = gridXs(g),
         ys = gridYs(g);
@@ -566,6 +613,7 @@ export function modificaDisegno(md) {
     } else if (ctx.it == null) ctx.it = md.items[pi].find(x => x.inGrid === ctx.g.id && x.cell === `${ctx.r}:${ctx.c}`);
     const cellaAttiva = ctx.it || (md.selected()?.inGrid ? md.selected() : null);
     const g = ctx.g,
+      fondo0 = g.y + g.h,
       cells = () => md.items[pi].filter(t => t.type === 'text' && t.inGrid === g.id),
       rc = t => t.cell.split(':').map(Number);
     const xs0 = gridXs(g),
@@ -678,27 +726,11 @@ export function modificaDisegno(md) {
         .map(m => (m.c0 > c ? { ...m, c0: m.c0 - 1, c1: m.c1 - 1 } : m.c1 > c ? { ...m, c1: m.c1 - 1 } : m))
         .filter(m => m.c1 > m.c0 && (m.r1 - m.r0 > 1 || m.c1 - m.c0 > 1));
     }
-    // come in Word: una riga diventa alta quanto il testo più alto delle sue celle (e quelle sotto scendono)
+    // come in Word: una riga diventa alta quanto il testo più alto delle sue celle (e quelle sotto scendono), e il testo
+    // della pagina sotto la tabella scende o sale con lei (celle.js)
     if (md.items[pi].some(x => x.id === g.id)) {
-      for (let rr = 0; rr < g.rows; rr++) {
-        const ysN = gridYs(g),
-          hA = ysN.slice(1).map((y, k) => y - ysN[k]);
-        const serve = Math.max(
-          0,
-          ...cells()
-            .filter(t => rc(t)[0] === rr && !((mergeAt(g, rr, rc(t)[1])?.r1 ?? rr + 1) - rr > 1))
-            .map(t => {
-              if (!t.layout) md.relayout(t);
-              return t.y + (t.h || 0) + 2 - ysN[rr];
-            }),
-        );
-        if (serve > hA[rr] + 0.5) {
-          const d = serve - hA[rr];
-          hA[rr] = serve;
-          setRows(hA);
-          for (const t of cells()) if (rc(t)[0] > rr) t.y += d;
-        }
-      }
+      md.adattaRighe(pi, g);
+      if (Math.abs(g.y + g.h - fondo0) > 0.5) md.spingiSotto(g, fondo0);
     }
     // la barra resta: si continua dalla stessa cella (o, se è stata tolta, dalla griglia)
     if (md.items[pi].some(x => x.id === g.id))
@@ -1150,6 +1182,10 @@ export function modificaDisegno(md) {
     gridSegs,
     mergeAt,
     barraTabella,
+    cellaPdf,
+    tabellaDaPdf,
+    tabCtx,
+    tabOp,
     arrowHead,
     underOf,
     boxOfItem,

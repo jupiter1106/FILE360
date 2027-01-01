@@ -1,0 +1,21 @@
+{
+  "nome": "Tabelle e segni come in Word",
+  "quando": "2027-01-01T03:48:21+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "In Modifica, se scrivi in una cella di una tabella del PDF e il testo non ci sta, la riga si allunga mentre scrivi e il testo sotto la tabella scende, come in Word.",
+      "modifica"
+    ],
+    [
+      "nuovo",
+      "In Modifica, con il tasto destro su una cella di tabella aggiungi una riga sopra o sotto, oppure la togli. Il testo sotto la tabella si sposta da solo.",
+      "modifica"
+    ],
+    [
+      "nuovo",
+      "In Modifica evidenziati, sottolineature, riquadri e tratti di penna disegnati sul testo restano sulla loro riga: se il testo scende o passa alla pagina dopo, vanno con lui.",
+      "modifica"
+    ]
+  ]
+}
