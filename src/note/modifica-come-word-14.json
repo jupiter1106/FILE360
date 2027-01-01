@@ -4,7 +4,7 @@
   "punti": [
     [
       "nuovo",
-      "In Modifica, una tabella che non sta più nella pagina continua nella pagina dopo: le righe che non ci stanno passano di là, con in cima la riga dei titoli ripetuta. Se poi si fa posto, tornano su.",
+      "In Modifica, una tabella che non sta più nella pagina continua in quella dopo, con la riga dei titoli ripetuta in cima. Se poi si fa posto, le righe tornano su.",
       "modifica"
     ],
     [
