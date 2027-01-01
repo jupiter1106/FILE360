@@ -424,6 +424,7 @@ export const FlowPdf = (() => {
             if (b === true || b.l) pg.ops.push(['line', cx, Y, cx, Y + h, th, col]);
             if (b === true || b.r) pg.ops.push(['line', cx + c.w, Y, cx + c.w, Y + h, th, col]);
           }
+          if (t.barra && !c.x) pg.ops.push(['line', cx, Y, cx, Y + h, t.barra.w, t.barra.c]);
         }
       };
       for (const r of rows) {
@@ -470,6 +471,18 @@ export const FlowPdf = (() => {
             pg.ops.push(['line', X + x0, Y + last.h + 2, X + x0 + width, Y + last.h + 2, 0.75, b.border]);
           };
         }
+        // la riga a sinistra del paragrafo, pezzo per pezzo: continua anche quando il testo passa alla pagina dopo
+        if (b.barra) {
+          const x = x0 + Math.min(b.left || 0, (b.left || 0) + (b.first || 0), b.marker ? (b.left || 0) - (b.hang || 18) : 1e9) - b.barra.d - b.barra.w / 2;
+          for (const q of out) {
+            if (q.gap) continue;
+            const d = q.draw;
+            q.draw = (pg, X, Y) => {
+              pg.ops.push(['line', X + x, Y, X + x, Y + q.h, b.barra.w, b.barra.c]);
+              d(pg, X, Y);
+            };
+          }
+        }
         if (b.after) out.push({ h: b.after, draw: () => {}, gap: true });
         if (b.shade) {
           const body = out.filter(q => !q.gap);
@@ -494,6 +507,8 @@ export const FlowPdf = (() => {
           {
             h: h + (b.after ?? 6),
             draw: (pg, X, Y) => {
+              const s = b.barra;
+              if (s) pg.ops.push(['line', X + x0 - s.d - s.w / 2, Y, X + x0 - s.d - s.w / 2, Y + h + (b.after ?? 6), s.w, s.c]);
               if (fig) {
                 fig.bbox = [X + x0 + ax, PH - Y - h, X + x0 + ax + w, PH - Y];
                 pg.ops.push(['bdc', fig]);

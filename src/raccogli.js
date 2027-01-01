@@ -85,7 +85,7 @@ export async function startRaccogli(stage, files) {
   async function apriFile(f) {
     const doc = await comeDocumento(f),
       fp = await impronta(doc.bytes),
-      scan = lettoreScansioni(doc),
+      scan = lettoreScansioni(doc, () => viewer?.page),
       L = creaLettura(doc, { leggiScansione: p => scan.leggi(p) });
     // un file già in questa raccolta (ripresa dopo giorni) torna al suo posto
     const d = S.docs.find(x => x.fp === fp && !x.doc) || { id: ++seqDoc, cit: {} };
@@ -183,10 +183,11 @@ export async function startRaccogli(stage, files) {
     if (v) main.guarda('pagina');
     consigli();
   }
+  let attesaDopo = 0;
   async function arriva(p) {
     const d = D();
     if (!pagina || d.leggo === p) return;
-    if (modello(p)) return void (consigli(), pagina.disegna());
+    if (modello(p)) return void (consigli(), pagina.disegna(), prepara(d, p + 1));
     d.leggo = p;
     const lenta = setTimeout(
       () => vivo && d === D() && viewer.page === p && diGuida('Leggo la pagina: se è una scansione può volerci qualche secondo.', true),
@@ -206,9 +207,13 @@ export async function startRaccogli(stage, files) {
     pagina.disegna();
     guidaDetta === '' || (guidaDetta = ' ');
     consigli();
-    // quella dopo è già pronta quando si gira pagina (le scansioni no: si leggono quando si guardano)
-    if (p < d.doc.numPages)
-      setTimeout(async () => vivo && !(await (await carica('PageText')).PageText.daLeggere(d.doc.pdfjs, p + 1)) && d.L.pagina(p + 1), 400);
+    prepara(d, p + 1);
+  }
+  // la pagina dopo è già pronta quando si gira pagina, anche nelle scansioni: una sola in anticipo, e solo se si resta qui
+  function prepara(d, p) {
+    clearTimeout(attesaDopo);
+    if (p <= d.doc.numPages && !d.L.pronta(p))
+      attesaDopo = setTimeout(() => vivo && !document.hidden && d === D() && viewer.page === p - 1 && d.L.pagina(p).catch(() => {}), 400);
   }
 
   /* ---------- il foglio ---------- */
