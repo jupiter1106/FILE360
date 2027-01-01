@@ -1,3 +1,4 @@
+import { FONT_LABEL } from '../attrezzi-pdf.js';
 /* Modifica PDF: lo stato di un'apertura dello strumento, condiviso fra le sue parti */
 // tutti i campi fin dall'inizio: così V8 tiene l'oggetto in modalità veloce (aggiunti uno alla volta, tanti campi lo
 // renderebbero un dizionario, molto più lento da leggere)
@@ -301,3 +302,22 @@ export const statoModifica = () => ({
   riprendi: undefined,
   letta: undefined,
 });
+
+/* ciò che serve anche per scrivere senza la schermata (riscrivi.js). I caratteri: quelli standard ci sono da subito, quelli del documento si aggiungono pagina per pagina (docFontId) */
+export function caratteri() {
+  const FONTS = new Map();
+  for (const [fam, label] of Object.entries(FONT_LABEL))
+    FONTS.set('std:' + fam, { id: 'std:' + fam, kind: 'std', fam, bold: false, italic: false, label, name: '' });
+  return {
+    FONTS,
+    // carattere del documento dal nome sconosciuto: per le lettere che mancano nel sottoinsieme incorporato si sceglie lo
+    // standard più simile a vista (le lettere che il documento usa, disegnate col suo carattere e con i tre standard)
+    KNOWN_FONT: /courier|mono|consol|times|serif|roman|garamond|georgia|cambria|book|minion|palatino|arial|helvetica|sans|verdana|tahoma|calibri|segoe/i,
+    // ls, ws: spazio in più tra le lettere e tra le parole (punti), misurati sulle scansioni
+    STYLE_KEYS: ['f', 'b', 'i', 'u', 's', 'sz', 'c', 'oc', 'fill', 'hl', 'va', 'ls', 'ws'],
+    BULLET: /^([•·▪▫◦‣⁃∙○●■□–—-]|\(?\d{1,3}[.)]|\(?[a-z][.)]|[ivx]{1,4}[.)])$/i,
+    // livelli come la cronologia: bianchetto e forme messi PRIMA di un testo che li tocca stanno sotto quel testo (nel PDF e
+    // nell'anteprima), quelli messi dopo restano sopra. Prima il testo riscritto finiva sempre sotto tutto
+    UNDER_T: new Set(['white', 'rect', 'ellipse', 'pen', 'line', 'arrow']),
+  };
+}

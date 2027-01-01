@@ -7,8 +7,8 @@ import { PiiKit } from '../pii.js';
    altrove. Si vede la pagina con i dati ancora leggibili e, colorate, le zone che spariscono: un tocco ne toglie o ne rimette una,
    «Aggiungi una zona» ne disegna una nuova. Una parola coperta (o lasciata) in un punto si copre (o si lascia) con un tocco in tutti
    i file. I file si oscurano dopo, con le zone di qui (passi.js, oscura).
-   file: quelli da oscurare. true: guardati tutti; false: si è lasciato perdere */
-export async function controlla(file) {
+   file: quelli da oscurare; qui: è il documento aperto. true: guardati tutti; false: si è lasciato perdere */
+export async function controlla(file, { qui = false } = {}) {
   // le pagine con delle zone; se in un file non c'è niente, tutte: magari i dati ci sono e non li ho riconosciuti
   const voci = file.flatMap(f => {
     const { aree } = f.oscurato,
@@ -16,9 +16,9 @@ export async function controlla(file) {
     return (con.length ? con : aree.map((_, i) => i)).map(i => ({ f, i, con: con.length }));
   });
   for (;;) {
-    if (await finestra(file, voci)) return true;
+    if (await finestra(file, voci, qui)) return true;
     // chiusa per sbaglio: il lavoro fatto non si perde
-    if (await lascia()) return false;
+    if (await lascia(qui)) return false;
   }
 }
 /* la stessa scritta altrove. testo(f, i): le parole di una pagina, da ciò che si è già letto (null: scansione non letta) */
@@ -39,13 +39,13 @@ const viaDi = ({ oscurato: o }, i) => {
 };
 const nuovoId = aree => Math.max(0, ...aree.flat().map(b => b.id || 0)) + 1;
 const corta = t => (t.length > 40 ? t.slice(0, 38) + '…' : t);
-const lascia = () =>
+const lascia = qui =>
   new Promise(res => {
     let via = false;
     const m = modal(
       [
-        h('h3', {}, 'Lasci perdere questi PDF?'),
-        h('p', {}, 'Non li hai ancora scaricati: per riaverli dovresti rifare i passaggi.'),
+        h('h3', {}, qui ? 'Lasci perdere la ricetta?' : 'Lasci perdere questi PDF?'),
+        h('p', {}, qui ? 'Il documento torna com’era prima di applicarla.' : 'Non li hai ancora scaricati: per riaverli dovresti rifare i passaggi.'),
         h(
           'div',
           { class: 'row', style: { justifyContent: 'flex-end', flexWrap: 'wrap' } },
@@ -57,7 +57,7 @@ const lascia = () =>
     );
   });
 
-function finestra(file, voci) {
+function finestra(file, voci, qui) {
   return new Promise(res => {
     let finito = false,
       n = Math.max(
@@ -103,7 +103,7 @@ function finestra(file, voci) {
       bene = h('button', { type: 'button', class: 'btn primary', onclick: () => avanti() }, ic('check', 16), h('span')),
       m = modal(
         [
-          h('h3', {}, 'Ricontrolla prima di scaricare'),
+          h('h3', {}, qui ? 'Ricontrolla prima di oscurare' : 'Ricontrolla prima di scaricare'),
           dove,
           che,
           avviso,

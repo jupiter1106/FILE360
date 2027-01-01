@@ -7,6 +7,7 @@ import { coloraBordi, doveParole, giaDisegnato, tabelleColorate, trovaFondi } fr
 import { lineeLibere, trovaLinee } from './linee.js';
 import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
+import { pallini } from './pallini.js';
 import { cambiFondo, filetti, tabelleLibere, tabelleRigate, tintaPiena, vestiCelle } from './tabelle-libere.js';
 import { annotaColori, coloreScritto, coloreVero, senzaTinte, staccaZona, suScuro, trovaGrafici, trovaRiquadri, zoneFoto } from './zone.js';
 import { pdfDocument, pdfjsLib } from '../librerie.js';
@@ -277,9 +278,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   let fontOf = () => ({});
   var scanned = false,
     plain = false,
-    foto = [];
+    foto = [],
+    disegni = null;
   try {
-    const ops = await pg.getOperatorList(),
+    const ops = (disegni = await pg.getOperatorList()),
       O = pdfjsLib.OPS;
     foto = zoneFoto(ops, vp);
     let nImg = 0,
@@ -430,6 +432,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       return { x0: r.x0, x1: r.x1, top: r.base - r.size * 0.85, bottom: r.base + r.size * 0.25, base: r.base, size: Math.round(r.size * 2) / 2, words };
     })
     .filter(l => l.words.length);
+  if (disegni && !scanned && !plain) pallini(lines, disegni, vp);
   // collegamenti del PDF: le parole sotto un collegamento lo portano nel documento Word
   const annots = await pg.getAnnotations().catch(() => []);
   // commenti, evidenziazioni, campi: si vedono solo nel disegno della pagina

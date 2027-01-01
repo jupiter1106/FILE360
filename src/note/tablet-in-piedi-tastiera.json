@@ -1,0 +1,33 @@
+{
+  "nome": "In piedi e senza mouse",
+  "quando": "2027-01-01T04:56:56+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Con il tablet in piedi la pagina è larga quanto lo schermo: prima, in Filigrana e Numeri di pagina, ne occupava un quinto.",
+      [
+        "filigrana",
+        "numeri",
+        "oscura",
+        "misure"
+      ]
+    ],
+    [
+      "meglio",
+      "Con il tablet in piedi Word, Excel e PowerPoint hanno due linguette: la pagina del PDF e il risultato, ognuno a tutto schermo.",
+      [
+        "word",
+        "excel",
+        "pdfppt"
+      ]
+    ],
+    [
+      "nuovo",
+      "Con la sola tastiera: aperto uno strumento premi Tab e Invio su «Vai alle scelte» per arrivare subito alle opzioni."
+    ],
+    [
+      "meglio",
+      "Con la tastiera il menu degli strumenti e le pagine in piccolo si scorrono con le frecce, senza passarli uno a uno."
+    ]
+  ]
+}

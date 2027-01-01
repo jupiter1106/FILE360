@@ -51,9 +51,11 @@ function leggi(v, k = '') {
 }
 
 /* ---------- che cosa c'è dentro di chi l'ha fatta ---------- */
-const corta = t => (t.length > 60 ? t.slice(0, 58) + '…' : t).replace(/\s+/g, ' ').trim();
-export function parole(r, l, STEPS) {
+const breve = t => (t.length > 60 ? t.slice(0, 58) + '…' : t).replace(/\s+/g, ' ').trim();
+// intere: senza accorciare quelle lunghe
+export function parole(r, l, STEPS, intere = false) {
   const out = [],
+    corta = t => (intere ? t : breve(t)),
     metti = (dove, t) => {
       t = String(t ?? '');
       // (i segnaposto non sono parole)
@@ -61,8 +63,10 @@ export function parole(r, l, STEPS) {
     },
     immagini = (dove, n) => n && out.push({ dove, t: plural(n, 'immagine', 'immagini'), immagine: true });
   if (r.nomi && r.nomi !== DI_SOLITO) metti('Nome dei PDF', r.nomi);
+  if (!intere) for (const c of r.chiedi || []) if (c.nome) metti('La domanda prima di partire', c.nome);
   for (const { id, p } of r.fatti ? [] : r.steps)
-    for (const k of ['text', 'pattern', 'format', 'name']) if (typeof p?.[k] === 'string' && p[k] !== STEPS[id]?.def[k]) metti(STEPS[id].label, p[k]);
+    for (const k of ['text', 'pattern', 'format', 'name'])
+      if (typeof p?.[k] === 'string' && (intere || p[k] !== STEPS[id]?.def[k])) metti(STEPS[id].label, p[k]);
   for (const { tipo, label, dati } of l || []) {
     if (tipo === 'oscura') for (const t of dati.parole) metti('Oscura', t);
     else if (tipo === 'scelte') {
@@ -123,7 +127,14 @@ export async function esporta(r) {
             class: 'btn primary',
             onclick: async () => {
               try {
-                const dati = { file360: 'ricetta', v: VERSIONE, name: r.name, nomi: r.nomi, ...(l ? { passi: await scrivi(l) } : { steps: r.steps }) };
+                const dati = {
+                  file360: 'ricetta',
+                  v: VERSIONE,
+                  name: r.name,
+                  nomi: r.nomi,
+                  chiedi: r.chiedi?.map(({ parola, nome }) => ({ parola, nome })),
+                  ...(l ? { passi: await scrivi(l) } : { steps: r.steps }),
+                };
                 await download(new TextEncoder().encode(JSON.stringify(dati)), nomeFile(r.name), 'application/octet-stream');
                 m.close();
               } catch (e) {
@@ -191,14 +202,18 @@ export async function importa(file) {
     }
     const nomi = R.list().map(r => r.name),
       base = d.name.trim().slice(0, 60) || 'Ricetta',
-      modello = typeof d.nomi === 'string' ? d.nomi.slice(0, 120) : undefined;
+      modello = typeof d.nomi === 'string' ? d.nomi.slice(0, 120) : undefined,
+      chiedi = (Array.isArray(d.chiedi) ? d.chiedi : [])
+        .filter(c => typeof c?.parola === 'string' && c.parola.trim())
+        .slice(0, 5)
+        .map(c => ({ parola: c.parola.slice(0, 120), nome: String(c.nome || '').slice(0, 60) }));
     let name = base;
     for (let n = 2; nomi.includes(name); n++) name = `${base.slice(0, 55)} (${n})`;
     let r;
     if (l) {
       const { salvaRicetta } = await carica('salvaRicetta');
-      r = await salvaRicetta({ name, nomi: modello, fatti: nomiDi(l) }, l);
-    } else r = R.save({ name, steps });
+      r = await salvaRicetta({ name, nomi: modello, chiedi, fatti: nomiDi(l) }, l);
+    } else r = R.save({ name, steps, chiedi });
     toast(`Ricetta «${r.name}» aggiunta: è pronta per i tuoi file`);
     return r;
   } catch (e) {
