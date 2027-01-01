@@ -36,7 +36,11 @@ function salta(testa, ws) {
     if (opz?.getClientRects().length && !ws.hasAttribute('data-opz-su')) opz.click();
     requestAnimationFrame(() => prima()?.focus());
   };
-  const b = h('button', { type: 'button', class: 'btn sm sl-salta sr-only', onclick: vai }, 'Vai alle scelte');
+  const b = h(
+    'button',
+    { type: 'button', class: 'btn sm sl-salta sr-only', title: 'Porta alla prima scelta di questo strumento', onclick: vai },
+    'Vai alle scelte',
+  );
   // si vede solo quando il fuoco è qui
   b.onfocus = b.onblur = e => b.classList.toggle('sr-only', e.type === 'blur');
   testa.querySelector('.th-text')?.after(b);
