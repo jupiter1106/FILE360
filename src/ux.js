@@ -571,8 +571,6 @@ export function parti() {
         console.warn(e);
       }
     }, 1200);
-    // pagina lasciata ferma: dopo qualche secondo si fermano anche le animazioni
-    setTimeout(() => carica('Quiete').catch(() => {}), 5000);
     // rete dello studio: se questo computer ne fa parte, resta raggiungibile dai colleghi finché file360 è aperto
     setTimeout(() => {
       try {

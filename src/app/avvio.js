@@ -189,6 +189,7 @@ carica.inSottofondo = () => {
   const passo = () => {
     if (k >= SOTTOFONDO.length) {
       mettiStili();
+      carica('Quiete').catch(() => {}); // la pagina lasciata ferma: conta da quando tutto il resto è pronto
       return poi();
     }
     avanti();

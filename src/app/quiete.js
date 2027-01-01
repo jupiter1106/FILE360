@@ -1,4 +1,4 @@
-import { scenePausa } from './orbita-ill.js';
+import { Moduli } from './avvio.js';
 import { BgFlow } from '../ux.js';
 /* ---------- Pagina ferma, computer fermo ----------
    Dopo un po' che nessuno tocca niente si fermano logo, orbita, scene, sfondo e filmato «Come funziona»: una pagina lasciata
@@ -24,12 +24,12 @@ export const Quiete = (() => {
     if (!quieta) {
       quieta = true;
       BgFlow.pausa(true);
-      scenePausa(true);
+      Moduli.scenePausa?.(true); // orbita-ill.js, se la home l'ha già chiesto
     }
     tutti('.logo-live:not(.l-ferma)', el => segna(el, 'l-ferma'));
     tutti('.orb-blob:not(.o-ferma)', el => segna(el, 'o-ferma'));
     tutti('.orb-persp:not(.o-ferma)', el => {
-      el.verso?.(0, 1600); // frena dolcemente, come al passaggio del mouse
+      el.fermo?.(true); // in un colpo: frenare piano rifaceva lo stile a ogni fotogramma (264 ms di lavoro), e gira così lenta che non si nota
       segna(el, 'o-ferma');
     });
   }
@@ -53,14 +53,13 @@ export const Quiete = (() => {
     if (quieta) {
       quieta = false;
       BgFlow.pausa(false);
-      scenePausa(false);
+      Moduli.scenePausa?.(false);
     }
     for (const el of fermi) {
       if (el.closest('.riposo')) continue; // la home messa da parte: riparte quando torna
       fermi.delete(el);
       el.classList.remove(...CLASSI);
-      // con il mouse o il fuoco su una voce l'orbita resta ferma: riparte quando se ne va
-      if (el.verso && !el.querySelector('.orb-pill:hover, .orb-pill:focus')) el.verso(1, 1100);
+      el.fermo?.(false); // (con il mouse su una voce resta ferma: riparte quando se ne va)
     }
   }
   // il movimento del mouse fa ripartire subito; un tocco o un tasto poco dopo, così la risposta al gesto non aspetta
