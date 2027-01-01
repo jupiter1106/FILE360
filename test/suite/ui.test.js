@@ -3382,23 +3382,59 @@ test('telefono in piedi: Misure e Copia conforme mostrano la pagina larga; in Mi
   }
 });
 // tablet di traverso, da toccare: la pagina ha almeno il 35% dello schermo e comincia entro 240 px, e nessun comando resta fuori
-const tablet = (w, h) => async b => {
-  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']); const male = [];
-  for (const id of ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'firme', 'conforme', 'misure']) {
+const paginaGrande = async (page, ids, almeno, entro) => {
+  const male = [];
+  for (const id of ids) {
     await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id); await page.waitForTimeout(300); const misura = () => page.evaluate(() => {
       const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect()), c = q('.tool .ws-main canvas').sort((x, y) => y.width * y.height - x.width * x.height)[0], v = q('.tool .ws-main .v-scroll')[0]; if (!c || !v) return { area: 0, da: 999, fuori: [] };
       const su = Math.max(c.top, v.top), giu = Math.min(c.bottom, v.bottom, innerHeight), lar = Math.min(c.right, v.right) - Math.max(c.left, v.left); const scorre = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX + getComputedStyle(x).overflowY)) return true; return false; };
-      const fuori = [...document.querySelectorAll('.tool button, .tool select, .tool input')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1); }).map(e => (e.title || e.innerText || e.className).slice(0, 30));
+      const fuori = [...document.querySelectorAll('.tool button, .tool select, .tool input')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !scorre(e)).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1 || (innerWidth > 980 && r.bottom > innerHeight + 1)); }).map(e => (e.title || e.innerText || e.className).slice(0, 30));
       return { area: Math.round((giu - su) * lar / innerWidth / innerHeight * 100), da: Math.round(su), fuori }; });
-    let m; if (!(await diventa(async () => (m = await misura(), m.area >= 35 && m.da <= 240 && !m.fuori.length)))) male.push(id + ' ' + JSON.stringify(m));
+    let m; if (!(await diventa(async () => (m = await misura(), m.area >= almeno && m.da <= entro && !m.fuori.length)))) male.push(id + ' ' + JSON.stringify(m));
   }
-  ok(!male.length, male.join(' | ')); await page.evaluate(() => file360.Flow.go('annota')); const num = page.locator('.tool .v-pageno[role="button"]').filter({ visible: true }); ok(await diventa(async () => await num.count() === 1), 'il numero della pagina non si può toccare'); ok(await num.getAttribute('aria-expanded') === 'false', 'le miniature partono chiuse');
+  ok(!male.length, male.join(' | '));
+};
+const tablet = (w, h) => async b => {
+  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']);
+  await paginaGrande(page, ['modifica', 'annota', 'moduli', 'oscura', 'numeri', 'filigrana', 'firme', 'conforme', 'misure'], 35, 240); await page.evaluate(() => file360.Flow.go('annota')); const num = page.locator('.tool .v-pageno[role="button"]').filter({ visible: true }); ok(await diventa(async () => await num.count() === 1), 'il numero della pagina non si può toccare'); ok(await num.getAttribute('aria-expanded') === 'false', 'le miniature partono chiuse');
   await num.tap(); ok(await diventa(() => page.locator('.tool .v-thumbs').isVisible()), 'toccando il numero della pagina le miniature non si aprono'); await num.tap(); ok(await diventa(async () => !(await page.locator('.tool .v-thumbs').isVisible())), 'le miniature non si richiudono');
   await page.locator('.db-more').tap(); ok(await diventa(async () => /preferiti/i.test(await page.locator('.pm-list').innerText()) && /Segnala un problema/.test(await page.locator('.pm-list').innerText())), 'in «⋯» mancano i preferiti o la segnalazione'); await page.keyboard.press('Escape');
   await page.locator('.topbar .menu-btn').tap(); ok(await diventa(() => page.locator('#drawer').isVisible()), 'il menu di file360 non si apre'); ok(!page.errs.length, page.errs.join(' | '));
 };
 test('tablet di traverso (1024×768): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1024, 768));
 test('tablet di traverso (1180×820): la pagina ha almeno il 35% dello schermo in 9 strumenti e ogni comando è a portata', tablet(1180, 820));
+// tablet in piedi: la pagina ha almeno il 40% dello schermo; il risultato di Word, Excel e PowerPoint e le scelte sono a un tocco
+const inPiedi = (w, h) => async b => {
+  const { page } = await open(b, 'ipad'); await page.setViewportSize({ width: w, height: h }); await openTool(page, 'modifica', ['contratto.pdf']);
+  await paginaGrande(page, ['oscura', 'numeri', 'filigrana', 'misure', 'word', 'excel', 'pdfppt'], 40, 300); const male = [];
+  for (const id of ['word', 'excel', 'pdfppt']) {
+    await page.evaluate(i => file360.Flow.go(i), id); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id); await diventa(async () => await page.locator('.tool .xl-ling[data-k="foglio"]').count() === 1 && await page.locator('.tool .sl-opz').isVisible(), 8000); await page.locator('.tool .xl-ling[data-k="foglio"]').tap();
+    if (!(await diventa(() => page.evaluate(() => { const r = document.querySelector('.tool .xl-right'); return getComputedStyle(r).visibility === 'visible' && r.getBoundingClientRect().width > innerWidth * 0.9; }), 8000))) male.push(id + ': il risultato non prende lo schermo');
+    await page.locator('.tool .sl-opz').tap(); if (!(await diventa(() => page.evaluate(() => document.querySelector('.ws[data-opz-su] .side-scroll')?.getBoundingClientRect().height > 100), 8000))) male.push(id + ': le opzioni non si aprono'); await page.keyboard.press('Escape');
+  }
+  // il numero che si sta mettendo in fondo alla pagina si vede
+  await page.evaluate(() => file360.Flow.go('numeri')); if (!(await diventa(() => page.evaluate(() => { const s = document.querySelector('.tool .v-scroll')?.getBoundingClientRect(), c = document.querySelector('.tool .v-page')?.getBoundingClientRect(); return c && c.height > s.height && c.bottom <= s.bottom + 1; }), 8000))) male.push('numeri: il fondo della pagina non è in vista');
+  ok(!male.length, male.join(' | ')); ok(!page.errs.length, page.errs.join(' | '));
+};
+test('tablet in piedi (768×1024): la pagina ha almeno il 40% dello schermo in 7 strumenti, risultato e scelte a un tocco', inPiedi(768, 1024));
+test('tablet in piedi (820×1180): la pagina ha almeno il 40% dello schermo in 7 strumenti, risultato e scelte a un tocco', inPiedi(820, 1180));
+test('sola tastiera: scelto uno strumento dal menu, un Tab e Invio portano alla prima scelta; il menu e le pagine in piccolo sono una tappa sola', async b => {
+  const { page } = await open(b, 'desk1280'); await openTool(page, 'modifica', ['contratto.pdf']); const male = [], fuoco = f => page.evaluate(f);
+  for (const id of ['annota', 'oscura', 'numeri', 'comprimi', 'word', 'firme', 'ordina', 'moduli', 'filigrana', 'modifica']) {
+    await page.locator(`.sl-voce[data-id="${id}"]`).focus(); await page.keyboard.press('Enter'); await page.waitForFunction(i => location.hash === '#' + i && document.querySelectorAll('.tool').length === 1, id);
+    if (!(await diventa(() => fuoco(() => document.activeElement.matches('.tool h1') && !!document.querySelector('.tool .sl-salta')), 15000))) { male.push(id + ': il fuoco non è sul titolo'); continue; }
+    let n = 0; while (n < 10 && !(await fuoco(() => document.activeElement.matches('.sl-salta')))) { await page.keyboard.press('Tab'); n++; }
+    if (!(await fuoco(() => document.activeElement.matches('.sl-salta') && document.activeElement.getBoundingClientRect().width > 80))) { male.push(id + ': «Vai alle scelte» non si vede'); continue; }
+    await page.keyboard.press('Enter'); if (!(await diventa(() => fuoco(() => !!document.activeElement.closest('.tool .side')), 5000))) male.push(`${id}: dopo ${n} Tab e Invio il fuoco non è nelle scelte`);
+    const tappe = await fuoco(() => [document.querySelectorAll('.sl-voce[tabindex="0"]').length, document.querySelector('.sl-voce[tabindex="0"]')?.ariaCurrent]); if (tappe[0] !== 1 || tappe[1] !== 'page') male.push(id + ': tappe nel menu ' + tappe);
+  }
+  ok(!male.length, male.join(' | ')); const voce = () => fuoco(() => document.activeElement.dataset.id);
+  await page.locator('.sl-voce[tabindex="0"]').focus(); await page.keyboard.press('ArrowDown'); const dopo = await voce(); await page.keyboard.press('ArrowUp'); ok(await voce() === 'modifica' && dopo && dopo !== 'modifica', 'le frecce nel menu: ' + dopo + ', ' + await voce());
+  await page.keyboard.press('End'); const ultima = await voce(); await page.keyboard.press('ArrowDown'); ok(ultima !== await voce() && await voce() === await fuoco(() => document.querySelector('.sl-voce').dataset.id), 'dall’ultima voce non si torna alla prima');
+  await page.evaluate(() => file360.Flow.go('numeri')); await page.waitForFunction(() => location.hash === '#numeri' && document.querySelectorAll('.tool .v-th').length === 3); await page.locator('.sl-m-input').fill('filigrana'); await page.keyboard.press('ArrowDown'); ok(await voce() === 'filigrana', 'dalla ricerca alla prima voce: ' + await voce());
+  ok(await page.locator('.v-th[tabindex="0"]').count() === 1, 'le pagine in piccolo sono più tappe'); await page.locator('.v-th[tabindex="0"]').focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  ok(await diventa(async () => await page.locator('.v-pageno').innerText() === '3 / 3' && await fuoco(() => document.activeElement.matches('.v-th.on[tabindex="0"]'))), 'le frecce non cambiano pagina'); ok(!page.errs.length, page.errs.join(' | '));
+});
 // accessibilità: ogni sezione con un documento aperto, chiaro e scuro, senza neanche una segnalazione di axe
 const accessibile = (v, w, h, k) => async b => {
   const { page } = await open(b, v); await page.setViewportSize({ width: w, height: h }); await page.locator('.wb-input').setInputFiles(fx('contratto.pdf')); await page.waitForSelector('.sl-vedi .v-canvas'); await page.evaluate(() => file360.Flow.go('visore')); await page.addScriptTag({ content: require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') });

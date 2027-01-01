@@ -738,7 +738,7 @@ export async function startRaccogli(stage, files) {
     scorri,
     ripasso.el,
   ];
-  const main = affianca(viewer, destra, ['textedit', 'Documento']);
+  const main = affianca(viewer, destra, ['textedit', 'Documento'], true);
   main.classList.add('rg-main');
   main.querySelector('.xl-left .xl-head b').textContent = primo.nome;
   const pillola = h('button', { type: 'button', class: 'rg-pillola', hidden: true, onclick: () => mettiVedo(true) });

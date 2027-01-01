@@ -1227,7 +1227,6 @@ export const Orbita = (() => {
     casa.querySelectorAll('.orb-il').forEach(el => {
       io?.unobserve(el);
       ro?.unobserve(el);
-      Moduli.lasciaScena?.(el); // e le scene restano come sono: cambiarle adesso rifaceva lo stile di tutte all'apertura
     });
     casa.querySelectorAll('.orb-persp').forEach(el => {
       vista?.unobserve(el);
@@ -1239,7 +1238,7 @@ export const Orbita = (() => {
   function ritorna(casa) {
     requestAnimationFrame(() => {
       osserva(casa);
-      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => (ro?.observe(el), Moduli.seguiScena?.(el)));
+      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => ro?.observe(el));
       casa.querySelectorAll('.orb-persp').forEach(el => el.io?.observe(el));
     });
     const vecchio = casa.querySelector('#orb-top'),
