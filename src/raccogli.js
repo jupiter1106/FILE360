@@ -66,7 +66,7 @@ export async function startRaccogli(stage, files) {
     modo: '',
     lampo: 0,
     vedo: scelte.vedo !== false,
-    opz: { ordine: 'testo', titoli: true, fonti: true, bordi: true, tagli: true, note: true, modo: 'pagina', ...scelte.opz },
+    opz: { ordine: 'testo', titoli: true, fonti: true, bordi: true, tagli: true, note: true, scritte: false, modo: 'pagina', ...scelte.opz },
     nomi: COLORI.map((c, i) => nomiSuoi?.[i] || c.nome),
     messi: {}, // titoli messi da soli: chiave → testo
     tolti: [], // titoli cancellati dalla persona
@@ -564,8 +564,19 @@ export async function startRaccogli(stage, files) {
       intera = q[2] - q[0] > viewer.vw * 0.97 && q[3] - q[1] > viewer.vh * 0.97;
     const x = { d: d.id, c, k: 'r', nome: did || `${nomeImg}, pagina ${p}`, did, pz: [{ p, q, img }], pos: [p, intera ? -1 : postoDi(d.L.pronta(p), q)] };
     nuova(x, blocchiDi(x), { muta });
-    if (!muta && nomeImg === 'Ritaglio' && righeDi(x))
-      toastActions('Ritaglio aggiunto. Ci sono righe e colonne:', [['Fanne una tabella', () => S.it.includes(x) && comeTabella(x, true)]], 8000);
+    await cercaScritte(x);
+    if (!vivo || !S.it.includes(x)) return x;
+    if (S.opz.scritte && x.scritte.length) conTesto(x, true, muta);
+    if (muta) return x;
+    const c1 = fn => () => S.it.includes(x) && fn(x, true),
+      tab = nomeImg === 'Ritaglio' ? righeDi(x) : x.tavola,
+      agg = !!x.scritte.length && !x.conTesto;
+    if (tab || agg)
+      toastActions(
+        tab ? 'Dentro ci sono righe e colonne:' : 'Nell’immagine c’è del testo:',
+        [tab && ['Fanne una tabella', c1(comeTabella)], agg && ['Aggiungi il testo', c1(conTesto)]].filter(Boolean),
+        8000,
+      );
     return x;
   }
   async function togli(x) {
@@ -596,13 +607,34 @@ export async function startRaccogli(stage, files) {
   // un ritaglio con righe e colonne può diventare una tabella vera, e tornare immagine
   const righeDi = x => {
     const m = modello(x.pz[0].p, x.d);
-    return m && griglia(m, x.pz[0].q);
+    return (m && griglia(m, x.pz[0].q)) || x.tavola;
   };
   function comeTabella(x, si) {
     chiudiScritto();
     x.righe = si ? righeDi(x) : null;
     const vecchi = nodi(x.id);
     if (vecchi[0]) rifai(x, vecchi);
+    storia.registra();
+    aggiorna();
+    mostraNelFoglio(x.id);
+  }
+  async function cercaScritte(x) {
+    if (x.scritte) return;
+    const { p, q } = x.pz[0],
+      r = await D(x.d)
+        .L.scritteIn(p, q)
+        .catch(() => null);
+    Object.assign(x, { scritte: r?.testi || [], tavola: r?.tavola || null });
+  }
+  // il testo che sta dentro l'immagine, in piccolo sotto di lei: si cerca, si copia e si corregge come il resto
+  async function conTesto(x, si, muta = false) {
+    chiudiScritto();
+    await cercaScritte(x);
+    if (si && !x.scritte.length) return toast('In questa immagine non c’è testo da aggiungere');
+    x.conTesto = si;
+    const vecchi = nodi(x.id);
+    if (vecchi[0]) rifai(x, vecchi);
+    if (muta) return;
     storia.registra();
     aggiorna();
     mostraNelFoglio(x.id);
@@ -672,6 +704,9 @@ export async function startRaccogli(stage, files) {
         }),
         x.k === 'r' && (x.righe || righeDi(x))
           ? azione(() => comeTabella(x, !x.righe), ic(x.righe ? 'image' : 'table', 17), x.righe ? 'Come immagine' : 'Come tabella')
+          : null,
+        x.k === 'r' && !x.righe && x.scritte?.length !== 0
+          ? azione(() => conTesto(x, !x.conTesto), ic('textedit', 17), x.conTesto ? 'Senza il suo testo' : 'Con il suo testo')
           : null,
         azione(() => vaiFoglio(x.id), ic('textedit', 17), 'Nel documento'),
         azione(() => togli(x), ic('trash', 17), 'Togli'),

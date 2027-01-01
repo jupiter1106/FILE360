@@ -1,5 +1,6 @@
 import { carica } from '../app/avvio.js';
 import { librerie, pdfjsLib } from '../app/librerie.js';
+import { scritteDi } from './scritte.js';
 /* Evidenzia e raccogli · la pagina come parole che si possono prendere
    La pagina la legge la stessa conversione di «PDF in Word» (docx-out): righe ricomposte in capoversi, elenchi, titoli, colonne in
    ordine di lettura, tabelle con le loro celle, figure. Qui ogni parola tiene il riquadro che ha sulla pagina (q, in punti).
@@ -389,10 +390,27 @@ export function creaLettura(doc, { leggiScansione, cresciuta = () => {} }) {
     if (!tc.items.some(i => i.str?.trim())) return piena;
     const presto = await Promise.race([piena, new Promise(r => setTimeout(r, 1500))]);
     if (presto) return presto;
-    const { DocxOut } = await carica('DocxOut'),
-      bozza = modello(await DocxOut.fromPdfPage(doc.pdfjs, n, { testo: tc }), DocxOut.layoutPage, { p: n, spezzata: DocxOut.spezzata });
+    const bozza = await soloTesto(n, tc);
     if (!bozza.parole.length) return piena;
     return cresce(n, bozza, piena);
+  }
+  // la pagina dal solo testo del PDF, anche quello che sta dentro le figure
+  async function soloTesto(n, tc) {
+    const { DocxOut } = await carica('DocxOut');
+    return modello(await DocxOut.fromPdfPage(doc.pdfjs, n, { testo: tc }), DocxOut.layoutPage, { p: n, spezzata: DocxOut.spezzata });
+  }
+  /* le scritte dentro un riquadro della pagina: capoversi interi e, insieme, le etichette corte di un disegno o di un grafico;
+     tavola: righe e colonne, se dentro c'è una tabella */
+  async function scritteIn(n, q) {
+    const tc = await contenuto(n).finally(() => testi.delete(n));
+    let m = await soloTesto(n, tc);
+    const dentro = w => (w.q[0] + w.q[2]) / 2 > q[0] && (w.q[0] + w.q[2]) / 2 < q[2] && (w.q[1] + w.q[3]) / 2 > q[1] && (w.q[1] + w.q[3]) / 2 < q[3];
+    if (!m.parole.some(dentro)) m = pronte.get(n) || m; // una scansione: valgono le parole lette con l'OCR
+    const righe = griglia(m, q);
+    return {
+      testi: scritteDi(m.parole.filter(dentro)),
+      tavola: righe?.length >= 3 && righe.filter(r => r.filter(Boolean).length >= 2).length >= righe.length * 0.6 ? righe : null,
+    };
   }
   // un modello parziale, che lascia il posto a quello intero appena è pronto
   function cresce(n, m, intera) {
@@ -545,6 +563,7 @@ export function creaLettura(doc, { leggiScansione, cresciuta = () => {} }) {
   }
   return {
     pagina,
+    scritteIn,
     // con anche le scritte delle foto: per le ricerche e per le pagine preparate in anticipo
     async completa(n) {
       const m = await pagina(n);

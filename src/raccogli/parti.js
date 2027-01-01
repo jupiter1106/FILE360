@@ -3,6 +3,7 @@ import { testo } from './lettura.js';
 /* Evidenzia e raccogli · dalle parole evidenziate ai blocchi del documento (capoversi, elenchi, tabelle, figure)
    Una parte raccolta: { id, d, c, k: 't' testo | 'r' ritaglio, pz: [{ p, a, z, qs }] | [{ p, q, img }], sez }
    d è il file (1, 2…), c il colore; un testo che continua nella pagina dopo ha due pezzi.
+   scritte: le parole che stanno dentro un ritaglio; con conTesto si vedono sotto l'immagine.
    nota: la parte è la nota a piè di pagina della parte con questo numero. */
 export const COLORI = [
   { nome: 'Importante', tinta: '#FFE14D' },
@@ -139,6 +140,7 @@ export function blocchiDi(x, modello, { tagli = true } = {}) {
         h('img', { 'data-img': x.pz[0].img, alt: x.nome || 'Ritaglio della pagina', draggable: false }),
         x.did ? h('figcaption', {}, x.did) : null,
       ),
+      ...(x.conTesto ? x.scritte : []).map(t => h('p', { 'data-nota': '' }, t)),
     ];
   const out = [],
     parole = x.pz.reduce((n, z) => n + z.z - z.a + 1, 0);
