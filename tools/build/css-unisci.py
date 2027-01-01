@@ -14,7 +14,8 @@ Si procede a giri: in un giro ogni regola cambia al più una volta e una regola 
 
 Uso: python3 tools/build/css-unisci.py              (dice quante regole unirebbe, per file)
      python3 tools/build/css-unisci.py --scrivi     (unisce)
-     python3 tools/build/css-unisci.py --controlla  (esce con 1 se resta qualcosa da unire)"""
+     python3 tools/build/css-unisci.py --controlla  (esce con 1 se resta qualcosa da unire)
+     … --provate cartella elenco.json              (stesso elemento verificato dalle prove, vedi coppie_provate)"""
 import re, sys, pathlib, importlib.util, collections
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -200,9 +201,34 @@ def giro(t):
     return t, n
 
 
+def coppie_provate(cartella, elenco):
+    """«Stesso elemento possibile» verificato dalle prove: elenco = coppie di selettori [a, b] (json), cartella = quanto
+    hanno scritto le prove lanciate con COPERTURA_CSS=cartella COPERTURA_COPPIE=elenco (test/lib.js: «@coppia i» se una
+    pagina ha avuto un elemento trovato da entrambi). Le coppie mai trovate insieme non bloccano più; le altre, e quelle
+    non in elenco, restano alla stima larga (parole sulla stessa riga). Vale per gli stati che le prove attraversano:
+    dopo, confrontare lo stile calcolato delle pagine prima e dopo."""
+    import json
+    global stesso_elemento
+    tutte = [tuple(x) for x in json.loads(pathlib.Path(elenco).read_text())]
+    insieme, visti = set(), set()
+    # un selettore che le prove non hanno mai visto trovare qualcosa non dice nulla: la sua coppia resta alla stima larga
+    N = lambda x: re.sub(r'\s*([>+~,])\s*', r'\1', re.sub(r'\s+', ' ', x.strip())).replace('"', "'")
+    for f in pathlib.Path(cartella).glob('*.json'):
+        for x in json.loads(f.read_text()):
+            if x.startswith('@coppia '): insieme.add(int(x[8:]))
+            elif not x.startswith('@'): visti.add(N(x))
+    mai = {c for i, c in enumerate(tutte) if i not in insieme and N(c[0]) in visti and N(c[1]) in visti}
+    largo = stesso_elemento
+    stesso_elemento = lambda a, b: False if (a, b) in mai or (b, a) in mai else largo(a, b)
+    return len(tutte), len(insieme), len(mai)
+
+
 def main():
     global INS
     INS = vicini()
+    if '--provate' in sys.argv:
+        i = sys.argv.index('--provate')
+        print('coppie provate / trovate insieme / mai insieme (viste entrambe): %d / %d / %d' % coppie_provate(sys.argv[i + 1], sys.argv[i + 2]))
     scrivi = '--scrivi' in sys.argv
     tot = 0
     for f in file_css():
