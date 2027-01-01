@@ -77,6 +77,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     });
     ok(r.n >= 51 && r.spazi.length === 1 && r.spazi[0] >= 4 && !r.piccole.length, JSON.stringify(r)); await ctx.close();
   });
+  await prova('telefono: sotto «I più usati» un puntino per scheda, quello allungato segue lo scorrimento fino all’ultima; sul computer non c’è', async () => {
+    const { page, ctx } = await L.open(b, 'iphoneSE');
+    const leggi = () => page.evaluate(() => { const r = e => e.getBoundingClientRect(), p = r(document.querySelector('.orb-punti')), q = r(document.querySelector('.orb-qui')), f = r(document.querySelector('#orb-top .orb-bento')), n = document.querySelectorAll('#orb-top .orb-bento > *').length; return { n, passo: Math.round((q.left - p.left - 2) / 12), posti: Math.round((p.width - 6) / 12), sotto: p.top >= f.bottom && r(document.querySelector('#orb-tutti h2')).top - p.bottom >= 12 }; });
+    const vai = async (k, passo) => { await page.evaluate(k => { const f = document.querySelector('#orb-top .orb-bento'); f.scrollLeft = (f.scrollWidth - f.clientWidth) * k; }, k); await page.waitForFunction(x => Math.abs(document.querySelector('.orb-qui').getBoundingClientRect().left - document.querySelector('.orb-punti').getBoundingClientRect().left - 2 - x * 12) < .5, passo, { timeout: 5000 }); };
+    let r; for (let i = 0; i < 40 && !(r = await leggi()).sotto; i++) await page.waitForTimeout(100); // il titolo sotto entra con un movimento
+    ok(r.n === 8 && r.posti === 8 && r.passo === 0 && r.sotto, JSON.stringify(r));
+    await vai(1, 7); await vai(0, 0); await ctx.close();
+    const { page: d, ctx: c2 } = await L.open(b, 'desk1440'); ok(await d.evaluate(() => document.querySelector('.orb-punti').offsetHeight) === 0, 'puntini sul computer'); await c2.close();
+  });
   // ogni scena sta intera nel suo riquadro, in tutto il ciclo, ed è centrata (28/12: sul telefono erano tagliate ai lati);
   // il data-b di una scena cambiata si corregge con i numeri che questa prova stampa
   for (const v of ['iphone13', 'iphoneSE', 'ipad', 'desk1440']) await prova(`scene intere e centrate nei riquadri di «Tutti i servizi» (${v})`, async () => {

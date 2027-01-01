@@ -2257,6 +2257,9 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
   .orb-bento .orb-bx .orb-bd,.orb-bento .orb-bx.h2 .orb-bd{font-size:13px;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .orb-bento .orb-bx.orb-bx .orb-il.orb-il{flex:1 0 var(--il-h);margin:4px -8px;width:auto;height:auto;border-radius:calc(var(--r-lg) - 4px)}
   .orb-bento .orb-w .fav-star{top:8px;right:8px}
+  #orb-top .orb-sec-h{margin-bottom:calc(var(--s-5) - 8px)}
+  .orb-punti{position:relative;height:6px;width:calc(var(--n)*12px + 6px);margin:10px auto -8px;background:radial-gradient(circle at 9px 3px,color-mix(in srgb,var(--muted) 65%,transparent) 2.5px,transparent 3px) 0 0/12px 6px}
+  .orb-qui{position:absolute;left:2px;top:0;width:14px;height:6px;border-radius:3px;background:var(--brand);transition:transform .2s var(--e-out)}
   .orb-bento .orb-bx .orb-tgr{max-width:calc(100% - 22px)}
   .orb-bento .orb-bx .orb-tg{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;letter-spacing:.04em}
   /* le schede scorrono di lato, su due righe (la successiva si intravede a destra), e «Perché usare file360» su una:

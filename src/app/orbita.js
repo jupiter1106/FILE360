@@ -637,7 +637,31 @@ export const Orbita = (() => {
         ids.map((id, i) => riquadro(id, TOP[i][1])),
       ),
     );
+    segnoFila(box, ids.length);
     return box;
+  }
+  // telefono: un puntino per scheda sotto la fila che scorre di lato, quello allungato dice a che punto sei. Sta nello spazio
+  // vuoto sotto la sezione (non allunga la home); chi usa il lettore di schermo ha già l'elenco intero
+  function segnoFila(box, n) {
+    const fila = box.querySelector('.orb-bento'),
+      qui = h('i', { class: 'orb-qui' });
+    let att = false,
+      era = 0;
+    fila.addEventListener(
+      'scroll',
+      () => {
+        if (att) return;
+        att = true;
+        requestAnimationFrame(() => {
+          att = false;
+          const corsa = fila.scrollWidth - fila.clientWidth,
+            k = corsa > 0 ? Math.round((Math.max(0, Math.min(corsa, fila.scrollLeft)) / corsa) * (n - 1)) : 0;
+          if (k !== era) qui.style.transform = `translateX(${(era = k) * 12}px)`;
+        });
+      },
+      { passive: true },
+    );
+    box.append(h('div', { class: 'orb-punti', 'aria-hidden': 'true', style: `--n:${n}` }, qui));
   }
 
   /* ---------- tutti i servizi: per categoria o per attività ---------- */
