@@ -86,7 +86,15 @@ export async function startRaccogli(stage, files) {
     const doc = await comeDocumento(f),
       fp = await impronta(doc.bytes),
       scan = lettoreScansioni(doc, () => viewer?.page),
-      L = creaLettura(doc, { leggiScansione: p => scan.leggi(p) });
+      L = creaLettura(doc, {
+        leggiScansione: p => scan.leggi(p),
+        cresciuta: p => {
+          allinea(L, p);
+          if (D()?.L !== L || viewer?.page !== p) return;
+          pagina?.riletta();
+          consigli();
+        },
+      });
     // un file già in questa raccolta (ripresa dopo giorni) torna al suo posto
     const d = S.docs.find(x => x.fp === fp && !x.doc) || { id: ++seqDoc, cit: {} };
     Object.assign(d, { nome: stripExt(f.name || doc.name), fp, doc, L, scan, suo: f._aperto !== doc.bytes });
@@ -169,6 +177,7 @@ export async function startRaccogli(stage, files) {
     if (S.modo) return diGuida('Disegna un riquadro intorno a ciò che ti serve.');
     if (!m) return;
     if (!m.parole.length && !m.blocchi.length) return diGuida('In questa pagina non ci sono parole da evidenziare: usa «Ritaglia» o «Pagina».');
+    if (m.cresce) return diGuida('Il testo si può già evidenziare. Leggo anche le scritte nelle foto.', true);
     if (S.it.length) return diGuida('');
     diGuida(
       alTocco
@@ -195,6 +204,7 @@ export async function startRaccogli(stage, files) {
     );
     try {
       await d.L.pagina(p);
+      allinea(d.L, p);
     } catch (e) {
       console.warn('raccogli: pagina ' + p, e);
       if (vivo) diGuida('Non riesco a leggere le parole di questa pagina: puoi usare «Ritaglia».');
@@ -213,12 +223,12 @@ export async function startRaccogli(stage, files) {
   function prepara(d, p, quante = 2) {
     clearTimeout(attesaDopo);
     if (p > d.doc.numPages || !quante) return;
-    if (d.L.pronta(p)) return prepara(d, p + 1, quante - 1);
+    if (d.L.pronta(p) && !d.L.pronta(p).cresce) return prepara(d, p + 1, quante - 1);
     const qui = viewer.page,
       resta = () => vivo && !document.hidden && d === D() && viewer.page === qui;
     attesaDopo = setTimeout(async () => {
       if (!resta()) return;
-      await d.L.pagina(p).catch(() => {});
+      await d.L.completa(p).catch(() => {});
       main.dataset.pronta = p;
       if (resta()) prepara(d, p + 1, quante - 1);
     }, 400);
@@ -443,6 +453,32 @@ export async function startRaccogli(stage, files) {
       storia.registra(true);
       salva();
     }, 60);
+  }
+  /* le parti raccolte ricordano le parole per numero: se la pagina è stata riletta (testo arrivato prima delle immagini, lavoro
+     ripreso con una versione nuova) il numero si ritrova dai riquadri colorati, e una parte non ritoccata prende grassetti ed elenchi */
+  function allinea(L, p) {
+    const d = S.docs.find(d => d.L === L),
+      m = L.pronta(p);
+    if (!d || !m) return;
+    const tondi = qs => qs.map(q => q.map(Math.round).join()).join(';');
+    for (const x of S.it.filter(x => x.k === 't' && x.d === d.id))
+      for (const z of x.pz.filter(z => z.p === p)) {
+        if (m.parole[z.z] && tondi(riquadri(m, z.a, z.z)) === tondi(z.qs)) continue;
+        const dentro = m.parole.flatMap((w, i) => {
+          const cx = (w.q[0] + w.q[2]) / 2,
+            cy = (w.q[1] + w.q[3]) / 2;
+          return z.qs.some(q => cx >= q[0] && cx <= q[2] && cy >= q[1] && cy <= q[3]) ? [i] : [];
+        });
+        if (!dentro.length) continue; // le scritte di una foto non ancora letta
+        const a = dentro[0],
+          f = dentro.at(-1);
+        if (f - a + 1 > dentro.length * 1.3 + 2) continue; // lette in un altro ordine: meglio non toccare
+        const [, ...altri] = x.pz;
+        Object.assign(z, { a, z: f, qs: riquadri(m, a, f) });
+        if (!altri.length && !x.nota) x.pos = [p, a];
+        const miei = nodi(x.id);
+        if (x.pz.every(q => L.pronta(q.p)) && miei.length && !toccata(x) && !miei.some(n => n.contains(document.getSelection()?.anchorNode))) rifai(x, miei);
+      }
   }
   function prendi(p, a, z, opz = {}) {
     const d = opz.d || S.d,

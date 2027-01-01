@@ -271,16 +271,18 @@ const daLettere = (a, b) => Object.fromEntries([...a].map((c, i) => [c, [...b][i
 const SEGNI_1 = daLettere('§nloq¨üØvàxþýŸwu¡', '▪■●□□□✓➢❖→☒☑☒•◆◆○');
 const SEGNI_2 = daLettere('ò¡¢£RSPO\uF0F2\uF0A1\uF0A2\uF0A3\uF052\uF053\uF050\uF04F', '▪■■□☑☒✓✗▪■■□☑☒✓✗');
 const PUNTO = /[▪■●➢❖→•◆○]/;
-export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
+// testo: il contenuto già chiesto al PDF → una lettura veloce, senza aspettare immagini e disegni (niente grassetti, figure e tabelle)
+export async function fromPdfPage(pdfjs, pageNo, { images = true, testo = null } = {}) {
   const pg = await pdfjs.getPage(pageNo);
   const vp = pg.getViewport({ scale: 1 });
-  const tc = await pg.getTextContent();
+  const tc = testo || (await pg.getTextContent());
   let fontOf = () => ({});
   var scanned = false,
     plain = false,
     foto = [],
     disegni = null;
   try {
+    if (testo) throw null;
     const ops = (disegni = await pg.getOperatorList()),
       O = pdfjsLib.OPS;
     foto = zoneFoto(ops, vp);
@@ -434,9 +436,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     .filter(l => l.words.length);
   if (disegni && !scanned && !plain) pallini(lines, disegni, vp);
   // collegamenti del PDF: le parole sotto un collegamento lo portano nel documento Word
-  const annots = await pg.getAnnotations().catch(() => []);
+  const annots = testo ? [] : await pg.getAnnotations().catch(() => []);
   // commenti, evidenziazioni, campi: si vedono solo nel disegno della pagina
   if (annots.some(a => a.subtype !== 'Link' && a.subtype !== 'Popup')) plain = false;
+  if (testo) plain = true;
   try {
     const links = annots
       .filter(a => a.subtype === 'Link' && (a.url || a.unsafeUrl) && a.rect)
