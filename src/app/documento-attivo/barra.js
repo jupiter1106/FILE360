@@ -1,7 +1,7 @@
 import { Apri } from '../apri.js';
-import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, stripExt, toastActions } from '../avvio.js';
+import { Moduli, Stato, carica, download, fmtSize, modal, plural, stampa, toastActions } from '../avvio.js';
 import { BAR, Preview, attivo, changed, contaParole, listeners, takesPdf } from '../documento-attivo.js';
-import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, numero, pila, sessionFiles } from './versioni.js';
+import { applyPending, closeDoc, cur, dirty, go, many, markClean, mettiSu, nomeFile, numero, pila, sessionFiles } from './versioni.js';
 import { Errors } from '../errori.js';
 import { h, ic } from '../fondamenta.js';
 import { handoff, nav, onLeave } from '../navigazione.js';
@@ -15,16 +15,14 @@ export async function downloadCurrent() {
   }
   const v = cur();
   if (!v) return;
-  download(v.bytes, versionName(v), 'application/pdf');
+  download(v.bytes, nomeFile(v), 'application/pdf');
 }
 // «Stampa»: come «Scarica» (le modifiche in sospeso si applicano prima), ma la versione attuale va alla stampante
 export async function printCurrent() {
   if (Stato.strumento && dirty() && !(await applyPending(null))) return;
   const v = cur();
-  if (v) return stampa({ bytes: v.bytes, name: versionName(v) });
+  if (v) return stampa({ bytes: v.bytes, name: nomeFile(v) });
 }
-
-const versionName = v => (attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${numero(v)}.pdf`);
 
 // azioni rapide sulla pagina, da qualunque strumento (azioni-pagina.js): arrivano al primo uso
 export const pageAction = (kind, n) => carica('AzioniPagina').then(m => m.AzioniPagina.pageAction(kind, n));
@@ -292,9 +290,9 @@ export function quickToast() {
       toastActions(
         `v${numero(v)} · ${v.label}`,
         [
-          ['Anteprima', () => Preview.open({ bytes: v.bytes, name: versionName(v) })],
-          ['Scarica', () => download(v.bytes, versionName(v), 'application/pdf')],
-          ['Stampa', () => stampa({ bytes: v.bytes, name: versionName(v) })],
+          ['Anteprima', () => Preview.open({ bytes: v.bytes, name: nomeFile(v) })],
+          ['Scarica', () => download(v.bytes, nomeFile(v), 'application/pdf')],
+          ['Stampa', () => stampa({ bytes: v.bytes, name: nomeFile(v) })],
           v.padre ? ['Annulla', () => resume(attivo.S.versions.indexOf(v.padre))] : null,
         ].filter(Boolean),
       ),

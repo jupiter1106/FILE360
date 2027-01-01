@@ -1,0 +1,248 @@
+// Ricette sul documento aperto (src/app/altri-file/qui.js), la parola chiesta a ogni uso (parole.js) e la cartella tenuta
+// d'occhio (veglia.js): i passaggi entrano uno per uno e si tolgono insieme, la risposta arriva in tutti i punti, i PDF nuovi si
+// lavorano da soli senza toccare gli originali. Nessun errore in console.
+const { chromium, open, fx, closeAll } = require('../lib');
+const fs = require('fs');
+const ok = (c, m) => {
+  if (!c) throw new Error(m);
+};
+
+(async () => {
+  const b = await chromium.launch();
+  let fallito = 0,
+    ultima = null;
+  const solo = process.argv[2]; // una parola del nome: solo quelle prove
+  const prova = async (nome, f) => {
+    if (solo && !nome.includes(solo)) return;
+    await closeAll();
+    const t0 = Date.now();
+    try {
+      await f();
+      console.log(`  ✓ ${nome} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    } catch (e) {
+      fallito++;
+      if (ultima?.errs.length) console.log('     ' + ultima.errs.join('\n     ').slice(0, 900));
+      if (ultima) await foto(ultima, 'caduta-' + nome.split(':')[0]).catch(() => {});
+      console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, 12).join('\n     ')}`);
+    }
+  };
+  const foto = (p, n) => process.env.FOTO && p.screenshot({ path: `${process.env.FOTO}/${n}.png` });
+  const aiuti = p =>
+    p.evaluate(() => {
+      const F = file360.Flow,
+        W = window;
+      W.testo = async bytes => {
+        const d = await file360.pdfDocument({ data: new Uint8Array(bytes).slice() }).promise,
+          t = [];
+        for (let i = 1; i <= d.numPages; i++) t.push((await (await d.getPage(i)).getTextContent()).items.map(x => x.str).join(' '));
+        d.destroy();
+        return t;
+      };
+      W.fai = async l => {
+        const { Comandi } = await file360.carica('Comandi');
+        for (const s of l) {
+          const n = F.state().n,
+            c = Comandi.capisci(s);
+          if (!c || c.ko) throw new Error('non capito: ' + s);
+          await Comandi.esegui(c);
+          for (let i = 0; i < 300 && F.state().n === n; i++) await new Promise(r => setTimeout(r, 100));
+          await F.current().letta;
+        }
+      };
+      W.pila = () => F.pila().map(v => v.label);
+    });
+  const apri = async (f = 'contratto.pdf', dove = 'desk1440') => {
+    const { page: p } = await open(b, dove);
+    p.setDefaultTimeout(20000);
+    ultima = p;
+    await metti(p, f);
+    await aiuti(p);
+    return p;
+  };
+  const metti = async (p, f) => {
+    await p.locator('.wb-input').setInputFiles(typeof f === 'string' ? fx(f) : f);
+    await p.waitForSelector('#main .tool[data-spazio].sl-vedi .viewer .v-canvas', { timeout: 30000 });
+  };
+  // un altro documento al posto di quello aperto
+  const altro = async (p, f) => {
+    await p.evaluate(() => {
+      file360.Flow.close();
+      file360.nav('');
+    });
+    await p.locator('.wb-input').waitFor({ state: 'attached' });
+    await metti(p, f);
+  };
+  // salva i passaggi del documento come ricetta; parole: [[parola, come chiederla]]
+  const salva = async (p, nome, { nomi, parole = [], scatto } = {}) => {
+    await p.evaluate(async () => (await file360.carica('altriFile')).altriFile({ ricetta: true }));
+    const M = p.locator('.modal', { hasText: 'Salva come ricetta' });
+    await M.getByLabel('Nome della ricetta').fill(nome);
+    if (nomi) await M.getByLabel('Nome dei PDF').fill(nomi);
+    for (const [k, [parola, come]] of parole.entries()) {
+      await M.locator('.rc-chiedi-piu').click();
+      await M.locator('.rc-chiedi-p').nth(k).fill(parola);
+      await M.locator('.rc-chiedi-n').nth(k).fill(come);
+    }
+    if (scatto) await foto(p, scatto);
+    const dove = await M.locator('.rc-chiedi-d').allInnerTexts();
+    await M.getByRole('button', { name: 'Salva la ricetta' }).click();
+    await M.waitFor({ state: 'detached' });
+    return dove;
+  };
+  const nota = p => p.locator('.sl-pila-nota').innerText();
+  const pila = p => p.evaluate(() => pila());
+  const finito = p => p.locator('.sl-pila-nota, #toasts', { hasText: /passaggi? fatt/ }).first().waitFor({ timeout: 30000 });
+  const adesso = p => p.evaluate(() => testo(file360.Flow.current().bytes));
+
+  await prova('qui: la ricetta entra nella riga uno per uno, si toglie tutta insieme, e ogni passaggio si ritocca', async () => {
+    const p = await apri();
+    await p.evaluate(() => fai(['ruota le pagine pari a destra', 'numera in alto a destra', 'filigrana RISERVATO']));
+    await salva(p, 'Bozze', { nomi: '{nome} bozza' });
+    await altro(p, 'tesi.pdf');
+    const S = p.locator('.sl-lato .sl-ricetta');
+    ok((await S.count()) === 1 && /Bozze/.test(await S.innerText()), 'manca nel pannello');
+    await foto(p, 'qui-vedi');
+    await S.click();
+    await finito(p);
+    await foto(p, 'qui-fatta');
+    const fatti = await pila(p);
+    ok(fatti.join('|') === 'Originale|Ruota le pagine pari a destra|Numerazione aggiunta|Filigrana aggiunta', fatti.join('|'));
+    const t = await adesso(p);
+    ok(t.every(x => /RISER/.test(x)), 'filigrana su tutte: ' + JSON.stringify(t.map(x => x.slice(-80))));
+    ok(/si chiama «tesi bozza\.pdf»/.test(await nota(p)), await nota(p));
+    const [d] = await Promise.all([p.waitForEvent('download'), p.locator('.sl-pila-nota').getByRole('button', { name: 'Scarica' }).click()]);
+    ok(d.suggestedFilename() === 'tesi bozza.pdf', d.suggestedFilename());
+    // la matita riapre la filigrana con le scelte della ricetta
+    await p.evaluate(async () => (await file360.carica('Passaggi')).Passaggi.cambia(file360.Flow.current()));
+    await p.waitForFunction(() => file360.Stato.strumento === 'filigrana');
+    await p.waitForFunction(() => [...document.querySelectorAll('.stage input, .stage textarea')].some(x => x.value === 'RISERVATO'));
+    await p.evaluate(() => file360.nav('documento'));
+    // di nuovo, e si tolgono tutti
+    await altro(p, 'tesi.pdf');
+    await p.locator('.sl-lato .sl-ricetta').click();
+    await finito(p);
+    await p.locator('.sl-pila-nota').getByRole('button', { name: 'Toglili tutti' }).click();
+    await p.waitForFunction(() => file360.Flow.current() === file360.docAttivo.S.versions[0]);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('qui classica: una ricetta fatta nell’editor si applica al documento aperto, dicendo che cosa resta fuori', async () => {
+    const p = await apri('tesi.pdf');
+    await p.evaluate(async () => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo');
+      R.save({ name: 'Ufficio', chiedi: [{ parola: 'Rossi', nome: 'Cliente' }], steps: [
+        { id: 'watermark', p: { ...R.STEPS.watermark?.def, text: 'COPIA PER ROSSI' } },
+        { id: 'numbers', p: { ...R.STEPS.numbers?.def } },
+        { id: 'name', p: { pattern: 'Pratica Rossi {nome}' } },
+        { id: 'protect', p: { ...R.STEPS.protect?.def } },
+      ].filter(s => R.STEPS[s.id]) });
+      file360.nav('ricette');
+    });
+    const B = p.locator('.rc-card .rc-qui');
+    await B.waitFor();
+    await foto(p, 'qui-ricette');
+    await B.click();
+    const M = p.locator('.modal', { hasText: 'Ricetta «Ufficio»' });
+    await M.getByLabel('Cliente').fill('Bianchi');
+    await foto(p, 'qui-domanda');
+    await M.getByRole('button', { name: 'Applica al documento' }).click();
+    await finito(p);
+    await foto(p, 'qui-classica');
+    const t = await adesso(p), l = await pila(p), T = await nota(p);
+    ok(t.every(x => /COPIA PER BIANCHI/.test(x) && !/ROSSI/i.test(x)), t[0].slice(0, 300));
+    ok(l.length === 3, l.join('|'));
+    ok(/protegg|password/i.test(T) && /Pratica Bianchi tesi/.test(T), T);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  const pdfCon = async righe => {
+    const { PDFDocument, StandardFonts } = require('pdf-lib'),
+      d = await PDFDocument.create(),
+      f = await d.embedFont(StandardFonts.Helvetica);
+    for (const l of righe) {
+      const g = d.addPage([595, 842]);
+      l.forEach((t, i) => g.drawText(t, { x: 60, y: 760 - i * 30, size: 12, font: f }));
+    }
+    return { name: 'pratica.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await d.save()) };
+  };
+
+  await prova('qui Oscura: ci si ferma a guardare; lasciando perdere il documento torna com’era, col via libera si va avanti', async () => {
+    const p = await apri('tesi.pdf');
+    await p.evaluate(() => fai(['filigrana RISERVATO']));
+    await p.evaluate(async () => {
+      const F = file360.Flow,
+        st = { color: 'auto', dpi: 150, meta: true, clean: true, verify: false, report: false, model: 'gdpr', trovati: { si: [], no: [], solo: false } };
+      F.push(F.current().bytes, 'x', 'oscura', 'Dati oscurati', { stato: { state: JSON.stringify({ aree: [[{ id: 1, x: 60, y: 100, w: 80, h: 14, t: 'laurea' }]], st }), vivo: null } });
+      await F.current().letta;
+    });
+    await p.evaluate(() => fai(['numera']));
+    await salva(p, 'Oscurata');
+    await altro(p, await pdfCon([['Domanda di laurea del 2026', 'Seconda riga'], ['Ancora una laurea qui']]));
+    await p.locator('.sl-lato .sl-ricetta').click();
+    const M = p.locator('.modal', { has: p.locator('.rc-foglio') });
+    await M.locator('.rc-area').first().waitFor({ timeout: 60000 });
+    ok((await pila(p)).length === 2, 'prima del controllo c’è solo la filigrana: ' + (await pila(p)));
+    await foto(p, 'qui-oscura');
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: /Lascia perdere|Lascia/ }).click();
+    await p.waitForFunction(() => pila().length === 1);
+    await p.locator('.sl-lato .sl-ricetta').click();
+    await M.locator('.rc-area').first().waitFor({ timeout: 60000 });
+    for (let i = 0; i < 9 && (await M.count()); i++) {
+      const x = M.locator('.btn.primary');
+      if (!(await x.count())) break;
+      await x.click();
+      await p.waitForTimeout(300);
+    }
+    await finito(p);
+    const t = await adesso(p);
+    ok((await pila(p)).length === 4 && !/laurea/.test(t.join()) && /Seconda riga/.test(t[0]), JSON.stringify([await pila(p), t]));
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('parola: chiesta a ogni uso, arriva in filigrana, intestazione, testo di Modifica e nome del file', async () => {
+    const p = await apri('tesi.pdf');
+    await p.evaluate(() => fai(['filigrana COPIA PER ROSSI S.R.L.']));
+    // una scritta messa con Modifica, in mezzo alla pagina
+    await p.evaluate(() => file360.Flow.go('modifica'));
+    await p.waitForSelector('#main .tool[data-spazio] .stage .ws .btn-run');
+    await p.waitForTimeout(1200);
+    await p.evaluate(async () => {
+      const r = { f: 'std:helv', sz: 12, c: '#1F4E9E' };
+      await file360.docAttivo.track.restore(
+        JSON.stringify([[{ id: 'e1', type: 'text', kind: 'box', x: 200, y: 600, w: 195, wrap: false, lh: 14.4, align: 'left', indent: 0, runs: [{ ...r, t: 'Pratica del cliente ' }, { ...r, b: true, t: 'Rossi S.r.l.' }, { ...r, t: ' numero 12' }], def: r }]]),
+      );
+    });
+    await p.waitForTimeout(500);
+    await p.locator('.stage .btn-run').click();
+    await p.waitForFunction(() => pila().length === 3, null, { timeout: 60000 });
+    const dove = await salva(p, 'Cliente', { nomi: 'Pratica Rossi S.r.l.', parole: [['rossi s.r.l.', 'Nome del cliente']], scatto: 'parola-salva' });
+    ok(/Filigrana/i.test(dove[0]) && /Modifica/i.test(dove[0]) && /Nome dei PDF/i.test(dove[0]), dove[0]);
+    await altro(p, 'contratto.pdf');
+    await p.locator('.sl-lato .sl-ricetta').click();
+    const M = p.locator('.modal', { hasText: 'Ricetta «Cliente»' });
+    await M.getByLabel('Nome del cliente').fill('Bianchi e Figli S.p.A. di Torino');
+    await M.getByRole('button', { name: 'Applica al documento' }).click();
+    await finito(p);
+    await foto(p, 'parola-fatta');
+    const t = (await adesso(p)).join(' ');
+    ok(/COPIA PER BIANCHI E FIGLI/.test(t) && /Pratica del cliente Bianchi e Figli S\.p\.A\. di Torino numero 12/.test(t.replace(/\s+/g, ' ')) && !/Rossi S/i.test(t), t.slice(-500));
+    ok(/Pratica Bianchi e Figli S\.p\.A\. di Torino\.pdf/.test(await nota(p)), await nota(p));
+    // su altri file, e l'ultima risposta è a portata di mano
+    await p.evaluate(() => file360.nav('ricette'));
+    await p.locator('.rc-card .rc-files').waitFor();
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.rc-card .rc-files').click()]);
+    await fc.setFiles([fx('tesi.pdf'), fx('contratto.pdf')]);
+    await M.getByRole('button', { name: /Come l’ultima volta/ }).click();
+    await foto(p, 'parola-ultima');
+    await M.getByRole('button', { name: 'Continua' }).click();
+    await p.locator('.modal.res').waitFor({ timeout: 60000 });
+    const nomi = await p.locator('.modal.res .rn b').allInnerTexts();
+    ok(nomi.length === 2 && nomi.every(n => /^Pratica Bianchi e Figli/.test(n)) && new Set(nomi).size === 2, nomi.join());
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await closeAll();
+  await b.close();
+  process.exit(fallito ? 1 : 0);
+})();

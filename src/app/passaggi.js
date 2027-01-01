@@ -204,6 +204,7 @@ async function applica(l, nome, opz) {
     const aggiunte = x.di.aggiunte?.N === Flow.current().pages ? x.di.aggiunte : null;
     Flow.push(x.bytes, x.di.name, x.di.tool, x.di.label, { passo: x.passo, stato: x.stato, comando: x.di.comando, aggiunte });
     if (x.controlla?.length) Flow.current().controlla = x.controlla;
+    if (x.di.file) Flow.current().file = x.di.file;
     nuove.set(x.di, Flow.current());
   }
   // chi stava guardando un passaggio in mezzo ci resta

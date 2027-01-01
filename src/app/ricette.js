@@ -1,155 +1,17 @@
 import { Store } from './archivio.js';
 import { Stato, carica, fmtSize, iconBtn, isImage, isPdf, modal, pdfSafe, plural, showResult, stripExt, toast } from './avvio.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors, codedError } from './errori.js';
 import { CAN_PICK_DIR, IMG_ACCEPT, IS_ARTIFACT, IS_IOS, IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
-import { PDFDocument, PDFLib, StandardFonts, degrees, forge, librerie, rgb } from './librerie.js';
+import { PDFDocument, StandardFonts, degrees, librerie, rgb } from './librerie.js';
 import { filesFromDrop, onLeave } from './navigazione.js';
 import { Cloud } from './ricette-cloud-attivita.js';
 import { AutoName, embedImageFile } from './risultato.js';
 import { TOOLS } from './strumenti-elenco.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-ricette.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-ricette');
-/* file360 · Ricette: elenco, editor, esecuzione dei passaggi e firma PAdES (arrivano quando servono; nel nucleo resta la facciata Ricette) */
-/* ---------- firma digitale PAdES con certificato .p12 / .pfx (tutto nel browser) ---------- */
-const PadesSign = (() => {
-  const toBin = u => {
-    let s = '';
-    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-    return s;
-  };
-  const SIG_LEN = 24576; // spazio per la firma (byte): certificato, catena e attributi
-  async function loadP12(bytes, password) {
-    await librerie('forge');
-    let p12 = null,
-      err = null;
-    const asn1 = forge.asn1.fromDer(toBin(bytes), { strict: false });
-    for (const pw of [password, password === '' ? null : undefined].filter(x => x !== undefined)) {
-      try {
-        p12 = forge.pkcs12.pkcs12FromAsn1(asn1, false, pw);
-        break;
-      } catch (e) {
-        err = e;
-      }
-    }
-    if (!p12)
-      throw codedError(
-        /mac|password|invalid/i.test(err?.message || '')
-          ? 'Password del certificato non corretta.'
-          : 'Il file del certificato non è leggibile (serve un .p12 o .pfx).',
-        'CERT',
-      );
-    const keys = [],
-      certs = [];
-    for (const sc of p12.safeContents)
-      for (const bag of sc.safeBags) {
-        if (bag.key) keys.push(bag.key);
-        if (bag.cert) certs.push(bag.cert);
-      }
-    if (!keys.length) throw new Error('Nel certificato non c’è la chiave privata: serve il file .p12/.pfx completo.');
-    const key = keys[0],
-      cert = certs.find(c => c.publicKey?.n && c.publicKey.n.equals(key.n)) || certs[0];
-    if (!cert) throw new Error('Nel file non c’è il certificato del firmatario.');
-    const cn = cert.subject.getField('CN')?.value || cert.subject.attributes.map(a => a.value).join(', ');
-    const now = new Date();
-    return { key, cert, chain: certs.filter(c => c !== cert), name: cn, expired: cert.validity.notAfter < now, notAfter: cert.validity.notAfter };
-  }
-  async function sign(bytes, cred, { reason = 'Firma del documento', location = '', visible = false } = {}) {
-    await librerie('pdflib');
-    await librerie('forge');
-    const { PDFName, PDFString, PDFHexString, PDFNumber, PDFArray } = PDFLib;
-    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
-    const ctx = pdf.context,
-      pages = pdf.getPages(),
-      page = pages[pages.length - 1];
-    if (visible) {
-      const font = await pdf.embedFont(StandardFonts.Helvetica),
-        { width } = page.getSize();
-      const lines = [`Firmato digitalmente da ${cred.name}`, `il ${new Date().toLocaleString('it-IT')}`];
-      const w = Math.max(...lines.map(l => font.widthOfTextAtSize(pdfSafe(font, l), 7.5))) + 12;
-      page.drawRectangle({
-        x: width - w - 24,
-        y: 20,
-        width: w,
-        height: 26,
-        borderColor: rgb(0.2, 0.3, 0.55),
-        borderWidth: 0.6,
-        color: rgb(1, 1, 1),
-        opacity: 0.92,
-      });
-      lines.forEach((l, i) => page.drawText(pdfSafe(font, l), { x: width - w - 18, y: 37 - i * 10, size: 7.5, font, color: rgb(0.15, 0.22, 0.45) }));
-    }
-    const br = PDFArray.withContext(ctx);
-    br.push(PDFNumber.of(0));
-    for (let i = 0; i < 3; i++) br.push(PDFName.of('**********'));
-    const sig = ctx.obj({
-      Type: 'Sig',
-      Filter: 'Adobe.PPKLite',
-      SubFilter: 'adbe.pkcs7.detached',
-      ByteRange: br,
-      Contents: PDFHexString.of('0'.repeat(SIG_LEN * 2)),
-      Reason: PDFString.of(reason),
-      M: PDFString.fromDate(new Date()),
-      Name: PDFString.of(cred.name),
-      ...(location ? { Location: PDFString.of(location) } : {}),
-    });
-    const sigRef = ctx.register(sig);
-    const form = pdf.getForm();
-    const n = form.getFields().filter(f => f.constructor.name === 'PDFSignature').length + 1;
-    const widget = ctx.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', Rect: [0, 0, 0, 0], V: sigRef, T: PDFString.of(`Firma${n}`), F: 132, P: page.ref });
-    const wRef = ctx.register(widget);
-    const annots = page.node.lookup(PDFName.of('Annots'));
-    if (annots instanceof PDFArray) annots.push(wRef);
-    else page.node.set(PDFName.of('Annots'), ctx.obj([wRef]));
-    const af = form.acroForm.dict;
-    let fields = af.lookup(PDFName.of('Fields'));
-    if (!(fields instanceof PDFArray)) {
-      fields = ctx.obj([]);
-      af.set(PDFName.of('Fields'), fields);
-    }
-    fields.push(wRef);
-    af.set(PDFName.of('SigFlags'), PDFNumber.of(3));
-    const out = await pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
-    // posizione dello spazio per la firma e intervalli firmati (ByteRange)
-    const s = new TextDecoder('latin1').decode(out);
-    const ph = '<' + '0'.repeat(SIG_LEN * 2) + '>',
-      c0 = s.indexOf(ph);
-    const brm = /\/ByteRange\s*\[\s*0\s+\/\*{10}\s+\/\*{10}\s+\/\*{10}\s*\]/.exec(s);
-    if (c0 < 0 || !brm) throw new Error('Firma: struttura del PDF inattesa.');
-    const c1 = c0 + ph.length,
-      range = [0, c0, c1, out.length - c1];
-    let brs = `/ByteRange [${range.join(' ')}]`;
-    if (brs.length > brm[0].length) throw new Error('Firma: documento troppo grande.');
-    brs = brs.padEnd(brm[0].length, ' ');
-    out.set(new TextEncoder().encode(brs), brm.index);
-    const data = new Uint8Array(range[1] + range[3]);
-    data.set(out.subarray(0, c0), 0);
-    data.set(out.subarray(c1), c0);
-    const p7 = forge.pkcs7.createSignedData();
-    p7.content = forge.util.createBuffer(toBin(data));
-    p7.addCertificate(cred.cert);
-    cred.chain.forEach(c => p7.addCertificate(c));
-    p7.addSigner({
-      key: cred.key,
-      certificate: cred.cert,
-      digestAlgorithm: forge.pki.oids.sha256,
-      authenticatedAttributes: [
-        { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
-        { type: forge.pki.oids.messageDigest },
-        { type: forge.pki.oids.signingTime, value: new Date() },
-      ],
-    });
-    p7.sign({ detached: true });
-    const der = forge.asn1.toDer(p7.toAsn1()).getBytes();
-    let hex = '';
-    for (let i = 0; i < der.length; i++) hex += der.charCodeAt(i).toString(16).padStart(2, '0');
-    if (hex.length > SIG_LEN * 2) throw new Error('Firma: certificato troppo grande.');
-    out.set(new TextEncoder().encode(hex), c0 + 1);
-    return out;
-  }
-  return { loadP12, sign };
-})();
-
+/* file360 · Ricette: elenco, editor, esecuzione dei passaggi (arrivano quando servono; nel nucleo resta la facciata Ricette) */
 export const RicetteCorpo = (() => {
   const K = 'officina.ricette2',
     KOLD = 'officina.ricette';
@@ -524,10 +386,6 @@ export const RicetteCorpo = (() => {
             if (!ctx.pw) throw new Error('Manca la password per proteggere i file.');
             b = await PdfCrypt.encrypt(b, { userPw: ctx.pw, ownerPw: ctx.pw });
             d.did.push('protetto con password');
-          } else if (s.id === 'sign') {
-            if (!ctx.cred) throw new Error('Manca il certificato per la firma.');
-            b = await PadesSign.sign(b, ctx.cred, { reason: p.reason, visible: !!p.visible });
-            d.did.push(`firmato da ${ctx.cred.name}`);
           } else if (s.id === 'name') {
             const cont = /\{contenuto\}/.test(p.pattern) && typeof AutoName !== 'undefined' ? await AutoName.propose(b).catch(() => null) : null;
             d.name = fill(p.pattern, { nome: d.name, ricetta: r.name, n: i + 1, contenuto: cont });
@@ -541,10 +399,6 @@ export const RicetteCorpo = (() => {
         (await worker)?.terminate?.();
       } catch {}
     }
-    // la firma va per ultima: un passaggio dopo la firma la renderebbe non valida
-    const iSign = r.steps.findIndex(s => s.id === 'sign');
-    if (iSign >= 0 && r.steps.slice(iSign + 1).some(s => !['name'].includes(s.id)))
-      ctx.notes?.push('Attenzione: ci sono passaggi dopo la firma, che la rendono non valida. Sposta la firma in fondo.');
     const used = new Set();
     return docs.map(d => {
       let n = AutoName.clean ? AutoName.clean(d.name) : d.name,
@@ -587,97 +441,6 @@ export const RicetteCorpo = (() => {
   const savedDir = id => Store.get('ripresa', 'dir:' + id).catch(() => null);
   const keepDir = (id, dir) => Store.put('ripresa', dir, 'dir:' + id).catch(() => {});
 
-  /* —— prima di eseguire: password e certificato (mai salvati) —— */
-  function askSecrets(r) {
-    const needPw = r.steps.some(s => s.id === 'protect'),
-      needCert = r.steps.some(s => s.id === 'sign');
-    if (!needPw && !needCert) return Promise.resolve({});
-    return new Promise(res => {
-      let done = false,
-        certFile = null;
-      const fin = v => {
-        if (done) return;
-        done = true;
-        m.close();
-        res(v);
-      };
-      const pw = h('input', { class: 'input rc-pw', type: 'text', placeholder: 'La password che servirà per aprirli' });
-      const certInp = h('input', {
-        type: 'file',
-        accept: '.p12,.pfx',
-        hidden: true,
-        onchange: () => {
-          certFile = certInp.files[0] || null;
-          certName.textContent = certFile ? certFile.name : 'Nessun certificato scelto';
-        },
-      });
-      const certName = h('span', { class: 'muted small' }, 'Nessun certificato scelto');
-      const certPw = h('input', { class: 'input rc-certpw', type: 'password', placeholder: 'Password (PIN) del certificato', autocomplete: 'off' });
-      const err = h('div', { class: 'err-text' });
-      const go = async () => {
-        const out = {};
-        if (needPw) {
-          if (!pw.value) {
-            err.textContent = 'Scegli la password per proteggere i file.';
-            return;
-          }
-          out.pw = pw.value;
-        }
-        if (needCert) {
-          if (!certFile) {
-            err.textContent = 'Scegli il file del certificato (.p12 o .pfx).';
-            return;
-          }
-          try {
-            out.cred = await PadesSign.loadP12(new Uint8Array(await certFile.arrayBuffer()), certPw.value);
-          } catch (e) {
-            err.textContent = e.message || Errors.explain(e).text;
-            return;
-          }
-          if (out.cred.expired) {
-            err.textContent = `Il certificato di ${out.cred.name} è scaduto il ${out.cred.notAfter.toLocaleDateString('it-IT')}.`;
-            return;
-          }
-        }
-        fin(out);
-      };
-      const m = modal(
-        [
-          h('h3', {}, 'Prima di iniziare'),
-          needPw ? h('label', { class: 'field' }, 'Password da mettere ai file prodotti', pw) : null,
-          needCert
-            ? h(
-                'div',
-                { class: 'field' },
-                h('span', {}, 'Certificato di firma digitale'),
-                h(
-                  'div',
-                  { class: 'row', style: { gap: '8px', alignItems: 'center' } },
-                  h('button', { class: 'btn sm rc-cert', onclick: () => certInp.click() }, ic('upload', 15), 'Scegli .p12 / .pfx'),
-                  certName,
-                  certInp,
-                ),
-                certPw,
-                h(
-                  'p',
-                  { class: 'muted small' },
-                  'Il certificato e la password restano sul dispositivo e non vengono salvati: servono solo per questa esecuzione.',
-                ),
-              )
-            : null,
-          err,
-          h(
-            'div',
-            { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px' } },
-            h('button', { class: 'btn', onclick: () => fin(null) }, 'Annulla'),
-            h('button', { class: 'btn primary rc-go', onclick: go }, 'Continua'),
-          ),
-        ],
-        { width: 460, onClose: () => fin(null) },
-      );
-    });
-  }
-  // esecuzione completa: chiede i segreti, lavora in coda (con barra e tempo rimanente), consegna
   // i risultati anche in una sottocartella → che cosa dire
   async function inCartella(dir, r, outs) {
     try {
@@ -689,11 +452,14 @@ export const RicetteCorpo = (() => {
     }
   }
   function contata(id) {
+    segna(id, r => Object.assign(r, { runs: (r.runs || 0) + 1, last: Date.now() }));
+  }
+  // cambia una ricetta senza spostarla in cima all'elenco
+  function segna(id, fa) {
     const all = list(),
-      rec = all.find(x => x.id === id);
-    if (!rec) return;
-    rec.runs = (rec.runs || 0) + 1;
-    rec.last = Date.now();
+      r = all.find(x => x.id === id);
+    if (!r) return;
+    fa(r);
     store(all);
   }
   // le foto diventano PDF, come nelle altre ricette
@@ -724,10 +490,12 @@ export const RicetteCorpo = (() => {
     if (!files.length) return toast('Nessun file da elaborare', 'error');
     Stato.input = [...files];
     if (r.fatti) return eseguiFatti(r, files, toDir && dir ? outs => inCartella(dir, r, outs) : null);
-    const sec = await askSecrets(r);
+    // le parole che la ricetta chiede, e la password (mai salvata)
+    const { primaDi, ricettaCon } = await carica('primaDi', 'ricettaCon'),
+      sec = await primaDi(r, { pw: r.steps.some(s => s.id === 'protect') });
     if (!sec) return;
     const notes = [];
-    const outs = await withBusy(`Ricetta «${r.name}»…`, () => run(r, files, { ...sec, notes }), {
+    const outs = await withBusy(`Ricetta «${r.name}»…`, () => run(ricettaCon(r, sec.risposte), files, { ...sec, notes }), {
       job: true,
       cancellable: true,
       subject: `${r.name} · ${plural(files.length, 'file', 'file')}`,
@@ -746,8 +514,9 @@ export const RicetteCorpo = (() => {
   }
 
   /* —— editor —— */
-  function editor(r0, onSaved) {
+  async function editor(r0, onSaved) {
     if (r0?.fatti) return carica('editorFatti').then(m => m.editorFatti(r0));
+    const { campoChiedi, leScritte } = await carica('campoChiedi', 'leScritte');
     const r = r0 ? JSON.parse(JSON.stringify(r0)) : { name: '', steps: [] };
     r.steps = r.steps.filter(s => S[s.id]).map(s => ({ id: s.id, p: { ...S[s.id].def, ...(s.p || {}) } }));
     const nameIn = h('input', {
@@ -866,22 +635,6 @@ export const RicetteCorpo = (() => {
               }),
             ),
           ];
-        case 'sign':
-          return [
-            field('Motivo', txt(p.reason, set('reason'))),
-            h(
-              'label',
-              { class: 'rc-f chk' },
-              h('input', {
-                type: 'checkbox',
-                checked: p.visible,
-                onchange: e => {
-                  p.visible = e.target.checked;
-                },
-              }),
-              h('span', {}, 'Riquadro «Firmato digitalmente da…» sull’ultima pagina'),
-            ),
-          ];
         case 'name':
           return [
             field('Nome', txt(p.pattern, set('pattern'), '{nome}')),
@@ -941,12 +694,8 @@ export const RicetteCorpo = (() => {
             )
           : [h('div', { class: 'muted small rc-empty' }, 'Aggiungi i passaggi nell’ordine in cui vanno fatti.')]),
       );
-      warn.textContent =
-        r.steps.findIndex(s => s.id === 'sign') >= 0 && r.steps.slice(r.steps.findIndex(s => s.id === 'sign') + 1).some(s => s.id !== 'name')
-          ? 'La firma deve essere l’ultimo passaggio: quelli dopo la renderebbero non valida.'
-          : '';
+      chiedi.aggiorna();
     }
-    const warn = h('div', { class: 'hint warn rc-warn' });
     const groups = [...new Set(Object.values(S).map(s => s.group))];
     const add = h(
       'div',
@@ -980,15 +729,18 @@ export const RicetteCorpo = (() => {
         ),
       ),
     );
+    const chiedi = campoChiedi(r.chiedi, () => leScritte(r, null, S));
+    stepsEl.addEventListener('input', () => chiedi.aggiorna());
+    stepsEl.addEventListener('change', () => chiedi.aggiorna());
     const m = modal(
       [
         h('h3', {}, r0?.id ? 'Modifica la ricetta' : 'Nuova ricetta'),
         field('Nome', nameIn),
         h('div', { class: 'sec-t' }, 'Passaggi'),
         stepsEl,
-        warn,
         h('div', { class: 'sec-t' }, 'Aggiungi un passaggio'),
         add,
+        chiedi.el,
         h(
           'div',
           { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '14px' } },
@@ -1003,7 +755,9 @@ export const RicetteCorpo = (() => {
                   return toast('Dai un nome alla ricetta', 'error');
                 }
                 if (!r.steps.length) return toast('Aggiungi almeno un passaggio', 'error');
-                const saved = save({ ...r, name: r.name.trim() });
+                const parole = chiedi.valore();
+                if (!parole) return;
+                const saved = save({ ...r, name: r.name.trim(), chiedi: parole });
                 m.close();
                 toast(`Ricetta «${saved.name}» salvata`);
                 onSaved?.(saved);
@@ -1113,7 +867,8 @@ export const RicetteCorpo = (() => {
       return card;
     }
     async function draw() {
-      const all = list();
+      const all = list(),
+        qui = Flow.active() && !docAttivo.S.ricetta ? Flow.current().name : '';
       const dirs = await Promise.all(all.map(r => (canDir() ? savedDir(r.id) : null)));
       listEl.replaceChildren(
         ...(all.length
@@ -1158,11 +913,24 @@ export const RicetteCorpo = (() => {
                   h(
                     'div',
                     { class: 'rc-acts' },
+                    qui
+                      ? h(
+                          'button',
+                          {
+                            class: 'btn primary sm rc-qui',
+                            title: 'I passaggi si aggiungono al documento aperto, uno per uno',
+                            style: { maxWidth: '100%', minWidth: 0 },
+                            onclick: () => carica('ricettaQui').then(m => m.ricettaQui(r)),
+                          },
+                          ic('eye', 15),
+                          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, `Applica a «${qui}»`),
+                        )
+                      : null,
                     dirs[i]
                       ? h(
                           'button',
                           {
-                            class: 'btn primary sm rc-again',
+                            class: `btn ${qui ? '' : 'primary '}sm rc-again`,
                             title: 'Rilegge la cartella e salva i risultati in una sottocartella',
                             onclick: () => chooseDir(r, true),
                           },
@@ -1170,7 +938,12 @@ export const RicetteCorpo = (() => {
                           `Esegui su «${dirs[i].name}»`,
                         )
                       : null,
-                    h('button', { class: (dirs[i] ? 'btn' : 'btn primary') + ' sm rc-files', onclick: () => chooseFiles(r) }, ic('file', 15), 'Esegui su file'),
+                    h(
+                      'button',
+                      { class: (dirs[i] || qui ? 'btn' : 'btn primary') + ' sm rc-files', onclick: () => chooseFiles(r) },
+                      ic('file', 15),
+                      'Esegui su file',
+                    ),
                     IS_TOUCH ? null : h('span', { class: 'muted small rc-drop-hint' }, 'o trascina qui file e cartelle'),
                     canDir() || CAN_PICK_DIR
                       ? h(
@@ -1309,5 +1082,5 @@ export const RicetteCorpo = (() => {
     listeners.add(draw);
     onLeave(() => listeners.delete(draw));
   }
-  return { list, get, save, remove, run, execute, editor, stepsText, render, STEPS: S, TEMPLATES, fill };
+  return { list, get, save, remove, segna, contata, run, execute, editor, stepsText, render, STEPS: S, TEMPLATES, fill };
 })();
