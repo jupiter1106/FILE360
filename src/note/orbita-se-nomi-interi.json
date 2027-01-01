@@ -1,0 +1,11 @@
+{
+  "nome": "Orbita più leggibile",
+  "quando": "2027-01-01T04:53:29+01:00",
+  "punti": [
+    [
+      "corretto",
+      "Sugli schermi più piccoli, con le animazioni spente, il nome «Comprimi» intorno al pulsante per scegliere il file non esce più dal bordo."
+    ]
+  ],
+  "piccola": true
+}

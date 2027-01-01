@@ -1,13 +1,16 @@
 import { Stato } from '../avvio.js';
+import { sulDocumento } from './esegui.js';
 import { LIMITI } from '../comprimi.js';
 import { Flow } from '../documento-attivo.js';
 import { IS_TOUCH, ic } from '../fondamenta.js';
 import { Busy } from '../lavori.js';
 import { handoff } from '../navigazione.js';
-import { rimettiScelte, ultimiLavori } from '../scelte-ricordate.js';
+import { scegliLavori } from '../pulsante-rifai.js';
+import { scriviScelte } from '../scelte-ricordate.js';
 import { TOOLS } from '../strumenti-elenco.js';
+import { ultimiLavori } from '../ultimi-lavori.js';
 /* Gli ultimi lavori in «Scrivi cosa fare»: «Word, in inglese», «Comprimi, per PEC». Un tocco apre lo strumento con quelle
-   scelte e lo fa partire sul documento aperto. Quali strumenti: RIPARTONO, in scelte-ricordate.js. */
+   scelte e lo fa partire sul documento aperto. Quali strumenti: RIPARTONO, in ultimi-lavori.js. */
 
 const LINGUE = { ita: 'in italiano', eng: 'in inglese', fra: 'in francese', deu: 'in tedesco', spa: 'in spagnolo' };
 const lingue = l => {
@@ -38,6 +41,13 @@ const DIRE = {
     s.paper && s.paper !== 'common' && s.paper.toUpperCase(),
   ],
   migliora: s => [{ gray: 'in grigio', bw: 'bianco e nero', orig: 'colori originali' }[s.mode]],
+  immagini: s => [
+    { letter: 'Lettera', a3: 'A3', fit: 'grandi come la foto' }[s.size],
+    { portrait: 'in verticale', landscape: 'in orizzontale' }[s.orient],
+    { none: 'senza margini', large: 'margini ampi' }[s.margin],
+    s.quality === 'small' && 'compatta',
+  ],
+  fatture: s => [s.modo === 'prestazioni' ? 'prestazioni in Excel' : s.layout === 'min' && 'layout esteso'],
 };
 export function nomeLavoro({ id, scelte }) {
   const dette = (DIRE[id]?.(scelte) || []).filter(Boolean);
@@ -45,12 +55,14 @@ export function nomeLavoro({ id, scelte }) {
   return [TOOLS[id].short || TOOLS[id].title, ...dette].join(', ');
 }
 
-/* apre uno strumento sul documento e, letto il documento, lo fa partire; daCapo: se è già aperto si riapre (altre scelte) */
-export async function apriEParti(id, { daCapo = false } = {}) {
+/* apre uno strumento sul documento e, letto il documento, lo fa partire; daCapo: se è già aperto si riapre (altre scelte);
+   file: su questo file invece che sul documento aperto */
+export async function apriEParti(id, { daCapo = false, file = null } = {}) {
   const aperto = Stato.strumento === id;
   // riaprendo, il pulsante di prima non conta
   const prima = new Set(aperto && !daCapo ? [] : document.querySelectorAll('.stage .btn-run'));
-  if (!aperto) await Flow.go(id);
+  if (file) handoff(id, [file]);
+  else if (!aperto) await Flow.go(id);
   else if (daCapo) {
     if (Flow.dirty() && !(await Flow.applyPending(null))) return;
     handoff(id, Flow.sessionFiles(id));
@@ -63,19 +75,27 @@ export async function apriEParti(id, { daCapo = false } = {}) {
   }
 }
 
-/* rifà un lavoro sul documento aperto, con le sue scelte (dalla ricerca o dal pulsante «Rifai» accanto al documento) */
-export function rifaiLavoro({ id, scelte }) {
-  rimettiScelte(id, scelte);
-  return apriEParti(id, { daCapo: true });
+/* rifà un lavoro con le sue scelte sul documento aperto (dalla ricerca o da «Rifai») o su un file che non è un documento */
+export function rifaiLavoro({ id, scelte }, file = null) {
+  scriviScelte(file && id === 'migliora' && !/\.pdf$/i.test(file.name) ? 'migliora-foto' : id, scelte);
+  if (file && id === 'fatture') file._sola = true; // le altre fatture già in elenco restano fuori
+  return apriEParti(id, { daCapo: true, file });
 }
-/* le voci da mettere in cima alla ricerca (nessuna se non c'è ancora un lavoro da rifare) */
-export const ultimi = chiudi =>
-  ultimiLavori()
+/* le voci da mettere in cima alla ricerca (nessuna se non c'è ancora un lavoro da rifare); l'ultima apre l'elenco */
+export const ultimi = chiudi => {
+  const voci = ultimiLavori()
     .slice(0, IS_TOUCH && innerWidth < 760 ? 3 : 5)
     .map(x => ({
       id: x.id,
       testo: nomeLavoro(x),
-      icona: ic(TOOLS[x.id].icon, 14),
+      icona: ic(x.fissato ? 'fissa' : TOOLS[x.id].icon, 14),
       title: 'Parte subito, con le scelte dell’ultima volta',
       fai: () => (chiudi(), rifaiLavoro(x)),
     }));
+  const scegli = {
+    testo: 'Fissa o togli…',
+    title: 'Scegli quali lavori vedere qui e in «Rifai»',
+    fai: () => (chiudi(), scegliLavori({ adatto: sulDocumento, rifai: rifaiLavoro })),
+  };
+  return voci.length ? [...voci, scegli] : [];
+};
