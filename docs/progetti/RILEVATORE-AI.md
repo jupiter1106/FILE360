@@ -101,14 +101,14 @@ Scritti per questo lavoro da Claude Haiku, Sonnet e Opus.
 - il primo capitolo dei Promessi sposi: non segnalato (fascia incerta, nessun passaggio evidenziato). Prima di aggiungere la letteratura all'addestramento era un falso allarme; così è stato scoperto il problema.
 
 **Prove nei file (invariate):**
-- 300/300 file reali prodotti da ChatGPT con una prova certa;
+- 300/300 file reali prodotti da ChatGPT con l'impronta del programma che li ha creati. Dal 1/1/2027 questa impronta è un indizio e non più una prova certa: le stesse librerie (pdf-lib, ReportLab, python-docx…) le usano gestionali e siti, e l'esito accusava anche loro;
 - 0 prove forti o certe su 11.000 testi umani.
 
 **File reali di claude.ai** (forniti il 19/11/2026; nel banco con i metadati dell'autore anonimizzati):
 
 | Come è arrivato in Word | Che cosa resta nel file | Esito |
 |---|---|---|
-| Documento Word creato da claude.ai | libreria docx.js (autore «Un-named») | prova certa + stile |
+| Documento Word creato da claude.ai | libreria docx.js (autore «Un-named») | indizio + stile |
 | Pulsante «Copia» sotto la risposta | Markdown non interpretato (`#`, `**`, `-`, tabelle con `\|`) | prova forte + stile |
 | Testo selezionato e incollato | nessuna traccia di Claude: claude.ai non lascia il nome di un suo carattere (ChatGPT lascia «OpenAI Sans»); Word usa Times New Roman con la spaziatura delle pagine web, come per qualsiasi pagina | riconosciuto solo dallo stile (punteggio 4,1 contro soglia 0,8) |
 

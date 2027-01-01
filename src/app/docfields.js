@@ -411,7 +411,7 @@ export const DocFields = (() => {
     // le prime righe con le parole del tipo (FATTURA, DETERMINAZIONE, PREVENTIVO…), preferendo il carattere più grande
     const top = lines.slice(0, 18);
     const KW =
-      /\b(fattura|nota\s+di\s+credito|invoice|preventivo|offerta|ricevuta|quietanza|determin(?:a|azione)|deliberazione|delibera|ordinanza|decreto|mandato\s+di\s+pagamento|contratto|verbale|avviso\s+pubblico|bando|cartella\s+di\s+pagamento|estratto\s+(?:di\s+)?conto|cedolino|busta\s+paga|certificazione\s+unica|visura|durc|modello\s+(?:di\s+pagamento\s+unificato\s+)?f\s?24|f24)\b/i;
+      /\b(fattura|nota\s+di\s+credito|invoice|preventivo|offerta|ricevuta|quietanza|determin(?:a|azione)|deliberazione|delibera|ordinanza|decreto|mandato\s+di\s+pagamento|contratto|accordo|scrittura\s+privata|condizioni\s+generali|verbale|avviso\s+pubblico|bando|cartella\s+di\s+pagamento|estratto\s+(?:di\s+)?conto|cedolino|busta\s+paga|certificazione\s+unica|visura|durc|modello\s+(?:di\s+pagamento\s+unificato\s+)?f\s?24|f24)\b/i;
     const cand = top.filter(L => KW.test(L.text));
     if (!cand.length) return '';
     const starts = L => {
@@ -481,12 +481,27 @@ export const DocFields = (() => {
   }
   const uniq = a => [...new Set(a)];
 
+  // una colonna con sotto una data per riga è un elenco (movimenti, registro): i suoi valori non sono i dati del documento
+  const elenco = (lines, li) => lines.slice(li + 1, li + 8).filter(x => /^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(x.text.trim())).length > 1;
   function docDate(lines, kind, text) {
     const L = [
-      /(?:^|\b)(?:data\s+(?:del\s+|della\s+|dell['’]\s?)?(?:documento|fattura|emissione|doc\.?|ricevuta|atto|richiesta|di\s+notifica|versamento|estratto(?:\s+conto)?|registrazione|protocollo|seduta|stampa)|invoice\s+date|date\s+of\s+issue|data(?!\s+(?:di\s+|del\s+|dell['’]\s?)?(?:scadenza|nascita|addebito|accredito|valuta|pagamento|consegna|inizio|fine|scad|decorrenza|validit|ultimo|termine|bonifico|operazione)))(?![\wÀ-ÿ])\s*:?/gi,
+      /(?:^|\b)(?:data\s+(?:del\s+|della\s+|di\s+|dell['’]\s?)?(?:prelievo|referto|documento|fattura|emissione|doc\.?|ricevuta|atto(?!\s+(?:di\s+)?costituzione)|richiesta|di\s+notifica|versamento|estratto(?:\s+conto)?|registrazione|protocollo|seduta|stampa)|invoice\s+date|date\s+of\s+issue|data(?!\s+(?:di\s+|del\s+|dell['’]\s?)?(?:scadenza|nascita|costituzione|iscrizione|nomina|addebito|accredito|valuta|pagamento|consegna|inizio|fine|scad|decorrenza|validit|ultimo|termine|bonifico|operazione)))(?![\wÀ-ÿ])\s*:?/gi,
     ];
     const cands = [];
-    for (const re of L) for (const x of pairs(lines, re, acceptDate)) cands.push(x);
+    for (const re of L) for (const x of pairs(lines, re, acceptDate)) if (!elenco(lines, x.li)) cands.push(x);
+    // estratto conto: la fine del periodo
+    if (kind.type === 'estratto')
+      lines.slice(0, 40).forEach((Ln, li) => {
+        const m = /\b(?:periodo|dal)\b.{0,30}?\bal\s+(.{6,22})/i.exec(Ln.text),
+          d = m && dateIn(m[1]);
+        if (d && d.at === 0) cands.push({ v: d.iso, score: 3, li });
+      });
+    // «Torino, 15 dicembre 2026» o «Letto e sottoscritto. Mantova, lì 5 gennaio 2026»: luogo e data, anche in fondo
+    lines.forEach((Ln, li) => {
+      const m = /(?:^|[.;]\s+)[A-ZÀ-Ý][\wÀ-ÿ'’ ]{1,30},\s+(?:l[iì]\s+)?(\S.{5,20})$/.exec(Ln.text.trim()),
+        d = m && dateIn(m[1]);
+      if (d && d.at === 0) cands.push({ v: d.iso, score: 1.9, li });
+    });
     // «n. 145 del 12/03/2026», «… DEL 03/10/2026», «Carini, 18/09/2026», «al 30/09/2026»
     const top = lines.slice(0, 40);
     top.forEach((Ln, li) => {
@@ -517,6 +532,8 @@ export const DocFields = (() => {
             decreto: 'decreto',
             mandato: 'mandato',
           }[w[1].replace(/\s+/g, ' ')];
+          // «Documento di trasporto n. 512 del…» come intestazione è la data del documento stesso
+          if (!ty && li < 8 && w.index === 0 && !['fattura', 'notacredito', 'lettera'].includes(kind.type)) return false;
           return !ty || (kind.type && ty !== kind.type) || /\b(?:rif\.?|riferimento|storno|relativ[oa]|oggetto|sollecito)\b/.test(before);
         })();
       if (m && !cited) {
@@ -556,9 +573,15 @@ export const DocFields = (() => {
     });
     const ok = cands.filter(c => !bad.has(c.v) || c.score >= 2.9).sort((a, b) => b.score - a.score || a.li - b.li);
     if (ok.length) return ok[0].v;
-    if (kind.type === 'cedolino') return null;
-    const k = kind.date;
-    return k && !bad.has(k) ? k : k || null;
+    // senza un'etichetta la data è una supposizione: vale solo per i documenti contabili e gli atti, quando nel testo è la
+    // sola o è scritta come «del 12/03/2026», «lì 12/03/2026»
+    if (!['fattura', 'notacredito', 'preventivo', 'ricevuta', 'mandato', 'determina', 'delibera', 'ordinanza', 'decreto'].includes(kind.type)) return null;
+    const k = kind.date,
+      tutte = DocKind.dates(text);
+    const certa =
+      tutte.every(d => d.iso === k) ||
+      tutte.some(d => d.iso === k && /(?:\bdata|\bdel|\bl[iì]|\baddì)\s*[,:]?\s*$/i.test(text.slice(Math.max(0, d.at - 12), d.at)));
+    return k && !bad.has(k) && certa ? k : null;
   }
 
   function docNumber(lines, kind, text) {
@@ -592,11 +615,12 @@ export const DocFields = (() => {
 
   // chi emette il documento e a chi è diretto
   const FORMS =
-    /\b(?:s\.?\s?r\.?\s?l\.?(?:\s?s\.?)?|s\.?\s?p\.?\s?a\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc\.?\s+coop\.?|societ[àa]\s+cooperativa|onlus|a\.?s\.?d\.?|a\.?p\.?s\.?|ltd|gmbh|inc\.?|s\.?a\.?|sagl|di\s+[A-Z][a-z]+\s+[A-Z][a-z]+)\b/i;
+      /\b(?:s\.?\s?r\.?\s?l\.?(?:\s?s\.?)?|s\.?\s?p\.?\s?a\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc\.?\s+coop\.?|societ[àa]\s+cooperativa|onlus|a\.?s\.?d\.?|a\.?p\.?s\.?|ltd|gmbh|inc\.?|s\.?a\.?|sagl)\b/i,
+    DI_NOME = /\bdi\s+[A-Z][a-zà-ÿ]+\s+[A-Z][a-zà-ÿ]+/; // «Falegnameria Conti di Conti Luca»
   const ENTE =
     /^(?:comune|citt[àa]|provincia|regione|libero\s+consorzio|azienda|asp|asl|universit[àa]|ministero|agenzia|camera\s+di\s+commercio|tribunale|corte|t\.?a\.?r\.?|inps|inail|istituto|banca|ente)\b/i;
   const NOT_NAME =
-    /^(?:fattura|invoice|nota\s+di\s+credito|preventivo|documento|pagina|page|data|totale|spett|cliente|destinatario|oggetto|mod(?:ello)?|cedolino|ricevuta|determin|delibera|verbale|contratto|avviso|cartella|estratto|visura|durc|f24|settore|servizio|ufficio|registro|n\.|prot|rep\.|contribuente|delega|sezione|codice|intestatario|riepilog|modalit|descrizione|quantit|importo|prezzo)/i;
+    /^(?:fattura|invoice|nota\s+di\s+credito|preventivo|documento|pagina|page|data|totale|spett|cliente|destinatario|oggetto|mod(?:ello)?|cedolino|ricevuta|determin|delibera|verbale|contratto|avviso|cartella|estratto|visura|durc|f24|settore|servizio|ufficio|registro|n\.|prot|rep\.|contribuente|delega|sezione|codice|intestatario|riepilog|modalit|descrizione|quantit|importo|prezzo|lettera|attestat|certificat|polizza|scrittura|accordo|condizioni|richiesta|domanda|dichiarazion|procura|regolamento|bolletta|relazione|premess|art\.)/i;
   const tidy = s =>
     s
       .replace(/\s+/g, ' ')
@@ -621,16 +645,31 @@ export const DocFields = (() => {
     s &&
     s.length >= 3 &&
     !NOT_NAME.test(s) &&
-    !ADDR.test(s) &&
+    (!ADDR.test(s) || /^condominio\b/i.test(s)) &&
     !/:\s*$/.test(s) &&
     !/\d{4,}|@|https?:|www\.|\d[.,]\d{2}\b|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\b(?:tel|fax|cap|euro|eur)\b/i.test(s) &&
     /[A-Za-zÀ-ÿ]{3}/.test(s);
+  // un nome proprio, non un pezzo di frase: comincia con la maiuscola, è corto, non ha verbi né parole comuni in fila
+  const ORG =
+    /\b(?:studio|farmacia|laboratorio|scuola|liceo|accademia|associazione|fondazione|cooperativa|consorzio|condominio|hotel|albergo|ristorante|officina|impresa|ditta|falegnameria|tipografia|libreria|clinica|ospedale|poliambulatorio|museo|assicurazion[ie]|banc[ao]|cassa|agenzia|immobiliare|notaio|avv\.?|avvocato|dott\.?(?:ssa)?|ing\.|arch\.|geom\.|rag\.|eredi|f\.lli|fratelli|snc|srl|spa|sas)(?![\wÀ-ÿ])/i;
+  const VERBI =
+    /(?:^|\s)(?:si|è|e'|ha|hanno|sono|deve|devono|può|possono|potrà|dovrà|sarà|intende|conferisce|promette|concede|accetta|garantisce|impegna|presta|disciplina|quanto|segue|seguito|presente|presenti|non|che|legale\s+rappresentante)(?![\wÀ-ÿ])/i;
+  const nomeProprio = s => {
+    if (!looksName(s) || /^\d+[.)]\s/.test(s) || !/^["«“']?[A-ZÀ-Ý0-9]/.test(s) || VERBI.test(s) || /[;:!?]|,\s+[a-zà-ÿ]|[^.]\.\s+[a-z]/.test(s)) return false;
+    const w = s.split(/\s+/),
+      comuni = w.filter(
+        x =>
+          /^[a-zà-ÿ]/.test(x) &&
+          !/^(?:di|de|da|del|dello|della|dei|degli|delle|e|ed|in|per|il|la|lo|al|alla|d['’]\S*|dell['’]\S*|all['’]\S*|snc|srl|spa|sas|s\.\S*)$/.test(x),
+      );
+    return w.length <= 10 && comuni.length <= (ORG.test(s) || FORMS.test(s) ? 2 : 0);
+  };
   function parties(lines, kind, text) {
     const t = kind.type,
       first = lines.filter(L => L.page === lines[0]?.page);
     let issuer = null,
       recipient = null;
-    const valueAfter = (re, accept = looksName, opts) => {
+    const valueAfter = (re, accept = nomeProprio, opts) => {
       const p = pairs(
         lines,
         re,
@@ -671,7 +710,7 @@ export const DocFields = (() => {
     if (!issuer)
       issuer = valueAfter(
         /(?:^|\b)(?:ente\s+creditore|ente\s+emittente|emittente|mittente|fornitore|venditore|prestatore)(?![\wÀ-ÿ])\s*:?/gi,
-        v => looksName(v) && !/^(?:\(|fornitore\b)/i.test(v),
+        v => nomeProprio(v) && !/^(?:\(|fornitore\b)/i.test(v),
         { below: 1, right: 2 },
       );
     // DURC, visura: il soggetto è la «Denominazione / ragione sociale»
@@ -695,17 +734,48 @@ export const DocFields = (() => {
         issuer = titleCase(tidy(n));
       }
     }
-    // altrimenti: il nome più in evidenza in alto (carattere più grande), che non sia il titolo del documento
-    if (!issuer) {
-      const top = first.slice(0, 14).filter(L => L.y < (first[0]?.y || 0) + 260);
+    // estratto conto: la banca nominata nelle prime righe (i nomi dei movimenti sono altri)
+    if (!issuer && t === 'estratto')
+      for (const L of first.slice(0, 8)) {
+        const v = L.text.split(/\s+[-–]\s+|\s{3,}/).find(x => /^(?:banc[ao]|bcc|cassa|credito|poste)\b/i.test(x.trim()) && nomeProprio(x.trim()));
+        if (v && !issuer) issuer = v.trim();
+      }
+    // visura catastale: la rilascia l'Agenzia delle Entrate; il comune è quello degli immobili
+    if (t === 'visuracat') issuer = /agenzia\s+delle\s+entrate/i.test(text) ? 'Agenzia delle Entrate' : null;
+    // altrimenti: l'intestazione. Il nome più in evidenza in alto vale solo se ha la forma di una ditta, di un ente o di uno
+    // studio, o se sotto ci sono il suo indirizzo o la partita IVA: un titolo o una frase non sono chi emette
+    if (!issuer && !['estratto', 'visuracat'].includes(t) && !(t === 'contratto' && !first.slice(0, 3).some(L => FORMS.test(L.text) || ORG.test(L.text)))) {
+      const top = first.slice(0, 14).filter(L => L.y < (first[0]?.y || 0) + 260),
+        sotto = (c, L) =>
+          top
+            .slice(top.indexOf(L) + 1, top.indexOf(L) + 4)
+            .some(N =>
+              N.cells.some(d => d.x0 < c.x1 && d.x1 > c.x0 && (ADDR.test(d.text) || /p\.?\s?iva|partita\s+iva|c\.\s?f\.|sede\s+legale/i.test(d.text))),
+            );
       const cand = top
         .flatMap(L => L.cells.map(c => ({ c, L })))
-        .filter(({ c }) => looksName(tidy(c.text)) && !/^(?:spett|egr|gent|al\s|alla\s|ai\s|cliente|destinatario|intestat|bill\s+to)/i.test(c.text))
-        .map(({ c, L }) => ({ v: tidy(c.text), size: c.size, y: L.y, x: c.x0, form: FORMS.test(c.text) || ENTE.test(c.text) }));
+        .filter(({ c }) => !/^(?:spett|egr|gent|al\s|alla\s|ai\s|cliente|destinatario|intestat|bill\s+to)/i.test(c.text))
+        .map(({ c, L }) => ({
+          v: tidy(c.text.replace(/^(?:azienda|ditta|denominazione|ragione\s+sociale)\s*:\s*/i, '')),
+          size: c.size,
+          y: L.y,
+          form: FORMS.test(c.text) || DI_NOME.test(c.text) || ENTE.test(c.text) || ORG.test(c.text),
+          c,
+          L,
+        }))
+        .filter(x => nomeProprio(x.v) && (x.form || (/\s/.test(x.v) && sotto(x.c, x.L))));
       cand.sort((a, b) => b.size - a.size || b.form - a.form || a.y - b.y);
-      if (cand.length && cand[0].size >= (cand[cand.length - 1].size || 0)) issuer = titleCase(cand[0].v.split(/\s+[-–]\s+/)[0]);
+      if (cand.length) issuer = titleCase(cand[0].v.split(/\s+[-–]\s+/)[0]);
     }
-    if (!issuer && kind.party) issuer = kind.party;
+    // l'ente o la società trovati nel testo valgono solo se stanno nell'intestazione
+    if (
+      !issuer &&
+      kind.party &&
+      nomeProprio(kind.party) &&
+      !['contratto', 'estratto', 'visuracat'].includes(t) &&
+      first.slice(0, 5).some(L => L.text.toLowerCase().startsWith(kind.party.toLowerCase()))
+    )
+      issuer = kind.party;
     // il destinatario: dopo «Spett.le», «Cliente», «Destinatario», «Intestata a», «Bill to», «Beneficiario», «Dipendente», «Intestatario», «Al …»
     if (!recipient) {
       const R =
@@ -719,13 +789,13 @@ export const DocFields = (() => {
             .replace(/\s*,\s*(?:IT)?[A-Z0-9]{11,16}\s*$/i, '')
             .replace(/\s+(?:matricola|c\.?f\.?)\b[\s\S]*$/i, ''),
         );
-        if (!looksName(v) || v.length > 70) return null;
+        if (!nomeProprio(v) || v.length > 70) return null;
         if (/^[A-ZÀ-Ý]{2,}\s+[A-ZÀ-Ý]{2,}$/.test(v) && t === 'cedolino') v = v.split(' ').reverse().join(' ');
         return v;
       };
-      const p = pairs(lines, R, acc, { right: 2, below: 2 });
+      const p = pairs(lines, R, acc, { right: 2, below: 2 }).filter(x => x.where !== 'sotto' || !elenco(lines, x.li));
       // escluso chi emette
-      const pick = p.find(x => !issuer || x.v.toLowerCase() !== issuer.toLowerCase());
+      const pick = (t === 'estratto' ? p.filter(x => /intestat|titolare/i.test(x.label)) : p).find(x => !issuer || x.v.toLowerCase() !== issuer.toLowerCase());
       if (pick) recipient = pick.v;
     }
     // atti: la ditta/beneficiario nominata nel testo
@@ -753,6 +823,7 @@ export const KeyData = (() => {
     tipo: 'Tipo di documento',
     data: 'Data',
     numero: 'Numero',
+    parti: 'Parti',
     controparte: 'Emesso da',
     destinatario: 'Destinatario',
     oggetto: 'Oggetto',
@@ -977,12 +1048,12 @@ export const KeyData = (() => {
     if (F.date) {
       s.dataISO = F.date;
       s.data = fmtDate(F.date);
-    } else if (k.type === 'cedolino') {
+    } else {
       s.dataISO = null;
       s.data = '';
     }
     if (F.number) s.numero = F.number;
-    if (F.issuer) s.controparte = F.issuer;
+    s.controparte = F.issuer || ''; // incerto: meglio vuoto
     s.destinatario = F.recipient || '';
     if (A.totale != null) s.totale = A.totale;
     s.imponibile = A.imponibile ?? null;
@@ -994,18 +1065,27 @@ export const KeyData = (() => {
       s.scadenzaISO = F.due;
       s.scadenza = fmtDate(F.due);
     }
-    // le voci di testa rifatte con i valori nuovi
+    return testa({ items: r.items, summary: s, kind: k });
+  }
+  // le voci di testa (i dati del documento nel suo insieme) rifatte dai valori del riepilogo
+  function testa(r) {
+    const s = r.summary;
     const head = [
       ['tipo', s.tipo],
       ['data', s.data],
       ['numero', s.numero],
-      ['controparte', s.controparte],
-      ['destinatario', s.destinatario],
+      ...(s.parti
+        ? s.parti.map(p => ['parti', `${p.nome} (${p.ruolo.toLowerCase()})`])
+        : [
+            ['controparte', s.controparte],
+            ['destinatario', s.destinatario],
+          ]),
       ['oggetto', s.oggetto],
     ]
       .filter(([, v]) => v)
       .map(([cat, value]) => ({ cat, value, page: null, ctx: '', count: 1 }));
-    return { items: [...head, ...r.items.filter(it => it.page != null)], summary: s, kind: k };
+    r.items = [...head, ...r.items.filter(it => it.page != null)];
+    return r;
   }
-  return { extract, extractLayout, CATS, GROUPS, fmtEuro };
+  return { extract, extractLayout, testa, CATS, GROUPS, fmtEuro };
 })();

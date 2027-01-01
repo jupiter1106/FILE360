@@ -529,8 +529,8 @@ export const TOOLS = {
     dzText: 'Word, PowerPoint, Excel, PDF, OpenDocument o testo — anche tanti file insieme (per esempio i compiti di una classe)',
     desc:
       'Riconosce i testi scritti da Claude (Haiku, Sonnet, Opus) con un modello statistico dello stile, calcolato sul ' +
-      'dispositivo, ed evidenzia i passaggi. Cerca anche le prove certe: impronte dei programmi con cui l’AI crea i file, nomi ' +
-      'degli assistenti nei metadati, caratteri delle chat, residui della conversazione, testo nascosto. Confronta i testi tra ' +
+      'dispositivo, ed evidenzia i passaggi. Cerca anche le prove nel file: nomi degli assistenti nei metadati, caratteri ' +
+      'delle chat, residui della conversazione, testo nascosto, e dice quale programma lo ha creato. Confronta i testi tra ' +
       'loro: passaggi identici evidenziati.',
     avvio: 'startRilevaAI',
   },

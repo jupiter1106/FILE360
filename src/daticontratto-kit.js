@@ -101,14 +101,14 @@ export const DatiContratto = (() => {
 
   /* ---------- le parti ---------- */
   const RUOLO =
-    /\(?\s*(?:di seguito|in seguito|qui di seguito|d['’]ora (?:in poi|innanzi)|nel prosieguo|in prosieguo|appresso)\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
+    /\(?\s*(?:(?:qui )?di seguito|(?:in|nel) seguito|d['’]ora (?:in poi|innanzi)|nel prosieguo|in prosieguo|(?:in )?appresso)\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
   const SOCIETA =
     /\b(?:s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc(?:ietà|\.)\s|società\b|coop(?:erativa)?\b|onlus\b|associazione\b|fondazione\b|consorzio\b|ente\b|comune di\b|ltd\b|gmbh\b|inc\.?\b|ditta\b|studio\b|azienda\b|istituto\b|universit|banca\b|s\.?\s?s\.?\b)/i;
   const TITOLI =
     /^(?:(?:il|la|lo|l['’]|e|tra|fra|ed)\s+)*(?:(?:sig(?:\.|nor[ae]?)?(?:\s*ra|\.ra)?|sig\.ra|dott(?:\.|ore|oressa)?(?:\s*ssa|\.ssa)?|avv(?:\.|ocato)?|ing(?:\.|egner)?|arch\.?|geom\.?|rag\.?|prof(?:\.|essor)?(?:\.ssa|essa)?|notaio|on\.)(?![a-zà-ù])\s*)+/i;
   const datiParte = (chunk, ruolo) => {
     const c = pulito(chunk)
-      .replace(/^[,;:\s]+|[,;:\s]+$/g, '')
+      .replace(/^[,;:\s•–-]+|[,;:\s]+$/g, '')
       .replace(/^(?:(?:e|ed|tra|fra|da una parte|dall['’]altra(?: parte)?|d['’]altra parte)\s*,?\s+)+/i, '');
     const L = low(c);
     if (!c || c.length < 3) return null;

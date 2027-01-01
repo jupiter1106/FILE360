@@ -5,9 +5,10 @@ import { makeOcrWorker, ocrRecognizePage } from './app/ocr-motore.js';
 import { MODELLO_AI } from './rilevaai-modello.js';
 /* =====================================================================
    Rilevatore di testo AI (analisi e misure in docs/progetti/RILEVATORE-AI.md)
-   1. prove certe: impronte dei programmi che gli assistenti AI usano per creare i file (python-docx, docx.js,
-      python-pptx, PptxGenJS, openpyxl, ReportLab…), nomi di assistenti nei metadati, caratteri delle chat, testo nascosto;
-   2. prove forti: residui di una chat (Markdown, «Spero ti sia utile», «Fammi sapere…»);
+   1. prove certe: il file nomina un assistente (metadati, autore dei commenti, il carattere dell'interfaccia di ChatGPT);
+   2. prove forti: residui di una chat (Markdown, «Spero ti sia utile», «Fammi sapere…»), testo nascosto;
+      indizi: il programma che ha creato il file (python-docx, docx.js, python-pptx, PptxGenJS, openpyxl, ReportLab, pdf-lib…):
+      lo usano gli assistenti AI, ma anche gestionali e siti (fino alla 2.92 contava come prova certa: accusava anche loro);
    3. stile: modello statistico (n-grammi, regressione logistica) addestrato su 970 testi di Claude (Haiku, Sonnet,
       Opus) e oltre 40.000 testi umani scritti prima degli assistenti AI; soglia tarata per gruppo di testi umani.
       È una valutazione, non una prova: lo strumento lo dice sempre.
@@ -313,11 +314,16 @@ export const RilevaAI = (() => {
       cosa: 'un componente software, non un programma di videoscrittura',
     },
   ];
-  const ASSISTENTI = /\b(?:claude|anthropic|chatgpt|openai|gpt-?[345]\w*|gemini|bard|copilot|mistral|le chat|perplexity|deepseek|llama|grok)\b/i;
+  // il nome di un assistente scritto nel file. «Claude», «Gemini», «Bard», «Mistral»… sono anche nomi di persone, vini e modelli di
+  // auto: valgono da soli, con la versione o con chi li fa, non dentro «Jean Claude Rossi»
+  const ASSISTENTI = /\b(?:anthropic|claude\.ai|chat\s?gpt|openai|gpt-?[345]\w*|microsoft copilot|github copilot|le chat mistral|perplexity ai|deepseek)\b/i;
+  const ANCHE_NOMI =
+    /^(?:claude|gemini|bard|copilot|mistral|perplexity|llama|grok)(?:\s+(?:ai|code|cowork|desktop|opus|sonnet|haiku|fable|pro|flash|ultra|advanced|assistant|[\d.]+|\([^)]*\)))*$/i;
+  const nominaAssistente = v => ASSISTENTI.test(String(v)) || ANCHE_NOMI.test(String(v).trim());
   // caratteri tipografici delle interfacce delle chat (verificati sui loro fogli di stile pubblici, 19/11/2026)
   const FONT_UI = [
-    { re: /^OpenAI Sans$/i, chi: 'ChatGPT' },
-    { re: /^S(?:ö|o)hne(?: Mono)?$/i, chi: 'ChatGPT (versioni precedenti)' },
+    { re: /^OpenAI Sans$/i, chi: 'ChatGPT', forza: 'certa' },
+    { re: /^S(?:ö|o)hne(?: Mono)?$/i, chi: 'ChatGPT (versioni precedenti) e di alcuni siti', forza: 'forte' },
     { re: /^Google Sans(?: Flex| Text)?$/i, chi: 'Gemini o altri servizi web di Google' },
     { re: /^KaTeX_/i, chi: 'una pagina web che disegna le formule con KaTeX, come le chat di ChatGPT, Gemini e Claude' },
   ];
@@ -390,28 +396,29 @@ export const RilevaAI = (() => {
         if (g.re.test(String(v)) && !gia)
           add(
             'programma',
-            'certa',
+            'indizio',
             `File creato con ${g.nome}`,
-            `Nei metadati (${k}: «${String(v).slice(0, 60)}») c’è l’impronta di ${g.cosa}. Chi scrive in Word, ` +
-              `PowerPoint o Excel non la lascia: il file è stato generato da un programma, come fanno gli assistenti AI quando ` +
-              `consegnano un documento.`,
+            `Nei metadati (${k}: «${String(v).slice(0, 60)}») c’è l’impronta di ${g.cosa}. Il file è stato generato da ` +
+              `un programma, non salvato da Word, PowerPoint o Excel. Lo fanno gli assistenti AI quando consegnano un documento, ma anche ` +
+              `gestionali, siti e moduli automatici: da solo non dice chi ha scritto il testo.`,
           );
       }
     for (const [k, v] of Object.entries(M))
-      if (v && ASSISTENTI.test(String(v)))
+      if (v && nominaAssistente(v))
         add('assistente', 'certa', `Nome di un assistente AI nei metadati`, `Il campo «${k}» del file contiene «${String(v).slice(0, 80)}».`);
     for (const f of meta.fonts || []) {
       const u = FONT_UI.find(x => x.re.test(f));
       if (u && !out.some(o => o.tipo === 'carattere' && o.titolo.includes(f)))
         add(
           'carattere',
-          'certa',
+          u.forza || 'indizio',
           `Carattere «${f}» nel documento`,
           `È il carattere dell’interfaccia di ${u.chi}: resta nel documento quando si copia una risposta dalla chat e la si incolla mantenendo la formattazione.`,
         );
     }
     for (const c of meta.commentAuthors || [])
-      if (ASSISTENTI.test(c)) add('assistente', 'certa', 'Commento firmato da un assistente AI', `Nel file c’è un commento o una revisione con autore «${c}».`);
+      if (nominaAssistente(c))
+        add('assistente', 'certa', 'Commento firmato da un assistente AI', `Nel file c’è un commento o una revisione con autore «${c}».`);
     // residui di chat e di Markdown nel testo
     const pulito = x => x.replace(/[\u{E0000}-\u{E007F}\u200B-\u200D\u2060\uFEFF]/gu, '').trim();
     const chat = [];
@@ -442,7 +449,7 @@ export const RilevaAI = (() => {
     if (hid.length)
       add(
         'nascosto',
-        'certa',
+        'forte',
         'Testo invisibile nascosto nei caratteri',
         'Il testo contiene «tag Unicode», caratteri invisibili che nascondono un messaggio leggibile solo dai programmi. Messaggio nascosto:',
         hid.map(x => x.slice(0, 120)),

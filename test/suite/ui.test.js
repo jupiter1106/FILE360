@@ -1114,7 +1114,7 @@ test('Testo scritto con l’AI?: più file insieme, esito per ciascuno, passaggi
   const { page } = await open(b, 'desk1280'); await openTool(page, 'rilevaai', ['ai/compito-a.docx', 'ai/compito-b.docx', 'ai/umano.docx', 'ai/ai-docxjs.docx']);
   await page.waitForSelector('.ra-tab', { timeout: 30000 });
   const r = await page.evaluate(() => [...document.querySelectorAll('.ra-tab tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ')));
-  ok(r.length === 4 && /compito-a.*Nessuna prova.*\d+% con «compito-b/.test(r[0]) && /ai-docxjs.*Prove certe/.test(r[3]) && /umano.*Nessuna prova.*—/.test(r[2]), JSON.stringify(r));
+  ok(r.length === 4 && /compito-a.*Nessuna prova.*\d+% con «compito-b/.test(r[0]) && /ai-docxjs.*non è una prova/.test(r[3]) && /umano.*Nessuna prova.*—/.test(r[2]), JSON.stringify(r));
   ok(await page.locator('.ra-text .ra-comune').count() === 1, 'il passaggio in comune non è evidenziato');
   await page.locator('.ra-tab tbody tr').nth(3).click(); await page.waitForTimeout(200);
   ok(/docx\.js/.test(await page.locator('.ra-list').innerText()), 'la prova del file creato con docx.js non è spiegata');

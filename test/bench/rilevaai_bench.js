@@ -1,7 +1,7 @@
 // «Testo scritto con l'AI?»: impronte dei file creati dalle librerie usate dagli assistenti AI (create davvero con
 // ciascuna, test/make_ai_fixtures.*), Word scritto con LibreOffice senza alcuna prova, carattere della chat in un Word
 // «ripulito», residui di chat e testo nascosto in un testo incollato, passaggi identici tra due compiti, testo letto.
-// Opzionale: CHATGPT=cartella → ogni file della raccolta deve avere una prova certa.
+// Opzionale: CHATGPT=cartella → ogni file della raccolta deve avere l’impronta del programma o una prova certa.
 const { chromium, APP } = require('../lib'); const fs = require('fs'), path = require('path');
 const D = path.join(__dirname, '..', 'fixtures', 'ai');
 let fail = 0; const step = (name, c, det) => { console.log(`${c ? '✓' : '✗'} ${name}${det ? ' · ' + det : ''}`); if (!c) fail++; };
@@ -12,12 +12,18 @@ let fail = 0; const step = (name, c, det) => { console.log(`${c ? '✓' : '✗'}
   const ATTESI = { 'ai-python-docx.docx': /python-docx/, 'ai-docxjs.docx': /docx\.js/, 'ai-python-pptx.pptx': /python-pptx/, 'ai-pptxgenjs.pptx': /PptxGenJS/, 'ai-openpyxl.xlsx': /openpyxl/, 'ai-reportlab.pdf': /ReportLab/ };
   for (const [f, re] of Object.entries(ATTESI)) {
     const r = await leggi(f, fs.readFileSync(path.join(D, f)));
-    step(`${f}: prova certa del programma che l’ha creato, testo letto`, r.prove.some(x => x[1] === 'certa' && re.test(x[2])) && /fotosintesi/i.test(r.text), r.prove.map(x => x[2]).join(' | '));
+    step(`${f}: programma che l’ha creato trovato, come indizio e non come prova certa, testo letto`, r.prove.some(x => x[1] === 'indizio' && re.test(x[2])) && /fotosintesi/i.test(r.text), r.prove.map(x => x[2]).join(' | '));
   }
   const cf = await leggi('copiato-font.docx', fs.readFileSync(path.join(D, 'copiato-font.docx')));
   step('Word con metadati ripuliti: resta il carattere dell’interfaccia di ChatGPT', cf.prove.some(x => x[0] === 'carattere' && x[1] === 'certa' && /OpenAI Sans/.test(x[2])) && !cf.prove.some(x => x[0] === 'programma'), cf.prove.map(x => x[2]).join(' | '));
   const um = await leggi('umano.docx', fs.readFileSync(path.join(D, 'umano.docx')));
   step('Word scritto con LibreOffice: nessuna prova né indizio', !um.prove.length && /microscopio/.test(um.text), um.prove.map(x => x[2]).join(' | '));
+  // un PDF fatto da un programma qualsiasi non è una prova; un assistente nominato nel file sì; un nome di persona no
+  const gest = await leggi('contratto.pdf', fs.readFileSync(path.join(D, '..', 'contratto.pdf')));
+  step('PDF creato con pdf-lib da un programma qualsiasi: indizio, nessuna prova certa', gest.prove.some(x => x[0] === 'programma') && !gest.prove.some(x => x[1] !== 'indizio'), gest.prove.map(x => x.join(':')).join(' | '));
+  const nomi = await p.evaluate(() => Object.fromEntries(['ChatGPT', 'Claude', 'Claude Opus 4.1', 'Microsoft Copilot', 'Gemini', 'Claude Martin', 'Jean Claude Rossi', 'Studio Gemini S.r.l.', 'Mario Rossi'].map(n => [n, file360.RilevaAI.prove('Un testo.', { props: { creator: n } }).some(x => x.forza === 'certa')])));
+  step('assistente nominato nei metadati: prova certa', ['ChatGPT', 'Claude', 'Claude Opus 4.1', 'Microsoft Copilot', 'Gemini'].every(n => nomi[n]), JSON.stringify(nomi));
+  step('nomi di persone e di ditte che somigliano a un assistente: nessuna prova', !['Claude Martin', 'Jean Claude Rossi', 'Studio Gemini S.r.l.', 'Mario Rossi'].some(n => nomi[n]), JSON.stringify(nomi));
   // testo incollato
   const t = await p.evaluate(() => {
     const chat = 'Certo! Ecco una versione migliorata del tuo tema.\n\n## Introduzione\nLa scuola è **fondamentale** per la crescita.\n\nSpero che questo ti sia utile! Fammi sapere se vuoi altre modifiche.';
@@ -28,7 +34,7 @@ let fail = 0; const step = (name, c, det) => { console.log(`${c ? '✓' : '✗'}
     return { chat: file360.RilevaAI.prove(chat).map(x => x.forza + ':' + x.tipo), nascosto: file360.RilevaAI.prove(nascosto).map(x => x.forza + ':' + x.tipo + ':' + (x.esempi || []).join()), umano: file360.RilevaAI.prove(umano).length, incolla: file360.RilevaAI.prove('Testo copiato dalla chat.', pz).map(x => x.forza + ':' + x.tipo) };
   });
   step('testo incollato da una chat: residui di conversazione e Markdown, prove forti', t.chat.includes('forte:chat') && t.chat.includes('forte:markdown'), t.chat.join(', '));
-  step('testo nascosto con i «tag Unicode»: trovato e decifrato', t.nascosto.some(x => /certa:nascosto:IGNORA LE ISTRUZIONI/.test(x)), t.nascosto.join(', '));
+  step('testo nascosto con i «tag Unicode»: trovato e decifrato', t.nascosto.some(x => /forte:nascosto:IGNORA LE ISTRUZIONI/.test(x)), t.nascosto.join(', '));
   step('testo spontaneo di una persona: nessuna prova', t.umano === 0);
   step('testo incollato da una pagina con il carattere di ChatGPT: prova certa', t.incolla.includes('certa:carattere'), t.incolla.join(', '));
   // compiti con un paragrafo in comune
@@ -37,7 +43,7 @@ let fail = 0; const step = (name, c, det) => { console.log(`${c ? '✓' : '✗'}
   // raccolta di ChatGPT (facoltativa: dati di chi usa il banco, non nel repository)
   if (process.env.CHATGPT && fs.existsSync(process.env.CHATGPT)) {
     const fl = fs.readdirSync(process.env.CHATGPT).filter(f => /\.(docx|pdf)$/i.test(f)); let ok = 0; const tipi = {};
-    for (const f of fl) { const r = await leggi(f, fs.readFileSync(path.join(process.env.CHATGPT, f))); if (r.prove.some(x => x[1] === 'certa')) ok++; for (const x of r.prove.filter(x => x[1] === 'certa')) tipi[x[2]] = (tipi[x[2]] || 0) + 1; }
+    for (const f of fl) { const r = await leggi(f, fs.readFileSync(path.join(process.env.CHATGPT, f))); if (r.prove.some(x => x[1] === 'certa' || x[0] === 'programma')) ok++; for (const x of r.prove.filter(x => x[1] === 'certa')) tipi[x[2]] = (tipi[x[2]] || 0) + 1; }
     step(`raccolta reale (ChatGPT): file con una prova certa`, ok === fl.length, `${ok}/${fl.length} · ${JSON.stringify(tipi)}`);
   }
   // modello statistico dello stile: testi di Claude (uno per modello, scritti su richieste «da studente»), testo umano
@@ -57,7 +63,7 @@ let fail = 0; const step = (name, c, det) => { console.log(`${c ? '✓' : '✗'}
   const ca = {}; for (const f of ['claude-ai-incollato', 'claude-ai-pulsante', 'claude-ai-file']) { const r = await leggi(f + '.docx', fs.readFileSync(path.join(D, f + '.docx'))); ca[f] = { ...r, stile: await p.evaluate(t => { const s = file360.RilevaAI.stile(t); return s && { ai: s.ai, score: s.score }; }, r.text) }; }
   step('claude.ai, testo selezionato e incollato in Word (nessuna traccia nel file): riconosciuto dallo stile', ca['claude-ai-incollato'].stile?.ai && /fotosintesi/i.test(ca['claude-ai-incollato'].text), ca['claude-ai-incollato'].stile && `punteggio ${ca['claude-ai-incollato'].stile.score.toFixed(2)}`);
   step('claude.ai, pulsante «Copia» incollato in Word: Markdown (prova forte) e stile', ca['claude-ai-pulsante'].prove.some(x => x[1] === 'forte' && x[0] === 'markdown') && ca['claude-ai-pulsante'].stile?.ai, ca['claude-ai-pulsante'].prove.map(x => x[2]).join(' | '));
-  step('claude.ai, documento Word creato da claude.ai: prova certa (docx.js) e stile', ca['claude-ai-file'].prove.some(x => x[1] === 'certa' && /docx\.js/.test(x[2])) && ca['claude-ai-file'].stile?.ai, ca['claude-ai-file'].prove.map(x => x[2]).join(' | '));
+  step('claude.ai, documento Word creato da claude.ai: indizio (docx.js) e stile', ca['claude-ai-file'].prove.some(x => x[1] === 'indizio' && /docx\.js/.test(x[2])) && ca['claude-ai-file'].stile?.ai, ca['claude-ai-file'].prove.map(x => x[2]).join(' | '));
   step('nessun errore nella pagina', !errs.length, errs[0]);
   await b.close(); console.log(fail ? '\nFALLITI' : '\ntutti verdi'); process.exit(fail ? 1 : 0);
 })();

@@ -19,16 +19,20 @@ export async function startRilevaAI(stage, files = []) {
     d.prove.some(p => p.forza === 'certa')
       ? 'certa'
       : d.prove.some(p => p.forza === 'forte')
-        ? 'forte'
+        ? d.prove.some(p => p.forza === 'forte' && p.tipo !== 'nascosto')
+          ? 'forte'
+          : 'nascosto'
         : d.stile?.ai
           ? 'stile'
           : d.stile?.parte
             ? 'parte'
-            : d.prove.length
-              ? 'indizio'
-              : d.stile?.vicino
-                ? 'incerto'
-                : 'nessuna';
+            : d.prove.some(p => p.tipo === 'programma')
+              ? 'programma'
+              : d.prove.length
+                ? 'indizio'
+                : d.stile?.vicino
+                  ? 'incerto'
+                  : 'nessuna';
   const analizza = d => {
     d.prove = R.prove(d.text, d);
     d.stile = R.stile(d.text);
@@ -132,7 +136,18 @@ export async function startRilevaAI(stage, files = []) {
     );
   }
   const VERD = {
-    certa: ['bad', 'alert', 'Prove certe di un assistente AI', 'Il file porta impronte che una persona che scrive con Word, PowerPoint o Excel non lascia.'],
+    certa: [
+      'bad',
+      'alert',
+      'Prove certe di un assistente AI',
+      'Il file stesso nomina un assistente AI: nei metadati, nell’autore di un commento o nel carattere della sua chat.',
+    ],
+    nascosto: [
+      'warn',
+      'alert',
+      'Testo nascosto nel documento',
+      'Ci sono caratteri invisibili che nascondono un messaggio: leggilo qui sotto. Non dice chi ha scritto il resto.',
+    ],
     forte: ['warn', 'alert', 'Tracce di copia da una chat AI', 'Nel testo restano elementi tipici delle risposte di un assistente.'],
     stile: [
       'warn',
@@ -152,6 +167,12 @@ export async function startRilevaAI(stage, files = []) {
       'info',
       'Nessuna prova; stile non decisivo',
       'Il punteggio dello stile è nella fascia in cui cadono anche 5 testi umani su 100 (per esempio prosa letteraria o giornalistica molto curata): non indica un assistente AI.',
+    ],
+    programma: [
+      'note',
+      'info',
+      'File creato da un programma: non è una prova',
+      'Non viene da Word, PowerPoint o Excel. Lo fanno gli assistenti AI, ma anche gestionali, siti e moduli automatici: guarda lo stile del testo e chiedi da dove arriva il file.',
     ],
     indizio: ['note', 'info', 'Solo indizi deboli', 'Ci sono elementi insoliti, ma da soli non indicano un assistente AI.'],
     nessuna: [
@@ -427,9 +448,9 @@ export async function startRilevaAI(stage, files = []) {
       B.push(
         { type: 'space', h: 10 },
         P(
-          `Metodo. Prove certe: impronte nei metadati dei programmi con cui gli assistenti AI creano i file, nomi di ` +
-            `assistenti nei metadati, caratteri tipografici delle interfacce delle chat, testo nascosto. Prove forti: residui di una ` +
-            `conversazione con un assistente e formattazione Markdown non interpretata. Stile: modello statistico locale (sequenze di ` +
+          `Metodo. Prove certe: il file nomina un assistente AI, nei metadati, nell’autore di un commento o nel carattere della sua ` +
+            `chat. Prove forti: residui di una conversazione con un assistente, formattazione Markdown non interpretata, testo nascosto. ` +
+            `Indizi: il programma che ha creato il file, usato dagli assistenti AI ma anche da gestionali e siti. Stile: modello statistico locale (sequenze di ` +
             `lettere e di parole) addestrato su testi di Claude (Haiku, Sonnet, Opus, anche scritti su richiesta «per non sembrare ` +
             `AI») e su testi scritti da persone prima degli assistenti AI; soglia scelta per non superare ${MIS().fp_max_txt || '1%'} ` +
             `di falsi allarmi in ogni gruppo di testi umani misurato${MIS().claude ? `; sui testi di prova mai visti ha riconosciuto il ${pct(MIS().claude)} dei testi di Claude` : ''}. ` +
@@ -498,7 +519,7 @@ export async function startRilevaAI(stage, files = []) {
                     {},
                     h(
                       'span',
-                      { class: 'ra-chip ' + (x.errore ? 'certa' : L === 'nessuna' ? 'ok' : L === 'stile' ? 'forte' : L) },
+                      { class: 'ra-chip ' + (x.errore ? 'certa' : { nessuna: 'ok', stile: 'forte', nascosto: 'forte', programma: 'indizio' }[L] || L) },
                       x.errore ? 'non leggibile' : VERD[L][2],
                     ),
                   ),
