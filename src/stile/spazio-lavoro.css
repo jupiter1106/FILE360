@@ -6,13 +6,12 @@
 .tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%;min-height:0}
 .tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
 .tool[data-spazio] > .docbar-slot{grid-row:1}
-.tool[data-spazio] > .toolhead{grid-row:2}
+.tool[data-spazio] > .toolhead{grid-row:2;min-height:0;padding:8px var(--s-6) 8px var(--s-4);gap:var(--s-3);border-bottom:1px solid var(--line)}
 .tool[data-spazio] > .stage{grid-row:4;min-height:0}
 .tool[data-spazio] > .sl-menu{grid-column:1;grid-row:1 / -1}
 .tool[data-spazio] > .sl-velo{grid-column:1 / -1;grid-row:1 / -1}
 
 /* lo strumento dentro lo spazio: titolo compatto, le linguette della famiglia e «Altro file» stanno già nel menu e nella barra */
-.tool[data-spazio] > .toolhead{min-height:0;padding:8px var(--s-6) 8px var(--s-4);gap:var(--s-3);border-bottom:1px solid var(--line)}
 .tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
 .tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
 .tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}

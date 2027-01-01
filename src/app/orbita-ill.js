@@ -4,6 +4,47 @@ aggiungiStile(STILE_DEL_MODULO, 'app-orbita-ill');
 /* ---------- Home «Orbita»: le illustrazioni dei servizi ----------
    Ognuna è disegnata per il suo servizio, con contenuti veri (dati di esempio inventati). Classi con il prefisso «o-»
    (stili in ds.css, sotto «.orb-il»). Entrano nella pagina solo quando il riquadro si avvicina allo schermo. */
+/* Una scena si muove solo quando si vede e non si sta scorrendo. Una scena che si muove fuori dallo schermo (dentro
+   content-visibility, che non la disegna) non va sulla scheda grafica e costringe Chrome a ricalcolare a ogni fotogramma
+   tutte le animazioni della pagina; farle partire mentre si scorre ricalcolava ogni loro pezzo a ogni fotogramma. Classe
+   o-fuori (pausa, regola in ds.css) e non in-vista: chi la riceve fa ricalcolare la sua scena, e solo quella. Una scena
+   che entra mentre si scorre parte quando ci si ferma (250 ms senza scorrere). */
+let ultimo = 0,
+  attesa = 0,
+  occhio = null;
+const viste = new Set();
+const parti = () => {
+  attesa = 0;
+  if (performance.now() - ultimo < 240) return void (attesa = setTimeout(parti, 250));
+  viste.forEach(el => el.classList.remove('o-fuori'));
+};
+// ferma=true quando la scena si riempie: content-visibility la disegna prima che l'osservatore dica che si vede
+export function seguiScena(el, ferma) {
+  if (!('IntersectionObserver' in window)) return;
+  if (!occhio) {
+    addEventListener('scroll', () => (ultimo = performance.now()), { passive: true, capture: true });
+    occhio = new IntersectionObserver(
+      es =>
+        es.forEach(e => {
+          const s = e.target;
+          if (!e.isIntersecting) {
+            viste.delete(s);
+            s.classList.add('o-fuori');
+            return;
+          }
+          viste.add(s);
+          if (performance.now() - ultimo >= 240) return s.classList.remove('o-fuori');
+          s.classList.add('o-fuori');
+          attesa = attesa || setTimeout(parti, 250);
+        }),
+      { rootMargin: '40px 0px' },
+    );
+  }
+  if (ferma) el.classList.add('o-fuori');
+  occhio.observe(el);
+}
+// la home va da parte: nessuno la guarda, e le scene restano come sono
+export const lasciaScena = el => occhio?.unobserve(el);
 export const ORBITA_ILL = {
   net_pc:
     `<div class="o-ic" data-b="10,4,262,122"><i class="o-pcd" style="left:10px;top:30px"></i><div class="o-flow" ` +

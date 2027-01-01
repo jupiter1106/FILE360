@@ -37,7 +37,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   };
   await prova('tema scuro: tutti i testi delle 51 scene si leggono (contrasto AA)', contrasto('dark'));
   await prova('tema chiaro: tutti i testi delle 51 scene si leggono (contrasto AA)', contrasto('light'));
-  for (const v of ['desk1440', 'desk1280', 'iphone13']) await prova(`animazioni spente (${v}): orbita ferma, funzioni dritte, tutte visibili e senza sovrapposizioni`, async () => {
+  for (const v of ['desk1440', 'desk1280', 'iphone13', 'iphoneSE']) await prova(`animazioni spente (${v}): orbita ferma, funzioni dritte, tutte visibili, con il nome e senza sovrapposizioni`, async () => {
     const { page, ctx } = await L.open(b, v); await page.waitForTimeout(800);
     await page.evaluate(() => { file360.Prefs.set({ anim: 'off', asked: true }); document.querySelector('.nv-pop')?.remove(); document.querySelector('.orb-hero').scrollIntoView(); });
     // (sul telefono le icone in orbita non si toccano per scelta: per vedere se qualcosa le copre, qui si rendono «toccabili»)
@@ -49,11 +49,13 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       const nascoste = P.filter(p => { const r = p.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.orb-pill') !== p; }).map(p => p.dataset.id);
       // dritte: la pillola non è schiacciata in altezza dalla prospettiva (rapporto altezza vera / altezza disegnata)
       const coricate = P.filter(p => p.getBoundingClientRect().height < p.offsetHeight * .8).map(p => p.dataset.id);
-      const R = P.map(p => [p.dataset.id, p.getBoundingClientRect()]), sovr = [];
+      // sul telefono il nome sta sotto l'icona (::after): conta nell'ingombro, e deve esserci
+      const tel = innerWidth <= 720, senzaNome = tel ? P.filter(p => !p.dataset.n || getComputedStyle(p, '::after').content === 'none').map(p => p.dataset.id) : [];
+      const R = P.map(p => { const b = p.getBoundingClientRect(); return [p.dataset.id, tel ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom + 12 } : b]; }), sovr = [];
       for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const A = R[i][1], B = R[j][1], w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (w > 2 && h > 2) sovr.push(R[i][0] + '/' + R[j][0]); }
-      return { n: P.length, fermo, nascoste, coricate, sovr };
+      return { n: P.length, tel, fermo, nascoste, coricate, sovr, senzaNome };
     });
-    ok(r.n >= 9 && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length, JSON.stringify(r)); await ctx.close();
+    ok(r.n >= (r.tel ? 6 : 9) && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length && !r.senzaNome.length, JSON.stringify(r)); await ctx.close();
   });
   // sul telefono le schede sono tutte uguali: stesso spazio fra descrizione e scena, e nessuna scritta delle scene sotto i 7 px
   for (const v of ['iphone13', 'iphoneSE']) await prova(`telefono (${v}): stesso spazio fra testo e scena in ogni scheda, scritte delle scene di almeno 7 px`, async () => {
