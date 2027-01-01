@@ -121,7 +121,10 @@ export function modificaScrittura(md) {
     }
     const inScrittura = md.editing?.el.contains(t);
     const lnEl = !inScrittura && t.closest('.ln'),
-      itEl = !inScrittura && t.closest('.it-text');
+      // (le linee di una tabella di file360 stanno sopra il testo delle sue celle: conta la cella sotto il puntatore)
+      itEl =
+        !inScrittura &&
+        (t.closest('.it-text') || (t.closest('.it-grid') ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches('.it-text')) : null));
     // fuori dal testo il tasto destro (o la pressione lunga) è quello della pagina (menu-pagina.js)
     if (!inScrittura && !lnEl && !itEl) return;
     if (daTocco) ultimoTocco = performance.now();
@@ -364,6 +367,15 @@ export function modificaScrittura(md) {
       voce('underline', 'Sottolineato', Ctrl + 'U', () => md.withSel(() => md.toggleProp('u')), !vuota),
       sep(),
       voce('trash', 'Cancella', 'Canc', () => document.execCommand('delete'), !vuota),
+      // in una cella di tabella, come in Word: righe da aggiungere o togliere (disegno.js tabOp)
+      ...(md.tabCtx()
+        ? [
+            sep(),
+            voce('plus', 'Inserisci una riga sopra', null, () => md.tabOp('riga-sopra')),
+            voce('plus', 'Inserisci una riga sotto', null, () => md.tabOp('riga-sotto')),
+            voce('minus', 'Elimina la riga', null, () => md.tabOp('via-riga')),
+          ]
+        : []),
     ];
     md.openPop(el, h('div', { class: 'ed-cm' + (orizz ? ' orizz' : ''), role: 'menu', 'aria-label': 'Testo' }, voci));
     const m = md.pop;

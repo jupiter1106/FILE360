@@ -4,7 +4,8 @@
 La verità è il testo del PDF letto da un altro programma (pdftotext, con le posizioni); per le scansioni è la trascrizione
 controllata a occhio in scansioni/ (.impronte: solo l'impronta di ogni parola, per i documenti senza licenza libera).
   OCR     parole e numeri giusti; ordine = coppie di parole vicine rimaste vicine (cala se le colonne si mescolano)
-  Word    parole ritrovate, parole in più, ordine, capoversi spezzati, pagine (aperte con LibreOffice) contro l'originale
+  Word    parole ritrovate, parole in più, ordine, capoversi spezzati, pagine (aperte con LibreOffice) contro l'originale;
+          linee e tinte = linee disegnate e fondi colorati rimasti al loro posto (aspetto.py, sulle pagine disegnate)
   Excel   parole ritrovate; numeri soli in una cella e di tipo numero; riga e colonna = numeri vicini rimasti nella stessa riga/colonna
 Uso: python3 test/bench/veri/misura.py [cartella degli esiti] [--contro altra-cartella] [--controlla]
 """
@@ -12,6 +13,8 @@ import argparse, collections, concurrent.futures, hashlib, html, json, pathlib, 
 import xml.etree.ElementTree as ET
 
 QUI = pathlib.Path(__file__).parent
+sys.path.insert(0, str(QUI))
+import aspetto  # noqa: E402
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 
 
@@ -191,6 +194,7 @@ def misura_word(p, f, pdf, pdf_word):
     if pdf_word and pdf_word.exists():
         n = subprocess.run(['pdfinfo', str(pdf_word)], capture_output=True, text=True).stdout
         m['pagine'] = int(re.search(r'Pages:\s+(\d+)', n)[1]) - len(pg)
+        m.update({k: v for k, v in aspetto.misura(pdf, pdf_word).items() if k != 'perse'})
     return m
 
 
@@ -286,7 +290,7 @@ def misura_excel(p, f, pdf):
     return {'parole': q('p_ok', 'p'), 'numeri': q('n_ok', 'n'), 'di_tipo_numero': q('n_num', 'n_ok'), 'riga': q('r_ok', 'r'), 'colonna': q('c_ok', 'c')}
 
 
-PRINCIPALI = {'ocr': ['parole', 'numeri', 'ordine', 'inutili'], 'word': ['parole', 'inutili', 'ordine', 'spezzati', 'pagine'], 'excel': ['parole', 'numeri', 'di_tipo_numero', 'riga', 'colonna']}
+PRINCIPALI = {'ocr': ['parole', 'numeri', 'ordine', 'inutili'], 'word': ['parole', 'inutili', 'ordine', 'spezzati', 'pagine', 'linee', 'tinte'], 'excel': ['parole', 'numeri', 'di_tipo_numero', 'riga', 'colonna']}
 nome_prova = lambda p: f"{p['strumento']}-{p['documento']}-{p['pagine'].replace(',', '_')}"
 
 

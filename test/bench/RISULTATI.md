@@ -55,5 +55,18 @@ costituzionale, INPS, MIT, Comuni, assicurazioni, bollette, un listino, una rivi
 
 Un orario scritto col punto («17.40») fra migliaia scritte «52.948» è giusto anche come testo, non come numero (`misura.py`).
 
+### Linee e colori in Word (1 gennaio 2027)
+
+`veri/aspetto.py` confronta le pagine del PDF con quelle del Word (LibreOffice): quante linee del PDF (testate, titoli, note, bordi)
+ci sono ancora a meno di 6 punti, e quanta parte dei fondi colorati ha ancora lo stesso colore. Il testo sottolineato non conta.
+
+| Misura (media sui documenti che le hanno) | Prima | Dopo |
+|---|---|---|
+| Word: linee ritrovate (21 documenti) | 65,7%, 13 sotto il 90% | 98,9%, nessuno sotto il 90% |
+| Word: colori ritrovati (16 documenti) | 82,3%, 7 sotto il 90% | 98,6%, 1 sotto il 90% (86%) |
+| Word: parole / ordine / capoversi spezzati / pagine in più | 99,5% / 98,7% / 1,8% / 0 | uguali |
+
+Controprova su 31 estratti di due pagine mai usati per scrivere le regole: nessuno ha più pagine di prima.
+
 Come rifarle: `node test/bench/veri_bench.js --controlla`. Dopo un miglioramento voluto il riferimento si aggiorna con
 `python3 test/bench/veri/misura.py ~/.cache/file360-veri/esiti --riferimento`.
