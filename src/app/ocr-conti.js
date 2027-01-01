@@ -91,7 +91,14 @@ export function controllaConti(parole, dubbi) {
     segnate = new Set(),
     dubbia = n => n.ws.some(w => di.has(w) || segnate.has(w));
   const conferma = n => n.ws.forEach(w => di.has(w) && di.get(w).ws.every(x => n.ws.includes(x)) && tolti.add(di.get(w)));
-  const segna = (n, proposta, conto) => {
+  const segna = (n, giusta, conto) => {
+    const letto = n.ws.map(w => w.text).join(''),
+      [a, b] = [letto, giusta || ''].map(soloCifre);
+    // un meno che c'è non l'ha inventato il motore: se il conto torna solo togliendolo, è il conto a essere un altro
+    const senzaMeno = giusta && /-/.test(letto) && !giusta.includes('-');
+    if (senzaMeno && a === b) return;
+    // mezzo numero diverso: il conto torna per caso, o con una riga che non si è letta
+    const proposta = giusta && !senzaMeno && distanza(a, b) <= Math.max(2, b.length / 2) ? giusta : null;
     n.ws.forEach(w => di.has(w) && tolti.add(di.get(w)));
     for (let i = nuovi.length - 1; i >= 0; i--) if (nuovi[i].ws.some(w => n.ws.includes(w))) nuovi.splice(i, 1); // vale l'ultima parola
     n.ws.forEach(w => segnate.add(w));

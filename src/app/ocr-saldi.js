@@ -40,8 +40,11 @@ function cella(r, c) {
   n.pulito = PULITO.test(ws.map(netto).join('')) && (ws.length === 1 || (ws.length === 2 && /^[-–—]$/.test(ws[0].text.trim())));
   n.senza = /^-?[.,'‘’"«»*~]+\d{3}[.,]/.test(testo); // «.516,07»: davanti è caduta una cifra, o il segno
   n.v = /^[+\-.,'‘’«»~_*]*\d[\d.,]*-?$/.test(testo) && corpo.length > 2 && corpo.length < 12 ? +corpo : null;
-  const altra = ws.length === 1 && ws[0].altra ? soloCifre(ws[0].altra) : '';
-  n.altra = altra.length > 2 && altra.length < 12 ? +altra : null;
+  // le altre letture della stessa casella: quella del secondo motore, o tutte quelle di ocr-importi.js
+  n.altre =
+    ws.length > 1
+      ? []
+      : [...new Set([ws[0].altra, ...(ws[0].letture || [])].filter(Boolean).map(soloCifre))].filter(x => x.length > 2 && x.length < 12).map(Number);
   n.piena = ws.every(w => (w.confidence ?? 0) > 90 && !w.altra);
   n.costi = new Map();
   return n;
@@ -51,7 +54,7 @@ function cella(r, c) {
 function costo(n, v) {
   if (n.v === v) return n.senza ? 0.5 : 0;
   if (n.senza && v > n.v && v < n.v * 100 && String(v).endsWith(n.corpo)) return 0.4;
-  if (n.altra === v) return 0.35;
+  if (n.altre.includes(v)) return 0.35;
   if (n.costi.has(v)) return n.costi.get(v);
   const a = n.corpo,
     b = String(v).padStart(3, '0');
@@ -87,10 +90,10 @@ const valori = p => {
   if (!p.mov.length) return [[0, p.fermo ? 0 : 1]];
   return p.mov.flatMap(m => {
     const s = m.segno || (m.n.meno ? -1 : 1);
-    return [m.n.v, m.n.altra].filter(v => v != null).flatMap((v, i) => (!m.segno && m.n.forse ? [1, -1] : [s]).map(g => [v * g, i * 0.35]));
+    return [m.n.v, ...m.n.altre].filter(v => v != null).flatMap((v, i) => (!m.segno && m.n.forse ? [1, -1] : [s]).map(g => [v * g, i * 0.35]));
   });
 };
-const saldi = n => (n ? [n.v, n.altra].filter(v => v != null).flatMap(v => [n.meno ? -v : v, n.meno ? v : -v]) : []);
+const saldi = n => (n ? [n.v, ...n.altre].filter(v => v != null).flatMap(v => [n.meno ? -v : v, n.meno ? v : -v]) : []);
 
 /* dove non si legge né il saldo né il movimento la catena si interrompe: fino al saldo dopo, può essere successo di tutto */
 function senzaBuchi(passi) {
@@ -421,7 +424,7 @@ function senzaSaldo(celle, col, S, parole) {
         const v = chiari.get(k);
         return {
           saldo: null,
-          mov: [{ n: v == null ? tot.c[k] : { ...tot.c[k], v, altra: null, corpo: String(v), costi: new Map(), noto: true }, segno: g[i] }],
+          mov: [{ n: v == null ? tot.c[k] : { ...tot.c[k], v, altre: [], corpo: String(v), costi: new Map(), noto: true }, segno: g[i] }],
         };
       });
       return catena([{ saldo: cel(primo), mov: [], fermo: true }, ...mov, { saldo: cel(ultimo), mov: [], fermo: true }]);

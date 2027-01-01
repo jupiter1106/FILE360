@@ -286,7 +286,9 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
             cc = mean(cw.map(w => w.conf ?? 0));
           const oneLine =
             pw.length && Math.max(...pw.map(w => w.bbox.y1)) - Math.min(...pw.map(w => w.bbox.y0)) < 1.7 * Math.max(...pw.map(w => w.bbox.y1 - w.bbox.y0));
-          if (pw.length && oneLine && c.lines.length <= 1 && pc >= (cc < 40 ? 75 : 85) && pc >= cc + 15) {
+          // importi, date e IBAN riletti in più modi (ocr-importi.js): valgono più della rilettura della cella, che resta fra le altre
+          const riletta = pw.some(w => w.letture) && pw.every(w => w.letture || !/\d/.test(w.text));
+          if (pw.length && oneLine && c.lines.length <= 1 && (riletta || (pc >= (cc < 40 ? 75 : 85) && pc >= cc + 15))) {
             const bb = {
               x0: Math.min(...pw.map(w => w.bbox.x0)),
               y0: Math.min(...pw.map(w => w.bbox.y0)),
@@ -294,7 +296,11 @@ export async function ocrTableCells(worker, prep, scale, { langs = new Set(['ita
               y1: Math.max(...pw.map(w => w.bbox.y1)),
             };
             c.lines = [
-              { text: pw.map(w => w.text.trim()).join(' '), bbox: bb, words: pw.map(w => ({ t: w.text.trim(), conf: w.confidence ?? 0, ...w.bbox })) },
+              {
+                text: pw.map(w => w.text.trim()).join(' '),
+                bbox: bb,
+                words: pw.map(w => ({ t: w.text.trim(), conf: w.confidence ?? 0, altra: w.altra, letture: w.letture, dubbia: w.dubbia, ...w.bbox })),
+              },
             ];
             c.fromPage = true;
           }

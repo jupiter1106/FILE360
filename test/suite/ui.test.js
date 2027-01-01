@@ -3052,6 +3052,33 @@ test('OCR › estratti conto e IBAN: saldo riga per riga, totali e cifre di cont
   e('cifra', ['IBAN IT60 X 05428 11101 000000128456', ['IT60 X 05428 11101 000000128456', 'IT60 X 05428 11101 000000123456']]); ok(r.manca[1]?.[0] === 'IT60 X054 2811 1010 0000 0123 45', 'manca: ' + JSON.stringify(r.manca)); e('esteroNo', ['IBAN DE89 3704 0044 0532 0180 00', ['DE89 3704 0044 0532 0180 00', null]]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
+test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’accordo; segni, mesi e sigle; la pagina quasi illeggibile si dice', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const nomi = ['scegliImporto', 'segniPersi', 'mesiFuori', 'proponibile', 'ibanRiletto', 'quasiIlleggibile', 'avvisoPagine', 'pagineDaRifare', 'numeriDubbi'], F = {}; for (const n of nomi) F[n] = (await file360.carica(n))[n];
+    const c = {}, d = { date: true, fra: '.', anno: '26', anni: ['26'] }, w = (text, confidence = 40) => [{ text, confidence }], L = (...a) => a.map(([t, p = 0.95]) => ({ t, p }));
+    const s = (c, ws, l) => { const x = F.scegliImporto({ c, ws }, l); return x && [x.testo, x.altre.join(), x.dubbia]; };
+    const meno = ['-1,00', '-2,00', '-3,00'].map(testo => [{ c }, { testo }]).concat([[{ c }, { testo: '4,00', forse: true }]]); F.segniPersi(meno);
+    const mesi = ['01.08.26', '02.08.26', '03.08.26', '05.06.26', '07.08.26', '30.09.26'].map(testo => [{ c: d }, { testo, altre: [] }]); F.mesiFuori(mesi);
+    const isWord = x => x === 'giroconto', p = (a, b, o = {}) => F.proponibile(a, b, { isWord, ...o }), riga = (n, k) => [{ words: Array.from({ length: n }, (_, i) => ({ text: 'parola', confidence: i < k ? 20 : 95 })) }];
+    const pezzo = (t, x) => ({ text: t, confidence: 60, bbox: { x0: x, x1: x + t.length * 14, y0: 0, y1: 20 } });
+    return {
+      accordo: s(c, w('1454,44-'), L(['145,43-'], ['145,43-'])), punto: s(c, w('x'), L(['1.234.56'], ['1 234,56'])), diverse: s(c, w('10,00'), L(['16,00'], ['18,00', 0.9])), lettera: s(c, [], L(['2H4,08-'], ['2H4,08-'])), nulla: s(c, [], L(['ATM'], ['ATM'])),
+      data: s(d, w('04 26'), L(['04,04.26'], ['04.04.26'])), finta: s(d, w('x'), L(['41.04.26'], ['41.04.26'])), meno: meno[3][1].testo, mesi: mesi.map(x => x[1].altre.join()).join('|'),
+      sigla: p('SOD', '500'), sigla2: p('XQZ', '500'), parola: p('Giroconto', 'G1roc0nto'), noParola: p('Commissiona', 'Commissa0na'), dataP: p('11/03/2026', '11/83/2626', { fra: '.' }), corta: p('9', '2'), segno: p('759,43', '-759,45'), lungo: p('800320203', '00320203'),
+      iban: F.ibanRiletto(['N 1T60 X054 2811 1010 0000 0123 456', 'IT60 X054 2811 1010 0000 0128 456'], w('1760 X05')), ibanNo: F.ibanRiletto(['IT60 X054 2811 1010 0000 0128 456'], w('IT60')),
+      pezzi: F.numeriDubbi([[pezzo('12.04.26', 0), pezzo('IMPOSTA', 200)], [pezzo('22.', 0), pezzo('04', 50), pezzo('BOLLO', 200)]]).map(x => x.proposta), perc: F.numeriDubbi([[pezzo('tasso', 0), pezzo('7,279;', 90)]]).map(x => x.proposta),
+      brutta: [F.quasiIlleggibile(riga(20, 8)), F.quasiIlleggibile(riga(20, 3)), F.quasiIlleggibile(riga(6, 6))], frasi: [F.avvisoPagine([1], 1), F.avvisoPagine([3], 9), F.avvisoPagine([2, 5, 7], 9)].map(e => e.querySelector('b').textContent), niente: F.avvisoPagine([], 3),
+      insieme: F.pagineDaRifare([{ illeggibili: [2, 3] }, null, { illeggibili: [1] }, { illeggibili: [] }], [{ name: 'a.pdf', numPages: 4 }, {}, { name: 'c.pdf', numPages: 1 }, { name: 'd.pdf', numPages: 1 }]),
+    };
+  });
+  const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`);
+  e('accordo', ['145,43-', '1.454,44-', false]); e('punto', ['1.234,56', '', false]); ok(r.diverse[2] === true, 'diverse: ' + r.diverse); e('lettera', ['284,08-', '', true]); e('nulla', null); e('data', ['04.04.26', '', false]); e('finta', null); e('meno', '-4,00'); e('mesi', '|||05.08.26||');
+  e('sigla', 'SDD'); e('sigla2', null); e('parola', 'Giroconto'); e('noParola', null); e('dataP', '11.03.2026'); e('corta', null); e('segno', '-759,43'); e('lungo', '800320203'); e('iban', 'IT60 X054 2811 1010 0000 0123 456'); e('ibanNo', null);
+  ok(r.pezzi.every(x => x === null), 'un pezzo di data proposto come importo: ' + r.pezzi); e('perc', ['7,27%']); e('brutta', [true, false, false]);
+  e('frasi', ['La pagina è quasi illeggibile', 'La pagina 3 è quasi illeggibile', 'Le pagine 2, 5 e 7 sono quasi illeggibili']); e('niente', null); e('insieme', 'Quasi illeggibile, conviene rifare la scansione: a.pdf (pag. 2 e 3); c.pdf.');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
 test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {
   // nella pagina il terzo saldo è 2.819,70 (è 2.619,70), «Pagamento con carta» 68,90 (è 63,90) e il secondo IBAN ha un 8 al posto di un 3
   for (const [id, dev] of [['ocr', 'w320'], ['excel', 'desk1440']]) {

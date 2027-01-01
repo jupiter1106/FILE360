@@ -763,6 +763,7 @@ async function ocrDocumentOn(
   let words = 0,
     fixed = 0,
     next = 0;
+  const illeggibili = [];
   // PDF accessibile (taggato): quando tutte le pagine sono scansioni rilette e il file non aveva una sua struttura,
   // il testo riconosciuto diventa paragrafi taggati e l'immagine della pagina una decorazione
   let tagIt = !soloWord && todo.length === N && (!reread.size || st.clean) && !pdf.catalog.get(PDFLib.PDFName.of('StructTreeRoot'));
@@ -821,6 +822,7 @@ async function ocrDocumentOn(
       let { prep, r } = rec;
       if ((word || st.clean) && (!prep.img || !r.canvas || !r.canvas.width)) ({ prep, r } = await ocrRedoImages(doc, p, Q.dpi, st.auto, rec));
       if (straightened) fixed++;
+      if (data.illeggibile) illeggibili.push(p);
       if (word) {
         progress(null, `pagina ${p} — impaginazione per Word`);
         // la pagina a colori con la stessa rotazione/raddrizzamento dell'OCR (colori del testo, sfondi, immagini)
@@ -1050,5 +1052,5 @@ async function ocrDocumentOn(
   if (soloWord) return { todo, docx };
   progress(1, 'salvataggio…');
   const bytes = await saveDoc(pdf);
-  return { todo, bytes, docx, text: fullText.trim(), words, fixed, fixLog, improved: doc.improved || [] };
+  return { todo, bytes, docx, text: fullText.trim(), words, fixed, fixLog, improved: doc.improved || [], illeggibili: illeggibili.sort((a, b) => a - b) };
 }

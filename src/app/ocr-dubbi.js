@@ -44,12 +44,20 @@ export function importoUnito(T, soli = false) {
   if (!g.length || !/^\d{2}$/.test(fine) || !/^[+-]?\d{1,3}$/.test(g[0]) || !g.slice(1).every(x => /^\d{3}$/.test(x))) return null;
   // «6 70»: due numeri qualunque, se niente li lega
   if (g.length === 1 && !soli && !/[.,]$/.test(N[0])) return null;
-  return `${g.join('.')},${fine}${coda}`;
+  return `${g.join('.')},${fine}${coda}${/%\W*$/.test(T[T.length - 1]) ? '%' : ''}`; // «7, 26%»
 }
+// al posto di una data si propone solo una data vera («04.0 .2026» → «04.0.2026» no)
+const dataVera = (p, letto) => {
+  if (!/\d[/.]\d/.test(p) || !(/\//.test(p + letto) || /[./](19|20)\d\d\D*$/.test(letto))) return true;
+  const d = nudo(p).match(/^(\d{2})([/.-])(\d{2})\2(\d{4})$/);
+  return !!d && GIUSTA(d[1], d[3], d[4]);
+};
 /* l'altra lettura come proposta: un importo ha la virgola come gli altri della pagina, e una lettera fra le cifre non si propone */
 function altraForma(altra, letto, virgole) {
   const a = nudo(altra.trim());
   if (/^[+-]?[\d.,]+[.,]\d+$/.test(letto) && !/^[+-]?[\d.,]+$/.test(a)) return null;
+  // «921» → «92U», «500» → «SoD»: o un numero, o una sigla («F24», «SDD»)
+  if (/^[\d.,/-]+$/.test(letto) && /\p{L}/u.test(a) && !/^F24$|^\p{Lu}{2,}$/u.test(a)) return null;
   return virgole && PUNTO.test(a) && /[.,]\d{2}$/.test(letto) ? a.replace(/\.(\d{2})$/, ',$1') : altra;
 }
 // un pezzo di data o d'importo rimasto senza il resto
@@ -60,7 +68,13 @@ const monco = t => /^\d{1,2}\/$|^\/\d|^\d{1,2}\/\d{1,2}\/\d{0,3}$|^[.,]\d|^\d{8}
 export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) {
   const tutte = pezzi.flat().map(w => nudo(w.text.trim()));
   const virgole = tutte.filter(t => /^[+-]?[\d.]+,\d{2}$/.test(t)).length,
-    date = tutte.filter(t => GIORNO2.test(t)).length;
+    date = tutte.filter(t => GIORNO2.test(t)).length,
+    // «22. 04 26», «08.26» fra date come «20.04.26» o «20.04.2026»: un pezzo di data, non un importo
+    anni = new Set(tutte.map(t => t.match(/^\d\d[.,]\d\d[.,](?:20)?(\d\d)$/)?.[1]).filter(Boolean)),
+    diData = u => {
+      const m = anni.size && u.match(/^(\d{1,2}),(\d\d)$/);
+      return !!m && +m[1] < 32 && (+m[2] < 13 || anni.has(m[2]));
+    };
   const out = [];
   const { giusti, dubbi } = ibanDubbi(pezzi),
     diIban = new Set([...giusti, ...dubbi.flatMap(d => d.ws)]);
@@ -72,7 +86,7 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) 
     const metti = (da, a, proposta, perche) => {
       for (let i = da; i <= a; i++) if (preso.has(i)) return;
       for (let i = da; i <= a; i++) preso.add(i);
-      out.push({ ws: ws.slice(da, a + 1), proposta, perche });
+      out.push({ ws: ws.slice(da, a + 1), proposta: proposta && dataVera(proposta, T.slice(da, a + 1).join('')) ? proposta : null, perche });
     };
     const spazio = i => (ws[i + 1].bbox.x0 - ws[i].bbox.x1) / Math.max(ws[i].bbox.y1 - ws[i].bbox.y0, ws[i + 1].bbox.y1 - ws[i + 1].bbox.y0, 1);
     const prima = i =>
@@ -101,6 +115,7 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) 
         const certo = j === i + 1 && (ws.length === 2 ? /^[+-]?([\d.]+,|\d{1,3}(\.\d{3})+)$/ : /^[+-]?(\d{1,3}(\.\d{3})+|\d{3}),$/).test(N[i]);
         if ((!certo && !k.some(x => debole(ws[x]))) || k.some(x => preso.has(x)) || k.slice(1).some(x => spazio(x - 1) >= VICINI)) continue;
         const u = importoUnito(T.slice(i, j + 1), ws.length === j - i + 1);
+        if (u && diData(u)) return metti(i, j, null, 'forma');
         // «gli art. 2, 10 e 14», «i punti 3, 21 e 40»: un elenco, non un importo
         if (
           u &&
@@ -154,8 +169,16 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) 
       // «12026» accanto a una data: la barra letta come un 1
       if (debole(w) && /^\d(19|20)\d{2}$/.test(t) && (date > 2 || (i && cifre(N[i - 1]))))
         return metti(i && cifre(N[i - 1]) && !preso.has(i - 1) ? i - 1 : i, i, null, 'forma');
+      // «tasso 7,279»: il segno di percento letto come una cifra o due
+      const perc = debole(w) && /\b(tass[oi]|aliquota|interess[ei]|sconto)\W*$/i.test(prima(i)) && t.match(/^(\d{1,2})[.,](\d\d)\d{1,2}$/);
+      if (perc) return metti(i, i, `${perc[1]},${perc[2]}%`, 'forma');
+      // «17062026»: le barre perse
+      const unita = debole(w) && !w.dubbia && date > 2 && t.match(/^(\d\d)(\d\d)(20\d\d)$/);
+      if (unita && GIUSTA(unita[1], unita[2], unita[3])) return metti(i, i, `${unita[1]}/${unita[2]}/${unita[3]}`, 'forma');
       if (w.altra) return metti(i, i, altraForma(w.altra, t, virgole > 2), 'letture');
-      if (PUNTO.test(t) && virgole > 2 && daImporto(ws, i)) return metti(i, i, T[i].replace(/\.(\d{2})(?=\D*$)/, ',$1'), 'forma');
+      if (w.dubbia) return metti(i, i, null, 'letture'); // riletto più volte, mai allo stesso modo (ocr-importi.js)
+      if (PUNTO.test(t) && virgole > 2 && daImporto(ws, i))
+        return metti(i, i, diData(t.replace('.', ',')) ? null : T[i].replace(/\.(\d{2})(?=\D*$)/, ',$1'), 'forma');
       // quasi illeggibile, e non ha la forma di un importo o di una data (quelli, di solito, sono giusti)
       if ((w.confidence ?? 0) < ILLEGGIBILE && !IN_FORMA.test(t)) return metti(i, i, null, 'forma');
       if (letta && (monco(t) || (date > 2 && /^\d\/\d{2}\/\d{4}$/.test(t)))) return metti(i, i, null, 'forma');

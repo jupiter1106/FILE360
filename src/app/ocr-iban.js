@@ -173,12 +173,35 @@ function corretto(s, altre) {
   }
   return trovati.size === 1 ? [...trovati][0] : null;
 }
-const aGruppi = (s, P) => {
+function tagliDi(P) {
   const tagli = [];
   P.reduce((n, p) => (tagli.push(n), n + p.length), 0);
-  const g = grataDi(tagli);
-  return g.length ? [0, ...g].map((da, i) => s.slice(da, g[i] ?? LUNGO)).join(' ') : s;
-};
+  return tagli;
+}
+const conGrata = (s, g) => (g.length ? [0, ...g].map((da, i) => s.slice(da, g[i] ?? LUNGO)).join(' ') : s);
+const aGruppi = (s, P) => conGrata(s, grataDi(tagliDi(P)));
+
+/* un IBAN dubbio riletto intero in più modi: letture = [testo della riga attorno]. Se una lettura, così com'è, passa i due controlli e
+   nessun'altra ne dà uno diverso, è quello: {testo}. Sennò null */
+export function ibanRiletto(letture, ws) {
+  const trovati = new Set();
+  let grata = grataDi(tagliDi(ws.map(w => stretto(w.text))));
+  for (const t of letture) {
+    const pezzi = t.split(/\s+/).map(stretto),
+      s = pezzi.join(''),
+      tagli = tagliDi(pezzi);
+    for (let i = 0; i + LUNGO <= s.length; i++) {
+      const x = s.slice(i, i + LUNGO),
+        f = /^[I1LT|!][T17IF]/.test(x) ? forma(x) : x;
+      if (!italiano(f) || [...f].filter((c, k) => c !== x[k]).length > 3) continue;
+      trovati.add(f);
+      // gli spazi come sono stampati: nella rilettura si vedono meglio che nei pezzi di prima
+      const g = grataDi(tagli.map(k => k - i));
+      if (g.length > grata.length) grata = g;
+    }
+  }
+  return trovati.size === 1 ? conGrata([...trovati][0], grata) : null;
+}
 
 /* {giusti: le parole degli IBAN che tornano, dubbi: [{ws, proposta}]} */
 export function ibanDubbi(pezzi) {

@@ -10,6 +10,7 @@ import { disponibile } from './librerie.js';
 import { suSchede } from './menu-pagina.js';
 import { handoff, onLeave } from './navigazione.js';
 import { OCR_QUALITY, makeOcrWorker, pageHasText } from './ocr-motore.js';
+import { avvisoPagine, pagineDaRifare } from './ocr-pagina.js';
 import { createOcrCache, createOcrSpec, ocrDocument, ocrTodo, ocrUncertain, openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
 import { ricorda } from './scelte-ricordate.js';
 import { pageCard } from './strumenti-pagine.js';
@@ -603,6 +604,7 @@ export async function startOcr(stage, files, t, { wordMode = false } = {}) {
             extra: h(
               'div',
               {},
+              avvisoPagine(res.illeggibili, doc.numPages),
               reviewEl,
               fixLog.length
                 ? h(
@@ -992,6 +994,7 @@ async function startOcrMany(stage, files, { wordMode = false } = {}) {
                 `schiarite, bordi scuri e pagina accanto coperti di bianco): nei file ottenuti ci sono le pagine migliorate.`
               : '',
             fixedTot ? `${plural(fixedTot, 'pagina raddrizzata', 'pagine raddrizzate')} automaticamente.` : '',
+            pagineDaRifare(results, docs),
           ]),
         });
       },

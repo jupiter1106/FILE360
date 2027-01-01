@@ -25,7 +25,7 @@ const leggi = (page, b64) => page.evaluate(async b64 => {
   const { openPdf } = await file360.carica('openPdf'), { makeOcrWorker } = await file360.carica('makeOcrWorker'), { ocrRecognizePage } = await file360.carica('ocrRecognizePage'), langs = new Set(['ita']);
   const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'prova.pdf', { type: 'application/pdf' })), w = await makeOcrWorker(langs, 300);
   const r = await ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 300, langs, auto: true, fix: true, seconda: true, shared: false }); w.terminate();
-  return r.data.text;
+  return { testo: r.data.text, male: !!r.data.illeggibile };
 }, b64);
 
 const CONTROLLA = process.argv.includes('--controlla'), py = (f, ...a) => spawnSync('python3', [path.join(__dirname, 'veri', f), ...a], { stdio: 'inherit' }).status;
@@ -45,12 +45,14 @@ const CONTROLLA = process.argv.includes('--controlla'), py = (f, ...a) => spawnS
       const k = nome(p), file = path.join(DOVE, 'prove', k + '.pdf'), t = Date.now(), e = (esiti[k] = {});
       const { ctx, page } = await open(b, 'desk1440');
       try {
-        if (p.strumento === 'ocr') fs.writeFileSync(path.join(ESCE, k + '.txt'), await leggi(page, fs.readFileSync(file).toString('base64')));
-        else fs.writeFileSync(path.join(ESCE, k + (p.strumento === 'word' ? '.docx' : '.xlsx')), await converti(page, p.strumento, file));
+        if (p.strumento === 'ocr') {
+          const r = await leggi(page, fs.readFileSync(file).toString('base64'));
+          fs.writeFileSync(path.join(ESCE, k + '.txt'), r.testo); if (r.male) e.illeggibile = true;
+        } else fs.writeFileSync(path.join(ESCE, k + (p.strumento === 'word' ? '.docx' : '.xlsx')), await converti(page, p.strumento, file));
       } catch (x) { e.errore = x.message.split('\n')[0]; }
       if (page.errs.length) e.console = page.errs.slice(0, 3);
       e.s = (Date.now() - t) / 1000;
-      console.log(`${k}  ${e.s.toFixed(1)} s${e.errore ? '  ERRORE ' + e.errore : ''}${e.console ? '  ' + e.console[0] : ''}`);
+      console.log(`${k}  ${e.s.toFixed(1)} s${e.errore ? '  ERRORE ' + e.errore : ''}${e.console ? '  ' + e.console[0] : ''}${e.illeggibile ? '  avviso: quasi illeggibile' : ''}`);
       await ctx.close();
     }
   };

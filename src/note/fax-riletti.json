@@ -1,0 +1,49 @@
+{
+  "nome": "Fax e scansioni difficili",
+  "quando": "2027-01-01T10:30:34+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "Se una pagina è quasi illeggibile, file360 te lo dice subito e ti consiglia di rifare la scansione.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "Fax ed estratti conto sgranati: importi e date vengono riletti uno per uno e quasi sempre tornano giusti da soli.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "Anche gli IBAN rovinati si rileggono da soli: quelli che passano le cifre di controllo tornano interi.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "«Rivedi» ha meno numeri da controllare, e quando un numero resta dubbio propone la lettura giusta più spesso.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ],
+    [
+      "corretto",
+      "Un pezzo di data spezzata, come «22. 04», non viene più proposto come un importo.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ]
+  ]
+}
