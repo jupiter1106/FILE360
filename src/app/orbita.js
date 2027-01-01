@@ -128,7 +128,7 @@ export const Orbita = (() => {
     passa: 'Invia file',
   };
   // sul telefono le icone dell'orbita hanno sotto una parola sola (valutazione del 31/12, gruppo C)
-  const PAROLA = { modifica: 'Modifica', moduli: 'Compila', oscura: 'Oscura', unisci: 'Unisci', word: 'Word', pdfa: 'PDF/A', ocr: 'OCR' };
+  const PAROLA = { word: 'Word', ocr: 'OCR' }; // gli altri: la prima parola del nome corto
   const HUE = {
     gold: 'oklch(.68 .16 62)',
     violet: 'oklch(.56 .25 285)',
@@ -310,7 +310,7 @@ export const Orbita = (() => {
     // disposizione è speculare. Sul computer l'anello interno tiene 8 funzioni in quattro coppie; la nona scende
     // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 6 icone simmetriche.
     // sul telefono (un solo anello) sei funzioni invece di nove: ognuna ha sotto il suo nome, e nove nomi si coprivano ai lati
-    const tel = typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+    const tel = matchMedia('(max-width: 720px)').matches;
     const L1 = RING1.filter(esiste).slice(0, tel ? 6 : undefined),
       L2 = RING2.filter(esiste),
       giro = (da, arco, n, k) => (da + (arco / n) * (k + 0.5)) % 360;
