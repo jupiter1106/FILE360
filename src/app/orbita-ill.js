@@ -27,6 +27,9 @@ export function seguiScena(el, ferma) {
       es =>
         es.forEach(e => {
           const s = e.target;
+          // la home va da parte (strumento aperto): le scene restano come sono, cambiarle adesso rifaceva lo stile di
+          // tutte mentre lo strumento si costruisce; al ritorno l'osservatore riferisce di nuovo
+          if (s.closest('.riposo')) return;
           if (!e.isIntersecting) {
             viste.delete(s);
             s.classList.add('o-fuori');
@@ -43,8 +46,6 @@ export function seguiScena(el, ferma) {
   if (ferma) el.classList.add('o-fuori');
   occhio.observe(el);
 }
-// la home va da parte: nessuno la guarda, e le scene restano come sono
-export const lasciaScena = el => occhio?.unobserve(el);
 export const ORBITA_ILL = {
   net_pc:
     `<div class="o-ic" data-b="10,4,262,122"><i class="o-pcd" style="left:10px;top:30px"></i><div class="o-flow" ` +
