@@ -15,7 +15,7 @@ export const Ricette = (() => {
     short: 'Ricette',
     icon: 'recipe',
     hue: '#7C3AED',
-    desc: 'Le tue sequenze di passaggi (comprimi, unisci, marca da bollo, numeri di pagina…): salvale una volta, rilanciale su file o cartelle con un clic.',
+    desc: 'Le tue sequenze di passaggi: salvale una volta, rilanciale su file o cartelle con un clic.',
     render(body) {
       corpo().then(
         R => {

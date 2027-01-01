@@ -258,7 +258,6 @@ export const BAR = [
   ['Pagine', ['ordina', 'ruota', 'unisci', 'dividi']],
   ['Converti', ['word', 'excel', 'ocr', 'pdfa', 'comprimi']],
 ];
-const DOC_TOOLS = new Set(BAR.flatMap(g => g[1]).concat(['firme']));
 // strumenti il cui PDF prodotto è il documento stesso, modificato (diventa una nuova versione)
 export const EDITS = new Set([
   'modifica',
