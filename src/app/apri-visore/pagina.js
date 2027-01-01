@@ -1,6 +1,6 @@
 import { TIPI, ext, items, mostra, prepara, togli, visore } from '../apri-visore.js';
 import { passoZoom, setZoom } from './contenuti.js';
-import { apriLato, chiudiVista, compatibili, disegnaLato, disegnaVista, salvaPos, usa } from './lavora.js';
+import { apriLato, chiudiVista, compatibili, disegnaLato, disegnaVista, rifaiQui, salvaPos, usa } from './lavora.js';
 import { OPEN_MODALS, Stato, carica, download, fmtSize, iconBtn, plural, stripExt } from '../avvio.js';
 import { Flow } from '../documento-attivo.js';
 import { Finestre } from '../finestre.js';
@@ -17,6 +17,8 @@ export let barra = null,
   corpo = null,
   latoEl = null,
   scegli = null;
+let sotto = null; // telefono e tablet: «Rifai» sta sotto la barra e scorre via con la pagina
+const STRETTO = matchMedia('(max-width:1180px)');
 
 export function pagina() {
   runCleanups();
@@ -42,7 +44,7 @@ export function pagina() {
   const box = h('div', { class: 'av-vista', tabIndex: -1 });
   latoEl = h('aside', { class: 'av-lato', 'aria-label': 'Lavora sul file', hidden: !visore.lato });
   corpo = h('div', { class: 'av-corpo' }, box, latoEl);
-  const root = h('div', { class: 'av' + (visore.lato ? ' lato' : '') }, barra, corpo, scegli);
+  const root = h('div', { class: 'av' + (visore.lato ? ' lato' : '') }, barra, (sotto = h('div')), corpo, scegli);
   mettiInMain(main, root);
   main.scrollTop = 0;
   root.addEventListener('dragover', e => {
@@ -89,10 +91,12 @@ export function pagina() {
     passoZoom(e.deltaY < 0 ? 1 : -1);
   };
   document.addEventListener('keydown', tasti);
+  STRETTO.addEventListener('change', aggiornaBarra);
   document.addEventListener('wheel', rotella, { passive: false });
   const mia = barra;
   onLeave(() => {
     document.removeEventListener('keydown', tasti);
+    STRETTO.removeEventListener('change', aggiornaBarra);
     document.removeEventListener('wheel', rotella);
     if (barra !== mia) return;
     salvaPos();
@@ -142,6 +146,7 @@ function scegliFile(i) {
 /* ---------- la barra: che cos'è, zoom, suggerimenti, «Lavora sul file» ---------- */
 export function aggiornaBarra() {
   if (!barra || !barra.isConnected) return;
+  sotto.replaceChildren();
   const it = items[visore.cur];
   if (!it) {
     barra.replaceChildren(
@@ -309,8 +314,14 @@ export function aggiornaBarra() {
         h('span', { class: 'av-l' }, 'Stampa'),
       )
     : null;
+  const rifai = rifaiQui(it);
+  if (rifai && STRETTO.matches) {
+    Object.assign(rifai.el.style, { margin: '6px 8px 0', maxWidth: '420px' });
+    sotto.append(rifai.el);
+  }
   const sug = suggeriti(it)
-    .slice(0, 3)
+    .filter(id => id !== rifai?.id)
+    .slice(0, !rifai ? 3 : innerWidth < 1440 ? 0 : 2) // il nome del file si deve leggere
     .map(id =>
       h(
         'button',
@@ -321,9 +332,16 @@ export function aggiornaBarra() {
     );
   const lav = h(
     'button',
-    { type: 'button', class: 'btn sm primary av-lav', 'aria-expanded': String(visore.lato), 'aria-controls': 'av-lato', onclick: () => apriLato(!visore.lato) },
+    {
+      type: 'button',
+      class: 'btn sm primary av-lav',
+      'aria-label': 'Lavora sul file',
+      'aria-expanded': String(visore.lato),
+      'aria-controls': 'av-lato',
+      onclick: () => apriLato(!visore.lato),
+    },
     ic('wand', 15),
-    h('span', { class: 'av-l' }, 'Lavora sul file'),
+    h('span', {}, 'Lavora', h('span', { class: 'av-l' }, ' sul file')),
   );
   barra.replaceChildren(
     h(
@@ -340,6 +358,7 @@ export function aggiornaBarra() {
       zoomEl,
       stampaB,
       scarica,
+      STRETTO.matches ? null : rifai?.el,
       sug.length ? h('div', { class: 'av-sug' }, sug) : null,
       lav,
     ),

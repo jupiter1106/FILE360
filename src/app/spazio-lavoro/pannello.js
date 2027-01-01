@@ -19,11 +19,39 @@ function scelte() {
 // guardando un documento su uno schermo piccolo il pannello parte chiuso: il documento viene prima
 const chiusoDiSuo = id => id === VISTA && innerWidth < 1200;
 
+/* chi usa la tastiera, dal titolo: un Tab mostra «Vai alle scelte» e Invio porta alla prima, senza passare per il menu, la barra
+   del documento e i comandi della pagina. Il pannello chiuso si apre, e così le «Opzioni» in basso dei telefoni */
+function salta(testa, ws) {
+  testa.querySelector('.sl-salta')?.remove();
+  const lato = ws.querySelector(':scope > .side');
+  if (!lato) return;
+  const prima = () =>
+    [
+      ...lato.querySelectorAll('.side-scroll :is(input,select,textarea,button,a[href],[tabindex="0"]):not(.help-btn,:disabled)'),
+      ...lato.querySelectorAll('.btn-run'),
+    ].find(e => e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true }));
+  const vai = () => {
+    apriPannello();
+    const opz = lato.querySelector('.sl-opz');
+    if (opz?.getClientRects().length && !ws.hasAttribute('data-opz-su')) opz.click();
+    requestAnimationFrame(() => prima()?.focus());
+  };
+  const b = h(
+    'button',
+    { type: 'button', class: 'btn sm sl-salta sr-only', title: 'Porta alla prima scelta di questo strumento', onclick: vai },
+    'Vai alle scelte',
+  );
+  // si vede solo quando il fuoco è qui
+  b.onfocus = b.onblur = e => b.classList.toggle('sr-only', e.type === 'blur');
+  testa.querySelector('.th-text')?.after(b);
+}
+
 const chiudono = new WeakMap(); // .ws → apre e chiude il suo pannello
 export function pannello(ws, id) {
   const testa = ws.closest('.tool[data-spazio]')?.querySelector(':scope > .toolhead');
   if (!testa) return;
   testa.querySelector('.th-lato')?.remove();
+  salta(testa, ws);
   delete testa.dataset.lato;
   // solo dove accanto c'è il documento (dove il pannello è tutto lo strumento, come Proteggi, chiuderlo non serve)
   if (!ws.querySelector(':scope > .side') || !ws.querySelector('.viewer, .sl-pagine, .ord-selbar, .cf-view')) return;

@@ -111,8 +111,12 @@ try { NOTE_DI_VERSIONE = require('./note.js').versioni(); } catch (e) { console.
 function indiceVersioni() {
   const V = NOTE_DI_VERSIONE;
   const dal = new Date(Date.parse(V[0].data) - GIORNI_BOLLINO * 864e5).toISOString().slice(0, 10);
-  // in forma corta: [numero, data, strumenti nuovi, strumenti citati], gli strumenti separati da virgola
-  const L = V.filter(x => x.data && x.data >= dal).map(x => [x.v, x.data, (x.strumenti || []).join(), [...new Set(x.punti.flatMap(p => p[2] || []))].join()]);
+  // in forma corta, un testo solo: «numero/data/strumenti nuovi/strumenti citati;…», la data solo quando cambia
+  let data;
+  const L = V.filter(x => x.data && x.data >= dal).map(x => {
+    const d = x.data === data ? '' : (data = x.data);
+    return [x.v, d, (x.strumenti || []).join(), [...new Set(x.punti.flatMap(p => p[2] || []))].join()].join('/');
+  }).join(';');
   return { nome: V[0].nome, L };
 }
 const virtuale = {
@@ -125,7 +129,8 @@ const virtuale = {
         resolveDir: SRC, loader: 'js',
         contents: '// generato da tools/build/bundle.js dalle note di versione: l\'indice delle versioni recenti, senza le note\n' +
           `export const GIORNI_BOLLINO = ${GIORNI_BOLLINO};\nconst lista = s => (s ? s.split(',') : []);\n` +
-          `export const VERSIONI = ${JSON.stringify(L)}.map(([v, data, nuovi, cita]) => ({ v, data, strumenti: lista(nuovi), cita: lista(cita) }));\n` +
+          `let giorno;\nexport const VERSIONI = ${JSON.stringify(L)}.split(';').map(r => {\n` +
+          "  const [v, d, nuovi, cita] = r.split('/');\n  return { v, data: (giorno = d || giorno), strumenti: lista(nuovi), cita: lista(cita) };\n});\n" +
           `VERSIONI[0].nome = ${JSON.stringify(nome)};\n`,
       };
     });

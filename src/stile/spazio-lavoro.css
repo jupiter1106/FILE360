@@ -6,13 +6,12 @@
 .tool[data-spazio]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%;min-height:0}
 .tool[data-spazio] > *{grid-column:2;grid-row:3;min-width:0}
 .tool[data-spazio] > .docbar-slot{grid-row:1}
-.tool[data-spazio] > .toolhead{grid-row:2}
+.tool[data-spazio] > .toolhead{grid-row:2;min-height:0;padding:8px var(--s-6) 8px var(--s-4);gap:var(--s-3);border-bottom:1px solid var(--line)}
 .tool[data-spazio] > .stage{grid-row:4;min-height:0}
 .tool[data-spazio] > .sl-menu{grid-column:1;grid-row:1 / -1}
 .tool[data-spazio] > .sl-velo{grid-column:1 / -1;grid-row:1 / -1}
 
 /* lo strumento dentro lo spazio: titolo compatto, le linguette della famiglia e «Altro file» stanno già nel menu e nella barra */
-.tool[data-spazio] > .toolhead{min-height:0;padding:8px var(--s-6) 8px var(--s-4);gap:var(--s-3);border-bottom:1px solid var(--line)}
 .tool[data-spazio] > .toolhead .t-ic{width:32px;height:32px;border-radius:var(--r-sm)}
 .tool[data-spazio] > .toolhead h1{font:700 16px/22px var(--font-display);letter-spacing:-.02em}
 .tool[data-spazio] > .toolhead p{font:500 13px/18px var(--font)}
@@ -99,7 +98,7 @@
   .sl-menu[data-stretto] .sl-gruppo + .sl-gruppo{margin-top:0;padding-top:0;border-top:0}
   .sl-m-riduci,.toolhead > .th-lato,.ws[data-scelte] .side-foot .spec-note{display:none}
   .sl-m-chiudi{display:inline-grid;place-items:center}
-  .sl-voce,.sl-rifai{min-height:44px}
+  .sl-voce,.sl-rifai,.sl-rifai > .btn,.sl-lavori li > *{min-height:44px;min-width:44px}
   .sl-m-cerca .input{min-height:44px;font-size:16px}
   .sl-velo{display:block;position:fixed;inset:0;z-index:89;background:rgb(15 23 42/.45);animation:ds-fade var(--d-2) var(--e-out) both}
   .sl-apri-menu,.sl-barra .sl-comandi{display:inline-flex}
@@ -155,11 +154,16 @@
 /* il posto della barra va prima al nome dello strumento: «Scrivi» resta con la sola icona e, sui telefoni piccoli, passa nel
    menu «Altre azioni» (spazio-lavoro.js, menuAltro). «Scarica» e «Stampa» ci sono sempre */
 @media (max-width:430px){.sl-barra .sl-comandi > span:last-child{display:none}}
-@media (max-width:375px){.docbar.sl-barra .db-acts > .sl-applica:enabled:not([hidden]) ~ .sl-comandi{display:none}.docbar.sl-barra,.docbar.sl-barra .db-acts{gap:4px}}
+@media (max-width:375px){.sl-lavori .f > :last-child,.docbar.sl-barra .db-acts>.sl-applica:enabled:not([hidden])~.sl-comandi{display:none}.docbar.sl-barra,.docbar.sl-barra .db-acts{gap:4px}}
 /* a 320 px ci sta se il nome dello strumento cede la sua icona */
 @media (max-width:350px){.sl-apri-menu .ic{display:none}}
-/* «Rifai: Word, in inglese» (spazio-lavoro/ultimo.js): nella riga del titolo; sul telefono una riga sotto la barra */
-.sl-rifai{flex:0 1 auto;min-width:0;justify-content:flex-start;color:var(--ink);background:var(--sel-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+/* «Rifai: Word, in inglese» (pulsante-rifai.js): nella riga del titolo; sul telefono una riga sotto la barra. Accanto, la
+   freccia dell'elenco «I tuoi lavori» */
+.sl-rifai{display:flex;flex:0 1 auto;min-width:0;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:var(--r-sm);background:var(--sel-soft)}
+.sl-rifai > .btn{border:0;background:none;color:var(--ink)}
+.sl-rifai > :first-child{flex:1;min-width:0;justify-content:flex-start}
+.sl-lavori,.sl-lavori li{display:flex;align-items:center;gap:var(--s-2);margin:0;padding:0;list-style:none}
+.sl-lavori > li > :first-child{display:flex;flex:1;align-items:center;justify-content:flex-start;gap:var(--s-2);min-width:0;padding:var(--s-2);font:var(--t-label);text-align:left;white-space:normal}
 /* telefono di traverso (alto meno di 480 px): almeno metà dell'altezza è della pagina. La barra del sito e l'intestazione dello
    strumento lasciano il posto (il menu di file360 è nel «⋯», menuAltro), il piede sta in una riga: opzioni, scelte, pulsante.
    Dai 560 px di larghezza: un telefono in piedi con la tastiera aperta non c'entra */
