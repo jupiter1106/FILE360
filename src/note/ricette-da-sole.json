@@ -1,0 +1,36 @@
+{
+  "nome": "Ricette che lavorano da sole",
+  "quando": "2027-01-01T03:48:09+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "Applica una ricetta al documento aperto: i suoi passaggi entrano nella riga uno per uno, e ognuno si ritocca o si toglie.",
+      ""
+    ],
+    [
+      "nuovo",
+      "Una ricetta può chiederti una parola ogni volta, come il nome del cliente: la mette in filigrana, intestazione, scritte e nome del file.",
+      ""
+    ],
+    [
+      "nuovo",
+      "Tieni d’occhio una cartella: ogni PDF nuovo viene lavorato con la ricetta e salvato accanto all’originale, finché file360 è aperto. Sul computer, con Chrome o Edge.",
+      ""
+    ],
+    [
+      "nuovo",
+      "Con Oscura la cartella aspetta te: i file nuovi si oscurano solo dopo che li hai guardati.",
+      ""
+    ],
+    [
+      "meglio",
+      "Con Ctrl+K scrivi il nome di una ricetta e la applichi subito al documento aperto.",
+      ""
+    ],
+    [
+      "corretto",
+      "Un nome di file che finisce con un punto, come «Rossi S.r.l.», non esce più con due punti prima di «pdf».",
+      ""
+    ]
+  ]
+}
