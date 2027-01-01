@@ -679,7 +679,3 @@ setInterval(() => {
     if (Busy.el) Busy.tickEta();
   } catch {}
 }, 1000);
-document.addEventListener('visibilitychange', () => {
-  try {
-  } catch {}
-});

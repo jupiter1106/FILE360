@@ -994,7 +994,15 @@ export const CmdPalette = (() => {
     }
     if (id.startsWith('recipe:')) {
       const r = RicetteCorpo.get(id.slice(7));
-      return r && { title: 'Ricetta «' + r.name + '»', desc: RicetteCorpo.stepsText(r), hue: '#7C3AED', icon: 'recipe', words: 'ricetta esegui ' + r.name };
+      return (
+        r && {
+          title: Flow.active() ? `Applica la ricetta «${r.name}»` : `Ricetta «${r.name}»`,
+          desc: RicetteCorpo.stepsText(r),
+          hue: '#7C3AED',
+          icon: 'recipe',
+          words: 'ricetta esegui applica ' + r.name,
+        }
+      );
     }
     const t = TOOLS[id];
     return t && { title: t.title, desc: SHORT_DESC[id] || t.desc || '', hue: t.hue, icon: t.icon };
@@ -1093,6 +1101,8 @@ export const CmdPalette = (() => {
       return;
     }
     if (id && id.startsWith('recipe:')) {
+      // con un documento aperto si applica a quello
+      if (Flow.active()) return carica('ricettaQui').then(m => m.ricettaQui(RicetteCorpo.get(id.slice(7))));
       nav('ricette');
       setTimeout(() => {
         const c = document.querySelector(`.rc-card[data-id="${id.slice(7)}"]`);

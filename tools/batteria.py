@@ -45,10 +45,10 @@ CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 're
 DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
 VERDI = TEMPI.with_name('file360-batteria-verdi.json')   # {impronta: {prova: secondi}}: da dove riprendere
 # suite che accettano un pezzo del nome di un passo: se cadono a macchina carica si rifanno solo i passi caduti
-CON_NOME = {'spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'matita', 'raccogli', 'pro'}
+CON_NOME = {'spazio', 'ricettequi', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'matita', 'raccogli', 'pro'}
 DELLE_NOTE = {'novita', 'scoperta'}   # leggono le note di versione: la loro impronta le comprende
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
-SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'raccogli', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
+SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'ricettequi', 'commenti', 'raccogli', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
 
 

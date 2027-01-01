@@ -52,6 +52,7 @@
 .rg-foglio h3{font-size:17px}
 .rg-foglio :is(p,ul,ol,figure,blockquote){margin:0 0 10px}
 .rg-foglio :is(ul,ol){padding-left:26px;list-style:revert}
+.rg-foglio [data-nota]{color:#3f4756;font-size:13.5px;line-height:1.45}
 .rg-foglio blockquote{padding:0 26px;font-style:italic}
 .rg-foglio a{color:#0563c1;text-decoration:underline}
 .rg-foglio table{width:100%;margin:0 0 6px;border-collapse:collapse;font-size:15px}
