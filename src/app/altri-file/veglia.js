@@ -214,7 +214,7 @@ function avvisa(V) {
     dove = `nella cartella «${s.dir.name}»`;
   if (V.guarda)
     toastActions(`${plural(s.attesa.length, 'PDF aspetta', 'PDF aspettano')} il tuo controllo ${dove}`, [['Controlla', () => controllali(V)]], 12000, 'eye');
-  else if (V.nuovi) toast(`${plural(V.nuovi, 'PDF pronto', 'PDF pronti')} ${dove}${V.male ? `, ${V.male} non riusciti` : ''}`);
+  else if (V.nuovi) toast(`${plural(V.nuovi, 'PDF pronto', 'PDF pronti')} ${dove}${V.male ? `, ${plural(V.male, 'non riuscito', 'non riusciti')}` : ''}`);
   else if (V.male) toast(`${s.ultimi[0].testo} (${dove})`, 'error');
   V.nuovi = V.male = 0;
 }
@@ -418,7 +418,7 @@ export function riga(r) {
             ? 'Ci pensa un’altra finestra di file360'
             : V.adesso
               ? `Lavoro «${V.adesso}»…`
-              : `${s.fatti ? plural(s.fatti, 'PDF fatto', 'PDF fatti') : 'Aspetto il primo PDF'}${s.risposte.length ? ` · ${s.risposte.map(x => `«${x.valore}»`).join(', ')}` : ''}`,
+              : `${s.fatti ? plural(s.fatti, 'PDF fatto', 'PDF fatti') : s.attesa.length ? 'Aspetto il tuo controllo' : 'Aspetto il primo PDF'}${s.risposte.length ? ` · ${s.risposte.map(x => `«${x.valore}»`).join(', ')}` : ''}`,
       btn = (cls, icona, t, f) => h('button', { type: 'button', class: `btn ${cls}sm`, onclick: f }, ic(icona, 15), t);
     el.replaceChildren(
       h(

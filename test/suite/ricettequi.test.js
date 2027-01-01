@@ -85,15 +85,25 @@ const ok = (c, m) => {
       await M.locator('.rc-chiedi-p').nth(k).fill(parola);
       await M.locator('.rc-chiedi-n').nth(k).fill(come);
     }
-    if (scatto) await foto(p, scatto);
+    if (scatto) {
+      await foto(p, scatto);
+      await axe(p, 'salva');
+    }
     const dove = await M.locator('.rc-chiedi-d').allInnerTexts();
     await M.getByRole('button', { name: 'Salva la ricetta' }).click();
     await M.waitFor({ state: 'detached' });
     return dove;
   };
   const nota = p => p.locator('.sl-pila-nota').innerText();
+  // nessuna segnalazione di accessibilità
+  const axe = async (p, dove) => {
+    await p.evaluate(fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8'));
+    await p.waitForTimeout(400);
+    const l = await p.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(x => `${x.id} ${x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`)));
+    ok(!l.length, `accessibilità, ${dove}: ${l.join(' · ')}`);
+  };
   const pila = p => p.evaluate(() => pila());
-  const finito = p => p.locator('.sl-pila-nota, #toasts', { hasText: /passaggi? fatt/ }).first().waitFor({ timeout: 30000 });
+  const finito = p => p.locator('.sl-pila-nota, #toasts', { hasText: /passaggio? fatt/ }).first().waitFor({ timeout: 30000 });
   const adesso = p => p.evaluate(() => testo(file360.Flow.current().bytes));
 
   await prova('qui: la ricetta entra nella riga uno per uno, si toglie tutta insieme, e ogni passaggio si ritocca', async () => {
@@ -244,6 +254,44 @@ const ok = (c, m) => {
     ok(!p.errs.length, p.errs.join('\n'));
   });
 
+  await prova('file: una ricetta che chiede una parola, portata su un altro computer, la chiede anche lì; dalla ricerca e dal menu si applica', async () => {
+    const p = await apri('tesi.pdf', 'iphone13');
+    await p.evaluate(() => fai(['filigrana COPIA PER ROSSI']));
+    await salva(p, 'Copie', { parole: [['Rossi', 'Cliente']] });
+    await p.evaluate(async () => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo');
+      R.segna(R.list()[0].id, r => (r.chiedi[0].ultima = 'Persona Privata'));
+      (await file360.carica('inFile')).inFile(R.list()[0]);
+    });
+    const [d] = await Promise.all([p.waitForEvent('download'), p.locator('.modal').getByRole('button', { name: 'Salva il file' }).click()]),
+      t = fs.readFileSync(await d.path(), 'utf8');
+    ok(/"chiedi":\[\{"parola":"Rossi","nome":"Cliente"\}\]/.test(t) && !/Persona Privata/.test(t), 'l’ultima risposta non deve uscire');
+    const q = await apri('contratto.pdf');
+    await q.evaluate(async t => {
+      (await file360.carica('apriRicetta')).apriRicetta(new File([t], 'Copie.ricetta'));
+    }, t);
+    await q.waitForFunction(async () => (await file360.carica('RicetteCorpo')).RicetteCorpo.list()[0]?.chiedi?.length === 1);
+    await q.keyboard.press('Control+k');
+    await q.keyboard.type('applica copie');
+    await q.getByText('Applica la ricetta «Copie»').first().click();
+    const M = q.locator('.modal', { hasText: 'Ricetta «Copie»' });
+    await axe(q, 'domanda');
+    await M.getByRole('button', { name: 'Applica al documento' }).click();
+    ok(/Manca «Cliente»/.test(await M.innerText()), 'senza risposta non si parte');
+    await M.getByLabel('Cliente').fill('Verdi');
+    await q.keyboard.press('Enter');
+    await finito(q);
+    ok(/COPIA PER VERDI/.test((await adesso(q)).join(' ')), (await adesso(q))[0].slice(-200));
+    // sul telefono, dal menu «⋯»
+    await p.locator('.db-more').last().click();
+    await p.getByRole('button', { name: 'Applica una ricetta' }).click();
+    await axe(p, 'elenco');
+    await p.locator('.modal .pm-a', { hasText: 'Copie' }).click();
+    await p.locator('.modal').getByRole('button', { name: 'Annulla' }).click();
+    ok((await pila(p)).length === 2, 'annullata, il documento è com’era');
+    ok(![...p.errs, ...q.errs].length, [...p.errs, ...q.errs].join('\n'));
+  });
+
   // dal sito vero (servito qui), con una cartella vera del browser al posto di quella scelta con la finestra
   let sito = null;
   const apriSito = async () => {
@@ -317,6 +365,7 @@ const ok = (c, m) => {
     const M = p.locator('.modal', { hasText: 'Tengo d’occhio «Fatture»' });
     await M.waitFor();
     await foto(p, 'cartella-finestra');
+    await axe(p, 'finestra della cartella');
     ok(/il PDF che c’è già/.test(await M.innerText()) && !(await M.locator('input').isChecked()), await M.innerText());
     await M.getByRole('button', { name: 'Comincia' }).click();
     await p.locator('.modal').getByLabel('Cliente').fill('Bianchi');
@@ -339,6 +388,7 @@ const ok = (c, m) => {
     const T = await C.locator('.rc-veglia').innerText();
     ok(/2 PDF fatti · «Bianchi»/.test(T) && /«guasto\.pdf» non riuscito: non si riesce ad aprire/.test(T), T);
     await foto(p, 'cartella-fatti');
+    await axe(p, 'ricette');
     // riaprendo la pagina si riprende, con quelli arrivati intanto
     await p.reload();
     await aiuti(p);

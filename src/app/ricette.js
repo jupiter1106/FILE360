@@ -902,7 +902,9 @@ export const RicetteCorpo = (() => {
                         { class: 'muted small' },
                         r.runs
                           ? `Eseguita ${plural(r.runs, 'volta', 'volte')}${r.last ? ' · l’ultima il ' + new Date(r.last).toLocaleDateString('it-IT') : ''}`
-                          : 'Mai eseguita',
+                          : righe[i] && !righe[i].hidden
+                            ? 'Lavora da sola'
+                            : 'Mai eseguita',
                         r.fatti ? ' · con le tue scelte, fino a 20 file' : '',
                       ),
                     ),
