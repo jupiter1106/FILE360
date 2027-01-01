@@ -175,7 +175,7 @@ function splitColumns(lines) {
 }
 
 /* richiami di nota e apici («(3)», «m²») letti come righe a sé: tornano nella riga in cui stanno, scritti come apici */
-function apici(lines) {
+export function apici(lines) {
   const corpo = median(lines.map(l => l.size)) || 10;
   const piccola = l => l.words.every(w => !w.img && (w.t || '').length <= 5) && (l.words.length === 1 || l.size < corpo * 0.8);
   const out = lines.filter(l => !piccola(l));
@@ -262,8 +262,22 @@ export function fermate(r, da) {
 }
 export const tabsXml = st => (st?.length ? `<w:tabs>${st.map(([v, x]) => `<w:tab w:val="${v}" w:pos="${tw(x)}"/>`).join('')}</w:tabs>` : '');
 
+/* bordo sinistro e destro del testo: quelli di quasi tutte le righe piene */
+export function bordiTesto(rows) {
+  const full = rows.filter(r => r.words.length > 3),
+    lato = (k, q, ls = rows) =>
+      pct(
+        ls.map(r => r[k]),
+        q,
+      );
+  const L = full.length ? lato('x0', 0.12, full) : lato('x0', 0.1) || 56;
+  return { L, R: full.length ? lato('x1', 0.9, full) : Math.max(L + 100, lato('x1', 0.9)) };
+}
+
 export function layoutPage(lines, images, tables, opts = {}) {
-  lines = splitColumns(apici(lines.filter(l => l.words.length))).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
+  lines = apici(lines.filter(l => l.words.length));
+  if (!opts.colonna) lines = splitColumns(lines);
+  lines.sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
   const rows = [];
   for (const l of lines) {
     const vOver = o => Math.min(o.bottom, l.bottom) - Math.max(o.top, l.top) > Math.min(o.bottom - o.top, l.bottom - l.top) * 0.55;
@@ -300,28 +314,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
         rows.splice(rows.indexOf(r), 1);
         side.push(r);
       }
-  const full = rows.filter(r => r.words.length > 3);
-  const L = full.length
-    ? pct(
-        full.map(r => r.x0),
-        0.12,
-      )
-    : pct(
-        rows.map(r => r.x0),
-        0.1,
-      ) || 56;
-  const R = full.length
-    ? pct(
-        full.map(r => r.x1),
-        0.9,
-      )
-    : Math.max(
-        L + 100,
-        pct(
-          rows.map(r => r.x1),
-          0.9,
-        ),
-      );
+  const { L, R } = opts.campo || bordiTesto(rows);
   const BW = Math.max(50, R - L);
   // immagini e caselle di testo: ancorate alla pagina nella posizione originale (il testo che scorre è rimesso al suo posto
   // dagli spazi prima dei paragrafi, così nessuna delle due cose sposta l'altra); con «in linea» le immagini entrano nel flusso
@@ -542,7 +535,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
     R,
     body,
     pitch,
-    top: rows.length ? Math.min(...rows.map(r => r.top)) : 56,
+    top: rows.length || tables.length ? Math.min(...rows.map(r => r.top), ...tables.map(t => t.y0)) : 56,
     bottom: Math.max(rows.length ? Math.max(...rows.map(r => r.bottom)) : 56, ...tables.map(t => t.y1)),
   };
 }

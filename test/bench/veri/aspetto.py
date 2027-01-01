@@ -2,8 +2,10 @@
 
 linee  quota della lunghezza delle linee orizzontali del PDF (sotto testate e titoli, filetti, bordi) che nel Word c'è, alla stessa altezza
 tinte  quota dei fondi colorati del PDF (fasce, celle, riquadri) che nel Word ha lo stesso colore nello stesso posto
+posto  quota delle parole del PDF che nel Word stanno nella stessa pagina e nello stesso punto (entro 20 punti di lato e 30 in altezza):
+       cala se due colonne diventano una sola o se il testo finisce sopra una figura
 """
-import pathlib, re, subprocess, tempfile
+import collections, pathlib, re, subprocess, tempfile
 
 import numpy as np
 from PIL import Image
@@ -80,6 +82,35 @@ def scritte(pdf):
     ]
 
 
+def posto(pdf, pdf_word, dx=20, dy=30):
+    def leggi(f):
+        t = subprocess.run(['pdftotext', '-bbox', str(f), '-'], capture_output=True, text=True).stdout
+        for p in t.split('<page ')[1:]:
+            dove = collections.defaultdict(list)
+            for x0, y0, x1, y1, w in re.findall(r'<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([^<]*)', p):
+                if w := re.sub(r'\W', '', w).lower():
+                    dove[w].append((float(x0), (float(y0) + float(y1)) / 2))
+            yield dove
+
+    n = bene = 0
+    pagine = []
+    A, B = list(leggi(pdf)), list(leggi(pdf_word))
+    for i, a in enumerate(A):
+        b = B[i] if i < len(B) else {}
+        k = t = 0
+        for w, ps in a.items():
+            liberi = list(b.get(w, []))
+            t += len(ps)
+            for x, y in ps:
+                q = min((q for q in liberi if abs(q[0] - x) <= dx and abs(q[1] - y) <= dy), key=lambda q: abs(q[0] - x) + abs(q[1] - y), default=None)
+                if q:
+                    liberi.remove(q)
+                    k += 1
+        n, bene = n + t, bene + k
+        pagine.append(k / t if t else None)
+    return bene / n if n > 20 else None, pagine
+
+
 def misura(pdf, pdf_word):
     L = N = T = S = 0
     perse = []
@@ -104,7 +135,7 @@ def misura(pdf, pdf_word):
                 ok |= np.abs(np.roll(fb, (dy, dx), (0, 1)) - fa).max(2) < 24
         T += int(tinta.sum())
         S += int((tinta & ok).sum())
-    return {'linee': float(N / L) if L > 40 else None, 'tinte': S / T if T > 40 else None, 'perse': perse}
+    return {'linee': float(N / L) if L > 40 else None, 'tinte': S / T if T > 40 else None, 'posto': posto(pdf, pdf_word)[0], 'perse': perse}
 
 
 if __name__ == '__main__':
@@ -115,7 +146,7 @@ if __name__ == '__main__':
         R = list(ex.map(misura, [prove / f.name for f in F], F))
     for f, r in zip(F, R):
         v = lambda x: '—' if x is None else f'{x * 100:.0f}'
-        print(f"{f.stem[5:]:36}{v(r['linee']):>6}{v(r['tinte']):>6}  {len(r['perse'])} perse {r['perse'][:9]}")
-    for k in ('linee', 'tinte'):
+        print(f"{f.stem[5:]:36}{v(r['linee']):>6}{v(r['tinte']):>6}{v(r['posto']):>6}  {len(r['perse'])} perse {r['perse'][:9]}")
+    for k in ('linee', 'tinte', 'posto'):
         x = [r[k] for r in R if r[k] is not None]
         print(k, 'media', round(100 * sum(x) / len(x), 1), 'su', len(x), 'documenti; sotto il 90%:', sum(q < .9 for q in x))

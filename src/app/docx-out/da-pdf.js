@@ -5,6 +5,7 @@ import { cropImages } from './da-ocr.js';
 import { disegnaPagina } from './disegno.js';
 import { coloraBordi, doveParole, giaDisegnato, tabelleColorate, trovaFondi } from './fondi.js';
 import { lineeLibere, trovaLinee } from './linee.js';
+import { corsieDi } from './colonne.js';
 import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
 import { pallini } from './pallini.js';
@@ -673,7 +674,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       if (senza) {
         const F = filetti(senza, c.width, c.height, s),
           pg = { lines, tables },
-          nuove = [...tabelleRigate(pg, F, cambiFondo(rgba, c.width, c.height, s)), ...tabelleLibere(pg)];
+          nuove = [...tabelleRigate(pg, F, cambiFondo(rgba, c.width, c.height, s)), ...tabelleLibere(pg, corsieDi({ ...pg, images: [], w: vp.width }))];
         vestiCelle(nuove, F, senza, rgba, c.width, c.height, s);
         ({ lines, tables } = pg);
         for (const t of nuove) T.push({ x0: t.x0 * s, x1: t.x1 * s, y0: t.y0 * s, y1: t.y1 * s });

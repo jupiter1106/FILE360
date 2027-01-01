@@ -105,11 +105,12 @@ export function separaCorrenti(pages) {
    resterebbero in coda a tutta la pagina e al primo a capo in più scivolerebbero da sole nella pagina dopo */
 export function piediIsolati(pg) {
   const ls = righeUnite(pg.lines);
-  if (ls.length < 3) return;
+  if (ls.length < 3 && !pg.tables?.length) return;
   let k = ls.length;
-  while (k > 1 && ls[k - 1].top > pg.h * 0.9 && ls.length - k < 3) k--;
+  const corpo = median(ls.map(l => l.size)); // (più piccole del testo: possono stare anche un poco più su)
+  while (k > (pg.tables?.length ? 0 : 1) && ls[k - 1].top > pg.h * (ls[k - 1].size < corpo * 0.95 ? 0.87 : 0.9) && ls.length - k < 3) k--;
   // il gruppo in fondo è staccato dal testo: almeno una riga vuota
-  while (k < ls.length && ls[k].top - ls[k - 1].bottom < Math.max(ls[k].size, ls[k - 1].size) * 0.9) k++;
+  while (k && k < ls.length && ls[k].top - ls[k - 1].bottom < Math.max(ls[k].size, ls[k - 1].size) * (ls[k].size < corpo * 0.85 ? 0.5 : 0.9)) k++;
   if (k >= ls.length) return;
   const via = ls.slice(k);
   if ((pg.tables || []).some(t => t.y1 > via[0].top)) return;
