@@ -1,4 +1,4 @@
-import { disegnaVista } from './apri-visore/lavora.js';
+import { disegnaVista, suFileAperto } from './apri-visore/lavora.js';
 import { G, aggiornaBarra, pagina, stampa } from './apri-visore/pagina.js';
 import { Apri } from './apri.js';
 import { Stato, carica, plural, stripExt } from './avvio.js';
@@ -524,6 +524,7 @@ export const ApriVisore = {
   mostra,
   ha: () => items.length > 0,
   pagina,
+  suFile: suFileAperto,
   // per le prove
   _stato: () => ({
     items: items.map(x => ({
