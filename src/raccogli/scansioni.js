@@ -1,10 +1,12 @@
 import { OCR_QUALITY, makeOcrWorker } from '../app/ocr-motore.js';
 import { ocrDocument } from '../app/ocr-revisione.js';
-/* Evidenzia e raccogli · le pagine scansionate: la stessa lettura di «PDF in Word», una pagina alla volta, con un motore solo */
-export function lettoreScansioni(doc) {
+/* Evidenzia e raccogli · le pagine scansionate: la stessa lettura di «PDF in Word», una pagina alla volta, con un motore solo.
+   La pagina che si guarda (guardata()) passa davanti a quelle preparate in anticipo o lette per la ricerca */
+export function lettoreScansioni(doc, guardata) {
   let motore = null,
-    coda = Promise.resolve(),
+    occupato = false,
     chiuso = false;
+  const coda = []; // { p, ok, no }
   const st = {
     langs: new Set(['ita']),
     quality: 'acc',
@@ -33,12 +35,22 @@ export function lettoreScansioni(doc) {
     });
     return r.pagine.get(p) || null;
   };
+  async function avanti() {
+    if (occupato) return;
+    occupato = true;
+    while (coda.length) {
+      const k = coda.findIndex(x => x.p === guardata()),
+        [x] = coda.splice(Math.max(0, k), 1);
+      await leggi(x.p).then(x.ok, x.no);
+    }
+    occupato = false;
+  }
   return {
-    leggi(p) {
-      const x = coda.then(() => leggi(p));
-      coda = x.catch(() => {});
-      return x;
-    },
+    leggi: p =>
+      new Promise((ok, no) => {
+        coda.push({ p, ok, no });
+        avanti();
+      }),
     chiudi() {
       chiuso = true;
       motore?.then(w => w.terminate()).catch(() => {});

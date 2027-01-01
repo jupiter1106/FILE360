@@ -841,6 +841,7 @@ async function ocrDocumentOn(
           cx.putImageData(id, 0, 0);
           rgba = id.data;
         }
+        await tick();
         // tabelle con la griglia: ogni cella si rilegge da sola (come per Excel); il Word sceglie cella per cella la lettura migliore
         let cellText = null;
         try {
@@ -861,6 +862,7 @@ async function ocrDocumentOn(
           if (e?.cancel) throw e;
           console.warn('rilettura delle celle', e);
         }
+        await tick(); // due passi corti invece di uno lungo: si legge in anticipo mentre la persona lavora
         const lay = DocxOut.fromOcr(data, prep.img, r.scale, rgba, { images: st.wordImages, cellText });
         lay.classify(p - 1);
         if (lay.images.length) await DocxOut.cropImages(lay.images, cc, r.scale);

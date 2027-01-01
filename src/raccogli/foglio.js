@@ -7,7 +7,7 @@ const TIENI = new Set(
   'P H1 H2 H3 H4 UL OL LI TABLE THEAD TBODY TFOOT TR TD TH B STRONG I EM U S SUP SUB BR A SPAN DIV FIGURE FIGCAPTION IMG BLOCKQUOTE MARK'.split(' '),
 );
 const BLOCCO = /^(P|H[1-4]|UL|OL|FIGURE|TABLE|BLOCKQUOTE|DIV)$/;
-const NOSTRI = ['data-id', 'data-t', 'data-f', 'data-img', 'data-bib', 'data-titolo', 'data-c'];
+const NOSTRI = ['data-id', 'data-t', 'data-f', 'data-img', 'data-bib', 'data-titolo', 'data-c', 'data-nota'];
 
 /* HTML → nodi puliti: gli stessi elementi del foglio, niente stili, script o immagini di altri siti.
    mio: è il foglio salvato da qui, e tiene i suoi segni */
@@ -303,6 +303,7 @@ export function creaFoglio({ figure, cambia, vai, quandoIncolla, colore }) {
         if (fonte) p.append(fonte);
         delete n.dataset.id;
         delete n.dataset.c;
+        delete n.dataset.nota;
         delete n.dataset.n;
         if (!n.firstChild) n.append(h('br'));
       }

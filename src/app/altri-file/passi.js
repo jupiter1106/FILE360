@@ -307,7 +307,7 @@ export const TIPI = Object.keys(FAI);
 const CON_STATO = { ocr: conOcr, impagina: conImpagina, migliora: conMigliora, oscura: conOscura };
 /* un passaggio di una ricetta come se lo si fosse fatto adesso su f, che ha M pagine: quello che serve alla matita per riaprirlo
    → { passo } | { stato } | { comando } | {} (le pagine: si guarda che cosa è cambiato) */
-export async function comeFatto({ tipo, label, dati }, f, M) {
+export async function comeFatto({ tipo, label, dati, passo }, f, M) {
   const stato = s => ({ stato: { state: JSON.stringify(s), vivo: null } });
   if (tipo === 'scelte') {
     const { fai } = dati.passo;
@@ -316,12 +316,50 @@ export async function comeFatto({ tipo, label, dati }, f, M) {
       ? { passo: passoSu(dati, f, M) }
       : { comando: { titolo: label, ...dati.passo } };
   }
+  if (tipo === 'classico') return { passo };
   if (tipo === 'ocr') return stato({ ...dati.st, rangeText: dati.st.range === 'range' ? pagineSu(dati.st.rangeText, dati.N, M) : `1-${M}` });
   if (tipo === 'impagina') return stato(impaginaSu(dati, M));
   if (tipo === 'migliora') return stato(dati.st);
   if (tipo === 'oscura') return stato({ aree: f.oscurato.aree, st: f.oscurato.st });
   if (tipo === 'aggiunte') return { stato: await elementiSu(dati, f.bytes) };
   return {};
+}
+/* i passaggi di una ricetta fatta nell'editor delle ricette, per il documento aperto: fanno lo stesso lavoro che farebbero sui
+   file. → { passi, fuori: [ciò che su un documento solo non ha senso, e perché] } */
+const STRUMENTO = { compress: 'comprimi', numbers: 'numeri', watermark: 'filigrana', orient: 'ruota', a4: 'impagina', ocr: 'ocr', pdfa: 'pdfa' },
+  FUORI = {
+    merge: 'unire riguarda più file',
+    protect: 'la password si mette alla fine, con «Proteggi»',
+  };
+const stessi = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+export async function classici(r) {
+  const { RicetteCorpo: R } = await carica('RicetteCorpo'),
+    fuori = [...new Set(r.steps.flatMap(s => FUORI[s.id] || []))],
+    passi = r.steps
+      .filter(s => !FUORI[s.id] && s.id !== 'name')
+      .map(s => {
+        const label = R.STEPS[s.id].label.split(' (')[0],
+          tool = STRUMENTO[s.id] || null,
+          p = { ...R.STEPS[s.id].def, ...s.p },
+          // le stesse azioni della pila: si rifanno da sole se cambia ciò che c'è prima
+          passo = { pdfa: { fai: 'pdfa', parte: +p.part || 1 }, ocr: { fai: 'ocr' }, orient: { fai: 'raddrizza' } }[s.id];
+        if (passo) return pronto({ tipo: 'scelte', label, tool, che: '', dati: { passo, N: 1 } });
+        return {
+          tipo: 'classico',
+          label,
+          tool,
+          dati: {},
+          // dalla pila si rifà con «Comprimi», al livello più vicino
+          passo:
+            s.id === 'compress' ? { fai: 'comprimi', da: p.mode === 'forte' ? 2 : 1, gray: false, limite: p.mode === 'target' ? p.mb * 1048576 : 0 } : null,
+          async fai(f) {
+            const [o] = await R.run({ ...r, steps: [s] }, [fileDi(f)], {});
+            return stessi(o.bytes, f.bytes) ? { niente: true } : { bytes: o.bytes };
+          },
+        };
+      }),
+    nome = r.steps.findLast(s => s.id === 'name');
+  return { passi, fuori, nomi: nome ? nome.p.pattern : '' };
 }
 const PERCHE = {
   modifica: 'i testi cambiati sono di questo documento (si ripete ciò che aggiungi: logo, timbro, scritte)',
