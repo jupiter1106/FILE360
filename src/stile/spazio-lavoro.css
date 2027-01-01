@@ -160,7 +160,7 @@
 /* «Rifai: Word, in inglese» (pulsante-rifai.js): nella riga del titolo; sul telefono una riga sotto la barra. Accanto, la
    freccia dell'elenco «I tuoi lavori» */
 .sl-rifai{display:flex;flex:0 1 auto;min-width:0;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:var(--r-sm);background:var(--sel-soft)}
-.sl-rifai > .btn{border:0;background:none;color:var(--ink)}
+.sl-rifai > .btn{border:0;background:none;box-shadow:none;color:var(--ink)}
 .sl-rifai > :first-child{flex:1;min-width:0;justify-content:flex-start}
 .sl-lavori,.sl-lavori li{display:flex;align-items:center;gap:var(--s-2);margin:0;padding:0;list-style:none}
 .sl-lavori > li > :first-child{display:flex;flex:1;align-items:center;justify-content:flex-start;gap:var(--s-2);min-width:0;padding:var(--s-2);font:var(--t-label);text-align:left;white-space:normal}

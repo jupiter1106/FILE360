@@ -1,7 +1,7 @@
 import { pdfCifrato, pdfWithPages, showExtracted } from '../attrezzi-pdf.js';
 import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, toast } from '../avvio.js';
 import { contesto, risolvi } from '../comandi.js';
-import { apriEParti } from './ultimi.js';
+import { apriEParti, rifaiLavoro } from './ultimi.js';
 import { comprimiSotto, notaPeso } from '../comprimi.js';
 import { Flow, docAttivo } from '../documento-attivo.js';
 import { h } from '../fondamenta.js';
@@ -240,7 +240,7 @@ const FUORI = {
     }
   },
   oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
-  converti: c => apriEParti(c.tool),
+  converti: c => (c.lavoro ? rifaiLavoro(c.lavoro) : apriEParti(c.tool)),
   rinomina(c) {
     Flow.rinominaTutte(c.nome + '.pdf');
     toast(`Il documento ora si chiama «${c.nome}.pdf»`);
@@ -269,13 +269,14 @@ const tornaA = v => carica('SpazioLavoro').then(m => m.SpazioLavoro.tornaA(v));
 
 /* esegue un comando capito da capisci() */
 export async function esegui(cmd) {
+  if (cmd.files) return rifaiLavoro(cmd.lavoro, cmd.files()); // su un file che non è il documento aperto, o su più file
   if (cmd.ko || !Flow.active()) return;
   // le modifiche in sospeso nello strumento aperto si applicano prima, come cambiando strumento
   if (Stato.strumento && Flow.dirty() && !(await Flow.applyPending(null))) return;
   const dentro = cmd.passi.filter(p => !p.fuori),
     fuori = cmd.passi.find(p => p.fuori);
   if (dentro.length) {
-    const fatto = await sulDocumento(cmd, dentro);
+    const fatto = await faiPassi(cmd, dentro);
     if (!fatto) return;
   }
   if (fuori) {
@@ -284,7 +285,7 @@ export async function esegui(cmd) {
     await FUORI[fuori.fai](fuori, { ...contesto(), N: v.pages || 1 });
   }
 }
-export async function sulDocumento(cmd, passi) {
+async function faiPassi(cmd, passi) {
   const { SpazioLavoro } = await carica('SpazioLavoro');
   const giro = async () => {
     const v = Flow.current(),

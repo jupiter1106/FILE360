@@ -14,7 +14,7 @@
 .av-sg svg{color:var(--hue-ink)}
 .av-tabs{display:flex;gap:var(--s-1);overflow-x:auto;padding-top:var(--s-2);scrollbar-width:thin}
 .av-tab{display:flex;align-items:center;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);flex:none;max-width:260px;min-width:0}
-.av-tb{display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-1) 0 var(--s-3);height:30px;font:var(--t-caption);color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-tb{border:0;background:none;display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-1) 0 var(--s-3);height:30px;font:var(--t-caption);color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .av-tx{width:26px;height:26px}
 .av-corpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
