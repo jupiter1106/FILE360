@@ -134,10 +134,12 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     // un «fine» rimasto in coda sul collegamento appena chiuso non deve cancellare l'invito (31/12: «Guarda» non rientrava più)
     ok(await pb.evaluate(() => { window._vecchio.dc.onmessage({ data: '{"k":"fine"}' }); return file360.Rete.inviti.length; }) === 1, 'il «fine» arrivato dopo la chiusura ha cancellato l\'invito');
     ok(await pa.locator('.sc-barra').count() === 1, 'chiudendo B, A ha smesso di condividere');
-    await pb.waitForSelector('.ch-live-r button:has-text("Guarda")', { timeout: 10000 }); await pb.locator('.ch-live-r button', { hasText: 'Guarda' }).click();
+    await pb.waitForSelector('.ch-live-r button:has-text("Guarda")', { timeout: 10000 }); await pb.locator('.ch-live-r button', { hasText: 'Guarda' }).click(); const t0 = Date.now();
     // rientrare rifà il collegamento diretto come «Chiedi lo schermo» accettato: stesso tempo massimo (con le altre prove
     // in corso i 15 s non bastavano, il rientro arrivava dopo)
     await pb.waitForSelector('.sc[role=dialog]', { timeout: 25000 }); await video();
+    // prima ogni rientro aspettava 3 s a vuoto gli indirizzi dei due computer; margine largo perché gira con le altre prove
+    ok(Date.now() - t0 < 3000 || process.env.CI, `il rientro ha richiesto ${Date.now() - t0} ms`);
   });
   await prova('A interrompe: B lo vede, la finestra si chiude da sola e la scheda sparisce dalla conversazione', async () => {
     await pa.locator('.sc-b-stop').click();
