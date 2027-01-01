@@ -383,6 +383,24 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!p.errs.length && !q.errs.filter(e => !/ricetta|JSON/.test(e)).length, [...p.errs, ...q.errs].join('\n'));
   });
 
+  await prova('nomi letti: cliente, numero, data e importo del documento nel nome; ciò che non si legge si dice, ciò che è oscurato non esce', async () => {
+    let p = await apri('fattura-studio.pdf'); await p.evaluate(() => fai(['numera']));
+    let M = await apriAltri(p); const campo = M.getByLabel('Nome dei PDF'), es = M.locator('.rc-nomi-es'); await campo.fill('');
+    for (const t of ['cliente', 'numero', 'importo']) await M.locator('.rc-pezzi').nth(1).getByRole('button', { name: new RegExp('^\\+ ' + t + '$', 'i') }).click();
+    ok((await campo.inputValue()) === '{cliente} {numero} {importo}', await campo.inputValue());
+    await es.getByText('Questo documento: Edil Nord S.r.l. 12-2026 1.522,56 €.pdf').waitFor({ timeout: 20000 }); await foto(p, 'nomi-finestra');
+    await scegli(p, ['contratto-fornitura.pdf', 'tesi.pdf']); await p.locator('.modal.res').waitFor({ timeout: 60000 }); await foto(p, 'nomi-risultato');
+    const N = await p.locator('.modal.res .rn b').allInnerTexts(), I = await p.locator('.modal.res .rn > .muted').allInnerTexts();
+    ok(N.join('|') === 'Ristoranti Uniti S.p.A. 2026-0077 48.000,00 €.pdf|tesi.pdf', N.join('|')); ok(!/nel nome/.test(I[0]) && /nel nome non ho messo il cliente, il numero e l’importo/.test(I[1]), I.join('|'));
+    ok(!p.errs.length, p.errs.join('\n')); await closeAll();
+    // il cliente è oscurato: nel nome del file tornerebbe fuori
+    p = await apri('contratto.pdf');
+    await p.evaluate(async () => { const F = file360.Flow, st = { color: 'auto', dpi: 150, meta: true, clean: true, verify: false, report: false, model: 'gdpr', trovati: { si: [], no: [], solo: false } }; F.push(F.current().bytes, 'x', 'oscura', 'Dati oscurati', { stato: { state: JSON.stringify({ aree: [[{ id: 1, x: 60, y: 100, w: 80, h: 14, t: 'Edil Nord' }]], st }), vivo: null } }); await F.current().letta; });
+    M = await apriAltri(p); await M.getByLabel('Nome dei PDF').fill('{cliente} {numero}'); await scegli(p, ['fattura-studio.pdf']);
+    const C = p.locator('.modal', { hasText: 'Ricontrolla prima di scaricare' }); await C.locator('canvas').waitFor({ timeout: 60000 }); await C.locator('.btn.primary').click(); await p.locator('.modal.res').waitFor({ timeout: 60000 });
+    const R = await p.locator('.modal.res').innerText(); ok(!/Edil|Nord/.test(R) && /12-2026/.test(R), R); ok(!p.errs.length, p.errs.join('\n'));
+  });
+
   await prova('telefono: finestra e controllo stanno anche a 320 px', async () => {
     for (const v of ['w320', 'iphone13']) {
       const p = await apri('contratto.pdf', v);
