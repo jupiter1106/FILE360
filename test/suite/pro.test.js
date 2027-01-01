@@ -180,14 +180,14 @@ test('immagine in SVG: il timbro diventa vettoriale senza macchie; un clic togli
   ok(png, 'mancano SVG e PNG');
 });
 test('OCR: codici e importi corretti (O→0, l→1, 1T→IT, H5O1) senza toccare le parole', async b => {
-  const { page } = await open(b, 'desk1280', 'light', { logo: true });
+  const { page } = await open(b, 'desk1280');
   await page.evaluate(() => file360.carica('correggiOcrCodici'));   // attrezzi PDF: fuori dall'avvio
   const r = await page.evaluate(() => [['1.25O,0O', '1.250,00'], ['l2/O3/2025', '12/03/2025'], ['1T60X0542811101000000123456', 'IT60X0542811101000000123456'], ['1T01234567890', 'IT01234567890'], ['H5O1', 'H501'], ['1O4O', '1040'],
     ['Olio', 'Olio'], ['IO', 'IO'], ['Il', 'Il'], ['COOP', 'COOP'], ['2025', '2025'], ['Bonifico', 'Bonifico'], ['ROMA', 'ROMA']].filter(([a, w]) => file360.correggiOcrCodici(a) !== w).map(([a, w]) => `${a} → ${file360.correggiOcrCodici(a)} (atteso ${w})`));
   ok(r.length === 0, r.join('; '));
 });
 test('nessuna domanda all’avvio: lavoro e animazioni si scelgono solo dal menu; la home mette in cima gli strumenti del mestiere', async b => {
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, logo: true });
   const page = await ctx.newPage(); await page.goto(APP); await page.waitForSelector('.intent'); await page.waitForTimeout(4000);
   ok(await page.locator('.ob, .modal').count() === 0, 'all’avvio compare ancora una domanda');
   ok(!/che lavoro fai/i.test(await page.locator('#main').innerText()), 'la home chiede ancora che lavoro fai');

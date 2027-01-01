@@ -132,11 +132,11 @@ class Verdi:
             except OSError: pass
 
 
-def passi_caduti(nome, log):
+def passi_caduti(nome, log, rc):
     """I nomi dei passi caduti di una suite che si può rifare per nome; [] se non si sa (si rifà tutta)."""
     if nome not in CON_NOME and not nome.startswith('ui-'): return []
     t = log.read_text('utf-8', 'replace')
-    if not re.search(r'prove fallite|FALLITI', t): return []   # interrotta a metà: non si sa che cosa manca
+    if rc != 1 or re.search(r'^Node\.js v', t, re.M): return []   # interrotta a metà (scadenza, errore della prova stessa): non si sa che cosa manca
     nomi = [m.strip() for m in re.findall(r'^  ✗ (.+)$', t, re.M)]
     return nomi if 0 < len(nomi) <= 4 else []
 
@@ -271,7 +271,7 @@ def main():
         for p in ps:
             v, s, rc = esegui(*p, out); tempi[p[0]] = s
             if v: verde(p[0], s); riga(f'✓ {p[0]}  ({durata(s)})')
-            else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append(p)
+            else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append((p, rc))
     with ThreadPoolExecutor(paralleli) as pool:
         for f in as_completed([pool.submit(catena, ps) for ps in sorted(catene.values(), key=lambda ps: -sum(map(stima, ps)))]): f.result()
 
@@ -279,13 +279,13 @@ def main():
     for p in [p for p in elenco_da_fare if p[0] in DA_SOLE]:
         v, s, rc = esegui(*p, out); tempi[p[0]] = s
         if v: verde(p[0], s); riga(f'✓ {p[0]}  ({durata(s)}, da sola: prova di tempi)')
-        else: riga(f'… {p[0]} non è passata da sola ({durata(s)}, uscita {rc}): la rifaccio alla fine'); cadute.append(p)
+        else: riga(f'… {p[0]} non è passata da sola ({durata(s)}, uscita {rc}): la rifaccio alla fine'); cadute.append((p, rc))
 
     # 3. ciò che è caduto si rifà da solo, senza altre prove in corso
-    for p in cadute:
+    for p, rc_prima in cadute:
         log, prima_log = out / f'{p[0]}.log', out / f'{p[0]}.in-parallelo.log'
         log.rename(prima_log)
-        passi = passi_caduti(p[0], prima_log)
+        passi = passi_caduti(p[0], prima_log, rc_prima)
         if passi:   # solo i passi caduti, per nome (la parte di ui non serve: il nome basta)
             v, s, rc, testo = True, 0, 0, ''
             for n in passi:
