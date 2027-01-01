@@ -911,7 +911,7 @@ const PdfOut = (() => {
 })();
 
 export async function startPdfTesto(stage, files) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const st = ricorda('pdftesto', { txt: true, html: true }, ['txt', 'html']);
   const prev = h(
@@ -983,7 +983,7 @@ export async function startPdfTesto(stage, files) {
 }
 
 export async function startPdfPpt(stage, files) {
-  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]), { apre: true });
+  const doc = await withBusy('Apertura del documento…', () => openPdf(files[0]));
   if (!doc) throw withBusy.last || new Error('Impossibile aprire il file');
   const st = ricorda('pdfppt', { q: 2, mode: 'edit' }, ['q', 'mode']);
   const comune = PdfOut.pptComune(),

@@ -5,7 +5,7 @@
 // file» compare solo se lo chiedi; da lì una funzione riceve il file giusto (l'originale o il PDF) e «indietro» torna
 // al visore. L'arrivo dal sistema (launchQueue, ?apri) mostra subito il visore, mai la home. Nessun errore in console.
 const path = require('path'), fs = require('fs'), os = require('os');
-const { chromium, open, openTool, fx, closeAll } = require('../lib');
+const { chromium, open, openTool, fx, closeAll, diventa } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
 
@@ -58,8 +58,9 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
       await p.evaluate(() => localStorage.setItem('file360.lavori', '[{"id":"impagina","scelte":{}},{"id":"migliora","scelte":{"mode":"bw"}},{"id":"fatture","scelte":{"modo":"prestazioni"}}]'));
       for (const [f, nome, fine, conta] of [['foto-documento.jpg', 'Migliora, bianco e nero', 'migliora', null], ['IT01234567890_FPR01.xml', 'Fatture, prestazioni in Excel', 'fatture', 'Prestazioni']]) {
         await p.evaluate(() => { location.hash = ''; }); await p.reload(); if (conta) { await openTool(p, 'fatture', ['vendite.zip']); await p.locator('.ft-table tbody tr').nth(3).waitFor({ timeout: 60000 }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = ''; }); await p.locator('.home input[type=file]').first().waitFor({ state: 'attached' }); } await p.locator('input[type=file]').first().setInputFiles(fx(f)); await rifai.filter({ hasText: 'Rifai: ' + nome }).waitFor({ timeout: 30000 });
-        const m = await rifai.evaluate(e => { const r = e.getBoundingClientRect(), t = document.querySelector('.av-tt h1'); return { dentro: r.left >= 0 && r.right <= innerWidth, alto: r.height, titolo: t.clientWidth }; });
-        ok(m.dentro && m.alto >= (v === 'iphone13' ? 44 : 30) && m.titolo >= 75, v + ' ' + f + ': ' + JSON.stringify(m));
+        let m; const misura = () => rifai.evaluate(e => { const r = e.getBoundingClientRect(), t = document.querySelector('.av-tt h1'); return { dentro: r.left >= 0 && r.right <= innerWidth, alto: r.height, titolo: t.clientWidth }; });
+        // il pulsante può ridisegnarsi mentre si misura: conta com'è quando si ferma
+        ok(await diventa(async () => (m = await misura(), m.dentro && m.alto >= (v === 'iphone13' ? 44 : 30) && m.titolo >= 75), 5000), v + ' ' + f + ': ' + JSON.stringify(m));
         await rifai.locator('.btn').first().click(); await p.waitForFunction(x => location.hash === '#' + x && JSON.parse(localStorage.getItem('file360.lavori'))[0].id === x, fine, { timeout: 60000 });
         if (conta) ok(/1 riga/.test(await p.locator('.modal').innerText()), 'non solo la sua fattura: ' + await p.locator('.modal').innerText());
         await p.keyboard.press('Escape'); await p.evaluate(() => { location.hash = '#apri'; }); await p.locator('.av-bar h1').waitFor(); await p.waitForTimeout(300); ok(await rifai.count() === 0, v + ' ' + f + ': riproposto dove è già stato fatto');

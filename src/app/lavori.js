@@ -2,8 +2,9 @@ import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural,
 import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, h, ic } from './fondamenta.js';
+import { LIBRERIE_DEGLI_STRUMENTI, librerie } from './librerie.js';
 import { Brand } from './marchio.js';
-import { cleanups, nav, routeId } from './navigazione.js';
+import { cleanups, routeId } from './navigazione.js';
 import { Activity } from './ricette-cloud-attivita.js';
 import { TOOLS } from './strumenti-elenco.js';
 /* Lavori in corso: attese, tempo rimanente, coda dei lavori, titolo della scheda */
@@ -52,7 +53,7 @@ const fmtLeft = ms => {
   return m < 60 ? `circa ${m} min` : `circa ${Math.floor(m / 60)} h ${m % 60} min`;
 };
 
-const Eta = {
+export const Eta = {
   // nuova misura dell'avanzamento: aggiorna la stima del tempo che manca
   sample(J, f) {
     const t = performance.now();
@@ -101,8 +102,8 @@ const Eta = {
 };
 
 /* ---------- titolo della scheda e notifiche: il lavoro si vede anche da un'altra scheda ---------- */
-const TabStatus = {
-  // il titolo della scheda (percentuale, «✓ Pronto») lo gestisce BgWork; qui le notifiche di sistema
+// il titolo della scheda (percentuale, «✓ Pronto») lo gestisce BgWork
+export const TabStatus = {
   can: () =>
     typeof Notification !== 'undefined' &&
     !IS_ARTIFACT &&
@@ -360,116 +361,12 @@ export const Jobs = {
       this.tray = h('div', { class: 'jobs', role: 'dialog', 'aria-label': 'Lavori', hidden: true });
       document.body.append(this.tray);
     }
-    const queued = items.filter(j => j.state === 'queued');
-    const rows = items.map(j => {
-      const tool = j.tool && TOOLS[j.tool];
-      const qn = queued.indexOf(j) + 1;
-      const st = {
-        running: j.msg || 'In corso…',
-        queued: qn > 1 ? `In coda (${qn}° dopo quello in corso)` : 'In coda: parte appena finisce quello in corso',
-        ready: `Pronto${j.t1 && j.t0 ? ' · in ' + fmtDur(j.t1 - j.t0) : ''}`,
-        error: j.error || 'Errore',
-        cancelled: 'Annullato',
-        done: 'Fatto',
-      }[j.state];
-      const jf = j.state === 'running' ? (j.f ?? Eta.guess(j)) : null;
-      return h(
-        'div',
-        { class: 'job s-' + j.state, style: tool ? { '--hue': tool.hue } : null },
-        h('div', { class: 'job-ic' }, ic(tool ? tool.icon : 'file', 18)),
-        h(
-          'div',
-          { class: 'job-t' },
-          h('b', { title: j.title }, j.subject || j.title.replace(/…$/, '')),
-          h(
-            'span',
-            { class: 'muted small', title: st },
-            (tool ? tool.short + ' · ' : '') + (j.subject && j.state === 'running' && !j.msg ? j.title.replace(/…$/, '') : st),
-          ),
-          j.state === 'running'
-            ? h(
-                'div',
-                { class: 'job-bar' + (jf == null ? ' indet' : '') },
-                h('i', { style: { width: (jf == null ? 30 : Math.max(2, Math.round(clamp(jf, 0, 1) * 100))) + '%' } }),
-              )
-            : null,
-          j.state === 'running'
-            ? h(
-                'span',
-                { class: 'job-eta small muted' },
-                [jf != null ? Math.round(clamp(jf, 0, 1) * 100) + '%' + (j.f == null ? ' (stima)' : '') : null, Eta.line(j)].filter(Boolean).join(' · '),
-              )
-            : null,
-          j.state === 'error' && j.errInfo
-            ? h(
-                'div',
-                { class: 'job-err' },
-                j.errInfo.actions.map(([l, f]) =>
-                  h(
-                    'button',
-                    {
-                      class: 'linkish',
-                      onclick: () => {
-                        this.toggle(false);
-                        f();
-                      },
-                    },
-                    l,
-                  ),
-                ),
-                h('details', {}, h('summary', {}, 'Dettaglio tecnico'), h('pre', {}, j.errInfo.tech)),
-              )
-            : null,
-        ),
-        j.state === 'ready' ? h('button', { class: 'btn sm primary', onclick: () => this.open(j) }, 'Apri') : null,
-        (j.state === 'running' && j.opts.cancellable) || j.state === 'queued'
-          ? h('button', { class: 'btn sm ghost', title: 'Annulla', onclick: () => this.cancel(j) }, ic('x', 15))
-          : j.state !== 'running'
-            ? h(
-                'button',
-                {
-                  class: 'btn sm ghost',
-                  title: 'Togli dall’elenco',
-                  onclick: () => {
-                    this.list = this.list.filter(x => x !== j);
-                    this.render();
-                  },
-                },
-                ic('x', 15),
-              )
-            : null,
+    if (Moduli.pannelloLavori) Moduli.pannelloLavori(this, items);
+    else
+      carica('pannelloLavori').then(
+        () => this.render(),
+        () => {},
       );
-    });
-    const keepOpen = this.tray.querySelector('details[open]'); // un dettaglio aperto non si richiude a ogni aggiornamento
-    if (keepOpen && run) return;
-    const notif =
-      TabStatus.can() && Notification.permission === 'default'
-        ? h('button', { class: 'linkish small jobs-notif', onclick: () => TabStatus.ask() }, ic('bell', 13), 'Avvisami con una notifica quando è pronto')
-        : null;
-    this.tray.replaceChildren(
-      h(
-        'div',
-        { class: 'jobs-h' },
-        h('b', {}, 'Lavori'),
-        h('span', { class: 'muted small' }, 'continuano anche mentre usi altri strumenti: puoi aprire un altro file o un altro strumento'),
-        notif,
-      ),
-      h('div', { class: 'jobs-list' }, rows),
-      typeof Activity !== 'undefined'
-        ? h(
-            'button',
-            {
-              class: 'jobs-all linkish small',
-              onclick: () => {
-                this.toggle(false);
-                nav('attivita');
-              },
-            },
-            'Tutte le attività',
-            ic('arrow', 13),
-          )
-        : null,
-    );
     this.tray.hidden = !this.open_;
   },
   toggle(v = !this.open_) {
@@ -742,14 +639,19 @@ export const Busy = {
 
 export async function withBusy(title, fn, opts = {}) {
   opts = opts || {};
-  // ogni operazione parte con tutto il codice pronto: i moduli preparati nei momenti liberi (carica.inSottofondo) non devono mancare a metà lavoro.
-  // Aprire un file no (apre: true): openPdf chiede da sé ciò che gli serve, e su rete lenta aspettare 60 moduli costava 6 secondi
-  if (!opts.apre)
-    try {
-      await carica.tutti();
-    } catch (e) {
-      console.warn('moduli', e);
-    }
+  // le librerie di base (PDF, ZIP) si usano anche in funzioni sincrone: si aspettano qui. Il resto lo chiede chi lo usa: gli import
+  // arrivano con il modulo, i nomi degli altri con carica(). Prima si aspettavano tutti i moduli del sottofondo (oltre 100): su un
+  // telefono lento il risultato arrivava 7 secondi dopo. Intanto il sottofondo sta fermo: la rete è di chi lavora
+  let fine;
+  carica.precedenza(new Promise(r => (fine = r)));
+  try {
+    await librerie(...LIBRERIE_DEGLI_STRUMENTI).catch(e => console.warn('librerie', e));
+    return await esegui(title, fn, opts);
+  } finally {
+    fine();
+  }
+}
+async function esegui(title, fn, opts) {
   if (opts.cancellable || opts.job) return Jobs.run(title, fn, opts);
   // attesa breve: niente coda
   if (typeof Activity !== 'undefined' && !Busy.el) Activity.mark();

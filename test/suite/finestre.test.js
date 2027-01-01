@@ -5,7 +5,7 @@
 // che si portano davanti con un clic; quelle aperte da Esplora file lampeggiano nel titolo. Nel browser (non app) niente.
 // Serve dist/sito (python3 build.py --sito) con test/csp_server.py.
 const path = require('path'), fs = require('fs'), { spawn } = require('child_process');
-const { chromium } = require('playwright');
+const { chromium } = require('../lib');
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const FX = n => path.join(__dirname, '..', 'fixtures', n);
 

@@ -166,7 +166,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.scrim'));
     await scegli(page, 'numeri'); await page.click('.stage .btn-run');
     await page.locator('.sl-pila-nota .btn', { hasText: 'Stampa' }).click(); f = await fogli(page, ++k); ok(f === 'ovv', 'avviso: ' + f);
-    await page.evaluate(() => file360.Comandi.esegui(file360.Comandi.capisci('ruota la 2 e stampa'))); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
+    await page.evaluate(async () => { const { Comandi } = await file360.carica('Comandi'); return Comandi.esegui(Comandi.capisci('ruota la 2 e stampa')); }); f = await fogli(page, ++k); ok(f === 'oov', 'comando scritto: ' + f);
     ok(!scaricati.length, 'la stampa ha scaricato: ' + scaricati.join());
     ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
   });

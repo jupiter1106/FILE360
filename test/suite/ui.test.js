@@ -551,7 +551,7 @@ test('home: la ricerca restringe l’elenco mentre scrivi; Invio apre la ricerca
   ok(await page.locator('.tcat-none:not([hidden])').count() === 1, 'nessun messaggio quando non trova niente');
 });
 test('marchio: il satellite gira sull’orbita del logo; con movimento ridotto il logo è fermo', async b => {
-  const { page } = await open(b, 'desk1280');
+  const { page } = await open(b, 'desk1280', 'light', { logo: true });
   // il punto gira sull'orbita (ellisse 28×10,5 inclinata di 24° attorno a 32,35), resta rotondo, e lo muove la scheda grafica:
   // nessuna animazione SVG che costringa la pagina a ridisegnarsi a ogni fotogramma
   const giro = [];

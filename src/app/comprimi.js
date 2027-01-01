@@ -264,20 +264,16 @@ export async function startCompress(stage, files) {
     }
   }
   if (!docs.length)
-    await withBusy(
-      'Apertura dei file…',
-      async () => {
-        for (const [i, f] of files.entries()) {
-          Busy.set(i / files.length, f.name);
-          try {
-            docs.push(await openPdf(f));
-          } catch (e) {
-            Errors.show(e, { file: f, skipped: files.length > 1 });
-          }
+    await withBusy('Apertura dei file…', async () => {
+      for (const [i, f] of files.entries()) {
+        Busy.set(i / files.length, f.name);
+        try {
+          docs.push(await openPdf(f));
+        } catch (e) {
+          Errors.show(e, { file: f, skipped: files.length > 1 });
         }
-      },
-      { apre: true },
-    );
+      }
+    });
   if (!docs.length) throw new Error('Nessun PDF valido');
   const cambio = Flow.daCambiare('comprimi');
   const st = { level: LIVELLI[1].id, gray: false, limite: 0 };

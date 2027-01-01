@@ -1,0 +1,12 @@
+{
+  "nome": "Anche il risultato, prima",
+  "quando": "2027-01-01T09:58:57+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Su una connessione lenta, appena aperto il documento puoi già lavorare: il PDF compresso arriva in 7 secondi dal link, prima 14.",
+      ["comprimi", "ordina", "oscura", "proteggi"]
+    ],
+    ["meglio", "Da un link, su un telefono lento, il documento Word è pronto 10 secondi prima.", "word"]
+  ]
+}
