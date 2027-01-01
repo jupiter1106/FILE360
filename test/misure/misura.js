@@ -7,7 +7,7 @@
 //   --giri N          ripetizioni delle misure nel browser; si tiene la mediana (predefinito 3)
 //   --solo statiche   solo le misure senza browser (pochi secondi)
 //   --dubbi N         con --base: dopo i giri, N giri in più solo per gli scenari con una misura a metà strada dal limite (o oltre):
-//                     le altre sono già lontane dal peggiorare, e il banco dura meno della metà
+//                     le altre sono già lontane dal peggiorare, e il banco dura meno della metà (gli scenari brevi: 4 × N giri)
 //   --gruppi a,b      solo questi scenari nel browser: avvio, reattivita, memoria, tocco, copertura, riposo
 //   --controlla       esce con 1 se una misura che blocca è peggiorata oltre la tolleranza
 //   --aggiorna        scrive i valori di questo giro come nuovo riferimento (con --motivo "…")
@@ -56,18 +56,20 @@ async function nelBrowser() {
     return out;
   };
   const da = new Map(); // misura → lo scenario che la dà
+  const durata = new Map(); // scenario → quanto dura (ms)
   try {
     const giro = async (g, di, scen) => {
       const r = {}, rb = {};
       // con la base: ogni scenario sul ramo e su main uno dopo l'altro, chi va per primo si alterna a ogni giro
       for (const [, nome, f] of scen) {
-        const pre = `giro ${g + 1}/${di} · ${nome}`, prima = Object.keys(r);
+        const pre = `giro ${g + 1}/${di} · ${nome}`, prima = Object.keys(r), t = Date.now();
         if (!sb) await prova(r, pre, f, srv.base, '');
         else {
           const coppia = [[r, srv.base, ' · ramo'], [rb, sb.base, ' · main']];
           for (const [x, u, chi] of g % 2 ? coppia.reverse() : coppia) await prova(x, pre, f, u, chi);
         }
         for (const k of Object.keys(r)) if (!prima.includes(k)) da.set(k, nome);
+        durata.set(nome, Date.now() - t);
       }
       giri.push(r); giriBase.push(rb);
     };
@@ -78,7 +80,10 @@ async function nelBrowser() {
       const incerti = new Set(Object.keys(r).filter(k => M[k]?.blocca === 'locale' && k in rb && margine(k, r[k], rb[k]) > 0.5).map(k => da.get(k)));
       const scen = scenari.filter(([, nome]) => incerti.has(nome) || ![...da.values()].includes(nome));
       if (scen.length) log(`  da ricontrollare: ${scen.map(s => s[1]).join(', ')}`);
-      for (let g = 0; g < DUBBI && scen.length; g++) await giro(GIRI + g, GIRI + DUBBI, scen);
+      // gli scenari brevi si rifanno quattro volte tanto: «computer: home usabile» salta fra 150 e 330 ms anche a codice uguale
+      // (due tempi possibili) e tre giri non bastano a dire chi è più lento
+      const brevi = scen.filter(([, nome]) => durata.get(nome) < 12000), quanti = brevi.length ? DUBBI * 4 : DUBBI;
+      for (let g = 0; g < quanti && scen.length; g++) await giro(GIRI + g, GIRI + quanti, g < DUBBI ? scen : brevi);
     }
   } finally { await browser.close(); await srv.chiudi(); if (sb) await sb.chiudi(); }
   return { ramo: mediane(giri), base: sb ? mediane(giriBase) : null };
