@@ -23,6 +23,7 @@ async function trova(p, re) {
 }
 const parti = p => p.locator('.rg-foglio > [data-id]').count();
 async function clic(p, re, dx = 40, dy = 8) { const n = await p.evaluate(() => document.querySelectorAll('.rg-foglio [data-id]').length), r = await trova(p, re); await p.mouse.click(r.x + dx, r.y + dy); ok(await diventa(() => p.evaluate(k => document.querySelectorAll('.rg-foglio [data-id]').length > k, n), 8000), `il clic su ${re} non ha raccolto nulla`); return r; }
+const clicSu = async (p, re) => { const r = await trova(p, re); await p.mouse.click(r.x + 40, r.y + 8); await p.waitForSelector('.rg-menu', { timeout: 5000 }); };
 const foglio = p => p.evaluate(() => [...document.querySelectorAll('.rg-foglio > *')].map(e => { const c = e.cloneNode(true); c.querySelectorAll('.rg-fonte').forEach(f => f.remove()); return { tag: e.tagName, id: e.dataset.id || '', c: e.dataset.c, auto: e.dataset.t || '', t: c.textContent.trim(), f: e.querySelector('.rg-fonte')?.textContent || '' }; }));
 const testi = async p => (await foglio(p)).map(x => x.t.replace(/\u00a0/g, ' '));
 // la lista delle uscite sta sopra al foglio (computer) o nel pulsante in basso (telefono)
@@ -184,6 +185,61 @@ test('telefono: un tocco raccoglie, tenendo premuto si scelgono le parole, due l
     await p.locator('.rg-tutte-uscite').tap(); const m = await p.locator('.rg-menu').boundingBox(), W = await p.evaluate(() => innerWidth); ok(m.x >= 0 && m.x + m.width <= W && await p.locator('.rg-menu button').count() === 5, JSON.stringify(m)); await p.goBack().catch(() => {}); ok(await diventa(async () => !(await p.locator('.rg-menu').count()) && await p.locator('.rg-main').count() === 1, 5000), '«Indietro» non chiude solo il menu');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la pagina scorre di lato'); pulita(p); await closeAll();
   }
+});
+
+// un articolo fatto qui: testo con richiami nelle prime pagine, in fondo l’elenco delle fonti che passa da una pagina all’altra
+async function articolo(nome, testo, titolo, voci) {
+  const d = await PDFDocument.create(), F = await d.embedFont('Times-Roman'); let pg, y;
+  const nuova = () => { pg = d.addPage([595, 842]); y = 760; }, riga = (pezzi, x = 70) => { for (const [s, su] of pezzi) { const m = su ? 7 : 11; pg.drawText(s, { x, y: y + (su ? 4 : 0), size: m, font: F }); x += F.widthOfTextAtSize(s, m); } y -= 15; };
+  nuova(); riga([['Studio sul sonno', 0]]); y -= 14; for (const par of testo) { for (const r of par) riga(r); y -= 12; }
+  nuova(); y = 300; riga([[titolo, 0]]); y -= 8; for (const v of voci) { if (y < 110) nuova(); v.forEach((r, k) => riga([[r, 0]], k ? 88 : 70)); y -= 2; }
+  const f = path.join(TMP, nome); fs.writeFileSync(f, await d.save()); return path.relative(path.join(__dirname, '../fixtures'), f);
+}
+const note = p => p.evaluate(() => [...document.querySelectorAll('.rg-foglio > *')].map(e => (e.dataset.nota != null ? 'N ' : e.dataset.id ? 'P ' : '') + e.textContent.replace(/\u00a0/g, ' ').replace(/ p\. \d+$/, '').trim()));
+
+test('bibliografia e note finali: la voce citata arriva sotto la sua frase (numeri in alto), va via con lei e non torna se la si toglie', async b => {
+  const voci = Array.from({ length: 14 }, (_, i) => [`${i + 1}. Autore${i + 1} G, Bianchi L. Il sonno e la memoria negli adulti, studio numero ${i + 1}. Rivista di`, `medicina del sonno ${2000 + i};12(3):10-19.`]);
+  const f = await articolo('numeri.pdf', [
+    [[['Dormire poco riduce la memoria di lavoro', 0], ['2,13', 1], [' e rende più lenti i riflessi di chi guida', 0]], [['un veicolo per molte ore di seguito.', 0], ['5-6', 1]]],
+    [[['Il riposo del pomeriggio aiuta gli studenti prima di una prova', 0], ['2', 1], [' e costa 10 m', 0], ['2', 1]], [['di spazio nella scuola che lo organizza ogni giorno.', 0]]],
+  ], 'BIBLIOGRAFIA', voci), p = await apri(b, [f]);
+  await clic(p, /Dormire poco/); ok(await diventa(async () => (await note(p)).filter(x => /^N /.test(x)).length === 4, 20000), 'fonti: ' + JSON.stringify(await note(p)));
+  let l = await note(p); const i = l.findIndex(x => /^P Dormire/.test(x)); ok([2, 13, 5, 6].every((n, k) => l[i + 1 + k] === `N ${n}. Autore${n} G, Bianchi L. Il sonno e la memoria negli adulti, studio numero ${n}. Rivista di medicina del sonno ${1999 + n};12(3):10-19.`), JSON.stringify(l));
+  ok(/1 parte/.test(await p.locator('.rg-main').innerText().catch(() => '')) || await parti(p) === 5, 'le fonti contano come parti');
+  await clic(p, /Il riposo del pomeriggio/); await p.waitForTimeout(400); ok((await note(p)).filter(x => /^N /.test(x)).length === 4, 'la stessa fonte due volte: ' + JSON.stringify(await note(p)));
+  // tolta la prima frase vanno via le sue fonti; quella citata anche dall’altra passa a lei
+  await clicSu(p, /Dormire poco/); await p.locator('.rg-menu button', { hasText: 'Togli' }).click();
+  ok(await diventa(async () => { const n = (await note(p)).filter(x => /^N /.test(x)); return n.length === 1 && /^N 2\. Autore2 /.test(n[0]); }, 8000), 'dopo «Togli»: ' + JSON.stringify(await note(p)));
+  await p.locator('.rg-foglio [data-nota]').first().evaluate(e => { e.remove(); document.querySelector('.rg-foglio').dispatchEvent(new InputEvent('input', { bubbles: true })); });
+  await p.waitForTimeout(900); await clic(p, /Dormire poco/); ok(await diventa(async () => (await note(p)).filter(x => /^N /.test(x)).length === 4, 8000), JSON.stringify(await note(p))); l = await note(p);
+  ok(l.findIndex(x => /^N 2\./.test(x)) === l.findIndex(x => /^P Dormire/.test(x)) + 1, 'ordine: ' + JSON.stringify(l)); pulita(p);
+});
+
+test('bibliografia per autore e anno: si collega solo la voce giusta', async b => {
+  const f = await articolo('autori.pdf', [
+    [[['La memoria migliora con il sonno (Rossi e Verdi, 2019; Neri et al., 2021a). Bianchi (2020)', 0]], [['trova lo stesso, mentre Gialli (2018) e Verdi (2019) non sono in elenco.', 0]]],
+  ], 'Riferimenti bibliografici', [
+    ['Bianchi, L. (2020), Il sonno dei ragazzi nelle scuole superiori, Rivista di medicina,', 'volume 4, pp. 10-19.'], ['Neri, A., Blu, C. e Viola, D. (2021a), Dormire e ricordare, studio su cento adulti, Roma,', 'Edizioni del lago.'],
+    ['Neri, A., Blu, C. e Viola, D. (2021b), Sognare, Roma.'], ['Rossi, M. e Verdi, P. (2019), Memoria e riposo, una rassegna degli studi pubblicati fino', 'a oggi, Milano.'], ['Rossi, M. (2019), La sveglia, Torino.'], ['Verdi, P. e Gialli, S. (2018), Il letto, Bari.']]), p = await apri(b, [f]);
+  await clic(p, /La memoria migliora/); await diventa(async () => (await note(p)).filter(x => /^N /.test(x)).length >= 3, 20000); await p.waitForTimeout(300);
+  const n = (await note(p)).filter(x => /^N /.test(x)); ok(n.length === 3 && /^N Rossi, M\. e Verdi, P\. \(2019\), .* fino a oggi, Milano\.$/.test(n[0]) && /2021a/.test(n[1]) && /^N Bianchi/.test(n[2]), JSON.stringify(n));
+  await pannello(p); await p.getByText('Fonti citate e note finali').click(); ok(await diventa(async () => !(await note(p)).some(x => /^N /.test(x)), 5000), 'spente restano'); pulita(p);
+});
+
+test('una pagina lenta: il testo si evidenzia subito, e quando arriva la lettura intera le parti restano al loro posto', async b => {
+  const { page: p } = await open(b, 'desk1440', 'light');
+  await p.evaluate(async () => { const { DocxOut } = await file360.carica('DocxOut'), vera = DocxOut.fromPdfPage; DocxOut.fromPdfPage = async (d, n, o) => { if (!o?.testo) await new Promise(r => { window.__via = r; setTimeout(r, 20000); }); return vera.call(DocxOut, d, n, o); }; });
+  const t = Date.now(); await openTool(p, 'raccogli', ['studio.pdf']); ok(await diventa(() => p.locator('.rg-blocco').count(), 9000), 'la pagina non si può evidenziare prima della lettura intera'); ok(Date.now() - t < 9000, 'tempo');
+  ok(/si può già evidenziare/.test(await p.locator('.rg-guida').innerText()), 'guida'); await clic(p, /dei laghi/); const prima = (await testi(p)).find(x => /dei laghi/.test(x)); await p.evaluate(() => window.__via());
+  ok(await diventa(async () => (await blocchi(p)).some(x => /^Tabella|^Figura/.test(x.t)), 15000), 'la lettura intera non arriva'); await p.waitForTimeout(300);
+  ok((await testi(p)).find(x => /dei laghi/.test(x)) === prima && /evapora quando il sole/.test(prima), JSON.stringify(await testi(p))); const s = await p.locator('.rg-segno').first().boundingBox(), r = await trova(p, /dei laghi/); ok(Math.abs(s.y - r.y) < 12, JSON.stringify([s, r])); pulita(p);
+});
+
+test('il testo dentro una figura si aggiunge sotto l’immagine e si toglie', async b => {
+  const p = await apri(b); await p.locator('.rg-bt').first().click(); const q = await trova(p, /dei laghi/); await p.mouse.move(q.x - 4, q.y - 4); await p.mouse.down(); await p.mouse.move(q.x + q.w + 4, q.y + q.h + 4, { steps: 5 }); await p.mouse.up();
+  await p.locator('.toast button', { hasText: 'Aggiungi il testo' }).click({ timeout: 10000 }); ok(await diventa(async () => (await note(p)).some(x => /^N L’acqua dei mari.* evapora quando il sole la riscalda/.test(x)), 5000), JSON.stringify(await note(p)));
+  await clicSu(p, /dei laghi/); await p.locator('.rg-menu button', { hasText: 'Senza il suo testo' }).click();
+  ok(await diventa(async () => !(await note(p)).some(x => /^N /.test(x)), 5000) && await p.locator('.rg-foglio img').count() === 1, 'resta l’immagine da sola'); pulita(p);
 });
 
 (async () => {
