@@ -342,6 +342,8 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     // il filetto fra due colonne lette una dopo l'altra passerebbe in mezzo alle righe
     const colonne = lay.paras.flatMap(p => p.rows || []).filter(r => r.colRemap),
       fra = l => l.ritta && l.x0 > lay.L + 10 && l.x1 < lay.R - 10 && colonne.some(r => r.base > l.y0 && r.base < l.y1);
+    // e un riquadro accanto a quelle righe, diventate larghe quanto la pagina, col suo fondo le coprirebbe
+    for (const im of lay.floats) if (im.riquadro && colonne.some(r => r.base > im.top && r.base < im.bottom)) im.tinta = null;
     const campo = { mL, mR, pw },
       sciolte = [
         ...ombreDaFondi(fondi, lay.paras, campo),

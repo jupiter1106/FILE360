@@ -859,6 +859,20 @@ test('PDF in Word: le linee restano linee (della testata nell’intestazione, so
   const circa = (L, ...Y) => L.length === Y.length && L.sort((a, b) => a - b).every((y, i) => Math.abs(y - Y[i]) <= 4);
   ok(v.length === 2 && circa(v[0].linee, 46, 732) && circa(v[1].linee, 46) && circa(v[0].bordi, 101) && v[0].ombre.join() === 'Tariffe per zona', 'anteprima: ' + JSON.stringify(v));
 });
+test('PDF in Word: il filetto fra due colonne, uguale in ogni pagina, non passa in mezzo al testo diventato largo', async b => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
+  const frasi = ['Il Consiglio approva il regolamento per', 'la gestione dei rifiuti urbani e fissa le', 'tariffe per ogni anno, sentiti gli uffici', 'e le associazioni che ne fanno richiesta', 'entro trenta giorni dalla pubblicazione', 'nel sito del Comune e presso la sede.'];
+  for (let k = 0; k < 2; k++) { const p = d.addPage([595, 842]); for (const [c, x] of [60, 312].entries()) for (let i = 0; i < 44; i++) p.drawText(frasi[(i + c * 2 + k) % 6], { x, y: 770 - i * 15, size: 11, font: f }); p.drawLine({ start: { x: 297, y: 782 }, end: { x: 297, y: 120 }, thickness: 0.8 }); }
+  const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'colonne.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await d.save()) }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), x = (await Promise.all(Object.keys(z.files).filter(n => /^word\/(document|header\d)\.xml$/.test(n)).map(n => z.file(n).async('string')))).join('');
+    return { alte: [...x.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"/g)].filter(m => +m[1] < 40000 && +m[2] > 2e6).length, colonne: /<w:cols[^>]*w:num="2"/.test(x), testo: (x.match(/Il Consiglio approva/g) || []).length };
+  }, require('fs').readFileSync(await dl.path()).toString('base64'));
+  ok(r.testo > 10 && (r.colonne || r.alte === 0), 'filetto in mezzo al testo: ' + JSON.stringify(r));
+});
 test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
   const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
   await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-q-in', { timeout: 15000 });

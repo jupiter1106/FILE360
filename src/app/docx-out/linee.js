@@ -128,7 +128,9 @@ export function lineeCorrenti(pages, senzaPrima) {
     !a.ritta === !b.ritta && a.tinta === b.tinta && ['x0', 'x1', 'y0', 'y1'].every(k => Math.abs(a[k] - b[k]) < 2.5) && !(Math.abs(a.spessa - b.spessa) > 0.8);
   return ['fondi', 'linee'].flatMap(che => {
     const primo = via[0],
-      fisse = (primo[che] || []).filter(l => (l.y1 < primo.h * 0.16 || l.y0 > primo.h * 0.84 || l.ritta) && via.every(pg => pg[che]?.some(q => pari(l, q))));
+      // una riga verticale solo se sta sul bordo: quella fra due colonne passerebbe in mezzo al testo, e la si valuta pagina per pagina
+      bordo = l => l.ritta && (l.x1 < primo.w * 0.15 || l.x0 > primo.w * 0.85),
+      fisse = (primo[che] || []).filter(l => (l.y1 < primo.h * 0.16 || l.y0 > primo.h * 0.84 || bordo(l)) && via.every(pg => pg[che]?.some(q => pari(l, q))));
     for (const pg of via) pg[che] = pg[che]?.filter(q => !fisse.some(l => pari(l, q)));
     return fisse;
   });
