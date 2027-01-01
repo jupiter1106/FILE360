@@ -1,0 +1,12 @@
+{
+  "nome": "Colonne senza righe in mezzo",
+  "quando": "2027-01-01T09:39:45+01:00",
+  "punti": [
+    [
+      "corretto",
+      "PDF in Word: nelle pagine a due colonne la riga verticale che le divideva non attraversa più il testo, e un riquadro colorato non lo copre.",
+      "word"
+    ]
+  ],
+  "piccola": true
+}

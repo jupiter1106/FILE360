@@ -823,6 +823,56 @@ test('PDF in Word: il grafico è una sola immagine con le sue scritte, la tabell
   const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => ({ t: p.textContent.replace(/[\s\u200b]+/g, ' ').trim(), lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1 })));
   ok(v.length === 2 && v.every((x, i) => new RegExp(`Relazione annuale sulle vendite ?${7 + i}`).test(x.t) && !x.lunga), 'anteprima: ' + JSON.stringify(v.map(x => [x.t.slice(0, 60), x.lunga])));
 });
+// due pagine con linee e colori e nessuna griglia: linea verde sotto la testata, blu sotto il titolo, fascia grigia, tabella fatta di rettangoli, filetto sopra la nota
+const paginaColorata = async () => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), P = [0, 1].map(() => d.addPage([595, 842]));
+  const t = (p, s, x, y, size = 10) => p.drawText(s, { x, y, size, font: f }), linea = (p, x0, x1, y, thickness, c) => p.drawLine({ start: { x: x0, y }, end: { x: x1, y }, thickness, color: rgb(...c) });
+  const righe = (p, y, n) => { for (let i = 0; i < n; i++) { const ws = ['Il regolamento disciplina le concessioni temporanee del suolo pubblico nelle aree centrali e in quelle di', 'nuova espansione; la domanda si presenta allo sportello almeno quindici giorni prima, con la planimetria', 'e la misura esatta dello spazio richiesto. Chi occupa senza titolo paga la tariffa intera, aumentata della', 'metà, salvo che dimostri di aver pagato in ritardo per una causa che non dipende dalla sua volontà, e'][i % 4].split(' '), sp = (475 - ws.reduce((q, w) => q + f.widthOfTextAtSize(w, 10), 0)) / (ws.length - 1); let x = 60; for (const w of ws) { t(p, w, x, y - i * 13); x += f.widthOfTextAtSize(w, 10) + sp; } } };
+  P.forEach((p, i) => { t(p, 'Comune di Prova, settore tributi', 60, 805, 9); linea(p, 60, 535, 796, 1, [0, 0.5, 0.2]); t(p, String(i + 1), 530, 30, 9); });
+  t(P[0], 'Regolamento delle occupazioni', 60, 750, 16); linea(P[0], 60, 535, 742, 1.5, [0.1, 0.3, 0.8]); righe(P[0], 715, 6);
+  P[0].drawRectangle({ x: 60, y: 600, width: 475, height: 14, color: rgb(0.85, 0.85, 0.85) }); t(P[0], 'Tariffe per zona', 60, 604, 11); righe(P[0], 575, 4);
+  [['Zona', 'Tariffa al giorno'], ['Centro storico', '3,50 euro'], ['Periferia', '1,20 euro']].forEach((r, i) => r.forEach((s, j) => { P[0].drawRectangle({ x: 60 + j * 238.5, y: 480 - i * 25, width: 236.5, height: 23, color: i ? rgb(0.9, 0.94, 0.98) : rgb(0.6, 0.75, 0.9) }); t(P[0], s, 68 + j * 238.5, 488 - i * 25); }));
+  righe(P[0], 400, 5); linea(P[0], 60, 200, 110, 0.6, [0, 0, 0]); t(P[0], 'Nota: le tariffe valgono dal primo gennaio.', 60, 97, 8); righe(P[1], 750, 20);
+  return Buffer.from(await d.save());
+};
+test('PDF in Word: le linee restano linee (della testata nell’intestazione, sotto il titolo bordo del paragrafo, sopra la nota al suo posto), la fascia è l’ombra del titolo, la tabella di soli colori ha righe e colonne; l’anteprima le mostra', async b => {
+  const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'colori.pdf', mimeType: 'application/pdf', buffer: await paginaColorata() }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const buf = require('fs').readFileSync(await dl.path()); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), leggi = async n => new DOMParser().parseFromString(await z.file('word/' + n).async('string'), 'application/xml'), tutti = (n, t) => [...n.getElementsByTagName(t)];
+    const d = await leggi('document.xml'), h = await leggi('header1.xml'), testo = n => tutti(n, 'w:t').map(q => q.textContent).join(''), tinta = n => n?.getAttribute('w:fill') || '', segni = n => tutti(n, 'mc:Choice').flatMap(q => tutti(q, 'a:ln')).map(q => tutti(q, 'a:srgbClr')[0]?.getAttribute('val') || '').filter(Boolean);
+    const par = re => tutti(d, 'w:p').find(p => re.test(testo(p))), sotto = tutti(par(/^Regolamento delle/), 'w:bottom')[0];
+    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length, salti: tutti(d, 'w:pageBreakBefore').length,
+      tab: tutti(d, 'w:tr').map(x => tutti(x, 'w:tc').map(c => testo(c) + ' ' + tinta(tutti(c, 'w:shd')[0]))) };
+  }, buf.toString('base64'));
+  const vicino = (a, c, k = 6) => /^[0-9A-F]{6}$/.test(a || '') && [0, 2, 4].every((i, n) => Math.abs(parseInt(a.slice(i, i + 2), 16) - c[n]) <= k), J = JSON.stringify(r);
+  ok(r.testata.length === 1 && vicino(r.testata[0], [0, 128, 51], 24), 'linea della testata: ' + J);
+  ok(vicino(r.titolo[0], [26, 77, 204]) && Math.abs(r.titolo[1] - 1.5) <= 0.5, 'bordo sotto il titolo: ' + J);
+  ok(vicino(r.fascia, [217, 217, 217]), 'fascia grigia: ' + J); ok(r.corpo.length === 1 && r.figure === 0 && r.salti === 1, 'filetto della nota, figure, pagine: ' + J);
+  ok(r.tab.length === 3 && r.tab.map(x => x.map(c => c.slice(0, -7)).join('|')).join('/') === 'Zona|Tariffa al giorno/Centro storico|3,50 euro/Periferia|1,20 euro' && vicino(r.tab[0][0].slice(-6), [153, 191, 230]) && vicino(r.tab[2][1].slice(-6), [230, 240, 250]), 'tabella di soli colori: ' + J);
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => { const k = p.getBoundingClientRect().width / 595, y0 = p.getBoundingClientRect().top; return {
+    linee: [...p.querySelectorAll('div')].filter(q => q.style.background && !q.textContent).map(q => Math.round((q.getBoundingClientRect().top - y0) / k)), bordi: [...p.querySelectorAll('p')].filter(q => q.style.borderBottomStyle === 'solid').map(q => Math.round((q.getBoundingClientRect().bottom - y0) / k)), ombre: [...p.querySelectorAll('p')].filter(q => q.style.background).map(q => q.textContent) }; }));
+  const circa = (L, ...Y) => L.length === Y.length && L.sort((a, b) => a - b).every((y, i) => Math.abs(y - Y[i]) <= 4);
+  ok(v.length === 2 && circa(v[0].linee, 46, 732) && circa(v[1].linee, 46) && circa(v[0].bordi, 101) && v[0].ombre.join() === 'Tariffe per zona', 'anteprima: ' + JSON.stringify(v));
+});
+test('PDF in Word: il filetto fra due colonne, uguale in ogni pagina, non passa in mezzo al testo diventato largo', async b => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
+  const frasi = ['Il Consiglio approva il regolamento per', 'la gestione dei rifiuti urbani e fissa le', 'tariffe per ogni anno, sentiti gli uffici', 'e le associazioni che ne fanno richiesta', 'entro trenta giorni dalla pubblicazione', 'nel sito del Comune e presso la sede.'];
+  for (let k = 0; k < 2; k++) { const p = d.addPage([595, 842]); for (const [c, x] of [60, 312].entries()) for (let i = 0; i < 44; i++) p.drawText(frasi[(i + c * 2 + k) % 6], { x, y: 770 - i * 15, size: 11, font: f }); p.drawLine({ start: { x: 297, y: 782 }, end: { x: 297, y: 120 }, thickness: 0.8 }); }
+  const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'colonne.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await d.save()) }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), x = (await Promise.all(Object.keys(z.files).filter(n => /^word\/(document|header\d)\.xml$/.test(n)).map(n => z.file(n).async('string')))).join('');
+    return { alte: [...x.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"/g)].filter(m => +m[1] < 40000 && +m[2] > 2e6).length, colonne: /<w:cols[^>]*w:num="2"/.test(x), testo: (x.match(/Il Consiglio approva/g) || []).length };
+  }, require('fs').readFileSync(await dl.path()).toString('base64'));
+  ok(r.testo > 10 && (r.colonne || r.alte === 0), 'filetto in mezzo al testo: ' + JSON.stringify(r));
+});
 test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
   const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
   await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-q-in', { timeout: 15000 });
@@ -2279,12 +2329,14 @@ async function apriOggetti(b) {
     const md = window.__ed.md, testo = i => md.textOf(i.runs || []).trim();
     return md.items.map((L, pi) => {
       const conv = new Set(L.filter(i => i.blockKey).map(i => i.blockKey)), presi = new Set(md.oggettiDa(pi).map(o => o.key)), fuori = md.flusso.ripetuti(pi);
-      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || (i.type === 'text' && !i.in && !i.numera && testo(i) && !fuori.has(i.blockKey))).map(i => ({ k: i.type === 'pdfobj' ? (i.tab ? 'TAB' : 'IMG') : i.blockKey || i.id, t: i.type === 'text' ? testo(i) : '', id: i.id, y: i.y, bot: i.y + i.h, h: i.h })),
+      // (una tabella diventata di file360 per allungare le righe: conta lei, non le sue celle né la tabella del PDF sotto)
+      const griglie = L.filter(i => i.type === 'grid' && i.orig);
+      return [...L.filter(i => (i.type === 'pdfobj' && !i.del) || i.type === 'grid' || (i.type === 'text' && !i.in && !i.inGrid && !i.numera && testo(i) && !fuori.has(i.blockKey))).map(i => ({ k: i.type === 'pdfobj' || i.type === 'grid' ? (i.tab || i.type === 'grid' ? 'TAB' : 'IMG') : i.blockKey || i.id, t: i.type === 'text' ? testo(i) : '', id: i.id, y: i.y, bot: i.y + i.h, h: i.h })),
         ...(md.pageData.get(pi)?.blocks || []).filter(b => !conv.has(b.key) && !fuori.has(b.key) && b.kind !== 'cell' && b.srcs?.length).map(b => ({ k: b.key, t: md.textOf(b.runs).trim(), y: b.y, bot: Math.max(...b.srcs.map(q => q.base + q.size * 0.3)) })),
-        ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1, h: o.y1 - o.y0 }))].filter(x => x.k).sort((a, b) => a.y - b.y);
+        ...(md.pageData.get(pi)?.ogg || []).filter(o => !presi.has(o.key) && !o.fisso && !griglie.some(g => g.orig.x0 < o.x1 && g.orig.x1 > o.x0 && g.orig.y0 < o.y1 && g.orig.y1 > o.y0)).map(o => ({ k: o.tab ? 'TAB' : 'IMG', y: o.y0, bot: o.y1, h: o.y1 - o.y0 }))].filter(x => x.k).sort((a, b) => a.y - b.y);
     });
   });
-  const sovrapposti = s => s.flatMap((L, pi) => L.filter((x, k) => k && x.y < L[k - 1].bot - 0.5).map(x => `pagina ${pi + 1}: ${x.k} (${Math.round(x.y)} < ${Math.round(L[k - 1].bot)})`));
+  const sovrapposti = s => s.flatMap((L, pi) => L.flatMap((x, k) => (k && x.y < L[k - 1].bot - 0.5 ? [`pagina ${pi + 1}: ${x.k} (${Math.round(x.y)} < ${Math.round(L[k - 1].bot)} di ${L[k - 1].k})`] : [])));
   // un punto della pagina (in punti) sullo schermo
   const schermo = (x, y) => page.evaluate(([x, y]) => { const md = window.__ed.md, r = md.ov.getBoundingClientRect(); return [r.left + x * md.viewer.cur, r.top + y * md.viewer.cur]; }, [x, y]);
   const trascina = async (da, a) => { await page.mouse.move(...da); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(da[0] + ((a[0] - da[0]) * i) / 8, da[1] + ((a[1] - da[1]) * i) / 8); await page.mouse.up(); await page.waitForTimeout(400); await fermo(); };
@@ -2338,6 +2390,114 @@ test('Modifica › come in Word: un clic sceglie un’immagine del documento, tr
   ok(salvato.filter(x => x.s === 'Servizio A bis').length === 1 && salvato.filter(x => /^Servizio A$/.test(x.s)).length === 0, 'nel PDF salvato la cella non è quella scritta (o c’è anche quella di prima): ' + JSON.stringify(salvato));
   ok(salvato.every(x => x.y > k2.tab[1] && x.y < k2.tab[1] + k2.tab[3]), 'nel PDF salvato le celle non sono dentro la tabella: ' + JSON.stringify([salvato, k2.tab]));
   ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('Modifica › come in Word: scrivendo in una cella la riga della tabella si allunga e il testo sotto scende (anche in una tabella spostata); cancellando torna com’era; col tasto destro una riga in più o in meno', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  // un punto della pagina al centro dello schermo (la tabella sta in fondo, sotto i comandi della pagina)
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const s0 = (await stato())[0], t0 = s0.findIndex(x => x.k === 'TAB'), TAB0 = s0[t0], Pc = s0[t0 + 1];
+  ok(t0 > 0 && Pc, 'la tabella non è stata trovata: ' + JSON.stringify(s0.map(x => x.k)));
+  // la griglia, la riga della cella «Servizio A», la cella sotto e il paragrafo sotto la tabella
+  const info = () => page.evaluate(k => {
+    const md = window.__ed.md, L = md.items[0], g = L.find(i => i.type === 'grid'), P = L.find(i => i.type === 'text' && i.blockKey === k), pb = md.pageData.get(0).blocks.find(b => b.key === k);
+    const B = L.find(i => i.type === 'text' && /Servizio B/.test(md.textOf(i.runs)));
+    const ys = g ? md.gridYs(g) : null;
+    return { g: g && { y: g.y, h: g.h, rows: g.rows, r1: ys[2] - ys[1] }, pc: P ? P.y : pb.y, b: B ? B.y : null, ed: md.editing ? md.textOf(md.readRuns(md.editing.el)) : null, obj: L.some(i => i.type === 'pdfobj' && i.del) };
+  }, Pc.k);
+  // 1) un clic nella cella «Servizio A», scrivendo oltre la sua larghezza: la riga si allunga mentre scrivi
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.waitForTimeout(500);
+  let i1 = await info();
+  ok(i1.ed && /straordinaria/.test(i1.ed) && i1.g && i1.g.rows === 3 && i1.g.r1 > 18 + 8, 'mentre scrivi la riga della cella non si allunga: ' + JSON.stringify(i1));
+  const cresce = i1.g.h - 54;
+  ok(Math.abs(i1.pc - Pc.y - cresce) < 1.5, 'il paragrafo sotto la tabella non scende quanto lei: ' + JSON.stringify([Pc.y, i1.pc, cresce]));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  const s1 = (await stato())[0];
+  ok(!sovrapposti([s1]).length, 'dopo aver scritto nella cella qualcosa si sovrappone: ' + sovrapposti([s1]));
+  await page.screenshot({ path: '/tmp/cella-cresce.png' });
+  // 2) cancellando il testo scritto la riga torna alta com'era e il paragrafo risale
+  const ea = await page.evaluate(() => { const md = window.__ed.md, t = md.items[0].find(i => i.type === 'text' && /Servizio A/.test(md.textOf(i.runs))); return [t.x + 10, t.y + 5]; });
+  await page.mouse.click(...await centra(...ea)); await page.waitForTimeout(300);
+  await page.keyboard.press('Control+End'); for (let k = 0; k < ' con la manutenzione ordinaria e straordinaria'.length; k++) await page.keyboard.press('Backspace');
+  await page.waitForTimeout(500);
+  const i2 = await info();
+  ok(i2.g && Math.abs(i2.g.r1 - i1.g.r1) > 8 && Math.abs(i2.g.h - 54) < 1.5 && Math.abs(i2.pc - Pc.y) < 1.5, 'cancellando la riga non torna com’era (o il testo sotto non risale): ' + JSON.stringify(i2));
+  // 3) col tasto destro su una cella: «Inserisci una riga sotto» (il testo sotto scende di una riga), poi «Elimina la riga»
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300); await fermo();
+  const eb = await page.evaluate(() => { const md = window.__ed.md, t = md.items[0].find(i => i.type === 'text' && /Servizio B/.test(md.textOf(i.runs))); return [t.x + 10, t.y + 5]; });
+  await page.mouse.click(...await centra(...eb), { button: 'right' }); await page.waitForTimeout(400);
+  ok(await page.locator('.ed-cm .ed-cm-i', { hasText: 'Inserisci una riga sotto' }).count() === 1 && await page.locator('.ed-cm .ed-cm-i', { hasText: 'Elimina la riga' }).count() === 1, 'nel menu del tasto destro su una cella mancano le righe da aggiungere o togliere');
+  await page.locator('.ed-cm .ed-cm-i', { hasText: 'Inserisci una riga sotto' }).click(); await page.waitForTimeout(400); await fermo();
+  const i3 = await info();
+  ok(i3.g.rows === 4 && Math.abs(i3.g.h - 72) < 1.5 && Math.abs(i3.pc - Pc.y - 18) < 1.5, 'la riga aggiunta non fa scendere il testo sotto la tabella: ' + JSON.stringify(i3));
+  await page.mouse.click(...await centra(...eb), { button: 'right' }); await page.waitForTimeout(400);
+  await page.locator('.ed-cm .ed-cm-i', { hasText: 'Elimina la riga' }).click(); await page.waitForTimeout(400); await fermo();
+  const i4 = await info();
+  ok(i4.g.rows === 3 && i4.b == null && Math.abs(i4.pc - Pc.y) < 1.5, 'togliendo la riga il testo sotto non risale (o «Servizio B» resta): ' + JSON.stringify(i4));
+  ok(!sovrapposti([(await stato())[0]]).length, 'dopo le righe aggiunte e tolte qualcosa si sovrappone');
+});
+test('Modifica › come in Word: la riga di una tabella spostata con il testo si allunga scrivendo nella sua cella', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  // un punto della pagina al centro dello schermo (la tabella sta in fondo, sotto i comandi della pagina)
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  const s0 = (await stato())[0], t0 = s0.findIndex(x => x.k === 'TAB'), Pb = s0[t0 - 1], Pc = s0[t0 + 1];
+  // Canc sul paragrafo sopra la tabella: lei sale con il testo (diventa un oggetto spostato)
+  await page.evaluate(k => { const md = window.__ed.md, A = md.items[0].find(i => i.type === 'text' && i.blockKey === k) || md.convertBlock(0, k); md.setMode('select'); md.selId = A.id; md.render(); document.activeElement?.blur?.(); }, Pb.k);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(500); await fermo();
+  await page.evaluate(() => { const md = window.__ed.md; md.setMode('edittext'); md.render(); });
+  const c0 = await page.evaluate(() => { const md = window.__ed.md, c = md.items[0].find(i => i.in && /Servizio A/.test(md.textOf(i.runs))), t = md.find(c.in).it; return { x: c.x + 10, y: c.y + 5, tab: t.y, h: t.h }; });
+  const s1 = (await stato())[0], P1 = s1.find(x => x.k === Pc.k);
+  await page.mouse.click(...await centra(c0.x, c0.y)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.waitForTimeout(500);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  const r = await page.evaluate(() => { const md = window.__ed.md, L = md.items[0], g = L.find(i => i.type === 'grid'), o = L.find(i => i.type === 'pdfobj' && i.tab); return { g: g && { y: g.y, h: g.h }, del: !!o?.del, celle: L.filter(i => i.in).length }; });
+  ok(r.g && Math.abs(r.g.y - c0.tab) < 1.5 && r.g.h > c0.h + 8 && r.del && !r.celle, 'la tabella spostata non è diventata una tabella che si allunga dov’era: ' + JSON.stringify([c0, r]));
+  const s2 = (await stato())[0], P2 = s2.find(x => x.k === Pc.k);
+  ok(P2 && Math.abs(P2.y - P1.y - (r.g.h - c0.h)) < 1.5, 'il testo sotto la tabella spostata non scende quanto lei: ' + JSON.stringify([P1, P2, r.g.h - c0.h]));
+  // nel PDF salvato: il testo della cella una volta sola, le linee della tabella dove è lei adesso
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const txt = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise; return (await (await d.getPage(1)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); }, [...require('fs').readFileSync(await dl.path())]);
+  ok(/Servizio A con la manutenzione ordinaria e/.test(txt) && (txt.match(/Servizio B/g) || []).length === 1 && (txt.match(/Servizio A/g) || []).length === 1, 'nel PDF salvato il testo delle celle manca o è doppio: ' + txt.slice(0, 300));
+});
+test('Modifica › come in Word: l’evidenziato, la sottolineatura e il riquadro disegnati sul testo si spostano con la loro riga, anche nella pagina dopo; Ctrl+Z li rimette', async b => {
+  const { page, fermo, stato, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  const disegna = async (modo, a, z) => { await page.evaluate(m => window.__ed.md.setMode(m), modo); const p = await centra(...a), q = await schermo(...z); await page.mouse.move(...p); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(p[0] + ((q[0] - p[0]) * i) / 6, p[1] + ((q[1] - p[1]) * i) / 6); await page.mouse.up(); await page.waitForTimeout(200); };
+  const s0 = (await stato())[0], t0 = s0.findIndex(x => x.k === 'TAB'), Pc = s0[t0 + 1], U = s0.at(-1);
+  // le righe dei due paragrafi (linee di base del PDF)
+  const righe = await page.evaluate(ks => ks.map(k => window.__ed.md.pageData.get(0).blocks.find(b => b.key === k).srcs.map(s => [s.x, s.base])), [Pc.k, U.k]);
+  const [r1, r2] = [righe[0][0], righe[0][1]], ru = righe[1].at(-1);
+  await disegna('hl', [r1[0] + 2, r1[1] - 9], [r1[0] + 120, r1[1] + 2]);
+  await disegna('line', [r2[0] + 10, r2[1] + 1.5], [r2[0] + 90, r2[1] + 1.5]);
+  await disegna('rect', [ru[0] - 2, ru[1] - 11], [ru[0] + 60, ru[1] + 4]);
+  const segni = () => page.evaluate(() => window.__ed.md.items.flatMap((L, pi) => L.filter(i => ['hl', 'line', 'rect'].includes(i.type)).map(i => ({ t: i.type, pi, y: i.type === 'line' ? i.y1 : i.y, x: i.type === 'line' ? i.x1 : i.x }))));
+  const g0 = await segni(), di = (L, t) => L.find(x => x.t === t);
+  ok(g0.length === 3 && g0.every(x => x.pi === 0), 'i segni non sono stati disegnati: ' + JSON.stringify(g0));
+  // 1) la riga di una cella si allunga: il paragrafo sotto la tabella scende e i suoi segni con lui
+  await page.evaluate(() => window.__ed.md.setMode('edittext'));
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  const yPc = (await stato())[0].find(x => x.k === Pc.k).y, d1 = yPc - Pc.y, g1 = await segni();
+  const cella = () => page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'), c = md.items[0].find(i => i.inGrid === g?.id && /Servizio B/.test(md.textOf(i.runs))); return g && c ? { g: g.y, dy: c.y - g.y, dx: c.x - g.x } : null; });
+  const c1 = await cella();
+  ok(d1 > 8 && ['hl', 'line'].every(t => Math.abs(di(g1, t).y - di(g0, t).y - d1) < 0.6 && Math.abs(di(g1, t).x - di(g0, t).x) < 0.6), 'i segni sul paragrafo sceso non sono scesi con lui: ' + JSON.stringify([d1, g0, g1]));
+  // 2) il primo paragrafo si allunga di molte righe: l'ultimo paragrafo della pagina passa alla pagina dopo, con il suo riquadro
+  const p1 = await page.evaluate(() => { const b = window.__ed.md.pageData.get(0).blocks.find(b => /^Il presente accordo/.test(b.text)); return [b.x + 40, b.y + 5]; });
+  await page.mouse.click(...await centra(...p1)); await page.waitForTimeout(300);
+  await page.keyboard.press('Control+End'); for (let i = 0; i < 8; i++) await page.keyboard.type(' Le parti si impegnano a collaborare in buona fede per tutta la durata del presente accordo.', { delay: 2 });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(600); await fermo();
+  const g2 = await segni(), R = di(g2, 'rect'), c2 = await cella();
+  ok(c1 && c2 && c2.g > c1.g + 8 && Math.abs(c2.dy - c1.dy) < 0.5 && Math.abs(c2.dx - c1.dx) < 0.5, 'la tabella allungata non scende con il testo sopra (o le sue celle non la seguono): ' + JSON.stringify([c1, c2]));
+  const arrivo = await page.evaluate(() => { const md = window.__ed.md, L = md.items[1], r = L.find(i => i.type === 'rect'); const t = r && L.filter(i => i.type === 'text').find(i => { const b = md.boxOfItem(i); return b && r.y + r.h / 2 > b.y0 && r.y + r.h / 2 < b.y1; }); return t ? md.textOf(t.runs).slice(0, 30) : null; });
+  ok(R.pi === 1 && arrivo, 'il riquadro non è passato alla pagina dopo con la sua riga: ' + JSON.stringify([g2, arrivo]));
+  // 3) Ctrl+Z: tutto torna dov'era prima di scrivere nel primo paragrafo
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(500); await fermo();
+  const g3 = await segni();
+  ok(di(g3, 'rect').pi === 0 && Math.abs(di(g3, 'rect').y - di(g1, 'rect').y) < 0.6, 'dopo Ctrl+Z il riquadro non torna dov’era: ' + JSON.stringify([g1, g3]));
 });
 test('Modifica › come in Word: togliendo un’immagine il testo della pagina dopo sale a riempire il fondo della pagina (il titolo con il suo testo) e Ctrl+Z lo rimette', async b => {
   const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
@@ -3480,6 +3640,6 @@ test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;
-  for (const [i, [name, fn]] of T.entries()) { if (only && !name.includes(only) || i % pn !== pk) continue; const t0 = Date.now(); try { await fn(browser); await require('../lib').closeAll(); console.log('  ✓', name, `(${Date.now() - t0} ms)`); } catch (e) { await require('../lib').closeAll(); fail++; console.log('  ✗', name, '\n      ', String(e.message).split('\n')[0]); } for (const c of browser.contexts()) await c.close(); }
+  for (const [i, [name, fn]] of T.entries()) { if (only && !name.includes(only) || i % pn !== pk) continue; const t0 = Date.now(); try { await fn(browser); await require('../lib').closeAll(); console.log('  ✓', name, `(${Date.now() - t0} ms)`); } catch (e) { await require('../lib').closeAll(); fail++; console.log('  ✗', name, '\n      ', String(e.message).split('\n')[0]); if (process.env.STACK) console.log(e.stack); } for (const c of browser.contexts()) await c.close(); }
   await browser.close(); console.log(fail ? `\n${fail} FALLITI` : '\ntutti verdi'); process.exit(fail ? 1 : 0);
 })();

@@ -926,7 +926,8 @@ export function modificaSelezione(md) {
   function finishEdit({ keep = false } = {}) {
     if (!md.editing) return;
     liveStop();
-    const { it, el, fondo0, richiamati } = md.editing;
+    const E = md.editing,
+      { it, el, fondo0, richiamati } = E;
     md.editing = null;
     md.activeId = null;
     md.savedSel = null;
@@ -934,9 +935,12 @@ export function modificaSelezione(md) {
     const loc = md.find(it.id);
     if (loc) {
       md.relayout(it);
+      // (una cella: la sua riga si allunga o torna com'era, e il testo sotto la tabella scende o risale: celle.js)
+      if (it.kind === 'cell' || it.inGrid || it.in) md.cellaCresce(E, false);
       // (anche un paragrafo svuotato: il testo sotto risale e quello passato alla pagina dopo torna su)
       md.faiScendere(it, fondo0);
-      if (it.srcs?.length && md.untouched(it) && !keep) {
+      // (una cella di una tabella di file360 resta anche tornata com'era: la sua riga può essersi spostata)
+      if (it.srcs?.length && md.untouched(it) && !keep && !it.inGrid) {
         md.removeItem(it.id);
         md.selId = null;
       } else if (!md.textOf(it.runs).trim() && !it.srcs?.length) {

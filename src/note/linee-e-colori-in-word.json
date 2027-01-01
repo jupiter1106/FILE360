@@ -1,0 +1,13 @@
+{
+  "nome": "Linee e colori in Word",
+  "quando": "2027-01-01T08:58:06+01:00",
+  "punti": [
+    [
+      "meglio",
+      "PDF in Word: le linee sotto testate e titoli, quelle sopra le note e le linee verticali restano al loro posto, col loro spessore e colore.",
+      "word"
+    ],
+    ["nuovo", "PDF in Word: le tabelle fatte solo di righe colorate, senza griglia, diventano tabelle vere, con i loro colori.", "word"],
+    ["meglio", "PDF in Word: le fasce colorate dietro ai titoli e il fondo dei riquadri restano, e il testo sopra si modifica.", "word"]
+  ]
+}
