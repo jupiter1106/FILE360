@@ -3,7 +3,7 @@ import { Moduli, Stato, carica, loadLib, plural, saveDoc, showResult, stripExt, 
 import { contesto, risolvi } from '../comandi.js';
 import { apriEParti } from './ultimi.js';
 import { comprimiSotto, notaPeso } from '../comprimi.js';
-import { Flow, changed, docAttivo } from '../documento-attivo.js';
+import { Flow, docAttivo } from '../documento-attivo.js';
 import { h } from '../fondamenta.js';
 import { Busy, withBusy } from '../lavori.js';
 import { degrees } from '../librerie.js';
@@ -242,8 +242,7 @@ const FUORI = {
   oscura: c => apriCon('oscura', { fai: 'trova', cats: c.cats, testo: c.testo }),
   converti: c => apriEParti(c.tool),
   rinomina(c) {
-    docAttivo.S.versions.forEach(x => (x.name = c.nome + '.pdf'));
-    changed();
+    Flow.rinominaTutte(c.nome + '.pdf');
     toast(`Il documento ora si chiama «${c.nome}.pdf»`);
   },
   vai(c, ctx) {
@@ -285,7 +284,7 @@ export async function esegui(cmd) {
     await FUORI[fuori.fai](fuori, { ...contesto(), N: v.pages || 1 });
   }
 }
-async function sulDocumento(cmd, passi) {
+export async function sulDocumento(cmd, passi) {
   const { SpazioLavoro } = await carica('SpazioLavoro');
   const giro = async () => {
     const v = Flow.current(),

@@ -1,4 +1,4 @@
-import { FONT_LABEL, Scelte, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
+import { Scelte, openPdf, sec, storiaModifiche, workspace } from './attrezzi-pdf.js';
 import { checkbox, clamp, isImage, seg, toast } from './avvio.js';
 import { campiInTesto, campiPieni } from './campi-compilati.js';
 import { Flow } from './documento-attivo.js';
@@ -20,12 +20,13 @@ import { modificaMiniature } from './modifica/miniature.js';
 import { modificaOggetti } from './modifica/oggetti.js';
 import { modificaPannello } from './modifica/pannello.js';
 import { modificaRipresa } from './modifica/ripresa.js';
+import { riscrivi } from './modifica/riscrivi.js';
 import { modificaScansioni } from './modifica/scansioni.js';
 import { modificaSchede } from './modifica/schede.js';
 import { modificaScrittura } from './modifica/scrittura.js';
 import { modificaSegni } from './modifica/segni.js';
 import { modificaSelezione } from './modifica/selezione.js';
-import { statoModifica } from './modifica/stato.js';
+import { caratteri, statoModifica } from './modifica/stato.js';
 import { onLeave } from './navigazione.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-modifica.css';
@@ -39,6 +40,8 @@ aggiungiStile(STILE_DEL_MODULO, 'app-modifica');
    - al salvataggio le righe originali escono dal contenuto della pagina e il nuovo testo viene scritto
      nello stesso font del documento (o in uno standard per i caratteri che mancano)
    ===================================================================== */
+// le scritte aggiunte, con un altro testo (ricette che chiedono una parola)
+export const riscriviAggiunte = (dati, quali) => riscrivi(dati, quali);
 export async function startEdit(stage, files) {
   // lo stato di questa apertura, condiviso con le parti della cartella modifica/ (stato.js e le fabbriche)
   const md = statoModifica();
@@ -144,19 +147,9 @@ export async function startEdit(stage, files) {
   md.vtCache = vtCache;
 
   /* ---------- caratteri: quelli del documento (pagina per pagina) e quelli standard ---------- */
-  const FONTS = new Map();
-  md.FONTS = FONTS;
-  for (const [fam, label] of Object.entries(FONT_LABEL))
-    FONTS.set('std:' + fam, { id: 'std:' + fam, kind: 'std', fam, bold: false, italic: false, label, name: '' });
-  // carattere del documento dal nome sconosciuto: per le lettere che mancano nel sottoinsieme incorporato si sceglie lo
-  // standard più simile a vista (le lettere che il documento usa, disegnate col suo carattere e con i tre standard)
-  const KNOWN_FONT = /courier|mono|consol|times|serif|roman|garamond|georgia|cambria|book|minion|palatino|arial|helvetica|sans|verdana|tahoma|calibri|segoe/i;
-  md.KNOWN_FONT = KNOWN_FONT;
-  const STYLE_KEYS = ['f', 'b', 'i', 'u', 's', 'sz', 'c', 'oc', 'fill', 'hl', 'va', 'ls', 'ws']; // ls, ws: spazio in più tra le lettere e tra le parole (punti), misurati sulle scansioni
-  md.STYLE_KEYS = STYLE_KEYS;
-
-  const BULLET = /^([•·▪▫◦‣⁃∙○●■□–—-]|\(?\d{1,3}[.)]|\(?[a-z][.)]|[ivx]{1,4}[.)])$/i;
-  md.BULLET = BULLET;
+  const costanti = caratteri(),
+    { FONTS } = costanti;
+  Object.assign(md, costanti);
   const detectImgs = new Map();
   md.detectImgs = detectImgs;
   /* pagina scansionata: si legge con l'OCR, poi si modifica come le altre */
@@ -753,11 +746,6 @@ export async function startEdit(stage, files) {
     });
     md.closePop();
   });
-
-  /* livelli come la cronologia: bianchetto e forme messi PRIMA di un testo che li tocca stanno sotto quel testo (nel PDF e
-     nell'anteprima), quelli messi dopo restano sopra. Prima il testo riscritto finiva sempre sotto tutto. */
-  const UNDER_T = new Set(['white', 'rect', 'ellipse', 'pen', 'line', 'arrow']);
-  md.UNDER_T = UNDER_T;
 
   /* ---------- selezione multipla (come le cartelle sul desktop) ----------
      Rettangolo trascinato su uno spazio vuoto, oppure Ctrl/⌘/Maiusc+clic: righe e paragrafi della scansione, timbri e firme,

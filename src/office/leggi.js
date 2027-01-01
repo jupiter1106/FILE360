@@ -210,6 +210,12 @@ export const DocxIn = (() => {
       if (vanish && on(vanish)) o.hidden = true;
       return o;
     }
+    // un bordo di Word → { c: colore, w: spessore in punti, d: distanza dal testo } o null
+    function tratto(b) {
+      if (!b || /^(none|nil)$/.test(at(b, 'val') || 'none')) return null;
+      const c = at(b, 'color') || '';
+      return { c: '#' + (/^[0-9a-f]{6}$/i.test(c) ? c : '000000'), w: Math.min(6, Math.max(0.25, (+at(b, 'sz') || 4) / 8)), d: +at(b, 'space') || 0 };
+    }
     function pPr(n) {
       if (!n) return {};
       const o = {};
@@ -261,6 +267,8 @@ export const DocxIn = (() => {
       if (shd && /^[0-9a-f]{6}$/i.test(at(shd, 'fill') || '') && !/^ffffff$/i.test(at(shd, 'fill'))) o.shade = '#' + at(shd, 'fill');
       if (bdr && kid(bdr, 'bottom') && at(kid(bdr, 'bottom'), 'val') !== 'none')
         o.border = '#' + (/^[0-9a-f]{6}$/i.test(at(kid(bdr, 'bottom'), 'color') || '') ? at(kid(bdr, 'bottom'), 'color') : '000000');
+      const barra = tratto(kid(bdr, 'left'));
+      if (barra) o.barra = barra;
       return o;
     }
 
@@ -414,6 +422,7 @@ export const DocxIn = (() => {
         pageBefore: P.pageBefore,
         shade: P.shade,
         border: P.border,
+        barra: P.barra,
       };
       if (P.numId && P.numId !== '0') {
         const mk = marker(P.numId, P.ilvl);
@@ -444,6 +453,8 @@ export const DocxIn = (() => {
       const hasB = bordersEl
         ? kids(bordersEl).some(b => at(b, 'val') && at(b, 'val') !== 'none' && at(b, 'val') !== 'nil')
         : /grid|griglia|table/i.test(styles[sid]?.name || sid);
+      const riga = tratto(kid(bordersEl, 'insideH')) || tratto(kid(bordersEl, 'top')),
+        sinistra = tratto(kid(bordersEl, 'left'));
       const jc = at(kid(tp, 'jc'), 'val');
       const tstyle = { p: chain(sid, 'p'), r: chain(sid, 'r') };
       const mar = kid(tp, 'tblCellMar');
@@ -484,7 +495,18 @@ export const DocxIn = (() => {
       }
       const ncol = Math.max(grid.length, ...rows.map(r => r.cells.reduce((a, c) => a + c.span, 0)));
       const cols = grid.length >= ncol ? grid : Array.from({ length: ncol }, (_, i) => grid[i] || 72);
-      return { type: 'table', cols, rows, borders: hasB, align: jc === 'center' ? 'center' : 'left', padX: mw('left') ?? 5.4, padY: mw('top') ?? 0 };
+      return {
+        type: 'table',
+        cols,
+        rows,
+        borders: hasB,
+        borderColor: riga?.c,
+        borderW: riga?.w,
+        barra: sinistra && riga && sinistra.w > riga.w * 2 ? sinistra : null, // una riga più spessa solo a sinistra
+        align: jc === 'center' ? 'center' : 'left',
+        padX: mw('left') ?? 5.4,
+        padY: mw('top') ?? 0,
+      };
     }
 
     async function body(n, inCell = false, tstyle = null) {
@@ -497,7 +519,14 @@ export const DocxIn = (() => {
           const imgs = block.runs.filter(r => r.img);
           if (imgs.length && block.runs.every(r => r.img || !String(r.t ?? '').trim())) {
             imgs.forEach((r, k) =>
-              out.push({ type: 'img', ...r.img, alt: r.img.alt || 'Immagine', align: block.align, after: k === imgs.length - 1 ? block.after : 2 }),
+              out.push({
+                type: 'img',
+                ...r.img,
+                alt: r.img.alt || 'Immagine',
+                align: block.align,
+                after: k === imgs.length - 1 ? block.after : 2,
+                barra: block.barra,
+              }),
             );
           } else out.push(block);
           if (pageAfter && !inCell) out.push({ type: 'break' });

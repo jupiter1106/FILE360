@@ -2,13 +2,19 @@ import { h } from '../app/fondamenta.js';
 import { testo } from './lettura.js';
 /* Evidenzia e raccogli · dalle parole evidenziate ai blocchi del documento (capoversi, elenchi, tabelle, figure)
    Una parte raccolta: { id, d, c, k: 't' testo | 'r' ritaglio, pz: [{ p, a, z, qs }] | [{ p, q, img }], sez }
-   d è il file (1, 2…), c il colore; un testo che continua nella pagina dopo ha due pezzi. */
+   d è il file (1, 2…), c il colore; un testo che continua nella pagina dopo ha due pezzi.
+   nota: la parte è la nota a piè di pagina della parte con questo numero. */
 export const COLORI = [
   { nome: 'Importante', tinta: '#FFE14D' },
   { nome: 'Definizione', tinta: '#9CCBFF' },
   { nome: 'Da chiarire', tinta: '#FFA3BB' },
   { nome: 'Dato', tinta: '#9BE3A5' },
 ];
+// la frase è finita prima della parola i, o con lei: i richiami delle note in coda non contano
+const finita = (m, i) => {
+  while (i > 0 && ((m.parole[i].ap && m.parole[i].sp === '') || m.note.some(n => i >= n.da && i <= n.di))) i--;
+  return FINITA.test(m.parole[i].t);
+};
 const FINITA = /[.!?…:;][)»”"’'\]]*$/;
 
 // le parole che si prendono davvero: in una tabella più celle vogliono dire righe intere
@@ -30,6 +36,15 @@ export function intere(m, a, z) {
     }
   };
   return [allarga(a, -1), allarga(z, 1)];
+}
+// il richiamo di una nota attaccato alla fine («anni.¹», «commerciali (4)») si prende insieme
+export function colRichiamo(m, z) {
+  for (;;) {
+    const w = m.parole[z + 1],
+      n = m.note.find(n => n.da === z + 1);
+    if (!w || w.bl !== m.parole[z].bl || !(n || (w.ap && w.sp === ''))) return z;
+    z = n ? n.di : z + 1;
+  }
 }
 
 // un tratto di parole di uno stesso blocco → nodi con grassetto, corsivo, sottolineato, apice
@@ -160,8 +175,8 @@ export function blocchiDi(x, modello, { tagli = true } = {}) {
         // il punto in cui si è tagliata una frase si vede, come nelle citazioni; non per due o tre parole prese da sole
         if (tagli && parole >= 8 && b.tipo !== 'tit') {
           const el = out.at(-1).tagName.length === 2 && out.at(-1).lastElementChild?.tagName === 'LI' ? out.at(-1).lastElementChild : out.at(-1);
-          if (!np && a === pz.a && a > b.a && !m.parole[a - 1].segno && !FINITA.test(m.parole[a - 1].t)) el.prepend('[…] ');
-          if (np === x.pz.length - 1 && z === pz.z && z < b.z && !FINITA.test(m.parole[z].t)) el.append(' […]');
+          if (!np && a === pz.a && a > b.a && !m.parole[a - 1].segno && !finita(m, a - 1)) el.prepend('[…] ');
+          if (np === x.pz.length - 1 && z === pz.z && z < b.z && !finita(m, z)) el.append(' […]');
         }
       }
       a = z + 1;

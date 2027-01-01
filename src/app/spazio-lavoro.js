@@ -1,12 +1,13 @@
 import { Apri } from './apri.js';
 import { openPdf } from './attrezzi-pdf.js';
-import { Stato, download, fmtSize, modal, osservaDoc, plural, siApre, stripExt, toast, toastActions } from './avvio.js';
-import { Flow, KIND_LABEL, QUICK, changed, contaParole, docAttivo, listeners } from './documento-attivo.js';
+import { Stato, carica, download, fmtSize, modal, osservaDoc, plural, siApre, stripExt, toast, toastActions } from './avvio.js';
+import { Flow, KIND_LABEL, QUICK, contaParole, docAttivo, listeners } from './documento-attivo.js';
 import { $, h, ic } from './fondamenta.js';
 import { markRail } from './home.js';
 import { Busy, Jobs } from './lavori.js';
 import { handoff, nav, onLeave, runCleanups } from './navigazione.js';
 import { Cmd, Favs } from './preferiti-comandi.js';
+import { Ricette } from './ricette-cloud-attivita.js';
 import { canShareFiles } from './risultato.js';
 import { opzioni } from './spazio-lavoro/opzioni.js';
 import { apriPannello, pannello, pannelloPerOra } from './spazio-lavoro/pannello.js';
@@ -15,7 +16,7 @@ import { avvisaVersione, lavoroPronto, prontoPer, ridisegna, segnaLavori, tornaA
 import { ultimoLavoro } from './spazio-lavoro/ultimo.js';
 import { mettiInMain } from './stati.js';
 import { GROUPS, SHORT_DESC, TOOLS } from './strumenti-elenco.js';
-import { TABLET, Viewer } from './visore.js';
+import { TABLET, Viewer, conFrecce } from './visore.js';
 /* =====================================================================
    Spazio di lavoro: il documento aperto resta a schermo e gli strumenti stanno a lato.
    Carichi un PDF nella home e si apre in visualizzazione; lo carichi nella pagina di uno strumento e resti lì, con il menu.
@@ -69,7 +70,7 @@ function dentro(id) {
   return id === VEDI || idsMenu().includes(id);
 }
 
-export const nomeVersione = v => (docAttivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${Flow.numero(v)}.pdf`);
+export const nomeVersione = v => Flow.nomeFile(v);
 export const corrente = () => (Stato.strumento && TOOLS[Stato.strumento] ? Stato.strumento : VEDI);
 const titoloDi = id => (id === VEDI ? 'Visualizza' : voceDi(id) === PAGINE ? 'Pagine' : TOOLS[id]?.short || '');
 const norm = s =>
@@ -193,6 +194,7 @@ function costruisciMenu(ids, conVedi) {
       });
       lista.querySelectorAll('.sl-gruppo').forEach(g => (g.hidden = ![...g.querySelectorAll('.sl-voce')].some(b => !b.hidden)));
       vuoto.hidden = n > 0;
+      tappa(nav0);
     },
     onkeydown: e => {
       if (e.key === 'Enter') lista.querySelector('.sl-voce:not([hidden])')?.click();
@@ -229,6 +231,7 @@ function costruisciMenu(ids, conVedi) {
           apriMenu(false);
           document.querySelector('.sl-apri-menu')?.focus();
         }
+        conTasti(e, nav0);
       },
     },
     h(
@@ -296,6 +299,24 @@ function allargaColMouse(nav) {
   nav.addEventListener('pointerleave', fuori);
 }
 
+/* con la tastiera il menu è una tappa sola: Tab ci entra (sullo strumento aperto) e ne esce, dentro si va con le frecce, Inizio
+   e Fine. Anche dal campo di ricerca la freccia in giù porta alla prima voce */
+const vociIn = nav => [...nav.querySelectorAll('.sl-voce')].filter(b => !b.hidden && !b.closest('[hidden]'));
+function tappa(nav, scelta) {
+  const L = vociIn(nav),
+    si = scelta || L.find(b => b.ariaCurrent) || L[0];
+  nav.querySelectorAll('.sl-voce').forEach(b => (b.tabIndex = b === si ? 0 : -1));
+}
+function conTasti(e, nav) {
+  const L = vociIn(nav),
+    i = L.indexOf(e.target);
+  if (i < 0 && !(e.key === 'ArrowDown' && e.target.matches('.sl-m-input'))) return;
+  const v = L[conFrecce(e, i, L.length)];
+  if (!v) return;
+  tappa(nav, v);
+  v.focus();
+}
+
 function segna(id) {
   if (!menuEl) return;
   const vid = menuEl.querySelector(`.sl-voce[data-id="${voceDi(id)}"]`) ? voceDi(id) : id;
@@ -304,6 +325,7 @@ function segna(id) {
     if (on) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  tappa(menuEl);
   const on = menuEl.querySelector('.sl-voce[aria-current]');
   // lo strumento scelto resta visibile nel menu, senza far saltare la pagina
   if (on)
@@ -405,9 +427,8 @@ export function rinomina() {
     }
     const nome = base + '.pdf';
     if (docAttivo.S) {
-      docAttivo.S.versions.forEach(x => (x.name = nome));
       cacheNome = nome;
-      changed();
+      Flow.rinominaTutte(nome);
     }
     m.close();
     toast(`Il documento ora si chiama «${nome}»`);
@@ -507,6 +528,9 @@ function menuAltro() {
         item('print', 'Stampa', Flow.printCurrent),
         item('share', 'Condividi', condividi),
         item('edit', 'Rinomina', rinomina),
+        Ricette.list().length && !docAttivo.S.ricetta
+          ? item('recipe', 'Applica una ricetta', () => carica('scegliRicetta').then(x => x.scegliRicetta()))
+          : null,
         item('blank', 'Azioni sulla pagina (ruota, aggiungi, duplica, elimina)', () => pageMenu()),
         item('count', 'Conta parole e caratteri', () => contaParole(cur())),
         // telefono di traverso: la barra del sito lascia il posto alla pagina, il suo menu si apre da qui
@@ -914,6 +938,30 @@ async function prontiVicini() {
   conPassaggi.preparaVicini(x.viewer, x.v);
 }
 
+// le ultime ricette usate, da applicare a questo documento (qui.js)
+function leRicette() {
+  const l = docAttivo.S.ricetta ? [] : Ricette.list().sort((a, b) => (b.last || b.upd || 0) - (a.last || a.upd || 0));
+  if (!l.length) return null;
+  const btn = (t, cosa, fn) =>
+    h(
+      'button',
+      { type: 'button', class: 'btn sm sl-ricetta', title: cosa, style: { justifyContent: 'flex-start', width: '100%', minWidth: 0 }, onclick: fn },
+      ic('recipe', 15),
+      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, t),
+    );
+  return h(
+    'div',
+    { class: 'sec' },
+    h('div', { class: 'sec-t' }, 'Applica una ricetta'),
+    h(
+      'div',
+      { style: { display: 'grid', gap: '6px' } },
+      l.slice(0, 3).map(r => btn(r.name, `Applica «${r.name}» a questo documento`, () => carica('ricettaQui').then(x => x.ricettaQui(r)))),
+      l.length > 3 ? btn(`Tutte le ricette (${l.length})`, 'Scegli fra tutte le ricette', () => carica('scegliRicetta').then(x => x.scegliRicetta())) : null,
+    ),
+  );
+}
+
 /* ---------- Visualizza: il documento così com'è ora, con cosa ho notato e i passi consigliati ---------- */
 export function vedi() {
   if (!docAttivo.S) {
@@ -976,6 +1024,7 @@ export function vedi() {
       'div',
       { class: 'side-scroll' },
       info,
+      leRicette(),
       h('div', { class: 'sec' }, h('div', { class: 'sec-t' }, 'Cosa ho notato'), noto),
       h(
         'p',

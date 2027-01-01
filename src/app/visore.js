@@ -24,13 +24,24 @@ export function anteprimaFerma(ws) {
   };
 }
 // telefono di traverso: la pagina intera sarebbe larga un sesto dello schermo, si parte dalla larghezza
-const diTraverso = () => (innerWidth <= 980 && innerHeight <= 480) || tablet();
+const diTraverso = () => (innerWidth <= 980 && innerHeight <= 480) || tablet() || inPiedi();
 /* tablet di traverso: si tocca con le dita e lo schermo è largo come un portatile piccolo. La barra del sito, il titolo e i
    comandi dello strumento si stringono (spazio-lavoro.css) e la pagina parte larga, senza miniature. Il computer non c'entra */
 export const TABLET = '(min-width:981px) and (max-width:1400px) and (pointer:coarse)';
 const tablet = () => matchMedia(TABLET).matches;
+// tablet in piedi: anche qui la pagina parte larga quanto lo schermo, e Word, Excel e PowerPoint si guardano uno per volta
+export const inPiedi = () => matchMedia('(min-width:641px) and (max-width:980px) and (min-height:700px) and (pointer:coarse)').matches;
 // il telefono in verticale: l'anteprima è larga quanto lo schermo (le stesse misure dello stile)
 export const anteprimaLarga = () => innerWidth <= 640 && innerHeight >= 500;
+/* un elenco lungo è una tappa sola per il tasto Tab (tabindex 0 su una voce, -1 sulle altre): dentro si va con le frecce, Inizio
+   e Fine. Dalla voce n di quante rende quella dove andare, o -1 se il tasto non c'entra */
+export function conFrecce(e, n, quante) {
+  const a = { ArrowDown: n + 1, ArrowUp: n - 1, Home: 0, End: quante - 1 }[e.key];
+  if (a == null || !quante || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return -1;
+  e.preventDefault();
+  e.stopPropagation();
+  return (a + quante) % quante;
+}
 /* Viewer: il visore delle pagine dentro gli strumenti (zoom, sovrapposizioni, miniature) */
 /* ---------- viewer (single page with thumbnails, zoom, overlay) ---------- */
 export class Viewer {
@@ -129,7 +140,16 @@ export class Viewer {
         )
       : null;
     this.float = h('div', { class: 'v-float' }, nav, h('span', { class: 'vsep' }), zoom, rapide, ...altro);
-    this.thumbs = h('div', { class: 'v-thumbs' });
+    this.thumbs = h('div', {
+      class: 'v-thumbs',
+      onkeydown: e => {
+        const n = this.thumbBtns.indexOf(e.target),
+          a = n < 0 ? -1 : conFrecce(e, n, this.thumbBtns.length);
+        if (a < 0) return;
+        this.go(a + 1);
+        this.thumbBtns[a].focus();
+      },
+    });
     this.thumbBtns = [];
     this.velate = miniature;
     this.fascia(false);
@@ -161,7 +181,7 @@ export class Viewer {
       let b = this.thumbBtns[i - 1];
       if (!b) {
         const c = h('canvas');
-        b = h('button', { class: 'v-th', onclick: () => this.go(i) }, this.velate ? this.conVelo(c, i) : c, String(i));
+        b = h('button', { class: 'v-th', tabindex: i === this.page ? 0 : -1, onclick: () => this.go(i) }, this.velate ? this.conVelo(c, i) : c, String(i));
         this.thumbBtns.push(b);
         this.thumbs.append(b);
       }
@@ -202,7 +222,7 @@ export class Viewer {
     this.lascia = anteprimaFerma(ws);
   }
   qui() {
-    return !!this.lascia && anteprimaLarga();
+    return !!this.lascia && (anteprimaLarga() || inPiedi());
   }
   mostra(punto, subito = false) {
     this.punto = punto;
@@ -361,7 +381,10 @@ export class Viewer {
     this.zoomLabel.textContent = Math.round(this.cur * 100) + '%';
     this.prevBtn.disabled = this.page <= 1;
     this.nextBtn.disabled = this.page >= this.doc.numPages;
-    this.thumbBtns.forEach((b, i) => b.classList.toggle('on', i === this.page - 1));
+    this.thumbBtns.forEach((b, i) => {
+      b.classList.toggle('on', i === this.page - 1);
+      b.tabIndex = i === this.page - 1 ? 0 : -1;
+    });
     this.refresh();
     this.accanto?.(this);
     const come = this.noForms ? 'ENABLE_FORMS' : this.note; // note: chi sceglie quali annotazioni si vedono (office/commenti.js)

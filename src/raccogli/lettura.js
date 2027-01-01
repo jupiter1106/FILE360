@@ -3,9 +3,11 @@ import { librerie, pdfjsLib } from '../app/librerie.js';
 /* Evidenzia e raccogli · la pagina come parole che si possono prendere
    La pagina la legge la stessa conversione di «PDF in Word» (docx-out): righe ricomposte in capoversi, elenchi, titoli, colonne in
    ordine di lettura, tabelle con le loro celle, figure. Qui ogni parola tiene il riquadro che ha sulla pagina (q, in punti).
-   Modello: { p, w, h, scansione, parole: [{ t, q, bl, sp, b, i, u, ap, segno, cella, dubbio }],
+   Modello: { p, w, h, scansione, parole: [{ t, q, bl, sp, b, i, u, ap, segno, cella, dubbio, v }],
               blocchi: [{ tipo: 'par' | 'tit' | 'voce' | 'tabella' | 'figura', a, z, q, … }] }
-   sp dice come la parola si lega a quella prima: ' ' spazio, '' attaccata, '-' era divisa in fondo alla riga, '\n' a capo voluto. */
+   sp dice come la parola si lega a quella prima: ' ' spazio, '' attaccata, '-' era divisa in fondo alla riga, '\n' a capo voluto.
+   v: scritta in verticale, -1 verso l'alto, 1 verso il basso.
+   note: le note a piè di pagina, [{ da, di, a, z }]: le parole del richiamo nel testo e quelle della nota. */
 const unione = qs => [Math.min(...qs.map(q => q[0])), Math.min(...qs.map(q => q[1])), Math.max(...qs.map(q => q[2])), Math.max(...qs.map(q => q[3]))];
 export const compatta = s =>
   String(s || '')
@@ -17,6 +19,19 @@ const riquadro = (w, base, size) => [w.x0, base - size * 0.86, w.x1, base + size
 const segna = (righe, misura) => {
   for (const r of righe) for (const w of r.words) if (w.x0 != null) w.q ||= riquadro(w, r.base, w.size || r.size || misura || 10);
 };
+// una riga scritta in verticale → parole con il loro riquadro: lo spazio si divide secondo le lettere
+function inVerticale(box, l) {
+  const su = box.vert === 'vert270',
+    alta = box.size || (l.inkB - l.inkA) * 1.2,
+    [x0, x1] = l.base == null ? [l.inkA, l.inkB] : su ? [l.base - alta * 0.86, l.base + alta * 0.26] : [l.base - alta * 0.26, l.base + alta * 0.86],
+    lunga = l.len || box.y1 - box.y0,
+    passo = lunga / Math.max(1, l.t.length);
+  return [...l.t.matchAll(/\S+/g)].map(({ 0: t, index }) => {
+    const a = l.start + (su ? -1 : 1) * index * passo,
+      z = a + (su ? -1 : 1) * t.length * passo;
+    return { t, size: alta, q: [x0, Math.min(a, z), x1, Math.max(a, z)] };
+  });
+}
 const PUNTO_VOCE = /^[•▪■●○◦‣➢]$/;
 const NUMERO_VOCE = /^\(?(\d{1,3}|[a-z]|[ivx]{1,5})[.)]$/i;
 
@@ -88,13 +103,14 @@ function senzaBordi(parole, blocchi) {
       f++;
     if (f - k < 3) continue;
     // l'intestazione, spesso con spazi più stretti o un po' staccata: una riga sola che cade in almeno due colonne
+    let da = k;
     const testa = blocchi[k - 1];
     if (testa?.a != null && /par|tit/.test(testa.tipo) && pezzi(testa) && blocchi[k].q[1] - testa.q[3] < alta(testa) * 2.2) {
       const tg = tagliDi(blocchi.slice(k, f).map(b => parole.slice(b.a, b.z + 1).map(w => w.q))),
         sue = parole.slice(testa.a, testa.z + 1);
-      if (new Set(sue.map(w => colonnaDi(tg, w.q))).size === tg.length + 1 && !sue.some(w => tg.some(x => w.q[0] < x - 1 && w.q[2] > x + 1))) k--;
+      if (new Set(sue.map(w => colonnaDi(tg, w.q))).size === tg.length + 1 && !sue.some(w => tg.some(x => w.q[0] < x - 1 && w.q[2] > x + 1))) da--;
     }
-    const gruppo = blocchi.slice(k, f),
+    const gruppo = blocchi.slice(da, f),
       righe = gruppo.map(b => parole.slice(b.a, b.z + 1)),
       tagli = tagliDi(righe.map(r => r.map(w => w.q)));
     // le colonne devono reggere davvero: quasi ogni riga ne riempie almeno due
@@ -113,8 +129,66 @@ function senzaBordi(parole, blocchi) {
         parole[gruppo[i].a + j] = w;
       });
     });
-    blocchi.splice(k, f - k, { tipo: 'tabella', a: gruppo[0].a, z: gruppo.at(-1).z, q, R: righe.length, C, celle });
+    blocchi.splice(da, f - da, { tipo: 'tabella', a: gruppo[0].a, z: gruppo.at(-1).z, q, R: righe.length, C, celle });
+    k = da;
   }
+}
+
+/* le note a piè di pagina: un richiamo nel testo (un numero o un asterisco in alto, o «(1)») e, più sotto e scritto più in piccolo, un
+   testo che comincia con lo stesso segno. Una nota finisce dove comincia la successiva, o dove torna il testo grande */
+const SEGNO_NOTA = /^\(?(\d{1,3}|\*{1,3}|[a-z])[.)]?$/;
+function noteDi(parole, blocchi) {
+  const alta = w => w.q[3] - w.q[1],
+    // il segno che sta alla parola i, anche spezzato in «(» «1» «)» → [segno, la sua ultima parola]
+    segno = i => {
+      const [x, y, z] = parole.slice(i, i + 3).map(w => w.t.replace(/[,;:]+$|(?<=\))[.,;:»”]+$/, ''));
+      const k = x.match(SEGNO_NOTA)?.[1];
+      if (k) return [k, i];
+      return x === '(' && /^\)/.test(z || '') && /^(\d{1,3}|\*{1,3})$/.test(y) ? [y, i + 2] : null;
+    },
+    diTesto = b => b.a != null && !b.v && /^(par|voce)$/.test(b.tipo),
+    inizi = new Map(), // segno → le righe che cominciano così
+    note = [];
+  for (const b of blocchi) {
+    if (!diTesto(b)) continue;
+    for (let i = b.a; i < b.z; i++) {
+      const [k, f] = ((i === b.a || parole[i].q[1] > parole[i - 1].q[3] - alta(parole[i - 1]) * 0.4) && segno(i)) || [];
+      if (k && f < b.z) inizi.set(k, [...(inizi.get(k) || []), { i, testo: f + 1 }]);
+    }
+  }
+  if (!inizi.size) return note;
+  const presi = new Set();
+  parole.forEach((w, di) => {
+    const prima = parole[di - 1],
+      [k, f] = (prima && !w.v && prima.bl === w.bl && segno(di)) || [];
+    if (!k || presi.has(k) || !(w.t.startsWith('(') || w.ap)) return;
+    if (w.ap && /^(\d.*)?[kcdm]?m$/.test(prima.t)) return; // m², km²
+    const x = (inizi.get(k) || []).find(x => x.i > di && parole[x.i].q[1] > w.q[3] && alta(parole[x.testo]) < alta(prima) * 0.95);
+    if (!x) return;
+    presi.add(k);
+    note.push({ da: di, di: f, a: x.i, z: x.testo, k });
+  });
+  const primi = new Set(note.map(n => n.a));
+  for (const n of note) {
+    const piccola = alta(parole[n.z]),
+      altra = i => {
+        const [k] = segno(i) || [];
+        return primi.has(i) || (+k === +n.k + 1 && inizi.get(k)?.some(x => x.i === i));
+      };
+    for (let i = n.z; i < parole.length; i++) {
+      const w = parole[i],
+        p = parole[i - 1];
+      if (altra(i) || (!w.ap && alta(w) > piccola * 1.06)) break;
+      if (w.bl !== p.bl) {
+        const b = blocchi[w.bl],
+          qui = blocchi[p.bl].q;
+        if (!diTesto(b) || w.q[1] - p.q[3] > piccola * 0.9 || w.q[1] < p.q[1] || b.q[0] > qui[2] || b.q[2] < qui[0]) break;
+      }
+      n.z = i;
+    }
+    delete n.k;
+  }
+  return note;
 }
 
 function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
@@ -232,6 +306,20 @@ function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
     const nuovi = blocchi.splice(b0);
     if (nuovi.length) inserisci(dove([im.x0, im.top, im.x1, im.bottom]), nuovi, parole.length - n0);
   }
+  // scritte verticali (protocolli a margine, intestazioni girate): una riga per volta, parola per parola lungo la riga
+  for (const im of pag.images.filter(x => x.box?.lines?.length)) {
+    const n0 = parole.length,
+      b0 = blocchi.length;
+    metti(
+      im.box.lines.map(l => ({ words: inVerticale(im.box, l) })),
+      b0,
+      { v: im.box.vert === 'vert270' ? -1 : 1 },
+    );
+    const n = parole.length - n0;
+    if (!n) continue;
+    const q = unione(parole.slice(n0).map(w => w.q));
+    inserisci(dove(q), [{ tipo: 'par', a: n0, z: n0 + n - 1, q, v: true }], n);
+  }
   for (const im of pag.images.filter(x => !x.side && !x.box && !x.fisso && !x.fondo && !x.cell)) {
     const q = [im.x0, im.top, im.x1, im.bottom],
       w = q[2] - q[0],
@@ -243,6 +331,7 @@ function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
   blocchi.forEach((b, k) => {
     if (b.a != null) for (let i = b.a; i <= b.z; i++) parole[i].bl = k;
   });
+  const note = noteDi(parole, blocchi);
   // dalle coordinate della lettura con l'OCR (pagina raddrizzata) a quelle della pagina che si vede
   if (su) {
     const gira = q => unione([su(q[0], q[1]), su(q[2], q[1]), su(q[0], q[3]), su(q[2], q[3])].map(([x, y]) => [x, y, x, y]));
@@ -252,7 +341,7 @@ function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
       b.celle?.forEach(c => (c.q = gira(c.q)));
     }
   }
-  return { p, w: pag.w, h: pag.h, scansione: !!su, parole, blocchi };
+  return { p, w: pag.w, h: pag.h, scansione: !!su, parole, blocchi, note };
 }
 
 /* il lettore di un documento: pagina(n) dà il modello, una lettura sola per pagina; le scansioni passano da leggiScansione */
@@ -274,7 +363,7 @@ export function creaLettura(doc, { leggiScansione }) {
           vp = pg.getViewport({ scale: 1 });
         return { ...m, w: vp.width, h: vp.height };
       }
-      if (manca === 'tutta') return { p: n, ...(await misura(n)), scansione: true, muta: true, parole: [], blocchi: [] };
+      if (manca === 'tutta') return { p: n, ...(await misura(n)), scansione: true, muta: true, parole: [], blocchi: [], note: [] };
     }
     return modello(await DocxOut.fromPdfPage(doc.pdfjs, n), impagina, { p: n });
   }
@@ -424,7 +513,10 @@ export function strisce(m, a, z) {
     const w = m.parole[i],
       q = w.q,
       alta = q[3] - q[1];
-    if (r && prima.bl === w.bl && prima.cella === w.cella && Math.abs((r[1] + r[3]) / 2 - (q[1] + q[3]) / 2) < alta * 0.6 && q[0] > r[0] - 1) {
+    if (r && w.v && prima.v === w.v && Math.abs(r[0] - q[0]) < 1) {
+      r[1] = Math.min(r[1], q[1]);
+      r[3] = Math.max(r[3], q[3]);
+    } else if (r && !w.v && prima.bl === w.bl && prima.cella === w.cella && Math.abs((r[1] + r[3]) / 2 - (q[1] + q[3]) / 2) < alta * 0.6 && q[0] > r[0] - 1) {
       r[2] = Math.max(r[2], q[2]);
       r[1] = Math.min(r[1], q[1]);
       r[3] = Math.max(r[3], q[3]);
@@ -459,8 +551,10 @@ export const bloccoA = (m, x, y) => {
 /* le frasi della pagina: [prima parola, ultima parola]. Il punto di «art.», «n.», «pag.», delle iniziali e dei numeri non chiude */
 const ABBREV =
   /(^|[('’])((?:\p{L}\.)*\p{L}|art|artt|n|nn|pag|pagg|p|pp|cfr|es|ecc|sig|sigg|dott|avv|ing|prof|fig|tab|cap|vol|ed|sez|par|co|cod|lett|d|l|lgs|s|ss|succ|cit|op|ibid|vs|ca|tel|min|max)\.$/iu;
+const FINE = /[.!?…][)»”"’']*$/;
 export function frasi(m) {
-  const out = [];
+  const out = [],
+    rif = i => (m.parole[i].ap && m.parole[i].sp === '') || m.note.some(n => i >= n.da && i <= n.di);
   m.blocchi.forEach(b => {
     if (b.a == null || b.tipo === 'tit') return;
     let a = b.a;
@@ -472,7 +566,12 @@ export function frasi(m) {
         continue;
       }
       const cambia = b.tipo === 'tabella' ? dopo && b.celle[dopo.cella].r0 !== b.celle[w.cella].r0 : false;
-      const punto = b.tipo !== 'tabella' && /[.!?…][)»”"’']*$/.test(w.t) && (!dopo || (/^[«“"('‘]*[\p{Lu}\d]/u.test(dopo.t) && !ABBREV.test(w.t)));
+      // il richiamo di una nota dopo il punto («anni.¹») sta con la frase che finisce
+      let t = i;
+      while (t > a && rif(t)) t--;
+      const f = m.parole[t],
+        richiamo = dopo && rif(i + 1);
+      const punto = b.tipo !== 'tabella' && !richiamo && FINE.test(f.t) && (!dopo || (/^[«“"('‘]*[\p{Lu}\d]/u.test(dopo.t) && !ABBREV.test(f.t)));
       if (!dopo || cambia || punto) {
         out.push([a, i]);
         a = i + 1;

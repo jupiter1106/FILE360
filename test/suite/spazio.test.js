@@ -667,11 +667,11 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     }
     eq(await page.evaluate(() => localStorage.getItem('file360.lavori')), '[{"id":"word","scelte":{"langs":["eng","ita"]}},{"id":"immaginipdf","scelte":{"fmt":"png"}}]', 'salvati');
     await page.evaluate(() => localStorage.removeItem('file360.scelte')); await page.reload(); await carica();
-    const voci = page.locator('.cmd-ultimi button'); eq((await voci.allTextContents()).join(' | '), 'Word, in italiano e inglese | PDF in immagini, PNG', 'voci'); eq(await page.locator('.cmd-empty-tags button').count(), 4, 'voci e frasi');
+    const voci = page.locator('.cmd-ultimi button'); eq((await voci.allTextContents()).join(' | '), 'Word, in italiano e inglese | PDF in immagini, PNG | Fissa o togli…', 'voci'); eq(await page.locator('.cmd-empty-tags button').count(), 4, 'voci e frasi');
     ok(await voci.first().evaluate(e => { const r = e.getBoundingClientRect(), s = e.closest('.cmd-list').getBoundingClientRect(); return r.bottom <= s.bottom && r.right <= innerWidth && r.height >= 24; }), 'non si vede senza scorrere');
     // frecce e Invio: prima i lavori, poi le frasi (che si scrivono, non partono), poi gli strumenti; l'elenco contiene solo voci
     const qui = () => page.evaluate(() => { const e = document.getElementById(document.querySelector('.cmd-input').getAttribute('aria-activedescendant')); return e?.getAttribute('aria-selected') + ' ' + e?.innerText; });
-    eq(await qui(), 'true Word, in italiano e inglese', 'prima voce'); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true PDF in immagini, PNG', 'freccia');
+    eq(await qui(), 'true Word, in italiano e inglese', 'prima voce'); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true PDF in immagini, PNG', 'freccia'); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true Fissa o togli…', 'elenco');
     const frase = await page.locator('.cmd-frasi button').first().innerText(); await page.keyboard.press('ArrowDown'); eq(await qui(), 'true ' + frase, 'frase');
     eq(await page.evaluate(() => [...document.querySelectorAll('.cmd-list button')].filter(e => e.getAttribute('role') !== 'option' && !e.matches('[aria-hidden]')).length), 0, 'pulsanti che non sono voci');
     await page.keyboard.press('Enter'); eq(await page.inputValue('.cmd-input'), frase, 'la frase si scrive'); await page.fill('.cmd-input', '');
@@ -683,12 +683,32 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await carica(page); eq(await rifai.count(), 0, v + ': chi non ha lavori');
       await page.evaluate(() => localStorage.setItem('file360.lavori', '[{"id":"proteggi","scelte":{}},{"id":"word","scelte":{"langs":["eng","ita"]}},{"id":"comprimi","scelte":{}}]')); await page.reload();
       await carica(page); await page.locator('.sl-rifai', { hasText: 'Rifai: Word, in italiano e inglese' }).waitFor();
-      const m = await rifai.evaluate(e => { const r = e.getBoundingClientRect(), t = e.lastElementChild; return { r: [r.left, r.top, r.right, r.bottom], dentro: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, alto: r.height, taglio: t.scrollWidth - t.clientWidth, sotto: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button') === e }; });
+      const m = await rifai.evaluate(e => { const r = e.getBoundingClientRect(), t = e.querySelector('button > span:last-child'); return { r: [r.left, r.top, r.right, r.bottom], dentro: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, alto: r.height, taglio: t.scrollWidth - t.clientWidth, sotto: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('.sl-rifai') === e }; });
       ok(m.dentro && m.sotto && m.taglio <= 0 && m.alto >= (v === 'w320' ? 44 : 24), v + ': ' + JSON.stringify(m));
-      await rifai.click(); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); eq(await page.locator('.chip.on', { hasText: 'Inglese' }).count(), 1, v + ': scelte');
+      await rifai.locator('.btn').first().click(); await page.getByText('Conversione in Word completata').waitFor({ timeout: 60000 }); eq(await page.locator('.chip.on', { hasText: 'Inglese' }).count(), 1, v + ': scelte');
       await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = '#documento'; }); await page.locator('.tool h1', { hasText: 'Il tuo documento' }).waitFor({ state: 'attached' }); eq(await rifai.count(), 0, v + ': già fatto qui');
       ok(!page.errs.length, 'errori: ' + page.errs.join('\n'));
     }
+  });
+  await prova('«I tuoi lavori»: quello fissato resta davanti anche dopo averne fatti altri; uno tolto torna solo se lo rifai', async () => {
+    const { page } = await open(b, 'iphone13'), rifai = page.locator('.sl-rifai .btn'), letti = () => page.evaluate(() => JSON.parse(localStorage.getItem('file360.lavori')).map(x => x.id + (x.fissato ? '*' : '')).join());
+    const apri = async f => { await page.evaluate(() => { location.hash = ''; }); await page.reload(); await page.locator('input[type=file]').first().setInputFiles(fx(f)); await rifai.first().waitFor(); };
+    await page.evaluate(() => localStorage.setItem('file360.lavori', '[{"id":"word","scelte":{}},{"id":"comprimi","scelte":{}},{"id":"fatture","scelte":{}},{"id":"pdftesto","scelte":{}}]'));
+    await apri('contratto.pdf'); await rifai.nth(1).click(); const casa = page.locator('.sl-lavori li'); await casa.nth(3).waitFor();
+    eq(await casa.filter({ hasText: 'Per altri tipi di file' }).count(), 1, 'un lavoro che non va bene per il PDF'); ok(await casa.first().evaluate(e => [...e.children].every(x => x.getBoundingClientRect().height >= 44)), 'pulsanti piccoli');
+    await page.getByRole('button', { name: 'Fissa Comprimi' }).click(); eq(await page.getByRole('button', { name: 'Fissa Comprimi' }).getAttribute('aria-pressed'), 'true', 'fissato');
+    await page.getByRole('button', { name: 'Togli Word' }).click(); eq(await page.evaluate(() => document.activeElement.ariaLabel), 'Rimetti Word', 'fuoco'); eq(await letti(), 'comprimi*,fatture,pdftesto', 'tolto');
+    await page.keyboard.press('Enter'); eq(await letti(), 'comprimi*,word,fatture,pdftesto', 'rimesso'); await page.getByRole('button', { name: 'Togli Word' }).click(); await page.keyboard.press('Escape'); await page.locator('.sl-rifai', { hasText: 'Rifai: Comprimi' }).waitFor();
+    eq(await page.evaluate(() => document.activeElement.ariaLabel), 'Scegli cosa propone «Rifai»', 'fuoco alla chiusura');
+    await rifai.nth(1).click(); await casa.locator('.btn', { hasText: 'PDF in testo' }).first().click(); await page.waitForFunction(() => JSON.parse(localStorage.getItem('file360.lavori'))[1].id === 'pdftesto', null, { timeout: 60000 });
+    eq(await letti(), 'comprimi*,pdftesto,fatture', 'dopo un altro lavoro'); await apri('contratto.pdf'); await page.locator('.sl-rifai', { hasText: 'Rifai: Comprimi' }).waitFor();
+    await openTool(page, 'word', ['contratto.pdf']); await page.waitForFunction(() => [...document.querySelectorAll('.btn-run')].filter(e => e.checkVisibility()).length === 1); await page.locator('.btn-run:visible').click(); await page.waitForFunction(() => localStorage.getItem('file360.lavori').includes('word'), null, { timeout: 60000 }); eq(await letti(), 'comprimi*,word,pdftesto,fatture', 'rifatto');
+  });
+  await prova('Fatture: le scelte fatte fino alla 2.83 restano e si torna a quelle iniziali senza perdere le fatture', async () => {
+    const { page } = await open(b, 'desk1440'); await page.evaluate(() => localStorage.setItem('officina.fatture.cfg', '{"modo":"prestazioni","tipo":"attive","layout":"min","tipopref":false}')); await page.reload();
+    await openTool(page, 'fatture', ['IT01234567890_FPR01.xml']); await page.locator('.ft-table tbody tr').first().waitFor(); const lette = () => page.evaluate(() => [document.querySelector('.ft-mode.on b').innerText, [...document.querySelectorAll('.side .seg .on')].map(e => e.innerText).join(), document.querySelectorAll('.ft-table tbody tr').length, localStorage.getItem('file360.scelte'), localStorage.getItem('officina.fatture.cfg')].join(' | '));
+    eq(await lette(), 'Prestazioni | Emesse (attive),Esteso | 1 | {"fatture":{"modo":"prestazioni","layout":"min"}} | ', 'scelte di prima');
+    await page.locator('.sl-iniziali').click(); eq(await lette(), 'Fatture | Emesse (attive),Standard | 1 | {} | ', 'iniziali'); ok(!page.errs.length, page.errs.join());
   });
   await prova('Immagini in PDF: tornare alle scelte iniziali non toglie le foto aggiunte', async () => {
     const { page } = await open(b, 'desk1440'); await openTool(page, 'immagini', ['foto-documento.jpg', 'timbro.png']); const foto = page.locator('.stage .cards .card .badge'); await foto.nth(1).waitFor();

@@ -1,4 +1,4 @@
-import { Moduli, OPEN_MODALS, Stato, carica, modal, plural, toast } from '../avvio.js';
+import { Moduli, OPEN_MODALS, Stato, carica, modal, plural, stripExt, toast } from '../avvio.js';
 import { EDITS, MAX_VERSIONS, QUICK, VLABEL, attivo, changed, kindOf, listeners, sniff, takesPdf } from '../documento-attivo.js';
 import { downloadCurrent } from './barra.js';
 import { h, ic } from '../fondamenta.js';
@@ -29,6 +29,15 @@ export const vicino = verso => {
 };
 // il numero che si vede («v3»): il posto nella pila; quelle lasciate da parte tengono il loro nell'elenco
 export const numero = v => pila().indexOf(v) + 1 || attivo.S.versions.indexOf(v) + 1;
+// come si chiama il file scaricandolo: quello che ha deciso una ricetta (v.file), o il nome del documento col suo numero
+export const nomeFile = v => {
+  for (let x = v; x; x = x.padre) if (x.file) return x.file;
+  return attivo.S.versions[0] === v ? v.name : `${stripExt(v.name)}-v${numero(v)}.pdf`;
+};
+export function rinominaTutte(nome) {
+  attivo.S.versions.forEach(v => Object.assign(v, { name: nome, file: undefined }));
+  changed();
+}
 // l'ultimo passaggio di questo strumento che c'è nel documento com'è adesso, se si può rifare (numeri, filigrana)
 export const fatto = tool => {
   for (let v = cur(); v; v = v.padre) if (v.tool === tool && v.passo) return v.passo.fai === tool ? v : null; // (una filigrana tolta non c'è)
@@ -322,6 +331,7 @@ export const exportSession = () => {
       comando: v.comando,
       aggiunte: v.aggiunte,
       controlla: v.controlla,
+      file: v.file,
     })),
     cur: S.cur,
     cima: n(S.cima),
@@ -329,7 +339,7 @@ export const exportSession = () => {
 };
 
 export function importSession(o, draftIn) {
-  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, comando, aggiunte, controlla }) => ({
+  const versions = o.versions.map(({ bytes, name, label, tool, at, padre, passo, stato, comando, aggiunte, controlla, file }) => ({
       bytes,
       name,
       label,
@@ -341,6 +351,7 @@ export function importSession(o, draftIn) {
       stato,
       comando,
       aggiunte,
+      file,
       controlla, // pagine oscurate di nuovo da ricontrollare (passaggi/ricontrolla.js)
     })),
     ultima = versions.length - 1;

@@ -37,7 +37,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   };
   await prova('tema scuro: tutti i testi delle 51 scene si leggono (contrasto AA)', contrasto('dark'));
   await prova('tema chiaro: tutti i testi delle 51 scene si leggono (contrasto AA)', contrasto('light'));
-  for (const v of ['desk1440', 'desk1280', 'iphone13']) await prova(`animazioni spente (${v}): orbita ferma, funzioni dritte, tutte visibili e senza sovrapposizioni`, async () => {
+  for (const v of ['desk1440', 'desk1280', 'iphone13', 'iphoneSE']) await prova(`animazioni spente (${v}): orbita ferma, funzioni dritte, tutte visibili, con il nome e senza sovrapposizioni`, async () => {
     const { page, ctx } = await L.open(b, v); await page.waitForTimeout(800);
     await page.evaluate(() => { file360.Prefs.set({ anim: 'off', asked: true }); document.querySelector('.nv-pop')?.remove(); document.querySelector('.orb-hero').scrollIntoView(); });
     // (sul telefono le icone in orbita non si toccano per scelta: per vedere se qualcosa le copre, qui si rendono «toccabili»)
@@ -49,11 +49,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       const nascoste = P.filter(p => { const r = p.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.orb-pill') !== p; }).map(p => p.dataset.id);
       // dritte: la pillola non è schiacciata in altezza dalla prospettiva (rapporto altezza vera / altezza disegnata)
       const coricate = P.filter(p => p.getBoundingClientRect().height < p.offsetHeight * .8).map(p => p.dataset.id);
-      const R = P.map(p => [p.dataset.id, p.getBoundingClientRect()]), sovr = [];
+      // sul telefono il nome sta sotto l'icona (::after): conta nell'ingombro, e deve esserci
+      const tel = innerWidth <= 720, senzaNome = tel ? P.filter(p => !p.dataset.n || getComputedStyle(p, '::after').content === 'none').map(p => p.dataset.id) : [];
+      // e il nome sta tutto dentro lo schermo (su iPhone SE, allargata, l'orbita portava «Comprimi» oltre il bordo)
+      const fuori = tel ? P.filter(p => { const b = p.getBoundingClientRect(), w = p.dataset.n.length * 6.5 / 2, x = b.left + b.width / 2; return x - w < 0 || x + w > innerWidth; }).map(p => p.dataset.id) : [];
+      const R = P.map(p => { const b = p.getBoundingClientRect(); return [p.dataset.id, tel ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom + 12 } : b]; }), sovr = [];
       for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const A = R[i][1], B = R[j][1], w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (w > 2 && h > 2) sovr.push(R[i][0] + '/' + R[j][0]); }
-      return { n: P.length, fermo, nascoste, coricate, sovr };
+      return { n: P.length, tel, fermo, nascoste, coricate, sovr, senzaNome, fuori };
     });
-    ok(r.n >= 9 && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length, JSON.stringify(r)); await ctx.close();
+    ok(r.n >= (r.tel ? 6 : 9) && r.fermo && !r.nascoste.length && !r.coricate.length && !r.sovr.length && !r.senzaNome.length && !r.fuori.length, JSON.stringify(r)); await ctx.close();
   });
   // sul telefono le schede sono tutte uguali: stesso spazio fra descrizione e scena, e nessuna scritta delle scene sotto i 7 px
   for (const v of ['iphone13', 'iphoneSE']) await prova(`telefono (${v}): stesso spazio fra testo e scena in ogni scheda, scritte delle scene di almeno 7 px`, async () => {
@@ -74,6 +78,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       return { n: scene.length, spazi: [...spazi], piccole: [...piccole] };
     });
     ok(r.n >= 51 && r.spazi.length === 1 && r.spazi[0] >= 4 && !r.piccole.length, JSON.stringify(r)); await ctx.close();
+  });
+  await prova('telefono: sotto «I più usati» un puntino per scheda, quello allungato segue lo scorrimento fino all’ultima; sul computer non c’è', async () => {
+    const { page, ctx } = await L.open(b, 'iphoneSE');
+    const leggi = () => page.evaluate(() => { const r = e => e.getBoundingClientRect(), p = r(document.querySelector('.orb-punti')), q = r(document.querySelector('.orb-qui')), f = r(document.querySelector('#orb-top .orb-bento')), n = document.querySelectorAll('#orb-top .orb-bento > *').length; return { n, passo: Math.round((q.left - p.left - 2) / 12), posti: Math.round((p.width - 6) / 12), sotto: p.top >= f.bottom && r(document.querySelector('#orb-tutti h2')).top - p.bottom >= 12 }; });
+    const vai = async (k, passo) => { await page.evaluate(k => { const f = document.querySelector('#orb-top .orb-bento'); f.scrollLeft = (f.scrollWidth - f.clientWidth) * k; }, k); await page.waitForFunction(x => Math.abs(document.querySelector('.orb-qui').getBoundingClientRect().left - document.querySelector('.orb-punti').getBoundingClientRect().left - 2 - x * 12) < .5, passo, { timeout: 5000 }); };
+    let r; for (let i = 0; i < 40 && !(r = await leggi()).sotto; i++) await page.waitForTimeout(100); // il titolo sotto entra con un movimento
+    ok(r.n === 8 && r.posti === 8 && r.passo === 0 && r.sotto, JSON.stringify(r));
+    await vai(1, 7); await vai(0, 0); await ctx.close();
+    const { page: d, ctx: c2 } = await L.open(b, 'desk1440'); ok(await d.evaluate(() => document.querySelector('.orb-punti').offsetHeight) === 0, 'puntini sul computer'); await c2.close();
   });
   // ogni scena sta intera nel suo riquadro, in tutto il ciclo, ed è centrata (28/12: sul telefono erano tagliate ai lati);
   // il data-b di una scena cambiata si corregge con i numeri che questa prova stampa

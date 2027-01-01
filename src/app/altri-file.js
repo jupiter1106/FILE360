@@ -2,9 +2,12 @@ import { controlla } from './altri-file/controlla.js';
 import { finestraRicetta } from './altri-file/editor.js';
 import { esporta, importa } from './altri-file/in-file.js';
 import { DI_SOLITO, campoNomi, nomiDeiFile } from './altri-file/nomi.js';
-import { aprine, nuoviMotori, preparaPassi, pronto } from './altri-file/passi.js';
+import { campoDomande, passiCon, primaDiPartire, ricettaRisposta, scritteDi } from './altri-file/parole.js';
+import { aprine, nuoviMotori, preparaPassi } from './altri-file/passi.js';
+import { elencoQui, suQuesto } from './altri-file/qui.js';
 import { torna } from './altri-file/ritocca.js';
 import { Salvate, daTenere, nomiDi } from './altri-file/salvate.js';
+import { comincia, ferma, riga, riprendi } from './altri-file/veglia.js';
 import { inParallel, parallelSlots, tick } from './attrezzi-pdf.js';
 import { OPEN_MODALS, Stato, carica, checkbox, modal, plural, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
@@ -16,7 +19,9 @@ import { Busy, withBusy } from './lavori.js';
    fosse fatto a mano, con le stesse scelte. I file scelti e il documento aperto non cambiano.
    Gli stessi passaggi si salvano come ricetta, per rifarli un altro giorno senza riaprire il primo documento.
    passi.js: che cosa si può ripetere e come; controlla.js: le pagine oscurate da guardare prima di scaricare; nomi.js: come si
-   chiamano i file; salvate.js, editor.js, ritocca.js, in-file.js: le ricette (tenute, cambiate, portate su un altro computer).
+   chiamano i file; salvate.js, editor.js, ritocca.js, in-file.js: le ricette (tenute, cambiate, portate su un altro computer); parole.js: le
+   parole che una ricetta chiede ogni volta; qui.js: una ricetta sul documento aperto; veglia.js: una cartella i
+   cui PDF nuovi si lavorano da soli.
    ===================================================================== */
 export const MASSIMO = 20;
 
@@ -154,7 +159,7 @@ export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
     Errors.show(new Error(`Nessun file elaborato: ${errori.join('; ')}`));
     return null;
   }
-  const nomi = await nomiDeiFile(buoni, passi.nomi, passi.ricetta),
+  const nomi = await nomiDeiFile(buoni, passi.nomi, passi.ricetta, passi.da),
     outs = buoni.map((f, i) => ({
       name: nomi[i],
       bytes: f.bytes,
@@ -195,9 +200,14 @@ export async function salvaRicetta(r, l) {
   return c;
 }
 export async function eseguiRicetta(r, file, opz) {
-  const l = await Salvate.leggi(r.id);
-  if (!l?.length) throw new Error(`Le scelte di «${r.name}» non sono più in questo browser: rifai i passaggi su un documento e salvala di nuovo.`);
-  return rifaiSu(file, Object.assign(l.map(pronto), { ricetta: r.name, nomi: r.nomi }), opz);
+  const risposta = await primaDiPartire(r);
+  if (!risposta) return null;
+  const pronti = await withBusy('Preparo i passaggi…', () => passiCon(r, risposta.risposte), { dopo: 300 });
+  if (!pronti) {
+    if (withBusy.last && !withBusy.last.cancel) throw withBusy.last;
+    return null;
+  }
+  return rifaiSu(file, Object.assign(pronti.passi, { ricetta: r.name, nomi: pronti.nomi }), opz);
 }
 // per la pagina delle ricette e per la riga dei passaggi
 export const copiaRicetta = (da, a) => Salvate.copia(da, a);
@@ -205,6 +215,19 @@ export const editorFatti = (r, bozza) => finestraRicetta(r, bozza);
 export const ritorno = metti => torna(metti);
 export const inFile = r => esporta(r);
 export const apriRicetta = file => importa(file);
+// le parole che una ricetta chiede ogni volta (anche per quelle dell'editor delle ricette)
+export const campoChiedi = (iniziali, dette) => campoDomande(iniziali, dette);
+export const primaDi = (r, opz) => primaDiPartire(r, opz);
+export const ricettaCon = (r, risposte) => ricettaRisposta(r, risposte);
+export const leScritte = (r, l, STEPS) => scritteDi(r, l, STEPS);
+// una ricetta sul documento aperto
+export const ricettaQui = r => suQuesto(r);
+export const scegliRicetta = () => elencoQui();
+// una cartella tenuta d'occhio
+export const vegliaComincia = r => comincia(r);
+export const vegliaRiga = r => riga(r);
+export const vegliaRiprendi = () => riprendi();
+export const vegliaFerma = id => ferma(id);
 
 /* la finestra: che cosa si ripete, che cosa no e perché, poi i file (scelti o trascinati) o il nome della ricetta.
    ricetta: si apre per salvare */
@@ -226,7 +249,8 @@ export async function altriFile({ ricetta = false } = {}) {
       rifaiSu(l, Object.assign(passi, { nome: Flow.current().name, nomi: nomi.valore() })).catch(e => Errors.show(e));
     };
   // il nome proposto dice i passaggi; se lo si scrive, resta quello
-  let scritto = false;
+  let scritto = false,
+    domande = null;
   const titolo = h('h3', {}),
     testo = h('p', { class: 'muted small', style: { margin: '4px 0 14px' } }),
     nome = h('input', { class: 'input', maxlength: 60, oninput: () => (scritto = true), onkeydown: e => e.key === 'Enter' && salvala() }),
@@ -237,16 +261,25 @@ export async function altriFile({ ricetta = false } = {}) {
       h('label', { style: { display: 'grid', gap: '6px', fontWeight: 600 } }, 'Nome della ricetta', nome),
       parole,
     ),
-    nomi = campoNomi('', stripExt(Flow.current().name), () => (ricetta ? nome.value.trim() : '')),
+    nomi = campoNomi(
+      '',
+      stripExt(Flow.current().name),
+      () => (ricetta ? nome.value.trim() : ''),
+      () => domande?.aggiorna(),
+    ),
+    domandeBox = h('div', {}),
     trascina = IS_TOUCH ? null : h('span', { class: 'muted small', style: { marginRight: 'auto' } }, 'Puoi anche trascinarli qui'),
     inRicetta = h('button', { type: 'button', class: 'btn', onclick: () => (ricetta ? salvala() : modo(true)) }, ic('recipe', 16), h('span'));
+  domande = campoDomande([], () => scritteDi({ nomi: nomi.valore(), fatti: true }, tenuti().map(daTenere), {}));
+  domandeBox.append(domande.el);
   async function salvala() {
     const n = nome.value.trim();
     if (!n) return (nome.focus(), toast('Dai un nome alla ricetta', 'error'));
-    if (inRicetta.disabled) return;
+    const chiedi = domande.valore();
+    if (inRicetta.disabled || !chiedi) return;
     inRicetta.disabled = true;
     try {
-      const r = await salvaRicetta({ name: n, nomi: nomi.valore() }, tenuti().map(daTenere));
+      const r = await salvaRicetta({ name: n, nomi: nomi.valore(), chiedi }, tenuti().map(daTenere));
       m.close();
       toast(`Ricetta «${r.name}» salvata: la trovi in «Ricette», pronta per altri file`);
     } catch (e) {
@@ -262,7 +295,7 @@ export async function altriFile({ ricetta = false } = {}) {
       : ricetta
         ? 'Un altro giorno la applichi ad altri file senza riaprire questo documento. Le scelte restano su questo dispositivo.'
         : `Scegli fino a ${MASSIMO} file: ognuno esce come se l’avessi fatto a mano, con le tue scelte. Il documento aperto e i file scelti non cambiano.`;
-    nomeBox.hidden = !ricetta;
+    nomeBox.hidden = domandeBox.hidden = !ricetta;
     scegli.hidden = ricetta;
     if (trascina) trascina.hidden = ricetta;
     inRicetta.classList.toggle('primary', ricetta);
@@ -282,6 +315,7 @@ export async function altriFile({ ricetta = false } = {}) {
         .join(', ');
       nome.value = t.length > 60 ? t.slice(0, 58).replace(/,?\s*\S*$/, '…') : t;
     }
+    domande.aggiorna();
     parole.hidden = !dette.length;
     parole.textContent = dette.length
       ? `${dette.length === 1 ? 'La parola scelta' : 'Le parole scelte'} in Oscura (${dette
@@ -321,6 +355,7 @@ export async function altriFile({ ricetta = false } = {}) {
         : null,
       nomeBox,
       si.length ? h('div', { style: { marginTop: '16px' } }, nomi.el) : null,
+      domandeBox,
       campo,
       h(
         'div',
