@@ -79,7 +79,8 @@ export async function apriFoglioWord(bytes) {
     return testo.replace(/%\d/, forma === 'decimal' ? n : String.fromCharCode(lettera + n));
   };
   let pagina = 1,
-    quante = 1;
+    quante = 1,
+    ripetendo = false; // i disegni dell'intestazione hanno le misure dal bordo del foglio: li mette la pagina
   const immagine = (dis, st) => h('img', { src: foto.get(tutti(dis, 'blip')[0]?.getAttribute('r:embed')) || '', alt: '', style: st });
   function disegno(dis) {
     const est = tutti(dis, 'extent')[0],
@@ -90,13 +91,31 @@ export async function apriFoglioWord(bytes) {
     if (!ancora) return immagine(dis, misura);
     const [x, y] = ['positionH', 'positionV'].map(n => emu(tutti(ancora, n)[0].textContent)),
       posto = { position: 'absolute', left: px(x), top: px(y), zIndex: ancora.getAttribute('behindDoc') === '1' ? -1 : 1, ...misura },
-      casella = tutti(ancora, 'txbxContent')[0];
+      casella = tutti(ancora, 'txbxContent')[0],
+      forma = figlio(tutti(ancora, 'wsp')[0], 'spPr');
+    if (!casella && forma) {
+      // linea (larga o alta zero) o rettangolo pieno
+      const ln = figlio(forma, 'ln'),
+        spessa = emu(ln?.getAttribute('w') || 0),
+        tinta = n => '#' + tutti(n, 'srgbClr')[0]?.getAttribute('val');
+      if (w && alto) return h('div', { style: { ...posto, background: tinta(forma) } });
+      const meta = v => px(v - Math.max(0.5, spessa) / 2);
+      return h('div', {
+        style: {
+          ...posto,
+          ...(w ? { top: meta(y), height: px(Math.max(0.5, spessa)) } : { left: meta(x), width: px(Math.max(0.5, spessa)) }),
+          background: tinta(ln),
+        },
+      });
+    }
     if (!casella) return immagine(dis, posto);
     const bp = tutti(ancora, 'bodyPr')[0],
       [l, t, r, b] = ['lIns', 'tIns', 'rIns', 'bIns'].map(a => emu(bp.getAttribute(a) || 0)),
       vert = bp.getAttribute('vert'),
       dentro = blocchi(casella);
     if (tutti(ancora, 'ln')[0]?.querySelector('solidFill')) posto.outline = '.75px solid #000';
+    const pieno = [...(tutti(ancora, 'spPr')[0]?.children || [])].find(n => n.localName === 'solidFill');
+    if (pieno) posto.background = '#' + tutti(pieno, 'srgbClr')[0]?.getAttribute('val');
     if (vert === 'horz') return h('div', { style: { ...posto, padding: `${t}px ${r}px ${b}px ${l}px`, whiteSpace: 'nowrap' } }, dentro);
     // testo ruotato: un riquadro coricato (base = altezza della casella), girato attorno a un angolo
     const su = vert === 'vert270';
@@ -145,6 +164,7 @@ export async function apriFoglioWord(bytes) {
       if (c.localName === 't') testo += campo || c.textContent;
       else if (c.localName === 'tab') testo += '\t';
       else if (c.localName === 'br') testo += '\n';
+      else if (ripetendo) continue;
       else if (c.localName === 'drawing') fuori.push(disegno(c));
       else if (c.localName === 'AlternateContent') fuori.push(disegno(tutti(c, 'drawing')[0]));
     }
@@ -160,7 +180,15 @@ export async function apriFoglioWord(bytes) {
       num = figlio(pr, 'numPr'),
       riga = val(sp, 'line'),
       prima = pt(val(ind, 'firstLine')) - pt(val(ind, 'hanging')),
-      sz = val(tutti(pr || p, 'sz')[0]) / 2 || corpoPt;
+      sz = val(tutti(pr || p, 'sz')[0]) / 2 || corpoPt,
+      bordi = figlio(pr, 'pBdr'),
+      ombra = val(figlio(pr, 'shd'), 'fill'),
+      bordo = lato => {
+        const b = figlio(bordi, lato);
+        return b ? { aria: +val(b, 'space') || 0, stile: `${Math.max(0.5, +val(b, 'sz') / 8)}px solid #${val(b, 'color')}` } : { aria: 0, stile: '' };
+      },
+      [sopra, sotto] = [bordo('top'), bordo('bottom')],
+      sporge = bordi || ombra ? pt(val(ind, 'left')) + Math.min(0, prima) : 0; // la linea comincia dove comincia il testo
     const pezzi = figli(p).flatMap(c =>
       c.localName === 'r'
         ? pezzo(c)
@@ -183,7 +211,13 @@ export async function apriFoglioWord(bytes) {
         ...parti[0],
         ...parti.slice(1).map((q, k) => {
           const [verso, dove] = fermate[k],
-            st = { position: 'absolute', left: px(dove), top: px(pt(val(sp, 'before'))), textIndent: 0, whiteSpace: 'nowrap' };
+            st = {
+              position: 'absolute',
+              left: px(dove - sporge),
+              top: px(bordi || ombra ? sopra.aria : pt(val(sp, 'before'))),
+              textIndent: 0,
+              whiteSpace: 'nowrap',
+            };
           return h('span', { style: verso === 'right' ? { ...st, transform: 'translateX(-100%)' } : st }, q);
         }),
       );
@@ -212,6 +246,15 @@ export async function apriFoglioWord(bytes) {
           lineHeight: val(sp, 'lineRule') === 'exact' ? px(pt(riga)) : riga ? 'normal' : interlinea * 1.17,
           fontSize: px(sz),
           ...(fermate.length && { position: 'relative' }),
+          ...((bordi || ombra) && {
+            background: ombra ? '#' + ombra : '',
+            marginTop: px(pt(val(sp, 'before'))),
+            marginLeft: px(sporge),
+            marginRight: px(pt(val(ind, 'right'))),
+            padding: `${sopra.aria}px 0 ${sotto.aria}px ${Math.max(0, -prima)}px`,
+            borderTop: sopra.stile,
+            borderBottom: sotto.stile,
+          }),
         },
       },
       pezzi.length ? pezzi : '\u200b',
@@ -240,7 +283,7 @@ export async function apriFoglioWord(bytes) {
           stile = { background: fondo ? '#' + fondo : '', verticalAlign: val(figlio(cp, 'vAlign')) === 'center' ? 'middle' : val(figlio(cp, 'vAlign')) || '' };
         for (const lato of ['Top', 'Right', 'Bottom', 'Left']) {
           const b = figlio(bordi, lato.toLowerCase());
-          if (val(b) === 'single') stile['border' + lato] = `${Math.max(0.5, +val(b, 'sz') / 8)}px solid #000`;
+          if (val(b) === 'single') stile['border' + lato] = `${Math.max(0.5, +val(b, 'sz') / 8)}px solid #${val(b, 'color')}`;
         }
         const td = h('td', { colSpan: largo, style: stile }, blocchi(tc));
         if (unita) aperte.set(qui, td);
@@ -300,15 +343,20 @@ export async function apriFoglioWord(bytes) {
   chiudiSezione(sezione);
   quante = gruppi.length;
   const prima = +(val(figlio(primaSezione, 'pgNumType'), 'start') || 1);
-  const ripetuto = (x, lato, W, M) =>
-    x &&
-    h(
+  const ripetuto = (x, lato, W, M) => {
+    if (!x) return null;
+    ripetendo = true;
+    const righe = blocchi(x.documentElement);
+    ripetendo = false;
+    return h(
       'div',
       {
         style: { position: 'absolute', [lato]: px(pt(val(margini, lato === 'top' ? 'header' : 'footer'))), left: px(M.left), width: px(W - M.left - M.right) },
       },
-      blocchi(x.documentElement),
+      righe,
     );
+  };
+  const disegni = x => (x ? tutti(x, 'AlternateContent').map(a => disegno(tutti(a, 'drawing')[0])) : []);
   return {
     W,
     H,
@@ -332,7 +380,7 @@ export async function apriFoglioWord(bytes) {
           },
         },
         // prima pagina diversa (titlePg): intestazione e piè di pagina cominciano dalla seconda
-        ...(i || !primaDiversa ? [ripetuto(testa, 'top', W, M), ripetuto(piede, 'bottom', W, M)] : []),
+        ...(i || !primaDiversa ? [...disegni(testa), ripetuto(testa, 'top', W, M), ripetuto(piede, 'bottom', W, M)] : []),
         g.flatMap(c => (c.localName === 'tbl' ? tabella(c) : paragrafo(c))),
       );
     }),
