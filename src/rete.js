@@ -559,6 +559,7 @@ const Ponte = (() => {
   };
 })();
 let modo = 'servizio'; // 'servizio' (sul sito) oppure 'ponte' (servizi pubblici, senza database)
+export const colPonte = () => modo === 'ponte'; // il ponte non conserva la posta: chi è chiuso in quel momento la perde
 
 async function sonda() {
   try {
@@ -686,18 +687,16 @@ export const nuovoPc = () => new RTCPeerConnection({ iceServers: [] }); // solo 
 export const canale = pc => pc.createDataChannel('file360', { negotiated: true, id: 0, ordered: true });
 // gli indirizzi a cui il computer si raggiunge. Il browser spesso non dice mai «finito»: si aspettavano sempre 3 secondi.
 // quiete: ms senza indirizzi nuovi, dopo il primo, che bastano per partire (le schede di rete rispondono in pochi ms)
-export const raccogli = (pc, quiete = 0) =>
+export const raccogli = (pc, quiete = 300) =>
   new Promise(r => {
     if (pc.iceGatheringState === 'complete') return r();
-    if (quiete) {
-      let t;
-      const dopo = () => {
-        clearTimeout(t);
-        t = setTimeout(r, quiete);
-      };
-      pc.addEventListener('icecandidate', dopo);
-      if (/^a=candidate:/m.test(pc.localDescription?.sdp || '')) dopo();
-    }
+    let t;
+    const dopo = () => {
+      clearTimeout(t);
+      t = setTimeout(r, quiete);
+    };
+    pc.addEventListener('icecandidate', dopo);
+    if (/^a=candidate:/m.test(pc.localDescription?.sdp || '')) dopo();
     const f = () => {
       if (pc.iceGatheringState === 'complete') {
         pc.removeEventListener('icegatheringstatechange', f);
@@ -837,8 +836,9 @@ async function posta(m, da, t) {
     n = (m.files || []).length;
   const cosa = n === 1 ? `«${String(m.files[0].n).slice(0, 60)}»` : `${n} file`;
   await storia();
-  const mid = String(m.id || m.s).slice(0, 24),
-    prima = STORIA.find(x => x.id === mid && x.dir === 'in' && x.da === da);
+  const mid = String(m.id || m.s).slice(0, 24);
+  if (RICHIESTE.get(mid)?.m.s === m.s) return; // la stessa offerta rimandata: la domanda è già a schermo
+  const prima = STORIA.find(x => x.id === mid && x.dir === 'in' && x.da === da);
   if (prima) {
     if ((prima.files || []).length && prima.files.every(f => f.stato === 'arrivato')) {
       // già arrivati: chi manda non ha avuto la conferma. Gliela si ridà, senza riceverli un'altra volta
