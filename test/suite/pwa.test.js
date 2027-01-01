@@ -52,7 +52,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await Promise.all(['modificare-pdf', 'pdf-in-word', 'proteggere-pdf-password', 'oscurare-pdf'].map(async slug => {
       const c2 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), p2 = await c2.newPage(), err = [];
       p2.on('pageerror', e => err.push(e.message));
-      await p2.addInitScript(() => { window.requestIdleCallback = () => 0; }); // niente momenti liberi: il sottofondo non avanza da solo
+      await p2.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; }); // il sottofondo non avanza da solo
       await p2.goto(base + slug + '/'); await p2.waitForSelector('#main .tool:not([data-arriva]) .dz-input', { state: 'attached' });
       await p2.locator('#main .dz-input').first().setInputFiles(fx('contratto.pdf')); await p2.waitForSelector('#main .ws', { timeout: 60000 });
       const s = await p2.evaluate(() => file360.carica.stato());
@@ -60,6 +60,19 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       await c2.close();
     }));
     ok(!lenti.length, lenti.join(' | '));
+  });
+  await step('anche il lavoro si fa senza aspettare il codice degli altri strumenti: Comprimi e PDF in Word danno il risultato', async () => {
+    await Promise.all([['comprimere-pdf', 'pesante.pdf'], ['pdf-in-word', 'contratto.pdf']].map(async ([slug, file]) => {
+      const c2 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), p2 = await c2.newPage(), err = [];
+      p2.on('pageerror', e => err.push(e.message));
+      await p2.addInitScript(() => { window.FILE360_SENZA_SOTTOFONDO = true; });
+      await p2.goto(base + slug + '/'); await p2.waitForSelector('#main .tool:not([data-arriva]) .dz-input', { state: 'attached' });
+      await p2.locator('#main .dz-input').first().setInputFiles(fx(file)); await p2.waitForSelector('#main .ws', { timeout: 60000 });
+      await p2.locator('.tool .btn-run:not([disabled])').last().click();
+      await finche(p2, () => !!document.querySelector('.modal.res') || (!document.querySelector('.scrim.busy') && file360.Flow.state().n > 1), null, { timeout: 60000 });
+      const s = await p2.evaluate(() => file360.carica.stato()); await c2.close();
+      ok(!err.length && s.sottofondo && s.pronti < s.sottofondo * 0.7, `${slug}: ${s.pronti} moduli su ${s.sottofondo} ${err.join(' ')}`);
+    }));
   });
   await step('scheda toccata dalla home con il codice fermo in rete: prima la cornice, poi il riquadro del file senza aspettarlo', async () => {
     const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p2 = await c2.newPage();

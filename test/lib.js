@@ -54,11 +54,14 @@ const OPEN = [];
 async function closeAll() { const l = OPEN.splice(0); await Promise.all(l.map(c => c.close().catch(() => { }))); }
 async function open(browser, view = 'desk1440', scheme = 'light', extra = {}) {
   const { defaultBrowserType, ...opts } = VIEW[view];
-  const { ocr, ...ex2 } = extra; const ctx = await browser.newContext({ ...opts, colorScheme: scheme, acceptDownloads: true, ...ex2 });
+  const { ocr, logo, ...ex2 } = extra; const ctx = await browser.newContext({ ...opts, colorScheme: scheme, acceptDownloads: true, ...ex2 });
   OPEN.push(ctx);
   // i servizi MQTT pubblici (presentazione dei telefoni, ponte della rete) non si raggiungono dalle prove: nessuno, salvo
   // chi ne imposta uno locale (le prove di «Dal telefono» e della rete in modalità ponte)
   await ctx.addInitScript(() => { if (!('FILE360_RETE_PONTI' in window)) window.FILE360_RETE_PONTI = []; });
+  // il logo che gira da solo, disegnato dal processore (qui non c'è scheda grafica), occupava tre quarti di un processore per ogni pagina aperta:
+  // nelle prove sta fermo, salvo in quelle che lo guardano ({ logo: true })
+  if (!logo) await ctx.addInitScript(() => { const s = new CSSStyleSheet(); s.replaceSync('.logo-live *{animation-play-state:paused!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
   if (extra.ocr !== false) await routeOcr(ctx);
   const page = await ctx.newPage();
   page.errs = [];

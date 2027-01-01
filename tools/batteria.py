@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Batteria prima di ogni pubblicazione: build, suite, banchi, stress, revisione — le stesse prove di sempre, in parallelo.
 
-Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--senza-base] [--mirata prova …]
+Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--senza-base] [--da-capo] [--mirata prova …]
       (di solito attraverso  bash tools/batteria.sh …)
 
 - Completa (predefinita): tutte le prove. Si fa una volta, alla fine, prima di pubblicare.
@@ -16,15 +16,21 @@ Uso:  python3 tools/batteria.py [cartella dei log] [--paralleli N] [--senza-base
   riferimento fisso. Così il rosso resta solo per un peggioramento vero, anche su una macchina lenta. PERF_BASE=… usa una
   base già pronta; --senza-base torna alle soglie fisse (e la base non serve quando il ramo è main stesso).
 
+- Riprende da sola (1/1/2027): ogni prova verde si segna con l'impronta di codice, prove e strumenti. Se la macchina si ferma, o una prova
+  è rossa e si rilancia senza aver toccato niente, le verdi non si rifanno: girano solo le altre. Cambia un file e si riparte
+  da capo (non contano le note di versione e i documenti: dopo «note.js pronta» le prove restano valide, tranne
+  quelle delle note). --da-capo rifà tutto.
+
 Come resta affidabile pur andando in parallelo:
 - ogni prova gira com'è (stesso comando, stessi tempi massimi); la suite ui è divisa in parti (PARTE=k/n) che
   insieme fanno tutte le sue prove; le prove con un server locale usano porte in intervalli separati;
-- una prova che fallisce mentre le altre girano viene rifatta da sola, alla fine. Se da sola è verde lo si scrive
+- una prova che fallisce mentre le altre girano viene rifatta da sola, alla fine (nelle suite che accettano un nome, solo i
+  passi caduti: gli altri erano già verdi). Se da sola è verde lo si scrive
   («verde solo da sola»: lentezza dovuta al carico, non un errore del prodotto); se fallisce ancora la batteria è rossa.
 - le prove di tempi (DA_SOLE: perf, rete_stress, spazio-tempi) girano sempre da sole, dopo le altre: in parallelo cadevano per il carico.
 Ultima riga: «BATTERIA VERDE…» oppure «BATTERIA ROSSA: <prove fallite>». Esce con 0 solo se è tutto verde.
 """
-import json, os, re, signal, subprocess, sys, time, pathlib, threading
+import hashlib, json, os, re, signal, subprocess, sys, time, pathlib, threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -37,6 +43,10 @@ CATENA = {'rete': 'rete', 'ponte': 'rete', 'rete_stress': 'rete', 'compiti': 're
 # prove di tempi (soglie in millisecondi): con le altre in corso misurano il carico della macchina, non il prodotto, e
 # cadevano sempre per poi passare da sole; girano da sole, subito dopo le altre
 DA_SOLE = {'perf', 'rete_stress', 'spazio-tempi'}
+VERDI = TEMPI.with_name('file360-batteria-verdi.json')   # {impronta: {prova: secondi}}: da dove riprendere
+# suite che accettano un pezzo del nome di un passo: se cadono a macchina carica si rifanno solo i passi caduti
+CON_NOME = {'spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'matita', 'raccogli', 'pro'}
+DELLE_NOTE = {'novita', 'scoperta'}   # leggono le note di versione: la loro impronta le comprende
 PARTI_SPORCO = 3   # testo_sporco: 310 prove indipendenti, divise in parti come ui
 SUITE = ['spazio', 'fusione', 'passaggi', 'rifatti', 'altrifile', 'commenti', 'raccogli', 'matita', 'pro', 'novita', 'scoperta', 'csp', 'pwa', 'search', 'rete', 'compiti', 'chat', 'perf', 'scene', 'segnala', 'schermo', 'firme', 'zip', 'apri', 'installa', 'cartella', 'tastodestro', 'finestre']
 BANCHI = ['vendite_bench', 'incassi_autentica_bench', 'rilevaai_bench', 'leggicontratto_bench', 'daticontratto_bench', 'seconda_bench']
@@ -88,6 +98,49 @@ def esegui(nome, cmd, env, limite, cerca, out, suffisso=''):
     return verde, time.time() - t0, rc
 
 
+def impronta(con_note=False):
+    """Codice, prove e strumenti così come sono sul disco (anche non ancora nel commit)."""
+    nomi = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True, check=True).stdout.split('\0')
+    h = hashlib.sha256(json.dumps([os.environ.get(k, '') for k in ('SENZA_SOTTOFONDO', 'OFFICINA')]).encode())
+    for n in sorted(set(nomi)):
+        if not n or n.endswith('.md') or n.startswith(('docs/', '.github/')) or (n.startswith('src/note/') and not con_note): continue
+        f = ROOT / n
+        if f.is_file(): h.update(n.encode() + b'\0' + hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()[:20]
+
+
+class Verdi:
+    """Le prove già verdi con questa stessa impronta. Si scrive a ogni verde: se la macchina si ferma non si perde niente."""
+    def __init__(self, da_capo):
+        self.senza, self.con = impronta(), impronta(True)
+        try: self.tutte = json.loads(VERDI.read_text())
+        except (OSError, ValueError): self.tutte = {}
+        if da_capo: self.tutte.pop(self.senza, None); self.tutte.pop(self.con, None)
+        self.blocco = threading.Lock()
+    def chiave(self, nome): return self.con if nome in DELLE_NOTE else self.senza
+    # i tempi confrontati con main valgono finché main è quello
+    def nome(self, prova):
+        if prova not in ('perf', 'misure'): return prova
+        return prova + '@' + subprocess.run(['git', 'rev-parse', '--short=12', 'origin/main'], capture_output=True, text=True).stdout.strip()
+    def secondi(self, nome): return self.tutte.get(self.chiave(nome), {}).get(self.nome(nome))
+    def segna(self, nome, secondi):
+        with self.blocco:
+            k = self.chiave(nome); d = self.tutte.pop(k, {}); d[self.nome(nome)] = round(secondi, 1); self.tutte[k] = d   # (in fondo: la più recente)
+            self.tutte = dict(list(self.tutte.items())[-12:])
+            try:
+                VERDI.parent.mkdir(parents=True, exist_ok=True); tmp = VERDI.with_suffix('.tmp'); tmp.write_text(json.dumps(self.tutte)); tmp.replace(VERDI)
+            except OSError: pass
+
+
+def passi_caduti(nome, log):
+    """I nomi dei passi caduti di una suite che si può rifare per nome; [] se non si sa (si rifà tutta)."""
+    if nome not in CON_NOME and not nome.startswith('ui-'): return []
+    t = log.read_text('utf-8', 'replace')
+    if not re.search(r'prove fallite|FALLITI', t): return []   # interrotta a metà: non si sa che cosa manca
+    nomi = [m.strip() for m in re.findall(r'^  ✗ (.+)$', t, re.M)]
+    return nomi if 0 < len(nomi) <= 4 else []
+
+
 def sequenze_vietate():
     """Dentro i <script> eseguibili non devono comparire «<!--» né «</script» (solo la chiusura del tag stesso)."""
     cattivi = []
@@ -127,10 +180,11 @@ def durata(s): return f'{int(s // 60)} min {int(s % 60):02d} s' if s >= 60 else 
 
 def main():
     a = sys.argv[1:]
-    out = pathlib.Path('/tmp/batteria'); paralleli = 3; parti_ui = 4; mirate = None; con_base = True
+    out = pathlib.Path('/tmp/batteria'); paralleli = 4; parti_ui = 4; mirate = None; con_base = True; da_capo = False
     while a:
         x = a.pop(0)
         if x == '--senza-base': con_base = False
+        elif x == '--da-capo': da_capo = True
         elif x == '--paralleli': paralleli = max(1, int(a.pop(0)))
         elif x == '--parti-ui': parti_ui = max(1, int(a.pop(0)))
         elif x == '--mirata': mirate, a = a, []
@@ -138,6 +192,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     rosse, sole, tempi = [], [], {}
+    verdi = Verdi(da_capo)
     t_inizio = time.time()
 
     # 0. dati della mappa stradale (fuori da git, fase 4.3): si scaricano solo la prima volta, poi solo se cambiano
@@ -191,44 +246,68 @@ def main():
         sito_base = prepara_base(out)
         riga(f'✓ base di confronto: main compilato in {pathlib.Path(sito_base).parent}' if sito_base else '· base di confronto: nessuna (il ramo è main, o main non si compila: log in base.log), soglie fisse')
         if sito_base and 'PERF_BASE' not in os.environ: os.environ['PERF_BASE'] = str(pathlib.Path(sito_base).parent / 'file360.html')
+    # 1c. riprendere: le prove già verdi con la stessa impronta non si rifanno
+    gia = [p for p in elenco if verdi.secondi(p[0]) is not None and not any(m.startswith('ui:') for m in (mirate or []))]
+    if gia:
+        elenco_da_fare = [p for p in elenco if p not in gia]
+        riga(f'= già verdi, niente è cambiato da allora: {", ".join(p[0] for p in gia)}')
+    else: elenco_da_fare = elenco
     try: prima = json.loads(TEMPI.read_text())
     except Exception: prima = {}
     stima = lambda p: prima.get(p[0], 900 if p[0].startswith('ui-') else 1300 / PARTI_SPORCO if p[0].startswith('testo_sporco-') else 60)
     catene = {}
-    for p in elenco:
+    for p in elenco_da_fare:
         if p[0] not in DA_SOLE: catene.setdefault(CATENA.get(p[0], p[0]), []).append(p)   # le prove di una catena vanno una dopo l'altra
     cadute = []
+    con_filtro_ui = any(m.startswith('ui:') for m in (mirate or []))
+    def verde(nome, s):
+        if not (con_filtro_ui and nome.startswith('ui-')): verdi.segna(nome, s)   # (una parte di ui con il filtro non le ha fatte tutte)
     def catena(ps):
         for p in ps:
             v, s, rc = esegui(*p, out); tempi[p[0]] = s
-            if v: riga(f'✓ {p[0]}  ({durata(s)})')
+            if v: verde(p[0], s); riga(f'✓ {p[0]}  ({durata(s)})')
             else: riga(f'… {p[0]} non è passata con le altre in corso ({durata(s)}, uscita {rc}): la rifaccio da sola alla fine'); cadute.append(p)
     with ThreadPoolExecutor(paralleli) as pool:
         for f in as_completed([pool.submit(catena, ps) for ps in sorted(catene.values(), key=lambda ps: -sum(map(stima, ps)))]): f.result()
 
     # 2b. le prove di tempi, da sole (se cadono si rifanno una volta, come le altre)
-    for p in [p for p in elenco if p[0] in DA_SOLE]:
+    for p in [p for p in elenco_da_fare if p[0] in DA_SOLE]:
         v, s, rc = esegui(*p, out); tempi[p[0]] = s
-        if v: riga(f'✓ {p[0]}  ({durata(s)}, da sola: prova di tempi)')
+        if v: verde(p[0], s); riga(f'✓ {p[0]}  ({durata(s)}, da sola: prova di tempi)')
         else: riga(f'… {p[0]} non è passata da sola ({durata(s)}, uscita {rc}): la rifaccio alla fine'); cadute.append(p)
 
     # 3. ciò che è caduto si rifà da solo, senza altre prove in corso
     for p in cadute:
-        (out / f'{p[0]}.log').rename(out / f'{p[0]}.in-parallelo.log')
-        v, s, rc = esegui(*p, out)
-        if v: sole.append(p[0]); riga(f'✓ {p[0]}  ({durata(s)}, da sola: con le altre in corso era fallita, log in {out}/{p[0]}.in-parallelo.log)')
+        log, prima_log = out / f'{p[0]}.log', out / f'{p[0]}.in-parallelo.log'
+        log.rename(prima_log)
+        passi = passi_caduti(p[0], prima_log)
+        if passi:   # solo i passi caduti, per nome (la parte di ui non serve: il nome basta)
+            v, s, rc, testo = True, 0, 0, ''
+            for n in passi:
+                v1, s1, rc1 = esegui(p[0], [*p[1][:2], n], {k: x for k, x in p[2].items() if k != 'PARTE'}, p[3], p[4], out)
+                corpo = log.read_text('utf-8', 'replace'); testo += corpo
+                v1 = v1 and '  ✓ ' in corpo   # il nome deve aver trovato il suo passo
+                v, s, rc = v and v1, s + s1, rc or rc1
+            # il log della prova: i passi già verdi e quelli rifatti (il conteggio di ui li legge qui)
+            log.write_text('\n'.join(r for r in prima_log.read_text('utf-8', 'replace').split('\n') if r.startswith('  ✓ ')) + '\n' + testo)
+        else: v, s, rc = esegui(*p, out)
+        if v: verde(p[0], s); sole.append(p[0]); riga(f'✓ {p[0]}  ({durata(s)}, da sola: con le altre in corso era fallita, log in {out}/{p[0]}.in-parallelo.log)')
         else: rosse.append(p[0]); riga(f'✗ {p[0]} (uscita {rc} anche da sola, log in {out}/{p[0]}.log)')
 
     # 3b. il banco di misura nel browser (tempi, memoria, primo tocco): da solo, a macchina ferma, altrimenti i tempi
     #     misurerebbero il carico delle altre prove e non il prodotto
     if misure:
-        cmd = ['node', 'test/misure/misura.js', '--giri', '3', '--controlla'] + (['--base', sito_base] if sito_base else [])
-        v, s, rc = esegui('misure', cmd, {}, 4800 if sito_base else 2400, None, out)
-        tempi['misure'] = s
+        # con la base: un giro per tutti, e altri due solo dove una misura si avvicina al limite
+        cmd = ['node', 'test/misure/misura.js', '--controlla'] + (['--giri', '1', '--dubbi', '2', '--base', sito_base] if sito_base else ['--giri', '3'])
+        if verdi.secondi('misure') is not None and mirate is None: v, s, rc = True, 0, 0
+        else: v, s, rc = esegui('misure', cmd, {}, 4800 if sito_base else 2400, None, out); tempi['misure'] = s
+        if v and s: verdi.segna('misure', s)
         riga(f'✓ misure  ({durata(s)})' if v else f'✗ misure: peggiorate oltre la tolleranza (log in {out}/misure.log)'); rosse += [] if v else ['misure']
 
     # 4. le parti di ui insieme devono aver fatto tutte le sue prove (o almeno una, col filtro): niente buchi
+    # (le parti già verdi in un giro precedente possono aver scritto in un'altra cartella: contano solo se ci sono tutte qui)
     log_ui = [out / f'{n}.log' for n, *_ in elenco if n.startswith('ui-')]
+    if not all(l.exists() for l in log_ui): log_ui = []
     if log_ui:
         fatte = sum(len(re.findall(r'^  ✓ ', l.read_text('utf-8', 'replace'), re.M)) for l in log_ui)
         attese = len(re.findall(r'^test\(', pathlib.Path('test/suite/ui.test.js').read_text('utf-8'), re.M))
@@ -239,14 +318,14 @@ def main():
 
     # le parti di testo_sporco insieme devono aver fatto tutte le prove
     log_sp = [out / f'{n}.log' for n, *_ in elenco if n.startswith('testo_sporco-')]
-    if log_sp and not any(r.startswith('testo_sporco-') for r in rosse):
+    if log_sp and all(l.exists() for l in log_sp) and not any(r.startswith('testo_sporco-') for r in rosse):
         conti = [re.search(r'^(\d+) prove su (\d+)', l.read_text('utf-8', 'replace'), re.M) for l in log_sp]
         fatte, attese = sum(int(m[1]) for m in conti if m), {int(m[2]) for m in conti if m}
         if None in conti or len(attese) != 1 or fatte != attese.pop():
             rosse.append('testo_sporco-conteggio'); riga(f'✗ testo_sporco: le parti non coprono tutte le prove ({fatte})')
         else: riga(f'✓ testo_sporco: {fatte} prove in {len(log_sp)} parti')
 
-    if mirate is None:
+    if mirate is None and not gia:
         try: TEMPI.parent.mkdir(parents=True, exist_ok=True); TEMPI.write_text(json.dumps(tempi))
         except OSError: pass
     tot = durata(time.time() - t_inizio)

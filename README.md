@@ -40,6 +40,10 @@ bash tools/batteria.sh /tmp/batteria      # batteria completa (prima di ogni pub
 bash tools/batteria.sh /tmp/batteria --mirata ui:Privacy misure   # solo le prove indicate
 ```
 
+La batteria riprende da sola: se la macchina si ferma, o una prova è rossa, lo stesso comando rifà solo le prove che non sono già
+verdi con lo stesso codice. `--da-capo` le rifà tutte. `SENZA_SOTTOFONDO=1 node test/suite/pro.test.js` tiene fermo il codice che
+arriva in sottofondo: mostra se a uno strumento manca un modulo che dovrebbe chiedere da sé.
+
 ```bash
 node test/misure/misura.js                # banco di misura: tabella con valore, riferimento e obiettivo
 ```
