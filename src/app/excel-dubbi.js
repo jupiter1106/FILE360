@@ -15,7 +15,9 @@ export function dubbiDellaPagina(tabelle, righe, p) {
     [
       ...celle.map(l => ({
         bbox: l.bbox,
-        words: l.words.filter(w => !w.mark).map(w => ({ text: w.t, confidence: w.conf, altra: w.altra, bbox: { x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1 } })),
+        words: l.words
+          .filter(w => !w.mark)
+          .map(({ t, conf, altra, letture, dubbia, x0, y0, x1, y1 }) => ({ text: t, confidence: conf, altra, letture, dubbia, bbox: { x0, y0, x1, y1 } })),
       })),
       ...righe.map(l => ({ ...l, words: (l.words || []).filter(w => w.bbox && !tabelle.some(t => dentro(w.bbox, t))) })),
     ].filter(l => l.words.length && l.bbox),

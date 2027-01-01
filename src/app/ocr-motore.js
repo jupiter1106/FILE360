@@ -7,6 +7,7 @@ import { Tesseract, disponibile, librerie, pdfjsLib } from './librerie.js';
 import { colonnaRiga, ordinaColonne, rileggiMeta, separaColonne, trovaColonne } from './ocr-colonne.js';
 import { sistemaNumeri } from './ocr-dubbi.js';
 import { OCRLayout, sorgenteOCRLayout } from './ocr-layout.js';
+import { quasiIlleggibile } from './ocr-pagina.js';
 import { OCRPrep, makeOCRPrep } from './ocr-preparazione.js';
 import { prestito } from './ocr-prestito.js';
 import { OCRFix, OCRRegions } from './ocr-regioni.js';
@@ -1023,6 +1024,7 @@ async function ocrRecognizeCore(
     if (r.tolte.size) data.words = (data.words || []).filter(w => !r.tolte.has(w));
     if (r.cambiati) data.text = OCRFix.pageText(data.lines);
   }
+  data.illeggibile = quasiIlleggibile(data.lines || []);
   // il testo dei riquadri ruotati, in coda alla pagina (nell'ordine di lettura)
   const rotText = (data.regions || [])
     .filter(g => g.type === 'rotated' && g.lines)

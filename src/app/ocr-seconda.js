@@ -1,7 +1,25 @@
 import { parallelSlots } from './attrezzi-pdf.js';
 import { IS_SITE, SITE_BASE } from './fondamenta.js';
 import { Busy } from './lavori.js';
-import { allinea, diverse, scegliLettura, tratti } from './ocr-seconda-scelta.js';
+import { numeriDubbi } from './ocr-dubbi.js';
+import { ibanDubbi, ibanRiletto } from './ocr-iban.js';
+import {
+  MODI,
+  accordo,
+  casellaDelTratto,
+  casellaStretta,
+  confermata,
+  dateInFila,
+  importiDaRileggere,
+  mesiFuori,
+  mettiImporto,
+  proponibile,
+  ritaglioCasella,
+  scegliImporto,
+  segniPersi,
+  stessoSegno,
+} from './ocr-importi.js';
+import { allinea, diverse, pezziRiga, scegliLettura, tratti } from './ocr-seconda-scelta.js';
 /* file360 · Seconda lettura dell'OCR (2.46): le righe con parole incerte (fax, scansioni sgranate, cifre rovinate) si
    rileggono con un secondo motore, diverso dal primo, e si tiene la lettura migliore parola per parola.
    Solo sul sito: motore e modello (circa 9 MB) stanno in /tess/seconda-1/, si scaricano la prima volta che servono e poi
@@ -83,53 +101,201 @@ function ritaglia(img, ws) {
 }
 
 const LARGHEZZA = 30000; // quanto si rilegge al massimo in una pagina (punti, con le righe alte 48): 4-8 secondi
+const lungo = r => (r.w * 48) / r.h;
 
-/* rilegge le parole incerte di una pagina e corregge data.lines sul posto. img = la pagina preparata, in grigi.
-   Restituisce quante parole sono cambiate (null: seconda lettura non disponibile o non necessaria). */
-export async function secondaLettura(img, data, { isWord, log = [], page = 0 } = {}) {
-  if (!IS_SITE || Date.now() < riprova || typeof OffscreenCanvas === 'undefined' || navigator.connection?.saveData) return null;
-  // le meno sicure per prime, fino alla larghezza massima
+// ogni lavoratore libero prende il prossimo della coda
+const aTurno = (miei, coda, fai) =>
+  Promise.all(
+    miei.map(async o => {
+      for (let x; (x = coda.shift());) {
+        Busy.check();
+        await fai(o, x);
+      }
+    }),
+  );
+const letto = (o, r) =>
+  Busy.until(chiedi(o, r)).then(cs => ({
+    t: cs
+      .map(c => c[0])
+      .join('')
+      .trim(),
+    p: cs.length ? Math.min(...cs.map(c => c[1])) : 0,
+  }));
+
+// un tratto con parole incerte, riletto insieme alle vicine: torna quante parole cambiano
+async function rileggiTratto(o, { ws, r }, { isWord, log, page }) {
+  const cs = await Busy.until(chiedi(o, r));
+  if (!cs.length) return 0;
+  let n = 0;
+  const altre = allinea(
+    ws.map(w => w.text.trim()),
+    cs,
+  );
+  ws.forEach((w, k) => {
+    if (w.letture) return;
+    const { t, p } = altre[k],
+      prima = w.text.trim(),
+      tenuta = scegliLettura(prima, w.confidence ?? 0, t, p, isWord);
+    if (tenuta != null) {
+      log.push({ page, from: prima, to: tenuta });
+      w.text = tenuta;
+      // resta sotto la soglia delle parole certe: chi rivede il testo la trova fra quelle da controllare
+      w.confidence = Math.min(89, Math.round(p * 100));
+      n++;
+    } else if (t === prima && p >= 0.9) w.confidence = Math.max(w.confidence ?? 0, 90); // due motori diversi, stessa parola
+    // un numero letto in due modi: si ricorda anche l'altra lettura, da mostrare a chi rivede (ocr-dubbi.js)
+    if (t && !/\s/.test(t) && /\d/.test(w.text + t) && diverse(w.text, t)) w.altra = t;
+  });
+  return n;
+}
+
+/* le colonne di importi e di date, una casella alla volta (ocr-importi.js): una lettura se dice come la prima, sennò da due a cinque */
+async function rileggiImporti(miei, img, data, { log, page }) {
+  let resto = LARGHEZZA * 1.5;
+  const scelte = [],
+    coda = importiDaRileggere(img, data.lines);
+  await aTurno(miei, coda, async (o, k) => {
+    const rileggi = async (sfoca, stretta) => {
+      const r = ritaglioCasella(img, k, sfoca, stretta);
+      resto -= r ? lungo(r) : 0;
+      return r ? letto(o, r) : { t: '', p: 0 };
+    };
+    if (resto < 0) return;
+    const lette = [await rileggi(...MODI[0])];
+    if (confermata(k, lette[0])) {
+      k.ws[0].confidence = Math.max(90, k.ws[0].confidence ?? 0);
+      k.ws[0].letture = [];
+      return;
+    }
+    let s;
+    for (const m of MODI.slice(1)) {
+      lette.push(await rileggi(...m));
+      s = scegliImporto(k, lette);
+      if (s ? !s.dubbia : k.fuori) break; // sopra e sotto la colonna c'è spesso altro testo
+    }
+    if (s) scelte.push([k, s]);
+  });
+  segniPersi(scelte);
+  dateInFila(scelte);
+  mesiFuori(scelte);
+  let n = 0;
+  for (const [k, s] of scelte) {
+    const prima = k.ws.map(w => w.text.trim()).join(' '),
+      { tolte, messa } = mettiImporto(data.lines, k, s);
+    if (!messa) continue;
+    if (!k.ws.length) data.words?.push(messa);
+    togli(data, tolte);
+    if (prima !== s.testo) log.push({ page, from: prima, to: messa.text }) && n++;
+  }
+  return n;
+}
+const togli = (data, tolte) => tolte.length && data.words && (data.words = data.words.filter(w => !tolte.includes(w)));
+
+/* gli IBAN che non tornano, riletti interi finché una lettura passa i due controlli */
+const pezziDi = data => data.lines.flatMap(l => pezziRiga(l.words || []));
+// la prima parola prende il testo nuovo e il posto di tutte, le altre escono
+function unisci(data, ws, nuova) {
+  const [w, ...tolte] = ws;
+  Object.assign(w, nuova, { bbox: { ...w.bbox, x1: Math.max(...ws.map(x => x.bbox.x1)) } });
+  delete w.altra;
+  for (const l of data.lines)
+    if (l.words?.some(x => ws.includes(x))) {
+      l.words = l.words.filter(x => !tolte.includes(x));
+      l.text = l.words.map(x => x.text).join(' ');
+    }
+  togli(data, tolte);
+}
+async function rileggiIban(miei, img, data, { log, page }) {
+  let n = 0;
+  const coda = ibanDubbi(pezziDi(data)).dubbi.slice(0, 12);
+  await aTurno(miei, coda, async (o, { ws }) => {
+    const prima = ws.map(w => w.text.trim()).join(' '),
+      k = casellaDelTratto(ws, Math.max(0, 27 - prima.replace(/\W/g, '').length)),
+      lette = [];
+    let giusto = null;
+    for (const [sfoca, stretta] of MODI) {
+      const r = ritaglioCasella(img, k, sfoca, stretta);
+      if (!r) return;
+      lette.push((await letto(o, r)).t);
+      if ((giusto = ibanRiletto(lette, ws))) break;
+    }
+    if (!giusto) return;
+    unisci(data, ws, { text: giusto, confidence: 90, letture: [] });
+    log.push({ page, from: prima, to: giusto });
+    n++;
+  });
+  return n;
+}
+
+/* i numeri ancora dubbi, riletti in tutti i modi: se quattro letture su cinque concordano vale quella, se sono tre si propone a chi
+   rivede, se dicono ciò che c'era già il dubbio è tolto */
+const IN_FORMA = /^[+-]?\d{1,3}(\.\d{3})*,\d{2}-?$|^(0[1-9]|[12]\d|3[01])([/.])(0[1-9]|1[0-2])\2(19|20)\d{2}$/;
+async function rileggiDubbi(miei, img, data, { isWord, log, page }) {
+  let n = 0;
+  const parole = data.lines.flatMap(l => l.words || []),
+    sigle = new Set(parole.filter(w => w.confidence > 89 && /^\p{Lu}{2,4}$/u.test(w.text)).map(w => w.text)),
+    segni = parole.map(w => w.text.match(/^\d\d([/.-])\d\d\1\d{4}$/)?.[1]).filter(Boolean),
+    fra = ['/', '.', '-'].sort((a, b) => segni.filter(x => x === b).length - segni.filter(x => x === a).length)[0];
+  const coda = numeriDubbi(pezziDi(data))
+    .filter(d => d.perche !== 'controllo' && !d.ws.some(w => w.letture))
+    .slice(0, 40);
+  await aTurno(miei, coda, async (o, { ws }) => {
+    const prima = ws.map(w => w.text.trim()).join(' '),
+      k = casellaStretta(ws),
+      lette = [];
+    for (const [sfoca, stretta] of MODI) {
+      const r = ritaglioCasella(img, k, sfoca, stretta);
+      if (!r) return;
+      lette.push(await letto(o, r));
+    }
+    const s = accordo(lette),
+      [w] = ws;
+    if (!s) {
+      // cinque letture e nessun accordo: si segnala senza proporre
+      if (w.altra) ((w.dubbia = true), delete w.altra);
+    } else if (stessoSegno(s.testo, prima) && ws.length === 1) {
+      w.letture = [];
+      delete w.altra;
+    } else if (IN_FORMA.test(s.testo) && (s.voti > 3 || stessoSegno(s.testo, prima))) {
+      unisci(data, ws, { text: s.testo, confidence: 89, letture: [] });
+      log.push({ page, from: prima, to: s.testo });
+      n++;
+    } else if (ws.length === 1) {
+      w.altra = proponibile(s.testo, prima, { isWord, sigle, fra, voti: s.voti });
+      w.dubbia = true;
+    }
+  });
+  return n;
+}
+
+// le parole incerte che restano, con le vicine: le meno sicure per prime, fino alla larghezza massima
+function codaTratti(img, data) {
   const peggio = ws => Math.min(...ws.map(w => w.confidence ?? 0));
   let resto = LARGHEZZA;
-  const coda = (data.lines || [])
+  return (data.lines || [])
     .flatMap(l => tratti(l.words || []))
     .sort((a, b) => peggio(a) - peggio(b))
     .map(ws => ({ ws, r: ritaglia(img, ws) }))
-    .filter(({ r }) => r && (resto -= (r.w * 48) / r.h) > 0);
-  if (!coda.length) return null;
+    .filter(({ r }) => r && (resto -= lungo(r)) > 0);
+}
+
+/* rilegge gli importi, le parole incerte e gli IBAN di una pagina e corregge data.lines sul posto. img = la pagina preparata, in grigi.
+   Restituisce quante parole sono cambiate (null: seconda lettura non disponibile o non necessaria). */
+export async function secondaLettura(img, data, { isWord, log = [], page = 0 } = {}) {
+  if (!IS_SITE || Date.now() < riprova || typeof OffscreenCanvas === 'undefined' || navigator.connection?.saveData) return null;
+  const quante = codaTratti(img, data).length;
+  if (!quante) return null;
+  const come = { isWord, log, page };
   let n = 0;
-  const rileggi = async (o, { ws, r }) => {
-    const cs = await Busy.until(chiedi(o, r));
-    if (!cs.length) return;
-    const altre = allinea(
-      ws.map(w => w.text.trim()),
-      cs,
-    );
-    ws.forEach((w, k) => {
-      const { t, p } = altre[k],
-        prima = w.text.trim(),
-        tenuta = scegliLettura(prima, w.confidence ?? 0, t, p, isWord);
-      if (tenuta != null) {
-        log.push({ page, from: prima, to: tenuta });
-        w.text = tenuta;
-        // resta sotto la soglia delle parole certe: chi rivede il testo la trova fra quelle da controllare
-        w.confidence = Math.min(89, Math.round(p * 100));
-        n++;
-      } else if (t === prima && p >= 0.9) w.confidence = Math.max(w.confidence ?? 0, 90); // due motori diversi, stessa parola
-      // un numero letto in due modi: si ricorda anche l'altra lettura, da mostrare a chi rivede (ocr-dubbi.js)
-      if (t && !/\s/.test(t) && /\d/.test(w.text + t) && diverse(w.text, t)) w.altra = t;
-    });
-  };
   try {
-    const miei = await prendi(coda.length > 6 ? 2 : 1);
-    await Promise.all(
-      miei.map(async o => {
-        for (let x; (x = coda.shift());) {
-          Busy.check();
-          await rileggi(o, x);
-        }
-      }),
-    );
+    const miei = await prendi(quante > 6 ? 2 : 1);
+    n += await rileggiImporti(miei, img, data, come);
+    await aTurno(miei, codaTratti(img, data), async (o, x) => {
+      const m = await rileggiTratto(o, x, come); // «n += await» perderebbe quelli dell'altro lavoratore
+      n += m;
+    });
+    n += await rileggiIban(miei, img, data, come);
+    n += await rileggiDubbi(miei, img, data, come);
   } finally {
     riposo();
   }

@@ -180,6 +180,26 @@ const aGruppi = (s, P) => {
   return g.length ? [0, ...g].map((da, i) => s.slice(da, g[i] ?? LUNGO)).join(' ') : s;
 };
 
+/* un IBAN dubbio riletto intero in più modi: letture = [testo della riga attorno]. Se una lettura, così com'è, passa i due controlli e
+   nessun'altra ne dà uno diverso, è quello: {testo}. Sennò null */
+export function ibanRiletto(letture, ws) {
+  const trovati = new Set();
+  for (const t of letture) {
+    const s = stretto(t);
+    for (let i = 0; i + LUNGO <= s.length; i++) {
+      const x = s.slice(i, i + LUNGO),
+        f = /^[I1LT|!][T17IF]/.test(x) ? forma(x) : x;
+      if (italiano(f) && [...f].filter((c, k) => c !== x[k]).length < 4) trovati.add(f);
+    }
+  }
+  return trovati.size === 1
+    ? aGruppi(
+        [...trovati][0],
+        ws.map(w => stretto(w.text)),
+      )
+    : null;
+}
+
 /* {giusti: le parole degli IBAN che tornano, dubbi: [{ws, proposta}]} */
 export function ibanDubbi(pezzi) {
   const giusti = new Set(),

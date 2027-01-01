@@ -32,7 +32,8 @@ export function pezziRiga(words) {
   }
   return out;
 }
-export const incerta = w => (w.confidence ?? 0) < INCERTA;
+// quelle già rilette una per una (ocr-importi.js) non si rileggono ancora
+export const incerta = w => !w.letture && (w.confidence ?? 0) < INCERTA;
 
 /* i tratti da rileggere: le parole incerte con una vicina per parte (la rilettura costa in base alla larghezza) */
 export function tratti(words) {

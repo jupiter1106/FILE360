@@ -14,6 +14,7 @@ import { Brand } from './marchio.js';
 import { onLeave } from './navigazione.js';
 import { ocrTableCells } from './ocr-celle.js';
 import { OCR_STATUS, SharedRead, makeOcrWorker, ocrRecognizePage, pageHasText } from './ocr-motore.js';
+import { avvisoPagine, pagineDaRifare } from './ocr-pagina.js';
 import { openOcrReview, pageMixed, richiamoRevisione } from './ocr-revisione.js';
 import { batchMain, batchNote, batchOpenPdfs, batchPool, batchRow, batchSlots, batchThumb, uniqueNames } from './ocr-strumento.js';
 import { ricorda } from './scelte-ricordate.js';
@@ -143,6 +144,7 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
         w: prep.img.w / sc,
         h: prep.img.h / sc,
         dubbi: dubbiDellaPagina(T, data.lines || [], p),
+        illeggibile: data.illeggibile,
         foto: { orient, data: { warp: data.warp } }, // per ridisegnare la pagina in «Rivedi» senza rileggerla
       };
       if (r.canvas) r.canvas.width = r.canvas.height = 0;
@@ -269,7 +271,7 @@ export function excelEngine(doc, { getWorker, status = () => {}, parallel = 1 })
     const bytes = await XlsxOut.build(sheets, { title: doc.base });
     const ocrN = pages.filter(p => layouts.get(p)?.ocr).length;
     const dubbi = pages.flatMap(p => dubbiNelFoglio(layouts.get(p), st.content === 'tables'));
-    return { bytes, sheets, nTables, bil, locale, ocrN, dubbi };
+    return { bytes, sheets, nTables, bil, locale, ocrN, dubbi, illeggibili: pages.filter(p => layouts.get(p)?.illeggibile) };
   }
   return { N, layouts, kinds, isScan, layoutOf, gridOf, build };
 }
@@ -845,7 +847,7 @@ export async function startExcel(stage, files) {
               ]
                 .filter(Boolean)
                 .join(' ') || null,
-            extra: dubbi.length ? richiamoRevisione(dubbi, rivedi) : null,
+            extra: h('div', {}, avvisoPagine(R.illeggibili, N), dubbi.length ? richiamoRevisione(dubbi, rivedi) : null),
           },
         );
       },
@@ -993,6 +995,7 @@ async function startExcelMany(stage, files) {
           zipName: 'pdf-in-excel.zip',
           note: batchNote(outs.length, errors, [
             ocrTot ? `${plural(ocrTot, 'pagina scansionata letta', 'pagine scansionate lette')} con l’OCR: controlla gli importi.` : '',
+            pagineDaRifare(results, docs),
             results.some(r => r?.dubbi.length) ? 'Per rivedere i numeri da controllare, converti quel file da solo.' : '',
           ]),
         });
