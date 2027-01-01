@@ -7,7 +7,9 @@ import { h, ic } from '../fondamenta.js';
 import { imagesToPdfFile } from '../immagini.js';
 import { handoff } from '../navigazione.js';
 import { Orbita } from '../orbita.js';
+import { pulsanteRifai } from '../pulsante-rifai.js';
 import { TOOLS } from '../strumenti-elenco.js';
+import { giaFatto, ultimiLavori } from '../ultimi-lavori.js';
 /* Apri con file360: «Lavora sul file» (funzioni adatte, pannello, cosa ho notato, analisi del PDF) */
 // le funzioni che accettano il file: quelle per l'originale più quelle per il PDF che si vede
 export function compatibili(it) {
@@ -26,8 +28,31 @@ export function compatibili(it) {
 function fileFor(it, id) {
   if (Flow.compatibili([it.file]).includes(id)) return it.file;
   if (it.dentro && Flow.compatibili([it.dentro]).includes(id)) return it.dentro;
-  if (it.pdf) return fileDi(it.pdf, it.pdfNome || stripExt((it.dentro || it.file).name) + '.pdf');
+  if (it.pdf) return (it._pdfFile ||= fileDi(it.pdf, it.pdfNome || stripExt((it.dentro || it.file).name) + '.pdf'));
   return it.file;
+}
+
+/* «Rifai» sul file aperto: il lavoro fissato, poi l'ultimo che lavora proprio su questo tipo di file (una fattura: «Fatture»),
+   poi l'ultimo che va bene per il PDF che si vede. Niente se è già stato fatto qui */
+export function rifaiQui(it) {
+  const adatto = id => compatibili(it).includes(id),
+    suo = new Set(Flow.compatibili([it.file])),
+    primo = () => {
+      const l = ultimiLavori(adatto);
+      return l.find(x => x.fissato) || l.find(x => suo.has(x.id)) || l[0];
+    };
+  if (it.stato !== 'pronto' || !primo() || [it.file, it.dentro, it._pdfFile].some(f => f && giaFatto(f))) return null;
+  return {
+    id: primo().id,
+    el: pulsanteRifai({
+      primo,
+      adatto,
+      file(id) {
+        salvaPos();
+        return fileFor(it, id);
+      },
+    }),
+  };
 }
 
 export function usa(id, tutti = false) {

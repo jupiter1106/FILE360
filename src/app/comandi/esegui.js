@@ -285,7 +285,7 @@ export async function esegui(cmd) {
     await FUORI[fuori.fai](fuori, { ...contesto(), N: v.pages || 1 });
   }
 }
-async function sulDocumento(cmd, passi) {
+export async function sulDocumento(cmd, passi) {
   const { SpazioLavoro } = await carica('SpazioLavoro');
   const giro = async () => {
     const v = Flow.current(),
