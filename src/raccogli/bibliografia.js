@@ -23,6 +23,37 @@ const SOLO_NUMERO = /^[[(]?\d{1,3}[\].)]+$/;
 const INIZIALE = /^(?:\p{Lu}\.?-?){1,3}$/u;
 
 /* ---------- l'elenco ---------- */
+/* in qualche articolo a due colonne le righe di sinistra e di destra si leggono insieme, perché non stanno alla stessa altezza. Se
+   succede, qui la pagina si rimette in ordine guardando solo dove stanno le parole: [[parola, parola…] per ogni riga], o null */
+function colonne(m) {
+  const W = m.parole.map((w, i) => ({ i, q: w.q, bl: w.bl, v: w.v, c: (w.q[1] + w.q[3]) / 2 })).filter(w => !w.v && w.c > m.h * 0.05 && w.c < m.h * 0.945);
+  let da = 0,
+    best = null;
+  for (let x = m.w * 0.35; x < m.w * 0.65; x += 2) {
+    const libera = W.filter(w => w.q[0] < x + 1 && w.q[2] > x - 1).length <= W.length * 0.01;
+    if (!libera) da = 0;
+    else {
+      da ||= x;
+      if (!best || x - da > best[1] - best[0]) best = [da, x];
+    }
+  }
+  if (!best || best[1] - best[0] < 6) return null;
+  const mezzo = (best[0] + best[1]) / 2,
+    lato = w => ((w.q[0] + w.q[2]) / 2 > mezzo ? 1 : 0),
+    righe = [[], []];
+  for (const w of W.sort((a, b) => a.c - b.c)) {
+    const L = righe[lato(w)],
+      r = L.at(-1);
+    if (r && w.c - r.c < (w.q[3] - w.q[1]) * 0.5) r.w.push(w);
+    else L.push({ c: w.c, w: [w] });
+  }
+  for (const r of righe.flat()) r.w.sort((a, b) => a.q[0] - b.q[0]);
+  // mescolate davvero: blocchi con parole di tutte e due le colonne, una accanto all'altra
+  const lati = new Map();
+  for (const w of W) if (m.blocchi[w.bl].tipo !== 'tabella') lati.set(w.bl, (lati.get(w.bl) || new Set()).add(lato(w)));
+  if ([...lati.values()].filter(x => x.size > 1).length < 2) return null;
+  return righe.flat().map(r => r.w.map(w => w.i));
+}
 // le parole dell'elenco, pagina dopo pagina, senza testatine, piè di pagina e figure: [{ p, i, w, riga, m }]
 function paroleDi(pagine, indice, da) {
   const tutte = [];
@@ -37,6 +68,13 @@ function paroleDi(pagine, indice, da) {
           ((b.z - b.a < 2 && !SOLO_NUMERO.test(m.parole[b.a].t)) || indice.ripetute.has(compatta(testo(m, b.a, b.z).replace(/\d+/g, '')))))
       );
     };
+    const R = colonne(m);
+    if (R) {
+      for (const ii of R.slice(m.p === da.p ? da.riga + 1 : 0))
+        ii.forEach((i, n) => out.push({ p: m.p, i, w: m.parole[i], m, b: m.blocchi[m.parole[i].bl], riga: !n }));
+      tutte.push(...out);
+      continue;
+    }
     const gruppi = [];
     m.blocchi.forEach((b, k) => {
       if (b.a == null || b.v || (m.p === da.p && k < da.k) || fuori(b)) return;
@@ -197,7 +235,8 @@ function perNumero(m, a, z, E, modo) {
   // le parentesi possono stare in più parole: si cerca nel testo di fila, ricordando da che parola viene ogni lettera
   const { t, dove } = diFila(m, a, z);
   for (const r of t.matchAll(new RegExp(modo === 'quadre' ? `\\[\\s*(${SERIE})\\s*\\]` : `\\(\\s*(${SERIE})\\s*\\)`, 'g')))
-    if (/\d[.,]\d+\s*$/.test(t.slice(0, r.index))) continue;
+    if (/,.*[-–]/.test(r[1]) && /\d[.,]\d+\s*$/.test(t.slice(0, r.index)))
+      continue; // «1,37 [1,2-3,4]»: un intervallo
     else if (modo === 'quadre' || (r.index && !m.parole[dove[r.index]].segno)) metti(dove[r.index + r[0].length - 1], r[1]);
   return out;
 }
@@ -229,12 +268,17 @@ const fuggi = s =>
 function perNome(m, a, z, E) {
   const { t, dove } = diFila(m, a, z),
     out = [];
-  for (const y of t.matchAll(ANNO)) {
+  // «2019b,a» sono due anni
+  const anni = [...t.matchAll(ANNO)].flatMap(y => {
+    const piu = /[a-z]$/.test(y[0]) ? t.slice(y.index + y[0].length).match(/^(?:,\s?[a-z](?![\p{L}.]))+/u) : null;
+    return [y[0], ...(piu?.[0].match(/[a-z]/g) || []).map(c => y[0].slice(0, 4) + c)].map(anno => ({ index: y.index, anno: pulito(anno) }));
+  });
+  for (const y of anni) {
     const qui = Math.max(0, y.index - 170),
       dietro = t.slice(qui, y.index),
       buone = [];
     for (const v of E.voci) {
-      if (!v.anni.includes(pulito(y[0]))) continue;
+      if (!v.anni.includes(y.anno)) continue;
       for (const [k, nome] of v.nomi.entries()) {
         const r = [...dietro.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${fuggi(nome)}(?![\\p{L}\\p{N}])`, 'gu'))].at(-1);
         if (!r) continue;
@@ -288,7 +332,10 @@ export function creaFonti(L, quante) {
     const pagine = [await L.completa(p)],
       m = pagine[0];
     let da = null;
-    m.blocchi.forEach((b, k) => {
+    const R = colonne(m),
+      riga = R ? R.findLastIndex(ii => TITOLO.test(ii.map(i => m.parole[i].t).join(' '))) : -1;
+    if (riga >= 0) da = { p, riga };
+    (R ? [] : m.blocchi).forEach((b, k) => {
       if (b.a == null || b.v) return;
       // il titolo sta da solo, o è la prima riga di un blocco
       for (let n = Math.min(5, b.z - b.a + 1); n > 0; n--)
