@@ -103,13 +103,14 @@ function senzaBordi(parole, blocchi) {
       f++;
     if (f - k < 3) continue;
     // l'intestazione, spesso con spazi più stretti o un po' staccata: una riga sola che cade in almeno due colonne
+    let da = k;
     const testa = blocchi[k - 1];
     if (testa?.a != null && /par|tit/.test(testa.tipo) && pezzi(testa) && blocchi[k].q[1] - testa.q[3] < alta(testa) * 2.2) {
       const tg = tagliDi(blocchi.slice(k, f).map(b => parole.slice(b.a, b.z + 1).map(w => w.q))),
         sue = parole.slice(testa.a, testa.z + 1);
-      if (new Set(sue.map(w => colonnaDi(tg, w.q))).size === tg.length + 1 && !sue.some(w => tg.some(x => w.q[0] < x - 1 && w.q[2] > x + 1))) k--;
+      if (new Set(sue.map(w => colonnaDi(tg, w.q))).size === tg.length + 1 && !sue.some(w => tg.some(x => w.q[0] < x - 1 && w.q[2] > x + 1))) da--;
     }
-    const gruppo = blocchi.slice(k, f),
+    const gruppo = blocchi.slice(da, f),
       righe = gruppo.map(b => parole.slice(b.a, b.z + 1)),
       tagli = tagliDi(righe.map(r => r.map(w => w.q)));
     // le colonne devono reggere davvero: quasi ogni riga ne riempie almeno due
@@ -128,7 +129,8 @@ function senzaBordi(parole, blocchi) {
         parole[gruppo[i].a + j] = w;
       });
     });
-    blocchi.splice(k, f - k, { tipo: 'tabella', a: gruppo[0].a, z: gruppo.at(-1).z, q, R: righe.length, C, celle });
+    blocchi.splice(da, f - da, { tipo: 'tabella', a: gruppo[0].a, z: gruppo.at(-1).z, q, R: righe.length, C, celle });
+    k = da;
   }
 }
 

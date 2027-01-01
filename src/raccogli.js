@@ -209,15 +209,19 @@ export async function startRaccogli(stage, files) {
     consigli();
     prepara(d, p + 1);
   }
-  // la pagina dopo è già pronta quando si gira pagina, anche nelle scansioni: una sola in anticipo, e solo se si resta qui
-  function prepara(d, p) {
+  // la pagina dopo è già pronta quando si gira pagina, anche nelle scansioni; restando qui anche la seconda, per le pagine molto fitte
+  function prepara(d, p, quante = 2) {
     clearTimeout(attesaDopo);
-    if (p <= d.doc.numPages && !d.L.pronta(p))
-      attesaDopo = setTimeout(async () => {
-        if (!vivo || document.hidden || d !== D() || viewer.page !== p - 1) return;
-        await d.L.pagina(p).catch(() => {});
-        main.dataset.pronta = p;
-      }, 400);
+    if (p > d.doc.numPages || !quante) return;
+    if (d.L.pronta(p)) return prepara(d, p + 1, quante - 1);
+    const qui = viewer.page,
+      resta = () => vivo && !document.hidden && d === D() && viewer.page === qui;
+    attesaDopo = setTimeout(async () => {
+      if (!resta()) return;
+      await d.L.pagina(p).catch(() => {});
+      main.dataset.pronta = p;
+      if (resta()) prepara(d, p + 1, quante - 1);
+    }, 400);
   }
 
   /* ---------- il foglio ---------- */

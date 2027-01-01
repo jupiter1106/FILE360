@@ -143,6 +143,10 @@ test('PDF scaricato uguale al foglio: le righe dei quattro colori a sinistra, la
   ok(r.n.every(x => x > 60) && r.grigie >= 4 && !r.nere, JSON.stringify(r)); pulita(p);
 });
 
+test('un modulo con righe a più spazi senza colonne comuni si legge e non blocca la pagina', async b => {
+  const p = await apri(b, ['modulo-spazi.pdf']); await clic(p, /Cognome: Rossi/); ok((await testi(p)).some(t => /^Nome: Anna Cognome: Rossi$/.test(t)), JSON.stringify(await testi(p))); pulita(p);
+});
+
 test('elenchi con i pallini disegnati, note con la loro frase, scritte verticali', async b => {
   const p = await apri(b, ['elenchi-note.pdf']); await clic(p, /erosione/); await clic(p, /compattazione/); await clic(p, /strato vivo/); await clic(p, /Prot\. Ingresso/, 4, 90);
   let l = await foglio(p); const pos = re => l.findIndex(x => re.test(x.t)), voci = l.filter(x => x.tag === 'UL');
