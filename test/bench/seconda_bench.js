@@ -3,6 +3,7 @@
 // insieme. Soglie: sui fax le parole giuste salgono di almeno 2 punti e i numeri di almeno 5; la scansione pulita non peggiora.
 // I numeri rimasti sbagliati si devono trovare in «Rivedi» (almeno 8 su 10 sui due fax, contando quelli riuniti da soli), senza avvisi sulla scansione pulita (ocr-dubbi.js).
 // I numeri spezzati si riuniscono da soli, quelli letti con il punto («777.36») prendono la virgola e in Excel (excel-dubbi.js) i numeri dubbi sono gli stessi, con la correzione nella cella.
+// Un estratto conto per fax: almeno 9 importi su 10 giusti; l'avviso «quasi illeggibile» solo dove serve.
 // Poi: senza il secondo motore (rete assente) si legge come prima, senza errori. Uso: node test/bench/seconda_bench.js
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const PORT = 8300 + Math.floor(Math.random() * 50); process.env.OFFICINA = `http://127.0.0.1:${PORT}/`;
@@ -11,13 +12,13 @@ const T = f => path.join(__dirname, 'tools', f), E = JSON.parse(fs.readFileSync(
 const norm = s => s.normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim().split(' ');
 const num = L => L.filter(w => /\d/.test(w)).map(w => w.replace(/^[.,;:()"]+|[.,;:()"]+$/g, ''));
 const quota = (veri, letti) => { const m = new Map(); for (const x of letti) m.set(x, (m.get(x) || 0) + 1); let n = 0; for (const x of veri) if (m.get(x) > 0) { n++; m.set(x, m.get(x) - 1); } return (n / veri.length) * 100; };
-const leggi = (page, k, seconda) => page.evaluate(async ([b64, k, seconda]) => {
+const leggi = (page, k, seconda, pre = 'seconda-') => page.evaluate(async ([b64, k, seconda]) => {
   const { openPdf } = await file360.carica('openPdf'), { makeOcrWorker } = await file360.carica('makeOcrWorker'), { ocrRecognizePage } = await file360.carica('ocrRecognizePage'), langs = new Set(['ita']);
   const doc = await openPdf(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], k + '.pdf', { type: 'application/pdf' })), w = await makeOcrWorker(langs, 300), log = [], t = performance.now();
   const r = await ocrRecognizePage(w, doc.pdfjs, 1, { dpi: 300, langs, fixLog: log, seconda, shared: false }), ms = performance.now() - t; w.terminate();
   const { ocrUncertain } = await file360.carica('ocrUncertain'), dubbi = (await ocrUncertain({ take: async () => r }, { langs }, [1])).filter(x => x.numero);
-  return { testo: r.data.text, ms, cambi: log.length, uniti: log.filter(x => /\d \d|\d[.,/] \d|\d [.,/]\d/.test(x.from) && x.from.replace(/\D/g, '') === x.to.replace(/\D/g, '')).map(x => [x.from, x.to]), virgole: log.filter(x => /\.\d\d$/.test(x.from) && !/\s/.test(x.from) && x.to === x.from.replace(/\.(\d\d)$/, ',$1')).map(x => x.to), dubbi: dubbi.map(x => x.text) };
-}, [fs.readFileSync(T(`seconda-${k}.pdf`)).toString('base64'), k, seconda]);
+  return { testo: r.data.text, illeggibile: r.data.illeggibile, ms, cambi: log.length, uniti: log.filter(x => /\d \d|\d[.,/] \d|\d [.,/]\d/.test(x.from) && x.from.replace(/\D/g, '') === x.to.replace(/\D/g, '')).map(x => [x.from, x.to]), virgole: log.filter(x => /\.\d\d$/.test(x.from) && !/\s/.test(x.from) && x.to === x.from.replace(/\.(\d\d)$/, ',$1')).map(x => x.to), dubbi: dubbi.map(x => x.text) };
+}, [fs.readFileSync(T(`${pre}${k}.pdf`)).toString('base64'), k, seconda]);
 // la stessa pagina in Excel: valori delle celle, numeri da rivedere e, dopo una correzione, le celle cambiate
 const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
   const { openPdf } = await file360.carica('openPdf'), { makeOcrWorker } = await file360.carica('makeOcrWorker'), { excelEngine } = await file360.carica('excelEngine'), { correggiFoglio } = await file360.carica('correggiFoglio');
@@ -56,6 +57,12 @@ const inExcel = (page, k) => page.evaluate(async ([b64, k]) => {
     }
     ok(tot.presi >= tot.sbagliati * 0.8, `numeri letti male sui fax: ${tot.presi} su ${tot.sbagliati} riuniti da soli o segnalati`);
     ok(tot.virgole.length >= 6 && tot.virgole.filter(v => v[1]).length >= tot.virgole.length * 0.9, `virgola al posto del punto: ${tot.virgole.filter(v => v[1]).length} giuste su ${tot.virgole.length}`);
+    // un estratto conto per fax: importi e IBAN riletti uno per uno (ocr-importi.js, ocr-iban.js); e una pagina che va solo rifatta (ocr-pagina.js)
+    const C = JSON.parse(fs.readFileSync(T('fax-estratto.json'), 'utf8')), unito = s => s.replace(/\s/g, '');
+    const [solo, conto, brutta] = [await leggi(page, 'fax-estratto', false, ''), await leggi(page, 'fax-estratto', true, ''), await leggi(page, 'fax-illeggibile', true, '')];
+    const q = [solo, conto].map(r => quota(C.importi, norm(r.testo))), ib = C.iban.filter(x => unito(conto.testo).includes(x)).length;
+    ok(q[1] >= 90 && q[1] >= q[0] + 15 && ib >= C.iban.length - 1, `fax-estratto: importi ${q[0].toFixed(0)} → ${q[1].toFixed(0)}%, IBAN interi ${ib} su ${C.iban.length} (${(solo.ms / 1000).toFixed(1)} → ${(conto.ms / 1000).toFixed(1)} s)`);
+    ok(brutta.illeggibile && !conto.illeggibile, `avviso «quasi illeggibile»: sì su una pagina rovinata, no sul fax che si legge`);
     await ctx.close();
     const altro = await open(b, 'desk1280'); await altro.ctx.route('**/tess/seconda-1/**', r => r.abort());
     const senza = await leggi(altro.page, 'fax-contratto', true), prima = await leggi(altro.page, 'fax-contratto', false);

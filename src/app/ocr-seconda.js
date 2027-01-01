@@ -6,6 +6,7 @@ import { ibanDubbi, ibanRiletto } from './ocr-iban.js';
 import {
   MODI,
   accordo,
+  altroTesto,
   casellaDelTratto,
   casellaStretta,
   confermata,
@@ -171,7 +172,7 @@ async function rileggiImporti(miei, img, data, { log, page }) {
     for (const m of MODI.slice(1)) {
       lette.push(await rileggi(...m));
       s = scegliImporto(k, lette);
-      if (s ? !s.dubbia : k.fuori) break; // sopra e sotto la colonna c'è spesso altro testo
+      if (s ? !s.dubbia : k.fuori || altroTesto(lette)) break; // sopra e sotto la colonna c'è spesso altro testo
     }
     if (s) scelte.push([k, s]);
   });
@@ -235,6 +236,7 @@ async function rileggiDubbi(miei, img, data, { isWord, log, page }) {
   const parole = data.lines.flatMap(l => l.words || []),
     sigle = new Set(parole.filter(w => w.confidence > 89 && /^\p{Lu}{2,4}$/u.test(w.text)).map(w => w.text)),
     segni = parole.map(w => w.text.match(/^\d\d([/.-])\d\d\1\d{4}$/)?.[1]).filter(Boolean),
+    anni = new Set(parole.map(w => w.text.match(/^\d\d([/.-])\d\d\1(\d{4})$/)?.[2]).filter(Boolean)),
     fra = ['/', '.', '-'].sort((a, b) => segni.filter(x => x === b).length - segni.filter(x => x === a).length)[0];
   const coda = numeriDubbi(pezziDi(data))
     .filter(d => d.perche !== 'controllo' && !d.ws.some(w => w.letture))
@@ -261,7 +263,7 @@ async function rileggiDubbi(miei, img, data, { isWord, log, page }) {
       log.push({ page, from: prima, to: s.testo });
       n++;
     } else if (ws.length === 1) {
-      w.altra = proponibile(s.testo, prima, { isWord, sigle, fra, voti: s.voti });
+      w.altra = proponibile(s.testo, prima, { isWord, sigle, fra, anni, voti: s.voti });
       w.dubbia = true;
     }
   });

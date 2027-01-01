@@ -44,7 +44,7 @@ export function importoUnito(T, soli = false) {
   if (!g.length || !/^\d{2}$/.test(fine) || !/^[+-]?\d{1,3}$/.test(g[0]) || !g.slice(1).every(x => /^\d{3}$/.test(x))) return null;
   // «6 70»: due numeri qualunque, se niente li lega
   if (g.length === 1 && !soli && !/[.,]$/.test(N[0])) return null;
-  return `${g.join('.')},${fine}${coda}`;
+  return `${g.join('.')},${fine}${coda}${/%\W*$/.test(T[T.length - 1]) ? '%' : ''}`; // «7, 26%»
 }
 // al posto di una data si propone solo una data vera («04.0 .2026» → «04.0.2026» no)
 const dataVera = (p, letto) => {
@@ -173,7 +173,7 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) 
       const perc = debole(w) && /\b(tass[oi]|aliquota|interess[ei]|sconto)\W*$/i.test(prima(i)) && t.match(/^(\d{1,2})[.,](\d\d)\d{1,2}$/);
       if (perc) return metti(i, i, `${perc[1]},${perc[2]}%`, 'forma');
       // «17062026»: le barre perse
-      const unita = debole(w) && date > 2 && t.match(/^(\d\d)(\d\d)(20\d\d)$/);
+      const unita = debole(w) && !w.dubbia && date > 2 && t.match(/^(\d\d)(\d\d)(20\d\d)$/);
       if (unita && GIUSTA(unita[1], unita[2], unita[3])) return metti(i, i, `${unita[1]}/${unita[2]}/${unita[3]}`, 'forma');
       if (w.altra) return metti(i, i, altraForma(w.altra, t, virgole > 2), 'letture');
       if (w.dubbia) return metti(i, i, null, 'letture'); // riletto più volte, mai allo stesso modo (ocr-importi.js)

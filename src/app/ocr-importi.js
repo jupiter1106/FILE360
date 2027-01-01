@@ -184,6 +184,7 @@ export function importiDaRileggere(img, righe) {
           return { b, c, fuori: b.y1 < c.y0 || b.y0 > c.y1, ws: miei.map(x => x.w).sort((p, q) => p.bbox.x0 - q.bbox.x0), righe: miei.map(x => x.l) };
         })
         // le intestazioni sopra la colonna non contano
+        .filter(k => !k.ws.length || k.ws.some(w => (w.confidence ?? 0) < 92 || (tipo ? DATA : PULITO).test(testo(w))))
         .filter(k => !k.ws.length || (k.b.y0 > c.y0 && k.b.y1 < c.y1) || k.ws.some(w => /\d/.test(w.text)));
       const male = k => k.ws.length !== 1 || !bene(k.ws[0], c),
         tutte = caselle.filter(male).length > caselle.length * 0.15;
@@ -209,6 +210,8 @@ export function casellaStretta(ws) {
   return { b, c: { ...c, da: b.x0 + c.alta * 0.8, a: b.x1 - c.alta } };
 }
 
+// due letture uguali e sicure che non sono né un importo né una data: lì c'è altro testo
+export const altroTesto = ([a, b]) => !!b && a.t === b.t && a.p >= 0.9 && b.p >= 0.9;
 // due motori diversi, la stessa lettura: basta questa
 export const confermata = ({ c, ws }, { t, p }) => {
   const leggi = c.date ? s => dataLetta(s, c) : importoLetto,
@@ -369,9 +372,9 @@ export function dateInFila(scelte) {
 
 /* l'accordo sulla rilettura di prima («500» → «SDD») si può proporre? Una parola deve esistere, o essere una sigla che in quella pagina si
    legge anche altrove; un numero deve avere la forma di un importo, di una data vera o di un numero lungo come quello letto.
-   {isWord, sigle: quelle lette bene nella pagina, fra: il segno fra giorno, mese e anno} */
+   {isWord, sigle: quelle lette bene nella pagina, fra: il segno fra giorno, mese e anno, anni: quelli della pagina} */
 const SIGLE = new Set(['SDD', 'POS', 'ATM', 'F24', 'VS', 'IVA', 'SRL', 'SPA', 'SEPA', 'CBI', 'ABI', 'CAB', 'CRO', 'TRN', 'RID', 'MAV', 'RAV', 'PEC', 'BIC']);
-export function proponibile(testo, prima, { isWord, sigle = new Set(), fra = '/', voti = 5 }) {
+export function proponibile(testo, prima, { isWord, sigle = new Set(), fra = '/', anni = new Set(), voti = 5 }) {
   if (/\p{L}/u.test(testo)) {
     // «SOD», «5DD»: una sigla nota con una O al posto di una D
     const nota = [...sigle, ...SIGLE].find(x => x.replace(/[O0Q]/g, 'D') === testo.replace(/[O0Q]/g, 'D').replace(/5/g, 'S'));
@@ -379,6 +382,7 @@ export function proponibile(testo, prima, { isWord, sigle = new Set(), fra = '/'
     return /^\p{L}{3,}$/u.test(testo) && isWord(testo.toLowerCase()) ? testo : null;
   }
   const d = testo.match(/^(\d{2})[/.:,-]?(\d{2})[/.:,-]?((?:19|20)\d{2})$/);
+  if (d && anni.size && !anni.has(d[3])) return null; // un anno che nella pagina non c'è
   if (d) return +d[1] && +d[1] < 32 && +d[2] && +d[2] < 13 ? d[1] + fra + d[2] + fra + d[3] : null;
   const perc = testo.replace(/^(\d{1,2})[.,](\d+)%+$/, '$1,$2%');
   if (perc.endsWith('%')) return perc;
