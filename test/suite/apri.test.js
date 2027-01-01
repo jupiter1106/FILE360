@@ -83,10 +83,10 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
       ok(m.dentro && m.prima && m.alto >= (v === 'iphone13' ? 44 : 30), v + ': ' + JSON.stringify(m));
       await p.evaluate(() => document.querySelector('.nv-pop')?.remove()); await rifai.locator('.btn').first().click(); await p.locator('.modal', { hasText: '3 righe' }).waitFor({ timeout: 60000 }); ok(!p.errs.length, 'errori: ' + p.errs.join('\n')); await p.context().close();
     }
-    const foto = fs.readFileSync(fx('foto-documento.jpg')).toString('base64'); await lavori(page, [{ id: 'impagina', scelte: {} }, { id: 'immagini', scelte: { size: 'a3' } }]);
-    await page.evaluate(([f]) => file360.Apri.mostra([1, 2].map(i => new File([Uint8Array.from(atob(f), c => c.charCodeAt(0))], `foto${i}.jpg`, { type: 'image/jpeg' }))), [foto]);
-    await page.locator('.av-tab-tutti button').click(); await page.locator('.sl-rifai', { hasText: 'Rifai su tutti: Immagini in PDF, A3' }).locator('.btn').first().click(); await page.locator('.modal', { hasText: '2 pagine' }).waitFor({ timeout: 60000 }); await page.keyboard.press('Escape');
-    await page.evaluate(() => { location.hash = '#apri'; }); await page.locator('.av-gc').nth(1).waitFor(); await page.waitForTimeout(400); ok(await page.locator('.sl-rifai').count() === 0, 'riproposto dove è già stato fatto');
+    const { page: g } = await open(b, 'desk1440'), foto = fs.readFileSync(fx('foto-documento.jpg')).toString('base64'); await lavori(g, [{ id: 'impagina', scelte: {} }, { id: 'immagini', scelte: { size: 'a3' } }]);
+    await g.evaluate(([f]) => file360.Apri.mostra([1, 2].map(i => new File([Uint8Array.from(atob(f), c => c.charCodeAt(0))], `foto${i}.jpg`, { type: 'image/jpeg' }))), [foto]);
+    await g.locator('.av-tab-tutti button').click(); await g.locator('.sl-rifai', { hasText: 'Rifai su tutti: Immagini in PDF, A3' }).locator('.btn').first().click(); await g.locator('.modal', { hasText: '2 pagine' }).waitFor({ timeout: 60000 }); await g.keyboard.press('Escape');
+    await g.evaluate(() => { location.hash = '#apri'; }); await g.locator('.av-gc').nth(1).waitFor(); await g.waitForTimeout(400); ok(await g.locator('.sl-rifai').count() === 0, 'riproposto dove è già stato fatto'); await g.context().close();
   });
 
   await prova('«Scrivi cosa fare» su una foto, una fattura e più file: la frase parte, i tuoi lavori in cima, lo strumento scelto riceve il file', async () => {

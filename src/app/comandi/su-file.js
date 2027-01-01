@@ -134,12 +134,16 @@ export function lavoroDetto(t, { adatto, tipo }) {
     if (id === 'impagina') Object.assign(dette, /libretto/.test(m[0]) ? { mode: 'booklet' } : { mode: undefined, n: quanteDette(m[1]) });
     if (id === 'immaginipdf' && /^(?:jpe?g|png)/.test(m[0])) Object.assign(dette, { mode: undefined, fmt: m[0] === 'png' ? 'png' : undefined });
     if (!vuoto(r)) continue;
-    return { ...conLeScelte(id, dette), certo };
+    return { ...conLeScelte(id, dette, tipo), certo };
   }
   return null;
 }
 const quanteDette = s => (/^(?:2|due)$/.test(s) ? undefined : QUANTI[s] || +s);
-const conLeScelte = (id, dette) => ({ id, scelte: Object.fromEntries(Object.entries({ ...scelteDi(id), ...dette }).filter(([, v]) => v !== undefined)) });
+// (Migliora ricorda a parte le scelte per le foto)
+const conLeScelte = (id, dette, tipo) => {
+  const sue = scelteDi(id === 'migliora' && tipo === 'img' ? 'migliora-foto' : id);
+  return { id, scelte: Object.fromEntries(Object.entries({ ...sue, ...dette }).filter(([, v]) => v !== undefined)) };
+};
 
 /* gli stessi comandi che si danno a un documento, quando sono un lavoro intero («comprimi per PEC», «rendi ricercabile») */
 function daComando(c) {
