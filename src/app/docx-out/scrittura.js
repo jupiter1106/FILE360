@@ -1,5 +1,7 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
+import { ombreDaFondi } from './fondi.js';
+import { bordiDaLinee, lineeCorrenti, segnoXml, spazioBordo } from './linee.js';
 import { stringiScritte } from './modulo.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
 import {
@@ -100,7 +102,8 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   const famN = {};
   for (const pg of pages) for (const l of pg.lines) for (const w of l.words) if (w.font) famN[w.font] = (famN[w.font] || 0) + (w.t || '').length;
   const docFont = font !== 'auto' ? font : Object.entries(famN).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
-  const running = separaCorrenti(pages);
+  const running = separaCorrenti(pages),
+    fisse = lineeCorrenti(pages, running.senzaPrima);
   pages.forEach(piediIsolati);
   const lays = pages.map(pg => ({ pg, lay: layoutPage(pg.lines, pg.images || [], (pg.tables || []).map(tablePara), { overlap, h: pg.h }) }));
   const numbering = listsOf(
@@ -154,8 +157,15 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       { b: w.b, i: w.i, color: w.esatto ? w.color : snapColor(w.color), font: w.font || null, size: w.size || size },
       { font: docFont, forceFont: font !== 'auto' ? font : null },
     );
-  const testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null,
-    piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
+  let testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null;
+  // linee di tutte le pagine senza un'intestazione di testo: ne fa le veci un paragrafo di un punto
+  if (fisse.length)
+    testa ||= {
+      xml: '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>',
+      distanza: 8,
+      fine: 9,
+    };
+  const piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
   for (const o of formati) {
     const testi = o.lays.filter(x => x.lay.paras.length);
     o.mT = clamp(Math.max(Math.min(...testi.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, o.h / 4);
@@ -167,6 +177,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     body = Math.round((median(bodies) || 12) * 2) / 2;
   const lineFactor = /times|georgia|garamond|cambria|book/i.test(docFont) ? 1.15 : /calibri/i.test(docFont) ? 1.22 : /courier/i.test(docFont) ? 1.13 : 1.15;
   const ctx = { media: [], imgN: 0, font: docFont, forceFont: font !== 'auto' ? font : null, lineFactor, kinds: {}, overlap, body, links: [] };
+  if (fisse.length) testa.xml = testa.xml.replace('</w:p>', `${fisse.map(l => segnoXml(ctx, l)).join('')}</w:p>`);
   const textW_ = W => textW(W.t, ctx.forceFont || W.font || docFont, W.size, W.b, W.i);
   // quanto è largo nel PDF un carattere rispetto a quello con cui si scriverà
   const proporzioni = new Map();
@@ -261,6 +272,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       h: im.bottom - im.top,
       ins: [Math.max(2, lay.L - im.x0), 0, 2, 0],
       aCapo: true,
+      fondo: im.tinta,
       body: xmlTesto,
       name: 'Riquadro',
       descr: 'Testo del riquadro colorato del documento originale',
@@ -292,7 +304,9 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     // e tiene ancorate (alla pagina, posizione originale) immagini e caselle di testo
     // se comincia con il seguito di una frase della pagina prima, il paragrafo resta uno solo: il salto pagina gli sta dentro
     const seguito = pi > apre && seguitoDiPagina(lays[pi - 1].lay, lay) ? lays[pi - 1].lay.paras.at(-1) : null,
-      porta = !seguito && (pi > 0 || lay.floats.length || !lay.paras.length),
+      linee = x.pg.linee || [],
+      fondi = x.pg.fondi || [],
+      porta = !seguito && (pi > 0 || lay.floats.length || linee.length || fondi.length || !lay.paras.length),
       y0 = mT + (porta ? 1 : 0);
     const destra = pw - mR - lay.R > 14 ? pw - mR - lay.R : 0;
     lay.paras.forEach(p => {
@@ -325,6 +339,23 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         p.tH = p.tHof(1);
       }
     });
+    // il filetto fra due colonne lette una dopo l'altra passerebbe in mezzo alle righe
+    const colonne = lay.paras.flatMap(p => p.rows || []).filter(r => r.colRemap),
+      fra = l => l.ritta && l.x0 > lay.L + 10 && l.x1 < lay.R - 10 && colonne.some(r => r.base > l.y0 && r.base < l.y1);
+    const campo = { mL, mR, pw },
+      sciolte = [
+        ...ombreDaFondi(fondi, lay.paras, campo),
+        ...bordiDaLinee(
+          linee.filter(l => !fra(l)),
+          lay.paras,
+          campo,
+        ),
+      ];
+    for (const p of lay.paras)
+      if ((p.sopra || p.sotto || p.ombra) && p.rows.length === 1) {
+        p.scale = p.condense = 0;
+        preparaTesto(p, lay, avail - (p.destra || 0));
+      }
     // posizioni verticali: ogni paragrafo riparte dalla sua posizione originale (lo spazio prima recupera gli scarti);
     // se la pagina non ci starebbe, si stringono un poco posizioni e interlinee (una pagina sorgente = una pagina Word)
     const limit = ph - mB - 2;
@@ -342,8 +373,12 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
           // (ma sopra un riquadro a tutta larghezza, come il riassunto di un articolo, il testo non sale)
           const sopra = prec?.rows?.at(-1).base,
             inColonna = p.rows[0].colRemap && prec?.rows?.[0].colRemap && !lay.floats.some(im => im.riquadro && im.top > sopra && im.bottom < p.rows[0].base);
-          p.before = p.seguito ? 0 : inColonna ? Math.min(p.stacco || 0, p.lineH) * f : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - y);
-          y += p.before + p.righe * p.lineH;
+          p.before = p.seguito
+            ? 0
+            : inColonna
+              ? Math.min(p.stacco || 0, p.lineH) * f
+              : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - spazioBordo(p, 'sopra', f) - y);
+          y += p.before + p.righe * p.lineH + spazioBordo(p, 'sopra', f) + spazioBordo(p, 'sotto', f);
           inPiu += (p.righeMax - p.righe) * p.lineH;
         } else if (p.kind === 'table') {
           p.before = Math.max(0, at(p.t.y0) - y);
@@ -398,13 +433,14 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
           return im.box ? boxXml(g, ctx) : im.side ? sideBoxXml(g, ctx) : picXml(g, { x: g.x0 + (ctx.dx || 0), y: g.top }, ctx);
         })
         .join('');
+      const segni = sciolte.map(l => segnoXml(ctx, l, l.y0 > lay.bottom ? 0 : at(l.y0) - l.y0)).join('');
       if (seguito) {
         const unito = xml.pop(),
           stacco = /[-\u00AD]$/.test(seguito.rows.at(-1).words.at(-1).t || '') ? '' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>';
-        xml.push(`${unito.slice(0, -'</w:p>'.length)}${stacco}<w:r><w:br w:type="page"/></w:r>${fl}${scritteXml(lay.paras[0], ctx)}</w:p>`);
+        xml.push(`${unito.slice(0, -'</w:p>'.length)}${stacco}<w:r><w:br w:type="page"/></w:r>${segni}${fl}${scritteXml(lay.paras[0], ctx)}</w:p>`);
       } else
         xml.push(
-          `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${fl}</w:p>`,
+          `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${segni}${fl}</w:p>`,
         );
     }
     for (const p of lay.paras) {

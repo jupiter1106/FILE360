@@ -3,6 +3,8 @@ import { clamp } from '../avvio.js';
 import { classify, detectTables, fillTables, h_canvas, imageRegions, isVertLine, median, tableAt } from '../docx-out.js';
 import { cropImages } from './da-ocr.js';
 import { disegnaPagina } from './disegno.js';
+import { coloraBordi, doveParole, giaDisegnato, tabelleColorate, trovaFondi } from './fondi.js';
+import { lineeLibere, trovaLinee } from './linee.js';
 import { capolettera, colonnina } from './margine.js';
 import { eModulo, fondoSenzaScritte, scritteModulo } from './modulo.js';
 import { pallini } from './pallini.js';
@@ -455,6 +457,8 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   let imgs = [],
     tables = [],
     modulo = false,
+    linee = [],
+    fondi = [],
     margine = [];
   const aMargine = () => {
     margine = colonnina(lines);
@@ -568,6 +572,11 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         for (const q of sotto) T.splice(T.indexOf(q), 1);
         T.push(t);
       }
+    // tabelle senza una linea, con le celle fatte di colori accostati (solo in Word: Excel ha le sue regole, excel-voci.js)
+    const parole = senza && doveParole(P, img.w, img.h),
+      colorati = senza && images ? trovaFondi(img.g, parole, rgba, img.w, img.h, s) : [];
+    const tutte = senza && images ? trovaLinee(img.g, rgba, img.w, img.h, s) : [];
+    T.push(...tabelleColorate(colorati, tutte, T, piena, s));
     // grafici: una sola immagine con le scritte dentro. Le loro parole escono dal testo, le griglie trovate fra le linee degli assi pure
     const zv = vboxes.map(b => ({ x0: b.x0 * s, x1: b.x1 * s, y0: b.y0 * s, y1: b.y1 * s, b })),
       grafici = senza && images ? trovaGrafici(img, senza, rgba, s, Lpx, T, zv) : [],
@@ -581,24 +590,23 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
       senza && images ? trovaRiquadri(img, senza, rgba, s, Lpx).filter(z => !T.some(t => t.x0 < z.x1 && t.x1 > z.x0 && t.y0 < z.y1 && t.y1 > z.y0)) : [];
     for (const z of riquadri) z.righe = staccaZona(Lpx, z);
     // una «griglia» senza parole e piena di segni (codici a barre, disegni) non è una tabella: resta un'immagine
-    if (!scanned) for (const t of T.filter(t => disegnata(t, Lpx, img))) T.splice(T.indexOf(t), 1);
+    // (un riquadro vuoto, come la cornice di una testata, sono linee)
+    if (!scanned) for (const t of T.filter(t => disegnata(t, Lpx, img) || (images && t.cells.length < 3 && !t.cells.some(piena)))) T.splice(T.indexOf(t), 1);
     const vive = Lpx.filter(l => l.words.length);
     const free = fillTables(T, vive, s, img, rgba, { marks: scanned });
-    const pt = v => v / s;
+    const pt = v => v / s,
+      // il colore più presente (undefined: nessuno; null: bianco)
+      colorePieno = q => {
+        const col = tintaPiena(rgba, c.width, c.height, q.x0 + 2 * s, q.y0 + 2 * s, q.x1 - 2 * s, q.y1 - 2 * s),
+          esa = col?.map(v => v.toString(16).padStart(2, '0')).join('');
+        return col ? (Math.min(...col) < 246 ? esa.toUpperCase() : null) : undefined;
+      };
     // pagina nata al computer: il fondo della cella è il suo colore più presente, anche quando è scuro
     if (!scanned)
-      for (const t of T)
-        for (const q of t.cells) {
-          const col = tintaPiena(rgba, c.width, c.height, q.x0 + 2 * s, q.y0 + 2 * s, q.x1 - 2 * s, q.y1 - 2 * s);
-          if (col)
-            q.fill =
-              Math.min(...col) < 246
-                ? col
-                    .map(v => v.toString(16).padStart(2, '0'))
-                    .join('')
-                    .toUpperCase()
-                : null;
-        }
+      for (const q of T.flatMap(t => t.cells)) {
+        const col = colorePieno(q);
+        if (col !== undefined) q.fill = col;
+      }
     // opuscolo: buona parte del testo sta su una foto o su un fondo pieno, e nel flusso di Word uscirebbe dal suo sfondo
     const opuscolo =
       scure >= 15 && scure > P.reduce((n, l) => n + l.words.length, 0) * 0.35 && !T.some(t => t.cells.filter(piena).length > t.cells.length * 0.5);
@@ -678,7 +686,13 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         ...vboxes.map(b => ({ x0: (b.x0 - 2) * s, y0: (b.y0 - 2) * s, x1: (b.x1 + 2) * s, y1: (b.y1 + 2) * s, exact: true })),
         ...grafici.map(z => ({ ...z, exact: true })),
       ];
-      const regions = imageRegions(img.g, c.width, c.height, s, boxes, scanned ? 150 : 235);
+      // una scritta chiara nel suo quadratino (il numero del capitolo sul bordo): resta immagine, con la casella sopra
+      const chiare = lines
+        .filter(l => l.words.length && l.words.every(w => w.fondo))
+        .map(l => ({ x: ((l.words[0].x0 + l.words.at(-1).x1) / 2) * s, y: ((l.top + l.bottom) / 2) * s }));
+      const regions = imageRegions(img.g, c.width, c.height, s, boxes, scanned ? 150 : 235).filter(
+        r => !giaDisegnato(r, colorati, tutte, { g: img.g, parole, chiare, W: c.width, s }),
+      );
       if (scanned)
         for (const l of lines)
           l.words = l.words.filter(
@@ -699,7 +713,13 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         for (const z of riquadri) {
           const rif = pt(z.y0);
           for (const im of imgs) if (im.crop && im.top < pt(z.y1) && im.bottom > rif) im.rif = Math.min(im.rif ?? rif, rif);
-          imgs.push({ x0: pt(z.x0), x1: pt(z.x1), top: rif, bottom: pt(z.y1), rif, side: z.righe.map(inPunti), riquadro: true, kind: 'Riquadro' });
+          // il fondo: se non c'è già dietro un'immagine che lo porta (un riquadro sfumato, con gli angoli tondi), lo porta la casella
+          const dietro = imgs.some(im => im.crop && im.x0 < pt(z.x0) + 9 && im.x1 > pt(z.x1) - 9 && im.top < rif + 9 && im.bottom > pt(z.y1) - 9),
+            fondo = dietro ? null : colorePieno(z);
+          imgs.push({
+            ...{ x0: pt(z.x0), x1: pt(z.x1), top: rif, bottom: pt(z.y1), rif },
+            ...{ side: z.righe.map(inPunti), riquadro: true, tinta: fondo, kind: 'Riquadro' },
+          });
         }
         // figure grandi: se accanto non c'è testo restano nel flusso
         for (const im of imgs)
@@ -716,7 +736,15 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
           imgs.push({ x0: l.x0, x1: l.x1, top: l.top, bottom: l.bottom, side: [l], kind: 'Testo su immagine' });
         }
       }
-      await cropImages(imgs, c, s);
+      if (senza) {
+        const occupate = [...tables, ...imgs.filter(im => im.crop || im.riquadro).map(im => ({ x0: im.x0, x1: im.x1, y0: im.top, y1: im.bottom }))];
+        fondi = colorati
+          .map(f => ({ x0: pt(f.x0), x1: pt(f.x1), y0: pt(f.y0), y1: pt(f.y1), tinta: f.tinta }))
+          .filter(f => !occupate.some(z => Math.min(f.x1, z.x1) - Math.max(f.x0, z.x0) > 3 && Math.min(f.y1, z.y1) - Math.max(f.y0, z.y0) > 3));
+        linee = lineeLibere(tutte, lines, [...occupate, ...fondi]);
+        coloraBordi(tables, tutte);
+      }
+      await cropImages(imgs, c, s, { esatte: !scanned });
     }
     c.width = c.height = 0;
   }
@@ -724,7 +752,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
   if (plain && images) aMargine();
   if (margine.length) imgs.push(...scritteModulo(margine, { prosa: true }));
   for (const b of vboxes) imgs.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, box: b, kind: 'Testo verticale' });
-  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, esatto: !scanned };
+  return { w: vp.width, h: vp.height, lines: lines.filter(l => l.words.length), images: imgs, tables, linee, fondi, esatto: !scanned };
 }
 
 /* righe di testo che l'OCR ha saltato (es. vicino a timbri e firme): fasce con molto inchiostro non coperto da parole */

@@ -1,5 +1,6 @@
 import { clamp } from '../avvio.js';
 import { BULLET, capOf, esc, median, pct, textW } from '../docx-out.js';
+import { bordiXml } from './linee.js';
 import { OCRFix } from '../ocr-regioni.js';
 /* DocxOut: da righe a paragrafi, colori di Word, caselle di testo, dimensioni */
 /* ---------- da righe a paragrafi ---------- */
@@ -777,14 +778,16 @@ export const spezzata = (buf, t) => {
 export function paraXml(p, ctx) {
   if (p.kind === 'table') return tableXml(p, ctx);
   const ppr = [];
-  if (p.tabs?.length) ppr.push(tabsXml(p.tabs));
   if (p.pageBreak) ppr.push('<w:pageBreakBefore/>');
-  // interlinea esatta = passo misurato (la posizione delle righe non dipende dal carattere); immagini in linea: interlinea singola
-  const sp = p.kind === 'img' ? ' w:line="240" w:lineRule="auto"' : p.lineH ? ` w:line="${tw(p.lineH)}" w:lineRule="exact"` : '';
-  ppr.push(`<w:spacing w:before="${tw(clamp(p.before || 0, 0, 800))}" w:after="0"${sp}/>`);
   // elenco vero: il segno (• o il numero) lo scrive Word, il rientro resta quello misurato
   if (p.list) ctx.lists = (ctx.lists || 0) + 1;
   if (p.list) ppr.push(`<w:numPr><w:ilvl w:val="${p.list.lvl}"/><w:numId w:val="${p.list.numId}"/></w:numPr>`);
+  ppr.push(bordiXml(p, ctx));
+  if (p.ombra) ppr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${p.ombra}"/>`);
+  if (p.tabs?.length) ppr.push(tabsXml(p.tabs));
+  // interlinea esatta = passo misurato (la posizione delle righe non dipende dal carattere); immagini in linea: interlinea singola
+  const sp = p.kind === 'img' ? ' w:line="240" w:lineRule="auto"' : p.lineH ? ` w:line="${tw(p.lineH)}" w:lineRule="exact"` : '';
+  ppr.push(`<w:spacing w:before="${tw(clamp(p.before || 0, 0, 800))}" w:after="0"${sp}/>`);
   if (p.ind || p.first || p.list || p.destra)
     ppr.push(
       `<w:ind w:left="${tw(p.ind || 0)}"${p.destra ? ` w:right="${tw(p.destra)}"` : ''}${p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.list ? ' w:hanging="0"' : ''}/>`,
@@ -871,7 +874,8 @@ function tableXml(p, ctx) {
   ctx.fscale = p.tScale || 1;
   const widths = t.xs.slice(1).map((x, j) => x - t.xs[j]);
   const bsz = t.border || 4;
-  const edge = (on, side) => `<w:${side} w:val="${on ? 'single' : 'nil'}"${on ? ` w:sz="${bsz}" w:space="0" w:color="000000"` : ''}/>`;
+  const edge = (on, side) =>
+    `<w:${side} w:val="${on ? 'single' : 'nil'}"${on ? ` w:sz="${bsz}" w:space="0" w:color="${typeof on === 'string' ? on : '000000'}"` : ''}/>`;
   const rowsXml = [];
   const body = ctx.body;
   for (let i = 0; i < t.R; i++) {
@@ -1038,7 +1042,7 @@ export function boxXml(im, ctx) {
 }
 
 /* casella di testo ancorata alla pagina (wps, con ripiego VML), senza adattamento automatico; vert: horz | vert | vert270 */
-export function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame = false, aCapo = false, body, name, descr }) {
+export function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0], frame = false, aCapo = false, fondo = null, body, name, descr }) {
   const id = ++ctx.imgN;
   ctx.boxN = (ctx.boxN || 0) + 1;
   const E = v => Math.round(v * 12700),
@@ -1056,11 +1060,11 @@ export function shapeXml(ctx, { x0, y0, w, h, vert = 'horz', ins = [0, 0, 0, 0],
     (`<wp:docPr id="${id}" name="${esc(name + ' ' + ctx.boxN)}" descr="${esc(descr)}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData ` +
       `uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/>`) +
     (`<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom ` +
-      `prst="rect"><a:avLst/></a:prstGeom><a:noFill/>${ln}</wps:spPr><wps:txbx><w:txbxContent>${body}</w:txbxContent></wps:txbx>`) +
+      `prst="rect"><a:avLst/></a:prstGeom>${fondo ? `<a:solidFill><a:srgbClr val="${fondo}"/></a:solidFill>` : '<a:noFill/>'}${ln}</wps:spPr><wps:txbx><w:txbxContent>${body}</w:txbxContent></wps:txbx>`) +
     (`<wps:bodyPr rot="0" vert="${vert}" wrap="${vert === 'horz' && !aCapo ? 'none' : 'square'}" lIns="${E(lI)}" tIns="${E(tI)}" rIns="${E(rI)}" bIns="${E(bI)}" ` +
       `anchor="t" ` +
       `anchorCtr="0"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>`) +
-    `<mc:Fallback><w:pict><v:shape id="tb${id}" type="#_x0000_t202" style="position:absolute;margin-left:${pt2(x0)}pt;margin-top:${pt2(y0)}pt;width:${pt2(w)}pt;height:${pt2(h)}pt;z-index:${id};mso-position-horizontal-relative:page;mso-position-vertical-relative:page${flow ? ';' + flow : ''}" ${frame ? 'strokeweight=".75pt"' : 'stroked="f"'} filled="f">` +
+    `<mc:Fallback><w:pict><v:shape id="tb${id}" type="#_x0000_t202" style="position:absolute;margin-left:${pt2(x0)}pt;margin-top:${pt2(y0)}pt;width:${pt2(w)}pt;height:${pt2(h)}pt;z-index:${id};mso-position-horizontal-relative:page;mso-position-vertical-relative:page${flow ? ';' + flow : ''}" ${frame ? 'strokeweight=".75pt"' : 'stroked="f"'} ${fondo ? `fillcolor="#${fondo}"` : 'filled="f"'}>` +
     `<v:textbox inset="${pt2(lI)}pt,${pt2(tI)}pt,${pt2(rI)}pt,${pt2(bI)}pt"${flow ? ` style="${flow}"` : ''}><w:txbxContent>${body}</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>`
   );
 }

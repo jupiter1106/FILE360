@@ -823,6 +823,42 @@ test('PDF in Word: il grafico è una sola immagine con le sue scritte, la tabell
   const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => ({ t: p.textContent.replace(/[\s\u200b]+/g, ' ').trim(), lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1 })));
   ok(v.length === 2 && v.every((x, i) => new RegExp(`Relazione annuale sulle vendite ?${7 + i}`).test(x.t) && !x.lunga), 'anteprima: ' + JSON.stringify(v.map(x => [x.t.slice(0, 60), x.lunga])));
 });
+// due pagine con linee e colori e nessuna griglia: linea verde sotto la testata, blu sotto il titolo, fascia grigia, tabella fatta di rettangoli, filetto sopra la nota
+const paginaColorata = async () => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), P = [0, 1].map(() => d.addPage([595, 842]));
+  const t = (p, s, x, y, size = 10) => p.drawText(s, { x, y, size, font: f }), linea = (p, x0, x1, y, thickness, c) => p.drawLine({ start: { x: x0, y }, end: { x: x1, y }, thickness, color: rgb(...c) });
+  const righe = (p, y, n) => { for (let i = 0; i < n; i++) { const ws = ['Il regolamento disciplina le concessioni temporanee del suolo pubblico nelle aree centrali e in quelle di', 'nuova espansione; la domanda si presenta allo sportello almeno quindici giorni prima, con la planimetria', 'e la misura esatta dello spazio richiesto. Chi occupa senza titolo paga la tariffa intera, aumentata della', 'metà, salvo che dimostri di aver pagato in ritardo per una causa che non dipende dalla sua volontà, e'][i % 4].split(' '), sp = (475 - ws.reduce((q, w) => q + f.widthOfTextAtSize(w, 10), 0)) / (ws.length - 1); let x = 60; for (const w of ws) { t(p, w, x, y - i * 13); x += f.widthOfTextAtSize(w, 10) + sp; } } };
+  P.forEach((p, i) => { t(p, 'Comune di Prova, settore tributi', 60, 805, 9); linea(p, 60, 535, 796, 1, [0, 0.5, 0.2]); t(p, String(i + 1), 530, 30, 9); });
+  t(P[0], 'Regolamento delle occupazioni', 60, 750, 16); linea(P[0], 60, 535, 742, 1.5, [0.1, 0.3, 0.8]); righe(P[0], 715, 6);
+  P[0].drawRectangle({ x: 60, y: 600, width: 475, height: 14, color: rgb(0.85, 0.85, 0.85) }); t(P[0], 'Tariffe per zona', 60, 604, 11); righe(P[0], 575, 4);
+  [['Zona', 'Tariffa al giorno'], ['Centro storico', '3,50 euro'], ['Periferia', '1,20 euro']].forEach((r, i) => r.forEach((s, j) => { P[0].drawRectangle({ x: 60 + j * 238.5, y: 480 - i * 25, width: 236.5, height: 23, color: i ? rgb(0.9, 0.94, 0.98) : rgb(0.6, 0.75, 0.9) }); t(P[0], s, 68 + j * 238.5, 488 - i * 25); }));
+  righe(P[0], 400, 5); linea(P[0], 60, 200, 110, 0.6, [0, 0, 0]); t(P[0], 'Nota: le tariffe valgono dal primo gennaio.', 60, 97, 8); righe(P[1], 750, 20);
+  return Buffer.from(await d.save());
+};
+test('PDF in Word: le linee restano linee (della testata nell’intestazione, sotto il titolo bordo del paragrafo, sopra la nota al suo posto), la fascia è l’ombra del titolo, la tabella di soli colori ha righe e colonne; l’anteprima le mostra', async b => {
+  const { page } = await open(b, 'desk1280'); await page.evaluate(() => { location.hash = 'word'; }); await page.waitForSelector('.tool .dz-input', { state: 'attached' });
+  await page.locator('.tool .dz-input').first().setInputFiles([{ name: 'colori.pdf', mimeType: 'application/pdf', buffer: await paginaColorata() }]);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const buf = require('fs').readFileSync(await dl.path()); if (process.env.DBG_DOCX) require('fs').writeFileSync(process.env.DBG_DOCX, buf);
+  const r = await page.evaluate(async b64 => {
+    const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), leggi = async n => new DOMParser().parseFromString(await z.file('word/' + n).async('string'), 'application/xml'), tutti = (n, t) => [...n.getElementsByTagName(t)];
+    const d = await leggi('document.xml'), h = await leggi('header1.xml'), testo = n => tutti(n, 'w:t').map(q => q.textContent).join(''), tinta = n => n?.getAttribute('w:fill') || '', segni = n => tutti(n, 'mc:Choice').flatMap(q => tutti(q, 'a:ln')).map(q => tutti(q, 'a:srgbClr')[0]?.getAttribute('val') || '').filter(Boolean);
+    const par = re => tutti(d, 'w:p').find(p => re.test(testo(p))), sotto = tutti(par(/^Regolamento delle/), 'w:bottom')[0];
+    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length, salti: tutti(d, 'w:pageBreakBefore').length,
+      tab: tutti(d, 'w:tr').map(x => tutti(x, 'w:tc').map(c => testo(c) + ' ' + tinta(tutti(c, 'w:shd')[0]))) };
+  }, buf.toString('base64'));
+  const vicino = (a, c, k = 6) => /^[0-9A-F]{6}$/.test(a || '') && [0, 2, 4].every((i, n) => Math.abs(parseInt(a.slice(i, i + 2), 16) - c[n]) <= k), J = JSON.stringify(r);
+  ok(r.testata.length === 1 && vicino(r.testata[0], [0, 128, 51], 24), 'linea della testata: ' + J);
+  ok(vicino(r.titolo[0], [26, 77, 204]) && Math.abs(r.titolo[1] - 1.5) <= 0.5, 'bordo sotto il titolo: ' + J);
+  ok(vicino(r.fascia, [217, 217, 217]), 'fascia grigia: ' + J); ok(r.corpo.length === 1 && r.figure === 0 && r.salti === 1, 'filetto della nota, figure, pagine: ' + J);
+  ok(r.tab.length === 3 && r.tab.map(x => x.map(c => c.slice(0, -7)).join('|')).join('/') === 'Zona|Tariffa al giorno/Centro storico|3,50 euro/Periferia|1,20 euro' && vicino(r.tab[0][0].slice(-6), [153, 191, 230]) && vicino(r.tab[2][1].slice(-6), [230, 240, 250]), 'tabella di soli colori: ' + J);
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => { const k = p.getBoundingClientRect().width / 595, y0 = p.getBoundingClientRect().top; return {
+    linee: [...p.querySelectorAll('div')].filter(q => q.style.background && !q.textContent).map(q => Math.round((q.getBoundingClientRect().top - y0) / k)), bordi: [...p.querySelectorAll('p')].filter(q => q.style.borderBottomStyle === 'solid').map(q => Math.round((q.getBoundingClientRect().bottom - y0) / k)), ombre: [...p.querySelectorAll('p')].filter(q => q.style.background).map(q => q.textContent) }; }));
+  const circa = (L, ...Y) => L.length === Y.length && L.sort((a, b) => a - b).every((y, i) => Math.abs(y - Y[i]) <= 4);
+  ok(v.length === 2 && circa(v[0].linee, 46, 732) && circa(v[1].linee, 46) && circa(v[0].bordi, 101) && v[0].ombre.join() === 'Tariffe per zona', 'anteprima: ' + JSON.stringify(v));
+});
 test('Compiti: una riga in italiano diventa un compito (data, ora, priorità, etichetta), nel gruppo giusto; numero sul pulsante; stati con finestre dell’app (niente prompt); resta dopo il ricaricamento', async b => {
   const { page } = await open(b, 'desk1280'); const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.dismiss(); });
   await page.evaluate(() => { location.hash = 'compiti'; }); await page.waitForSelector('.cp-q-in', { timeout: 15000 });
