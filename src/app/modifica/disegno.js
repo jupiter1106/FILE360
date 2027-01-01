@@ -466,6 +466,13 @@ export function modificaDisegno(md) {
     const P = cellaPdf(pi, it);
     return P ? { pi, T: P.T, o: P.o, it, cx: P.cx, cy: P.cy } : null;
   }
+  // una tabella del PDF spostata con il testo (oggetti.js) diventa di file360 (per dividerla fra due pagine: flusso.js)
+  function grigliaDaOggetto(o) {
+    const loc = md.find(o.id),
+      s = o.src,
+      T = (md.pageData.get(o.pi0)?.tables || []).find(t => t.x0 >= s.x - 3 && t.x1 <= s.x + s.w + 3 && t.y0 >= s.y - 3 && t.y1 <= s.y + s.h + 3);
+    return loc && T ? tabellaDaPdf(loc.pi, T, o) : null;
+  }
   /* la tabella del PDF e la cella in cui sta il testo `it` (una cella non ancora diventata tabella di file360): { T, o, c, cx,
      cy, fondo }. Se la tabella è stata spostata (o: l'oggetto del documento, oggetti.js) il centro della cella (cx, cy) e il
      suo fondo sono dove è lei adesso */
@@ -1209,6 +1216,7 @@ export function modificaDisegno(md) {
     barraTabella,
     cellaPdf,
     tabellaDaPdf,
+    grigliaDaOggetto,
     tabCtx,
     tabOp,
     arrowHead,

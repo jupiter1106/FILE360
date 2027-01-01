@@ -47,7 +47,8 @@ export function modificaFlusso(md) {
   function oggettiDi(pi) {
     const ogg = md.pageData.get(pi)?.ogg || [],
       presi = new Set(md.oggettiDa?.(pi).map(x => x.key)),
-      griglie = (md.items[pi] || []).filter(g => g.type === 'grid' && g.orig),
+      // (dove stava una tabella diventata di file360: la sua maschera resta nella pagina anche se lei passa alla pagina dopo)
+      griglie = (md.items[pi] || []).filter(g => g.type === 'mask' && g.tabella && g.orig),
       ferma = o => o.fisso || griglie.some(g => g.orig.x0 < o.x1 && g.orig.x1 > o.x0 && g.orig.y0 < o.y1 && g.orig.y1 > o.y0),
       mobili = ogg.filter(o => !presi.has(o.key) && !ferma(o)),
       mosse = ogg.filter(o => o.tab && !ferma(o));
@@ -73,7 +74,7 @@ export function modificaFlusso(md) {
       piedi = (md.pageData.get(pi)?.blocks || []).filter(b => fuori.has(b.key) && b.y > fondoPrima && nella(b.box.x, b.box.x + b.box.w)),
       { mosse } = oggettiDi(pi),
       // (una tabella diventata di file360 scorre con il testo: non è più un limite)
-      griglie = (md.items[pi] || []).filter(g => g.type === 'grid' && g.daPdf && g.orig).map(g => g.orig),
+      griglie = (md.items[pi] || []).filter(g => g.type === 'mask' && g.tabella && g.orig).map(g => g.orig),
       copre = (o, g) => o.x0 <= g.x0 + 1 && o.x1 >= g.x1 - 1 && o.y0 <= g.y0 + 1 && o.y1 >= g.y1 - 1,
       tabelle = (md.pageData.get(pi)?.tables || []).filter(
         g => nella(g.x0, g.x1) && g.y0 > fondoPrima - riga && !mosse.some(o => copre(o, g)) && !griglie.some(o => copre(o, g)),
@@ -442,6 +443,8 @@ export function modificaFlusso(md) {
   /* quante parti di `e` restano nella pagina (testo: caratteri; scansione: righe); 0 = passa tutto */
   function quantoResta(e, limite) {
     const x = e.x;
+    // (una tabella si divide fra le sue righe, con la riga dei titoli ripetuta: celle.js)
+    if (x.type === 'grid') return md.righeCheStanno(x, e.top, limite);
     if (x.type !== 'text') return 0;
     // (una scansione com'era si divide fra le sue righe; una già cambiata, come il testo: a fine parola)
     if (x.scan && scanIntatta(x)) {
@@ -486,9 +489,12 @@ export function modificaFlusso(md) {
       const e = seq[j];
       if (e.bot <= limite + 0.5 || (!e.serve && !gruppo.includes(e.x))) break;
       if (!prendi(e)) break;
-      // (una tabella di file360 non passa alla pagina dopo: le sue linee e il testo delle celle restano in questa)
-      if (e.x.type === 'grid') return { no: 'Sotto non c’è più posto e la tabella non può passare alla pagina dopo: accorcia il testo o spostane una parte.' };
       if (e.bot <= limite + 0.5) break;
+      // una tabella del PDF spostata con il testo che non ci sta tutta: diventa di file360, per dividerla fra le sue righe
+      if (e.x.type === 'pdfobj' && e.x.tab && e.top + 12 < limite) {
+        const g = md.grigliaDaOggetto(e.x);
+        if (g) [e.x, e.top, e.bot] = [g, g.y + e.serve, g.y + e.serve + g.h];
+      }
       const k = quantoResta(e, limite);
       via.unshift({ e, j, k });
       if (k) break;
@@ -542,6 +548,9 @@ export function modificaFlusso(md) {
 
   /* la parte di `x` (nella pagina pi) che passa alla pagina dopo: k = quanto resta qui (0 = tutto) */
   function pezzo(pi, x, k) {
+    // (una tabella divisa: le righe che non ci stanno passano nel suo seguito; il testo delle celle la segue: celle.js)
+    if (x.type === 'grid' && k) return md.dividiGriglia(x, k);
+    if (x.type === 'grid') x.flusso = true;
     if (x.type !== 'text' || (!k && !x.srcs?.length && (!x.scan || x.scan.pi0 != null))) {
       // un oggetto, un pezzo nato da Invio o da qui (anche vuoto: ci si sta per scrivere): passa così com'è
       md.items[pi] = md.items[pi].filter(i => i !== x);

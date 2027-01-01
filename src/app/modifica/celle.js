@@ -1,5 +1,4 @@
 import { hexToRgb, pageTransform } from '../attrezzi-pdf.js';
-import { toast } from '../avvio.js';
 import { degrees } from '../librerie.js';
 /* ---------- Modifica PDF: le righe delle tabelle crescono con il testo (come in Word) ----------
    Scrivendo in una cella di una tabella, quando il testo non ci sta più la sua riga si allunga (mentre scrivi), le righe
@@ -20,29 +19,202 @@ export function modificaCelle(md) {
   };
   const rc = t => t.cell.split(':').map(Number);
 
-  /* il testo delle celle segue la sua tabella quando lei si sposta (scorre con il testo della pagina o la trascini):
-     g.xc, g.yc = dove stava la tabella l'ultima volta che le celle erano al loro posto */
+  /* il testo delle celle segue la sua tabella quando lei si sposta (scorre con il testo della pagina o la trascini), anche
+     in un'altra pagina: g.xc, g.yc = dove stava la tabella l'ultima volta che le celle erano al loro posto. Una cella del PDF
+     che cambia pagina lascia al suo posto il suo vuoto (toglie il testo originale) e ne passa una copia (come oggetti.js) */
   function seguiGriglie() {
-    for (const L of md.items) {
-      for (const g of L) {
-        if (g.type !== 'grid') continue;
-        if (g.xc == null || g.yc == null) {
-          g.xc = g.x;
-          g.yc = g.y;
-          continue;
-        }
-        const dx = g.x - g.xc,
-          dy = g.y - g.yc;
-        if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) continue;
-        for (const t of L)
-          if (t.type === 'text' && t.inGrid === g.id) {
-            t.x += dx;
-            t.y += dy;
-          }
-        g.xc = g.x;
-        g.yc = g.y;
+    const G = new Map();
+    md.items.forEach((L, pi) => L.forEach(g => g.type === 'grid' && G.set(g.id, { g, pi })));
+    if (!G.size) return;
+    for (const { g } of G.values()) if (g.xc == null || g.yc == null) [g.xc, g.yc] = [g.x, g.y];
+    const sposta = [];
+    md.items.forEach((L, pi) => {
+      for (const t of L) {
+        const Q = t.type === 'text' && t.inGrid && G.get(t.inGrid);
+        if (!Q) continue;
+        const dx = Q.g.x - Q.g.xc,
+          dy = Q.g.y - Q.g.yc;
+        if (Q.pi !== pi || Math.abs(dx) >= 0.001 || Math.abs(dy) >= 0.001) sposta.push([t, pi, Q.pi, dx, dy]);
+      }
+    });
+    for (const [t, pi, gp, dx, dy] of sposta) {
+      if (gp === pi) {
+        t.x += dx;
+        t.y += dy;
+        continue;
+      }
+      const L = md.items[pi];
+      let d = t;
+      if (t.srcs?.length) {
+        d = { ...JSON.parse(JSON.stringify(t)), id: md.nid(), copiaDi: t.id };
+        for (const k of ['srcs', 'blockKey', 'orig', 'o', 'layout', 'scan']) delete d[k];
+        t.runs = [];
+        t.vuotaDi = t.inGrid;
+        delete t.inGrid;
+        md.relayout(t);
+      } else L.splice(L.indexOf(t), 1);
+      d.x += dx;
+      d.y += dy;
+      // (una copia che torna nella pagina della cella da cui è nata: torna a essere lei)
+      const casa = d.copiaDi && md.items[gp].find(q => q.id === d.copiaDi);
+      if (casa) {
+        Object.assign(casa, { runs: d.runs, inGrid: d.inGrid, cell: d.cell, x: d.x, y: d.y });
+        delete casa.vuotaDi;
+        md.items[gp].splice(md.items[gp].indexOf(casa), 1);
+        d = casa;
+      }
+      md.items[gp].push(d);
+      md.relayout(d);
+    }
+    for (const { g } of G.values()) [g.xc, g.yc] = [g.x, g.y];
+  }
+
+  /* ---------- una tabella che non sta più nella pagina continua nella pagina dopo (come in Word) ----------
+     Le righe che non ci stanno passano in una tabella che la continua (segue: la tabella di prima), con in cima la riga dei
+     titoli ripetuta se la prima riga lo sembra (colorata o in grassetto). Quando nella pagina di prima si fa posto, le righe
+     tornano su (riunisciGriglia, da flusso-indietro.js). */
+  const grassetto = t => {
+    const rs = t.runs.filter(r => r.t.trim());
+    return rs.length && rs.every(r => r.b || md.FONTS.get(r.f)?.bold);
+  };
+  function eTesta(g) {
+    if (g.testa) return g.rows > 2;
+    if (g.rows < 3) return false;
+    if (Object.keys(g.fondi || {}).some(k => k.startsWith('0:'))) return true;
+    const loc = md.find(g.id),
+      prima = loc ? md.items[loc.pi].filter(t => t.type === 'text' && t.inGrid === g.id && rc(t)[0] === 0 && md.textOf(t.runs).trim()) : [];
+    return prima.length > 0 && prima.every(grassetto);
+  }
+  // quante righe di g restano nella pagina se la tabella comincia a `top` e non può andare oltre `limite` (0 = passa tutta)
+  function righeCheStanno(g, top, limite) {
+    const ys = md.gridYs(g);
+    let n = 0;
+    for (let r = 1; r <= g.rows; r++) if (top + ys[r] - g.y <= limite + 0.5) n = r;
+    // (mai a metà di una cella unita su più righe)
+    while (n > 0 && (g.merge || []).some(m => m.r0 < n && m.r1 > n)) n--;
+    return n < g.rows && n >= (eTesta(g) ? 2 : 1) ? n : 0;
+  }
+  const copiaCella = t => {
+    const d = { ...JSON.parse(JSON.stringify(t)), id: md.nid() };
+    for (const k of ['srcs', 'blockKey', 'orig', 'o', 'layout', 'scan', 'copiaDi']) delete d[k];
+    return d;
+  };
+  // le righe da n in giù di g passano in una tabella nuova (che travasa mette nella pagina dopo)
+  function dividiGriglia(g, n) {
+    seguiGriglie();
+    const loc = md.find(g.id);
+    if (!loc || !(n > 0 && n < g.rows)) return null;
+    const pi = loc.pi,
+      A = altezze(g),
+      ys = md.gridYs(g),
+      testa = eTesta(g),
+      off = testa ? 1 : 0,
+      su = r => r - n + off;
+    const g2 = {
+      id: md.nid(),
+      type: 'grid',
+      x: g.x,
+      y: ys[n] - (testa ? A[0] : 0),
+      w: g.w,
+      cols: g.cols,
+      cw: [...g.cw],
+      color: g.color,
+      stroke: g.stroke,
+      daPdf: true,
+      flusso: true,
+      nato: g.nato ?? pi,
+      segue: g.id,
+      ...(testa ? { testa: true } : {}),
+    };
+    setRows(g2, [...(testa ? [A[0]] : []), ...A.slice(n)]);
+    const M = g.merge || [];
+    g2.merge = [...(testa ? M.filter(m => m.r1 <= 1).map(m => ({ ...m })) : []), ...M.filter(m => m.r0 >= n).map(m => ({ ...m, r0: su(m.r0), r1: su(m.r1) }))];
+    g.merge = M.filter(m => m.r1 <= n);
+    if (g.fondi) {
+      const f2 = {};
+      for (const [k, v] of Object.entries(g.fondi)) {
+        const [r, c] = k.split(':').map(Number);
+        if (r >= n) {
+          f2[`${su(r)}:${c}`] = v;
+          delete g.fondi[k];
+        } else if (testa && r === 0) f2[k] = v;
+      }
+      if (Object.keys(f2).length) g2.fondi = f2;
+    }
+    if (g.rmin?.length === g.rows) {
+      g2.rmin = [...(testa ? [g.rmin[0]] : []), ...g.rmin.slice(n)];
+      g.rmin = g.rmin.slice(0, n);
+    }
+    for (const t of md.items[pi].filter(t => t.type === 'text' && t.inGrid === g.id)) {
+      const [r, c] = rc(t);
+      if (r >= n) Object.assign(t, { inGrid: g2.id, cell: `${su(r)}:${c}` });
+      else if (testa && r === 0) {
+        // (la riga dei titoli, ripetuta in cima alla pagina dopo)
+        const d = copiaCella(t);
+        Object.assign(d, { inGrid: g2.id, y: t.y - ys[0] + g2.y });
+        md.items[pi].push(d);
+        md.relayout(d);
       }
     }
+    setRows(g, A.slice(0, n));
+    g.rfit = altezze(g);
+    g2.rfit = altezze(g2);
+    [g2.xc, g2.yc] = [g2.x, g2.y];
+    return g2;
+  }
+  /* le righe di f (il seguito di g nella pagina dopo) tornano in fondo a g finché sotto c'è posto (fino a `limite`):
+     'tutto', 'parte' o null */
+  function riunisciGriglia(g, f, limite) {
+    seguiGriglie();
+    const lf = md.find(f.id);
+    if (!lf) return null;
+    const off = f.testa ? 1 : 0,
+      A = altezze(f),
+      fy = md.gridYs(f);
+    let m = 0,
+      fondo = g.y + g.h;
+    for (let r = off; r < f.rows && fondo + A[r] <= limite + 0.5; r++) ((fondo += A[r]), m++);
+    while (m > 0 && (f.merge || []).some(q => q.r0 < off + m && q.r1 > off + m)) m--;
+    if (!m) return null;
+    const tutte = off + m === f.rows,
+      n0 = g.rows,
+      giu = r => n0 + r - off,
+      alto = A.slice(off, off + m).reduce((a, b) => a + b, 0),
+      M = f.merge || [];
+    g.merge = [...(g.merge || []), ...M.filter(q => q.r0 >= off && q.r1 <= off + m).map(q => ({ ...q, r0: giu(q.r0), r1: giu(q.r1) }))];
+    f.merge = M.filter(q => q.r1 <= off || q.r0 >= off + m).map(q => (q.r0 >= off + m ? { ...q, r0: q.r0 - m, r1: q.r1 - m } : q));
+    if (f.fondi) {
+      const resta = {};
+      for (const [k, v] of Object.entries(f.fondi)) {
+        const [r, c] = k.split(':').map(Number);
+        if (r >= off && r < off + m) (g.fondi ??= {})[`${giu(r)}:${c}`] = v;
+        else resta[r >= off + m ? `${r - m}:${c}` : k] = v;
+      }
+      f.fondi = resta;
+    }
+    if (g.rmin?.length === n0 && f.rmin?.length === f.rows) {
+      g.rmin = [...g.rmin, ...f.rmin.slice(off, off + m)];
+      f.rmin = [...f.rmin.slice(0, off), ...f.rmin.slice(off + m)];
+    }
+    const fondoG = g.y + g.h;
+    for (const t of md.items[lf.pi].filter(t => t.type === 'text' && t.inGrid === f.id)) {
+      const [r, c] = rc(t);
+      if (r < off) {
+        if (tutte) md.items[lf.pi].splice(md.items[lf.pi].indexOf(t), 1);
+      } else if (r < off + m) {
+        // (in fondo a g: seguiGriglie le porta nella sua pagina)
+        Object.assign(t, { inGrid: g.id, cell: `${giu(r)}:${c}`, x: t.x - f.x + g.x, y: t.y - fy[off] + fondoG });
+      } else Object.assign(t, { cell: `${r - m}:${c}`, y: t.y - alto });
+    }
+    setRows(g, [...altezze(g), ...A.slice(off, off + m)]);
+    g.rfit = altezze(g);
+    if (tutte) md.items.forEach((L, i) => (md.items[i] = L.filter(j => j !== f)));
+    else {
+      setRows(f, [...A.slice(0, off), ...A.slice(off + m)]);
+      f.rfit = altezze(f);
+    }
+    seguiGriglie();
+    return tutte ? 'tutto' : 'parte';
   }
 
   /* ogni riga alta quanto il testo più alto delle sue celle, e mai meno di com'era (g.rmin; se qualcuno l'ha cambiata da
@@ -87,10 +259,8 @@ export function modificaCelle(md) {
     if (Math.abs(fondo - fondoPrima) <= 0.5) return true;
     // (la tabella stessa non sta più nella pagina: non si può portare il testo sotto di lei nella pagina dopo)
     const { limite } = F.colonnaSotto(loc.pi, [g], fondoPrima, false);
-    if (fondo > Math.min(limite, (md.viewer.vh || Infinity) - 4) + 0.5 && fondo > fondoPrima) {
-      if (!vivo) toast('La tabella non sta più nella pagina: accorcia il testo della cella o spostane una parte.', 'warn');
-      return false;
-    }
+    // (mentre scrivi resta com'è; quando hai finito le righe che non ci stanno passano alla pagina dopo: flusso.js travasa)
+    if (vivo && fondo > Math.min(limite, (md.viewer.vh || Infinity) - 4) + 0.5 && fondo > fondoPrima) return false;
     let pieno = null;
     const prima = new Map(md.items[loc.pi].map(i => [i.id, i.y]));
     if (vivo) {
@@ -230,5 +400,17 @@ export function modificaCelle(md) {
     g.fondi = nuovi;
   }
 
-  Object.assign(md, { adattaRighe, spingiSotto, cellaCresce, seguiGriglie, fondiTabella, fondiDi, fondiSotto, spostaFondi });
+  Object.assign(md, {
+    adattaRighe,
+    spingiSotto,
+    cellaCresce,
+    seguiGriglie,
+    righeCheStanno,
+    dividiGriglia,
+    riunisciGriglia,
+    fondiTabella,
+    fondiDi,
+    fondiSotto,
+    spostaFondi,
+  });
 }
