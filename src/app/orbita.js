@@ -127,6 +127,8 @@ export const Orbita = (() => {
     firme: 'Firme P7M',
     passa: 'Invia file',
   };
+  // sul telefono le icone dell'orbita hanno sotto una parola sola (valutazione del 31/12, gruppo C)
+  const PAROLA = { word: 'Word', ocr: 'OCR' }; // gli altri: la prima parola del nome corto
   const HUE = {
     gold: 'oklch(.68 .16 62)',
     violet: 'oklch(.56 .25 285)',
@@ -193,18 +195,19 @@ export const Orbita = (() => {
     if (el.dataset.ill === '1') return;
     el.dataset.ill = '1';
     // le scene arrivano col loro modulo (dati, fuori dall'avvio): a pagina ferma sono già lì, si riempiono quando la scheda si avvicina
-    const metti = ill => {
-      const html = ill[el.dataset.id];
+    const metti = M => {
+      const html = M.ORBITA_ILL[el.dataset.id];
       if (!html) return;
+      M.seguiScena(el, true); // ferma finché si vede e non si scorre (orbita-ill.js)
       el.innerHTML = html;
       // con ResizeObserver la prima misura arriva dopo l'impaginazione del fotogramma (nessuna impaginazione in più)
       if (ro) ro.observe(el);
       else scala(el);
     }; // testo fisso del programma, nessun dato dell'utente
-    if (Moduli.ORBITA_ILL) metti(Moduli.ORBITA_ILL);
+    if (Moduli.ORBITA_ILL) metti(Moduli);
     else
       carica('ORBITA_ILL')
-        .then(m => metti(m.ORBITA_ILL))
+        .then(metti)
         .catch(() => {});
     el.style.setProperty('--fermo', (FERMO[el.dataset.id] ?? 2.9) + 's'); // il fotogramma da mostrare se le animazioni sono spente
   }
@@ -305,8 +308,10 @@ export const Orbita = (() => {
     });
     // posizione ferma (animazioni spente): le funzioni stanno sull'arco davanti e ai lati, mai dietro al disco, e la
     // disposizione è speculare. Sul computer l'anello interno tiene 8 funzioni in quattro coppie; la nona scende
-    // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 9 icone simmetriche.
-    const L1 = RING1.filter(esiste),
+    // sull'anello esterno, nel punto più basso davanti a tutto. Sul telefono (un solo anello) 6 icone simmetriche.
+    // sul telefono (un solo anello) sei funzioni invece di nove: ognuna ha sotto il suo nome, e nove nomi si coprivano ai lati
+    const tel = matchMedia('(max-width: 720px)').matches;
+    const L1 = RING1.filter(esiste).slice(0, tel ? 6 : undefined),
       L2 = RING2.filter(esiste),
       giro = (da, arco, n, k) => (da + (arco / n) * (k + 0.5)) % 360;
     const POS = {},
@@ -346,7 +351,7 @@ export const Orbita = (() => {
               class: 'orb-pill',
               href: urlFor(id),
               draggable: 'false',
-              dataset: { id },
+              dataset: { id, n: PAROLA[id] || (CORTO[id] || T[id][0]).split(' ')[0] },
               style: { '--c': HUE[c[3]] },
               title: 'Apri ' + T[id][0],
               onclick: vai(id),
@@ -398,7 +403,7 @@ export const Orbita = (() => {
         { class: 'orb-stage' },
         h('div', { class: 'orb-track t1' }),
         h('div', { class: 'orb-track t2' }),
-        ringPill(ring(RING1, 'r1')),
+        ringPill(ring(L1, 'r1')),
         ringPill(ring(RING2, 'r2')),
         disc,
       ),
@@ -1222,6 +1227,7 @@ export const Orbita = (() => {
     casa.querySelectorAll('.orb-il').forEach(el => {
       io?.unobserve(el);
       ro?.unobserve(el);
+      Moduli.lasciaScena?.(el); // e le scene restano come sono: cambiarle adesso rifaceva lo stile di tutte all'apertura
     });
     casa.querySelectorAll('.orb-persp').forEach(el => {
       vista?.unobserve(el);
@@ -1233,7 +1239,7 @@ export const Orbita = (() => {
   function ritorna(casa) {
     requestAnimationFrame(() => {
       osserva(casa);
-      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => ro?.observe(el));
+      casa.querySelectorAll('.orb-il[data-ill="1"]').forEach(el => (ro?.observe(el), Moduli.seguiScena?.(el)));
       casa.querySelectorAll('.orb-persp').forEach(el => el.io?.observe(el));
     });
     const vecchio = casa.querySelector('#orb-top'),

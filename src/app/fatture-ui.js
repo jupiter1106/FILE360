@@ -7,6 +7,7 @@ import { Busy, withBusy } from './lavori.js';
 import { pdfDocument } from './librerie.js';
 import { Brand } from './marchio.js';
 import { filesFromDrop } from './navigazione.js';
+import { mettiScelte, ricorda, rifacibile } from './scelte-ricordate.js';
 import { EpcQr, QrPay } from '../pro/qr.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-fatture-ui.css';
 aggiungiStile(STILE_DEL_MODULO, 'app-fatture-ui');
@@ -32,26 +33,32 @@ export const FT = {
   pag: '',
   ordine: { fatture: 'data', prestazioni: 'data' },
   verso: { fatture: 1, prestazioni: 1 },
-  cfg: { modo: 'fatture', tipo: 'attive', layout: 'cmp', tipopref: false },
+  cfg: {},
 };
-try {
-  Object.assign(FT.cfg, JSON.parse(localStorage.getItem('officina.fatture.cfg') || '{}'));
-} catch (e) {
-  /* preferenze non disponibili */
-}
-const ftSaveCfg = () => {
-  try {
-    localStorage.setItem('officina.fatture.cfg', JSON.stringify(FT.cfg));
-  } catch (e) {
-    /* niente */
-  }
-};
+const INIZIALI = { modo: 'fatture', tipo: 'attive', layout: 'cmp', tipopref: false, qr: false };
+// servono anche a chi non apre lo strumento: il visore e il QR di pagamento fanno il PDF con lo stesso layout
+mettiScelte('fatture', Object.assign(FT.cfg, INIZIALI));
+const azzeraFiltri = () => (FT.q = FT.dal = FT.al = FT.cliente = FT.codiva = FT.tipodoc = FT.origine = FT.pag = '');
 const FT_EXT = /\.(xml|p7m|zip|pdf)$/i;
 
 export async function startFatture(stage, files) {
   const K = FattureKit,
     { eur, qty, price, dt } = K.fmt;
-  const c = FT.cfg;
+  const c = ricorda('fatture', Object.assign(FT.cfg, INIZIALI), Object.keys(INIZIALI), {
+    rimetti() {
+      drawModo();
+      popolaFiltri();
+      draw();
+    },
+  });
+  // «Rifai» su una fattura: il risultato è solo suo, le altre restano in elenco non selezionate
+  const sola = files?.length === 1 && files[0]._sola;
+  if (sola) {
+    delete files[0]._sola;
+    FT.selInv.clear();
+    FT.selRig.clear();
+    azzeraFiltri();
+  }
   const inPrest = () => c.modo === 'prestazioni';
   const orig = inv => inv.origine || 'xml';
   // con il QR di pagamento SEPA (fatture emesse con IBAN nei dati di pagamento), dove c'è spazio in fondo all'ultima pagina
@@ -131,6 +138,10 @@ export async function startFatture(stage, files) {
           sost++;
           agg--;
         } else {
+          if (sola) {
+            FT.selInv.add(gia.id);
+            FT.righe.forEach(r => r.inv === gia && FT.selRig.add(r.id));
+          }
           dupli++;
           continue;
         }
@@ -934,7 +945,6 @@ export async function startFatture(stage, files) {
             onclick: () => {
               if (c.modo === v) return;
               c.modo = v;
-              ftSaveCfg();
               drawModo();
               draw();
             },
@@ -952,59 +962,59 @@ export async function startFatture(stage, files) {
     main,
     [
       sec('Cosa vuoi ottenere', modoSeg),
-      sec(
-        'Fatture da elaborare',
-        seg(
-          [
-            ['attive', 'Emesse (attive)'],
-            ['passive', 'Ricevute (passive)'],
-          ],
-          c.tipo,
-          v => {
-            c.tipo = v;
-            ftSaveCfg();
-            FT.cliente = '';
-            popolaFiltri();
-            draw();
-          },
+      rifacibile(() =>
+        sec(
+          'Fatture da elaborare',
+          seg(
+            [
+              ['attive', 'Emesse (attive)'],
+              ['passive', 'Ricevute (passive)'],
+            ],
+            c.tipo,
+            v => {
+              c.tipo = v;
+              FT.cliente = '';
+              popolaFiltri();
+              draw();
+            },
+          ),
+          noteTipo,
         ),
-        noteTipo,
       ),
-      sec(
-        'Layout del PDF',
-        seg(
-          [
-            ['cmp', 'Standard'],
-            ['min', 'Esteso'],
-          ],
-          c.layout,
-          v => {
-            c.layout = v;
-            ftSaveCfg();
-            draw();
-          },
+      rifacibile(() =>
+        sec(
+          'Layout del PDF',
+          seg(
+            [
+              ['cmp', 'Standard'],
+              ['min', 'Esteso'],
+            ],
+            c.layout,
+            v => {
+              c.layout = v;
+              draw();
+            },
+          ),
+          noteLay,
+          checkbox(
+            'Tipo documento come prefisso del nome',
+            c.tipopref,
+            v => {
+              c.tipopref = v;
+              draw();
+            },
+            'Al posto di «Fattura»: Nota di credito, Parcella…',
+          ),
+          checkbox(
+            'QR di pagamento SEPA sul PDF',
+            !!c.qr,
+            v => {
+              c.qr = v;
+            },
+            'Per le fatture con l’IBAN nei dati di pagamento: chi la riceve paga inquadrando il codice con l’app della banca.',
+          ),
+          h('div', { class: 'ft-spec' }, h('span', { class: 'muted small' }, 'Nome del PDF'), nameSpec),
         ),
-        noteLay,
-        checkbox(
-          'Tipo documento come prefisso del nome',
-          c.tipopref,
-          v => {
-            c.tipopref = v;
-            ftSaveCfg();
-            draw();
-          },
-          'Al posto di «Fattura»: Nota di credito, Parcella…',
-        ),
-        checkbox(
-          'QR di pagamento SEPA sul PDF',
-          !!c.qr,
-          v => {
-            c.qr = v;
-            ftSaveCfg();
-          },
-          'Per le fatture con l’IBAN nei dati di pagamento: chi la riceve paga inquadrando il codice con l’app della banca.',
-        ),
-        h('div', { class: 'ft-spec' }, h('span', { class: 'muted small' }, 'Nome del PDF'), nameSpec),
       ),
       sec(
         'Filtri',
@@ -1028,7 +1038,7 @@ export async function startFatture(stage, files) {
             class: 'btn sm ghost',
             style: { width: '100%' },
             onclick: () => {
-              FT.q = FT.dal = FT.al = FT.cliente = FT.codiva = FT.tipodoc = FT.origine = FT.pag = '';
+              azzeraFiltri();
               search.value = '';
               popolaFiltri();
               draw();
