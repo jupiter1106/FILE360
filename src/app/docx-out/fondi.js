@@ -177,7 +177,8 @@ export function coloraBordi(tabelle, linee) {
 }
 
 /* un ritaglio che mostra solo fondi e linee già riconosciuti (il resto sono le parole, che il Word ha come testo) non serve */
-export const giaDisegnato = (r, fondi, linee, { g, parole, W, s }) => {
+export const giaDisegnato = (r, fondi, linee, { g, parole, chiare, W, s }) => {
+  if (r.x1 - r.x0 < W * 0.2 && chiare.some(q => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1)) return false;
   const Z = [...fondi, ...linee.map(l => ({ x0: l.x0 * s - 2, x1: l.x1 * s + 2, y0: l.y0 * s - 2, y1: l.y1 * s + 2, v: null }))].filter(
     z => z.x0 < r.x1 && z.x1 > r.x0 && z.y0 < r.y1 && z.y1 > r.y0,
   );

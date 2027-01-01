@@ -569,10 +569,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         for (const q of sotto) T.splice(T.indexOf(q), 1);
         T.push(t);
       }
-    // tabelle senza una linea, con le celle fatte di colori accostati
+    // tabelle senza una linea, con le celle fatte di colori accostati (solo in Word: Excel ha le sue regole, excel-voci.js)
     const parole = senza && doveParole(P, img.w, img.h),
-      colorati = senza ? trovaFondi(img.g, parole, rgba, img.w, img.h, s) : [];
-    const tutte = senza ? trovaLinee(img.g, rgba, img.w, img.h, s) : [];
+      colorati = senza && images ? trovaFondi(img.g, parole, rgba, img.w, img.h, s) : [];
+    const tutte = senza && images ? trovaLinee(img.g, rgba, img.w, img.h, s) : [];
     T.push(...tabelleColorate(colorati, tutte, T, piena, s));
     // grafici: una sola immagine con le scritte dentro. Le loro parole escono dal testo, le griglie trovate fra le linee degli assi pure
     const zv = vboxes.map(b => ({ x0: b.x0 * s, x1: b.x1 * s, y0: b.y0 * s, y1: b.y1 * s, b })),
@@ -588,7 +588,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     for (const z of riquadri) z.righe = staccaZona(Lpx, z);
     // una «griglia» senza parole e piena di segni (codici a barre, disegni) non è una tabella: resta un'immagine
     // (un riquadro vuoto, come la cornice di una testata, sono linee)
-    if (!scanned) for (const t of T.filter(t => disegnata(t, Lpx, img) || (t.cells.length < 3 && !t.cells.some(piena)))) T.splice(T.indexOf(t), 1);
+    if (!scanned) for (const t of T.filter(t => disegnata(t, Lpx, img) || (images && t.cells.length < 3 && !t.cells.some(piena)))) T.splice(T.indexOf(t), 1);
     const vive = Lpx.filter(l => l.words.length);
     const free = fillTables(T, vive, s, img, rgba, { marks: scanned });
     const pt = v => v / s,
@@ -683,8 +683,12 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         ...vboxes.map(b => ({ x0: (b.x0 - 2) * s, y0: (b.y0 - 2) * s, x1: (b.x1 + 2) * s, y1: (b.y1 + 2) * s, exact: true })),
         ...grafici.map(z => ({ ...z, exact: true })),
       ];
+      // una scritta chiara nel suo quadratino (il numero del capitolo sul bordo): resta immagine, con la casella sopra
+      const chiare = lines
+        .filter(l => l.words.length && l.words.every(w => w.fondo))
+        .map(l => ({ x: ((l.words[0].x0 + l.words.at(-1).x1) / 2) * s, y: ((l.top + l.bottom) / 2) * s }));
       const regions = imageRegions(img.g, c.width, c.height, s, boxes, scanned ? 150 : 235).filter(
-        r => !giaDisegnato(r, colorati, tutte, { g: img.g, parole, W: c.width, s }),
+        r => !giaDisegnato(r, colorati, tutte, { g: img.g, parole, chiare, W: c.width, s }),
       );
       if (scanned)
         for (const l of lines)
