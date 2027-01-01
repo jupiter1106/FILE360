@@ -27,6 +27,7 @@ import { STORIA, TESTO_MAX, chiave, gruppo, nomeGruppo, oraNuova, registra, segn
      della rete e restano validi finché la trasmissione è attiva: chi arriva dopo, o perde il collegamento, chiede un
      collegamento nuovo («schermo-chiedi») e lo riceve da solo. Un canale dati porta i segni di chi guarda (puntatore,
      cerchio, freccia, penna, commento) e la pausa di chi condivide. */
+const QUIETE = 300; // vedi raccogli in rete.js: prima l’attesa era sempre di 3 secondi
 export const schermi = new Map(); // s → collegamento { s, tid, dir: 'out'|'in', d, nome, pc, dc, stream, audio, stato }
 
 export const trasmissioni = new Map(); // tid → { tid, stream, g, dests, pausa }   (chi condivide)
@@ -133,7 +134,7 @@ async function offri(tx, d, auto = false, nome = '') {
       } // chi guarda chiede da solo un collegamento nuovo
     };
     await pc.setLocalDescription(await pc.createOffer());
-    await raccogli(pc);
+    await raccogli(pc, QUIETE);
     for (const snd of invii)
       try {
         const q = snd.getParameters();
@@ -328,7 +329,7 @@ export async function guardaSchermo(tid) {
     };
     await pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp });
     await pc.setLocalDescription(await pc.createAnswer());
-    await raccogli(pc);
+    await raccogli(pc, QUIETE);
     await mandaA(inv.da, { k: 'risposta', s: inv.s, sdp: pc.localDescription.sdp });
   } catch (e) {
     x.errore = e.message;
