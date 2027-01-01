@@ -8,6 +8,30 @@ import { PT } from '../testo-pdf.js';
 const FORME = new Set(['rect', 'ellipse', 'line', 'arrow', 'pen']),
   VICINE = 18; // punti: una firma e la scritta che le sta sopra
 
+// la pagina i del documento, vuota e dritta: restano le misure e i caratteri, che servono a scriverci
+export function svuota(pdf, i) {
+  const page = pdf.getPage(i),
+    N = PDFLib.PDFName.of,
+    ctx = pdf.context,
+    { dw: W, dh: H } = pageTransform(page),
+    caratteri = page.node.Resources()?.lookup(N('Font')),
+    font = ctx.obj({});
+  if (caratteri instanceof PDFLib.PDFDict) for (const [k, v] of caratteri.entries()) font.set(k, v);
+  for (const k of page.node.keys()) if (!['/Type', '/Parent'].includes(String(k))) page.node.delete(k);
+  page.node.set(N('MediaBox'), ctx.obj([0, 0, W, H]));
+  page.node.set(N('CropBox'), ctx.obj([0, 0, W, H]));
+  page.node.set(N('Resources'), ctx.obj({ Font: font, XObject: {}, ExtGState: {} })); // (pdf-lib vuole trovarli)
+  page.node.set(N('Contents'), ctx.obj([]));
+  page.node.set(N('Annots'), ctx.obj([]));
+  page.setRotation(degrees(0));
+  return { page, W, H, font };
+}
+// i caratteri che non si sono usati non partono
+export function senzaCaratteriInPiu({ page, font }) {
+  const scritto = PT.latin1(PT.pageContent(page));
+  for (const k of font.keys()) if (!scritto.includes(`${k} `)) font.delete(k);
+}
+
 export function modificaAggiunte(md) {
   // del documento: le sue righe cambiate o spostate, i pezzi di un paragrafo che scorre, le intestazioni copiate in fondo
   const mia = (it, tabelle) =>
@@ -38,24 +62,6 @@ export function modificaAggiunte(md) {
     }
     return out;
   }
-  // la pagina i del documento, vuota e dritta: restano le misure e i caratteri, che servono a scriverci
-  function svuota(pdf, i) {
-    const page = pdf.getPage(i),
-      N = PDFLib.PDFName.of,
-      ctx = pdf.context,
-      { dw: W, dh: H } = pageTransform(page),
-      caratteri = page.node.Resources()?.lookup(N('Font')),
-      font = ctx.obj({});
-    if (caratteri instanceof PDFLib.PDFDict) for (const [k, v] of caratteri.entries()) font.set(k, v);
-    for (const k of page.node.keys()) if (!['/Type', '/Parent'].includes(String(k))) page.node.delete(k);
-    page.node.set(N('MediaBox'), ctx.obj([0, 0, W, H]));
-    page.node.set(N('CropBox'), ctx.obj([0, 0, W, H]));
-    page.node.set(N('Resources'), ctx.obj({ Font: font, XObject: {}, ExtGState: {} })); // (pdf-lib vuole trovarli)
-    page.node.set(N('Contents'), ctx.obj([]));
-    page.node.set(N('Annots'), ctx.obj([]));
-    page.setRotation(degrees(0));
-    return { page, W, H, font };
-  }
   /* → null: non si è aggiunto niente; { pdf, N, gruppi: [{ i: pagina (da 0), W, H, x0, y0, x1, y1 }] nell'ordine delle pagine di
      pdf, conta, resta: si è fatto anche altro, che non si ripete } */
   async function aggiunte() {
@@ -78,13 +84,12 @@ export function modificaAggiunte(md) {
     // un gruppo per pagina alla volta: lo stesso logo su tutte le pagine si copia una volta sola
     trovati.sort((a, b) => a.giro - b.giro || a.i - b.i);
     for (const [k, { i, its, giro }] of trovati.entries()) {
-      const { page, H, font } = svuota(base, i),
+      const vuota = svuota(base, i),
+        { H } = vuota,
         testi = its.filter(x => x.type === 'text'),
         r = testi.length ? await md.applyTextItems(base, i, i, { its, vt: [1, 0, 0, -1, 0, H] }) : null;
       await md.altriPagina(base, i, i, r?.under, immagini, its);
-      // i caratteri che non si sono usati non partono
-      const scritto = PT.latin1(PT.pageContent(page));
-      for (const k of font.keys()) if (!scritto.includes(`${k} `)) font.delete(k);
+      senzaCaratteriInPiu(vuota);
       if (trovati[k + 1]?.giro !== giro)
         for (const cp of await out.copyPages(
           base,

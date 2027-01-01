@@ -103,7 +103,6 @@ const Eta = {
 /* ---------- titolo della scheda e notifiche: il lavoro si vede anche da un'altra scheda ---------- */
 const TabStatus = {
   // il titolo della scheda (percentuale, «✓ Pronto») lo gestisce BgWork; qui le notifiche di sistema
-  tick() {},
   can: () =>
     typeof Notification !== 'undefined' &&
     !IS_ARTIFACT &&
@@ -774,13 +773,7 @@ export async function withBusy(title, fn, opts = {}) {
 }
 setInterval(() => {
   try {
-    TabStatus.tick();
     if (Jobs.running) Jobs.render();
     if (Busy.el) Busy.tickEta();
   } catch {}
 }, 1000);
-document.addEventListener('visibilitychange', () => {
-  try {
-    TabStatus.tick();
-  } catch {}
-});
