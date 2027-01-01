@@ -5,6 +5,7 @@ import { Busy } from '../lavori.js';
 import { librerie, pronte } from '../librerie.js';
 import { OCR_STATUS, TESS_OUT, canvasToTess, makeOcrWorker, pageHasImage } from '../ocr-motore.js';
 import { pageMixed } from '../ocr-revisione.js';
+import { inParagrafi, ordineDiLettura, paragrafiConTasti } from '../paragrafi.js';
 import { PiiKit } from '../pii.js';
 /* Oscura: modelli, pagine-immagine, riquadri sulle scansioni, vista, lettura delle pagine, annulla */
 export function oscuraPagine(os) {
@@ -300,7 +301,56 @@ export function oscuraPagine(os) {
         );
       }),
     );
+    os.tasti?.disegna();
   }
+
+  /* —— la pagina senza mouse: le frecce scelgono il paragrafo, Invio lo oscura (o toglie le aree che lo coprono) —— */
+  const paragrafiDi = new WeakMap(); // parole della pagina → i suoi paragrafi
+  const copre = (r, w) =>
+    w.boxes.some(q => {
+      const ix = Math.min(q.x + q.w, r.x + r.w) - Math.max(q.x, r.x),
+        iy = Math.min(q.y + q.h, r.y + r.h) - Math.max(q.y, r.y);
+      return ix > 0 && iy > 0 && ix * iy > q.w * q.h * 0.6;
+    });
+  function leggiParagrafi() {
+    const W = os.st.preview ? null : os.wordsBy.get(os.viewer.page);
+    if (!W) return null;
+    if (!paragrafiDi.has(W)) {
+      const righe = new Map();
+      for (const w of W.words) righe.has(w.line) ? righe.get(w.line).push(w) : righe.set(w.line, [w]);
+      const unione = (ws, k, d) => Math[k](...ws.flatMap(w => w.boxes.map(d)));
+      paragrafiDi.set(
+        W,
+        ordineDiLettura(
+          inParagrafi(
+            [...righe.values()].map(ws => ({
+              q: [unione(ws, 'min', b => b.x), unione(ws, 'min', b => b.y), unione(ws, 'max', b => b.x + b.w), unione(ws, 'max', b => b.y + b.h)],
+              t: ws.map(w => w.t).join(' '),
+              celle: ws.some((w, i) => i && w.boxes[0].x - ws[i - 1].boxes.at(-1).x - ws[i - 1].boxes.at(-1).w > w.boxes[0].h * 1.5),
+              ws,
+            })),
+          ),
+          os.viewer.vw,
+        ).map((p, i) => ({ id: os.viewer.page + '.' + i, q: p.q, t: p.t, ws: p.righe.flatMap(r => r.ws) })),
+      );
+    }
+    const aree = os.boxes[os.viewer.page - 1];
+    return paragrafiDi.get(W).map(p => ({ ...p, scelto: aree.length > 0 && p.ws.every(w => aree.some(r => copre(r, w))) }));
+  }
+  async function oscuraParagrafo(p) {
+    const pi = os.viewer.page - 1;
+    os.save();
+    os.boxes[pi] = os.boxes[pi].filter(r => !p.ws.some(w => copre(r, w)));
+    if (!p.scelto) await addBoxes(pi + 1, os.joinBoxes(p.ws.flatMap(w => w.boxes.map((q, j) => ({ ...q, t: j ? '' : w.t })))));
+    changed();
+  }
+  const creaTasti = () =>
+    (os.tasti = paragrafiConTasti(os.viewer, {
+      leggi: leggiParagrafi,
+      fa: 'oscura, o togli l’area',
+      invio: oscuraParagrafo,
+      canc: p => p.scelto && oscuraParagrafo(p),
+    }));
 
   // il pulsante principale vale anche per i dati trovati e non ancora aggiunti: li oscura e salva in un passo
   const pendingN = () => (os.pii ? os.pii.items.filter(i => i.on).length : 0) + os.results.filter(r => r.on).length;
@@ -658,6 +708,8 @@ export function oscuraPagine(os) {
     addBoxes,
     joinBoxes: l => os.RK.joinBoxes(l),
     draw,
+    copre,
+    creaTasti,
     pendingN,
     updRun,
     changed,

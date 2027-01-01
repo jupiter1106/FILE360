@@ -18,13 +18,11 @@
 .v-overlay.rg-su{cursor:pointer}
 .v-overlay.rg-ritaglia{cursor:crosshair;touch-action:none}
 .rg-strato{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
-.rg-strato > *,.rg-blocco{position:absolute;pointer-events:none}
+.rg-strato > *{position:absolute;pointer-events:none}
 .rg-segno{background:var(--c);border-radius:2px;opacity:.72}
 .rg-taglio{border:2px solid var(--c);outline:1px solid rgb(0 0 0/.35);background:color-mix(in srgb,var(--c) 22%,transparent)}
 .rg-prova{border:2px solid #5a2bff;background:rgb(90 43 255/.12)}
 .rg-sopra{border-radius:4px;background:rgb(90 43 255/.08);outline:1px solid rgb(90 43 255/.35)}
-.rg-blocco{padding:0;border:0;background:none;opacity:0}
-.rg-blocco:focus-visible{opacity:1;outline:3px solid #5a2bff;outline-offset:1px}
 .rg-lampo{animation:rg-lampo .5s 3 alternate}
 @keyframes rg-lampo{to{opacity:.25}}
 .rg-guida{position:relative;z-index:3;height:0;pointer-events:none}

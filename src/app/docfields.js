@@ -849,7 +849,7 @@ export const KeyData = (() => {
   };
   // gruppi mostrati come scelte
   const GROUPS = [
-    ['doc', 'Dati del documento', ['tipo', 'data', 'numero', 'controparte', 'destinatario', 'oggetto']],
+    ['doc', 'Dati del documento', ['tipo', 'data', 'numero', 'parti', 'controparte', 'destinatario', 'oggetto']],
     ['importi', 'Importi e scadenze', ['importo', 'scadenza']],
     ['fisco', 'Codici fiscali e partite IVA', ['cf', 'piva']],
     ['banca', 'IBAN', ['iban']],

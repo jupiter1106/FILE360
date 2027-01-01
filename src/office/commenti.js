@@ -5,6 +5,7 @@ import { aggiungiStile, h, ic, pigro } from '../app/fondamenta.js';
 import { withBusy } from '../app/lavori.js';
 import { PDFLib, pdfjsLib } from '../app/librerie.js';
 import { onLeave } from '../app/navigazione.js';
+import { inParagrafi, ordineDiLettura, paragrafiConTasti } from '../app/paragrafi.js';
 import { Viewer } from '../app/visore.js';
 import { NOTA, alto, carattere, esadecimale, modulo, nomeNuovo, pdfDate, righe, testoPdf, testoSuPagina } from './commenti/disegno.js';
 import { STATI, chiuso, eCommento, leggi, riscrivi } from './commenti/esistenti.js';
@@ -59,6 +60,22 @@ export const Annota = pigro(() => {
         .join(' ')
         .trim(),
     };
+  }
+  // i paragrafi della pagina: i pezzi di fila sulla stessa riga, poi le righe in paragrafi
+  function paragrafi(items) {
+    const righe = [];
+    let r = null;
+    for (const it of items) {
+      if (!it.str.trim()) continue;
+      const alta = it.y1 - it.y0;
+      if (r && Math.abs(it.y1 - r.q[3]) < alta * 0.4 && it.x0 >= r.q[2] - alta && it.x0 - r.q[2] < alta * 40) {
+        r.celle ||= it.x0 - r.q[2] > alta * 1.5;
+        r.t += (it.x0 - r.q[2] > alta * 0.12 && !/\s$/.test(r.t) ? ' ' : '') + it.str;
+        r.q = [Math.min(r.q[0], it.x0), Math.min(r.q[1], it.y0), Math.max(r.q[2], it.x1), Math.max(r.q[3], it.y1)];
+      } else righe.push((r = { q: [it.x0, it.y0, it.x1, it.y1], t: it.str, corpo: alta / 1.05 }));
+    }
+    for (const r of righe) r.t = r.t.replace(/\s+/g, ' ').trim();
+    return inParagrafi(righe);
   }
   // pezzi di testo della pagina, in punti (origine in alto a sinistra, come lo schermo)
   async function textItems(pdfjs, p) {
@@ -187,7 +204,7 @@ export const Annota = pigro(() => {
       '\n'
     );
   }
-  return { quadsFor, textItems, save, summary, COL };
+  return { quadsFor, paragrafi, textItems, save, summary, COL };
 });
 
 const K = { note: 'Nota', highlight: 'Evidenziato', underline: 'Sottolineato', strike: 'Barrato', box: 'Testo sulla pagina' };
@@ -306,6 +323,7 @@ export async function startAnnota(stage, files) {
             onclick: () => {
               st.mode = k;
               drawModes();
+              tasti.disegna();
             },
           },
           ic(icn, 16),
@@ -315,6 +333,48 @@ export async function startAnnota(stage, files) {
     );
   drawModes();
   const viewer = new Viewer(doc, { tools: [modeBar], onOverlay: draw, fit: 'width' });
+  /* la pagina senza mouse: le frecce scelgono il paragrafo, Invio ci mette il commento scelto sopra (lo stesso non due volte) */
+  const paragrafi = new Map(); // pagina → i suoi paragrafi
+  const tasti = paragrafiConTasti(viewer, {
+    leggi() {
+      const p = viewer.page;
+      if (!paragrafi.has(p)) {
+        paragrafi.set(p, null);
+        itemsOf(p).then(
+          it => (
+            paragrafi.set(
+              p,
+              ordineDiLettura(Annota.paragrafi(it), viewer.vw).map((x, i) => ({ ...x, id: p + '.' + i })),
+            ),
+            tasti.disegna()
+          ),
+          e => console.warn('paragrafi', e),
+        );
+      }
+      return paragrafi.get(p);
+    },
+    fa: () => ({ note: 'metti una nota', box: 'scrivi un testo' })[st.mode] || MODES.find(m => m[0] === st.mode)[2].toLowerCase() + ' e commenta',
+    invio(p) {
+      const gia = st.anns.find(a => a.page === viewer.page && a.da === p.id && a.kind === st.mode);
+      tornaA = p.id;
+      if (gia) {
+        st.sel = st.scrive = gia.id;
+        viewer.refresh();
+        return drawList();
+      }
+      const [x0, y0, x1, y1] = p.q,
+        x = Math.min(x0, viewer.vw - 184),
+        y = Math.min(y1 + 2, viewer.vh - 50);
+      add(
+        st.mode === 'note'
+          ? { kind: 'note', x: Math.max(2, x0 - 24), y: y0, text: '', da: p.id }
+          : st.mode === 'box'
+            ? { kind: 'box', x0: x, y0: y, x1: x + 180, y1: y + 48, text: '', da: p.id }
+            : { kind: st.mode, quads: p.righe.map(r => [r.q[0] - 0.5, r.q[1], r.q[2] + 0.5, r.q[3]]), quote: p.t, text: '', da: p.id },
+      );
+    },
+  });
+  let tornaA = null; // il paragrafo da cui si è partiti con la tastiera: Esc nel commento ci riporta
   const scegli = sel => {
     st.sel = sel;
     st.scrive = null;
@@ -414,6 +474,7 @@ export async function startAnnota(stage, files) {
           style: box([Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)]),
         }),
       );
+    tasti.disegna();
   }
   let drag = null;
   viewer.overlay.addEventListener('pointerdown', e => {
@@ -510,6 +571,12 @@ export async function startAnnota(stage, files) {
       placeholder: segnaposto,
       'aria-label': etichetta,
       onfocus: () => storia.prima(),
+      onkeydown: e => {
+        if (e.key !== 'Escape' || tornaA == null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        tasti.vai(tornaA);
+      },
       oninput: () => {
         scrivi(ta.value);
         viewer.refresh();

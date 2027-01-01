@@ -198,6 +198,7 @@ export function modificaDisegno(md) {
     md.paintMulti();
     barraTabella();
     syncUi();
+    md.tasti?.disegna();
   }
   // maniglia «sposta» accanto alla casella di testo scelta: si vede anche mentre scrivi
   function addGrip() {

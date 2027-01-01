@@ -1,11 +1,12 @@
 import { scorriAiBordi } from '../app/attrezzi-pdf.js';
 import { h } from '../app/fondamenta.js';
+import { paragrafiConTasti } from '../app/paragrafi.js';
 import { bloccoA, parolaA, strisce, testo } from './lettura.js';
 import { COLORI, intere } from './parti.js';
 /* Evidenzia e raccogli · la pagina da evidenziare
    Con il mouse: un clic prende il capoverso, la tabella o la figura; trascinando si prendono le parole. Al tocco lo stesso con un
    dito, e per poche parole si tiene premuto e si trascina (così lo scorrimento della pagina resta libero). In «Ritaglia» si
-   disegna un riquadro. Con la tastiera ogni blocco è un pulsante: Tab per sceglierlo, Invio per raccoglierlo. */
+   disegna un riquadro. Con la tastiera ogni blocco è un pulsante (app/paragrafi.js): le frecce lo scelgono, Invio lo raccoglie. */
 const SOGLIA = 5,
   TENUTA = 380;
 const DIDASCALIA = /^(fig(ura|\.)|grafico|schema|immagine|foto|tavola|mappa)\s/i;
@@ -37,12 +38,27 @@ export function creaPagina({ viewer, S, parti, modello, prendi, menu, ritaglia }
     sopra = -1,
     prova = null,
     attesa = 0,
-    chiaveBlocchi = '',
     ultimoTocco = 0;
   const strato = h('div', { class: 'rg-strato' }),
-    blocchi = h('div', { class: 'rg-blocchi' }),
     bordi = scorriAiBordi();
   const M = () => modello(viewer.page);
+  const tasti = paragrafiConTasti(viewer, {
+    classe: 'rg-blocco',
+    fa: 'raccogli',
+    leggi() {
+      const m = M();
+      return (
+        m &&
+        m.blocchi.map((b, i) => ({
+          id: [S.d, viewer.page, m.blocchi.length, i].join(),
+          q: b.q,
+          nome: NOMI[b.tipo],
+          t: b.a == null ? 'raccogli l’immagine' : testo(m, b.a, Math.min(b.z, b.a + 18)),
+        }))
+      );
+    },
+    invio: (x, e) => blocco(+x.id.split(',').pop(), e),
+  });
   const posto = ([x0, y0, x1, y1], k, piu = 0) => ({
     left: x0 * k - piu + 'px',
     top: y0 * k - piu + 'px',
@@ -55,7 +71,7 @@ export function creaPagina({ viewer, S, parti, modello, prendi, menu, ritaglia }
       m = M(),
       p = viewer.page;
     if (strato.parentNode !== ov) {
-      ov.replaceChildren(strato, blocchi);
+      ov.replaceChildren(strato);
       ov.classList.add('rg-ov');
     }
     ov.classList.toggle('rg-ritaglia', S.modo === 'ritaglio');
@@ -72,21 +88,7 @@ export function creaPagina({ viewer, S, parti, modello, prendi, menu, ritaglia }
       else for (const q of riquadri(m, prova.a, prova.z)) figli.push(segno(q, S.colore, k));
     }
     strato.replaceChildren(...figli);
-    const ch = [S.d, p, k.toFixed(4), !!m && m.blocchi.length].join();
-    if (ch !== chiaveBlocchi) {
-      chiaveBlocchi = ch;
-      blocchi.replaceChildren(
-        ...(m?.blocchi || []).map((b, i) =>
-          h('button', {
-            type: 'button',
-            class: 'rg-blocco',
-            style: posto(b.q, k, 2),
-            'aria-label': `${NOMI[b.tipo]}: ${b.a == null ? 'raccogli l’immagine' : testo(m, b.a, Math.min(b.z, b.a + 18))}`,
-            onclick: e => e.detail === 0 && blocco(i, e),
-          }),
-        ),
-      );
-    }
+    tasti.disegna();
   }
   // la parte che contiene una parola o un punto della pagina
   const parteDi = (i, x, y) =>

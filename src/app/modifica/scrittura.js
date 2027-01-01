@@ -721,6 +721,10 @@ export function modificaScrittura(md) {
     const r = b.r,
       xx = Math.min(Math.max(x, r.left + 1), r.right - 1),
       punto = tasto === 'ArrowUp' ? { clientX: xx, clientY: r.bottom - 3 } : tasto === 'ArrowDown' ? { clientX: xx, clientY: r.top + 3 } : null;
+    entra(it, tasto, punto);
+  }
+  // dentro un testo con la tastiera: il cursore nel punto, o all'inizio (→) o alla fine (←)
+  function entra(it, tasto, punto = null) {
     md.startTextEdit(it, punto);
     const ed = md.editing;
     if (!ed || ed.it !== it) return;
@@ -736,5 +740,5 @@ export function modificaScrittura(md) {
     else fine();
   }
 
-  Object.assign(md, { scriviQui, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, dividoParagrafo, offsetAtPoint, tieniTasti, ridaiTasti });
+  Object.assign(md, { scriviQui, entra, tastoDestro, pressioneLunga, frecciaAlBordo, uniscoParagrafi, dividoParagrafo, offsetAtPoint, tieniTasti, ridaiTasti });
 }

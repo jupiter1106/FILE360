@@ -1,0 +1,35 @@
+{
+  "nome": "Dati giusti e pagina senza mouse",
+  "quando": "2027-01-01T22:40:10+01:00",
+  "punti": [
+    [
+      "corretto",
+      "«Estrai i dati» trova chi ha emesso il documento, la data e il tipo giusti anche in verbali, buste paga, visure ed estratti conto; se non è sicuro lascia vuoto.",
+      "estrai"
+    ],
+    [
+      "nuovo",
+      "Di un contratto «Estrai i dati» mostra le due parti, con il ruolo di ciascuna, in un riquadro e nel file da scaricare.",
+      "estrai"
+    ],
+    [
+      "corretto",
+      "«Testo scritto con l’AI?» parla di prova certa solo se il file nomina un assistente come ChatGPT: un PDF creato da un programma non basta più.",
+      "rilevaai"
+    ],
+    [
+      "nuovo",
+      "Senza mouse: in Modifica, Commenti e Oscura scegli un paragrafo della pagina con le frecce e premi Invio per scriverci, commentarlo o coprirlo.",
+      [
+        "modifica",
+        "annota",
+        "oscura"
+      ]
+    ],
+    [
+      "meglio",
+      "Nella pagina di «Evidenzia e raccogli» le frecce passano da un paragrafo all’altro e alla pagina dopo, con un solo Tab per entrarci.",
+      "raccogli"
+    ]
+  ]
+}
