@@ -143,11 +143,17 @@ export const NovitaCorpo = (() => {
       ),
     );
     document.body.append(el);
-    // aprendo uno strumento la scheda si toglie, così non copre mai i suoi pannelli
-    addEventListener('hashchange', function via() {
-      removeEventListener('hashchange', via);
+    // aprendo uno strumento o un file la scheda si toglie, così non copre mai il lavoro (il visore cambia indirizzo senza «hashchange»)
+    const guarda = new MutationObserver(() => via(true));
+    const via = visore => {
+      if (visore && el.isConnected && !document.querySelector('#main .tool, #main .av')) return;
+      guarda.disconnect();
+      removeEventListener('hashchange', cambia);
       if (el.isConnected && !el.classList.contains('via')) chiudi();
-    });
+    };
+    const cambia = () => via();
+    addEventListener('hashchange', cambia);
+    guarda.observe(document.getElementById('main'), { childList: true, subtree: true });
   }
   // i punti che citano uno strumento nelle versioni date, come [tipo, testo]: per la riga «Aggiornato» sotto il suo titolo
   const punti = (id, versioni) => TUTTE.filter(y => versioni.includes(y.v)).flatMap(y => y.punti.filter(p => [].concat(p[2] || []).includes(id)));

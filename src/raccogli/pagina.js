@@ -245,6 +245,14 @@ export function creaPagina({ viewer, S, parti, modello, prendi, menu, ritaglia }
       clearTimeout(attesa);
       disegna();
     },
+    // il modello della pagina è cambiato sotto il mouse: le parole si ritrovano dal punto
+    riletta() {
+      sopra = -1;
+      prova = null;
+      chiaveBlocchi = '';
+      if (gesto && !gesto.taglio) Object.assign(gesto, { a: parolaA(M(), gesto.da.x, gesto.da.y, gesto.mosso), z: null });
+      disegna();
+    },
     cambiata() {
       sopra = -1;
     },
