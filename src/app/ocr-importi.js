@@ -153,7 +153,9 @@ export function forseDate(img, righe) {
   if (alte.length < 5) return [];
   const alta = mediana(alte),
     gruppi = [];
-  const forse = parole.filter(w => /\d/.test(w.text) || (w.confidence ?? 0) <= 60).map(w => w.bbox);
+  // un importo letto bene non è una data rovinata: «2.288,27» e «2.010,89» cominciano alla stessa altezza anche loro
+  const importo = w => PULITO.test(w.text.trim()) && (w.confidence ?? 0) > 60;
+  const forse = parole.filter(w => (/\d/.test(w.text) && !importo(w)) || (w.confidence ?? 0) <= 60).map(w => w.bbox);
   for (const b of [...forse, ...nonLetti(img, parole, alta)]) {
     const g = gruppi.find(k => Math.abs(k.x0 - b.x0) < alta * 0.4);
     if (g) {
@@ -233,7 +235,8 @@ export function sonoDate(c, lette) {
   const segno = x => (x === ',' ? '.' : /[/.-]/.test(x) ? x : '/');
   const buone = lette.flatMap(({ t }) => {
     const m = t.replace(/\s/g, '').match(/^(\d{2})([/.,:-]?)(\d{2})[/.,:-]?((?:19|20)\d{2}|\d{2})$/);
-    return m && +m[1] && +m[1] < 32 && +m[3] && +m[3] < 13 ? [m[1] + segno(m[2]) + m[3] + segno(m[2]) + m[4]] : [];
+    if (!m || (!m[2] && /^\d{4}\D\d\d$/.test(m[0]))) return []; // «2010,89» è un importo
+    return +m[1] && +m[1] < 32 && +m[3] && +m[3] < 13 ? [m[1] + segno(m[2]) + m[3] + segno(m[2]) + m[4]] : [];
   });
   return buone.length > 1 && buone.length >= lette.length * 0.3 ? Object.assign(c, formato(buone)) : null;
 }

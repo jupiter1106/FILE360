@@ -3183,7 +3183,7 @@ test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’acco
 test('OCR › le date di un estratto conto si rimettono a posto con le righe vicine; un IBAN rovinato si segnala per intero', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(async () => {
-    const F = {}; for (const n of ['dateInOrdine', 'dateConSegni', 'ibanSomiglia', 'ibanDaUnire', 'numeriDubbi', 'forseDate']) F[n] = (await file360.carica(n))[n];
+    const F = {}; for (const n of ['dateInOrdine', 'dateConSegni', 'ibanSomiglia', 'ibanDaUnire', 'numeriDubbi', 'forseDate', 'sonoDate']) F[n] = (await file360.carica(n))[n];
     // movimento e valuta: [lettura, sicurezza]; «=» vuol dire letta uguale due volte
     const colonna = (x0, L) => { const c = { date: true, fra: '/', anno: '2026', anni: [], x0, alta: 20 }; return L.map((t, i) => { const certa = t[0] === '=', s = t.replace('=', ''); return { k: { b: { x0, x1: x0 + 110, y0: i * 50, y1: i * 50 + 20 }, c, ws: [] }, lette: [{ t: s, p: 0.95 }, { t: s, p: 0.9 }], scelta: certa ? { testo: s, altre: [], conf: 90, dubbia: false } : null, certa: false }; }); };
     const esito = L => F.dateInOrdine(L).map(({ k, scelta: s }) => `${k.b.y0 / 50}:${s.testo}${s.dubbia ? '?' + s.altre : ''}`);
@@ -3198,6 +3198,9 @@ test('OCR › le date di un estratto conto si rimettono a posto con le righe vic
       segni: F.dateConSegni([...date, ...righe('16:01:2026', 'del 12.03/2026', 'art. 12.03.2026 ore 10:30', '45:01:2026')]).map(x => x.testo), cort: F.dateConSegni([...['02.04.26', '04.04.26', '06.04.26'].map(t => riga([t, 95])), riga(['23.'], ['04.'], ['26'])]).map(x => x.testo),
       frantumi: dubbi('IBAN: STO 4284 7929 GA'), anna: dubbi('beneficiario Anna: 1191 50 34942 ACUTO 4478'), bono: dubbi('Sr 1BAN IT32 F076 0197 3240 0000 0244'), telefono: dubbi('Telefono: 06 1234 5678 int. 12'), codice: dubbi('codice IBAN del conto 4512'), testa: F.ibanDaUnire(righe('T60X0542811101000000123456')).map(x => x.testo),
       somiglia: F.ibanSomiglia(['IHAN:1184R0326R45800000000691214', 'IBAN:T184R0326R45800000000691214', 'THAN:1184R0326R45800000000691214'], riga(['EEA'], ['4R'], ['45800'])), somigliaNo: F.ibanSomiglia(['saldo iniziale 1.234,00'], riga(['EEA'])), colonne: F.forseDate(img, testo).map(x => [Math.round(x.c.x0), x.prova.length > 2]),
+      // la stessa colonna, ma il primo motore ci ha letto degli importi: date non sono, nemmeno senza il punto delle migliaia
+      importi: F.forseDate(img, testo.map(({ words: [w] }, i) => ({ words: [w, { text: `2.${210 + i},12`, confidence: 88, bbox: { ...w.bbox, x0: 40, x1: 150 } }] }))).length, sonoImporti: F.sonoDate({}, [{ t: '2010,89' }, { t: '2212,45' }, { t: '2106,10' }]), sonoSi: !!F.sonoDate({}, [{ t: '20/10/2026' }, { t: '2112/2026' }, { t: '22.12,2026' }]) === true,
+      monca: dubbi('2006528 70000010554348'), lungo: F.numeriDubbi([riga(['2006528', 95], ['70000010554348', 95])]).length,
     };
   });
   const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`), val = [2, 5, 6, 9, 10, 13, 15, 17, 20, 22].map(g => String(g).padStart(2, '0') + '/04/2026');
@@ -3205,7 +3208,7 @@ test('OCR › le date di un estratto conto si rimettono a posto con le righe vic
   e('date', ['0:02/04/2026', '1:04/04/2026', '2:0S:04 2026?05/04/2026', '3:09/04/2026', '4:10/06/2026?10/04/2026', '5:12/04/2026', '6:15/04/2026', '7:18/04/2026', '9:22/04/2026', ...val.map((t, i) => `${i}:${t}`)]);
   e('poche', ['0:02/04/2026']); e('valuta', []); e('segni', ['16/01/2026', '12/03/2026']); e('cort', ['23.04.26']);
   e('frantumi', 'STO 4284 7929 GA'); e('anna', '1191 50 34942 ACUTO 4478'); e('bono', 'IT32 F076 0197 3240 0000 0244'); e('telefono', ''); e('codice', ''); e('testa', ['IT60X0542811101000000123456']);
-  e('somiglia', { testo: 'IT84R0326845800000000691214', dubbia: false }); e('somigliaNo', null); e('colonne', [[40, true]]);
+  e('somiglia', { testo: 'IT84R0326845800000000691214', dubbia: false }); e('somigliaNo', null); e('colonne', [[40, true]]); e('importi', 0); e('sonoImporti', null); e('sonoSi', true); e('monca', '2006528 70000010554348'); e('lungo', 0);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {
