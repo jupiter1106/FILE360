@@ -90,7 +90,7 @@ export async function startRaccogli(stage, files) {
       L = creaLettura(doc, {
         leggiScansione: p => scan.leggi(p),
         cresciuta: p => {
-          allinea(L, p);
+          allinea(L, p, true);
           if (D()?.L !== L || viewer?.page !== p) return;
           pagina?.riletta();
           consigli();
@@ -501,15 +501,26 @@ export async function startRaccogli(stage, files) {
     }, 60);
   }
   /* le parti raccolte ricordano le parole per numero: se la pagina è stata riletta (testo arrivato prima delle immagini, lavoro
-     ripreso con una versione nuova) il numero si ritrova dai riquadri colorati, e una parte non ritoccata prende grassetti ed elenchi */
-  function allinea(L, p) {
+     ripreso con una versione nuova) il numero si ritrova dai riquadri colorati. Con la lettura intera (cresciuta) una parte non ritoccata
+     prende anche grassetti, elenchi e note */
+  function allinea(L, p, cresciuta = false) {
     const d = S.docs.find(d => d.L === L),
       m = L.pronta(p);
     if (!d || !m) return;
     const tondi = qs => qs.map(q => q.map(Math.round).join()).join(';');
+    let rifatte = 0;
+    const rifa = x => {
+      const miei = nodi(x.id);
+      if (!x.pz.every(q => L.pronta(q.p)) || !miei.length || toccata(x) || miei.some(n => n.contains(document.getSelection()?.anchorNode))) return;
+      rifai(x, miei);
+      rifatte++;
+    };
     for (const x of S.it.filter(x => x.k === 't' && x.d === d.id))
       for (const z of x.pz.filter(z => z.p === p)) {
-        if (m.parole[z.z] && tondi(riquadri(m, z.a, z.z)) === tondi(z.qs)) continue;
+        if (m.parole[z.z] && tondi(riquadri(m, z.a, z.z)) === tondi(z.qs)) {
+          if (cresciuta && !x.nota) rifa(x);
+          continue;
+        }
         const dentro = m.parole.flatMap((w, i) => {
           const cx = (w.q[0] + w.q[2]) / 2,
             cy = (w.q[1] + w.q[3]) / 2;
@@ -522,9 +533,9 @@ export async function startRaccogli(stage, files) {
         const [, ...altri] = x.pz;
         Object.assign(z, { a, z: f, qs: riquadri(m, a, f) });
         if (!altri.length && !x.nota) x.pos = [p, a];
-        const miei = nodi(x.id);
-        if (x.pz.every(q => L.pronta(q.p)) && miei.length && !toccata(x) && !miei.some(n => n.contains(document.getSelection()?.anchorNode))) rifai(x, miei);
+        rifa(x);
       }
+    if (rifatte) aggiorna();
   }
   function prendi(p, a, z, opz = {}) {
     const d = opz.d || S.d,

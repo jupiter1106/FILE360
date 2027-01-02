@@ -114,7 +114,7 @@ test('tutte le frasi con una parola, date e importi proposti: si scelgono e si r
 });
 
 test('ripasso: parole coperte, scelte e voti; domande proprie; schede per Anki pronte da importare', async b => {
-  const p = await apri(b); await clic(p, /dei laghi/); await p.locator('.rg-viste button', { hasText: 'Ripassa' }).click(); const bu = p.locator('.rg-buco'); ok(await bu.count() === 2, 'parole coperte: ' + await bu.count());
+  const p = await apri(b); await clic(p, /dei laghi/); ok(await diventa(() => p.locator('.rg-foglio b').count(), 20000), 'grassetto'); await p.locator('.rg-viste button', { hasText: 'Ripassa' }).click(); const bu = p.locator('.rg-buco'); ok(await bu.count() === 2, 'parole coperte: ' + await bu.count());
   ok(await bu.first().evaluate(e => getComputedStyle(e).color === 'rgba(0, 0, 0, 0)'), 'la parola si vede'); await bu.first().click(); ok(await p.locator('.rg-buco.ok').count() === 1, 'non si scopre');
   await p.locator('.rg-scheda button', { hasText: 'La so' }).click(); ok(/Ne sai 1 su 1/.test(await p.locator('.rg-ripasso').innerText()), 'conto');
   await p.locator('.rg-nuova input').first().fill('Cosa muove il ciclo?'); await p.locator('.rg-nuova input').nth(1).fill('Il sole'); await p.keyboard.press('Enter'); ok(await p.locator('.rg-scheda').count() === 2, 'domanda');
@@ -232,7 +232,7 @@ test('una pagina lenta: il testo si evidenzia subito, e quando arriva la lettura
   const t = Date.now(); await openTool(p, 'raccogli', ['studio.pdf']); ok(await diventa(() => p.locator('.rg-blocco').count(), 9000), 'la pagina non si può evidenziare prima della lettura intera'); ok(Date.now() - t < 9000, 'tempo');
   ok(/si può già evidenziare/.test(await p.locator('.rg-guida').innerText()), 'guida'); await clic(p, /dei laghi/); const prima = (await testi(p)).find(x => /dei laghi/.test(x)); await p.evaluate(() => window.__via());
   ok(await diventa(async () => (await blocchi(p)).some(x => /^Tabella|^Figura/.test(x.t)), 15000), 'la lettura intera non arriva'); await p.waitForTimeout(300);
-  ok((await testi(p)).find(x => /dei laghi/.test(x)) === prima && /evapora quando il sole/.test(prima), JSON.stringify(await testi(p))); const s = await p.locator('.rg-segno').first().boundingBox(), r = await trova(p, /dei laghi/); ok(Math.abs(s.y - r.y) < 12, JSON.stringify([s, r])); pulita(p);
+  ok((await testi(p)).find(x => /dei laghi/.test(x)) === prima && /evapora quando il sole/.test(prima), JSON.stringify(await testi(p))); ok(await diventa(async () => await p.locator('.rg-foglio [data-id] b', { hasText: /^evapora$/ }).count() === 1, 15000), 'il grassetto arrivato dopo non entra nella parte già raccolta'); const s = await p.locator('.rg-segno').first().boundingBox(), r = await trova(p, /dei laghi/); ok(Math.abs(s.y - r.y) < 12, JSON.stringify([s, r])); pulita(p);
 });
 
 test('il testo dentro una figura si aggiunge sotto l’immagine e si toglie', async b => {
