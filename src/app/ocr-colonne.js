@@ -1,7 +1,7 @@
+import { righeInOrdine } from './ocr-ordine.js';
 /* OCR: pagine scritte su due o tre colonne (atti parlamentari, riviste, listini). Le righe delle colonne vicine stanno alla stessa
    altezza e finivano unite o alternate: qui si trova lo spazio vuoto fra le colonne e si legge una colonna alla volta.
    Vale solo per il testo a colonne: in una tabella le righe vanno lette per intero. */
-import { righeInOrdine } from './ocr-ordine.js';
 
 const mediana = a => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0);
 const eNumero = t => /^[^\p{L}]*\d[^\p{L}]*$/u.test(t);
