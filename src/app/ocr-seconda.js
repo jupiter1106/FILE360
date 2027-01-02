@@ -1,8 +1,9 @@
 import { parallelSlots } from './attrezzi-pdf.js';
 import { IS_SITE, SITE_BASE } from './fondamenta.js';
 import { Busy } from './lavori.js';
+import { dateInOrdine } from './ocr-date.js';
 import { numeriDubbi } from './ocr-dubbi.js';
-import { ibanDubbi, ibanRiletto } from './ocr-iban.js';
+import { ibanDubbi, ibanRiletto, ibanSomiglia } from './ocr-iban.js';
 import {
   MODI,
   accordo,
@@ -10,14 +11,15 @@ import {
   casellaDelTratto,
   casellaStretta,
   confermata,
-  dateInFila,
+  forseDate,
   importiDaRileggere,
-  mesiFuori,
   mettiImporto,
   proponibile,
   ritaglioCasella,
+  rivediFormato,
   scegliImporto,
   segniPersi,
+  sonoDate,
   stessoSegno,
 } from './ocr-importi.js';
 import { allinea, diverse, pezziRiga, scegliLettura, tratti } from './ocr-seconda-scelta.js';
@@ -154,7 +156,20 @@ async function rileggiTratto(o, { ws, r }, { isWord, log, page }) {
 async function rileggiImporti(miei, img, data, { log, page }) {
   let resto = LARGHEZZA * 1.5;
   const scelte = [],
-    coda = importiDaRileggere(img, data.lines);
+    date = [],
+    forse = forseDate(img, data.lines),
+    trovate = [];
+  // colonne di date illeggibili per il primo motore: qualche casella di prova dice se lo sono
+  await aTurno(miei, forse, async (o, { c, prova }) => {
+    const lette = [];
+    for (const k of prova) {
+      const r = ritaglioCasella(img, k);
+      if (r) lette.push(await letto(o, r));
+    }
+    if (sonoDate(c, lette)) trovate.push(c);
+  });
+  const coda = importiDaRileggere(img, data.lines, trovate);
+  if (trovate.length) resto += LARGHEZZA / 2;
   await aTurno(miei, coda, async (o, k) => {
     const rileggi = async (sfoca, stretta) => {
       const r = ritaglioCasella(img, k, sfoca, stretta);
@@ -166,19 +181,22 @@ async function rileggiImporti(miei, img, data, { log, page }) {
     if (confermata(k, lette[0])) {
       k.ws[0].confidence = Math.max(90, k.ws[0].confidence ?? 0);
       k.ws[0].letture = [];
+      if (k.c.date) date.push({ k, lette, scelta: { testo: k.ws[0].text.trim(), altre: [], dubbia: false }, certa: true });
       return;
     }
     let s;
-    for (const m of MODI.slice(1)) {
+    // una data si sceglie con le righe vicine (ocr-date.js): bastano tre letture
+    for (const m of MODI.slice(1, k.c.date ? 3 : 5)) {
       lette.push(await rileggi(...m));
       s = scegliImporto(k, lette);
       if (s ? !s.dubbia : k.fuori || altroTesto(lette)) break; // sopra e sotto la colonna c'è spesso altro testo
     }
-    if (s) scelte.push([k, s]);
+    if (k.c.date) date.push({ k, lette, scelta: s });
+    else if (s) scelte.push([k, s]);
   });
   segniPersi(scelte);
-  dateInFila(scelte);
-  mesiFuori(scelte);
+  rivediFormato(date);
+  for (const { k, scelta } of dateInOrdine(date)) scelte.push([k, scelta]);
   let n = 0;
   for (const [k, s] of scelte) {
     const prima = k.ws.map(w => w.text.trim()).join(' '),
@@ -220,9 +238,16 @@ async function rileggiIban(miei, img, data, { log, page }) {
       lette.push((await letto(o, r)).t);
       if ((giusto = ibanRiletto(lette, ws))) break;
     }
-    if (!giusto) return;
-    unisci(data, ws, { text: giusto, confidence: 90, letture: [] });
-    log.push({ page, from: prima, to: giusto });
+    const quasi = giusto ? { testo: giusto } : ibanSomiglia(lette, ws);
+    if (!quasi) return;
+    const { testo, dubbia } = quasi,
+      unito = testo.replace(/ /g, ''),
+      tutte = data.lines.flatMap(l => l.words || []),
+      // un gruppo rimasto fuori («… 0244» e «872») ora è già nel testo nuovo
+      sua = w => w.bbox && w.bbox.x0 > k.b.x0 && w.bbox.x1 < k.b.x1 + k.c.alta && w.bbox.y0 < k.b.y1 - k.c.alta * 0.4 && w.bbox.y1 > k.b.y0 + k.c.alta * 0.4,
+      fuori = tutte.filter(w => !ws.includes(w) && sua(w) && /\d/.test(w.text) && unito.includes(w.text.replace(/\W/g, '')));
+    unisci(data, [...ws, ...fuori], { text: testo, confidence: giusto ? 90 : 60, letture: [], dubbia });
+    log.push({ page, from: prima, to: testo });
     n++;
   });
   return n;
@@ -263,7 +288,7 @@ async function rileggiDubbi(miei, img, data, { isWord, log, page }) {
       log.push({ page, from: prima, to: s.testo });
       n++;
     } else if (ws.length === 1) {
-      w.altra = proponibile(s.testo, prima, { isWord, sigle, fra, anni, voti: s.voti });
+      w.altra = proponibile(s.testo, prima, { isWord, sigle, fra: prima.match(/\d([/.-])\d\d\1/)?.[1] || fra, anni, voti: s.voti });
       w.dubbia = true;
     }
   });

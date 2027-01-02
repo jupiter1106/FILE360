@@ -3196,19 +3196,18 @@ test('OCR › estratti conto e IBAN: saldo riga per riga, totali e cifre di cont
   e('cifra', ['IBAN IT60 X 05428 11101 000000128456', ['IT60 X 05428 11101 000000128456', 'IT60 X 05428 11101 000000123456']]); ok(r.manca[1]?.[0] === 'IT60 X054 2811 1010 0000 0123 45', 'manca: ' + JSON.stringify(r.manca)); e('esteroNo', ['IBAN DE89 3704 0044 0532 0180 00', ['DE89 3704 0044 0532 0180 00', null]]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’accordo; segni, mesi e sigle; la pagina quasi illeggibile si dice', async b => {
+test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’accordo; segni e sigle; la pagina quasi illeggibile si dice', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(async () => {
-    const nomi = ['scegliImporto', 'segniPersi', 'mesiFuori', 'proponibile', 'ibanRiletto', 'quasiIlleggibile', 'avvisoPagine', 'pagineDaRifare', 'numeriDubbi'], F = {}; for (const n of nomi) F[n] = (await file360.carica(n))[n];
+    const nomi = ['scegliImporto', 'segniPersi', 'proponibile', 'ibanRiletto', 'quasiIlleggibile', 'avvisoPagine', 'pagineDaRifare', 'numeriDubbi'], F = {}; for (const n of nomi) F[n] = (await file360.carica(n))[n];
     const c = {}, d = { date: true, fra: '.', anno: '26', anni: ['26'] }, w = (text, confidence = 40) => [{ text, confidence }], L = (...a) => a.map(([t, p = 0.95]) => ({ t, p }));
     const s = (c, ws, l) => { const x = F.scegliImporto({ c, ws }, l); return x && [x.testo, x.altre.join(), x.dubbia]; };
     const meno = ['-1,00', '-2,00', '-3,00'].map(testo => [{ c }, { testo }]).concat([[{ c }, { testo: '4,00', forse: true }]]); F.segniPersi(meno);
-    const mesi = ['01.08.26', '02.08.26', '03.08.26', '05.06.26', '07.08.26', '30.09.26'].map(testo => [{ c: d }, { testo, altre: [] }]); F.mesiFuori(mesi);
     const isWord = x => x === 'giroconto', p = (a, b, o = {}) => F.proponibile(a, b, { isWord, ...o }), riga = (n, k) => [{ words: Array.from({ length: n }, (_, i) => ({ text: 'parola', confidence: i < k ? 20 : 95 })) }];
     const pezzo = (t, x) => ({ text: t, confidence: 60, bbox: { x0: x, x1: x + t.length * 14, y0: 0, y1: 20 } });
     return {
       accordo: s(c, w('1454,44-'), L(['145,43-'], ['145,43-'])), punto: s(c, w('x'), L(['1.234.56'], ['1 234,56'])), diverse: s(c, w('10,00'), L(['16,00'], ['18,00', 0.9])), lettera: s(c, [], L(['2H4,08-'], ['2H4,08-'])), nulla: s(c, [], L(['ATM'], ['ATM'])),
-      data: s(d, w('04 26'), L(['04,04.26'], ['04.04.26'])), finta: s(d, w('x'), L(['41.04.26'], ['41.04.26'])), meno: meno[3][1].testo, mesi: mesi.map(x => x[1].altre.join()).join('|'),
+      data: s(d, w('04 26'), L(['04,04.26'], ['04.04.26'])), finta: s(d, w('x'), L(['41.04.26'], ['41.04.26'])), meno: meno[3][1].testo,
       sigla: p('SOD', '500'), sigla2: p('XQZ', '500'), parola: p('Giroconto', 'G1roc0nto'), noParola: p('Commissiona', 'Commissa0na'), dataP: p('11/03/2026', '11/83/2626', { fra: '.' }), corta: p('9', '2'), segno: p('759,43', '-759,45'), lungo: p('800320203', '00320203'),
       iban: F.ibanRiletto(['N 1T60 X054 2811 1010 0000 0123 456', 'IT60 X054 2811 1010 0000 0128 456'], w('1760 X05')), ibanNo: F.ibanRiletto(['IT60 X054 2811 1010 0000 0128 456'], w('IT60')),
       pezzi: F.numeriDubbi([[pezzo('12.04.26', 0), pezzo('IMPOSTA', 200)], [pezzo('22.', 0), pezzo('04', 50), pezzo('BOLLO', 200)]]).map(x => x.proposta), perc: F.numeriDubbi([[pezzo('tasso', 0), pezzo('7,279;', 90)]]).map(x => x.proposta),
@@ -3217,10 +3216,38 @@ test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’acco
     };
   });
   const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`);
-  e('accordo', ['145,43-', '1.454,44-', false]); e('punto', ['1.234,56', '', false]); ok(r.diverse[2] === true, 'diverse: ' + r.diverse); e('lettera', ['284,08-', '', true]); e('nulla', null); e('data', ['04.04.26', '', false]); e('finta', null); e('meno', '-4,00'); e('mesi', '|||05.08.26||');
+  e('accordo', ['145,43-', '1.454,44-', false]); e('punto', ['1.234,56', '', false]); ok(r.diverse[2] === true, 'diverse: ' + r.diverse); e('lettera', ['284,08-', '', true]); e('nulla', null); e('data', ['04.04.26', '', false]); e('finta', null); e('meno', '-4,00');
   e('sigla', 'SDD'); e('sigla2', null); e('parola', 'Giroconto'); e('noParola', null); e('dataP', '11.03.2026'); e('corta', null); e('segno', '-759,43'); e('lungo', '800320203'); e('iban', 'IT60 X054 2811 1010 0000 0123 456'); e('ibanNo', null);
   ok(r.pezzi.every(x => x === null), 'un pezzo di data proposto come importo: ' + r.pezzi); e('perc', ['7,27%']); e('brutta', [true, false, false]);
   e('frasi', ['La pagina è quasi illeggibile', 'La pagina 3 è quasi illeggibile', 'Le pagine 2, 5 e 7 sono quasi illeggibili']); e('niente', null); e('insieme', 'Quasi illeggibile, conviene rifare la scansione: a.pdf (pag. 2 e 3); c.pdf.');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR › le date di un estratto conto si rimettono a posto con le righe vicine; un IBAN rovinato si segnala per intero', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const F = {}; for (const n of ['dateInOrdine', 'dateConSegni', 'ibanSomiglia', 'ibanDaUnire', 'numeriDubbi', 'forseDate']) F[n] = (await file360.carica(n))[n];
+    // movimento e valuta: [lettura, sicurezza]; «=» vuol dire letta uguale due volte
+    const colonna = (x0, L) => { const c = { date: true, fra: '/', anno: '2026', anni: [], x0, alta: 20 }; return L.map((t, i) => { const certa = t[0] === '=', s = t.replace('=', ''); return { k: { b: { x0, x1: x0 + 110, y0: i * 50, y1: i * 50 + 20 }, c, ws: [] }, lette: [{ t: s, p: 0.95 }, { t: s, p: 0.9 }], scelta: certa ? { testo: s, altre: [], conf: 90, dubbia: false } : null, certa: false }; }); };
+    const esito = L => F.dateInOrdine(L).map(({ k, scelta: s }) => `${k.b.y0 / 50}:${s.testo}${s.dubbia ? '?' + s.altre : ''}`);
+    const mov = ['=02/04/2026', '=04/04/2026', '0S:04 2026', '=09/04/2026', '=10/06/2026', '=12/04/2026', '1504/Z026', '=18/04/2026', 'ATM', '=22/04/2026'], val = ['=02/04/2026', '=05/04/2026', '=06/04/2026', '=09/04/2026', '=10/04/2026', '=13/04/2026', '=15/04/2026', '=17/04/2026', '=20/04/2026', '=22/04/2026'];
+    const riga = (...T) => { let x = 0; return T.map(([text, confidence = 60]) => { const w = { text, confidence, bbox: { x0: x, x1: x + text.length * 12, y0: 0, y1: 20 } }; x = w.bbox.x1 + 10; return w; }); }, righe = (...L) => L.map(t => riga(...t.split(' ').map(x => [x])));
+    const date = ['02/04/2026', '04/04/2026', '06/04/2026', '08/04/2026'].map(t => riga([t, 95])), dubbi = t => F.numeriDubbi(righe(t)).map(d => d.ws.map(w => w.text).join(' ') + (d.proposta ? ' → ' + d.proposta : '')).join('|');
+    // una pagina dove il primo motore ha letto solo le descrizioni: a sinistra restano otto pezzi larghi uguali
+    const img = { w: 600, h: 500, g: new Uint8Array(300000).fill(255) }, nero = (x0, x1, y) => { for (let j = y; j < y + 16; j++) for (let x = x0; x < x1; x++) if ((x + j) % 3) img.g[j * 600 + x] = 0; }, testo = [];
+    for (let i = 0; i < 8; i++) { nero(40, 150, 40 + i * 50); nero(200, 320 + i * 10, 40 + i * 50); testo.push({ words: [{ text: 'Prelievo', confidence: 95, bbox: { x0: 200, x1: 320 + i * 10, y0: 40 + i * 50, y1: 56 + i * 50 } }] }); }
+    return {
+      date: esito([...colonna(0, mov), ...colonna(200, val)]), poche: esito(colonna(0, ['=02/04/2026', 'x'])), valuta: esito([...colonna(0, mov), ...colonna(200, val)].filter(x => x.k.b.x0)).filter(x => x.includes('?')),
+      segni: F.dateConSegni([...date, ...righe('16:01:2026', 'del 12.03/2026', 'art. 12.03.2026 ore 10:30', '45:01:2026')]).map(x => x.testo), cort: F.dateConSegni([...['02.04.26', '04.04.26', '06.04.26'].map(t => riga([t, 95])), riga(['23.'], ['04.'], ['26'])]).map(x => x.testo),
+      frantumi: dubbi('IBAN: STO 4284 7929 GA'), anna: dubbi('beneficiario Anna: 1191 50 34942 ACUTO 4478'), bono: dubbi('Sr 1BAN IT32 F076 0197 3240 0000 0244'), telefono: dubbi('Telefono: 06 1234 5678 int. 12'), codice: dubbi('codice IBAN del conto 4512'), testa: F.ibanDaUnire(righe('T60X0542811101000000123456')).map(x => x.testo),
+      somiglia: F.ibanSomiglia(['IHAN:1184R0326R45800000000691214', 'IBAN:T184R0326R45800000000691214', 'THAN:1184R0326R45800000000691214'], riga(['EEA'], ['4R'], ['45800'])), somigliaNo: F.ibanSomiglia(['saldo iniziale 1.234,00'], riga(['EEA'])), colonne: F.forseDate(img, testo).map(x => [Math.round(x.c.x0), x.prova.length > 2]),
+    };
+  });
+  const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`), val = [2, 5, 6, 9, 10, 13, 15, 17, 20, 22].map(g => String(g).padStart(2, '0') + '/04/2026');
+  // «0S:04 2026» si propone, «10/06» fra il 9 e il 12 aprile si segnala, «1504/Z026» torna da sola, «ATM» non è una data
+  e('date', ['0:02/04/2026', '1:04/04/2026', '2:0S:04 2026?05/04/2026', '3:09/04/2026', '4:10/06/2026?10/04/2026', '5:12/04/2026', '6:15/04/2026', '7:18/04/2026', '9:22/04/2026', ...val.map((t, i) => `${i}:${t}`)]);
+  e('poche', ['0:02/04/2026']); e('valuta', []); e('segni', ['16/01/2026', '12/03/2026']); e('cort', ['23.04.26']);
+  e('frantumi', 'STO 4284 7929 GA'); e('anna', '1191 50 34942 ACUTO 4478'); e('bono', 'IT32 F076 0197 3240 0000 0244'); e('telefono', ''); e('codice', ''); e('testa', ['IT60X0542811101000000123456']);
+  e('somiglia', { testo: 'IT84R0326845800000000691214', dubbia: false }); e('somigliaNo', null); e('colonne', [[40, true]]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {
