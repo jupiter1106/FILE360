@@ -69,6 +69,44 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     }
   });
 
+  const lavori = (p, l) => p.evaluate(x => localStorage.setItem('file360.lavori', JSON.stringify(x)), l);
+  const cerca = async (p, frase = '') => { await p.keyboard.press('Control+k'); await p.locator('.cmd-input').waitFor(); await p.waitForFunction(() => file360.Moduli?.Comandi || file360.Comandi); if (frase) await p.fill('.cmd-input', frase); };
+  await prova('«Rifai su tutti»: più fatture insieme, e solo loro anche con altre in elenco; file di tipi diversi no; nella galleria del visore', async () => {
+    const xml = fs.readFileSync(fx('IT01234567890_FPR01.xml'), 'utf8'), fatture = [1, 2, 3].map(i => { const f = path.join(D, `IT01234567890_F00${i}.xml`); fs.writeFileSync(f, xml.replace(/<Numero>[^<]*/, '<Numero>2026/' + i)); return f; });
+    for (const v of ['desk1280', 'iphone13']) {
+      const { page: p } = await open(b, v), rifai = p.locator('.sl-rifai'), metti = f => p.locator('.home input[type=file][multiple]').first().setInputFiles(f);
+      await lavori(p, [{ id: 'impagina', scelte: {} }, { id: 'fatture', scelte: { modo: 'prestazioni' } }]); await p.reload();
+      await openTool(p, 'fatture', ['vendite.zip']); await p.locator('.ft-table tbody tr').nth(3).waitFor({ timeout: 60000 }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = ''; });
+      await metti([fatture[0], fx('contratto.pdf')]); await p.locator('.wb-file').nth(1).waitFor(); await p.waitForTimeout(600); ok(await rifai.count() === 0, v + ': proposto su file di tipi diversi');
+      await p.locator('.btn', { hasText: 'Ricomincia' }).click(); await metti(fatture); await rifai.filter({ hasText: 'Rifai su tutti: Fatture, prestazioni in Excel' }).waitFor({ timeout: 20000 });
+      const m = await rifai.evaluate(e => { const r = e.getBoundingClientRect(); return { dentro: r.left >= 0 && r.right <= innerWidth, alto: r.height, prima: r.bottom < document.querySelector('.wb-file').getBoundingClientRect().top }; });
+      ok(m.dentro && m.prima && m.alto >= (v === 'iphone13' ? 44 : 30), v + ': ' + JSON.stringify(m));
+      await p.evaluate(() => document.querySelector('.nv-pop')?.remove()); await rifai.locator('.btn').first().click(); await p.locator('.modal', { hasText: '3 righe' }).waitFor({ timeout: 60000 }); ok(!p.errs.length, 'errori: ' + p.errs.join('\n')); await p.context().close();
+    }
+    const { page: g } = await open(b, 'desk1440'), foto = fs.readFileSync(fx('foto-documento.jpg')).toString('base64'); await lavori(g, [{ id: 'impagina', scelte: {} }, { id: 'immagini', scelte: { size: 'a3' } }]);
+    await g.evaluate(([f]) => file360.Apri.mostra([1, 2].map(i => new File([Uint8Array.from(atob(f), c => c.charCodeAt(0))], `foto${i}.jpg`, { type: 'image/jpeg' }))), [foto]);
+    await g.locator('.av-tab-tutti button').click(); await g.locator('.sl-rifai', { hasText: 'Rifai su tutti: Immagini in PDF, A3' }).locator('.btn').first().click(); await g.locator('.modal', { hasText: '2 pagine' }).waitFor({ timeout: 60000 }); await g.keyboard.press('Escape');
+    await g.evaluate(() => { location.hash = '#apri'; }); await g.locator('.av-gc').nth(1).waitFor(); await g.waitForTimeout(400); ok(await g.locator('.sl-rifai').count() === 0, 'riproposto dove è già stato fatto'); await g.context().close();
+  });
+
+  await prova('«Scrivi cosa fare» su una foto, una fattura e più file: la frase parte, i tuoi lavori in cima, lo strumento scelto riceve il file', async () => {
+    const { page: p } = await open(b, 'iphone13'), casa = async f => { await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.locator('.home input[type=file][multiple]').first().setInputFiles(f); };
+    await lavori(p, [{ id: 'fatture', scelte: {} }, { id: 'immagini', scelte: { size: 'a3' } }]); await casa([fx('foto-documento.jpg')]); await p.locator('.av-lav').waitFor(); await p.locator('.sl-rifai').waitFor();
+    await cerca(p); await p.locator('.cmd-ultimi button').first().waitFor(); ok((await p.locator('.cmd-ultimi button').allTextContents()).join() === 'Immagini in PDF, A3,Fissa o togli…', 'lavori: ' + await p.locator('.cmd-ultimi').innerText());
+    ok(/foto-documento\.jpg/i.test(await p.locator('.cmd-list .cmd-group').first().innerText()), 'non dice su che file'); ok(await p.locator('.cmd-frasi button').count() >= 2, 'frasi');
+    const r = await p.evaluate(() => Object.fromEntries(['word in inglese', 'in word, in italiano e tedesco', 'converti la foto in excel', 'word', 'migliora in bianco e nero', 'rendi ricercabile', 'pdf senza margini in verticale', 'ruota a destra', 'comprimi per PEC', 'word in cinese', 'fattura elettronica'].map(f => { const c = file360.Comandi.capisci(f); return [f, c ? c.titolo + (c.sicuro ? '' : '?') : '-']; })));
+    const attesi = { 'word in inglese': 'Word, in inglese', 'in word, in italiano e tedesco': 'Word, in italiano e tedesco', 'converti la foto in excel': 'Excel', word: 'Word?', 'migliora in bianco e nero': 'Migliora, bianco e nero', 'rendi ricercabile': 'OCR', 'pdf senza margini in verticale': 'Immagini in PDF, in verticale, senza margini', 'ruota a destra': '-', 'comprimi per PEC': '-', 'word in cinese': '-', 'fattura elettronica': '-' };
+    for (const [f, a] of Object.entries(attesi)) ok(r[f] === a, `«${f}»: ${r[f]} (atteso ${a})`);
+    await p.fill('.cmd-input', 'in PDF senza margini'); await p.locator('.cmd-item', { hasText: 'Immagini in PDF, senza margini' }).waitFor(); ok(await p.locator('.cmd-item').count() === 1, 'non solo il comando'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => /"margin":"none"/.test(localStorage.getItem('file360.lavori')), null, { timeout: 60000 }); await p.keyboard.press('Escape');
+    // uno strumento scelto per nome si apre con la foto
+    await casa([fx('foto-documento.jpg')]); await p.locator('.av-lav').waitFor(); await cerca(p, 'word'); await p.locator('.cmd-item', { hasText: 'PDF in Word' }).first().click(); await p.waitForFunction(() => file360.Stato.strumento === 'word' && file360.Stato.input.length === 1);
+    // una fattura dal suo XML, e due insieme
+    await casa([fx('IT01234567890_FPR01.xml')]); await p.locator('.av-lav').waitFor(); await cerca(p, 'prestazioni in excel'); await p.keyboard.press('Enter'); await p.locator('.modal', { hasText: '1 riga' }).waitFor({ timeout: 60000 }); await p.keyboard.press('Escape');
+    await casa(['contratto.pdf', 'modulo.pdf'].map(fx)); await p.locator('.wb-file').nth(1).waitFor(); await cerca(p, 'comprimi per pec'); await p.locator('.cmd-item', { hasText: 'su tutti e 2 i file' }).waitFor(); await p.keyboard.press('Enter'); await p.locator('.modal', { hasText: '2 file' }).waitFor({ timeout: 60000 });
+    ok(!p.errs.length, 'errori: ' + p.errs.join('\n')); await p.context().close();
+  });
+
   await prova('«Lavora sul file» apre il pannello con «Cosa ho notato» e le funzioni; Esc lo chiude', async () => {
     await page.locator('.av-lav').click();
     await page.waitForSelector('.av-lato:not([hidden]) .wb-f[data-id="modifica"]');

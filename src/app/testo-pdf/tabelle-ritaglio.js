@@ -48,8 +48,15 @@ export function removeLines(pdfDoc, pageIndex, vt, rects) {
           b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
         const dentro = rects.some(r => b.x0 >= r.x0 - 3 && b.x1 <= r.x1 + 3 && b.y0 >= r.y0 - 3 && b.y1 <= r.y1 + 3);
         const sottile = b.x1 - b.x0 <= 3.2 || b.y1 - b.y0 <= 3.2,
-          contorno = /^[Ss]$/.test(o.op);
-        if (dentro && (sottile || contorno || (hasRe && o.op === 'n'))) {
+          contorno = /^[Ss]$/.test(o.op),
+          // (gli sfondi delle celle che la nuova griglia ridisegna: r.fondi, i loro riquadri com'erano)
+          fondo =
+            !contorno &&
+            o.op !== 'n' &&
+            rects.some(r =>
+              r.fondi?.some(f => Math.abs(f.x0 - b.x0) < 1.5 && Math.abs(f.x1 - b.x1) < 1.5 && Math.abs(f.y0 - b.y0) < 1.5 && Math.abs(f.y1 - b.y1) < 1.5),
+            );
+        if (dentro && (sottile || contorno || fondo || (hasRe && o.op === 'n'))) {
           for (const k of path) drop.add(k);
           drop.add(i);
         }

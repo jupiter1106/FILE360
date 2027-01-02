@@ -99,6 +99,10 @@ export function modificaIndietro(md) {
           if (!esito) x.y = y;
         } else if (ultimo?.it === x) esito = unisci(x, f, limite);
         else break;
+      } else if (prec?.pi === p && prec.it.type === 'grid' && f.type === 'grid') {
+        // il seguito di una tabella: le sue righe tornano in fondo a lei, se è l'ultima della colonna (celle.js)
+        if (ultimo?.it !== prec.it) break;
+        esito = md.riunisciGriglia(prec.it, f, limite);
       } else if (!prec || prec.pi !== p) {
         // un paragrafo intero: sotto l'ultimo testo, con lo spazio che c'è di solito fra i paragrafi
         const lh = f.lh || 12,
