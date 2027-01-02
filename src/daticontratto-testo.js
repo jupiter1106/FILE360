@@ -158,7 +158,11 @@ export const TestoContratto = (() => {
       const x = r.t.trim();
       if (TESTA.test(x) && x.length < 160 && !/^\d{1,2}\s*[.)]\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+/.test(x)) {
         if (cur.righe.some(y => y.t.trim()) || art.length) art.push(cur);
-        cur = { titolo: x.replace(/\s+/g, ' ').slice(0, 90), righe: [], p: r.p };
+        // il testo che comincia sulla riga del titolo è testo: «Articolo 2. Per la prestazione è riconosciuto…», «Art. 2 - Prezzo. Il prezzo è…»
+        const m =
+          /^(art(?:icolo)?\.?\s*\d+[a-z°]*\s*[-–—:.)]*\s*[A-ZÀ-Ú][^.:;]{2,60}[.:])\s+((?:[A-ZÀ-Ú]|l['’])\S*(?:\s+\S+){4,})$/i.exec(x) ||
+          /^(art(?:icolo)?\.?\s*\d+[a-z°]*)\s*[-–—:.)]*\s+([A-ZÀ-Ú](?=.*[a-zà-ù])\S*(?:\s+\S+){8,})$/i.exec(x);
+        cur = { titolo: (m ? m[1] : x).replace(/\s+/g, ' ').slice(0, 90), righe: m ? [{ t: m[2], p: r.p }] : [], p: r.p };
       } else cur.righe.push(r);
     }
     art.push(cur);

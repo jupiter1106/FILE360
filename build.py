@@ -36,6 +36,15 @@ CORREZIONI = {
     # le foto JPEG le decodifica il browser, dieci volte più in fretta e fuori dal motore (src/lavoratori/jpeg-nativo.js)
     'pdfworker': [('=await e.createImageData(!1,this.options.isOffscreenCanvasSupported)',
                    '=this.options.isOffscreenCanvasSupported&&await self.f360Jpeg?.(e)||await e.createImageData(!1,this.options.isOffscreenCanvasSupported)')],
+    # libheif costruisce le sue funzioni da testo (new Function), e la Content-Security-Policy del sito non lo permette: le foto HEIC
+    # si aprivano solo dove il browser le sa leggere da sé (Safari). Le stesse quattro funzioni, scritte come funzioni normali
+    'heic': [('{return A=YA(A),new Function("body"', '{return function(){return e.apply(this,arguments)};A=YA(A),new Function("body"'),
+             ('{return A=YA(A=A||"function_"+new Date),new Function("body"', '{return function(){return e.apply(this,arguments)};A=YA(A=A||"function_"+new Date),new Function("body"'),
+             ('A=function(A){for(var e=[],r=1;r<f.length;++r)', 'A=function(A){return function(){return A.apply(null,[n].concat([].slice.call(arguments)))};for(var e=[],r=1;r<f.length;++r)'),
+             ('c="void"!==e[0].name,l="",u="";',
+              'c="void"!==e[0].name,l="",u="";return function(){arguments.length!==n-2&&HA("function "+A+" called with "+arguments.length+" arguments, expected "+(n-2));'
+              'var D=o?[]:null,w=[f],q=[],z,x,v;t&&w.push(z=e[1].toWireType(D,this));for(x=0;x<n-2;++x)w.push(q[x]=e[x+2].toWireType(D,arguments[x]));v=i.apply(null,w);'
+              'if(o)CA(D);else for(x=t?1:2;x<n;++x)null!==e[x].destructorFunction&&e[x].destructorFunction(1===x?z:q[x-2]);if(c)return e[0].fromWireType(v)};')],
 }
 # codice nostro aggiunto in coda a una libreria
 AGGIUNTE = {'pdfworker': 'lavoratori/jpeg-nativo.js'}

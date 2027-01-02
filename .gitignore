@@ -24,3 +24,6 @@ dati/mappa/civici/
 
 # corpus grande del secondo stress test (si rifà con test/stress/make_corpus2.py)
 test/stress/corpus2-grandi/
+
+# documenti inventati per «Nomi letti dal documento» (3,7 MB): li rifà test/make_nomi.js la prima volta
+test/bench/nomi/*.pdf
