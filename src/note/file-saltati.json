@@ -1,0 +1,15 @@
+{
+  "nome": "Il risultato dice se manca un file",
+  "quando": "2027-01-02T04:24:55+01:00",
+  "punti": [
+    [
+      "corretto",
+      "Se fra più file ce n'è uno rovinato, il risultato dice quale manca: prima l'avviso poteva sparire prima di leggerlo."
+    ],
+    [
+      "corretto",
+      "Migliora: una foto che non si apre non ferma più le altre."
+    ]
+  ],
+  "piccola": true
+}

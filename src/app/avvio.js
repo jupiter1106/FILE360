@@ -645,6 +645,13 @@ export async function copyText(text, fallbackEl) {
 //   strumento, soggetto: lo strumento aperto e ciò su cui lavora; input: i suoi file (registro, errori, stime)
 //   passaIngresso: l'indirizzo con cui si è arrivati a «Invia file» (QR dello studio, rete); navHandler: ciò che si fa quando cambia l'indirizzo (hashchange, popstate)
 export const Stato = { gen: 0, strumento: null, soggetto: '', input: [], passaIngresso: '', navHandler: null, disegno: null };
+// i file dati allo strumento che non si sono potuti aprire: il risultato li dice, anche se l'avviso è già passato
+export const saltati = () => (Stato.input.saltati ||= []);
+export function saltato(nome, ridato = false) {
+  const s = saltati(),
+    i = s.indexOf(nome);
+  if (ridato ? i >= 0 : i < 0) ridato ? s.splice(i, 1) : s.push(nome);
+}
 export function showResult(outputs, opts = {}) {
   if (!opts._fromJob && typeof Activity !== 'undefined')
     try {
@@ -654,6 +661,7 @@ export function showResult(outputs, opts = {}) {
     }
   // lavoro finito in secondo piano: il risultato aspetta nel pannello «Lavori» (salvo l'applicazione automatica del documento attivo)
   const J = Jobs.running;
+  opts.saltati ??= (J || Stato.input).saltati;
   if (J && J.bg && !Jobs.light && !opts._fromJob && !(J.gen === Stato.gen && typeof Flow !== 'undefined' && Flow.isCapturing && Flow.isCapturing())) {
     J.result = { outputs, opts };
     return;
