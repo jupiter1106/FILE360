@@ -1,14 +1,14 @@
 import { h, ic } from './fondamenta.js';
 /* file360 · Le pagine quasi illeggibili (fax sgranati, fotocopie di fotocopie): meglio saperlo subito che ricontrollare cinquanta
-   numeri. Il segnale è la quota di parole che nessuno dei due motori ha letto con sicurezza, a letture finite. Misurata su 30 fax di
-   estratti conto: sopra il 65% dove si salva meno di un importo su quattro, fra il 39 e il 59% dove se ne salva la metà, sotto il 20% in
-   tutte le altre (test/bench/seconda_bench.js) */
+   numeri. Il segnale è la quota di parole che nessuno dei due motori ha letto con sicurezza, a letture finite (le date ricostruite dalle
+   righe vicine contano per com'erano: parola.era). Misurata su 45 fax di estratti conto: dal 19% in su nelle cinque pagine dove resta
+   sbagliato almeno un importo su quattro, sotto il 18% in tutte le altre tranne una (test/bench/seconda_bench.js) */
 const INCERTA = 50; // sicurezza sotto la quale una parola di solito è sbagliata
-const TROPPE = 0.25;
+const TROPPE = 0.185;
 
 export function quasiIlleggibile(righe) {
   const ws = righe.flatMap(l => l.words || []).filter(w => (w.text || '').match(/[\p{L}\d]/gu)?.length > 1);
-  return ws.length > 11 && ws.filter(w => (w.confidence ?? 100) < INCERTA).length > ws.length * TROPPE;
+  return ws.length > 11 && ws.filter(w => (w.era ?? w.confidence ?? 100) < INCERTA).length > ws.length * TROPPE;
 }
 
 const elenco = L => (L.length < 2 ? `${L}` : `${L.slice(0, -1).join(', ')} e ${L[L.length - 1]}`);
