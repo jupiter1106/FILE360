@@ -20,6 +20,7 @@ const tutte = () => {
     return {};
   }
 };
+export const scelteDi = id => tutte()[id] || {};
 const oggetto = v => v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Set);
 const scritta = v => (v instanceof Set ? [...v].sort() : oggetto(v) ? { ...v } : v);
 const uguali = (a, b) => JSON.stringify(scritta(a)) === JSON.stringify(scritta(b));

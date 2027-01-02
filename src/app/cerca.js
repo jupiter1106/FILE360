@@ -1,8 +1,8 @@
-import { Moduli, carica, siApre, toast } from './avvio.js';
+import { Moduli, Stato, carica, siApre, toast } from './avvio.js';
 import { normalize, oneEditAway, stem, words } from './cerca/parole.js';
-import { Flow } from './documento-attivo.js';
+import { Flow, docAttivo } from './documento-attivo.js';
 import { IS_TOUCH, PAGES, aggiungiStile, h, ic } from './fondamenta.js';
-import { nav } from './navigazione.js';
+import { handoff, nav, routeId } from './navigazione.js';
 import { Favs, Recents } from './preferiti-comandi.js';
 import { RicetteCorpo } from './ricette.js';
 import { SHORT_DESC, TOOLS } from './strumenti-elenco.js';
@@ -971,7 +971,9 @@ export const CmdPalette = (() => {
   // oltre agli strumenti: le pagine del tuo lavoro (progetti, ricette, attività) e le ricette salvate
   // con un documento aperto la ricerca capisce anche i comandi («ruota 3-5 a destra», «comprimi per PEC»): comandi.js
   let comando = null;
-  const leggiComando = () => (comando = q.trim() && Flow.active() ? Moduli.Comandi?.capisci(q) || null : null);
+  // (su una foto, una fattura o più file: comandi/su-file.js)
+  const leggiComando = () => (comando = (q.trim() && Moduli.Comandi?.capisci(q)) || null);
+  const siScrive = () => Flow.active() || (!Stato.strumento && (docAttivo.WB.length > 0 || routeId() === 'apri'));
   const extraIds = () => [...Object.keys(PAGES).map(k => 'page:' + k), ...RicetteCorpo.list().map(r => 'recipe:' + r.id)];
   const info = id => {
     if (id === 'cmd:0') return comando && { title: comando.titolo, desc: comando.desc, hue: TOOLS[comando.tool]?.hue || 'var(--accent)', icon: comando.icona };
@@ -1116,7 +1118,9 @@ export const CmdPalette = (() => {
     }
     if (id && TOOLS[id]) {
       Recents.push(id);
-      Flow.go(id);
+      const su = Moduli.Comandi?.suFile();
+      if (su?.adatto(id)) handoff(id, su.files(id));
+      else Flow.go(id);
     }
   };
 
@@ -1164,7 +1168,7 @@ export const CmdPalette = (() => {
     const metti = (tipo, l) => l.map((x, i) => ((voci[`${tipo}:${i}`] = x), `${tipo}:${i}`));
     let lavori = [],
       frasi = [];
-    if (!query && Flow.active() && Moduli.Comandi) {
+    if (!query && Moduli.Comandi && siScrive()) {
       const suoi = Moduli.Comandi.ultimi(() => close({ restoreFocus: false }));
       lavori = metti('lavoro', suoi);
       frasi = metti(
@@ -1318,9 +1322,9 @@ export const CmdPalette = (() => {
     if (frasi.length)
       nodes.unshift(
         ...(lavori.length
-          ? [h('div', { class: 'cmd-group', role: 'presentation' }, `Rifai su «${Flow.current().name}»`), etichette('Rifai', lavori, ' cmd-ultimi')]
+          ? [h('div', { class: 'cmd-group', role: 'presentation' }, `Rifai su ${Moduli.Comandi.suCosa()}`), etichette('Rifai', lavori, ' cmd-ultimi')]
           : []),
-        h('div', { class: 'cmd-group', role: 'presentation' }, `Scrivi cosa fare su «${Flow.current().name}»`),
+        h('div', { class: 'cmd-group', role: 'presentation' }, `Scrivi cosa fare su ${Moduli.Comandi.suCosa()}`),
         etichette('Scrivi cosa fare', frasi, ' cmd-frasi'),
       );
 
@@ -1406,10 +1410,10 @@ export const CmdPalette = (() => {
       'aria-haspopup': 'listbox',
       'aria-controls': 'cmd-list',
       'aria-expanded': 'true',
-      placeholder: Flow.active()
+      placeholder: siScrive()
         ? innerWidth <= 640
           ? 'Scrivi cosa fare, o cerca'
-          : 'Cerca, o scrivi cosa fare: «ruota 3-5 a destra»'
+          : 'Cerca, o scrivi cosa fare' + (Flow.active() ? ': «ruota 3-5 a destra»' : '')
         : 'Cerca per nome o descrivi cosa devi fare…',
       autocomplete: 'off',
       spellcheck: 'false',
@@ -1449,7 +1453,7 @@ export const CmdPalette = (() => {
             h('kbd', {}, '↓'),
             ' sposta · ',
             h('kbd', {}, 'Invio'),
-            Flow.active() ? ' apri o esegui · ' : ' apri · ',
+            siScrive() ? ' apri o esegui · ' : ' apri · ',
             h('kbd', {}, isMac ? '⌘ K' : 'Ctrl K'),
             ' cerca',
           ),
@@ -1469,7 +1473,7 @@ export const CmdPalette = (() => {
     setExpanded(true);
     render();
     siApre(close, () => open);
-    if (Flow.active() && !Moduli.Comandi) carica('Comandi').then(render, () => {});
+    if (siScrive() && !Moduli.Comandi) carica('Comandi').then(render, () => {});
     requestAnimationFrame(() => {
       if (!el) return;
       el.classList.add('open');
