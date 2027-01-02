@@ -220,7 +220,7 @@ export const RicetteCorpo = (() => {
       // in coordinate della pagina come si vede (anche se è ruotata)
       const W = rot % 180 ? height : width,
         H = rot % 180 ? width : height;
-      const at = (x, y) => (rot === 90 ? [y, width - x] : rot === 180 ? [width - x, height - y] : rot === 270 ? [height - y, x] : [x, y]);
+      const at = (x, y) => (rot === 90 ? [width - y, x] : rot === 180 ? [width - x, height - y] : rot === 270 ? [y, height - x] : [x, y]);
       fn({ pg, font, W, H, at, rot, n: i + 1, N });
     }
     return pdf.save({ useObjectStreams: true });
@@ -393,11 +393,15 @@ export const RicetteCorpo = (() => {
             d.did.push('metadati tolti');
           } else if (s.id === 'protect') {
             if (!ctx.pw) throw new Error('Manca la password per proteggere i file.');
+            d.leggibile = b; // il nome può venire dopo, con i dati letti dentro
             b = await PdfCrypt.encrypt(b, { userPw: ctx.pw, ownerPw: ctx.pw });
             d.did.push('protetto con password');
           } else if (s.id === 'name') {
             const cont = /\{contenuto\}/.test(p.pattern) && typeof AutoName !== 'undefined' ? await AutoName.propose(b).catch(() => null) : null;
-            d.name = fill(p.pattern, { nome: d.name, ricetta: r.name, n: i + 1, contenuto: cont });
+            const { nomeConDati, nonNelNome } = await carica('nomeConDati', 'nonNelNome'),
+              x = await nomeConDati(p.pattern, d.leggibile || b);
+            if (x.manca.length) d.did.push(nonNelNome(x.manca));
+            d.name = fill(x.modello, { nome: d.name, ricetta: r.name, n: i + 1, contenuto: cont });
             d.did.push('rinominato');
           }
           d.bytes = b;
@@ -647,7 +651,11 @@ export const RicetteCorpo = (() => {
         case 'name':
           return [
             field('Nome', txt(p.pattern, set('pattern'), '{nome}')),
-            h('span', { class: 'muted small rc-help' }, 'Puoi usare {nome}, {data}, {mese}, {anno}, {n}, {contenuto} (letto dal documento).'),
+            h(
+              'span',
+              { class: 'muted small rc-help' },
+              'Puoi usare {nome}, {data}, {mese}, {anno}, {n}. Letti nel documento: {cliente}, {numero}, {data documento}, {importo}, {emesso da}, {tipo}.',
+            ),
           ];
         default:
           return [];
