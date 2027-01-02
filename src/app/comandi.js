@@ -1,12 +1,14 @@
 import { Scelte } from './attrezzi-pdf.js';
 import { Moduli, fmtSize, plural } from './avvio.js';
 import { esegui, rifai } from './comandi/esegui.js';
+import { capisciSuFile, comandoDi, esempiSuFile, lavoroDetto, rifaiSuTutti, suCosa, suFile } from './comandi/su-file.js';
 import { nomeLavoro, rifaiLavoro, ultimi } from './comandi/ultimi.js';
 import { LIMITI, LIVELLI } from './comprimi.js';
 import { Flow } from './documento-attivo.js';
 import { IS_TOUCH } from './fondamenta.js';
 import { NUMERI } from './organizza-numera.js';
 import { PiiKit } from './pii.js';
+import { sulDocumento } from './ultimi-lavori.js';
 /* =====================================================================
    Ctrl+K che esegue (fase 4 della fusione degli strumenti): con un documento aperto la ricerca capisce anche i comandi
    scritti come si direbbero a voce, e li fa subito sul documento.
@@ -20,7 +22,7 @@ import { PiiKit } from './pii.js';
    ===================================================================== */
 
 /* ---------- parole ---------- */
-const pulisci = s =>
+export const pulisci = s =>
   String(s || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -38,7 +40,7 @@ const num = s => CARDINALI[s] ?? +s;
 // parole che non cambiano il senso
 const RIEMPI =
   /\b(?:il|lo|la|i|gli|le|un|una|l|di|del|della|dello|delle|dei|da|dal|dalla|a|ad|al|alla|allo|alle|ai|in|su|sul|sulla|sulle|per|con|e|mi|me|per favore|favore|grazie|subito|adesso|ora|solo|soltanto|documento|file|pdf|pagina|pagine|pag|questo|tutto|tutta|po|po')\b|[',.:;]/g;
-const vuoto = s => !s.replace(RIEMPI, ' ').trim();
+export const vuoto = s => !s.replace(RIEMPI, ' ').trim();
 
 /* ---------- quali pagine ----------
    { spec, resto }: la scelta (si risolve quando il comando parte: dopo «elimina la 1» le pagine sono altre) e la frase senza */
@@ -644,6 +646,11 @@ const REGOLE = [
       fuori: true,
     };
   },
+  // «word in inglese», «excel in un foglio solo», «4 pagine per foglio»: lo strumento con le sue scelte, e parte
+  t => {
+    const l = lavoroDetto(t, { adatto: sulDocumento });
+    return l?.certo ? comandoDi(l, 'apre lo strumento e parte subito') : null;
+  },
   /* —— la barra —— */
   (t, com) => {
     const m = com.match(/^\s*(?:rinomina(?:lo)?|chiama(?:lo)?)\s+(?:(?:il\s+)?(?:documento|file|pdf)\s+)?(?:in\s+|come\s+)?(.+)$/i);
@@ -695,7 +702,7 @@ export const contesto = () => {
     N = v?.pages || 0;
   return { N, pagina: V?.el?.isConnected ? V.page : 1, scelte: N ? Scelte.prendi(N) : null, v };
 };
-function uno(frase) {
+export function uno(frase) {
   const t = pulisci(frase);
   if (!t) return null;
   for (const r of REGOLE) {
@@ -732,7 +739,10 @@ function scomponi(frase) {
 /* «ruota la 2 a destra e poi comprimi per PEC» → un comando con i suoi passi; null se la frase non è un comando.
    { titolo, desc, icona, tool, sicuro, ko (perché non si può), passi: [...], toccate: [le pagine di ogni passo, a parole] } */
 export function capisci(frase, ctx = contesto()) {
-  if (!Flow.active() || String(frase).trim().length < 3) return null;
+  if (String(frase).trim().length < 3) return null;
+  const su = suFile();
+  if (su) return capisciSuFile(frase, su);
+  if (!Flow.active()) return null;
   const passi = String(frase)
     .split(/\s*[,;]?\s+(?:e\s+)?poi\s+|\s*;\s*/i)
     .filter(x => x.trim())
@@ -776,6 +786,9 @@ export function capisci(frase, ctx = contesto()) {
 /* qualche frase da provare, adatta al documento; gia: gli strumenti degli ultimi lavori, che prendono il posto di altrettante
    frasi (per prime quelle che fanno la stessa cosa) */
 export function esempi(gia = []) {
+  const su = suFile(),
+    max = (IS_TOUCH && innerWidth < 760 ? 4 : 7) - gia.length; // sul telefono poche: sotto ci sono i recenti
+  if (su || !Flow.active()) return su ? esempiSuFile(su, gia, max) : [];
   const N = contesto().N;
   const tutti = [
     N > 4 ? 'ruota 3-5 a destra' : N > 1 ? 'ruota la 2 a destra' : 'ruota a destra',
@@ -786,8 +799,7 @@ export function esempi(gia = []) {
     'firma l’ultima pagina',
     N > 3 ? 'estrai le prime 3' : N > 1 ? 'estrai la prima pagina' : 'converti in Word',
   ];
-  const quante = (IS_TOUCH && innerWidth < 760 ? 4 : tutti.length) - gia.length; // sul telefono poche: sotto ci sono i recenti
   const doppia = f => gia.includes(capisci(f)?.tool);
-  return [...tutti.filter(f => !doppia(f)), ...tutti.filter(doppia)].slice(0, quante);
+  return [...tutti.filter(f => !doppia(f)), ...tutti.filter(doppia)].slice(0, max);
 }
-export const Comandi = { capisci, esempi, ultimi, nomeLavoro, rifaiLavoro, esegui, rifai, contesto, risolvi };
+export const Comandi = { suFile, suCosa, rifaiSuTutti, capisci, esempi, ultimi, nomeLavoro, rifaiLavoro, esegui, rifai, contesto, risolvi };

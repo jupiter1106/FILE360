@@ -179,7 +179,10 @@ export function modificaDisegno(md) {
       const el = itemEl(
         it,
         z,
-        ghost && (md.baked(it) || it.type === 'cover' || it.type === 'scanobj' || it.type === 'pdfobj') && it.id !== md.activeId && it.coverOf !== md.activeId,
+        ghost &&
+          (md.baked(it) || it.type === 'cover' || it.type === 'scanobj' || it.type === 'pdfobj' || it.type === 'grid') &&
+          it.id !== md.activeId &&
+          it.coverOf !== md.activeId,
       );
       if (el) kids.push(...[].concat(el));
     }
@@ -302,12 +305,17 @@ export function modificaDisegno(md) {
         el = h('div', { class: 'it it-white', style: box(it.x, it.y, it.w, it.h) });
         break;
       case 'mask': {
-        const X0 = Math.min(...it.segs.map(q => Math.min(q[0], q[2]))) - it.lw,
-          Y0 = Math.min(...it.segs.map(q => Math.min(q[1], q[3]))) - it.lw,
-          X1 = Math.max(...it.segs.map(q => Math.max(q[0], q[2]))) + it.lw,
-          Y1 = Math.max(...it.segs.map(q => Math.max(q[1], q[3]))) + it.lw;
+        // (anche gli sfondi delle celle al loro posto di prima: ora li disegna la griglia dove sono le celle)
+        const F = it.fondi || [],
+          X0 = Math.min(...it.segs.map(q => Math.min(q[0], q[2])), ...F.map(f => f.x0)) - it.lw,
+          Y0 = Math.min(...it.segs.map(q => Math.min(q[1], q[3])), ...F.map(f => f.y0)) - it.lw,
+          X1 = Math.max(...it.segs.map(q => Math.max(q[0], q[2])), ...F.map(f => f.x1)) + it.lw,
+          Y1 = Math.max(...it.segs.map(q => Math.max(q[1], q[3])), ...F.map(f => f.y1)) + it.lw;
         el = h('div', { class: 'it it-mask', style: box(X0, Y0, X1 - X0, Y1 - Y0) });
-        el.innerHTML = `<svg viewBox="${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}" preserveAspectRatio="none" width="100%" height="100%">${it.segs.map(([a1, b1, a2, b2]) => `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="#fff" stroke-width="${it.lw}" stroke-linecap="square"/>`).join('')}</svg>`;
+        el.innerHTML =
+          `<svg viewBox="${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}" preserveAspectRatio="none" width="100%" height="100%">` +
+          F.map(f => `<rect x="${f.x0}" y="${f.y0}" width="${f.x1 - f.x0}" height="${f.y1 - f.y0}" fill="#fff"/>`).join('') +
+          `${it.segs.map(([a1, b1, a2, b2]) => `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="#fff" stroke-width="${it.lw}" stroke-linecap="square"/>`).join('')}</svg>`;
         break;
       }
       case 'img':
@@ -367,6 +375,10 @@ export function modificaDisegno(md) {
       case 'grid': {
         el = h('div', { class: 'it it-grid', style: box(it.x, it.y, it.w, it.h) });
         const sv = [`<svg viewBox="0 0 ${it.w} ${it.h}" preserveAspectRatio="none" style="overflow:visible">`];
+        // gli sfondi delle celle (celle.js): con l'anteprima pronta sono già nella pagina, sotto il testo
+        if (!ghost)
+          for (const f of md.fondiDi(it))
+            sv.push(`<rect x="${f.x0 - it.x}" y="${f.y0 - it.y}" width="${f.x1 - f.x0}" height="${f.y1 - f.y0}" fill="${f.color}"/>`);
         for (const [x1, y1, x2, y2] of gridSegs(it))
           sv.push(
             `<line x1="${x1 - it.x}" y1="${y1 - it.y}" x2="${x2 - it.x}" y2="${y2 - it.y}" stroke="${it.color}" stroke-width="${it.stroke}" vector-effect="non-scaling-stroke"/>`,
@@ -453,6 +465,13 @@ export function modificaDisegno(md) {
     if (it.type === 'grid') return { pi, g: it, r: 0, c: 0 };
     const P = cellaPdf(pi, it);
     return P ? { pi, T: P.T, o: P.o, it, cx: P.cx, cy: P.cy } : null;
+  }
+  // una tabella del PDF spostata con il testo (oggetti.js) diventa di file360 (per dividerla fra due pagine: flusso.js)
+  function grigliaDaOggetto(o) {
+    const loc = md.find(o.id),
+      s = o.src,
+      T = (md.pageData.get(o.pi0)?.tables || []).find(t => t.x0 >= s.x - 3 && t.x1 <= s.x + s.w + 3 && t.y0 >= s.y - 3 && t.y1 <= s.y + s.h + 3);
+    return loc && T ? tabellaDaPdf(loc.pi, T, o) : null;
   }
   /* la tabella del PDF e la cella in cui sta il testo `it` (una cella non ancora diventata tabella di file360): { T, o, c, cx,
      cy, fondo }. Se la tabella è stata spostata (o: l'oggetto del documento, oggetti.js) il centro della cella (cx, cy) e il
@@ -543,6 +562,8 @@ export function modificaDisegno(md) {
       t.inGrid = g.id;
       t.cell = `${r}:${c}`;
     };
+    // gli sfondi colorati delle celle vanno con la griglia (celle.js): si disegnano nelle loro celle, dove sono adesso
+    const tolti = md.fondiTabella(o ? o.pi0 : pi, g, dx, dy);
     if (o) {
       const L = md.items[pi];
       for (const t of L.filter(x => x.type === 'text' && x.in === o.id)) {
@@ -561,8 +582,8 @@ export function modificaDisegno(md) {
     }
     // le linee della tabella originale si tolgono dal contenuto della pagina (vedi PT.removeLines); qui a schermo,
     // finché l'anteprima non è pronta, le copre una maschera sottile
-    g.orig = { x0: xs[0], y0: ys[0], x1: xs[C], y1: ys[R] };
-    const white = { id: md.nid(), type: 'mask', segs: gridSegs(g), lw: 2.4, tabella: g.id, orig: g.orig };
+    g.orig = { x0: xs[0], y0: ys[0], x1: xs[C], y1: ys[R], ...(tolti.length ? { fondi: tolti } : {}) };
+    const white = { id: md.nid(), type: 'mask', segs: gridSegs(g), lw: 2.4, tabella: g.id, orig: g.orig, ...(tolti.length ? { fondi: tolti } : {}) };
     g.white = white.id;
     // il testo di ogni cella: il blocco riconosciuto (o la casella già presa), legato alla sua cella
     for (const b of md.pageData.get(pi)?.blocks || []) {
@@ -574,7 +595,13 @@ export function modificaDisegno(md) {
       if (t) cellaDi(t, cx, cy);
     }
     // sotto: la copertura dell'originale; poi la griglia; il testo sopra
-    md.items[pi].unshift(white, g);
+    // a schermo (finché l'anteprima non è pronta) le coperture del testo di prima delle celle stanno sotto la griglia, che
+    // disegna gli sfondi dove sono adesso le celle; dentro uno sfondo tolto sono bianche
+    const celle = new Set(md.items[pi].filter(t => t.inGrid === g.id).map(t => t.id)),
+      coperture = md.items[pi].filter(cv => cv.type === 'cover' && celle.has(cv.coverOf));
+    for (const cv of coperture) if (tolti.some(f => cv.x < f.x1 && cv.x + cv.w > f.x0 && cv.y < f.y1 && cv.y + cv.h > f.y0)) cv.color = '#ffffff';
+    md.items[pi] = md.items[pi].filter(cv => !coperture.includes(cv));
+    md.items[pi].unshift(white, ...coperture, g);
     return g;
   }
   const svuota = (pi, t) => {
@@ -644,6 +671,8 @@ export function modificaDisegno(md) {
         hh = rhA[Math.min(r, g.rows - 1)];
       rhA.splice(k, 0, hh);
       setRows(rhA);
+      // (la riga nuova prende i colori della riga da cui nasce, come in Word)
+      md.spostaFondi(g, (rr, cc) => [rr >= k ? rr + 1 : rr, cc], [op === 'riga-sotto' ? k - 1 : k + 1, k]);
       for (const t of cells()) {
         const [rr, cc] = rc(t);
         if (rr >= k) {
@@ -661,6 +690,7 @@ export function modificaDisegno(md) {
       const hh = rhA[r];
       rhA.splice(r, 1);
       setRows(rhA);
+      md.spostaFondi(g, (rr, cc) => (rr === r ? null : [rr > r ? rr - 1 : rr, cc]));
       for (const t of cells()) {
         const [rr, cc] = rc(t);
         if (rr === r) svuota(pi, t);
@@ -678,6 +708,7 @@ export function modificaDisegno(md) {
       const k = op === 'col-destra' ? (mergeAt(g, r, c)?.c1 ?? c + 1) : c,
         W0 = g.w,
         n = g.cols;
+      md.spostaFondi(g, (rr, cc) => [rr, cc >= k ? cc + 1 : cc]);
       const nuove = cwA.map(v => (v * n) / (n + 1));
       nuove.splice(k, 0, W0 / (n + 1));
       setCols(nuove);
@@ -709,6 +740,7 @@ export function modificaDisegno(md) {
       const ww = cwA[c];
       cwA.splice(c, 1);
       setCols(cwA);
+      md.spostaFondi(g, (rr, cc) => (cc === c ? null : [rr, cc > c ? cc - 1 : cc]));
       // il testo di una cella unita che continua nelle colonne dopo resta (la cella si accorcia)
       for (const t of cells()) {
         const [rr, cc] = rc(t),
@@ -1184,6 +1216,7 @@ export function modificaDisegno(md) {
     barraTabella,
     cellaPdf,
     tabellaDaPdf,
+    grigliaDaOggetto,
     tabCtx,
     tabOp,
     arrowHead,
