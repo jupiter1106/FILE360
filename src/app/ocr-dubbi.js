@@ -13,7 +13,7 @@ const DATA = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/;
 const GIORNO2 = /^\d{2}\/\d{2}\/\d{4}$/;
 const GIUSTA = (g, m, a) => +g > 0 && +g < 32 && +m > 0 && +m < 13 && /^(19|20)\d{2}$/.test(a);
 const PUNTO = /^[+-]?\d{1,3}(\.\d{3})*\.\d{2}$/; // «425.64»: in un documento italiano è quasi sempre «425,64»
-const IN_FORMA = /^[+-]?(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$|^\d{1,2}\/\d{1,2}\/\d{4}$/;
+const IN_FORMA = /^[+-]?(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$|^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{2}([.-])\d{2}\4(\d{2}|\d{4})$/;
 const ILLEGGIBILE = 50;
 const VICINI = 0.8; // spazio (in altezze di riga) entro il quale due pezzi possono essere lo stesso numero
 
@@ -157,6 +157,25 @@ export function numeriDubbi(pezzi, { piva = () => true, cf = () => true } = {}) 
         )
           return metti(i, i + 1, null, 'forma');
       }
+      // «12: 2026», «03.0 1 2026», «dal 28 2026», «06 026»: pezzi di una data
+      if (date > 2)
+        for (const j of [i + 2, i + 1]) {
+          if (j >= N.length || N.slice(i, j + 1).some((x, k) => !x || preso.has(i + k) || DATA.test(x)) || !ws.slice(i, j + 1).some(debole)) continue;
+          const unita = N.slice(i, j + 1)
+              .join('')
+              .replace(/\W/g, ''),
+            vicini = N.slice(i, j).every((_, k) => spazio(i + k) < (j === i + 1 ? 3.5 : 1.5)), // se manca il mese il vuoto è largo
+            segni = /\d[/.:-]\d?[/.:-]?$/.test(T[i]) || /^[/.:-]?\d?[/.:-]\d/.test(T[j]);
+          if (
+            vicini &&
+            /^\d{1,4}(20\d\d|0\d\d)$/.test(unita) &&
+            /^\d/.test(t) &&
+            t.length < 6 &&
+            /(^|\D)(20\d\d|0\d\d)$/.test(N[j]) &&
+            (segni || /\b(d?al|del|il)$/i.test(prima(i)))
+          )
+            return metti(i, j, null, 'forma');
+        }
       // date impossibili («97/05/2026», «08/02/202G») e importi con due virgole («4,463,36»)
       const d = t.match(/^(\d{1,2})[/:](\d{1,2})[/:]([\dA-Z]{4})$/);
       if (d && !(GIUSTA(d[1], d[2], d[3]) && !t.includes(':'))) return metti(i, i, w.altra || null, 'forma');
@@ -227,6 +246,41 @@ export function numeriDaUnire(pezzi) {
         b = ws[ws.length - 1].text.trim();
       return { ws, testo: a.slice(0, a.indexOf(nudo(a))) + proposta + b.slice(b.lastIndexOf(nudo(b)) + nudo(b).length) };
     });
+}
+
+/* «12.03/2026», «16:01:2026», «02:02/2026», e in una pagina di date corte anche «23. 04. 26»: i segni fra giorno, mese e anno tornano
+   quelli delle altre date della pagina. Le cifre non cambiano. Restituisce [{ws, testo}] */
+export function dateConSegni(pezzi, contesto = []) {
+  const tutte = [...pezzi.flat(), ...contesto]
+      .map(w => nudo(w.text.trim()).match(/^(\d\d)([/.-])(\d\d)\2((?:19|20)?\d\d)$/))
+      .filter(m => m && GIUSTA(m[1], m[3], '2000')),
+    conta = f => tutte.filter(f).length,
+    fra = ['/', '.', '-'].sort((a, b) => conta(m => m[2] === b) - conta(m => m[2] === a))[0],
+    corte = conta(m => m[2] === fra && m[4].length === 2) > 2;
+  const out = [];
+  for (const ws of pezzi)
+    for (let i = 0; i < ws.length; i++) {
+      const t = ws[i].text.trim(),
+        m = t.match(/^(\W*)(\d\d)([/.:,-])(\d\d)([/.:,-])((?:19|20)\d\d)(\W*)$/);
+      if (m) {
+        if (!GIUSTA(m[2], m[4], m[6]) || (m[3] === m[5] && !/[:,]/.test(m[3])) || (!tutte.length && m[3] === ',')) continue;
+        // «01/04:2026»: il segno buono è quello che si è letto
+        const suo = [m[3], m[5]].filter(x => /[/.]/.test(x)),
+          f = suo.length === 1 ? suo[0] : fra;
+        out.push({ ws: [ws[i]], testo: m[1] + m[2] + f + m[4] + f + m[6] + m[7] });
+      } else if (corte && /^\d\d[/.]$/.test(t) && ws[i + 2]) {
+        const g = ws.slice(i, i + 3),
+          d = g
+            .map(w => w.text.trim())
+            .join('')
+            .match(/^(\d\d)([/.])(\d\d)\2(\d\d)$/),
+          stretti = g.slice(1).every((w, j) => w.bbox.x0 - g[j].bbox.x1 < (w.bbox.y1 - w.bbox.y0) * VICINI);
+        if (!d || !stretti || d[2] !== fra || !GIUSTA(d[1], d[3], '2000') || g.some(w => w.altra)) continue;
+        out.push({ ws: g, testo: d[0] });
+        i += 2;
+      }
+    }
+  return out;
 }
 
 /* Il punto letto al posto della virgola: «777.36» in una pagina dove gli altri importi hanno la virgola. Vale solo dove è un
@@ -309,6 +363,7 @@ export function sistemaNumeri(righe, { log = [], page = 0, virgole = true } = {}
     }
   };
   applica(ibanDaUnire(pezzi()));
+  applica(dateConSegni(pezzi()));
   applica(numeriDaUnire(pezzi()));
   if (virgole) applica(migliaiaIntere(pezzi()));
   if (virgole) applica(numeriConVirgola(pezzi()));
