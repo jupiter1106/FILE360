@@ -93,7 +93,7 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     const rotta = path.join(D, 'rotta.jpg'); fs.writeFileSync(rotta, 'non è una foto');
     const { page: p } = await open(b, 'iphone13'), note = () => p.locator('.res-note.warn').allInnerTexts();
     const fai = async (id, f) => { await p.evaluate(() => { location.hash = ''; }); await lavori(p, [{ id, scelte: {} }]); await p.reload(); await p.locator('.home input[type=file][multiple]').first().setInputFiles(f);
-      await p.locator('.sl-rifai').waitFor(); await p.evaluate(() => document.querySelector('.nv-pop')?.remove()); await p.locator('.sl-rifai .btn').first().click(); await p.locator('.res-scroll').waitFor({ timeout: 60000 }); return (await note()).join(); };
+      await p.locator('.sl-rifai').waitFor(); await p.addStyleTag({ content: '.nv-pop{display:none!important}' }); await p.locator('.sl-rifai .btn').first().click(); await p.locator('.res-scroll').waitFor({ timeout: 60000 }); return (await note()).join(); };
     const manca = n => 'Manca un file, che non si è potuto aprire: ' + n, c = fx('contratto.pdf'), m = fx('modulo.pdf');
     for (const [id, f, a] of [['comprimi', [c, fx('rotto.pdf'), m], manca('rotto.pdf')], ['word', [c, fx('rotto.pdf')], manca('rotto.pdf')], ['migliora', [fx('foto-documento.jpg'), rotta], manca('rotta.jpg')], ['comprimi', [c, m], '']]) {
       const r = await fai(id, f); ok(r === a, `${id}, ${f.length} file: «${r}» (atteso «${a}»)`);
