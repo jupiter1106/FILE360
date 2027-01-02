@@ -13,12 +13,14 @@ import { PT } from '../testo-pdf.js';
    Le linee e le cornici dell'intestazione e del piè di pagina servono anche alle pagine aggiunte (flusso-pagine.js). */
 
 export function modificaOggetti(md) {
-  const elenchi = new Map(),
+  const pronti = new Map(),
+    elenchi = new Map(),
     foto = new Map(),
     pagine = new Map();
 
-  /* i disegni della pagina, dall'elenco delle sue operazioni: [{ x0, y0, x1, y1, k: 'img' | 'tratto' | 'modulo', dentro }]
-     in punti dall'alto (dentro = sta in un modulo grande: non si toglie dal contenuto della pagina), e la sua vista */
+  /* i disegni della pagina, dall'elenco delle sue operazioni: [{ x0, y0, x1, y1, k: 'img' | 'tratto' | 'modulo', dentro,
+     piena }] in punti dall'alto (dentro = sta in un modulo grande: non si toglie dal contenuto della pagina; piena: il
+     colore di un tratto riempito, es. lo sfondo di una cella), e la sua vista */
   function disegni(pi) {
     if (!elenchi.has(pi))
       elenchi.set(
@@ -35,10 +37,25 @@ export function modificaOggetti(md) {
             },
             area = vp.width * vp.height,
             DIPINGE = new Set([O.stroke, O.closeStroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]),
+            RIEMPIE = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]),
+            esa = c =>
+              typeof c === 'string'
+                ? c
+                : c && c.length >= 3
+                  ? '#' +
+                    [0, 1, 2]
+                      .map(k =>
+                        Math.round(Math.max(0, Math.min(255, c[k])))
+                          .toString(16)
+                          .padStart(2, '0'),
+                      )
+                      .join('')
+                  : '#000000',
             IMG = new Set([O.paintImageXObject, O.paintJpegXObject, O.paintInlineImageXObject, O.paintImageMaskXObject]),
             out = [],
             stack = [];
           let m = vp.transform,
+            fc = '#000000',
             lw = 1,
             grandi = 0,
             salta = 0;
@@ -51,8 +68,9 @@ export function modificaOggetti(md) {
               else if (fn === O.paintFormXObjectEnd) salta--;
               continue;
             }
-            if (fn === O.save) stack.push([m, lw]);
-            else if (fn === O.restore) [m, lw] = stack.pop() || [m, lw];
+            if (fn === O.save) stack.push([m, lw, false, fc]);
+            else if (fn === O.restore) [m, lw, , fc = fc] = stack.pop() || [m, lw];
+            else if (fn === O.setFillRGBColor) fc = esa(a);
             else if (fn === O.transform) m = mul(m, a);
             else if (fn === O.setLineWidth) lw = a?.[0] ?? lw;
             else if (fn === O.paintFormXObjectBegin) {
@@ -63,13 +81,13 @@ export function modificaOggetti(md) {
                 out.push({ ...b, k: 'modulo', dentro: grandi > 0 });
                 salta = 1;
               } else {
-                stack.push([m, lw, true]);
+                stack.push([m, lw, true, fc]);
                 m = mm;
                 grandi++;
               }
             } else if (fn === O.paintFormXObjectEnd) {
               const s = stack.pop();
-              if (s) [m, lw] = s;
+              if (s) [m, lw, , fc = fc] = s;
               grandi = Math.max(0, grandi - 1);
             } else if (fn === O.constructPath) {
               // (un percorso che ritaglia non si vede)
@@ -79,12 +97,15 @@ export function modificaOggetti(md) {
                 p = ((lw || 1) * s) / 2;
               if (![x0, x1, y0, y1].every(isFinite)) continue;
               const b = box([x0, y0, x1, y1], m);
-              out.push({ x0: b.x0 - p, y0: b.y0 - p, x1: b.x1 + p, y1: b.y1 + p, k: 'tratto', dentro: grandi > 0 });
+              const piena = RIEMPIE.has(ops.fnArray[i + 1]) ? fc : null,
+                q = piena && ops.fnArray[i + 1] !== O.fillStroke && ops.fnArray[i + 1] !== O.eoFillStroke ? 0 : p;
+              out.push({ x0: b.x0 - q, y0: b.y0 - q, x1: b.x1 + q, y1: b.y1 + q, k: 'tratto', dentro: grandi > 0, piena });
             } else if (IMG.has(fn)) {
               const b = box([0, 0, 1, 1], m);
               if (b.x1 - b.x0 > 2 && b.y1 - b.y0 > 2) out.push({ ...b, k: 'img', dentro: grandi > 0 });
             }
           }
+          pronti.set(pi, { vp, out });
           return { vp, out };
         })().catch(e => {
           console.warn('disegni della pagina', e);
@@ -356,6 +377,8 @@ export function modificaOggetti(md) {
 
   Object.assign(md, {
     disegni,
+    // (quelli già letti, subito: null se la pagina non è ancora stata letta)
+    disegniPronti: pi => pronti.get(pi) || null,
     oggettiDelCorpo,
     prendiOggetto,
     seguiCelle,

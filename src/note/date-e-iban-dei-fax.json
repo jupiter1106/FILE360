@@ -1,0 +1,40 @@
+{
+  "nome": "Date e IBAN dei fax",
+  "quando": "2027-01-02T03:32:45+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Le date rovinate degli estratti conto tornano giuste da sole: file360 le ricostruisce con quelle delle righe vicine.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "Gli IBAN rovinati si leggono meglio, e quelli che non superano le cifre di controllo finiscono quasi sempre in «Rivedi», interi.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ],
+    [
+      "corretto",
+      "Nei fax e negli estratti conto sgranati una colonna intera di date poteva mancare dal testo: ora viene letta.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "meglio",
+      "«Rivedi» ha meno date da controllare. Una data che non può stare in quel punto dell’elenco viene segnalata, con quella più probabile.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ]
+  ]
+}

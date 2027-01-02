@@ -233,6 +233,9 @@ export function aggiornaBarra() {
         return [];
       }
     })();
+    const posto = h('div');
+    sotto.append(posto);
+    carica('Comandi').then(m => m.Comandi.rifaiSuTutti(posto, '6px 12px 0'));
     barra.replaceChildren(
       h(
         'div',

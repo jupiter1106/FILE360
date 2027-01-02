@@ -664,7 +664,7 @@ details.adv[open] > summary::before{transform:rotate(45deg)}
 .tool-resume{padding:var(--s-4) var(--s-6) 0}
 @media (max-width:640px){.tool-resume{padding:var(--s-3) var(--s-3) 0}}
 /* telefono: piede del risultato in una riga (versione nel pulsante) */
-@media (max-width:640px){.res-ver > .muted,.home-search-shortcut,.home:not(.back) .hero p,.home:not(.back) .wb-drop p,.pl-body>.icon-btn[hidden],.docbar .db-doc,.docbar .db-dl .db-l,.sc-pop .sc-k-t,.sc-pop .sc-pop-pre,.sc-pop .sc-pop-p,.sc-pop .sc-basta,.sc-pop .sc-az-n,.sc-pop .sc-az-v,.inst-btn-l,.res-foot>.muted,.home-search-shortcut,.home:not(.back) .hero p,.home:not(.back) .wb-drop p,.pl-body>.icon-btn[hidden],.docbar .db-doc,.docbar .db-dl .db-l,.sc-pop .sc-k-t,.sc-pop .sc-pop-pre,.sc-pop .sc-pop-p,.sc-pop .sc-basta,.sc-pop .sc-az-n,.sc-pop .sc-az-v,.inst-btn-l,#orb-top .orb-sec-h p,.orb-cat small,.inst-tip .muted{display:none}.res-foot .btn{min-width:0}}
+@media (max-width:640px){.res-ver > .muted,.home-search-shortcut,.home:not(.back) .hero p,.home:not(.back) .wb-drop p,.pl-body>.icon-btn[hidden],.docbar .db-doc,.docbar .db-dl .db-l,.sc-pop .sc-k-t,.sc-pop .sc-pop-pre,.sc-pop .sc-pop-p,.sc-pop .sc-basta,.sc-pop .sc-az-n,.sc-pop .sc-az-v,.inst-btn-l,.res-foot>.muted,.home-search-shortcut,.home:not(.back) .hero p,.home:not(.back) .wb-drop p,.pl-body>.icon-btn[hidden],.docbar .db-doc,.docbar .db-dl .db-l,.sc-pop .sc-k-t,.sc-pop .sc-pop-pre,.sc-pop .sc-pop-p,.sc-pop .sc-basta,.sc-pop .sc-az-n,.sc-pop .sc-az-v,.inst-btn-l,#orb-top .orb-sec-h p,.orb-cat small,.inst-tip .muted,.cerca .orb-punti{display:none}.res-foot .btn{min-width:0}}
 /* 20. revisione 5 — barre di comandi al telefono: ogni icona ha la sua parola sotto */
 @media (max-width:980px){
   .tbtn:not(.only){flex-direction:column;height:auto;min-height:48px;min-width:52px;padding:4px var(--s-2);gap:2px;justify-content:center}
@@ -1628,7 +1628,7 @@ html:not([data-cloud="on"]) .cloud-btn{display:none !important}
   .orb-pick{padding:0 var(--s-4)}
   .orb-bento{grid-template-columns:1fr;grid-auto-rows:auto}
   .orb-bento > .w2,.orb-bento > .h2{grid-column:auto;grid-row:auto}
-  .orb-cats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(var(--s-4) * -1) var(--s-5);padding:0 var(--s-4) var(--s-2)}
+  .orb-cats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--s-4);margin:0 calc(var(--s-4) * -1) var(--s-5);padding:0 var(--s-4) var(--s-2)}
   /* categorie in pillole su una riga (il numero dei servizi è già nel titolo della sezione) */
   .orb-cat{flex:0 0 auto;scroll-snap-align:start;flex-direction:row;align-items:center;padding:var(--s-2) var(--s-3) var(--s-2) var(--s-2);white-space:nowrap}
   .orb-acts{flex-wrap:nowrap;overflow-x:auto;margin:0 calc(var(--s-4) * -1) var(--s-5);padding:0 var(--s-4) var(--s-2)}
@@ -2108,6 +2108,8 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
 .sg-conf.err{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 6%,transparent)}
 .foot-sg{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0 0 0 var(--s-2);color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media (pointer:coarse){.foot-nv,.foot-sg{min-height:44px;display:inline-flex;align-items:center}}
+/* sul telefono i due collegamenti stanno su una riga anche quando il numero di versione si allunga */
+@media (max-width:640px){.site-foot .foot{gap:0 2px}.site-foot .foot-nv,.site-foot .foot-sg{padding-left:4px}}
 .sg-badge.problema{background:var(--danger-soft);color:var(--danger)}
 /* Modifica: copia formato e stili rapidi */
 .rb.lbl.stili span{font-weight:600}
@@ -2260,6 +2262,7 @@ html[data-anim=off] .orb-track.t2{width:calc(var(--r2s) * 2);height:calc(var(--r
   .orb-bento .orb-w .fav-star{top:8px;right:8px}
   #orb-top .orb-sec-h{margin-bottom:calc(var(--s-5) - 8px)}
   .orb-punti{position:relative;height:6px;width:calc(var(--n)*12px + 6px);margin:10px auto -8px;background:radial-gradient(circle at 9px 3px,color-mix(in srgb,var(--muted) 65%,transparent) 2.5px,transparent 3px) 0 0/12px 6px}
+  .orb-tutti .orb-choices{margin-bottom:-8px}
   .orb-qui{position:absolute;left:2px;top:0;width:14px;height:6px;border-radius:3px;background:var(--brand);transition:transform .2s var(--e-out)}
   .orb-bento .orb-bx .orb-tgr{max-width:calc(100% - 22px)}
   .orb-bento .orb-bx .orb-tg{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;letter-spacing:.04em}

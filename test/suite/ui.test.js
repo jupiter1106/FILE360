@@ -2233,6 +2233,9 @@ async function pdfConOggetti() {
     p.drawImage(png, { x: 60, y: y - 70, width: 120, height: 70 }); y -= 84;
     y = para(p, y, 3);
     const top = y + 4, celle = [['Voce', 'Quantità', 'Prezzo'], ['Servizio A', '2', '100,00'], ['Servizio B', '1', '250,00']];
+    // (sfondi colorati: la riga dei titoli e quella di «Servizio B»)
+    p.drawRectangle({ x: 60, y: top - 18, width: 475, height: 18, color: rgb(0.86, 0.9, 0.95) });
+    p.drawRectangle({ x: 60, y: top - 54, width: 475, height: 18, color: rgb(1, 0.95, 0.8) });
     for (let r = 0; r <= 3; r++) p.drawLine({ start: { x: 60, y: top - r * 18 }, end: { x: 535, y: top - r * 18 }, thickness: 0.8 });
     for (const c of [0, 160, 320, 475]) p.drawLine({ start: { x: 60 + c, y: top }, end: { x: 60 + c, y: top - 54 }, thickness: 0.8 });
     celle.forEach((r, i) => r.forEach((t, j) => p.drawText(t, { x: 65 + [0, 160, 320][j], y: top - i * 18 - 13, size: 10, font: F })));
@@ -2438,6 +2441,73 @@ test('Modifica › come in Word: scrivendo in una cella la riga della tabella si
   ok(i4.g.rows === 3 && i4.b == null && Math.abs(i4.pc - Pc.y) < 1.5, 'togliendo la riga il testo sotto non risale (o «Servizio B» resta): ' + JSON.stringify(i4));
   ok(!sovrapposti([(await stato())[0]]).length, 'dopo le righe aggiunte e tolte qualcosa si sovrappone');
 });
+test('Modifica › come in Word: gli sfondi colorati delle celle scendono con le loro righe, a schermo e nel PDF salvato', async b => {
+  const { page, fermo, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.waitForTimeout(400);
+  // mentre scrivi: la griglia ha preso i colori e la riga gialla è scesa con «Servizio B»
+  const g = await page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'); if (!g) return null; const ys = md.gridYs(g), f = md.fondiDi(g); return { ys, f: f.map(q => [Math.round(q.y0), q.color]), k: Object.keys(g.fondi || {}).sort() }; });
+  ok(g && g.k.join() === '0:0,0:1,0:2,2:0,2:1,2:2', 'la tabella non ha preso gli sfondi delle celle: ' + JSON.stringify(g));
+  ok(g.f.filter(q => /^#ff/.test(q[1])).every(q => Math.abs(q[0] - g.ys[2]) < 1) && g.ys[2] - g.ys[1] > 26, 'lo sfondo giallo non è sceso con la sua riga: ' + JSON.stringify(g));
+  await page.keyboard.press('Escape'); await fermo();
+  // nel PDF salvato: il giallo nella riga di «Servizio B» dov'è ora, il bianco dove stava prima, l'azzurro nei titoli
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const px = await page.evaluate(async ([a, ys]) => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; const x = c.getContext('2d'); const at = y => [...x.getImageData(2 * 470, Math.round(2 * y), 1, 1).data].slice(0, 3); return { titoli: at((ys[0] + ys[1]) / 2), prima: at(ys[1] + 27), ora: at((ys[2] + ys[3]) / 2) }; }, [[...require('fs').readFileSync(await dl.path())], g.ys]);
+  const giallo = c => c[0] > 240 && c[1] > 225 && c[2] < 220, bianco = c => c.every(v => v > 245), azzurro = c => c[2] > 230 && c[0] < 230;
+  ok(azzurro(px.titoli) && giallo(px.ora) && bianco(px.prima), 'nel PDF salvato gli sfondi non sono dove sono le loro righe: ' + JSON.stringify(px));
+});
+test('Modifica › come in Word: una tabella che non sta più nella pagina continua nella pagina dopo con la riga dei titoli ripetuta, e torna su quando si fa posto', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  // righe nuove sotto «Servizio A», una alla volta (tasto destro › Riga sotto), finché la tabella non sta più nella pagina
+  const righe = await page.evaluate(async () => {
+    const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid');
+    for (let n = 1; n <= 30; n++) {
+      md.viewer.page = 1; md.selId = md.items[0].find(t => t.inGrid === g.id && t.cell === '1:0').id; md.tabOp('riga-sotto');
+      await new Promise(r => setTimeout(r, 60)); while (md.flussoInCorso) await md.flussoInCorso;
+      if ((md.items[1] || []).some(i => i.type === 'grid')) return n;
+    }
+    return 0;
+  });
+  await page.waitForTimeout(400); await fermo();
+  const info = () => page.evaluate(() => {
+    const md = window.__ed.md, t = (pi, id) => md.items[pi].filter(x => x.type === 'text' && x.inGrid === id && md.textOf(x.runs).trim()).map(x => [x.cell, md.textOf(x.runs).trim()]);
+    const g = md.items[0].find(i => i.type === 'grid'), g2 = (md.items[1] || []).find(i => i.type === 'grid');
+    return { vh: md.viewer.vh, g: g && { id: g.id, rows: g.rows, bot: g.y + g.h, celle: t(0, g.id) }, g2: g2 && { segue: g2.segue, testa: !!g2.testa, rows: g2.rows, y: g2.y, fondo0: g2.fondi?.['0:0'], celle: t(1, g2.id), altrove: t(0, g2.id).length } };
+  });
+  const i1 = await info();
+  ok(righe > 0 && i1.g2 && i1.g2.segue === i1.g.id && i1.g.bot <= i1.vh, 'la tabella non è continuata nella pagina dopo: ' + JSON.stringify([righe, i1]));
+  const testo = c => c.map(x => x[1]).join('|');
+  ok(i1.g2.testa && /^Voce\|Quantità\|Prezzo/.test(testo(i1.g2.celle.filter(x => x[0].startsWith('0:')))) && /Servizio B/.test(testo(i1.g2.celle)) && !/Servizio B/.test(testo(i1.g.celle)) && /Voce/.test(testo(i1.g.celle)) && !i1.g2.altrove, 'nella pagina dopo manca la riga dei titoli o «Servizio B»: ' + JSON.stringify(i1));
+  ok(i1.g2.fondo0 && i1.g2.y < 120, 'la riga dei titoli ripetuta non ha il suo colore, o la tabella non è in cima alla pagina: ' + JSON.stringify(i1.g2));
+  ok(!sovrapposti(await stato()).length, 'dopo la tabella divisa qualcosa si sovrappone');
+  if (process.env.FOTO) { await page.evaluate(() => window.__ed.md.viewer.go(1)); await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.FOTO}/tabella-p1.png` }); await page.evaluate(() => window.__ed.md.viewer.go(2)); await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.FOTO}/tabella-p2.png` }); }
+  // nel PDF salvato: i titoli in tutte e due le pagine, «Servizio B» solo nella seconda
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const txt = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, t = async n => (await (await d.getPage(n)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); return [await t(1), await t(2)]; }, [...require('fs').readFileSync(await dl.path())]);
+  ok(/Voce/.test(txt[0]) && /Servizio A/.test(txt[0]) && !/Servizio B/.test(txt[0]) && /Voce Quantità Prezzo/.test(txt[1]) && /Servizio B/.test(txt[1]), 'nel PDF salvato la tabella non continua nella pagina dopo: ' + JSON.stringify(txt.map(x => x.slice(0, 400))));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // togliendo le righe vuote nella prima pagina, le righe della seconda tornano su e la tabella è di nuovo una sola
+  // (un clic nella cella vuota dell'ultima riga, poi tasto destro › Elimina riga)
+  for (let n = 0; n < 30; n++) {
+    const c = await page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'), ys = md.gridYs(g), k = g.rows - 1; return md.items[0].some(t => t.inGrid === g.id && t.cell === `${k}:0` && md.textOf(t.runs).trim()) ? null : [g.x + 8, (ys[k] + ys[k + 1]) / 2]; });
+    if (!c) break;
+    await page.mouse.click(...await centra(...c)); await page.waitForTimeout(150);
+    await page.evaluate(async () => { const md = window.__ed.md; md.viewer.page = 1; md.tabOp('via-riga'); await new Promise(r => setTimeout(r, 60)); while (md.flussoInCorso) await md.flussoInCorso; });
+  }
+  await page.waitForTimeout(600); await fermo();
+  const i2 = await info();
+  ok(!i2.g2 && /Voce\|Quantità\|Prezzo/.test(testo(i2.g.celle)) && /Servizio B/.test(testo(i2.g.celle)) && (testo(i2.g.celle).match(/Voce/g) || []).length === 1, 'togliendo righe la tabella della pagina dopo non è tornata su: ' + JSON.stringify(i2));
+});
 test('Modifica › come in Word: la riga di una tabella spostata con il testo si allunga scrivendo nella sua cella', async b => {
   const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
   // un punto della pagina al centro dello schermo (la tabella sta in fondo, sotto i comandi della pagina)
@@ -2484,7 +2554,9 @@ test('Modifica › come in Word: l’evidenziato, la sottolineatura e il riquadr
   const yPc = (await stato())[0].find(x => x.k === Pc.k).y, d1 = yPc - Pc.y, g1 = await segni();
   const cella = () => page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'), c = md.items[0].find(i => i.inGrid === g?.id && /Servizio B/.test(md.textOf(i.runs))); return g && c ? { g: g.y, dy: c.y - g.y, dx: c.x - g.x } : null; });
   const c1 = await cella();
-  ok(d1 > 8 && ['hl', 'line'].every(t => Math.abs(di(g1, t).y - di(g0, t).y - d1) < 0.6 && Math.abs(di(g1, t).x - di(g0, t).x) < 0.6), 'i segni sul paragrafo sceso non sono scesi con lui: ' + JSON.stringify([d1, g0, g1]));
+  // (l'evidenziato, ora che il paragrafo è modificabile, è diventato evidenziazione delle sue parole: vedi la prova dopo)
+  const hlParole = await page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k); return it ? it.runs.filter(r => r.hl).map(r => r.t).join('') : ''; }, Pc.k);
+  ok(d1 > 8 && Math.abs(di(g1, 'line').y - di(g0, 'line').y - d1) < 0.6 && Math.abs(di(g1, 'line').x - di(g0, 'line').x) < 0.6 && (di(g1, 'hl') ? Math.abs(di(g1, 'hl').y - di(g0, 'hl').y - d1) < 0.6 : hlParole.length > 8), 'i segni sul paragrafo sceso non sono scesi con lui: ' + JSON.stringify([d1, g0, g1, hlParole]));
   // 2) il primo paragrafo si allunga di molte righe: l'ultimo paragrafo della pagina passa alla pagina dopo, con il suo riquadro
   const p1 = await page.evaluate(() => { const b = window.__ed.md.pageData.get(0).blocks.find(b => /^Il presente accordo/.test(b.text)); return [b.x + 40, b.y + 5]; });
   await page.mouse.click(...await centra(...p1)); await page.waitForTimeout(300);
@@ -2498,6 +2570,36 @@ test('Modifica › come in Word: l’evidenziato, la sottolineatura e il riquadr
   await page.keyboard.press('Control+z'); await page.waitForTimeout(500); await fermo();
   const g3 = await segni();
   ok(di(g3, 'rect').pi === 0 && Math.abs(di(g3, 'rect').y - di(g1, 'rect').y) < 0.6, 'dopo Ctrl+Z il riquadro non torna dov’era: ' + JSON.stringify([g1, g3]));
+});
+test('Modifica › come in Word: un evidenziato disegnato sul testo diventa evidenziazione delle parole e resta su di loro quando vanno a capo altrove, anche nel PDF salvato', async b => {
+  const { page, fermo, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  const r = await page.evaluate(() => { const b = window.__ed.md.pageData.get(0).blocks.find(b => /^Il presente accordo/.test(b.text)), s = b.srcs[0], c = document.createElement('canvas').getContext('2d'); c.font = `${s.size}px Helvetica, Arial, sans-serif`; return { x: s.x, base: s.base, k: b.key, base2: b.srcs[1].base, a: s.x + c.measureText('Il presente accordo ').width, z: s.x + c.measureText('Il presente accordo regola i rapporti').width }; });
+  // l'evidenziatore su tre parole della prima riga del paragrafo, ancora com'era nel PDF: per ora resta un segno
+  await page.evaluate(() => window.__ed.md.setMode('hl'));
+  const p = await centra(r.a - 1, r.base - 9), q = await schermo(r.z + 1, r.base + 2);
+  await page.mouse.move(...p); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(p[0] + ((q[0] - p[0]) * i) / 6, p[1] + ((q[1] - p[1]) * i) / 6); await page.mouse.up(); await page.waitForTimeout(200);
+  const info = () => page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k); const pz = it?.layout?.pieces || []; return { segni: md.items[0].filter(i => i.type === 'hl').length, hl: it ? it.runs.filter(r => r.hl).map(r => r.t).join('|') : null, x: pz.find(q => q.p.hl)?.x, y: pz.find(q => q.p.hl)?.base, prima: pz[0]?.t }; }, r.k);
+  const i0 = await info();
+  ok(i0.segni === 1 && i0.hl == null, 'l’evidenziato sul testo intatto non è rimasto un segno: ' + JSON.stringify(i0));
+  // un clic nel paragrafo: diventa modificabile e l'evidenziato passa alle parole
+  await page.evaluate(() => window.__ed.md.setMode('edittext'));
+  await page.mouse.click(...await centra(r.x + 150, r.base2 - 3)); await page.waitForTimeout(300);
+  const i1 = await info();
+  ok(i1.segni === 0 && i1.hl === 'regola i rapporti', 'l’evidenziato non è diventato evidenziazione delle parole sotto: ' + JSON.stringify(i1));
+  // scrivendo in testa al paragrafo le parole vanno più avanti e a capo: il colore resta su di loro
+  await page.keyboard.press('Control+Home'); await page.keyboard.type('Con la firma in fondo a questo documento, le parti dichiarano che ', { delay: 4 });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500); await fermo();
+  const i2 = await info();
+  ok(i2.hl === 'regola i rapporti' && i2.y > i1.y + 5 && i2.prima === 'Con', 'scrivendo prima, l’evidenziato non è rimasto sulle sue parole: ' + JSON.stringify([i1, i2]));
+  const dom = await page.evaluate(() => [...document.querySelectorAll('.tool .v-overlay [data-p]')].filter(s => /rgb\(255, 212, 59\)/.test(s.style.backgroundColor)).map(s => s.textContent).join('|'));
+  ok(/regola i rapporti/.test(dom), 'a schermo le parole non sono evidenziate: ' + dom);
+  // nel PDF salvato il giallo sta dietro le parole dove sono ora, non più dove erano prima
+  const dove = await page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k), p = it.layout.pieces.find(q => q.p.hl); return { x: it.x + p.x + 3, y: it.y + p.base - 2 }; }, r.k);
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const px = await page.evaluate(async ([a, d0, o]) => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; const x = c.getContext('2d'); const gialli = (cx, cy) => { let n = 0; const im = x.getImageData(Math.round(2 * cx), Math.round(2 * cy) - 4, 60, 8).data; for (let i = 0; i < im.length; i += 4) if (im[i] > 235 && im[i + 1] > 190 && im[i + 2] < 120) n++; return n; }; return { ora: gialli(d0.x, d0.y), prima: gialli(o.a + 3, o.base - 2) }; }, [[...require('fs').readFileSync(await dl.path())], dove, r]);
+  ok(px.ora > 40 && px.prima < 10, 'nel PDF salvato l’evidenziato non è dietro le parole dove sono ora: ' + JSON.stringify([dove, px]));
 });
 test('Modifica › come in Word: togliendo un’immagine il testo della pagina dopo sale a riempire il fondo della pagina (il titolo con il suo testo) e Ctrl+Z lo rimette', async b => {
   const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
@@ -3052,19 +3154,18 @@ test('OCR › estratti conto e IBAN: saldo riga per riga, totali e cifre di cont
   e('cifra', ['IBAN IT60 X 05428 11101 000000128456', ['IT60 X 05428 11101 000000128456', 'IT60 X 05428 11101 000000123456']]); ok(r.manca[1]?.[0] === 'IT60 X054 2811 1010 0000 0123 45', 'manca: ' + JSON.stringify(r.manca)); e('esteroNo', ['IBAN DE89 3704 0044 0532 0180 00', ['DE89 3704 0044 0532 0180 00', null]]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
-test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’accordo; segni, mesi e sigle; la pagina quasi illeggibile si dice', async b => {
+test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’accordo; segni e sigle; la pagina quasi illeggibile si dice', async b => {
   const { page } = await open(b, 'desk1280');
   const r = await page.evaluate(async () => {
-    const nomi = ['scegliImporto', 'segniPersi', 'mesiFuori', 'proponibile', 'ibanRiletto', 'quasiIlleggibile', 'avvisoPagine', 'pagineDaRifare', 'numeriDubbi'], F = {}; for (const n of nomi) F[n] = (await file360.carica(n))[n];
+    const nomi = ['scegliImporto', 'segniPersi', 'proponibile', 'ibanRiletto', 'quasiIlleggibile', 'avvisoPagine', 'pagineDaRifare', 'numeriDubbi'], F = {}; for (const n of nomi) F[n] = (await file360.carica(n))[n];
     const c = {}, d = { date: true, fra: '.', anno: '26', anni: ['26'] }, w = (text, confidence = 40) => [{ text, confidence }], L = (...a) => a.map(([t, p = 0.95]) => ({ t, p }));
     const s = (c, ws, l) => { const x = F.scegliImporto({ c, ws }, l); return x && [x.testo, x.altre.join(), x.dubbia]; };
     const meno = ['-1,00', '-2,00', '-3,00'].map(testo => [{ c }, { testo }]).concat([[{ c }, { testo: '4,00', forse: true }]]); F.segniPersi(meno);
-    const mesi = ['01.08.26', '02.08.26', '03.08.26', '05.06.26', '07.08.26', '30.09.26'].map(testo => [{ c: d }, { testo, altre: [] }]); F.mesiFuori(mesi);
     const isWord = x => x === 'giroconto', p = (a, b, o = {}) => F.proponibile(a, b, { isWord, ...o }), riga = (n, k) => [{ words: Array.from({ length: n }, (_, i) => ({ text: 'parola', confidence: i < k ? 20 : 95 })) }];
     const pezzo = (t, x) => ({ text: t, confidence: 60, bbox: { x0: x, x1: x + t.length * 14, y0: 0, y1: 20 } });
     return {
       accordo: s(c, w('1454,44-'), L(['145,43-'], ['145,43-'])), punto: s(c, w('x'), L(['1.234.56'], ['1 234,56'])), diverse: s(c, w('10,00'), L(['16,00'], ['18,00', 0.9])), lettera: s(c, [], L(['2H4,08-'], ['2H4,08-'])), nulla: s(c, [], L(['ATM'], ['ATM'])),
-      data: s(d, w('04 26'), L(['04,04.26'], ['04.04.26'])), finta: s(d, w('x'), L(['41.04.26'], ['41.04.26'])), meno: meno[3][1].testo, mesi: mesi.map(x => x[1].altre.join()).join('|'),
+      data: s(d, w('04 26'), L(['04,04.26'], ['04.04.26'])), finta: s(d, w('x'), L(['41.04.26'], ['41.04.26'])), meno: meno[3][1].testo,
       sigla: p('SOD', '500'), sigla2: p('XQZ', '500'), parola: p('Giroconto', 'G1roc0nto'), noParola: p('Commissiona', 'Commissa0na'), dataP: p('11/03/2026', '11/83/2626', { fra: '.' }), corta: p('9', '2'), segno: p('759,43', '-759,45'), lungo: p('800320203', '00320203'),
       iban: F.ibanRiletto(['N 1T60 X054 2811 1010 0000 0123 456', 'IT60 X054 2811 1010 0000 0128 456'], w('1760 X05')), ibanNo: F.ibanRiletto(['IT60 X054 2811 1010 0000 0128 456'], w('IT60')),
       pezzi: F.numeriDubbi([[pezzo('12.04.26', 0), pezzo('IMPOSTA', 200)], [pezzo('22.', 0), pezzo('04', 50), pezzo('BOLLO', 200)]]).map(x => x.proposta), perc: F.numeriDubbi([[pezzo('tasso', 0), pezzo('7,279;', 90)]]).map(x => x.proposta),
@@ -3073,10 +3174,38 @@ test('OCR › numeri riletti in più modi: vale la lettura su cui si è d’acco
     };
   });
   const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`);
-  e('accordo', ['145,43-', '1.454,44-', false]); e('punto', ['1.234,56', '', false]); ok(r.diverse[2] === true, 'diverse: ' + r.diverse); e('lettera', ['284,08-', '', true]); e('nulla', null); e('data', ['04.04.26', '', false]); e('finta', null); e('meno', '-4,00'); e('mesi', '|||05.08.26||');
+  e('accordo', ['145,43-', '1.454,44-', false]); e('punto', ['1.234,56', '', false]); ok(r.diverse[2] === true, 'diverse: ' + r.diverse); e('lettera', ['284,08-', '', true]); e('nulla', null); e('data', ['04.04.26', '', false]); e('finta', null); e('meno', '-4,00');
   e('sigla', 'SDD'); e('sigla2', null); e('parola', 'Giroconto'); e('noParola', null); e('dataP', '11.03.2026'); e('corta', null); e('segno', '-759,43'); e('lungo', '800320203'); e('iban', 'IT60 X054 2811 1010 0000 0123 456'); e('ibanNo', null);
   ok(r.pezzi.every(x => x === null), 'un pezzo di data proposto come importo: ' + r.pezzi); e('perc', ['7,27%']); e('brutta', [true, false, false]);
   e('frasi', ['La pagina è quasi illeggibile', 'La pagina 3 è quasi illeggibile', 'Le pagine 2, 5 e 7 sono quasi illeggibili']); e('niente', null); e('insieme', 'Quasi illeggibile, conviene rifare la scansione: a.pdf (pag. 2 e 3); c.pdf.');
+  ok(page.errs.length === 0, page.errs.join(' | '));
+});
+test('OCR › le date di un estratto conto si rimettono a posto con le righe vicine; un IBAN rovinato si segnala per intero', async b => {
+  const { page } = await open(b, 'desk1280');
+  const r = await page.evaluate(async () => {
+    const F = {}; for (const n of ['dateInOrdine', 'dateConSegni', 'ibanSomiglia', 'ibanDaUnire', 'numeriDubbi', 'forseDate']) F[n] = (await file360.carica(n))[n];
+    // movimento e valuta: [lettura, sicurezza]; «=» vuol dire letta uguale due volte
+    const colonna = (x0, L) => { const c = { date: true, fra: '/', anno: '2026', anni: [], x0, alta: 20 }; return L.map((t, i) => { const certa = t[0] === '=', s = t.replace('=', ''); return { k: { b: { x0, x1: x0 + 110, y0: i * 50, y1: i * 50 + 20 }, c, ws: [] }, lette: [{ t: s, p: 0.95 }, { t: s, p: 0.9 }], scelta: certa ? { testo: s, altre: [], conf: 90, dubbia: false } : null, certa: false }; }); };
+    const esito = L => F.dateInOrdine(L).map(({ k, scelta: s }) => `${k.b.y0 / 50}:${s.testo}${s.dubbia ? '?' + s.altre : ''}`);
+    const mov = ['=02/04/2026', '=04/04/2026', '0S:04 2026', '=09/04/2026', '=10/06/2026', '=12/04/2026', '1504/Z026', '=18/04/2026', 'ATM', '=22/04/2026'], val = ['=02/04/2026', '=05/04/2026', '=06/04/2026', '=09/04/2026', '=10/04/2026', '=13/04/2026', '=15/04/2026', '=17/04/2026', '=20/04/2026', '=22/04/2026'];
+    const riga = (...T) => { let x = 0; return T.map(([text, confidence = 60]) => { const w = { text, confidence, bbox: { x0: x, x1: x + text.length * 12, y0: 0, y1: 20 } }; x = w.bbox.x1 + 10; return w; }); }, righe = (...L) => L.map(t => riga(...t.split(' ').map(x => [x])));
+    const date = ['02/04/2026', '04/04/2026', '06/04/2026', '08/04/2026'].map(t => riga([t, 95])), dubbi = t => F.numeriDubbi(righe(t)).map(d => d.ws.map(w => w.text).join(' ') + (d.proposta ? ' → ' + d.proposta : '')).join('|');
+    // una pagina dove il primo motore ha letto solo le descrizioni: a sinistra restano otto pezzi larghi uguali
+    const img = { w: 600, h: 500, g: new Uint8Array(300000).fill(255) }, nero = (x0, x1, y) => { for (let j = y; j < y + 16; j++) for (let x = x0; x < x1; x++) if ((x + j) % 3) img.g[j * 600 + x] = 0; }, testo = [];
+    for (let i = 0; i < 8; i++) { nero(40, 150, 40 + i * 50); nero(200, 320 + i * 10, 40 + i * 50); testo.push({ words: [{ text: 'Prelievo', confidence: 95, bbox: { x0: 200, x1: 320 + i * 10, y0: 40 + i * 50, y1: 56 + i * 50 } }] }); }
+    return {
+      date: esito([...colonna(0, mov), ...colonna(200, val)]), poche: esito(colonna(0, ['=02/04/2026', 'x'])), valuta: esito([...colonna(0, mov), ...colonna(200, val)].filter(x => x.k.b.x0)).filter(x => x.includes('?')),
+      segni: F.dateConSegni([...date, ...righe('16:01:2026', 'del 12.03/2026', 'art. 12.03.2026 ore 10:30', '45:01:2026')]).map(x => x.testo), cort: F.dateConSegni([...['02.04.26', '04.04.26', '06.04.26'].map(t => riga([t, 95])), riga(['23.'], ['04.'], ['26'])]).map(x => x.testo),
+      frantumi: dubbi('IBAN: STO 4284 7929 GA'), anna: dubbi('beneficiario Anna: 1191 50 34942 ACUTO 4478'), bono: dubbi('Sr 1BAN IT32 F076 0197 3240 0000 0244'), telefono: dubbi('Telefono: 06 1234 5678 int. 12'), codice: dubbi('codice IBAN del conto 4512'), testa: F.ibanDaUnire(righe('T60X0542811101000000123456')).map(x => x.testo),
+      somiglia: F.ibanSomiglia(['IHAN:1184R0326R45800000000691214', 'IBAN:T184R0326R45800000000691214', 'THAN:1184R0326R45800000000691214'], riga(['EEA'], ['4R'], ['45800'])), somigliaNo: F.ibanSomiglia(['saldo iniziale 1.234,00'], riga(['EEA'])), colonne: F.forseDate(img, testo).map(x => [Math.round(x.c.x0), x.prova.length > 2]),
+    };
+  });
+  const e = (k, d) => ok(JSON.stringify(r[k]) === JSON.stringify(d), `${k}: ${JSON.stringify(r[k])}`), val = [2, 5, 6, 9, 10, 13, 15, 17, 20, 22].map(g => String(g).padStart(2, '0') + '/04/2026');
+  // «0S:04 2026» si propone, «10/06» fra il 9 e il 12 aprile si segnala, «1504/Z026» torna da sola, «ATM» non è una data
+  e('date', ['0:02/04/2026', '1:04/04/2026', '2:0S:04 2026?05/04/2026', '3:09/04/2026', '4:10/06/2026?10/04/2026', '5:12/04/2026', '6:15/04/2026', '7:18/04/2026', '9:22/04/2026', ...val.map((t, i) => `${i}:${t}`)]);
+  e('poche', ['0:02/04/2026']); e('valuta', []); e('segni', ['16/01/2026', '12/03/2026']); e('cort', ['23.04.26']);
+  e('frantumi', 'STO 4284 7929 GA'); e('anna', '1191 50 34942 ACUTO 4478'); e('bono', 'IT32 F076 0197 3240 0000 0244'); e('telefono', ''); e('codice', ''); e('testa', ['IT60X0542811101000000123456']);
+  e('somiglia', { testo: 'IT84R0326845800000000691214', dubbia: false }); e('somigliaNo', null); e('colonne', [[40, true]]);
   ok(page.errs.length === 0, page.errs.join(' | '));
 });
 test('OCR e PDF in Excel › un estratto conto scansionato: «Rivedi» propone il saldo e il movimento giusti e l’IBAN intero', async b => {

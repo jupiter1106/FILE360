@@ -1,0 +1,21 @@
+{
+  "nome": "Tabelle lunghe come in Word",
+  "quando": "2027-01-01T23:21:14+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "In Modifica, una tabella che non sta più nella pagina continua in quella dopo, con la riga dei titoli ripetuta in cima. Se poi si fa posto, le righe tornano su.",
+      "modifica"
+    ],
+    [
+      "nuovo",
+      "In Modifica i colori di sfondo delle celle restano nella loro riga: se una riga sopra si allunga o ne aggiungi una, scendono con lei, anche nel PDF salvato.",
+      "modifica"
+    ],
+    [
+      "nuovo",
+      "In Modifica, un evidenziato disegnato sul testo diventa evidenziazione delle parole: se scrivi prima e le parole vanno a capo altrove, il colore resta su di loro.",
+      "modifica"
+    ]
+  ]
+}
