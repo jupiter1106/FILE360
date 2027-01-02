@@ -1,5 +1,5 @@
 import { controlla } from './controlla.js';
-import { DI_SOLITO, nomiDeiFile } from './nomi.js';
+import { DI_SOLITO, mancaNelNome, nomiDeiFile } from './nomi.js';
 import { passiCon, primaDiPartire } from './parole.js';
 import { comeFatto, nuoviMotori } from './passi.js';
 import { Stato, carica, modal, plural, stripExt, toast } from '../avvio.js';
@@ -132,8 +132,11 @@ async function applica(r, passi, fuori, nomi) {
   if (!stesso()) return;
   // il nome che la ricetta dà ai PDF
   if (qui !== prima && nomi && nomi !== DI_SOLITO && nomi !== '{nome}') {
-    [qui.file] = await nomiDeiFile([{ base: stripExt(prima.name), fatti: [1], bytes: qui.bytes }], nomi, r.name);
-    note.push(`Scaricandolo si chiama «${qui.file}»`);
+    // (con Oscura si legge ciò che resta: un nome coperto non va nel nome del file)
+    const bytes = passi.some(p => p.oscura) ? qui.bytes : prima.testo || prima.bytes,
+      [come] = await nomiDeiFile([{ base: stripExt(prima.name), fatti: [1], bytes }], nomi, { ricetta: r.name });
+    qui.file = come.nome;
+    note.push(`Scaricandolo si chiama «${qui.file}»${come.manca.length ? ` (${mancaNelNome(come.manca)})` : ''}`);
   }
   const fatti = S.versions.slice(S.versions.indexOf(prima) + 1).filter(v => Flow.pila().includes(v)).length,
     nota = note.length ? `. ${note.join('. ')}` : '';

@@ -877,7 +877,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .act-q,.pj-q{flex:1 1 240px;max-width:420px}
 .act-tool .ic{color:var(--hue,var(--accent));margin-top:2px}
 .act-out.ok{color:var(--ok)}.act-out.err,.job.s-error .job-t .small{color:var(--danger)}
-.act-empty .ic{color:var(--muted)}
+.act-empty .ic,.toolhead .th-fav,.act-out.mute,.dz-kbd{color:var(--muted)}
 /* progetti */
 .rs-wrap{display:flex;flex-direction:column;gap:12px;}
 .rs-thumb{width:46px;height:58px;object-fit:cover;object-position:top;border-radius:var(--r-sm);border:1px solid var(--line);background:#fff;flex:none}
@@ -887,7 +887,6 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .pj-row > .ic{color:var(--muted);flex:none}
 
 .btn.danger:hover{filter:brightness(1.08)}
-.toolhead .th-fav,.act-out.mute,.dz-kbd{color:var(--muted)}
 /* ricette */
 .rc-ct b{font-size:16px}
 .rc-chip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:4px 9px;border-radius:var(--r-full);background:var(--surface-2);border:1px solid var(--line)}

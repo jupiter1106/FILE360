@@ -57,7 +57,7 @@ export async function cercaFrasi(lettura, N, { prima, giusta, avanza = () => {},
   for (const [i, p] of pagine.entries()) {
     if (!vivo()) return [];
     avanza(i / pagine.length, lettura.pronta(p) || (lettura.indice.pagine[p] || '').trim() ? '' : `Leggo le pagine scansionate: pagina ${p} di ${N}`);
-    const m = await lettura.pagina(p).catch(() => null);
+    const m = await lettura.completa(p).catch(() => null);
     if (!m) continue;
     for (const [a, z] of frasi(m)) {
       const t = testo(m, a, z);

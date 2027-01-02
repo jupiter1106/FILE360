@@ -17,7 +17,16 @@ export async function aprine(file) {
   d.pdfjs.destroy();
   const { campiInTesto } = await carica('campiInTesto'),
     r = await campiInTesto(d.bytes).catch(() => null);
-  return { nome: d.name || file.name, base: stripExt(file.name), bytes: r?.bytes || d.bytes, k: 0, fatti: [], note: [], oscurato: null };
+  return {
+    nome: d.name || file.name,
+    base: stripExt(file.name),
+    bytes: r?.bytes || d.bytes,
+    originale: r?.bytes || d.bytes,
+    k: 0,
+    fatti: [],
+    note: [],
+    oscurato: null,
+  };
 }
 async function conPdf(f, fa) {
   const d = await openPdf(fileDi(f));
