@@ -26,7 +26,12 @@ export const Quiete = (() => {
       BgFlow.pausa(true);
       Moduli.scenePausa?.(true); // orbita-ill.js, se la home l'ha già chiesto
     }
-    tutti('.logo-live:not(.l-ferma)', el => segna(el, 'l-ferma'));
+    tutti('.logo-live:not(.l-ferma)', el => {
+      segna(el, 'l-ferma');
+      // quello in fondo alla pagina, non disegnato (content-visibility), non si accorgerebbe della classe: lo stile si chiede
+      const giro = el.querySelector('.lg-a');
+      if (giro) getComputedStyle(giro).animationPlayState;
+    });
     tutti('.orb-blob:not(.o-ferma)', el => segna(el, 'o-ferma'));
     tutti('.orb-persp:not(.o-ferma)', el => {
       el.fermo?.(true); // in un colpo: frenare piano rifaceva lo stile a ogni fotogramma (264 ms di lavoro), e gira così lenta che non si nota
