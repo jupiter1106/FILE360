@@ -1,4 +1,4 @@
-import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural, setText, showResult, toast, toastActions } from './avvio.js';
+import { BgWork, CancelError, Moduli, OPEN_MODALS, Stato, carica, clamp, plural, saltati, setText, showResult, toast, toastActions } from './avvio.js';
 import { Flow, docAttivo } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_ARTIFACT, h, ic } from './fondamenta.js';
@@ -188,6 +188,7 @@ export const Jobs = {
       f: null,
       opts,
       gen: Stato.gen,
+      saltati: saltati(),
       tool: opts.tool || Stato.strumento,
       subject: opts.subject || Stato.soggetto || '',
       state: 'queued',

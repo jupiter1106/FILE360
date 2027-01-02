@@ -1,5 +1,5 @@
 import { sec, tick, workspace } from './attrezzi-pdf.js';
-import { Stato, checkbox, download, iconBtn, modal, plural, seg, showResult, stampa, toast } from './avvio.js';
+import { Stato, checkbox, download, iconBtn, modal, plural, saltati, saltato, seg, showResult, stampa, toast } from './avvio.js';
 import { XlsxOut } from './excel.js';
 import { FattureKit } from './fatture-kit.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
@@ -96,6 +96,7 @@ export async function startFatture(stage, files) {
     try {
       for (let i = 0; i < fs.length; i++) {
         const f = fs[i];
+        saltato(f.name, true);
         set(i / fs.length, f.name);
         await tick();
         try {
@@ -156,6 +157,7 @@ export async function startFatture(stage, files) {
     }
     FT.fatture.sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.numero || '').localeCompare(b.numero || ''));
     FT.scarti = FT.scarti.concat(scarti);
+    scarti.forEach(x => saltato(x[0]));
     FT.refresh(); // la vista attuale (anche se nel frattempo lo strumento è stato riaperto)
     if (!live() && Stato.strumento !== 'fatture') return;
     const daPdf = nuove.filter(x => orig(x) === 'pdf' && FT.fatture.includes(x));
@@ -1149,6 +1151,7 @@ export async function startFatture(stage, files) {
     FT.selInv.clear();
     FT.selRig.clear();
     FT.scarti = [];
+    saltati().length = 0;
     FT.q = FT.dal = FT.al = FT.cliente = FT.codiva = FT.tipodoc = FT.origine = FT.pag = '';
     search.value = '';
     popolaFiltri();
@@ -1285,6 +1288,7 @@ export async function startFatture(stage, files) {
               class: 'btn sm ghost',
               onclick: () => {
                 FT.scarti = [];
+                saltati().length = 0;
                 draw();
               },
             },

@@ -89,6 +89,20 @@ const BIL = path.join(__dirname, '..', 'bench', 'tools', 'bilancio.xbrl');
     await g.evaluate(() => { location.hash = '#apri'; }); await g.locator('.av-gc').nth(1).waitFor(); await g.waitForTimeout(400); ok(await g.locator('.sl-rifai').count() === 0, 'riproposto dove è già stato fatto'); await g.context().close();
   });
 
+  await prova('più file e uno rovinato: il risultato dice quale manca; ridato buono o senza file rovinati non lo dice', async () => {
+    const rotta = path.join(D, 'rotta.jpg'); fs.writeFileSync(rotta, 'non è una foto');
+    const { page: p } = await open(b, 'iphone13'), note = () => p.locator('.res-note.warn').allInnerTexts();
+    const fai = async (id, f) => { await p.evaluate(() => { location.hash = ''; }); await lavori(p, [{ id, scelte: {} }]); await p.reload(); await p.locator('.home input[type=file][multiple]').first().setInputFiles(f);
+      await p.locator('.sl-rifai').waitFor(); await p.evaluate(() => document.querySelector('.nv-pop')?.remove()); await p.locator('.sl-rifai .btn').first().click(); await p.locator('.res-scroll').waitFor({ timeout: 60000 }); return (await note()).join(); };
+    const manca = n => 'Manca un file, che non si è potuto aprire: ' + n, c = fx('contratto.pdf'), m = fx('modulo.pdf');
+    for (const [id, f, a] of [['comprimi', [c, fx('rotto.pdf'), m], manca('rotto.pdf')], ['word', [c, fx('rotto.pdf')], manca('rotto.pdf')], ['migliora', [fx('foto-documento.jpg'), rotta], manca('rotta.jpg')], ['comprimi', [c, m], '']]) {
+      const r = await fai(id, f); ok(r === a, `${id}, ${f.length} file: «${r}» (atteso «${a}»)`);
+    }
+    // ridato con lo stesso nome, questa volta buono
+    const r = await p.evaluate(() => { const S = file360.Stato; S.input = []; file360.saltato('a.pdf'); file360.saltato('a.pdf'); file360.saltato('b.pdf'); file360.saltato('a.pdf', true); return S.input.saltati.join(); });
+    ok(r === 'b.pdf', 'dopo averlo ridato: ' + r); await p.context().close();
+  });
+
   await prova('«Scrivi cosa fare» su una foto, una fattura e più file: la frase parte, i tuoi lavori in cima, lo strumento scelto riceve il file', async () => {
     const { page: p } = await open(b, 'iphone13'), casa = async f => { await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.locator('.home input[type=file][multiple]').first().setInputFiles(f); };
     await lavori(p, [{ id: 'fatture', scelte: {} }, { id: 'immagini', scelte: { size: 'a3' } }]); await casa([fx('foto-documento.jpg')]); await p.locator('.av-lav').waitFor(); await p.locator('.sl-rifai').waitFor();

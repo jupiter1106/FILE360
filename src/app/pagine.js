@@ -20,6 +20,7 @@ import {
   loadLib,
   plural,
   renderPageCanvas,
+  saltato,
   saveDoc,
   seg,
   showResult,
@@ -802,6 +803,7 @@ export async function startPagine(stage, files, tool, opt = {}) {
     await withBusy(buoni.length > 1 ? 'Aggiunta dei file…' : 'Aggiunta del file…', async () => {
       for (const [i, f] of buoni.entries()) {
         if (buoni.length > 1) Busy.set(i / buoni.length, f.name);
+        saltato(f.name, true);
         try {
           nuove.push(...pagineDi(await apri(f)));
         } catch (e) {

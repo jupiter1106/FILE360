@@ -203,7 +203,7 @@ function stampaTuttoBtn(outs) {
 
 export function showResultNow(
   outputs,
-  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false, _riportato = null } = {},
+  { note, title, zipName, extra, primary = null, version = null, noNext = false, reloadAfter = false, _fromJob = false, _riportato = null, saltati = [] } = {},
 ) {
   // documento attivo: un PDF prodotto diventa la nuova versione; durante il cambio di strumento niente finestra
   const fr =
@@ -239,7 +239,7 @@ export function showResultNow(
   }
   // si stava cambiando un passaggio: prima si rifanno quelli dopo, e la finestra mostra il documento finito
   if (fr.pushed && docAttivo.S?.riportare) {
-    const poi = o => showResultNow(o, { note, title, zipName, extra, primary, version, noNext, _riportato: { ...fr, riportato: true } });
+    const poi = o => showResultNow(o, { note, title, zipName, extra, primary, version, noNext, saltati, _riportato: { ...fr, riportato: true } });
     carica('Passaggi')
       .then(m => m.Passaggi.finestra(outputs, poi))
       .catch(e => Errors.show(e));
@@ -413,6 +413,14 @@ export function showResultNow(
     { class: 'res-scroll' },
     head,
     // il risparmio di peso è già il numero in alto: la nota si mostra solo se dice altro
+    saltati?.length
+      ? h(
+          'div',
+          { class: 'hint warn res-note' },
+          `${saltati.length === 1 ? 'Manca un file, che non si è potuto aprire' : `Mancano ${saltati.length} file, che non si sono potuti aprire`}: `,
+          saltati.slice(0, 5).join(', ') + (saltati.length > 5 ? `… e altri ${saltati.length - 5}` : ''),
+        )
+      : null,
     note && !(stat && stat.saving && /^Peso ridotto/.test(String(note))) ? h('div', { class: 'hint ok res-note' }, note) : null,
     // prima l'azione, poi i dettagli (testo letto, correzioni, elenchi): il pulsante principale resta nel primo sguardo
     h('div', { class: 'res-cta' + (share ? ' two' : '') }, main, share),

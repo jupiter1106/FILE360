@@ -1,5 +1,5 @@
 import { ensurePdf, makeSortable, sec, tick, workspace } from './attrezzi-pdf.js';
-import { MAX_CANVAS_PX, iconBtn, lazyThumb, modal, plural, saveDoc, seg, showResult, stripExt } from './avvio.js';
+import { MAX_CANVAS_PX, iconBtn, lazyThumb, modal, plural, saltato, saveDoc, seg, showResult, stripExt } from './avvio.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
 import { addFramePage, decodeImageFile, layoutImage } from './immagini.js';
@@ -52,6 +52,7 @@ export async function startImages(stage, files, tool) {
       for (const [i, f] of list.entries()) {
         Busy.set(i / list.length, `${f.name}${/\.hei[cf]$/i.test(f.name) ? ' (conversione HEIC…)' : ''}`);
         await tick();
+        saltato(f.name, true);
         try {
           const frames = await decodeImageFile(f);
           frames.forEach((fr, k) => {

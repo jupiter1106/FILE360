@@ -1,5 +1,5 @@
 import { Scelte, advanced, charOffsets, openPdf, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
-import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, seg, showResult, stripExt, toast } from './avvio.js';
+import { Stato, carica, checkbox, closeAllModals, copyText, fmtSize, isImage, lazyThumb, plural, saltato, seg, showResult, stripExt, toast } from './avvio.js';
 import { Flow } from './documento-attivo.js';
 import { Errors } from './errori.js';
 import { IS_TOUCH, aggiungiStile, h, ic } from './fondamenta.js';
@@ -807,8 +807,12 @@ export async function batchOpenPdfs(files) {
         const f = isImage(f0) ? await imagesToPdfFile([f0], stripExt(f0.name) + '.pdf') : f0;
         const d = await openPdf(f);
         if (d) docs.push(d);
-        else toast(`${f0.name}: impossibile aprire il file`, 'error');
+        else {
+          saltato(f0.name);
+          toast(`${f0.name}: impossibile aprire il file`, 'error');
+        }
       } catch (e) {
+        saltato(f0.name);
         toast(`${f0.name}: ${e.message}`, 'error');
       }
     }
