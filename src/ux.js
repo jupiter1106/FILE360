@@ -502,9 +502,10 @@ export const BgFlow = (() => {
       start();
       apply();
     },
-    stop: () => {
+    // ferma lo sfondo sull'immagine che c'è e lo fa ripartire (quiete.js)
+    pausa: si => {
       cancelAnimationFrame(raf);
-      raf = 0;
+      raf = si || !cv || still ? 0 : requestAnimationFrame(loop);
     },
     apply,
   };

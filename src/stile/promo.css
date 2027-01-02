@@ -29,7 +29,7 @@
 @keyframes pvEnter{from{opacity:0;transform:translateX(40px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pvEnterUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
 @media (max-width:980px){.pv{animation-name:pvEnterUp}}
-.pv-ferma [data-a]{animation-play-state:paused}
+:is(.pv-ferma,.pv-quieta) [data-a],.pv-quieta :is(.pv-dot,.pv-spin){animation-play-state:paused}
 @keyframes pvRec{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes pvSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.pv,.pv-dot,.pv-spin{animation:none}}

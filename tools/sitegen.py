@@ -13,7 +13,7 @@
 Uso (da build.py --sito): make_site(ROOT, html_del_file_unico, cartella)"""
 import base64, gzip, hashlib, json, os, re, shutil, subprocess, sys, pathlib
 
-LIBS = {'heic', 'forge', 'utif', 'fontkit', 'lexicon'}       # librerie eseguite quando servono (need → <script src>)
+LIBS = {'heic', 'forge', 'utif', 'fontkit', 'lexicon', 'parole'}       # librerie eseguite quando servono (need → <script src>)
 DATA = {'tsl', 'stdfonts', 'mappaitalia'}                                   # dati letti quando servono (inlineText → fetch)
 LANGS = ['ita', 'eng', 'fra', 'deu', 'spa']                  # modelli dell'OCR (come OCR_LANGS nell'app)
 

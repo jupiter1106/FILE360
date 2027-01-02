@@ -1,0 +1,15 @@
+{
+  "nome": "Word più veloce, pagina a riposo",
+  "quando": "2027-01-02T04:27:57+01:00",
+  "punti": [
+    [
+      "meglio",
+      "PDF in Word aprendo la pagina da un link con una rete lenta: il documento è pronto in circa metà del tempo, con lo stesso identico risultato.",
+      "word"
+    ],
+    [
+      "meglio",
+      "Se lasci file360 aperto senza toccarlo, dopo dieci secondi logo e animazioni si fermano: batteria e ventola ringraziano. Al primo movimento ripartono."
+    ]
+  ]
+}

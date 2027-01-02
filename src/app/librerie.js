@@ -73,6 +73,7 @@ export let pdfjsLib = segnaposto('pdfjs'),
   UTIF = segnaposto('utif'),
   heic2any = segnaposto('heic'),
   LEXICON_IT = segnaposto('lexicon'),
+  PAROLE_IT = segnaposto('parole'),
   BRAND_TTF = segnaposto('brandttf');
 /* pdf-lib si ferma ogni tanti oggetti per lasciar respirare la pagina, e ogni pausa costa almeno 4 ms: con i suoi valori (100
    in lettura, 50 in scrittura) su un documento di 300 pagine le pause durano più del lavoro. Così ne restano poche */
@@ -133,6 +134,9 @@ const PRENDI = {
   lexicon: () => {
     LEXICON_IT = window.LEXICON_IT;
   },
+  parole: () => {
+    PAROLE_IT = window.PAROLE_IT;
+  },
   brandttf: () => {
     BRAND_TTF = window.BRAND_TTF;
   },
@@ -148,6 +152,7 @@ const GLOBALE = {
   utif: 'UTIF',
   heic: 'heic2any',
   lexicon: 'LEXICON_IT',
+  parole: 'PAROLE_IT',
   brandttf: 'BRAND_TTF',
 };
 // UTIF cerca pako mentre si carica
@@ -572,7 +577,7 @@ export function warmLibs(id, now = false) {
   }
   // prima le librerie di base, che ogni strumento aspetta prima di lavorare il file (vedi begin in openTool), poi le sue
   const want =
-    { ocr: ['lexicon'], word: ['lexicon'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] ||
+    { ocr: ['lexicon'], word: ['parole'], excel: ['lexicon'], estrai: ['lexicon'], confronta: ['lexicon'], modifica: ['fontkit'], moduli: ['fontkit'] }[id] ||
     [];
   const list = [...LIBRERIE_DEGLI_STRUMENTI.filter(n => !_pronte[n]), ...want.filter(n => inlineLib(n) && !_pronte[n])];
   const next = () => {

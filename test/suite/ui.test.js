@@ -567,6 +567,35 @@ test('marchio: il satellite gira sull’orbita del logo; con movimento ridotto i
   ok(await p2.locator('canvas.bg-flow').count() === 1, 'sfondo assente');
   await ctx.close();
 });
+test('pagina lasciata ferma: logo, orbita, scene, sfondo e filmato si fermano da soli e ripartono al primo movimento; anche dopo essere usciti e tornati alla home', async b => {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, logo: true }); const page = await ctx.newPage();
+  // con 4 processori o meno lo sfondo è già un'immagine ferma: qui si finge un computer più potente
+  await page.addInitScript(() => { for (const k of ['hardwareConcurrency', 'deviceMemory']) Object.defineProperty(navigator, k, { get: () => 8 }); });
+  await page.clock.install(); await page.goto(require('../lib').APP); await page.waitForSelector('.orb-ring', { state: 'attached' });
+  await page.evaluate(() => file360.carica('Quiete'));
+  // le animazioni senza fine che girano adesso, e i fotogrammi chiesti dalle pagine in un po' di tempo
+  const gira = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity && !a.effect.target.closest('.riposo')).map(a => a.animationName + ' ' + (a.effect.target.getAttribute('class') || a.effect.target.tagName)));
+  const ha = async (...nomi) => { const g = (await gira()).join(); return nomi.every(n => g.includes(n)); };
+  ok(await diventa(() => ha('lg-giro', 'orb-spin', 'orb-pulse')), 'all’apertura logo e orbita non girano: ' + (await gira()));
+  await page.mouse.move(5, 300); await page.clock.runFor(6000); ok(await ha('lg-giro', 'orb-spin'), 'si ferma troppo presto');
+  await page.clock.runFor(13000); ok(await diventa(async () => !(await gira()).length), 'pagina ferma: gira ancora ' + (await gira()).slice(0, 5));
+  const tela = () => page.evaluate(() => { const c = document.querySelector('canvas.bg-flow'); return c ? c.toDataURL().length + c.toDataURL().slice(-400) : ''; });
+  const t1 = await tela(); await page.clock.runFor(500); ok(t1 && await tela() === t1, 'lo sfondo si muove ancora');
+  await page.mouse.move(8, 320); await page.clock.runFor(2000);
+  ok(await diventa(() => ha('lg-giro', 'orb-spin', 'orb-pulse')), 'al primo movimento non riparte: ' + (await gira()));
+  ok(await tela() !== t1, 'lo sfondo non riparte');
+  // le scene dei riquadri, scorrendo
+  await page.locator('.orb-il').first().scrollIntoViewIfNeeded(); await page.clock.runFor(1500);
+  ok(await diventa(() => page.evaluate(() => document.getAnimations().some(a => a.playState === 'running' && a.effect.target.closest('.orb-il')))), 'le scene non girano');
+  await page.clock.runFor(13000); ok(await diventa(async () => !(await gira()).length), 'pagina ferma: le scene girano ancora ' + (await gira()).slice(0, 5));
+  // dalla home ferma si apre uno strumento: il filmato gira, poi si ferma sul risultato; tornando la home si muove
+  await page.evaluate(() => { scrollTo(0, 0); location.hash = 'comprimi'; }); await page.waitForSelector('.tool .pv-scene', { state: 'attached' }); await page.clock.runFor(14000);
+  ok(await ha('_scene') && !await ha('lg-giro'), 'dopo 14 secondi il filmato deve girare ancora e il logo no: ' + (await gira()));
+  await page.clock.runFor(28000); ok(await diventa(async () => !(await gira()).length), 'il filmato non si ferma: ' + (await gira()).slice(0, 5));
+  await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.home.orb-home:not(.riposo)'); await page.mouse.move(20, 300); await page.clock.runFor(2500);
+  ok(await diventa(() => ha('lg-giro', 'orb-spin', 'orb-pulse')), 'tornando alla home dalla pausa non si muove: ' + (await gira()));
+  await ctx.close();
+});
 test('Comprimi: «Ora/Consigliata» in didascalia sotto l’anteprima, niente sopra la pagina', async b => {
   const { page } = await open(b, 'desk1280');
   await openTool(page, 'comprimi', ['pesante.pdf']); await idle(page, 60000); await page.waitForSelector('.qp-box .qp-inner', { timeout: 30000 }); await page.waitForTimeout(800);
@@ -858,6 +887,11 @@ test('PDF in Word: le linee restano linee (della testata nell’intestazione, so
     linee: [...p.querySelectorAll('div')].filter(q => q.style.background && !q.textContent).map(q => Math.round((q.getBoundingClientRect().top - y0) / k)), bordi: [...p.querySelectorAll('p')].filter(q => q.style.borderBottomStyle === 'solid').map(q => Math.round((q.getBoundingClientRect().bottom - y0) / k)), ombre: [...p.querySelectorAll('p')].filter(q => q.style.background).map(q => q.textContent) }; }));
   const circa = (L, ...Y) => L.length === Y.length && L.sort((a, b) => a - b).every((y, i) => Math.abs(y - Y[i]) <= 4);
   ok(v.length === 2 && circa(v[0].linee, 46, 732) && circa(v[1].linee, 46) && circa(v[0].bordi, 101) && v[0].ombre.join() === 'Tariffe per zona', 'anteprima: ' + JSON.stringify(v));
+});
+test('PDF in Word da un PDF con testo vero: bastano le parole comuni, il dizionario dell’OCR (1,6 MB) non si scarica', async b => {
+  const { page } = await open(b, 'desk1280'); await openTool(page, 'word', ['contratto.pdf']);
+  await page.waitForSelector('.tool .btn-run', { timeout: 60000 }); await page.locator('.tool .btn-run').click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 });
+  const r = await page.evaluate(() => ({ parole: !!window.PAROLE_IT, dizionario: !!window.LEXICON_IT })); ok(r.parole && !r.dizionario, JSON.stringify(r));
 });
 test('PDF in Word: il filetto fra due colonne, uguale in ogni pagina, non passa in mezzo al testo diventato largo', async b => {
   const { PDFDocument, StandardFonts } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
@@ -1453,12 +1487,20 @@ test('[dicembre] Word da scansione: la parola andata a capo senza trattino in un
   const r = await page.evaluate(async () => {
     const { spezzata } = (await file360.carica('DocxOut')).DocxOut;
     const { OCRFix } = await file360.carica('OCRFix');
-    await file360.librerie('lexicon');
+    await file360.librerie('parole', 'lexicon');
     return [spezzata('RESPONSABI', 'LITÀ'), spezzata('delle amministrazio', 'ni'), spezzata('ESCLUSO', 'SOCIALE'), spezzata('il contratto', 'firmato'), spezzata('fine.', 'Inizio'), spezzata('RESPON', 'sabilità'), OCRFix.isWord('responsabilità')];
   });
   ok(r[6], 'il lessico non è caricato');
   ok(r[0] && r[1], 'non riunisce le parole spezzate: ' + JSON.stringify(r));
   ok(!r[2] && !r[3] && !r[4] && !r[5], 'riunisce parole che non vanno unite: ' + JSON.stringify(r));
+  // l'elenco delle parole comuni (145 KB al posto di 1,6 MB) dà lo stesso giudizio del lessico intero, parola per parola
+  const div = await page.evaluate(async () => {
+    const { spezzata } = (await file360.carica('DocxOut')).DocxOut, { OCRFix } = await file360.carica('OCRFix'), P = [], c = w => { const k = OCRFix.costo(w); return k != null && k < 700; }; let prec = '', n = 0; const no = [];
+    for (const [, k, r] of window.PAROLE_IT.matchAll(/([A-Z])([^A-Z]*)/g)) P.push((prec = prec.slice(0, k.charCodeAt(0) - 65) + r));
+    for (let i = 0; i < P.length; i += 23) for (let k = 2; k < P[i].length; k++) { const a = P[i].slice(0, k), b = P[i].slice(k); if (P[i].length < 6) continue; n++; if (spezzata(a, b) !== (c(P[i]) && !(c(a) && c(b)))) no.push(a + '|' + b); }
+    return { n, parole: P.length, no: no.slice(0, 5) };
+  });
+  ok(div.parole > 100000 && div.n > 20000 && !div.no.length, 'giudizi diversi dal lessico intero: ' + JSON.stringify(div));
 });
 test('[dicembre] Compila › modulo con pochi campi e caselle solo disegnate (riquadri bianchi su fondo tinto, trattini dal fondo): si trovano anche quelle', async b => {
   const { page } = await open(b, 'desk1440');

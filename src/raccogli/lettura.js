@@ -433,7 +433,7 @@ export function creaLettura(doc, { leggiScansione, cresciuta = () => {} }) {
     return m;
   }
   async function leggiTutta(n) {
-    const [{ DocxOut }] = await Promise.all([carica('DocxOut'), librerie('pdfjs', 'lexicon').catch(() => librerie('pdfjs'))]);
+    const [{ DocxOut }] = await Promise.all([carica('DocxOut'), librerie('pdfjs', 'parole').catch(() => librerie('pdfjs'))]);
     const { layoutPage: impagina, spezzata } = DocxOut;
     const manca = await daOcr(n),
       conOcr = async () => {
