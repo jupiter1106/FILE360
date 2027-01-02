@@ -1,7 +1,9 @@
 import { controlla } from './altri-file/controlla.js';
+import { leggiDati } from './altri-file/dati.js';
 import { finestraRicetta } from './altri-file/editor.js';
+import { fotoInPdf } from './altri-file/foto.js';
 import { esporta, importa } from './altri-file/in-file.js';
-import { DI_SOLITO, campoNomi, nomiDeiFile } from './altri-file/nomi.js';
+import { DI_SOLITO, campoNomi, conDati, mancaNelNome, nomiDeiFile, siLeggono } from './altri-file/nomi.js';
 import { campoDomande, passiCon, primaDiPartire, ricettaRisposta, scritteDi } from './altri-file/parole.js';
 import { aprine, nuoviMotori, preparaPassi } from './altri-file/passi.js';
 import { elencoQui, suQuesto } from './altri-file/qui.js';
@@ -159,11 +161,14 @@ export async function rifaiSu(scelti, passi, { scrivi = null } = {}) {
     Errors.show(new Error(`Nessun file elaborato: ${errori.join('; ')}`));
     return null;
   }
-  const nomi = await nomiDeiFile(buoni, passi.nomi, passi.ricetta, passi.da),
-    outs = buoni.map((f, i) => ({
-      name: nomi[i],
+  const nomi = await withBusy(siLeggono(passi.nomi) ? 'Leggo i dati per i nomi…' : 'Preparo i PDF…', () => nomiDeiFile(buoni, passi.nomi, passi), {
+    dopo: 300,
+  });
+  if (!nomi) return null;
+  const outs = buoni.map((f, i) => ({
+      name: nomi[i].nome,
       bytes: f.bytes,
-      info: [f.fatti.length ? '' : 'niente da cambiare', ...f.note, f.oscurato?.avviso].filter(Boolean).join(' · '),
+      info: [f.fatti.length ? '' : 'niente da cambiare', ...f.note, mancaNelNome(nomi[i].manca), f.oscurato?.avviso].filter(Boolean).join(' · '),
     })),
     avvisi = buoni.filter(f => f.oscurato?.avviso);
   const { ricetta } = passi,
@@ -220,6 +225,13 @@ export const campoChiedi = (iniziali, dette) => campoDomande(iniziali, dette);
 export const primaDi = (r, opz) => primaDiPartire(r, opz);
 export const ricettaCon = (r, risposte) => ricettaRisposta(r, risposte);
 export const leScritte = (r, l, STEPS) => scritteDi(r, l, STEPS);
+// che cosa c'è scritto in un PDF: tipo, cliente, numero, data, importo
+export const datiDelDocumento = (bytes, motori) => leggiDati(bytes, motori);
+export const motoriOcr = () => nuoviMotori();
+export const pdfDaFoto = (file, motori) => fotoInPdf(file, motori);
+// «{cliente} {numero}» con i dati di un documento (per «Rinomina» nelle ricette) → { modello, manca }
+export const nomeConDati = (modello, bytes) => conDati(modello, bytes);
+export const nonNelNome = l => mancaNelNome(l);
 // una ricetta sul documento aperto
 export const ricettaQui = r => suQuesto(r);
 export const scegliRicetta = () => elencoQui();
@@ -266,6 +278,7 @@ export async function altriFile({ ricetta = false } = {}) {
       stripExt(Flow.current().name),
       () => (ricetta ? nome.value.trim() : ''),
       () => domande?.aggiorna(),
+      Flow.current().testo || Flow.current().bytes,
     ),
     domandeBox = h('div', {}),
     trascina = IS_TOUCH ? null : h('span', { class: 'muted small', style: { marginRight: 'auto' } }, 'Puoi anche trascinarli qui'),

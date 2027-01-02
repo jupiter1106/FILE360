@@ -101,26 +101,57 @@ export const DatiContratto = (() => {
 
   /* ---------- le parti ---------- */
   const RUOLO =
-    /\(?\s*(?:(?:qui )?di seguito|(?:in|nel) seguito|d['’]ora (?:in poi|innanzi)|nel prosieguo|in prosieguo|(?:in )?appresso)\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
+    /\(?\s*(?:di seguito|in seguito|qui di seguito|d['’]ora (?:in poi|innanzi)|nel (?:prosieguo|seguito)|in prosieguo|(?:in )?appresso|nel presente (?:atto|contratto))\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s+o(?:ppure)?\s+[«"“]|\s+e che\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
   const SOCIETA =
     /\b(?:s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc(?:ietà|\.)\s|società\b|coop(?:erativa)?\b|onlus\b|associazione\b|fondazione\b|consorzio\b|ente\b|comune di\b|ltd\b|gmbh\b|inc\.?\b|ditta\b|studio\b|azienda\b|istituto\b|universit|banca\b|s\.?\s?s\.?\b)/i;
   const TITOLI =
     /^(?:(?:il|la|lo|l['’]|e|tra|fra|ed)\s+)*(?:(?:sig(?:\.|nor[ae]?)?(?:\s*ra|\.ra)?|sig\.ra|dott(?:\.|ore|oressa)?(?:\s*ssa|\.ssa)?|avv(?:\.|ocato)?|ing(?:\.|egner)?|arch\.?|geom\.?|rag\.?|prof(?:\.|essor)?(?:\.ssa|essa)?|notaio|on\.)(?![a-zà-ù])\s*)+/i;
   const datiParte = (chunk, ruolo) => {
-    const c = pulito(chunk)
-      .replace(/^[,;:\s•–-]+|[,;:\s]+$/g, '')
-      .replace(/^(?:(?:e|ed|tra|fra|da una parte|dall['’]altra(?: parte)?|d['’]altra parte)\s*,?\s+)+/i, '');
+    const c = pulito(chunk.replace(/^[,;\s]*(?:con sede|rappresentat|in persona|nella persona|domiciliat)[\s\S]*?\sE\s+(?=L['’]|La\s|Il\s|[A-ZÀ-Ú])/, ''))
+      // «(di seguito “Committente” o “Istituto”)»: gli altri nomi dello stesso ruolo non sono l'inizio della parte dopo
+      .replace(/^(?:\s*o(?:ppure)?\s+[«"“][^»"”]{1,40}[»"”])+/, '')
+      .replace(/^[,;:)»"”\s•–-]+|[,;:\s]+$/g, '')
+      // un elenco: «Tra le società: 1) Alfa S.r.l., … 2) Beta S.p.A., …»
+      .replace(/^(?:le\s+(?:seguenti\s+)?(?:società|parti|imprese)\s*:?\s*)?(?:(?:\d{1,2}|[a-z])\s?[.)]|[-–•])\s+/i, '')
+      // «…, di seguito Committente, incarica la dott.ssa X»
+      .replace(/^(?:conferisce|affida|concede)\s+(?:al(?:la|lo)?|all['’])\s*/i, '')
+      .replace(/^(?:incarica|assume|nomina|ingaggia|affida\s+a)\s+/i, '')
+      .replace(/^(?:(?:il|la)\s+)?sottoscritt[oa]\s+/i, '')
+      // «concede in locazione alla signora Irene Costa»: la parte comincia dopo
+      .replace(
+        /^[a-zà-ù][^,;]{0,80}?\s(?:al(?:la|lo)?|all['’]|con|a favore di)\s+(?=(?:l['’]\s*|la\s+|il\s+)?(?:signor|sig\.|dott|avv\.|ing\.|arch\.|geom\.|societ|ditta|impresa))/i,
+        '',
+      )
+      .replace(/^(?:(?:e|ed|tra|fra|da una parte|dall['’]altra(?: parte)?|d['’]altra parte)\s*,?\s+)+/i, '')
+      .replace(/^(?:la\s+|il\s+|l['’]\s*)?(?:società|ditta|impresa|operatore economico)\s+(?=[«"“]?[A-ZÀ-Ú])/i, '');
     const L = low(c);
-    if (!c || c.length < 3) return null;
+    // il pezzo comincia a metà della parte di prima («…(“Ente”), con sede in…»): dentro non c'è un nome
+    if (!c || c.length < 3 || /^(?:con sede|rappresentat|in persona|nella persona|domiciliat)/i.test(c)) return null;
     const p = { ruolo, nome: '', societa: false, cf: '', piva: '', sede: '', nascita: '', rappresentante: '', pec: '', email: '', rea: '', testo: c };
     // il nome: fino alla prima virgola o a «nato», «con sede», «C.F.»…
-    let nome = c.replace(TITOLI, '');
+    let nome = c
+      .replace(TITOLI, '')
+      .replace(/^(?:(?:il|lo|la)\s+|l['’]\s*)(?=[A-ZÀ-Ú])/, '')
+      .replace(/^(?:L['’]\s*|La\s+|Il\s+)(?=(?:Istituto|Azienda|Universit|Ente|Agenzia|Associazione|Fondazione|Comune|Provincia|Regione|Ministero)\b)/, '');
     nome = nome.split(
       /,|\s+(?:nat[oa]\b|con sede|residente|domiciliat|c\.\s?f\.|cod(?:ice)?\.?\s+fisc|p(?:artita)?\.?\s?iva|in persona|rappresentat|iscritt|\()/i,
     )[0];
+    // chi firma «in nome e per conto del Comune di Y» non è la parte: lo è il Comune
+    const conto =
+      /(?:in nome e )?per conto (?:del(?:la|lo)?|dell['’]|di)\s*([A-ZÀ-Ú][^,;(]{2,70}?)(?=,|;|\s+\(|\s+(?:con sede|c\.\s?f|codice|p\.\s?iva|partita)|$)/.exec(
+        c,
+      );
+    if (conto) nome = conto[1];
+    // vicino: il nome è seguito subito da sede, nascita o codici, come si scrive nelle premesse di un contratto
+    const dopoNome = c.slice(c.indexOf(nome) + nome.length);
+    p.vicino = dopoNome.search(
+      /nat[oa]\b|\bsede\b|residente|domiciliat|c\.\s?f\.|codice|fiscale|p(?:artita)?\.?\s?iva|in persona|rappresentat|iscritt|^,\s*(?:via|viale|piazza|corso|largo|vicolo)\s/i,
+    );
     p.nome = pulito(nome)
       .replace(/^[«"“]|[»"”]$/g, '')
-      .slice(0, 90);
+      // certi PDF scrivono due volte la stessa parola, una sull'altra
+      .replace(/^(.{4,}?)\s*\1$/, '$1')
+      .slice(0, 120);
     p.societa = SOCIETA.test(p.nome) || /con sede|partita iva|p\.\s?iva|in persona del|legale rappresentante/i.test(c);
     const nat = new RegExp(`nat[oa]\\s+(?:a|in)\\s+([A-ZÀ-Ú][\\wÀ-ú'’ ]+?)\\s*(?:\\((\\w{2})\\))?\\s*(?:,\\s*)?(?:il|in data)\\s+(${DATA.source})`, 'i').exec(
       c,
@@ -155,7 +186,7 @@ export const DatiContratto = (() => {
     return p;
   };
   const RUOLI_NOTI =
-    /\b(locatore|locatrice|conduttore|conduttrice|comodante|comodatario|venditore|venditrice|acquirente|promittente venditore|promissario acquirente|fornitore|cliente|committente|appaltatore|appaltante|prestatore|professionista|datore di lavoro|lavoratore|lavoratrice|dipendente|collaboratore|agente|preponente|mandante|mandatario|licenziante|licenziatario|affiliante|affiliato|concedente|concessionario|cedente|cessionario|mutuante|mutuatario|finanziatore|utilizzatore|noleggiatore|società|contraente|assicurato|assicuratore|sponsor|sponsee)\b/i;
+    /\b(locatore|locatrice|conduttore|conduttrice|comodante|comodatario|venditore|venditrice|compratore|compratrice|acquirente|promittente venditore|promissario acquirente|fornitore|cliente|committente|appaltatore|appaltante|prestatore|professionista|datore di lavoro|lavoratore|lavoratrice|dipendente|collaboratore|agente|preponente|mandante|mandatario|licenziante|licenziatario|affiliante|affiliato|concedente|concessionario|cedente|cessionario|mutuante|mutuatario|finanziatore|utilizzatore|noleggiatore|noleggiante|società|contraente|assicurato|assicuratore|sponsor|sponsee)\b/i;
   function parti(S) {
     // il preambolo: dal principio fino a «premesso», «si conviene», «si stipula» o al primo articolo
     const prima = S.articoli[0]?.titolo === 'Premesse' ? S.articoli[0].frasi.map(f => f.t).join(' ') : '';
@@ -165,9 +196,24 @@ export const DatiContratto = (() => {
         .slice(0, 8)
         .map(f => f.t)
         .join(' ');
+    // i moduli dei canoni concordati: «Il/La sig./soc. X … di seguito denominato/a locatore»
+    P = P.replace(/\b(il)\/la(?=\s+sig|\s+sottoscritt)/gi, '$1')
+      .replace(/\bsig\.\/soc\./gi, 'sig.')
+      .replace(/\bal\/alla\b/gi, 'alla')
+      .replace(/([a-z]o)\/a\b/g, '$1');
     // il titolo e il numero non sono parti: si parte da «tra» / «fra»
-    const tra = /(?:^|[\s,.:;])(?:tra|fra)\s*(?::|\b)/i.exec(P);
+    // «Contratto di mutuo tra privati. Tra Giulia…»: vale quello più vicino al nome
+    const tutti = [...P.matchAll(/(?:^|[\s,.:;])(?:(?:tra|fra)\s*(?::|\b)|(?:le\s+)?parti(?:\s+contraenti)?\s*:)/gi)],
+      tra = tutti.find((m, i) => !(tutti[i + 1]?.index - m.index < 40));
     if (tra) P = P.slice(tra.index + tra[0].length);
+    else {
+      // «Contratto di consulenza La società X…»: si parte dalla prima persona o società nominata
+      const chi =
+        /(?:^|\s)(?=(?:[Ii]l|[Ll]a|[Ll]o|I|[Ll]['’])\s*(?:sottoscritt\w+\s|Associazione|Fondazione|Cooperativa|Condominio|Studio\s|[Ss]ignor|[Ss]ig\.|[Dd]ott|[Aa]vv\.|[Ii]ng\.|[Aa]rch\.|[Gg]eom\.|[Ss]ociet|[Dd]itta|[Ii]mpresa|[Cc]omune\s))/.exec(
+          P.slice(0, 400),
+        );
+      if (chi) P = P.slice(chi.index).trim();
+    }
     const fine = /\b(?:premesso che|premesso|si conviene|si stipula|convengono|stipulano quanto|hanno convenuto|tutto ci[oò] premesso)\b/i.exec(P);
     if (fine) P = P.slice(0, fine.index);
     const out = [];
@@ -181,6 +227,16 @@ export const DatiContratto = (() => {
       if (/^(?:congiuntamente|insieme|singolarmente|anche|parti|le parti|ciascuna)/i.test(r) || /congiuntamente|singolarmente/i.test(m[0])) continue;
       const p = datiParte(pezzo, maiuscola(r.toLowerCase()));
       if (p) out.push(p);
+    }
+    // il ruolo fra parentesi: «Il sottoscritto X, nato a … (venditore) vende alla sig.ra Y … (acquirente)»
+    if (!out.length) {
+      let da = 0;
+      for (const m of P.matchAll(new RegExp(`\\(\\s*(?:il\\s+|la\\s+)?${RUOLI_NOTI.source}\\s*\\)`, 'gi'))) {
+        const p = datiParte(P.slice(da, m.index), maiuscola(m[1].toLowerCase()));
+        if (p) out.push(p);
+        da = m.index + m[0].length;
+      }
+      if (out.length < 2) out.length = 0;
     }
     // senza «di seguito»: «il Sig. X (locatore) e la Sig.ra Y (conduttore)», o solo «tra X e Y»
     if (!out.length && P.trim()) {
@@ -204,6 +260,23 @@ export const DatiContratto = (() => {
         const p = datiParte(resto, maiuscola(m[1].toLowerCase()));
         if (p) out.push({ ...p, nome: maiuscola(p.nome) });
       }
+    }
+    // una tabella in testa: «Fornitore   Cantina Alta S.r.l., Montalcino»
+    if (out.length < 2) {
+      const l = S.testo
+        .split('\n')
+        .filter((t, i, a) => i < 60 || i > a.length - 12)
+        // «Il datore di lavoro: Alfa S.n.c. - Il lavoratore: Mario Rossi»
+        .flatMap(t => t.split(/\s+[-–]\s+(?=(?:[Ii]l|[Ll]a|[Ll]['’])\s*[a-zà-ù ]{5,24}:)/))
+        .map(t => t.replace(/^\s*(?:il|la|l['’])\s*(?=[a-zà-ù ]{5,24}:)/i, ''))
+        .flatMap(t => {
+          const m = /^\s*([A-Za-zà-ù ]{4,30}?)\s*(?:[:–-]\s*|\s)(?=[A-ZÀ-Ú])(.{3,200})$/.exec(t),
+            r = m && RUOLI_NOTI.exec(m[1]),
+            p =
+              r && r[0].length === m[1].trim().length && !/^(?:si|deve|può|non|è|ha|dichiara)\b/i.test(m[2]) && datiParte(m[2], maiuscola(r[1].toLowerCase()));
+          return p ? [{ ...p, vicino: 0 }] : [];
+        });
+      if (new Set(l.map(p => p.ruolo)).size > out.length) return l.filter((p, i) => l.findIndex(x => x.ruolo === p.ruolo) === i).slice(0, 6);
     }
     return out.slice(0, 6);
   }
@@ -308,6 +381,9 @@ export const DatiContratto = (() => {
       const m = /\b(?:contratto|accordo|ordine|repertorio|rep\.|convenzione|pratica)\s*(?:n\.|nr\.?|n°|numero)\s*([\w/.-]*\d[\w/.-]*)/i.exec(fnum.t);
       if (m) add('contratto', 'numero', 'Numero', m[1].replace(/[.,]$/, ''), fnum);
     }
+    // «Contratto di servizi di pulizia n. 21/2026»: nel titolo il numero è in fondo
+    const mt = !fatti.has('numero') && titolo && /(?:^|\s)(?:n\.|nr\.?|n°|numero)\s*([\w/.-]*\d[\w/.-]*)\s*(?:del\b.*)?$/i.exec(titolo);
+    if (mt) add('contratto', 'numero', 'Numero', mt[1], null);
     const fcig = F.find(f => /\bc\.?i\.?g\.?\s*(?:n\.?|:)?\s*[A-Z0-9]{10}\b/i.test(f.t));
     if (fcig) add('contratto', 'cig', 'CIG', /\bc\.?i\.?g\.?\s*(?:n\.?|:)?\s*([A-Z0-9]{10})\b/i.exec(fcig.t)[1], fcig);
     const fcup = F.find(f => /\bc\.?u\.?p\.?\s*(?:n\.?|:)?\s*[A-Z]\d{2}[A-Z]\d{2}[A-Z0-9]{9}\b/i.test(f.t));
@@ -319,7 +395,7 @@ export const DatiContratto = (() => {
     P.forEach((p, n) => {
       const fp = F.find(f => p.nome && f.t.includes(p.nome.slice(0, 20))) || fParti;
       const base = { parte: n };
-      add('parti', 'parte', p.ruolo, p.nome + (p.societa ? '' : ''), fp, base);
+      add('parti', 'parte', p.ruolo, p.nome, fp, { ...base, vicino: p.vicino });
       if (p.cf && p.cf !== p.piva) add('parti', 'cf', `${p.ruolo} · codice fiscale`, p.cf, fp, { ...base, ok: true });
       if (p.piva) add('parti', 'piva', `${p.ruolo} · ${p.cf === p.piva ? 'codice fiscale e partita IVA' : 'partita IVA'}`, p.piva, fp, { ...base, ok: true });
       if (p.nascita) add('parti', 'nascita', `${p.ruolo} · nascita`, p.nascita, fp, base);
@@ -623,6 +699,12 @@ export const DatiContratto = (() => {
     ];
     const visti = new Set();
     let corrispettivo = null;
+    // il prezzo del contratto e non un altro importo nominato di passaggio (un finanziamento, un contratto precedente)
+    const PREZZO_VERO = (f, prima) =>
+      (!/premess|visti/.test(A[f.art]?.nome || '') && /corrispettiv|compens|prezz|canon|import|retribuzion|onorari/.test(A[f.art]?.nome || '')) ||
+      /(?:importo contrattuale|(?:del|di questo|il) (?:presente )?contratto|corrispettivo|canone|compenso|prezzo|onorario|retribuzione)[^.;]{0,60}(?:\bè\b|ammonta|fissat|pattuit|determinat|convenut|stabilit|pari a|:)[^.;]{0,50}$/.test(
+        prima,
+      );
     // il nome più vicino in un testo (l'ultimo che compare)
     const nomeIn = t => {
       let best = null,
@@ -701,7 +783,12 @@ export const DatiContratto = (() => {
             : best[1] === 'Caparra' && /penitenzial/.test(ctx)
               ? 'Caparra penitenziale'
               : best[1];
-        const it = add(best[2], 'importo', nome, v, f, { n: x.v, ruolo: best[3] });
+        const it = add(best[2], 'importo', nome, v, f, {
+          n: x.v,
+          ruolo: best[3],
+          forte: best[3] === 'corrispettivo' && PREZZO_VERO(f, prima),
+          totale: /(?:total[ei]|complessiv[oa])(?: di| pari a|:)?\s*(?:€|euro)?\s*$/.test(prima),
+        });
         if (best[3] === 'corrispettivo' && !corrispettivo) corrispettivo = it;
       }
     }
@@ -1146,10 +1233,19 @@ export const DatiContratto = (() => {
     let firma = null;
     for (let i = F.length - 1; i >= Math.max(0, F.length - 25) && !firma; i--) {
       const m = LUOGODATA.exec(F[i].t);
-      if (m && !/^(?:dal|al|il|entro|data|fino|prima|dopo|decorrere)$/i.test(m[1].split(' ')[0])) firma = { f: F[i], luogo: pulito(m[1]), d: date(m[2])[0] };
+      if (m && /^[A-ZÀ-Ú]/.test(m[1]) && !/^(?:dal|al|il|entro|data|fino|prima|dopo|decorrere)$/i.test(m[1].split(' ')[0]))
+        firma = { f: F[i], luogo: pulito(m[1]), d: date(m[2])[0] };
+    }
+    // «L'anno 2025 (duemilaventicinque) e questo giorno 23 (ventitré) del mese di maggio, in Firenze»
+    if (!firma) {
+      const re = /l['’]anno\s+(?:\w+\s*\(\s*)?(\d{4})\b.{0,60}?giorno\s+(?:[a-zà-ù]+\s*\(\s*)?(\d{1,2})\b.{0,40}?mese di\s+([a-z]+)/i,
+        f = F.slice(0, 30).find(f => re.test(f.t)),
+        m = f && re.exec(f.t),
+        d = m && date(`${m[2]} ${m[3]} ${m[1]}`)[0];
+      if (d) firma = { f, luogo: (/\b(?:in|a)\s+([A-ZÀ-Ú][a-zà-ù'’]+)/.exec(f.t.slice(m.index + m[0].length)) || [])[1] || '', d };
     }
     if (!firma) {
-      const f = F.find(f => /stipulat\w* (?:in|a) [A-ZÀ-Ú]|redatt\w* (?:in|a) [A-ZÀ-Ú]|l['’]anno \w+.*il giorno/.test(f.t) && date(f.t).length);
+      const f = F.find(f => /[Ss]tipulat\w* (?:in|a) [A-ZÀ-Ú]|redatt\w* (?:in|a) [A-ZÀ-Ú]|l['’]anno \w+.*il giorno/.test(f.t) && date(f.t).length);
       if (f) firma = { f, luogo: (/(?:in|a)\s+([A-ZÀ-Ú][a-zà-ù'’]+)/.exec(f.t) || [])[1] || '', d: date(f.t)[0] };
     }
     if (firma?.d) {

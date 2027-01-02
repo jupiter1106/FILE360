@@ -53,7 +53,7 @@ export const DocFields = (() => {
       if (!it.transform && !it.str) {
         const c = s.replace(/[|¦]/g, '').trim();
         if (!c || /^[\[\]_—–\-.,'’"]+$/.test(c)) continue;
-        its.push({ s: c, x0, x1, y, size });
+        its.push({ s: c, x0, x1, y, size, mezzo: (it.y0 + it.y1) / 2 });
         continue;
       }
       its.push({ s, x0, x1, y, size });
@@ -62,8 +62,10 @@ export const DocFields = (() => {
     const lines = [];
     for (const it of its) {
       let L = lines.length ? lines[lines.length - 1] : null;
-      if (!L || Math.abs(it.y - L.y) > Math.max(2, 0.45 * Math.min(it.size, L.size))) {
-        L = { y: it.y, size: it.size, its: [] };
+      const alto = Math.min(it.size, L?.size);
+      // nelle scansioni il riquadro di una parola può scendere più delle altre: vale anche se i centri sono alla stessa altezza
+      if (!L || (Math.abs(it.y - L.y) > Math.max(2, 0.45 * alto) && !(it.mezzo && L.mezzo && Math.abs(it.mezzo - L.mezzo) < 0.3 * alto))) {
+        L = { y: it.y, size: it.size, mezzo: it.mezzo, its: [] };
         lines.push(L);
       }
       L.its.push(it);
@@ -131,19 +133,24 @@ export const DocFields = (() => {
       const v = isoOf(+m[1], +m[2], +m[3]);
       if (v) return { iso: v, at: m.index, len: m[0].length };
     }
-    m = new RegExp(`\\b(\\d{1,2})(?:°|º)?\\s+(${MESI.join('|')})\\s+(\\d{4})\\b`, 'i').exec(s);
-    if (m) {
-      const v = isoOf(+m[1], MESI.indexOf(m[2].toLowerCase()) + 1, +m[3]);
-      if (v) return { iso: v, at: m.index, len: m[0].length };
-    }
     m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(s);
     if (m) {
       const v = isoOf(+m[3], +m[2], +m[1]);
       if (v) return { iso: v, at: m.index, len: m[0].length };
     }
+    m = new RegExp(`\\b(\\d{1,2})(?:°|º)?\\s+(${MESI.join('|')})\\s+(\\d{4})\\b`, 'i').exec(s);
+    if (m) {
+      const v = isoOf(+m[1], MESI.indexOf(m[2].toLowerCase()) + 1, +m[3]);
+      if (v) return { iso: v, at: m.index, len: m[0].length };
+    }
     m = new RegExp(`\\b(${MONTHS.join('|')})\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'i').exec(s);
     if (m) {
       const v = isoOf(+m[2], MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[3]);
+      if (v) return { iso: v, at: m.index, len: m[0].length };
+    }
+    m = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS.join('|')}),?\\s+(\\d{4})\\b`, 'i').exec(s);
+    if (m) {
+      const v = isoOf(+m[1], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[3]);
       if (v) return { iso: v, at: m.index, len: m[0].length };
     }
     return null;
@@ -302,6 +309,8 @@ export const DocFields = (() => {
   }
   const acceptAmount = (s, inCell) => {
     const t = s.trim();
+    // la fattura elettronica scrive gli importi col punto: «Importo totale documento: 1342.00»
+    if (/^:?\s*\d{1,9}\.\d{2}$/.test(t)) return +t.replace(/^:\s*/, '');
     if (!inCell) return amountOf(t);
     const m = AMT_IN.exec(t);
     if (!m || m.index > 12) return null;
@@ -321,7 +330,7 @@ export const DocFields = (() => {
   /* ---------- etichette ---------- */
   const LBL = {
     totale:
-      /(?:^|\b)(?:totale\s+(?:documento|fattura|nota\s+di\s+credito|preventivo|ricevuta|da\s+pagare|a\s+pagare|complessivo|generale|dovuto|ivato|lordo|ordine|offerta|eur(?:o)?|€|importo)|importo\s+(?:totale|complessivo|da\s+pagare|dovuto)|total(?:e)?\s+(?:due|amount|invoice)|amount\s+due|saldo\s+finale(?:\s+(?:euro|contabile))?|saldo\s+(?:da\s+addebitare|a\s+debito|dovuto|da\s+pagare)|netto\s+in\s+busta|spesa\s+complessiva|importo\s+contrattuale|stanziamento\s+complessivo|totale\s+da\s+pagare\s+entro|total(?:e)?)(?![\wÀ-ÿ])\s*(?:eur(?:o)?|€)?\s*:?/i,
+      /(?:^|\b)(?:importo\s+totale\s+documento|totale\s+(?:documento|fattura|bolletta|parcella|nota\s+di\s+credito|preventivo|ricevuta|da\s+pagare|a\s+pagare|complessivo|generale|dovuto|ivato|lordo|ordine|offerta|eur(?:o)?|€|importo)|importo\s+(?:totale|complessivo|da\s+pagare|dovuto)|total(?:e)?\s+(?:due|amount|invoice)|amount\s+due|saldo\s+finale(?:\s+(?:euro|contabile))?|saldo\s+(?:da\s+addebitare|a\s+debito|dovuto|da\s+pagare)|netto\s+in\s+busta|spesa\s+complessiva|importo\s+contrattuale|stanziamento\s+complessivo|totale\s+da\s+pagare\s+entro|total(?:e)?)(?![\wÀ-ÿ])\s*(?:eur(?:o)?|€)?\s*:?/i,
     imponibile:
       /(?:^|\b)(?:totale\s+imponibile|imponibile(?:\s+iva)?|base\s+imponibile|totale\s+(?:prestazion[ei]|merce|servizi|imponibile\/netto|netto\s+merce)|subtotal|sub\s*totale)(?![\wÀ-ÿ])\s*:?/i,
     iva: /(?:^|\b)(?:totale\s+(?:iva|imposta)|i\.?v\.?a\.?(?:\s*\d{1,2}(?:[.,]\d+)?\s*%)?|imposta(?:\s+\d{1,2}\s*%)?|vat(?:\s*\([^)]*\))?(?:\s*\d{1,2}\s*%)?)\s*:?/i,
@@ -390,13 +399,17 @@ export const DocFields = (() => {
         acceptAmount,
       ).map(x => ({ ...x, score: x.score - 1 }));
     res.amounts = reconcile(A, type, all);
+    const unTotale = res.amounts.conf !== 'bassa' || (A.totale.length && netto(A.totale, 2.3));
     // data, numero, scadenza
-    res.date = docDate(all, kind, text);
-    res.number = docNumber(all, kind, text);
+    // sicuri: i dati letti accanto alla loro etichetta, senza un altro valore altrettanto buono; gli altri sono da ricontrollare
+    const sicuri = (res.sicuri = new Set(unTotale ? ['amount'] : []));
+    res.date = docDate(all, kind, text, sicuri);
+    res.number = docNumber(all, kind, text, sicuri);
     const sc = pairs(all, new RegExp(LBL.scadenza.source, 'gi'), acceptDate);
     res.due = sc.length ? sc[0].v : null;
     // chi emette e a chi è diretto
     const pp = parties(all, kind, text);
+    for (const k of pp.sicuri) sicuri.add(k);
     res.issuer = pp.issuer;
     res.recipient = pp.recipient;
     return res;
@@ -411,7 +424,7 @@ export const DocFields = (() => {
     // le prime righe con le parole del tipo (FATTURA, DETERMINAZIONE, PREVENTIVO…), preferendo il carattere più grande
     const top = lines.slice(0, 18);
     const KW =
-      /\b(fattura|nota\s+di\s+credito|invoice|preventivo|offerta|ricevuta|quietanza|determin(?:a|azione)|deliberazione|delibera|ordinanza|decreto|mandato\s+di\s+pagamento|contratto|accordo|scrittura\s+privata|condizioni\s+generali|verbale|avviso\s+pubblico|bando|cartella\s+di\s+pagamento|estratto\s+(?:di\s+)?conto|cedolino|busta\s+paga|certificazione\s+unica|visura|durc|modello\s+(?:di\s+pagamento\s+unificato\s+)?f\s?24|f24)\b/i;
+      /\b(fattura|bolletta|parcella|accordo|incarico\s+di|condizioni\s+generali|scrittura\s+privata|nota\s+di\s+credito|invoice|preventivo|offerta|ricevuta|quietanza|determin(?:a|azione)|deliberazione|delibera|ordinanza|decreto|mandato\s+di\s+pagamento|contratto|verbale|avviso\s+pubblico|bando|cartella\s+di\s+pagamento|estratto\s+(?:di\s+)?conto|cedolino|busta\s+paga|certificazione\s+unica|visura|durc|modello\s+(?:di\s+pagamento\s+unificato\s+)?f\s?24|f24)\b/i;
     const cand = top.filter(L => KW.test(L.text));
     if (!cand.length) return '';
     const starts = L => {
@@ -483,12 +496,23 @@ export const DocFields = (() => {
 
   // una colonna con sotto una data per riga è un elenco (movimenti, registro): i suoi valori non sono i dati del documento
   const elenco = (lines, li) => lines.slice(li + 1, li + 8).filter(x => /^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/.test(x.text.trim())).length > 1;
-  function docDate(lines, kind, text) {
+  const TITOLO = {
+    fattura: /^\s*(?:fattura|parcella|bolletta|invoice)\b/i,
+    notacredito: /^\s*nota\s+di\s+credito\b/i,
+    preventivo: /^\s*(?:preventivo|offerta)\b/i,
+    ricevuta: /^\s*(?:ricevuta|quietanza)\b/i,
+    contratto: /^\s*contratto\b/i,
+  };
+  // il primo candidato vale se nessun altro, diverso, è buono quanto lui
+  const netto = (c, almeno) => c[0].score >= almeno && !c.some(x => x.v !== c[0].v && x.score >= c[0].score - 0.05);
+  function docDate(lines, kind, text, sicuri) {
     const L = [
-      /(?:^|\b)(?:data\s+(?:del\s+|della\s+|di\s+|dell['’]\s?)?(?:prelievo|referto|documento|fattura|emissione|doc\.?|ricevuta|atto(?!\s+(?:di\s+)?costituzione)|richiesta|di\s+notifica|versamento|estratto(?:\s+conto)?|registrazione|protocollo|seduta|stampa)|invoice\s+date|date\s+of\s+issue|data(?!\s+(?:di\s+|del\s+|dell['’]\s?)?(?:scadenza|nascita|costituzione|iscrizione|nomina|addebito|accredito|valuta|pagamento|consegna|inizio|fine|scad|decorrenza|validit|ultimo|termine|bonifico|operazione)))(?![\wÀ-ÿ])\s*:?/gi,
+      /(?:^|\b)(?<!\bin\s)(?:data\s+(?:del\s+|della\s+|dell['’]\s?|di\s+)?(?:prelievo|referto|documento|fattura|emissione|doc\.?|ricevuta|atto(?!\s+(?:di\s+)?costituzione)|contratto|richiesta|di\s+notifica|versamento|estratto(?:\s+conto)?|registrazione|protocollo|seduta|stampa)|emess[ao]\s+il|^del$|^date(?=\s*:)|invoice\s+date|date\s+of\s+issue|data(?!\s+(?:di\s+|del\s+|dell['’]\s?)?(?:scadenza|nascita|costituzione|iscrizione|nomina|addebito|accredito|valuta|pagamento|consegna|inizio|fine|scad|decorrenza|validit|ultimo|termine|bonifico|operazione)))(?![\wÀ-ÿ])\s*:?/gi,
     ];
     const cands = [];
-    for (const re of L) for (const x of pairs(lines, re, acceptDate)) if (!elenco(lines, x.li)) cands.push(x);
+    // nel corpo di un contratto le date con un'etichetta sono di altri atti («…emesso il 23/11/2023»)
+    for (const re of L)
+      for (const x of pairs(lines, re, acceptDate)) if ((kind.type !== 'contratto' || lines[x.li].text.length < 60) && !elenco(lines, x.li)) cands.push(x);
     // estratto conto: la fine del periodo
     if (kind.type === 'estratto')
       lines.slice(0, 40).forEach((Ln, li) => {
@@ -505,19 +529,23 @@ export const DocFields = (() => {
     // «n. 145 del 12/03/2026», «… DEL 03/10/2026», «Carini, 18/09/2026», «al 30/09/2026»
     const top = lines.slice(0, 40);
     top.forEach((Ln, li) => {
-      let m = /\b(?:nr\.?|numero|n°|n\.?(?![a-z]))\s*[\w\/\-.]+\s+(?:del|dd\.?|in\s+data)\s+(.{6,22})/i.exec(Ln.text);
+      let m = /\b(?:nr\.?|numero|n°|n\.?(?![a-z]))\s*(?:[A-Z]{1,4}\s)?[\w\/\-.]+\s+(?:del|dd\.?|in\s+data)\s+(.{6,22})/i.exec(Ln.text);
       // «… della fattura n. 88 del …» in una lettera, «DDT n. 101 del …» in una fattura: è un altro documento citato
       const cited =
         m &&
         (() => {
           const before = Ln.text.slice(0, m.index).toLowerCase();
           const w =
-            /(fattura|nota\s+di\s+credito|ddt|documento\s+di\s+trasporto|ordine|contratto|delibera(?:zione)?|determina(?:zione)?|preventivo|offerta|ricevuta|protocollo|prot\.?|verbale|ordinanza|decreto|mandato)\s*$/.exec(
+            /(fattura|parcella|bolletta|nota\s+di\s+credito|ddt|documento\s+di\s+trasporto|ordine|contratto|delibera(?:zione)?|determina(?:zione)?|preventivo|offerta|ricevuta|protocollo|prot\.?|rep(?:ertorio|\.)?|verbale|ordinanza|decreto|mandato)\s*$/.exec(
               before.trim(),
             );
+          // in un contratto «n. 98 del 9 maggio 2022» senza altro è quasi sempre una delibera o un decreto
+          if (!w && kind.type === 'contratto') return !/^\s*contratto\b/i.test(before);
           if (!w) return /\b(?:rif\.?|riferimento|storno|relativ[oa]|oggetto)\b/.test(before);
           const ty = {
             fattura: 'fattura',
+            parcella: 'fattura',
+            bolletta: 'fattura',
             'nota di credito': 'notacredito',
             delibera: 'delibera',
             deliberazione: 'delibera',
@@ -534,7 +562,7 @@ export const DocFields = (() => {
           }[w[1].replace(/\s+/g, ' ')];
           // «Documento di trasporto n. 512 del…» come intestazione è la data del documento stesso
           if (!ty && li < 8 && w.index === 0 && !['fattura', 'notacredito', 'lettera'].includes(kind.type)) return false;
-          return !ty || (kind.type && ty !== kind.type) || /\b(?:rif\.?|riferimento|storno|relativ[oa]|oggetto|sollecito)\b/.test(before);
+          return !ty || (kind.type && ty !== kind.type) || /\b(?:rif\.?|riferimento|storno|relativ[oa]|sollecito)\b/.test(before);
         })();
       if (m && !cited) {
         const d = dateIn(m[1]);
@@ -545,12 +573,27 @@ export const DocFields = (() => {
         const d = dateIn(m[1]);
         if (d && d.at === 0) cands.push({ v: d.iso, score: 2.0, li });
       }
+      // nella riga del titolo: «Fattura n. 214 - Lucca, 08/06/2026»
+      if (!cited && TITOLO[kind.type]?.test(Ln.text)) {
+        const d = dateIn(Ln.text);
+        if (d && !dateIn(Ln.text.slice(d.at + d.len)) && !/scad|entro/i.test(Ln.text)) cands.push({ v: d.iso, score: 2.25, li });
+      }
+      // su una riga sua, sotto il numero: «del 10/02/2026»
+      m = Ln.cells.map(c => /^(?:del|emess[ao]\s+il|in\s+data)\s+(.{6,22})$/i.exec(c.text)).find(Boolean);
+      if (m && dateIn(m[1])?.at === 0) cands.push({ v: dateIn(m[1]).iso, score: 2.3, li });
       m = /\b(?:al|del)\s+(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\s*$/i.exec(Ln.text);
       if (m && /estratto|conto|saldo|situazione/i.test(Ln.text)) {
         const d = dateIn(m[1]);
         if (d) cands.push({ v: d.iso, score: 2.4, li });
       }
     });
+    // una sola data da sola su una riga in alto («n. 22/2026» e sotto «29 giugno 2026»): è quella del documento
+    if (kind.type === 'fattura' && !cands.length) {
+      const sole = top.flatMap((Ln, li) =>
+        Ln.cells.flatMap(c => (dateIn(c.text)?.at === 0 && dateIn(c.text).len === c.text.trim().length ? [{ v: dateIn(c.text).iso, li }] : [])),
+      );
+      if (new Set(sole.map(x => x.v)).size === 1 && !/scad|entro/i.test(lines[Math.max(0, sole[0].li - 1)].text)) cands.push({ ...sole[0], score: 1.95 });
+    }
     {
       const dd = deedDate(
         lines
@@ -572,7 +615,10 @@ export const DocFields = (() => {
       }
     });
     const ok = cands.filter(c => !bad.has(c.v) || c.score >= 2.9).sort((a, b) => b.score - a.score || a.li - b.li);
-    if (ok.length) return ok[0].v;
+    if (ok.length) {
+      if (netto(ok, 1.9)) sicuri.add('date');
+      return ok[0].v;
+    }
     // senza un'etichetta la data è una supposizione: vale solo per i documenti contabili e gli atti, quando nel testo è la
     // sola o è scritta come «del 12/03/2026», «lì 12/03/2026»
     if (!['fattura', 'notacredito', 'preventivo', 'ricevuta', 'mandato', 'determina', 'delibera', 'ordinanza', 'decreto'].includes(kind.type)) return null;
@@ -584,18 +630,18 @@ export const DocFields = (() => {
     return k && !bad.has(k) && certa ? k : null;
   }
 
-  function docNumber(lines, kind, text) {
+  function docNumber(lines, kind, text, sicuri) {
     const t = kind.type;
     const head = {
       fattura:
-        /(?:^|\b)(?:(?:fattura|fatt\.|ft\.)(?:\s+(?:elettronica|immediata|differita|accompagnatoria))?\s*(?:nr\.?|n°|num(?:ero)?\.?|n\.?(?![a-z])|#)|n\.?\s*fattura|numero\s+(?:documento|fattura)|n\.?\s*documento|documento\s+n\.?|invoice\s+(?:no\.?|number|#|n\.?)|nr\.)\s*:?/gi,
+        /(?:^|\b)(?:(?:fattura|bolletta|parcella|notula|fatt\.|ft\.)(?:\s+(?:elettronica|immediata|differita|accompagnatoria|commerciale|semplificata|riepilogativa|sanitaria|(?:di|in)\s+(?:acconto|saldo|vendita|cortesia|anticipo)))?\s*(?:nr\.?|n°|num(?:ero)?\.?|n\.?(?![a-z])|#)|n\.?\s*fattura|numero\s+(?:documento|fattura|bolletta)|n\.?\s*(?:documento|bolletta)|documento\s+n\.?|^(?:fattura|parcella|bolletta)(?=\s+(?:[A-Z]{1,4}[\/\-]?)?\d[\w\/\-]*\s+del\b)|invoice\s+(?:no\.?|number|#|n\.?)|nr\.|^fattura(?=\s*:\s*[A-Z\d\/-]*\d))\s*:?/gi,
       notacredito: /(?:^|\b)(?:nota\s+di\s+credito\s*(?:n\.?|nr\.?|n°|num(?:ero)?\.?)|numero\s+documento)\s*:?/gi,
       preventivo: /(?:^|\b)(?:preventivo|offerta)\s*(?:n\.?|nr\.?|n°|num(?:ero)?\.?)\s*:?/gi,
       ricevuta: /(?:^|\b)(?:ricevuta|quietanza)(?:\s+di\s+pagamento|\s+fiscale)?\s*(?:nr\.?|n°|n\.?(?![a-z]))\s*:?/gi,
       determina: /(?:^|\b)(?:determin(?:a|azione)(?:\s+(?:dirigenziale|sindacale|del\s+responsabile))?\s*(?:nr\.?|n°|numero|n\.?(?![a-z])))\s*:?/gi,
       delibera: /(?:^|\b)(?:deliberazione|delibera|verbale\s+di\s+deliberazione)[^\n]{0,60}?(?:nr\.?|n°|n\.?(?![a-z]))\s*:?|^n\.\s*(?=\d)/gi,
       mandato: /(?:^|\b)(?:mandato(?:\s+di\s+pagamento)?\s*(?:nr\.?|n°|n\.?(?![a-z]))|n\.?\s*mandato)\s*:?/gi,
-      contratto: /(?:^|\b)(?:rep(?:ertorio)?\.?\s*(?:nr\.?|n°|n\.?(?![a-z]))|contratto\s*(?:n\.?|nr\.?))\s*:?/gi,
+      contratto: /(?:^|\b)(?:rep(?:ertorio)?\.?\s*(?:nr\.?|n°|n\.?(?![a-z]))|contratto\s*(?:n\.?|nr\.?)|numero\s+(?:del\s+)?contratto)\s*:?/gi,
       durc: /(?:^|\b)numero\s+protocollo\s*:?/gi,
       cartella: /(?:^|\b)(?:cartella(?:\s+di\s+pagamento)?\s*(?:nr\.?|n°|n\.?(?![a-z]))|numero\s+cartella)\s*:?/gi,
       bando: /(?:^|\b)prot(?:ocollo)?\.?\s*(?:gen\.?\s*)?(?:nr\.?|n°|n\.?(?![a-z]))\s*:?/gi,
@@ -608,8 +654,18 @@ export const DocFields = (() => {
     if (head) for (const x of pairs(lines, head, acceptNumber)) cands.push(x);
     // la colonna «Numero» / «Numero documento» / «N.» in una testata a tabella
     if (!cands.length && ['fattura', 'notacredito', 'preventivo', 'ricevuta'].includes(t))
-      for (const x of pairs(lines, /^(?:numero|n\.|n°|nr\.?)(?:\s*:|$)/gi, acceptNumber)) cands.push({ ...x, score: x.score - 0.5 });
-    if (cands.length) return cands[0].v;
+      for (const x of pairs(lines, /^(?:numero|n\.|n°|nr\.?)(?:\s*:|$|\s(?=\S*\d\S*$))/gi, acceptNumber)) cands.push({ ...x, score: x.score - 0.5 });
+    // in una tabella: «Fattura» e sotto «n. 2026-0733»
+    if (!cands.length && t === 'fattura') {
+      const dopoN = x => (/^\s*(?:n\.|nr\.?|n°)/i.test(x) ? numberIn(x.replace(/^\s*(?:nr?[.°]*)\s*/i, '')) : null);
+      for (const x of pairs(lines, /^fattura\s*:?$/gi, dopoN)) cands.push(x);
+      // «Fattura | CC/26/10044» in due caselle della stessa riga
+      if (!cands.length) for (const x of pairs(lines, /^fattura\s*:?$/gi, acceptNumber, { right: 1, below: 0 })) cands.push(x);
+    }
+    if (cands.length) {
+      if (netto(cands, 1.3)) sicuri.add('number');
+      return cands[0].v;
+    }
     return kind.number || null;
   }
 
@@ -620,12 +676,12 @@ export const DocFields = (() => {
   const ENTE =
     /^(?:comune|citt[àa]|provincia|regione|libero\s+consorzio|azienda|asp|asl|universit[àa]|ministero|agenzia|camera\s+di\s+commercio|tribunale|corte|t\.?a\.?r\.?|inps|inail|istituto|banca|ente)\b/i;
   const NOT_NAME =
-    /^(?:fattura|invoice|nota\s+di\s+credito|preventivo|documento|pagina|page|data|totale|spett|cliente|destinatario|oggetto|mod(?:ello)?|cedolino|ricevuta|determin|delibera|verbale|contratto|avviso|cartella|estratto|visura|durc|f24|settore|servizio|ufficio|registro|n\.|prot|rep\.|contribuente|delega|sezione|codice|intestatario|riepilog|modalit|descrizione|quantit|importo|prezzo|lettera|attestat|certificat|polizza|scrittura|accordo|condizioni|richiesta|domanda|dichiarazion|procura|regolamento|bolletta|relazione|premess|art\.)/i;
+    /^(?:ditta$|fattura|invoice|nota\s+di\s+credito|preventivo|documento|pagina|page|data|totale|spett|cliente|destinatario|oggetto|mod(?:ello)?|cedolino|ricevuta|determin|delibera|verbale|contratto|accordo|incarico|avviso|cartella|estratto|visura|durc|f24|settore|servizio|ufficio|registro|n\.|prot|rep\.|contribuente|cup\b|cig\b|ordine|rif\b|delega|sezione|codice|intestatario|riepilog|modalit|descrizione|quantit|importo|prezzo|destinazione|luogo|consegna|indirizzo|lettera|attestat|certificat|polizza|scrittura|condizioni|richiesta|domanda|dichiarazion|procura|regolamento|bolletta|relazione|premess|art\.)/i;
   const tidy = s =>
     s
       .replace(/\s+/g, ' ')
       .replace(
-        /^(?:spett\.?\s?le|spettabile|egr\.?(?:egio)?|gent\.?(?:ile)?|sig\.?(?:ra|nor[ae]?)?\.?|ditta|alla\s+cortese\s+attenzione\s+(?:di|del(?:la)?)|c\.a\.)\s+/i,
+        /^(?:spett\.?\s?le|spettabile|spett\.?li|egr\.?(?:egio)?|gent\.?(?:ile)?|sig\.?(?:ra|nor[ae]?)?\.?|ditta|alla\s+cortese\s+attenzione\s+(?:di|del(?:la)?)|c\.a\.)\s+/i,
         '',
       )
       .replace(/[\s,;:–-]+$/, '')
@@ -640,13 +696,13 @@ export const DocFields = (() => {
           .replace(/\b(Di|Del|Della|Degli|Delle|Dell'|Ed|E|Per|Il|La)\b/g, w => w.toLowerCase())
       : s;
   const ADDR =
-    /^(?:via|viale|v\.le|piazza|p\.zza|corso|c\.so|largo|contrada|c\.da|vicolo|strada|lungomare|località|loc\.)\s|\b(?:via|viale|piazza|corso|c\.so|p\.zza|largo|contrada|c\.da|lungomare)\s+[^\d,]{2,40}\s\d{1,4}\b/i;
+    /^(?:via|viale|v\.le|piazza|p\.zza|corso|c\.so|largo|contrada|c\.da|vicolo|vico|strada|lungomare|località|loc\.|salita|calle|borgo|frazione|fraz\.|rione|zona\s+(?:industriale|artigianale))\s|\b(?:via|viale|piazza|corso|c\.so|p\.zza|largo|contrada|c\.da|lungomare)\s+[^\d,]{2,40}\s\d{1,4}\b/i;
   const looksName = s =>
     s &&
     s.length >= 3 &&
     !NOT_NAME.test(s) &&
-    (!ADDR.test(s) || /^condominio\b/i.test(s)) &&
-    !/:\s*$/.test(s) &&
+    (!ADDR.test(s) || /^condominio\s/i.test(s)) &&
+    !/:\s*$|^[\wÀ-ÿ. ]{1,24}:\s*\S/.test(s) &&
     !/\d{4,}|@|https?:|www\.|\d[.,]\d{2}\b|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\b(?:tel|fax|cap|euro|eur)\b/i.test(s) &&
     /[A-Za-zÀ-ÿ]{3}/.test(s);
   // un nome proprio, non un pezzo di frase: comincia con la maiuscola, è corto, non ha verbi né parole comuni in fila
@@ -702,15 +758,28 @@ export const DocFields = (() => {
       }
       return null;
     };
+    // il foglio del ministero: «Dati del cedente / prestatore», poi «Denominazione: X» o «Nome: X», «Cognome: Y»
+    const inSezione = re => {
+      const da = lines.findIndex(L => re.test(L.text));
+      if (da < 0) return null;
+      const fino = lines.findIndex((L, i) => i > da && /^dati\s/i.test(L.text)),
+        qui = lines.slice(da + 1, fino < 0 ? da + 12 : Math.min(fino, da + 12)).map(L => L.text),
+        uno = e => qui.map(x => e.exec(x)?.[1].trim()).find(Boolean);
+      return uno(/^denominazione\s*:\s*(.+)$/i) || [uno(/^nome\s*:\s*(.+)$/i), uno(/^cognome\s*:\s*(.+)$/i)].filter(Boolean).join(' ') || null;
+    };
+    const sicuri = [];
     const ced = colOf(/^cedente\s*\/?\s*prestatore|^fornitore\b/i),
       ces = colOf(/^cessionario\s*\/?\s*committente|^cliente\s*\(|^committente\b/i);
     if (ced) issuer = inColumn(ced, /^(?:denominazione|ragione\s+sociale|cognome\s+nome|nome\s+e\s+cognome)\s*:?\s*/i);
     if (ces) recipient = inColumn(ces, /^(?:denominazione|ragione\s+sociale|cognome\s+nome|nome\s+e\s+cognome)\s*:?\s*/i);
+    issuer ||= inSezione(/^dati\s+del\s+cedente/i);
+    recipient ||= inSezione(/^dati\s+del\s+cessionario/i);
     // l'ente o la ditta indicati come tali
     if (!issuer)
       issuer = valueAfter(
-        /(?:^|\b)(?:ente\s+creditore|ente\s+emittente|emittente|mittente|fornitore|venditore|prestatore)(?![\wÀ-ÿ])\s*:?/gi,
-        v => nomeProprio(v) && !/^(?:\(|fornitore\b)/i.test(v),
+        /(?:^|\b)(?:ente\s+creditore|ente\s+emittente|emittente|mittente(?!\s*\/)|fornitore|venditore|venduto\s+da|prestatore)(?![\wÀ-ÿ])\s*:?/gi,
+        // in una fattura «Venditore: Pace» è la persona che ha seguito la vendita
+        v => nomeProprio(v) && !/^(?:\(|fornitore\b)/i.test(v) && (!['fattura', 'notacredito'].includes(t) || FORMS.test(v) || ENTE.test(v)),
         { below: 1, right: 2 },
       );
     // DURC, visura: il soggetto è la «Denominazione / ragione sociale»
@@ -742,6 +811,54 @@ export const DocFields = (() => {
       }
     // visura catastale: la rilascia l'Agenzia delle Entrate; il comune è quello degli immobili
     if (t === 'visuracat') issuer = /agenzia\s+delle\s+entrate/i.test(text) ? 'Agenzia delle Entrate' : null;
+    if (issuer) sicuri.push('issuer');
+    // «Alfa S.p.A. Sede legale: Via del Commercio 1» sulla stessa riga
+    const senzaSede = x => x.replace(/[\s,–-]+(?:sede\s+(?:legale|operativa|amministrativa)|(?:via|viale|piazza|corso)\s+[A-ZÀ-Ý]).*$/i, '');
+    // fatture: il nome più in evidenza in alto (carattere più grande), che non sia il titolo del documento
+    if (!issuer && ['fattura', 'notacredito'].includes(t)) {
+      // un nome con la sua partita IVA poco sotto
+      const conPiva = (L, c) => {
+        const li = first.indexOf(L);
+        return first
+          .slice(li + 1, li + 7)
+          .some(x =>
+            x.cells.some(
+              d =>
+                (Math.abs(d.x0 - c.x0) < c.size || Math.abs(d.x0 + d.x1 - c.x0 - c.x1) < c.size) &&
+                /\bp(?:art(?:ita)?)?\.?\s?(?:iva|i\.)|\bc\.?f\.|codice\s+fiscale/i.test(d.text),
+            ),
+          );
+      };
+      const largo = Math.max(...first.flatMap(L => L.cells.map(c => c.x1))),
+        top = first.slice(0, 14).filter(L => L.y < (first[0]?.y || 0) + 260);
+      const cand = top
+        .flatMap(L => L.cells.map(c => ({ c, L })))
+        .filter(({ c }) => looksName(tidy(senzaSede(c.text))) && !/^(?:spett|egr|gent|al\s|alla\s|ai\s|cliente|destinatario|intestat|bill\s+to)/i.test(c.text))
+        .map(({ c, L }) => ({
+          v: tidy(senzaSede(c.text)),
+          size: c.size,
+          y: L.y,
+          L,
+          c,
+          piva: conPiva(L, c),
+          destra: c.x0 > largo * 0.5,
+          form: FORMS.test(c.text) || ENTE.test(c.text),
+        }));
+      // a parità di carattere chi scrive sta a sinistra, il destinatario a destra
+      cand.sort(
+        (a, b) => (Math.abs(b.size - a.size) > 0.05 * a.size ? b.size - a.size : 0) || a.destra - b.destra || b.piva - a.piva || b.form - a.form || a.y - b.y,
+      );
+      if (cand.length && cand[0].size >= 0.95 * (cand[cand.length - 1].size || 0)) issuer = titleCase(cand[0].v.split(/\s+[-–]\s+/)[0]);
+      // in evidenza davvero, o è lo stesso che si trova nel testo
+      const medio = first.map(L => L.size).sort((a, b) => a - b)[first.length >> 1] || 0;
+      if (
+        issuer &&
+        ((cand[0].piva && !cand[0].destra && first.indexOf(cand[0].L) < 3) ||
+          cand[0].size > medio * 1.15 ||
+          (kind.party && cand[0].v.toLowerCase().startsWith(kind.party.toLowerCase())))
+      )
+        sicuri.push('issuer');
+    }
     // altrimenti: l'intestazione. Il nome più in evidenza in alto vale solo se ha la forma di una ditta, di un ente o di uno
     // studio, o se sotto ci sono il suo indirizzo o la partita IVA: un titolo o una frase non sono chi emette
     if (!issuer && !['estratto', 'visuracat'].includes(t) && !(t === 'contratto' && !first.slice(0, 3).some(L => FORMS.test(L.text) || ORG.test(L.text)))) {
@@ -776,10 +893,11 @@ export const DocFields = (() => {
       first.slice(0, 5).some(L => L.text.toLowerCase().startsWith(kind.party.toLowerCase()))
     )
       issuer = kind.party;
+    if (recipient) sicuri.push('recipient');
     // il destinatario: dopo «Spett.le», «Cliente», «Destinatario», «Intestata a», «Bill to», «Beneficiario», «Dipendente», «Intestatario», «Al …»
     if (!recipient) {
       const R =
-        /(?:^|\b)(?:spett(?:\.?\s?le|abile)|cliente|destinatario(?:\s+(?:dell['’]\s?avviso|avviso|del\s+pagamento))?|intestat[ao]\s+a|intestatario(?:\s+(?:fattura|documento|del\s+documento|della\s+fattura))?|titolare|bill\s+to|(?:all['’]\s?|alla\s+)?(?:c\.\s?a\.|cortese\s+attenzione|att(?:\.ne|enzione))(?:\s+(?:di|del(?:la|l['’])?|dei))?|(?:ricevut[oa]|versat[oa]|pagat[oa])\s+da(?:l(?:la|l['’]|lo)?)?(?:\s+sig\.?(?:ra|nor[ae]?)?\.?)?|sold\s+to|beneficiario|dipendente|^al(?:la|l['’]|le|lo|i)?(?=\s+[A-ZÀ-Ý"«])|egr(?:\.|egio)?\s+(?:sig\.?(?:ra|nor[ae]?)?\.?|dott\.?(?:ssa)?|avv\.?)?|gent(?:\.|ile)?\s+(?:sig\.?(?:ra)?\.?|dott\.?(?:ssa)?)?|cessionario(?:\s*\/\s*committente)?)\b\.?\s*:?/gi;
+        /(?:^|\b)(?:(?:gentile|egregio|spett(?:\.?\s?le|abile))\s+client[ei]|spett(?:\.?\s?l[ei]|abil[ei])?(?:\.?\s+ditta)?|indirizzo\s+di\s+fatturazione|dati\s+(?:di\s+|per\s+la\s+)?fatturazione|fatturat[oa]\s+a|(?<!\b(?:cod(?:ice|\.)|num(?:ero|\.)|n\.|servizio)\s*)cliente(?:\s*\/\s*[a-zà-ù]+)?|paziente|proprietario|assistit[oa]|destinatario(?:\s+(?:dell['’]\s?avviso|avviso|del\s+pagamento))?|intestat[ao]\s+a|intestatario(?:\s+(?:fattura|documento|del\s+documento|della\s+fattura))?|titolare|bill(?:ed)?\s+to|^(?:a|per)(?=\s*:)|(?:all['’]\s?|alla\s+)?(?:c\.\s?a\.|cortese\s+attenzione|att(?:\.ne|enzione))(?:\s+(?:di|del(?:la|l['’])?|dei))?|(?:ricevut[oa]|versat[oa]|pagat[oa])\s+da(?:l(?:la|l['’]|lo)?)?(?:\s+sig\.?(?:ra|nor[ae]?)?\.?)?|sold\s+to|beneficiario|dipendente|^al(?:la|l['’]|le|lo|i)?(?=\s+[A-ZÀ-Ý"«])|egr(?:\.|egio)?\s+(?:sig\.?(?:ra|nor[ae]?)?\.?|dott\.?(?:ssa)?|avv\.?)?|gent(?:\.|ile|\.?\s?m[oa])?\s+(?:sig\.?(?:\s?ra|nor[ae]?)?\.?|dott\.?(?:ssa)?)?|cessionario(?:\s*\/\s*committente)?)\b\.?\s*:?/gi;
       const acc = s => {
         if (/:\s*$/.test(s.trim()) || /^\s*\(/.test(s)) return null;
         let v = tidy(
@@ -787,6 +905,7 @@ export const DocFields = (() => {
             .replace(/^\s*[:\-]?\s*/, '')
             .replace(/\s*[,(-]\s*(?:c\.?\s?f\.?|p\.?\s?iva|cod\.?\s?fisc|vat|partita|matricola)[\s\S]*$/i, '')
             .replace(/\s*,\s*(?:IT)?[A-Z0-9]{11,16}\s*$/i, '')
+            .replace(/\s*(?:,|\s-)\s*(?:via|viale|piazza|corso|largo|vicolo|strada)\s[\s\S]*$/i, '')
             .replace(/\s+(?:matricola|c\.?f\.?)\b[\s\S]*$/i, ''),
         );
         if (!nomeProprio(v) || v.length > 70) return null;
@@ -796,7 +915,33 @@ export const DocFields = (() => {
       const p = pairs(lines, R, acc, { right: 2, below: 2 }).filter(x => x.where !== 'sotto' || !elenco(lines, x.li));
       // escluso chi emette
       const pick = (t === 'estratto' ? p.filter(x => /intestat|titolare/i.test(x.label)) : p).find(x => !issuer || x.v.toLowerCase() !== issuer.toLowerCase());
-      if (pick) recipient = pick.v;
+      if (pick) {
+        recipient = pick.v;
+        if (!p.some(x => x.score >= pick.score - 0.05 && ![recipient, issuer].some(y => y && y.toLowerCase() === x.v.toLowerCase()))) sicuri.push('recipient');
+      }
+    }
+    // senza un'etichetta: il nome sopra un indirizzo, come sulla finestra della busta
+    if (!recipient && ['fattura', 'notacredito'].includes(t)) {
+      const sopra = [];
+      first.forEach((L, li) => {
+        for (const c of L.cells) {
+          // a filo a sinistra, o a destra se l'indirizzo è allineato al margine destro
+          const insieme = d => Math.abs(d.x0 - c.x0) < c.size || Math.abs(d.x1 - c.x1) < c.size * 0.5,
+            giu = first
+              .slice(li + 1, li + 8)
+              .map(x => x.cells.find(insieme)?.text)
+              .filter(Boolean),
+            sotto = k => giu[k - 1] || '',
+            v = tidy(c.text);
+          if (!looksName(v) || !ADDR.test(sotto(1)) || !/^(?:I-)?\d{5}\s+[A-ZÀ-Ý]/i.test(sotto(2))) continue;
+          const titolo = li && first[li - 1].cells.find(insieme)?.text;
+          if (/consegna|spedizione|destinazione|fornitura/i.test(titolo || '') || (issuer && v.toLowerCase().startsWith(issuer.toLowerCase().slice(0, 12))))
+            continue;
+          sopra.push(v);
+        }
+      });
+      if (sopra.length) recipient = sopra[0];
+      if (sopra.length === 1 && sicuri.includes('issuer')) sicuri.push('recipient');
     }
     // atti: la ditta/beneficiario nominata nel testo
     if (!recipient && ['contratto', 'mandato'].includes(t)) {
@@ -806,7 +951,7 @@ export const DocFields = (() => {
       if (m) recipient = tidy(m[1]);
     }
     if (recipient && /^al\s+comune|^alla\s+regione/i.test(recipient)) recipient = recipient.replace(/^al(?:la)?\s+/i, '');
-    return { issuer: issuer ? titleCase(issuer) : null, recipient: recipient ? titleCase(recipient) : null };
+    return { issuer: issuer ? titleCase(issuer) : null, recipient: recipient ? titleCase(recipient) : null, sicuri };
   }
   return { layout, analyze, pairs, amountOf, dateIn, numberIn, itemsFromPdf };
 })();

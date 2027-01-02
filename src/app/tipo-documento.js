@@ -21,9 +21,11 @@ export const DocKind = (() => {
       'una',
       [
         /^\s*invoice\b|\binvoice\s+(?:no\.?|number|date)\b/im,
-        /\bfattura\s*(?:n\.?|nr\.?|num(?:ero)?\.?)\s*[:°]?\s*\w/i,
+        /\bfattura\s*(?:di\s+\w+\s*)?(?:n\.?|nr\.?|num(?:ero)?\.?)\s*[:°]?\s*\w/i,
         /\bimponibile\b/i,
-        /\btotale\s+(?:documento|fattura)\b/i,
+        /\btotale\s+(?:documento|fattura|bolletta)\b/i,
+        /\bnumero\s+bolletta\b|\bbolletta\s+(?:dell['’]\s?|del\s+|della\s+)?(?:gas|luce|acqua|energia|idrica|telefon)/i,
+        /\b(?:bolletta|parcella)\s*(?:n\.?|nr\.?|num(?:ero)?\.?)\s*[:°]?\s*\w/i,
         /\bfattura\s+(?:elettronica|immediata|differita)\b/i,
         /\bcedente\s*\/?\s*prestatore\b/i,
       ],
@@ -41,7 +43,8 @@ export const DocKind = (() => {
       'preventivo',
       'preventivo',
       'un',
-      [/\bpreventivo\s*(?:n\.?|nr\.?|num)/i, /\boffert[ao]\s+(?:economica|n\.?)/i],
+      // («Rif. preventivo n. 210»: il documento è un altro)
+      [/(?<!\b(?:rif\.?|riferimento|come\s+da|vostro|vs\.?|ns\.?)\s*)\bpreventivo\s*(?:n\.?|nr\.?|num)/i, /\boffert[ao]\s+(?:economica|n\.?)/i],
       [/\bpreventivo\b/i, /\bvalidit[àa]\s+(?:dell'?\s*offerta|del\s+preventivo)/i],
     ],
     ['ricevuta', 'ricevuta', 'una', [/\bricevuta\s+(?:di\s+pagamento|n\.?|fiscale)/i, /\bquietanza\b/i], [/\bricevut[ao]\b/i, /\bpagat[oa]\b/i]],
@@ -148,9 +151,13 @@ export const DocKind = (() => {
       'contratto',
       'un',
       [
-        /\bcontratto\s+(?:preliminare\b|di\b|n\.?\b|per\b)|\baccordo\s+(?:di|quadro)\b|\bscrittura\s+privata\b|\bcondizioni\s+generali\b/i,
+        /\bcontratto\s+(?:preliminare\b|di\b|n\.?\b|per\b)|\baccordo\s+quadro\b|\bcondizioni\s+generali\b/i,
         /\b(?:tra|fra)\s+(?:le\s+parti|il\s+sig|la\s+societ[àa])[\s\S]{0,300}\b(?:premesso|si\s+conviene|si\s+stipula)\b/i,
         /\bsi\s+(?:conviene\s+e\s+si\s+stipula|conviene\s+quanto\s+segue)\b/i,
+        /\b(?:accordo\s+di\s+(?!programma)|incarico\s+(?:di\s+mediazione|professionale)|scrittura\s+privata)/i,
+        /^\s*oggetto\s*:\s*(?:contratto|(?:lettera\s+(?:di|d['’])\s*)?(?:incarico|assunzione))\b/im,
+        // le due parti, ciascuna col suo ruolo
+        /\b(?:di|nel|in)\s+seguito\b[\s\S]{20,900}\b(?:di|nel|in)\s+seguito\b/i,
       ],
       [/\bcontratto\b/i, /\bart\.\s*1\b/i, /\bclausol[ae]\b/i],
     ],

@@ -1,0 +1,1186 @@
+{
+ "fattura-studio": {
+  "tipo": "fattura",
+  "emesso": "Studio Tecnico Marini",
+  "cliente": "Edil Nord S.r.l.",
+  "numero": "12/2026",
+  "data": "2026-03-04",
+  "importo": 1522.56
+ },
+ "fattura-tabella": {
+  "tipo": "fattura",
+  "emesso": "Ferramenta Lombarda S.p.A.",
+  "cliente": "Officina Riva di Riva Paolo",
+  "numero": "FV-004512",
+  "data": "2026-09-15",
+  "importo": 366
+ },
+ "fattura-elettronica": {
+  "tipo": "fattura",
+  "emesso": "Verde Pulito Soc. Coop.",
+  "cliente": "Condominio Aurora",
+  "numero": "2026/318",
+  "data": "2026-06-30",
+  "importo": 976
+ },
+ "fattura-forfettario": {
+  "tipo": "fattura",
+  "emesso": "Giulia Serra",
+  "cliente": "Teatro Minimo APS",
+  "numero": "7",
+  "data": "2026-11-02",
+  "importo": 652
+ },
+ "fattura-avvocato": {
+  "tipo": "fattura",
+  "emesso": "Lorenzo Greco",
+  "cliente": "Maria Fontana",
+  "numero": "33/A",
+  "data": "2026-05-21",
+  "importo": 1268.8
+ },
+ "bolletta-luce": {
+  "tipo": "fattura",
+  "emesso": "Lumen Energia S.p.A.",
+  "cliente": "Paolo Ricci",
+  "numero": "4426118877",
+  "data": "2026-02-10",
+  "importo": 87.45
+ },
+ "nota-di-credito": {
+  "tipo": "notacredito",
+  "emesso": "Ferramenta Lombarda S.p.A.",
+  "cliente": "Officina Riva di Riva Paolo",
+  "numero": "NC-88",
+  "data": "2026-10-01",
+  "importo": 61
+ },
+ "fattura-senza-numero": {
+  "tipo": "fattura",
+  "emesso": "Tipografia Bassi S.n.c.",
+  "cliente": "Libreria Zenit",
+  "numero": null,
+  "data": "2026-04-18",
+  "importo": 244
+ },
+ "contratto-pulizie": {
+  "tipo": "contratto",
+  "emesso": "Verde Pulito Soc. Coop.",
+  "cliente": "Farmacia Bellini S.a.s.",
+  "numero": "21/2026",
+  "data": "2026-01-12",
+  "importo": 9600
+ },
+ "contratto-locazione": {
+  "tipo": "contratto",
+  "emesso": "Franco Testa",
+  "cliente": "Irene Costa",
+  "numero": null,
+  "data": "2026-08-28",
+  "importo": 7800
+ },
+ "contratto-consulenza": {
+  "tipo": "contratto",
+  "emesso": "Elena Vitali",
+  "cliente": "Nuova Meccanica S.r.l.",
+  "numero": null,
+  "data": "2026-09-07",
+  "importo": 15000
+ },
+ "contratto-fornitura": {
+  "tipo": "contratto",
+  "emesso": "Cantina Poggio Alto S.r.l.",
+  "cliente": "Ristoranti Uniti S.p.A.",
+  "numero": "2026-0077",
+  "data": "2026-02-02",
+  "importo": 48000
+ },
+ "v-fattura-hotel": {
+  "tipo": "fattura",
+  "emesso": "Hotel Miramare S.r.l.",
+  "cliente": "Sartori Trasporti S.r.l.",
+  "numero": "0458",
+  "data": "2026-07-19",
+  "importo": 418
+ },
+ "v-fattura-due-indirizzi": {
+  "tipo": "fattura",
+  "emesso": "Arredi Conti S.p.A.",
+  "cliente": "Scuola Primavera Cooperativa Sociale",
+  "numero": "1189/E",
+  "data": "2026-10-22",
+  "importo": 5978
+ },
+ "v-fattura-inglese": {
+  "tipo": "fattura",
+  "emesso": "Northlight Software Ltd",
+  "cliente": "Studio Bianco S.r.l.",
+  "numero": "INV-20931",
+  "data": "2026-03-31",
+  "importo": 240
+ },
+ "v-fattura-dentista": {
+  "tipo": "fattura",
+  "emesso": "Chiara Lombardi",
+  "cliente": "Tommaso Ferri",
+  "numero": "214",
+  "data": "2026-06-08",
+  "importo": 182
+ },
+ "v-fattura-comune": {
+  "tipo": "fattura",
+  "emesso": "Giardini & Parchi S.n.c. di Moro Luca",
+  "cliente": "Comune di Fabriano",
+  "numero": "FPA 4/26",
+  "data": "2026-05-05",
+  "importo": 3050
+ },
+ "v-fattura-due-pagine": {
+  "tipo": "fattura",
+  "emesso": "Elettroforniture Ponte S.r.l.",
+  "cliente": "Impianti Galli S.a.s.",
+  "numero": "3320",
+  "data": "2026-12-04",
+  "importo": 2074
+ },
+ "v-bolletta-telefono": {
+  "tipo": "fattura",
+  "emesso": "Telvia Italia S.p.A.",
+  "cliente": "Bar Centrale di Nardi Ugo",
+  "numero": "8T00917264",
+  "data": "2026-08-14",
+  "importo": 54.9
+ },
+ "v-fattura-minima": {
+  "tipo": "fattura",
+  "emesso": "Piero Anselmi",
+  "cliente": "Galleria Ottagono S.r.l.",
+  "numero": "2",
+  "data": "2026-01-29",
+  "importo": 1200
+ },
+ "v-contratto-appalto": {
+  "tipo": "contratto",
+  "emesso": "Costruzioni Ferrara S.r.l.",
+  "cliente": "Condominio Le Rondini",
+  "numero": null,
+  "data": "2026-04-14",
+  "importo": 86500
+ },
+ "v-contratto-incarico": {
+  "tipo": "contratto",
+  "emesso": "Davide Orsini",
+  "cliente": "Serena Mancini",
+  "numero": null,
+  "data": "2026-11-11",
+  "importo": 6400
+ },
+ "v-contratto-comodato": {
+  "tipo": "contratto",
+  "emesso": "Bruno Salis",
+  "cliente": "Associazione Musicale Accordi",
+  "numero": null,
+  "data": "2026-03-02",
+  "importo": null
+ },
+ "v-contratto-noleggio": {
+  "tipo": "contratto",
+  "emesso": "Autoservizi Lario S.r.l.",
+  "cliente": "Medical Point S.r.l.",
+  "numero": "NL-5528",
+  "data": "2026-09-25",
+  "importo": 540
+ },
+ "v-contratto-vendita": {
+  "tipo": "contratto",
+  "emesso": "Luciano Gatti",
+  "cliente": "Federica Donati",
+  "numero": null,
+  "data": "2026-02-20",
+  "importo": 185000
+ },
+ "v-contratto-manutenzione": {
+  "tipo": "contratto",
+  "emesso": "Ascensori Delta S.p.A.",
+  "cliente": "Residenza Il Parco S.r.l.",
+  "numero": "88120",
+  "data": "2026-06-01",
+  "importo": 1980
+ },
+ "v-scansione-fattura": {
+  "tipo": "fattura",
+  "emesso": "Vetreria Artigiana S.r.l.",
+  "cliente": "Pasticceria Dolce Vita",
+  "numero": "61/2026",
+  "data": "2026-02-17",
+  "importo": 732
+ },
+ "v-scansione-contratto": {
+  "tipo": "contratto",
+  "emesso": "Nicola Fabbri",
+  "cliente": "Ottica Visione S.r.l.",
+  "numero": null,
+  "data": "2026-10-05",
+  "importo": 14400
+ },
+ "w-sdi-stile-ministero": {
+  "tipo": "fattura",
+  "emesso": "Pavimenti Serra S.r.l.",
+  "cliente": "Lidia Corsini",
+  "numero": "118/PA",
+  "data": "2026-02-12",
+  "importo": 1342
+ },
+ "w-sdi-tabella": {
+  "tipo": "fattura",
+  "emesso": "Gamma Forniture S.p.A.",
+  "cliente": "Ristorante Il Pozzo S.n.c.",
+  "numero": "V1/2207",
+  "data": "2026-07-31",
+  "importo": 610.5
+ },
+ "w-nuvola": {
+  "tipo": "fattura",
+  "emesso": "Marta Zanin",
+  "cliente": "Birrificio Sant’Elmo S.r.l.",
+  "numero": "37",
+  "data": "2026-11-18",
+  "importo": 976
+ },
+ "w-gestionale": {
+  "tipo": "fattura",
+  "emesso": "Ferramenta Bonomi S.a.s.",
+  "cliente": "Edil Trentini S.r.l.",
+  "numero": "1045",
+  "data": "2026-04-30",
+  "importo": 268.4
+ },
+ "w-bolletta-luce": {
+  "tipo": "fattura",
+  "emesso": "Energia Viva S.p.A.",
+  "cliente": "Giorgio Mantovani",
+  "numero": "2026004417823",
+  "data": "2026-09-08",
+  "importo": 93.17
+ },
+ "w-parcella-avvocato": {
+  "tipo": "fattura",
+  "emesso": "Studio Legale Rinaldi e Associati",
+  "cliente": "Cooperativa Agricola Valdarno",
+  "numero": "09/2026",
+  "data": "2026-03-20",
+  "importo": 2537.6
+ },
+ "w-negozio-online": {
+  "tipo": "fattura",
+  "emesso": "Casa & Colori S.r.l.",
+  "cliente": "Anna Pellegrini",
+  "numero": "IT-26-0099812",
+  "data": "2026-12-15",
+  "importo": 74.97
+ },
+ "w-nota-credito": {
+  "tipo": "notacredito",
+  "emesso": "Tessuti Marchetti S.r.l.",
+  "cliente": "Sartoria Bellini di Bellini Rosa",
+  "numero": "NC 14",
+  "data": "2026-06-03",
+  "importo": 183
+ },
+ "w-acconto": {
+  "tipo": "fattura",
+  "emesso": "Infissi Alpini S.r.l.",
+  "cliente": "Parrocchia di San Lorenzo",
+  "numero": "77/A",
+  "data": "2026-10-06",
+  "importo": 3300
+ },
+ "w-asilo-privato": {
+  "tipo": "fattura",
+  "emesso": "Asilo Nido Le Coccinelle S.c.s.",
+  "cliente": "Stefano Riva",
+  "numero": "302",
+  "data": "2026-01-05",
+  "importo": 452
+ },
+ "w-scansione-idraulico": {
+  "tipo": "fattura",
+  "emesso": "Termoidraulica Basso S.r.l.",
+  "cliente": "Hotel Belvedere S.p.A.",
+  "numero": "219/26",
+  "data": "2026-08-27",
+  "importo": 1464
+ },
+ "w-concessionaria": {
+  "tipo": "fattura",
+  "emesso": "Autosalone Rossetti S.r.l.",
+  "cliente": "Barbieri Irene",
+  "numero": "2026/VN/00188",
+  "data": "2026-05-29",
+  "importo": 21400
+ },
+ "w-appalto-comune": {
+  "tipo": "contratto",
+  "emesso": "Verde Urbano S.r.l.",
+  "cliente": "Comune di Montefiore",
+  "numero": null,
+  "data": "2026-05-18",
+  "importo": 62300
+ },
+ "w-consulenza-marketing": {
+  "tipo": "contratto",
+  "emesso": "Onda Comunicazione S.r.l.",
+  "cliente": "Cantine Torrescura Società Agricola",
+  "numero": "2026-041",
+  "data": "2026-02-02",
+  "importo": 1800
+ },
+ "w-lavoro": {
+  "tipo": "contratto",
+  "emesso": "Kevin Marra",
+  "cliente": "Panificio Spiga S.n.c.",
+  "numero": null,
+  "data": "2026-08-31",
+  "importo": 1520
+ },
+ "w-affitto-studenti": {
+  "tipo": "contratto",
+  "emesso": "Teresa Lodi",
+  "cliente": "Marco Vitali",
+  "numero": null,
+  "data": "2026-09-10",
+  "importo": 3600
+ },
+ "w-licenza-software": {
+  "tipo": "contratto",
+  "emesso": "Logica Nove S.r.l.",
+  "cliente": "Farmacia Centrale Dott. Poli S.a.s.",
+  "numero": "LN/318",
+  "data": "2026-07-07",
+  "importo": 2400
+ },
+ "w-fornitura": {
+  "tipo": "contratto",
+  "emesso": "Caseificio Monte Alto S.c.a.",
+  "cliente": "Supermercati Girasole S.p.A.",
+  "numero": null,
+  "data": "2026-03-12",
+  "importo": 48000
+ },
+ "w-prestazione-occasionale": {
+  "tipo": "contratto",
+  "emesso": "Nadia Fiore",
+  "cliente": "Associazione Culturale Mosaico",
+  "numero": null,
+  "data": "2026-10-19",
+  "importo": 750
+ },
+ "w-scansione-deposito": {
+  "tipo": "contratto",
+  "emesso": "Magazzini Adriatici S.r.l.",
+  "cliente": "Mobilificio Corsi S.r.l.",
+  "numero": null,
+  "data": "2026-11-23",
+  "importo": 9600
+ },
+ "x-fattura-tipografia": {
+  "tipo": "fattura",
+  "emesso": "Tipografia Galilei S.r.l.",
+  "cliente": "Comitato Festa Patronale",
+  "numero": "512",
+  "data": "2026-06-22",
+  "importo": 488
+ },
+ "x-fattura-gas": {
+  "tipo": "fattura",
+  "emesso": "Metano Nord S.r.l.",
+  "cliente": "Condominio Via Larga 12",
+  "numero": "G26-118834",
+  "data": "2026-02-16",
+  "importo": 1204.35
+ },
+ "x-fattura-guida": {
+  "tipo": "fattura",
+  "emesso": "Autoscuola Sprint di Russo Dario",
+  "cliente": "Giada Ferrante",
+  "numero": "81",
+  "data": "2026-03-27",
+  "importo": 350
+ },
+ "x-fattura-officina": {
+  "tipo": "fattura",
+  "emesso": "Officina Meccanica Turchi",
+  "cliente": "Corriere Veloce S.r.l.",
+  "numero": "2026-0733",
+  "data": "2026-10-13",
+  "importo": 719.8
+ },
+ "x-fattura-traduttrice": {
+  "tipo": "fattura",
+  "emesso": "Elena Pozzi",
+  "cliente": "Edizioni Lanterna S.r.l.",
+  "numero": "5/2026",
+  "data": "2026-04-08",
+  "importo": 980
+ },
+ "x-fattura-saas": {
+  "tipo": "fattura",
+  "emesso": "Pixelworks GmbH",
+  "cliente": "Agenzia Lume S.r.l.",
+  "numero": "PW-77120",
+  "data": "2026-05-02",
+  "importo": 59
+ },
+ "x-fattura-veterinario": {
+  "tipo": "fattura",
+  "emesso": "Ambulatorio Veterinario San Rocco",
+  "cliente": "Paolo Neri",
+  "numero": "1188",
+  "data": "2026-07-04",
+  "importo": 97.6
+ },
+ "x-fattura-immobiliare": {
+  "tipo": "fattura",
+  "emesso": "Immobiliare Duomo S.r.l.",
+  "cliente": "Claudio Marini",
+  "numero": "64/I",
+  "data": "2026-09-30",
+  "importo": 4880
+ },
+ "x-fattura-associazione": {
+  "tipo": "fattura",
+  "emesso": "A.S.D. Nuoto Club Lario",
+  "cliente": "Istituto Comprensivo Manzoni",
+  "numero": "12/26",
+  "data": "2026-05-29",
+  "importo": 2200
+ },
+ "x-fattura-scontrino": {
+  "tipo": "fattura",
+  "emesso": "Trattoria da Nino S.n.c.",
+  "cliente": "Meccanica Sforza S.p.A.",
+  "numero": "27",
+  "data": "2026-11-06",
+  "importo": 132
+ },
+ "x-nda": {
+  "tipo": "contratto",
+  "emesso": null,
+  "cliente": null,
+  "numero": null,
+  "data": "2026-04-01",
+  "importo": null
+ },
+ "x-mediazione": {
+  "tipo": "contratto",
+  "emesso": "Casa Facile S.r.l.",
+  "cliente": "Rosa Ventura",
+  "numero": null,
+  "data": "2026-06-15",
+  "importo": null
+ },
+ "x-appalto-tra-maiuscolo": {
+  "tipo": "contratto",
+  "emesso": "Pulix S.r.l.",
+  "cliente": "Clinica Villa Serena S.p.A.",
+  "numero": "19/2026",
+  "data": "2026-01-20",
+  "importo": 30000
+ },
+ "x-affitto-negozio": {
+  "tipo": "contratto",
+  "emesso": "Immobiliare Savona S.a.s.",
+  "cliente": "Fioreria Camelia di Sara Oddo",
+  "numero": null,
+  "data": "2026-12-01",
+  "importo": 10800
+ },
+ "x-modulo-palestra": {
+  "tipo": "contratto",
+  "emesso": "Fit Arena S.S.D. a r.l.",
+  "cliente": "Mattia Fontana",
+  "numero": "4471",
+  "data": "2026-09-03",
+  "importo": 420
+ },
+ "x-prestito-privato": {
+  "tipo": "contratto",
+  "emesso": "Giulia Sartori",
+  "cliente": "Davide Sartori",
+  "numero": null,
+  "data": "2026-03-08",
+  "importo": 15000
+ },
+ "x-convenzione-comune": {
+  "tipo": "contratto",
+  "emesso": "Cooperativa Sociale Arcobaleno",
+  "cliente": "Comune di Pinerolo",
+  "numero": "134",
+  "data": "2026-02-25",
+  "importo": 27500
+ },
+ "x-contratto-senza-data": {
+  "tipo": "contratto",
+  "emesso": "Ugo Lanzi",
+  "cliente": "Bagno Nettuno S.r.l.",
+  "numero": null,
+  "data": null,
+  "importo": 1900
+ },
+ "x-scansione-hotel": {
+  "tipo": "fattura",
+  "emesso": "Albergo Posta S.r.l.",
+  "cliente": "Nicoletta Grassi",
+  "numero": "906",
+  "data": "2026-08-16",
+  "importo": 264
+ },
+ "x-scansione-affitto": {
+  "tipo": "contratto",
+  "emesso": "Alberto Fusco",
+  "cliente": "Chiara Monti",
+  "numero": null,
+  "data": "2026-02-14",
+  "importo": 7200
+ },
+ "y-fattura-vivaio": {
+  "tipo": "fattura",
+  "emesso": "Vivai Fratelli Conte S.n.c.",
+  "cliente": "Villa Aurelia Eventi S.r.l.",
+  "numero": "233/2026",
+  "data": "2026-04-15",
+  "importo": 1573
+ },
+ "y-fattura-psicologo": {
+  "tipo": "fattura",
+  "emesso": "Andrea Fabbri",
+  "cliente": "Martina Leone",
+  "numero": "55",
+  "data": "2026-10-09",
+  "importo": 62
+ },
+ "y-fattura-acqua": {
+  "tipo": "fattura",
+  "emesso": "Acque del Garda S.p.A.",
+  "cliente": "Lucio Benetti",
+  "numero": "26A0044512",
+  "data": "2026-07-10",
+  "importo": 78.42
+ },
+ "y-fattura-agenzia-viaggi": {
+  "tipo": "fattura",
+  "emesso": "Orizzonti Viaggi S.r.l.",
+  "cliente": "Parrocchia Santa Maria Goretti",
+  "numero": "19/V",
+  "data": "2026-05-12",
+  "importo": 2640
+ },
+ "y-fattura-francese": {
+  "tipo": "fattura",
+  "emesso": "Brightdesk Ltd",
+  "cliente": "Studio Ceramica Olmo",
+  "numero": "2026-5519",
+  "data": "2026-08-24",
+  "importo": 318
+ },
+ "y-fattura-notaio": {
+  "tipo": "fattura",
+  "emesso": "Notaio Carla Vitale",
+  "cliente": "Simone Pagani",
+  "numero": "1420",
+  "data": "2026-11-27",
+  "importo": 2856
+ },
+ "y-fattura-artigiano-mano": {
+  "tipo": "fattura",
+  "emesso": "Falegnameria Abete di Righi Tullio",
+  "cliente": "Sofia Martelli",
+  "numero": "9",
+  "data": "2026-02-28",
+  "importo": 854
+ },
+ "y-nota-proforma": {
+  "tipo": "fattura",
+  "emesso": "Blu Notte Eventi S.r.l.",
+  "cliente": "Banca Popolare Lariana S.p.A.",
+  "numero": "301",
+  "data": "2026-09-17",
+  "importo": 12200
+ },
+ "y-fattura-pagina-due": {
+  "tipo": "fattura",
+  "emesso": "Carta & Inchiostro S.r.l.",
+  "cliente": "Liceo Statale Volta",
+  "numero": "E/0091",
+  "data": "2026-03-31",
+  "importo": 634.4
+ },
+ "y-ricevuta-abbonamento": {
+  "tipo": "fattura",
+  "emesso": "Mobilità Urbana S.p.A.",
+  "cliente": "Azienda Agricola Le Querce",
+  "numero": "MU-100281",
+  "data": "2026-01-31",
+  "importo": 183
+ },
+ "y-sponsor": {
+  "tipo": "contratto",
+  "emesso": "A.S.D. Volley Trani",
+  "cliente": "Oleificio Murgia S.r.l.",
+  "numero": null,
+  "data": "2026-08-01",
+  "importo": 5000
+ },
+ "y-subappalto": {
+  "tipo": "contratto",
+  "emesso": "Impianti Zeta S.r.l.",
+  "cliente": "Costruzioni Omega S.p.A.",
+  "numero": "SUB-77",
+  "data": "2026-06-09",
+  "importo": 118000
+ },
+ "y-collaborazione-lettera": {
+  "tipo": "contratto",
+  "emesso": "Laura Piazza",
+  "cliente": "Radio Lido S.r.l.",
+  "numero": null,
+  "data": "2026-12-10",
+  "importo": 3200
+ },
+ "y-comodato-macchina": {
+  "tipo": "contratto",
+  "emesso": "Caffè Trieste S.p.A.",
+  "cliente": "Bar Sole di Lai Pietro",
+  "numero": "C-2026/318",
+  "data": "2026-10-28",
+  "importo": null
+ },
+ "y-locazione-parti-lunghe": {
+  "tipo": "contratto",
+  "emesso": "Franco Bianco",
+  "cliente": "Sergio Amato",
+  "numero": null,
+  "data": "2026-07-20",
+  "importo": 6600
+ },
+ "y-assistenza-caldaia": {
+  "tipo": "contratto",
+  "emesso": "Termoclima Service S.r.l.",
+  "cliente": "Elisa Gatto",
+  "numero": "3307",
+  "data": "2026-09-22",
+  "importo": 130
+ },
+ "y-cessione-auto": {
+  "tipo": "contratto",
+  "emesso": "Enrico Villa",
+  "cliente": "Beatrice Longo",
+  "numero": null,
+  "data": "2026-05-05",
+  "importo": 7800
+ },
+ "y-agenzia-commercio": {
+  "tipo": "contratto",
+  "emesso": "Ivan Romano",
+  "cliente": "Ceramiche Sassuolo Nove S.p.A.",
+  "numero": null,
+  "data": "2026-01-12",
+  "importo": null
+ },
+ "y-scansione-fattura-due-colonne": {
+  "tipo": "fattura",
+  "emesso": "Colorificio Lunare S.r.l.",
+  "cliente": "Decorazioni Pini S.n.c.",
+  "numero": "441",
+  "data": "2026-06-30",
+  "importo": 305
+ },
+ "y-scansione-consulenza": {
+  "tipo": "contratto",
+  "emesso": "Silvia Donati",
+  "cliente": "Molino Ricci S.p.A.",
+  "numero": null,
+  "data": "2026-11-03",
+  "importo": 8000
+ },
+ "z-stampa-digitale": {
+  "tipo": "fattura",
+  "emesso": "Copisteria Ateneo S.a.s.",
+  "cliente": "Dipartimento di Chimica",
+  "numero": "148/PA",
+  "data": "2026-11-04",
+  "importo": 366
+ },
+ "z-condominio": {
+  "tipo": "fattura",
+  "emesso": "Ascensori Brenta S.r.l.",
+  "cliente": "Condominio Girasoli",
+  "numero": "2026/1907",
+  "data": "2026-07-01",
+  "importo": 268.4
+ },
+ "z-freelance": {
+  "tipo": "fattura",
+  "emesso": "Omar Haddad",
+  "cliente": "Startup Nuvola S.r.l.",
+  "numero": "14",
+  "data": "2026-12-02",
+  "importo": 4270
+ },
+ "z-farmacia": {
+  "tipo": "fattura",
+  "emesso": "Farmacia San Carlo",
+  "cliente": "Teresa Olivieri",
+  "numero": "77",
+  "data": "2026-02-19",
+  "importo": 45.3
+ },
+ "z-telefonia": {
+  "tipo": "fattura",
+  "emesso": "Linea Chiara S.p.A.",
+  "cliente": "Roberto Farina",
+  "numero": "AF01822331",
+  "data": "2026-10-05",
+  "importo": 29.9
+ },
+ "z-noleggio-furgone": {
+  "tipo": "fattura",
+  "emesso": "Rent & Go S.r.l.",
+  "cliente": "Traslochi Conca S.n.c.",
+  "numero": "RG-2026-0912",
+  "data": "2026-08-08",
+  "importo": 231.8
+ },
+ "z-scuola-musica": {
+  "tipo": "fattura",
+  "emesso": "Accademia Musicale Vivaldi",
+  "cliente": "Silvio Carta",
+  "numero": "203",
+  "data": "2026-10-15",
+  "importo": 360
+ },
+ "z-cantiere-stato-avanzamento": {
+  "tipo": "fattura",
+  "emesso": "Edilstrade Molise S.r.l.",
+  "cliente": "Comune di Larino",
+  "numero": "FE 23",
+  "data": "2026-09-28",
+  "importo": 48800
+ },
+ "z-spedizioniere": {
+  "tipo": "fattura",
+  "emesso": "Express Adriatica S.p.A.",
+  "cliente": "Maglificio Tre Stelle S.r.l.",
+  "numero": "900114/26",
+  "data": "2026-05-31",
+  "importo": 512.4
+ },
+ "z-geometra": {
+  "tipo": "fattura",
+  "emesso": "Ivo Calvi",
+  "cliente": "Eredi Mancuso",
+  "numero": "31/2026",
+  "data": "2026-06-18",
+  "importo": 1268.8
+ },
+ "z-franchising": {
+  "tipo": "contratto",
+  "emesso": "Piadina Express S.r.l.",
+  "cliente": "Gusto Romagna di Poli Ada",
+  "numero": null,
+  "data": "2026-05-25",
+  "importo": 18000
+ },
+ "z-trasporto": {
+  "tipo": "contratto",
+  "emesso": "Autotrasporti Leone S.r.l.",
+  "cliente": "Acque Minerali Fonte Viva S.p.A.",
+  "numero": "T/2026/15",
+  "data": "2026-02-09",
+  "importo": 96000
+ },
+ "z-badante": {
+  "tipo": "contratto",
+  "emesso": "Olena Koval",
+  "cliente": "Vittorio Mazza",
+  "numero": null,
+  "data": "2026-03-16",
+  "importo": 1120
+ },
+ "z-servizi-informatici": {
+  "tipo": "contratto",
+  "emesso": "Nodo Zero S.r.l.",
+  "cliente": "Ordine degli Avvocati di Siena",
+  "numero": null,
+  "data": "2026-04-27",
+  "importo": 7400
+ },
+ "z-locazione-breve": {
+  "tipo": "contratto",
+  "emesso": "Ada Ferri",
+  "cliente": "Lukas Braun",
+  "numero": null,
+  "data": "2026-06-28",
+  "importo": 900
+ },
+ "z-vendita-macchinario": {
+  "tipo": "contratto",
+  "emesso": "Meccanica Brianza S.p.A.",
+  "cliente": "Officine Turrini S.r.l.",
+  "numero": "5501",
+  "data": "2026-10-30",
+  "importo": 64000
+ },
+ "z-tutor": {
+  "tipo": "contratto",
+  "emesso": "Giacomo Sala",
+  "cliente": "Istituto Tecnico Fermi",
+  "numero": "2241",
+  "data": "2026-09-28",
+  "importo": 1050
+ },
+ "z-gestione-social": {
+  "tipo": "contratto",
+  "emesso": "Studio Pixel S.n.c.",
+  "cliente": "Gelateria Polo Nord S.r.l.",
+  "numero": null,
+  "data": "2026-04-03",
+  "importo": 450
+ },
+ "z-scansione-bolla": {
+  "tipo": "fattura",
+  "emesso": "Oleificio Sabino S.r.l.",
+  "cliente": "Enoteca del Borgo",
+  "numero": "68/2026",
+  "data": "2026-12-11",
+  "importo": 416
+ },
+ "z-scansione-appalto": {
+  "tipo": "contratto",
+  "emesso": "Tetti Alpini S.r.l.",
+  "cliente": "Ivana Costa",
+  "numero": null,
+  "data": "2026-08-19",
+  "importo": 23500
+ },
+ "t-cartoleria": {
+  "tipo": "fattura",
+  "emesso": "Cartoleria Pastello S.r.l.",
+  "cliente": "Studio Tecnico Bruni",
+  "numero": "612",
+  "data": "2026-09-14",
+  "importo": 207.4
+ },
+ "t-dentista-studio": {
+  "tipo": "fattura",
+  "emesso": "Studio Dentistico Marini S.r.l. STP",
+  "cliente": "Valerio Conti",
+  "numero": "1802/26",
+  "data": "2026-11-19",
+  "importo": 302
+ },
+ "t-luce-azienda": {
+  "tipo": "fattura",
+  "emesso": "Volt Energia S.r.l.",
+  "cliente": "Panificio Aurora S.n.c.",
+  "numero": "VE-2026-55120",
+  "data": "2026-03-11",
+  "importo": 842.16
+ },
+ "t-fotografa-matrimonio": {
+  "tipo": "fattura",
+  "emesso": "Gaia Testa",
+  "cliente": "Luca Ferraro",
+  "numero": "22/2026",
+  "data": "2026-06-29",
+  "importo": 1830
+ },
+ "t-sdi-commerciale": {
+  "tipo": "fattura",
+  "emesso": "Imballaggi Como S.r.l.",
+  "cliente": "Seteria Lago S.p.A.",
+  "numero": "2026/A/714",
+  "data": "2026-10-21",
+  "importo": 1098
+ },
+ "t-ristrutturazione": {
+  "tipo": "fattura",
+  "emesso": "Edil Casa di Greco Salvatore",
+  "cliente": "Loredana Messina",
+  "numero": "18",
+  "data": "2026-07-15",
+  "importo": 9900
+ },
+ "t-corso-online": {
+  "tipo": "fattura",
+  "emesso": "Learnly BV",
+  "cliente": "Federico Basile",
+  "numero": "LRN-004417",
+  "data": "2026-02-03",
+  "importo": 121
+ },
+ "t-meccanico-auto": {
+  "tipo": "fattura",
+  "emesso": "Autofficina Nord S.n.c.",
+  "cliente": "Davide Colombo",
+  "numero": "1560",
+  "data": "2026-01-22",
+  "importo": 341.6
+ },
+ "t-albergo-azienda": {
+  "tipo": "fattura",
+  "emesso": "Hotel Laguna S.r.l.",
+  "cliente": "Teatro Stabile del Friuli",
+  "numero": "884/H",
+  "data": "2026-05-16",
+  "importo": 1320
+ },
+ "t-consulente-lavoro": {
+  "tipo": "fattura",
+  "emesso": "Studio Paghe Lombardo",
+  "cliente": "Gelati Fiocco S.r.l.",
+  "numero": "2026-118",
+  "data": "2026-04-30",
+  "importo": 634.4
+ },
+ "t-pulizie-uffici": {
+  "tipo": "contratto",
+  "emesso": "Splendor S.r.l.",
+  "cliente": "Assicurazioni Tirreno S.p.A.",
+  "numero": "2026/77",
+  "data": "2026-02-20",
+  "importo": 21600
+ },
+ "t-affitto-ufficio": {
+  "tipo": "contratto",
+  "emesso": "Beni Stabili Ligure S.r.l.",
+  "cliente": "Agenzia Marittima Dolfin S.r.l.",
+  "numero": null,
+  "data": "2026-10-12",
+  "importo": 24000
+ },
+ "t-manutenzione-impianto": {
+  "tipo": "contratto",
+  "emesso": "Clima Salento S.r.l.",
+  "cliente": "Masseria Li Santi S.a.s.",
+  "numero": "M-1290",
+  "data": "2026-06-03",
+  "importo": 890
+ },
+ "t-docenza": {
+  "tipo": "contratto",
+  "emesso": "Paolo Mariani",
+  "cliente": "Fondazione Scuola Digitale",
+  "numero": null,
+  "data": "2026-01-29",
+  "importo": 2400
+ },
+ "t-vendita-box": {
+  "tipo": "contratto",
+  "emesso": "Renata Fiorini",
+  "cliente": "Alessio Gallo",
+  "numero": null,
+  "data": "2026-03-19",
+  "importo": 27000
+ },
+ "t-logopedista": {
+  "tipo": "contratto",
+  "emesso": "Marina Rota",
+  "cliente": "Centro Riabilitativo Aurora S.r.l.",
+  "numero": null,
+  "data": "2026-08-24",
+  "importo": 28
+ },
+ "t-pubblicita": {
+  "tipo": "contratto",
+  "emesso": "Radio Costa S.r.l.",
+  "cliente": "Arredamenti Pozzi S.r.l.",
+  "numero": "0931",
+  "data": "2026-11-09",
+  "importo": 3600
+ },
+ "t-associazione-sala": {
+  "tipo": "contratto",
+  "emesso": "Comune di Bra",
+  "cliente": "Associazione Teatro Instabile",
+  "numero": null,
+  "data": "2026-09-07",
+  "importo": 600
+ },
+ "t-scansione-elettricista": {
+  "tipo": "fattura",
+  "emesso": "Elettro Piave S.r.l.",
+  "cliente": "Agriturismo Le Vigne",
+  "numero": "127/2026",
+  "data": "2026-04-10",
+  "importo": 976
+ },
+ "t-scansione-noleggio": {
+  "tipo": "contratto",
+  "emesso": "Tecno Ufficio S.r.l.",
+  "cliente": "Studio Legale Ferri",
+  "numero": null,
+  "data": "2026-05-04",
+  "importo": 1140
+ },
+ "s-serramenti": {
+  "tipo": "fattura",
+  "emesso": "Serramenti Oglio S.r.l.",
+  "cliente": "Cascina Belfiore Società Agricola",
+  "numero": "390",
+  "data": "2026-10-27",
+  "importo": 5124
+ },
+ "s-fisioterapia": {
+  "tipo": "fattura",
+  "emesso": "Lorenzo Basso",
+  "cliente": "Giovanna Pini",
+  "numero": "96",
+  "data": "2026-03-03",
+  "importo": 52
+ },
+ "s-internet": {
+  "tipo": "fattura",
+  "emesso": "Rete Veloce S.p.A.",
+  "cliente": "Officina Creativa S.r.l.s.",
+  "numero": "26B-7782011",
+  "data": "2026-06-12",
+  "importo": 48.68
+ },
+ "s-catering": {
+  "tipo": "fattura",
+  "emesso": "Sapori di Langa S.n.c.",
+  "cliente": "Cantina Sociale del Roero",
+  "numero": "71/C",
+  "data": "2026-09-05",
+  "importo": 1650
+ },
+ "s-software-mensile": {
+  "tipo": "fattura",
+  "emesso": "Conti Chiari S.r.l.",
+  "cliente": "Lavanderia Bolle di Neri Ugo",
+  "numero": "CC/26/10044",
+  "data": "2026-07-01",
+  "importo": 24.4
+ },
+ "s-architetto": {
+  "tipo": "fattura",
+  "emesso": "Studio Associato Forma",
+  "cliente": "Cooperativa Edilizia Nuova Casa",
+  "numero": "8/2026",
+  "data": "2026-05-20",
+  "importo": 15225.6
+ },
+ "s-traghetto": {
+  "tipo": "fattura",
+  "emesso": "Navigazione Isole S.p.A.",
+  "cliente": "Trasporti Elba Sud S.r.l.",
+  "numero": "5587/26",
+  "data": "2026-08-31",
+  "importo": 2196
+ },
+ "s-psicomotricita": {
+  "tipo": "fattura",
+  "emesso": "Centro Infanzia Arcobaleno",
+  "cliente": "Michele Orlando",
+  "numero": "140",
+  "data": "2026-02-11",
+  "importo": 200
+ },
+ "s-grossista": {
+  "tipo": "fattura",
+  "emesso": "Ortofrutta Vesuvio S.r.l.",
+  "cliente": "Pizzeria Margherita di Esposito Anna",
+  "numero": "10455",
+  "data": "2026-11-30",
+  "importo": 832
+ },
+ "s-perito": {
+  "tipo": "fattura",
+  "emesso": "Studio Peritale Galli",
+  "cliente": "Mutua Assicuratrice Padana",
+  "numero": "217",
+  "data": "2026-12-09",
+  "importo": 976
+ },
+ "s-vigilanza": {
+  "tipo": "contratto",
+  "emesso": "Sicura Notte S.r.l.",
+  "cliente": "Centro Commerciale Le Torri S.p.A.",
+  "numero": "2026/V/9",
+  "data": "2026-01-15",
+  "importo": 54000
+ },
+ "s-casa-vacanza": {
+  "tipo": "contratto",
+  "emesso": "Piero Cattaneo",
+  "cliente": "Isabella Fumagalli",
+  "numero": null,
+  "data": "2026-04-22",
+  "importo": 1400
+ },
+ "s-web-agency": {
+  "tipo": "contratto",
+  "emesso": "Lampo Web S.r.l.",
+  "cliente": "Museo del Vetro Onlus",
+  "numero": "LW-201",
+  "data": "2026-10-08",
+  "importo": 5600
+ },
+ "s-associazione-istruttore": {
+  "tipo": "contratto",
+  "emesso": "Katia Moretti",
+  "cliente": "A.S.D. Ginnastica Libera",
+  "numero": null,
+  "data": "2026-09-11",
+  "importo": 800
+ },
+ "s-terreno-agricolo": {
+  "tipo": "contratto",
+  "emesso": "Ines Cocco",
+  "cliente": "Azienda Agricola Su Nuraghe",
+  "numero": null,
+  "data": "2026-11-02",
+  "importo": 2100
+ },
+ "s-vendita-quadro": {
+  "tipo": "contratto",
+  "emesso": "Galleria Novecento S.r.l.",
+  "cliente": "Emanuele Riva",
+  "numero": null,
+  "data": "2026-12-18",
+  "importo": 12500
+ },
+ "s-gestione-mensa": {
+  "tipo": "contratto",
+  "emesso": "Ristora Emilia Soc. Coop.",
+  "cliente": "Comune di Castelvetro",
+  "numero": "78",
+  "data": "2026-08-28",
+  "importo": 143000
+ },
+ "s-manutenzione-verde-lettera": {
+  "tipo": "contratto",
+  "emesso": "Giardini Felici di Amati Leo",
+  "cliente": "Residence Le Palme S.r.l.",
+  "numero": null,
+  "data": "2026-03-25",
+  "importo": 380
+ },
+ "s-scansione-gommista": {
+  "tipo": "fattura",
+  "emesso": "Gomme Pronto S.r.l.",
+  "cliente": "Autoscuola Vittoria",
+  "numero": "640",
+  "data": "2026-10-29",
+  "importo": 488
+ },
+ "s-scansione-comodato": {
+  "tipo": "contratto",
+  "emesso": "Mario Zorzi",
+  "cliente": "Elena Zorzi",
+  "numero": null,
+  "data": "2026-02-06",
+  "importo": null
+ }
+}

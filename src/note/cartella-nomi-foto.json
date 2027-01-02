@@ -1,0 +1,36 @@
+{
+  "nome": "La cartella sceglie la ricetta, anche per le foto",
+  "quando": "2027-01-02T04:08:35+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "I PDF prendono il nome da ciò che c’è scritto dentro: cliente, numero, data e importo. Se un dato non è certo resta fuori e te lo dico."
+    ],
+    [
+      "nuovo",
+      "Nella cartella tenuta d’occhio scegli una ricetta per le fatture, una per i contratti e così via: ogni documento prende la sua."
+    ],
+    [
+      "nuovo",
+      "I documenti che non riconosco aspettano te: scegli la ricetta file per file, o li lasci come sono."
+    ],
+    [
+      "nuovo",
+      "Anche le foto nella cartella (JPG, PNG, HEIC) diventano PDF diritti e con il testo cercabile, poi passano dalla ricetta. La foto resta."
+    ],
+    [
+      "corretto",
+      "Le foto HEIC dell’iPhone si aprono anche in Chrome, Edge e Firefox.",
+      "immagini"
+    ],
+    [
+      "corretto",
+      "Le foto dei documenti fatte di lato ora si girano nel verso giusto.",
+      "migliora"
+    ],
+    [
+      "corretto",
+      "Nelle ricette filigrana, numeri e intestazioni finiscono al posto giusto anche sulle pagine girate di lato."
+    ]
+  ]
+}

@@ -11,7 +11,7 @@ import { controllaSaldi } from './ocr-saldi.js';
 // il prezzo vero può avere più decimali di quelli scritti: il prodotto si scosta di mezzo centesimo per pezzo
 const scarto = (prodotto, letto, pezzi) => !stessoImporto(centesimi(prodotto), letto, 0.005) && Math.abs(prodotto - letto) <= 0.0051 * Math.abs(pezzi) + 0.005;
 // come nella(), ma i pezzi lontani che stanno sotto la stessa colonna («1 | 0») tornano una casella sola
-function sotto(r, c, alta) {
+export function sotto(r, c, alta) {
   const dentro = n => (n.x0 + n.x1) / 2 > c.da - alta * 0.6 && (n.x0 + n.x1) / 2 < c.a + alta * 1.3,
     k = r.numeri.filter(n => n.col === c || dentro(n));
   if (k.length < 2) return k[0] || null;
