@@ -845,7 +845,9 @@ test('PDF in Word: le linee restano linee (della testata nell’intestazione, so
     const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), leggi = async n => new DOMParser().parseFromString(await z.file('word/' + n).async('string'), 'application/xml'), tutti = (n, t) => [...n.getElementsByTagName(t)];
     const d = await leggi('document.xml'), h = await leggi('header1.xml'), testo = n => tutti(n, 'w:t').map(q => q.textContent).join(''), tinta = n => n?.getAttribute('w:fill') || '', segni = n => tutti(n, 'mc:Choice').flatMap(q => tutti(q, 'a:ln')).map(q => tutti(q, 'a:srgbClr')[0]?.getAttribute('val') || '').filter(Boolean);
     const par = re => tutti(d, 'w:p').find(p => re.test(testo(p))), sotto = tutti(par(/^Regolamento delle/), 'w:bottom')[0];
-    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length, salti: tutti(d, 'w:pageBreakBefore').length,
+    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length,
+      // la pagina dopo comincia a metà frase: il salto sta dentro il paragrafo
+      salti: tutti(d, 'w:pageBreakBefore').length + tutti(d, 'w:br').filter(q => q.getAttribute('w:type') === 'page').length,
       tab: tutti(d, 'w:tr').map(x => tutti(x, 'w:tc').map(c => testo(c) + ' ' + tinta(tutti(c, 'w:shd')[0]))) };
   }, buf.toString('base64'));
   const vicino = (a, c, k = 6) => /^[0-9A-F]{6}$/.test(a || '') && [0, 2, 4].every((i, n) => Math.abs(parseInt(a.slice(i, i + 2), 16) - c[n]) <= k), J = JSON.stringify(r);
