@@ -96,6 +96,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(!(await pa.evaluate(() => new Promise(r => { const q = indexedDB.open('file360-rete', 1); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').getAllKeys(); g.onsuccess = () => { q.result.close(); r(g.result.some(k => String(k).startsWith('cf|'))); }; }; }))), 'la copia del file resta a occupare spazio dopo la consegna');
   });
 
+  if (process.env.PONTE)
+    await prova('un file piccolo arriva subito: nessuna attesa a vuoto per collegare i due computer', async () => {
+      const t0 = Date.now();
+      await pa.evaluate(d => { file360.Rete.scrivi([d], { testo: 'File piccolo', files: [new File([new Uint8Array(2e5).fill(7)], 'nota.bin')] }); }, dB);
+      await finoA(async () => (await chat(pb, 'File piccolo'))[0]?.files?.every(f => f.stato === 'arrivato'), 20000, 'il file non è arrivato');
+      const ms = Date.now() - t0; console.log(`  (arrivato in ${ms} ms)`);
+      ok(ms < 2500 || process.env.CI, `il file ha richiesto ${ms} ms`); // prima 3,5 s anche senza altro da fare; da solo ne bastano 0,8
+    });
+
   await prova('B ha due finestre: un messaggio arrivato in una resta anche quando l’altra salva la sua chat, e si vede in tutte e due', async () => {
     const pb2 = await apri(ctxB); await pb2.evaluate(() => file360.Rete.storia());
     await scrivi(pa, dB, 'Per due finestre'); await arriva(pb, 'Per due finestre', 45000);

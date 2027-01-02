@@ -34,7 +34,10 @@ export async function vistaPdf(it, pw) {
   if (pw != null) it.pw = pw;
   visore.V.doc = doc;
   it.pagine = doc.numPages;
-  const p1 = await doc.getPage(1);
+  // (se intanto si è passati ad altro il documento è già chiuso e la lettura si ferma: non è un errore)
+  const p1 = await doc.getPage(1).catch(e => {
+    if (g === visore.gen) throw e;
+  });
   if (g !== visore.gen) return;
   const v1 = p1.getViewport({ scale: 1 });
   visore.V.base = { w: v1.width, h: v1.height };

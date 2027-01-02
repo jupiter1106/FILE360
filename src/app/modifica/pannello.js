@@ -1027,6 +1027,8 @@ export function modificaPannello(md) {
       }
     await md.togliDalPosto(out, ti, i);
     // (le tabelle e le immagini spostate con il testo, prima del testo: il testo delle celle resta sopra)
+    // (e gli sfondi delle celle delle tabelle diventate di file360: celle.js)
+    md.fondiSotto(out, ti, i);
     const sotto = await md.oggettiSotto(out, ti, i, cacheOggetti(out)),
       r = await applyTextItems(out, ti, i);
     sotto.forEach(id => r.under.add(id));

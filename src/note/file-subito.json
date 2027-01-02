@@ -1,0 +1,10 @@
+{
+  "nome": "I file ai colleghi, subito",
+  "quando": "2027-01-01T22:28:44+01:00",
+  "piccola": true,
+  "punti": [
+    ["meglio", "Un file mandato a un collega in chat arriva molto prima: se è piccolo basta circa un secondo."],
+    ["corretto", "Se il collega ha appena chiuso file360, il file parte appena lo riapre: prima poteva restare fermo due minuti."],
+    ["meglio", "Sul telefono i puntini dicono a che punto sei anche sotto «Tutti i servizi»."]
+  ]
+}

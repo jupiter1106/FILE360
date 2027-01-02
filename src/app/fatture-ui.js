@@ -51,10 +51,10 @@ export async function startFatture(stage, files) {
       draw();
     },
   });
-  // «Rifai» su una fattura: il risultato è solo suo, le altre restano in elenco non selezionate
-  const sola = files?.length === 1 && files[0]._sola;
+  // «Rifai» su una o più fatture: il risultato è solo loro, le altre restano in elenco non selezionate
+  const sola = files?.length && files.every(f => f._sola);
   if (sola) {
-    delete files[0]._sola;
+    files.forEach(f => delete f._sola);
     FT.selInv.clear();
     FT.selRig.clear();
     azzeraFiltri();
