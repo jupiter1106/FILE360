@@ -1,0 +1,24 @@
+{
+  "nome": "Importi dei fax al loro posto",
+  "quando": "2027-01-02T04:33:22+01:00",
+  "punti": [
+    [
+      "corretto",
+      "Nei fax quasi illeggibili una colonna di importi non viene più scambiata per una colonna di date.",
+      [
+        "ocr",
+        "word",
+        "excel"
+      ]
+    ],
+    [
+      "corretto",
+      "Un IBAN che ha perso le lettere iniziali finisce in «Rivedi» per intero, non solo un pezzo.",
+      [
+        "ocr",
+        "excel"
+      ]
+    ]
+  ],
+  "piccola": true
+}

@@ -145,6 +145,9 @@ function inFrantumi(ws) {
     s = stretto(T.slice(i).join('')),
     cifre = s.replace(/\D/g, '').length,
     gruppi = T.slice(i).filter(t => /\d\d/.test(t)).length;
+  // tutta la riga è un numero lunghissimo letto male: «2006528 70000010554348», della testa non è rimasto niente
+  if (!i && ws.length > 1 && ws.length < 5 && cifre > 17 && s.length < 32 && T.some(t => /^\d{12,}$/.test(t)) && sue.every(w => (w.confidence ?? 100) < 70))
+    return sue;
   if (gruppi < 3 || s.length < 17 || s.length > 38 || !sue.some(incerta)) return null;
   return punti && i === punti ? (cifre > (/[A-Z]/.test(s) ? 10 : 17) ? sue : null) : cifre > 14 && /[A-Z]/.test(s) ? sue : null;
 }
