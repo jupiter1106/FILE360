@@ -36,6 +36,9 @@ export function seguiScena(el, ferma) {
             return;
           }
           viste.add(s);
+          // già in moto: è una scena che si vedeva quando la home è andata da parte, e al ritorno lo scorrimento rimesso a
+          // posto dal browser la fermava e la faceva ripartire (due ricalcoli di tutta la scena)
+          if (!s.classList.contains('o-fuori')) return;
           if (performance.now() - ultimo >= 240) return s.classList.remove('o-fuori');
           s.classList.add('o-fuori');
           attesa = attesa || setTimeout(parti, 250);
