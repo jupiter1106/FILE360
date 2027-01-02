@@ -1,0 +1,41 @@
+{
+  "nome": "Colonne vere in Word e nelle scansioni",
+  "quando": "2027-01-02T04:25:30+01:00",
+  "punti": [
+    [
+      "meglio",
+      "Da PDF in Word, le pagine a colonne restano a colonne: due o tre, col titolo sopra, e le righe non si mescolano più",
+      "word"
+    ],
+    [
+      "meglio",
+      "La frase che passa da una colonna all’altra, o alla pagina dopo, resta una frase sola: aggiungi una riga e il testo scorre",
+      "word"
+    ],
+    [
+      "meglio",
+      "Le copertine con una grande foto entrano intere, e le scritte bianche sulle foto restano bianche, al loro posto",
+      "word"
+    ],
+    [
+      "meglio",
+      "Nelle scansioni la riga di una tabella resta una riga: la voce e i suoi numeri non finiscono più uno sotto l’altro",
+      "ocr"
+    ],
+    [
+      "corretto",
+      "Scansioni a due colonne divise da una linea larga o colorata: si legge una colonna alla volta",
+      "ocr"
+    ],
+    [
+      "corretto",
+      "Il testo in verticale tiene il suo colore e il suo carattere",
+      "word"
+    ],
+    [
+      "corretto",
+      "Una pagina con la sola tabella non spinge più le ultime righe in una pagina in più",
+      "word"
+    ]
+  ]
+}

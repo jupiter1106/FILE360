@@ -179,6 +179,24 @@ export function bordiDaLinee(linee, paras, { mL, mR, pw }) {
   return resto;
 }
 
+/* il filetto corto sopra le note: un paragrafo vuoto col suo bordo, subito prima della nota, così scende con lei se il testo sopra si allunga */
+export function filettiDelleNote(linee, paras, tutti, body) {
+  const righe = tutti.flatMap(p => p.rows || []).filter(r => r.base - r.size < Math.max(...paras.flatMap(p => p.rows || []).map(q => q.base)));
+  return linee.filter(l => {
+    if (l.ritta || l.tinta) return true;
+    const y = (l.y0 + l.y1) / 2,
+      p = paras.find(p => p.kind === 'text' && !p.seguito && !p.sopra && !p.filetto && p.rows[0].base > y && p.rows[0].x0 < l.x1 && p.rows[0].x1 > l.x0 - 30);
+    if (!p || p.rows[0].size > body * 0.93 || p.rows[0].base - y > 30) return true;
+    const sopra = righe.filter(r => r.base < p.rows[0].base - 2);
+    if (!sopra.length || sopra.some(r => r.base > y + 1 && r.x0 < l.x1 && r.x1 > l.x0)) return true;
+    p.filetto = l;
+    return false;
+  });
+}
+export const filettoXml = (p, { mL, mR, pw }, ctx) =>
+  `<w:p><w:pPr>${bordiXml({ sotto: p.filetto }, ctx)}<w:spacing w:before="${Math.round(p.filetto.prima * 20)}" w:after="0" w:line="20" w:lineRule="exact"/>` +
+  `<w:ind w:left="${Math.round((p.filetto.x0 - mL) * 20)}" w:right="${Math.round((pw - mR - p.filetto.x1) * 20)}"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>`;
+
 /* spazio fra il testo e la linea, in punti (Word accetta da 0 a 31), e quanto posto prendono insieme */
 export function spazioBordo(p, lato, f) {
   const l = p[lato];

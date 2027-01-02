@@ -845,7 +845,9 @@ test('PDF in Word: le linee restano linee (della testata nell’intestazione, so
     const z = await (await file360.librerie('jszip')).loadAsync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), leggi = async n => new DOMParser().parseFromString(await z.file('word/' + n).async('string'), 'application/xml'), tutti = (n, t) => [...n.getElementsByTagName(t)];
     const d = await leggi('document.xml'), h = await leggi('header1.xml'), testo = n => tutti(n, 'w:t').map(q => q.textContent).join(''), tinta = n => n?.getAttribute('w:fill') || '', segni = n => tutti(n, 'mc:Choice').flatMap(q => tutti(q, 'a:ln')).map(q => tutti(q, 'a:srgbClr')[0]?.getAttribute('val') || '').filter(Boolean);
     const par = re => tutti(d, 'w:p').find(p => re.test(testo(p))), sotto = tutti(par(/^Regolamento delle/), 'w:bottom')[0];
-    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length, salti: tutti(d, 'w:pageBreakBefore').length,
+    return { testata: segni(h), corpo: segni(d), titolo: [sotto?.getAttribute('w:color'), +sotto?.getAttribute('w:sz') / 8], fascia: tinta(tutti(tutti(par(/Tariffe per zona/), 'w:pPr')[0], 'w:shd')[0]), figure: tutti(d, 'a:blip').length,
+      // la pagina dopo comincia a metà frase: il salto sta dentro il paragrafo
+      salti: tutti(d, 'w:pageBreakBefore').length + tutti(d, 'w:br').filter(q => q.getAttribute('w:type') === 'page').length,
       tab: tutti(d, 'w:tr').map(x => tutti(x, 'w:tc').map(c => testo(c) + ' ' + tinta(tutti(c, 'w:shd')[0]))) };
   }, buf.toString('base64'));
   const vicino = (a, c, k = 6) => /^[0-9A-F]{6}$/.test(a || '') && [0, 2, 4].every((i, n) => Math.abs(parseInt(a.slice(i, i + 2), 16) - c[n]) <= k), J = JSON.stringify(r);
@@ -1542,6 +1544,29 @@ test('Modifica › ruota e pagina bianca con i pulsanti sotto il documento: agis
     const f = await page.evaluate(() => { const q = s => document.querySelector('.stage ' + s).getBoundingClientRect(), a = q('.v-main'), c = q('.v-float'); return Math.round(Math.max(a.left - c.left, c.right - a.right)); }); ok(f <= 0, `a ${w} la barra esce di ${f} px`);
     if (w >= 1280) ok(await page.locator('.stage .v-rapide').isVisible(), 'pulsanti nascosti a ' + w); }
   const { page: t } = await open(b, 'iphone13'); await openTool(t, 'modifica', ['contratto.pdf']); await t.waitForSelector('.v-float'); ok(!await t.locator('.v-rapide').isVisible(), 'al telefono i pulsanti stringono la barra');
+});
+test('OCR › l’ordine delle righe: la riga di una tabella resta una riga, due colonne divise da una fascia colorata si leggono una alla volta', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const { ordinaColonne } = await file360.carica('ordinaColonne'), { trovaColonne } = await file360.carica('trovaColonne');
+    const riga = (t, x, y) => { let a = x; const words = t.split(' ').map(text => { const w = { text, confidence: 95, bbox: { x0: a, y0: y, x1: a + text.length * 20, y1: y + 36 } }; a = w.bbox.x1 + 16; return w; }); return { words, text: t, bbox: { x0: x, y0: y, x1: a - 16, y1: y + 36 } }; };
+    const dati = lines => ({ lines, words: lines.flatMap(l => l.words) }), testo = d => d.lines.map(l => (l.accanto ? ' ' : '\n') + l.words.map(w => w.text).join(' ')).join('').trim().split('\n');
+    // il motore legge la tabella a blocchi, storta di qualche punto, e infila «5000» in mezzo a una riga di puntini
+    const t = dati([...[0, 1, 2].map(i => riga(String(1961 + i), 100, 200 + i * 60)), ...[2, 0, 1].map(i => riga(`9.${300 + i}`, 1300, 206 + i * 60)), ...[1, 2].map(i => riga(`3.${200 + i}`, 700, 203 + i * 60)), riga('Potenza a . . . . giri', 100, 420), riga('5000', 320, 424)]);
+    ordinaColonne(t, []);
+    // due elenchi sfalsati, in mezzo una fascia larga 24 punti che passa sotto a una foto; poi la stessa pagina come griglia
+    const pagina = griglia => {
+      const w = 2400, h = 3200, g = new Uint8Array(w * h).fill(240), pieno = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) g.fill(130, y * w + x0, y * w + x1); };
+      pieno(1180, 40, 1204, 3160); if (griglia) for (let y = 300; y < 2600; y += 80) pieno(100, y, 2300, y + 4); else pieno(900, 60, 1500, 260);
+      const voci = Array.from({ length: 24 }, (_, i) => i), d = dati(voci.flatMap(i => [riga(`sinistra voce ${i}`, 200, 320 + i * 80), riga(`destra numero ${i}`, 1300, 336 + i * 80)]));
+      return { d, zone: trovaColonne(d, { g, w, h }) };
+    };
+    const c = pagina(false); ordinaColonne(c.d, c.zone);
+    return { tabella: testo(t), zone: c.zone.length, colonne: testo(c.d), griglia: pagina(true).zone.length };
+  });
+  ok(/^1961 9\.300\/1962 3\.201 9\.301\/1963 3\.202 9\.302\/Potenza a .*5000.* giri$/.test(r.tabella.join('/')), 'tabella: ' + r.tabella.join(' / '));
+  ok(r.zone === 1 && r.colonne.length === 48 && r.colonne.slice(0, 24).every(x => x.startsWith('sinistra')) && r.colonne.slice(24).every(x => x.startsWith('destra')), `colonne: ${r.zone} zone, ` + r.colonne.slice(0, 6).join(' / '));
+  ok(r.griglia === 0, 'una griglia si legge per righe');
 });
 test('OCR › motori restituiti mentre leggono (scelta cambiata, strumento lasciato): la pagina a metà finisce, poi il motore non risponde più a chi l’ha restituito', async b => {
   const { page } = await open(b, 'desk1440');
@@ -3589,6 +3614,37 @@ test('PDF in Word: l’opuscolo con le scritte chiare su un fondo pieno o su una
   ok(!/<w:tbl>/.test(w.xml), 'una tabella inventata'); ok(/Sfondo della pagina/.test(w.xml), 'l’opuscolo ha perso il suo sfondo');
   ok(/pratiche scorrette nella movimentazione dei carichi si sviluppano/.test(t), 'il capoverso dell’opuscolo è spezzato: ' + t.slice(0, 400));
   ok(/Dengue è una malattia/.test(t), 'il capolettera è staccato'); const c = w.par.find(p => /Dengue è una malattia/.test(p.t)); ok(c && !/margine/.test(c.t) && /margine stretto 15/.test(t), 'la colonnina a margine è finita nel testo: ' + c?.t.slice(0, 300));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Word: il testo a colonne resta a colonne (titolo a tutta larghezza, due colonne, poi tre), la frase che passa di colonna e di pagina è una sola, e l’anteprima lo fa vedere così', async b => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.TimesRoman), P = [0, 1].map(() => d.addPage([595, 842])), parole = 'la raccolta del latte e dei formaggi si controlla ogni anno con prove fatte nei laboratori delle province che tengono il registro e mandano i dati agli uffici'.split(' ');
+  let n = 0, prossima = null; // parole numerate qua e là: si riconosce l'ordine di lettura
+  const colonna = (p, x, largo, y, righe) => { for (let i = 0; i < righe; i++) { const ws = prossima || []; prossima = null; for (;;) { const w = n % 9 ? parole[n % parole.length] : 'n' + n; n++; if (ws.concat(w).reduce((a, q) => a + f.widthOfTextAtSize(q, 10) + 2.5, -2.5) > largo) { prossima = [w]; break; } ws.push(w); } const sp = (largo - ws.reduce((a, w) => a + f.widthOfTextAtSize(w, 10), 0)) / (ws.length - 1); let q = x; for (const w of ws) { p.drawText(w, { x: q, y: y - i * 12, size: 10, font: f }); q += f.widthOfTextAtSize(w, 10) + sp; } } };
+  P[0].drawText('Piano dei controlli sul latte e sui formaggi della regione', { x: 50, y: 770, size: 18, font: f }); colonna(P[0], 50, 235, 730, 50); colonna(P[0], 310, 235, 730, 50);
+  for (const x of [50, 220, 390]) colonna(P[1], x, 155, 780, 40);
+  const { page } = await open(b, 'desk1280'), w = await inWord(page, Buffer.from(await d.save())), cols = [...w.xml.matchAll(/<w:cols [^>]*w:num="(\d)"/g)].map(m => +m[1]), numeri = [...w.testo(w.xml).matchAll(/n(\d+)/g)].map(m => +m[1]);
+  ok(cols.join() === '2,3', 'colonne delle sezioni: ' + cols); ok(!/<w:tbl>/.test(w.xml), 'una tabella inventata'); ok((w.xml.match(/w:br w:type="column"/g) || []).length === 3, 'interruzioni di colonna');
+  ok(numeri.length > 80 && numeri.every((v, i) => !i || v === numeri[i - 1] + 9), 'le righe delle colonne sono mescolate: ' + numeri.slice(0, 40)); ok(w.par.length === 3, 'le frasi che cambiano colonna sono spezzate: ' + w.par.length);
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina');
+  const v = await page.evaluate(() => [...document.querySelectorAll('.pvw .fw-pagina')].map(p => { const q = p.getBoundingClientRect(), k = p.offsetWidth / q.width; return { lunga: p.offsetHeight > parseFloat(p.style.minHeight) + 1, x: [...p.querySelectorAll('.fw-colonne > div')].map(c => Math.round((c.getBoundingClientRect().left - q.left) * k)) }; }));
+  ok(v.length === 2 && v.every(q => !q.lunga) && v[0].x.every((x, i) => Math.abs(x - [50, 310][i]) < 6) && v[1].x.every((x, i) => Math.abs(x - [50, 220, 390][i]) < 6) && v[1].x.length === 3, 'anteprima: ' + JSON.stringify(v));
+  ok(!page.errs.length, page.errs.join(' | '));
+});
+test('PDF in Word: le scritte bianche su una foto restano bianche e al loro posto, la foto non ha rettangoli al posto delle parole, il testo in verticale tiene il suo colore; una copertina senza testo entra intera', async b => {
+  const { PDFDocument, StandardFonts, rgb, degrees } = require('pdf-lib'), d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), p = d.addPage([595, 842]), { page } = await open(b, 'desk1280');
+  // una «foto»: sfumature da verde scuro a chiaro
+  const foto = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 400, 300); g.addColorStop(0, '#2c5a2e'); g.addColorStop(0.5, '#b9d0b0'); g.addColorStop(1, '#3d6b3a'); x.fillStyle = g; x.fillRect(0, 0, 400, 300); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${(i * 37) % 120},${120 + ((i * 17) % 90)},80,.35)`; x.beginPath(); x.arc((i * 71) % 400, (i * 53) % 300, 24, 0, 7); x.fill(); } return c.toDataURL('image/jpeg', 0.9); });
+  const im = await d.embedJpg(foto); p.drawImage(im, { x: 320, y: 480, width: 230, height: 240 });
+  for (let i = 0; i < 24; i++) p.drawText('La fornitura comincia dal giorno della firma ' + (10 + i), { x: 60, y: 712 - i * 13, size: 10, font: f });
+  ['Scegli la bolletta digitale', 'la ricevi subito per posta', 'e non stampi più niente'].forEach((t, i) => p.drawText(t, { x: 350, y: 660 - i * 20, size: 13, font: f, color: rgb(1, 1, 1) }));
+  p.drawText('Sezione seconda del manuale', { x: 30, y: 300, size: 14, font: f, color: rgb(0.63, 0.13, 0.5), rotate: degrees(90) });
+  const w = await inWord(page, Buffer.from(await d.save())), pezzi = [...w.xml.matchAll(/<w:r><w:rPr>((?:(?!<\/w:rPr>).)*)<\/w:rPr><w:t[^>]*>([^<]*)</g)].map(m => [m[2], (m[1].match(/w:color w:val="(\w+)"/) || [])[1]]);
+  const colore = re => [...new Set(pezzi.filter(q => re.test(q[0])).map(q => q[1]))].join(); ok(colore(/bolletta|ricevi|stampi/) === 'FFFFFF', 'scritte sulla foto: ' + colore(/bolletta|ricevi|stampi/)); ok(/^A1?[0-9A-F]2[0-9A-F]{3}$|^A[01][0-9A-F]{4}$/.test(colore(/Sezione seconda/)), 'testo verticale: ' + colore(/Sezione seconda/)); ok(colore(/fornitura/) === '', 'testo normale: ' + colore(/fornitura/));
+  await page.locator('.res-preview').first().click(); await page.waitForSelector('.pvw .fw-pagina img');
+  const v = await page.evaluate(async () => { const P = document.querySelector('.pvw .fw-pagina'), q = P.getBoundingClientRect(), k = P.offsetWidth / q.width, im = [...P.querySelectorAll('img')].sort((a, b) => b.offsetWidth - a.offsetWidth)[0], r = im.getBoundingClientRect(); await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height).data; let bianchi = 0; for (let i = 0; i < D.length; i += 4) bianchi += D[i] > 245 && D[i + 2] > 245; return { x: Math.round((r.left - q.left) * k), y: Math.round((r.top - q.top) * k), w: Math.round(r.width * k), h: Math.round(r.height * k), bianchi: bianchi / (D.length / 4) }; });
+  ok(Math.abs(v.x - 320) < 5 && Math.abs(v.y - 122) < 8 && Math.abs(v.w - 230) < 8 && Math.abs(v.h - 240) < 10 && v.bianchi < 0.01, 'la foto: ' + JSON.stringify(v));
+  const c = await page.evaluate(async () => { const { DocxOut } = await file360.carica('DocxOut'), W = 300, H = 400, pagina = quanta => { const a = new Uint8ClampedArray(W * H * 4).fill(255); for (let i = 0; i < W * H * quanta; i++) { a[i * 4] = 180; a[i * 4 + 1] = 30; a[i * 4 + 2] = 40; } return a; }, dati = n => ({ lines: [{ words: Array.from({ length: n }, () => ({ text: 'rischi', confidence: 90 })) }] }), prova = (n, q) => DocxOut.copertina(dati(n), pagina(q), W, H, 1); return { piena: prova(4, 0.9)?.images.map(i => [i.x1, i.bottom, i.testo.split(' ').length]), testo: !prova(200, 0.9), bianca: !prova(4, 0.3) }; });
+  ok(JSON.stringify(c) === '{"piena":[[300,400,4]],"testo":true,"bianca":true}', 'copertina: ' + JSON.stringify(c));
   ok(!page.errs.length, page.errs.join(' | '));
 });
 test('PDF in Excel: intestazioni chiare su fasce scure, codici di dieci cifre, prezzi e ore col punto, griglia con meno linee che colonne', async b => {

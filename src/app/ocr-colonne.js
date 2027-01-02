@@ -1,6 +1,8 @@
+import { righeInOrdine } from './ocr-ordine.js';
 /* OCR: pagine scritte su due o tre colonne (atti parlamentari, riviste, listini). Le righe delle colonne vicine stanno alla stessa
    altezza e finivano unite o alternate: qui si trova lo spazio vuoto fra le colonne e si legge una colonna alla volta.
    Vale solo per il testo a colonne: in una tabella le righe vanno lette per intero. */
+
 const mediana = a => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0);
 const eNumero = t => /^[^\p{L}]*\d[^\p{L}]*$/u.test(t);
 
@@ -86,18 +88,35 @@ function filetto({ g, w: W, h: H }, alta) {
       if (b.y - a.y > H * 0.35 && (!best || b.y - a.y > best.y1 - best.y0)) best = { x: (a.x + b.x) / 2, y0: a.y, y1: b.y, k: (b.x - a.x) / (b.y - a.y) };
     }
   if (!best) return null;
+  // quanto è grossa: può essere una fascia colorata larga come una riga di testo (quella seguita fin qui è il suo bordo)
+  const lati = [];
+  for (let y = best.y0; y < best.y1; y += 7) {
+    const x = Math.round(best.x + best.k * (y - (best.y0 + best.y1) / 2));
+    let a = x,
+      b = x;
+    while (x - a < alta * 2 && nero(a - 1, y)) a--;
+    while (b - x < alta * 2 && nero(b + 1, y)) b++;
+    lati.push([a - x, b - x]);
+  }
+  const sx = mediana(lati.map(l => l[0])),
+    dx = mediana(lati.map(l => l[1])),
+    meta = Math.ceil((dx - sx) / 2);
+  if (meta > alta * 0.6) return null;
+  best.x += (sx + dx) / 2;
+  best.meta = meta;
   const R = Math.round(alta * 1.5);
-  let incroci = 0,
-    prima = -9;
+  // gli incroci con una griglia sono sottili e distanziati; una foto appoggiata sulla linea la copre per un tratto lungo
+  const incroci = [];
   for (let y = best.y0; y < best.y1; y++) {
     const x = Math.round(best.x + best.k * (y - (best.y0 + best.y1) / 2));
     let n = 0;
-    for (let d = 6; d < R; d += 2) n += nero(x + d, y) + nero(x - d, y);
+    for (let d = 6; d < R; d += 2) n += nero(x + meta + d, y) + nero(x - meta - d, y);
     if (n < R - 8) continue;
-    if (y - prima > 6) incroci++;
-    prima = y;
+    const u = incroci[incroci.length - 1];
+    if (u && y - u[1] < alta) u[1] = y;
+    else incroci.push([y, y]);
   }
-  return incroci < 3 ? best : null;
+  return incroci.filter(([a, b]) => b - a < alta).length < 3 ? best : null;
 }
 
 /* zone a colonne della pagina: [{ y0, y1, xs: [posizioni degli spazi fra le colonne] }] */
@@ -223,15 +242,12 @@ export async function rileggiMeta(data, zone, img, leggi) {
 
 /* ordine di lettura: dall'alto in basso, e in ogni zona una colonna alla volta */
 export function ordinaColonne(data, zone) {
-  if (!zone.length) return;
   separaColonne(data, zone);
-  const chiave = l => {
-    const z = l.bbox && zonaDi(zone, l.bbox);
-    return z ? [z.y0, colonnaDi(z, l.bbox), l.bbox.y0] : [l.bbox?.y0 ?? 0, 0, 0];
-  };
-  data.lines = data.lines
-    .map(l => [chiave(l), l])
-    .sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
-    .map(x => x[1]);
-  data.words = data.lines.flatMap(l => l.words || []);
+  righeInOrdine(data, l => {
+    const z = zonaDi(zone, l.bbox);
+    return z ? [z.y0, colonnaDi(z, l.bbox)] : null;
+  });
+  // stesse parole, nell'ordine nuovo; in coda quelle che non stanno in nessuna riga
+  const inRiga = new Set(data.lines.flatMap(l => l.words || []));
+  data.words = [...inRiga, ...(data.words || []).filter(w => !inRiga.has(w))];
 }

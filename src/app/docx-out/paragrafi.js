@@ -175,7 +175,7 @@ function splitColumns(lines) {
 }
 
 /* richiami di nota e apici («(3)», «m²») letti come righe a sé: tornano nella riga in cui stanno, scritti come apici */
-function apici(lines) {
+export function apici(lines) {
   const corpo = median(lines.map(l => l.size)) || 10;
   const piccola = l => l.words.every(w => !w.img && (w.t || '').length <= 5) && (l.words.length === 1 || l.size < corpo * 0.8);
   const out = lines.filter(l => !piccola(l));
@@ -262,8 +262,22 @@ export function fermate(r, da) {
 }
 export const tabsXml = st => (st?.length ? `<w:tabs>${st.map(([v, x]) => `<w:tab w:val="${v}" w:pos="${tw(x)}"/>`).join('')}</w:tabs>` : '');
 
+/* bordo sinistro e destro del testo: quelli di quasi tutte le righe piene */
+export function bordiTesto(rows) {
+  const full = rows.filter(r => r.words.length > 3),
+    lato = (k, q, ls = rows) =>
+      pct(
+        ls.map(r => r[k]),
+        q,
+      );
+  const L = full.length ? lato('x0', 0.12, full) : lato('x0', 0.1) || 56;
+  return { L, R: full.length ? lato('x1', 0.9, full) : Math.max(L + 100, lato('x1', 0.9)) };
+}
+
 export function layoutPage(lines, images, tables, opts = {}) {
-  lines = splitColumns(apici(lines.filter(l => l.words.length))).sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
+  lines = apici(lines.filter(l => l.words.length));
+  if (!opts.colonna) lines = splitColumns(lines);
+  lines.sort((a, b) => (a.ord ?? a.base) - (b.ord ?? b.base));
   const rows = [];
   for (const l of lines) {
     const vOver = o => Math.min(o.bottom, l.bottom) - Math.max(o.top, l.top) > Math.min(o.bottom - o.top, l.bottom - l.top) * 0.55;
@@ -300,28 +314,10 @@ export function layoutPage(lines, images, tables, opts = {}) {
         rows.splice(rows.indexOf(r), 1);
         side.push(r);
       }
-  const full = rows.filter(r => r.words.length > 3);
-  const L = full.length
-    ? pct(
-        full.map(r => r.x0),
-        0.12,
-      )
-    : pct(
-        rows.map(r => r.x0),
-        0.1,
-      ) || 56;
-  const R = full.length
-    ? pct(
-        full.map(r => r.x1),
-        0.9,
-      )
-    : Math.max(
-        L + 100,
-        pct(
-          rows.map(r => r.x1),
-          0.9,
-        ),
-      );
+  let { L, R } = opts.campo || bordiTesto(rows);
+  // una tabella con appena un titolo: il foglio è largo quanto la tabella, non quanto il titolo
+  if (!opts.campo && tables.length && rows.reduce((n, r) => n + r.words.length, 0) < 40)
+    [L, R] = [Math.min(L, ...tables.map(t => t.x0)), Math.max(R, ...tables.map(t => t.x1))];
   const BW = Math.max(50, R - L);
   // immagini e caselle di testo: ancorate alla pagina nella posizione originale (il testo che scorre è rimesso al suo posto
   // dagli spazi prima dei paragrafi, così nessuna delle due cose sposta l'altra); con «in linea» le immagini entrano nel flusso
@@ -542,7 +538,7 @@ export function layoutPage(lines, images, tables, opts = {}) {
     R,
     body,
     pitch,
-    top: rows.length ? Math.min(...rows.map(r => r.top)) : 56,
+    top: rows.length || tables.length ? Math.min(...rows.map(r => r.top), ...tables.map(t => t.y0)) : 56,
     bottom: Math.max(rows.length ? Math.max(...rows.map(r => r.bottom)) : 56, ...tables.map(t => t.y1)),
   };
 }
@@ -945,7 +941,7 @@ export function picXml(im, floatAt, ctx) {
   const cx = Math.round((im.x1 - im.x0) * 12700),
     cy = Math.round((im.bottom - im.top) * 12700);
   const graphic =
-    `<wp:docPr id="${id}" name="${esc(name)}" descr="${esc(kind + ' ritagliata dal documento originale')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks ` +
+    `<wp:docPr id="${id}" name="${esc(name)}" descr="${esc(im.testo || kind + ' ritagliata dal documento originale')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks ` +
     `noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData ` +
     `uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${esc(name)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off ` +
     `x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom ` +
@@ -966,12 +962,12 @@ export function picXml(im, floatAt, ctx) {
      Geometria in pt; riga di testo con interlinea esatta h: linea di base a 0,8·h dal lato da cui la riga parte */
 export function boxXml(im, ctx) {
   const B = im.box,
-    font = ctx.forceFont || ctx.font,
+    font = ctx.forceFont || B.stile?.font || ctx.font,
     cap = capOf(font),
     v270 = B.vert === 'vert270';
   const L = B.lines,
     n = L.length,
-    nat = L.map(l => Math.max(1e-3, textW(l.t, font, 1)));
+    nat = L.map(l => Math.max(1e-3, textW(l.t, font, 1, B.stile?.b, B.stile?.i)));
   // corpo: la lunghezza dell'inchiostro di ogni riga diviso la sua larghezza naturale; mai più dello spessore delle righe permette
   let size = B.size || median(L.map((l, k) => (l.len ? l.len / nat[k] : 0)).filter(v => v > 0)) || (B.thick || 8) / 0.95;
   if (B.thick) size = Math.min(size, B.thick / 0.62);
@@ -1024,7 +1020,7 @@ export function boxXml(im, ctx) {
   if (fit < 1) size = Math.max(3, size * Math.max(0.5, fit));
   const body = L.map(
     (l, k) =>
-      `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${ind[k] > 0.5 ? `<w:ind w:left="${tw(ind[k])}"/>` : ''}<w:rPr><w:sz w:val="${hs(size)}"/><w:szCs w:val="${hs(size)}"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val="${hs(size)}"/><w:szCs w:val="${hs(size)}"/></w:rPr><w:t ` +
+      `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(h)}" w:lineRule="exact"/>${ind[k] > 0.5 ? `<w:ind w:left="${tw(ind[k])}"/>` : ''}<w:rPr><w:sz w:val="${hs(size)}"/><w:szCs w:val="${hs(size)}"/></w:rPr></w:pPr><w:r>${rPr({ ...B.stile, size }, { font: ctx.font, forceFont: ctx.forceFont })}<w:t ` +
       `xml:space="preserve">${esc(l.t)}</w:t></w:r></w:p>`,
   ).join('');
   return shapeXml(ctx, {

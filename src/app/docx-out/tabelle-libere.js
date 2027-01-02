@@ -61,7 +61,9 @@ function aMeta(ls) {
   return out.filter(l => !via.has(l));
 }
 
-export function tabelleLibere(pg) {
+/* corsie = gli spazi fra le colonne della pagina (colonne.js): poche righe che per caso si guardano da una colonna all'altra non sono
+   una tabella */
+export function tabelleLibere(pg, corsie = []) {
   const ls = aMeta((pg.lines || []).filter(l => l.words.length)).sort((a, b) => a.top - b.top || a.x0 - b.x0);
   if (ls.length < 3) return [];
   const P = new Map(ls.map(l => [l, pezziRiga(l)]));
@@ -153,6 +155,9 @@ export function tabelleLibere(pg) {
     const ys = [righe[0].top - 1.5];
     for (let i = 1; i < righe.length; i++) ys.push((righe[i - 1].bottom + righe[i].top) / 2);
     ys.push(righe[righe.length - 1].bottom + 1.5);
+    const su = ys[0],
+      giu = ys[righe.length];
+    if (corsie.some(c => c.x > xs[0] + 10 && c.x < xs[C] - 10 && c.y0 < su && c.y1 > giu && c.y1 - c.y0 > (giu - su) * 2.5)) continue;
     const cells = [];
     righe.forEach((r, i) =>
       r.celle.forEach((ws, j) => {

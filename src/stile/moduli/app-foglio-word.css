@@ -5,5 +5,7 @@
 .fw-pagina p{margin:0;white-space:pre-wrap;tab-size:35.4px;overflow-wrap:break-word}
 .fw-pagina img{max-width:none;vertical-align:baseline}
 .fw-pagina table{border-collapse:collapse;table-layout:fixed}
+.fw-colonne{display:flex}
+.fw-colonne>div{flex:none}
 .fw-pagina td{box-sizing:border-box;height:inherit;padding:0 2.85px;vertical-align:top}
 }

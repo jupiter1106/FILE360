@@ -318,6 +318,31 @@ export const OCRRegions = (() => {
     }
     return out;
   }
+  /* «Alimentazione: 12 V c.c.» vicino a una foto presa per uno scarabocchio: le parole corte («12», «V», «a») non bastano da sole a
+     dirsi stampate, ma se sono lette con sicurezza e poggiano sulla riga di quelle stampate, accanto a loro, restano */
+  function salvaCorte(data, sp, hPrint) {
+    const key = w => `${w.text}|${w.bbox.x0}|${w.bbox.y0}`,
+      tenute = new Map(sp.keep.filter(w => w.bbox).map(w => [key(w), w])),
+      via = new Map([...sp.drop].filter(w => w.bbox).map(w => [key(w), w]));
+    for (const l of data.lines || []) {
+      const ws = (l.words || []).filter(w => w.bbox && core(w.text));
+      const stampate = ws.filter(w => !via.has(key(w)));
+      if (stampate.length < 1 || stampate.reduce((t, w) => t + core(w.text).length, 0) < 6) continue;
+      for (let giro = 0; giro < 4; giro++)
+        for (const w of ws) {
+          const d = via.get(key(w)),
+            c = core(w.text);
+          if (!d || (w.confidence ?? 0) < 80 || c.length > 4 || w.bbox.y1 - w.bbox.y0 > hPrint * 1.4) continue;
+          const vicina = ws.find(
+            v => !via.has(key(v)) && Math.abs(v.bbox.y1 - w.bbox.y1) < hPrint * 0.4 && Math.max(v.bbox.x0 - w.bbox.x1, w.bbox.x0 - v.bbox.x1) < hPrint * 1.6,
+          );
+          if (!vicina) continue;
+          via.delete(key(w));
+          sp.drop.delete(d);
+          if (!tenute.has(key(w))) sp.keep.push(d);
+        }
+    }
+  }
   function afterMain(data, lay, s, W, H, { isWord, tables = [], ink = null } = {}) {
     const st = { rot: [], hand: [], mask: [], strips: [], hPrint: 12 * s, dropped: { rot: 0, hand: 0 } };
     // striscia della pagina accanto: dopo i riquadri ruotati (il testo verticale letto in orizzontale sembra fatto di pezzi), mai sopra di essi
@@ -363,6 +388,7 @@ export const OCRRegions = (() => {
     const avoid = st.rot.map(r => (r.frame ? union(r.frame, r.bbox) : r.bbox));
     const sp = OCRLayout.handZones(lay.groups, data.words || [], s, W, H, isWord, avoid, ink);
     st.hPrint = sp.hPrint || st.hPrint;
+    salvaCorte(data, sp, st.hPrint);
     st.hand = sp.zones.map(z => {
       const kept = sp.keep.filter(w => inside(w.bbox, z));
       const hz = z.y1 - z.y0,
@@ -957,6 +983,11 @@ export const OCRFix = (() => {
     for (const l of lines) {
       const t = (l.words || []).map((w, k, a) => w.text + (k < a.length - 1 && !w.glue ? ' ' : '')).join('');
       if (!t.trim()) continue;
+      // un altro pezzo della stessa riga stampata (le celle di una tabella)
+      if (prev && l.accanto && Math.min(l.bbox.y1, prev.bbox.y1) > Math.max(l.bbox.y0, prev.bbox.y0)) {
+        out = out.slice(0, -1) + ' ' + t + '\n';
+        continue;
+      }
       if (prev && l.bbox && prev.bbox && l.bbox.y0 - prev.bbox.y1 > mh * 0.9) out += '\n';
       out += t + '\n';
       prev = l;

@@ -1,7 +1,8 @@
 import { clamp } from '../avvio.js';
 import { esc, inkW, isVertLine, median, textW } from '../docx-out.js';
+import { colsXml, corsieDi, layoutColonne, misureColonne, pariRientro, segnaposto } from './colonne.js';
 import { ombreDaFondi } from './fondi.js';
-import { bordiDaLinee, lineeCorrenti, segnoXml, spazioBordo } from './linee.js';
+import { bordiDaLinee, filettiDelleNote, filettoXml, lineeCorrenti, segnoXml, spazioBordo } from './linee.js';
 import { stringiScritte } from './modulo.js';
 import { altezzaTabella, carattereQui, contaRighe, correnteXml, piediIsolati, separaCorrenti } from './pagine.js';
 import {
@@ -29,7 +30,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   await librerie('lexicon').catch(() => {}); // riunisce le parole spezzate a fine riga; senza, restano come sono
   for (const pg of pages)
     try {
-      tabelleLibere(pg);
+      tabelleLibere(pg, corsieDi(pg));
     } catch (e) {
       console.warn('tabelle senza linee', e);
     }
@@ -105,7 +106,11 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   const running = separaCorrenti(pages),
     fisse = lineeCorrenti(pages, running.senzaPrima);
   pages.forEach(piediIsolati);
-  const lays = pages.map(pg => ({ pg, lay: layoutPage(pg.lines, pg.images || [], (pg.tables || []).map(tablePara), { overlap, h: pg.h }) }));
+  const lays = pages.map(pg => {
+    const tables = (pg.tables || []).map(tablePara),
+      opts = { overlap, h: pg.h };
+    return { pg, lay: layoutColonne(pg, tables, opts) || layoutPage(pg.lines, pg.images || [], tables, opts) };
+  });
   const numbering = listsOf(
     lays.flatMap(x => x.lay.paras),
     docFont,
@@ -147,8 +152,10 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
     const testi = o.lays.filter(x => x.lay.paras.length),
       totale = testi.reduce((t, x) => t + chars(x), 0),
       piene = testi.filter(x => chars(x) > (totale / testi.length) * 0.4);
-    o.mL = clamp(Math.min(wmed(testi, x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12), 28, o.w / 3);
-    o.mR = clamp(o.w - Math.max(wmed(testi, x => x.lay.R) || o.w - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12), 28, o.w / 3);
+    // le pagine a colonne non hanno rientri verso l'esterno: il margine è quello della colonna più a sinistra (o più a destra)
+    const aColonne = k => testi.filter(x => x.lay.fasce).map(x => x.lay[k]);
+    o.mL = clamp(Math.min(wmed(testi, x => x.lay.L) || 56, (largo(Math.min(...piene.map(x => x.lay.L))) ?? 56) + 12, ...aColonne('L')), 28, o.w / 3);
+    o.mR = clamp(o.w - Math.max(wmed(testi, x => x.lay.R) || o.w - 56, (largo(Math.max(...piene.map(x => x.lay.R))) ?? 0) - 12, ...aColonne('R')), 28, o.w / 3);
   };
   formati.forEach(fianchi);
   // margini: in alto il testo più alto delle pagine, in basso una riserva (al più 36 pt) perché il flusso non trabocchi
@@ -157,7 +164,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       { b: w.b, i: w.i, color: w.esatto ? w.color : snapColor(w.color), font: w.font || null, size: w.size || size },
       { font: docFont, forceFont: font !== 'auto' ? font : null },
     );
-  let testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale.mL, stile) : null;
+  let testa = running.top.length ? correnteXml(running.top, 'top', principale.h, principale, stile) : null;
   // linee di tutte le pagine senza un'intestazione di testo: ne fa le veci un paragrafo di un punto
   if (fisse.length)
     testa ||= {
@@ -165,7 +172,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       distanza: 8,
       fine: 9,
     };
-  const piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale.mL, stile) : null;
+  const piede = running.bottom.length ? correnteXml(running.bottom, 'bottom', principale.h, principale, stile) : null;
   for (const o of formati) {
     const testi = o.lays.filter(x => x.lay.paras.length);
     o.mT = clamp(Math.max(Math.min(...testi.map(x => x.lay.top)) - 4 || 56, (testa?.fine || 0) + 1), 14, o.h / 4);
@@ -281,57 +288,101 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   // la prima pagina senza numero (copertina) resta senza: intestazione e piè cominciano dalla seconda
   const copertina = running.senzaPrima;
   const hdrRef = (testa ? '<w:headerReference w:type="default" r:id="rIdH1"/>' : '') + (piede ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : '');
-  const sezioneXml = (o, prima) =>
-    `<w:sectPr>${hdrRef}<w:pgSz w:w="${tw(o.w)}" w:h="${tw(o.h)}"${o.w > o.h ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(o.mT)}" w:right="${tw(o.mR)}" w:bottom="${tw(o.mB)}" w:left="${tw(o.mL)}" ` +
+  const sezioneXml = ({ foglio: o, colonne, continua, prima }) =>
+    `<w:sectPr>${hdrRef}${continua ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${tw(o.w)}" w:h="${tw(o.h)}"${o.w > o.h ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(o.mT)}" w:right="${tw(o.mR)}" w:bottom="${tw(o.mB)}" w:left="${tw(o.mL)}" ` +
     `w:header="${tw(testa?.distanza ?? 22.7)}" w:footer="${tw(piede?.distanza ?? 22.7)}" w:gutter="0"/>` +
-    `${prima && running.inizio != null && running.inizio !== 1 ? `<w:pgNumType w:start="${running.inizio}"/>` : ''}${prima && copertina ? '<w:titlePg/>' : ''}</w:sectPr>`;
-  let apre = 0; // prima pagina della sezione in corso
+    `${prima && running.inizio != null && running.inizio !== 1 ? `<w:pgNumType w:start="${running.inizio}"/>` : ''}${colsXml(colonne)}${prima && copertina ? '<w:titlePg/>' : ''}</w:sectPr>`;
+  // la sezione in corso: un foglio e le sue colonne (null = testo a tutta larghezza). La pagina e le fasce che ne vogliono altre la chiudono
+  let sezione = { foglio: formatoDi(lays[0]), colonne: null, continua: false, prima: true };
+  const cambiaSezione = (foglio, colonne, continua, alto = 0) => {
+    const fine = sezioneXml(sezione),
+      ultimo = xml.at(-1) || '',
+      k = ultimo.includes('<w:sectPr>') ? -1 : ultimo.indexOf('</w:pPr>', ultimo.startsWith('<w:tbl>') ? ultimo.lastIndexOf('</w:tbl>') : 0);
+    // la fine della sezione sta nell'ultimo paragrafo, se c'è: nessuna riga vuota in più. Lo spazio fino alla fascia dopo è il suo «dopo»;
+    // se è tanto lo fa un paragrafo con uno spazio dentro (vuoto, qualche programma lo toglierebbe con la sua altezza)
+    if (k < 0 || alto > 40) xml.push(segnaposto(1, alto ? '<w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>' : ''));
+    const v = xml.at(-1),
+      q = v.indexOf('</w:pPr>', v.startsWith('<w:tbl>') ? v.lastIndexOf('</w:tbl>') : 0),
+      [lato, m] = k < 0 || alto > 40 ? ['before', alto - 1] : ['after', alto],
+      r = v.lastIndexOf(`w:${lato}="0"`, q);
+    xml[xml.length - 1] = `${alto > 1 ? `${v.slice(0, r)}w:${lato}="${tw(m)}"${v.slice(r + lato.length + 6, q)}` : v.slice(0, q)}${fine}${v.slice(q)}`;
+    sezione = { foglio, colonne, continua, prima: false };
+  };
+  // il paragrafo che continua nella pagina (o nella colonna) dopo è uno solo, con il salto dentro
+  const scriviSeguito = (p, salto, ancore = '') => {
+    const unito = xml.pop(),
+      stacco = /[-\u00AD]$/.test(p.seguito.rows.at(-1).words.at(-1).t || '') ? '' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>';
+    xml.push(`${unito.slice(0, -'</w:p>'.length)}${stacco}<w:r><w:br w:type="${salto}"/></w:r>${ancore}${scritteXml(p, ctx)}</w:p>`);
+  };
+  const geometrie = new Map(); // le misure delle colonne già usate, per foglio
   lays.forEach((x, pi) => {
     const { lay } = x,
       foglio = formatoDi(x),
       { w: pw, h: ph, mL, mR, mT, mB } = foglio;
-    if (pi && formatoDi(lays[pi - 1]) !== foglio) {
-      xml.push(
-        `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>${sezioneXml(formatoDi(lays[pi - 1]), apre === 0)}</w:pPr></w:p>`,
-      );
-      apre = pi;
-    }
-    const shift = lay.L - mL; // allinea i rientri al margine del documento
+    if (!geometrie.has(foglio)) geometrie.set(foglio, []);
+    for (const f of lay.fasce || []) f.misure = f.colonne ? misureColonne(f, foglio, geometrie.get(foglio)) : null;
+    // una frase che passa alla colonna dopo resta un paragrafo solo, con l'interruzione di colonna dentro
+    for (const f of lay.fasce || [])
+      for (const [i, z] of f.zone.entries())
+        if (i && z.lay.paras.length && pariRientro(f.zone[i - 1], z) && seguitoDiPagina(f.zone[i - 1].lay, z.lay)) {
+          z.lay.paras[0].seguito = f.zone[i - 1].lay.paras.at(-1);
+          f.unita = true;
+        }
+    // la pagina comincia nella sezione di quella prima, se ha lo stesso foglio e le stesse colonne. Colonne con una frase a cavallo
+    // cominciano alla stessa altezza: lo spazio sopra lo fa un paragrafo a tutta larghezza
+    const prima = lay.fasce?.[0],
+      giu = prima?.unita && Math.min(...prima.zone.map(z => z.lay.top)) - mT > 6,
+      inCima = (!giu && prima?.misure) || null,
+      stessa = pi > 0 && sezione.foglio === foglio && sezione.colonne === inCima;
+    if (!pi) sezione.colonne = inCima;
+    else if (!stessa) cambiaSezione(foglio, inCima, false);
     ctx.dx = 0; // le figure e le caselle stanno al loro posto nella pagina, come il testo
-    ctx.shiftAbs = shift;
-    const avail = pw - mL - mR;
+    ctx.shiftAbs = lay.L - mL;
     // una pagina sorgente = una pagina Word: ogni pagina parte con un paragrafo di 1 pt che porta il salto pagina
     // e tiene ancorate (alla pagina, posizione originale) immagini e caselle di testo
     // se comincia con il seguito di una frase della pagina prima, il paragrafo resta uno solo: il salto pagina gli sta dentro
-    const seguito = pi > apre && seguitoDiPagina(lays[pi - 1].lay, lay) ? lays[pi - 1].lay.paras.at(-1) : null,
+    const [finisce, comincia] = [lays[pi - 1]?.lay.paras.at(-1)?.zona, lay.paras[0]?.zona],
+      coda = finisce?.lay || lays[pi - 1]?.lay,
+      pari = !(finisce?.fascia.misure && comincia?.fascia.misure) || pariRientro(finisce, comincia),
+      seguito = stessa && pari && seguitoDiPagina(coda, comincia?.lay || lay) ? coda.paras.at(-1) : null,
       linee = x.pg.linee || [],
       fondi = x.pg.fondi || [],
       porta = !seguito && (pi > 0 || lay.floats.length || linee.length || fondi.length || !lay.paras.length),
       y0 = mT + (porta ? 1 : 0);
-    const destra = pw - mR - lay.R > 14 ? pw - mR - lay.R : 0;
+    if (seguito) lay.paras[0].seguito = seguito;
+    // dove sta il testo di un paragrafo: la pagina, o la sua colonna (da x0 a x1)
+    const intera = { x0: mL, x1: pw - mR, lay },
+      postoDi = p => {
+        const m = p.zona?.fascia.misure?.[p.zona.i];
+        return m ? { ...m, lay: p.zona.lay, stretta: true } : p.zona ? { ...intera, lay: p.zona.lay } : intera;
+      };
     lay.paras.forEach(p => {
+      const { x0, x1, lay: suo, stretta } = postoDi(p);
       if (p.kind === 'text' || p.kind === 'img') {
-        p.destra = destra;
+        const shift = suo.L - x0, // allinea i rientri al margine del documento
+          resta = x1 - suo.R;
+        p.destra = resta > (stretta ? 4 : 14) ? resta - (stretta ? 2 : 0) : 0;
         p.ind = Math.max(0, (p.ind || 0) + (p.align === 'left' || p.align === 'both' || shift > 14 ? shift : 0));
         if (p.ind < 2) p.ind = 0;
         // titolo che comincia più a sinistra della colonna di testo della sua pagina
-        const suo = p.kind === 'text' && !p.rows[0].colRemap && p.align === 'left' ? p.rows[0].x0 : null;
-        if (suo != null && suo < lay.L - 14) p.ind = Math.max(0, suo - mL);
+        const da = p.kind === 'text' && !p.rows[0].colRemap && p.align === 'left' ? p.rows[0].x0 : null;
+        if (da != null && da < suo.L - 14) p.ind = Math.max(0, da - x0);
         // figura sola nella sua fascia: dove sta nel PDF, anche più a sinistra del testo
-        if (p.fermo != null) Object.assign(p, { ind: p.fermo - mL, destra: Math.min(0, pw - mR - p.images[0].x1) });
+        if (p.fermo != null) Object.assign(p, { ind: p.fermo - x0, destra: Math.min(0, x1 - p.images[0].x1) });
       }
       if (p.kind === 'text') {
         // righe a colonne: ogni pezzo alla sua posizione nella pagina, partendo da sinistra (non centrate né appoggiate a destra)
         const rc = p.rows.find(r => pezziColonna(r).length > 1);
         if (rc) {
-          if (p.rows.length === 1 && !p.marker) Object.assign(p, { align: 'left', ind: Math.max(0, p.rows[0].x0 - mL), first: 0 });
+          if (p.rows.length === 1 && !p.marker) Object.assign(p, { align: 'left', ind: Math.max(0, p.rows[0].x0 - x0), first: 0 });
           else if (p.align === 'both') p.align = 'left';
-          p.tabs = fermate(rc, mL);
+          p.tabs = fermate(rc, x0);
           p.destra = 0;
-          p.finoA = pw - mR;
+          p.finoA = x1;
         }
-        if (seguito && p === lay.paras[0]) Object.assign(p, { ind: seguito.ind, first: 0, destra: seguito.destra, tabs: null, seguito });
-        preparaTesto(p, lay, avail - (p.destra || 0));
+        if (p.seguito) Object.assign(p, { ind: p.seguito.ind, first: 0, destra: p.seguito.destra, tabs: null });
+        p.avail = x1 - x0;
+        preparaTesto(p, suo, p.avail - (p.destra || 0));
       } else if (p.kind === 'table') {
         // altezza prevista: righe della griglia, o il testo delle celle se è più alto
         p.tHof = k => altezzaTabella(p.t, k, { font: docFont, forceFont: ctx.forceFont, pari: proporzione });
@@ -344,32 +395,44 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
       fra = l => l.ritta && l.x0 > lay.L + 10 && l.x1 < lay.R - 10 && colonne.some(r => r.base > l.y0 && r.base < l.y1);
     // e un riquadro accanto a quelle righe, diventate larghe quanto la pagina, col suo fondo le coprirebbe
     for (const im of lay.floats) if (im.riquadro && colonne.some(r => r.base > im.top && r.base < im.bottom)) im.tinta = null;
-    const campo = { mL, mR, pw },
-      sciolte = [
-        ...ombreDaFondi(fondi, lay.paras, campo),
-        ...bordiDaLinee(
-          linee.filter(l => !fra(l)),
-          lay.paras,
-          campo,
-        ),
-      ];
+    let ombre = fondi,
+      bordi = linee.filter(l => !fra(l));
+    for (const z of lay.fasce ? lay.fasce.flatMap(f => f.zone) : [{ lay }]) {
+      if (!z.lay.paras.length) continue;
+      const { x0, x1 } = postoDi(z.lay.paras[0]),
+        campo = { mL: x0, mR: pw - x1, pw },
+        qui = l =>
+          !z.fascia?.colonne ||
+          ((!z.i || l.x0 > x0 - 4) && (z.i === z.fascia.zone.length - 1 || l.x1 < x1 + 4) && (l.x0 + l.x1) / 2 > x0 && (l.x0 + l.x1) / 2 < x1);
+      ombre = [...ombre.filter(l => !qui(l)), ...ombreDaFondi(ombre.filter(qui), z.lay.paras, campo)];
+      bordi = [...bordi.filter(l => !qui(l)), ...filettiDelleNote(bordiDaLinee(bordi.filter(qui), z.lay.paras, campo), z.lay.paras, lay.paras, lay.body)];
+    }
+    const sciolte = [...ombre, ...bordi];
     for (const p of lay.paras)
       if ((p.sopra || p.sotto || p.ombra) && p.rows.length === 1) {
         p.scale = p.condense = 0;
-        preparaTesto(p, lay, avail - (p.destra || 0));
+        preparaTesto(p, postoDi(p).lay, p.avail - (p.destra || 0));
       }
     // posizioni verticali: ogni paragrafo riparte dalla sua posizione originale (lo spazio prima recupera gli scarti);
     // se la pagina non ci starebbe, si stringono un poco posizioni e interlinee (una pagina sorgente = una pagina Word)
-    const limit = ph - mB - 2;
+    // in fondo al testo può esserci una figura larga, o una linea: il testo finisce lì
+    const sotto = [...lay.floats.filter(im => !im.box && !im.side && im.x1 - im.x0 > pw * 0.3), ...sciolte.filter(l => !l.ritta && l.x1 - l.x0 > pw * 0.3)]
+      .map(o => o.top ?? o.y0)
+      .filter(v => v > lay.bottom - 1 && v < ph * 0.95);
+    const limit = Math.min(ph - mB - 2, ...sotto);
     let f = 1;
     const at = v => (v > mT ? mT + (v - mT) * f : v);
-    const plan = () => {
-      let y = y0,
+    const altezza = (paras, da) => {
+      let y = da,
         inPiu = 0,
         prec = null;
-      for (const p of lay.paras) {
+      for (const p of paras) {
         if (p.kind === 'text') {
           const sz = p.size || body;
+          if (p.filetto) {
+            p.filetto.prima = Math.max(0, at(p.filetto.y0) - 1 - y);
+            y += p.filetto.prima + 1 + p.filetto.spessa;
+          }
           p.lineH = p.seguito ? p.seguito.lineH : Math.max(sz * 0.98, p.lineH0 * Math.max(f, 0.85));
           // due colonne lette una dopo l'altra: le posizioni del PDF non valgono più, resta lo spazio fra un paragrafo e l'altro
           // (ma sopra un riquadro a tutta larghezza, come il riassunto di un articolo, il testo non sale)
@@ -380,6 +443,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
             : inColonna
               ? Math.min(p.stacco || 0, p.lineH) * f
               : Math.max(0, at(p.rows[0].base) - 0.8 * p.lineH - spazioBordo(p, 'sopra', f) - y);
+          p.inizia = y + p.before;
           y += p.before + p.righe * p.lineH + spazioBordo(p, 'sopra', f) + spazioBordo(p, 'sotto', f);
           inPiu += (p.righeMax - p.righe) * p.lineH;
         } else if (p.kind === 'table') {
@@ -393,7 +457,26 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         }
         prec = p;
       }
-      return y + inPiu;
+      return [y, y + inPiu];
+    };
+    // una fascia dopo l'altra; le colonne di una fascia cominciano tutte alla stessa altezza
+    const plan = () => {
+      if (!lay.fasce) return altezza(lay.paras, y0)[1];
+      let y = y0,
+        fine = y0,
+        piu = 0; // le righe che potrebbero venire in più spingono giù anche le fasce sotto
+      for (const fa of lay.fasce) {
+        const primi = fa.zone.map(z => z.lay.paras[0]).filter(p => p && !p.seguito),
+          cima = p =>
+            p.filetto ? at(p.filetto.y0) - 1 : p.kind === 'text' ? at(p.rows[0].base) - 0.8 * p.lineH0 * Math.max(f, 0.85) : at(p.t ? p.t.y0 : p.images[0].top);
+        fa.stacco = fa.misure && (fa !== prima || giu) ? Math.min(...primi.map(cima)) - y : 0;
+        if (fa.stacco < 3) fa.stacco = 0;
+        const ys = fa.zone.map((z, i) => altezza(z.lay.paras, y + fa.stacco + (i && !z.lay.paras[0]?.seguito ? 1 : 0)));
+        y = Math.max(...ys.map(v => v[0]));
+        fine = Math.max(fine, ...ys.map(v => v[1] + piu));
+        piu += Math.max(...ys.map(v => v[1])) - y;
+      }
+      return fine;
     };
     while (plan() > limit && f > 0.7) f -= 0.02;
     // ancora troppo lunga: il testo delle tabelle si rimpicciolisce un poco (fino all'80%)
@@ -411,7 +494,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
           for (const w of p.rows.flatMap(r => r.words)) if (w.size) w.size *= poi / k;
           p.size *= poi / k;
           p.scale = p.condense = 0;
-          preparaTesto(p, lay, avail - (p.destra || 0));
+          preparaTesto(p, postoDi(p).lay, p.avail - (p.destra || 0));
           p.lineH0 = Math.min(p.lineH0, p.size * 1.15);
         }
       k = poi;
@@ -424,35 +507,53 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
         const im = p.images[0];
         p.images = [{ ...im, x1: im.x0 + (im.x1 - im.x0) * p.quanto, bottom: im.top + (im.bottom - im.top) * p.quanto }];
       }
+    // un segno appena sopra un paragrafo (il filetto delle note, letto come immagine) si sposta quanto lui
+    const conIlTesto = o => {
+      const p = lay.paras.find(
+        p => p.kind === 'text' && !p.seguito && p.rows[0].base > o.bottom - 3 && p.rows[0].base < o.bottom + 24 && p.rows[0].x0 < o.x1 && p.rows[0].x1 > o.x0,
+      );
+      return p && o.bottom - o.top < 20 ? p.inizia - (p.rows[0].base - 0.8 * p.lineH) : at(o.top) - o.top;
+    };
     if (porta || seguito) {
       const fl = lay.floats
         .map(im => {
           // (quello che sta sotto a tutto il testo resta in fondo alla pagina)
-          const dy = im.fisso || im.box || im.top > lay.bottom ? 0 : at(im.rif ?? im.top) - (im.rif ?? im.top);
+          const dy = im.fisso || im.box || im.top > lay.bottom ? 0 : im.rif != null ? at(im.rif) - im.rif : lay.fasce ? conIlTesto(im) : at(im.top) - im.top;
           if (im.riquadro) return riquadroXml(im, dy);
           const g = { ...im, top: im.top + dy, bottom: im.bottom + dy, rows0: im.top };
-          if (im.kind === 'Scritta del modulo') stringiScritte(im, docFont, ctx.forceFont);
+          if (im.kind === 'Scritta del modulo' || im.kind === 'Testo su immagine') stringiScritte(im, docFont, ctx.forceFont);
           return im.box ? boxXml(g, ctx) : im.side ? sideBoxXml(g, ctx) : picXml(g, { x: g.x0 + (ctx.dx || 0), y: g.top }, ctx);
         })
         .join('');
-      const segni = sciolte.map(l => segnoXml(ctx, l, l.y0 > lay.bottom ? 0 : at(l.y0) - l.y0)).join('');
-      if (seguito) {
-        const unito = xml.pop(),
-          stacco = /[-\u00AD]$/.test(seguito.rows.at(-1).words.at(-1).t || '') ? '' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>';
-        xml.push(`${unito.slice(0, -'</w:p>'.length)}${stacco}<w:r><w:br w:type="page"/></w:r>${segni}${fl}${scritteXml(lay.paras[0], ctx)}</w:p>`);
-      } else
-        xml.push(
-          `<w:p><w:pPr>${pi > apre ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr>${segni}${fl}</w:p>`,
-        );
+      // il filetto sopra le note a fondo pagina resta fermo con loro
+      const ferma = l =>
+        l.y0 > lay.bottom || lay.floats.some(im => im.fisso && im.side && im.top > l.y0 - 2 && im.top < l.y0 + 24 && im.x0 < l.x1 && im.x1 > l.x0);
+      const segni = sciolte.map(l => segnoXml(ctx, l, ferma(l) ? 0 : at(l.y0) - l.y0)).join('');
+      if (seguito) scriviSeguito(lay.paras[0], 'page', segni + fl);
+      else xml.push(segnaposto(1, segni + fl, stessa ? '<w:pageBreakBefore/>' : ''));
     }
-    for (const p of lay.paras) {
-      if (p.seguito) continue; // già scritto, in fondo alla pagina prima
-      if (p.kind === 'table' && p.before > 1)
-        xml.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(p.before)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`);
+    const scrivi = p => {
+      if (p === lay.paras[0] && seguito) return; // già scritto, in fondo alla pagina prima
+      if (p.seguito) return scriviSeguito(p, 'column');
+      if (p.kind === 'table' && p.before > 1) xml.push(segnaposto(p.before));
+      if (p.filetto) {
+        const { x0, x1 } = postoDi(p);
+        xml.push(filettoXml(p, { mL: x0, mR: pw - x1, pw }, ctx));
+      }
       xml.push(paraXml(p, ctx));
+    };
+    if (!lay.fasce) lay.paras.forEach(scrivi);
+    for (const [k, fa] of (lay.fasce || []).entries()) {
+      if (fa.stacco && sezione.colonne) cambiaSezione(foglio, null, true);
+      if (fa.stacco) cambiaSezione(foglio, fa.misure, true, fa.stacco);
+      else if (sezione.colonne !== fa.misure || (k && fa.misure)) cambiaSezione(foglio, fa.misure, true);
+      for (const [i, z] of fa.zone.entries()) {
+        if (i && !z.lay.paras[0]?.seguito) xml.push(segnaposto(1, '<w:r><w:br w:type="column"/></w:r>'));
+        z.lay.paras.forEach(scrivi);
+      }
     }
   });
-  const sect = sezioneXml(formatoDi(lays[lays.length - 1]), apre === 0);
+  const sect = sezioneXml(sezione);
   const NS =
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
@@ -486,7 +587,7 @@ export async function build(pages, { font = 'auto', title = '', overlap = 'behin
   const settings =
     `${head}<w:settings ` +
     `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="708"/><w:hyphenationZone ` +
-    `w:val="283"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" ` +
+    `w:val="283"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat>${[...geometrie.values()].some(g => g.length) ? '<w:noColumnBalance/>' : ''}<w:compatSetting w:name="compatibilityMode" ` +
     `w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
   const rels =
     `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship ` +
@@ -601,9 +702,10 @@ function listsOf(paras, font) {
   for (const p of paras) {
     if (p.kind !== 'text') continue;
     const m = p.marker,
-      r0 = p.rows[0];
+      r0 = p.rows[0],
+      dx = p.zona?.dx || 0; // nella seconda colonna i rientri si contano dal suo bordo
     if (!m || r0.words[0] !== m) {
-      if (stack.length && r0.x0 <= stack[0] + 2) stack = [];
+      if (stack.length && r0.x0 - dx <= stack[0] + 2) stack = [];
       continue;
     }
     const t = (m.t || '').trim();
@@ -630,7 +732,7 @@ function listsOf(paras, font) {
     } else continue;
     if (fmt !== 'bullet' && n < 1) continue;
     // livello: posizione del segno rispetto ai segni degli elenchi aperti
-    const x = m.x0;
+    const x = m.x0 - dx;
     let lvl = stack.findIndex(v => Math.abs(v - x) <= 4);
     if (lvl < 0) {
       if (stack.length && x > stack[stack.length - 1]) {

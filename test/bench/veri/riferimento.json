@@ -6,25 +6,28 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.6307
  },
  "word-eurlex-dir-1-3": {
   "parole": 0.9866,
   "inutili": 0.0265,
   "ordine": 0.9727,
-  "spezzati": 0.087,
+  "spezzati": 0.0851,
   "pagine": 0,
-  "linee": 0.9994,
-  "tinte": null
+  "linee": 0.9348,
+  "tinte": null,
+  "posto": 0.3246
  },
  "word-gu-2026-12-04-8-10": {
-  "parole": 0.9777,
-  "inutili": 0.011,
-  "ordine": 0.9754,
+  "parole": 0.9788,
+  "inutili": 0.0105,
+  "ordine": 0.9766,
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.999,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.7495
  },
  "word-unibg-locaz-1-3": {
   "parole": 0.9992,
@@ -33,7 +36,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.5683
  },
  "word-ae-schema-contratto-1-3": {
   "parole": 0.986,
@@ -42,7 +46,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.7452
  },
  "word-alcamo-polmort-2-4": {
   "parole": 0.9839,
@@ -51,7 +56,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.6911
  },
  "word-mef-gara-3-5": {
   "parole": 0.9679,
@@ -60,7 +66,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.4952
  },
  "word-acque-capitolato-5-7": {
   "parole": 0.996,
@@ -69,7 +76,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.8697
  },
  "word-ponsacco-cap-1-3": {
   "parole": 0.9982,
@@ -78,7 +86,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9978,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.6999
  },
  "word-st-robecco-3-5": {
   "parole": 1.0,
@@ -87,7 +96,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.651
  },
  "word-santarpino-nta-1-3": {
   "parole": 0.9911,
@@ -96,7 +106,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.579
  },
  "word-valderice-pm-3-5": {
   "parole": 1.0,
@@ -105,7 +116,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.7184
  },
  "word-llpp-1974-lvpb-1-2": {
   "parole": 1.0,
@@ -114,7 +126,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.3481
  },
  "word-lazio-cas-2-4": {
   "parole": 1.0,
@@ -123,7 +136,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.5343
  },
  "word-ae-730-istr-4-6": {
   "parole": 0.9997,
@@ -132,7 +146,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9992,
-  "tinte": 0.9998
+  "tinte": 0.9998,
+  "posto": 0.7061
  },
  "word-ae-730-mod-1-2": {
   "parole": 0.9982,
@@ -141,7 +156,8 @@
   "spezzati": 0.0096,
   "pagine": 0,
   "linee": 0.999,
-  "tinte": 1.0
+  "tinte": 1.0,
+  "posto": 0.9982
  },
  "word-confind-bilancio-7-9": {
   "parole": 1.0,
@@ -150,7 +166,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.997,
-  "tinte": 0.8625
+  "tinte": 0.8625,
+  "posto": 0.1389
  },
  "word-aifa-manuale-3-5": {
   "parole": 1.0,
@@ -159,7 +176,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9799,
-  "tinte": 0.9992
+  "tinte": 0.9992,
+  "posto": 0.842
  },
  "word-bdi-note-1-3": {
   "parole": 0.9995,
@@ -168,7 +186,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": 0.9995
+  "tinte": 1.0,
+  "posto": 0.6858
  },
  "word-bpm-foglio-1-3": {
   "parole": 1.0,
@@ -177,7 +196,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.998,
-  "tinte": 0.9552
+  "tinte": 0.9552,
+  "posto": 0.6715
  },
  "word-inps-circ6-7-9": {
   "parole": 1.0,
@@ -186,7 +206,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 1.0,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.2425
  },
  "word-calabria-accordo-3-4": {
   "parole": 0.9919,
@@ -195,7 +216,8 @@
   "spezzati": 0.0323,
   "pagine": 0,
   "linee": 1.0,
-  "tinte": 0.9995
+  "tinte": 0.9995,
+  "posto": 0.8925
  },
  "word-cdp-cs-1-2": {
   "parole": 0.996,
@@ -204,7 +226,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9965,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.7427
  },
  "word-istat-prezzi-1-3": {
   "parole": 1.0,
@@ -213,7 +236,8 @@
   "spezzati": 0.0625,
   "pagine": 0,
   "linee": 0.9358,
-  "tinte": 0.9915
+  "tinte": 0.9915,
+  "posto": 0.7634
  },
  "word-mit-346-1999-1-3": {
   "parole": 1.0,
@@ -222,7 +246,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.999,
-  "tinte": 1.0
+  "tinte": 1.0,
+  "posto": 0.8353
  },
  "word-st-voghera-2-4": {
   "parole": 1.0,
@@ -231,7 +256,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.5569
  },
  "excel-bpm-schemi-2-4": {
   "parole": 0.9942,
@@ -344,10 +370,10 @@
   "inutili": 0.0138
  },
  "ocr-olivetti-p101-9": {
-  "parole": 0.7945,
+  "parole": 0.8082,
   "numeri": 0.0,
-  "ordine": 0.6806,
-  "inutili": 0.0938
+  "ordine": 0.6944,
+  "inutili": 0.0923
  },
  "ocr-olivetti-p101-14": {
   "parole": 0.9459,
@@ -358,13 +384,13 @@
  "ocr-commodore-listino-1989-8": {
   "parole": 0.9249,
   "numeri": 0.9249,
-  "ordine": 0.8343,
+  "ordine": 0.8462,
   "inutili": 0.0637
  },
  "ocr-istat-prezzi-4": {
   "parole": 0.9112,
   "numeri": 0.7619,
-  "ordine": 0.9608,
+  "ordine": 0.9692,
   "inutili": 0.0586
  },
  "ocr-gu-2026-12-04-8": {
@@ -374,10 +400,10 @@
   "inutili": 0.046
  },
  "ocr-inps-circ27-3": {
-  "parole": 0.9505,
-  "numeri": 0.9854,
-  "ordine": 0.9274,
-  "inutili": 0.0114
+  "parole": 0.9533,
+  "numeri": 0.9927,
+  "ordine": 0.9316,
+  "inutili": 0.0086
  },
  "ocr-poste-foglio-2": {
   "parole": 0.9956,
@@ -388,20 +414,20 @@
  "ocr-unibg-locaz-2": {
   "parole": 0.9717,
   "numeri": 0.973,
-  "ordine": 0.9522,
+  "ordine": 0.9545,
   "inutili": 0.0283
  },
  "ocr-bdi-storiche-10": {
   "parole": 0.9822,
   "numeri": 0.9848,
-  "ordine": 0.6161,
+  "ordine": 0.9506,
   "inutili": 0.0075
  },
  "ocr-iglesias-allegato-9": {
-  "parole": 0.8929,
-  "numeri": 0.775,
-  "ordine": 0.8805,
-  "inutili": 0.1042
+  "parole": 0.9026,
+  "numeri": 0.8125,
+  "ordine": 0.8779,
+  "inutili": 0.0974
  },
  "word-consulta-179-1-3": {
   "parole": 1.0,
@@ -410,7 +436,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": 1.0
+  "tinte": 1.0,
+  "posto": 0.5361
  },
  "word-verti-casa-3-5": {
   "parole": 1.0,
@@ -418,17 +445,19 @@
   "ordine": 1.0,
   "spezzati": 0.0,
   "pagine": 0,
-  "linee": 0.9754,
-  "tinte": 0.9915
+  "linee": 0.9758,
+  "tinte": 0.9915,
+  "posto": 0.6061
  },
  "word-simg-2024-9-11": {
-  "parole": 0.978,
-  "inutili": 0.0151,
-  "ordine": 0.9654,
-  "spezzati": 0.0588,
+  "parole": 0.9765,
+  "inutili": 0.0117,
+  "ordine": 0.9659,
+  "spezzati": 0.0536,
   "pagine": 0,
-  "linee": 0.9867,
-  "tinte": 0.9829
+  "linee": 0.9828,
+  "tinte": 0.9839,
+  "posto": 0.3925
  },
  "word-unipa-tesi-14-16": {
   "parole": 0.9866,
@@ -437,7 +466,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.8393
  },
  "word-trento-bib-7-9": {
   "parole": 1.0,
@@ -446,16 +476,18 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9987,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.4242
  },
  "word-duferco-bolletta-1-3": {
   "parole": 1.0,
   "inutili": 0.0,
-  "ordine": 0.9922,
-  "spezzati": 0.0862,
+  "ordine": 1.0,
+  "spezzati": 0.0189,
   "pagine": 0,
   "linee": 0.9906,
-  "tinte": 0.9955
+  "tinte": 1.0,
+  "posto": 0.5421
  },
  "word-axpo-contratto-1-3": {
   "parole": 0.9989,
@@ -464,7 +496,8 @@
   "spezzati": 0.3333,
   "pagine": 0,
   "linee": 0.9999,
-  "tinte": 1.0
+  "tinte": 1.0,
+  "posto": 0.8605
  },
  "word-torino-bct-3-5": {
   "parole": 1.0,
@@ -473,7 +506,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": null,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.744
  },
  "word-univr-bando-1-3": {
   "parole": 0.9977,
@@ -482,7 +516,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9991,
-  "tinte": null
+  "tinte": null,
+  "posto": 0.711
  },
  "word-ccnl-conflavoro-60-62": {
   "parole": 1.0,
@@ -491,7 +526,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.9976,
-  "tinte": 1.0
+  "tinte": 1.0,
+  "posto": 0.607
  },
  "word-umana-sicurezza-8-10": {
   "parole": 1.0,
@@ -500,7 +536,8 @@
   "spezzati": 0.0,
   "pagine": 0,
   "linee": 0.914,
-  "tinte": 0.9983
+  "tinte": 0.9993,
+  "posto": 0.9677
  },
  "excel-mit-esercizio-1-2": {
   "parole": 0.9991,
@@ -540,20 +577,20 @@
  "ocr-vda-1972-11": {
   "parole": 0.9563,
   "numeri": 0.9528,
-  "ordine": 0.858,
+  "ordine": 0.8927,
   "inutili": 0.0682
  },
  "ocr-guzzi-65-12": {
   "parole": 0.9266,
   "numeri": 0.9266,
-  "ordine": 0.8333,
+  "ordine": 0.8542,
   "inutili": 0.0194
  },
  "ocr-sperimentare-68-15": {
-  "parole": 0.863,
-  "numeri": 0.863,
-  "ordine": 0.664,
-  "inutili": 0.0754
+  "parole": 0.9074,
+  "numeri": 0.9074,
+  "ordine": 0.8458,
+  "inutili": 0.0467
  },
  "ocr-arezzo-cg-22": {
   "parole": 0.9889,
