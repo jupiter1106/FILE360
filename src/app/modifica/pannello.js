@@ -1319,5 +1319,19 @@ export function modificaPannello(md) {
     showExtracted(res);
   }
 
-  Object.assign(md, { findReplace, selected, drawProps, keyh, unload, syncX, piecesOf, applyTextItems, altriPagina, paginaModificata, run, extractPages });
+  Object.assign(md, {
+    findReplace,
+    selected,
+    deleteSelected,
+    drawProps,
+    keyh,
+    unload,
+    syncX,
+    piecesOf,
+    applyTextItems,
+    altriPagina,
+    paginaModificata,
+    run,
+    extractPages,
+  });
 }

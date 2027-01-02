@@ -304,6 +304,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         fit: IS_TOUCH ? 'page' : 'width',
       });
   os.viewer = viewer;
+  if (!auto) os.creaTasti();
   const wordsBy = new Map(); // pagina -> { idx, words }
   os.wordsBy = wordsBy;
   const COLOR_NEXT = { auto: '#000000', '#000000': '#FFFFFF', '#FFFFFF': 'auto' };
@@ -363,14 +364,7 @@ export async function startRedact(stage, files, _tool, auto = null) {
         const [i0, i1] = [Math.min(a, b), Math.max(a, b)],
           pi = viewer.page - 1;
         // un clic su una parola già oscurata la toglie
-        const hitOf = w =>
-          boxes[pi].filter(r =>
-            w.boxes.some(q => {
-              const ix = Math.min(q.x + q.w, r.x + r.w) - Math.max(q.x, r.x),
-                iy = Math.min(q.y + q.h, r.y + r.h) - Math.max(q.y, r.y);
-              return ix > 0 && iy > 0 && ix * iy > q.w * q.h * 0.6;
-            }),
-          );
+        const hitOf = w => boxes[pi].filter(r => os.copre(r, w));
         if (!moved && hitOf(W.words[a]).length) {
           os.save();
           const rm = new Set(hitOf(W.words[a]).map(r => r.id));

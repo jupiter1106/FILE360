@@ -1,5 +1,6 @@
 import { Scelte, inParallel, parallelSlots, parseRanges, sec, tick, workspace } from './attrezzi-pdf.js';
 import { canvasToBytes, carica, checkbox, copyText, fmtSize, plural, renderPageCanvas, seg, showResult, toast } from './avvio.js';
+import { datiDaPagine } from './dati-lettura.js';
 import { DocFields, KeyData } from './docfields.js';
 import { aggiungiStile, h, ic, pigro } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
@@ -201,8 +202,7 @@ export async function startEstrai(stage, files) {
             pages.push({ p, text, items });
             r.prog(p / d.numPages);
           }
-          await carica('COMUNI_IT').catch(() => {}); // città e province: il risultato non dipende da quando si apre lo strumento
-          results[i] = { ...KeyData.extractLayout(pages), ocr };
+          results[i] = { ...(await datiDaPagine(pages)), ocr };
           const s = results[i].summary;
           r.subEl.textContent =
             [s.tipo, s.numero ? 'n. ' + s.numero : '', s.data, s.totale != null ? 'Totale ' + KeyData.fmtEuro(s.totale) : ''].filter(Boolean).join(' · ') ||
@@ -275,8 +275,12 @@ export async function startEstrai(stage, files) {
         ['Tipo', s.tipo],
         ['Data', s.data],
         ['Numero', s.numero],
-        ['Emesso da', s.controparte],
-        ['Destinatario', s.destinatario],
+        ...(s.parti
+          ? [['Parti', s.parti.map(p => `${p.nome} (${p.ruolo.toLowerCase()})`).join('; ')]]
+          : [
+              ['Emesso da', s.controparte],
+              ['Destinatario', s.destinatario],
+            ]),
         ['Oggetto', s.oggetto],
         ['Totale', E(s.totale)],
         ['Imponibile', E(s.imponibile)],

@@ -1,0 +1,714 @@
+{
+ "nota": "Documenti inventati: i primi 16 (fino a «fattura-semplice») sono stati scritti prima delle regole, gli altri 8 dopo il primo giro. Al primo passaggio, senza aver mai visto i documenti, «chi emette» era giusto in 13 su 16. Ogni riga è testo, oppure [dimensione, testo], oppure [[x, testo], [x, testo]] per le colonne. Attesi: tipo, data, da (chi emette o prima parte), a (destinatario o seconda parte); vuoto = deve restare vuoto; * = non controllato; un elenco = vanno bene tutti.",
+ "documenti": {
+  "bolletta": {
+   "righe": [
+    [
+     16,
+     "Luce Chiara Energia S.p.A."
+    ],
+    [
+     9,
+     "Sede legale: Milano, via dei Mille 20 - P. IVA 04455667785"
+    ],
+    "",
+    [
+     [
+      40,
+      "Bolletta energia elettrica"
+     ],
+     [
+      330,
+      "Intestatario: Carla Monti"
+     ]
+    ],
+    [
+     [
+      40,
+      "Numero documento 7781203344"
+     ],
+     [
+      330,
+      "Via Lunga 12, 50100 Firenze"
+     ]
+    ],
+    "Data di emissione 08/04/2026",
+    "Periodo di fornitura dal 01/02/2026 al 31/03/2026",
+    "",
+    "Totale da pagare 84,30 euro entro il 28/04/2026"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "08/04/2026",
+    "da": "Luce Chiara Energia S.p.A.",
+    "a": "Carla Monti"
+   }
+  },
+  "parcella": {
+   "righe": [
+    [
+     15,
+     "Avv. Giulia Serra"
+    ],
+    "Corso Italia 44 - 34100 Trieste - C.F. SRRGLI75D50L424K",
+    "",
+    [
+     13,
+     "Fattura n. 12/2026 del 03/03/2026"
+    ],
+    "Spett.le Condominio Via Verdi 10",
+    "Oggetto: assistenza nel recupero delle quote",
+    "Onorario 800,00",
+    "Cassa previdenza 4% 32,00",
+    "Imponibile 832,00",
+    "IVA 22% 183,04",
+    "Totale fattura 1.015,04"
+   ],
+   "attesi": {
+    "tipo": "Fattura",
+    "data": "03/03/2026",
+    "da": "Avv. Giulia Serra",
+    "a": "Condominio Via Verdi 10"
+   }
+  },
+  "locazione": {
+   "righe": [
+    [
+     14,
+     "SCRITTURA PRIVATA DI LOCAZIONE TRANSITORIA"
+    ],
+    "Con la presente scrittura privata, da valere a ogni effetto di legge, tra:",
+    "- Franco Deluca, nato a Lecce il 02/02/1961, codice fiscale DLCFNC61B02E506Z, nel seguito",
+    "denominato locatore;",
+    "- Irene Gatti, nata a Como il 19/08/1994, codice fiscale GTTRNI94M59C933U, nel seguito",
+    "denominata conduttrice;",
+    "si conviene e si stipula quanto segue, ai sensi della legge 9 dicembre 1998 n. 431.",
+    "Art. 1 - Il locatore concede in locazione alla conduttrice l'alloggio in Lecce, via Arco 3, censito",
+    "al Catasto Fabbricati al foglio 12, particella 88, subalterno 4, rendita 410,00.",
+    "Art. 2 - La durata è di otto mesi, dal 01/10/2026 al 31/05/2027.",
+    "Art. 3 - Il canone mensile è di 520,00 euro.",
+    "Lecce, 21/09/2026",
+    "Il locatore                    La conduttrice"
+   ],
+   "attesi": {
+    "tipo": "Contratto",
+    "data": "21/09/2026",
+    "da": "Franco Deluca",
+    "a": "Irene Gatti"
+   }
+  },
+  "preventivo": {
+   "righe": [
+    [
+     17,
+     "Falegnameria Conti di Conti Luca"
+    ],
+    "Via del Bosco 8, 38100 Trento - P. IVA 02233445568",
+    "",
+    [
+     13,
+     "PREVENTIVO N. 31/2026"
+    ],
+    "Data: 14/05/2026",
+    "Cliente: Hotel Stella Alpina S.r.l.",
+    "Descrizione                         Importo",
+    "Infissi in larice, 12 pezzi         9.600,00",
+    "Totale 9.600,00 oltre IVA",
+    "Validità dell'offerta 30 giorni"
+   ],
+   "attesi": {
+    "tipo": "Preventivo",
+    "data": "14/05/2026",
+    "da": "Falegnameria Conti di Conti Luca",
+    "a": "Hotel Stella Alpina S.r.l."
+   }
+  },
+  "verbale-condominio": {
+   "righe": [
+    [
+     14,
+     "VERBALE DI ASSEMBLEA ORDINARIA"
+    ],
+    "L'anno 2026, il giorno 15 del mese di giugno, alle ore 18:30, si è riunita l'assemblea del",
+    "Condominio Via Verdi 10 in Trieste, in seconda convocazione.",
+    "Sono presenti: Rossi, Bianchi, Serra, per 620 millesimi.",
+    "1. Approvazione del rendiconto: approvato all'unanimità.",
+    "Trieste, 15/06/2026",
+    "Il presidente                    Il segretario"
+   ],
+   "attesi": {
+    "tipo": "Verbale",
+    "data": "15/06/2026",
+    "da": [
+     "Condominio Via Verdi 10",
+     ""
+    ],
+    "a": ""
+   }
+  },
+  "determina": {
+   "righe": [
+    [
+     14,
+     "COMUNE DI CASTELBOSCO"
+    ],
+    "Provincia di Cuneo - Settore Lavori Pubblici",
+    "",
+    [
+     13,
+     "DETERMINAZIONE N. 210 DEL 09/07/2026"
+    ],
+    "Oggetto: affidamento della manutenzione del verde alla ditta Giardini Blu S.r.l.",
+    "Il responsabile del servizio, visto il d.lgs. 267/2000,",
+    "DETERMINA",
+    "di affidare il servizio alla ditta Giardini Blu S.r.l. per 4.200,00 euro oltre IVA."
+   ],
+   "attesi": {
+    "tipo": "Determina",
+    "data": "09/07/2026",
+    "da": "Comune di Castelbosco",
+    "a": [
+     "Giardini Blu S.r.l.",
+     ""
+    ]
+   }
+  },
+  "comodato": {
+   "righe": [
+    [
+     14,
+     "CONTRATTO DI COMODATO GRATUITO"
+    ],
+    "Fra la signora Teresa Lodi, nata a Mantova il 11/03/1950, residente in Mantova, via Po 6, in",
+    "seguito \"comodante\", ed il signor Andrea Lodi, nato a Mantova il 27/07/1981, in seguito",
+    "\"comodatario\", si conviene quanto segue.",
+    "1. La comodante consegna al comodatario, che accetta, l'autovettura targata AB123CD.",
+    "2. Il comodato dura fino al 31/12/2028.",
+    "Letto, approvato e sottoscritto. Mantova, lì 5 gennaio 2026"
+   ],
+   "attesi": {
+    "tipo": "Contratto",
+    "data": "05/01/2026",
+    "da": "Teresa Lodi",
+    "a": "Andrea Lodi"
+   }
+  },
+  "diffida": {
+   "righe": [
+    [
+     13,
+     "Studio Legale Ferraro & Associati"
+    ],
+    "Via Roma 1, 80100 Napoli - studio.ferraro@example.com",
+    "",
+    [
+     [
+      320,
+      "Spett.le"
+     ]
+    ],
+    [
+     [
+      320,
+      "Edilizia Nord S.r.l."
+     ]
+    ],
+    [
+     [
+      320,
+      "Via Torino 9, 20100 Milano"
+     ]
+    ],
+    "Napoli, 18/02/2026",
+    "Oggetto: diffida ad adempiere ai sensi dell'art. 1454 c.c.",
+    "In nome e per conto del sig. Pietro Russo, vi invito a completare i lavori entro il 05/03/2026.",
+    "Distinti saluti",
+    "Avv. Marta Ferraro"
+   ],
+   "attesi": {
+    "tipo": "Lettera",
+    "data": "18/02/2026",
+    "da": "Studio Legale Ferraro & Associati",
+    "a": "Edilizia Nord S.r.l."
+   }
+  },
+  "estratto-banca": {
+   "righe": [
+    [
+     15,
+     "Banca del Tirreno S.p.A."
+    ],
+    [
+     12,
+     "Estratto conto al 30/06/2026"
+    ],
+    "Intestatario: Omar Neri",
+    "IBAN IT60 X054 2811 1010 0000 0123 456",
+    "Data         Descrizione                                  Dare        Avere",
+    "01/06/2026   Saldo iniziale                                             900,00",
+    "10/06/2026   BONIFICO A FAVORE DI IDRAULICA VELOCE SNC    150,00",
+    "30/06/2026   Saldo finale                                               750,00"
+   ],
+   "attesi": {
+    "tipo": "Estratto conto",
+    "data": "30/06/2026",
+    "da": "Banca del Tirreno S.p.A.",
+    "a": "Omar Neri"
+   }
+  },
+  "collaborazione": {
+   "righe": [
+    [
+     14,
+     "CONTRATTO DI PRESTAZIONE D'OPERA OCCASIONALE"
+    ],
+    "TRA",
+    "Museo Civico Arte Oggi, associazione con sede in Lucca, piazza Anfiteatro 2, C.F. 92011223344,",
+    "rappresentata dal presidente Elio Marini (di seguito \"Committente\")",
+    "E",
+    "Nadia Forti, nata a Pisa il 30/04/1988, residente in Pisa, via Arno 14 (di seguito \"Prestatore\")",
+    "SI CONVIENE QUANTO SEGUE",
+    "1. Il Prestatore realizza tre laboratori didattici.",
+    "2. Il compenso è di 600,00 euro lordi, pagabili entro il 31/10/2026.",
+    "Lucca, 02/09/2026"
+   ],
+   "attesi": {
+    "tipo": "Contratto",
+    "data": "02/09/2026",
+    "da": "Museo Civico Arte Oggi",
+    "a": "Nadia Forti"
+   }
+  },
+  "ricevuta-affitto": {
+   "righe": [
+    [
+     14,
+     "RICEVUTA DI PAGAMENTO N. 7"
+    ],
+    "Ricevo dal sig. Paolo Riva la somma di 650,00 euro per il canone di marzo 2026 dell'alloggio",
+    "in Bari, via Mare 5.",
+    "Bari, 04/03/2026",
+    "Il locatore",
+    "Lucia Greco"
+   ],
+   "attesi": {
+    "tipo": "Ricevuta",
+    "data": "04/03/2026",
+    "da": [
+     "Lucia Greco",
+     ""
+    ],
+    "a": [
+     "Paolo Riva",
+     ""
+    ]
+   }
+  },
+  "attestato": {
+   "righe": [
+    [
+     16,
+     "Scuola di Formazione Delta"
+    ],
+    "",
+    [
+     18,
+     "ATTESTATO DI FREQUENZA"
+    ],
+    "Si attesta che Giorgia Villa, nata a Monza il 06/06/2001, ha frequentato il corso",
+    "Sicurezza sul lavoro della durata di 8 ore.",
+    "Monza, 11/11/2026",
+    "Il direttore"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "11/11/2026",
+    "da": "Scuola di Formazione Delta",
+    "a": [
+     "Giorgia Villa",
+     ""
+    ]
+   }
+  },
+  "polizza": {
+   "righe": [
+    [
+     15,
+     "Aurora Assicurazioni S.p.A."
+    ],
+    [
+     12,
+     "Polizza responsabilità civile n. 55/90031"
+    ],
+    "Contraente: Studio Tecnico Alba",
+    "Data di emissione: 20/01/2026",
+    "Decorrenza dalle ore 24 del 31/01/2026 alle ore 24 del 31/01/2027",
+    "Massimale 1.000.000,00 euro",
+    "Premio annuo 410,00 euro"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "20/01/2026",
+    "da": "Aurora Assicurazioni S.p.A.",
+    "a": [
+     "Studio Tecnico Alba",
+     ""
+    ]
+   }
+  },
+  "articolo": {
+   "righe": [
+    [
+     18,
+     "Le api in città"
+    ],
+    "Negli ultimi anni gli alveari sui tetti sono diventati comuni in molte città europee.",
+    [
+     13,
+     "Perché sui tetti"
+    ],
+    "Le temperature sono più alte e le fioriture durano di più, da marzo a ottobre.",
+    "Chi vuole iniziare segua prima un corso e chieda consiglio a un apicoltore esperto."
+   ],
+   "attesi": {
+    "tipo": "",
+    "data": "",
+    "da": "",
+    "a": ""
+   }
+  },
+  "incarico": {
+   "righe": [
+    [
+     14,
+     "LETTERA DI INCARICO PROFESSIONALE"
+    ],
+    "La società Vetro Sud S.r.l., con sede in Bari, via Industria 30, partita IVA 03344556671, in persona",
+    "dell'amministratore Ugo Leone, conferisce all'ing. Silvia Pace, con studio in Bari, via Dante 2,",
+    "l'incarico di direzione dei lavori del nuovo capannone.",
+    "Il compenso è di 12.000,00 euro oltre oneri.",
+    "Bari, 30/03/2026"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "30/03/2026",
+    "da": [
+     "Vetro Sud S.r.l.",
+     ""
+    ],
+    "a": [
+     "Silvia Pace",
+     "ing. Silvia Pace",
+     ""
+    ]
+   }
+  },
+  "fattura-semplice": {
+   "righe": [
+    [
+     [
+      40,
+      "Tipografia Rapida snc"
+     ],
+     [
+      330,
+      "Destinatario"
+     ]
+    ],
+    [
+     [
+      40,
+      "Via Stampa 3, 40100 Bologna"
+     ],
+     [
+      330,
+      "Libreria Il Faro"
+     ]
+    ],
+    [
+     [
+      40,
+      "P. IVA 01122334456"
+     ],
+     [
+      330,
+      "Piazza Maggiore 1, Bologna"
+     ]
+    ],
+    "",
+    "FATTURA N. 88 del 22/10/2026",
+    [
+     [
+      40,
+      "Volantini 5.000 copie"
+     ],
+     [
+      450,
+      "300,00"
+     ]
+    ],
+    [
+     [
+      40,
+      "Imponibile"
+     ],
+     [
+      450,
+      "300,00"
+     ]
+    ],
+    [
+     [
+      40,
+      "IVA 22%"
+     ],
+     [
+      450,
+      "66,00"
+     ]
+    ],
+    [
+     [
+      40,
+      "Totale documento"
+     ],
+     [
+      450,
+      "366,00"
+     ]
+    ]
+   ],
+   "attesi": {
+    "tipo": "Fattura",
+    "data": "22/10/2026",
+    "da": "Tipografia Rapida snc",
+    "a": "Libreria Il Faro"
+   }
+  },
+  "procura": {
+   "righe": [
+    [
+     14,
+     "PROCURA SPECIALE"
+    ],
+    "La sottoscritta Nora Bassi, nata a Siena il 12/12/1970, residente in Siena, via Fiore 2,",
+    "nomina suo procuratore speciale il dott. Livio Conte affinché la rappresenti",
+    "nella vendita dell'immobile di Siena, via Fiore 2.",
+    "Siena, 19/05/2026"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "19/05/2026",
+    "da": [
+     "Nora Bassi",
+     ""
+    ],
+    "a": [
+     "Livio Conte",
+     "dott. Livio Conte",
+     ""
+    ]
+   }
+  },
+  "nota-credito": {
+   "righe": [
+    [
+     16,
+     "Carta & Colori S.a.s."
+    ],
+    "Via Pini 7 - 06100 Perugia - Partita IVA 01234567897",
+    "",
+    [
+     13,
+     "NOTA DI CREDITO N. 4/2026"
+    ],
+    "Data documento 11/06/2026",
+    "Spett.le",
+    "Asilo Il Girasole",
+    "Storno della fattura n. 90 del 02/05/2026",
+    "Imponibile 50,00",
+    "IVA 22% 11,00",
+    "Totale documento 61,00"
+   ],
+   "attesi": {
+    "tipo": "Nota di credito",
+    "data": "11/06/2026",
+    "da": "Carta & Colori S.a.s.",
+    "a": "Asilo Il Girasole"
+   }
+  },
+  "appalto-tra": {
+   "righe": [
+    [
+     14,
+     "CONTRATTO DI APPALTO"
+    ],
+    "Tra il Condominio Le Querce, con sede in Terni, via Lago 1, C.F. 91012345678, in persona",
+    "dell'amministratore geom. Aldo Fini, in seguito \"Committente\", e la ditta Tetti Sicuri di Ivo",
+    "Moro, con sede in Terni, via Cava 9, P. IVA 01122334455, in seguito \"Appaltatore\", si stipula",
+    "quanto segue.",
+    "Art. 1 - Rifacimento del tetto. Art. 2 - Prezzo 40.000,00 euro oltre IVA.",
+    "Terni, 07/04/2026"
+   ],
+   "attesi": {
+    "tipo": "Contratto",
+    "data": "07/04/2026",
+    "da": [
+     "Condominio Le Querce"
+    ],
+    "a": [
+     "Tetti Sicuri di Ivo Moro",
+     "ditta Tetti Sicuri di Ivo Moro"
+    ]
+   }
+  },
+  "lettera-banca": {
+   "righe": [
+    [
+     14,
+     "Credito Popolare di Ravenna"
+    ],
+    "Filiale di Faenza - Corso Mazzini 50",
+    [
+     [
+      320,
+      "Gent.ma"
+     ]
+    ],
+    [
+     [
+      320,
+      "Alice Fabbri"
+     ]
+    ],
+    [
+     [
+      320,
+      "Via Ceramica 4, 48018 Faenza"
+     ]
+    ],
+    "Faenza, 23 settembre 2026",
+    "Oggetto: variazione delle condizioni del conto",
+    "Gentile cliente, dal 01/12/2026 il canone mensile passa da 4,00 a 5,00 euro.",
+    "Cordiali saluti"
+   ],
+   "attesi": {
+    "tipo": "Lettera",
+    "data": "23/09/2026",
+    "da": "Credito Popolare di Ravenna",
+    "a": [
+     "Alice Fabbri",
+     ""
+    ]
+   }
+  },
+  "verbale-giunta": {
+   "righe": [
+    [
+     14,
+     "COMUNE DI VALLEFIORITA"
+    ],
+    "Provincia di Catanzaro",
+    [
+     12,
+     "VERBALE DI DELIBERAZIONE DELLA GIUNTA N. 33 DEL 14/04/2026"
+    ],
+    "Oggetto: tariffe della mensa scolastica",
+    "L'anno 2026 il giorno 14 del mese di aprile si è riunita la giunta.",
+    "LA GIUNTA DELIBERA",
+    "di confermare le tariffe."
+   ],
+   "attesi": {
+    "tipo": [
+     "Delibera",
+     "Verbale"
+    ],
+    "data": "14/04/2026",
+    "da": "Comune di Vallefiorita",
+    "a": ""
+   }
+  },
+  "ddt": {
+   "righe": [
+    [
+     15,
+     "Officine Meccaniche Brambilla S.r.l."
+    ],
+    "Via Ferro 22, 24100 Bergamo - P.IVA 03210987654",
+    [
+     12,
+     "DOCUMENTO DI TRASPORTO N. 512 del 28/07/2026"
+    ],
+    [
+     [
+      40,
+      "Destinatario: Agricola Po S.s."
+     ],
+     [
+      330,
+      "Causale: vendita"
+     ]
+    ],
+    [
+     [
+      40,
+      "Via Argine 3, 26100 Cremona"
+     ],
+     [
+      330,
+      "Colli: 3"
+     ]
+    ],
+    "Descrizione     Quantità",
+    "Albero motore   2"
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": "28/07/2026",
+    "da": "Officine Meccaniche Brambilla S.r.l.",
+    "a": "Agricola Po S.s."
+   }
+  },
+  "regolamento": {
+   "righe": [
+    [
+     16,
+     "REGOLAMENTO DELLA PALESTRA"
+    ],
+    "Gli utenti devono indossare scarpe pulite e usare un asciugamano.",
+    "L'ingresso è consentito dalle 7 alle 22. La quota mensile è di 45,00 euro.",
+    "Il presente regolamento è in vigore dal 01/09/2026."
+   ],
+   "attesi": {
+    "tipo": "*",
+    "data": [
+     "",
+     "01/09/2026"
+    ],
+    "da": "",
+    "a": ""
+   }
+  },
+  "cessione-auto": {
+   "righe": [
+    [
+     14,
+     "CONTRATTO DI COMPRAVENDITA DI AUTOVEICOLO USATO"
+    ],
+    "tra",
+    "Ezio Pavan, nato a Treviso il 03/03/1959, C.F. PVNZEI59C03L407A (venditore)",
+    "e",
+    "Mirko Zago, nato a Belluno il 15/10/1990, C.F. ZGAMRK90R15A757B (acquirente)",
+    "1. Il venditore vende all'acquirente il veicolo targato FG456HJ per 3.500,00 euro.",
+    "2. Il veicolo è consegnato il 10/02/2026.",
+    "Treviso, 08/02/2026"
+   ],
+   "attesi": {
+    "tipo": "Contratto",
+    "data": "08/02/2026",
+    "da": "Ezio Pavan",
+    "a": "Mirko Zago"
+   }
+  }
+ }
+}

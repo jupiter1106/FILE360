@@ -101,7 +101,7 @@ export const DatiContratto = (() => {
 
   /* ---------- le parti ---------- */
   const RUOLO =
-    /\(?\s*(?:di seguito|in seguito|qui di seguito|d['’]ora (?:in poi|innanzi)|nel (?:prosieguo|seguito)|in prosieguo|appresso|nel presente (?:atto|contratto))\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s+o(?:ppure)?\s+[«"“]|\s+e che\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
+    /\(?\s*(?:di seguito|in seguito|qui di seguito|d['’]ora (?:in poi|innanzi)|nel (?:prosieguo|seguito)|in prosieguo|(?:in )?appresso|nel presente (?:atto|contratto))\s*(?:anche\s+|per brevità\s+|,\s*)*(?:(?:denominat|definit|indicat|chiamat|nominat|identificat)\w*\s+)?(?:anche\s+|per brevità\s+|solo\s+|semplicemente\s+|come\s+)*(?:(?:il|la|lo|i|gli|le)\s+|l['’]\s*)?[«"“'‘]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú'’ ]{1,40}?)\s*[»"”'’]?\s*\)?(?=\s*[,;.:)]|\s+e\s|\s+o(?:ppure)?\s+[«"“]|\s+e che\s|\s*$|\s+(?:da una|dall['’]altra|d['’]altra))/gi;
   const SOCIETA =
     /\b(?:s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc(?:ietà|\.)\s|società\b|coop(?:erativa)?\b|onlus\b|associazione\b|fondazione\b|consorzio\b|ente\b|comune di\b|ltd\b|gmbh\b|inc\.?\b|ditta\b|studio\b|azienda\b|istituto\b|universit|banca\b|s\.?\s?s\.?\b)/i;
   const TITOLI =
@@ -110,7 +110,7 @@ export const DatiContratto = (() => {
     const c = pulito(chunk.replace(/^[,;\s]*(?:con sede|rappresentat|in persona|nella persona|domiciliat)[\s\S]*?\sE\s+(?=L['’]|La\s|Il\s|[A-ZÀ-Ú])/, ''))
       // «(di seguito “Committente” o “Istituto”)»: gli altri nomi dello stesso ruolo non sono l'inizio della parte dopo
       .replace(/^(?:\s*o(?:ppure)?\s+[«"“][^»"”]{1,40}[»"”])+/, '')
-      .replace(/^[,;:)»"”\s]+|[,;:\s]+$/g, '')
+      .replace(/^[,;:)»"”\s•–-]+|[,;:\s]+$/g, '')
       // un elenco: «Tra le società: 1) Alfa S.r.l., … 2) Beta S.p.A., …»
       .replace(/^(?:le\s+(?:seguenti\s+)?(?:società|parti|imprese)\s*:?\s*)?(?:(?:\d{1,2}|[a-z])\s?[.)]|[-–•])\s+/i, '')
       // «…, di seguito Committente, incarica la dott.ssa X»

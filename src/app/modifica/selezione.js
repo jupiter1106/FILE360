@@ -812,6 +812,7 @@ export function modificaSelezione(md) {
         ev.preventDefault();
         el.blur();
         finishEdit();
+        md.tornaAlParagrafo(it);
         return;
       }
       if (mod && (k === 'b' || k === 'i' || k === 'u')) {

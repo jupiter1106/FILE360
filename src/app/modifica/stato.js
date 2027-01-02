@@ -320,6 +320,12 @@ export const statoModifica = () => ({
   extractPages: undefined,
   riprendi: undefined,
   letta: undefined,
+  paragrafi: undefined, // i paragrafi scelti con la tastiera (tastiera.js)
+  daTasti: false,
+  creaTasti: undefined,
+  tornaAlParagrafo: undefined,
+  entra: undefined,
+  deleteSelected: undefined,
 });
 
 /* ciò che serve anche per scrivere senza la schermata (riscrivi.js). I caratteri: quelli standard ci sono da subito, quelli del documento si aggiungono pagina per pagina (docFontId) */

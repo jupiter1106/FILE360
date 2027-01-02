@@ -1440,10 +1440,10 @@ export const SEO_TESTI = {
       ],
       [
         'Quali prove trova?',
-        'Le impronte dei programmi con cui gli assistenti AI creano i file (per esempio python-docx, docx.js, PptxGenJS, ' +
-          'openpyxl, ReportLab), nomi di assistenti nei metadati, i caratteri tipografici delle interfacce delle chat rimasti nel ' +
-          'documento, frasi della conversazione («Spero che ti sia utile», «Fammi sapere se…»), formattazione Markdown e testo ' +
-          'nascosto con caratteri invisibili.',
+        'Sono certe solo quando il file nomina un assistente: nei metadati, nell’autore di un commento o nel carattere della ' +
+          'sua chat. Poi le frasi della conversazione («Spero che ti sia utile», «Fammi sapere se…»), la formattazione Markdown e il ' +
+          'testo nascosto. Il programma che ha creato il file (per esempio python-docx o ReportLab) è solo un indizio: lo usano gli ' +
+          'assistenti AI, ma anche gestionali e siti.',
       ],
       [
         'Funziona con un testo incollato?',

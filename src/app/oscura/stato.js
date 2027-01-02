@@ -58,4 +58,7 @@ export const statoOscura = () => ({
   rifai: undefined,
   simili: undefined,
   tenute: undefined,
+  tasti: undefined, // i paragrafi scelti con la tastiera
+  creaTasti: undefined,
+  copre: undefined,
 });

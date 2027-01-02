@@ -1114,7 +1114,7 @@ test('Testo scritto con l’AI?: più file insieme, esito per ciascuno, passaggi
   const { page } = await open(b, 'desk1280'); await openTool(page, 'rilevaai', ['ai/compito-a.docx', 'ai/compito-b.docx', 'ai/umano.docx', 'ai/ai-docxjs.docx']);
   await page.waitForSelector('.ra-tab', { timeout: 30000 });
   const r = await page.evaluate(() => [...document.querySelectorAll('.ra-tab tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ')));
-  ok(r.length === 4 && /compito-a.*Nessuna prova.*\d+% con «compito-b/.test(r[0]) && /ai-docxjs.*Prove certe/.test(r[3]) && /umano.*Nessuna prova.*—/.test(r[2]), JSON.stringify(r));
+  ok(r.length === 4 && /compito-a.*Nessuna prova.*\d+% con «compito-b/.test(r[0]) && /ai-docxjs.*non è una prova/.test(r[3]) && /umano.*Nessuna prova.*—/.test(r[2]), JSON.stringify(r));
   ok(await page.locator('.ra-text .ra-comune').count() === 1, 'il passaggio in comune non è evidenziato');
   await page.locator('.ra-tab tbody tr').nth(3).click(); await page.waitForTimeout(200);
   ok(/docx\.js/.test(await page.locator('.ra-list').innerText()), 'la prova del file creato con docx.js non è spiegata');
@@ -3766,6 +3766,61 @@ test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezio
 test('accessibilità sul telefono, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('iphone13', 390, 664, 1));
 test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni pari', accessibile('ipad', 1024, 768, 0));
 test('accessibilità sul tablet, chiaro e scuro: zero segnalazioni nelle sezioni dispari', accessibile('ipad', 1024, 768, 1));
+/* ---------- la pagina senza mouse: i paragrafi si scelgono con le frecce (app/paragrafi.js) ---------- */
+const eq = (a, v, m = '') => ok(a === v, `${m}: ${JSON.stringify(a)} invece di ${JSON.stringify(v)}`);
+const suiParagrafi = async (b, id, file, quanti = 4) => {
+  const { page } = await open(b, 'desk1280'); page.errori = []; page.on('pageerror', e => page.errori.push(e.message)); await openTool(page, id, [file]);
+  ok(await diventa(() => page.locator('.tool .pg-par').count().then(n => n >= quanti), 30000), id + ': nessun paragrafo da scegliere');
+  await page.evaluate(() => file360.Viewer.current.scroll.focus()); await page.keyboard.press('Tab'); return page;
+};
+const quiCon = (page, re, t = 4000) => diventa(() => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || '').then(x => re.test(x)), t);
+const nomeQui = page => page.evaluate(() => (document.activeElement.className + ' ' + (document.activeElement.getAttribute('aria-label') || '')).slice(0, 160));
+test('senza mouse, Modifica: le frecce scelgono il paragrafo, Invio ci scrive, Esc ci torna, Canc lo toglie, Ctrl+Z lo rimette', async b => {
+  const page = await suiParagrafi(b, 'modifica', 'contratto-servizi.pdf'), pr = k => page.keyboard.press(k);
+  ok(await quiCon(page, /^Paragrafo: CONTRATTO DI SERVIZI/), 'Tab non porta sul primo paragrafo: ' + await nomeQui(page));
+  eq(await page.locator('.tool .pg-par[tabindex="0"]').count(), 1, 'la pagina è una tappa sola');
+  ok(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.opacity === '1' && parseFloat(s.outlineWidth) >= 2; }), 'il paragrafo scelto non si vede');
+  for (let i = 0; i < 9 && !(await quiCon(page, /: Alfa Sistemi/, 60)); i++) await pr('ArrowDown');
+  await pr('Enter'); ok(await diventa(() => page.locator('.it-text.editing').count(), 4000), 'Invio non apre il paragrafo'); await page.waitForTimeout(150); await page.keyboard.type('Prova '); await pr('Escape');
+  ok(await quiCon(page, /^Paragrafo: Prova Alfa Sistemi/), 'Esc non torna sul paragrafo: ' + await nomeQui(page));
+  await pr('ArrowDown'); ok(await quiCon(page, /^Paragrafo: e$/), 'giù: ' + await nomeQui(page)); await pr('ArrowDown'); ok(await quiCon(page, /: Beta Logistica/), await nomeQui(page));
+  const testi = () => page.evaluate(() => [...document.querySelectorAll('.tool .pg-par')].map(x => x.getAttribute('aria-label')).join('|'));
+  await pr('Delete'); ok(await diventa(async () => !/Beta Logistica/.test(await testi()), 4000), 'Canc non toglie il paragrafo'); ok(/Prova Alfa/.test(await testi()), 'Canc ha tolto un altro paragrafo');
+  ok(await page.evaluate(() => document.activeElement.classList.contains('pg-par')), 'dopo Canc il fuoco si perde'); await pr('Control+z'); ok(await diventa(async () => /Beta Logistica/.test(await testi()), 4000), 'Ctrl+Z');
+  eq(page.errori.length, 0, page.errori.join());
+});
+test('senza mouse, Commenti: Invio evidenzia il paragrafo e apre il commento, Esc torna sulla pagina, due volte non lo raddoppia', async b => {
+  const page = await suiParagrafi(b, 'annota', 'contratto-servizi.pdf'), pr = k => page.keyboard.press(k);
+  for (let i = 0; i < 12 && !(await quiCon(page, /: Il presente contratto ha la durata/, 60)); i++) await pr('ArrowDown');
+  await pr('Enter'); ok(await quiCon(page, /^Commento/), 'il cursore non va nel commento: ' + await nomeQui(page)); await page.keyboard.type('Troppo lungo'); await pr('Escape');
+  ok(await quiCon(page, /durata di due anni/), 'Esc: ' + await nomeQui(page)); eq(await page.locator('.an-mk.highlight').count(), 3, 'tre righe evidenziate');
+  await pr('Enter'); ok(await quiCon(page, /^Commento/), 'Invio la seconda volta'); eq(await page.locator('.an-list .an-row').count(), 1, 'commento doppio'); eq(await page.locator('.an-list textarea').inputValue(), 'Troppo lungo'); await pr('Escape');
+  await page.locator('.an-modes button', { hasText: 'Nota' }).focus(); await pr('Enter'); await page.evaluate(() => document.querySelector('.tool .pg-par[tabindex="0"]').focus()); await pr('ArrowDown'); await pr('Enter');
+  ok(await diventa(() => page.locator('.an-note').count().then(n => n === 1), 4000), 'la nota'); eq(page.errori.length, 0, page.errori.join());
+});
+test('senza mouse, Oscura: Invio copre tutto il paragrafo e dopo lo scopre, le frecce passano alla pagina dopo', async b => {
+  const page = await suiParagrafi(b, 'oscura', 'contratto-servizi.pdf'), pr = k => page.keyboard.press(k), premuto = () => page.evaluate(() => document.activeElement.getAttribute('aria-pressed'));
+  for (let i = 0; i < 9 && !(await quiCon(page, /: Beta Logistica/, 60)); i++) await pr('ArrowDown');
+  eq(await premuto(), 'false'); await pr('Enter'); ok(await diventa(async () => await premuto() === 'true', 4000), 'non dice che è oscurato'); eq(await page.locator('.rbox').count(), 3, 'tre righe coperte');
+  ok(await page.evaluate(() => { const p = document.activeElement.getBoundingClientRect(); return [...document.querySelectorAll('.rbox')].every(x => { const r = x.getBoundingClientRect(); return r.top > p.top - 4 && r.bottom < p.bottom + 4 && r.left > p.left - 6 && r.right < p.right + 6; }); }), 'coperto fuori dal paragrafo');
+  await pr('Enter'); ok(await diventa(async () => await premuto() === 'false' && !(await page.locator('.rbox').count()), 4000), 'Invio non lo scopre');
+  await pr('End'); await pr('ArrowDown'); ok(await diventa(() => page.evaluate(() => file360.Viewer.current.page === 2 && document.activeElement.classList.contains('pg-par') && document.activeElement === document.querySelector('.tool .pg-par')), 8000), 'pagina dopo: ' + await nomeQui(page));
+  await pr('ArrowUp'); ok(await diventa(() => page.evaluate(() => file360.Viewer.current.page === 1 && document.activeElement === [...document.querySelectorAll('.tool .pg-par')].at(-1)), 8000), 'pagina prima: ' + await nomeQui(page)); eq(page.errori.length, 0, page.errori.join());
+});
+test('senza mouse: paragrafi in ordine di lettura, prima una colonna e poi l’altra, e una riga di tabella alla volta', async b => {
+  for (const id of ['modifica', 'annota', 'oscura']) {
+    const page = await suiParagrafi(b, id, 'due-colonne.pdf'), t = await page.evaluate(() => [...document.querySelectorAll('.tool .pg-par')].map(x => x.getAttribute('aria-label').replace(/^\w+: /, '')));
+    eq(t.filter(x => /^\d\. Sezione/.test(x)).map(x => x[0]).join(''), '1234567', id + ': ordine'); ok(t.length >= 12 && t.length <= 18, `${id}: ${t.length} paragrafi`);
+  }
+  const page = await suiParagrafi(b, 'oscura', 'estratto-conto.pdf'), t = await page.evaluate(() => [...document.querySelectorAll('.tool .pg-par')].map(x => x.getAttribute('aria-label')));
+  ok(t.some(x => /02\/03\/2026 02\/03\/2026 BONIFICO A FAVORE DI DITTA ESEMPIO SRL 1\.220,00 CAUSALE FATTURA 12\/2026$/.test(x)), t.slice(0, 8).join(' | '));
+});
+test('Estrai i dati: di un contratto si vedono le due parti, non «Emesso da»', async b => {
+  const { page } = await open(b, 'desk1280'); await openTool(page, 'estrai', ['contratto-servizi.pdf']); ok(await diventa(() => page.locator('.kd-cat').count(), 30000), 'nessun dato');
+  const cat = n => page.evaluate(n => [...document.querySelectorAll('.kd-cat')].find(c => c.querySelector('.kd-ct').textContent === n)?.innerText.replace(/\s+/g, ' ') || '', n);
+  ok(/Alfa Sistemi S\.r\.l\..*Beta Logistica S\.p\.A\./i.test(await cat('Parti')), 'parti: ' + await cat('Parti')); eq(await cat('Emesso da'), '', 'un contratto non si emette');
+});
+
 (async () => {
   // PARTE=k/n (batteria in parallelo): questa esecuzione fa solo le prove con indice ≡ k (mod n); insieme le n parti le fanno tutte
   const only = process.argv[2], [pk, pn] = (process.env.PARTE || '0/1').split('/').map(Number); const browser = await chromium.launch(); let fail = 0;

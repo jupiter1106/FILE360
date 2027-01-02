@@ -1,0 +1,35 @@
+{
+  "nome": "Dati giusti e pagina senza mouse",
+  "quando": "2027-01-02T04:33:06+01:00",
+  "punti": [
+    [
+      "corretto",
+      "«Estrai i dati» trova chi ha emesso il documento, la data e il tipo giusti; se non è sicuro lascia vuoto.",
+      "estrai"
+    ],
+    [
+      "nuovo",
+      "Di un contratto «Estrai i dati» mostra le due parti, con il ruolo di ciascuna.",
+      "estrai"
+    ],
+    [
+      "corretto",
+      "«Testo scritto con l’AI?» parla di prova certa solo se il file nomina un assistente come ChatGPT.",
+      "rilevaai"
+    ],
+    [
+      "nuovo",
+      "Senza mouse: in Modifica, Commenti e Oscura scegli il paragrafo con le frecce e premi Invio.",
+      [
+        "modifica",
+        "annota",
+        "oscura"
+      ]
+    ],
+    [
+      "meglio",
+      "In «Evidenzia e raccogli» le frecce passano da un paragrafo all’altro e alla pagina dopo.",
+      "raccogli"
+    ]
+  ]
+}

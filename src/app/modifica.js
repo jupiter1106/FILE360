@@ -27,6 +27,7 @@ import { modificaScrittura } from './modifica/scrittura.js';
 import { modificaSegni } from './modifica/segni.js';
 import { modificaSelezione } from './modifica/selezione.js';
 import { caratteri, statoModifica } from './modifica/stato.js';
+import { modificaTastiera } from './modifica/tastiera.js';
 import { onLeave } from './navigazione.js';
 import { Viewer } from './visore.js';
 import STILE_DEL_MODULO from '../stile/moduli/app-modifica.css';
@@ -52,6 +53,7 @@ export async function startEdit(stage, files) {
   modificaDisegno(md);
   modificaSelezione(md);
   modificaScrittura(md);
+  modificaTastiera(md);
   modificaGesti(md);
   modificaOggetti(md);
   modificaFlusso(md);
@@ -713,6 +715,7 @@ export async function startEdit(stage, files) {
   md.viewer = viewer;
   const ov = viewer.overlay;
   md.ov = ov;
+  md.creaTasti();
   /* ---------- lettura di tutta la scansione all'apertura ----------
      Appena si apre il documento si leggono tutte le pagine scansionate (prima quella che si guarda), con un avviso ben
      visibile sopra la pagina: cosa sta succedendo, a che punto è e che il testo diventa modificabile appena finito. */

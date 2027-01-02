@@ -151,9 +151,9 @@ export const DocKind = (() => {
       'contratto',
       'un',
       [
-        /\bcontratto\s+(?:di|n\.?|per)\b/i,
-        /\btra\s+(?:le\s+parti|il\s+sig|la\s+societ[àa])[\s\S]{0,300}\b(?:premesso|si\s+conviene|si\s+stipula)\b/i,
-        /\bsi\s+conviene\s+e\s+si\s+stipula\b/i,
+        /\bcontratto\s+(?:preliminare\b|di\b|n\.?\b|per\b)|\baccordo\s+quadro\b|\bcondizioni\s+generali\b/i,
+        /\b(?:tra|fra)\s+(?:le\s+parti|il\s+sig|la\s+societ[àa])[\s\S]{0,300}\b(?:premesso|si\s+conviene|si\s+stipula)\b/i,
+        /\bsi\s+(?:conviene\s+e\s+si\s+stipula|conviene\s+quanto\s+segue)\b/i,
         /\b(?:accordo\s+di\s+(?!programma)|incarico\s+(?:di\s+mediazione|professionale)|scrittura\s+privata)/i,
         /^\s*oggetto\s*:\s*(?:contratto|(?:lettera\s+(?:di|d['’])\s*)?(?:incarico|assunzione))\b/im,
         // le due parti, ciascuna col suo ruolo
@@ -331,6 +331,7 @@ export const DocKind = (() => {
     if (t.replace(/\s/g, '').length < 40) return { type: null, label: null };
     let best = null;
     for (const [type, label, article, strong, weak] of TYPES) {
+      if (type === 'fattura' && /^\s*nota\s+di\s+credito\b/i.test(title)) continue; // cita la fattura che corregge
       let s = 0;
       for (const re of strong) if (re.test(t)) s += 3;
       for (const re of weak) if (re.test(t)) s += 1;
