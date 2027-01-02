@@ -1,4 +1,4 @@
-import { Stato, canvasToBytes, carica, closeAllModals, copyText, modal, renderPageCanvas, segnala, stripExt, toast } from './avvio.js';
+import { Stato, canvasToBytes, carica, closeAllModals, copyText, modal, renderPageCanvas, saltato, segnala, stripExt, toast } from './avvio.js';
 import { $, h, ic } from './fondamenta.js';
 import { Busy, withBusy } from './lavori.js';
 import { PDFDocument, librerie, pdfDocument } from './librerie.js';
@@ -223,6 +223,7 @@ export const Errors = (() => {
         : []),
     ];
     // un errore con le sue azioni resta finché non lo si chiude o non si sceglie cosa fare: niente conto alla rovescia
+    if (ctx.skipped && ctx.file) saltato(ctx.file.name);
     const text = ctx.skipped && ctx.file ? `«${ctx.file.name}» non è stato aggiunto. ${info.text}` : info.text;
     const t = h(
       'div',

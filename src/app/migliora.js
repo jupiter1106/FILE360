@@ -1,6 +1,7 @@
 import { openPdf, sec, workspace } from './attrezzi-pdf.js';
 import { checkbox, fmtSize, iconBtn, modal, plural, seg, showResult, stripExt } from './avvio.js';
 import { Flow } from './documento-attivo.js';
+import { Errors } from './errori.js';
 import { aggiungiStile, h, ic } from './fondamenta.js';
 import { decodeImageFile } from './immagini.js';
 import { Busy, withBusy } from './lavori.js';
@@ -139,8 +140,7 @@ export async function startMigliora(stage, files) {
   /* le pagine: foto (una per file, o più per HEIC/TIFF) e pagine dei PDF */
   const pages = await withBusy('Lettura dei file…', async () => {
     const out = [];
-    for (const [i, f] of files.entries()) {
-      Busy.set(i / files.length, f.name);
+    const leggi = async f => {
       const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
       if (isPdf) {
         const d = await openPdf(f);
@@ -151,6 +151,14 @@ export async function startMigliora(stage, files) {
           out.push({ kind: 'img', fr, name: frames.length > 1 ? `${f.name} · ${k + 1}` : f.name, file: stripExt(f.name), rot: 0, crop: null }),
         );
       }
+    };
+    for (const [i, f] of files.entries()) {
+      Busy.set(i / files.length, f.name);
+      // fra più file uno che non si apre non ferma gli altri
+      await leggi(f).catch(e => {
+        if (files.length < 2 || e?.cancel) throw e;
+        Errors.show(e, { file: f, skipped: true });
+      });
     }
     return out;
   });
