@@ -21,7 +21,7 @@ const parti = () => {
 };
 export function scenePausa(si) {
   pausa = si;
-  if (si) viste.forEach(el => el.classList.add('o-fuori'));
+  if (si) viste.forEach(el => el.closest('.riposo') || el.classList.add('o-fuori'));
   else parti();
 }
 // ferma=true quando la scena si riempie: content-visibility la disegna prima che l'osservatore dica che si vede
@@ -42,6 +42,9 @@ export function seguiScena(el, ferma) {
             return;
           }
           viste.add(s);
+          // già in moto: è una scena che si vedeva quando la home è andata da parte, e al ritorno lo scorrimento rimesso a
+          // posto dal browser la fermava e la faceva ripartire (due ricalcoli di tutta la scena)
+          if (!s.classList.contains('o-fuori')) return;
           if (!pausa && performance.now() - ultimo >= 240) return s.classList.remove('o-fuori');
           s.classList.add('o-fuori');
           attesa = attesa || setTimeout(parti, 250);

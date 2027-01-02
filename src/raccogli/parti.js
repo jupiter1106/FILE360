@@ -3,6 +3,7 @@ import { testo } from './lettura.js';
 /* Evidenzia e raccogli · dalle parole evidenziate ai blocchi del documento (capoversi, elenchi, tabelle, figure)
    Una parte raccolta: { id, d, c, k: 't' testo | 'r' ritaglio, pz: [{ p, a, z, qs }] | [{ p, q, img }], sez }
    d è il file (1, 2…), c il colore; un testo che continua nella pagina dopo ha due pezzi.
+   scritte: le parole che stanno dentro un ritaglio; con conTesto si vedono sotto l'immagine.
    nota: la parte è la nota a piè di pagina della parte con questo numero. */
 export const COLORI = [
   { nome: 'Importante', tinta: '#FFE14D' },
@@ -139,6 +140,7 @@ export function blocchiDi(x, modello, { tagli = true } = {}) {
         h('img', { 'data-img': x.pz[0].img, alt: x.nome || 'Ritaglio della pagina', draggable: false }),
         x.did ? h('figcaption', {}, x.did) : null,
       ),
+      ...(x.conTesto ? x.scritte : []).map(t => h('p', { 'data-nota': '' }, t)),
     ];
   const out = [],
     parole = x.pz.reduce((n, z) => n + z.z - z.a + 1, 0);
@@ -150,12 +152,13 @@ export function blocchiDi(x, modello, { tagli = true } = {}) {
         b = m.blocchi[k],
         z = Math.min(pz.z, b.z);
       const ini = m.parole[a].segno && z > a ? a + 1 : a;
-      if (b.tipo === 'tabella' && m.parole[a].cella !== m.parole[z].cella) {
+      if (!x.fonte && b.tipo === 'tabella' && m.parole[a].cella !== m.parole[z].cella) {
         const [ta, tz] = intere(m, a, z);
         out.push(h('figure', {}, tabella(m, b, ta, tz)));
         aperto = null;
       } else {
-        const pezzi = scritte(m, ini, z, { grassetto: b.tipo !== 'tit' });
+        const pezzi = scritte(m, ini, z, { grassetto: b.tipo !== 'tit' && !x.fonte });
+        if (x.fonte && ini > a) pezzi.unshift(m.parole[a].t + ' '); // il numero della fonte fa parte della voce
         if (aperto && np && a === pz.a) {
           const fine = aperto.textContent;
           if (/\p{L}[-\u00AD]$/u.test(fine) && /^\p{Ll}/u.test(m.parole[a].t)) {
@@ -164,14 +167,14 @@ export function blocchiDi(x, modello, { tagli = true } = {}) {
             if (t) t.data = t.data.replace(/[-\u00AD]$/, '');
           } else aperto.append(' ');
           aperto.append(...pezzi);
-        } else if (b.tipo === 'voce' && a === b.a) {
+        } else if (b.tipo === 'voce' && a === b.a && !x.fonte) {
           const n = /^\(?\d/.test(b.numero || '') ? parseInt(b.numero.replace(/\D/g, ''), 10) : 0,
             ultimo = out.at(-1);
           if (b.numero && !n) out.push(h('p', {}, b.numero + ' ', pezzi));
           else if (ultimo?.tagName === (n ? 'OL' : 'UL')) ultimo.append(h('li', {}, pezzi));
           else out.push(h(n ? 'ol' : 'ul', n > 1 ? { start: String(n) } : {}, h('li', {}, pezzi)));
-        } else out.push(h(b.tipo === 'tit' && a === b.a && z === b.z ? 'h3' : 'p', {}, pezzi));
-        aperto = z === b.z && out.at(-1)?.tagName === 'P' ? out.at(-1) : null;
+        } else out.push(h(!x.fonte && b.tipo === 'tit' && a === b.a && z === b.z ? 'h3' : 'p', {}, pezzi));
+        aperto = (x.fonte || z === b.z) && out.at(-1)?.tagName === 'P' ? out.at(-1) : null;
         // il punto in cui si è tagliata una frase si vede, come nelle citazioni; non per due o tre parole prese da sole
         if (tagli && parole >= 8 && b.tipo !== 'tit') {
           const el = out.at(-1).tagName.length === 2 && out.at(-1).lastElementChild?.tagName === 'LI' ? out.at(-1).lastElementChild : out.at(-1);

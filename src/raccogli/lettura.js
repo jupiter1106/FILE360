@@ -1,5 +1,6 @@
 import { carica } from '../app/avvio.js';
 import { librerie, pdfjsLib } from '../app/librerie.js';
+import { scritteDi } from './scritte.js';
 /* Evidenzia e raccogli · la pagina come parole che si possono prendere
    La pagina la legge la stessa conversione di «PDF in Word» (docx-out): righe ricomposte in capoversi, elenchi, titoli, colonne in
    ordine di lettura, tabelle con le loro celle, figure. Qui ogni parola tiene il riquadro che ha sulla pagina (q, in punti).
@@ -191,11 +192,30 @@ function noteDi(parole, blocchi) {
   return note;
 }
 
+/* nelle pagine con testo sopra una foto ogni scritta è una casella a sé, e i pallini di un elenco finiscono in caselle loro:
+   ognuno torna davanti alla riga che introduce */
+function conPallini(caselle) {
+  const soli = caselle.filter(c => c.side.every(l => l.words.length === 1 && PUNTO_VOCE.test((l.words[0].t || '').trim()))),
+    righe = caselle.filter(c => !soli.includes(c)).flatMap(c => c.side),
+    vuote = new Set();
+  for (const c of soli) {
+    c.side = c.side.filter(l => {
+      const r = righe.find(r => Math.abs(r.base - l.base) < 3 && r.words[0].x0 > l.words[0].x0 && r.words[0].x0 - l.words[0].x1 < 40);
+      if (r) r.words.unshift({ ...l.words[0], bullet: true });
+      if (r) r.x0 = l.x0;
+      return !r;
+    });
+    if (!c.side.length) vuote.add(c);
+  }
+  return caselle.filter(c => !vuote.has(c));
+}
+
 function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
   const parole = [],
     blocchi = [];
   segna(pag.lines);
-  for (const im of pag.images) if (im.side) segna(im.side);
+  const lati = conPallini(pag.images.filter(x => x.side));
+  for (const im of lati) segna(im.side);
   for (const t of pag.tables) for (const c of t.cells) segna(c.rows || []);
   // più pezzi di riga in una lista di parole, con il legame fra l'una e l'altra
   const metti = (righe, bl, piu = null) => {
@@ -298,7 +318,7 @@ function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
       }
     }
   };
-  for (const im of pag.images.filter(x => x.side).sort((a, b) => a.top - b.top)) {
+  for (const im of lati.sort((a, b) => a.top - b.top)) {
     const n0 = parole.length,
       b0 = blocchi.length,
       l = impagina(im.side, [], [], { h: pag.h });
@@ -345,24 +365,89 @@ function modello(pag, impagina, { p, su = null, spezzata = () => false }) {
 }
 
 /* il lettore di un documento: pagina(n) dà il modello, una lettura sola per pagina; le scansioni passano da leggiScansione */
-export function creaLettura(doc, { leggiScansione }) {
+export function creaLettura(doc, { leggiScansione, cresciuta = () => {} }) {
   const pagine = new Map(),
     pronte = new Map(),
     misure = new Map();
   let vivo = true;
   const daOcr = async n => (await carica('PageText')).PageText.daLeggere(doc.pdfjs, n).catch(() => '');
+  /* la pagina intera può farsi aspettare (foto pesanti da decodificare): dopo un secondo e mezzo si dà il solo testo, e quando la
+     lettura vera è pronta prende il suo posto (chi usa il modello riallinea le parti già raccolte) */
+  const testi = new Map();
+  const contenuto = n =>
+    testi.get(n) ||
+    testi
+      .set(
+        n,
+        doc.pdfjs.getPage(n).then(pg => pg.getTextContent()),
+      )
+      .get(n);
+  contenuto(1).catch(() => {}); // prima delle immagini: la lettura del PDF fa una cosa alla volta
   async function leggi(n) {
+    const tc = await contenuto(n);
+    testi.delete(n);
+    const piena = leggiTutta(n);
+    if (!tc.items.some(i => i.str?.trim())) return piena;
+    const presto = await Promise.race([piena, new Promise(r => setTimeout(r, 1500))]);
+    if (presto) return presto;
+    const bozza = await soloTesto(n, tc);
+    if (!bozza.parole.length) return piena;
+    return cresce(n, bozza, piena);
+  }
+  // la pagina dal solo testo del PDF, anche quello che sta dentro le figure
+  async function soloTesto(n, tc) {
+    const { DocxOut } = await carica('DocxOut');
+    return modello(await DocxOut.fromPdfPage(doc.pdfjs, n, { testo: tc }), DocxOut.layoutPage, { p: n, spezzata: DocxOut.spezzata });
+  }
+  /* le scritte dentro un riquadro della pagina: capoversi interi e, insieme, le etichette corte di un disegno o di un grafico;
+     tavola: righe e colonne, se dentro c'è una tabella */
+  async function scritteIn(n, q) {
+    const tc = await contenuto(n).finally(() => testi.delete(n));
+    let m = await soloTesto(n, tc);
+    const dentro = w => (w.q[0] + w.q[2]) / 2 > q[0] && (w.q[0] + w.q[2]) / 2 < q[2] && (w.q[1] + w.q[3]) / 2 > q[1] && (w.q[1] + w.q[3]) / 2 < q[3];
+    if (!m.parole.some(dentro)) m = pronte.get(n) || m; // una scansione: valgono le parole lette con l'OCR
+    const righe = griglia(m, q);
+    return {
+      testi: scritteDi(m.parole.filter(dentro)),
+      tavola: righe?.length >= 3 && righe.filter(r => r.filter(Boolean).length >= 2).length >= righe.length * 0.6 ? righe : null,
+    };
+  }
+  // un modello parziale, che lascia il posto a quello intero appena è pronto
+  function cresce(n, m, intera) {
+    m.cresce = intera.then(
+      async v => {
+        if (v) {
+          m.nuova = v;
+          pagine.set(n, Promise.resolve(v));
+          pronte.set(n, v);
+        } else m.cresce = null;
+        if (vivo) cresciuta(n);
+        await v?.cresce;
+      },
+      e => {
+        console.warn('raccogli: pagina ' + n, e);
+        m.cresce = null;
+        if (vivo) cresciuta(n);
+      },
+    );
+    return m;
+  }
+  async function leggiTutta(n) {
     const [{ DocxOut }] = await Promise.all([carica('DocxOut'), librerie('pdfjs', 'parole').catch(() => librerie('pdfjs'))]);
     const { layoutPage: impagina, spezzata } = DocxOut;
-    const manca = await daOcr(n);
+    const manca = await daOcr(n),
+      conOcr = async () => {
+        const r = await leggiScansione(n);
+        return r && { ...modello(r, impagina, { p: n, su: r.su, spezzata }), ...(await misura(n)) };
+      };
+    if (manca === 'mista') {
+      // testo e foto: il testo del PDF è subito pronto, le scritte della foto arrivano appena lette
+      const m = modello(await DocxOut.fromPdfPage(doc.pdfjs, n), impagina, { p: n });
+      if (m.parole.length) return cresce(n, m, conOcr());
+    }
     if (manca) {
-      const r = await leggiScansione(n);
-      if (r) {
-        const m = modello(r, impagina, { p: n, su: r.su, spezzata });
-        const pg = await doc.pdfjs.getPage(n),
-          vp = pg.getViewport({ scale: 1 });
-        return { ...m, w: vp.width, h: vp.height };
-      }
+      const m = await conOcr();
+      if (m) return m;
       if (manca === 'tutta') return { p: n, ...(await misura(n)), scansione: true, muta: true, parole: [], blocchi: [], note: [] };
     }
     return modello(await DocxOut.fromPdfPage(doc.pdfjs, n), impagina, { p: n });
@@ -372,7 +457,7 @@ export function creaLettura(doc, { leggiScansione }) {
       pagine.set(
         n,
         leggi(n).then(
-          m => (m.muta ? pagine.delete(n) : pronte.set(n, m), m),
+          m => (m.muta ? pagine.delete(n) : pronte.set(n, m.nuova || m), m),
           e => {
             pagine.delete(n);
             throw e;
@@ -478,6 +563,13 @@ export function creaLettura(doc, { leggiScansione }) {
   }
   return {
     pagina,
+    scritteIn,
+    // con anche le scritte delle foto: per le ricerche e per le pagine preparate in anticipo
+    async completa(n) {
+      const m = await pagina(n);
+      await m.cresce;
+      return pronte.get(n) || m;
+    },
     pronta: n => pronte.get(n) || null,
     misura,
     titolo,
@@ -492,6 +584,7 @@ export function creaLettura(doc, { leggiScansione }) {
 // il testo semplice dalla parola a alla parola z
 export function testo(m, a, z) {
   let s = '';
+  z = Math.min(z, m.parole.length - 1); // le scritte di una foto possono non essere ancora lette
   for (let i = a; i <= z; i++) {
     const w = m.parole[i];
     if (i > a && w.bl !== m.parole[i - 1].bl) s += '\n';
