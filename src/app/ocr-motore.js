@@ -396,6 +396,8 @@ export const PageOrient = (() => {
     for (const w of data.words || []) {
       const c = (w.text || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
       if ((w.confidence ?? 0) < 75 || c.length < 3 || !/^\p{L}+$/u.test(c)) continue;
+      // Tesseract legge anche le righe messe di lato: una parola più alta che larga non dice che questo è il verso giusto
+      if (w.bbox && w.bbox.y1 - w.bbox.y0 > w.bbox.x1 - w.bbox.x0) continue;
       score += c.length * (OCRFix.isWord(c.toLowerCase()) ? 2 : 1);
     }
     return { o, score, conf: data.confidence || 0 };

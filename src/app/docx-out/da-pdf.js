@@ -292,16 +292,20 @@ const daLettere = (a, b) => Object.fromEntries([...a].map((c, i) => [c, [...b][i
 const SEGNI_1 = daLettere('§nloq¨üØvàxþýŸwu¡', '▪■●□□□✓➢❖→☒☑☒•◆◆○');
 const SEGNI_2 = daLettere('ò¡¢£RSPO\uF0F2\uF0A1\uF0A2\uF0A3\uF052\uF053\uF050\uF04F', '▪■■□☑☒✓✗▪■■□☑☒✓✗');
 const PUNTO = /[▪■●➢❖→•◆○]/;
-export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
+// che cosa può stare rialzato accanto a una parola: 12 · 3-5 · 8,9 · [4] · (1) · * · a · th · −1
+const APICE = /^[([]?(?:\d{1,3}(?:\s?[-–,;]\s?\d{1,3})*|[*†‡§]{1,3}|[+−-]?\d?|[a-zªº]{1,2})[)\],;]?$/;
+// testo: il contenuto già chiesto al PDF → una lettura veloce, senza aspettare immagini e disegni (niente grassetti, figure e tabelle)
+export async function fromPdfPage(pdfjs, pageNo, { images = true, testo = null } = {}) {
   const pg = await pdfjs.getPage(pageNo);
   const vp = pg.getViewport({ scale: 1 });
-  const tc = await pg.getTextContent();
+  const tc = testo || (await pg.getTextContent());
   let fontOf = () => ({});
   var scanned = false,
     plain = false,
     foto = [],
     disegni = null;
   try {
+    if (testo) throw null;
     const ops = (disegni = await pg.getOperatorList()),
       O = pdfjsLib.OPS;
     foto = zoneFoto(ops, vp);
@@ -424,6 +428,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     .map(r => {
       const words = [];
       let lastStr = '';
+      // numerini piccoli e rialzati dentro la riga (richiami di note e di bibliografia, esponenti): la riga sta dove sta il testo grande
+      const corpo = r.items.reduce((a, b) => (b.size > a.size ? b : a)),
+        rialzato = t => t.size < corpo.size * 0.8 && t.base < corpo.base - corpo.size * 0.12 && APICE.test(t.str.trim());
+      if (r.items.some(rialzato)) r.base = corpo.base;
       for (const t of r.items.sort((a, b) => a.x0 - b.x0)) {
         const offs = charOffsets(t.it, t.fam);
         const re = /\S+/g;
@@ -432,12 +440,13 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
         while ((m = re.exec(t.str))) {
           const wx0 = t.x0 + (t.x1 - t.x0) * (offs[m.index] ?? 0),
             wx1 = t.x0 + (t.x1 - t.x0) * (offs[m.index + m[0].length] ?? 1);
-          const st = { b: !!t.fi.b, i: !!t.fi.i, font: t.fi.fam || null, size: Math.round(t.size * 2) / 2 };
+          const ap = rialzato(t),
+            st = { b: !!t.fi.b, i: !!t.fi.i, font: t.fi.fam || null, size: Math.round((ap ? corpo : t).size * 2) / 2, ...(ap && { apice: true }) };
           // continua la parola dell'elemento precedente se attaccata (cambio di stile a metà parola)
           const attaccata = m.index === 0 && prev && prev === words[words.length - 1] && wx0 - prev.x1 < t.size * 0.12 && !/\s$/.test(lastStr);
           // (un capolettera sta accanto a righe che cominciano con altre parole)
           if (attaccata && !(prev.t.length === 1 && prev.size > t.size * 1.9)) {
-            if (prev.b === st.b && prev.i === st.i) {
+            if (prev.b === st.b && prev.i === st.i && !prev.apice === !ap) {
               prev.t += m[0];
               prev.x1 = wx1;
               continue;
@@ -450,7 +459,7 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
             t: segno || m[0],
             x0: wx0,
             x1: wx1,
-            base: t.base,
+            base: ap ? corpo.base : t.base,
             u: false,
             ...st,
             ...(!words.length && PUNTO.test(segno || '') && r.items.length > 1 && { bullet: true }),
@@ -463,9 +472,10 @@ export async function fromPdfPage(pdfjs, pageNo, { images = true } = {}) {
     .filter(l => l.words.length);
   if (disegni && !scanned && !plain) pallini(lines, disegni, vp);
   // collegamenti del PDF: le parole sotto un collegamento lo portano nel documento Word
-  const annots = await pg.getAnnotations().catch(() => []);
+  const annots = testo ? [] : await pg.getAnnotations().catch(() => []);
   // commenti, evidenziazioni, campi: si vedono solo nel disegno della pagina
   if (annots.some(a => a.subtype !== 'Link' && a.subtype !== 'Popup')) plain = false;
+  if (testo) plain = true;
   try {
     const links = annots
       .filter(a => a.subtype === 'Link' && (a.url || a.unsafeUrl) && a.rect)

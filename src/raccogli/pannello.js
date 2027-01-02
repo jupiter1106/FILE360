@@ -146,6 +146,8 @@ export function creaPannello({ S, A }) {
       checkbox('Pagina accanto a ogni parte', S.opz.fonti, v => A.opzione('fonti', v)),
       checkbox('Riga del colore a sinistra', S.opz.bordi, v => A.opzione('bordi', v)),
       checkbox('Note a piè di pagina con la loro frase', S.opz.note, v => A.opzione('note', v)),
+      checkbox('Fonti citate e note finali con la loro frase', S.opz.citate, v => A.opzione('citate', v)),
+      checkbox('Testo dentro le figure, sotto l’immagine', S.opz.scritte, v => A.opzione('scritte', v)),
       checkbox('Segna i tagli con […]', S.opz.tagli, v => A.opzione('tagli', v)),
     );
 

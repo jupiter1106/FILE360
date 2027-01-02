@@ -6,6 +6,7 @@ import { imagesToPdfFile } from './app/immagini.js';
 import { Busy, withBusy } from './app/lavori.js';
 import { onLeave } from './app/navigazione.js';
 import { Viewer } from './app/visore.js';
+import { creaFonti } from './raccogli/bibliografia.js';
 import { creaFoglio } from './raccogli/foglio.js';
 import { fonte, haCitazione, voce } from './raccogli/fonti.js';
 import { compatta, creaLettura, frasi, griglia, testo } from './raccogli/lettura.js';
@@ -66,7 +67,7 @@ export async function startRaccogli(stage, files) {
     modo: '',
     lampo: 0,
     vedo: scelte.vedo !== false,
-    opz: { ordine: 'testo', titoli: true, fonti: true, bordi: true, tagli: true, note: true, modo: 'pagina', ...scelte.opz },
+    opz: { ordine: 'testo', titoli: true, fonti: true, bordi: true, tagli: true, note: true, citate: true, scritte: false, modo: 'pagina', ...scelte.opz },
     nomi: COLORI.map((c, i) => nomiSuoi?.[i] || c.nome),
     messi: {}, // titoli messi da soli: chiave → testo
     tolti: [], // titoli cancellati dalla persona
@@ -86,10 +87,18 @@ export async function startRaccogli(stage, files) {
     const doc = await comeDocumento(f),
       fp = await impronta(doc.bytes),
       scan = lettoreScansioni(doc, () => viewer?.page),
-      L = creaLettura(doc, { leggiScansione: p => scan.leggi(p) });
+      L = creaLettura(doc, {
+        leggiScansione: p => scan.leggi(p),
+        cresciuta: p => {
+          allinea(L, p, true);
+          if (D()?.L !== L || viewer?.page !== p) return;
+          pagina?.riletta();
+          consigli();
+        },
+      });
     // un file già in questa raccolta (ripresa dopo giorni) torna al suo posto
     const d = S.docs.find(x => x.fp === fp && !x.doc) || { id: ++seqDoc, cit: {} };
-    Object.assign(d, { nome: stripExt(f.name || doc.name), fp, doc, L, scan, suo: f._aperto !== doc.bytes });
+    Object.assign(d, { nome: stripExt(f.name || doc.name), fp, doc, L, scan, fonti: creaFonti(L, doc.numPages), suo: f._aperto !== doc.bytes });
     if (!S.docs.includes(d)) S.docs.push(d);
     return d;
   }
@@ -169,6 +178,7 @@ export async function startRaccogli(stage, files) {
     if (S.modo) return diGuida('Disegna un riquadro intorno a ciò che ti serve.');
     if (!m) return;
     if (!m.parole.length && !m.blocchi.length) return diGuida('In questa pagina non ci sono parole da evidenziare: usa «Ritaglia» o «Pagina».');
+    if (m.cresce) return diGuida('Il testo si può già evidenziare. Leggo anche le scritte nelle foto.', true);
     if (S.it.length) return diGuida('');
     diGuida(
       alTocco
@@ -195,6 +205,7 @@ export async function startRaccogli(stage, files) {
     );
     try {
       await d.L.pagina(p);
+      allinea(d.L, p);
     } catch (e) {
       console.warn('raccogli: pagina ' + p, e);
       if (vivo) diGuida('Non riesco a leggere le parole di questa pagina: puoi usare «Ritaglia».');
@@ -213,12 +224,12 @@ export async function startRaccogli(stage, files) {
   function prepara(d, p, quante = 2) {
     clearTimeout(attesaDopo);
     if (p > d.doc.numPages || !quante) return;
-    if (d.L.pronta(p)) return prepara(d, p + 1, quante - 1);
+    if (d.L.pronta(p) && !d.L.pronta(p).cresce) return prepara(d, p + 1, quante - 1);
     const qui = viewer.page,
       resta = () => vivo && !document.hidden && d === D() && viewer.page === qui;
     attesaDopo = setTimeout(async () => {
       if (!resta()) return;
-      await d.L.pagina(p).catch(() => {});
+      await d.L.completa(p).catch(() => {});
       main.dataset.pronta = p;
       if (resta()) prepara(d, p + 1, quante - 1);
     }, 400);
@@ -285,6 +296,7 @@ export async function startRaccogli(stage, files) {
     if (!vivo) return;
     const ci = new Set([...foglio.el.querySelectorAll('[data-id]')].map(n => n.dataset.id));
     const via = S.it.filter(x => !ci.has(String(x.id)));
+    via.forEach(rinuncia);
     if (via.length) S.it = S.it.filter(x => ci.has(String(x.id)));
     for (const x of S.it) if (x.nota && !S.it.some(y => y.id === x.nota)) delete x.nota; // rimasta senza la sua frase: è una parte come le altre
     for (const k of Object.keys(S.messi))
@@ -386,6 +398,7 @@ export async function startRaccogli(stage, files) {
     foglio.vesti();
     sezione(x);
     noteDi(x);
+    fontiDi(x);
     if (muta) return;
     storia.registra();
     aggiorna();
@@ -408,10 +421,53 @@ export async function startRaccogli(stage, files) {
         );
       }
   }
+  /* la bibliografia e le note finali: la voce richiamata (un numero, oppure autore e anno) arriva sotto la frase che la cita. L'elenco
+     sta in fondo al documento e si legge una volta sola: le voci arrivano un attimo dopo, nello stesso passo da annullare */
+  const TANTE = 10; // oltre, si chiede
+  let filaFonti = Promise.resolve();
+  const chiaveFonte = v => `${v.pz[0].p}:${v.pz[0].a}`;
+  // una fonte tolta dalla persona non torna da sola
+  function rinuncia(y) {
+    const x = y.fonte && S.it.find(x => x.id === y.nota);
+    if (x) (x.senza ||= []).push(chiaveFonte(y));
+  }
+  function fontiDi(x, tutte = false) {
+    if ((!S.opz.citate && !tutte) || x.k !== 't' || x.nota) return;
+    filaFonti = filaFonti.then(() => cercaFonti(x, tutte)).catch(e => console.warn('raccogli: fonti', e));
+  }
+  async function cercaFonti(x, tutte) {
+    const d = D(x.d),
+      trovate = [];
+    for (const q of x.pz) {
+      const m = await d?.L?.pagina(q.p).catch(() => null);
+      if (!vivo || !m?.parole[q.z] || !S.it.includes(x)) return;
+      for (const r of await d.fonti.citate(m, q.a, q.z)) trovate.push({ p: q.p, ...r });
+    }
+    if (!vivo || !S.it.includes(x)) return;
+    const gia = v => S.it.some(y => y.k === 't' && y.d === x.d && y.pz.some(r => r.p === v.pz[0].p && r.a <= v.pz[0].z && r.z >= v.pz[0].a)),
+      nuove = trovate.filter((r, k) => !gia(r.voce) && (tutte || !x.senza?.includes(chiaveFonte(r.voce))) && trovate.findIndex(t => t.voce === r.voce) === k);
+    x.fonti = trovate.length;
+    if (!nuove.length) return;
+    if (nuove.length > TANTE && !tutte) {
+      if (S.it.at(-1) === x) toastActions(`Qui si citano ${nuove.length} fonti:`, [['Aggiungile sotto', () => S.it.includes(x) && fontiDi(x, true)]], 8000);
+      return;
+    }
+    nuove.forEach(({ p, i, voce }, k) => {
+      const pz = voce.pz.map(z => ({ ...z, qs: riquadri(modello(z.p, x.d), z.a, z.z) })),
+        y = { d: x.d, c: x.c, k: 't', nota: x.id, fonte: voce.n || true, pz, pos: [p, i + 0.6 + k / 1000] };
+      nuova(
+        y,
+        blocchiDi(y, q => modello(q, x.d), { tagli: false }),
+        { muta: true },
+      );
+    });
+    storia.registra(true);
+    aggiorna();
+  }
   // le note di una parte che nessuno ha ritoccato: seguono la parte quando cambia colore o se ne va
   const sueNote = x => S.it.filter(y => y.nota === x.id);
-  function togliNote(x) {
-    for (const y of sueNote(x)) {
+  function togliNote(x, quali = () => true) {
+    for (const y of sueNote(x).filter(quali)) {
       if (toccata(y)) delete y.nota;
       else {
         nodi(y.id).forEach(n => n.remove());
@@ -422,7 +478,7 @@ export async function startRaccogli(stage, files) {
   // il titolo sotto cui sta la parte arriva quando le pagine prima sono lette: si aggiunge da solo un attimo dopo
   async function sezione(x) {
     const d = D(x.d),
-      p = x.pz[0].p;
+      p = x.nota ? x.pos[0] : x.pz[0].p;
     const m = await d.L.pagina(p).catch(() => null);
     if (!m) return;
     const k =
@@ -443,6 +499,43 @@ export async function startRaccogli(stage, files) {
       storia.registra(true);
       salva();
     }, 60);
+  }
+  /* le parti raccolte ricordano le parole per numero: se la pagina è stata riletta (testo arrivato prima delle immagini, lavoro
+     ripreso con una versione nuova) il numero si ritrova dai riquadri colorati. Con la lettura intera (cresciuta) una parte non ritoccata
+     prende anche grassetti, elenchi e note */
+  function allinea(L, p, cresciuta = false) {
+    const d = S.docs.find(d => d.L === L),
+      m = L.pronta(p);
+    if (!d || !m) return;
+    const tondi = qs => qs.map(q => q.map(Math.round).join()).join(';');
+    let rifatte = 0;
+    const rifa = x => {
+      const miei = nodi(x.id);
+      if (!x.pz.every(q => L.pronta(q.p)) || !miei.length || toccata(x) || miei.some(n => n.contains(document.getSelection()?.anchorNode))) return;
+      rifai(x, miei);
+      rifatte++;
+    };
+    for (const x of S.it.filter(x => x.k === 't' && x.d === d.id))
+      for (const z of x.pz.filter(z => z.p === p)) {
+        if (m.parole[z.z] && tondi(riquadri(m, z.a, z.z)) === tondi(z.qs)) {
+          if (cresciuta && !x.nota) rifa(x);
+          continue;
+        }
+        const dentro = m.parole.flatMap((w, i) => {
+          const cx = (w.q[0] + w.q[2]) / 2,
+            cy = (w.q[1] + w.q[3]) / 2;
+          return z.qs.some(q => cx >= q[0] && cx <= q[2] && cy >= q[1] && cy <= q[3]) ? [i] : [];
+        });
+        if (!dentro.length) continue; // le scritte di una foto non ancora letta
+        const a = dentro[0],
+          f = dentro.at(-1);
+        if (f - a + 1 > dentro.length * 1.3 + 2) continue; // lette in un altro ordine: meglio non toccare
+        const [, ...altri] = x.pz;
+        Object.assign(z, { a, z: f, qs: riquadri(m, a, f) });
+        if (!altri.length && !x.nota) x.pos = [p, a];
+        rifa(x);
+      }
+    if (rifatte) aggiorna();
   }
   function prendi(p, a, z, opz = {}) {
     const d = opz.d || S.d,
@@ -528,8 +621,19 @@ export async function startRaccogli(stage, files) {
       intera = q[2] - q[0] > viewer.vw * 0.97 && q[3] - q[1] > viewer.vh * 0.97;
     const x = { d: d.id, c, k: 'r', nome: did || `${nomeImg}, pagina ${p}`, did, pz: [{ p, q, img }], pos: [p, intera ? -1 : postoDi(d.L.pronta(p), q)] };
     nuova(x, blocchiDi(x), { muta });
-    if (!muta && nomeImg === 'Ritaglio' && righeDi(x))
-      toastActions('Ritaglio aggiunto. Ci sono righe e colonne:', [['Fanne una tabella', () => S.it.includes(x) && comeTabella(x, true)]], 8000);
+    await cercaScritte(x);
+    if (!vivo || !S.it.includes(x)) return x;
+    if (S.opz.scritte && x.scritte.length) conTesto(x, true, muta);
+    if (muta) return x;
+    const c1 = fn => () => S.it.includes(x) && fn(x, true),
+      tab = nomeImg === 'Ritaglio' ? righeDi(x) : x.tavola,
+      agg = !!x.scritte.length && !x.conTesto;
+    if (tab || agg)
+      toastActions(
+        tab ? 'Dentro ci sono righe e colonne:' : 'Nell’immagine c’è del testo:',
+        [tab && ['Fanne una tabella', c1(comeTabella)], agg && ['Aggiungi il testo', c1(conTesto)]].filter(Boolean),
+        8000,
+      );
     return x;
   }
   async function togli(x) {
@@ -550,8 +654,10 @@ export async function startRaccogli(stage, files) {
       }
     }
     nodi(x.id).forEach(n => n.remove());
+    rinuncia(x);
     togliNote(x);
     S.it = S.it.filter(y => y !== x);
+    if (x.fonti) for (const y of S.it) if (y.fonti && y.d === x.d) fontiDi(y); // una fonte tolta può servire a un'altra frase
     ordine.titoli();
     storia.registra();
     aggiorna();
@@ -560,13 +666,34 @@ export async function startRaccogli(stage, files) {
   // un ritaglio con righe e colonne può diventare una tabella vera, e tornare immagine
   const righeDi = x => {
     const m = modello(x.pz[0].p, x.d);
-    return m && griglia(m, x.pz[0].q);
+    return (m && griglia(m, x.pz[0].q)) || x.tavola;
   };
   function comeTabella(x, si) {
     chiudiScritto();
     x.righe = si ? righeDi(x) : null;
     const vecchi = nodi(x.id);
     if (vecchi[0]) rifai(x, vecchi);
+    storia.registra();
+    aggiorna();
+    mostraNelFoglio(x.id);
+  }
+  async function cercaScritte(x) {
+    if (x.scritte) return;
+    const { p, q } = x.pz[0],
+      r = await D(x.d)
+        .L.scritteIn(p, q)
+        .catch(() => null);
+    Object.assign(x, { scritte: r?.testi || [], tavola: r?.tavola || null });
+  }
+  // il testo che sta dentro l'immagine, in piccolo sotto di lei: si cerca, si copia e si corregge come il resto
+  async function conTesto(x, si, muta = false) {
+    chiudiScritto();
+    await cercaScritte(x);
+    if (si && !x.scritte.length) return toast('In questa immagine non c’è testo da aggiungere');
+    x.conTesto = si;
+    const vecchi = nodi(x.id);
+    if (vecchi[0]) rifai(x, vecchi);
+    if (muta) return;
     storia.registra();
     aggiorna();
     mostraNelFoglio(x.id);
@@ -579,6 +706,7 @@ export async function startRaccogli(stage, files) {
     x.t0 = scrittoDi(x);
     appendiFonte(x, blocchi);
     noteDi(x);
+    fontiDi(x);
     foglio.vesti();
   }
   function colora(x, c) {
@@ -636,6 +764,9 @@ export async function startRaccogli(stage, files) {
         }),
         x.k === 'r' && (x.righe || righeDi(x))
           ? azione(() => comeTabella(x, !x.righe), ic(x.righe ? 'image' : 'table', 17), x.righe ? 'Come immagine' : 'Come tabella')
+          : null,
+        x.k === 'r' && !x.righe && x.scritte?.length !== 0
+          ? azione(() => conTesto(x, !x.conTesto), ic('textedit', 17), x.conTesto ? 'Senza il suo testo' : 'Con il suo testo')
           : null,
         azione(() => vaiFoglio(x.id), ic('textedit', 17), 'Nel documento'),
         azione(() => togli(x), ic('trash', 17), 'Togli'),
@@ -1019,7 +1150,8 @@ export async function startRaccogli(stage, files) {
       S.opz[k] = v;
       segnaScelta(CHIAVE_OPZ, { vedo: S.vedo, opz: S.opz });
       if (k === 'ordine') ordine.tutto();
-      if (k === 'note') for (const x of [...S.it]) v ? noteDi(x) : togliNote(x);
+      if (k === 'note') for (const x of [...S.it]) v ? noteDi(x) : togliNote(x, y => !y.fonte);
+      if (k === 'citate') for (const x of [...S.it]) v ? fontiDi(x) : togliNote(x, y => y.fonte);
       if (k === 'titoli') {
         if (v) S.tolti = [];
         ordine.titoli();

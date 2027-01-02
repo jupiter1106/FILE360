@@ -5,7 +5,7 @@
    Gli IBAN esteri si controllano solo dopo la parola «IBAN». */
 const LUNGO = 27; // IT + 2 cifre + lettera + 22 cifre
 const DISPARI = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23];
-const IN_CIFRA = { O: 0, D: 0, Q: 0, I: 1, L: 1, T: 1, '!': 1, '|': 1, Z: 2, A: 4, S: 5, G: 6, B: 8, '&': 8 };
+const IN_CIFRA = { R: 8, O: 0, D: 0, Q: 0, I: 1, L: 1, T: 1, '!': 1, '|': 1, Z: 2, A: 4, S: 5, G: 6, B: 8, '&': 8 };
 const IN_LETTERA = { 0: 'O', 1: 'I', 2: 'Z', 5: 'S', 6: 'G', 8: 'B', '€': 'C' };
 // come si scrive: tutto unito, a gruppi di quattro, o a campi (paese, controllo, CIN, ABI, CAB, conto)
 const GRUPPI = [
@@ -32,6 +32,8 @@ const cin = b => {
   for (let i = 0; i < b.length; i++) t += i % 2 ? cod(b[i]) % 10 : DISPARI[+b[i]];
   return String.fromCharCode(65 + (t % 26));
 };
+// ne è caduta la testa, «I» o «IT»: i due controlli, che la comprendono, dicono che era quella
+const conTesta = s => ['I', 'IT'].map(t => t + s).find(t => italiano(t)) || s;
 // basta il primo controllo quando i caratteri sono quelli letti; con qualcosa di cambiato servono tutti e due
 const inRegola = s => /^IT\d{2}[A-Z]\d{22}$/.test(s) && resto97(s);
 const italiano = s => /^IT\d{2}[A-Z]\d{22}$/.test(s) && resto97(s) && cin(s.slice(5)) === s[4];
@@ -65,15 +67,16 @@ export function trattiIban(ws) {
     S = T.map(stretto),
     out = [];
   for (let i = 0; i < ws.length; i++) {
-    if (!S[i] || estranea(T[i]) || /^\p{Ll}+\W*$/u.test(T[i]) || PAROLA_IBAN.test(T[i])) continue; // non comincia da «su» o «di»
+    if (!S[i] || (estranea(T[i]) && !/^[I1L|!]T\w?\W?$/.test(T[i])) || /^\p{Ll}+\W*$/u.test(T[i]) || PAROLA_IBAN.test(T[i])) continue; // non comincia da «su» o «di»
     const dopo = [1, 2].some(k => PAROLA_IBAN.test(T[i - k] || '') && (k === 1 || S[i - 1].length < 2));
     let best = null,
       s = '';
     for (let j = i; j < ws.length && j < i + 14; j++) {
+      if (j > i && /N\W*$/.test(T[j]) && PAROLA_IBAN.test(T[j])) break; // «Sr 1BAN IT32…»: comincia dopo
       if (
         j > i &&
         estranea(T[j]) &&
-        !(/^[A-Z]{3,4}$/.test(T[j]) && (dopo || s.length > 15 || /^[I1LT|!][T17IF]\d{2}/.test(s)) && /\d/.test((S[j + 1] || '') + (S[j + 2] || '')))
+        !(/^\p{L}{3,5}$/u.test(T[j]) && (dopo || s.length > 15 || /^[I1LT|!][T17IF]\d{2}/.test(s)) && /\d/.test((S[j + 1] || '') + (S[j + 2] || '')))
       )
         break;
       s += S[j];
@@ -84,7 +87,7 @@ export function trattiIban(ws) {
     }
     if (!best) continue;
     const cifre = best.s.replace(/\D/g, '').length,
-      testa = /^[I1LT|!][T17IF]/.test(best.s) && best.s.length > 19,
+      testa = (/^[I1LT|!][T17IF]/.test(best.s) && best.s.length > 19) || /^T\d\d[A-Z]\d{20,23}$/.test(best.s),
       // il paese e le cifre di controllo si sono persi: resta il CIN con l'ABI, il CAB e il conto
       L = S.slice(best.i, best.j + 1).filter(Boolean),
       monco = cifre > 19 && L.length < 6 && (/^[A-Z]\d{5}/.test(best.s) || (L[0].length === 1 && L[1].length === 5 && L[2]?.length === 5)),
@@ -109,6 +112,44 @@ export function trattiIban(ws) {
   }
   return out;
 }
+
+// «IBAN» letto male: «BAN», «1HAN», «I8AN», «IRA»
+function quasiIBAN(t) {
+  const s = [...stretto(t)].map(c => ({ 1: 'I', '|': 'I', '!': 'I', L: 'I', 8: 'B', H: 'B', R: 'B', '&': 'B', 4: 'A', M: 'N' })[c] ?? c).join('');
+  if (s.length < 3 || s.length > 5) return false;
+  let r = [0, 1, 2, 3, 4];
+  for (let i = 1; i <= s.length; i++) {
+    const q = [i];
+    for (let j = 1; j < 5; j++) q[j] = Math.min(r[j] + 1, q[j - 1] + 1, r[j - 1] + (s[i - 1] === 'IBAN'[j - 1] ? 0 : 1));
+    r = q;
+  }
+  return r[4] < 2;
+}
+/* un IBAN in frantumi in fondo alla riga, che non ha più niente della sua forma: «BAN STO 4284 7929 GA», «Anna: 1191 50 34942 ACUTO
+   4478». Ci vuole almeno un pezzo letto male, e la parola «IBAN», o due punti prima, o tante cifre. Restituisce le parole o null */
+function inFrantumi(ws) {
+  const T = ws.map(w => w.text.trim()),
+    parola = T.findIndex((t, i) => quasiIBAN(t) || (t.length < 4 && T[i + 1]?.length < 4 && quasiIBAN(t + T[i + 1]))),
+    dopo = parola >= 0 ? parola + (quasiIBAN(T[parola]) ? 1 : 2) : -1,
+    punti = T.findLastIndex(t => /\p{L}[^\s\d]*[:!]$/u.test(t)) + 1;
+  if (dopo >= 0 && dopo < ws.length) {
+    const fine = T.findLastIndex(t => /\d/.test(t)) + 1,
+      sue = ws.slice(dopo, fine + (/^\p{L}{1,4}$/u.test(T[fine] || '') ? 1 : 0)),
+      s = stretto(sue.map(w => w.text).join(''));
+    if (sue.some(w => MAI.test(w.text) || /^\p{Ll}{4,}|\p{Ll}{5}/u.test(w.text.trim())) || s.length > 40) return null;
+    return s.replace(/\D/g, '').length > 4 && s.length > 9 && sue.length > 1 && sue.some(incerta) ? sue : null;
+  }
+  let i = ws.length;
+  while (i > punti && T[i - 1].length < 16 && !MAI.test(T[i - 1]) && !/^\p{Lu}?\p{Ll}{2,}\W*$/u.test(T[i - 1])) i--;
+  const sue = ws.slice(i),
+    s = stretto(T.slice(i).join('')),
+    cifre = s.replace(/\D/g, '').length,
+    gruppi = T.slice(i).filter(t => /\d\d/.test(t)).length;
+  if (gruppi < 3 || s.length < 17 || s.length > 38 || !sue.some(incerta)) return null;
+  return punti && i === punti ? (cifre > (/[A-Z]/.test(s) ? 10 : 17) ? sue : null) : cifre > 14 && /[A-Z]/.test(s) ? sue : null;
+}
+const MAI = /\d[/,]\d|\d\.\d{3}|\d\.\d\d\.|%|€/; // date, importi
+const incerta = w => (w.confidence ?? 100) < 90; // anche le parole cambiate dalla seconda lettura (ocr-seconda.js)
 
 /* le righe intere: un IBAN a gruppi larghi, o con una lettera caduta, può essere finito in due pezzi della stessa riga */
 function righeDi(pezzi) {
@@ -135,8 +176,10 @@ function righeDi(pezzi) {
 export function ibanDaUnire(pezzi) {
   const out = [];
   for (const riga of righeDi(pezzi))
-    for (const { ws, s, pezzi: P } of trattiIban(riga)) {
-      const giusto = forma(s);
+    for (const { ws, s: letto, pezzi: P } of trattiIban(riga)) {
+      const s = conTesta(letto),
+        giusto = forma(s);
+      P[0] = s.slice(0, s.length - letto.length) + P[0];
       if (!(giusto === s ? inRegola : italiano)(giusto)) continue;
       const tagli = [];
       P.reduce((n, p) => (tagli.push(n), n + p.length), 0);
@@ -203,6 +246,33 @@ export function ibanRiletto(letture, ws) {
   return trovati.size === 1 ? conGrata([...trovati][0], grata) : null;
 }
 
+/* nessuna lettura torna: quella che più ha la forma di un IBAN, se ce l'ha più di ciò che si era letto prima. Resta da rivedere, ma
+   intero e leggibile. dubbia: meno di tre letture uguali, e allora non si propone niente */
+export function ibanSomiglia(letture, ws) {
+  const P = ws.map(w => stretto(w.text)),
+    conta = new Map();
+  for (const t of letture) {
+    const pezzi = t.split(/\s+/).map(stretto),
+      s = pezzi.join(''),
+      tagli = tagliDi(pezzi);
+    let best = null;
+    for (let i = 0; i + 25 < s.length; i++)
+      for (const n of [LUNGO, 26, 28]) {
+        const x = s.slice(i, i + n);
+        if (x.length < n || !/^[I1LT|!][T17IF]\d\d/.test(x)) continue;
+        // due cifre di controllo, poi la lettera: conta la testa, e la fine della riga
+        const d = lontano(x) + (i + n < s.length ? 0.5 : 0);
+        if (!best || d < best.d) best = { d, x: forma(x), g: grataDi(tagli.map(k => k - i)) };
+      }
+    if (!best || best.d > 2) continue;
+    const c = conta.get(best.x);
+    if (c) c.voti++;
+    else conta.set(best.x, { ...best, voti: 1 });
+  }
+  const m = [...conta.values()].sort((a, b) => b.voti - a.voti || a.d - b.d)[0];
+  return m && m.d < lontano(P.join('')) ? { testo: m.x.length === LUNGO ? conGrata(m.x, m.g) : m.x, dubbia: m.voti < 3 } : null;
+}
+
 /* {giusti: le parole degli IBAN che tornano, dubbi: [{ws, proposta}]} */
 export function ibanDubbi(pezzi) {
   const giusti = new Set(),
@@ -222,11 +292,18 @@ export function ibanDubbi(pezzi) {
         altre = altre.flatMap(a => v.map(x => a + x)).slice(0, 64);
       });
       const v = corretto(s, altre);
-      dubbi.push({ ws, proposta: v && aGruppi(v, P) });
+      dubbi.push({ ws, proposta: v && !ws.some(w => w.dubbia) ? aGruppi(v, P) : null });
+    }
+    if (!visti.size) {
+      const ws = inFrantumi(riga);
+      if (ws) {
+        ws.forEach(w => visti.add(w));
+        dubbi.push({ ws, proposta: null });
+      }
     }
     // «IBAN DE89 3704…»: gli altri paesi, solo se c'è scritto
     riga.forEach((w, i) => {
-      if (!/^\W*IBAN\b/i.test(w.text) || visti.has(riga[i + 1])) return;
+      if (!/^\W*IBAN\b/i.test(w.text) || visti.has(riga[i + 1]) || /^\p{Ll}/u.test(riga[i + 1]?.text || '')) return; // «l’IBAN del conto 4512»
       let j = i + 1,
         s = '';
       while (j < riga.length && s.length < 32 && /^[A-Z0-9]+[).,;:]*$/i.test(riga[j].text.trim())) s += stretto(riga[j++].text);

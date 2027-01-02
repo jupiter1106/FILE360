@@ -1,7 +1,7 @@
 // Ricette sul documento aperto (src/app/altri-file/qui.js), la parola chiesta a ogni uso (parole.js) e la cartella tenuta
 // d'occhio (veglia.js): i passaggi entrano uno per uno e si tolgono insieme, la risposta arriva in tutti i punti, i PDF nuovi si
 // lavorano da soli senza toccare gli originali. Nessun errore in console.
-const { chromium, open, fx, closeAll } = require('../lib');
+const { chromium, open, fx, closeAll, quando } = require('../lib');
 const fs = require('fs'),
   path = require('path'),
   { spawn } = require('child_process');
@@ -24,7 +24,7 @@ const ok = (c, m) => {
     } catch (e) {
       fallito++;
       if (ultima?.errs.length) console.log('     ' + ultima.errs.join('\n     ').slice(0, 900));
-      if (ultima) await foto(ultima, 'caduta-' + nome.split(':')[0]).catch(() => {});
+      if (ultima) await foto(ultima, 'caduta-' + nome.split(':')[0])?.catch(() => {});
       console.log(`  ✗ ${nome}\n     ${(e.message || e).split('\n').slice(0, 12).join('\n     ')}`);
     }
   };
@@ -336,15 +336,13 @@ const ok = (c, m) => {
       return o;
     });
   const leggi = (p, nome) => p.evaluate(async n => (await testo(await (await (await (await cart()).getFileHandle(n)).getFile()).arrayBuffer())).join(' '), nome);
-  const arriva = (p, nome) =>
-    p.waitForFunction(
-      async n => {
-        for await (const [k, x] of (await cart()).entries()) if (k === n && (await x.getFile()).size) return true;
-        return false;
-      },
-      nome,
-      { timeout: 30000, polling: 500 },
-    );
+  // (waitForFunction non aspetta le funzioni asincrone: si legge da qui)
+  const elenco = p => p.evaluate(async () => {
+    const l = [];
+    for await (const [k, x] of (await cart()).entries()) if ((await x.getFile().catch(() => null))?.size) l.push(k);
+    return l;
+  });
+  const arriva = (p, nome, ms = 30000) => quando(() => elenco(p), l => l.includes(nome), ms);
 
   await prova('cartella: ogni PDF nuovo si lavora da solo e si salva accanto, gli originali restano, e riaprendo si riprende', async () => {
     const p = await apriSito();
@@ -366,7 +364,7 @@ const ok = (c, m) => {
     await M.waitFor();
     await foto(p, 'cartella-finestra');
     await axe(p, 'finestra della cartella');
-    ok(/il PDF che c’è già/.test(await M.innerText()) && !(await M.locator('input').isChecked()), await M.innerText());
+    ok(/il file che c’è già/.test(await M.innerText()) && !(await M.getByLabel(/il file che c’è già/).isChecked()), await M.innerText());
     await M.getByRole('button', { name: 'Comincia' }).click();
     await p.locator('.modal').getByLabel('Cliente').fill('Bianchi');
     await p.locator('.modal').getByRole('button', { name: 'Comincia' }).click();
@@ -420,7 +418,7 @@ const ok = (c, m) => {
     const C = p.locator('.rc-card .rc-veglia');
     await C.waitFor();
     await deposita(p, 'domanda.pdf', (await pdfCon([['Domanda di laurea del 2026']])).buffer);
-    const B = C.getByRole('button', { name: 'Controlla 1 PDF' });
+    const B = C.getByRole('button', { name: 'Controlla 1 file' });
     await B.waitFor({ timeout: 30000 });
     await foto(p, 'cartella-oscura');
     ok(Object.keys(await dentro(p)).join() === 'domanda.pdf', 'scritto senza il via libera');
@@ -433,6 +431,120 @@ const ok = (c, m) => {
     ok(/accanto agli originali/.test(await p.locator('.modal.res').innerText()), await p.locator('.modal.res').innerText());
     const t = await leggi(p, 'domanda-modificato.pdf');
     ok(/Domanda/.test(t) && !/laurea/.test(t) && /laurea/.test(await leggi(p, 'domanda.pdf')), t);
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  // due ricette: una per le fatture, una per i contratti
+  const dueRicette = p =>
+    p.evaluate(async () => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo'),
+        con = (name, text, pattern) => R.save({ name, steps: [{ id: 'watermark', p: { ...R.STEPS.watermark.def, text } }, { id: 'name', p: { pattern } }] });
+      con('Registra contratti', 'DA FIRMARE', 'Contratto {cliente} {data documento}');
+      con('Registra fatture', 'REGISTRATA', '{cliente} {numero} {importo}');
+      file360.nav('ricette');
+    });
+  await prova('cartella per tipo: fatture e contratti prendono la loro ricetta, gli altri aspettano che si scelga', async () => {
+    const p = await apriSito();
+    await dueRicette(p);
+    const C = p.locator('.rc-card', { hasText: 'Registra fatture' });
+    await C.locator('.rc-occhio').click();
+    const M = p.locator('.modal', { hasText: 'Tengo d’occhio «Fatture»' });
+    await M.getByRole('button', { name: 'Secondo il tipo' }).click();
+    ok(await M.getByLabel('Gli altri documenti').inputValue() === '', 'gli altri devono aspettare');
+    const r = await M.getByLabel(/^Ricetta per/).evaluateAll(l => l.map(s => s.getAttribute('aria-label') + ' → ' + s.selectedOptions[0].text));
+    ok(r.join('|') === 'Ricetta per Fatture e bollette → Registra fatture|Ricetta per Contratti → Registra contratti', r.join('|'));
+    await foto(p, 'cartella-tipo-finestra');
+    await axe(p, 'finestra della cartella per tipo');
+    // un tipo in più e via, con la tastiera
+    await M.getByRole('button', { name: 'Un altro tipo' }).press('Enter');
+    ok((await M.locator('.rc-regola').count()) === 4 && (await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'Tipo di documento 3', 'riga in più');
+    await M.getByRole('button', { name: /^Togli/ }).last().press('Enter');
+    ok((await M.locator('.rc-regola').count()) === 3, 'riga tolta');
+    await M.getByRole('button', { name: 'Comincia' }).click();
+    await C.locator('.rc-veglia').waitFor();
+    await deposita(p, 'a.pdf', 'fattura-studio.pdf');
+    await deposita(p, 'b.pdf', 'contratto-fornitura.pdf');
+    await deposita(p, 'c.pdf', 'tesi.pdf');
+    await deposita(p, 'd.pdf', (await pdfCon([['Ricetta della torta di mele', 'Tre uova e un etto di burro']])).buffer);
+    await arriva(p, 'Edil Nord S.r.l. 12-2026 1.522,56 €.pdf');
+    await arriva(p, 'Contratto Ristoranti Uniti S.p.A. 2026-02-02.pdf');
+    await C.getByRole('button', { name: 'Scegli per 2 file' }).waitFor({ timeout: 30000 });
+    const d = await dentro(p);
+    ok(Object.keys(d).length === 6, Object.keys(d).join('|'));
+    ok(/REGISTRATA/.test(await leggi(p, 'Edil Nord S.r.l. 12-2026 1.522,56 €.pdf')) && /DA FIRMARE/.test(await leggi(p, 'Contratto Ristoranti Uniti S.p.A. 2026-02-02.pdf')), 'ricetta sbagliata');
+    const T = await C.locator('.rc-veglia').innerText();
+    ok(/Contratti: «Registra contratti» · Altri documenti: aspettano te/.test(T) && /«a\.pdf» \(fatture e bollette\)/.test(T), T);
+    await foto(p, 'cartella-tipo-attesa');
+    await axe(p, 'riga della cartella per tipo');
+    await C.getByRole('button', { name: 'Scegli per 2 file' }).click();
+    const Q = p.locator('.modal', { hasText: 'Con quale ricetta?' });
+    await Q.getByLabel('Ricetta per c.pdf').selectOption({ label: 'Registra contratti' });
+    await Q.getByLabel('Ricetta per d.pdf').selectOption({ label: 'Lascialo stare' });
+    await foto(p, 'cartella-tipo-scelta');
+    await axe(p, 'finestra della scelta');
+    await Q.getByRole('button', { name: 'Vai' }).click();
+    await quando(() => elenco(p), l => l.length === 7, 30000);
+    await C.getByRole('button', { name: /^Scegli per/ }).waitFor({ state: 'detached' });
+    const nuovo = Object.keys(await dentro(p)).find(n => !(n in d));
+    // della tesi non si legge nessun cliente: nel nome resta quello che si sa, e lo si dice
+    ok(/^Contratto/.test(nuovo) && /DA FIRMARE/.test(await leggi(p, nuovo)), nuovo);
+    ok(/non ho messo il cliente/.test(await C.locator('.rc-veglia').innerText()), await C.locator('.rc-veglia').innerText());
+    // le regole si cambiano: adesso anche gli altri hanno la loro
+    await C.getByRole('button', { name: 'Cambia' }).click();
+    await M.getByLabel('Gli altri documenti').selectOption({ label: 'Registra fatture' });
+    await M.getByRole('button', { name: 'Salva' }).click();
+    await C.getByText('Altri documenti: «Registra fatture»').waitFor();
+    await deposita(p, 'e.pdf', (await pdfCon([['Appunti della riunione', 'Niente da segnalare']])).buffer);
+    await C.getByText(/«e\.pdf».* → /).waitFor({ timeout: 30000 });
+    // una ricetta usata dalle regole non c'è più: ci si ferma e lo si dice
+    await p.evaluate(async () => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo');
+      R.remove(R.list().find(r => r.name === 'Registra contratti').id);
+    });
+    await C.getByText('In pausa: una delle sue ricette non c’è più').waitFor({ timeout: 20000 });
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('cartella foto: una foto JPG o HEIC diventa un PDF diritto e cercabile e prende la sua ricetta', async () => {
+    const p = await apriSito();
+    await dueRicette(p);
+    await deposita(p, 'vecchia.jpg', 'fattura-foto.jpg');
+    const C = p.locator('.rc-card', { hasText: 'Registra fatture' });
+    await C.locator('.rc-occhio').click();
+    const M = p.locator('.modal', { hasText: 'Tengo d’occhio «Fatture»' });
+    ok(await M.getByLabel(/Anche foto e scansioni/).isChecked(), 'le foto si prendono');
+    await M.getByRole('button', { name: 'Secondo il tipo' }).click();
+    await M.getByRole('button', { name: 'Comincia' }).click();
+    await C.locator('.rc-veglia').waitFor();
+    await deposita(p, 'IMG_1.jpg', 'fattura-foto.jpg');
+    await deposita(p, 'IMG_2.HEIC', 'contratto-foto.heic');
+    await quando(() => elenco(p), l => l.filter(n => /\.pdf$/.test(n)).length === 2, 100000);
+    await p.waitForTimeout(1500);
+    const d = await dentro(p), T = await C.locator('.rc-veglia').innerText();
+    if (process.env.FOTO) for (const n of Object.keys(d).filter(n => /\.pdf$/.test(n))) {
+      const a = await p.evaluate(async n => [...new Uint8Array(await (await (await (await cart()).getFileHandle(n)).getFile()).arrayBuffer())], n);
+      fs.writeFileSync(`${process.env.FOTO}/${n.slice(0, 8)}.pdf`, Buffer.from(a));
+    }
+    ok('Edil Nord S.r.l. 12-2026 1.522,56 €.pdf' in d && 'Contratto Ristoranti Uniti S.p.A. 2026-02-02.pdf' in d, Object.keys(d).join('|') + '\n' + T);
+    const t = await leggi(p, 'Edil Nord S.r.l. 12-2026 1.522,56 €.pdf');
+    ok(/REGISTRATA/.test(t) && /Rilievo topografico/.test(t), t);
+    ok(/DA FIRMARE/.test(await leggi(p, 'Contratto Ristoranti Uniti S.p.A. 2026-02-02.pdf')), 'filigrana sulla foto girata');
+    ok(d['IMG_1.jpg'] === fs.statSync(fx('fattura-foto.jpg')).size && 'vecchia.jpg' in d, 'le foto restano');
+    await foto(p, 'cartella-foto');
+    ok(!p.errs.length, p.errs.join('\n'));
+  });
+
+  await prova('Rinomina: eseguendo una ricetta sui file il nome si riempie con i dati letti, anche dopo la password', async () => {
+    const { page: p } = await open(b, 'desk1440');
+    ultima = p;
+    const nomi = await p.evaluate(async l => {
+      const { RicetteCorpo: R } = await file360.carica('RicetteCorpo'),
+        file = l.map(([n, a]) => new File([new Uint8Array(a)], n, { type: 'application/pdf' })),
+        fa = (steps, pw) => R.run({ id: 'x', name: 'Prova', steps }, file, { pw });
+      const nome = { id: 'name', p: { pattern: '{tipo} {numero} del {data documento}' } };
+      return [await fa([nome]), await fa([{ id: 'protect', p: {} }, nome], 'segreta')].map(o => o.map(x => x.name).join('|'));
+    }, ['fattura-studio.pdf', 'contratto-fornitura.pdf', 'tesi.pdf'].map(n => [n, [...fs.readFileSync(fx(n))]]));
+    for (const n of nomi) ok(/^Fattura 12-2026 del 2026-03-04\.pdf\|Contratto 2026-0077 del 2026-02-02\.pdf\|.*tesi\.pdf$/.test(n), nomi.join('\n'));
     ok(!p.errs.length, p.errs.join('\n'));
   });
 

@@ -17,7 +17,7 @@ const vicino = (a0, a1, L, M) => {
   // tutto dentro il foglio, se ci sta
   return Math.max(-a0, Math.min(M - a1, d));
 };
-const insieme = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+export const insieme = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 export function conAggiunte(v) {
   const { conta, gruppi, N, resta } = v.aggiunte,

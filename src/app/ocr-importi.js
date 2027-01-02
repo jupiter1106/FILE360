@@ -144,8 +144,122 @@ function spezzati(righe) {
   return out;
 }
 
+/* colonne che forse sono di date, quando il primo motore non ne ha letta quasi nessuna («H#A026», «LETI»): pezzi larghi uguali che
+   cominciano tutti alla stessa altezza. Restituisce [{c: la colonna, prova: qualche casella da leggere per saperlo}] */
+export function forseDate(img, righe) {
+  const parole = righe.flatMap(l => (l.words || []).filter(w => w.bbox && (w.text || '').trim())),
+    lette = parole.filter(w => DATA.test(w.text.trim())),
+    alte = parole.filter(w => (w.confidence ?? 0) > 80).map(w => w.bbox.y1 - w.bbox.y0);
+  if (alte.length < 5) return [];
+  const alta = mediana(alte),
+    gruppi = [];
+  const forse = parole.filter(w => /\d/.test(w.text) || (w.confidence ?? 0) <= 60).map(w => w.bbox);
+  for (const b of [...forse, ...nonLetti(img, parole, alta)]) {
+    const g = gruppi.find(k => Math.abs(k.x0 - b.x0) < alta * 0.4);
+    if (g) {
+      g.ws.push(b);
+      g.x0 += (b.x0 - g.x0) / g.ws.length;
+    } else gruppi.push({ x0: b.x0, ws: [b] });
+  }
+  const out = [];
+  for (const { x0, ws } of gruppi) {
+    if (ws.length < 5) continue;
+    const pezzi = ws
+      .map(b => ({
+        y0: Math.round((b.y0 + b.y1) / 2 - alta * 0.6),
+        y1: Math.round((b.y0 + b.y1) / 2 + alta * 0.6),
+        x0: b.x0,
+        x1: fineInchiostro(img, b, alta),
+      }))
+      .sort((a, b) => a.y0 - b.y0);
+    const largo = mediana(pezzi.map(k => k.x1 - k.x0)),
+      uguali = pezzi.filter(k => Math.abs(k.x1 - k.x0 - largo) < alta * 0.7);
+    if (largo < alta * 4 || largo > alta * 11 || uguali.length < 5 || uguali.length < pezzi.length * 0.4) continue;
+    const c = { x0, x1: x0 + largo, da: Math.max(0, Math.round(x0 - alta * 0.5)), a: Math.round(x0 + largo + alta * 0.6), alta, date: true, nuova: true };
+    c.y0 = pezzi[0].y0;
+    c.y1 = pezzi[pezzi.length - 1].y1;
+    // dove le date si leggono già la colonna si trova da sola
+    if (lette.filter(w => Math.abs(w.bbox.x1 - c.x1) < alta * 0.9).length > 2 || out.some(o => o.c.da < c.a && o.c.a > c.da)) continue;
+    out.push({ c, prova: uguali.filter((_, i) => i % Math.ceil(uguali.length / 6) === 0).map(b => ({ b, c, ws: [] })) });
+  }
+  return out;
+}
+/* l'inchiostro che il primo motore non ha letto affatto, accanto alle righe che ha letto: a volte salta una colonna intera */
+function nonLetti({ w, h, g }, parole, alta) {
+  const centri = parole
+      .filter(p => p.bbox.y1 - p.bbox.y0 < alta * 1.6)
+      .map(p => (p.bbox.y0 + p.bbox.y1) / 2)
+      .sort((a, b) => a - b),
+    righe = [];
+  for (const y of centri) if (!righe.length || y - righe[righe.length - 1] > alta * 0.6) righe.push(y);
+  const nero = righe.map(y => {
+      const n = new Uint16Array(w);
+      for (let j = Math.max(0, Math.round(y - alta * 0.5)); j < Math.min(h, y + alta * 0.5); j++) for (let x = 0; x < w; x++) if (g[j * w + x] < 128) n[x]++;
+      return n;
+    }),
+    // le linee verticali di una tabella
+    linea = Array.from({ length: w }, (_, x) => nero.filter(n => n[x] > alta * 0.9).length > righe.length * 0.5),
+    out = [];
+  righe.forEach((y, i) => {
+    const mie = parole.filter(p => p.bbox.y0 < y && p.bbox.y1 > y);
+    let da = -1,
+      a = -1;
+    for (let x = 0; x <= w; x++) {
+      const qui = x < w && nero[i][x] > 1 && !linea[x];
+      if (qui && da < 0) da = x;
+      if (qui) a = x;
+      else if (da >= 0 && (x === w || x - a > alta * 0.9)) {
+        if (a - da > alta * 2 && !mie.some(p => p.bbox.x0 < a && p.bbox.x1 > da)) out.push({ x0: da, x1: a + 1, y0: y - alta / 2, y1: y + alta / 2 });
+        da = -1;
+      }
+    }
+  });
+  return out;
+}
+// fin dove arriva l'inchiostro che comincia lì, prima di uno spazio largo
+function fineInchiostro({ w, h, g }, b, alta) {
+  const y0 = Math.max(0, Math.round(b.y0)),
+    y1 = Math.min(h, Math.round(b.y1));
+  let fine = Math.round(b.x0);
+  for (let x = fine; x < w && x - fine < alta * 1.1; x++) {
+    let n = 0;
+    for (let y = y0; y < y1; y++) if (g[y * w + x] < 128) n++;
+    if (n > 1) fine = x + 1;
+  }
+  return fine;
+}
+/* sono date? lette = ciò che si è letto nelle caselle di prova. Se sì, come sono scritte */
+export function sonoDate(c, lette) {
+  const segno = x => (x === ',' ? '.' : /[/.-]/.test(x) ? x : '/');
+  const buone = lette.flatMap(({ t }) => {
+    const m = t.replace(/\s/g, '').match(/^(\d{2})([/.,:-]?)(\d{2})[/.,:-]?((?:19|20)\d{2}|\d{2})$/);
+    return m && +m[1] && +m[1] < 32 && +m[3] && +m[3] < 13 ? [m[1] + segno(m[2]) + m[3] + segno(m[2]) + m[4]] : [];
+  });
+  return buone.length > 1 && buone.length >= lette.length * 0.3 ? Object.assign(c, formato(buone)) : null;
+}
+
+/* il segno fra giorno, mese e anno, e l'anno, come si leggono nella rilettura: la prima volta («01.01.2626», «05/04/26») potevano
+   essere sbagliati, e allora non tornava nessuna data. date = [{k, lette, scelta, certa}] */
+export function rivediFormato(date) {
+  for (const c of new Set(date.map(x => x.k.c))) {
+    const mie = date.filter(x => x.k.c === c),
+      buone = mie
+        .flatMap(x => x.lette.map(l => l.t.replace(/\s/g, '').replace(/,/g, '.')))
+        .filter(t => DATA.test(t) && +t.slice(0, 2) < 32 && +t.slice(3, 5) < 13);
+    if (buone.length < 4) continue;
+    const { fra, anni, anno } = formato(buone);
+    if (fra === c.fra && anno === c.anno) continue;
+    Object.assign(c, { fra, anni, anno });
+    for (const x of mie) {
+      if (x.certa && dataLetta(x.scelta.testo, c) === x.scelta.testo) continue;
+      x.certa = false;
+      x.scelta = scegliImporto(x.k, x.lette);
+    }
+  }
+}
+
 /* le caselle da rileggere di una pagina: [{b: dove sta, c: la sua colonna, ws: le parole lette lì, righe: a cui appartengono}] */
-export function importiDaRileggere(img, righe) {
+export function importiDaRileggere(img, righe, trovate = []) {
   const parole = righe.flatMap(l => (l.words || []).filter(w => w.bbox && (w.text || '').trim()).map(w => ({ w, l }))),
     testo = w => w.text.trim(),
     tutti = [...parole.map(x => x.w), ...spezzati(righe)],
@@ -162,6 +276,11 @@ export function importiDaRileggere(img, righe) {
     const alta = mediana(lista.map(w => w.bbox.y1 - w.bbox.y0));
     gruppi.push({ tipo, alta, col: colonneDi(lista, numeri, alta, tipo) });
   }
+  if (trovate.length) {
+    const g = gruppi.find(x => x.tipo);
+    if (g) g.col.push(...trovate);
+    else gruppi.push({ tipo: true, alta: trovate[0].alta, col: trovate });
+  }
   // «05,04 26»: i pezzi di una colonna di date non sono importi
   const diDate = gruppi.filter(g => g.tipo).flatMap(g => g.col);
   for (const g of gruppi) if (!g.tipo) g.col = g.col.filter(c => !diDate.some(d => c.x1 > d.da && c.x1 < d.a + g.alta));
@@ -172,7 +291,8 @@ export function importiDaRileggere(img, righe) {
     const bene = (w, c) => (tipo ? DATA.test(testo(w)) && dataLetta(testo(w), c) === testo(w) : PULITO.test(testo(w))) && (w.confidence ?? 0) >= 85 && !w.altra;
     for (const c of col) {
       c.alta = alta;
-      if (tipo) Object.assign(c, formato(c.testi));
+      if (tipo && c.testi) Object.assign(c, formato(c.testi));
+      else if (tipo) c.anni ||= [];
       else if (date.length) c.comeDate = formato(date.map(testo));
       const caselle = caselleDi(img, c, alta, Math.max(0, Math.round(su)), Math.min(img.h, Math.round(giu)))
         .map(b => {
@@ -183,8 +303,15 @@ export function importiDaRileggere(img, righe) {
           });
           return { b, c, fuori: b.y1 < c.y0 || b.y0 > c.y1, ws: miei.map(x => x.w).sort((p, q) => p.bbox.x0 - q.bbox.x0), righe: miei.map(x => x.l) };
         })
-        // le intestazioni sopra la colonna non contano
-        .filter(k => !k.ws.length || k.ws.some(w => (w.confidence ?? 0) < 92 || (tipo ? DATA : PULITO).test(testo(w))))
+        // un IBAN o un codice lungo che passa sopra la colonna non è una data
+        .filter(k => !tipo || !k.ws.some(w => w.bbox.x1 - w.bbox.x0 > (c.x1 - c.x0) * 1.5))
+        // le intestazioni sopra la colonna non contano; «03.04.», senza l'anno, sì
+        .filter(
+          k =>
+            !k.ws.length ||
+            k.ws.some(w => (w.confidence ?? 0) < 92 || (tipo ? DATA : PULITO).test(testo(w))) ||
+            (tipo && (dataLetta(k.ws.map(testo).join(''), c) || k.ws.some(w => /^\d\d[/.-]\d\d[/.-]?$/.test(testo(w))))),
+        )
         .filter(k => !k.ws.length || (k.b.y0 > c.y0 && k.b.y1 < c.y1) || k.ws.some(w => /\d/.test(w.text)));
       const male = k => k.ws.length !== 1 || !bene(k.ws[0], c),
         tutte = caselle.filter(male).length > caselle.length * 0.15;
@@ -337,39 +464,6 @@ export function segniPersi(scelte) {
   }
 }
 
-/* in una colonna di date quasi tutte di agosto una di giugno è letta male (6 e 8 nei fax si somigliano): si propone agosto */
-export function mesiFuori(scelte) {
-  for (const c of new Set(scelte.map(([k]) => k.c))) {
-    const mie = scelte.filter(([k, s]) => k.c === c && DATA.test(s.testo)).map(x => x[1]),
-      mesi = mie.map(s => s.testo.slice(3, 5)),
-      M = mesi.length > 4 && piuComune(mesi);
-    if (!M || mesi.filter(m => m === M).length < mesi.length * 0.6) continue;
-    mie.forEach((s, i) => {
-      if ([0, 1, 11].includes(Math.abs(mesi[i] - M))) return;
-      s.altre = [s.testo.slice(0, 3) + M + s.testo.slice(5), ...s.altre];
-      s.dubbia = true;
-    });
-  }
-}
-
-/* una data dubbia che sta al suo posto fra quella sopra e quella sotto (al più quattro giorni) non è più dubbia */
-export function dateInFila(scelte) {
-  const giorno = ({ testo }) => {
-    const [g, m, a] = testo.split(/[/.-]/);
-    return Date.UTC(+a < 100 ? 2000 + +a : +a, m - 1, g) / 864e5;
-  };
-  for (const c of new Set(scelte.map(([k]) => k.c).filter(k => k.date))) {
-    const mie = scelte.filter(([k]) => k.c === c).sort(([a], [b]) => a.b.y0 - b.b.y0);
-    mie.forEach(([, s], i) => {
-      const prima = mie[i - 1]?.[1],
-        dopo = mie[i + 1]?.[1];
-      if (!s.dubbia || !prima || !dopo || prima.dubbia || dopo.dubbia) return;
-      const [a, x, b] = [prima, s, dopo].map(giorno);
-      if (a <= x && x <= b && b - a < 5) s.dubbia = false;
-    });
-  }
-}
-
 /* l'accordo sulla rilettura di prima («500» → «SDD») si può proporre? Una parola deve esistere, o essere una sigla che in quella pagina si
    legge anche altrove; un numero deve avere la forma di un importo, di una data vera o di un numero lungo come quello letto.
    {isWord, sigle: quelle lette bene nella pagina, fra: il segno fra giorno, mese e anno, anni: quelli della pagina} */
@@ -399,7 +493,7 @@ export function proponibile(testo, prima, { isWord, sigle = new Set(), fra = '/'
 
 /* mette la lettura scelta nella riga: la prima parola della casella diventa l'importo, le altre escono; se lì non si era letto niente
    l'importo entra nella riga più vicina. Restituisce le parole tolte e quella messa */
-export function mettiImporto(righe, { b, c, ws, righe: sue }, { testo, altre, conf, dubbia }) {
+export function mettiImporto(righe, { b, c, ws, righe: sue }, { testo, altre, conf, dubbia, daVicine }) {
   const alta = c.alta,
     bbox = { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
   let w = ws[0],
@@ -413,6 +507,8 @@ export function mettiImporto(righe, { b, c, ws, righe: sue }, { testo, altre, co
     const i = l.words.findIndex(x => x.bbox.x0 > b.x0);
     l.words.splice(i < 0 ? l.words.length : i, 0, w);
   }
+  // com'era la prima lettura: se la pagina è quasi illeggibile lo resta anche con le date ricostruite (ocr-pagina.js)
+  if (daVicine && ws.length) w.era = Math.min(...ws.map(x => x.confidence ?? 0));
   Object.assign(w, { text: testo, confidence: conf, bbox, letture: altre });
   delete w.altra;
   if (dubbia && altre.length) w.altra = altre[0];
