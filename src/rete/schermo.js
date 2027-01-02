@@ -8,6 +8,7 @@ import {
   canale,
   chiama,
   cifra,
+  colPonte,
   evento,
   idSess,
   impronta,
@@ -27,7 +28,6 @@ import { STORIA, TESTO_MAX, chiave, gruppo, nomeGruppo, oraNuova, registra, segn
      della rete e restano validi finché la trasmissione è attiva: chi arriva dopo, o perde il collegamento, chiede un
      collegamento nuovo («schermo-chiedi») e lo riceve da solo. Un canale dati porta i segni di chi guarda (puntatore,
      cerchio, freccia, penna, commento) e la pausa di chi condivide. */
-const QUIETE = 300; // vedi raccogli in rete.js: prima l’attesa era sempre di 3 secondi
 export const schermi = new Map(); // s → collegamento { s, tid, dir: 'out'|'in', d, nome, pc, dc, stream, audio, stato }
 
 export const trasmissioni = new Map(); // tid → { tid, stream, g, dests, pausa }   (chi condivide)
@@ -134,7 +134,7 @@ async function offri(tx, d, auto = false, nome = '') {
       } // chi guarda chiede da solo un collegamento nuovo
     };
     await pc.setLocalDescription(await pc.createOffer());
-    await raccogli(pc, QUIETE);
+    await raccogli(pc);
     for (const snd of invii)
       try {
         const q = snd.getParameters();
@@ -329,7 +329,7 @@ export async function guardaSchermo(tid) {
     };
     await pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp });
     await pc.setLocalDescription(await pc.createAnswer());
-    await raccogli(pc, QUIETE);
+    await raccogli(pc);
     await mandaA(inv.da, { k: 'risposta', s: inv.s, sdp: pc.localDescription.sdp });
   } catch (e) {
     x.errore = e.message;
@@ -424,6 +424,16 @@ export async function manda(d, files, opz = {}) {
     const r = await chiama('manda', { a: d, msg, sveglia: true }, msg);
     sess.push = r.push;
     fine('attesa');
+    // col ponte l'offerta arriva solo a chi è collegato in quell'istante: se l'altro ha appena chiuso o ricaricato file360 si
+    // perdeva, e si riprovava dopo due minuti. La stessa offerta si rimanda finché non risponde (chi l'ha già la ignora)
+    if (colPonte())
+      (async () => {
+        for (const sec of [4, 6, 10, 20, 30]) {
+          await new Promise(ok => setTimeout(ok, sec * 1000));
+          if (sess.stato !== 'attesa' || !attese.has(s)) return;
+          await chiama('manda', { a: d, msg, sveglia: true }, msg).catch(() => {});
+        }
+      })();
     ritmo.veloce = Date.now() + 25e3;
     ritmo.lento = Date.now() + 130e3;
     prossimo();

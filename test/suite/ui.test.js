@@ -2275,6 +2275,9 @@ async function pdfConOggetti() {
     p.drawImage(png, { x: 60, y: y - 70, width: 120, height: 70 }); y -= 84;
     y = para(p, y, 3);
     const top = y + 4, celle = [['Voce', 'Quantità', 'Prezzo'], ['Servizio A', '2', '100,00'], ['Servizio B', '1', '250,00']];
+    // (sfondi colorati: la riga dei titoli e quella di «Servizio B»)
+    p.drawRectangle({ x: 60, y: top - 18, width: 475, height: 18, color: rgb(0.86, 0.9, 0.95) });
+    p.drawRectangle({ x: 60, y: top - 54, width: 475, height: 18, color: rgb(1, 0.95, 0.8) });
     for (let r = 0; r <= 3; r++) p.drawLine({ start: { x: 60, y: top - r * 18 }, end: { x: 535, y: top - r * 18 }, thickness: 0.8 });
     for (const c of [0, 160, 320, 475]) p.drawLine({ start: { x: 60 + c, y: top }, end: { x: 60 + c, y: top - 54 }, thickness: 0.8 });
     celle.forEach((r, i) => r.forEach((t, j) => p.drawText(t, { x: 65 + [0, 160, 320][j], y: top - i * 18 - 13, size: 10, font: F })));
@@ -2480,6 +2483,73 @@ test('Modifica › come in Word: scrivendo in una cella la riga della tabella si
   ok(i4.g.rows === 3 && i4.b == null && Math.abs(i4.pc - Pc.y) < 1.5, 'togliendo la riga il testo sotto non risale (o «Servizio B» resta): ' + JSON.stringify(i4));
   ok(!sovrapposti([(await stato())[0]]).length, 'dopo le righe aggiunte e tolte qualcosa si sovrappone');
 });
+test('Modifica › come in Word: gli sfondi colorati delle celle scendono con le loro righe, a schermo e nel PDF salvato', async b => {
+  const { page, fermo, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.waitForTimeout(400);
+  // mentre scrivi: la griglia ha preso i colori e la riga gialla è scesa con «Servizio B»
+  const g = await page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'); if (!g) return null; const ys = md.gridYs(g), f = md.fondiDi(g); return { ys, f: f.map(q => [Math.round(q.y0), q.color]), k: Object.keys(g.fondi || {}).sort() }; });
+  ok(g && g.k.join() === '0:0,0:1,0:2,2:0,2:1,2:2', 'la tabella non ha preso gli sfondi delle celle: ' + JSON.stringify(g));
+  ok(g.f.filter(q => /^#ff/.test(q[1])).every(q => Math.abs(q[0] - g.ys[2]) < 1) && g.ys[2] - g.ys[1] > 26, 'lo sfondo giallo non è sceso con la sua riga: ' + JSON.stringify(g));
+  await page.keyboard.press('Escape'); await fermo();
+  // nel PDF salvato: il giallo nella riga di «Servizio B» dov'è ora, il bianco dove stava prima, l'azzurro nei titoli
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const px = await page.evaluate(async ([a, ys]) => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; const x = c.getContext('2d'); const at = y => [...x.getImageData(2 * 470, Math.round(2 * y), 1, 1).data].slice(0, 3); return { titoli: at((ys[0] + ys[1]) / 2), prima: at(ys[1] + 27), ora: at((ys[2] + ys[3]) / 2) }; }, [[...require('fs').readFileSync(await dl.path())], g.ys]);
+  const giallo = c => c[0] > 240 && c[1] > 225 && c[2] < 220, bianco = c => c.every(v => v > 245), azzurro = c => c[2] > 230 && c[0] < 230;
+  ok(azzurro(px.titoli) && giallo(px.ora) && bianco(px.prima), 'nel PDF salvato gli sfondi non sono dove sono le loro righe: ' + JSON.stringify(px));
+});
+test('Modifica › come in Word: una tabella che non sta più nella pagina continua nella pagina dopo con la riga dei titoli ripetuta, e torna su quando si fa posto', async b => {
+  const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  await page.evaluate(() => { window.__ed.md.setMode('edittext'); window.__ed.md.render(); });
+  const ca = await page.evaluate(() => { const md = window.__ed.md, b = md.pageData.get(0).blocks.find(b => b.kind === 'cell' && /Servizio A/.test(b.text)); return [b.x + b.w - 2, b.y + b.h / 2]; });
+  await page.mouse.click(...await centra(...ca)); await page.waitForTimeout(300);
+  await page.keyboard.press('End'); await page.keyboard.type(' con la manutenzione ordinaria e straordinaria', { delay: 8 }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await fermo();
+  // righe nuove sotto «Servizio A», una alla volta (tasto destro › Riga sotto), finché la tabella non sta più nella pagina
+  const righe = await page.evaluate(async () => {
+    const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid');
+    for (let n = 1; n <= 30; n++) {
+      md.viewer.page = 1; md.selId = md.items[0].find(t => t.inGrid === g.id && t.cell === '1:0').id; md.tabOp('riga-sotto');
+      await new Promise(r => setTimeout(r, 60)); while (md.flussoInCorso) await md.flussoInCorso;
+      if ((md.items[1] || []).some(i => i.type === 'grid')) return n;
+    }
+    return 0;
+  });
+  await page.waitForTimeout(400); await fermo();
+  const info = () => page.evaluate(() => {
+    const md = window.__ed.md, t = (pi, id) => md.items[pi].filter(x => x.type === 'text' && x.inGrid === id && md.textOf(x.runs).trim()).map(x => [x.cell, md.textOf(x.runs).trim()]);
+    const g = md.items[0].find(i => i.type === 'grid'), g2 = (md.items[1] || []).find(i => i.type === 'grid');
+    return { vh: md.viewer.vh, g: g && { id: g.id, rows: g.rows, bot: g.y + g.h, celle: t(0, g.id) }, g2: g2 && { segue: g2.segue, testa: !!g2.testa, rows: g2.rows, y: g2.y, fondo0: g2.fondi?.['0:0'], celle: t(1, g2.id), altrove: t(0, g2.id).length } };
+  });
+  const i1 = await info();
+  ok(righe > 0 && i1.g2 && i1.g2.segue === i1.g.id && i1.g.bot <= i1.vh, 'la tabella non è continuata nella pagina dopo: ' + JSON.stringify([righe, i1]));
+  const testo = c => c.map(x => x[1]).join('|');
+  ok(i1.g2.testa && /^Voce\|Quantità\|Prezzo/.test(testo(i1.g2.celle.filter(x => x[0].startsWith('0:')))) && /Servizio B/.test(testo(i1.g2.celle)) && !/Servizio B/.test(testo(i1.g.celle)) && /Voce/.test(testo(i1.g.celle)) && !i1.g2.altrove, 'nella pagina dopo manca la riga dei titoli o «Servizio B»: ' + JSON.stringify(i1));
+  ok(i1.g2.fondo0 && i1.g2.y < 120, 'la riga dei titoli ripetuta non ha il suo colore, o la tabella non è in cima alla pagina: ' + JSON.stringify(i1.g2));
+  ok(!sovrapposti(await stato()).length, 'dopo la tabella divisa qualcosa si sovrappone');
+  if (process.env.FOTO) { await page.evaluate(() => window.__ed.md.viewer.go(1)); await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.FOTO}/tabella-p1.png` }); await page.evaluate(() => window.__ed.md.viewer.go(2)); await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.FOTO}/tabella-p2.png` }); }
+  // nel PDF salvato: i titoli in tutte e due le pagine, «Servizio B» solo nella seconda
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const txt = await page.evaluate(async a => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, t = async n => (await (await d.getPage(n)).getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' '); return [await t(1), await t(2)]; }, [...require('fs').readFileSync(await dl.path())]);
+  ok(/Voce/.test(txt[0]) && /Servizio A/.test(txt[0]) && !/Servizio B/.test(txt[0]) && /Voce Quantità Prezzo/.test(txt[1]) && /Servizio B/.test(txt[1]), 'nel PDF salvato la tabella non continua nella pagina dopo: ' + JSON.stringify(txt.map(x => x.slice(0, 400))));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // togliendo le righe vuote nella prima pagina, le righe della seconda tornano su e la tabella è di nuovo una sola
+  // (un clic nella cella vuota dell'ultima riga, poi tasto destro › Elimina riga)
+  for (let n = 0; n < 30; n++) {
+    const c = await page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'), ys = md.gridYs(g), k = g.rows - 1; return md.items[0].some(t => t.inGrid === g.id && t.cell === `${k}:0` && md.textOf(t.runs).trim()) ? null : [g.x + 8, (ys[k] + ys[k + 1]) / 2]; });
+    if (!c) break;
+    await page.mouse.click(...await centra(...c)); await page.waitForTimeout(150);
+    await page.evaluate(async () => { const md = window.__ed.md; md.viewer.page = 1; md.tabOp('via-riga'); await new Promise(r => setTimeout(r, 60)); while (md.flussoInCorso) await md.flussoInCorso; });
+  }
+  await page.waitForTimeout(600); await fermo();
+  const i2 = await info();
+  ok(!i2.g2 && /Voce\|Quantità\|Prezzo/.test(testo(i2.g.celle)) && /Servizio B/.test(testo(i2.g.celle)) && (testo(i2.g.celle).match(/Voce/g) || []).length === 1, 'togliendo righe la tabella della pagina dopo non è tornata su: ' + JSON.stringify(i2));
+});
 test('Modifica › come in Word: la riga di una tabella spostata con il testo si allunga scrivendo nella sua cella', async b => {
   const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);
   // un punto della pagina al centro dello schermo (la tabella sta in fondo, sotto i comandi della pagina)
@@ -2526,7 +2596,9 @@ test('Modifica › come in Word: l’evidenziato, la sottolineatura e il riquadr
   const yPc = (await stato())[0].find(x => x.k === Pc.k).y, d1 = yPc - Pc.y, g1 = await segni();
   const cella = () => page.evaluate(() => { const md = window.__ed.md, g = md.items[0].find(i => i.type === 'grid'), c = md.items[0].find(i => i.inGrid === g?.id && /Servizio B/.test(md.textOf(i.runs))); return g && c ? { g: g.y, dy: c.y - g.y, dx: c.x - g.x } : null; });
   const c1 = await cella();
-  ok(d1 > 8 && ['hl', 'line'].every(t => Math.abs(di(g1, t).y - di(g0, t).y - d1) < 0.6 && Math.abs(di(g1, t).x - di(g0, t).x) < 0.6), 'i segni sul paragrafo sceso non sono scesi con lui: ' + JSON.stringify([d1, g0, g1]));
+  // (l'evidenziato, ora che il paragrafo è modificabile, è diventato evidenziazione delle sue parole: vedi la prova dopo)
+  const hlParole = await page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k); return it ? it.runs.filter(r => r.hl).map(r => r.t).join('') : ''; }, Pc.k);
+  ok(d1 > 8 && Math.abs(di(g1, 'line').y - di(g0, 'line').y - d1) < 0.6 && Math.abs(di(g1, 'line').x - di(g0, 'line').x) < 0.6 && (di(g1, 'hl') ? Math.abs(di(g1, 'hl').y - di(g0, 'hl').y - d1) < 0.6 : hlParole.length > 8), 'i segni sul paragrafo sceso non sono scesi con lui: ' + JSON.stringify([d1, g0, g1, hlParole]));
   // 2) il primo paragrafo si allunga di molte righe: l'ultimo paragrafo della pagina passa alla pagina dopo, con il suo riquadro
   const p1 = await page.evaluate(() => { const b = window.__ed.md.pageData.get(0).blocks.find(b => /^Il presente accordo/.test(b.text)); return [b.x + 40, b.y + 5]; });
   await page.mouse.click(...await centra(...p1)); await page.waitForTimeout(300);
@@ -2540,6 +2612,36 @@ test('Modifica › come in Word: l’evidenziato, la sottolineatura e il riquadr
   await page.keyboard.press('Control+z'); await page.waitForTimeout(500); await fermo();
   const g3 = await segni();
   ok(di(g3, 'rect').pi === 0 && Math.abs(di(g3, 'rect').y - di(g1, 'rect').y) < 0.6, 'dopo Ctrl+Z il riquadro non torna dov’era: ' + JSON.stringify([g1, g3]));
+});
+test('Modifica › come in Word: un evidenziato disegnato sul testo diventa evidenziazione delle parole e resta su di loro quando vanno a capo altrove, anche nel PDF salvato', async b => {
+  const { page, fermo, schermo } = await apriOggetti(b);
+  const centra = async (x, y) => { await page.evaluate(([x, y]) => { const md = window.__ed.md, d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * md.viewer.cur}px;top:${y * md.viewer.cur}px;width:1px;height:1px`; md.ov.append(d); d.scrollIntoView({ block: 'center' }); d.remove(); }, [x, y]); await page.waitForTimeout(250); return schermo(x, y); };
+  const r = await page.evaluate(() => { const b = window.__ed.md.pageData.get(0).blocks.find(b => /^Il presente accordo/.test(b.text)), s = b.srcs[0], c = document.createElement('canvas').getContext('2d'); c.font = `${s.size}px Helvetica, Arial, sans-serif`; return { x: s.x, base: s.base, k: b.key, base2: b.srcs[1].base, a: s.x + c.measureText('Il presente accordo ').width, z: s.x + c.measureText('Il presente accordo regola i rapporti').width }; });
+  // l'evidenziatore su tre parole della prima riga del paragrafo, ancora com'era nel PDF: per ora resta un segno
+  await page.evaluate(() => window.__ed.md.setMode('hl'));
+  const p = await centra(r.a - 1, r.base - 9), q = await schermo(r.z + 1, r.base + 2);
+  await page.mouse.move(...p); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(p[0] + ((q[0] - p[0]) * i) / 6, p[1] + ((q[1] - p[1]) * i) / 6); await page.mouse.up(); await page.waitForTimeout(200);
+  const info = () => page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k); const pz = it?.layout?.pieces || []; return { segni: md.items[0].filter(i => i.type === 'hl').length, hl: it ? it.runs.filter(r => r.hl).map(r => r.t).join('|') : null, x: pz.find(q => q.p.hl)?.x, y: pz.find(q => q.p.hl)?.base, prima: pz[0]?.t }; }, r.k);
+  const i0 = await info();
+  ok(i0.segni === 1 && i0.hl == null, 'l’evidenziato sul testo intatto non è rimasto un segno: ' + JSON.stringify(i0));
+  // un clic nel paragrafo: diventa modificabile e l'evidenziato passa alle parole
+  await page.evaluate(() => window.__ed.md.setMode('edittext'));
+  await page.mouse.click(...await centra(r.x + 150, r.base2 - 3)); await page.waitForTimeout(300);
+  const i1 = await info();
+  ok(i1.segni === 0 && i1.hl === 'regola i rapporti', 'l’evidenziato non è diventato evidenziazione delle parole sotto: ' + JSON.stringify(i1));
+  // scrivendo in testa al paragrafo le parole vanno più avanti e a capo: il colore resta su di loro
+  await page.keyboard.press('Control+Home'); await page.keyboard.type('Con la firma in fondo a questo documento, le parti dichiarano che ', { delay: 4 });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500); await fermo();
+  const i2 = await info();
+  ok(i2.hl === 'regola i rapporti' && i2.y > i1.y + 5 && i2.prima === 'Con', 'scrivendo prima, l’evidenziato non è rimasto sulle sue parole: ' + JSON.stringify([i1, i2]));
+  const dom = await page.evaluate(() => [...document.querySelectorAll('.tool .v-overlay [data-p]')].filter(s => /rgb\(255, 212, 59\)/.test(s.style.backgroundColor)).map(s => s.textContent).join('|'));
+  ok(/regola i rapporti/.test(dom), 'a schermo le parole non sono evidenziate: ' + dom);
+  // nel PDF salvato il giallo sta dietro le parole dove sono ora, non più dove erano prima
+  const dove = await page.evaluate(k => { const md = window.__ed.md, it = md.items[0].find(i => i.type === 'text' && i.blockKey === k), p = it.layout.pieces.find(q => q.p.hl); return { x: it.x + p.x + 3, y: it.y + p.base - 2 }; }, r.k);
+  await page.locator('.tool .btn-run').last().click(); await page.waitForSelector('.scrim:not(.busy) .modal.res', { timeout: 120000 }); await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.modal.res .btn', { hasText: 'Scarica' }).first().click()]);
+  const px = await page.evaluate(async ([a, d0, o]) => { const d = await file360.pdfDocument({ data: new Uint8Array(a) }).promise, pg = await d.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; const x = c.getContext('2d'); const gialli = (cx, cy) => { let n = 0; const im = x.getImageData(Math.round(2 * cx), Math.round(2 * cy) - 4, 60, 8).data; for (let i = 0; i < im.length; i += 4) if (im[i] > 235 && im[i + 1] > 190 && im[i + 2] < 120) n++; return n; }; return { ora: gialli(d0.x, d0.y), prima: gialli(o.a + 3, o.base - 2) }; }, [[...require('fs').readFileSync(await dl.path())], dove, r]);
+  ok(px.ora > 40 && px.prima < 10, 'nel PDF salvato l’evidenziato non è dietro le parole dove sono ora: ' + JSON.stringify([dove, px]));
 });
 test('Modifica › come in Word: togliendo un’immagine il testo della pagina dopo sale a riempire il fondo della pagina (il titolo con il suo testo) e Ctrl+Z lo rimette', async b => {
   const { page, fermo, stato, sovrapposti, schermo } = await apriOggetti(b);

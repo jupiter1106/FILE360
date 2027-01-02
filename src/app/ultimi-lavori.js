@@ -35,7 +35,7 @@ function salva(l) {
   } catch {}
 }
 
-export const partito = (id, scelte) => partiti.set(id, { scelte, su: [docAttivo.fromSession ? docAttivo.S : null, Stato.input[0]].filter(Boolean) });
+export const partito = (id, scelte) => partiti.set(id, { scelte, su: [docAttivo.fromSession ? docAttivo.S : null, ...Stato.input].filter(Boolean) });
 export function lavoroFatto(id) {
   const { scelte, su } = partiti.get(id) || {};
   partiti.delete(id);

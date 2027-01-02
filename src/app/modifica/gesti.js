@@ -443,6 +443,10 @@ export function modificaGesti(md) {
       () => {
         if (base.w < 3 || base.h < 3) {
           items[pi] = items[pi].filter(x => x !== base);
+        } else if (md.inParole(pi, base)) {
+          // evidenziato sul testo modificabile: ora colora le parole (segni.js)
+          md.commit();
+          md.render();
         } else {
           md.selId = base.id;
           md.commit();

@@ -220,7 +220,9 @@ export function homePanel() {
     }
     if (attivo.WB.length) {
       const kinds = attivo.WB.map(kindOf);
-      const sug = suggest(attivo.WB);
+      const sug = suggest(attivo.WB),
+        rifai = h('div');
+      carica('Comandi').then(m => m.Comandi.rifaiSuTutti(rifai, '0 0 12px'));
       box.replaceChildren(
         h(
           'div',
@@ -245,6 +247,7 @@ export function homePanel() {
             'Ricomincia',
           ),
         ),
+        rifai,
         h(
           'div',
           { class: 'wb-files' },
