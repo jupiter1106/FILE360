@@ -110,7 +110,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     ok(Object.keys(visti).sort().join() === 'comprimi,word', 'suggeriti: ' + Object.keys(visti));
     ok(/Hai aperto «Comprimi PDF» ma non ci hai ancora lavorato un file/.test(visti.comprimi) && /Riprendi «Comprimi PDF»/.test(visti.comprimi), visti.comprimi);
     ok(/Hai provato «[^»]+» ma non sei arrivato al risultato/.test(visti.word) && /Riprendi «/.test(visti.word), visti.word);
-    ok(await page.evaluate(() => file360.Scoperta.mostra() === null), 'suggerisce uno strumento già usato o già suggerito oggi'); await ctx.close();
+    ok(await page.evaluate(async () => (await file360.Scoperta.mostra()) === null), 'suggerisce uno strumento già usato o già suggerito oggi'); await ctx.close();
   });
 
   await prova('«usato» vuol dire arrivato al risultato: Comprimi fino al file finale; i lettori (Firme) appena ricevono il file', async () => {
@@ -158,10 +158,10 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
   await prova('ogni strumento ha la sua frase «Puoi…», chiara e breve', async () => {
     const { page, ctx } = await apri();
-    const err = await page.evaluate(() => {
-      const E = [];
-      for (const id of Object.keys(file360.TOOLS)) { const t = file360.Scoperta.SAPEVI[id]; if (!t) E.push('manca ' + id); else if (!/^Puoi /.test(t) || t.length > 150) E.push(id + ': ' + t.length); }
-      for (const id of Object.keys(file360.Scoperta.SAPEVI)) if (!file360.TOOLS[id]) E.push('strumento inesistente ' + id);
+    const err = await page.evaluate(async () => {
+      const E = [], { SAPEVI } = await file360.carica('sapeviMostra');
+      for (const id of Object.keys(file360.TOOLS)) { const t = SAPEVI[id]; if (!t) E.push('manca ' + id); else if (!/^Puoi /.test(t) || t.length > 150) E.push(id + ': ' + t.length); }
+      for (const id of Object.keys(SAPEVI)) if (!file360.TOOLS[id]) E.push('strumento inesistente ' + id);
       return E;
     });
     ok(!err.length, err.slice(0, 5).join(' · ')); await ctx.close();
@@ -208,15 +208,15 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
   });
 
   await prova('al telefono la frase si legge tutta, per ognuno dei 50 strumenti, anche sullo schermo più stretto', async () => {
-    const corte = await (async () => { const { page, ctx } = await apri(); const r = await page.evaluate(() => Object.keys(file360.TOOLS).map(id => [id, file360.TOOLS[id].title, file360.Scoperta.BREVE[id]])); await ctx.close(); return r; })();
+    const corte = await (async () => { const { page, ctx } = await apri(); const r = await page.evaluate(async () => { const { BREVE } = await file360.carica('sapeviMostra'); return Object.keys(file360.TOOLS).map(id => [id, file360.TOOLS[id].title, BREVE[id]]); }); await ctx.close(); return r; })();
     const err = corte.filter(([id, n, t]) => !t || (n + ' · ' + t).length > 85 || t.length < 20).map(([id]) => id);
     ok(!err.length, 'frasi brevi mancanti o troppo lunghe: ' + err);
     const { page, ctx } = await apri({ 'file360.versioneVista': ULTIMA, 'officina-recents': JSON.stringify(['comprimi']) }, 'iphoneSE');
-    const r = await page.evaluate(ids => {
-      const out = [];
+    const r = await page.evaluate(async ids => {
+      const out = [], { BREVE } = await file360.carica('sapeviMostra');
       for (const id of ids) {
-        const el = file360.Scoperta.mostra(id); const b = el.querySelector('.sc-pop-b'), q = el.getBoundingClientRect();
-        out.push({ id, h: Math.round(q.height), tagliato: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1, intera: b.innerText.replace(/\s+/g, ' ').includes(file360.Scoperta.BREVE[id].replace(/\s+/g, ' ')), dentro: q.left >= 0 && q.right <= innerWidth });
+        const el = await file360.Scoperta.mostra(id); const b = el.querySelector('.sc-pop-b'), q = el.getBoundingClientRect();
+        out.push({ id, h: Math.round(q.height), tagliato: b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1, intera: b.innerText.replace(/\s+/g, ' ').includes(BREVE[id].replace(/\s+/g, ' ')), dentro: q.left >= 0 && q.right <= innerWidth });
         el.remove();
       }
       return out;
@@ -232,7 +232,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
       for (const id of ['', 'compiti', 'progetti', 'attivita', 'ricette']) {
         await page.evaluate(h => { location.hash = h; }, id); await page.waitForSelector(id ? '#main > .tool.page h1' : '#main .orb-hero h1'); await page.waitForTimeout(300);
         const r = await page.evaluate(async () => {
-          document.querySelector('.sc-pop')?.remove(); const el = file360.Scoperta.mostra('unisci'); await Promise.all(el.getAnimations().map(a => a.finished));
+          document.querySelector('.sc-pop')?.remove(); const el = await file360.Scoperta.mostra('unisci'); await Promise.all(el.getAnimations().map(a => a.finished));
           const a = el.getBoundingClientRect(), t = [...document.querySelectorAll('#main > :not(.riposo) h1')].find(x => x.checkVisibility()).getBoundingClientRect();
           return { sotto: a.top >= t.bottom, dentro: a.top >= 0 && a.bottom <= innerHeight && a.left >= 0 && a.right <= innerWidth, largo: document.documentElement.scrollWidth, schermo: screen.width };
         });
