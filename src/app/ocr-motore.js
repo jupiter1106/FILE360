@@ -995,6 +995,7 @@ async function ocrRecognizeCore(
   T.rot = Date.now();
 
   ordinaColonne(data, zone);
+  data.colonne = zone;
   TM.beforeFix = Date.now();
   // correzione del testo (lessico italiano, errori tipici dell'OCR, contesto)
   if (fix && langs.has('ita')) {
@@ -1005,7 +1006,7 @@ async function ocrRecognizeCore(
     } catch (e) {
       console.warn(e);
     }
-  } else if (st || zone.length) data.text = OCRFix.pageText(data.lines || []);
+  } else data.text = OCRFix.pageText(data.lines || []);
   // seconda lettura delle parole incerte con un altro motore (solo sul sito, alla precisione piena, provata sull'italiano)
   if (seconda && dpi >= 300 && langs.has('ita')) {
     try {

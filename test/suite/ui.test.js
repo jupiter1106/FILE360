@@ -1543,6 +1543,29 @@ test('Modifica › ruota e pagina bianca con i pulsanti sotto il documento: agis
     if (w >= 1280) ok(await page.locator('.stage .v-rapide').isVisible(), 'pulsanti nascosti a ' + w); }
   const { page: t } = await open(b, 'iphone13'); await openTool(t, 'modifica', ['contratto.pdf']); await t.waitForSelector('.v-float'); ok(!await t.locator('.v-rapide').isVisible(), 'al telefono i pulsanti stringono la barra');
 });
+test('OCR › l’ordine delle righe: la riga di una tabella resta una riga, due colonne divise da una fascia colorata si leggono una alla volta', async b => {
+  const { page } = await open(b, 'desk1440');
+  const r = await page.evaluate(async () => {
+    const { ordinaColonne } = await file360.carica('ordinaColonne'), { trovaColonne } = await file360.carica('trovaColonne');
+    const riga = (t, x, y) => { let a = x; const words = t.split(' ').map(text => { const w = { text, confidence: 95, bbox: { x0: a, y0: y, x1: a + text.length * 20, y1: y + 36 } }; a = w.bbox.x1 + 16; return w; }); return { words, text: t, bbox: { x0: x, y0: y, x1: a - 16, y1: y + 36 } }; };
+    const dati = lines => ({ lines, words: lines.flatMap(l => l.words) }), testo = d => d.lines.map(l => (l.accanto ? ' ' : '\n') + l.words.map(w => w.text).join(' ')).join('').trim().split('\n');
+    // il motore legge la tabella a blocchi, storta di qualche punto, e infila «5000» in mezzo a una riga di puntini
+    const t = dati([...[0, 1, 2].map(i => riga(String(1961 + i), 100, 200 + i * 60)), ...[2, 0, 1].map(i => riga(`9.${300 + i}`, 1300, 206 + i * 60)), ...[1, 2].map(i => riga(`3.${200 + i}`, 700, 203 + i * 60)), riga('Potenza a . . . . giri', 100, 420), riga('5000', 320, 424)]);
+    ordinaColonne(t, []);
+    // due elenchi sfalsati, in mezzo una fascia larga 24 punti che passa sotto a una foto; poi la stessa pagina come griglia
+    const pagina = griglia => {
+      const w = 2400, h = 3200, g = new Uint8Array(w * h).fill(240), pieno = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) g.fill(130, y * w + x0, y * w + x1); };
+      pieno(1180, 40, 1204, 3160); if (griglia) for (let y = 300; y < 2600; y += 80) pieno(100, y, 2300, y + 4); else pieno(900, 60, 1500, 260);
+      const voci = Array.from({ length: 24 }, (_, i) => i), d = dati(voci.flatMap(i => [riga(`sinistra voce ${i}`, 200, 320 + i * 80), riga(`destra numero ${i}`, 1300, 336 + i * 80)]));
+      return { d, zone: trovaColonne(d, { g, w, h }) };
+    };
+    const c = pagina(false); ordinaColonne(c.d, c.zone);
+    return { tabella: testo(t), zone: c.zone.length, colonne: testo(c.d), griglia: pagina(true).zone.length };
+  });
+  ok(/^1961 9\.300\/1962 3\.201 9\.301\/1963 3\.202 9\.302\/Potenza a .*5000.* giri$/.test(r.tabella.join('/')), 'tabella: ' + r.tabella.join(' / '));
+  ok(r.zone === 1 && r.colonne.length === 48 && r.colonne.slice(0, 24).every(x => x.startsWith('sinistra')) && r.colonne.slice(24).every(x => x.startsWith('destra')), `colonne: ${r.zone} zone, ` + r.colonne.slice(0, 6).join(' / '));
+  ok(r.griglia === 0, 'una griglia si legge per righe');
+});
 test('OCR › motori restituiti mentre leggono (scelta cambiata, strumento lasciato): la pagina a metà finisce, poi il motore non risponde più a chi l’ha restituito', async b => {
   const { page } = await open(b, 'desk1440');
   const r = await page.evaluate(async b64 => {

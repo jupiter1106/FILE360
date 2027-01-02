@@ -1,5 +1,5 @@
 {
-  "nome": "Colonne e copertine vere in Word",
+  "nome": "Colonne vere in Word e nelle scansioni",
   "quando": "2027-01-01T22:59:31+01:00",
   "punti": [
     [
@@ -16,6 +16,16 @@
       "meglio",
       "Le copertine con una grande foto entrano intere, e le scritte bianche sulle foto restano bianche, al loro posto",
       "word"
+    ],
+    [
+      "meglio",
+      "Nelle scansioni la riga di una tabella resta una riga: la voce e i suoi numeri non finiscono più uno sotto l’altro",
+      "ocr"
+    ],
+    [
+      "corretto",
+      "Scansioni a due colonne divise da una linea larga o colorata: si legge una colonna alla volta",
+      "ocr"
     ],
     [
       "corretto",
