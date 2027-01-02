@@ -7,11 +7,11 @@ import { fissaLavoro, lavoriSalvati, rimettiLavoro, togliLavoro } from './ultimi
    L'ultimo lavoro si rifà con un tocco, accanto al documento (spazio-lavoro/ultimo.js) o al file aperto nel visore
    (apri-visore/pagina.js); la freccia apre l'elenco, dove si sceglie che cosa propone. Il nome completo e il lavoro arrivano
    con i comandi (comandi/ultimi.js): fino ad allora si legge solo lo strumento, nello stesso posto.
-   primo(): il lavoro da proporre adesso; adatto(id): lo strumento lavora su questo file; file(id): il file da dargli, se non
-   è il documento aperto */
-export function pulsanteRifai({ primo, adatto, file = () => null }) {
+   primo(): il lavoro da proporre adesso; adatto(id): lo strumento lavora su questo file; files(id): i file da dargli, se non
+   è il documento aperto; tutti: sono più d'uno */
+export function pulsanteRifai({ primo, adatto, files = () => null, tutti = false }) {
   const comandi = carica('Comandi').then(m => m.Comandi);
-  const rifai = l => comandi.then(C => C.rifaiLavoro(l, file(l.id)));
+  const rifai = l => comandi.then(C => C.rifaiLavoro(l, files(l.id)));
   const gruppo = h('div', { class: 'sl-rifai', role: 'group', 'aria-label': 'I tuoi lavori' });
   const disegna = () => {
     const l = primo();
@@ -22,9 +22,14 @@ export function pulsanteRifai({ primo, adatto, file = () => null }) {
     gruppo.replaceChildren(
       h(
         'button',
-        { type: 'button', class: 'btn sm', title: 'Rifà questo lavoro sul file aperto, con le stesse scelte', onclick: () => rifai(l) },
+        {
+          type: 'button',
+          class: 'btn sm',
+          title: `Rifà questo lavoro ${tutti ? 'su tutti questi file' : 'sul file aperto'}, con le stesse scelte`,
+          onclick: () => rifai(l),
+        },
         ic(l.fissato ? 'fissa' : TOOLS[l.id].icon, 16),
-        h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, h('b', {}, 'Rifai: '), testo),
+        h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, h('b', {}, tutti ? 'Rifai su tutti: ' : 'Rifai: '), testo),
       ),
       h(
         'button',
