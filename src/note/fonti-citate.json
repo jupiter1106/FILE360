@@ -1,0 +1,14 @@
+{
+  "nome": "Fonti sotto la frase",
+  "quando": "2027-01-02T03:52:11+01:00",
+  "punti": [
+    [
+      "nuovo",
+      "Evidenzi una frase che cita una fonte e sotto arriva da sola la sua voce della bibliografia o la nota finale, con numeri, parentesi oppure autore e anno.",
+      "raccogli"
+    ],
+    ["nuovo", "Il testo dentro disegni e grafici si aggiunge sotto l’immagine con un tocco; se ci sono righe e colonne diventa una tabella.", "raccogli"],
+    ["meglio", "Nei PDF con testo e foto puoi evidenziare dopo circa 2 secondi: le scritte nelle foto arrivano poco dopo, mentre lavori.", "raccogli"],
+    ["corretto", "I numerini in alto dei richiami restano in alto anche quando sono rialzati di poco.", ["raccogli", "word"]]
+  ]
+}

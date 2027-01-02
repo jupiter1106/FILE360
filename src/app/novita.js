@@ -36,7 +36,7 @@ export const Novita = (() => {
       const giaUsato = !!vista || GIA;
       // con uno strumento aperto la scheda aspetta il ritorno alla home: non copre mai il lavoro in corso
       const inStrumento = () => !!document.querySelector('#main .tool, #main .av');
-      if (giaUsato && inStrumento()) {
+      const aspetta = () =>
         addEventListener('hashchange', function dopo() {
           setTimeout(() => {
             if (inStrumento()) return;
@@ -44,13 +44,18 @@ export const Novita = (() => {
             controlla();
           }, 400);
         });
-        return;
-      }
-      localStorage.setItem(KEY, ultima);
-      if (giaUsato) {
-        mostra(vista);
-        if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita();
-      }
+      if (!giaUsato) return void localStorage.setItem(KEY, ultima);
+      if (inStrumento()) return aspetta();
+      const qui = location.hash;
+      corpo().then(
+        N => {
+          if (inStrumento() || location.hash !== qui) return aspetta(); // aperto un file mentre la scheda arrivava
+          localStorage.setItem(KEY, ultima);
+          N.mostra(vista);
+          if (typeof Scoperta !== 'undefined') Scoperta.segnaNovita();
+        },
+        e => console.warn(e),
+      );
     } catch {}
   }
   const etichetta = () => `Versione ${VERSIONI[0].v} · Novità`;
